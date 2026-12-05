@@ -130,7 +130,7 @@ file can be picked. It also shows what the curation changed.
 ## A song's parts can be saved as views, kept by the player
 
 **A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
-channel), each part's play, mute and solo switches, how many columns there are, the shape they
+channel), each part's play, mute and solo switches, any custom part colors, how many columns there are, the shape they
 stand in and the column each part falls on, and the drum lanes muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
 in their views folder by the song's hash, never in the package** (2026-12-02). Setting up the same parts
 by hand every time a song is opened, such as "right hand, bass muted, drums on their own column", is
@@ -244,3 +244,21 @@ screen?" at a glance.
   something; the song coming back is nothing the player is waiting on, so it takes its time.
 - **The others fade most of the way into the stage, not all of it**: the song stays readable while
   the part is found, and the part is still read against where the rest of the music is.
+
+## Right-clicking a part's number changes its color, saved in views
+
+**A right-click (or long press on a touch screen) on a part's number in the Parts panel opens a
+color picker under it, letting the player override the part's automatic kind color** (2026-12-05).
+A song with several parts of the same instrument family, or two lines the player wants sharply
+separated on a column, benefits from picking distinct colors by hand rather than living only with
+the family's shades.
+
+- **Full HSV color picker with quick presets and Default**: a 2D saturation–value gradient field
+  and rainbow hue bar let the player click or drag to pick any color live on the stage, with a row
+  of nine vivid quick-pick swatches, a live `#RRGGBB` preview, and a **Default** button to return
+  to the automatic kind shade. Picking the part's own automatic shade clears the override rather
+  than storing a redundant one, and clicking anywhere off the picker closes it.
+- **Saved in views, cleared by Reset**: custom part colors belong to the song's setup like columns
+  and mutes, so a view captures them (as `#rrggbb` in each part's entry, omitted when default),
+  restores them when applied, and marks the view changed (`*`) when a color differs. Reset returns
+  every part to its automatic color.

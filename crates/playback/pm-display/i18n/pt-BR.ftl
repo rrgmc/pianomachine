@@ -206,3 +206,4 @@ parts-reset-sure = Certeza?
 parts-rotate = Girar
 parts-views = Vistas
 parts-views-named = Vista: { $view }
+parts-color-default = Padrão

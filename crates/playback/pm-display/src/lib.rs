@@ -56,7 +56,8 @@ pub use crate::panels::{
     BankChoices, MidiSettings, PanelState, ScreenOn, SideHit, SidePanelLayout, signed_ms,
 };
 pub use crate::parts::{
-    ColumnOf, Density, LyricsLine, LyricsPlace, PartsHit, PartsLayout, PartsView, Picker, Role,
+    ColorOpen, ColumnOf, Density, LyricsLine, LyricsPlace, PartsHit, PartsLayout, PartsView,
+    Picker, Role,
 };
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, Screen, Shown};

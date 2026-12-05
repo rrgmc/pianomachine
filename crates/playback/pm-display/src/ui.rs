@@ -309,6 +309,21 @@ pub enum Kind {
         /// A line across them at a place from 0 (the left) to 1 (the right), in its color.
         mark: Option<(f32, Rgb)>,
     },
+    /// A 2D saturation (left to right) by brightness/value (bottom to top) color field for `hue`,
+    /// with a circular marker at `(sat, val)`.
+    ColorField {
+        /// Hue in `0.0..360.0`.
+        hue: f32,
+        /// Saturation in `0.0..=1.0`.
+        sat: f32,
+        /// Value/brightness in `0.0..=1.0`.
+        val: f32,
+    },
+    /// A horizontal rainbow hue spectrum (`0.0..360.0`), with a circular handle at `hue`.
+    HueBar {
+        /// Hue in `0.0..360.0`.
+        hue: f32,
+    },
 }
 
 /// One widget: where it is, what it shows, and what a click on it means.
@@ -703,7 +718,93 @@ fn draw_widget<H>(
             color,
             mark,
         } => draw_bars(canvas, r, heights, *color, *mark),
+        Kind::ColorField { hue, sat, val } => {
+            draw_color_field(&mut pen, scale, r, *hue, *sat, *val);
+            pen.draw(canvas)
+        }
+        Kind::HueBar { hue } => {
+            draw_hue_bar(&mut pen, scale, r, *hue);
+            pen.draw(canvas)
+        }
     }
+}
+
+/// Draws an HSV saturation–value gradient across `r` for `hue` with a contrasting reticle at
+/// `(sat, val)`.
+fn draw_color_field(pen: &mut Shapes, scale: Scale, r: FRect, hue: f32, sat: f32, val: f32) {
+    // An 8x8 bilinear mesh keeps every vertex opaque (no blend-mode changes) and interpolates the
+    // bilinear HSV surface to sub-channel accuracy in a single GPU draw call.
+    const STEPS: usize = 8;
+    for row in 0..STEPS {
+        let v0 = 1.0 - row as f32 / STEPS as f32;
+        let v1 = 1.0 - (row + 1) as f32 / STEPS as f32;
+        let y0 = r.y + row as f32 / STEPS as f32 * r.h;
+        let y1 = r.y + (row + 1) as f32 / STEPS as f32 * r.h;
+        for col in 0..STEPS {
+            let s0 = col as f32 / STEPS as f32;
+            let s1 = (col + 1) as f32 / STEPS as f32;
+            let x0 = r.x + s0 * r.w;
+            let x1 = r.x + s1 * r.w;
+            let c00 = fcolor(crate::color::hsv_to_rgb(hue, s0, v0));
+            let c10 = fcolor(crate::color::hsv_to_rgb(hue, s1, v0));
+            let c11 = fcolor(crate::color::hsv_to_rgb(hue, s1, v1));
+            let c01 = fcolor(crate::color::hsv_to_rgb(hue, s0, v1));
+            pen.quad_gradient(
+                [
+                    FPoint::new(x0, y0),
+                    FPoint::new(x1, y0),
+                    FPoint::new(x1, y1),
+                    FPoint::new(x0, y1),
+                ],
+                [c00, c10, c11, c01],
+            );
+        }
+    }
+    pen.rounded_outline(r, scale.pt(2.0), scale.pt(1.0), theme::LINE);
+    let cx = r.x + sat.clamp(0.0, 1.0) * r.w;
+    let cy = r.y + (1.0 - val.clamp(0.0, 1.0)) * r.h;
+    let picked = crate::color::hsv_to_rgb(hue, sat, val);
+    pen.circle((cx, cy), scale.pt(7.0), (20, 20, 24));
+    pen.circle((cx, cy), scale.pt(5.5), (255, 255, 255));
+    pen.circle((cx, cy), scale.pt(3.8), picked);
+}
+
+/// Draws a full 0°–360° rainbow hue bar across `r` with a circular handle at `hue`.
+fn draw_hue_bar(pen: &mut Shapes, scale: Scale, r: FRect, hue: f32) {
+    const STOPS: [Rgb; 7] = [
+        (255, 0, 0),
+        (255, 255, 0),
+        (0, 255, 0),
+        (0, 255, 255),
+        (0, 0, 255),
+        (255, 0, 255),
+        (255, 0, 0),
+    ];
+    let seg_w = r.w / 6.0;
+    for i in 0..6 {
+        let x0 = r.x + i as f32 * seg_w;
+        let x1 = r.x + (i + 1) as f32 * seg_w;
+        let left = fcolor(STOPS[i]);
+        let right = fcolor(STOPS[i + 1]);
+        pen.quad_gradient(
+            [
+                FPoint::new(x0, r.y),
+                FPoint::new(x1, r.y),
+                FPoint::new(x1, r.y + r.h),
+                FPoint::new(x0, r.y + r.h),
+            ],
+            [left, right, right, left],
+        );
+    }
+    pen.rounded_outline(r, scale.pt(2.0), scale.pt(1.0), theme::LINE);
+    let t = (hue.rem_euclid(360.0) / 360.0).clamp(0.0, 1.0);
+    let cx = r.x + t * r.w;
+    let cy = r.y + r.h / 2.0;
+    let pure = crate::color::hsv_to_rgb(hue, 1.0, 1.0);
+    let radius = (r.h * 0.5).max(scale.pt(7.0));
+    pen.circle((cx, cy), radius + scale.pt(1.5), (20, 20, 24));
+    pen.circle((cx, cy), radius, (255, 255, 255));
+    pen.circle((cx, cy), (radius - scale.pt(2.0)).max(scale.pt(2.0)), pure);
 }
 
 /// Draws `heights` as bars across `r`, side by side, each standing from its foot as high as its
@@ -981,6 +1082,17 @@ impl Shapes {
             self.vertices.push(Vertex {
                 position,
                 color,
+                tex_coord: FPoint::new(0.0, 0.0),
+            });
+        }
+    }
+
+    /// A quad with per-corner colors `[top_left, top_right, bottom_right, bottom_left]`.
+    fn quad_gradient(&mut self, points: [FPoint; 4], colors: [FColor; 4]) {
+        for i in [0, 1, 2, 0, 2, 3] {
+            self.vertices.push(Vertex {
+                position: points[i],
+                color: colors[i],
                 tex_coord: FPoint::new(0.0, 0.0),
             });
         }

@@ -16,6 +16,7 @@
 use std::path::{Path, PathBuf};
 
 use pm_display::LyricsPlace;
+use pm_display::color::Rgb;
 use pm_song::Part;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -32,6 +33,34 @@ fn current_views_version() -> u32 {
 
 fn one() -> u8 {
     1
+}
+
+/// Serializes and deserializes an optional [`Rgb`] as a `#rrggbb` hex string, omitted when `None`.
+mod opt_hex_color {
+    use pm_display::color::Rgb;
+    use serde::{Deserialize, Deserializer, Serializer, de};
+
+    pub fn serialize<S: Serializer>(color: &Option<Rgb>, s: S) -> Result<S::Ok, S::Error> {
+        match color {
+            Some((r, g, b)) => s.serialize_str(&format!("#{r:02x}{g:02x}{b:02x}")),
+            None => s.serialize_none(),
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Rgb>, D::Error> {
+        let Some(text) = Option::<String>::deserialize(d)? else {
+            return Ok(None);
+        };
+        let hex = text
+            .strip_prefix('#')
+            .filter(|h| h.len() == 6)
+            .ok_or_else(|| de::Error::custom(format!("expected #rrggbb color, got {text:?}")))?;
+        let byte = |range: std::ops::Range<usize>| {
+            u8::from_str_radix(&hex[range], 16)
+                .map_err(|_| de::Error::custom(format!("invalid hex color {text:?}")))
+        };
+        Ok(Some((byte(0..2)?, byte(2..4)?, byte(4..6)?)))
+    }
 }
 
 /// Whether `n` is 0, as a column left out when written.
@@ -185,6 +214,14 @@ pub struct PartSetting {
     /// The column it falls on, from 0.
     #[serde(default, alias = "roll")]
     pub column: u8,
+    /// The player's color override for this part, as `#rrggbb`; left out when using the part's
+    /// automatic kind color.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        with = "opt_hex_color"
+    )]
+    pub color: Option<Rgb>,
 }
 
 /// The channels `part`'s selectors take notes from, sorted and once each.
@@ -553,6 +590,7 @@ mod tests {
             muted: false,
             solo: false,
             column: 0,
+            color: None,
         }
     }
 
@@ -788,5 +826,23 @@ mod tests {
         for dir in [here_dir, out, folder("export-fresh")] {
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+
+    #[test]
+    fn part_color_round_trips_as_hex_and_omits_default() {
+        let mut custom = view("Colored");
+        custom.parts = vec![
+            PartSetting {
+                color: Some((254, 111, 106)),
+                ..setting("Piano", &[0])
+            },
+            setting("Bass", &[1]),
+        ];
+        let text = serde_json::to_string(&custom).unwrap();
+        assert!(text.contains("\"#fe6f6a\""), "serialized as hex: {text}");
+        // Only the customized part writes a color field.
+        assert_eq!(text.matches("\"color\"").count(), 1);
+        let back: View = serde_json::from_str(&text).unwrap();
+        assert_eq!(back, custom);
     }
 }

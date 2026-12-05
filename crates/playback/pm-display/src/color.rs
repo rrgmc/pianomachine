@@ -200,6 +200,68 @@ pub fn part_colors(kinds: impl IntoIterator<Item = PartKind>) -> Vec<Rgb> {
         .collect()
 }
 
+/// Quick-pick preset colors shown below the HSV field in the part color picker: nine vivid,
+/// well-spaced hues drawn from [`FAMILY_SHADES`] for one-click selection.
+pub const PART_PALETTE: [Rgb; 9] = [
+    (254, 111, 106), // coral (Bass)
+    (253, 1, 24),    // red (Bass 2)
+    (255, 143, 0),   // orange (Brass)
+    (254, 220, 0),   // yellow (Strings)
+    (0, 255, 87),    // green (Guitar)
+    (4, 192, 206),   // cyan (Synth)
+    (5, 128, 251),   // blue (Keys)
+    (184, 0, 253),   // purple (Winds)
+    (254, 0, 169),   // magenta (Voice)
+];
+
+/// Converts HSV (`hue` in `0.0..360.0`, `sat` and `val` in `0.0..=1.0`) to [`Rgb`].
+#[must_use]
+pub fn hsv_to_rgb(hue: f32, sat: f32, val: f32) -> Rgb {
+    let h = hue.rem_euclid(360.0);
+    let s = sat.clamp(0.0, 1.0);
+    let v = val.clamp(0.0, 1.0);
+    let c = v * s;
+    let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
+    let m = v - c;
+    let (r, g, b) = match (h / 60.0) as u8 {
+        0 => (c, x, 0.0),
+        1 => (x, c, 0.0),
+        2 => (0.0, c, x),
+        3 => (0.0, x, c),
+        4 => (x, 0.0, c),
+        _ => (c, 0.0, x),
+    };
+    (
+        ((r + m) * 255.0).round().clamp(0.0, 255.0) as u8,
+        ((g + m) * 255.0).round().clamp(0.0, 255.0) as u8,
+        ((b + m) * 255.0).round().clamp(0.0, 255.0) as u8,
+    )
+}
+
+/// Converts [`Rgb`] to `(hue, sat, val)` with `hue` in `0.0..360.0` and `sat`, `val` in `0.0..=1.0`.
+#[must_use]
+pub fn rgb_to_hsv((r, g, b): Rgb) -> (f32, f32, f32) {
+    let (r, g, b) = (
+        f32::from(r) / 255.0,
+        f32::from(g) / 255.0,
+        f32::from(b) / 255.0,
+    );
+    let max = r.max(g).max(b);
+    let min = r.min(g).min(b);
+    let delta = max - min;
+    let hue = if delta == 0.0 {
+        0.0
+    } else if (max - r).abs() < f32::EPSILON {
+        60.0 * (((g - b) / delta).rem_euclid(6.0))
+    } else if (max - g).abs() < f32::EPSILON {
+        60.0 * (((b - r) / delta) + 2.0)
+    } else {
+        60.0 * (((r - g) / delta) + 4.0)
+    };
+    let sat = if max == 0.0 { 0.0 } else { delta / max };
+    (hue, sat, max)
+}
+
 /// A note in no part, in [`Scheme::Part`].
 const NO_PART_COLOR: Rgb = (150, 150, 160);
 
@@ -487,5 +549,38 @@ mod tests {
         assert_eq!(pitch_class(65), (55, 125, 245));
         let (r, g, b) = pitch_class(61);
         assert!(r < 60 && g < 195 && b < 80);
+    }
+
+    #[test]
+    fn part_palette_colors_are_unique_and_readable_on_the_stage() {
+        for (i, &color) in PART_PALETTE.iter().enumerate() {
+            assert!(
+                contrast(color, crate::ui::theme::STAGE) >= 2.5,
+                "palette color {i} ({color:?}) sinks into the stage"
+            );
+            for &other in &PART_PALETTE[i + 1..] {
+                assert_ne!(color, other, "duplicate color {color:?} in PART_PALETTE");
+            }
+        }
+    }
+
+    #[test]
+    fn hsv_and_rgb_round_trip() {
+        let samples = [
+            (0, 0, 0),
+            (255, 255, 255),
+            (128, 128, 128),
+            (255, 0, 0),
+            (0, 255, 0),
+            (0, 0, 255),
+            (255, 255, 0),
+            (0, 255, 255),
+            (255, 0, 255),
+        ];
+        for rgb in samples.into_iter().chain(PART_PALETTE) {
+            let (h, s, v) = rgb_to_hsv(rgb);
+            let back = hsv_to_rgb(h, s, v);
+            assert_eq!(back, rgb, "round trip for {rgb:?} via ({h}, {s}, {v})");
+        }
     }
 }
