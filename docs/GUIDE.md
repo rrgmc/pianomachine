@@ -108,7 +108,7 @@ of a solo, lights no keys.
   `--repeated-names off` for this.
 - **F1** and **F2** (or **Colors** in the View panel) color the notes by pitch or by part. By
   pitch, each white key has its own color, the same in every octave: C green, D red, E yellow,
-  F blue, G orange, A pink, B teal; a sharp is a darker shade of the note below it. Start
+  F blue, G orange, A magenta, B teal; a sharp is a darker shade of the note below it. Start
   with `--colors part` to color by part.
 - **F3** (or **Softer colors** in the View panel) draws every note color at 45% of its brightness,
   for a screen that glares less in a dark room. It softens whichever scheme you use, the drum
