@@ -372,6 +372,9 @@ pub struct Screen {
     /// The height the keys take in the stage being drawn, where it is not the one its own height
     /// asks for: [a box of the grid](Screen::grid_keys_h) has shorter keys than a stage.
     keys_h_set: Cell<Option<f32>>,
+    /// Pixels per point of the frame last drawn ([`Overlay::scale`]), so the keys can tell a
+    /// screen short to the eye from one only short in pixels: see [`Screen::keys_h`].
+    px: Cell<f32>,
     /// The chords detected from each part's notes, transposed, as the lanes label them: each
     /// change's start and the chord's name, by part number. Empty for a screen not made for a
     /// song.
@@ -520,6 +523,15 @@ impl Screen {
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
+    /// A stage's share of its height the keys take on a tall screen; see [`Screen::keys_h_at`].
+    const KEYS_SHARE: f32 = 0.18;
+    /// A stage's share of its height the keys take on a short screen; see [`Screen::keys_h_at`].
+    const KEYS_SHARE_SHORT: f32 = 0.11;
+    /// A stage this many points tall, or shorter, has keys [`Screen::KEYS_SHARE_SHORT`] of it:
+    /// an iPad's in landscape is about 640, under the title and the bar.
+    const KEYS_SHORT_PT: f32 = 600.0;
+    /// A stage this many points tall, or taller, has keys [`Screen::KEYS_SHARE`] of it.
+    const KEYS_TALL_PT: f32 = 850.0;
     /// A box of [the grid](Shown::every_grid)'s share of its height the keys take; see
     /// [`Screen::grid_keys_h`].
     const GRID_KEYS_SHARE: f32 = 0.12;
@@ -575,6 +587,7 @@ impl Screen {
             lyrics_h: 0.0,
             lyrics_apart: Cell::new(false),
             keys_h_set: Cell::new(None),
+            px: Cell::new(1.0),
             part_chords: Vec::new(),
             part_chords_struck: Vec::new(),
             part_chords_us: Vec::new(),
@@ -697,7 +710,7 @@ impl Screen {
         if !shown.grid_speed {
             return None;
         }
-        let whole = height - self.top() - Self::keys_h(height);
+        let whole = height - self.top() - self.keys_h(height);
         let fall = rect.h - keys_h;
         let share = (fall / whole.max(1.0)).clamp(0.05, 1.0);
         Some((self.lookahead_us as f64 * f64::from(share)) as u64)
@@ -828,7 +841,7 @@ impl Screen {
     /// The area the falling notes take in a frame `size` (width, height).
     fn falling_area(&self, size: (f32, f32)) -> FRect {
         let top = self.top();
-        let hit_y = size.1 - Self::keys_h(size.1);
+        let hit_y = size.1 - self.keys_h(size.1);
         FRect::new(0.0, top, size.0, (hit_y - top).max(1.0))
     }
 
@@ -874,8 +887,23 @@ impl Screen {
         })
     }
 
-    fn keys_h(height: f32) -> f32 {
-        (height * 0.18).clamp(60.0, 200.0)
+    /// How tall the keys are in a stage `height` pixels tall, at the scale of the frame last
+    /// drawn: see [`Screen::keys_h_at`].
+    fn keys_h(&self, height: f32) -> f32 {
+        Self::keys_h_at(height, self.px.get())
+    }
+
+    /// How tall the keys are in a stage `height` pixels tall at `px` pixels a point:
+    /// [`Screen::KEYS_SHARE`] of it on a tall screen, going down to
+    /// [`Screen::KEYS_SHARE_SHORT`] on one short to the eye, such as a tablet's in landscape, whose
+    /// notes falling need what little height there is more than the keys do; held between 60 and
+    /// 200 pixels.
+    fn keys_h_at(height: f32, px: f32) -> f32 {
+        let points = height / px.max(1.0);
+        let tall = ((points - Self::KEYS_SHORT_PT) / (Self::KEYS_TALL_PT - Self::KEYS_SHORT_PT))
+            .clamp(0.0, 1.0);
+        let share = Self::KEYS_SHARE_SHORT + (Self::KEYS_SHARE - Self::KEYS_SHARE_SHORT) * tall;
+        (height * share).clamp(60.0, 200.0)
     }
 
     /// How tall the keys are in a box of [the grid](Shown::every_grid) `height` pixels tall:
@@ -912,9 +940,7 @@ impl Screen {
     /// The height the keys take in the stage being drawn, `height` pixels tall: [what it is told
     /// to take](Screen::keys_h_set), or what its own height asks for.
     fn keys_height(&self, height: f32) -> f32 {
-        self.keys_h_set
-            .get()
-            .unwrap_or_else(|| Self::keys_h(height))
+        self.keys_h_set.get().unwrap_or_else(|| self.keys_h(height))
     }
 
     /// The side of the note marking the part that plays the sung line, and of a part's kind
@@ -935,6 +961,7 @@ impl Screen {
         overlay: &Overlay,
         stage: FRect,
     ) -> Result<(), sdl3::Error> {
+        self.px.set(overlay.scale.px.max(1.0));
         self.note_spots.borrow_mut().clear();
         self.icon_spots.borrow_mut().clear();
         self.lane_labels.borrow_mut().clear();
@@ -1132,7 +1159,7 @@ impl Screen {
                 &whole,
                 (area.w, area.h),
                 rect,
-                Self::keys_h(rect.h),
+                self.keys_h(rect.h),
             ));
             let drawn = self.draw_stage(
                 canvas,
@@ -2293,17 +2320,13 @@ impl Screen {
                 .find(|(_, rect)| y >= rect.y && y < rect.y + rect.h)?;
             let (played, lane) = Self::row_parts(&shown, row);
             let row_shown = self.row_shown(&shown, row, (&played, &lane));
-            self.box_lookahead_us.set(self.box_lookahead(
-                &shown,
-                size,
-                *rect,
-                Self::keys_h(rect.h),
-            ));
+            self.box_lookahead_us
+                .set(self.box_lookahead(&shown, size, *rect, self.keys_h(rect.h)));
             let hit = self.pad_hit_in(text, (rect.w, rect.h), row_shown, now_us, (x, y - rect.y));
             self.box_lookahead_us.set(None);
             return hit;
         }
-        let hit_y = size.1 - Self::keys_h(size.1);
+        let hit_y = size.1 - self.keys_h(size.1);
         if y < hit_y || y >= size.1 {
             return None;
         }
@@ -4472,16 +4495,38 @@ mod tests {
     }
 
     #[test]
+    fn a_screen_short_to_the_eye_has_shorter_keys() {
+        // A desktop window, tall in points: the keys take their full share.
+        assert!((Screen::keys_h_at(900.0, 1.0) - 162.0).abs() < 0.01);
+        // An iPad in landscape: about 640 points of stage at twice the scale, as many pixels as
+        // a tall desktop window, but its keys take a smaller share.
+        let ipad = Screen::keys_h_at(1280.0, 2.0);
+        assert!(ipad < 1280.0 * 0.14, "{ipad}");
+        assert!(ipad > 1280.0 * Screen::KEYS_SHARE_SHORT - 0.01, "{ipad}");
+        // Shorter still in points, the smallest share.
+        assert!((Screen::keys_h_at(1100.0, 2.0) - 1100.0 * Screen::KEYS_SHARE_SHORT).abs() < 0.01);
+        // The same pixels at a scale of one are a tall screen.
+        assert!(Screen::keys_h_at(1280.0, 1.0) > ipad);
+        // Taller in points, never shorter keys.
+        let mut last = 0.0;
+        for points in (300..1200).step_by(25) {
+            let keys = Screen::keys_h_at(points as f32 * 2.0, 2.0);
+            assert!(keys >= last, "{points} points: {keys} under {last}");
+            last = keys;
+        }
+    }
+
+    #[test]
     fn a_box_of_the_grid_keeps_shorter_keys_than_a_stage_so_more_of_it_is_falling_notes() {
         for height in [120.0, 200.0, 400.0, 700.0, 1200.0] {
             let keys = Screen::grid_keys_h(height);
             assert!(
-                keys < Screen::keys_h(height),
+                keys < Screen::keys_h_at(height, 1.0),
                 "a box {height} tall: {keys} against a stage's {}",
-                Screen::keys_h(height)
+                Screen::keys_h_at(height, 1.0)
             );
             assert!(
-                height - keys > height - Screen::keys_h(height),
+                height - keys > height - Screen::keys_h_at(height, 1.0),
                 "the room left over is the falling area's"
             );
             // However short the keys, a white key stays wide enough that the box does not call
@@ -5652,7 +5697,7 @@ mod tests {
         assert_eq!(numbers, vec![0, 1], "the first row keeps the other two");
         // At full speed a row shows as much less of the song ahead as it is shorter.
         assert_eq!(
-            screen.box_lookahead(&wrapped, size, rects[0], Screen::keys_h(rects[0].h)),
+            screen.box_lookahead(&wrapped, size, rects[0], Screen::keys_h_at(rects[0].h, 1.0)),
             None,
             "off"
         );
@@ -5661,7 +5706,7 @@ mod tests {
             ..wrapped
         };
         let ahead = screen
-            .box_lookahead(&fast, size, rects[0], Screen::keys_h(rects[0].h))
+            .box_lookahead(&fast, size, rects[0], Screen::keys_h_at(rects[0].h, 1.0))
             .expect("on");
         assert!(ahead < screen.lookahead_us);
         // The every lane, where it shows beside the lanes played, is the first of them.
@@ -5887,7 +5932,7 @@ mod tests {
         let ahead = screen
             .box_lookahead(&fast, size, rect, Screen::grid_keys_h(rect.h))
             .expect("on");
-        let whole = size.1 - Screen::keys_h(size.1);
+        let whole = size.1 - Screen::keys_h_at(size.1, 1.0);
         let fall = rect.h - Screen::grid_keys_h(rect.h);
         let expected = screen.lookahead_us as f32 * fall / whole;
         assert!(
