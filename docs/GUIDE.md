@@ -628,20 +628,21 @@ keyboard, in larger letters on a dark plate, until the next one does: what is so
 looking down the column. After a chord ends with none after it, as in a break, it goes away two
 seconds later. It shows the chords the columns show, so it needs **Chords on the columns** on.
 
-**The chord you play** (the View panel; off at first, or `--played-chord on`) names,
-just above the left end of the keys, the chord you are holding on the MIDI instrument: the keys
-you hold already show on the keyboard, and this says what they spell. Only the keys under
-**Left hand below** are read (middle C at first, `--chord-split KEY`), so a melody in the right
-hand does not change the name. Keys that spell no chord the app knows are left unnamed rather
-than guessed at, and the lowest key you hold names the bass, so an inversion reads as one
-(`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
+**The chord you play** (the View panel; off at first, or `--played-chord on`) names the chords you
+are holding on the MIDI instrument: the keys below **Left hand below** (middle C at first,
+`--chord-split KEY`) name the left-hand chord, and the keys from that key up name the right-hand
+chord independently, so a single-note melody in one hand does not change the other hand's chord.
+When **Your own keyboard** is shown, the two chord names sit to the left and right of that piano;
+otherwise they sit just above the left and right ends of the columns' keys. Keys that spell no chord
+the app knows are left unnamed rather than guessed at, and the lowest key you hold names the bass,
+so an inversion reads as one (`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
 
 **Your own keyboard** (the View panel; off at first, or `--input-keyboard on`) draws every key
 your instrument has as a band across the foot of the screen, under the columns' keys and over the
-row of drum pads, and marks the keys you are holding. The columns' keys fit the parts you play, so
-a key you press outside them is not marked there: this band is where every press of yours lands,
-in its true octave. It is drawn only while a MIDI instrument is chosen under **MIDI in**, and it
-goes when the window is too short to leave the notes room to fall.
+row of drum pads, lighting the keys you hold in their pitch-class color. The columns' keys fit the
+parts you play, so a key you press outside them is not marked there: this band is where every press
+of yours lands, in its true octave. It is drawn only while a MIDI instrument is chosen under
+**MIDI in**, and it goes when the window is too short to leave the notes room to fall.
 
 Set it to your instrument with **Your keyboard**, under the switch: it steps through the usual
 sizes, 25, 37, 49, 61, 76 and 88 keys, each from the note a keyboard of that size starts on, such
