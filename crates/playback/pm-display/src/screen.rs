@@ -1809,10 +1809,12 @@ impl Screen {
     }
 
     /// `shown` as a box of [the grid](Shown::every_grid) shows it: its parts played on a single
-    /// lane, `zeros` each part's lane, without the lyrics (drawn once over the boxes), the
-    /// chord held or the guides of the other parts' drums.
+    /// lane, `zeros` each part's lane, colored by part whatever [`Shown::scheme`] says, without
+    /// the lyrics (drawn once over the boxes), the chord held or the guides of the other parts'
+    /// drums.
     fn cell_shown<'a>(shown: &Shown<'a>, cell: &'a GridCell, zeros: &'a [u8]) -> Shown<'a> {
         Shown {
+            scheme: Scheme::Part,
             played: &cell.parts,
             lane: zeros,
             lanes: 1,
@@ -3360,7 +3362,9 @@ impl Screen {
                 look,
                 silent,
                 coloring: Coloring {
-                    scheme: shown.scheme,
+                    // The every lane shows the whole song, so its notes are always colored by
+                    // part; the scheme chosen colors only the lanes played.
+                    scheme: if on_every { Scheme::Part } else { shown.scheme },
                     soft: shown.soft_colors,
                     part_color: (part < self.views.len())
                         .then(|| self.part_colors.get(part).copied())
@@ -7026,6 +7030,15 @@ mod tests {
         let zeros = [0; 3];
         let shown = Screen::cell_shown(&grid, &cells[1], &zeros);
         assert_eq!(screen.lane_kinds(&shown), vec![LaneKind::Keys]);
+        // Its notes are colored by part, whatever the scheme chosen for the lanes played.
+        let by_octave = Shown {
+            scheme: Scheme::Octave,
+            ..grid
+        };
+        assert_eq!(
+            Screen::cell_shown(&by_octave, &cells[1], &zeros).scheme,
+            Scheme::Part
+        );
         // At full speed, a box shows as much less ahead as its falling area is shorter: on a tall
         // stage the two boxes are stacked.
         let size = (600.0, 1200.0);
