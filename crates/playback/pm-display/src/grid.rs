@@ -315,7 +315,10 @@ impl Grid {
             return;
         }
         let least = f32::from(MIN_SHARE);
-        let mut shares: Vec<f32> = parts.iter().map(|&p| (p / sum * 100.0).max(least)).collect();
+        let mut shares: Vec<f32> = parts
+            .iter()
+            .map(|&p| (p / sum * 100.0).max(least))
+            .collect();
         // Rows lifted to the least are paid for by the others, in proportion.
         let over: f32 = shares.iter().sum::<f32>() - 100.0;
         if over > 0.0 {
@@ -507,12 +510,19 @@ mod tests {
     fn rows_share_the_height_evenly_until_told_otherwise() {
         let grid = Grid::new(&[2, 2, 1]);
         assert!(grid.even());
-        assert_eq!(grid.shares(), [33, 33, 34], "the last takes what does not divide");
+        assert_eq!(
+            grid.shares(),
+            [33, 33, 34],
+            "the last takes what does not divide"
+        );
         assert!(grid.saved_shares().is_empty(), "even is saved as nothing");
         let tall = grid.with_shares(&[50, 25, 25]);
         assert_eq!(tall.saved_shares(), [50, 25, 25]);
         assert_eq!(tall.fractions(), [0.5, 0.25, 0.25]);
-        assert_ne!(tall, grid, "the shares are part of the shape a view compares");
+        assert_ne!(
+            tall, grid,
+            "the shares are part of the shape a view compares"
+        );
         assert!(
             grid.with_shares(&[33, 33, 34]).even(),
             "shares even give or take the rounding are even"
@@ -546,7 +556,10 @@ mod tests {
             short.step_share(1, 5).even(),
             "and stepped back it is even again"
         );
-        assert!(Grid::new(&[3]).step_share(0, 5).even(), "one row is all of it");
+        assert!(
+            Grid::new(&[3]).step_share(0, 5).even(),
+            "one row is all of it"
+        );
     }
 
     #[test]
@@ -564,7 +577,11 @@ mod tests {
     #[test]
     fn a_shape_keeps_its_shares_while_it_keeps_its_rows() {
         let grid = Grid::new(&[2, 2]).with_shares(&[70, 30]);
-        assert_eq!(grid.holding(3).saved_shares(), [70, 30], "a lane off the last row");
+        assert_eq!(
+            grid.holding(3).saved_shares(),
+            [70, 30],
+            "a lane off the last row"
+        );
         assert_eq!(grid.toggle((0, 2)).saved_shares(), [70, 30]);
         assert!(grid.holding(7).even(), "a row more is even again");
         assert!(grid.toggle((1, 0)).even(), "and a row less");
