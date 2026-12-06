@@ -420,24 +420,26 @@ two: everything is in the library, `pianomachine-pocket` is GUI-subsystem on Win
 keeps a console. `build.rs` puts `icon/pianomachine-pocket.ico` and Pocket's version information in
 the Windows executable; the window takes the same drawing from
 `pm_display::set_program_window_icon(.., Program::Pocket)` and is titled "PianoMachine Pocket"
-and the version. Its `midi` feature turns on `pm-machine-core/midi`, for the screens that will
-play.
+and the version. Its `midi` feature turns on `pm-machine-core/midi` and `pm-midi`: MIDI out and in,
+as the full app's.
 
 - **Its start is the core's**: `pm_machine_core::window::start` opens the window (where it was
   left; the first time at an iPhone 15's 393×852 in portrait; or at `--window`/`--phone`'s size)
   turning to portrait and landscape on a device, and `SongList::open` reads the catalog, Recent,
   the favorites and the language. The bank is the full app's choice (`bank::chosen_path`, then
   `choose_soundfont`: `--soundfont` or `PM_SOUNDFONT`, Settings' file, Colombo once downloaded,
-  else the bundled bank; Pocket does not download Colombo itself yet), and the audio output is
-  opened at the start, without MIDI.
+  else the bundled bank), and the audio output is opened at the start, with MIDI when built with
+  it (`open_with_midi`, `MidiState::start` with `--midi-out`, `--midi-in`, `--midi-thru`). The
+  bank's changes are the core's `bank::Banks` (choose a file, the bundled bank, Colombo's
+  download), which the full app's `bank.rs` now wraps too.
 - **Its settings are `pocket-settings.json`** (`settings::use_file_name`, called first in `main`),
   the same `Settings` shape beside the app's file; the data folder is the app's
   ([the decision](../decisions/interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-and-banks)).
 - **One `Screen` at a time**: `Screen::Songs`, the song list (`SongList`, drawn with the product's
-  name "PianoMachine Pocket"), and `Screen::All`; a song chosen from the list goes first in
-  Recent. The loop hands each event to the screen showing and draws it, so the lanes are added as
-  a screen with its own events and picture. The language list (Ctrl+L) is Pocket's own, over the
-  song list.
+  name "PianoMachine Pocket"), `Screen::All` and `Screen::Lanes`; a song chosen from the list goes
+  first in Recent. The loop hands each event to the screen showing and draws it. The language list
+  (Ctrl+L) is Pocket's own, over the song list. `Pocket::go` switches screens and tells the player
+  what is heard (`Heard::Whole` on All, `Heard::Lanes(mutes)` on the lanes).
 - **All** ([the decision](../decisions/interface.md#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end))
   is `pm_pocket::all::All`: the `Prepared` song in `Arc`s, a `pm_display::Screen` fitted to it, and
   the `Shown` that makes the screen draw the every lane alone (`every: true`, nothing played,
@@ -451,13 +453,42 @@ play.
   app's (`DRAG_SEEK_US`). Keys: Space or Enter plays and pauses, Home goes to the start, the arrows
   move 5 seconds, Tab folds and unfolds the menu, Esc or Backspace folds it or goes back to the
   songs, pausing.
-- **The menu** is `pm_pocket::menu`: `Item::ALL` (Songs, All) laid out as rows of a finger's size
-  under the song's title, in a `Layer<MenuHit>` over a veil that dims the notes; folded, only its
-  button. The items to come are added to the list.
-- **The sound** is `pm_pocket::player::Player`: `AudioOutput::open`, the bank, the song loaded with
-  `Command::Load`, the time shown through the core's `Clock`, and the core's `Device` and
-  `restore_commands` when the output is lost and opened again (`Player::tend`, each frame). Its
-  `Practice` is the default with no count-in.
+- **The menu** is `pm_pocket::menu`: `Item::ALL` (Songs, All, Lanes, Parts and the four
+  `Item::Sheet`s) laid out as rows of a finger's size under the song's title, in two columns where
+  one does not fit (a phone in landscape), in a `Layer<MenuHit>` over a veil that dims the notes;
+  folded, only its button. The screen showing and the panel open are lit.
+- **The lanes** ([the decision](../decisions/interface.md#pockets-lanes-the-parts-dialog-a-panel-at-a-time-each-songs-lanes-kept-on-the-device))
+  are `pm_pocket::lanes::Lanes`: the song, a `pm_display::Screen` and a `Setup` (each part's
+  `played`, `muted` and `lane`, the full app's switches; `Setup::put`, `step` and `toggle_mute`
+  keep the roles' rules, and `Setup::lanes` is 2 while a part is in lane 2). `Lanes::shown` makes
+  the screen draw them with `Grid::of(lanes, 1)` stacked when the stage is taller than wide and
+  `Grid::of(lanes, 0)` side by side otherwise, `every` off and `drums_always` off. The lookahead
+  follows a lane's own height (`fit_lookahead`, `all::lookahead_for` over the stage's height
+  divided by the rows). They are laid out by `all::lay_out` as All is, with the lyrics strip only
+  while it is switched on and the song has lyrics.
+- **The Parts dialog** is `pm_pocket::parts::PartsLayout`: a `pm_ui::SidePanel` at the right of
+  the area above the bar, a `Layer<PartsHit>` of rows (the lyrics' switch; per part its picture
+  through `pm_display::draw_part_kind`, its name, `segments` 1, 2 and None tinted with
+  `Screen::lane_color`, and a button with its `Role`'s glyph and word), scrolled and clipped to
+  the panel's body. The places are padded so that the narrowest is the touch target.
+- **The menu's panels** are `pm_display::SidePanelLayout::sheet`, which lays out the rows of one
+  `Sheet` (`SpeedLoop`, `Transpose`, `Metronome`, `Sound`) of the full app's Practice and Settings
+  panels from a `PanelState`, with a finger's targets padded where the full app's steppers are
+  smaller. Their `SideHit`s go to `Pocket::sheet_hit` and `Pocket::control`, as the full app's.
+- **Each song's lanes** are `pm_pocket::remembered`: `read` and `write` a `pocket-lanes/<hash>.json`
+  beside the settings file (`remembered::folder`, from `settings::file`), the parts matched by name
+  and program. `Pocket::change_setup` writes it after each change and tells the player.
+- **The sound** is `pm_pocket::player::Player`: `AudioOutput::open` (`open_with_midi` with MIDI),
+  the bank, the song loaded with `Command::Load`, the time shown through the core's `Clock`, behind
+  by the note timing, and the core's `Device` and `restore_commands` when the output is lost and
+  opened again (`Player::tend`, each frame, which also polls MIDI). It keeps the `Practice` and
+  sends its commands (speed, transpose, loop, metronome, count-in, the click), the count-in only
+  while the lanes are heard; the mutes are the core's `audio::set_mutes`, moved out of the full
+  app.
+- **Keys and flags**: the full app's practice keys, and Pocket's own (P, E, the parts' numbers);
+  `parse_args` reads the practice options through the core's `Practice::option` and the lanes'
+  through `pm_machine_core::args` (`lane_parts`, `part_numbers`, `held_keys`), both moved out of
+  the full app's own parser.
 - **The song list fits a phone** through `pm-display`'s layout: under 600 points wide the title
   row's buttons are pictures alone (Open file a page), the margins narrow, and a list picked from
   takes nearly the whole width; the songs are one column in portrait and two in an iPhone's
@@ -465,9 +496,12 @@ play.
 - `--screenshot` draws the song list with `--search`, `--song-language`, `--song-language-list`,
   `--song-folder-list`, `--language-list` and `--table`, at the size and touch sizes given; with a
   song (a loose file, or a package's first song) it draws All at `--at` seconds, `--menu` unfolded,
-  `--lookahead` to compare with another lookahead. `task screenshot:pocket` draws it at an iPhone
-  15's size with its safe area (`SONG=`, `AT=`, `MENU=1`, `SAFE=`). A song given for a run opens in
-  All, and `--play` plays it.
+  `--lookahead` to compare with another lookahead, and the lanes with `--screen lanes`, `--lane`,
+  `--mute`, `--lyrics`, `--panel`, `--held` and the practice options. `task screenshot:pocket`
+  draws it at an iPhone 15's size with its safe area (`SONG=`, `AT=`, `MENU=1`, `SAFE=`,
+  `SCREEN=`, `LANE=`, `LANE2=`, `PANEL=`). A song given for a run opens in All, or the lanes as
+  those options set them, and `--play` plays it. A screenshot starts from default settings and
+  keeps no lanes.
 
 ### All, measured
 

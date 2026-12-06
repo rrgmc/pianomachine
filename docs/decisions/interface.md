@@ -1371,6 +1371,68 @@ is kept clear, and a song plays at once, with no count-in** (2026-12-06).
 - **Back to the songs pauses the song**, as the full app's ‹ Songs does; the menu's All, or the
   song list's way back, returns to it where it was.
 
+## Pocket's lanes: the Parts dialog, a panel at a time, each song's lanes kept on the device
+
+**Pocket's lanes are one or two lanes of the parts the player puts there in the Parts dialog,
+side by side in landscape and stacked in portrait. The menu opens the Parts dialog and four panels
+of the full app's controls, one at a time; each song's lanes are kept in a small file of their own
+on the device, by the parts' names and programs, and opened with next time** (2026-12-06).
+
+- **The Parts dialog lists every part with three places, 1, 2 and None, and its role.** A part in
+  a lane shows *Shown* (heard, and seen to follow) and its button mutes it to *I play*; a part in
+  None shows *Heard* and its button turns it *Off*. These are the full app's four roles
+  (`pm_display::Role`), the place and the button standing for its Play and Mute switches and its
+  lanes. Moving a part between a lane and None puts it back to heard, so a part is never off in a
+  lane nor waiting silent outside one; moving it from lane to lane keeps its mute. Every part
+  starts in None and heard: the song is whole until the player takes a part.
+- **There are two lanes while a part is in lane 2**, one otherwise; a part put in lane 2 makes
+  it. There is no count of lanes to set: on a phone a third lane's keys would be too narrow to
+  play, and an empty second lane would only take half the stage.
+- **The dialog lies at the right over the notes, at most 440 points wide**, a row per part with
+  its picture, its name, the places and the role, on one line where it is wide enough and the name
+  over the rest on a phone in portrait; the lyrics' switch heads it when the song has lyrics. It
+  scrolls, by the wheel or a finger's drag, and a tap on the notes beside it closes it. The Parts
+  item opens it over the lanes, from All too: parts are put in lanes where the lanes are seen.
+- **Speed and loop, Transpose, Metronome and count-in, and MIDI and sound are the full app's
+  Practice and Settings panels' rows** (`pm_display::Sheet`), laid out by the same code with every
+  control a finger's size, one panel at a time at the right. Their switches are kept in
+  `pocket-settings.json` as the full app keeps its own: the metronome, the count-in, the click's
+  volume, the lyrics, the note timing, the MIDI level, the bank, the folded sections. The speed,
+  the loop and the transpose are the song's and start again with each song, as in the full app.
+- **A panel stops above the bar**, so play, the seek bar and the menu's button stay in reach with
+  it open.
+- **The count-in is heard on the lanes only.** All is the quick look and plays at once
+  ([Pocket's All](#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end));
+  the lanes are for playing a part, where a bar of clicks to come in on is what the full app gives.
+  All hears the whole song; the lanes hear the parts as the dialog set them.
+- **MIDI and sound has the output (the built-in sound or a port), the input, thru, the volume
+  sent, fewer messages and the bank** (choose a file, the bundled bank, Colombo's download), as
+  the full app's Settings, when Pocket is built with MIDI; without it, the bank and the note
+  timing. Keys held on a keyboard light the lanes' keys, as in the full app.
+- **The keys are the full app's where it has them**: Space or Enter play, Home, the arrows, `-` and
+  `=` the speed, Up and Down the transpose, A, B and Backspace the loop, M and Shift+M the
+  metronome and the count-in, `[` and `]` the click, L the lyrics, and with MIDI O, I, T,
+  Shift+O and Shift+I. A part's number steps its place (None, lane 1, lane 2) and Shift with it
+  mutes it, from All too, which then shows the lanes; P opens the Parts dialog, E goes between
+  All and the lanes, Tab folds the menu, Esc closes what is open, then goes back.
+- **A drum part is drawn only in a lane**, in tracks of its own as the full app draws it; the
+  pads' row is All's.
+- **Each song's lanes are a file `pocket-lanes/<song id>.json` beside `pocket-settings.json`**,
+  the song id being the hash of its MIDI bytes, as the full app's [views are kept
+  by](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player). It holds each part's name,
+  program, lane and mute, and is written at every change. Read back, each part kept is matched to
+  the song's first part not yet matched with the same name and program, in order: a package edited
+  in the Package Builder can keep a song's bytes and change its parts, and a part number would then
+  put the wrong instrument in a lane. A kept part nothing matches is dropped, and a new part starts
+  heard in None. A song put back as it started deletes its file, and a file that does not read
+  starts the song as new.
+  - *Why a file a song, not a list in `pocket-settings.json`*: the settings file is written whole
+    at each change of a switch, and a player who sets up many songs would make it grow with each;
+    a file a song is written alone, at once, and a broken one loses one song's lanes.
+  - *Why not the full app's views*: views are named, exported and chosen; these are only where the
+    player left the song. A run that keeps no settings (`PM_SETTINGS` set and empty) keeps no
+    lanes either, and a screenshot keeps none.
+
 ## Pocket keeps its own settings, and shares the songs and banks
 
 **PianoMachine Pocket keeps its own settings file, `pocket-settings.json` beside the full app's
