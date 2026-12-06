@@ -14,7 +14,7 @@ pub use pm_ui::Shapes;
 pub use pm_ui::shapes::{keep_vertices, kept_vertices};
 pub use pm_ui::widget::{
     Align, DebugTexts, Scale, SidePanel, Size, Style, draw_debug_text_scaled, draw_label, fit,
-    glyph_side, inside, outline_rect, stepper_width,
+    glyph_side, inside, outline_rect, stepper_width, wrap,
 };
 
 use crate::color::Rgb;
