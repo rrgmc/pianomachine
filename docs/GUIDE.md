@@ -497,6 +497,12 @@ with its own keyboard, and put each part on the one you want.
   the other rows making room), and **Even** puts every row back to the same height. A row keeps
   at least 10%. Adding or removing a row makes them even again; adding or removing a lane within
   the rows keeps them. PianoMachine remembers the heights, and a view saves them with the shape.
+- **Equal boxes.** A lane is normally as wide as its keys need, so lanes on a row can differ
+  and a lane narrows or widens as **auto-fit** changes its keys. Turn on **Equal boxes** at the
+  foot of the **Grid** picker to make every lane a box of the same width, as the boxes of **All
+  parts** are: each takes a cell of the widest row, its keys stretched to fill it, and a short
+  row's boxes are as wide as a full row's. The boxes then keep their width while the song plays;
+  row heights still change as above. PianoMachine remembers it, and a view saves it.
 - Start with `--lanes 3`, or `--lane 2:3,4` to put parts 3 and 4 on lane 2; `--lane-name
   "2:Left hand"` names lane 2; `--lanes-per-row 2` starts with two lanes a row, from 1 to 3
   (`all` for one row, where there are no more than three).

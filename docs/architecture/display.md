@@ -421,6 +421,7 @@ with the grid picker, each carrying its own `Picker::close`, so only one is ever
 grid has more than one row, the grid picker adds a line a row under its cells, the row's share
 from `Grid::shares` with a stepper (`PartsHit::RowHeight`, `SHARE_STEP` a press), and *Even*
 (`PartsHit::RowsEven`); it grows to hold them and stays inside the panel as the lane picker does.
+Under everything, on every shape, is the *Equal boxes* switch (`PartsHit::EqualBoxes`).
 
 **Rows of lanes take shares of the height.** `Grid` holds a share a row in percent (all 0 while
 even, which is how it starts and what it is saved as), kept to `MIN_SHARE` and summing to 100;
@@ -432,6 +433,13 @@ in `Screen::row_spots`, so `Screen::row_divider_hit` finds the room between two 
 `Screen::row_divider_at` says where a pointer lies down the pair. The app holds the divider in
 `App::row_drag` while it is dragged, sets `lanes_grid` at every move and remembers it only when
 the button is let go; the pointer turns to `SystemCursor::SizeNS` over the room.
+
+**Equal boxes.** `Grid::equal` says every lane is a box of one width; it rides along every change
+of shape. `Screen::stage` then lays the lanes out with `lay_out_boxes` instead of
+`lay_out_lanes`: `Grid::across` cells fill the width, each lane takes one with
+`Keyboard::within`, and fewer lanes are centered. A row of lanes is handed a one-row grid as wide
+as the widest row (`row_shown`), so a short row's boxes match a full row's. With auto-fit the
+boards still blend between two layouts, which with boxes differ only in their keys.
 
 The panel always fits the window, within limits. `PartsLayout::density` picks the roomiest
 `Density` whose rows fit the body: `Full` (two lines a part, with the kind picture and the roles

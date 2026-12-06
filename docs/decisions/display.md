@@ -241,6 +241,15 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     a row is even again, since the shares were for rows that are no longer the same ones; one
     that changes within its rows keeps them. The setting is written once a drag is let go, not
     at every step of it.
+  - **The lanes can be equal boxes, as the boxes of All parts are** (*Equal boxes* in the grid
+    picker, off at first; 2026-12-06). Off, a lane is as wide as its keys ask, every white key as
+    wide as on the other lanes and none wider than the keys' height allows, so a lane changes width
+    whenever auto-fit changes its keys and the lanes of a row come out of different widths. On,
+    every lane is a box as wide as a cell of the widest row, its keys fitted across it however
+    many they are, so nothing moves sideways while a song plays; a short row's boxes are as wide
+    as a full row's, centered, as the grid stands its boxes. The rows' heights stay the player's
+    either way. It is part of the shape: a view saves it, and it is remembered; a change of shape
+    keeps it.
   - **`--lanes-per-row` is a width, not a shape** (2026-12-06): the flag and a settings file
     written before the grid was kept say how wide a row is, and the rows that width needs are
     found once a song is open. *all* is as wide as a row reaches, which is three.

@@ -159,7 +159,8 @@ and the player is the one who knows how they practice a song.
   shape too wide or too tall for the picker is fitted as [adding a lane
   is](display.md#the-lanes-and-the-lanes-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker).
   It keeps how tall each row is drawn too (`row_heights`, in percent; 2026-12-06), left out while
-  the rows share the height evenly, so a view of a melody over its bass can give the melody the
+  the rows share the height evenly, and whether the lanes are equal boxes (`equal_boxes`, left
+  out while off), so a view of a melody over its bass can give the melody the
   room; a view written before this, or one whose heights do not fit its rows, shares it evenly.
 - **The views are a list over the song, opened with V or the Views button that starts the control
   strip** (2026-12-02; the button is under the Parts panel's rows since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch)), as the MIDI port list is: a view is put back with a click or its number
