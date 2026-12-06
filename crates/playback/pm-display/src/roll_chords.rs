@@ -33,7 +33,7 @@
 //! Beat lines ([`draw_beats`]), another setting, are drawn the same way, before the
 //! chords: a fainter line at every beat of the tempo map, the bar's first in a color of its own.
 
-use pm_song::{Beat, ChordSpan, Parts, Song, TempoMap, detect_parts, struck_parts};
+use pm_song::{Beat, Parts, Song, TempoMap, detect_parts, struck_parts};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
@@ -129,14 +129,13 @@ pub(crate) enum Layer {
 pub(crate) type PartMarks = Vec<Vec<(u64, u64, String)>>;
 
 /// The chords detected for each part of `parts`, transposed by `transpose`, as the lanes label
-/// them, by part number: at each change's start, and where each change is struck; how long
-/// each part names a chord, in microseconds, to choose between the parts on one lane; and the
-/// chords themselves, transposed, for [a lane of chords](crate::chord_lane).
+/// them, by part number: at each change's start, and where each change is struck; and how long
+/// each part names a chord, in microseconds, to choose between the parts on one lane.
 pub(crate) fn part_marks(
     song: &Song,
     parts: &Parts,
     transpose: i8,
-) -> (PartMarks, PartMarks, Vec<u64>, Vec<Vec<ChordSpan>>) {
+) -> (PartMarks, PartMarks, Vec<u64>) {
     let detected = detect_parts(song, parts);
     let struck = struck_parts(song, parts, &detected);
     let named = detected
@@ -166,19 +165,7 @@ pub(crate) fn part_marks(
                 .collect()
         })
         .collect();
-    let spans = detected
-        .iter()
-        .map(|spans| {
-            spans
-                .iter()
-                .map(|s| ChordSpan {
-                    chord: s.chord.transposed(transpose),
-                    ..*s
-                })
-                .collect()
-        })
-        .collect();
-    (marks, struck_marks, named, spans)
+    (marks, struck_marks, named)
 }
 
 /// The marks of `marks` (by time, as `(start, end, name)`) in view between `from_us` and

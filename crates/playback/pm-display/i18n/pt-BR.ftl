@@ -21,6 +21,8 @@ frame-loop-span = Repetir { $from }-{ $to }
 
 screen-too-narrow-long = Estreita demais: alargue a janela
 screen-too-narrow-short = Estreita demais
+screen-no-chords-long = Sem acordes: as partes tocam notas soltas
+screen-no-chords-short = Sem acordes
 
 ## A pista própria que Mostrar todas acrescenta, à esquerda das outras
 

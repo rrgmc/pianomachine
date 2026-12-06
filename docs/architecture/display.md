@@ -229,9 +229,11 @@ is drawn by `Screen::draw_chord_lanes`: the `chord_lane` module voices a list of
 per song (`chord_lane::voice`, nearest inversion from the octave at C3, a slash chord's bass under
 it, a chord repeated straight after held as one) into a `Voicing`, whose chords become `Note`s that
 `PianoRoll` draws and lights as any part's. `Screen::for_song` voices the chart
-(`chord_lane::chart_spans`) and each part's detected chords (the spans `roll_chords::part_marks`
-now returns too); `Screen::lane_voicing` picks a lane's, and `Screen::stage` gives the lane the
-voicing's keys whatever its parts or auto-fit say. `sort_notes` drops the notes of parts on a lane
+(`chord_lane::chart_spans`); `Screen::lane_voicing` picks a lane's, the chart's or, from
+`Screen::parts_voicing`, the chords of its parts' notes together (`Detector::ARRANGEMENT` for two
+parts or more, `Detector::PART` for one), detected and voiced once per set of parts and kept in
+`Screen::lane_voicings`. A lane of chords with none draws `draw_lane_notice` with `NO_CHORDS`.
+`Screen::stage` gives the lane the voicing's keys whatever its parts or auto-fit say. `sort_notes` drops the notes of parts on a lane
 of chords, and the lane's marks are its voicing's names whatever `Shown::roll_chords` says.
 
 The marks each lane shows come from `Screen::roll_chord_marks`, once per frame drawn, narrowed

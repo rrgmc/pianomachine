@@ -1321,10 +1321,16 @@ keys as it sounds, its name on the line where it starts** (2026-12-05).
   melody. It is saved with the song's views, as a lane's name is, and `--lane-type C:TYPE` sets it
   at the start. A lane of drums, and the one the lyrics have to themselves, stay what their parts
   make them; the every lane and the boxes of the all-parts grid always show notes.
-- **The source is the lane's**: the chart when the song has one, otherwise the chords of the part
-  on the lane that names chords longest, as [on the lanes](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part).
-  The button steps notes, chart (only when the song has a chart), parts' chords, and round.
-  Whatever the chords-on-the-lanes setting says, a lane of chords names its own.
+- **The source is the lane's**: the song's chart, or **the chords of the notes of its parts
+  together** (changed the same day; it was the chords of the one part on it that names chords
+  longest, as [on the lanes](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)).
+  Tried on a lane holding a bass and a tune, the per-part way named nothing: each plays one note
+  at a time, so each is left unnamed, though together they spell the harmony. Two parts or more
+  are now read as the whole arrangement is (every beat with a note named); one part alone is still
+  read as a part, so a tune alone is not guessed into chords. A lane with no chords to show says
+  so across its top rather than standing empty. The button steps notes, chart (only when the song
+  has a chart), parts' chords, and round. Whatever the chords-on-the-lanes setting says, a lane of
+  chords names its own.
 - **Transposed with the song, and named in English** (`Am7`, `C/E`), the chart's too: the keys
   pressed are the keys that sound, so the name has to say those keys, not the written ones.
 - **Voiced in the inversion nearest the chord before**, as a player moves with the least travel,

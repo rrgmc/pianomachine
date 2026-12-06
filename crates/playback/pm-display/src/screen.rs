@@ -25,6 +25,7 @@
 //! falls on them. Every part played falls, so playing them all shows the whole song.
 
 use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use pm_locale::Catalog;
 use pm_song::{NO_PART, Note, Parts, Song};
@@ -397,10 +398,15 @@ pub struct Screen {
     part_chords_us: Vec<u64>,
     /// The song's chart voiced for [a lane of chords](LaneType::Chart), transposed; `None` with no
     /// chart.
-    chart_voicing: Option<Voicing>,
-    /// The chords detected from each part's notes voiced for [a lane of chords](LaneType::Parts),
-    /// transposed, by part number; `None` for a part that names none.
-    part_voicings: Vec<Option<Voicing>>,
+    chart_voicing: Option<Rc<Voicing>>,
+    /// The chords detected from the notes of a lane's parts together, voiced for [a lane of
+    /// chords](LaneType::Parts), transposed, for the last few sets of parts asked for (by part
+    /// number, in order); `None` for a set that names none.
+    lane_voicings: RefCell<Vec<PartsVoicing>>,
+    /// The part each of the song's notes is in, by note index, for detecting a lane's chords.
+    note_part: Vec<u8>,
+    /// The semitones the screen was made for, which a lane's chords are transposed by.
+    transpose: i8,
 }
 
 impl Default for Screen {
@@ -408,6 +414,9 @@ impl Default for Screen {
         Self::new(KeyRange::PIANO)
     }
 }
+
+/// A set of parts, by part number in order, and the chords of their notes together, voiced.
+type PartsVoicing = (Vec<usize>, Option<Rc<Voicing>>);
 
 /// The sections of auto-fit for one choice of parts.
 #[derive(Debug)]
@@ -609,7 +618,9 @@ impl Screen {
             part_chords_struck: Vec::new(),
             part_chords_us: Vec::new(),
             chart_voicing: None,
-            part_voicings: Vec::new(),
+            lane_voicings: RefCell::new(Vec::new()),
+            note_part: Vec::new(),
+            transpose: 0,
         }
     }
 
@@ -685,15 +696,15 @@ impl Screen {
             }
         }
         screen.activity = timeline_heights(&sounding, &onsets);
-        let spans;
         (
             screen.part_chords,
             screen.part_chords_struck,
             screen.part_chords_us,
-            spans,
         ) = roll_chords::part_marks(song, parts, transpose);
-        screen.part_voicings = spans.iter().map(|spans| chord_lane::voice(spans)).collect();
-        screen.chart_voicing = chord_lane::voice(&chord_lane::chart_spans(song, transpose));
+        screen.chart_voicing =
+            chord_lane::voice(&chord_lane::chart_spans(song, transpose)).map(Rc::new);
+        screen.note_part = parts.note_part.clone();
+        screen.transpose = transpose;
         screen.views = screen
             .drum_parts
             .iter()
@@ -2145,7 +2156,16 @@ impl Screen {
         // being refused: the player widens the window or takes a lane away. The all-parts side
         // (both its lane and the boxes of its grid) skips the warning: the person can see it.
         for board in too_narrow_boards(boards, kinds, inside, shown.is_some_and(|s| s.every)) {
-            draw_too_narrow(canvas, text, overlay.words(), board, top)?;
+            draw_lane_notice(canvas, text, overlay.words(), board, top, &TOO_NARROW)?;
+        }
+        // A lane of chords with none to show says so, rather than standing empty: its parts may
+        // play one note at a time, or the song may have no chart.
+        if let Some(s) = shown {
+            for (lane, (board, kind)) in boards.iter().zip(kinds).enumerate() {
+                if *kind == LaneKind::Chords && self.lane_voicing(s, lane).is_none() {
+                    draw_lane_notice(canvas, text, overlay.words(), board, top, &NO_CHORDS)?;
+                }
+            }
         }
         // Each set of tracks lights its pads from the hits of the lanes whose drums fall in it.
         for (strip, lanes) in stage.strips() {
@@ -2476,24 +2496,63 @@ impl Screen {
     }
 
     /// The chords lane `lane` of `shown` plays, among every lane drawn, the every lane first when
-    /// it shows, when it is a lane of chords: the song's chart, or the chords of the part on it
-    /// that names chords longest. `None` where there are none.
-    fn lane_voicing(&self, shown: Shown, lane: usize) -> Option<&Voicing> {
+    /// it shows, when it is a lane of chords: the song's chart, or the chords of the notes of
+    /// its parts together. `None` where there are none.
+    fn lane_voicing(&self, shown: Shown, lane: usize) -> Option<Rc<Voicing>> {
         let own = lane.checked_sub(usize::from(shown.every))?;
         match Self::lane_type(&shown, own) {
             LaneType::Notes => None,
-            LaneType::Chart => self.chart_voicing.as_ref(),
+            LaneType::Chart => self.chart_voicing.clone(),
             LaneType::Parts => {
                 let parts = self.lane_parts(shown.played, Place::of(&shown));
-                let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
-                let part = parts
+                let parts: Vec<usize> = parts
                     .get(lane)?
                     .iter()
-                    .filter(|p| named(p) > 0)
-                    .max_by_key(named)?;
-                self.part_voicings.get(*part)?.as_ref()
+                    .copied()
+                    .filter(|&p| p < self.views.len())
+                    .collect();
+                self.parts_voicing(shown.song, parts)
             }
         }
+    }
+
+    /// The chords of the notes of `parts` together, voiced, made once for each set of parts. Two
+    /// parts or more are read as an arrangement is, every beat with a note named, since the
+    /// harmony is in their notes together (a bass line under a tune); one part alone as the
+    /// lanes read a part, so a tune played alone is left unnamed rather than guessed.
+    fn parts_voicing(&self, song: &Song, parts: Vec<usize>) -> Option<Rc<Voicing>> {
+        /// How many sets of parts are kept: a few lanes of chords, and a part or two moved.
+        const KEPT: usize = 8;
+        if parts.is_empty() {
+            return None;
+        }
+        let mut kept = self.lane_voicings.borrow_mut();
+        if let Some((_, voicing)) = kept.iter().find(|(set, _)| *set == parts) {
+            return voicing.clone();
+        }
+        let detector = if parts.len() > 1 {
+            pm_song::Detector::ARRANGEMENT
+        } else {
+            pm_song::Detector::PART
+        };
+        let spans: Vec<pm_song::ChordSpan> = detector
+            .detect(song, |i, _| {
+                self.note_part
+                    .get(i)
+                    .is_some_and(|&p| parts.contains(&usize::from(p)))
+            })
+            .into_iter()
+            .map(|span| pm_song::ChordSpan {
+                chord: span.chord.transposed(self.transpose),
+                ..span
+            })
+            .collect();
+        let voicing = chord_lane::voice(&spans).map(Rc::new);
+        if kept.len() >= KEPT {
+            kept.remove(0);
+        }
+        kept.push((parts, voicing.clone()));
+        voicing
     }
 
     /// Draws the chords of each lane of chords of `frames` (of `kinds`) as notes falling onto its
@@ -2517,12 +2576,11 @@ impl Screen {
                 continue;
             };
             let on = parts.get(lane).map_or(&[][..], Vec::as_slice);
-            let named = |p: &&usize| self.part_chords_us.get(**p).copied().unwrap_or(0);
-            let source = on
-                .iter()
-                .filter(|p| named(p) > 0)
-                .max_by_key(named)
-                .copied();
+            // In the part's color when one part makes them; in the scheme's otherwise.
+            let source = match on {
+                [part] => Some(*part),
+                _ => None,
+            };
             let from = frame.now_us.saturating_sub(frame.past_us());
             let until = frame.now_us + frame.lookahead_us;
             let notes: Vec<Note> = voicing
@@ -2557,7 +2615,7 @@ impl Screen {
                     strength: false,
                     dim_sounding: shown.dim_sounding,
                     faded: match (shown.spotlight, source) {
-                        (Some((picked, strength)), Some(part)) if picked != part => strength,
+                        (Some((picked, strength)), _) if !on.contains(&picked) => strength,
                         _ => 0.0,
                     },
                 };
@@ -3727,21 +3785,25 @@ fn too_narrow_boards<'a>(
         .collect()
 }
 
-/// Warns across the top of a lane too narrow, under its number: an amber band with the longest
-/// of [`TOO_NARROW`] that fits.
-fn draw_too_narrow(
+/// What a lane of chords with no chords to show says, longest first.
+const NO_CHORDS: [&str; 2] = ["screen-no-chords-long", "screen-no-chords-short"];
+
+/// Warns across the top of a lane, under its number: an amber band with the longest of
+/// `messages` that fits, such as [`TOO_NARROW`].
+fn draw_lane_notice(
     canvas: &mut WindowCanvas,
     text: &Text,
     words: &Catalog,
     board: &Keyboard,
     top: f32,
+    messages: &[&str],
 ) -> Result<(), sdl3::Error> {
     let (left, right) = board.edges();
     let small = text.small();
     let pad = 4.0;
     let width = right - left;
-    let Some(message) = TOO_NARROW
-        .into_iter()
+    let Some(message) = messages
+        .iter()
         .map(|id| words.msg(id).into_owned())
         .chain(["!".to_owned()])
         .find(|m| small.width(m) + 2.0 * pad <= width)
@@ -5535,7 +5597,7 @@ mod tests {
         let stage = stage_of(&screen, shown, 1280.0);
         assert_eq!(stage.kinds, [Keys, Chords]);
         // The chart's chords, a tone up: D, then A over C#, its bass under the chord.
-        let voicing = screen.chart_voicing.as_ref().expect("a chart");
+        let voicing = screen.chart_voicing.clone().expect("a chart");
         let names: Vec<&str> = voicing.chords.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["D", "A/C#"]);
         assert_eq!(stage.boards[1].range(), voicing.range, "the chords' keys");
@@ -5552,6 +5614,38 @@ mod tests {
             ..shown
         };
         assert_eq!(stage_of(&screen, every, 1280.0).kinds[1..], [Keys, Chords]);
+    }
+
+    #[test]
+    fn a_lane_of_chords_reads_its_parts_together() {
+        // A bass holding C under a tune of E then G: neither names a chord alone.
+        let timed = |key, channel, start_us, end_us| pm_song::Note {
+            start_us,
+            end_us,
+            ..note(key, channel)
+        };
+        let song = Song {
+            notes: vec![
+                timed(48, 0, 0, 2_000_000),
+                timed(64, 1, 0, 1_000_000),
+                timed(67, 1, 1_000_000, 2_000_000),
+            ],
+            duration_us: 2_000_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let bass = usize::from(parts.note_part[0]);
+        let tune = usize::from(parts.note_part[1]);
+        assert!(
+            screen.parts_voicing(&song, vec![tune]).is_none(),
+            "a tune alone"
+        );
+        let both = screen
+            .parts_voicing(&song, vec![bass.min(tune), bass.max(tune)])
+            .expect("the two together spell a chord");
+        assert_eq!(both.chords[0].name, "C");
+        assert_eq!(screen.lane_voicings.borrow().len(), 2, "each set kept once");
     }
 
     /// The stage of `shown` laid out as drawn: its lanes kept first.

@@ -387,7 +387,8 @@ with its own keyboard, and put each part on the one you want.
 - **A lane can show chords instead of notes.** The button left of Rename says what the lane
   shows, and each click steps it: **Notes** (its parts' notes), **Chart** (the song's own chord
   chart, offered only when the song has one) and **Chords** (the chords found in the notes of the
-  parts on the lane). On a lane of chords each chord falls as one block of keys, held until the
+  parts on the lane, all of them together, so a bass line under a tune is enough; a lane that finds
+  none says *No chords*). On a lane of chords each chord falls as one block of keys, held until the
   next chord, and lights those keys as it sounds, with its name on the line where it starts. The
   chords sit in the octave under middle C, each in the inversion nearest the one before, so the
   hand moves as little as it can; a chord over another bass (`C/E`) has that bass as one more key

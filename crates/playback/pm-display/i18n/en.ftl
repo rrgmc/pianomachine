@@ -29,6 +29,8 @@ frame-loop-span = Loop { $from }-{ $to }
 
 screen-too-narrow-long = Too narrow: widen the window
 screen-too-narrow-short = Too narrow
+screen-no-chords-long = No chords: its parts play single notes
+screen-no-chords-short = No chords
 
 ## The lane of its own that Show every part adds, left of the others
 
