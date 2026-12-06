@@ -7,7 +7,7 @@ use anyhow::{Context, Result};
 use pm_display::icon::Program;
 use sdl3::render::WindowCanvas;
 
-use crate::form::Form;
+use crate::form::{Form, Insets};
 use crate::settings::WindowRect;
 
 /// Whether the window fills a device's screen, with no place or size of its own to remember.
@@ -159,6 +159,45 @@ pub fn start(
         scale,
         windowed,
     })
+}
+
+/// The room `window` keeps clear at each edge, in points: `faked` when a run gave one (`--phone`,
+/// `--safe-area`), else what the system says, a phone's notch or Dynamic Island and its home
+/// indicator (`SDL_GetWindowSafeArea`); nothing on a computer.
+#[must_use]
+pub fn safe_area(window: &sdl3::video::Window, faked: Option<Insets>) -> Insets {
+    if let Some(faked) = faked {
+        return faked;
+    }
+    let Some(rect) = system_safe_area(window) else {
+        return Insets::default();
+    };
+    let (w, h) = window.size();
+    let (x, y) = (rect.x.max(0) as f32, rect.y.max(0) as f32);
+    Insets {
+        left: x,
+        top: y,
+        right: (w as f32 - x - rect.w.max(0) as f32).max(0.0),
+        bottom: (h as f32 - y - rect.h.max(0) as f32).max(0.0),
+    }
+}
+
+/// The part of `window` the system leaves clear of its notch and its bars, in points.
+#[expect(
+    unsafe_code,
+    reason = "SDL_GetWindowSafeArea has no safe wrapper in sdl3 0.18.4; it only writes the rect \
+              it is given"
+)]
+fn system_safe_area(window: &sdl3::video::Window) -> Option<sdl3::sys::rect::SDL_Rect> {
+    let mut rect = sdl3::sys::rect::SDL_Rect {
+        x: 0,
+        y: 0,
+        w: 0,
+        h: 0,
+    };
+    // SAFETY: the window is alive for the call, and SDL writes only into `rect`.
+    let read = unsafe { sdl3::sys::video::SDL_GetWindowSafeArea(window.raw(), &raw mut rect) };
+    (read && rect.w > 0 && rect.h > 0).then_some(rect)
 }
 
 /// Writes the frame drawn in `canvas` to `out`: a PNG for a name ending in `.png`, else a BMP.
