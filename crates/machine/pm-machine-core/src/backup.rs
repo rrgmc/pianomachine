@@ -10,6 +10,12 @@
 //! **Importing only adds** ([`merge`]): a folder of the same name, case aside, gets the songs it
 //! lacks, any other folder is made, and nothing here is taken out or renamed. A song whose package
 //! is not on this device is kept all the same, and shows once its package is.
+//!
+//! **The first folder, never renamed, is marked [`FolderDoc::first`]**, and named in the language
+//! of the export for a person reading the file (and for a build before the mark, which goes by
+//! the name). Imported, it goes into this device's first folder, whatever language either is in.
+//! A file of format 1 has no mark: its first folder with the first folder's name in any language
+//! is taken for it ([`crate::settings::named_first`]).
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -21,8 +27,8 @@ use crate::settings::FavoriteFolder;
 /// What a favorites file says it is.
 pub const KIND: &str = "pm-favorites";
 
-/// The document shape this build writes.
-pub const FORMAT: u32 = 1;
+/// The document shape this build writes: 2 marks the first folder ([`FolderDoc::first`]).
+pub const FORMAT: u32 = 2;
 
 /// A whole set of favorites, as one file.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -47,9 +53,13 @@ pub struct Document {
 /// One folder and its songs.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FolderDoc {
-    /// What it is called.
+    /// What it is called: for the first folder, its name in the language of the export.
     #[serde(default)]
     pub name: String,
+    /// Whether it is the first folder, never renamed, said in each device's language: an import
+    /// puts its songs in the first folder there, whatever it is called.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub first: bool,
     /// The songs in it, in the order added.
     #[serde(default)]
     pub songs: Vec<SongDoc>,
@@ -93,7 +103,8 @@ impl Document {
         let folders = folders
             .iter()
             .map(|folder| FolderDoc {
-                name: folder.name.clone(),
+                name: folder.shown_name(),
+                first: folder.is_first(),
                 songs: folder
                     .songs
                     .iter()
@@ -153,25 +164,40 @@ pub fn read(text: &str) -> Result<Document, ReadError> {
     Ok(document)
 }
 
-/// Adds `document`'s folders and songs to `folders`: a folder of the same name (case aside) gets
-/// the songs it lacks, at its end; any other is made, after the others. A folder with no name, or
-/// a song with no key, is passed over. Nothing is taken out.
+/// Adds `document`'s folders and songs to `folders`: the first folder's go into the first folder
+/// here; a folder of the same name as one here, as it is shown (case aside), gets the songs it
+/// lacks, at its end; any other is made, after the others. A folder with no name, or a song with no
+/// key, is passed over. Nothing is taken out.
 pub fn merge(folders: &mut Vec<FavoriteFolder>, document: &Document) -> Merged {
     let mut merged = Merged::default();
-    for theirs in &document.folders {
+    // Before the mark, the first folder is known by its name in some language.
+    let named_first = (document.format < 2 && !document.folders.iter().any(|f| f.first))
+        .then(|| crate::settings::named_first(document.folders.iter().map(|f| f.name.as_str())))
+        .flatten();
+    for (i, theirs) in document.folders.iter().enumerate() {
         let name = theirs.name.trim();
-        if name.is_empty() {
+        let first = theirs.first || named_first == Some(i);
+        if name.is_empty() && !first {
             continue;
         }
-        let at = match folders
-            .iter()
-            .position(|f| f.name.to_lowercase() == name.to_lowercase())
-        {
+        let here = if first {
+            folders.iter().position(FavoriteFolder::is_first)
+        } else {
+            let name = name.to_lowercase();
+            folders
+                .iter()
+                .position(|f| f.shown_name().to_lowercase() == name)
+        };
+        let at = match here {
             Some(at) => at,
             None => {
-                folders.push(FavoriteFolder {
-                    name: name.to_owned(),
-                    songs: Vec::new(),
+                folders.push(if first {
+                    FavoriteFolder::first(Vec::new())
+                } else {
+                    FavoriteFolder {
+                        name: name.to_owned(),
+                        songs: Vec::new(),
+                    }
                 });
                 merged.folders += 1;
                 folders.len() - 1
@@ -187,6 +213,11 @@ pub fn merge(folders: &mut Vec<FavoriteFolder>, document: &Document) -> Merged {
         }
     }
     merged
+}
+
+/// Whether `value` is false: a mark left out of the file when it is not set.
+fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 /// A moment as RFC 3339 in UTC, to the second; a clock before 1970 says 1970-01-01.
@@ -266,6 +297,7 @@ mod tests {
             folders: vec![
                 FolderDoc {
                     name: "favorites".into(),
+                    first: false,
                     songs: ["b", "d", ""]
                         .iter()
                         .map(|&key| SongDoc {
@@ -276,6 +308,7 @@ mod tests {
                 },
                 FolderDoc {
                     name: " To learn ".into(),
+                    first: false,
                     songs: vec![SongDoc {
                         key: "a".into(),
                         ..SongDoc::default()
@@ -306,6 +339,116 @@ mod tests {
             Merged::default(),
             "twice adds nothing"
         );
+    }
+
+    fn doc(format: u32, folders: &[(&str, bool, &[&str])]) -> Document {
+        Document {
+            kind: KIND.into(),
+            format,
+            folders: folders
+                .iter()
+                .map(|&(name, first, songs)| FolderDoc {
+                    name: name.into(),
+                    first,
+                    songs: songs
+                        .iter()
+                        .map(|&key| SongDoc {
+                            key: key.into(),
+                            ..SongDoc::default()
+                        })
+                        .collect(),
+                })
+                .collect(),
+            ..Document::default()
+        }
+    }
+
+    #[test]
+    fn the_first_folder_is_marked_and_named_for_a_person() {
+        let first = FavoriteFolder::first(vec!["a".into()]);
+        let document = Document::of(
+            &[first.clone(), folder("Bach", &["b"])],
+            &Catalog::default(),
+        );
+        assert_eq!(document.format, FORMAT);
+        assert!(document.folders[0].first);
+        assert_eq!(
+            document.folders[0].name,
+            first.shown_name(),
+            "in the language"
+        );
+        assert!(!document.folders[0].name.is_empty());
+        assert!(!document.folders[1].first);
+        let text = document.to_json();
+        assert_eq!(
+            text.matches("\"first\"").count(),
+            1,
+            "only where it is set: {text}"
+        );
+        assert_eq!(read(&text).unwrap(), document);
+    }
+
+    #[test]
+    fn the_first_folder_is_imported_into_the_first_folder_in_any_language() {
+        // Exported in Portuguese, imported where the first folder is said in English, or in any.
+        let theirs = doc(
+            FORMAT,
+            &[("Favoritas", true, &["b"]), ("Bach", false, &["c"])],
+        );
+        let mut mine = vec![FavoriteFolder::first(vec!["a".into()]), folder("Bach", &[])];
+        let merged = merge(&mut mine, &theirs);
+        assert_eq!(
+            merged,
+            Merged {
+                folders: 0,
+                songs: 2
+            }
+        );
+        assert_eq!(
+            mine,
+            [
+                FavoriteFolder::first(vec!["a".into(), "b".into()]),
+                folder("Bach", &["c"])
+            ]
+        );
+        // Where the person renamed theirs, the first folder is made again, unnamed.
+        let mut renamed = vec![folder("Mine", &["a"])];
+        merge(&mut renamed, &theirs);
+        assert_eq!(
+            renamed,
+            [
+                folder("Mine", &["a"]),
+                FavoriteFolder::first(vec!["b".into()]),
+                folder("Bach", &["c"])
+            ]
+        );
+    }
+
+    #[test]
+    fn a_file_before_the_mark_has_its_first_folder_known_by_its_name() {
+        let mut mine = vec![FavoriteFolder::first(Vec::new()), folder("Jazz", &[])];
+        // Format 1, from Portuguese: "Favoritas" was the first folder, "Favorites" the person's.
+        let theirs = doc(
+            1,
+            &[
+                ("Jazz", false, &["j"]),
+                ("Favoritas", false, &["a"]),
+                ("Favorites", false, &["b"]),
+            ],
+        );
+        merge(&mut mine, &theirs);
+        // "Favorites" is the first folder's name as shown here, in English: its songs go there too.
+        assert_eq!(
+            mine,
+            [
+                FavoriteFolder::first(vec!["a".into(), "b".into()]),
+                folder("Jazz", &["j"])
+            ]
+        );
+        // With the mark, a name alone is never taken for the first folder.
+        let mut mine = vec![folder("Jazz", &[])];
+        merge(&mut mine, &doc(FORMAT, &[("Favoritas", false, &["a"])]));
+        assert_eq!(mine, [folder("Jazz", &[]), folder("Favoritas", &["a"])]);
     }
 
     #[test]

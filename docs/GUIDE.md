@@ -86,7 +86,8 @@ if the sound does. It is remembered; `--note-timing MS` sets it for one run.
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
 the song list), the song's title and artist, the MIDI instruments in use, and five tabs: **Parts**,
 **Lanes**, **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
-one is open at a time. The panels sit beside the notes, which narrow to make room; **Pin** in
+one is open at a time. In a narrow window, the tabs show as pictures alone when their names don't fit, as on
+a touch screen, and narrower still **‹ Songs** shows only its arrow. The panels sit beside the notes, which narrow to make room; **Pin** in
 the Parts or Lanes panel's header (a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
@@ -876,11 +877,14 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   other settings, and on a computer PianoMachine and PianoMachine Pocket share them: a song you
   star or open in one is starred, or first in Recent, in the other, even with both open (it shows
   when you go back to the song list or click into the window). On an iPhone or an iPad each app
-  keeps its own. The songs starred before folders came are in the first folder, **Favorites**.
+  keeps its own. There is always a first folder, **Favorites** (**Favoritas** in Portuguese),
+  named in the language PianoMachine speaks, even after you change it, until you rename it. The
+  songs starred before folders came are in it.
 - **Export favorites to a file…** in the same list writes every folder and its songs into a file
   you choose, and **Import favorites from a file…** adds a file's folders to yours: a folder of
   the same name gets the songs it lacks, any other is added, and nothing you have is removed or
-  replaced. A song whose package is not on this device is kept, and shows once you add it.
+  replaced. The first folder's songs go into your first folder, whichever language either was
+  in. A song whose package is not on this device is kept, and shows once you add it.
 - The **arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list. On a
   tablet, drag it; let go while it moves and it keeps scrolling for a moment, as every list does.
 - To go far at once, drag the **scroll bar** at the right of the list, or click it where you

@@ -122,7 +122,7 @@ impl Menu {
             .enumerate()
             .map(|(i, folder)| match &self.naming {
                 Some(Naming::Rename(name)) if self.selected == i => format!("{name}\u{258f}"),
-                _ => folder.name.clone(),
+                _ => folder.shown_name(),
             })
             .collect();
         items.push(match &self.naming {
@@ -140,8 +140,11 @@ impl Menu {
         let hint = if self.naming.is_some() {
             say_hint("favorites-hint-naming", "favorites-hint-naming-touch")
         } else if let Some(folder) = self.delete_armed() {
-            let name = folders.get(folder).map_or("", |f| f.name.as_str());
-            say_with("favorites-hint-delete", &[("name", name.into())])
+            let name = folders.get(folder).map(FavoriteFolder::shown_name);
+            say_with(
+                "favorites-hint-delete",
+                &[("name", name.unwrap_or_default().into())],
+            )
         } else {
             say_hint("favorites-hint", "favorites-hint-touch")
         };
@@ -182,6 +185,16 @@ mod tests {
                 songs: if i == 1 { Vec::new() } else { vec!["k".into()] },
             })
             .collect()
+    }
+
+    #[test]
+    fn the_first_folder_is_listed_by_its_name_in_the_language() {
+        let mut folders = folders();
+        folders[0] = FavoriteFolder::first(vec!["k".into()]);
+        let list = Menu::new("k".into()).view(&folders);
+        assert_eq!(list.items[0], folders[0].shown_name());
+        assert!(!list.items[0].is_empty());
+        assert_eq!(list.marked, [0, 2]);
     }
 
     #[test]
