@@ -1,5 +1,6 @@
-//! The Lanes panel: a row per lane, with its type, Show/Hide, Mute, Solo and Rename, and a foldable
-//! list of the parts on each lane with full part controls.
+//! The Lanes panel: a row per lane, with Show/Hide, Mute and Solo, which unfolds into the lane's
+//! settings (what it shows, a lane of chords' bass, its name) and the parts on it with full part
+//! controls.
 //!
 //! [`LanesLayout::new`] lays it out with no drawing, so a click is found from the layout that
 //! draws it.
@@ -44,10 +45,10 @@ pub enum LanesHit {
     Solo(u8),
     /// Start renaming a lane, by lane index from 0.
     Rename(u8),
-    /// Step what a lane shows, its notes or chords, by lane index from 0.
-    Type(u8),
-    /// A lane of chords' Bass button clicked: steps whether it shows a slash chord's bass.
-    Bass(u8),
+    /// What a lane shows picked, its notes or chords, by lane index from 0.
+    Type(u8, LaneType),
+    /// Whether a lane of chords shows a slash chord's bass picked, by lane index from 0.
+    Bass(u8, LaneBass),
     /// A part's role picked from an unfolded lane's parts list.
     PartRole(usize, Role),
     /// A part's controls opened on a line under it in the slim panel, or closed. A right-click or
@@ -113,6 +114,8 @@ pub struct LanesView<'a> {
     pub parts_opened: &'a [usize],
     /// The part whose lane picker is open under its lane chip, if any.
     pub lane_open: Option<usize>,
+    /// Whether the song has a chart, for a lane to show its chords.
+    pub has_chart: bool,
 }
 
 /// A lane picker open under a part's lane chip, over the rows.
@@ -185,12 +188,24 @@ fn part_opened_h(scale: Scale) -> f32 {
     control_h(scale) + scale.pt(8.0)
 }
 
-/// Height of a lane card (header, plus unfolded parts list when open).
+/// Height of one of a lane's settings, unfolded over its parts.
+fn setting_row_h(scale: Scale) -> f32 {
+    control_h(scale) + scale.pt(8.0)
+}
+
+/// How many settings an unfolded lane shows: what it shows and its name, and a lane of chords'
+/// bass.
+fn setting_rows(col: &LaneLine) -> usize {
+    if col.kind.chords() { 3 } else { 2 }
+}
+
+/// Height of a lane card (header, plus its settings and unfolded parts list when open).
 fn card_h(scale: Scale, col: &LaneLine, open: bool, view: &LanesView) -> f32 {
     let base = header_row_h(scale);
     if !open {
         return base;
     }
+    let settings = setting_rows(col) as f32 * setting_row_h(scale) + scale.pt(6.0);
     let gap = scale.pt(3.0);
     let pad_top = scale.pt(6.0);
     let pad_bottom = scale.pt(8.0);
@@ -212,7 +227,7 @@ fn card_h(scale: Scale, col: &LaneLine, open: bool, view: &LanesView) -> f32 {
         let gaps = (col.parts.len().saturating_sub(1)) as f32 * gap;
         rows_h + gaps
     };
-    base + pad_top + parts_h + pad_bottom
+    base + settings + pad_top + parts_h + pad_bottom
 }
 
 impl LanesLayout {
@@ -485,7 +500,7 @@ fn lay_out_lane_card(
     let inner = FRect::new(card.x + pad, card.y, card.w - 2.0 * pad, hh);
     let ctrl_y = inner.y + (inner.h - ch) / 2.0;
 
-    // Right-side lane buttons, laid out right to left: Solo, Mute, Show/Hide, Rename, type.
+    // Right-side lane buttons, laid out right to left: Solo, Mute, Show/Hide.
     let mut right = inner.x + inner.w;
     let btn_gap = s.pt(4.0);
 
@@ -530,60 +545,6 @@ fn lay_out_lane_card(
         LanesHit::ToggleHidden(col_idx),
     );
     right -= btn_gap;
-
-    // Rename
-    right -= ch;
-    layer.button(
-        FRect::new(right, ctrl_y, ch, ch),
-        ("", Some(Glyph::Rename)),
-        Style::Mini,
-        col.naming,
-        LanesHit::Rename(col_idx),
-    );
-    right -= btn_gap;
-
-    // What the lane shows: its notes, or chords from the chart or its parts.
-    let kind = words.msg(match col.kind {
-        LaneType::Notes => "lanes-type-notes",
-        LaneType::Chart => "lanes-type-chart",
-        LaneType::Parts => "lanes-type-parts",
-    });
-    let kind_w = ui::button_width(text, s, &kind, None).min(s.pt(80.0));
-    right -= kind_w;
-    layer.button(
-        FRect::new(right, ctrl_y, kind_w, ch),
-        (&kind, None),
-        if col.kind.chords() {
-            Style::SegmentTint(theme::ACCENT)
-        } else {
-            Style::Mini
-        },
-        col.kind.chords(),
-        LanesHit::Type(col_idx),
-    );
-    // A lane of chords: whether it shows a slash chord's bass, as the View panel says, or always
-    // or never here.
-    if col.kind.chords() {
-        right -= btn_gap;
-        let bass = words.msg(match col.bass {
-            LaneBass::Auto => "lanes-bass-auto",
-            LaneBass::On => "lanes-bass-on",
-            LaneBass::Off => "lanes-bass-off",
-        });
-        let bass_w = ui::button_width(text, s, &bass, None).min(s.pt(90.0));
-        right -= bass_w;
-        layer.button(
-            FRect::new(right, ctrl_y, bass_w, ch),
-            (&bass, None),
-            if col.bass == LaneBass::Auto {
-                Style::Mini
-            } else {
-                Style::SegmentTint(theme::ACCENT)
-            },
-            col.bass != LaneBass::Auto,
-            LanesHit::Bass(col_idx),
-        );
-    }
 
     // Left side: fold chevron, lane number square, lane name.
     let mut left = inner.x;
@@ -661,14 +622,32 @@ fn lay_out_lane_card(
             .into_owned();
         (fallback, theme::DIM)
     };
-    let fitted = ui::fit(text.small(), &label_text, name_w);
+    // A lane of chords says so after its name, in the accent, the name giving way first.
+    let tag = col.kind.chords().then(|| words.msg(type_key(col.kind)));
+    let tag_w = tag.as_ref().map_or(0.0, |t| {
+        (text.small().width(t) + s.pt(6.0)).min(name_w * 0.5)
+    });
+    let fitted = ui::fit(text.small(), &label_text, (name_w - tag_w).max(0.0));
+    let fitted_w = text.small().width(&fitted);
     layer.label(
-        FRect::new(left, inner.y, name_w, inner.h),
+        FRect::new(left, inner.y, name_w - tag_w, inner.h),
         &fitted,
         Size::Small,
         ink,
         Align::Left,
     );
+    if let Some(tag) = tag {
+        let x = left + fitted_w + s.pt(6.0);
+        let w = (left + name_w - x).max(0.0);
+        let tag = ui::fit(text.small(), &tag, w);
+        layer.label(
+            FRect::new(x, inner.y, w, inner.h),
+            &tag,
+            Size::Small,
+            theme::ACCENT,
+            Align::Left,
+        );
+    }
 
     if !open {
         return;
@@ -682,9 +661,23 @@ fn lay_out_lane_card(
         0.0,
     );
 
-    let mut py = div_y + s.pt(6.0);
     let row_x = card.x + pad;
     let row_w = card.w - 2.0 * pad;
+    let mut py = div_y + s.pt(6.0);
+    py = lay_out_lane_settings(
+        layer,
+        text,
+        words,
+        FRect::new(row_x, py, row_w, 0.0),
+        (col_idx, col),
+        view.has_chart,
+    );
+    layer.fill(
+        FRect::new(card.x + pad, py, card.w - 2.0 * pad, s.pt(1.0)),
+        theme::LINE,
+        0.0,
+    );
+    py += s.pt(6.0);
     let prh = part_row_h(s);
 
     if col.parts.is_empty() {
@@ -721,6 +714,108 @@ fn lay_out_lane_card(
         );
         py += row_h + s.pt(3.0);
     }
+}
+
+/// The catalog key naming lane type `kind`.
+fn type_key(kind: LaneType) -> &'static str {
+    match kind {
+        LaneType::Notes => "lanes-type-notes",
+        LaneType::Chart => "lanes-type-chart",
+        LaneType::Parts => "lanes-type-parts",
+    }
+}
+
+/// Lays out an unfolded lane's settings from the top of `at`, `at.w` wide, one a line, its words
+/// at the left and its choice at the right: what it shows (the chart only with one, or while
+/// chosen), a lane of chords' bass, and its name with Rename. Where the next thing goes.
+fn lay_out_lane_settings(
+    layer: &mut Layer<LanesHit>,
+    text: &Text,
+    words: &Catalog,
+    at: FRect,
+    (col_idx, col): (u8, &LaneLine),
+    has_chart: bool,
+) -> f32 {
+    let s = layer.scale;
+    let ch = control_h(s);
+    let rh = setting_row_h(s);
+    let mut y = at.y;
+    let small = text.small();
+    let line = |layer: &mut Layer<LanesHit>, y: f32, key: &str| -> f32 {
+        let label = words.msg(key);
+        let w = (small.width(&label) + s.pt(10.0)).min(at.w * 0.4);
+        let fitted = ui::fit(small, &label, w);
+        layer.label(
+            FRect::new(at.x + s.pt(4.0), y, w, rh),
+            &fitted,
+            Size::Small,
+            theme::DIM,
+            Align::Left,
+        );
+        w + s.pt(4.0)
+    };
+
+    // What it shows.
+    let types: Vec<LaneType> = LaneType::ALL
+        .into_iter()
+        .filter(|&t| t != LaneType::Chart || has_chart || col.kind == LaneType::Chart)
+        .collect();
+    let names: Vec<String> = types
+        .iter()
+        .map(|&t| words.msg(type_key(t)).into_owned())
+        .collect();
+    let label_w = line(layer, y, "lanes-shows");
+    let room = at.w - label_w;
+    let want = layer.choice_width(text, &names).min(room);
+    let chosen = types.iter().position(|&t| t == col.kind);
+    layer.choice(
+        text,
+        FRect::new(at.x + at.w - want, y + (rh - ch) / 2.0, want, ch),
+        (&names, chosen),
+        |i| types[i].chords(),
+        |i| LanesHit::Type(col_idx, types[i]),
+    );
+    y += rh;
+
+    // A lane of chords' bass.
+    if col.kind.chords() {
+        let names: Vec<String> = LaneBass::ALL
+            .iter()
+            .map(|b| {
+                words
+                    .msg(match b {
+                        LaneBass::Auto => "lanes-bass-auto",
+                        LaneBass::On => "lanes-bass-on",
+                        LaneBass::Off => "lanes-bass-off",
+                    })
+                    .into_owned()
+            })
+            .collect();
+        let label_w = line(layer, y, "lanes-bass");
+        let room = at.w - label_w;
+        let want = layer.choice_width(text, &names).min(room);
+        let chosen = LaneBass::ALL.iter().position(|&b| b == col.bass);
+        layer.choice(
+            text,
+            FRect::new(at.x + at.w - want, y + (rh - ch) / 2.0, want, ch),
+            (&names, chosen),
+            |_| false,
+            |i| LanesHit::Bass(col_idx, LaneBass::ALL[i]),
+        );
+        y += rh;
+    }
+
+    // Its name, renamed in place in the header.
+    line(layer, y, "lanes-name");
+    layer.button(
+        FRect::new(at.x + at.w - ch, y + (rh - ch) / 2.0, ch, ch),
+        ("", Some(Glyph::Rename)),
+        Style::Mini,
+        col.naming,
+        LanesHit::Rename(col_idx),
+    );
+    y += rh;
+    y
 }
 
 /// Lays out one part row inside an unfolded lane card, with full controls (4 role buttons,
@@ -1167,6 +1262,7 @@ mod tests {
                 slim: false,
                 parts_opened: &[],
                 lane_open: None,
+                has_chart: false,
             },
             false,
             0.0,
@@ -1176,7 +1272,6 @@ mod tests {
             LanesHit::ToggleHidden(0),
             LanesHit::Mute(0),
             LanesHit::Solo(0),
-            LanesHit::Rename(0),
             LanesHit::ToggleHidden(1),
             LanesHit::OpenEvery,
             LanesHit::Slim,
@@ -1186,6 +1281,9 @@ mod tests {
             assert_eq!(folded.hit(x, y), Some(hit));
         }
         assert!(center_of(&folded, LanesHit::PartRole(0, Role::Play)).is_none());
+        // A lane's settings are in it, unfolded, not on its header.
+        assert!(center_of(&folded, LanesHit::Rename(0)).is_none());
+        assert!(center_of(&folded, LanesHit::Type(0, LaneType::Parts)).is_none());
         let (views_x, views_y) = center_of(&folded, LanesHit::Views).expect("views");
         let (every_x, every_y) = center_of(&folded, LanesHit::OpenEvery).expect("open every");
         assert_eq!(views_y, every_y, "Views is in the header, with its buttons");
@@ -1212,6 +1310,7 @@ mod tests {
                 slim: false,
                 parts_opened: &[],
                 lane_open: None,
+                has_chart: false,
             },
             false,
             0.0,
@@ -1224,12 +1323,49 @@ mod tests {
             LanesHit::PartSolo(0),
             LanesHit::PartLane(0),
             LanesHit::PartNumber(0),
+            LanesHit::Type(0, LaneType::Notes),
+            LanesHit::Type(0, LaneType::Parts),
+            LanesHit::Rename(0),
         ] {
             let (x, y) = center_of(&opened, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
             assert_eq!(opened.hit(x, y), Some(hit));
         }
         assert!(center_of(&opened, LanesHit::PartRole(1, Role::Play)).is_none());
+        // No chart, no Chart choice; a lane of notes, no bass.
+        assert!(center_of(&opened, LanesHit::Type(0, LaneType::Chart)).is_none());
+        assert!(center_of(&opened, LanesHit::Bass(0, LaneBass::Off)).is_none());
         assert!(opened.content_h > folded.content_h);
+
+        // A lane of chords in a song with a chart: every type, and its bass.
+        let mut chords = lanes.clone();
+        chords[0].kind = LaneType::Chart;
+        let with_bass = LanesLayout::new(
+            &text,
+            (Scale::default(), Locale::English),
+            area,
+            &LanesView {
+                lanes: &chords,
+                parts: &parts,
+                cursor: None,
+                grid: Grid::of(2, 0),
+                opened: &[0],
+                slim: true,
+                parts_opened: &[],
+                lane_open: None,
+                has_chart: true,
+            },
+            false,
+            0.0,
+        );
+        for hit in [
+            LanesHit::Type(0, LaneType::Chart),
+            LanesHit::Bass(0, LaneBass::Auto),
+            LanesHit::Bass(0, LaneBass::On),
+            LanesHit::Bass(0, LaneBass::Off),
+        ] {
+            let (x, y) = center_of(&with_bass, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
+            assert_eq!(with_bass.hit(x, y), Some(hit));
+        }
     }
 
     #[test]
@@ -1272,6 +1408,7 @@ mod tests {
                 slim: false,
                 parts_opened: &[],
                 lane_open: Some(0),
+                has_chart: false,
             },
             false,
             0.0,
@@ -1315,6 +1452,7 @@ mod tests {
                 slim: false,
                 parts_opened: &[],
                 lane_open: None,
+                has_chart: false,
             },
             false,
             0.0,
@@ -1332,6 +1470,7 @@ mod tests {
                 slim: true,
                 parts_opened: &[],
                 lane_open: None,
+                has_chart: false,
             },
             false,
             0.0,
@@ -1363,6 +1502,7 @@ mod tests {
                 slim: true,
                 parts_opened: &[0],
                 lane_open: None,
+                has_chart: false,
             },
             false,
             0.0,

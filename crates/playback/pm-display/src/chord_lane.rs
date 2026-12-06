@@ -35,7 +35,7 @@ pub enum LaneType {
 }
 
 impl LaneType {
-    /// Every type, in the order the Lanes panel steps through them.
+    /// Every type, in the order the Lanes panel offers them.
     pub const ALL: [LaneType; 3] = [LaneType::Notes, LaneType::Chart, LaneType::Parts];
 
     /// The type's name in the song's views and for `--lane-type`.
@@ -56,17 +56,6 @@ impl LaneType {
     pub fn chords(self) -> bool {
         self != LaneType::Notes
     }
-
-    /// The type after this one in the Lanes panel, round from the last to the first, skipping
-    /// the chart when the song has none: notes, then chords from the chart, then chords from the
-    /// parts.
-    pub fn next(self, has_chart: bool) -> Self {
-        match self {
-            LaneType::Notes if has_chart => LaneType::Chart,
-            LaneType::Notes | LaneType::Chart => LaneType::Parts,
-            LaneType::Parts => LaneType::Notes,
-        }
-    }
 }
 
 /// Whether a lane of chords shows a slash chord's bass, the key under the chord: as the View
@@ -83,7 +72,7 @@ pub enum LaneBass {
 }
 
 impl LaneBass {
-    /// Every setting, in the order the Lanes panel steps through them.
+    /// Every setting, in the order the Lanes panel offers them.
     pub const ALL: [LaneBass; 3] = [LaneBass::Auto, LaneBass::On, LaneBass::Off];
 
     /// The setting's name in the song's views and for `--lane-bass`.
@@ -98,15 +87,6 @@ impl LaneBass {
     /// The setting named `name`, as [`LaneBass::name`] gives it.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|b| b.name() == name)
-    }
-
-    /// The setting after this one in the Lanes panel, round from the last to the first.
-    pub fn next(self) -> Self {
-        match self {
-            LaneBass::Auto => LaneBass::On,
-            LaneBass::On => LaneBass::Off,
-            LaneBass::Off => LaneBass::Auto,
-        }
     }
 
     /// Whether the bass is shown, `global` being the View panel's switch.
@@ -475,13 +455,14 @@ mod tests {
     }
 
     #[test]
-    fn lane_types_step_past_a_missing_chart() {
-        assert_eq!(LaneType::Notes.next(true), LaneType::Chart);
-        assert_eq!(LaneType::Chart.next(true), LaneType::Parts);
-        assert_eq!(LaneType::Parts.next(true), LaneType::Notes);
-        assert_eq!(LaneType::Notes.next(false), LaneType::Parts);
+    fn lane_settings_read_back_by_name() {
         for t in LaneType::ALL {
             assert_eq!(LaneType::from_name(t.name()), Some(t));
         }
+        for b in LaneBass::ALL {
+            assert_eq!(LaneBass::from_name(b.name()), Some(b));
+        }
+        assert!(LaneBass::Auto.shows(true) && !LaneBass::Auto.shows(false));
+        assert!(LaneBass::On.shows(false) && !LaneBass::Off.shows(true));
     }
 }

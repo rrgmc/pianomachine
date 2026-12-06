@@ -132,6 +132,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it)
 - [The instrument names can stay in English](interface.md#the-instrument-names-can-stay-in-english)
 - [The click that brings the window to the front also acts](interface.md#the-click-that-brings-the-window-to-the-front-also-acts)
+- [A lane's settings are inside it, unfolded](interface.md#a-lanes-settings-are-inside-it-unfolded)
 
 ## [Failures](failures.md)
 

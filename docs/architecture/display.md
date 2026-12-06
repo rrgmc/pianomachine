@@ -413,7 +413,9 @@ is wider (460 or 480 points), never more than 60% of the window, so the names ke
 Past it the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
 the grid picker; under them, Reset ("Sure?" while armed) and Rotate (`Glyph::Rotate`, a disabled chip with one lane; the
 Views button is on the Lanes panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its picture
-(`Glyph::Views`) alone), and at the foot the By channel switch. The header has the
+(`Glyph::Views`) alone; a lane's card there has Show, Mute and Solo on its header and, unfolded,
+`lay_out_lane_settings`' lines over its parts: `LanesHit::Type(lane, LaneType)` and
+`LanesHit::Bass(lane, LaneBass)` as choices, and `LanesHit::Rename`), and at the foot the By channel switch. The header has the
 title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.

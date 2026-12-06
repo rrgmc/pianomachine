@@ -2076,15 +2076,6 @@ impl Loaded {
         }
     }
 
-    /// Steps what lane `lane` (from 0) shows: its notes, the chart's chords (when the song has a
-    /// chart), its parts' chords, and round.
-    fn step_lane_type(&mut self, lane: u8) {
-        if lane < self.lanes {
-            let next = self.lane_type(lane).next(self.has_chart());
-            self.set_lane_type(lane, next);
-        }
-    }
-
     /// Shows or hides lane `lane` (from 0) on the stage without deleting it.
     fn toggle_lane_hidden(&mut self, lane: u8) {
         if lane < self.lanes {
@@ -5040,6 +5031,7 @@ impl App {
             slim: self.lanes_slim,
             parts_opened: &self.lanes_parts_opened,
             lane_open: self.lanes_part_picker,
+            has_chart: loaded.has_chart(),
         };
         Some(LanesLayout::new(
             &self.text,
@@ -5101,15 +5093,14 @@ impl App {
                 }
             }
             LanesHit::Rename(col) => self.start_lane_naming(col),
-            LanesHit::Type(col) => {
+            LanesHit::Type(col, kind) => {
                 if let Some(loaded) = &mut self.loaded {
-                    loaded.step_lane_type(col);
+                    loaded.set_lane_type(col, kind);
                 }
             }
-            LanesHit::Bass(col) => {
+            LanesHit::Bass(col, bass) => {
                 if let Some(loaded) = &mut self.loaded {
-                    let next = loaded.lane_bass(col).next();
-                    loaded.set_lane_bass(col, next);
+                    loaded.set_lane_bass(col, bass);
                 }
             }
             LanesHit::PartRole(part, role @ (Role::Play | Role::Shown))
