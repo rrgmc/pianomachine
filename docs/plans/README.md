@@ -12,4 +12,4 @@ only this file means nothing is being built to a plan. The convention is
 | [`package-builder.md`](package-builder.md) | The Package Builder, ported from KaraokeMachine's |
 | [`song-views.md`](song-views.md) | Song views: a song's parts saved by the player, moved between devices as a folder |
 | [`ipad.md`](ipad.md) | The whole app on an iPad: the shell (done), the device, settings, Bluetooth MIDI |
-| [`pocket.md`](pocket.md) | PianoMachine Pocket: a simpler app for playing along, on phones and desktops, the iPhone first |
+| [`pocket.md`](pocket.md) | PianoMachine Pocket, built: what is left to check in the iOS simulator, on an iPhone and with a MIDI keyboard |
