@@ -1117,8 +1117,9 @@ The button at the left end of the bar (or **Tab**) unfolds the menu over the not
 title, then **Songs**, **All**, **Lanes**, **Parts**, **Lane settings**, and five panels of
 PianoMachine's own controls, one at a time at the right:
 
-- **Lane settings** (**C**): sets each lane's mode (Notes, Chart, or Chords) and, for chord lanes,
-  its instrument (Keys, Guitar, Ukulele, or Staff), slash chord bass, and staff clef.
+- **Lane settings** (**C**): show/hide, mute, or solo each lane, and set its mode (Notes, Chart, or
+  Chords) and, for chord lanes, its instrument (Keys, Guitar, Ukulele, or Staff), slash chord bass,
+  and staff clef.
 - **View** (**V**): lyrics (show, top or bottom position, two lines, chords over lyrics), falling
   notes (note names, repeated names, color scheme, softer colors, note strength, darken struck
   notes), chords (chords on the lanes, last chord, chord/staff note colors, neck/staff names, slash

@@ -953,6 +953,15 @@ impl Pocket {
         match hit {
             LaneConfigHit::Close => self.panel = None,
             LaneConfigHit::Inside => {}
+            LaneConfigHit::ToggleHidden(lane) => {
+                self.change_setup(|setup| setup.toggle_lane_hidden(lane));
+            }
+            LaneConfigHit::Mute(lane) => {
+                self.change_setup(|setup| setup.toggle_lane_mute(lane));
+            }
+            LaneConfigHit::Solo(lane) => {
+                self.change_setup(|setup| setup.toggle_lane_solo(lane));
+            }
             LaneConfigHit::Type(lane, kind) => {
                 self.change_setup(|setup| setup.set_lane_type(lane, kind));
             }

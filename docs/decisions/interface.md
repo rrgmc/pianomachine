@@ -1517,9 +1517,10 @@ Pocket's lanes above).
 - **All parts cycles part families**: clicking or tapping the stage on All (or pressing `F`) cycles
   through every part, then each distinct `PartKind` family present in the song (Keys, Guitars, Bass,
   Drums, etc.), and back to every part, while keeping the whole song heard.
-- **Lane settings dialog (`C`, menu *Lane settings*)**: configures each lane's mode (`Notes`,
-  `Chart`, `Parts`), chord instrument (`Keys`, `Guitar`, `Ukulele`, `Staff`), slash chord bass, and
-  staff clef. Settings are saved per song alongside the parts in `pocket-lanes/<song id>.json`.
+- **Lane settings dialog (`C`, menu *Lane settings*)**: toggles each lane's visibility (Show/Hide),
+  Mute, and Solo, and configures its mode (`Notes`, `Chart`, `Parts`), chord instrument (`Keys`,
+  `Guitar`, `Ukulele`, `Staff`), slash chord bass, and staff clef. Settings are saved per song
+  alongside the parts in `pocket-lanes/<song id>.json`.
 - **View panel (`V`, menu *View*)**: exposes `pm-display`'s View sections in Pocket's sheet layout
   (lyrics, falling notes, color schemes, chords, keyboard auto-fit, guide lines, grid, drum pads),
   saved in `pocket-settings.json`. Fresh Pocket installs still default `every_grid` off so All opens

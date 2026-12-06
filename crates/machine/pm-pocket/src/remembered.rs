@@ -46,6 +46,8 @@ struct Kept {
 struct KeptLane {
     /// The lane number, from 1.
     lane: u8,
+    /// Whether this lane is hidden on the stage.
+    hidden: bool,
     /// What it shows (`notes`, `chart`, `parts`).
     kind: String,
     /// What a chord lane is drawn as (`keys`, `guitar`, `ukulele`, `staff`).
@@ -60,6 +62,7 @@ impl Default for KeptLane {
     fn default() -> Self {
         Self {
             lane: 1,
+            hidden: false,
             kind: LaneType::default().name().to_owned(),
             instrument: LaneInstrument::default().name().to_owned(),
             bass: LaneBass::default().name().to_owned(),
@@ -79,6 +82,9 @@ struct KeptPart {
     lane: Option<u8>,
     /// Whether it is muted.
     muted: bool,
+    /// Whether it is soloed.
+    #[serde(default)]
+    solo: bool,
 }
 
 /// The folder this run keeps the songs' lanes in, beside its settings file; `None` when it keeps
@@ -130,12 +136,14 @@ pub fn read(folder: &Path, hash: &str, parts: &Parts) -> Setup {
         let lane = part.lane.filter(|l| (1..=LANES).contains(l)).map(|l| l - 1);
         setup.put(i, lane);
         setup.muted[i] = part.muted;
+        setup.solo[i] = part.solo;
     }
     for kept_lane in &kept.lanes {
         if !(1..=LANES).contains(&kept_lane.lane) {
             continue;
         }
         let lane = kept_lane.lane - 1;
+        setup.lane_hidden[usize::from(lane)] = kept_lane.hidden;
         if let Some(kind) = LaneType::from_name(&kept_lane.kind) {
             setup.set_lane_type(lane, kind);
         }
@@ -174,16 +182,19 @@ pub fn write(folder: &Path, hash: &str, parts: &Parts, setup: &Setup) {
     let lanes: Vec<KeptLane> = (0..LANES)
         .filter_map(|l| {
             let idx = usize::from(l);
+            let hidden = setup.lane_hidden[idx];
             let kind = setup.lane_types[idx];
             let instrument = setup.lane_instruments[idx];
             let bass = setup.lane_bass[idx];
             let clef = setup.lane_clefs[idx];
-            let is_default = kind == LaneType::Notes
+            let is_default = !hidden
+                && kind == LaneType::Notes
                 && instrument == LaneInstrument::Keys
                 && bass == LaneBass::Auto
                 && clef == LaneClef::Auto;
             (!is_default).then(|| KeptLane {
                 lane: l + 1,
+                hidden,
                 kind: kind.name().to_owned(),
                 instrument: instrument.name().to_owned(),
                 bass: bass.name().to_owned(),
@@ -202,6 +213,7 @@ pub fn write(folder: &Path, hash: &str, parts: &Parts, setup: &Setup) {
                 program: part.program,
                 lane: setup.lane_of(i).map(|l| l + 1),
                 muted: setup.muted[i],
+                solo: setup.solo[i],
             })
             .collect(),
         lanes,
@@ -259,6 +271,8 @@ mod tests {
         setup.set_lane_instrument(1, LaneInstrument::Guitar);
         setup.set_lane_bass(0, LaneBass::Off);
         setup.set_lane_clef(1, LaneClef::Bass);
+        setup.toggle_lane_hidden(0);
+        setup.toggle_lane_solo(1);
         write(&dir, "h", &song, &setup);
         assert_eq!(read(&dir, "h", &song), setup);
         assert!(read(&dir, "other", &song).is_fresh(), "kept by song");

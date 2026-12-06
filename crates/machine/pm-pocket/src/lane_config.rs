@@ -7,7 +7,7 @@
 //! a chord lane or to one instrument show only then.
 
 use pm_display::chord_lane::{LaneBass, LaneType};
-use pm_display::color::text_on;
+use pm_display::color::{mix, text_on};
 use pm_display::fretted::LaneInstrument;
 use pm_display::staff_lane::LaneClef;
 use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
@@ -22,6 +22,12 @@ use crate::lanes::{LANES, Setup};
 pub enum LaneConfigHit {
     /// The header's close button.
     Close,
+    /// Show or hide `lane` (from 0) on the stage without removing its parts.
+    ToggleHidden(u8),
+    /// Mute or unmute every part on `lane` (from 0).
+    Mute(u8),
+    /// Solo or unsolo every part on `lane` (from 0).
+    Solo(u8),
     /// What `lane` (from 0) shows.
     Type(u8, LaneType),
     /// What chord `lane` (from 0) is drawn as.
@@ -90,6 +96,9 @@ impl LaneConfigLayout {
 
         for lane in 0..LANES {
             let idx = usize::from(lane);
+            let hidden = view.setup.lane_hidden[idx];
+            let muted = view.setup.lane_muted(lane);
+            let solo = view.setup.lane_solo(lane);
             let kind = view.setup.lane_types[idx];
             let instrument = view.setup.lane_instruments[idx];
             let bass = view.setup.lane_bass[idx];
@@ -99,8 +108,54 @@ impl LaneConfigLayout {
             let bg_index = rows.widgets.len();
             rows.fill(FRect::new(x, card_top, w, 0.0), theme::STAGE, s.pt(10.0));
 
-            // Card header: colored lane number badge + "Lane N".
-            let head_h = small.max(s.pt(24.0)) + s.pt(16.0);
+            // Card header: colored lane number badge + "Lane N", and Show/Hide, Mute, Solo buttons.
+            let head_h = small.max(t) + s.pt(12.0);
+            let btn_y = y + (head_h - t) / 2.0;
+            let btn_gap = s.pt(4.0);
+            let mut right = x + w - pad;
+
+            // Solo
+            right -= t;
+            rows.button(
+                FRect::new(right, btn_y, t, t),
+                ("", Some(Glyph::Solo)),
+                Style::Mini,
+                solo,
+                LaneConfigHit::Solo(lane),
+            );
+            right -= btn_gap;
+
+            // Mute
+            right -= t;
+            rows.button(
+                FRect::new(right, btn_y, t, t),
+                ("", Some(Glyph::Off)),
+                if muted {
+                    Style::SegmentTint(theme::OFF)
+                } else {
+                    Style::Mini
+                },
+                muted,
+                LaneConfigHit::Mute(lane),
+            );
+            right -= btn_gap;
+
+            // Show / Hide
+            right -= t;
+            let visible = !hidden;
+            rows.button(
+                FRect::new(right, btn_y, t, t),
+                ("", Some(Glyph::View)),
+                if visible {
+                    Style::SegmentTint(theme::SHOWN)
+                } else {
+                    Style::Mini
+                },
+                visible,
+                LaneConfigHit::ToggleHidden(lane),
+            );
+            right -= gap;
+
             let badge_side = s.pt(24.0);
             let badge = FRect::new(
                 x + pad,
@@ -109,24 +164,39 @@ impl LaneConfigLayout {
                 badge_side,
             );
             let color = Screen::lane_color(lane, LANES);
-            rows.fill(badge, color, s.pt(6.0));
+            let fill = if hidden {
+                mix(color, theme::STAGE, 0.7)
+            } else {
+                color
+            };
+            rows.fill(badge, fill, s.pt(6.0));
             rows.label(
                 badge,
                 &(u32::from(lane) + 1).to_string(),
                 Size::Small,
-                text_on(color),
+                text_on(fill),
                 Align::Center,
             );
+            if hidden {
+                rows.push(
+                    badge,
+                    Kind::Picture {
+                        glyph: Glyph::Close,
+                        color: theme::OFF,
+                    },
+                    None,
+                );
+            }
             let lane_title = view
                 .words
                 .msg_with("panel-lane", &[("lane", (u32::from(lane) + 1).into())])
                 .into_owned();
             let title_x = badge.x + badge.w + gap;
             rows.label(
-                FRect::new(title_x, y, (x + w - pad - title_x).max(1.0), head_h),
+                FRect::new(title_x, y, (right - title_x).max(1.0), head_h),
                 &lane_title,
                 Size::Small,
-                theme::INK,
+                if hidden { theme::DIM } else { theme::INK },
                 Align::Left,
             );
             y += head_h;
@@ -407,6 +477,16 @@ mod tests {
     fn chord_instrument_bass_and_clef_show_only_when_applicable() {
         let mut setup = Setup::new(2);
         let notes = lay_out(&setup, true);
+        // Every lane has touch-sized Show/Hide, Mute and Solo header buttons.
+        for hit in [
+            LaneConfigHit::ToggleHidden(0),
+            LaneConfigHit::Mute(0),
+            LaneConfigHit::Solo(0),
+        ] {
+            let r = find(&notes, hit).unwrap();
+            assert!(r.w >= 132.0 - 0.5 && r.h >= 132.0 - 0.5, "{hit:?}: {r:?}");
+            assert_eq!(notes.hit(r.x + r.w / 2.0, r.y + r.h / 2.0), Some(hit));
+        }
         assert!(find(&notes, LaneConfigHit::Type(0, LaneType::Chart)).is_some());
         assert!(find(&notes, LaneConfigHit::Instrument(0, LaneInstrument::Guitar)).is_none());
 
