@@ -246,9 +246,14 @@ A lane's settings are read by its own number (`lane` less one while the every la
 strings are `string_xs` across the lane (at most `STRING_GAP_MOST` apart, around its middle),
 each chord a dark row (`FRET_CARD`) of its strings' frets, sized and placed as the key cards
 are (`chord_lane::card_heights`), with a bar up each string sounded, in `key_color` of the
-note it sounds. It gives back a `Neck` per lane (the chord sounding's name, shape and string
+note it sounds, an open string's hollow (`hollow_bar`: `hollow_edges`, `HOLLOW_EDGE` thick, or
+filled when too narrow for a hollow to show). It gives back a `Neck` per lane (the chord sounding's name, shape and string
 colors), which `draw_neck` draws where `draw_keyboard` would: `NECK_FRETS` frets from
-`Fingering::first_fret`, dots, `x` and rings over the nut. `Voiced::chord` keeps the chord
+`Fingering::first_fret`, dots, `x` and rings over the nut. With `Shown::neck_names` (a
+switch of its own, not `note_names`) each dot and ring takes its note's letter, set by
+`dot_label` in the square inside the circle and moved to its middle, since `queue_label` sets
+letters at a box's foot; `neck_marks_h` then grows the row over the nut so a ring of
+`OPEN_RING` of a dot holds one, capped at `NECK_MARKS_MOST` of the neck. `Voiced::chord` keeps the chord
 itself; `Screen::fingering` finds its shape once per chord and instrument (`Fingerings`).
 `fretted::finger` finds a shape with no table: it tries every fret within `REACH` of each
 base fret up to `TOP_FRET` on each string (open, left out, or a chord tone), and keeps the

@@ -933,6 +933,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
             ),
         );
         rows.row(
+            &w("panel-neck-names"),
+            Some(&w("panel-neck-names-hint")),
+            Control::Switch(c.neck_names, SideHit::Control(ControlHit::NeckNames)),
+        );
+        rows.row(
             &w("panel-chord-bass"),
             Some(&w("panel-chord-bass-hint")),
             Control::Switch(c.chord_bass, SideHit::Control(ControlHit::ChordBass)),

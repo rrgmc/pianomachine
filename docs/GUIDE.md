@@ -418,10 +418,15 @@ with its own keyboard, and put each part on the one you want.
   steps through them. The lane's keys give way to the instrument's strings: each chord falls
   as a row of fret numbers across them, as a line of tab writes it (`x 3 2 0 1 0` for C, `x`
   a string not played, `0` an open one), with a bar up each string it sounds for as long as it
-  lasts, onto a neck at the foot of the lane. The neck shows the chord sounding as a chord box
+  lasts (hollow for an open string, as its ring on the neck is), onto a neck at the foot of the
+  lane. The neck shows the chord sounding as a chord box
   does, its frets dotted and its name beside it, an `x` over a string left out and a ring
   over an open one, and the first fret's number beside it when the shape sits higher up the
-  neck. Each chord is held the easiest way, the same way each time: the open shapes chord
+  neck. Turn on **Note names on the neck** in the View panel (`--neck-names on`; off at
+  first, and apart from the note names on the falling notes) to letter each dot with its note
+  where it has room; each open string's ring then grows nearly to a dot's size to carry its own,
+  so every note of the chord is named, and a note played on two strings, an octave apart, shows
+  the same letter on both. Each chord is held the easiest way, the same way each time: the open shapes chord
   charts print, and a barre past them (F as `133211`); on a guitar the lowest string
   played is the chord's bass, so `C/E` starts on its E, and the Bass button is not offered.
   The instrument is saved in the song's views with the type.
@@ -620,7 +625,7 @@ The **View** panel has what the screen shows:
 |---|---|
 | **Lyrics** | Show the lyrics, two lines above the notes, chords over the lyrics |
 | **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, softer colors, note strength, darken struck notes |
-| **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, the slash chord bass, and the chord you play and its split (with MIDI only) |
+| **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
 | **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drum pads always, the timeline under the seek bar |
 

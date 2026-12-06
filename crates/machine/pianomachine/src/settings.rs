@@ -300,6 +300,9 @@ pub struct DisplaySettings {
     /// Whether a lane of chords lights its keys in the notes' colors rather than in blue (the
     /// View panel). Off at first.
     pub chord_note_colors: bool,
+    /// Whether the dots and rings on a guitar or ukulele lane's neck carry their notes' letters
+    /// (the View panel), apart from the note names on the falling notes. Off at first.
+    pub neck_names: bool,
     /// Whether a lane of chords shows a slash chord's bass under the chord where the lane does
     /// not say (the View panel). On at first: the bass is part of a slash chord.
     pub chord_bass: bool,
@@ -403,6 +406,7 @@ impl Default for DisplaySettings {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            neck_names: false,
             chord_bass: true,
             translate_instruments: true,
             song_table: false,

@@ -135,7 +135,10 @@
 //! `--dim-sounding on|off`, draws a note dark once it starts sounding, so the notes still to
 //! play are the brightest on the screen; the key it lights keeps the note's full color. The
 //! View panel's Chord keys in note colors, or `--chord-note-colors on|off`, has a lane of chords
-//! light its keys in the notes' colors rather than in blue. The View panel's Chord bass key, or
+//! light its keys in the notes' colors rather than in blue. The View panel's Note names on the
+//! neck, or `--neck-names on|off`, letters the dots and open-string rings on a guitar or
+//! ukulele lane's neck with their notes, apart from the note names on the falling notes (off at
+//! first). The View panel's Chord bass key, or
 //! `--chord-bass on|off`, has a lane of chords show a slash chord's bass under the chord (on at
 //! first); a lane's Bass button in the Lanes panel, or `--lane-bass C:auto|on|off`, overrides it
 //! for that lane. A lane of chords' instrument button, or `--lane-instrument C:keys|guitar|ukulele`,
@@ -413,7 +416,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--seek-timeline on|off] [--lanes-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
-                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--neck-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--lanes N] \
                      [--lanes-per-row N|all] [--lane C:N,N]... [--lane-name C:NAME]... [--lane-type C:TYPE]... [--lane-bass C:auto|on|off]... [--lane-instrument C:INSTRUMENT]... \
@@ -537,6 +540,9 @@ struct Args {
     /// Whether a lane of chords lights its keys in the notes' colors at the start
     /// (`--chord-note-colors`).
     chord_note_colors: bool,
+    /// Whether a fretted lane's neck letters its dots with their notes at the start
+    /// (`--neck-names`).
+    neck_names: bool,
     /// Whether a lane of chords shows a slash chord's bass at the start (`--chord-bass`).
     chord_bass: bool,
     /// The port the API listens on, on the loopback address (`--api-port`); `None` takes
@@ -902,6 +908,7 @@ fn parse_args(
         note_strength: settings.display.note_strength,
         dim_sounding: settings.display.dim_sounding,
         chord_note_colors: settings.display.chord_note_colors,
+        neck_names: settings.display.neck_names,
         chord_bass: settings.display.chord_bass,
         api_port: None,
         api: None,
@@ -1082,6 +1089,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--chord-note-colors needs on or off"),
+                };
+            }
+            Some("--neck-names") => {
+                args.neck_names = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--neck-names needs on or off"),
                 };
             }
             Some("--chord-bass") => {
@@ -2505,7 +2519,7 @@ impl Loaded {
         ),
         (held, held_drums): (u128, u128),
         drums_always: bool,
-        (note_names, repeated_names, auto_fit): (bool, bool, bool),
+        (note_names, repeated_names, neck_names, auto_fit): (bool, bool, bool, bool),
     ) -> Shown<'a> {
         Shown {
             spotlight: None,
@@ -2545,6 +2559,7 @@ impl Loaded {
             every: self.play_all,
             note_names,
             repeated_names,
+            neck_names,
             muted: &self.muted,
             solo: &self.solo,
             loop_marks: [practice.loop_a, practice.loop_b],
@@ -3107,6 +3122,9 @@ struct App {
     dim_sounding: bool,
     /// Whether a lane of chords lights its keys in the notes' colors (the View panel).
     chord_note_colors: bool,
+    /// Whether a fretted lane's neck letters its dots and rings with their notes (the View
+    /// panel).
+    neck_names: bool,
     /// Whether a lane of chords shows a slash chord's bass where the lane does not say (the
     /// View panel).
     chord_bass: bool,
@@ -3806,7 +3824,12 @@ impl App {
             ),
             (0, 0),
             self.drums_always,
-            (self.note_names, self.repeated_names, self.auto_fit),
+            (
+                self.note_names,
+                self.repeated_names,
+                self.neck_names,
+                self.auto_fit,
+            ),
         ))
     }
 
@@ -4761,6 +4784,7 @@ impl App {
                         self.lyrics_shown,
                         self.note_names,
                         self.repeated_names,
+                        self.neck_names,
                         self.auto_fit,
                     ),
                     (self.chords_shown, self.roll_chords, self.beat_lines),
@@ -5436,7 +5460,12 @@ impl App {
                 ),
                 held,
                 self.drums_always,
-                (self.note_names, self.repeated_names, self.auto_fit),
+                (
+                    self.note_names,
+                    self.repeated_names,
+                    self.neck_names,
+                    self.auto_fit,
+                ),
             )
         });
         self.screen
@@ -6368,6 +6397,7 @@ impl App {
             ControlHit::NoteStrength => self.toggle_note_strength(),
             ControlHit::DimSounding => self.toggle_dim_sounding(),
             ControlHit::ChordNoteColors => self.toggle_chord_note_colors(),
+            ControlHit::NeckNames => self.toggle_neck_names(),
             ControlHit::ChordBass => self.toggle_chord_bass(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
             ControlHit::DrumTracks => self.toggle_drums_always(),
@@ -7129,6 +7159,18 @@ impl App {
             "notice-chord-note-colors-on"
         } else {
             "notice-chord-note-colors-off"
+        }));
+    }
+
+    /// Letters a fretted lane's neck with its notes, or not, and remembers it.
+    fn toggle_neck_names(&mut self) {
+        self.neck_names = !self.neck_names;
+        let on = self.neck_names;
+        self.remember(|s| s.display.neck_names = on);
+        self.notify(say(if on {
+            "notice-neck-names-on"
+        } else {
+            "notice-neck-names-off"
         }));
     }
 
@@ -8461,7 +8503,7 @@ impl App {
 /// are grouped.
 fn controls(
     practice: &Practice,
-    (lyrics, names, repeats, auto_fit): (bool, bool, bool, bool),
+    (lyrics, names, repeats, neck_names, auto_fit): (bool, bool, bool, bool, bool),
     (chords, roll_chords, beat_lines): (bool, RollChords, bool),
     drums_always: bool,
     (scheme, soft_colors, note_strength, dim_sounding, chord_note_colors, chord_bass): (
@@ -8494,6 +8536,7 @@ fn controls(
         lyrics,
         names,
         repeats,
+        neck_names,
         auto_fit,
         now_us,
         playing,
@@ -9121,6 +9164,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         note_strength: args.note_strength,
         dim_sounding: args.dim_sounding,
         chord_note_colors: args.chord_note_colors,
+        neck_names: args.neck_names,
         chord_bass: args.chord_bass,
         reset_asked: None,
         settings,
@@ -10083,7 +10127,7 @@ mod tests {
                 (Scheme::default(), false, false, false, false, true),
                 (0, 0),
                 false,
-                (true, true, false),
+                (true, true, false, false),
             );
             (shown.every, shown.played.to_vec())
         };
@@ -10173,7 +10217,7 @@ mod tests {
                 (Scheme::default(), false, false, false, false, true),
                 (0, 0),
                 false,
-                (false, false, false),
+                (false, false, false, false),
             );
             (shown.played.to_vec(), shown.every, shown.lanes)
         };
@@ -10720,7 +10764,7 @@ mod tests {
             (Scheme::default(), false, false, false, false, true),
             (0, 0),
             false,
-            (true, true, false),
+            (true, true, false, false),
         );
         assert!(shown.muted_tracks[kick] && !shown.muted_tracks[snare]);
         assert!(shown.solo_tracks[snare]);

@@ -1472,7 +1472,19 @@ chord sounding as a chord box does, its frets dotted** (2026-12-06).
   guitar shape is held whole, so the button is left off a guitar's or a ukulele's lane.
 - **How long a chord lasts** shows as on the keys, a thin bar up from each string it sounds; the
   strings sounding light on the neck in the chord's blue, or in the notes' colors with *Chord
-  keys in note colors*, by the note each string sounds.
+  keys in note colors*, by the note each string sounds. **An open string's bar is hollow**, an
+  edge in its color, as its ring on the neck is a ring and not a dot (2026-12-06): the falling
+  bars then say which strings are pressed and which ring open before the chord reaches the neck,
+  as the card's `0` does. It still sounds, so it keeps its bar; only a string left out has none.
+- **The View panel's Note names on the neck, or `--neck-names on|off`, letters each dot and each
+  open string's ring on the neck with its note**, off at first and remembered as the other
+  switches are (2026-12-06). The letter shows which chord tone each finger holds, and that the
+  same note on two strings an octave apart is one note; with the chord's blue it is the only way
+  to tell the notes apart. **A switch of its own, not Note names**: a player who reads the
+  falling notes' names may not want the neck lettered, nor the other way round, and a chord box
+  is read without letters by most players. With it on, an open string's ring grows to most of a
+  dot's size, a little smaller so the dots stay what the eye goes to, to hold its letter; a dot
+  or ring too small for one, on a narrow lane or a short window, goes without.
 
 ## The last chord can be named in the lanes' corner
 
