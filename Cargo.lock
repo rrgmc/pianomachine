@@ -2620,6 +2620,7 @@ dependencies = [
  "flate2",
  "pm-locale",
  "pm-song",
+ "pm-staff",
  "pm-ui",
  "sdl3",
  "sdl3-ttf-sys",
@@ -2796,6 +2797,14 @@ dependencies = [
  "encoding_rs",
  "midly",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "pm-staff"
+version = "1.7.0"
+dependencies = [
+ "pm-ui",
+ "sdl3",
 ]
 
 [[package]]
