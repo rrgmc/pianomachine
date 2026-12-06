@@ -51,6 +51,7 @@ fn asked() -> Vec<&'static str> {
         include_str!("../../pm-machine-core/src/practice.rs"),
         include_str!("../../pm-machine-core/src/song_folder.rs"),
         include_str!("../../pm-machine-core/src/song_language.rs"),
+        include_str!("../../pm-machine-core/src/song_list.rs"),
     ];
     sources
         .iter()

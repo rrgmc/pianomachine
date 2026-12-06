@@ -24,7 +24,9 @@
 //! has (`--no-download` turns that off). When a bank set does not load, the bundled one plays,
 //! with a notice saying why. `--play` starts the song given at once. `--screenshot` draws one
 //! frame into a PNG (for a name ending in `.png`) or else a BMP and exits, with no sound: the song
-//! at `--at`, or the browser (searching `--search`) when no song is given.
+//! at `--at`, or the browser (searching `--search`) when no song is given. `--window WxH`,
+//! `--touch on|off` and `--phone portrait|landscape` open the window at a size and with the touch
+//! sizes for the run, a screenshot's too (see [`pm_machine_core::form`]).
 //!
 //! The song list's language chip, after the filters, opens the list of the languages the songs
 //! are in, each with how many; one chosen shows only its songs, under every filter, and is
@@ -191,15 +193,17 @@ mod views_menu;
 
 // What Pocket shares, in `pm-machine-core`: named here so the modules read as they did when they
 // were this crate's own.
+use pm_display::icon::Program;
 use pm_machine_core::bank::{choose_soundfont, colombo_path};
 use pm_machine_core::clock::{Clock, FrameMeter};
-use pm_machine_core::folders::{open_song_folder, package_dirs};
+use pm_machine_core::form::Form;
 #[cfg(feature = "midi")]
 use pm_machine_core::midi;
-use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect, reachable_position};
+use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
+use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::{
-    audio, backup, browser, favorites_menu, fetch, language, opened, pacing, pick, practice,
-    settings, song_folder, song_language, touch, words,
+    audio, browser, fetch, language, opened, pacing, practice, settings, song_language, touch,
+    words,
 };
 use pm_machine_core::{install_logging, ioscfg};
 
@@ -215,9 +219,8 @@ use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::battery::Battery;
 use pm_display::{
-    BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ControlHit, Controls, DrumTrack,
-    DrumTracks, HelpSection, HelpSheet, LyricsView, Overlay, PartLine, PlayedChords, Scheme,
-    Screen, Shown, SongFilter, Text, draw_browser,
+    BrowserHit, BrowserLayout, ControlHit, Controls, DrumTrack, DrumTracks, HelpSection, HelpSheet,
+    LyricsView, Overlay, PartLine, PlayedChords, Scheme, Screen, Shown, Text,
 };
 use pm_display::{
     ChoiceHit, ColorOpen, Every, FrameHit, FrameView, LaneBass, LaneInstrument, LaneLine, LaneOf,
@@ -226,7 +229,7 @@ use pm_display::{
     SideHit, SidePanelLayout, SongFrame, Transport,
 };
 use pm_display::{GRID_SIDE, Grid as LaneGrid, SHARE_STEP};
-use pm_pkg::{Catalog, Grouping, SongEntry};
+use pm_pkg::{Grouping, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::{Event, WindowEvent};
@@ -236,7 +239,7 @@ use sdl3::render::FRect;
 use sdl3::render::WindowCanvas;
 
 use crate::audio::{Device, SongPlace, carry_on_commands, restore_commands};
-use crate::browser::{Browser, Grid};
+use crate::browser::Grid;
 use crate::practice::{LoopSet, Practice, clock_time};
 use crate::settings::{Settings, WindowRect};
 use crate::views_menu::{Answer, FolderFor, Line, Menu};
@@ -262,10 +265,6 @@ const DRAG_SEEK_US: u64 = 50_000;
 /// The text size, in points; multiplied by the display's scale.
 const TEXT_PT: f32 = 20.0;
 
-/// Whether text input brings up an on-screen keyboard, as it does on a tablet or a phone, so the
-/// app turns it on only while something waits for typing (see `App::wants_text`).
-const ON_SCREEN_KEYBOARD: bool = cfg!(any(target_os = "android", target_os = "ios"));
-
 /// Whether the battery shows at the bottom right, as on a tablet or a phone, where the app hides
 /// the system's status bar; a computer keeps its own.
 const SHOWS_BATTERY: bool = cfg!(any(target_os = "android", target_os = "ios"));
@@ -276,16 +275,6 @@ const BATTERY_EVERY: Duration = Duration::from_secs(30);
 /// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
 /// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
 const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
-
-/// Whether the song list offers to open a MIDI or KAR file with the system's file dialog: on iOS
-/// and Android a file is opened from the Files app or shared to the app instead.
-const SONG_FILE_DIALOG: bool = !cfg!(any(target_os = "android", target_os = "ios"));
-
-/// Whether the song list offers Install: SDL's file dialog on a computer, and on iOS the document
-/// picker the shell handed down, since SDL has no file dialog there.
-fn install_offered() -> bool {
-    SONG_FILE_DIALOG || ioscfg::has_package_picker()
-}
 
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for.
 fn keys_sheet(page: usize) -> HelpSheet {
@@ -423,6 +412,8 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
 
 struct Args {
     soundfont: Option<PathBuf>,
+    /// The window's size and touch sizes, when the command line chose them for this run.
+    form: Form,
     /// Whether, with no bank set, Colombo may be downloaded (not with `--no-download`).
     download: bool,
     /// Package folders from `--packages`, before `PM_PACKAGES` and the data folder's.
@@ -843,6 +834,7 @@ fn parse_args(
             .filter(|v| !v.is_empty())
             .map(PathBuf::from),
         download: true,
+        form: Form::default(),
         packages: Vec::new(),
         song_folder: None,
         song: None,
@@ -937,6 +929,11 @@ fn parse_args(
     };
     let mut it = arguments.into_iter();
     while let Some(arg) = it.next() {
+        if let Some(option) = arg.to_str()
+            && args.form.option(option, || it.next())?
+        {
+            continue;
+        }
         match arg.to_str() {
             Some("--soundfont") => {
                 args.soundfont = Some(it.next().context("--soundfont needs a path")?.into());
@@ -1372,7 +1369,11 @@ fn parse_args(
                 std::process::exit(0);
             }
             Some("-h" | "--help") => {
-                println!("{USAGE}{MIDI_USAGE}");
+                println!(
+                    "{USAGE}{MIDI_USAGE}
+       window, for a run or a screenshot: {}",
+                    pm_machine_core::form::USAGE
+                );
                 std::process::exit(0);
             }
             Some(s) if s.starts_with("--") => bail!("unknown option {s}"),
@@ -2766,17 +2767,6 @@ struct App {
     bank_notice: Vec<String>,
     /// Why the last song did not open; cleared when one does.
     song_problem: Option<String>,
-    catalog: Catalog,
-    /// What the thread checking the catalog's songs finds, song by song, until it is done.
-    checks: Option<Receiver<(usize, pm_pkg::Checked)>>,
-    /// Where the data folder's packages go, for the hint when there are none, and where a package
-    /// opened from outside is copied to.
-    packages_dir: Option<PathBuf>,
-    /// Every folder the catalog is read from, to read again when a package is added.
-    package_dirs: Vec<PathBuf>,
-    /// What the last package opened from outside came to, shown on the browser.
-    added: Option<String>,
-    browser: Browser,
     /// Whether the browser is shown rather than the song.
     browsing: bool,
     text: Text,
@@ -2871,9 +2861,6 @@ struct App {
     /// While the room between two rows of lanes is dragged, the row above it, from 0: the two
     /// rows share the height anew as it moves, remembered when it is let go.
     row_drag: Option<usize>,
-    /// While the song list's scroll bar is dragged, how far below the thumb's top it was taken,
-    /// in pixels.
-    scroll_grab: Option<f32>,
     /// A finger down over something that scrolls, until it is lifted: see [`touch`].
     touch: Option<touch::Press>,
     /// What a finger flung keeps scrolling, until it stops or a press stops it.
@@ -2909,18 +2896,6 @@ struct App {
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
     /// any other list.
     language_list: Option<language::LanguageList>,
-    /// The list of the songs' languages, opened from the song list's language chip, if it is.
-    song_language_list: Option<song_language::SongLanguageList>,
-    /// The folders list, while it is open: where a folder of loose MIDI and KAR files is chosen,
-    /// and the folders read before are offered again.
-    song_folder_list: Option<song_folder::SongFolderList>,
-    /// Whether the system's folder dialog has been asked for and not yet shown.
-    song_folder_wanted: bool,
-    /// The folder dialog's answer, while it is open.
-    song_folder_pick: Option<std::sync::mpsc::Receiver<Option<PathBuf>>>,
-    /// The folder of loose MIDI and KAR files read into the catalog, when one is open: what
-    /// `--song-folder` named, or the folder remembered, until another is opened or it is closed.
-    song_folder: Option<PathBuf>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
     /// The API serving, while it is on; dropping it stops listening.
@@ -2939,32 +2914,9 @@ struct App {
     applied_view: Option<usize>,
     /// The Views list, or the question an import asks, while it is open.
     views_menu: Option<Menu>,
-    /// The favorites folders' list, opened by a song's star, while it is open.
-    favorites_menu: Option<favorites_menu::Menu>,
-    /// A favorites file to ask for, which the main loop does with the system's dialog: `true` to
-    /// export into, `false` to import from.
-    favorites_file_wanted: Option<bool>,
-    /// The favorites file dialog open, and whether it is for exporting.
-    favorites_file_pick: Option<(bool, Receiver<Option<PathBuf>>)>,
-    /// Whether the song list asked for a MIDI or KAR file, which the main loop asks the system's
-    /// dialog for.
-    song_file_wanted: bool,
-    /// The song file dialog open.
-    song_file_pick: Option<Receiver<Option<PathBuf>>>,
-    /// Whether the song list asked to install packages, which the main loop asks the system's
-    /// file dialog for.
-    package_file_wanted: bool,
-    /// Whether the package file dialog is open; its callback clears it, on whatever thread SDL
-    /// answers on.
-    package_file_open: Arc<std::sync::atomic::AtomicBool>,
-    /// A file picked from the song list, with its scores, until it is opened or put away.
-    preview: Option<pick::Preview>,
     /// The lane whose name is being typed, from 0, and the text so far: a click on its label
     /// or Alt+N. It takes every key until Enter keeps it or Esc drops it.
     lane_naming: Option<(u8, String)>,
-    /// On a touch screen, whether the browser's search box was tapped, which shows the on-screen
-    /// keyboard ([`ON_SCREEN_KEYBOARD`]).
-    search_typing: bool,
     /// The Settings list (Ctrl+`,`), while it is open: under the language list it opens.
     /// How far the side panel's rows are scrolled down, in pixels.
     panel_scroll: f32,
@@ -2982,6 +2934,9 @@ struct App {
     bank_pick: Option<Receiver<Option<PathBuf>>>,
     /// A bank being read, which plays once read.
     bank_load: Option<pm_machine_core::bank::Loading>,
+    /// The song list: the catalog, the search and filters, and the lists and dialogs opened
+    /// from it.
+    songs: SongList,
 }
 
 impl App {
@@ -3113,7 +3068,7 @@ impl App {
         self.artist = artist;
         self.clock = Clock::default();
         self.song_problem = None;
-        self.added = None;
+        self.songs.added = None;
         self.browsing = false;
     }
 
@@ -3124,43 +3079,6 @@ impl App {
             self.add_package(path);
         } else {
             self.load(path);
-        }
-    }
-
-    /// Adds the package at `path` (copying it into the packages folder unless the catalog reads it
-    /// already), reads the catalog again and shows the browser.
-    fn add_package(&mut self, path: &Path) {
-        self.browsing = true;
-        match opened::place_package(path, &self.package_dirs, self.packages_dir.as_deref()) {
-            Ok((package, placed)) => {
-                tracing::info!(package = %path.display(), ?placed, "package opened");
-                self.catalog = Catalog::scan_with(&self.package_dirs, self.song_folder.as_deref());
-                let language = self.browser.language.take();
-                self.browser = Browser::new(
-                    &self.catalog,
-                    std::mem::take(&mut self.browser.recent),
-                    std::mem::take(&mut self.browser.folders),
-                );
-                self.browser.set_language(
-                    &self.catalog,
-                    language.or_else(|| self.settings.song_language.clone()),
-                );
-                self.check_songs();
-                let songs = package.manifest.songs.len();
-                self.added = Some(say_with(
-                    "songs-added",
-                    &[
-                        ("package", package.manifest.package.name.as_str().into()),
-                        ("count", songs.into()),
-                    ],
-                ));
-                self.song_problem = None;
-            }
-            Err(why) => {
-                tracing::warn!(package = %path.display(), "{why}");
-                self.added = None;
-                self.song_problem = Some(why);
-            }
         }
     }
 
@@ -3194,11 +3112,11 @@ impl App {
 
     /// Opens the selected song of the browser.
     fn open_selected(&mut self) {
-        let Some(index) = self.browser.selected_song() else {
+        let Some(index) = self.songs.browser.selected_song() else {
             return;
         };
-        let song = &self.catalog.songs[index];
-        let package = &self.catalog.packages[song.package];
+        let song = &self.songs.catalog.songs[index];
+        let package = &self.songs.catalog.packages[song.package];
         let (title, artist, key) = (song.title.clone(), song.artist.clone(), song.key.clone());
         // A loose file from a folder has no curated parts: it opens with the parts the Package
         // Builder would suggest, as a file picked on its own does.
@@ -3218,8 +3136,8 @@ impl App {
             Ok(loaded) => {
                 self.show(loaded, title, artist);
                 self.song_key = Some(key);
-                if self.browser.opened(&self.catalog, index) {
-                    let recent = self.browser.recent.clone();
+                if self.songs.browser.opened(&self.songs.catalog, index) {
+                    let recent = self.songs.browser.recent.clone();
                     self.remember(|s| s.recent = recent);
                 }
             }
@@ -3259,44 +3177,12 @@ impl App {
         shown
     }
 
-    /// A song's star, or Ctrl+D, for song `index` of the catalog: with the list filtered to a
-    /// favorites folder, puts the song in it or takes it out; else opens the folders' list to
-    /// choose, where folders are also made.
-    fn toggle_favorite(&mut self, index: usize) {
-        match self.browser.folder_shown() {
-            Some(folder) => self.file_favorite(index, folder),
-            None => self.open_favorites(index),
-        }
-    }
-
-    /// Puts song `index` of the catalog in favorites folder `folder`, or takes it out; remembers
-    /// it and says so.
-    fn file_favorite(&mut self, index: usize, folder: usize) {
-        let Some(now_in) = self.browser.toggle_favorite(&self.catalog, index, folder) else {
-            return;
-        };
-        let name = self.browser.folders[folder].name.clone();
-        self.remember_folders();
-        let key = if now_in {
-            "favorites-added"
-        } else {
-            "favorites-removed"
-        };
-        self.notify(say_with(key, &[("name", name.into())]));
-    }
-
-    /// Remembers the favorites folders as they are now.
-    fn remember_folders(&mut self) {
-        let folders = self.browser.folders.clone();
-        self.remember(|s| s.favorite_folders = folders);
-    }
-
     /// The title row's star: stars the song open, or takes its star away.
     fn toggle_song_favorite(&mut self) {
         let index = self
             .song_key
             .as_ref()
-            .and_then(|key| self.catalog.songs.iter().position(|s| &s.key == key));
+            .and_then(|key| self.songs.catalog.songs.iter().position(|s| &s.key == key));
         if let Some(index) = index {
             self.toggle_favorite(index);
         }
@@ -3368,7 +3254,7 @@ impl App {
         // part's row never reaches the screen under it.
         if self.keys_page.is_none()
             && self.views_menu.is_none()
-            && self.favorites_menu.is_none()
+            && self.songs.favorites_menu.is_none()
             && let Some(parts) = self.parts_panel(&frame)
             && parts.covers(x, y)
         {
@@ -3399,7 +3285,7 @@ impl App {
         }
         if self.keys_page.is_none()
             && self.views_menu.is_none()
-            && self.favorites_menu.is_none()
+            && self.songs.favorites_menu.is_none()
             && let Some(lanes) = self.lanes_panel(&frame)
             && lanes.covers(x, y)
         {
@@ -3417,7 +3303,7 @@ impl App {
         }
         if self.keys_page.is_none()
             && self.views_menu.is_none()
-            && self.favorites_menu.is_none()
+            && self.songs.favorites_menu.is_none()
             && let Some(side) = self.side_panel(&frame)
             && side.covers(x, y)
         {
@@ -3941,7 +3827,7 @@ impl App {
     /// On the event loop rather than KaraokeMachine's thread: the opener (`start`, `open`,
     /// `xdg-open`) hands the folder over and returns at once, and audio plays on its own thread.
     fn open_packages_folder(&mut self) {
-        let Some(dir) = self.packages_dir.clone() else {
+        let Some(dir) = self.songs.packages_dir.clone() else {
             return self.say_failure(say("folder-none"));
         };
         let opened = std::fs::create_dir_all(&dir).and_then(|()| pm_osopen::open(&dir));
@@ -3964,7 +3850,7 @@ impl App {
     /// notice.
     fn say_failure(&mut self, why: String) {
         if self.browsing {
-            self.added = None;
+            self.songs.added = None;
             self.song_problem = Some(why);
         } else {
             self.notify(why);
@@ -3981,16 +3867,16 @@ impl App {
         if let Some(list) = &self.language_list {
             return Some(list.view());
         }
-        if let Some(menu) = &self.favorites_menu {
-            return Some(menu.view(&self.browser.folders));
+        if let Some(menu) = &self.songs.favorites_menu {
+            return Some(menu.view(&self.songs.browser.folders));
         }
-        if let Some(list) = &self.song_language_list {
+        if let Some(list) = &self.songs.language_list {
             return Some(list.view());
         }
-        if let Some(list) = &self.song_folder_list {
+        if let Some(list) = &self.songs.folder_list {
             return Some(list.view());
         }
-        if let Some(preview) = &self.preview {
+        if let Some(preview) = &self.songs.preview {
             return Some(preview.view());
         }
         if let Some(menu) = &self.views_menu {
@@ -4014,21 +3900,21 @@ impl App {
             list.move_by(by);
             return true;
         }
-        if let Some(menu) = &mut self.favorites_menu {
+        if let Some(menu) = &mut self.songs.favorites_menu {
             if menu.naming.is_none() {
-                menu.move_by(by, self.browser.folders.len());
+                menu.move_by(by, self.songs.browser.folders.len());
             }
             return true;
         }
-        if let Some(list) = &mut self.song_language_list {
+        if let Some(list) = &mut self.songs.language_list {
             list.move_by(by);
             return true;
         }
-        if let Some(list) = &mut self.song_folder_list {
+        if let Some(list) = &mut self.songs.folder_list {
             list.move_by(by);
             return true;
         }
-        if let Some(preview) = &mut self.preview {
+        if let Some(preview) = &mut self.songs.preview {
             preview.move_by(by);
             return true;
         }
@@ -4332,7 +4218,7 @@ impl App {
             favorite: self
                 .song_key
                 .as_ref()
-                .map(|key| self.browser.is_favorite(key)),
+                .map(|key| self.songs.browser.is_favorite(key)),
             midi: &tags,
             midi_connected: connected,
             panel: self.panel,
@@ -5329,593 +5215,13 @@ impl App {
         !ON_SCREEN_KEYBOARD
             || self.lane_naming.is_some()
             || self.views_menu.as_ref().is_some_and(Menu::renaming)
-            || self.naming_folder()
+            || self.songs.naming_folder()
             || (self.browsing
-                && self.search_typing
+                && self.songs.search_typing
                 && self.language_list.is_none()
-                && self.song_language_list.is_none()
-                && self.song_folder_list.is_none()
-                && self.preview.is_none())
-    }
-
-    /// The song list's layout in a frame of `canvas`.
-    fn browser_layout(&self, canvas: &WindowCanvas) -> BrowserLayout {
-        let (w, h) = canvas.output_size().unwrap_or((1280, 720));
-        // The folder of loose files is always the last package and gets a chip of its own, so it
-        // is left out of the packages' chips.
-        let packages: Vec<String> = self
-            .catalog
-            .packages
-            .iter()
-            .filter(|p| !p.folder)
-            .map(|p| p.manifest.package.name.clone())
-            .collect();
-        let folder = self
-            .catalog
-            .folder()
-            .map(|i| self.catalog.packages[i].manifest.package.name.clone());
-        let folders: Vec<String> = self
-            .browser
-            .folders
-            .iter()
-            .map(|f| f.name.clone())
-            .collect();
-        // The chip only once a song has a language to choose by.
-        let language = self
-            .catalog
-            .songs
-            .iter()
-            .any(|s| s.language.is_some())
-            .then(|| song_language::chip_label(self.browser.language.as_deref()));
-        BrowserLayout::new(
-            &self.text,
-            &BrowserFrame {
-                size: (w as f32, h as f32),
-                scale: self.scale,
-                folders: &folders,
-                packages: &packages,
-                language: language.as_deref(),
-                locale: words::locale(),
-                table: self.settings.display.song_table,
-                open_file: SONG_FILE_DIALOG,
-                open_folder: SONG_FILE_DIALOG,
-                install: install_offered(),
-                folder: folder.as_deref(),
-            },
-            self.loaded.is_some(),
-        )
-    }
-
-    /// The songs in view of the song list in a frame of `canvas`.
-    fn grid(&self, canvas: &WindowCanvas) -> Grid {
-        let layout = self.browser_layout(canvas);
-        Grid {
-            cols: layout.cols,
-            rows: layout.rows,
-        }
-    }
-
-    /// What the song list says when it shows no song.
-    fn browser_empty(&self) -> String {
-        if self.catalog.songs.is_empty() {
-            return if ON_SCREEN_KEYBOARD {
-                say("songs-none-files")
-            } else {
-                match &self.packages_dir {
-                    Some(dir) => say_with(
-                        "songs-none-in",
-                        &[("folder", dir.display().to_string().into())],
-                    ),
-                    None => say("songs-none"),
-                }
-            };
-        }
-        match self.browser.filter {
-            _ if !self.browser.query.is_empty() => say("songs-no-match"),
-            SongFilter::Recent => say("songs-no-recent"),
-            SongFilter::Favorites(_) => say("songs-no-favorites"),
-            SongFilter::Folder if self.catalog.folder().is_none() => say("songs-no-folder"),
-            SongFilter::All | SongFilter::Package(_) | SongFilter::Folder => say("songs-no-match"),
-        }
-    }
-
-    fn draw_browser(&self, canvas: &mut WindowCanvas) -> Result<(), sdl3::Error> {
-        let layout = self.browser_layout(canvas);
-        let grid = Grid {
-            cols: layout.cols,
-            rows: layout.rows,
-        };
-        let (rows, selected) = self.browser.rows(&self.catalog, grid);
-        let mut messages = self.messages();
-        messages.extend(self.added.iter().cloned());
-        messages.extend(self.catalog.problems.iter().cloned());
-        // A notice given here, such as what a favorites import added, for as long as the song's
-        // screen shows one.
-        if let Some((notice, at)) = &self.notice
-            && at.elapsed() < NOTICE_FOR
-        {
-            messages.push(notice.clone());
-        }
-        let unplayable = match self.catalog.unplayable() {
-            0 => String::new(),
-            n => format!(" {}", say_with("songs-unplayable", &[("count", n.into())])),
-        };
-        let count = say_with(
-            "songs-count",
-            &[
-                ("shown", self.browser.results.len().into()),
-                ("total", self.catalog.songs.len().into()),
-            ],
-        );
-        let keys = if self.scale.touch {
-            String::new()
-        } else {
-            let back = if self.loaded.is_some() {
-                format!("  {}", say("songs-back"))
-            } else {
-                String::new()
-            };
-            format!("    {}{back}", say("songs-keys"))
-        };
-        let footer = format!("{count}{unplayable}{keys}");
-        // The folder of loose files is a package to the catalog, but not to the person reading
-        // how many packages their songs come from: it is named apart.
-        let packages = self.catalog.curated_packages();
-        let songs = self.catalog.songs.len();
-        let subtitle = match (self.catalog.folder().is_some(), packages) {
-            (false, _) => say_with(
-                "songs-subtitle",
-                &[("songs", songs.into()), ("packages", packages.into())],
-            ),
-            (true, 0) => say_with("songs-subtitle-folder", &[("songs", songs.into())]),
-            (true, _) => say_with(
-                "songs-subtitle-both",
-                &[("songs", songs.into()), ("packages", packages.into())],
-            ),
-        };
-        let empty = self.browser_empty();
-        let choices = self.choices();
-        draw_browser(
-            canvas,
-            &self.text,
-            (&layout, words::locale()),
-            &BrowserView {
-                query: &self.browser.query,
-                typing: self.wants_text()
-                    && self.language_list.is_none()
-                    && self.song_language_list.is_none()
-                    && self.song_folder_list.is_none()
-                    && self.preview.is_none(),
-                filter: self.browser.filter,
-                language: self.browser.language.is_some(),
-                rows: &rows,
-                total: self.browser.results.len(),
-                first: self.browser.first,
-                scrolling: self.scroll_grab.is_some(),
-                selected,
-                subtitle: &subtitle,
-                empty: &empty,
-                footer: &footer,
-                messages: &messages,
-                back: self.loaded.is_some(),
-                choices: choices.as_ref(),
-                pointer: self.pointer,
-                battery: self.battery.0,
-            },
-        )
-    }
-
-    /// A click on the song list at `(x, y)`, laid out as `layout`.
-    fn browser_click(&mut self, layout: &BrowserLayout, x: f32, y: f32) {
-        if let Some(preview) = &self.preview {
-            let view = preview.view();
-            let hit = pm_display::browser_choice_hit(
-                &self.text,
-                (layout.size(), self.scale),
-                &view,
-                x,
-                y,
-            );
-            match hit {
-                ChoiceHit::Item(line) => self.pick_preview(line),
-                ChoiceHit::Outside => self.preview = None,
-                ChoiceHit::Inside => {}
-            }
-            return;
-        }
-        if let Some(list) = &self.song_language_list {
-            let view = list.view();
-            let hit = pm_display::browser_choice_hit(
-                &self.text,
-                (layout.size(), self.scale),
-                &view,
-                x,
-                y,
-            );
-            match hit {
-                ChoiceHit::Item(line) => self.pick_song_language(line),
-                ChoiceHit::Outside => self.song_language_list = None,
-                ChoiceHit::Inside => {}
-            }
-            return;
-        }
-        if let Some(list) = &self.song_folder_list {
-            let view = list.view();
-            let hit = pm_display::browser_choice_hit(
-                &self.text,
-                (layout.size(), self.scale),
-                &view,
-                x,
-                y,
-            );
-            match hit {
-                ChoiceHit::Item(line) => self.pick_song_folder(line),
-                ChoiceHit::Outside => self.song_folder_list = None,
-                ChoiceHit::Inside => {}
-            }
-            return;
-        }
-        let in_view = self
-            .browser
-            .results
-            .len()
-            .saturating_sub(self.browser.first)
-            .min(layout.in_view());
-        let hit = layout.hit(in_view, x, y);
-        self.search_typing = matches!(hit, Some(BrowserHit::Search | BrowserHit::ClearSearch));
-        match hit {
-            Some(BrowserHit::Search) | None => {}
-            Some(BrowserHit::ClearSearch) => {
-                if !self.browser.query.is_empty() {
-                    self.browser.set_query(&self.catalog, String::new());
-                }
-            }
-            Some(BrowserHit::Filter(filter)) => self.browser.set_filter(&self.catalog, filter),
-            Some(BrowserHit::Song(cell)) => {
-                if self.browser.select_in_view(cell) {
-                    self.open_selected();
-                }
-            }
-            Some(BrowserHit::Star(cell)) => {
-                if let Some(&index) = self.browser.results.get(self.browser.first + cell) {
-                    self.toggle_favorite(index);
-                }
-            }
-            Some(BrowserHit::Scrollbar) => self.press_scrollbar(layout, y),
-            Some(BrowserHit::Back) => self.browsing = false,
-            Some(BrowserHit::OpenFile) => self.want_song_file(),
-            Some(BrowserHit::Folders) => self.open_song_folder_list(),
-            Some(BrowserHit::Install) => self.want_package_file(),
-            Some(BrowserHit::Table(table)) => self.remember(|s| s.display.song_table = table),
-            Some(BrowserHit::Language) => {
-                self.song_language_list = Some(song_language::SongLanguageList::new(
-                    self.catalog.languages(),
-                    self.browser.language.as_deref(),
-                ));
-            }
-        }
-    }
-
-    /// A press on the song list's scroll bar at height `y`: takes the thumb where it was pressed,
-    /// or, pressed off it, by its middle, moving it there at once.
-    fn press_scrollbar(&mut self, layout: &BrowserLayout, y: f32) {
-        let Some(thumb) = layout.thumb(self.browser.results.len(), self.browser.first) else {
-            return;
-        };
-        let grab = if (thumb.y..thumb.y + thumb.h).contains(&y) {
-            y - thumb.y
-        } else {
-            thumb.h / 2.0
-        };
-        self.scroll_grab = Some(grab);
-        self.drag_scrollbar(layout, y);
-    }
-
-    /// The song list's scroll bar, taken, dragged to height `y`.
-    fn drag_scrollbar(&mut self, layout: &BrowserLayout, y: f32) {
-        let Some(grab) = self.scroll_grab else {
-            return;
-        };
-        let grid = Grid {
-            cols: layout.cols,
-            rows: layout.rows,
-        };
-        let line = layout.scroll_line_at(self.browser.results.len(), y, grab);
-        let now = self.browser.first / layout.cols.max(1);
-        self.browser.scroll_by(line as isize - now as isize, grid);
-    }
-
-    /// Chooses line `line` of the songs' languages, remembers it and closes the list.
-    fn pick_song_language(&mut self, line: usize) {
-        let Some(list) = self.song_language_list.take() else {
-            return;
-        };
-        let Some(language) = list.choice(line) else {
-            return;
-        };
-        self.set_song_language(language);
-    }
-
-    /// Shows only the songs in `language`, or every song, and remembers it.
-    fn set_song_language(&mut self, language: Option<String>) {
-        self.browser.set_language(&self.catalog, language);
-        self.remember_song_language();
-    }
-
-    /// Remembers the song list's language, as it is now.
-    fn remember_song_language(&mut self) {
-        let language = self.browser.language.clone();
-        self.remember(|s| s.song_language = language);
-    }
-
-    /// A key pressed in the song list while its languages' list is open: it takes every key.
-    fn song_language_key(&mut self, key: Keycode) {
-        let Some(list) = &mut self.song_language_list else {
-            return;
-        };
-        match key {
-            Keycode::Up => list.move_by(-1),
-            Keycode::Down => list.move_by(1),
-            Keycode::PageUp | Keycode::Home => list.move_by(isize::MIN / 2),
-            Keycode::PageDown | Keycode::End => list.move_by(isize::MAX / 2),
-            Keycode::Return | Keycode::KpEnter => {
-                let line = list.selected();
-                self.pick_song_language(line);
-            }
-            Keycode::Escape => self.song_language_list = None,
-            _ => {}
-        }
-    }
-
-    /// Opens the folders list, where a folder of loose MIDI and KAR files is chosen and the
-    /// folders read before are offered again.
-    fn open_song_folder_list(&mut self) {
-        self.preview = None;
-        self.song_folder_list = Some(song_folder::SongFolderList::new(
-            &song_folder::listed(&self.settings.song_folders, self.song_folder.as_deref()),
-            self.song_folder.is_some(),
-        ));
-    }
-
-    /// Does what line `line` of the folders list says, and closes it.
-    fn pick_song_folder(&mut self, line: usize) {
-        let Some(list) = &self.song_folder_list else {
-            return;
-        };
-        let Some(choice) = list.choice(line) else {
-            return;
-        };
-        self.song_folder_list = None;
-        match choice {
-            song_folder::Choice::Choose => self.want_song_folder(),
-            song_folder::Choice::Open(folder) => self.open_song_folder(&folder),
-            song_folder::Choice::Close => self.close_song_folder(),
-        }
-    }
-
-    /// A key pressed in the song list while the folders list is open: it takes every key.
-    fn song_folder_key(&mut self, key: Keycode) {
-        let Some(list) = &mut self.song_folder_list else {
-            return;
-        };
-        match key {
-            Keycode::Up => list.move_by(-1),
-            Keycode::Down => list.move_by(1),
-            Keycode::PageUp | Keycode::Home => list.move_by(isize::MIN / 2),
-            Keycode::PageDown | Keycode::End => list.move_by(isize::MAX / 2),
-            Keycode::Return | Keycode::KpEnter => {
-                let line = list.selected();
-                self.pick_song_folder(line);
-            }
-            Keycode::Escape => self.song_folder_list = None,
-            _ => {}
-        }
-    }
-
-    /// Asks for the system's folder dialog, which the next frame shows.
-    fn want_song_folder(&mut self) {
-        self.preview = None;
-        if self.song_folder_pick.is_none() {
-            self.song_folder_wanted = true;
-        }
-    }
-
-    /// Shows the system's folder dialog, when one was asked for, in the folder read last, else the
-    /// documents folder.
-    fn ask_song_folder(&mut self, window: &sdl3::video::Window) {
-        if !std::mem::take(&mut self.song_folder_wanted) {
-            return;
-        }
-        let (answer, answered) = std::sync::mpsc::channel();
-        let callback: sdl3::dialog::DialogCallback = Box::new(move |picked, _| {
-            let _ = answer.send(picked.ok().and_then(|folders| folders.into_iter().next()));
-        });
-        let start = self
-            .settings
-            .song_folders
-            .first()
-            .map(PathBuf::from)
-            .filter(|dir| dir.is_dir())
-            .or_else(|| {
-                directories::UserDirs::new()
-                    .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
-                    .filter(|dir| dir.is_dir())
-            });
-        sdl3::dialog::show_open_folder_dialog(start, false, window, callback);
-        self.song_folder_pick = Some(answered);
-    }
-
-    /// Reads the folder the dialog gave, once it has answered; a cancelled dialog does nothing.
-    fn poll_song_folder(&mut self) {
-        let Some(answered) = &self.song_folder_pick else {
-            return;
-        };
-        let picked = match answered.try_recv() {
-            Ok(picked) => picked,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => None,
-        };
-        self.song_folder_pick = None;
-        if let Some(folder) = picked {
-            self.open_song_folder(&folder);
-        }
-    }
-
-    /// Reads `folder`'s loose MIDI and KAR files into the catalog, shows them under the folder's
-    /// filter, and remembers it as the folder open, so the next run opens it again.
-    fn open_song_folder(&mut self, folder: &Path) {
-        self.browsing = true;
-        self.preview = None;
-        let folders = song_folder::remembered(&self.settings.song_folders, folder);
-        self.remember(|s| s.song_folders = folders);
-        self.song_folder = Some(folder.to_path_buf());
-        self.rescan_catalog();
-        match self.catalog.folder() {
-            Some(package) => {
-                let count = self.catalog.packages[package].manifest.songs.len();
-                if count == 0 {
-                    self.notify(song_folder::no_songs(folder));
-                } else {
-                    self.notify(say_with(
-                        "song-folder-opened",
-                        &[
-                            ("folder", views::short_path(folder).into()),
-                            ("count", count.into()),
-                        ],
-                    ));
-                }
-                self.browser.set_filter(&self.catalog, SongFilter::Folder);
-            }
-            // The folder could not be read; `rescan_catalog` has already said why.
-            None => self.browser.set_filter(&self.catalog, SongFilter::All),
-        }
-    }
-
-    /// Takes the folder of loose files out of the catalog and forgets that it was open, keeping it
-    /// in the folders list to open again.
-    fn close_song_folder(&mut self) {
-        let Some(closed) = self.song_folder.take() else {
-            return;
-        };
-        // It stays in the folders list to open again, no longer at the front of it, so the next
-        // run does not open it on its own.
-        let closed = closed.to_string_lossy().into_owned();
-        let mut folders = self.settings.song_folders.clone();
-        folders.retain(|f| *f != closed);
-        folders.push(closed);
-        self.remember(|s| s.song_folders = folders);
-        self.rescan_catalog();
-        if self.browser.filter == SongFilter::Folder {
-            self.browser.set_filter(&self.catalog, SongFilter::All);
-        } else {
-            self.browser.set_filter(&self.catalog, self.browser.filter);
-        }
-    }
-
-    /// Reads the packages and the folder of loose files again, keeps the problems found, and
-    /// starts checking the songs afresh.
-    fn rescan_catalog(&mut self) {
-        self.catalog = Catalog::scan_with(&self.package_dirs, self.song_folder.as_deref());
-        self.problems.extend(self.catalog.problems.iter().cloned());
-        self.checks = None;
-        self.check_songs();
-    }
-
-    /// Checks whether each song of the catalog plays, on a thread, so the browser can mark those
-    /// that do not before they are opened; [`App::collect_checks`] records what it finds.
-    fn check_songs(&mut self) {
-        if self.catalog.songs.is_empty() {
-            return;
-        }
-        let checker = self.catalog.checker();
-        let (found, checks) = std::sync::mpsc::channel();
-        let spawned = std::thread::Builder::new()
-            .name("song-check".into())
-            .spawn(move || {
-                checker.run(|index, playable| {
-                    // The app may be gone; nothing is left to tell.
-                    let _ = found.send((index, playable));
-                });
-            });
-        match spawned {
-            Ok(_) => self.checks = Some(checks),
-            Err(e) => tracing::warn!("songs not checked: {e}"),
-        }
-    }
-
-    /// Records what the check of the songs has found since the last frame.
-    fn collect_checks(&mut self) {
-        let Some(checks) = &self.checks else {
-            return;
-        };
-        loop {
-            match checks.try_recv() {
-                Ok((index, checked)) => self.catalog.set_checked(index, checked),
-                Err(std::sync::mpsc::TryRecvError::Empty) => break,
-                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    tracing::info!(unplayable = self.catalog.unplayable(), "songs checked");
-                    self.checks = None;
-                    break;
-                }
-            }
-        }
-    }
-
-    /// A key pressed in the song list, with `keymod` held. Returns `false` to quit.
-    fn browser_key(&mut self, key: Keycode, keymod: Mod, grid: Grid) -> bool {
-        let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD | Mod::LGUIMOD | Mod::RGUIMOD);
-        let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
-        let line = grid.cols.max(1) as isize;
-        let page = line * grid.rows.max(1) as isize;
-        if self.song_language_list.is_some() {
-            self.song_language_key(key);
-            return true;
-        }
-        if self.song_folder_list.is_some() {
-            self.song_folder_key(key);
-            return true;
-        }
-        if self.preview.is_some() {
-            self.preview_key(key);
-            return true;
-        }
-        match key {
-            Keycode::Escape if !self.browser.query.is_empty() => {
-                self.browser.set_query(&self.catalog, String::new());
-            }
-            Keycode::Escape => return false,
-            Keycode::Backspace => self.browser.backspace(&self.catalog),
-            Keycode::Left if ctrl => self.browser.step_filter(&self.catalog, true),
-            Keycode::Right if ctrl => self.browser.step_filter(&self.catalog, false),
-            Keycode::Up if ctrl => {
-                self.browser.step_language(&self.catalog, true);
-                self.remember_song_language();
-            }
-            Keycode::Down if ctrl => {
-                self.browser.step_language(&self.catalog, false);
-                self.remember_song_language();
-            }
-            Keycode::O if ctrl && shift && SONG_FILE_DIALOG => self.open_song_folder_list(),
-            Keycode::O if ctrl && SONG_FILE_DIALOG => self.want_song_file(),
-            Keycode::I if ctrl && install_offered() => self.want_package_file(),
-            Keycode::D if ctrl => {
-                if let Some(index) = self.browser.selected_song() {
-                    self.toggle_favorite(index);
-                }
-            }
-            Keycode::Left => self.browser.move_by(-1, grid),
-            Keycode::Right => self.browser.move_by(1, grid),
-            Keycode::Up => self.browser.move_by(-line, grid),
-            Keycode::Down => self.browser.move_by(line, grid),
-            Keycode::PageUp => self.browser.move_by(-page, grid),
-            Keycode::PageDown => self.browser.move_by(page, grid),
-            Keycode::Home => self.browser.move_by(isize::MIN / 2, grid),
-            Keycode::End => self.browser.move_by(isize::MAX / 2, grid),
-            Keycode::Return | Keycode::KpEnter => self.open_selected(),
-            Keycode::Tab if self.loaded.is_some() => self.browsing = false,
-            _ => {}
-        }
-        true
+                && self.songs.language_list.is_none()
+                && self.songs.folder_list.is_none()
+                && self.songs.preview.is_none())
     }
 
     /// A key pressed with a song shown in a frame `size` (width, height). `scancode` is where
@@ -6304,7 +5610,7 @@ impl App {
     /// lane, or on the last if no part is played there; in Practice, steps the speed by 10%.
     fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         self.finish_lane_naming(true);
-        if self.favorites_menu.is_some() {
+        if self.songs.favorites_menu.is_some() {
             return;
         }
         let frame = self.song_frame();
@@ -6529,11 +5835,11 @@ impl App {
             return true;
         }
         self.language_list.is_some()
-            || self.song_language_list.is_some()
-            || self.song_folder_list.is_some()
-            || self.preview.is_some()
+            || self.songs.language_list.is_some()
+            || self.songs.folder_list.is_some()
+            || self.songs.preview.is_some()
             || self.views_menu.is_some()
-            || self.favorites_menu.is_some()
+            || self.songs.favorites_menu.is_some()
     }
 
     /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
@@ -6552,7 +5858,7 @@ impl App {
         if self.choices_wheel(lines) {
             // An open list took it.
         } else if self.browsing {
-            self.browser.scroll_by(-lines, grid);
+            self.songs.browser.scroll_by(-lines, grid);
         } else if self.drag_on_panel {
             let line = self.text.line_height() + 8.0;
             self.scroll_panel(-(lines as f32) * line);
@@ -7283,84 +6589,113 @@ impl App {
     }
 }
 
-/// The favorites folders' list: see [`favorites_menu`].
+/// The song list: [`SongList`] in `pm-machine-core`, which Pocket shows too. What it tells is done
+/// here, in [`App::heed`].
 impl App {
-    /// Opens the favorites folders' list for song `index` of the catalog, on the first folder it
-    /// is in.
-    fn open_favorites(&mut self, index: usize) {
-        let Some(key) = self.catalog.songs.get(index).map(|s| s.key.clone()) else {
-            return;
-        };
-        let mut menu = favorites_menu::Menu::new(key);
-        menu.selected = self
-            .browser
-            .folders
-            .iter()
-            .position(|f| f.songs.contains(&menu.key))
-            .unwrap_or(0);
-        self.favorites_menu = Some(menu);
-    }
-
-    /// Whether a folder's name is being typed in the favorites folders' list.
-    fn naming_folder(&self) -> bool {
-        self.favorites_menu
-            .as_ref()
-            .is_some_and(|menu| menu.naming.is_some())
-    }
-
-    /// Text typed while a folder's name is.
-    fn type_folder_name(&mut self, text: &str) {
-        if let Some(menu) = &mut self.favorites_menu {
-            menu.type_text(text);
+    /// Does what the song list told since it was last asked: notices, problems, a song to open.
+    fn heed(&mut self) {
+        for told in self.songs.take_told() {
+            match told {
+                Told::Notice(text) => self.notify(text),
+                Told::Problem(why) => self.song_problem = Some(why),
+                Told::Fine => self.song_problem = None,
+                Told::Problems(problems) => self.problems.extend(problems),
+                Told::Browse => self.browsing = true,
+                Told::Back => self.browsing = false,
+                Told::Open => self.open_selected(),
+                Told::Load(path) => self.load(&path),
+            }
         }
+    }
+
+    /// The song list's layout in a frame of `canvas`.
+    fn browser_layout(&self, canvas: &WindowCanvas) -> BrowserLayout {
+        let (w, h) = canvas.output_size().unwrap_or((1280, 720));
+        self.songs.layout(
+            &self.text,
+            (w as f32, h as f32),
+            self.scale,
+            self.settings.display.song_table,
+            self.loaded.is_some(),
+        )
+    }
+
+    /// The songs in view of the song list in a frame of `canvas`.
+    fn grid(&self, canvas: &WindowCanvas) -> Grid {
+        let layout = self.browser_layout(canvas);
+        Grid {
+            cols: layout.cols,
+            rows: layout.rows,
+        }
+    }
+
+    fn draw_browser(&self, canvas: &mut WindowCanvas) -> Result<(), sdl3::Error> {
+        let layout = self.browser_layout(canvas);
+        let notice = self
+            .notice
+            .as_ref()
+            .filter(|(_, at)| at.elapsed() < NOTICE_FOR)
+            .map(|(notice, _)| notice.as_str());
+        let shown = song_list::Shown {
+            product: "PianoMachine",
+            scale: self.scale,
+            back: self.loaded.is_some(),
+            typing: self.wants_text()
+                && self.language_list.is_none()
+                && self.songs.language_list.is_none()
+                && self.songs.folder_list.is_none()
+                && self.songs.preview.is_none(),
+            messages: self.messages(),
+            notice,
+            choices: self.choices(),
+            pointer: self.pointer,
+            battery: self.battery.0,
+        };
+        self.songs.draw(canvas, &self.text, &layout, shown)
+    }
+
+    /// A click on the song list at `(x, y)`, laid out as `layout`.
+    fn browser_click(&mut self, layout: &BrowserLayout, x: f32, y: f32) {
+        self.songs
+            .click(&self.text, layout, (x, y), &mut self.settings);
+        self.heed();
+    }
+
+    /// A key pressed in the song list, with `keymod` held. Returns `false` to quit.
+    fn browser_key(&mut self, key: Keycode, keymod: Mod, grid: Grid) -> bool {
+        let back = self.loaded.is_some();
+        let going = self.songs.key(key, keymod, grid, back, &mut self.settings);
+        self.heed();
+        going
+    }
+
+    /// Adds the package at `path` to the song list, and shows it.
+    fn add_package(&mut self, path: &Path) {
+        self.songs.add_package(path, &self.settings);
+        self.heed();
+    }
+
+    /// A song's star, or Ctrl+D, for song `index` of the catalog.
+    fn toggle_favorite(&mut self, index: usize) {
+        self.songs.toggle_favorite(index, &mut self.settings);
+        self.heed();
     }
 
     /// A key pressed on either screen while the favorites folders' list may be open. Returns
     /// whether the key was taken: the open list takes every key.
     fn favorites_key(&mut self, key: Keycode) -> bool {
-        let folders = self.browser.folders.len();
-        let Some(menu) = &mut self.favorites_menu else {
-            return false;
-        };
-        if menu.naming.is_some() {
-            match key {
-                Keycode::Return | Keycode::KpEnter => self.finish_folder_name(true),
-                Keycode::Escape => self.finish_folder_name(false),
-                Keycode::Backspace => menu.backspace(),
-                _ => {}
-            }
-            return true;
-        }
-        match key {
-            Keycode::Up => menu.move_by(-1, folders),
-            Keycode::Down => menu.move_by(1, folders),
-            Keycode::PageUp | Keycode::Home => menu.move_by(isize::MIN / 2, folders),
-            Keycode::PageDown | Keycode::End => menu.move_by(isize::MAX / 2, folders),
-            Keycode::Return | Keycode::KpEnter => {
-                let line = menu.selected;
-                self.favorites_pick(line);
-            }
-            Keycode::Escape => self.favorites_menu = None,
-            Keycode::F2 if menu.selected < folders => {
-                let name = self.browser.folders[menu.selected].name.clone();
-                menu.start_naming(Some(name));
-            }
-            Keycode::Delete if menu.selected < folders => {
-                let line = menu.selected;
-                self.delete_folder(line);
-            }
-            _ => {}
-        }
-        true
+        let taken = self.songs.favorites_key(key, &mut self.settings);
+        self.heed();
+        taken
     }
 
     /// A left click while the favorites folders' list is open, at `(x, y)` in a frame `size`: a
     /// line picks, outside closes it. Returns whether the list was open to take it.
     fn favorites_click(&mut self, size: (f32, f32), x: f32, y: f32) -> bool {
-        let Some(menu) = &self.favorites_menu else {
+        let Some(menu) = &self.songs.favorites_menu else {
             return false;
         };
-        let view = menu.view(&self.browser.folders);
+        let view = menu.view(&self.songs.browser.folders);
         let hit = if self.browsing {
             pm_display::browser_choice_hit(&self.text, (size, self.scale), &view, x, y)
         } else {
@@ -7377,394 +6712,16 @@ impl App {
                 )
                 .unwrap_or(ChoiceHit::Outside)
         };
-        match hit {
-            ChoiceHit::Item(line) => {
-                if self.naming_folder() {
-                    self.finish_folder_name(true);
-                }
-                if self.favorites_menu.is_some() {
-                    self.favorites_pick(line);
-                }
-            }
-            ChoiceHit::Outside => {
-                self.finish_folder_name(true);
-                self.favorites_menu = None;
-            }
-            ChoiceHit::Inside => {}
-        }
+        self.songs.favorites_click(hit, &mut self.settings);
+        self.heed();
         true
     }
 
-    /// Line `line` of the favorites folders' list chosen, by Enter or a click: a folder puts the
-    /// song in it or takes it out and closes the list; New folder starts typing its name.
-    fn favorites_pick(&mut self, line: usize) {
-        let folders = self.browser.folders.len();
-        let Some(menu) = &mut self.favorites_menu else {
-            return;
-        };
-        match favorites_menu::line(line, folders) {
-            Some(favorites_menu::Line::Folder(folder)) => {
-                let key = menu.key.clone();
-                self.favorites_menu = None;
-                if let Some(index) = self.catalog.songs.iter().position(|s| s.key == key) {
-                    self.file_favorite(index, folder);
-                }
-            }
-            Some(favorites_menu::Line::New) => {
-                menu.selected = folders;
-                menu.start_naming(None);
-            }
-            Some(favorites_menu::Line::Export) => self.want_favorites_file(true),
-            Some(favorites_menu::Line::Import) => self.want_favorites_file(false),
-            None => {}
-        }
-    }
-
-    /// Ends the typing of a folder's name: with `keep`, a new folder is made and the song put in
-    /// it, or the folder renamed (" 2" after the name when another has it). An empty name changes
-    /// nothing.
-    fn finish_folder_name(&mut self, keep: bool) {
-        let Some(menu) = &mut self.favorites_menu else {
-            return;
-        };
-        let Some(naming) = menu.naming.take() else {
-            return;
-        };
-        let (favorites_menu::Naming::New(typed) | favorites_menu::Naming::Rename(typed)) = &naming;
-        let typed = typed.trim().to_owned();
-        if !keep || typed.is_empty() {
-            return;
-        }
-        match naming {
-            favorites_menu::Naming::New(_) => {
-                let key = menu.key.clone();
-                let folder = self.browser.add_folder(&typed);
-                self.favorites_menu = None;
-                match self.catalog.songs.iter().position(|s| s.key == key) {
-                    Some(index) => self.file_favorite(index, folder),
-                    None => self.remember_folders(),
-                }
-            }
-            favorites_menu::Naming::Rename(_) => {
-                let folder = menu.selected;
-                if self.browser.rename_folder(folder, &typed) {
-                    self.remember_folders();
-                }
-            }
-        }
-    }
-
-    /// Asks the system for a favorites file to export into (`export`) or import from, closing the
-    /// list.
-    fn want_favorites_file(&mut self, export: bool) {
-        self.favorites_menu = None;
-        if self.favorites_file_pick.is_none() {
-            self.favorites_file_wanted = Some(export);
-        }
-    }
-
-    /// Shows the system's file dialog for a favorites file, when one was asked for: a save dialog
-    /// to export, named for today, or an open one to import.
-    fn ask_favorites_file(&mut self, window: &sdl3::video::Window) {
-        let Some(export) = self.favorites_file_wanted.take() else {
-            return;
-        };
-        let (answer, answered) = std::sync::mpsc::channel();
-        let filters = [sdl3::dialog::DialogFileFilter {
-            name: "JSON",
-            pattern: "json",
-        }];
-        let callback: sdl3::dialog::DialogCallback = Box::new(move |picked, _| {
-            let _ = answer.send(picked.ok().and_then(|files| files.into_iter().next()));
-        });
-        let documents = directories::UserDirs::new()
-            .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
-            .filter(|dir| dir.is_dir());
-        let shown = if export {
-            let name = backup::Document::of(&[], &self.catalog).filename();
-            let start = documents.map_or_else(|| PathBuf::from(&name), |dir| dir.join(&name));
-            sdl3::dialog::show_save_file_dialog(&filters, Some(start), window, callback)
-        } else {
-            sdl3::dialog::show_open_file_dialog(&filters, documents, false, window, callback)
-        };
-        match shown {
-            Ok(()) => self.favorites_file_pick = Some((export, answered)),
-            Err(e) => tracing::warn!("no file dialog: {e:?}"),
-        }
-    }
-
-    /// Exports or imports the favorites with the file the dialog gave, once it has answered; a
-    /// cancelled dialog does nothing.
-    fn poll_favorites_file(&mut self) {
-        let Some((export, answered)) = &self.favorites_file_pick else {
-            return;
-        };
-        let picked = match answered.try_recv() {
-            Ok(picked) => picked,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => None,
-        };
-        let export = *export;
-        self.favorites_file_pick = None;
-        let Some(path) = picked else {
-            return;
-        };
-        if export {
-            self.export_favorites(&path);
-        } else {
-            self.import_favorites(&path);
-        }
-    }
-
-    /// Asks for a MIDI or KAR file to open, which the main loop shows the system's dialog for.
-    fn want_song_file(&mut self) {
-        self.preview = None;
-        if self.song_file_pick.is_none() {
-            self.song_file_wanted = true;
-        }
-    }
-
-    /// Shows the system's file dialog for a MIDI or KAR file, when one was asked for, in the
-    /// folder of the file picked last, else the documents folder.
-    fn ask_song_file(&mut self, window: &sdl3::video::Window) {
-        if !std::mem::take(&mut self.song_file_wanted) {
-            return;
-        }
-        let (answer, answered) = std::sync::mpsc::channel();
-        let filters = [sdl3::dialog::DialogFileFilter {
-            name: "MIDI, KAR",
-            pattern: pick::PATTERN,
-        }];
-        let callback: sdl3::dialog::DialogCallback = Box::new(move |picked, _| {
-            let _ = answer.send(picked.ok().and_then(|files| files.into_iter().next()));
-        });
-        let start = self
-            .settings
-            .song_folder
-            .as_ref()
-            .map(PathBuf::from)
-            .filter(|dir| dir.is_dir())
-            .or_else(|| {
-                directories::UserDirs::new()
-                    .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
-                    .filter(|dir| dir.is_dir())
-            });
-        match sdl3::dialog::show_open_file_dialog(&filters, start, false, window, callback) {
-            Ok(()) => self.song_file_pick = Some(answered),
-            Err(e) => tracing::warn!("no file dialog: {e:?}"),
-        }
-    }
-
-    /// Asks for packages to install: on iOS the shell's document picker shows at once, which
-    /// reaches iCloud Drive and every other file provider; elsewhere the main loop shows the
-    /// system's file dialog.
-    fn want_package_file(&mut self) {
-        self.preview = None;
-        if ioscfg::has_package_picker() {
-            ioscfg::show_package_picker();
-        } else if !self.package_file_open.load(Ordering::Acquire) {
-            self.package_file_wanted = true;
-        }
-    }
-
-    /// Shows the system's file dialog on packages, when they were asked for, as KaraokeMachine's
-    /// `choose_package`. Each file chosen is queued in [`opened::open_package`], which the main
-    /// loop drains into the same [`Self::add_package`] a dropped file reaches.
-    fn ask_package_file(&mut self, window: &sdl3::video::Window) {
-        if !std::mem::take(&mut self.package_file_wanted)
-            || self.package_file_open.swap(true, Ordering::AcqRel)
-        {
-            return;
-        }
-        let open = Arc::clone(&self.package_file_open);
-        let filters = [sdl3::dialog::DialogFileFilter {
-            name: "PianoMachine package",
-            pattern: pm_pkg::EXTENSION,
-        }];
-        let start = directories::UserDirs::new()
-            .and_then(|dirs| dirs.download_dir().map(Path::to_path_buf))
-            .filter(|dir| dir.is_dir());
-        let callback: sdl3::dialog::DialogCallback = Box::new(move |chosen, _| {
-            open.store(false, Ordering::Release);
-            match chosen {
-                Ok(paths) => paths.into_iter().for_each(opened::open_package),
-                Err(sdl3::dialog::DialogError::Canceled) => {}
-                Err(e) => tracing::warn!("the package file dialog failed: {e:?}"),
-            }
-        });
-        if let Err(e) = sdl3::dialog::show_open_file_dialog(&filters, start, true, window, callback)
-        {
-            self.package_file_open.store(false, Ordering::Release);
-            tracing::warn!("no file dialog: {e:?}");
-        }
-    }
-
-    /// Adds every package chosen with Install since the last frame.
-    fn poll_opened_packages(&mut self) {
-        for path in opened::take_opened() {
-            self.add_package(&path);
-        }
-    }
-
-    /// Reads and scores the file the dialog gave, once it has answered, and shows it with its
-    /// scores over the song list; a cancelled dialog does nothing.
-    fn poll_song_file(&mut self) {
-        let Some(answered) = &self.song_file_pick else {
-            return;
-        };
-        let picked = match answered.try_recv() {
-            Ok(picked) => picked,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => None,
-        };
-        self.song_file_pick = None;
-        let Some(path) = picked else {
-            return;
-        };
-        if let Some(folder) = path.parent().map(|f| f.to_string_lossy().into_owned())
-            && self.settings.song_folder.as_ref() != Some(&folder)
-        {
-            self.remember(|s| s.song_folder = Some(folder));
-        }
-        self.browsing = true;
-        match pick::Preview::read(&path) {
-            Ok(preview) => {
-                tracing::info!(file = %path.display(), "file picked");
-                self.song_problem = None;
-                self.preview = Some(preview);
-            }
-            Err(why) => {
-                tracing::warn!(file = %path.display(), "{why}");
-                self.added = None;
-                self.song_problem = Some(why);
-            }
-        }
-    }
-
-    /// Does what line `line` of the picked file's preview says: opens it, or asks for another.
-    fn pick_preview(&mut self, line: usize) {
-        match pick::Preview::choice(line) {
-            Some(pick::Choice::Open) => {
-                if let Some(preview) = self.preview.take() {
-                    self.load(&preview.path);
-                }
-            }
-            Some(pick::Choice::Another) => self.want_song_file(),
-            None => {}
-        }
-    }
-
-    /// A key pressed in the song list while a picked file's preview is open: it takes every key.
-    fn preview_key(&mut self, key: Keycode) {
-        let Some(preview) = &mut self.preview else {
-            return;
-        };
-        match key {
-            Keycode::Up => preview.move_by(-1),
-            Keycode::Down => preview.move_by(1),
-            Keycode::Home | Keycode::PageUp => preview.move_by(isize::MIN / 2),
-            Keycode::End | Keycode::PageDown => preview.move_by(isize::MAX / 2),
-            Keycode::Return | Keycode::KpEnter => {
-                let line = preview.selected();
-                self.pick_preview(line);
-            }
-            Keycode::Escape => self.preview = None,
-            _ => {}
-        }
-    }
-
-    /// Writes every favorites folder into the file at `path` (`.json` added when it has no
-    /// extension), and says so.
-    fn export_favorites(&mut self, path: &Path) {
-        let path = if path.extension().is_none() {
-            path.with_extension("json")
-        } else {
-            path.to_path_buf()
-        };
-        let document = backup::Document::of(&self.browser.folders, &self.catalog);
-        match std::fs::write(&path, document.to_json()) {
-            Ok(()) => self.notify(say_with(
-                "favorites-exported",
-                &[
-                    ("folders", document.folders.len().into()),
-                    ("songs", document.songs().into()),
-                    ("file", views::short_path(&path).into()),
-                ],
-            )),
-            Err(e) => {
-                tracing::warn!(file = %path.display(), "cannot export the favorites: {e}");
-                self.notify(say_with(
-                    "favorites-cannot-export",
-                    &[("error", e.to_string().into())],
-                ));
-            }
-        }
-    }
-
-    /// Adds the favorites folders of the file at `path` to this device's, taking nothing away,
-    /// and says what it added.
-    fn import_favorites(&mut self, path: &Path) {
-        let file = views::short_path(path);
-        let document = match std::fs::read_to_string(path) {
-            Ok(text) => backup::read(&text),
-            Err(e) => {
-                tracing::warn!(file = %path.display(), "cannot read the favorites: {e}");
-                return self.notify(say_with(
-                    "favorites-cannot-read",
-                    &[("file", file.into()), ("error", e.to_string().into())],
-                ));
-            }
-        };
-        let document = match document {
-            Ok(document) => document,
-            Err(backup::ReadError::NotOurs) => {
-                return self.notify(say_with("favorites-not-ours", &[("file", file.into())]));
-            }
-            Err(backup::ReadError::Damaged) => {
-                return self.notify(say_with("favorites-damaged", &[("file", file.into())]));
-            }
-        };
-        let merged = backup::merge(&mut self.browser.folders, &document);
-        if merged == backup::Merged::default() {
-            return self.notify(say("favorites-nothing-imported"));
-        }
-        self.remember_folders();
-        // A folder showing may have gained songs.
-        let filter = self.browser.filter;
-        self.browser.set_filter(&self.catalog, filter);
-        self.notify(say_with(
-            "favorites-imported",
-            &[
-                ("folders", merged.folders.into()),
-                ("songs", merged.songs.into()),
-            ],
-        ));
-    }
-
-    /// Deletes favorites folder `folder` on the second ask within
-    /// [`views_menu::DELETE_CONFIRM_FOR`]; the first only asks for it. The last folder is never
-    /// deleted.
-    fn delete_folder(&mut self, folder: usize) {
-        if self.browser.folders.len() < 2 {
-            return self.notify(say("favorites-last-folder"));
-        }
-        let Some(menu) = &mut self.favorites_menu else {
-            return;
-        };
-        if menu.delete_armed() != Some(folder) {
-            menu.ask_delete(folder);
-            return;
-        }
-        let Some(gone) = self.browser.delete_folder(&self.catalog, folder) else {
-            return;
-        };
-        let last = self.browser.folders.len();
-        if let Some(menu) = &mut self.favorites_menu {
-            *menu = favorites_menu::Menu::new(menu.key.clone());
-            menu.selected = folder.min(last.saturating_sub(1));
-        }
-        self.remember_folders();
-        self.notify(say_with("favorites-deleted", &[("name", gone.name.into())]));
+    /// Shows the system's dialogs the song list asked for, and does what those that answered
+    /// gave.
+    fn ask_songs(&mut self, window: &sdl3::video::Window) {
+        self.songs.ask(window, &mut self.settings);
+        self.heed();
     }
 }
 
@@ -8426,58 +7383,27 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
         }
         None => {
             // Every song checked first, so the screenshot shows those that do not play.
-            let mut found = Vec::new();
-            app.catalog
-                .checker()
-                .run(|index, checked| found.push((index, checked)));
-            for (index, checked) in found {
-                app.catalog.set_checked(index, checked);
-            }
-            app.browser.set_query(&app.catalog, args.search.clone());
-            app.browser
-                .set_language(&app.catalog, args.song_language.clone());
+            app.songs.check_songs_now();
+            app.songs
+                .browser
+                .set_query(&app.songs.catalog, args.search.clone());
+            app.songs
+                .browser
+                .set_language(&app.songs.catalog, args.song_language.clone());
             if args.song_folder_list {
-                app.open_song_folder_list();
+                app.songs.open_folder_list(&app.settings);
             }
             if args.song_language_list {
-                app.song_language_list = Some(song_language::SongLanguageList::new(
-                    app.catalog.languages(),
-                    app.browser.language.as_deref(),
+                app.songs.language_list = Some(song_language::SongLanguageList::new(
+                    app.songs.catalog.languages(),
+                    app.songs.browser.language.as_deref(),
                 ));
             }
             app.settings.display.song_table = args.table;
             app.draw_browser(canvas).context("drawing")?;
         }
     }
-    let surface = canvas.read_pixels(None).context("reading the frame")?;
-    let png = out
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("png"));
-    if png {
-        // `RGBA32` is R, G, B, A in memory whatever the machine's endianness, as the PNG wants.
-        let rgba = sdl3::pixels::PixelFormat::try_from(sdl3::sys::pixels::SDL_PIXELFORMAT_RGBA32)
-            .context("no RGBA pixel format")?;
-        let frame = surface
-            .convert_format(rgba)
-            .context("converting the frame to RGBA")?;
-        let (width, height) = frame.size();
-        let row = width as usize * 4;
-        let pitch = frame.pitch() as usize;
-        let pixels = frame.with_lock(|bytes| {
-            bytes
-                .chunks(pitch)
-                .take(height as usize)
-                .flat_map(|line| &line[..row])
-                .copied()
-                .collect::<Vec<u8>>()
-        });
-        std::fs::write(out, pm_display::png::encode(width, height, &pixels))
-    } else {
-        surface.save_bmp(out).map_err(std::io::Error::other)
-    }
-    .with_context(|| format!("writing {}", out.display()))?;
-    tracing::info!(file = %out.display(), "screenshot written");
-    Ok(())
+    pm_machine_core::window::save_frame(canvas, out)
 }
 
 /// Runs the app on the process's command line: what both executables do.
@@ -8556,85 +7482,30 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     words::set_locale(words::chosen_or_system(
         args.locale.as_deref().or(settings.locale.as_deref()),
     ));
-    let folders = settings.take_favorites(&say("favorites-first-folder"));
 
-    // The click that brings the window to the front also acts. SDL drops it by default on every
-    // desktop (Windows, macOS, X11 and Wayland), so a button clicked while another window was in
-    // front did nothing the first time.
-    sdl3::hint::set("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");
-    let sdl = sdl3::init().context("starting SDL")?;
-    let video = sdl.video().context("starting SDL video")?;
-    sdl3::hint::set("SDL_RENDER_VSYNC", "1");
-    // Landscape only on a device, to begin with: the screen is laid out for a wide window. SDL
-    // chooses the orientations itself when it makes the window, over the `Info.plist`'s list (and
-    // on Android over the manifest's).
-    if cfg!(any(target_os = "android", target_os = "ios")) {
-        sdl3::hint::set("SDL_ORIENTATIONS", "LandscapeLeft LandscapeRight");
-    }
-    // OpenGL ES on iOS, not Metal. SDL's Metal renderer makes a new buffer each time a frame goes
-    // from shapes to text or back, and the screen does that hundreds of times a frame (a note and
-    // its name, a key and its name). On an iPad's A10 that dropped about two frames a second, and
-    // the notes jumped; with OpenGL ES it holds sixty (2026-12-02). An environment variable of
-    // the same name still overrides it.
-    if cfg!(target_os = "ios") {
-        sdl3::hint::set("SDL_RENDER_DRIVER", "opengles2");
-    }
-    // The rect the window opens at, and the one written down at close: the saved one, its position
-    // tested against the displays connected now. Kept up to date as the window is moved and
-    // resized.
-    let mut windowed = {
-        let saved = settings.display.window_rect();
-        let displays: Vec<sdl3::rect::Rect> = video
-            .displays()
-            .map(|all| all.iter().filter_map(|d| d.get_bounds().ok()).collect())
-            .unwrap_or_default();
-        let position = reachable_position(saved, &displays);
-        if saved.position.is_some() && position.is_none() {
-            tracing::info!(
-                rect = ?saved,
-                "the saved window position is on no connected display; centering it"
-            );
-        }
-        WindowRect { position, ..saved }
-    };
-    let mut builder = video.window(
+    let started = pm_machine_core::window::start(
         WINDOW_TITLE,
-        windowed.width.max(320),
-        windowed.height.max(240),
-    );
-    builder.resizable().high_pixel_density();
-    match windowed.position {
-        Some((x, y)) if !WINDOW_IS_FIXED => builder.position(x, y),
-        _ => builder.position_centered(),
-    };
-    // On a device the window fills the screen anyway; borderless also hides the status bar, which
-    // SDL's UIKit view controller shows over a window with a border, on top of the title.
-    if cfg!(any(target_os = "android", target_os = "ios")) {
-        builder.borderless();
-    }
-    let mut window = builder.build().context("opening the window")?;
-    pm_display::set_window_icon(&mut window);
-    let scale = window.display_scale().max(1.0);
+        Program::App,
+        settings.display.window_rect(),
+        &args.form,
+        // Landscape only on a device, to begin with: the screen is laid out for a wide window.
+        "LandscapeLeft LandscapeRight",
+    )?;
+    let video = started.video;
+    let mut canvas = started.canvas;
+    let mut events = started.events;
+    let scale = started.scale;
+    // The rect the window opened at, and the one written down at close; kept up to date as the
+    // window is moved and resized.
+    let mut windowed = started.windowed;
     let (text, font_problem) = pm_display::text::system(TEXT_PT * scale);
     let (lyric_text, _) = pm_display::text::system(TEXT_PT * LYRICS_SCALE * scale);
-    let mut canvas = window.into_canvas();
-    let mut events = sdl.event_pump().context("SDL events")?;
 
-    let (dirs, packages_dir, mut problems) = package_dirs(&args.packages);
+    let (songs, mut problems) =
+        SongList::open(&mut settings, &args.packages, args.song_folder.clone());
     problems.extend(font_problem.map(|problem| {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));
-    let folder = args
-        .song_folder
-        .clone()
-        .filter(|dir| dir.is_dir())
-        .or_else(|| open_song_folder(&settings));
-    let catalog = Catalog::scan_with(&dirs, folder.as_deref());
-    tracing::info!(
-        packages = catalog.packages.len(),
-        songs = catalog.songs.len(),
-        "catalog read"
-    );
     let views = views::Store::open(settings.views_folder.as_deref());
     let mut app = App {
         audio: None,
@@ -8669,24 +7540,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         problems,
         bank_notice: Vec::new(),
         song_problem: None,
-        browser: {
-            let mut browser = Browser::new(&catalog, settings.recent.clone(), folders);
-            browser.set_language(&catalog, settings.song_language.clone());
-            browser
-        },
-        catalog,
-        checks: None,
-        packages_dir,
-        package_dirs: dirs,
-        added: None,
+        songs,
         browsing: true,
         text,
-        scale: pm_display::ui::Scale::new(scale, ON_SCREEN_KEYBOARD),
+        scale: pm_display::ui::Scale::new(scale, args.form.touch()),
         practice: args.practice.clone(),
         notice: None,
         dragging: None,
         row_drag: None,
-        scroll_grab: None,
         touch: None,
         frame_at: Instant::now(),
         battery: (None, None),
@@ -8742,11 +7603,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         screenshot_held: (0, 0),
         keys_page: None,
         language_list: None,
-        song_language_list: None,
-        song_folder_list: None,
-        song_folder_wanted: false,
-        song_folder_pick: None,
-        song_folder: folder,
         orders: None,
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
@@ -8756,16 +7612,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         song_views: views::SongViews::default(),
         applied_view: None,
         views_menu: None,
-        favorites_menu: None,
-        favorites_file_wanted: None,
-        favorites_file_pick: None,
-        song_file_wanted: false,
-        song_file_pick: None,
-        package_file_wanted: false,
-        package_file_open: Arc::default(),
-        preview: None,
         lane_naming: None,
-        search_typing: false,
         panel_scroll: 0.0,
         drag_on_panel: false,
         fling: None,
@@ -8820,7 +7667,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         return screenshot(&mut canvas, &mut app, &args, out);
     }
 
-    app.check_songs();
+    app.songs.check_songs();
     // The API, on the loopback address: a Builder on this computer sends songs to it. Off unless
     // the setting or this run's switches ask for it, since the Builder is its only client.
     if args.api.unwrap_or(app.settings.api.on) {
@@ -8896,7 +7743,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         let frame_start = Instant::now();
         app.frame_at = frame_start;
         if !app.browsing {
-            app.search_typing = false;
+            app.songs.search_typing = false;
         }
         let wants_text = app.wants_text();
         if wants_text != text_input.is_active(canvas.window()) {
@@ -8939,16 +7786,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         app.song_key(key, scancode, keymod, pixels);
                     }
                 }
-                Event::TextInput { text, .. } if app.naming_folder() => {
-                    app.type_folder_name(&text);
+                Event::TextInput { text, .. } if app.songs.naming_folder() => {
+                    app.songs.type_folder_name(&text);
                 }
                 Event::TextInput { text, .. }
                     if app.browsing
                         && app.language_list.is_none()
-                        && app.song_language_list.is_none()
-                        && app.preview.is_none() =>
+                        && app.songs.language_list.is_none()
+                        && app.songs.preview.is_none() =>
                 {
-                    app.browser.type_text(&app.catalog, &text);
+                    app.songs.browser.type_text(&app.songs.catalog, &text);
                 }
                 Event::TextInput { text, .. } => app.type_text(&text),
                 Event::MouseWheel {
@@ -8961,7 +7808,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     if app.choices_wheel(steps) {
                         // An open list took it.
                     } else if app.browsing {
-                        app.browser.scroll_by(-steps, grid);
+                        app.songs.browser.scroll_by(-steps, grid);
                     } else {
                         // Mouse positions are in window points; the screens lay out in pixels.
                         let (points_w, _) = canvas.window().size();
@@ -9044,9 +7891,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     if app.parts_color_open.is_some_and(|s| s.drag.is_some()) && !app.browsing {
                         app.drag_color(x * scale, y * scale);
                     }
-                    if app.scroll_grab.is_some() && app.browsing {
+                    if app.songs.scroll_grab.is_some() && app.browsing {
                         let layout = app.browser_layout(&canvas);
-                        app.drag_scrollbar(&layout, y * scale);
+                        app.songs.drag_scrollbar(&layout, y * scale);
                     }
                 }
                 Event::Window {
@@ -9080,7 +7927,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                     app.dragging = None;
                     app.drop_row();
-                    app.scroll_grab = None;
+                    app.songs.scroll_grab = None;
                     if let Some(state) = &mut app.parts_color_open {
                         state.drag = None;
                     }
@@ -9129,14 +7976,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             screen_kept_on = keep_on;
         }
         app.poll_folder();
-        app.ask_favorites_file(canvas.window());
-        app.poll_favorites_file();
-        app.ask_song_file(canvas.window());
-        app.poll_song_file();
-        app.ask_package_file(canvas.window());
-        app.poll_opened_packages();
-        app.ask_song_folder(canvas.window());
-        app.poll_song_folder();
+        app.ask_songs(canvas.window());
         app.ask_bank_file(canvas.window());
         app.poll_bank_pick();
         app.poll_bank_load();
@@ -9153,7 +7993,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         #[cfg(feature = "midi")]
         app.poll_midi();
-        app.collect_checks();
+        app.songs.collect_checks();
         app.poll_fetch();
         app.poll_battery();
         if app.take_orders() {
@@ -9199,9 +8039,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         meter.frame(frame_start, events_done, drawn, song_at);
     }
     // Where the window was, read once more for a drag whose last move never reached the loop, and
-    // written down so it opens there next time. A device's window fills the screen: nothing to
-    // keep.
-    if !WINDOW_IS_FIXED {
+    // written down so it opens there next time. A device's window fills the screen, and a size
+    // given on the command line is for its run: nothing to keep.
+    if !WINDOW_IS_FIXED && args.form.size.is_none() {
         if let Some(rect) = plain_window_rect(&canvas) {
             windowed = rect;
         }

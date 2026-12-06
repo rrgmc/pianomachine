@@ -117,6 +117,8 @@ pub struct BrowserFrame<'a> {
 /// What the song list shows this frame.
 #[derive(Debug, Clone, Copy)]
 pub struct BrowserView<'a> {
+    /// The product's name, at the top left: not translated.
+    pub product: &'a str,
     /// What has been typed.
     pub query: &'a str,
     /// Whether typing goes to the search now: its caret is drawn.
@@ -434,6 +436,12 @@ impl BrowserLayout {
     #[must_use]
     pub fn size(&self) -> (f32, f32) {
         self.size
+    }
+
+    /// The scale the list was laid out at.
+    #[must_use]
+    pub fn scale(&self) -> Scale {
+        self.scale
     }
 
     /// How many songs are in view at once.
@@ -1044,7 +1052,7 @@ pub fn draw_browser(
     let name_w = layout.size.0 / 2.0;
     chrome.label(
         FRect::new(s.pt(16.0), top, name_w, large),
-        "PianoMachine",
+        view.product,
         Size::Large,
         theme::INK,
         Align::Left,

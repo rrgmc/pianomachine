@@ -502,6 +502,21 @@ fn scheme_name(scheme: Scheme) -> &'static str {
     }
 }
 
+/// The settings file's name, which an app other than the full one chooses with [`use_file_name`].
+static FILE_NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// Keeps this run's settings in a file of `name` beside `settings.json`, rather than in it: Pocket
+/// keeps its own (`pocket-settings.json`). Called once, before the settings are first read; a
+/// later call changes nothing.
+pub fn use_file_name(name: &'static str) {
+    let _ = FILE_NAME.set(name);
+}
+
+/// The settings file's name: `settings.json` unless the app chose another.
+fn file_name() -> &'static str {
+    FILE_NAME.get().copied().unwrap_or("settings.json")
+}
+
 /// The settings file, or `None` when this run keeps none.
 pub fn file() -> Option<PathBuf> {
     if let Some(named) = std::env::var_os(ENV) {
@@ -511,14 +526,14 @@ pub fn file() -> Option<PathBuf> {
         return None;
     }
     if let Some(dirs) = crate::ioscfg::dirs() {
-        return Some(dirs.support.join("settings.json"));
+        return Some(dirs.support.join(file_name()));
     }
     let name = if cfg!(any(windows, target_os = "macos")) {
         "PianoMachine"
     } else {
         "pianomachine"
     };
-    directories::BaseDirs::new().map(|dirs| dirs.config_dir().join(name).join("settings.json"))
+    directories::BaseDirs::new().map(|dirs| dirs.config_dir().join(name).join(file_name()))
 }
 
 impl Settings {

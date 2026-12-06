@@ -29,8 +29,9 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 | `midi.rs` (`midi`) | `MidiState`, the port lists and their tags |
 | `opened.rs`, `pick.rs`, `song_folder.rs` | a package added or a song opened from outside, the queue Install and iOS fill, a file picked and scored, the folders of loose files |
 | `browser.rs`, `favorites_menu.rs`, `backup.rs`, `song_language.rs` | the song list's state: the query and filters, Recent, Favorites and their folders, their backup, the songs' languages |
+| `song_list.rs` | the song list itself (`SongList`): the catalog, its check, the lists opened from it, the system's dialogs, what a click or a key does there, and its picture through `pm-display`; what only an app can do it tells as `Told` |
 | `words.rs`, `language.rs`, `i18n/` | the catalogs (the full app's too, for now), the language spoken and its list |
-| `window.rs`, `touch.rs`, `pacing.rs` | the window's place remembered, touch gestures, when to draw |
+| `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered; its size and touch sizes chosen at run time (`Form`: `--window`, `--touch`, `--phone`); touch gestures, when to draw |
 | `ioscfg.rs`, `phone.rs`, `lib.rs` | the iOS container's folders, the run on a device (`run_on_phone`, the panic logger), `install_logging` |
 
 **`pianomachine` keeps the full app**: `lib.rs` (the command line, `App`, `Loaded`, the event loop,
@@ -39,10 +40,15 @@ the screenshot), `bank.rs` (what the Settings panel does with the bank), `views.
 names the core's modules with `use`, so `crate::words`, `crate::settings` and the rest read as they
 did. The file names below are the module's, in whichever crate holds it.
 
+**The song list is one `SongList` in both apps** (2026-12-06). The full app's `App` holds it as
+`songs`, hands it the clicks, keys and the frame's dialogs with the settings to remember in, and
+after each call does what it told (`App::heed`: a notice, a problem, back to the song, a song to
+open). Pocket's loop does the same. The lists over every screen that are the app's own (the
+languages spoken, Views, the MIDI ports) stay in the app, drawn over the song list's.
+
 Still in `pianomachine` and tangled with its screens, for Pocket to take or split when it needs
-them: the command line (`Args`, `parse_args`), the start in `run` (window, font, catalog scan, bank
-choice, audio and MIDI opened), `Loaded` (a song prepared with its parts and lanes), and `App`'s
-bank, download, install and file-dialog handling.
+them: the command line (`Args`, `parse_args`), the bank choice, audio and MIDI opened in `run`,
+`Loaded` (a song prepared with its parts and lanes), and `App`'s bank and download handling.
 
 ## Starting
 
@@ -53,8 +59,10 @@ bank, download, install and file-dialog handling.
    `--midi-thru`, `--held` and `--port-list`; `--locale` and `--language-list`). `PM_SOUNDFONT` and
    `PM_PACKAGES` fill in what is not given. Then the language is set (below), before any word is
    said.
-2. Open the window (1280×720, resizable, high pixel density, with the app's icon) and load the font at 20 pt times the
-   display scale, and the lyrics' font at 1.6 times that.
+2. Open the window (`pm_machine_core::window::start`: where it was left, else 1280×720, or the size
+   `--window` or `--phone` gives; resizable, high pixel density, with the app's icon) and load the
+   font at 20 pt times the display scale, and the lyrics' font at 1.6 times that. The touch sizes
+   are the device's unless `--touch` or `--phone` chose them.
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
