@@ -1,0 +1,64 @@
+//! What PianoMachine and PianoMachine Pocket share: the machine under their screens.
+//!
+//! The full app (`pianomachine`) and Pocket each have their own screens and loop; under them is
+//! the same machine, here:
+//!
+//! - **The settings** ([`settings`]): `settings.json`, what the player chose between runs.
+//! - **The folders** ([`folders`]): the data folder, its packages and banks, the loose songs.
+//! - **The bank** ([`bank`], [`fetch`]): reading a SoundFont, the bundled one when there is none,
+//!   and downloading the recommended Colombo.
+//! - **The sound** ([`audio`], [`practice`], [`clock`]): the device lost and found again, the
+//!   practice aids as orders to the player, and the song's time for the screen.
+//! - **MIDI** (`midi`, with the `midi` feature): the ports, thru and what the keys hold.
+//! - **Opening songs** ([`opened`], [`pick`], [`song_folder`]): packages added from outside, a file
+//!   picked and scored, the folders of loose MIDI and KAR files.
+//! - **The song list's state** ([`browser`], [`favorites_menu`], [`backup`], [`song_language`]):
+//!   Recent, Favorites and their folders, and the songs' languages.
+//! - **The words** ([`words`], [`language`]): the catalogs, the language spoken and its list.
+//! - **The window and the device** ([`window`], [`touch`], [`pacing`], [`ioscfg`], [`phone`]): the
+//!   window remembered, touch gestures, when to draw, the iOS container's folders and the run on a
+//!   device.
+//!
+//! Nothing here draws a screen of its own: the pictures are `pm-display`'s, and which screen shows
+//! what is each app's.
+
+pub mod audio;
+pub mod backup;
+pub mod bank;
+pub mod browser;
+pub mod clock;
+pub mod favorites_menu;
+pub mod fetch;
+pub mod folders;
+pub mod ioscfg;
+pub mod language;
+#[cfg(feature = "midi")]
+pub mod midi;
+pub mod opened;
+pub mod pacing;
+pub mod phone;
+pub mod pick;
+pub mod practice;
+pub mod settings;
+pub mod song_folder;
+pub mod song_language;
+pub mod touch;
+pub mod window;
+pub mod words;
+
+/// Sends the log to standard error, once: the desktop's `main` and a device's
+/// [`phone::run_on_phone`] call it, and so may the iOS shell before either
+/// (`pm_machine_configure`), and a second subscriber would be a panic. Xcode's console shows an
+/// iOS app's standard error; Android, which points it at nothing, will need a logcat writer here.
+pub fn install_logging() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        tracing_subscriber::fmt()
+            .with_env_filter(
+                tracing_subscriber::EnvFilter::try_from_default_env()
+                    .unwrap_or_else(|_| "info".into()),
+            )
+            .with_writer(std::io::stderr)
+            .init();
+    });
+}

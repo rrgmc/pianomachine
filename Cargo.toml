@@ -22,6 +22,8 @@ members = [
     "crates/playback/pm-bank",
     # MIDI out and in, for the app's optional `midi` feature.
     "crates/playback/pm-midi",
+    # What the two apps share: settings, the bank, audio, MIDI, opening songs, the words, the device run.
+    "crates/machine/pm-machine-core",
     # The application.
     "crates/machine/pianomachine",
     # The app as an iOS application's static library, as KaraokeMachine's `km-machine-ios`.
@@ -57,6 +59,7 @@ pm-locale = { path = "crates/platform/pm-locale" }
 pm-register = { path = "crates/platform/pm-register" }
 pm-osopen = { path = "crates/platform/pm-osopen" }
 pm-api = { path = "crates/machine/pm-api" }
+pm-machine-core = { path = "crates/machine/pm-machine-core" }
 pianomachine = { path = "crates/machine/pianomachine" }
 
 midly = "0.5.3"

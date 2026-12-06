@@ -6,7 +6,7 @@
 //! 1. Creates `Library/Application Support/PianoMachine` and `Documents/packages`.
 //! 2. Sets the `AVAudioSession` to playback, which cpal's CoreAudio backend does not do; without it
 //!    the ringer switch silences the app.
-//! 3. Calls `pm_machine_configure` with the two folders ([`pianomachine::ioscfg`]).
+//! 3. Calls `pm_machine_configure` with the two folders ([`pm_machine_core::ioscfg`]).
 //! 4. Hands `SDL_main` to `SDL_RunApp`, which does not return.
 //!
 //! **Objective-C, not Swift**: SDL owns `UIApplicationMain` here, through `SDL_RunApp`, so a Swift

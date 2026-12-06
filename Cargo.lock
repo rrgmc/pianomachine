@@ -2531,6 +2531,7 @@ dependencies = [
  "pm-bank",
  "pm-display",
  "pm-locale",
+ "pm-machine-core",
  "pm-midi",
  "pm-osopen",
  "pm-pkg",
@@ -2543,10 +2544,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "tracing",
- "tracing-subscriber",
- "ureq",
  "winresource",
- "zip",
 ]
 
 [[package]]
@@ -2640,10 +2638,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "pm-machine-core"
+version = "1.7.0"
+dependencies = [
+ "anyhow",
+ "directories",
+ "pm-audio",
+ "pm-bank",
+ "pm-display",
+ "pm-locale",
+ "pm-midi",
+ "pm-pkg",
+ "pm-song",
+ "rustysynth",
+ "sdl3",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tracing",
+ "tracing-subscriber",
+ "ureq",
+ "zip",
+]
+
+[[package]]
 name = "pm-machine-ios"
 version = "1.7.0"
 dependencies = [
  "pianomachine",
+ "pm-machine-core",
  "tracing",
 ]
 

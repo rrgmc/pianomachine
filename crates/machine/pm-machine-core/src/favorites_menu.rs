@@ -5,13 +5,16 @@
 //! Only what is shown and which line is chosen: the app does what a line asks (see
 //! `App::favorites_key`). Drawn as the screen's `ChoiceList`, as the Views list is.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use pm_display::ChoiceList;
 
 use crate::settings::FavoriteFolder;
-use crate::views_menu::DELETE_CONFIRM_FOR;
 use crate::words::{say, say_hint, say_with};
+
+/// How long a first Delete waits for the second that confirms it, here and in the full app's
+/// Views list.
+pub const DELETE_CONFIRM_FOR: Duration = Duration::from_millis(2500);
 
 /// What a line of the list does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

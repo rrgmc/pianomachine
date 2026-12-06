@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 use pm_display::ChoiceList;
 
 use crate::settings::SONG_FOLDERS_MOST;
-use crate::views::short_path;
 use crate::words::{say, say_hint, say_with};
 
 /// What a line of the folders list does.
@@ -127,6 +126,19 @@ pub fn no_songs(folder: &Path) -> String {
         "song-folder-empty",
         &[("folder", short_path(folder).into())],
     )
+}
+
+/// `path` short enough for a line of the list or a notice: as it is up to 48 characters, else its
+/// last three folders after an ellipsis.
+pub fn short_path(path: &Path) -> String {
+    let full = path.to_string_lossy();
+    if full.chars().count() <= 48 {
+        return full.into_owned();
+    }
+    let names: Vec<_> = path.iter().map(|n| n.to_string_lossy()).collect();
+    let sep = std::path::MAIN_SEPARATOR.to_string();
+    let tail = names[names.len().saturating_sub(3)..].join(&sep);
+    format!("\u{2026}{sep}{tail}")
 }
 
 #[cfg(test)]

@@ -1,62 +1,15 @@
 //! The sound bank chosen in the Settings panel: a file of the person's, the recommended bank
-//! downloaded on request, or the default one.
-//!
-//! A bank is read on a thread of its own, as Colombo's 262 MB take seconds to load, and the app
-//! changes to it once it is read; a bank that does not read leaves the one playing alone.
+//! downloaded on request, or the default one. Reading a bank is `pm_machine_core::bank`'s; what
+//! the panel offers and what the app does with the answer is here.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::mpsc::{Receiver, TryRecvError};
+use std::sync::mpsc::TryRecvError;
 
 use pm_display::BankChoices;
-use rustysynth::SoundFont;
+use pm_machine_core::bank::{Loading, Remember, colombo_mb, colombo_path};
 
-use crate::words::{say, say_with};
-use crate::{App, ON_SCREEN_KEYBOARD, fetch, load_soundfont, soundfonts_dir};
-
-/// A bank being read: its name for the screen, what to remember once it plays, and the answer.
-pub(crate) struct Loading {
-    name: String,
-    remember: Remember,
-    answer: Receiver<Result<Arc<SoundFont>, String>>,
-}
-
-/// What the settings keep once a bank read plays.
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Remember {
-    /// This file, chosen by the person.
-    File(String),
-    /// No file: the default bank.
-    Default,
-}
-
-/// Where the downloaded Colombo bank is, or would be.
-fn colombo_path() -> Option<PathBuf> {
-    soundfonts_dir().map(|dir| dir.join(fetch::COLOMBO.name))
-}
-
-/// The recommended bank's download size, in megabytes.
-fn colombo_mb() -> u64 {
-    fetch::COLOMBO.archive_bytes / 1_000_000
-}
-
-/// Reads the bank at `path`, or the bundled one for `None`, on a thread of its own.
-fn read_on_thread(path: Option<PathBuf>) -> Receiver<Result<Arc<SoundFont>, String>> {
-    let (answer, answered) = std::sync::mpsc::channel();
-    let spawned = std::thread::Builder::new()
-        .name("bank".into())
-        .spawn(move || {
-            let read = match &path {
-                Some(path) => load_soundfont(path).map_err(|e| format!("{e:#}")),
-                None => pm_bank::load().map_err(|e| e.to_string()),
-            };
-            let _ = answer.send(read);
-        });
-    if let Err(e) = spawned {
-        tracing::error!("cannot start reading the bank: {e}");
-    }
-    answered
-}
+use crate::words::say_with;
+use crate::{App, ON_SCREEN_KEYBOARD, fetch};
 
 impl App {
     /// Whether the recommended bank can be downloaded now: it is not on this device, not
@@ -183,20 +136,12 @@ impl App {
     /// Starts reading a bank, `None` for the bundled one; it plays, and `remember` is kept, once
     /// read.
     fn read_bank(&mut self, path: Option<PathBuf>, remember: Remember) {
-        let name = match (&path, &remember) {
-            (Some(_), Remember::Default) => fetch::COLOMBO.title.to_owned(),
-            (Some(path), Remember::File(_)) => path
-                .file_stem()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-            (None, _) => pm_bank::NAME.to_owned(),
-        };
-        self.notify(say_with("bank-loading", &[("bank", name.clone().into())]));
-        self.bank_load = Some(Loading {
-            name,
-            remember,
-            answer: read_on_thread(path),
-        });
+        let loading = Loading::start(path, remember);
+        self.notify(say_with(
+            "bank-loading",
+            &[("bank", loading.name.clone().into())],
+        ));
+        self.bank_load = Some(loading);
     }
 
     /// Changes to the bank being read once it is read, and keeps the choice; one that does not
@@ -205,10 +150,8 @@ impl App {
         let Some(loading) = &self.bank_load else {
             return;
         };
-        let read = match loading.answer.try_recv() {
-            Ok(read) => read,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err(say("bank-none")),
+        let Some(read) = loading.poll() else {
+            return;
         };
         let Some(Loading { name, remember, .. }) = self.bank_load.take() else {
             return;
@@ -228,10 +171,7 @@ impl App {
         self.soundfont = Some(soundfont);
         self.bank_name = name.clone();
         self.bank_notice.clear();
-        let kept = match remember {
-            Remember::File(path) => Some(path),
-            Remember::Default => None,
-        };
+        let kept = remember.into_setting();
         self.remember(|s| s.soundfont = kept);
         self.notify(say_with("bank-now-playing", &[("bank", name.into())]));
     }

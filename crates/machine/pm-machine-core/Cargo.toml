@@ -1,0 +1,39 @@
+[package]
+name = "pm-machine-core"
+description = "What PianoMachine and PianoMachine Pocket share: settings, the bank, audio, MIDI, opening songs, the song list's state, the words and the device run"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# MIDI out and in (`midi`): the port lists and the state of the ports. Off by default, as the app's
+# own `midi`, which turns this on: without it nothing of `midir` is compiled.
+midi = ["dep:pm-midi"]
+
+[dependencies]
+pm-midi = { workspace = true, optional = true }
+pm-song = { workspace = true }
+pm-audio = { workspace = true }
+pm-bank = { workspace = true }
+pm-display = { workspace = true }
+pm-locale = { workspace = true }
+pm-pkg = { workspace = true }
+directories = { workspace = true }
+sdl3 = { workspace = true }
+rustysynth = { workspace = true }
+# Downloading Colombo, the recommended bank: fetched, checked and taken out of its zip.
+ureq = { workspace = true }
+sha2 = { workspace = true }
+zip = { workspace = true }
+# `settings.json`.
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

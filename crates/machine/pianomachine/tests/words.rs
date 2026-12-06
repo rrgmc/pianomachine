@@ -1,0 +1,84 @@
+//! The catalog against the sources that speak from it: every key asked for is in it, and nothing in
+//! it is left unused. Here rather than in `pm-machine-core`, whose catalog it is, because the keys
+//! are asked for in both crates' sources and this crate sees both.
+
+use pm_locale::Locale;
+use pm_machine_core::words::messages;
+
+/// The prefixes every key of the catalog starts with.
+const PREFIXES: &[&str] = &[
+    "keys-",
+    "songs-",
+    "folder-",
+    "open-",
+    "status-",
+    "tag-",
+    "parts-",
+    "lanes-",
+    "notice-",
+    "language-",
+    "song-language-",
+    "song-folder-",
+    "list-",
+    "audio-",
+    "bank-",
+    "fetch-",
+    "midi-",
+    "views-",
+    "settings-",
+    "favorites-",
+    "pick-",
+];
+
+/// The keys the sources ask for: every quoted piece that starts with one of [`PREFIXES`].
+fn asked() -> Vec<&'static str> {
+    let sources = [
+        // This crate's.
+        include_str!("../src/lib.rs"),
+        include_str!("../src/bank.rs"),
+        include_str!("../src/views_menu.rs"),
+        // `pm-machine-core`'s.
+        include_str!("../../pm-machine-core/src/audio.rs"),
+        include_str!("../../pm-machine-core/src/backup.rs"),
+        include_str!("../../pm-machine-core/src/bank.rs"),
+        include_str!("../../pm-machine-core/src/favorites_menu.rs"),
+        include_str!("../../pm-machine-core/src/fetch.rs"),
+        include_str!("../../pm-machine-core/src/folders.rs"),
+        include_str!("../../pm-machine-core/src/language.rs"),
+        include_str!("../../pm-machine-core/src/midi.rs"),
+        include_str!("../../pm-machine-core/src/opened.rs"),
+        include_str!("../../pm-machine-core/src/pick.rs"),
+        include_str!("../../pm-machine-core/src/practice.rs"),
+        include_str!("../../pm-machine-core/src/song_folder.rs"),
+        include_str!("../../pm-machine-core/src/song_language.rs"),
+    ];
+    sources
+        .iter()
+        .flat_map(|source| source.split('"'))
+        .filter(|piece| {
+            PREFIXES.iter().any(|p| piece.starts_with(p))
+                && piece.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+        })
+        .collect()
+}
+
+#[test]
+fn every_key_the_app_asks_for_is_in_the_catalog() {
+    let english = messages(Locale::English);
+    let asked = asked();
+    assert!(asked.len() > 100, "only {} keys found", asked.len());
+    for key in asked {
+        assert!(english.keys().contains(key), "no message called `{key}`");
+    }
+}
+
+#[test]
+fn no_message_is_left_unused() {
+    let asked = asked();
+    for key in messages(Locale::English).keys() {
+        assert!(
+            asked.contains(&key.as_str()),
+            "`{key}` is in the catalog and nothing asks for it"
+        );
+    }
+}

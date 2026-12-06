@@ -32,9 +32,11 @@ path = "src/bin/pianomachine-console.rs"
 [features]
 # MIDI out (play through an external synthesizer) and MIDI in (keys pressed light up). Off by
 # default: without it nothing of `midir` is compiled.
-midi = ["dep:pm-midi"]
+midi = ["dep:pm-midi", "pm-machine-core/midi"]
 
 [dependencies]
+# What Pocket shares: settings, the bank, audio, MIDI, opening songs, the words, the device run.
+pm-machine-core = { workspace = true }
 pm-midi = { workspace = true, optional = true }
 pm-song = { workspace = true }
 pm-audio = { workspace = true }
@@ -50,10 +52,8 @@ pm-api = { workspace = true }
 directories = { workspace = true }
 sdl3 = { workspace = true }
 rustysynth = { workspace = true }
-# Downloading Colombo, the recommended bank: fetched, checked and taken out of its zip.
-ureq = { workspace = true }
+# A song's views are kept by the SHA-256 of its file.
 sha2 = { workspace = true }
-zip = { workspace = true }
 # `--register`: .pmpkg packages open with the app.
 pm-register = { workspace = true }
 # `settings.json`.
@@ -61,7 +61,6 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
-tracing-subscriber = { workspace = true }
 
 # `build.rs` puts the icon and version information in the Windows executable.
 [target.'cfg(windows)'.build-dependencies]

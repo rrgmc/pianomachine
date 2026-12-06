@@ -92,8 +92,8 @@ jobs:
       - run: cargo pm-test
       - name: The app with the midi feature
         run: |
-          cargo clippy -p pianomachine --all-targets --locked --features midi -- -D warnings
-          cargo test -p pianomachine --locked --features midi
+          cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+          cargo test -p pianomachine -p pm-machine-core --locked --features midi
 
   desktop:
     needs: changes
@@ -120,8 +120,8 @@ jobs:
       - run: cargo pm-test
       - name: The app with the midi feature
         run: |
-          cargo clippy -p pianomachine --all-targets --locked --features midi -- -D warnings
-          cargo test -p pianomachine --locked --features midi
+          cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+          cargo test -p pianomachine -p pm-machine-core --locked --features midi
 
   # Fragments in changelog.d/: a change people would notice adds one, or carries `no-changelog`.
   changelog:

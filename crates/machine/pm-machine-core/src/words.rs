@@ -218,59 +218,6 @@ fn preferred_locales() -> Vec<String> {
 mod tests {
     use super::*;
 
-    /// The prefixes every key of this crate starts with.
-    const PREFIXES: &[&str] = &[
-        "keys-",
-        "songs-",
-        "folder-",
-        "open-",
-        "status-",
-        "tag-",
-        "parts-",
-        "lanes-",
-        "notice-",
-        "language-",
-        "song-language-",
-        "song-folder-",
-        "list-",
-        "audio-",
-        "bank-",
-        "fetch-",
-        "midi-",
-        "views-",
-        "settings-",
-        "favorites-",
-        "pick-",
-    ];
-
-    /// The keys the source asks for: every quoted piece that starts with one of [`PREFIXES`].
-    fn asked() -> Vec<&'static str> {
-        let sources = [
-            include_str!("lib.rs"),
-            include_str!("audio.rs"),
-            include_str!("bank.rs"),
-            include_str!("fetch.rs"),
-            include_str!("language.rs"),
-            include_str!("midi.rs"),
-            include_str!("opened.rs"),
-            include_str!("practice.rs"),
-            include_str!("song_folder.rs"),
-            include_str!("song_language.rs"),
-            include_str!("views_menu.rs"),
-            include_str!("favorites_menu.rs"),
-            include_str!("backup.rs"),
-            include_str!("pick.rs"),
-        ];
-        sources
-            .iter()
-            .flat_map(|source| source.split('"'))
-            .filter(|piece| {
-                PREFIXES.iter().any(|p| piece.starts_with(p))
-                    && piece.chars().all(|c| c.is_ascii_lowercase() || c == '-')
-            })
-            .collect()
-    }
-
     #[test]
     fn every_catalog_holds_exactly_the_english_keys() {
         if let Err(fault) = pm_locale::check_catalogs(messages) {
@@ -319,27 +266,6 @@ mod tests {
             "no first number"
         );
         assert_eq!(instrument_name_in("", pt), "");
-    }
-
-    #[test]
-    fn every_key_the_app_asks_for_is_in_the_catalog() {
-        let english = messages(Locale::English);
-        let asked = asked();
-        assert!(asked.len() > 100, "only {} keys found", asked.len());
-        for key in asked {
-            assert!(english.keys().contains(key), "no message called `{key}`");
-        }
-    }
-
-    #[test]
-    fn no_message_is_left_unused() {
-        let asked = asked();
-        for key in messages(Locale::English).keys() {
-            assert!(
-                asked.contains(&key.as_str()),
-                "`{key}` is in the catalog and nothing asks for it"
-            );
-        }
     }
 
     #[test]

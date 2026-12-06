@@ -137,8 +137,8 @@ pub const NOTE_TIMING_STEP: i16 = 10;
 /// reaches.
 pub const CHORD_SPLIT_RANGE: std::ops::RangeInclusive<u8> = 21..=108;
 
-/// The usual sizes of a musical keyboard, for [the band of the player's own
-/// keyboard](crate::Args::input_keyboard): how many keys it has, and the key its lowest one is.
+/// The usual sizes of a musical keyboard, for the band of the player's own keyboard: how many
+/// keys it has, and the key its lowest one is.
 /// The View panel steps through these; any other range at all is set with `--input-keys` or in
 /// the settings file.
 pub const INPUT_SIZES: [(u8, u8); 6] = [
@@ -380,7 +380,7 @@ pub struct DisplaySettings {
 
 /// Whether the Parts panel opens slim the first time: on a tablet or a phone it does, where the
 /// whole panel takes a third of the screen and its rows are as tall as a touch target.
-const SLIM_AT_FIRST: bool = cfg!(any(target_os = "android", target_os = "ios"));
+pub const SLIM_AT_FIRST: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
 impl Default for DisplaySettings {
     fn default() -> Self {
