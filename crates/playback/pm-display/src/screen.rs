@@ -388,6 +388,9 @@ pub struct Screen {
     /// parts played on it, for [`Screen::lane_box_hit`]: a click anywhere in a lane picks its
     /// next part, as a click in a box of the grid does.
     lane_spots: RefCell<Vec<(FRect, Vec<usize>)>>,
+    /// Where the last frame drew each [row of lanes](Shown::grid), from the top, in the stage's
+    /// own pixels, for [`Screen::row_divider_hit`]: empty while the lanes stand on one row.
+    row_spots: RefCell<Vec<FRect>>,
     /// How notes in no part are drawn, as drum guides.
     unassigned: DrumTracks,
     /// Whether the song has lyrics, so the screen keeps a row for them.
@@ -674,6 +677,7 @@ impl Screen {
             icon_spots: RefCell::new(Vec::new()),
             box_spots: RefCell::new(Vec::new()),
             lane_spots: RefCell::new(Vec::new()),
+            row_spots: RefCell::new(Vec::new()),
             unassigned: DrumTracks,
             run_starts: Vec::new(),
             has_lyrics: false,
@@ -1070,6 +1074,7 @@ impl Screen {
         self.lane_labels.borrow_mut().clear();
         self.box_spots.borrow_mut().clear();
         self.lane_spots.borrow_mut().clear();
+        self.row_spots.borrow_mut().clear();
         self.lyrics_apart
             .set(shown.is_some_and(|s| self.lyrics_have_lane(&s)));
         let whole = stage;
@@ -1202,6 +1207,9 @@ impl Screen {
         for (spot, _) in self.lane_spots.borrow_mut().iter_mut() {
             spot.x += x0;
         }
+        for spot in self.row_spots.borrow_mut().iter_mut() {
+            spot.x += x0;
+        }
         drawn
     }
 
@@ -1241,7 +1249,8 @@ impl Screen {
             canvas.fill_rect(row)?;
             draw_lyrics(canvas, view, whole.song, now_us, row)?;
         }
-        let row_rects = self.row_rects(rows.len(), (area.w, area.h));
+        let row_rects = self.row_rects(&whole.grid, rows.len(), (area.w, area.h));
+        self.row_spots.borrow_mut().clone_from(&row_rects);
         for (row, rect) in rows.iter().zip(&row_rects) {
             let rect = *rect;
             let (played, lane) = Self::row_parts(&whole, row);
@@ -1337,14 +1346,63 @@ impl Screen {
     }
 
     /// Where each of `rows` [rows of lanes](Shown::grid) lies in a stage `size`, under
-    /// the lyrics row: an even share of the height left, [`Screen::ROW_GAP`] apart.
-    fn row_rects(&self, rows: usize, (width, height): (f32, f32)) -> Vec<FRect> {
+    /// the lyrics row: [`Grid::fractions`] of `grid` of the height left, [`Screen::ROW_GAP`]
+    /// apart. A row past the grid's, which only the every lane can carry onto one of its own,
+    /// takes the last row's share, and the shares are made to fill the height again.
+    fn row_rects(&self, grid: &Grid, rows: usize, (width, height): (f32, f32)) -> Vec<FRect> {
         let top = self.top();
         let gaps = Self::ROW_GAP * rows.saturating_sub(1) as f32;
-        let h = ((height - top - gaps) / rows.max(1) as f32).max(1.0);
-        (0..rows)
-            .map(|row| FRect::new(0.0, top + row as f32 * (h + Self::ROW_GAP), width, h))
+        let room = (height - top - gaps).max(rows as f32);
+        let mut shares = grid.fractions();
+        shares.truncate(rows);
+        let last = shares.last().copied().unwrap_or(1.0);
+        shares.resize(rows, last);
+        let sum: f32 = shares.iter().sum::<f32>().max(f32::EPSILON);
+        let mut y = top;
+        shares
+            .iter()
+            .map(|share| {
+                let h = (room * share / sum).max(1.0);
+                let rect = FRect::new(0.0, y, width, h);
+                y += h + Self::ROW_GAP;
+                rect
+            })
             .collect()
+    }
+
+    /// The room between two [rows of lanes](Shown::grid) the last frame drew at `(x, y)`, in
+    /// the stage's pixels, as the row above it from 0: dragging it up or down shares the height
+    /// between the two rows anew. `slop` pixels either side of the room count as on it, since
+    /// it is only [`Screen::ROW_GAP`] tall.
+    #[must_use]
+    pub fn row_divider_hit(&self, x: f32, y: f32, slop: f32) -> Option<usize> {
+        let spots = self.row_spots.borrow();
+        spots.windows(2).position(|pair| {
+            let (above, below) = (pair[0], pair[1]);
+            x >= above.x
+                && x < above.x + above.w
+                && y >= above.y + above.h - slop
+                && y < below.y + slop
+        })
+    }
+
+    /// How many [rows of lanes](Shown::grid) the last frame drew: 0 while the lanes stand on
+    /// one row, so there is no room between rows to look for.
+    #[must_use]
+    pub fn rows_drawn(&self) -> usize {
+        self.row_spots.borrow().len()
+    }
+
+    /// Where `y`, in the stage's pixels, lies down the two [rows of lanes](Shown::grid) either
+    /// side of the room under row `divider`, as the last frame drew them, for
+    /// [`Grid::with_divider`]: 0 at the top of the upper, 1 at the foot of the lower, the room
+    /// itself taken out. `None` where there is no such room.
+    #[must_use]
+    pub fn row_divider_at(&self, divider: usize, y: f32) -> Option<f32> {
+        let spots = self.row_spots.borrow();
+        let (above, below) = (spots.get(divider)?, spots.get(divider + 1)?);
+        let span = above.h + below.h;
+        (span > 0.0).then(|| ((y - Self::ROW_GAP / 2.0 - above.y) / span).clamp(0.0, 1.0))
     }
 
     /// `shown` as [a row of lanes](Shown::grid) `row` shows it: `played` and `lane`
@@ -1367,7 +1425,13 @@ impl Screen {
             lane,
             every: row.contains(&None),
             lyrics,
-            grid: Grid::new(&[row.len() as u8]),
+            // A row of equal boxes keeps the widest row's cells, so a short row's boxes are as
+            // wide as a full row's.
+            grid: if shown.grid.equal() {
+                Grid::new(&[shown.grid.across().max(row.len() as u8)]).with_equal(true)
+            } else {
+                Grid::new(&[row.len() as u8])
+            },
             of_row: Some(row),
             ..*shown
         }
@@ -2436,7 +2500,7 @@ impl Screen {
         }
         // Rows of lanes: the pad is in the row the point falls on, in that row's own pixels.
         if let Some(rows) = self.lane_rows(&shown) {
-            let rects = self.row_rects(rows.len(), size);
+            let rects = self.row_rects(&shown.grid, rows.len(), size);
             let (row, rect) = rows
                 .iter()
                 .zip(&rects)
@@ -2486,7 +2550,12 @@ impl Screen {
                 .enumerate()
                 .map(|(lane, &range)| chords.get(lane).copied().flatten().unwrap_or(range))
                 .collect();
-            lay_out_lanes(&ranges, &kinds, 0.0, room, Self::max_white(keys_h))
+            // Equal boxes: every lane the width of a cell of the widest row, whatever its keys.
+            if shown.grid.equal() {
+                lay_out_boxes(&ranges, 0.0, room, usize::from(shown.grid.across()))
+            } else {
+                lay_out_lanes(&ranges, &kinds, 0.0, room, Self::max_white(keys_h))
+            }
         };
         let boards: Vec<Keyboard> = match &fit {
             // Each lane glides between its sections' keys; laid out at either end, as a lane's
@@ -3758,6 +3827,27 @@ fn lay_out_lanes(
             };
             let board = Keyboard::within(range, x, w);
             x += w + Screen::LANE_GAP;
+            board
+        })
+        .collect()
+}
+
+/// Lays the lanes out in the `width` pixels from `left` as [equal boxes](Grid::equal): `cells`
+/// of them would fill the width, [`Screen::LANE_GAP`] apart, and each lane takes one, its keys
+/// fitted across it however many they are; lanes fewer than `cells`, as on a short row, are
+/// centered together. More lanes than `cells` share the width as `cells` would.
+fn lay_out_boxes(ranges: &[KeyRange], left: f32, width: f32, cells: usize) -> Vec<Keyboard> {
+    let cells = cells.max(ranges.len()).max(1);
+    let gaps = (cells - 1) as f32 * Screen::LANE_GAP;
+    let cell = ((width - gaps) / cells as f32).max(1.0);
+    let lanes = ranges.len() as f32;
+    let used = cell * lanes + Screen::LANE_GAP * (lanes - 1.0).max(0.0);
+    let mut x = left + ((width - used) / 2.0).max(0.0);
+    ranges
+        .iter()
+        .map(|&range| {
+            let board = Keyboard::within(range, x, cell);
+            x += cell + Screen::LANE_GAP;
             board
         })
         .collect()
@@ -6614,6 +6704,30 @@ mod tests {
     }
 
     #[test]
+    fn equal_boxes_are_as_wide_as_a_cell_whatever_their_keys() {
+        let narrow = KeyRange::around(60, 71);
+        let wide = KeyRange::around(36, 95);
+        let boards = lay_out_boxes(&[narrow, wide], 0.0, 1016.0, 2);
+        let width = |b: &Keyboard| b.edges().1 - b.edges().0;
+        assert!(
+            (width(&boards[0]) - 500.0).abs() < 0.5,
+            "half the width less the gap"
+        );
+        assert!(
+            (width(&boards[1]) - 500.0).abs() < 0.5,
+            "however many keys it holds"
+        );
+        assert!((boards[1].edges().0 - 516.0).abs() < 0.5, "a gap apart");
+        // A short row's box is a full row's cell, centered.
+        let short = lay_out_boxes(&[narrow], 0.0, 1016.0, 2);
+        assert!((width(&short[0]) - 500.0).abs() < 0.5);
+        assert!((short[0].edges().0 - 258.0).abs() < 0.5, "centered");
+        // And the keys changing inside it do not move it.
+        let moved = lay_out_boxes(&[wide], 0.0, 1016.0, 2);
+        assert_eq!(moved[0].edges(), short[0].edges());
+    }
+
+    #[test]
     fn the_lanes_wrap_onto_rows_of_their_own() {
         // Three pianos, one on each of three lanes, all played.
         let song = Song {
@@ -6647,7 +6761,7 @@ mod tests {
         );
         // The rows share the height under the lyrics row, one under the other.
         let size = (1200.0, 700.0);
-        let rects = screen.row_rects(rows.len(), size);
+        let rects = screen.row_rects(&wrapped.grid, rows.len(), size);
         assert_eq!(rects.len(), 2);
         assert!(rects[1].y >= rects[0].y + rects[0].h, "one under the other");
         assert!((rects[0].h - rects[1].h).abs() < 0.5, "an even share");
@@ -6658,6 +6772,27 @@ mod tests {
         for rect in &rects {
             assert_eq!(rect.w, size.0, "the whole width");
         }
+        // Rows given shares of the height are drawn that tall, and still reach the keys.
+        let tall = wrapped.grid.with_shares(&[75, 25]);
+        let rects = screen.row_rects(&tall, rows.len(), size);
+        assert!(
+            (rects[0].h - 3.0 * rects[1].h).abs() < 1.0,
+            "three times the height"
+        );
+        assert!((rects[1].y + rects[1].h - size.1).abs() < 1.0);
+        // The room between them is where they are dragged apart, and dragging it to a place
+        // gives the two rows the shares that put the room there.
+        screen.row_spots.borrow_mut().clone_from(&rects);
+        let room = rects[0].y + rects[0].h + Screen::ROW_GAP / 2.0;
+        assert_eq!(screen.row_divider_hit(10.0, room, 2.0), Some(0));
+        assert_eq!(screen.row_divider_hit(10.0, rects[0].y + 20.0, 2.0), None);
+        let at = screen.row_divider_at(0, room).expect("a room under row 0");
+        assert!((at - 0.75).abs() < 0.01, "where the shares put it: {at}");
+        assert_eq!(
+            screen.row_divider_at(1, room),
+            None,
+            "no room under the last row"
+        );
         // The last row plays only its own part, and its lane keeps its own number, so its chip
         // and color are the ones it has on one row.
         let (played_row, lane_row) = Screen::row_parts(&wrapped, &rows[1]);

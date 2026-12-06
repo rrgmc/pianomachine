@@ -226,13 +226,13 @@ use pm_display::{
     PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit,
     SidePanelLayout, SongFrame, Transport,
 };
-use pm_display::{GRID_SIDE, Grid as LaneGrid};
+use pm_display::{GRID_SIDE, Grid as LaneGrid, SHARE_STEP};
 use pm_pkg::{Catalog, Grouping, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Mod, Scancode};
-use sdl3::mouse::MouseButton;
+use sdl3::mouse::{Cursor, MouseButton, SystemCursor};
 use sdl3::render::FRect;
 use sdl3::render::WindowCanvas;
 
@@ -498,6 +498,11 @@ struct Args {
     /// The shape the lanes stand in at the start: the lanes on each row, from the top, as
     /// remembered or as `--lanes-per-row` says the width of. Empty is one row.
     grid: Vec<u8>,
+    /// How tall each row of [the grid](Self::grid) is drawn at the start, in percent, as
+    /// remembered; empty is even.
+    row_heights: Vec<u8>,
+    /// Whether every lane is a box of the same width at the start, as remembered.
+    equal_boxes: bool,
     /// Whether the chord that last reached the keyboard is named in each lane's corner at the
     /// start (`--last-chord`).
     last_chord: bool,
@@ -880,6 +885,8 @@ fn parse_args(
         } else {
             settings.display.grid.clone()
         },
+        row_heights: settings.display.row_heights.clone(),
+        equal_boxes: settings.display.equal_boxes,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
         chord_split: settings.display.chord_split,
@@ -1723,7 +1730,9 @@ fn view_grid(view: &views::View) -> LaneGrid {
     } else {
         LaneGrid::new(&view.grid)
     };
-    grid.holding(lanes)
+    grid.with_shares(&view.row_heights)
+        .with_equal(view.equal_boxes)
+        .holding(lanes)
 }
 
 impl Loaded {
@@ -2664,6 +2673,8 @@ impl Loaded {
             lanes: self.lanes,
             row_lanes: 0,
             grid: grid.rows().to_vec(),
+            row_heights: grid.saved_shares(),
+            equal_boxes: grid.equal(),
             lane_names: if self.current_lane_names().iter().all(String::is_empty) {
                 Vec::new()
             } else {
@@ -3126,6 +3137,9 @@ struct App {
     spotlight: Option<(usize, Instant)>,
     /// While the seek bar is dragged, the last position sought.
     dragging: Option<u64>,
+    /// While the room between two rows of lanes is dragged, the row above it, from 0: the two
+    /// rows share the height anew as it moves, remembered when it is let go.
+    row_drag: Option<usize>,
     /// While the song list's scroll bar is dragged, how far below the thumb's top it was taken,
     /// in pixels.
     scroll_grab: Option<f32>,
@@ -4978,7 +4992,14 @@ impl App {
     fn parts_click(&mut self, hit: PartsHit, parts: &PartsLayout, (wx, wy): (f32, f32)) {
         // A cell leaves the grid picker open, so a shape takes as many clicks as it needs; every
         // other click closes it, the chip itself included, as does a click anywhere off it.
-        if !matches!(hit, PartsHit::Grid { .. } | PartsHit::GridOpen) {
+        if !matches!(
+            hit,
+            PartsHit::Grid { .. }
+                | PartsHit::GridOpen
+                | PartsHit::RowHeight { .. }
+                | PartsHit::RowsEven
+                | PartsHit::EqualBoxes
+        ) {
             self.close_grid();
         }
         // The lane picker asks one question and takes one answer, so every click closes it,
@@ -5079,6 +5100,19 @@ impl App {
             PartsHit::Reset => self.reset_parts(),
             PartsHit::Rotate => self.control(ControlHit::RotateLanes),
             PartsHit::Grid { row, col } => self.grid_cell(row, col, false),
+            PartsHit::RowHeight { row, taller } => {
+                let step = i16::from(SHARE_STEP);
+                let delta = if taller { step } else { -step };
+                let grid = self
+                    .shape()
+                    .step_share(usize::from(row.saturating_sub(1)), delta);
+                self.set_lanes_grid(grid);
+            }
+            PartsHit::RowsEven => self.set_lanes_grid(self.shape().with_shares(&[])),
+            PartsHit::EqualBoxes => {
+                let shape = self.shape();
+                self.set_lanes_grid(shape.with_equal(!shape.equal()));
+            }
         }
     }
 
@@ -6828,6 +6862,48 @@ impl App {
         }
     }
 
+    /// The room between two rows of lanes at `(x, y)`, in the window's pixels, as the row above
+    /// it from 0: a press there drags it. Only on the stage itself, with nothing open over it.
+    fn row_divider_at(&self, (x, y): (f32, f32)) -> Option<usize> {
+        if self.browsing
+            || self.list_open()
+            || self.loaded.is_none()
+            || self.screen.rows_drawn() < 2
+        {
+            return None;
+        }
+        let frame = self.song_frame();
+        if frame.hit(x, y).is_some() || frame.covers(x, y) || self.on_panel(&frame, x, y) {
+            return None;
+        }
+        let stage = frame.stage;
+        // A finger is less exact than a pointer, and the room is only a few pixels tall.
+        let slop = self.scale.pt(if self.scale.touch { 10.0 } else { 4.0 });
+        self.screen.row_divider_hit(x - stage.x, y - stage.y, slop)
+    }
+
+    /// The room between two rows of lanes, taken by [`App::row_drag`], dragged to `y` in the
+    /// window's pixels: the two rows share their height so that it stands there. Remembered only
+    /// when it is let go ([`App::drop_row`]), not at every step.
+    fn drag_row(&mut self, y: f32) {
+        let Some(divider) = self.row_drag else {
+            return;
+        };
+        let stage = self.song_frame().stage;
+        let Some(at) = self.screen.row_divider_at(divider, y - stage.y) else {
+            return;
+        };
+        let grid = self.shape().with_divider(divider, at);
+        self.lanes_grid = grid;
+    }
+
+    /// The room between two rows of lanes let go: the shares it left the rows are remembered.
+    fn drop_row(&mut self) {
+        if self.row_drag.take().is_some() {
+            self.set_lanes_grid(self.lanes_grid);
+        }
+    }
+
     /// The seek bar dragged to `x` (pixels of a frame `size`): seeks there once it has moved far
     /// enough from the last place sought.
     fn drag_seek(&mut self, _window: (f32, f32), x: f32) {
@@ -7332,7 +7408,13 @@ impl App {
     fn set_lanes_grid(&mut self, grid: LaneGrid) {
         self.lanes_grid = grid;
         let rows = grid.rows().to_vec();
-        self.remember(move |s| s.display.grid = rows.clone());
+        let heights = grid.saved_shares();
+        let equal = grid.equal();
+        self.remember(move |s| {
+            s.display.grid = rows.clone();
+            s.display.row_heights = heights.clone();
+            s.display.equal_boxes = equal;
+        });
     }
 
     /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead (the
@@ -9024,6 +9106,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         practice: args.practice.clone(),
         notice: None,
         dragging: None,
+        row_drag: None,
         scroll_grab: None,
         touch: None,
         frame_at: Instant::now(),
@@ -9040,7 +9123,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
         seek_timeline: args.seek_timeline,
-        lanes_grid: LaneGrid::new(&args.grid),
+        lanes_grid: LaneGrid::new(&args.grid)
+            .with_shares(&args.row_heights)
+            .with_equal(args.equal_boxes),
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         input_keyboard: args.input_keyboard,
@@ -9229,6 +9314,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     // only while a song plays.
     let mut screen_kept_on = !video.is_screen_saver_enabled();
     let mut pacing = pacing::Pacing::default();
+    // The pointer over the room between two rows of lanes, which drags up and down, and
+    // elsewhere; `None` where the system has no such pointer.
+    let resize_cursor = Cursor::from_system(SystemCursor::SizeNS).ok();
+    let arrow_cursor = Cursor::from_system(SystemCursor::Arrow).ok();
+    let mut pointer_resizes = false;
     'running: loop {
         let frame_start = Instant::now();
         app.frame_at = frame_start;
@@ -9319,6 +9409,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let scale = pixels.0 / points_w.max(1) as f32;
                     let at = (x * scale, y * scale);
                     app.fling = None;
+                    // The room between two rows of lanes is taken to drag, by pointer or finger.
+                    if let Some(divider) = app.row_divider_at(at) {
+                        app.row_drag = Some(divider);
+                        continue;
+                    }
                     // A finger on the song list's scroll bar drags it, as the mouse does.
                     let on_bar = app.browsing
                         && !app.list_open()
@@ -9355,6 +9450,23 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                     if app.dragging.is_some() && !app.browsing {
                         app.drag_seek(pixels, x * scale);
+                    }
+                    if app.row_drag.is_some() {
+                        app.drag_row(y * scale);
+                    }
+                    // Over the room between two rows, the pointer says it moves up and down.
+                    let resize = app.row_drag.is_some()
+                        || app.row_divider_at((x * scale, y * scale)).is_some();
+                    if resize != pointer_resizes {
+                        pointer_resizes = resize;
+                        let cursor = if resize {
+                            &resize_cursor
+                        } else {
+                            &arrow_cursor
+                        };
+                        if let Some(cursor) = cursor {
+                            cursor.set();
+                        }
                     }
                     if app.parts_color_open.is_some_and(|s| s.drag.is_some()) && !app.browsing {
                         app.drag_color(x * scale, y * scale);
@@ -9394,6 +9506,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         }
                     }
                     app.dragging = None;
+                    app.drop_row();
                     app.scroll_grab = None;
                     if let Some(state) = &mut app.parts_color_open {
                         state.drag = None;
@@ -10169,6 +10282,8 @@ mod tests {
             lanes,
             row_lanes,
             grid: Vec::new(),
+            row_heights: Vec::new(),
+            equal_boxes: false,
             lane_names: Vec::new(),
             lane_hidden: Vec::new(),
             lane_types: Vec::new(),
@@ -10184,6 +10299,16 @@ mod tests {
         let mut saved = view(5, 0);
         saved.grid = vec![3, 2];
         assert_eq!(view_grid(&saved).rows(), [3, 2], "the shape it saved");
+        assert!(view_grid(&saved).even(), "its rows evenly tall");
+        saved.row_heights = vec![70, 30];
+        assert_eq!(
+            view_grid(&saved).saved_shares(),
+            [70, 30],
+            "and as tall as it saved them"
+        );
+        assert!(!view_grid(&saved).equal());
+        saved.equal_boxes = true;
+        assert!(view_grid(&saved).equal(), "and its lanes as equal boxes");
         // A view saved before the grid was stands its lanes in the width it saved instead.
         assert_eq!(view_grid(&view(3, 2)).rows(), [2, 1]);
         assert_eq!(view_grid(&view(3, 0)).rows(), [3], "one row");

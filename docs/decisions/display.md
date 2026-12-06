@@ -227,6 +227,29 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     becoming *2 + 2*. The shape is the player's, so what was asked for is what is kept. Only a
     width that cannot hold the lanes in three rows gives way, and then the lanes stay as wide
     as they can.
+  - **Each row's height is the player's too: dragged on the stage, or stepped in the picker**
+    (2026-12-06). The rows shared the height evenly, so a row of a part being learned was no
+    taller than a row of one only watched. The grid now holds each row's share of the height in
+    percent, even until it is changed, and a view saves it with the shape. Two ways in, with no
+    edit mode: the room between two rows is dragged up or down on the stage (the pointer says
+    so over it), which needs no panel open and moves only those two rows; and the picker has a
+    line a row with its share and a stepper of 5%, the other rows giving or taking in proportion,
+    and *Even* to put them back. An edit mode was weighed and not needed: the room between two
+    rows does nothing else, so a drag there cannot be mistaken for a click on a note or a lane,
+    and it is grabbed a few points either side of it, more on a touch screen. A row keeps at
+    least 10%, since a thinner one has no room for notes to fall in. A shape that gains or loses
+    a row is even again, since the shares were for rows that are no longer the same ones; one
+    that changes within its rows keeps them. The setting is written once a drag is let go, not
+    at every step of it.
+  - **The lanes can be equal boxes, as the boxes of All parts are** (*Equal boxes* in the grid
+    picker, off at first; 2026-12-06). Off, a lane is as wide as its keys ask, every white key as
+    wide as on the other lanes and none wider than the keys' height allows, so a lane changes width
+    whenever auto-fit changes its keys and the lanes of a row come out of different widths. On,
+    every lane is a box as wide as a cell of the widest row, its keys fitted across it however
+    many they are, so nothing moves sideways while a song plays; a short row's boxes are as wide
+    as a full row's, centered, as the grid stands its boxes. The rows' heights stay the player's
+    either way. It is part of the shape: a view saves it, and it is remembered; a change of shape
+    keeps it.
   - **`--lanes-per-row` is a width, not a shape** (2026-12-06): the flag and a settings file
     written before the grid was kept say how wide a row is, and the rows that width needs are
     found once a song is open. *all* is as wide as a row reaches, which is three.

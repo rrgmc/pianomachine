@@ -1,0 +1,1 @@
+- Lanes: rows of lanes can be given their own heights — drag the line between two rows, or step each row's percent in the Grid picker (Even shares the height again); a view saves the heights with the shape. **Equal boxes** in the Grid picker makes every lane a box of the same width that keeps its width while auto-fit changes its keys.

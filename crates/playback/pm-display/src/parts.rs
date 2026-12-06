@@ -172,6 +172,20 @@ pub enum PartsHit {
         /// Which cell of that row it is on, from 1.
         col: u8,
     },
+    /// A row's height stepped in the grid picker: its share of the height, by
+    /// [`SHARE_STEP`](crate::grid::SHARE_STEP)
+    /// percent, taller where `taller`.
+    RowHeight {
+        /// Which row, from 1.
+        row: u8,
+        /// Whether it grows rather than shrinks.
+        taller: bool,
+    },
+    /// The grid picker's Even: every row as tall as the others.
+    RowsEven,
+    /// The grid picker's Equal boxes switch: every lane a box of the same width, or as wide as
+    /// its keys ask ([`Grid::equal`]).
+    EqualBoxes,
     /// A part's number: it is picked out on every lane, and the cursor goes to it. A right-click
     /// or long press opens [the part color picker](ColorOpen) under it.
     Number(usize),
@@ -708,7 +722,7 @@ impl PartsLayout {
             chrome,
             head,
             picker: if view.grid_open {
-                Some(picker(s, chip, panel.rect, view))
+                Some(picker((text, words), s, chip, panel.rect, view))
             } else if let Some(of) = view.lane_open {
                 lane_picker(s, &rows, panel.rect, view, of)
             } else {
@@ -977,20 +991,62 @@ fn grid_bar(
     chip
 }
 
+/// The width of [a switch](Layer::switch), as a layer not yet made would draw it at `scale`.
+fn layer_switch_w(scale: Scale) -> f32 {
+    Layer::<PartsHit>::new(scale).switch_size().0
+}
+
 /// Lays the grid picker out under `chip`, inside `panel`: a cell a lane, the whole of it over
-/// the rows, so the bar itself stays a line however small the panel is. Returns where it lies and
-/// what is on it; a click on a cell edits the shape and leaves the picker open, and the chip, or
-/// a click anywhere off it, closes it.
-fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> Picker {
+/// the rows, so the bar itself stays a line however small the panel is. Under the cells, where
+/// the lanes stand on more than one row, each row's height in percent with a stepper, and Even.
+/// Returns where it lies and what is on it; a click on a cell or a stepper edits the shape and
+/// leaves the picker open, and the chip, or a click anywhere off it, closes it.
+fn picker(
+    (text, words): (&Text, &Catalog),
+    scale: Scale,
+    chip: FRect,
+    panel: FRect,
+    view: &PartsView,
+) -> Picker {
     let s = scale;
     let (cell, gap, side) = (grid_cell(s), grid_gap(s), grid_side(s));
     let pad = picker_pad(s);
-    let box_side = side + 2.0 * pad;
+    // The rows' heights, one line a row and Even under them, only where there are rows to share.
+    let shares = view.grid.shares();
+    let heights = shares.len() >= 2;
+    let names: Vec<String> = (1..=shares.len())
+        .map(|row| {
+            words
+                .msg_with("panel-grid-row", &[("row", row.into())])
+                .into_owned()
+        })
+        .collect();
+    let even = words.msg("panel-grid-even");
+    let boxes = words.msg("panel-grid-equal");
+    let line_h = s.target();
+    // The Equal boxes switch is always there, on a line of its own under everything else.
+    let boxes_w = text.small().width(&boxes) + s.gap() + layer_switch_w(s);
+    let (inner_w, inner_h) = if heights {
+        let name_w = names
+            .iter()
+            .map(|name| text.small().width(name))
+            .fold(0.0, f32::max);
+        let lines = (shares.len() + 2) as f32;
+        (
+            side.max(name_w + s.gap() + ui::stepper_width(s, text, "100%"))
+                .max(boxes_w),
+            side + pad + lines * line_h,
+        )
+    } else {
+        (side.max(boxes_w), side + pad + line_h)
+    };
+    let (box_w, box_h) = (inner_w + 2.0 * pad, inner_h + 2.0 * pad);
     // Hung from the chip's right edge, and kept inside the panel: it opens downward, over the
-    // rows, which is where the room is.
-    let x = (chip.x + chip.w - box_side).clamp(panel.x + s.pt(6.0), panel.x + panel.w - box_side);
+    // rows, which is where the room is. Wider than the panel, it stands at the panel's right.
+    let right = panel.x + panel.w - box_w;
+    let x = (chip.x + chip.w - box_w).clamp((panel.x + s.pt(6.0)).min(right), right);
     let y = chip.y + chip.h + s.pt(4.0);
-    let rect = FRect::new(x, y, box_side, box_side);
+    let rect = FRect::new(x, y, box_w, box_h);
     let mut layer = Layer::new(s);
     let radius = s.pt(10.0);
     layer.fill(rect, theme::RAISED, radius);
@@ -1022,6 +1078,36 @@ fn picker(scale: Scale, chip: FRect, panel: FRect, view: &PartsView) -> Picker {
             );
         }
     }
+    if heights {
+        let mut top = rect.y + pad + side + pad;
+        let x = rect.x + pad;
+        for (row, (share, name)) in shares.iter().zip(&names).enumerate() {
+            let line = FRect::new(x, top, inner_w, line_h);
+            layer.label(line, name, Size::Small, theme::INK, Align::Left);
+            let row = row as u8 + 1;
+            layer.stepper(
+                text,
+                line,
+                &format!("{share}%"),
+                (
+                    PartsHit::RowHeight { row, taller: false },
+                    PartsHit::RowHeight { row, taller: true },
+                ),
+            );
+            top += line_h;
+        }
+        let button_h = (line_h - s.pt(6.0)).max(s.pt(16.0));
+        layer.button(
+            FRect::new(x, top + (line_h - button_h) / 2.0, inner_w, button_h),
+            (&even, None),
+            Style::Mini,
+            view.grid.even(),
+            PartsHit::RowsEven,
+        );
+    }
+    let line = FRect::new(rect.x + pad, rect.y + box_h - pad - line_h, inner_w, line_h);
+    layer.label(line, &boxes, Size::Small, theme::INK, Align::Left);
+    layer.switch(line, view.grid.equal(), PartsHit::EqualBoxes);
     Picker {
         rect,
         layer,
@@ -2282,6 +2368,97 @@ mod tests {
             cells_on(&lay_out(1, Grid::default())),
             [(1, 1)],
             "one lane, one cell"
+        );
+    }
+
+    #[test]
+    fn the_grid_picker_steps_each_rows_height_where_there_are_rows() {
+        let lines = parts(4);
+        let lay_out = |lanes: u8, grid: Grid| {
+            PartsLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, false), Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, 720.0),
+                &PartsView {
+                    lanes,
+                    grid,
+                    grid_open: true,
+                    ..view(&lines)
+                },
+                false,
+                0.0,
+            )
+        };
+        let heights = |layout: &PartsLayout| -> Vec<PartsHit> {
+            layout
+                .picker
+                .iter()
+                .flat_map(|p| &p.layer.widgets)
+                .filter_map(|w| w.hit)
+                .filter(|hit| matches!(hit, PartsHit::RowHeight { .. } | PartsHit::RowsEven))
+                .collect()
+        };
+        assert!(
+            heights(&lay_out(3, Grid::of(3, 0))).is_empty(),
+            "one row is the whole height"
+        );
+        let switch = |layout: &PartsLayout| {
+            layout
+                .picker
+                .iter()
+                .flat_map(|p| &p.layer.widgets)
+                .find(|w| w.hit == Some(PartsHit::EqualBoxes))
+                .map(|w| matches!(w.kind, Kind::Switch { on: true }))
+        };
+        assert_eq!(
+            switch(&lay_out(3, Grid::of(3, 0))),
+            Some(false),
+            "Equal boxes is offered on one row too, off at first"
+        );
+        assert_eq!(
+            switch(&lay_out(4, Grid::of(4, 2).with_equal(true))),
+            Some(true)
+        );
+        let two = lay_out(4, Grid::of(4, 2).with_shares(&[70, 30]));
+        assert_eq!(
+            heights(&two),
+            [
+                PartsHit::RowHeight {
+                    row: 1,
+                    taller: false
+                },
+                PartsHit::RowHeight {
+                    row: 1,
+                    taller: true
+                },
+                PartsHit::RowHeight {
+                    row: 2,
+                    taller: false
+                },
+                PartsHit::RowHeight {
+                    row: 2,
+                    taller: true
+                },
+                PartsHit::RowsEven,
+            ]
+        );
+        let said: Vec<String> = two
+            .picker
+            .iter()
+            .flat_map(|p| &p.layer.widgets)
+            .filter_map(|w| match &w.kind {
+                Kind::Label { text, .. } if text.ends_with('%') => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(said, ["70%", "30%"], "each row says its share");
+        for hit in heights(&two) {
+            assert_eq!(click(&two, hit), Some(hit), "{hit:?} answers where it lies");
+        }
+        let rect = two.picker.as_ref().expect("open").rect;
+        assert!(
+            rect.x + rect.w <= two.panel.rect.x + two.panel.rect.w,
+            "it stays in the panel"
         );
     }
 
