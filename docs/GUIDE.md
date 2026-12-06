@@ -182,9 +182,9 @@ teal, with a teal border, while it lasts. Beside the others, lane 0 is framed in
 notes fall on a lighter backdrop, and a rule divides it from lane 1, so it is told from your own
 lanes at a glance; each box of the grid is backed the same way, and the grid has the same rule
 down its right side. Right-click it again, or click it, to turn it off. On a touch screen a
-tap does what a click does, and a **long press** (half a second) what a right-click does. It also colors the notes by
-part, so you can tell the parts apart, and puts your colors back when it ends; **Pitch** still
-switches to colors by pitch in the meantime.
+tap does what a click does, and a **long press** (half a second) what a right-click does. Lane 0, and every
+box of the grid below, always colors its notes by part, so you can tell the parts apart; the
+**Colors** you choose color only your own lanes, and All parts leaves that choice as it is.
 
 All parts can be shown as a **grid** instead: turn on **All parts as a grid** in the
 View panel, or press **Shift+A**. Each kind of melodic instrument gets a box of its own (all the

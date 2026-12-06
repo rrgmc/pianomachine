@@ -708,7 +708,8 @@ channel, leaves them off before the rest; MIDI in and out are there only in an a
 **A left-click that starts the Play all mode also colors the notes by part, and its end puts
 back the colors it changed; a right-click starts the mode with the colors as they are**
 (2026-12-02; the right-click went with the layout the same day: *Show every part* in the Parts
-panel always colors by part, and the colors can be changed in View while the mode is on). With every part falling, pitch colors cannot tell one part from another, so the mode
+panel always colors by part, and the colors can be changed in View while the mode is on;
+replaced 2026-12-06 by [All parts is always in part colors](#all-parts-is-always-in-part-colors-and-colors-is-only-for-the-lanes-played)). With every part falling, pitch colors cannot tell one part from another, so the mode
 is most useful in part colors; but someone who knows the song may want pitch colors, so the colors
 still switch in the mode, and the right-click leaves them alone. The end of the mode (a second
 click, Reset or another song) puts back the colors from before the left-click, whatever was chosen
@@ -1247,3 +1248,13 @@ the right, was tried the same day and took too much room. A settings sheet behin
 over a panel, for no room the unfolded lane does not already have. A lane of chords says so after
 its name, in the accent, so a folded lane still tells what it shows.
 
+## All parts is always in part colors, and Colors is only for the lanes played
+
+**All parts (the every lane, and each box of its grid) always colors its notes by part; the
+Colors choice colors only the lanes played, and All parts never changes it** (2026-12-06;
+replaces [the left-click's colors](#the-keys-for-parts) in The keys for parts). Once All parts
+became a lane of its own beside the player's, switching the one global choice to part colors repainted the player's own lanes too, which had been set up
+in pitch or octave colors to read the notes by. The two sides now each keep the colors they are
+for: All parts tells the parts apart, which only part colors can do with every part falling, and
+the player's lanes keep the colors chosen for them. Nothing is switched, so nothing has to be put
+back when All parts ends, and Ctrl+Tab no longer has colors to restore.

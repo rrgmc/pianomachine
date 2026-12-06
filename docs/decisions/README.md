@@ -135,6 +135,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The instrument names can stay in English](interface.md#the-instrument-names-can-stay-in-english)
 - [The click that brings the window to the front also acts](interface.md#the-click-that-brings-the-window-to-the-front-also-acts)
 - [A lane's settings are inside it, unfolded](interface.md#a-lanes-settings-are-inside-it-unfolded)
+- [All parts is always in part colors, and Colors is only for the lanes played](interface.md#all-parts-is-always-in-part-colors-and-colors-is-only-for-the-lanes-played)
 
 ## [Failures](failures.md)
 
