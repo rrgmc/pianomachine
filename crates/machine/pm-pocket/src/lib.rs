@@ -1057,7 +1057,10 @@ mod tests {
         assert_eq!(a.packages, vec![PathBuf::from("p")]);
         assert!(args(&["--nothing"]).is_err());
         assert!(args(&["--search"]).is_err());
-        assert_eq!(a.form.safe_area, Some(pm_machine_core::form::IPHONE_15_LANDSCAPE_INSETS));
+        assert_eq!(
+            a.form.safe_area,
+            Some(pm_machine_core::form::IPHONE_15_LANDSCAPE_INSETS)
+        );
     }
 
     #[test]
