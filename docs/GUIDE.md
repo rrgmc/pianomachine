@@ -660,7 +660,9 @@ holds the most chords: a part that plays one note at a time, such as the tune or
 gets none. Once a part has played chords through half the song, it is named wherever it plays, so
 a bar or two where it thins out to two notes still says what the chord is. A **power chord**, a
 root and its fifth alone (`A-E-A`, as a rock guitar plays it), is named with a 5 (`A5`), and a part
-that plays them is named as one that plays chords.
+that plays them is named as one that plays chords. A detected chord keeps its name through a
+rest of up to a bar when the part plays on after it; a longer rest, or one where the part stops,
+shows no name, so nothing is named where nothing is played.
 A detected chord's line falls at the beat it is named from, or, with **detected per
 part, where struck**, where the chord's notes are played, so a chord played a little early or late
 lines up with its notes. A chord held for a long time is named again, with no line, at a bar line

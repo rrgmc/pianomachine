@@ -1254,6 +1254,16 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   chord before ringing on, or a string of it a few milliseconds past the beat, no longer counts
   against it. A piano's
   open fifth is named the same way, being the same chord.
+- **A rest keeps a part's chord only when the part plays on within a bar** (2026-12-06): a rest
+  of up to four silent beats between the part's notes keeps the chord before it; a longer rest,
+  or one where the part stops for good, ends the chord at the part's last note, so the rest shows
+  no name. **Why**: the hold ran up to a bar into every rest, however long, and the lanes repeat
+  a long chord's name at bar lines and keep it in the corner while it lasts, so a guitar that
+  ended a phrase and rested had its last chord named over empty lane, which reads as a cue to
+  play. **The short rest is kept** because a comped part that strikes on 1 and 3 leaves whole
+  beats silent between its strums, and its name should not blink there. Rather than drawing the
+  repeats only where notes sound, the span itself ends, so the lane, its repeats, the corner and
+  the chord lane all agree. The corner still lingers two seconds past the chord's end, as before.
 - **The whole vocabulary, sevenths and all, not major and minor alone**: major and minor alone
   agree about 3 points more on root and major-minor, but lose the sevenths a chord player wants
   and a quarter of charted chords are.

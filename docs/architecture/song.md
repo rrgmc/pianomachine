@@ -107,7 +107,9 @@ over every note; `Detector::PART` names a window of one part where three distinc
 sound at one moment, and every window of a part that does that in at least half the windows it
 sounds in (`Gate::Chordal { together: 3, percent: 50 }`, decided once per group over all its
 windows, before any window is scored). It keeps the chord through windows whose notes are all its
-tones and through a rest of up to four beats, and leaves the rest unnamed.
+tones and through a rest of up to four beats that the part's notes come back after (a longer
+rest, or one the song ends in, ends the chord at its first silent window), and leaves the rest
+unnamed.
 `ChordKind::Power` is in the vocabulary but scores only in a window that `Heard::power` marks
 (`power`): the set of keys sounding at once that sounds longest in it is a root, lowest, and the
 fifth above it, for at least half the time anything sounds. There it scores as a pure window

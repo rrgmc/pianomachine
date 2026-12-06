@@ -310,8 +310,9 @@ pub struct Detector {
     pub major_minor_only: bool,
     /// Which windows are named.
     pub gate: Gate,
-    /// How many silent windows in a row keep the chord before them; past that, nothing is named
-    /// until the notes name a chord again. 0 names no silent window.
+    /// The longest rest, in silent windows in a row, that keeps the chord before it, when the
+    /// notes come back after it; a longer rest, or one the song ends in, names nothing from its
+    /// start, so no chord is named over a rest where nothing is played. 0 names no silent window.
     pub hold_silence: usize,
 }
 
@@ -334,7 +335,8 @@ impl Detector {
     /// only where three distinct pitch classes sound at one moment, so a melody or a bass line is
     /// left unnamed. A part that does that in at least half the windows it sounds in has proven
     /// it plays chords, and is then named wherever it sounds, so a bar of double stops in the
-    /// middle of a comped part does not go nameless; a rest of up to a bar keeps the chord too.
+    /// middle of a comped part does not go nameless; a rest of up to a bar between its notes keeps
+    /// the chord too.
     pub const PART: Detector = Detector {
         gate: Gate::Chordal {
             together: 3,
@@ -435,9 +437,19 @@ impl Detector {
         };
 
         // Each window's chord and its length, then runs of one root and kind as spans.
+        // A rest is bridged only when the part plays again within the hold: a rest it does not
+        // come back from soon names nothing from its first silent window.
+        let mut bridged = vec![false; heard.len()];
+        let mut w = 0;
+        while w < heard.len() {
+            let run = heard[w..].iter().take_while(|h| h.is_none()).count();
+            if run > 0 && run <= self.hold_silence && w + run < heard.len() {
+                bridged[w..w + run].fill(true);
+            }
+            w += run.max(1);
+        }
         let mut labels: Vec<Option<Chord>> = Vec::with_capacity(wins.len());
-        let mut silent = 0usize;
-        for (h, state) in heard.iter().zip(&path) {
+        for ((h, state), &bridged) in heard.iter().zip(&path).zip(&bridged) {
             let before = labels.last().copied().flatten();
             let label = match (h, state) {
                 (Some(h), Some(state)) => {
@@ -454,14 +466,8 @@ impl Detector {
                 }
                 // Notes that hold no chord: the chord before, while they are its tones.
                 (Some(h), None) => before.filter(|c| h.mask & !c.mask() == 0),
-                (None, _) => {
-                    silent += 1;
-                    before.filter(|_| silent <= self.hold_silence)
-                }
+                (None, _) => before.filter(|_| bridged),
             };
-            if h.is_some() {
-                silent = 0;
-            }
             labels.push(label);
         }
         spans(wins, &labels)
@@ -1251,19 +1257,38 @@ mod tests {
 
     #[test]
     fn a_part_keeps_its_chord_through_its_own_tones_and_a_short_rest() {
-        // G for a beat, then its third alone, a beat's rest, its root and fifth, then a rest of
-        // two bars and the G again: one G, held a bar into the rest, and a G after it.
+        // G for a beat, then its third alone, a beat's rest, its root and fifth, a bar's rest and
+        // the G again: one G, held through both rests.
         let mut notes = block(0, 1, &[55, 59, 62]);
         notes.push((1, 1, 59, 0));
         notes.extend(block(3, 1, &[55, 62]));
-        notes.extend(block(12, 1, &[55, 59, 62]));
-        let song = song(&notes);
-        let spans = Detector::PART.detect(&song, |_, _| true);
-        assert_eq!(names(&spans), [(0, "G".to_owned()), (12, "G".to_owned())]);
+        notes.extend(block(8, 1, &[55, 59, 62]));
+        let spans = Detector::PART.detect(&song_of(notes.clone()), |_, _| true);
+        assert_eq!(names(&spans), [(0, "G".to_owned())]);
+        assert_eq!(spans[0].end_us, 9 * 500_000, "held through a bar's rest");
+        // A rest of more than a bar ends the chord at the part's last note, not a bar into it.
+        notes.extend(block(14, 1, &[55, 59, 62]));
+        let spans = Detector::PART.detect(&song_of(notes.clone()), |_, _| true);
+        assert_eq!(names(&spans), [(0, "G".to_owned()), (14, "G".to_owned())]);
+        assert_eq!(spans[0].end_us, 9 * 500_000, "nothing over the long rest");
+        // So does the rest at the end, with nothing after it.
+        let mut notes = block(0, 1, &[55, 59, 62]);
+        notes.push((1, 1, 59, 0));
+        let mut ending = song_of(notes);
+        ending.duration_us = 8 * 500_000;
+        ending.tempo_map.beats = (0..8)
+            .map(|i| Beat {
+                time_us: i * 500_000,
+                bar: (i / 4) as u32,
+                beat: (i % 4) as u8,
+                beats_in_bar: 4,
+            })
+            .collect();
+        let spans = Detector::PART.detect(&ending, |_, _| true);
         assert_eq!(
             spans[0].end_us,
-            8 * 500_000,
-            "held through a bar of the rest"
+            2 * 500_000,
+            "nothing over the closing rest"
         );
         // A note outside the chord, alone, ends it.
         let mut notes = block(0, 1, &[55, 59, 62]);
