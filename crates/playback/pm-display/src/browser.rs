@@ -455,6 +455,13 @@ impl BrowserLayout {
         self.size
     }
 
+    /// The search field, in pixels: what an on-screen keyboard has to leave in view while it is
+    /// typed in (`SDL_SetTextInputArea`).
+    #[must_use]
+    pub fn search(&self) -> FRect {
+        self.search
+    }
+
     /// The scale the list was laid out at.
     #[must_use]
     pub fn scale(&self) -> Scale {
