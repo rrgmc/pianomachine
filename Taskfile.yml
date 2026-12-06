@@ -15,7 +15,7 @@
 #   task chords DIR=path/to/songs LIMIT=5000  # score the chord detector against the files' own chord charts (CHORDS_PARTS=1: per part too)
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
-#   task icon                              # draw the app's and pm-pack's icons (icon/) again
+#   task icon                              # draw the app's, Pocket's and pm-pack's icons (icon/) again
 #   task build:ios                         # the iPad app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios IPAD=<id>             # the iPad app, signed, installed and started on the iPad
 #   task dist                              # stage every program into dist/bin and dist/bin-console
@@ -173,7 +173,7 @@ tasks:
       - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
 
   icon:
-    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG'
+    desc: 'Draw the app''s, Pocket''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG'
     cmds:
       - cargo run -q -p pm-display --example icons -- icon
 

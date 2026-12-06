@@ -158,7 +158,7 @@ window and is one executable. Elsewhere there is no subsystem, and the twin is n
 ## Every program has its own icon
 
 **Each executable and each window shows its program's own icon, never the system's default**
-(2026-12-01). The app's and `pm-pack`'s are temporary drawings (`task icon`, into `icon/`) until
+(2026-12-01). The app's, Pocket's (2026-12-06) and `pm-pack`'s are temporary drawings (`task icon`, into `icon/`) until
 designed ones replace them; the Package Builder keeps its own.
 
 ## Code from KaraokeMachine is copied, not shared
