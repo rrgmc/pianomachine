@@ -67,8 +67,8 @@ pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
 pub use crate::lyrics::LyricsView;
 pub use crate::panels::{
-    BankChoices, MidiSettings, PanelSection, PanelState, ScreenOn, Sheet, SideHit, SidePanelLayout,
-    signed_ms,
+    BankChoices, LyricsPosition, MidiSettings, PanelSection, PanelState, ScreenOn, Sheet, SideHit,
+    SidePanelLayout, signed_ms,
 };
 pub use crate::parts::{
     ColorOpen, Density, LaneOf, LyricsLine, LyricsPlace, PartsHit, PartsLayout, PartsView, Picker,

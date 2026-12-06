@@ -27,21 +27,26 @@ pub enum Item {
     Lanes,
     /// The Parts dialog.
     Parts,
+    /// The Lanes configuration dialog (chord mode, guitar/ukulele/staff, bass, clef).
+    LaneConfig,
     /// A panel over the notes.
     Sheet(Sheet),
 }
 
 impl Item {
     /// Every item, in the menu's order.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 11] = [
         Self::Songs,
         Self::All,
         Self::Lanes,
         Self::Parts,
+        Self::LaneConfig,
+        Self::Sheet(Sheet::View),
         Self::Sheet(Sheet::SpeedLoop),
         Self::Sheet(Sheet::Transpose),
         Self::Sheet(Sheet::Metronome),
         Self::Sheet(Sheet::Sound),
+        Self::Sheet(Sheet::Language),
     ];
 
     /// Its words.
@@ -52,10 +57,13 @@ impl Item {
             Self::All => "pocket-menu-all",
             Self::Lanes => "pocket-menu-lanes",
             Self::Parts => "pocket-menu-parts",
+            Self::LaneConfig => "pocket-menu-lane-config",
+            Self::Sheet(Sheet::View) => "pocket-menu-view",
             Self::Sheet(Sheet::SpeedLoop) => "pocket-menu-speed",
             Self::Sheet(Sheet::Transpose) => "pocket-menu-transpose",
             Self::Sheet(Sheet::Metronome) => "pocket-menu-metronome",
             Self::Sheet(Sheet::Sound) => "pocket-menu-sound",
+            Self::Sheet(Sheet::Language) => "pocket-menu-language",
         })
     }
 
@@ -66,10 +74,12 @@ impl Item {
             Self::All => Glyph::Every,
             Self::Lanes => Glyph::Lanes,
             Self::Parts => Glyph::Parts,
+            Self::LaneConfig => Glyph::Lanes,
+            Self::Sheet(Sheet::View) => Glyph::View,
             Self::Sheet(Sheet::SpeedLoop) => Glyph::Loop,
             Self::Sheet(Sheet::Transpose) => Glyph::Expand,
             Self::Sheet(Sheet::Metronome) => Glyph::Practice,
-            Self::Sheet(Sheet::Sound) => Glyph::Settings,
+            Self::Sheet(Sheet::Sound | Sheet::Language) => Glyph::Settings,
         }
     }
 }

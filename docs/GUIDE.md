@@ -1093,12 +1093,16 @@ again after a failure.
 - **The song list** is PianoMachine's own (search, filters, the song language, **Open a file** and
   **Folder**, Recent and Favorites), laid out for the window's width. A song you pick opens in All.
 - **All** is the whole song in one lane, every pitched part in its color over keys fitted to the
-  song, and the whole song heard. Under it are the drums' row of pads, a line of the lyrics and the
-  bar: play and pause, the time and the seek bar. Play starts at once, with no count-in.
-- **The lanes** are for playing a part yourself: one lane, or two while a part is in lane 2,
-  stacked when the window is taller than wide and side by side otherwise, each filling the whole
-  width it has (half of it, side by side), its keys widened to the part's range. They start empty; the
-  Parts dialog fills them. Each song's lanes are remembered and opened again the next time.
+  song, and the whole song heard. Tap or click the stage (or press **F**) to cycle through the
+  song's part families (Keys, Guitars, Bass, Drums, and so on) and back to every part. The lyrics'
+  strip sits at the top by default (configurable to top or bottom in **View**), and the bar (play
+  and pause, the time and the seek bar) sits at the foot. Play starts at once, with no count-in.
+- **The lanes** are for playing a part yourself: one lane, or two while a part is in lane 2 (or
+  lane 2 shows the song's chord chart), stacked when the window is taller than wide and side by side
+  otherwise, each filling the whole width it has (half of it, side by side), its keys widened to the
+  part's range. They start empty; the Parts dialog fills them, and **Lane settings** configures each
+  lane's mode (notes, chart chords, detected chords) and instrument (keys, guitar, ukulele, staff).
+  Each song's lanes and lane settings are remembered and opened again the next time.
 
 ### The Parts dialog
 
@@ -1114,14 +1118,24 @@ when the song has lyrics. A tap beside the dialog, or **Esc**, closes it.
 ### The menu
 
 The button at the left end of the bar (or **Tab**) unfolds the menu over the notes: the song's
-title, then **Songs**, **All**, **Lanes**, **Parts**, and four panels of PianoMachine's own
-controls, one at a time at the right:
+title, then **Songs**, **All**, **Lanes**, **Parts**, **Lane settings**, and five panels of
+PianoMachine's own controls, one at a time at the right:
 
+- **Lane settings** (**C**): show/hide, mute, or solo each lane, and set its mode (Notes, Chart, or
+  Chords) and, for chord lanes, its instrument (Keys, Guitar, Ukulele, or Staff), slash chord bass,
+  and staff clef.
+- **View** (**V**): lyrics (show, top or bottom position, two lines, chords over lyrics), falling
+  notes (note names, repeated names, color scheme, softer colors, note strength, darken struck
+  notes), chords (chords on the lanes, last chord, chord/staff note colors, neck/staff names, slash
+  chord bass), keyboard (fit to what is playing), and lanes (hit line, beat lines, all parts as a
+  grid, grid speed, drum pads always, seek bar timeline).
 - **Speed and loop**: slower and faster, the loop's start and end.
 - **Transpose**.
 - **Metronome and count-in**, and the click's volume. The count-in plays on the lanes only.
 - **MIDI and sound**: the MIDI output and input, thru, the volume sent and fewer messages, and the
   instrument bank (choose a file, the bundled bank, or download Colombo).
+- **Language**: the language Pocket speaks, and whether General MIDI instrument names are
+  translated or kept in English.
 
 The switches are remembered; the speed, the loop and the transpose belong to the song and start
 again with each song, as in PianoMachine.
@@ -1135,17 +1149,22 @@ again with each song, as in PianoMachine.
 | **Left** / **Right** | Back or forward five seconds |
 | **1**–**9** | Step a part through None, lane 1 and lane 2 (with **Shift**: mute it); from All, shows the lanes |
 | **P** | The Parts dialog |
+| **C** | Lane settings (chord mode, guitar/ukulele/staff, bass, clef) |
+| **V** | View settings (colors, chords, lyrics position, note names, guides) |
+| **F** | Cycle part families on All (also a click or tap on the stage) |
 | **E** | Between All and the lanes |
 | **Tab** | Unfold or fold the menu |
+| **Ctrl+R** | Toggle portrait and landscape on desktop (on any screen) |
 | **-** / **=** | Slower, faster |
 | **Up** / **Down** | Transpose |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |
 | **M** / **Shift+M** | Metronome, count-in |
 | **[** / **]** | Click quieter, louder |
-| **L** | The lyrics under the lanes |
+| **L** | Show or hide the lyrics |
 | **O** / **I**, **Shift+O** / **Shift+I**, **T** | Next MIDI output, input; their lists; MIDI thru |
 | **Esc** / **Backspace** | Close what is open, then back to the song list (the song pauses) |
-| **Ctrl+L** | Choose the language, on the song list |
+| **Ctrl+L** | Choose the language (on any screen) |
+| **Ctrl+Shift+L** | Instrument names translated or in their original English |
 
 ### Pocket's command line
 
