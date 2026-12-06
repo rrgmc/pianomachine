@@ -404,6 +404,19 @@ with its own keyboard, and put each part on the one you want.
   another to practice both hands, or play the chords into a keyboard's accompaniment style. The
   type is saved in the song's views; `--lane-type 2:chart` sets lane 2 at the start.
 
+  A lane of chords can be drawn for a **guitar** or a **ukulele** instead of keys: its
+  instrument button, beside the type (Keys, Guitar, Ukulele; `--lane-instrument 2:guitar`),
+  steps through them. The lane's keys give way to the instrument's strings: each chord falls
+  as a row of fret numbers across them, as a line of tab writes it (`x 3 2 0 1 0` for C, `x`
+  a string not played, `0` an open one), with a bar up each string it sounds for as long as it
+  lasts, onto a neck at the foot of the lane. The neck shows the chord sounding as a chord box
+  does, its frets dotted and its name beside it, an `x` over a string left out and a ring
+  over an open one, and the first fret's number beside it when the shape sits higher up the
+  neck. Each chord is held the easiest way, the same way each time: the open shapes chord
+  charts print, and a barre past them (F as `133211`); on a guitar the lowest string
+  played is the chord's bass, so `C/E` starts on its E, and the Bass button is not offered.
+  The instrument is saved in the song's views with the type.
+
 - **Grid**, at the top of the Parts panel, is a chip that opens a picker three cells a side. The
   picker is the shape itself: a cell is a lane, the lit cells are the lanes you have, and you
   draw the shape you want by lighting them. Click an empty cell to add a lane there, so from a
