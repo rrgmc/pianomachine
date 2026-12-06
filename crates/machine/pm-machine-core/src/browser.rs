@@ -329,19 +329,33 @@ impl Browser {
 
     /// `name`, or `name 2`, `name 3`…: the first no folder but `except` has.
     fn unused_folder_name(&self, name: &str, except: Option<usize>) -> String {
-        let taken = |n: &str| {
-            self.folders
-                .iter()
-                .enumerate()
-                .any(|(i, f)| Some(i) != except && f.name == n)
-        };
-        let mut candidate = name.to_owned();
-        let mut number = 2;
-        while taken(&candidate) {
-            candidate = format!("{name} {number}");
-            number += 1;
+        crate::song_lists::unused_name(&self.folders, name, except)
+    }
+
+    /// Takes Recent and the favorites folders as the shared file has them now, which may be
+    /// another app's changes. A filter on a list that changed is worked out again: on a folder,
+    /// the folder of the same name, or All when it is gone. A list that did not change leaves the
+    /// songs shown as they are, so a song just taken out of a folder stays in view.
+    pub fn set_lists(&mut self, catalog: &Catalog, recent: &[String], folders: &[FavoriteFolder]) {
+        let recent_changed = self.recent != recent;
+        let folders_changed = self.folders != folders;
+        let shown = self.folder_shown().map(|i| self.folders[i].name.clone());
+        if recent_changed {
+            self.recent = recent.to_vec();
         }
-        candidate
+        if folders_changed {
+            self.folders = folders.to_vec();
+        }
+        match self.filter {
+            SongFilter::Recent if recent_changed => self.refresh(catalog),
+            SongFilter::Favorites(_) if folders_changed => {
+                let filter = shown
+                    .and_then(|name| self.folders.iter().position(|f| f.name == name))
+                    .map_or(SongFilter::All, SongFilter::Favorites);
+                self.set_filter(catalog, filter);
+            }
+            _ => {}
+        }
     }
 
     /// The songs in view of `grid`, and which of them is selected.
@@ -487,6 +501,25 @@ mod tests {
                 songs: Vec::new(),
             })
             .collect()
+    }
+
+    #[test]
+    fn the_other_apps_lists_keep_the_folder_shown_by_name() {
+        let catalog = catalog();
+        let key = |i: usize| catalog.songs[i].key.clone();
+        let mut b = Browser::new(&catalog, Vec::new(), folders(&["Favorites", "Bach"]));
+        b.set_filter(&catalog, SongFilter::Favorites(1));
+        let mut theirs = folders(&["Jazz", "Favorites", "Bach"]);
+        theirs[2].songs.push(key(2));
+        b.set_lists(&catalog, &[key(3)], &theirs);
+        assert_eq!(b.filter, SongFilter::Favorites(2), "Bach, where it is now");
+        assert_eq!(b.results, [2]);
+        assert_eq!(b.recent, [key(3)]);
+        b.set_lists(&catalog, &[key(3)], &folders(&["Favorites"]));
+        assert_eq!(b.filter, SongFilter::All, "Bach is gone");
+        b.set_filter(&catalog, SongFilter::Recent);
+        b.set_lists(&catalog, &[key(1), key(3)], &folders(&["Favorites"]));
+        assert_eq!(b.results, [1, 3]);
     }
 
     #[test]

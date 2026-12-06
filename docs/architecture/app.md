@@ -25,6 +25,7 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 | `pm-machine-core` | What |
 |---|---|
 | `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`) |
+| `song_lists.rs` | `song-lists.json`, Recent and the favorites folders, which the app and Pocket share (`SongLists`, `Edit`) |
 | `folders.rs` | the data folder, `packages`, `soundfonts`, `package_dirs`, the song folder open |
 | `bank.rs`, `fetch.rs` | the bank to read (`chosen_path`: given, set in Settings, or Colombo), reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
 | `audio.rs`, `practice.rs`, `clock.rs` | the device lost and opened again, the practice aids as `Command`s, the song's time for the screen (`Clock`) and `FrameMeter` |
@@ -148,10 +149,19 @@ The last two are `pianomachine/tests/words.rs`, which reads both crates' sources
   into the catalog), the selected one and the first in view, always the first of a line of the
   `Grid` the layout gives; and the songs opened last and the favorites folders (`folders`,
   `FavoriteFolder`: a name and its songs), by `pm_pkg::CatalogSong::key` (the MIDI file's content
-  hash, else the package's id and the song's number). Recent and the folders are kept in
-  `settings.json` (`Settings::recent`, at most `RECENT_MOST`, and `Settings::favorite_folders`),
-  so each device has its own. `Settings::take_favorites` turns the flat `favorites` list of
-  earlier builds into the first folder, and keeps at least one folder. A song taken out under its
+  hash, else the package's id and the song's number). Recent (at most `RECENT_MOST`) and the
+  folders are kept in `song-lists.json` beside the settings file (`song_lists::SongLists`, held by
+  `SongList::lists`), which the app and Pocket share on a computer; each device has its own.
+  Every change is a `song_lists::Edit`, by song key and folder name, which `SongLists::apply`
+  makes on a fresh read of the file under `song-lists.json.lock` and writes through a temporary
+  file of the process's and a rename; `Browser::set_lists` then takes the file's lists, keeping
+  a folder's filter by name. `SongList::reload_lists` reads the file again when its modified time
+  or length changed, which the apps call on showing the song list and on `FocusGained`. At the
+  start `SongLists::open` moves what the settings file held (`Settings::recent`,
+  `favorite_folders`, and through `Settings::take_favorites` the flat `favorites` list of earlier
+  builds, now read and never written) into the file, merged into one the other app made, and
+  writes the settings without them; there is always at least one folder. A screenshot uses
+  `SongLists::read_only`. A song taken out under its
   folder's filter stays in view until the filter or the search changes. The star and Ctrl+D call
   `App::toggle_favorite`: under a folder's filter it toggles that folder, else it opens
   `favorites_menu::Menu`, the folders' list, drawn as a `ChoiceList` (its `marked` lines are the
@@ -433,8 +443,9 @@ as the full app's.
   bank's changes are the core's `bank::Banks` (choose a file, the bundled bank, Colombo's
   download), which the full app's `bank.rs` now wraps too.
 - **Its settings are `pocket-settings.json`** (`settings::use_file_name`, called first in `main`),
-  the same `Settings` shape beside the app's file; the data folder is the app's
-  ([the decision](../decisions/interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-and-banks)).
+  the same `Settings` shape beside the app's file; the data folder is the app's, and so is
+  `song-lists.json`, Recent and the favorites
+  ([the decision](../decisions/interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-banks-recent-and-favorites)).
 - **One `Screen` at a time**: `Screen::Songs`, the song list (`SongList`, drawn with the product's
   name "PianoMachine Pocket"), `Screen::All` and `Screen::Lanes`; a song chosen from the list goes
   first in Recent. The loop hands each event to the screen showing and draws it. The language list

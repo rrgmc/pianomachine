@@ -10,7 +10,8 @@
 //! line switch applies to its run only and is not written. `PM_SETTINGS` names another file for
 //! this run, and set but empty keeps none, so tests and trial runs leave a person's settings alone.
 //! PianoMachine Pocket keeps the same shape in a file of its own, `pocket-settings.json` beside
-//! this one ([`use_file_name`]).
+//! this one ([`use_file_name`]). Recent and the favorites are in neither: the two apps share them,
+//! in `song-lists.json` beside these (`crate::song_lists`).
 
 use std::path::{Path, PathBuf};
 
@@ -57,15 +58,17 @@ pub struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub soundfont: Option<String>,
     /// The songs opened from the song list, most recent first, by their catalog key
-    /// (`pm_pkg::CatalogSong::key`); at most [`RECENT_MOST`].
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    /// (`pm_pkg::CatalogSong::key`), as kept before the app and Pocket shared them: read only, to
+    /// move into the shared file (`crate::song_lists`), and never written again.
+    #[serde(skip_serializing)]
     pub recent: Vec<String>,
     /// The songs starred before favorites had folders, by their catalog key: read only, to
     /// become the first folder's ([`Settings::take_favorites`]), and never written again.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing)]
     pub favorites: Vec<String>,
-    /// The favorites' folders, in the order made: a folder each a song is in.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    /// The favorites' folders, as kept before the app and Pocket shared them: read only, to move
+    /// into the shared file (`crate::song_lists`), and never written again.
+    #[serde(skip_serializing)]
     pub favorite_folders: Vec<FavoriteFolder>,
     /// The only language whose songs the song list shows (`pt`), chosen with its language chip;
     /// unset shows every song.
@@ -181,18 +184,25 @@ impl Default for Settings {
 }
 
 impl Settings {
-    /// The favorites' folders, never none: with none kept, one named `first` holding the songs
-    /// starred before favorites had folders. The old list is emptied, so that whatever is written
-    /// next keeps the folders and not it.
+    /// Takes the favorites' folders this file held, leaving none: with no folders kept but the
+    /// songs starred before favorites had folders, one named `first` holding them; with neither,
+    /// none.
     pub fn take_favorites(&mut self, first: &str) -> Vec<FavoriteFolder> {
         let old = std::mem::take(&mut self.favorites);
-        if self.favorite_folders.is_empty() {
-            self.favorite_folders = vec![FavoriteFolder {
+        let folders = std::mem::take(&mut self.favorite_folders);
+        if folders.is_empty() && !old.is_empty() {
+            return vec![FavoriteFolder {
                 name: first.to_owned(),
                 songs: old,
             }];
         }
-        self.favorite_folders.clone()
+        folders
+    }
+
+    /// Whether this file still holds Recent or favorites, from before the app and Pocket shared
+    /// them (`crate::song_lists`).
+    pub fn holds_song_lists(&self) -> bool {
+        !(self.recent.is_empty() && self.favorites.is_empty() && self.favorite_folders.is_empty())
     }
 }
 
@@ -682,6 +692,7 @@ mod tests {
     #[test]
     fn the_songs_starred_before_folders_become_the_first_folder() {
         let mut old: Settings = serde_json::from_str(r#"{"favorites": ["a", "b"]}"#).unwrap();
+        assert!(old.holds_song_lists());
         let folders = old.take_favorites("Favorites");
         assert_eq!(
             folders,
@@ -690,17 +701,31 @@ mod tests {
                 songs: vec!["a".into(), "b".into()],
             }]
         );
-        assert!(old.favorites.is_empty(), "not written again");
-        assert_eq!(old.favorite_folders, folders, "written next");
-        let written = serde_json::to_string(&old).unwrap();
-        assert!(!written.contains(r#""favorites""#), "{written}");
-        let mut new: Settings = serde_json::from_str(&written).unwrap();
-        assert_eq!(new.take_favorites("Other"), old.favorite_folders);
+        assert!(!old.holds_song_lists(), "taken");
+        assert!(Settings::default().take_favorites("Favorites").is_empty());
+        let mut both: Settings = serde_json::from_str(
+            r#"{"favorites": ["a"], "favorite_folders": [{"name": "Bach", "songs": ["b"]}]}"#,
+        )
+        .unwrap();
         assert_eq!(
-            Settings::default().take_favorites("Favorites")[0].songs,
-            Vec::<String>::new(),
-            "never no folder"
+            both.take_favorites("Favorites")[0].name,
+            "Bach",
+            "the folders win"
         );
+    }
+
+    #[test]
+    fn the_song_lists_are_read_and_never_written() {
+        let read: Settings = serde_json::from_str(
+            r#"{"recent": ["r"], "favorites": ["a"],
+                "favorite_folders": [{"name": "Bach", "songs": ["b"]}]}"#,
+        )
+        .unwrap();
+        assert_eq!(read.recent, ["r"]);
+        assert!(read.holds_song_lists());
+        let written = serde_json::to_string(&read).unwrap();
+        assert!(!written.contains("recent"), "{written}");
+        assert!(!written.contains("favorite"), "{written}");
     }
 
     #[test]

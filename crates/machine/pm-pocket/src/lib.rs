@@ -37,10 +37,10 @@
 //! fakes ([`pm_machine_core::form`]).
 //!
 //! **Its settings are its own** (`pocket-settings.json`, beside the full app's `settings.json`):
-//! the window, the language, Recent and the favorites folders, and the player's switches as the
-//! full app keeps them (the metronome, the count-in and its click, the lyrics, the MIDI level, the
-//! notes' timing, the bank). The data folder, with the packages and the banks, is the full
-//! app's.
+//! the window, the language, and the player's switches as the full app keeps them (the metronome,
+//! the count-in and its click, the lyrics, the MIDI level, the notes' timing, the bank). Recent
+//! and the favorites folders are the full app's too, shared through `song-lists.json` beside both
+//! ([`pm_machine_core::song_lists`]), and so is the data folder, with the packages and the banks.
 //!
 //! `--window WxH`, `--touch on|off` and `--phone portrait|landscape` open the window at a size and
 //! with the touch sizes for the run ([`pm_machine_core::form`]), a screenshot's too: `--phone
@@ -64,6 +64,7 @@ use pm_machine_core::language::LanguageList;
 use pm_machine_core::practice::Practice;
 use pm_machine_core::settings::{self, Settings, WindowRect};
 use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
+use pm_machine_core::song_lists::SongLists;
 use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::words::{self, say, say_with};
 use pm_machine_core::{install_logging, opened, pacing, song_language, touch};
@@ -450,7 +451,10 @@ impl Pocket {
                 Told::Problem(why) => self.song_problem = Some(why),
                 Told::Fine => self.song_problem = None,
                 Told::Problems(problems) => self.problems.extend(problems),
-                Told::Browse => self.screen = Screen::Songs,
+                Told::Browse => {
+                    self.screen = Screen::Songs;
+                    self.songs.reload_lists();
+                }
                 Told::Back if self.all.is_some() => self.go(Screen::All),
                 Told::Back => {}
                 Told::Open => self.open_selected(),
@@ -479,7 +483,7 @@ impl Pocket {
         let (title, artist) = (song.title.clone(), song.artist.clone());
         match Prepared::read_listed(&self.songs.catalog, index) {
             Ok(prepared) => {
-                self.songs.opened(index, &mut self.settings);
+                self.songs.opened(index);
                 self.show(All::new(prepared, title, artist));
             }
             Err(why) => self.song_problem = Some(why),
@@ -563,6 +567,7 @@ impl Pocket {
         self.panel = None;
         self.dragging = None;
         self.screen = Screen::Songs;
+        self.songs.reload_lists();
     }
 
     /// Opens a file handed to Pocket from outside: a package is added to the list, anything else
@@ -1349,7 +1354,7 @@ impl Pocket {
             self.song_key(key, keymod, scancode);
             return true;
         }
-        let taken = self.songs.favorites_key(key, &mut self.settings);
+        let taken = self.songs.favorites_key(key);
         self.heed();
         if taken {
             return true;
@@ -1420,7 +1425,7 @@ impl Pocket {
         } else if let Some(menu) = &self.songs.favorites_menu {
             let view = menu.view(&self.songs.browser.folders);
             let hit = pm_display::browser_choice_hit(&self.text, (room, self.scale), &view, x, y);
-            self.songs.favorites_click(hit, &mut self.settings);
+            self.songs.favorites_click(hit);
         } else {
             let layout = self.layout();
             self.songs
@@ -1740,8 +1745,19 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let mut events = started.events;
     let mut windowed = started.windowed;
     let (text, font_problem) = pm_display::text::system(TEXT_PT * started.scale);
-    let (songs, mut problems) =
-        SongList::open(&mut settings, &args.packages, args.song_folder.clone());
+    // Recent and the favorites, shared with the other app; a screenshot reads them and writes
+    // nothing.
+    let lists = if args.screenshot.is_some() {
+        SongLists::read_only()
+    } else {
+        SongLists::open(&mut settings)
+    };
+    let (songs, mut problems) = SongList::open(
+        &mut settings,
+        lists,
+        &args.packages,
+        args.song_folder.clone(),
+    );
     problems.extend(font_problem.map(|problem| {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));
@@ -1953,6 +1969,13 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     win_event: WindowEvent::MouseLeave,
                     ..
                 } => pocket.pointer = None,
+                // The full app, open beside it, may have changed Recent or the favorites.
+                Event::Window {
+                    win_event: WindowEvent::FocusGained,
+                    ..
+                } => {
+                    pocket.songs.reload_lists();
+                }
                 Event::Window {
                     win_event: WindowEvent::Moved(..) | WindowEvent::Resized(..),
                     ..

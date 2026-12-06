@@ -509,15 +509,17 @@ the song screen, as KaraokeMachine's F10 does: the quickest way to put a package
 out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows
 a folder; the iPad's packages are in the Files app.
 
-## Recent and Favorites are kept on each device
+## Recent and Favorites are kept on each device, and shared by the app and Pocket
 
-**The songs opened last and the songs starred are kept in `settings.json`, on each computer or
-tablet, and do not follow the song views' folder** (2026-12-02). Each is kept by the song's
-content hash, so a song keeps its star when its package is rebuilt or copied elsewhere.
+**The songs opened last and the songs starred are kept on each computer or tablet, and do not
+follow the song views' folder** (2026-12-02; in `settings.json` until 2026-12-06, when they moved
+to a file the two apps share, below). Each is kept by the song's content hash, so a song keeps its
+star when its package is rebuilt or copied elsewhere.
 
 - **Settings, not the views folder**, because they are a person's habits on that device, like the
   other remembered switches, and need nothing set up. The views folder is for what is worth
-  sharing between devices and is chosen on purpose.
+  sharing between devices and is chosen on purpose. (They are no longer in the settings file
+  itself but beside it, in the same folder; the reasoning stands.)
 - **A star, on the row and in the title row**, with Ctrl+D, is the one way to make a favorite.
   Under Favorites a song unstarred stays in view until the list changes, so a slip is undone where
   it happened.
@@ -554,6 +556,35 @@ content hash with its title and artist for a person reading it). **Importing nev
 folder of the same name, case aside, gets the songs it lacks, any other folder is added, and
 nothing here is taken out or renamed, so importing a file twice, or one from another device,
 cannot lose a song. A song whose package is not on the device is kept, and shows once it is.
+
+**On a computer, Recent and the favorites folders are one set for both apps, kept in
+`song-lists.json` beside their settings files; on an iPhone or an iPad each app's container keeps
+its own** (2026-12-06; amends "kept in `settings.json`" above, and [Pocket's own Recent and
+Favorites](#pocket-keeps-its-own-settings-and-shares-the-songs-banks-recent-and-favorites)). A
+person starring a song expects it starred in both apps, and a song opened in Pocket expects to be
+first in the app's Recent: they are one person's lists of songs, and the songs themselves are
+already shared. The other settings stay each app's own.
+
+- **A file of their own, not a shared settings file**, because each app writes its whole settings
+  file from what it read at the start, and two apps on one file would undo each other's changes.
+  The lists are small and change one song at a time, so they can be kept differently.
+- **One change at a time, on a fresh read.** Every change (a song opened, a song put in a folder or
+  taken out, a folder made, renamed or deleted, an import) reads the file again, makes that one
+  change by song and folder name, and writes the file through a temporary file and a rename,
+  holding a lock beside it (`song-lists.json.lock`) for that moment. Neither app writes from a
+  copy it read earlier, so two apps open at once never undo each other's changes.
+- **Each app reads the other's changes when it looks.** When the song list is shown and when the
+  window gains focus, an app checks the file's modified time and reads it again if it changed: a
+  song starred in Pocket shows starred in the app without starting it again.
+- **Moved over once, and merged.** At its first start with this, each app moves the lists its
+  settings file held into `song-lists.json` and takes them out of the settings file: into a new
+  file when there is none, else merged into the one the other app made. Folders of the same name,
+  case aside, are united with no song twice, and other folders are added after; this app's Recent
+  comes first, then the other's songs not in it, to 50. A `song-lists.json` that does not read is
+  kept as `song-lists.json.bad`, and the app goes on with none.
+- **A screenshot reads the lists and writes nothing**, as it reads the songs.
+- **Export and import are unchanged**: they still move the favorites between devices, and an
+  import adds to the shared file.
 
 ## The keys for parts
 
@@ -1309,7 +1340,7 @@ three screens: the full app's song list, All, and the lanes; a song opens in All
   has them. It is the same code, laid out for a phone's width. On a phone, Open file and Folder
   need the system's own picker; whether SDL's file dialog gives one there is to be tried, and if
   not, files come in through the Files app and Open in, as on the iPad. Recent and Favorites are
-  [kept on each device](#recent-and-favorites-are-kept-on-each-device), as in the full app.
+  [kept on each device](#recent-and-favorites-are-kept-on-each-device-and-shared-by-the-app-and-pocket), and on a computer shared with the full app.
 - **A song opens in All: every pitched part in one lane, on the whole screen**, in part colors,
   with auto-fit's keys and the whole song heard. Under the lane are the bar (play, the time, the
   seek bar), a small lyrics strip and the drums' row of pads. It is the quick look: the whole song,
@@ -1433,12 +1464,12 @@ on the device, by the parts' names and programs, and opened with next time** (20
     player left the song. A run that keeps no settings (`PM_SETTINGS` set and empty) keeps no
     lanes either, and a screenshot keeps none.
 
-## Pocket keeps its own settings, and shares the songs and banks
+## Pocket keeps its own settings, and shares the songs, banks, Recent and Favorites
 
 **PianoMachine Pocket keeps its own settings file, `pocket-settings.json` beside the full app's
-`settings.json`, with its own window, language, Recent and favorites folders; the data folder, with
-the packages, the folder of loose songs and the downloaded banks, is the full app's**
-(2026-12-06).
+`settings.json`, with its own window and language; the data folder, with the packages, the folder
+of loose songs and the downloaded banks, is the full app's, and on a computer so are Recent and the
+favorites folders** (2026-12-06).
 
 - **One data folder**, because the songs and the banks are the same files for both apps: a
   package installed in one is listed in the other, and Colombo is downloaded once.
@@ -1446,11 +1477,19 @@ the packages, the folder of loose songs and the downloaded banks, is the full ap
   changes something, from what it read at the start: two apps open at once on one file would each
   undo the other's changes. And much of the full app's file is its own screens' (lanes, panels,
   views), while Pocket's window is a phone's shape where the app's is a desktop's.
-- **Recent and Favorites are Pocket's own too.** They are kept [on each
-  device](#recent-and-favorites-are-kept-on-each-device) as habits there, and a phone has only
-  Pocket; on a desktop with both apps, the favorites move between them by export and import, as
-  between devices. Sharing them would need a file both apps lock or merge, which nothing else
-  needs.
+- **Recent and Favorites are shared with the full app on a computer** (2026-12-06, later the same
+  day), in `song-lists.json`, which both apps change one edit at a time on a fresh read and read
+  again when it changes: see [Recent and Favorites are kept on each
+  device, and shared by the app and Pocket](#recent-and-favorites-are-kept-on-each-device-and-shared-by-the-app-and-pocket). On a phone or a tablet
+  each app's container keeps its own. They were Pocket's own at first:
+
+  > Recent and Favorites are Pocket's own too. They are kept on each device as habits there, and a
+  > phone has only Pocket; on a desktop with both apps, the favorites move between them by export
+  > and import, as between devices. Sharing them would need a file both apps lock or merge, which
+  > nothing else needs.
+
+  A person starring a song in one app expects it starred in the other, so the file both apps lock
+  and merge was made.
 - **On a device the file is in the app's container**, as the full app's is on the iPad.
 - **If Pocket gains a kind of view, its files are its own**, never the full app's views folder or
   view files (2026-12-06). Pocket's screens are laid out for a phone, so a view saved by one app
