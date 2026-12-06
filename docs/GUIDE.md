@@ -1059,6 +1059,12 @@ It reads the same songs as PianoMachine: the packages you added there, your fold
 files, and the downloaded instrument bank. Its own settings (window, language, Recent, Favorites,
 the switches below) are kept apart from PianoMachine's, so both can be open at once.
 
+It chooses the instrument bank as PianoMachine does: with no other bank set, it plays the bundled
+GeneralUser GS while it downloads Colombo (262 MB) into the shared data folder, and switches to it
+once it is ready, mid-song too. This is the same on a computer and on an iPhone.
+`--no-download` turns the download off; **Download** in the menu's MIDI and sound panel starts it
+again after a failure.
+
 ### Its screens
 
 - **The song list** is PianoMachine's own (search, filters, the song language, **Open a file** and
