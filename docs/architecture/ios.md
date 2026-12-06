@@ -217,7 +217,7 @@ shell over another archive:
 
 **Not yet run on an iPhone or in its simulator** (2026-12-06): the two `.ipa` files are built by
 the release workflow's dry run on a macOS runner, and their `Info.plist`s read back; nothing about
-how Pocket behaves on a phone is checked. See [the plan](../plans/pocket.md#4-the-iphone).
+how Pocket behaves on a phone is checked. What is left to check is in [the plan](../plans/pocket.md).
 
 ## Checked
 
