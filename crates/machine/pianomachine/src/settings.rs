@@ -325,6 +325,9 @@ pub struct DisplaySettings {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing as much less of the
     /// song ahead as it is shorter (the View panel). On at first.
     pub grid_speed: bool,
+    /// Whether the combined timeline of the parts on the lanes is shown under the seek bar in the
+    /// bottom bar (the View panel). Off at first.
+    pub seek_timeline: bool,
     /// How many lanes fall on a row, the rest wrapping onto rows under it; 0 is one row. Read
     /// from a file written before [the shape itself was kept](Self::grid), and never written.
     #[serde(skip_serializing)]
@@ -404,6 +407,7 @@ impl Default for DisplaySettings {
             hit_line: false,
             every_grid: true,
             grid_speed: true,
+            seek_timeline: false,
             row_lanes: 0,
             grid: Vec::new(),
             row_heights: Vec::new(),
@@ -585,6 +589,7 @@ mod tests {
         settings.display.drums_always = true;
         settings.display.screen_on = ScreenOn::Always.name().to_owned();
         settings.display.part_timelines_under_names = false;
+        settings.display.seek_timeline = true;
         settings.display.parts_slim = true;
         settings.display.lanes_slim = true;
         settings.display.panels_pinned = false;
