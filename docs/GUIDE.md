@@ -1136,6 +1136,23 @@ pianomachine-pocket --phone portrait     # a window an iPhone's size, with a fin
 - `--register` / `--unregister`: on Linux, puts Pocket in the menus (or takes it out) for a
   tarball or a portable copy. Pocket opens no file type of its own.
 
+### Pocket on an iPhone
+
+On an iPhone Pocket is **PM Pocket** on the home screen, installed from its own `.ipa` (see the
+README). It has no **Open a file** or **Folder** there; songs come in three ways:
+
+- **Install**, at the top right of the song list, opens the system's file browser: choose `.pmpkg`
+  packages from the iPhone, iCloud Drive or any cloud drive whose app you have installed.
+- **The Files app**: Pocket's folder is under **On My iPhone**; copy packages into its
+  `packages` folder.
+- **Open in**: share a package or a MIDI or KAR file from another app (Mail, Safari, Files) to
+  PM Pocket.
+
+A package added any of these ways is copied into `packages`, as on a computer. The screen stays
+on while a song plays, and the song pauses when you leave the app.
+
+### Pocket's console twin
+
 On Windows, `pianomachine-pocket-console` is the same program printing to the terminal, for
 `--help` and the log, in the portable copy. `pianomachine-pocket --help` lists every option.
 
