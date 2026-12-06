@@ -498,6 +498,8 @@ struct Args {
     /// How tall each row of [the grid](Self::grid) is drawn at the start, in percent, as
     /// remembered; empty is even.
     row_heights: Vec<u8>,
+    /// Whether every lane is a box of the same width at the start, as remembered.
+    equal_boxes: bool,
     /// Whether the chord that last reached the keyboard is named in each lane's corner at the
     /// start (`--last-chord`).
     last_chord: bool,
@@ -880,6 +882,7 @@ fn parse_args(
             settings.display.grid.clone()
         },
         row_heights: settings.display.row_heights.clone(),
+        equal_boxes: settings.display.equal_boxes,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
         chord_split: settings.display.chord_split,
@@ -1716,7 +1719,9 @@ fn view_grid(view: &views::View) -> LaneGrid {
     } else {
         LaneGrid::new(&view.grid)
     };
-    grid.with_shares(&view.row_heights).holding(lanes)
+    grid.with_shares(&view.row_heights)
+        .with_equal(view.equal_boxes)
+        .holding(lanes)
 }
 
 impl Loaded {
@@ -2658,6 +2663,7 @@ impl Loaded {
             row_lanes: 0,
             grid: grid.rows().to_vec(),
             row_heights: grid.saved_shares(),
+            equal_boxes: grid.equal(),
             lane_names: if self.current_lane_names().iter().all(String::is_empty) {
                 Vec::new()
             } else {
@@ -4967,6 +4973,7 @@ impl App {
                 | PartsHit::GridOpen
                 | PartsHit::RowHeight { .. }
                 | PartsHit::RowsEven
+                | PartsHit::EqualBoxes
         ) {
             self.close_grid();
         }
@@ -5077,6 +5084,10 @@ impl App {
                 self.set_lanes_grid(grid);
             }
             PartsHit::RowsEven => self.set_lanes_grid(self.shape().with_shares(&[])),
+            PartsHit::EqualBoxes => {
+                let shape = self.shape();
+                self.set_lanes_grid(shape.with_equal(!shape.equal()));
+            }
         }
     }
 
@@ -7372,9 +7383,11 @@ impl App {
         self.lanes_grid = grid;
         let rows = grid.rows().to_vec();
         let heights = grid.saved_shares();
+        let equal = grid.equal();
         self.remember(move |s| {
             s.display.grid = rows.clone();
             s.display.row_heights = heights.clone();
+            s.display.equal_boxes = equal;
         });
     }
 
@@ -9070,7 +9083,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         hit_line: args.hit_line,
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
-        lanes_grid: LaneGrid::new(&args.grid).with_shares(&args.row_heights),
+        lanes_grid: LaneGrid::new(&args.grid)
+            .with_shares(&args.row_heights)
+            .with_equal(args.equal_boxes),
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         input_keyboard: args.input_keyboard,
@@ -10228,6 +10243,7 @@ mod tests {
             row_lanes,
             grid: Vec::new(),
             row_heights: Vec::new(),
+            equal_boxes: false,
             lane_names: Vec::new(),
             lane_hidden: Vec::new(),
             lane_types: Vec::new(),
@@ -10250,6 +10266,9 @@ mod tests {
             [70, 30],
             "and as tall as it saved them"
         );
+        assert!(!view_grid(&saved).equal());
+        saved.equal_boxes = true;
+        assert!(view_grid(&saved).equal(), "and its lanes as equal boxes");
         // A view saved before the grid was stands its lanes in the width it saved instead.
         assert_eq!(view_grid(&view(3, 2)).rows(), [2, 1]);
         assert_eq!(view_grid(&view(3, 0)).rows(), [3], "one row");

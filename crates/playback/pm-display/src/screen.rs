@@ -1375,7 +1375,13 @@ impl Screen {
             lane,
             every: row.contains(&None),
             lyrics,
-            grid: Grid::new(&[row.len() as u8]),
+            // A row of equal boxes keeps the widest row's cells, so a short row's boxes are as
+            // wide as a full row's.
+            grid: if shown.grid.equal() {
+                Grid::new(&[shown.grid.across().max(row.len() as u8)]).with_equal(true)
+            } else {
+                Grid::new(&[row.len() as u8])
+            },
             of_row: Some(row),
             ..*shown
         }
@@ -2494,7 +2500,12 @@ impl Screen {
                 .enumerate()
                 .map(|(lane, &range)| chords.get(lane).copied().flatten().unwrap_or(range))
                 .collect();
-            lay_out_lanes(&ranges, &kinds, 0.0, room, Self::max_white(keys_h))
+            // Equal boxes: every lane the width of a cell of the widest row, whatever its keys.
+            if shown.grid.equal() {
+                lay_out_boxes(&ranges, 0.0, room, usize::from(shown.grid.across()))
+            } else {
+                lay_out_lanes(&ranges, &kinds, 0.0, room, Self::max_white(keys_h))
+            }
         };
         let boards: Vec<Keyboard> = match &fit {
             // Each lane glides between its sections' keys; laid out at either end, as a lane's
@@ -3752,6 +3763,27 @@ fn lay_out_lanes(
             };
             let board = Keyboard::within(range, x, w);
             x += w + Screen::LANE_GAP;
+            board
+        })
+        .collect()
+}
+
+/// Lays the lanes out in the `width` pixels from `left` as [equal boxes](Grid::equal): `cells`
+/// of them would fill the width, [`Screen::LANE_GAP`] apart, and each lane takes one, its keys
+/// fitted across it however many they are; lanes fewer than `cells`, as on a short row, are
+/// centered together. More lanes than `cells` share the width as `cells` would.
+fn lay_out_boxes(ranges: &[KeyRange], left: f32, width: f32, cells: usize) -> Vec<Keyboard> {
+    let cells = cells.max(ranges.len()).max(1);
+    let gaps = (cells - 1) as f32 * Screen::LANE_GAP;
+    let cell = ((width - gaps) / cells as f32).max(1.0);
+    let lanes = ranges.len() as f32;
+    let used = cell * lanes + Screen::LANE_GAP * (lanes - 1.0).max(0.0);
+    let mut x = left + ((width - used) / 2.0).max(0.0);
+    ranges
+        .iter()
+        .map(|&range| {
+            let board = Keyboard::within(range, x, cell);
+            x += cell + Screen::LANE_GAP;
             board
         })
         .collect()
@@ -6605,6 +6637,30 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn equal_boxes_are_as_wide_as_a_cell_whatever_their_keys() {
+        let narrow = KeyRange::around(60, 71);
+        let wide = KeyRange::around(36, 95);
+        let boards = lay_out_boxes(&[narrow, wide], 0.0, 1016.0, 2);
+        let width = |b: &Keyboard| b.edges().1 - b.edges().0;
+        assert!(
+            (width(&boards[0]) - 500.0).abs() < 0.5,
+            "half the width less the gap"
+        );
+        assert!(
+            (width(&boards[1]) - 500.0).abs() < 0.5,
+            "however many keys it holds"
+        );
+        assert!((boards[1].edges().0 - 516.0).abs() < 0.5, "a gap apart");
+        // A short row's box is a full row's cell, centered.
+        let short = lay_out_boxes(&[narrow], 0.0, 1016.0, 2);
+        assert!((width(&short[0]) - 500.0).abs() < 0.5);
+        assert!((short[0].edges().0 - 258.0).abs() < 0.5, "centered");
+        // And the keys changing inside it do not move it.
+        let moved = lay_out_boxes(&[wide], 0.0, 1016.0, 2);
+        assert_eq!(moved[0].edges(), short[0].edges());
     }
 
     #[test]

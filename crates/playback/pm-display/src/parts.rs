@@ -183,6 +183,9 @@ pub enum PartsHit {
     },
     /// The grid picker's Even: every row as tall as the others.
     RowsEven,
+    /// The grid picker's Equal boxes switch: every lane a box of the same width, or as wide as
+    /// its keys ask ([`Grid::equal`]).
+    EqualBoxes,
     /// A part's number: it is picked out on every lane, and the cursor goes to it. A right-click
     /// or long press opens [the part color picker](ColorOpen) under it.
     Number(usize),
@@ -988,6 +991,11 @@ fn grid_bar(
     chip
 }
 
+/// The width of [a switch](Layer::switch), as a layer not yet made would draw it at `scale`.
+fn layer_switch_w(scale: Scale) -> f32 {
+    Layer::<PartsHit>::new(scale).switch_size().0
+}
+
 /// Lays the grid picker out under `chip`, inside `panel`: a cell a lane, the whole of it over
 /// the rows, so the bar itself stays a line however small the panel is. Under the cells, where
 /// the lanes stand on more than one row, each row's height in percent with a stepper, and Even.
@@ -1014,19 +1022,23 @@ fn picker(
         })
         .collect();
     let even = words.msg("panel-grid-even");
+    let boxes = words.msg("panel-grid-equal");
     let line_h = s.target();
+    // The Equal boxes switch is always there, on a line of its own under everything else.
+    let boxes_w = text.small().width(&boxes) + s.gap() + layer_switch_w(s);
     let (inner_w, inner_h) = if heights {
         let name_w = names
             .iter()
             .map(|name| text.small().width(name))
             .fold(0.0, f32::max);
-        let lines = (shares.len() + 1) as f32;
+        let lines = (shares.len() + 2) as f32;
         (
-            side.max(name_w + s.gap() + ui::stepper_width(s, text, "100%")),
+            side.max(name_w + s.gap() + ui::stepper_width(s, text, "100%"))
+                .max(boxes_w),
             side + pad + lines * line_h,
         )
     } else {
-        (side, side)
+        (side.max(boxes_w), side + pad + line_h)
     };
     let (box_w, box_h) = (inner_w + 2.0 * pad, inner_h + 2.0 * pad);
     // Hung from the chip's right edge, and kept inside the panel: it opens downward, over the
@@ -1093,6 +1105,9 @@ fn picker(
             PartsHit::RowsEven,
         );
     }
+    let line = FRect::new(rect.x + pad, rect.y + box_h - pad - line_h, inner_w, line_h);
+    layer.label(line, &boxes, Size::Small, theme::INK, Align::Left);
+    layer.switch(line, view.grid.equal(), PartsHit::EqualBoxes);
     Picker {
         rect,
         layer,
@@ -2386,6 +2401,23 @@ mod tests {
         assert!(
             heights(&lay_out(3, Grid::of(3, 0))).is_empty(),
             "one row is the whole height"
+        );
+        let switch = |layout: &PartsLayout| {
+            layout
+                .picker
+                .iter()
+                .flat_map(|p| &p.layer.widgets)
+                .find(|w| w.hit == Some(PartsHit::EqualBoxes))
+                .map(|w| matches!(w.kind, Kind::Switch { on: true }))
+        };
+        assert_eq!(
+            switch(&lay_out(3, Grid::of(3, 0))),
+            Some(false),
+            "Equal boxes is offered on one row too, off at first"
+        );
+        assert_eq!(
+            switch(&lay_out(4, Grid::of(4, 2).with_equal(true))),
+            Some(true)
         );
         let two = lay_out(4, Grid::of(4, 2).with_shares(&[70, 30]));
         assert_eq!(

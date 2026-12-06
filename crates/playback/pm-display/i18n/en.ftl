@@ -159,6 +159,7 @@ panel-every-grid = All parts as a grid
 panel-grid = Grid
 panel-grid-row = Row { $row }
 panel-grid-even = Even
+panel-grid-equal = Equal boxes
 panel-grid-speed = Boxes and rows at full speed
 panel-grid-speed-hint = Notes fall as fast as on one lane; each shows less ahead
 panel-every-grid-hint = A box per kind of instrument (Shift+A)

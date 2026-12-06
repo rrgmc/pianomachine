@@ -374,6 +374,7 @@ mod tests {
                     row_lanes: 0,
                     grid: Vec::new(),
                     row_heights: Vec::new(),
+                    equal_boxes: false,
                     lane_names: Vec::new(),
                     lane_hidden: Vec::new(),
                     lane_types: Vec::new(),

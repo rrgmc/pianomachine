@@ -16,6 +16,10 @@
 //! rows or stepping a row's share in the picker, and a view saves the shares with the shape. A
 //! change to how many rows there are puts them back to even, since the shares were for rows that
 //! are no longer the same.
+//!
+//! And it holds whether its lanes are [equal boxes](Grid::equal): each as wide as a cell of the
+//! widest row, its keys fitted inside, rather than as wide as its keys ask, so no lane changes
+//! width as its keys do. A view saves that with the shape too.
 
 use crate::screen::Screen;
 
@@ -44,6 +48,9 @@ pub struct Grid {
     /// Each row's share of the height, in percent, from the top: summing to 100 over the rows,
     /// none under [`MIN_SHARE`]; all 0 while the rows share it evenly, which is how a grid starts.
     shares: [u8; GRID_SIDE as usize],
+    /// Whether every lane is a box of the same width, its keys fitted inside: see
+    /// [`Grid::equal`].
+    equal: bool,
 }
 
 impl Default for Grid {
@@ -53,6 +60,7 @@ impl Default for Grid {
             rows: [1, 0, 0],
             used: 1,
             shares: [0; GRID_SIDE as usize],
+            equal: false,
         }
     }
 }
@@ -68,6 +76,7 @@ impl Grid {
             rows: [0; GRID_SIDE as usize],
             used: 0,
             shares: [0; GRID_SIDE as usize],
+            equal: false,
         };
         for &row in rows {
             let row = row.min(GRID_SIDE);
@@ -194,13 +203,30 @@ impl Grid {
         Self::new(&rows).sharing_as(&self)
     }
 
-    /// The grid with `other`'s shares of the height, where the two have as many rows: a shape
-    /// changed within its rows keeps how tall they are drawn, and one that gained or lost a row
-    /// shares the height evenly again.
+    /// The grid with `other`'s shares of the height, where the two have as many rows, and its
+    /// [equal boxes](Grid::equal): a shape changed within its rows keeps how tall they are drawn,
+    /// and one that gained or lost a row shares the height evenly again.
     fn sharing_as(mut self, other: &Self) -> Self {
         if self.used == other.used {
             self.shares = other.shares;
         }
+        self.equal = other.equal;
+        self
+    }
+
+    /// Whether every lane is a box of the same width, as the boxes of All parts as a grid are:
+    /// as wide as a cell of [the widest row](Grid::across), its keys fitted inside however few or
+    /// many they are, so a lane keeps its width while auto-fit changes its keys. Off, a lane is as
+    /// wide as its keys ask, every white key as wide as on the other lanes.
+    #[must_use]
+    pub fn equal(&self) -> bool {
+        self.equal
+    }
+
+    /// The grid with its lanes [equal boxes](Grid::equal), or not.
+    #[must_use]
+    pub fn with_equal(mut self, equal: bool) -> Self {
+        self.equal = equal;
         self
     }
 
@@ -572,6 +598,17 @@ mod tests {
             "a row dragged shut keeps the least"
         );
         assert_eq!(grid.with_divider(2, 0.5), grid, "there is no fourth row");
+    }
+
+    #[test]
+    fn equal_boxes_stay_through_any_change_of_shape() {
+        let grid = Grid::new(&[2, 2]).with_equal(true);
+        assert!(grid.equal());
+        assert!(!Grid::new(&[2, 2]).equal(), "off at first");
+        assert_ne!(grid, Grid::new(&[2, 2]), "a view tells the two apart");
+        assert!(grid.holding(7).equal(), "a row more");
+        assert!(grid.toggle((1, 0)).equal(), "a row less");
+        assert!(grid.with_shares(&[60, 40]).equal());
     }
 
     #[test]

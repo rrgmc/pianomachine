@@ -151,6 +151,7 @@ panel-every-grid = Todas as partes em grade
 panel-grid = Grade
 panel-grid-row = Linha { $row }
 panel-grid-even = Iguais
+panel-grid-equal = Quadros iguais
 panel-grid-speed = Quadros e linhas na velocidade normal
 panel-grid-speed-hint = As notas caem como numa pista; cada um mostra menos à frente
 panel-every-grid-hint = Um quadro por tipo de instrumento (Shift+A)
