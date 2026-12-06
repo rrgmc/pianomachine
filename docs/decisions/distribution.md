@@ -143,10 +143,12 @@ How each platform records it, as KaraokeMachine's programs do:
   a shared-mime-info definition of the type. `--register` writes the same files under
   `~/.local/share` for the tarball and the portable copy.
 
-**PianoMachine Pocket claims no type** (2026-12-06): `.pmpkg` stays the full app's, a package
-installed by it is listed in Pocket too (they share the data folder), and MIDI and KAR files are
-left alone as above. Its `--register` and `--unregister` write and remove only its Linux menu
-entry and icon, for the tarball and the portable copy, as the `.deb` installs them system-wide.
+**On the desktops PianoMachine Pocket claims no type** (2026-12-06): `.pmpkg` stays the full
+app's, a package installed by it is listed in Pocket too (they share the data folder), and MIDI and
+KAR files are left alone as above. Its `--register` and `--unregister` write and remove only its
+Linux menu entry and icon, for the tarball and the portable copy, as the `.deb` installs them
+system-wide. On the iPhone, where it is the only app, it declares `.pmpkg` and MIDI files as the
+iPad app does below, so Open in reaches it.
 
 **On the iPad, MIDI files are opened too, as an alternative** (2026-12-02): the app declares
 `.pmpkg` as its own type and MIDI files (`public.midi-audio`) with the lowest rank, so it is offered

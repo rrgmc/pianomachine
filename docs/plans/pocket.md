@@ -155,4 +155,8 @@ copies, with a desktop entry and icon on Linux (`--register`, which claims no ty
 and `verify:tarball` start it and have it draw a frame. The release workflow's desktop jobs run
 those scripts and so carry it; `ci.yml`'s `changes` needed nothing, as `crates/machine/pm-pocket`
 is code and runs the main jobs. The README, the guide (its own section), `docs/images/pocket.png`
-and a changelog fragment announce it. Left: the iPhone and the `ios` job (milestone 4).
+and a changelog fragment announce it.
+
+**The iPhone half is done too** (2026-12-06): the `ios` job builds both apps and packs
+`pianomachine-pocket-<version>-ios-unsigned.ipa` beside the iPad's, which `release.sh` uploads and
+lists, and the README's install table and the guide's Pocket section cover the iPhone.
