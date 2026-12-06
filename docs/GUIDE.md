@@ -435,7 +435,8 @@ with its own keyboard, and put each part on the one you want.
 
   A lane of chords can also be drawn on a **musical staff** (step the instrument button to
   **Staff**, or `--lane-instrument 2:staff`): each chord falls as a framed mini-staff card with
-  a clef and stacked noteheads, a vertical duration ribbon rising from its top to the next chord,
+  a clef and stacked noteheads whose shape (whole, dotted half, half, quarter, or eighth) reflects
+  its length in beats, with a subtle card-width hold band rising from its top to the next chord,
   onto a stationary staff at the foot of the lane showing the chord sounding. A **Clef** button
   on the lane (`Auto`, `Treble`, `Bass`; `--lane-clef 2:bass`) chooses the clef — `Auto` picks
   bass when the lane's melodic parts sit below middle C and treble otherwise, and treble shifts

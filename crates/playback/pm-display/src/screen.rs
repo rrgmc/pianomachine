@@ -30,7 +30,7 @@ use std::rc::Rc;
 
 use pm_locale::Catalog;
 use pm_song::{NO_PART, Note, Parts, Song};
-use pm_staff::{Clef, ClusterLayout, NoteHead, StaffMetrics, StaffStyle};
+use pm_staff::{Clef, ClusterLayout, Duration, NoteHead, StaffMetrics, StaffStyle};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
@@ -2886,6 +2886,17 @@ impl Screen {
                     .between(frame.now_us, frame.now_us)
                     .next()
                     .filter(|c| c.start_us <= frame.now_us);
+                let duration = now.map(|c| {
+                    let us_per_q = f64::from(
+                        shown
+                            .song
+                            .tempo_map
+                            .tempo_at(c.start_us)
+                            .us_per_quarter
+                            .max(1),
+                    );
+                    Duration::from_beats(c.end_us.saturating_sub(c.start_us) as f64 / us_per_q)
+                });
                 let notes = now.map_or_else(Vec::new, |c| {
                     let keys = c.played(bass);
                     let spelled = staff_lane::spell_voiced(c.chord, &keys, clef);
@@ -2904,16 +2915,22 @@ impl Screen {
                     clef,
                     name: now.map(|c| c.name.clone()),
                     notes,
+                    duration,
                     sounding: now.is_some() && !silent,
                     names: shown.staff_names,
+                    note_colors: shown.staff_note_colors,
                 }));
                 self.draw_staff_cards(
                     canvas,
                     text,
                     frame,
-                    (&voicing, clef, bass),
+                    (&voicing, &shown.song.tempo_map, clef, bass),
                     &key_color,
-                    (shown.dim_sounding, shown.staff_names),
+                    (
+                        shown.dim_sounding,
+                        shown.staff_names,
+                        shown.staff_note_colors,
+                    ),
                 )?;
                 if let Some(name) = corner {
                     roll_chords::draw_last(canvas, text, frame, name)?;
@@ -2993,9 +3010,9 @@ impl Screen {
         canvas: &mut WindowCanvas,
         text: &Text,
         frame: &Frame,
-        (voicing, clef, bass): (&Voicing, Clef, bool),
+        (voicing, tempo_map, clef, bass): (&Voicing, &pm_song::TempoMap, Clef, bool),
         key_color: &dyn Fn(u8) -> Rgb,
-        (dim_sounding, staff_names): (bool, bool),
+        (dim_sounding, staff_names, staff_note_colors): (bool, bool, bool),
     ) -> Result<(), sdl3::Error> {
         let small = text.small();
         let tiny = text.tiny();
@@ -3004,7 +3021,6 @@ impl Screen {
         let lane_w = right - left;
         let card_w = (lane_w - 8.0).clamp(48.0, 240.0).min(lane_w);
         let card_left = left + (lane_w - card_w) * 0.5;
-        let card_cx = card_left + card_w * 0.5;
 
         let until = frame.now_us + frame.lookahead_us;
         let cards: Vec<&chord_lane::Voiced> = voicing
@@ -3028,18 +3044,24 @@ impl Screen {
             let dim = dim_sounding && chord.start_us <= frame.now_us;
             let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
             let keys = chord.played(bass);
+            let us_per_q = f64::from(tempo_map.tempo_at(chord.start_us).us_per_quarter.max(1));
+            let duration =
+                Duration::from_beats(chord.end_us.saturating_sub(chord.start_us) as f64 / us_per_q);
 
-            // Duration ribbon rising from the card's top to just under the next chord.
+            // Subtle card-width hold band rising from the card's top to just under the next chord.
             let (y0, y1) = (
                 (frame.y_unclamped(chord.end_us) + CHORD_GAP).max(frame.top),
                 top.min(frame.hit_y),
             );
             if y1 - y0 >= 1.0 {
-                let ribbon_w = (card_w * 0.05).clamp(4.0, 8.0);
-                let ribbon_color = keys.first().copied().map_or(CHORD_KEY, key_color);
+                let band_fill = tone((25, 29, 40));
+                let band_edge = tone((54, 62, 82));
+                pen.rect(FRect::new(card_left, y0, card_w, y1 - y0), band_fill);
+                pen.rect(FRect::new(card_left, y0, card_w, 1.0), band_edge);
+                pen.rect(FRect::new(card_left, y0, 1.0, y1 - y0), band_edge);
                 pen.rect(
-                    FRect::new(card_cx - ribbon_w * 0.5, y0, ribbon_w, y1 - y0),
-                    tone(ribbon_color),
+                    FRect::new(card_left + card_w - 1.0, y0, 1.0, y1 - y0),
+                    band_edge,
                 );
             }
 
@@ -3063,16 +3085,23 @@ impl Screen {
                     hollow: false,
                 })
                 .collect();
-            let step_min = heads
+            let mut step_min = heads
                 .iter()
                 .map(|n| n.pitch.staff_step(clef))
                 .min()
                 .unwrap_or(0);
-            let step_max = heads
+            let mut step_max = heads
                 .iter()
                 .map(|n| n.pitch.staff_step(clef))
                 .max()
                 .unwrap_or(8);
+            if duration.has_stem() {
+                if step_min + step_max < 8 {
+                    step_max += 3;
+                } else {
+                    step_min -= 3;
+                }
+            }
             let inner = FRect::new(card_left + 4.0, top + 2.0, card_w - 8.0, h - 4.0);
             let metrics = StaffMetrics::from_rect(inner, step_min, step_max);
             let style = StaffStyle {
@@ -3080,6 +3109,7 @@ impl Screen {
                 ledger_color: tone((135, 142, 160)),
                 clef_color: tone((185, 192, 210)),
                 accidental_color: None,
+                stem_color: staff_note_colors.then(|| tone((185, 192, 210))),
             };
             pm_staff::draw_staff_lines(
                 &mut pen,
@@ -3097,7 +3127,13 @@ impl Screen {
                 style.clef_color,
             );
             let cluster_cx = (inner.x + clef_w + inner.x + inner.w) * 0.5;
-            let cluster = ClusterLayout::layout(&metrics, clef, cluster_cx, &heads);
+            let cluster = ClusterLayout::layout_with_duration(
+                &metrics,
+                clef,
+                cluster_cx,
+                &heads,
+                Some(duration),
+            );
             pm_staff::draw_cluster(&mut pen, &metrics, &cluster, &style);
             if staff_names {
                 labels.push((metrics, cluster, inner));
@@ -4573,10 +4609,14 @@ struct StaffFoot {
     name: Option<String>,
     /// The sounding chord's noteheads, empty before the first chord.
     notes: Vec<NoteHead>,
+    /// Written duration of the sounding chord, if any.
+    duration: Option<Duration>,
     /// Whether the chord sounds: on a lane whose parts are all silent, its notes are dimmed.
     sounding: bool,
     /// Whether each notehead carries its note's letter beside it ([`Shown::staff_names`]).
     names: bool,
+    /// Whether noteheads are colored by pitch/part/octave (so stems stay neutral gray).
+    note_colors: bool,
 }
 
 /// What the neck of a lane drawn as a fretted instrument shows: the chord sounding's shape.
@@ -4765,6 +4805,7 @@ fn draw_staff_foot(
         ledger_color: (155, 162, 180),
         clef_color: (205, 210, 224),
         accidental_color: None,
+        stem_color: staff.note_colors.then_some((205, 210, 224)),
     };
 
     pm_staff::draw_staff_lines(
@@ -4796,7 +4837,13 @@ fn draw_staff_foot(
         })
         .collect();
     let cluster_cx = (inner.x + clef_w + inner.x + inner.w) * 0.5;
-    let cluster = ClusterLayout::layout(&metrics, staff.clef, cluster_cx, &notes);
+    let cluster = ClusterLayout::layout_with_duration(
+        &metrics,
+        staff.clef,
+        cluster_cx,
+        &notes,
+        staff.duration,
+    );
     pm_staff::draw_cluster(&mut pen, &metrics, &cluster, &style);
     pen.draw(canvas)?;
 

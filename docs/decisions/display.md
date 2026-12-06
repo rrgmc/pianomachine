@@ -1509,11 +1509,14 @@ C:auto|treble|bass`) and a dedicated *Note names on the staff* switch (`--staff-
   key signature needed) and seconds offset side-by-side.
 - **Slash chord bass**: kept active on a staff lane (unlike guitar/ukulele), placing the bass
   note under the chord when shown.
-- **Duration and colors**: a single vertical ribbon rises from each falling card's top to the
-  next chord; noteheads are blue by default, with a dedicated *Staff notes in note colors* switch
-  (`--staff-note-colors on|off`, separate from *Chord keys in note colors*) to color them by
-  pitch/part/octave, and *Note names on the staff* letters them beside the noteheads as *Note names
-  on the neck* does for fretted lanes.
+- **Duration and colors**: each chord's length in beats from the tempo map sets its written note
+  value on the staff (whole, dotted half, half, dotted quarter, quarter, or eighth: hollow vs
+  filled noteheads, stem, dot, flag), while a subtle card-width hold band rises from each falling
+  card's top to the next chord so continuous duration and rests stay clear. Noteheads are blue by
+  default, with a dedicated *Staff notes in note colors* switch (`--staff-note-colors on|off`,
+  separate from *Chord keys in note colors*) to color them by pitch/part/octave, and *Note names
+  on the staff* letters them beside the noteheads as *Note names on the neck* does for fretted
+  lanes.
 - **A separate `pm-staff` library crate**: the pitch model, pure-math staff/cluster layout, and
   vector rendering on `pm-ui::Shapes` live in `crates/playback/pm-staff` with no dependency on
   `pm-song` or `pm-display`, so the same primitives can serve a live MIDI-input staff, a scrolling

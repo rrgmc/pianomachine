@@ -12,5 +12,5 @@ pub use draw::{
     StaffStyle, draw_accidental, draw_clef, draw_cluster, draw_cluster_labels, draw_notehead,
     draw_staff_lines,
 };
-pub use layout::{ClusterLayout, LedgerLine, NoteHead, PlacedNote, StaffMetrics};
+pub use layout::{ClusterLayout, Duration, LedgerLine, NoteHead, PlacedNote, StaffMetrics, Stem};
 pub use pitch::{Accidental, Clef, Letter, SpelledPitch};

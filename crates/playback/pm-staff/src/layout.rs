@@ -130,6 +130,82 @@ pub struct PlacedNote {
     pub label: Option<String>,
 }
 
+/// Written rhythmic duration of a note or chord stack on a staff.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Duration {
+    /// Whole note (4+ quarter-note beats): hollow notehead, no stem.
+    Whole,
+    /// Dotted half note (3 beats): hollow notehead, stem, and augmentation dot.
+    DottedHalf,
+    /// Half note (2 beats): hollow notehead and stem.
+    Half,
+    /// Dotted quarter note (1.5 beats): filled notehead, stem, and augmentation dot.
+    DottedQuarter,
+    /// Quarter note (1 beat): filled notehead and stem.
+    Quarter,
+    /// Eighth note (<= 0.5 beat): filled notehead, stem, and flag.
+    Eighth,
+}
+
+impl Duration {
+    /// Quantizes a length in quarter-note `beats` to the nearest standard written duration.
+    #[must_use]
+    pub fn from_beats(beats: f64) -> Self {
+        if beats >= 3.5 {
+            Self::Whole
+        } else if beats >= 2.5 {
+            Self::DottedHalf
+        } else if beats >= 1.75 {
+            Self::Half
+        } else if beats >= 1.25 {
+            Self::DottedQuarter
+        } else if beats >= 0.75 {
+            Self::Quarter
+        } else {
+            Self::Eighth
+        }
+    }
+
+    /// Whether noteheads are drawn hollow (whole and half notes).
+    #[must_use]
+    pub const fn is_hollow(self) -> bool {
+        matches!(self, Self::Whole | Self::DottedHalf | Self::Half)
+    }
+
+    /// Whether a vertical stem is drawn (everything shorter than a whole note).
+    #[must_use]
+    pub const fn has_stem(self) -> bool {
+        !matches!(self, Self::Whole)
+    }
+
+    /// Whether augmentation dots are drawn beside the noteheads.
+    #[must_use]
+    pub const fn is_dotted(self) -> bool {
+        matches!(self, Self::DottedHalf | Self::DottedQuarter)
+    }
+
+    /// Whether an eighth-note flag is drawn at the stem tip.
+    #[must_use]
+    pub const fn has_flag(self) -> bool {
+        matches!(self, Self::Eighth)
+    }
+}
+
+/// A vertical stem (and optional flag) attached to a [`ClusterLayout`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Stem {
+    /// X coordinate of the stem line.
+    pub x: f32,
+    /// Y coordinate where the stem joins the farthest notehead.
+    pub base_y: f32,
+    /// Y coordinate of the stem tip.
+    pub tip_y: f32,
+    /// `true` when the stem points upward (smaller Y).
+    pub up: bool,
+    /// `true` when an eighth-note flag hangs from the stem tip.
+    pub flag: bool,
+}
+
 /// A horizontal ledger line above or below the five-line staff.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LedgerLine {
@@ -150,24 +226,45 @@ pub struct ClusterLayout {
     pub notes: Vec<PlacedNote>,
     /// Ledger lines needed above or below the staff.
     pub ledgers: Vec<LedgerLine>,
+    /// Optional stem and flag when laid out with a [`Duration`].
+    pub stem: Option<Stem>,
+    /// Augmentation dots `(x, y)` for dotted durations.
+    pub dots: Vec<(f32, f32)>,
     /// Leftmost X coordinate occupied by accidentals or noteheads.
     pub min_x: f32,
-    /// Rightmost X coordinate occupied by noteheads.
+    /// Rightmost X coordinate occupied by noteheads, dots or flags.
     pub max_x: f32,
 }
 
 impl ClusterLayout {
-    /// Lays out a simultaneous chord or single note centered at `center_x` on `clef`.
+    /// Lays out a simultaneous chord or single note centered at `center_x` on `clef` with no
+    /// stem or augmentation dots.
+    #[must_use]
+    pub fn layout(metrics: &StaffMetrics, clef: Clef, center_x: f32, notes: &[NoteHead]) -> Self {
+        Self::layout_with_duration(metrics, clef, center_x, notes, None)
+    }
+
+    /// Lays out a simultaneous chord or single note centered at `center_x` on `clef`, optionally
+    /// applying a written [`Duration`] (hollow/filled noteheads, stem, augmentation dots, and
+    /// eighth-note flag).
     ///
     /// Handles second-interval horizontal offsetting (alternating right on adjacent diatonic
     /// steps), accidental column staggering (keeping accidentals within five staff steps apart),
     /// and ledger lines for notes outside `0..=8`.
     #[must_use]
-    pub fn layout(metrics: &StaffMetrics, clef: Clef, center_x: f32, notes: &[NoteHead]) -> Self {
+    pub fn layout_with_duration(
+        metrics: &StaffMetrics,
+        clef: Clef,
+        center_x: f32,
+        notes: &[NoteHead],
+        duration: Option<Duration>,
+    ) -> Self {
         if notes.is_empty() {
             return Self {
                 notes: Vec::new(),
                 ledgers: Vec::new(),
+                stem: None,
+                dots: Vec::new(),
                 min_x: center_x,
                 max_x: center_x,
             };
@@ -200,7 +297,7 @@ impl ClusterLayout {
                 offset_right,
                 accidental: None,
                 color: note.color,
-                hollow: note.hollow,
+                hollow: duration.map_or(note.hollow, Duration::is_hollow),
                 label: note.label.clone(),
             });
             prev_step = Some(step);
@@ -283,9 +380,54 @@ impl ClusterLayout {
             }
         }
 
+        // Stem and optional flag for durations shorter than a whole note.
+        let stem = duration.filter(|d| d.has_stem()).map(|d| {
+            // Standard engraving: stem points up when the chord's center lies below the middle
+            // staff line (`step = 4`, so `min + max < 8`), down otherwise.
+            let up = min_step + max_step < 8;
+            let stem_len = metrics.line_gap * 2.4;
+            let (x, base_y, tip_y) = if up {
+                let top_y = placed.last().map_or(0.0, |n| n.y);
+                let bot_y = placed.first().map_or(0.0, |n| n.y);
+                (center_x + metrics.note_rx * 0.88, bot_y, top_y - stem_len)
+            } else {
+                let top_y = placed.last().map_or(0.0, |n| n.y);
+                let bot_y = placed.first().map_or(0.0, |n| n.y);
+                (center_x - metrics.note_rx * 0.88, top_y, bot_y + stem_len)
+            };
+            if d.has_flag() && up {
+                max_x = max_x.max(x + metrics.line_gap * 0.9);
+            }
+            Stem {
+                x,
+                base_y,
+                tip_y,
+                up,
+                flag: d.has_flag(),
+            }
+        });
+
+        // Augmentation dots for dotted durations: placed right of the rightmost notehead, nudged
+        // into the space above when a note sits on a staff line (even step).
+        let mut dots = Vec::new();
+        if duration.is_some_and(Duration::is_dotted) {
+            let dot_x = max_x + metrics.note_rx * 0.65;
+            for n in &placed {
+                let dot_y = if n.step % 2 == 0 {
+                    n.y - metrics.line_gap * 0.25
+                } else {
+                    n.y
+                };
+                dots.push((dot_x, dot_y));
+            }
+            max_x = dot_x + metrics.line_gap * 0.28;
+        }
+
         Self {
             notes: placed,
             ledgers,
+            stem,
+            dots,
             min_x,
             max_x,
         }
@@ -364,6 +506,48 @@ mod tests {
         let layout = ClusterLayout::layout(&m, Clef::Treble, 60.0, &notes);
         let steps: Vec<i32> = layout.ledgers.iter().map(|l| l.step).collect();
         assert_eq!(steps, vec![-2, 10]);
+    }
+
+    #[test]
+    fn duration_quantizes_beats_and_places_stems_and_dots() {
+        assert_eq!(Duration::from_beats(4.0), Duration::Whole);
+        assert_eq!(Duration::from_beats(8.0), Duration::Whole);
+        assert_eq!(Duration::from_beats(3.0), Duration::DottedHalf);
+        assert_eq!(Duration::from_beats(2.0), Duration::Half);
+        assert_eq!(Duration::from_beats(1.5), Duration::DottedQuarter);
+        assert_eq!(Duration::from_beats(1.0), Duration::Quarter);
+        assert_eq!(Duration::from_beats(0.5), Duration::Eighth);
+
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        // Low triad in treble (C4, E4, G4 -> steps -2, 0, 2): stem points up.
+        let low = [
+            head(Letter::C, Accidental::Natural, 4),
+            head(Letter::E, Accidental::Natural, 4),
+            head(Letter::G, Accidental::Natural, 4),
+        ];
+        let dotted = ClusterLayout::layout_with_duration(
+            &m,
+            Clef::Treble,
+            60.0,
+            &low,
+            Some(Duration::DottedHalf),
+        );
+        assert!(dotted.notes.iter().all(|n| n.hollow));
+        let stem = dotted.stem.expect("half note has a stem");
+        assert!(stem.up);
+        assert!(stem.tip_y < stem.base_y);
+        assert_eq!(dotted.dots.len(), 3);
+
+        // Whole note has no stem and hollow noteheads.
+        let whole = ClusterLayout::layout_with_duration(
+            &m,
+            Clef::Treble,
+            60.0,
+            &low,
+            Some(Duration::Whole),
+        );
+        assert!(whole.stem.is_none());
+        assert!(whole.notes.iter().all(|n| n.hollow));
     }
 
     #[test]

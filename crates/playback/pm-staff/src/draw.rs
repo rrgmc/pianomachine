@@ -21,6 +21,9 @@ pub struct StaffStyle {
     pub clef_color: Rgb,
     /// Fixed color for accidentals, or `None` to draw each accidental in its notehead's color.
     pub accidental_color: Option<Rgb>,
+    /// Fixed color for stems, flags and augmentation dots, or `None` to use the chord's notehead
+    /// color.
+    pub stem_color: Option<Rgb>,
 }
 
 /// Draws the five horizontal staff lines from `x0` to `x1`.
@@ -284,7 +287,8 @@ fn draw_flat_at(pen: &mut Shapes, cx: f32, cy: f32, g: f32, thin: f32, color: Rg
     pen.stroke(&belly, false, (thin * 1.15).max(1.2), color);
 }
 
-/// Draws a laid-out [`ClusterLayout`]: ledger lines, noteheads, and accidentals.
+/// Draws a laid-out [`ClusterLayout`]: ledger lines, stem/flag, noteheads, augmentation dots, and
+/// accidentals.
 pub fn draw_cluster(
     pen: &mut Shapes,
     metrics: &StaffMetrics,
@@ -297,6 +301,33 @@ pub fn draw_cluster(
             FRect::new(ledger.x0, ledger.y - lh * 0.5, ledger.x1 - ledger.x0, lh),
             style.ledger_color,
         );
+    }
+    let stem_color = style
+        .stem_color
+        .or_else(|| layout.notes.first().map(|n| n.color))
+        .unwrap_or(style.clef_color);
+    if let Some(stem) = layout.stem {
+        let sw = (metrics.line_gap * 0.14).clamp(1.2, 2.6);
+        pen.stroke(
+            &[
+                FPoint::new(stem.x, stem.base_y),
+                FPoint::new(stem.x, stem.tip_y),
+            ],
+            false,
+            sw,
+            stem_color,
+        );
+        if stem.flag {
+            let g = metrics.line_gap;
+            let dir = if stem.up { 1.0 } else { -1.0 };
+            let flag: [FPoint; 4] = [
+                FPoint::new(stem.x, stem.tip_y),
+                FPoint::new(stem.x + g * 0.55, stem.tip_y + dir * g * 0.55),
+                FPoint::new(stem.x + g * 0.72, stem.tip_y + dir * g * 1.15),
+                FPoint::new(stem.x + g * 0.42, stem.tip_y + dir * g * 1.65),
+            ];
+            pen.stroke(&flag, false, (sw * 1.15).max(1.5), stem_color);
+        }
     }
     for note in &layout.notes {
         draw_notehead(
@@ -311,6 +342,12 @@ pub fn draw_cluster(
         if let Some((acc, ax)) = note.accidental {
             let color = style.accidental_color.unwrap_or(note.color);
             draw_accidental(pen, acc, ax, note.y, metrics, color);
+        }
+    }
+    if !layout.dots.is_empty() {
+        let dot_r = (metrics.line_gap * 0.19).clamp(1.3, 3.0);
+        for &(dx, dy) in &layout.dots {
+            pen.circle((dx, dy), dot_r, stem_color);
         }
     }
 }
