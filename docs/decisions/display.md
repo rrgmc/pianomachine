@@ -1384,6 +1384,40 @@ the keyboard its keys light, in the same color, until the next chord** (2026-12-
   left out of a solo, as a part's own notes do. Nothing is heard of them; the lane changes only
   what is drawn.
 
+## A lane of chords can be drawn as a guitar's or a ukulele's
+
+**A lane of chords has an instrument, set on its card in the Lanes panel beside its type: keys
+(the default), guitar or ukulele. On a guitar or a ukulele the lane's keys give way to the
+instrument's strings: each chord falls as a row of fret numbers across them, as a line of tab
+reads (`x 3 2 0 1 0`), held until the next chord, onto a neck at the lane's foot that shows the
+chord sounding as a chord box does, its frets dotted** (2026-12-06).
+
+- **Why**: a player who accompanies on a guitar reads the same chords as one on a keyboard, and
+  the lane already says which chords and when; only where the hand goes differs. It is the first
+  use of [the fretboard and the chord boxes](#after-v1-a-fretboard-a-pitch-track-and-chord-boxes)
+  planned for after v1: the strings are the lane's tracks and the neck is at its foot, as
+  planned for a fretboard, and the neck is the chord box.
+- **A lane setting, as the type is**: one lane can show a guitar's chords beside another's
+  keys. Saved with the song's views, and `--lane-instrument C:keys|guitar|ukulele` sets it at the
+  start. It means nothing to a lane of notes, so its button shows only on a lane of chords.
+- **Each chord is held the easiest way, the same way every time it comes**, found by trying
+  every way of holding its tones within four frets and keeping the one with the fewest fingers,
+  no barre, lowest on the neck, the most strings and the fifth kept; on a guitar the lowest
+  string sounding is the chord's bass, so `C/E` starts on its E, and only the low strings are left
+  out. That gives the open shapes every chord chart prints (C, G, D, A, E and their minors and
+  sevenths) and a barre past them (F as `133211`), with no table of shapes to keep or copy; the
+  tests hold it to those shapes. Choosing each chord's shape to stay near the last, as the keys
+  do with inversions, was weighed and left out: a chart reader expects the shape they know for a
+  name, wherever the last chord was.
+- **The neck shows four frets**, from the nut where the shape fits there, else from its lowest
+  fret with that fret's number beside it, as a chord box does; a string left out is marked `x`
+  over it and an open one `o`. A chord with no shape found falls as its name alone.
+- **A slash chord's bass**, on a guitar, is the lowest string whatever the Bass button says: a
+  guitar shape is held whole, so the button is left off a guitar's or a ukulele's lane.
+- **How long a chord lasts** shows as on the keys, a thin bar up from each string it sounds; the
+  strings sounding light on the neck in the chord's blue, or in the notes' colors with *Chord
+  keys in note colors*, by the note each string sounds.
+
 ## The last chord can be named in the lanes' corner
 
 **With chords on the lanes, the last chord to reach the keyboard can be named in each lane's
