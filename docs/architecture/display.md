@@ -223,6 +223,17 @@ Nothing is reserved for the names, so a name and a note's own letter can meet; t
 plates to that lane's `Frame::chord_labels`, and `PianoRoll` leaves a note's letter off where
 `view::label_box` says it would fall under one (`under_chord_label`).
 
+**A lane of chords** (`LaneKind::Chords`, for a lane whose `Shown::lane_types` entry is
+`LaneType::Chart` or `LaneType::Parts`; `Shown::lane_own` maps a kept lane back to its own number)
+is drawn by `Screen::draw_chord_lanes`: the `chord_lane` module voices a list of `ChordSpan`s once
+per song (`chord_lane::voice`, nearest inversion from the octave at C3, a slash chord's bass under
+it, a chord repeated straight after held as one) into a `Voicing`, whose chords become `Note`s that
+`PianoRoll` draws and lights as any part's. `Screen::for_song` voices the chart
+(`chord_lane::chart_spans`) and each part's detected chords (the spans `roll_chords::part_marks`
+now returns too); `Screen::lane_voicing` picks a lane's, and `Screen::stage` gives the lane the
+voicing's keys whatever its parts or auto-fit say. `sort_notes` drops the notes of parts on a lane
+of chords, and the lane's marks are its voicing's names whatever `Shown::roll_chords` says.
+
 The marks each lane shows come from `Screen::roll_chord_marks`, once per frame drawn, narrowed
 to the view; `draw_roll_chords` then draws a layer of them over each lane, and a lane whose
 parts name no chord draws nothing.

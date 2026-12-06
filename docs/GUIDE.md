@@ -384,6 +384,16 @@ with its own keyboard, and put each part on the one you want.
   switches the Lanes panel between **slim** and whole, remembered across runs: in slim mode
   unfolded part rows show a single role button that opens the four roles and Solo on a line under
   the name (right-click or hold that button to toggle Solo directly).
+- **A lane can show chords instead of notes.** The button left of Rename says what the lane
+  shows, and each click steps it: **Notes** (its parts' notes), **Chart** (the song's own chord
+  chart, offered only when the song has one) and **Chords** (the chords found in the notes of the
+  parts on the lane). On a lane of chords each chord falls as one block of keys, held until the
+  next chord, and lights those keys as it sounds, with its name on the line where it starts. The
+  chords sit in the octave under middle C, each in the inversion nearest the one before, so the
+  hand moves as little as it can; a chord over another bass (`C/E`) has that bass as one more key
+  under it. Chords follow the song's transposition. Put the melody on one lane and its chords on
+  another to practice both hands, or play the chords into a keyboard's accompaniment style. The
+  type is saved in the song's views; `--lane-type 2:chart` sets lane 2 at the start.
 
 - **Grid**, at the top of the Parts panel, is a chip that opens a picker three cells a side. The
   picker is the shape itself: a cell is a lane, the lit cells are the lanes you have, and you

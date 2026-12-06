@@ -1305,6 +1305,41 @@ start** (2026-12-03).
   the grid is there to watch every part at once. Notes in a box fall to its keys as they do with
   the line off. The player's own lanes show the line as always.
 
+## A lane can show chords in place of its notes
+
+**Each lane has a type, set on its card in the Lanes panel: its parts' notes (the default), the
+song's chart, or the chords detected from its parts. A lane of chords drops its parts' notes and
+lets each chord fall as one block of keys, held from its start to the next chord, lighting those
+keys as it sounds, its name on the line where it starts** (2026-12-05).
+
+- **Why**: a player who accompanies (a left hand of chords, a keyboard whose style follows the
+  chord played) reads the harmony, not the arrangement's notes. The names on the lanes say what
+  the chord is; the keys say where the hand goes. No learning app was found that lets chords fall
+  onto keys: Chordify, Yamaha's Chord Tracker and Casio's Chordana Viewer show a chart that
+  scrolls with a keyboard diagram beside it.
+- **A lane setting, not a display setting**: one lane can play chords beside another playing the
+  melody. It is saved with the song's views, as a lane's name is, and `--lane-type C:TYPE` sets it
+  at the start. A lane of drums, and the one the lyrics have to themselves, stay what their parts
+  make them; the every lane and the boxes of the all-parts grid always show notes.
+- **The source is the lane's**: the chart when the song has one, otherwise the chords of the part
+  on the lane that names chords longest, as [on the lanes](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part).
+  The button steps notes, chart (only when the song has a chart), parts' chords, and round.
+  Whatever the chords-on-the-lanes setting says, a lane of chords names its own.
+- **Transposed with the song, and named in English** (`Am7`, `C/E`), the chart's too: the keys
+  pressed are the keys that sound, so the name has to say those keys, not the written ones.
+- **Voiced in the inversion nearest the chord before**, as a player moves with the least travel,
+  its lowest chord tone in the octave from C3 (the left hand's, under middle C); the first chord
+  in root position. **A slash chord's bass is one key more, under the chord**, as a pianist's
+  left hand plays `C/E`. Root position every time was weighed and turned down: it makes the hand
+  jump where the music does not.
+- **Held, not restruck**: a chord falls as one block for as long as it lasts, the same chord twice
+  in a row as one, so the player keeps their own rhythm (or the keyboard's style keeps it).
+- **The keys fit every chord of the song at once**, C to C, and stay still: auto-fit leaves a lane
+  of chords alone.
+- **Silent with its parts**: the chords light the keys unless every part on the lane is muted or
+  left out of a solo, as a part's own notes do. Nothing is heard of them; the lane changes only
+  what is drawn.
+
 ## The last chord can be named in the lanes' corner
 
 **With chords on the lanes, the last chord to reach the keyboard can be named in each lane's

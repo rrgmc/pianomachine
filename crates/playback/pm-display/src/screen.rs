@@ -2555,6 +2555,7 @@ impl Screen {
                     },
                     keys,
                     strength: false,
+                    dim_sounding: shown.dim_sounding,
                     faded: match (shown.spotlight, source) {
                         (Some((picked, strength)), Some(part)) if picked != part => strength,
                         _ => 0.0,
@@ -5502,6 +5503,55 @@ mod tests {
         lane[drums] = 2;
         let shown = kept_shown(&song, &parts, &only_drums, &lane, 3, false);
         assert_eq!(stage_of(&screen, shown, 1280.0).kinds, [Keys, Keys, Drums]);
+    }
+
+    #[test]
+    fn a_lane_of_chords_takes_its_chords_keys_and_drops_its_parts_notes() {
+        use LaneKind::{Chords, Keys};
+        // A melody on each of two lanes, and a chart of two chords, transposed up a tone.
+        let song = Song {
+            notes: vec![note(72, 0), note(84, 1)],
+            duration_us: 2_000_000,
+            chord_marks: vec![
+                pm_song::ChordMark {
+                    time_us: 0,
+                    symbol: "C".into(),
+                },
+                pm_song::ChordMark {
+                    time_us: 1_000_000,
+                    symbol: "G/B".into(),
+                },
+            ],
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 2);
+        let types = [LaneType::Notes, LaneType::Chart];
+        let lane = [0u8, 1];
+        let shown = Shown {
+            lane_types: &types,
+            ..kept_shown(&song, &parts, &[true, true], &lane, 2, false)
+        };
+        let stage = stage_of(&screen, shown, 1280.0);
+        assert_eq!(stage.kinds, [Keys, Chords]);
+        // The chart's chords, a tone up: D, then A over C#, its bass under the chord.
+        let voicing = screen.chart_voicing.as_ref().expect("a chart");
+        let names: Vec<&str> = voicing.chords.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["D", "A/C#"]);
+        assert_eq!(stage.boards[1].range(), voicing.range, "the chords' keys");
+        // Only the first lane's part falls; the second's notes give way to the chords.
+        let (kept_lane, numbers) = screen.lanes_kept(&shown);
+        let played = Screen::kept_played(&shown, &numbers);
+        let kept = screen.kept_shown(shown, &played, &kept_lane, &numbers);
+        let [_, by_part] = screen.sort_notes(kept, &stage.kinds, 0, 0);
+        let falling: usize = by_part.notes.iter().map(Vec::len).sum();
+        assert_eq!(falling, 1);
+        // Moved off the lane, a lane's type moves with its number: the every lane shows notes.
+        let every = Shown {
+            every: true,
+            ..shown
+        };
+        assert_eq!(stage_of(&screen, every, 1280.0).kinds[1..], [Keys, Chords]);
     }
 
     /// The stage of `shown` laid out as drawn: its lanes kept first.
