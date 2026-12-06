@@ -1,0 +1,1 @@
+- A part's detected chord is no longer named over a rest of more than a bar where the part plays nothing.

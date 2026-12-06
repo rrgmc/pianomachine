@@ -99,7 +99,7 @@ screen can look up each note's part.
 
 `pm_song::chords` names chords from a song's notes, with the method of
 [the research note](../research/chord-detection.md): beat windows, duration-weighted pitch
-classes, cosine templates over 14 kinds with priors, a bonus for a bass on the root, and Viterbi
+classes, cosine templates over 15 kinds with priors, a bonus for a bass on the root, and Viterbi
 smoothing at 0.25 a change. A `Detector` holds the choices the research compared (windows, bass,
 cost of a change, major and minor only), a `Gate` for which windows hold a chord, and how many
 silent windows keep the chord before them. `Detector::ARRANGEMENT` is the research's main variant
@@ -107,7 +107,16 @@ over every note; `Detector::PART` names a window of one part where three distinc
 sound at one moment, and every window of a part that does that in at least half the windows it
 sounds in (`Gate::Chordal { together: 3, percent: 50 }`, decided once per group over all its
 windows, before any window is scored). It keeps the chord through windows whose notes are all its
-tones and through a rest of up to four beats, and leaves the rest unnamed.
+tones and through a rest of up to four beats that the part's notes come back after (a longer
+rest, or one the song ends in, ends the chord at its first silent window), and leaves the rest
+unnamed.
+`ChordKind::Power` is in the vocabulary but scores only in a window that `Heard::power` marks
+(`power`): the set of keys sounding at once that sounds longest in it is a root, lowest, and the
+fifth above it, for at least half the time anything sounds. There it scores as a pure window
+would (1 and the bass bonus), and its root is the bass, so a change struck off the beat, with the
+chord before ringing into the window, names that window; elsewhere its score is negative
+infinity. Such a window also passes the `Chordal` gate, so a part of power
+chords proves it plays chords.
 
 `Detector::detect_groups` passes over the notes once, putting each note's piece of each window in
 its group (a part, for `detect_parts`), then runs one detection per group; drums are never heard.
