@@ -31,8 +31,8 @@ executable, and the window gets the same drawing at run time from `pm_display::s
    else the file chosen in Settings (`Settings::soundfont`), else Colombo when it is in the data
    folder's `soundfonts` folder, else `pm_bank`'s (`choose_soundfont`). With none set and no
    Colombo (and no `--no-download` or `--screenshot`), `fetch::Downloader` downloads Colombo on a
-   thread of its own, at once on a computer and on a device once asked for (`bank.rs`: the
-   notice's Download, or Settings'); each frame `App::poll_fetch` puts its progress in `App::bank_notice`, and
+   thread of its own, at once on every platform (Settings' Download starts it again, `bank.rs`);
+   each frame `App::poll_fetch` puts its progress in `App::bank_notice`, and
    once the thread has checked and loaded it, sends it to the player (`set_soundfont`, which
    brings the new synthesizer to where the song is) and keeps it in `App::soundfont`. The bundled
    bank's notice (a line for why, a line for Colombo and how to set a bank) is a problem, on both

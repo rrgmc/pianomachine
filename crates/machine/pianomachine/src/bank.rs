@@ -68,21 +68,6 @@ impl App {
             && !self.bank_name.starts_with(fetch::COLOMBO.title)
     }
 
-    /// The notice that offers the download, while it is offered: on a device, which asks before
-    /// downloading 274 MB, until it starts or the person says not now.
-    pub(crate) fn download_offer(&self) -> Option<String> {
-        (self.download_offered && self.can_download()).then(|| {
-            say_with(
-                "bank-offer",
-                &[
-                    ("bank", pm_bank::NAME.into()),
-                    ("better", fetch::COLOMBO.title.into()),
-                    ("size", colombo_mb().into()),
-                ],
-            )
-        })
-    }
-
     /// What the Settings panel offers to do with the bank.
     pub(crate) fn bank_choices(&self) -> BankChoices {
         BankChoices {
@@ -103,7 +88,6 @@ impl App {
 
     /// Starts downloading the recommended bank, which plays once it is in.
     pub(crate) fn start_download(&mut self) {
-        self.download_offered = false;
         if !self.can_download() {
             return;
         }
@@ -128,11 +112,6 @@ impl App {
                 ));
             }
         }
-    }
-
-    /// The person does not want the download offered again in this run.
-    pub(crate) fn decline_download(&mut self) {
-        self.download_offered = false;
     }
 
     /// Asks the system for a bank file, which the main loop does with its dialog.
