@@ -36,7 +36,7 @@
 //! **H** or **?**, or a click on "H: keys" on the title line, opens the keys sheet over the song:
 //! every key below, grouped, in pages turned with Left and Right or a click when the window is too
 //! small for all of it; H, ? or Esc closes it, and while it is open it takes every key. `--keys
-//! PAGE` draws it in a screenshot.
+//! PAGE` opens it at that page over the song given, at the start and in a screenshot.
 //!
 //! Each part has three switches: **play** (the player plays it, so its notes are drawn), **mute**
 //! (it is silent) and **solo** (while any part is soloed, only the soloed parts sound). The Parts
@@ -403,7 +403,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--lanes N] [--lane C:N,N]... [--lyrics-lane C] \
                      [--lane-name C:NAME]... [--lane-type C:notes|chart|parts]... [--lane-bass C:auto|on|off]... [--lane-instrument C:keys|guitar|ukulele]... [--speed PERCENT] \
                      [--transpose N] \
-                     [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
+                     [--loop A,B] [--keys PAGE] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--seek-timeline on|off] [--lanes-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--neck-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
@@ -588,7 +588,8 @@ struct Args {
     parts_slim: Option<bool>,
     /// Whether that panel lies over the notes rather than pinned beside them (`--panel-over`).
     panel_over: bool,
-    /// The page of the keys sheet a screenshot shows open, from 0 (`--keys PAGE`, from 1).
+    /// The page of the keys sheet open over the song given, at the start and in a screenshot,
+    /// from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
 }
 
@@ -7067,6 +7068,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.panel = args.panel;
             app.parts_slim = args.parts_slim.unwrap_or(app.parts_slim);
             app.panels_pinned = !args.panel_over;
+            app.keys_page = args.keys_page;
             // The slim panel with the part in focus opened, so its controls are seen.
             app.parts_opened = app
                 .parts_slim
@@ -7413,6 +7415,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         if args.play && app.loaded.is_some() {
             app.send(Command::Play);
+        }
+        if app.loaded.is_some() {
+            app.keys_page = args.keys_page;
         }
     }
 
@@ -7831,6 +7836,19 @@ mod tests {
         let moved = args(&off, &["--api-port", "7570"]);
         assert_eq!(moved.api, Some(true));
         assert_eq!(moved.api_port, Some(7570));
+    }
+
+    #[test]
+    fn the_keys_sheet_opens_on_the_page_given_counted_from_one() {
+        let settings = Settings::default();
+        let args = |switches: &[&str]| {
+            parse_args(&settings, switches.iter().map(std::ffi::OsString::from))
+        };
+        assert_eq!(args(&[]).expect("args").keys_page, None);
+        assert_eq!(args(&["--keys", "1"]).expect("args").keys_page, Some(0));
+        assert_eq!(args(&["--keys", "3"]).expect("args").keys_page, Some(2));
+        assert!(args(&["--keys", "0"]).is_err(), "pages count from 1");
+        assert!(args(&["--keys"]).is_err(), "a page is needed");
     }
 
     /// A sung line on channel 3, a note a beat under a syllable each, from a track named
