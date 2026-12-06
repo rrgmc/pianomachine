@@ -11,6 +11,7 @@ use sdl3::render::{FRect, WindowCanvas};
 use crate::chord_lane::{LaneBass, LaneType};
 use crate::color::{Rgb, mix, text_on};
 use crate::frame::PanelId;
+use crate::fretted::LaneInstrument;
 use crate::grid::{GRID_SIDE, Grid};
 use crate::parts::Role;
 use crate::pictures;
@@ -50,6 +51,9 @@ pub enum LanesHit {
     /// A lane of chords' Bass button: whether it shows a slash chord's bass stepped to this, by
     /// lane index from 0.
     Bass(u8, LaneBass),
+    /// A lane of chords' instrument button: what it is drawn as stepped to this, by lane index
+    /// from 0.
+    Instrument(u8, LaneInstrument),
     /// A part's role picked from an unfolded lane's parts list.
     PartRole(usize, Role),
     /// A part's controls opened on a line under it in the slim panel, or closed. A right-click or
@@ -91,6 +95,8 @@ pub struct LaneLine {
     pub kind: LaneType,
     /// Whether, showing chords, the lane shows a slash chord's bass.
     pub bass: LaneBass,
+    /// What the lane, showing chords, is drawn as: keys, or a fretted instrument's strings.
+    pub instrument: LaneInstrument,
     /// The parts currently on this lane, by their index in [`LanesView::parts`].
     pub parts: Vec<usize>,
 }
@@ -739,9 +745,19 @@ fn next_bass(bass: LaneBass) -> LaneBass {
     }
 }
 
+/// What a lane of chords' instrument button steps to from `instrument`: keys, guitar, ukulele,
+/// and round.
+fn next_instrument(instrument: LaneInstrument) -> LaneInstrument {
+    match instrument {
+        LaneInstrument::Keys => LaneInstrument::Guitar,
+        LaneInstrument::Guitar => LaneInstrument::Ukulele,
+        LaneInstrument::Ukulele => LaneInstrument::Keys,
+    }
+}
+
 /// Lays out an unfolded lane's settings on one line from the top of `at`, `at.w` wide, as
-/// buttons that step, lined up at the right: a lane of chords' bass in tiny words, what it shows,
-/// and Rename. Where the next thing goes.
+/// buttons that step, lined up at the right: a lane of chords' bass (on keys) and instrument in
+/// tiny words, what it shows, and Rename. Where the next thing goes.
 fn lay_out_lane_settings(
     layer: &mut Layer<LanesHit>,
     text: &Text,
@@ -785,37 +801,79 @@ fn lay_out_lane_settings(
     );
     right -= kind_w + gap;
 
-    // A lane of chords' bass, its words tiny so the button stays small.
-    if col.kind.chords() {
+    if !col.kind.chords() {
+        return at.y + rh;
+    }
+    // A lane of chords' instrument, its words tiny so the button stays small.
+    let instrument = words.msg(match col.instrument {
+        LaneInstrument::Keys => "lanes-instrument-keys",
+        LaneInstrument::Guitar => "lanes-instrument-guitar",
+        LaneInstrument::Ukulele => "lanes-instrument-ukulele",
+    });
+    right = lay_out_tiny_step(
+        layer,
+        text,
+        (at.x, right, y),
+        &instrument,
+        (
+            col.instrument != LaneInstrument::Keys,
+            LanesHit::Instrument(col_idx, next_instrument(col.instrument)),
+        ),
+    ) - gap;
+    // Its bass, on keys: a shape held on strings has its bass in it.
+    if col.instrument == LaneInstrument::Keys {
         let bass = words.msg(match col.bass {
             LaneBass::Auto => "lanes-bass-auto",
             LaneBass::On => "lanes-bass-on",
             LaneBass::Off => "lanes-bass-off",
         });
-        let set = col.bass != LaneBass::Auto;
-        let bass_w = (text.tiny().width(&bass) + s.pt(14.0)).min((right - at.x).max(0.0));
-        right -= bass_w;
-        let rect = FRect::new(right, y, bass_w, ch);
-        layer.button(
-            rect,
-            ("", None),
-            if set {
-                Style::SegmentTint(theme::ACCENT)
-            } else {
-                Style::Mini
-            },
-            set,
-            LanesHit::Bass(col_idx, next_bass(col.bass)),
+        lay_out_tiny_step(
+            layer,
+            text,
+            (at.x, right, y),
+            &bass,
+            (
+                col.bass != LaneBass::Auto,
+                LanesHit::Bass(col_idx, next_bass(col.bass)),
+            ),
         );
-        let ink = if set {
-            text_on(theme::ACCENT)
-        } else {
-            theme::INK
-        };
-        let fitted = ui::fit(text.tiny(), &bass, bass_w - s.pt(6.0));
-        layer.label(rect, &fitted, Size::Tiny, ink, Align::Center);
     }
     at.y + rh
+}
+
+/// Lays out a button that steps a setting, its `words` tiny so it stays small, ending at
+/// `right` on the line at `y` and starting no further left than `least`: tinted while `set`
+/// (not at its default), `hit` when clicked. Where it starts.
+fn lay_out_tiny_step(
+    layer: &mut Layer<LanesHit>,
+    text: &Text,
+    (least, right, y): (f32, f32, f32),
+    words: &str,
+    (set, hit): (bool, LanesHit),
+) -> f32 {
+    let s = layer.scale;
+    let ch = control_h(s);
+    let w = (text.tiny().width(words) + s.pt(14.0)).min((right - least).max(0.0));
+    let rect = FRect::new(right - w, y, w, ch);
+    layer.button(
+        rect,
+        ("", None),
+        if set {
+            Style::SegmentTint(theme::ACCENT)
+        } else {
+            Style::Mini
+        },
+        set,
+        hit,
+    );
+    let ink = if set {
+        text_on(theme::ACCENT)
+    } else {
+        theme::INK
+    };
+    let fitted = ui::fit(text.tiny(), words, w - s.pt(6.0));
+    layer.label(rect, &fitted, Size::Tiny, ink, Align::Center);
+    rect.x
 }
 
 /// Lays out one part row inside an unfolded lane card, with full controls (4 role buttons,
@@ -1233,6 +1291,7 @@ mod tests {
                 solo: false,
                 kind: LaneType::Notes,
                 bass: LaneBass::Auto,
+                instrument: LaneInstrument::Keys,
                 parts: vec![0],
             },
             LaneLine {
@@ -1243,6 +1302,7 @@ mod tests {
                 solo: false,
                 kind: LaneType::Notes,
                 bass: LaneBass::Auto,
+                instrument: LaneInstrument::Keys,
                 parts: vec![1],
             },
         ];
@@ -1358,11 +1418,38 @@ mod tests {
         );
         for hit in [
             LanesHit::Type(0, LaneType::Parts),
+            LanesHit::Instrument(0, LaneInstrument::Guitar),
             LanesHit::Bass(0, LaneBass::On),
         ] {
             let (x, y) = center_of(&with_bass, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
             assert_eq!(with_bass.hit(x, y), Some(hit));
         }
+        assert!(center_of(&opened, LanesHit::Instrument(0, LaneInstrument::Guitar)).is_none());
+
+        // On a guitar it steps on to a ukulele, and has no bass to set.
+        chords[0].instrument = LaneInstrument::Guitar;
+        let on_guitar = LanesLayout::new(
+            &text,
+            (Scale::default(), Locale::English),
+            area,
+            &LanesView {
+                lanes: &chords,
+                parts: &parts,
+                cursor: None,
+                grid: Grid::of(2, 0),
+                opened: &[0],
+                slim: true,
+                parts_opened: &[],
+                lane_open: None,
+                has_chart: true,
+            },
+            false,
+            0.0,
+        );
+        let hit = LanesHit::Instrument(0, LaneInstrument::Ukulele);
+        let (x, y) = center_of(&on_guitar, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
+        assert_eq!(on_guitar.hit(x, y), Some(hit));
+        assert!(center_of(&on_guitar, LanesHit::Bass(0, LaneBass::On)).is_none());
     }
 
     #[test]
@@ -1374,6 +1461,14 @@ mod tests {
         assert_eq!(next_bass(LaneBass::Auto), LaneBass::On);
         assert_eq!(next_bass(LaneBass::On), LaneBass::Off);
         assert_eq!(next_bass(LaneBass::Off), LaneBass::Auto);
+        for i in LaneInstrument::ALL {
+            let back = (0..LaneInstrument::ALL.len()).fold(i, |i, _| next_instrument(i));
+            assert_eq!(back, i, "every instrument once round");
+        }
+        assert_eq!(
+            next_instrument(LaneInstrument::Keys),
+            LaneInstrument::Guitar
+        );
     }
 
     #[test]
@@ -1389,6 +1484,7 @@ mod tests {
                 solo: false,
                 kind: LaneType::Notes,
                 bass: LaneBass::Auto,
+                instrument: LaneInstrument::Keys,
                 parts: vec![0],
             },
             LaneLine {
@@ -1399,6 +1495,7 @@ mod tests {
                 solo: false,
                 kind: LaneType::Notes,
                 bass: LaneBass::Auto,
+                instrument: LaneInstrument::Keys,
                 parts: vec![1],
             },
         ];
@@ -1443,6 +1540,7 @@ mod tests {
             solo: false,
             kind: LaneType::Notes,
             bass: LaneBass::Auto,
+            instrument: LaneInstrument::Keys,
             parts: vec![0],
         }];
         let area = FRect::new(0.0, 48.0, 1280.0, 620.0);

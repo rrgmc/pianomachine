@@ -156,7 +156,6 @@ pub fn finger(chord: Chord, tuning: &Tuning) -> Option<Fingering> {
     for base in 1..=TOP_FRET {
         search(
             tuning,
-            chord,
             &tones,
             base,
             &mut frets,
@@ -178,7 +177,6 @@ pub fn finger(chord: Chord, tuning: &Tuning) -> Option<Fingering> {
 /// out, or within [`REACH`] of `base`; calls `found` with each whole shape.
 fn search(
     tuning: &Tuning,
-    chord: Chord,
     tones: &[u8],
     base: u8,
     frets: &mut Vec<Option<u8>>,
@@ -199,7 +197,7 @@ fn search(
             continue;
         }
         frets.push(fret);
-        search(tuning, chord, tones, base, frets, found);
+        search(tuning, tones, base, frets, found);
         frets.pop();
     }
 }

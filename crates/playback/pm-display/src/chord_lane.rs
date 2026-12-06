@@ -165,6 +165,8 @@ pub(crate) struct Voiced {
     pub bass: Option<u8>,
     /// Its name, a slash chord's bass in it whether the key is shown or not.
     pub name: String,
+    /// The chord itself, transposed, for a lane that holds it on strings.
+    pub chord: Chord,
 }
 
 impl Voiced {
@@ -243,6 +245,7 @@ pub(crate) fn voice(spans: &[ChordSpan]) -> Option<Voicing> {
             keys: keys.clone(),
             bass,
             name: span.chord.to_string(),
+            chord: span.chord,
         });
         before = Some((span.chord, keys));
     }

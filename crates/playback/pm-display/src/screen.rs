@@ -25,6 +25,7 @@
 //! falls on them. Every part played falls, so playing them all shows the whole song.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use pm_locale::Catalog;
@@ -35,6 +36,7 @@ use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::chord_lane::{self, LaneBass, LaneType, Voicing};
 use crate::color::{Coloring, Rgb, Scheme, pitch_class, shade, soften, text_on, tint};
+use crate::fretted::{self, Fingering, LaneInstrument, Tuning};
 use crate::grid::Grid;
 use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
@@ -207,6 +209,10 @@ pub struct Shown<'a> {
     /// Whether each lane of chords shows a slash chord's bass, by lane number from 0, read as
     /// [`Shown::lane_types`] is; a lane past the list follows [`Shown::chord_bass`].
     pub lane_bass: &'a [LaneBass],
+    /// What each lane of chords is drawn as, by lane number from 0, read as
+    /// [`Shown::lane_types`] is: keys, or [a fretted instrument's strings](LaneInstrument). A lane
+    /// past the list is keys.
+    pub lane_instruments: &'a [LaneInstrument],
     /// Each lane's own number, from 0, by its place among the lanes drawn, once only some are
     /// [kept](Screen::lanes_kept): how [`Shown::lane_types`] is read. Empty while every lane is
     /// its own.
@@ -412,6 +418,9 @@ pub struct Screen {
     /// chords](LaneType::Parts), transposed, for the last few sets of parts asked for (by part
     /// number, in order); `None` for a set that names none.
     lane_voicings: RefCell<Vec<PartsVoicing>>,
+    /// How each chord is held on each fretted instrument, found once; `None` for a chord with
+    /// no shape found.
+    fingerings: RefCell<Fingerings>,
     /// The part each of the song's notes is in, by note index, for detecting a lane's chords.
     note_part: Vec<u8>,
     /// The semitones the screen was made for, which a lane's chords are transposed by.
@@ -628,6 +637,7 @@ impl Screen {
             part_chords_us: Vec::new(),
             chart_voicing: None,
             lane_voicings: RefCell::new(Vec::new()),
+            fingerings: RefCell::new(HashMap::new()),
             note_part: Vec::new(),
             transpose: 0,
         }
@@ -1694,6 +1704,7 @@ impl Screen {
             lanes: 1,
             lane_types: &[],
             lane_bass: &[],
+            lane_instruments: &[],
             lane_own: &[],
             every: false,
             every_grid: false,
@@ -1950,6 +1961,8 @@ impl Screen {
         let muted_tracks = shown.map_or([false; DrumTrack::ALL.len()], |s| s.muted_tracks);
         let solo_tracks = shown.map_or([false; DrumTrack::ALL.len()], |s| s.solo_tracks);
         let soft_colors = shown.is_some_and(|s| s.soft_colors);
+        // What the neck of each lane drawn as a fretted instrument shows, in place of its keys.
+        let mut necks: Vec<Option<Neck>> = Vec::new();
 
         if let Some(shown) = shown {
             // The tracks of every lane of drums.
@@ -2045,7 +2058,7 @@ impl Screen {
             // The chords' lines under the notes, their names over them.
             draw_roll_chords(canvas, (text, Layer::Lines), &frames, &marks, shown)?;
             self.draw_notes(canvas, &frames, shown, kinds, &mut lits)?;
-            self.draw_chord_lanes(canvas, text, &frames, shown, kinds, &mut lits)?;
+            necks = self.draw_chord_lanes(canvas, text, &frames, shown, kinds, &mut lits)?;
             draw_roll_chords(canvas, (text, Layer::Names), &frames, &marks, shown)?;
             if let Some(fit) = fit {
                 for ((frame, change), kind) in frames.iter().zip(&fit.coming).zip(kinds) {
@@ -2089,8 +2102,10 @@ impl Screen {
             canvas.fill_rect(FRect::new(left, hit_y - 2.0, right - left, 2.0))?;
         }
 
-        for ((board, lit), kind) in boards.iter().zip(&lits).zip(kinds) {
-            if kind.keyed() {
+        for (lane, ((board, lit), kind)) in boards.iter().zip(&lits).zip(kinds).enumerate() {
+            if let Some(Some(neck)) = necks.get(lane) {
+                draw_neck(canvas, text, board, (hit_y, keys_h), neck)?;
+            } else if kind.keyed() {
                 self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
             }
         }
@@ -2512,6 +2527,33 @@ impl Screen {
             .shows(shown.chord_bass)
     }
 
+    /// What the lane of chords `lane` of `shown`, read as [`Screen::lane_type`] reads it, is
+    /// drawn as.
+    fn lane_instrument(shown: &Shown, lane: usize) -> LaneInstrument {
+        let own = if shown.lane_own.is_empty() {
+            Some(lane)
+        } else {
+            shown.lane_own.get(lane).map(|&n| usize::from(n))
+        };
+        own.and_then(|own| shown.lane_instruments.get(own).copied())
+            .unwrap_or_default()
+    }
+
+    /// How `chord` is held on `instrument`, found once and kept; `None` on keys, or with no
+    /// shape found.
+    fn fingering(
+        &self,
+        chord: pm_song::Chord,
+        instrument: LaneInstrument,
+    ) -> Option<Rc<Fingering>> {
+        let tuning = instrument.tuning()?;
+        self.fingerings
+            .borrow_mut()
+            .entry((chord, instrument))
+            .or_insert_with(|| fretted::finger(chord, tuning).map(Rc::new))
+            .clone()
+    }
+
     /// The chords lane `lane` of `shown` plays, among every lane drawn, the every lane first when
     /// it shows, when it is a lane of chords: the song's chart, or the chords of the notes of
     /// its parts together. `None` where there are none.
@@ -2576,7 +2618,10 @@ impl Screen {
     /// keys: each chord a black and white strip of keys lined up with the lane's own, the chord's
     /// keys lit in [`CHORD_KEY`] and its name over it, its lower edge at the moment the chord
     /// starts. The keys light alike as each chord sounds, until the next, unless every part on
-    /// the lane is silent.
+    /// the lane is silent. A lane drawn as [a fretted instrument's](LaneInstrument) lets its
+    /// chords fall as rows of fret numbers across its strings instead
+    /// ([`Screen::draw_fret_cards`]) and lights no keys: what its neck shows is given back, by
+    /// lane, for [`draw_neck`] to draw where the keys would be.
     fn draw_chord_lanes(
         &self,
         canvas: &mut WindowCanvas,
@@ -2585,10 +2630,11 @@ impl Screen {
         shown: Shown,
         kinds: &[LaneKind],
         lits: &mut [Lit],
-    ) -> Result<(), sdl3::Error> {
+    ) -> Result<Vec<Option<Neck>>, sdl3::Error> {
         let parts = self.lane_parts(shown.played, Place::of(&shown));
         let small = text.small();
         let name_h = small.line_height() + 2.0;
+        let mut necks = vec![None; frames.len()];
         for (lane, frame) in frames.iter().enumerate() {
             if kinds.get(lane) != Some(&LaneKind::Chords) {
                 continue;
@@ -2606,7 +2652,9 @@ impl Screen {
                 part_color: on.first().and_then(|&p| self.part_colors.get(p).copied()),
             };
             let note_colors = shown.chord_note_colors;
-            let bass = Self::lane_bass(&shown, lane);
+            // A lane's own settings are by its own number, the every lane left out.
+            let own = lane - usize::from(shown.every);
+            let bass = Self::lane_bass(&shown, own);
             let key_color = move |key: u8| {
                 if note_colors {
                     coloring.of(key)
@@ -2614,6 +2662,33 @@ impl Screen {
                     CHORD_KEY
                 }
             };
+            let instrument = Self::lane_instrument(&shown, own);
+            if let Some(tuning) = instrument.tuning() {
+                let now = voicing
+                    .between(frame.now_us, frame.now_us)
+                    .next()
+                    .filter(|c| c.start_us <= frame.now_us);
+                let fingering = now.and_then(|c| self.fingering(c.chord, instrument));
+                let colors = fingering.as_ref().map_or_else(Vec::new, |f| {
+                    f.notes(tuning).map(|n| n.map(key_color)).collect()
+                });
+                necks[lane] = Some(Neck {
+                    tuning,
+                    name: now.map(|c| c.name.clone()),
+                    fingering,
+                    colors,
+                    sounding: now.is_some() && !silent,
+                });
+                self.draw_fret_cards(
+                    canvas,
+                    text,
+                    frame,
+                    (&voicing, instrument, tuning),
+                    &key_color,
+                    shown.dim_sounding,
+                )?;
+                continue;
+            }
             if !silent
                 && let Some(chord) = voicing.between(frame.now_us, frame.now_us).next()
                 && chord.start_us <= frame.now_us
@@ -2670,19 +2745,119 @@ impl Screen {
                     names.push((x, top - name_h, chord.name.as_str()));
                 }
             }
-            // The names over every card, so a card never covers the name of the one below it.
-            canvas.set_blend_mode(BlendMode::Blend);
-            for &(x, y, name) in &names {
-                let w = small.width(name) + 6.0;
-                canvas.set_draw_color(Color::RGBA(12, 14, 22, 190));
-                canvas.fill_rect(FRect::new(x, y, w.min(right - x), name_h))?;
+            draw_card_names(canvas, text, &names, right)?;
+        }
+        Ok(necks)
+    }
+
+    /// Draws the chords of a lane drawn as a fretted instrument (`voicing`, held on
+    /// `instrument`, tuned `tuning`) on `frame`: each chord a card across the strings, a dark
+    /// row with each string's fret on it as a line of tab writes it (`x`, `0`, `3`), its name
+    /// over it and its lower edge at the moment it starts, falling on behind the neck as a card
+    /// of keys falls into the keys; and a thin bar up from each string it sounds for as long as
+    /// it lasts, in `key_color` of the note the string sounds. Darker once started, with `dim`.
+    /// A chord with no shape found is a card with no frets on it, its name over it.
+    fn draw_fret_cards(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        frame: &Frame,
+        (voicing, instrument, tuning): (&Voicing, LaneInstrument, &Tuning),
+        key_color: &dyn Fn(u8) -> Rgb,
+        dim_sounding: bool,
+    ) -> Result<(), sdl3::Error> {
+        let small = text.small();
+        let line_h = small.line_height();
+        let name_h = line_h + 2.0;
+        let (left, right) = frame.keyboard.edges();
+        let xs = string_xs((left, right), tuning.strings.len());
+        let gap = string_gap(&xs);
+        let until = frame.now_us + frame.lookahead_us;
+        let cards: Vec<&chord_lane::Voiced> = voicing
+            .between(frame.now_us, until)
+            .filter(|c| c.start_us <= until)
+            .collect();
+        let bottoms: Vec<f32> = cards
+            .iter()
+            .map(|c| frame.y_unclamped(c.start_us))
+            .collect();
+        // A row is a line of numbers: as tall as one, with a little room.
+        let least = chord_lane::CARD_LEAST.max(line_h + 4.0);
+        let want = (line_h + 8.0).max(least);
+        let heights = chord_lane::card_heights(&bottoms, want, least, name_h + 2.0);
+        let (row_left, row_right) = (xs[0] - gap / 2.0, xs[xs.len() - 1] + gap / 2.0);
+        let mut pen = Shapes::default();
+        let mut frets: Vec<(String, f32, f32, Rgb)> = Vec::new();
+        let mut names = Vec::new();
+        for ((chord, &bottom), &h) in cards.iter().zip(&bottoms).zip(&heights) {
+            let top = bottom - h;
+            let dim = dim_sounding && chord.start_us <= frame.now_us;
+            let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
+            let fingering = self.fingering(chord.chord, instrument);
+            let notes: Vec<Option<u8>> = fingering
+                .as_ref()
+                .map_or_else(|| vec![None; xs.len()], |f| f.notes(tuning).collect());
+            // How long it lasts: a bar up each string it sounds, to just under the next chord.
+            let (y0, y1) = (
+                (frame.y_unclamped(chord.end_us) + CHORD_GAP).max(frame.top),
+                top.min(frame.hit_y),
+            );
+            if y1 - y0 >= 1.0 {
+                let w = (gap * 0.16).max(3.0);
+                for (&x, note) in xs.iter().zip(&notes) {
+                    if let Some(note) = note {
+                        pen.rect(
+                            FRect::new(x - w / 2.0, y0, w, y1 - y0),
+                            tone(key_color(*note)),
+                        );
+                    }
+                }
             }
-            canvas.set_blend_mode(BlendMode::None);
-            for &(x, y, name) in &names {
-                small.draw(canvas, name, x + 3.0, y + 1.0, Color::RGB(150, 205, 245))?;
+            if top >= frame.hit_y || bottom <= frame.top {
+                continue;
+            }
+            let (y0, y1) = (top.max(frame.top), bottom.min(frame.hit_y));
+            if y1 - y0 >= 1.0 {
+                pen.framed(
+                    FRect::new(row_left, y0, row_right - row_left, y1 - y0),
+                    tone(FRET_CARD),
+                    tone((90, 100, 125)),
+                    1.0,
+                );
+                // The strings through the row, as a line of tab draws them.
+                for &x in &xs {
+                    pen.rect(FRect::new(x - 0.5, y0, 1.0, y1 - y0), tone((70, 76, 94)));
+                }
+            }
+            // Each string's fret, while the whole line of them is in the falling area.
+            let ty = top + (h - line_h) / 2.0;
+            if let Some(f) = &fingering
+                && ty >= frame.top
+                && ty + line_h <= frame.hit_y
+            {
+                for ((&x, fret), note) in xs.iter().zip(&f.frets).zip(&notes) {
+                    let (label, color) = match (fret, note) {
+                        (Some(fret), Some(note)) => (fret.to_string(), key_color(*note)),
+                        _ => ("x".to_owned(), (130, 130, 140)),
+                    };
+                    let w = small.width(&label);
+                    // A patch of the row behind the number, so the string breaks around it.
+                    pen.rect(
+                        FRect::new(x - w / 2.0 - 1.0, ty, w + 2.0, line_h),
+                        tone(FRET_CARD),
+                    );
+                    frets.push((label, x - w / 2.0, ty, tone(color)));
+                }
+            }
+            if top - name_h >= frame.top && top <= frame.hit_y {
+                names.push((row_left, top - name_h, chord.name.as_str()));
             }
         }
-        Ok(())
+        pen.draw(canvas)?;
+        for (label, x, y, color) in &frets {
+            small.draw(canvas, label, *x, *y, rgb(*color))?;
+        }
+        draw_card_names(canvas, text, &names, right)
     }
 
     /// Which parts of `shown` stay played among the kept lanes `numbers`: any part whose own
@@ -3845,6 +4020,9 @@ fn too_narrow_boards<'a>(
         .collect()
 }
 
+/// How each chord is held on each fretted instrument; `None` for a chord with no shape found.
+type Fingerings = HashMap<(pm_song::Chord, LaneInstrument), Option<Rc<Fingering>>>;
+
 /// The color a chord's keys are lit in, on its card and on the keys: one color for every key,
 /// as a chord diagram marks them, apart from the notes' colors.
 const CHORD_KEY: Rgb = (80, 170, 235);
@@ -3908,6 +4086,167 @@ fn draw_chord_card(
 
 /// The room left between a chord's bars and the next chord, in pixels.
 const CHORD_GAP: f32 = 4.0;
+
+/// Draws the `names` of a lane's chord cards, each at its place on a dark plate cut at the
+/// lane's `right` edge, after every card so a card never covers the name of the one below it.
+fn draw_card_names(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    names: &[(f32, f32, &str)],
+    right: f32,
+) -> Result<(), sdl3::Error> {
+    let small = text.small();
+    let name_h = small.line_height() + 2.0;
+    canvas.set_blend_mode(BlendMode::Blend);
+    for &(x, y, name) in names {
+        let w = small.width(name) + 6.0;
+        canvas.set_draw_color(Color::RGBA(12, 14, 22, 190));
+        canvas.fill_rect(FRect::new(x, y, w.min(right - x), name_h))?;
+    }
+    canvas.set_blend_mode(BlendMode::None);
+    for &(x, y, name) in names {
+        small.draw(canvas, name, x + 3.0, y + 1.0, Color::RGB(150, 205, 245))?;
+    }
+    Ok(())
+}
+
+/// A fret card's row: dark, so the fret numbers read in their colors.
+const FRET_CARD: Rgb = (28, 32, 44);
+/// The widest a fretted lane's strings are apart, in pixels: on a wide lane they keep together
+/// in its middle, as a neck does, rather than spread across it.
+const STRING_GAP_MOST: f32 = 46.0;
+/// How many frets a neck shows, as a chord box does.
+const NECK_FRETS: u8 = 4;
+
+/// Where each of `strings` strings lies across a lane from `left` to `right`: evenly apart, at
+/// most [`STRING_GAP_MOST`], around the lane's middle.
+fn string_xs((left, right): (f32, f32), strings: usize) -> Vec<f32> {
+    let gap = ((right - left) / (strings as f32 + 1.0)).min(STRING_GAP_MOST);
+    let first = (left + right) / 2.0 - gap * (strings as f32 - 1.0) / 2.0;
+    (0..strings).map(|s| first + gap * s as f32).collect()
+}
+
+/// How far apart the strings at `xs` are.
+fn string_gap(xs: &[f32]) -> f32 {
+    match xs {
+        [a, b, ..] => b - a,
+        _ => STRING_GAP_MOST,
+    }
+}
+
+/// What the neck of a lane drawn as a fretted instrument shows: the chord sounding's shape.
+#[derive(Debug, Clone)]
+struct Neck {
+    /// The instrument's strings.
+    tuning: &'static Tuning,
+    /// The chord sounding's name; `None` before the first chord.
+    name: Option<String>,
+    /// How the chord sounding is held; `None` before the first chord, or with no shape found.
+    fingering: Option<Rc<Fingering>>,
+    /// The color each string is lit in, by the note it sounds; `None` for a string left out.
+    colors: Vec<Option<Rgb>>,
+    /// Whether the chord sounds: on a lane whose parts are all silent, its shape is dimmed.
+    sounding: bool,
+}
+
+/// Draws a lane's neck where its keys would be, from `y`, `h` tall, across `keyboard`'s edges:
+/// [`NECK_FRETS`] frets of the strings falling above, as a chord box draws them, the nut at the
+/// top where the shape fits there and the first fret's number beside it where not; the chord
+/// sounding's frets dotted in their strings' colors, a string left out marked `x` over the nut
+/// and an open one with a ring; its name left of the frets, where there is room.
+fn draw_neck(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    keyboard: &Keyboard,
+    (y, h): (f32, f32),
+    neck: &Neck,
+) -> Result<(), sdl3::Error> {
+    const BACK: Rgb = (18, 18, 24);
+    let small = text.small();
+    let (left, right) = keyboard.edges();
+    let xs = string_xs((left, right), neck.tuning.strings.len());
+    let gap = string_gap(&xs);
+    let mut pen = Shapes::default();
+    pen.rect(FRect::new(left, y, right - left, h), BACK);
+    let marks_h = (h * 0.22).clamp(8.0, small.line_height());
+    let nut_y = y + marks_h + 3.0;
+    let fret_h = ((y + h - 4.0 - nut_y) / f32::from(NECK_FRETS)).max(1.0);
+    let board_h = fret_h * f32::from(NECK_FRETS);
+    let (board_left, board_w) = (xs[0] - gap * 0.3, xs[xs.len() - 1] - xs[0] + gap * 0.6);
+    pen.rect(
+        FRect::new(board_left, nut_y, board_w, board_h),
+        (62, 46, 34),
+    );
+    let first = neck
+        .fingering
+        .as_ref()
+        .map_or(1, |f| f.first_fret(NECK_FRETS));
+    for fret in 0..=NECK_FRETS {
+        let fy = nut_y + fret_h * f32::from(fret);
+        let (thick, color) = if fret == 0 && first == 1 {
+            (4.0, (230, 225, 210))
+        } else {
+            (2.0, (150, 150, 160))
+        };
+        pen.rect(
+            FRect::new(board_left, fy - thick / 2.0, board_w, thick),
+            color,
+        );
+    }
+    for &x in &xs {
+        pen.rect(FRect::new(x - 0.75, nut_y, 1.5, board_h), (205, 200, 190));
+    }
+    let mut crosses: Vec<f32> = Vec::new();
+    if let Some(fingering) = &neck.fingering {
+        let r = (gap * 0.3).min(fret_h * 0.38).max(2.0);
+        let tone = |color: Rgb| {
+            if neck.sounding {
+                color
+            } else {
+                shade(color, 0.5)
+            }
+        };
+        for (s, (&x, fret)) in xs.iter().zip(&fingering.frets).enumerate() {
+            let color = tone(neck.colors.get(s).copied().flatten().unwrap_or(CHORD_KEY));
+            match fret {
+                None => crosses.push(x),
+                Some(0) => {
+                    let (cy, r) = (y + 1.0 + marks_h / 2.0, (marks_h * 0.4).min(r));
+                    pen.circle((x, cy), r, color);
+                    pen.circle((x, cy), (r - 1.5).max(0.5), BACK);
+                }
+                Some(fret) => {
+                    let row = fret.saturating_sub(first);
+                    if row < NECK_FRETS {
+                        let cy = nut_y + fret_h * (f32::from(row) + 0.5);
+                        pen.circle((x, cy), r, color);
+                    }
+                }
+            }
+        }
+    }
+    pen.draw(canvas)?;
+    let w = small.width("x");
+    for x in crosses {
+        small.draw(canvas, "x", x - w / 2.0, y + 1.0, Color::RGB(150, 150, 160))?;
+    }
+    if first > 1 {
+        let label = format!("{first}fr");
+        let w = small.width(&label);
+        let x = (board_left - w - 4.0).max(left + 2.0);
+        let ly = nut_y + (fret_h - small.line_height()) / 2.0;
+        small.draw(canvas, &label, x, ly, Color::RGB(200, 200, 210))?;
+    }
+    // The chord's name, under the first fret's number, at the lane's left.
+    if let Some(name) = &neck.name {
+        let w = small.width(name);
+        let ny = nut_y + fret_h * 2.0;
+        if left + 6.0 + w <= board_left - 4.0 && ny + small.line_height() <= y + h {
+            small.draw(canvas, name, left + 6.0, ny, Color::RGB(150, 205, 245))?;
+        }
+    }
+    Ok(())
+}
 
 /// How long a chord lasts, on a lane of chords: a thin bar in its `key_color` up from each of
 /// its `keys`, from `top`, the card's top edge, to `end_y`, where the chord ends, cut to the
@@ -5060,6 +5399,7 @@ mod tests {
             lane_hidden: &[],
             lane_types: &[],
             lane_bass: &[],
+            lane_instruments: &[],
             lane_own: &[],
             note_names: true,
             repeated_names: true,
@@ -5125,6 +5465,7 @@ mod tests {
             lane_hidden: &[],
             lane_types: &[],
             lane_bass: &[],
+            lane_instruments: &[],
             lane_own: &[],
             note_names: true,
             repeated_names: true,
@@ -5286,6 +5627,7 @@ mod tests {
             lane_hidden: &[],
             lane_types: &[],
             lane_bass: &[],
+            lane_instruments: &[],
             lane_own: &[],
             every: true,
             note_names: false,
@@ -5468,6 +5810,7 @@ mod tests {
             lane_hidden: &[],
             lane_types: &[],
             lane_bass: &[],
+            lane_instruments: &[],
             lane_own: &[],
             note_names: true,
             repeated_names: true,
@@ -5615,6 +5958,7 @@ mod tests {
             lane_hidden: &[],
             lane_types: &[],
             lane_bass: &[],
+            lane_instruments: &[],
             lane_own: &[],
             every,
             note_names: true,
@@ -5807,6 +6151,54 @@ mod tests {
             ..shown
         };
         assert_eq!(stage_of(&screen, every, 1280.0).kinds[1..], [Keys, Chords]);
+        // On a guitar, the chord's own shape: A over its C#, the C# lowest.
+        let shape = screen
+            .fingering(slash.chord, LaneInstrument::Guitar)
+            .expect("a shape");
+        assert_eq!(shape.chart(), "x42225");
+        assert!(Rc::ptr_eq(
+            &shape,
+            &screen
+                .fingering(slash.chord, LaneInstrument::Guitar)
+                .unwrap()
+        ));
+    }
+
+    #[test]
+    fn a_fretted_lanes_strings_keep_together_in_its_middle() {
+        // A narrow lane spreads them evenly across it.
+        let xs = string_xs((0.0, 140.0), 6);
+        assert_eq!(xs, [20.0, 40.0, 60.0, 80.0, 100.0, 120.0]);
+        // A wide one keeps them a neck's width apart, around its middle.
+        let xs = string_xs((0.0, 1000.0), 6);
+        assert_eq!(string_gap(&xs), STRING_GAP_MOST);
+        assert_eq!((xs[0] + xs[5]) / 2.0, 500.0);
+    }
+
+    #[test]
+    fn a_lanes_instrument_is_read_by_its_own_number() {
+        let instruments = [LaneInstrument::Keys, LaneInstrument::Guitar];
+        let lane_own = [1];
+        let song = Song {
+            notes: vec![note(72, 0)],
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let shown = Shown {
+            lane_instruments: &instruments,
+            ..kept_shown(&song, &parts, &[true], &[0], 2, false)
+        };
+        assert_eq!(Screen::lane_instrument(&shown, 1), LaneInstrument::Guitar);
+        assert_eq!(
+            Screen::lane_instrument(&shown, 2),
+            LaneInstrument::Keys,
+            "past the list"
+        );
+        let kept = Shown {
+            lane_own: &lane_own,
+            ..shown
+        };
+        assert_eq!(Screen::lane_instrument(&kept, 0), LaneInstrument::Guitar);
     }
 
     #[test]
