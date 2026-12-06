@@ -1,13 +1,18 @@
 #!/usr/bin/env bash
 #
-# Builds the app for iOS: the Rust static library for the device and the simulator, the
+# Builds an app for iOS: the Rust static library for the device and the simulator, the
 # xcframework holding them, the Xcode project, and the app. Copied from KaraokeMachine's
 # tools/port/machine/ios/build.sh, without its video decoder.
 #
-#   tools/port/machine/ios/build.sh [--release] [--device-only | --sim-only] [--no-app] [--no-midi]
-#   tools/port/machine/ios/build.sh --release --device-only --ipa
-#                                   # ...and dist/ipa/ios/pianomachine-<version>-ios-unsigned.ipa
+#   tools/port/machine/ios/build.sh [--pocket] [--release] [--device-only | --sim-only] [--no-app]
+#                                   [--no-midi]
+#   tools/port/machine/ios/build.sh [--pocket] --release --device-only --ipa
+#                                   # ...and dist/ipa/ios/pianomachine-<version>-ios-unsigned.ipa,
+#                                   # or with --pocket pianomachine-pocket-<version>-ios-unsigned.ipa
 #
+# --pocket       builds PianoMachine Pocket, the iPhone app (`pm-pocket-ios`, the Xcode target
+#                PianoMachinePocket), rather than the iPad app (`pm-machine-ios`, PianoMachine).
+#                Both are targets of the one project; each build leaves the other's xcframework be.
 # --device-only  skips the simulator's slice (a whole second SDL build)
 # --sim-only     skips the device's slice, and compiles the app for the simulator
 # --no-app       stops after generating the project
@@ -39,7 +44,7 @@ export CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}"
 
 PORT=ports/machine/ios
 OUT=$PORT/Frameworks
-BUILD=$PORT/build/lib
+# Both libraries export this header's functions, so the one main.m starts either app.
 HEADER=crates/machine/pm-machine-ios/include/pm_machine.h
 
 SLICES=("device" "sim")
@@ -47,8 +52,10 @@ APP=1
 MIDI=1
 IPA=0
 CARGO_ARGS=()
+POCKET=0
 for arg in "$@"; do
   case "$arg" in
+    --pocket) POCKET=1 ;;
     --device-only) SLICES=("device") ;;
     --sim-only) SLICES=("sim") ;;
     --no-app) APP=0 ;;
@@ -57,6 +64,25 @@ for arg in "$@"; do
     *) CARGO_ARGS+=("$arg") ;;
   esac
 done
+
+# What differs between the two apps; everything else is the same build.
+if [ "$POCKET" = "1" ]; then
+  CRATE=pm-pocket-ios
+  XCF=PmPocket
+  TARGET=PianoMachinePocket
+  ICON=icon/pianomachine-pocket-1024.png
+  ICON_SET=$PORT/Pocket/Assets.xcassets/AppIcon.appiconset
+  CARRIER=pianomachine-pocket
+else
+  CRATE=pm-machine-ios
+  XCF=PmMachine
+  TARGET=PianoMachine
+  ICON=icon/pianomachine-1024.png
+  ICON_SET=$PORT/PianoMachine/Assets.xcassets/AppIcon.appiconset
+  CARRIER=pianomachine
+fi
+ARCHIVE="lib${CRATE//-/_}.a"
+BUILD=$PORT/build/lib/$CRATE
 
 triple_of() {
   case "$1" in
@@ -111,7 +137,8 @@ features=""
 [ "$MIDI" = "1" ] && features="midi"
 
 # **The refusals are about what goes on a release page**: a debug build is slow, a simulator build
-# installs on no iPad, and one without MIDI lacks what the iPad is for; a file name says none of it.
+# installs on no device, and one without MIDI lacks what the apps are for; a file name says none of
+# it.
 if [ "$IPA" = "1" ]; then
   why=""
   [ "$APP" = "1" ] || why="--ipa packages the app, which --no-app declines to build."
@@ -124,13 +151,13 @@ if [ "$IPA" = "1" ]; then
   fi
 fi
 
-dist_step "building the app for ${SLICES[*]} (iOS $MIN_IOS, $profile)"
+dist_step "building $TARGET for ${SLICES[*]} (iOS $MIN_IOS, $profile)"
 dist_detail "features: ${features:-<none>}"
 dist_detail "developer dir: $DEVELOPER_DIR"
 
 for slice in "${SLICES[@]}"; do
   # `--lib`: the package has no binary; an app links the archive.
-  cargo build --locked -p pm-machine-ios --lib --target "$(triple_of "$slice")" \
+  cargo build --locked -p "$CRATE" --lib --target "$(triple_of "$slice")" \
     --features "$features" ${CARGO_ARGS+"${CARGO_ARGS[@]}"}
 done
 
@@ -138,14 +165,15 @@ done
 
 target_dir="$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')"
 
-# `-create-xcframework` refuses an output that exists.
-rm -rf "$OUT" "$BUILD"
+# `-create-xcframework` refuses an output that exists. Only this app's: the other app's stays, so
+# the project generated below still finds it.
+rm -rf "$OUT/$XCF.xcframework" "$BUILD"
 mkdir -p "$OUT"
 
 args=()
 for slice in "${SLICES[@]}"; do
   triple="$(triple_of "$slice")"
-  archive="$target_dir/$triple/$profile/libpm_machine_ios.a"
+  archive="$target_dir/$triple/$profile/$ARCHIVE"
   if [ ! -f "$archive" ]; then
     echo "$DIST_SCRIPT: $slice produced no archive at $archive" >&2
     exit 1
@@ -153,19 +181,19 @@ for slice in "${SLICES[@]}"; do
   mkdir -p "$BUILD/$slice/inc"
   cp "$archive" "$BUILD/$slice/"
   cp "$HEADER" "$BUILD/$slice/inc/"
-  args+=(-library "$BUILD/$slice/libpm_machine_ios.a" -headers "$BUILD/$slice/inc")
+  args+=(-library "$BUILD/$slice/$ARCHIVE" -headers "$BUILD/$slice/inc")
 done
 
-dist_step "assembling PmMachine.xcframework"
+dist_step "assembling $XCF.xcframework"
 # **Two `-library` arguments, never one fat archive**: both slices are arm64, and `lipo` would
 # merge them into something no linker can tell apart.
-xcodebuild -create-xcframework "${args[@]}" -output "$OUT/PmMachine.xcframework" >/dev/null
+xcodebuild -create-xcframework "${args[@]}" -output "$OUT/$XCF.xcframework" >/dev/null
 
 # -- The assets and the icon ---------------------------------------------------------------------
 #
 # Before the project, because xcodegen writes a reference to a folder that has to exist.
 tools/port/machine/ios/assets.sh
-cp icon/pianomachine-1024.png "$PORT/PianoMachine/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
+cp "$ICON" "$ICON_SET/icon-1024.png"
 
 dist_step "generating the Xcode project"
 (cd "$PORT" && "$XCODEGEN" generate --quiet)
@@ -192,7 +220,7 @@ if [ "$APP" = "1" ]; then
   mkdir -p "$(dirname "$app_log")"
   if ! (cd "$PORT" && xcodebuild \
     -project PianoMachine.xcodeproj \
-    -scheme PianoMachine \
+    -scheme "$TARGET" \
     -configuration "$configuration" \
     -destination "$destination" \
     -derivedDataPath build/dd \
@@ -203,7 +231,7 @@ if [ "$APP" = "1" ]; then
     grep -E 'error:' "$app_log" >&2 || tail -30 "$app_log" >&2
     exit 1
   fi
-  APP_BUNDLE="$PORT/build/dd/Build/Products/$products/PianoMachine.app"
+  APP_BUNDLE="$PORT/build/dd/Build/Products/$products/$TARGET.app"
   # The expansion is xcodegen's, so whether it happened is checked on what was built.
   bundled="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_BUNDLE/Info.plist" 2>/dev/null || true)"
   if [ "$bundled" != "$version" ]; then
@@ -217,7 +245,7 @@ fi
 # Named from Cargo.toml's version, the one the bundle says it is; release.sh
 # looks for it under that name.
 if [ "$IPA" = "1" ]; then
-  IPA_PATH="dist/ipa/ios/pianomachine-$version-ios-unsigned.ipa"
+  IPA_PATH="dist/ipa/ios/$CARRIER-$version-ios-unsigned.ipa"
   mkdir -p "$(dirname "$IPA_PATH")"
   dist_step "packaging the .ipa"
   dist_ipa "$APP_BUNDLE" "$IPA_PATH"
@@ -226,7 +254,7 @@ fi
 echo
 echo "built:"
 for slice in "${SLICES[@]}"; do
-  printf '  %-8s %s\n' "$slice" "$(du -h "$BUILD/$slice/libpm_machine_ios.a" | cut -f1)"
+  printf '  %-8s %s\n' "$slice" "$(du -h "$BUILD/$slice/$ARCHIVE" | cut -f1)"
 done
 if [ "$APP" = "1" ]; then
   printf '  %-8s %s %s\n' "app" "$(du -sh "$APP_BUNDLE" | cut -f1)" "$APP_BUNDLE"

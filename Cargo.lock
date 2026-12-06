@@ -2770,6 +2770,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "pm-pocket-ios"
+version = "1.7.0"
+dependencies = [
+ "pm-machine-core",
+ "pm-pocket",
+ "tracing",
+]
+
+[[package]]
 name = "pm-register"
 version = "1.7.0"
 dependencies = [
