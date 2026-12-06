@@ -482,7 +482,7 @@ with its own keyboard, and put each part on the one you want.
 - **Rows of lanes.** A grid taller than one row stands the lanes in rows: pick 2 × 2 and the
   third lane starts a row of its own under the first two; pick 3 × 1 and every lane has a row to
   itself, one under the other. Each row is a stage of its own, with its own keyboard, and the rows
-  share the height evenly; the lyrics stay one row across the top. With more than one row each
+  share the height evenly at first; the lyrics stay one row across the top. With more than one row each
   lane is framed, keys and all, since a lane of one row meets a different one on the row
   under it. A lane keeps its number, its color and its name whichever row it falls on, and with
   **All parts** beside your lanes it is the first of them, and since it stands on a cell of its
@@ -491,6 +491,12 @@ with its own keyboard, and put each part on the one you want.
   screen, so with **Boxes and rows at full speed** (the View panel, on at first) each shows a
   little less of what is coming and the notes fall at the speed you are used to. PianoMachine
   remembers the choice.
+- **How tall each row is.** Drag the dark line between two rows up or down to give one more of
+  the height and the other less; the pointer changes over it. Or open **Grid** in the Parts
+  panel: under the cells, each row has its height in percent with **−** and **+** (5% a step,
+  the other rows making room), and **Even** puts every row back to the same height. A row keeps
+  at least 10%. Adding or removing a row makes them even again; adding or removing a lane within
+  the rows keeps them. PianoMachine remembers the heights, and a view saves them with the shape.
 - Start with `--lanes 3`, or `--lane 2:3,4` to put parts 3 and 4 on lane 2; `--lane-name
   "2:Left hand"` names lane 2; `--lanes-per-row 2` starts with two lanes a row, from 1 to 3
   (`all` for one row, where there are no more than three).

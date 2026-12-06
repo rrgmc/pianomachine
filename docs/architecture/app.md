@@ -203,7 +203,8 @@ with none has no file.
 
 `Loaded::capture` gives the switches as a `views::View`: the grouping, each part's play, mute,
 solo and lane with its name and channels (`views::channels`), the lane count, the grid the
-lanes stand in (the app's own, passed in, since `Loaded` does not hold it) and the drum pads.
+lanes stand in (the app's own, passed in, since `Loaded` does not hold it) with its rows'
+heights (`Grid::saved_shares`, empty while even) and the drum pads.
 `Loaded::apply` finds each saved part with `views::match_parts` (name and channels, else channels,
 else name, each only when one part answers), turns the parts it does not find off, plays the
 busiest when the view plays none, and says how many saved parts were not found.

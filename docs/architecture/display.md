@@ -417,7 +417,21 @@ lanes there are in the grid's shape, each cell filled with its `Screen::lane_col
 labelled with its number, the one it stands on ringed, hung from the chip's own rect in the
 scrolled `rows` layer and flipped above it where the foot of the panel leaves no room. It answers
 `PartsHit::LanePick`, and anything off it `PartsHit::LaneClose`; it shares `PartsLayout::picker`
-with the grid picker, each carrying its own `Picker::close`, so only one is ever open.
+with the grid picker, each carrying its own `Picker::close`, so only one is ever open. Where the
+grid has more than one row, the grid picker adds a line a row under its cells, the row's share
+from `Grid::shares` with a stepper (`PartsHit::RowHeight`, `SHARE_STEP` a press), and *Even*
+(`PartsHit::RowsEven`); it grows to hold them and stays inside the panel as the lane picker does.
+
+**Rows of lanes take shares of the height.** `Grid` holds a share a row in percent (all 0 while
+even, which is how it starts and what it is saved as), kept to `MIN_SHARE` and summing to 100;
+`Grid::step_share` moves one row and the others give or take in proportion, `Grid::with_divider`
+moves the room between two rows and only those two, and a shape that changes its row count is
+even again (`sharing_as`). `Screen::row_rects` lays the rows out by `Grid::fractions`, a row past
+the grid's (the every lane's own) taking the last share, and `draw_lanes` keeps the rects it drew
+in `Screen::row_spots`, so `Screen::row_divider_hit` finds the room between two of them and
+`Screen::row_divider_at` says where a pointer lies down the pair. The app holds the divider in
+`App::row_drag` while it is dragged, sets `lanes_grid` at every move and remembers it only when
+the button is let go; the pointer turns to `SystemCursor::SizeNS` over the room.
 
 The panel always fits the window, within limits. `PartsLayout::density` picks the roomiest
 `Density` whose rows fit the body: `Full` (two lines a part, with the kind picture and the roles
