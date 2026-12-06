@@ -105,8 +105,6 @@ font-ttf-failed = Sem fontes: o SDL_ttf falhou: { $error }
 font-none = Nenhuma fonte do sistema encontrada; o texto é desenhado numa fonte simples
 
 ## The side panels: Practice, View and Settings.
-panel-pin = Fixar
-panel-pinned = Fixado
 panel-speed = Velocidade
 panel-speed-hint = Mais lento para aprender
 panel-transpose = Transpor

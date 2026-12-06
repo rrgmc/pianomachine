@@ -86,7 +86,7 @@ The song fills the window between two bars. The **title row** at the top has **�
 the song list), the song's title and artist, the MIDI instruments in use, and five tabs: **Parts**,
 **Lanes**, **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
 one is open at a time. The panels sit beside the notes, which narrow to make room; **Pin** in
-the Parts or Lanes panel's header (on the Lanes panel, a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
+the Parts or Lanes panel's header (a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. On an iPad, the battery
@@ -549,7 +549,8 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and s
 
 ### The panels
 
-The **Practice** panel has the same aids: speed and transpose − and +, the metronome, the
+The **Practice** panel has the same aids: speed and transpose − and + (right-click, or long-press
+on a touch screen, speed − or + to step by 10% instead of 5%), the metronome, the
 count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
 The bottom bar's **Loop** button does the same three steps.
 
