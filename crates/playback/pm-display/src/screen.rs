@@ -3046,75 +3046,81 @@ impl Screen {
             if top >= frame.hit_y || bottom <= frame.top {
                 continue;
             }
-            let (cy0, cy1) = (top.max(frame.top), bottom.min(frame.hit_y));
-            if cy1 - cy0 >= 1.0 {
-                pen.framed(
-                    FRect::new(card_left, cy0, card_w, cy1 - cy0),
-                    tone(FRET_CARD),
-                    tone((90, 100, 125)),
-                    1.0,
-                );
-            }
-            if top >= frame.top && bottom <= frame.hit_y {
-                let spelled = staff_lane::spell_voiced(chord.chord, &keys, clef);
-                let heads: Vec<NoteHead> = spelled
-                    .into_iter()
-                    .zip(&keys)
-                    .map(|(pitch, &key)| NoteHead {
-                        label: staff_names.then(|| pitch.label()),
-                        pitch,
-                        color: tone(key_color(key)),
-                        hollow: false,
-                    })
-                    .collect();
-                let step_min = heads
-                    .iter()
-                    .map(|n| n.pitch.staff_step(clef))
-                    .min()
-                    .unwrap_or(0);
-                let step_max = heads
-                    .iter()
-                    .map(|n| n.pitch.staff_step(clef))
-                    .max()
-                    .unwrap_or(8);
-                let inner = FRect::new(card_left + 4.0, top + 2.0, card_w - 8.0, h - 4.0);
-                let metrics = StaffMetrics::from_rect(inner, step_min, step_max);
-                let style = StaffStyle {
-                    line_color: tone((105, 112, 130)),
-                    ledger_color: tone((135, 142, 160)),
-                    clef_color: tone((185, 192, 210)),
-                    accidental_color: None,
-                };
-                pm_staff::draw_staff_lines(
-                    &mut pen,
-                    &metrics,
-                    inner.x,
-                    inner.x + inner.w,
-                    style.line_color,
-                );
-                let clef_w = metrics.clef_width();
-                pm_staff::draw_clef(
-                    &mut pen,
-                    &metrics,
-                    clef,
-                    inner.x + clef_w * 0.52,
-                    style.clef_color,
-                );
-                let cluster_cx = (inner.x + clef_w + inner.x + inner.w) * 0.5;
-                let cluster = ClusterLayout::layout(&metrics, clef, cluster_cx, &heads);
-                pm_staff::draw_cluster(&mut pen, &metrics, &cluster, &style);
-                if staff_names {
-                    labels.push((metrics, cluster, inner));
-                }
+            pen.framed(
+                FRect::new(card_left, top, card_w, h),
+                tone(FRET_CARD),
+                tone((90, 100, 125)),
+                1.0,
+            );
+            let spelled = staff_lane::spell_voiced(chord.chord, &keys, clef);
+            let heads: Vec<NoteHead> = spelled
+                .into_iter()
+                .zip(&keys)
+                .map(|(pitch, &key)| NoteHead {
+                    label: staff_names.then(|| pitch.label()),
+                    pitch,
+                    color: tone(key_color(key)),
+                    hollow: false,
+                })
+                .collect();
+            let step_min = heads
+                .iter()
+                .map(|n| n.pitch.staff_step(clef))
+                .min()
+                .unwrap_or(0);
+            let step_max = heads
+                .iter()
+                .map(|n| n.pitch.staff_step(clef))
+                .max()
+                .unwrap_or(8);
+            let inner = FRect::new(card_left + 4.0, top + 2.0, card_w - 8.0, h - 4.0);
+            let metrics = StaffMetrics::from_rect(inner, step_min, step_max);
+            let style = StaffStyle {
+                line_color: tone((105, 112, 130)),
+                ledger_color: tone((135, 142, 160)),
+                clef_color: tone((185, 192, 210)),
+                accidental_color: None,
+            };
+            pm_staff::draw_staff_lines(
+                &mut pen,
+                &metrics,
+                inner.x,
+                inner.x + inner.w,
+                style.line_color,
+            );
+            let clef_w = metrics.clef_width();
+            pm_staff::draw_clef(
+                &mut pen,
+                &metrics,
+                clef,
+                inner.x + clef_w * 0.52,
+                style.clef_color,
+            );
+            let cluster_cx = (inner.x + clef_w + inner.x + inner.w) * 0.5;
+            let cluster = ClusterLayout::layout(&metrics, clef, cluster_cx, &heads);
+            pm_staff::draw_cluster(&mut pen, &metrics, &cluster, &style);
+            if staff_names {
+                labels.push((metrics, cluster, inner));
             }
             if top - name_h >= frame.top && top <= frame.hit_y {
                 names.push((card_left, top - name_h, chord.name.as_str()));
             }
         }
-        pen.draw(canvas)?;
-        for (metrics, cluster, bounds) in &labels {
-            pm_staff::draw_cluster_labels(canvas, tiny, metrics, cluster, *bounds)?;
-        }
+        let previous = canvas.clip_rect();
+        canvas.set_clip_rect(sdl3::rect::Rect::new(
+            left.floor() as i32,
+            frame.top.floor() as i32,
+            lane_w.ceil().max(1.0) as u32,
+            (frame.hit_y - frame.top).ceil().max(1.0) as u32,
+        ));
+        let drawn = pen.draw(canvas).and_then(|()| {
+            for (metrics, cluster, bounds) in &labels {
+                pm_staff::draw_cluster_labels(canvas, tiny, metrics, cluster, *bounds)?;
+            }
+            Ok(())
+        });
+        canvas.set_clip_rect(previous);
+        drawn?;
         draw_card_names(canvas, text, &names, right)
     }
 
