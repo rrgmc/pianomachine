@@ -156,8 +156,9 @@ The last two are `pianomachine/tests/words.rs`, which reads both crates' sources
   Every change is a `song_lists::Edit`, by song key and folder name, which `SongLists::apply`
   makes on a fresh read of the file under `song-lists.json.lock` and writes through a temporary
   file of the process's and a rename; `Browser::set_lists` then takes the file's lists, keeping
-  a folder's filter by name. `SongList::reload_lists` reads the file again when its modified time
-  or length changed, which the apps call on showing the song list and on `FocusGained`. At the
+  a folder's filter by name. `SongList::reload_lists` reads the file again and takes it when its
+  text differs from what the app last read or wrote (not by modified time and length: two writes
+  of one length within one clock tick look alike), which the apps call on showing the song list and on `FocusGained`. At the
   start `SongLists::open` moves what the settings file held (`Settings::recent`,
   `favorite_folders`, and through `Settings::take_favorites` the flat `favorites` list of earlier
   builds, now read and never written) into the file, merged into one the other app made, and
