@@ -230,8 +230,9 @@ is drawn by `Screen::draw_chord_lanes`. The `chord_lane` module voices a list of
 chord repeated straight after held as one) into a `Voicing`. Each chord in view is a card,
 `draw_chord_card`: the lane's `Keyboard` drawn again in a strip over `chord_lane::card_keys` (the
 chord's keys and one more each side, out to an E|F or B|C gap), the chord's keys in `CHORD_KEY`,
-its lower edge at `Frame::y_of` the chord's start and its height from `chord_lane::card_heights`
-(no SDL), with the name over it; the chord sounding lights its keys in `CHORD_KEY`.
+its lower edge at `Frame::y_unclamped` the chord's start (past the hit line, so it slides behind
+the keys, cut at `Frame::hit_y`) and its height from `chord_lane::card_heights` (no SDL), with the
+name over it and, with note names on, each lit key's letter (`queue_label`); the chord sounding lights its keys in `CHORD_KEY`.
 `Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
 lane's, the chart's or, from `Screen::parts_voicing`, the chords of its parts' notes together
 (`Detector::ARRANGEMENT` for two parts or more, `Detector::PART` for one), detected and voiced

@@ -2583,14 +2583,19 @@ impl Screen {
                     lits[lane][usize::from(key)] = Some(CHORD_KEY);
                 }
             }
-            // A card shows from when it comes into view until its lower edge reaches the keys.
-            let from = frame.now_us.saturating_sub(frame.past_us());
+            // A card slides in at the top and falls on into the keys, gone behind them once its
+            // top edge has passed, as a note falls; its lower edge reaches the line as the chord
+            // starts.
+            let from = frame.now_us.saturating_sub(frame.lookahead_us);
             let until = frame.now_us + frame.lookahead_us;
             let shown_cards: Vec<&chord_lane::Voiced> = voicing
                 .between(from, until)
                 .filter(|c| c.start_us >= from && c.start_us <= until)
                 .collect();
-            let bottoms: Vec<f32> = shown_cards.iter().map(|c| frame.y_of(c.start_us)).collect();
+            let bottoms: Vec<f32> = shown_cards
+                .iter()
+                .map(|c| frame.y_unclamped(c.start_us))
+                .collect();
             let want = ((frame.hit_y - frame.top) * chord_lane::CARD_SHARE)
                 .clamp(chord_lane::CARD_LEAST, chord_lane::CARD_MOST);
             let heights =
@@ -2598,8 +2603,8 @@ impl Screen {
             let (_, right) = frame.keyboard.edges();
             let mut names = Vec::new();
             for ((chord, &bottom), &h) in shown_cards.iter().zip(&bottoms).zip(&heights) {
-                let top = (bottom - h).max(frame.top);
-                if bottom - top < 3.0 {
+                let top = bottom - h;
+                if top >= frame.hit_y || bottom <= frame.top {
                     continue;
                 }
                 let started = chord.start_us <= frame.now_us;
@@ -2608,11 +2613,12 @@ impl Screen {
                 let x = draw_chord_card(
                     canvas,
                     frame.keyboard,
-                    (top, bottom - top),
+                    (top, h),
+                    (frame.top, frame.hit_y),
                     &chord.keys,
-                    dim,
+                    (dim, frame.names),
                 )?;
-                if top - name_h >= frame.top {
+                if top - name_h >= frame.top && top <= frame.hit_y {
                     names.push((x, top - name_h, chord.name.as_str()));
                 }
             }
@@ -3798,13 +3804,17 @@ const CHORD_KEY: Rgb = (80, 170, 235);
 /// Draws a chord's card on `keyboard`'s keys from `top`, `h` tall: a black and white strip of
 /// [the keys around the chord](chord_lane::card_keys), each over its key on the keyboard, the
 /// black keys over the white as on a keyboard, those of `keys` lit in [`CHORD_KEY`]; the whole
-/// card darker when `dim`. Where the strip starts, from the left, for the chord's name.
+/// card darker when `dim`; only what lies between `ceiling` and `floor`, so it slides in at the
+/// top of the falling area and out at the keys; with `names`, each pressed key carries its
+/// note's letter, as a falling note does. Where the strip starts, from the left, for the chord's
+/// name.
 fn draw_chord_card(
     canvas: &mut WindowCanvas,
     keyboard: &Keyboard,
     (top, h): (f32, f32),
+    (ceiling, floor): (f32, f32),
     keys: &[u8],
-    dim: bool,
+    (dim, names): (bool, bool),
 ) -> Result<f32, sdl3::Error> {
     let shown = keyboard.range();
     let (first, last) = chord_lane::card_keys(keys);
@@ -3815,6 +3825,7 @@ fn draw_chord_card(
     let left = keyboard.span(range.first).map_or(0.0, |span| span.x);
     let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
     let mut pen = Shapes::default();
+    let mut letters = DebugTexts::default();
     for black_pass in [false, true] {
         for key in range.first..=range.last {
             let Some(span) = keyboard.span(key) else {
@@ -3828,11 +3839,22 @@ fn draw_chord_card(
             } else {
                 (FRect::new(span.x, top, span.w, h), (235, 235, 230))
             };
-            let fill = if keys.contains(&key) { CHORD_KEY } else { base };
-            pen.framed(rect, tone(fill), tone((60, 60, 66)), 1.0);
+            let (y0, y1) = (rect.y.max(ceiling), (rect.y + rect.h).min(floor));
+            if y1 - y0 < 1.0 {
+                continue;
+            }
+            let rect = FRect::new(rect.x, y0, rect.w, y1 - y0);
+            let pressed = keys.contains(&key);
+            let fill = tone(if pressed { CHORD_KEY } else { base });
+            pen.framed(rect, fill, tone((60, 60, 66)), 1.0);
+            if names && pressed {
+                // A white key's letter sits low, below the black keys, which never cover it.
+                queue_label(&mut letters, note_name(key), rect, rgb(text_on(fill)));
+            }
         }
     }
     pen.draw(canvas)?;
+    letters.draw(canvas)?;
     Ok(left)
 }
 

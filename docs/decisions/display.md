@@ -1350,7 +1350,10 @@ the keyboard its keys light, in the same color, until the next chord** (2026-12-
   which hid the chord's shape in a row of keys it does not use). The chord's keys are lit in **one color** (a light blue apart from every note color), the
   keys below lit in the same color while it sounds. A card is a ninth of the falling area tall at
   most, shorter where the next chord comes soon, so it and its name end where the next begins, but
-  never under 14 pixels.
+  never under 14 pixels. It **falls on into the keys** as a note does, its lower edge reaching
+  them as the chord starts and the rest sliding behind them (changed the same day; a card first
+  stopped on the keys and vanished, which jumped where a note glides). With note names on, each lit
+  key carries its letter, as a falling note does.
 - **Held, not restruck**: a chord is one card however long it lasts, the same chord twice in a row
   as one, and the keys stay lit until the next; the player keeps their own rhythm (or the
   keyboard's style keeps it).
