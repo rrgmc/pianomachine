@@ -363,12 +363,12 @@ pub struct Screen {
     /// stretches of it, each the height of its bar in the part's timeline, from 0 (silent) to 1
     /// (the busiest stretch of any part); see [`timeline_heights`].
     activity: Vec<[f32; TIMELINE_BINS]>,
-    /// Whether each part sounds in each timeline stretch, by part number; kept so
-    /// [`Screen::combined_timeline`] can combine any subset of parts.
-    timeline_sounding: Vec<[bool; TIMELINE_BINS]>,
-    /// How many notes of each part start in each timeline stretch, by part number; see
+    /// Whether each part sounds in each seek-bar timeline stretch, by part number; kept so
+    /// [`Screen::combined_timeline`] can combine any subset of parts at full seek-bar resolution.
+    timeline_sounding: Vec<[bool; SEEK_TIMELINE_BINS]>,
+    /// How many notes of each part start in each seek-bar timeline stretch, by part number; see
     /// [`Self::timeline_sounding`].
-    timeline_onsets: Vec<[u32; TIMELINE_BINS]>,
+    timeline_onsets: Vec<[u32; SEEK_TIMELINE_BINS]>,
     /// Whether each of the song's notes starts a run of its key in its part, by note index; see
     /// [`run_starts`]. Empty for a screen not made for a song.
     run_starts: Vec<bool>,
@@ -560,12 +560,12 @@ impl Screen {
     }
 
     /// Combined timeline for the parts where `included[part]` is true: how busily those parts
-    /// together play in each of [`TIMELINE_BINS`] stretches of the song, from 0 (silent) to 1
+    /// together play in each of [`SEEK_TIMELINE_BINS`] stretches of the song, from 0 (silent) to 1
     /// (their busiest stretch). All zeroes when no part is included or none has notes.
     #[must_use]
-    pub fn combined_timeline(&self, included: &[bool]) -> [f32; TIMELINE_BINS] {
-        let mut sounding = [false; TIMELINE_BINS];
-        let mut onsets = [0u32; TIMELINE_BINS];
+    pub fn combined_timeline(&self, included: &[bool]) -> [f32; SEEK_TIMELINE_BINS] {
+        let mut sounding = [false; SEEK_TIMELINE_BINS];
+        let mut onsets = [0u32; SEEK_TIMELINE_BINS];
         let mut any = false;
         for (part, &on) in included.iter().enumerate() {
             if !on {
@@ -575,7 +575,7 @@ impl Screen {
                 self.timeline_sounding.get(part),
                 self.timeline_onsets.get(part),
             ) {
-                for at in 0..TIMELINE_BINS {
+                for at in 0..SEEK_TIMELINE_BINS {
                     if part_sounding[at] {
                         sounding[at] = true;
                         any = true;
@@ -585,7 +585,7 @@ impl Screen {
             }
         }
         if !any {
-            return [0.0; TIMELINE_BINS];
+            return [0.0; SEEK_TIMELINE_BINS];
         }
         let busiest = onsets.iter().copied().max().unwrap_or(0).max(1) as f32;
         std::array::from_fn(|at| match onsets[at] {
@@ -732,10 +732,24 @@ impl Screen {
         screen.run_starts = run_starts(&song.notes, &parts.note_part);
         let mut sounding = vec![[false; TIMELINE_BINS]; parts.parts.len()];
         let mut onsets = vec![[0u32; TIMELINE_BINS]; parts.parts.len()];
+        let mut seek_sounding = vec![[false; SEEK_TIMELINE_BINS]; parts.parts.len()];
+        let mut seek_onsets = vec![[0u32; SEEK_TIMELINE_BINS]; parts.parts.len()];
         for (i, note) in song.notes.iter().enumerate() {
             let part = usize::from(parts.note_part.get(i).copied().unwrap_or(NO_PART));
             if let (Some(on), Some(starts)) = (sounding.get_mut(part), onsets.get_mut(part)) {
                 let (from, to) = timeline_bins(note.start_us, note.end_us, song.duration_us);
+                on[from..=to].fill(true);
+                starts[from] += 1;
+            }
+            if let (Some(on), Some(starts)) =
+                (seek_sounding.get_mut(part), seek_onsets.get_mut(part))
+            {
+                let (from, to) = timeline_bins_n(
+                    note.start_us,
+                    note.end_us,
+                    song.duration_us,
+                    SEEK_TIMELINE_BINS,
+                );
                 on[from..=to].fill(true);
                 starts[from] += 1;
             }
@@ -759,8 +773,8 @@ impl Screen {
             }
         }
         screen.activity = timeline_heights(&sounding, &onsets);
-        screen.timeline_sounding = sounding;
-        screen.timeline_onsets = onsets;
+        screen.timeline_sounding = seek_sounding;
+        screen.timeline_onsets = seek_onsets;
         (
             screen.part_chords,
             screen.part_chords_struck,
@@ -3494,15 +3508,25 @@ fn input_lit(range: KeyRange, held: u128, soft: bool) -> Lit {
     lit
 }
 
-/// How many stretches of the song a part's timeline marks.
+/// How many stretches of the song a part's timeline marks in the Parts panel.
 pub const TIMELINE_BINS: usize = 96;
+
+/// How many stretches of the song the combined timeline under the seek bar marks: finer than
+/// [`TIMELINE_BINS`] because the seek bar spans most of the window's width.
+pub const SEEK_TIMELINE_BINS: usize = 384;
 
 /// The first and last of the [`TIMELINE_BINS`] stretches of a song `duration_us` long that a note
 /// from `start_us` to `end_us` sounds in.
 fn timeline_bins(start_us: u64, end_us: u64, duration_us: u64) -> (usize, usize) {
+    timeline_bins_n(start_us, end_us, duration_us, TIMELINE_BINS)
+}
+
+/// The first and last of `bins` equal stretches of a song `duration_us` long that a note from
+/// `start_us` to `end_us` sounds in.
+fn timeline_bins_n(start_us: u64, end_us: u64, duration_us: u64, bins: usize) -> (usize, usize) {
     let bin = |t: u64| {
-        let at = u128::from(t) * TIMELINE_BINS as u128 / u128::from(duration_us.max(1));
-        (at as usize).min(TIMELINE_BINS - 1)
+        let at = u128::from(t) * bins as u128 / u128::from(duration_us.max(1));
+        (at as usize).min(bins - 1)
     };
     let from = bin(start_us);
     (from, bin(end_us.saturating_sub(1)).max(from))
@@ -7210,7 +7234,7 @@ mod tests {
         }
         let song = Song {
             notes,
-            duration_us: 96_000,
+            duration_us: 384_000,
             ..Song::default()
         };
         let parts = Parts::automatic(&song);
