@@ -1,0 +1,46 @@
+[package]
+name = "pm-pocket"
+# Two executables (the console twin below), and `cargo run -p pm-pocket`, which `task run:pocket`
+# is, has to know which: Pocket's window, as the app's `pianomachine` is its default.
+default-run = "pianomachine-pocket"
+description = "PianoMachine Pocket: a simpler app for picking a song and playing along, on phones and desktops"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Everything is in the library; the two executables are a line each on it, because
+# `#![windows_subsystem]` belongs to a binary's crate root.
+[lib]
+name = "pm_pocket"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pianomachine-pocket"
+path = "src/main.rs"
+
+# The console twin: the same app with a console on Windows, where the one above is GUI-subsystem.
+[[bin]]
+name = "pianomachine-pocket-console"
+path = "src/bin/pianomachine-pocket-console.rs"
+
+[features]
+# MIDI out and in, as the full app's `midi`: it turns on `pm-machine-core`'s. Off by default.
+midi = ["pm-machine-core/midi"]
+
+[dependencies]
+# What the full app shares with Pocket: settings, the song list, the words, the window.
+pm-machine-core = { workspace = true }
+pm-display = { workspace = true }
+sdl3 = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+
+# `build.rs` puts the icon and version information in the Windows executable.
+[target.'cfg(windows)'.build-dependencies]
+winresource = { workspace = true }

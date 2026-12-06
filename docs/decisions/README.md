@@ -139,6 +139,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A lane's settings are inside it, unfolded](interface.md#a-lanes-settings-are-inside-it-unfolded)
 - [All parts is always in part colors, and Colors is only for the lanes played](interface.md#all-parts-is-always-in-part-colors-and-colors-is-only-for-the-lanes-played)
 - [Pocket's screens: the song list, All and the lanes](interface.md#pockets-screens-the-song-list-all-and-the-lanes)
+- [Pocket keeps its own settings, and shares the songs and banks](interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-and-banks)
+- [A window's size and touch sizes can be chosen for a run](interface.md#a-windows-size-and-touch-sizes-can-be-chosen-for-a-run)
 
 ## [Failures](failures.md)
 

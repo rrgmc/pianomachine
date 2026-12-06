@@ -4,6 +4,8 @@
 > [`docs/decisions/`](../decisions/); this file says how the thing is built.
 
 `crates/machine/pianomachine` joins the other crates: one window, one event loop, two screens.
+PianoMachine Pocket, `crates/machine/pm-pocket`, is a second app over the same machine; it is at
+the end of this note.
 
 Everything is in the library (`src/lib.rs`, `pianomachine::main`); the two executables are a line
 each on it, because `#![windows_subsystem]` belongs to a binary's crate root. `pianomachine`
@@ -29,8 +31,9 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 | `midi.rs` (`midi`) | `MidiState`, the port lists and their tags |
 | `opened.rs`, `pick.rs`, `song_folder.rs` | a package added or a song opened from outside, the queue Install and iOS fill, a file picked and scored, the folders of loose files |
 | `browser.rs`, `favorites_menu.rs`, `backup.rs`, `song_language.rs` | the song list's state: the query and filters, Recent, Favorites and their folders, their backup, the songs' languages |
+| `song_list.rs` | the song list itself (`SongList`): the catalog, its check, the lists opened from it, the system's dialogs, what a click or a key does there, and its picture through `pm-display`; what only an app can do it tells as `Told` |
 | `words.rs`, `language.rs`, `i18n/` | the catalogs (the full app's too, for now), the language spoken and its list |
-| `window.rs`, `touch.rs`, `pacing.rs` | the window's place remembered, touch gestures, when to draw |
+| `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered; its size and touch sizes chosen at run time (`Form`: `--window`, `--touch`, `--phone`); touch gestures, when to draw |
 | `ioscfg.rs`, `phone.rs`, `lib.rs` | the iOS container's folders, the run on a device (`run_on_phone`, the panic logger), `install_logging` |
 
 **`pianomachine` keeps the full app**: `lib.rs` (the command line, `App`, `Loaded`, the event loop,
@@ -39,10 +42,15 @@ the screenshot), `bank.rs` (what the Settings panel does with the bank), `views.
 names the core's modules with `use`, so `crate::words`, `crate::settings` and the rest read as they
 did. The file names below are the module's, in whichever crate holds it.
 
+**The song list is one `SongList` in both apps** (2026-12-06). The full app's `App` holds it as
+`songs`, hands it the clicks, keys and the frame's dialogs with the settings to remember in, and
+after each call does what it told (`App::heed`: a notice, a problem, back to the song, a song to
+open). Pocket's loop does the same. The lists over every screen that are the app's own (the
+languages spoken, Views, the MIDI ports) stay in the app, drawn over the song list's.
+
 Still in `pianomachine` and tangled with its screens, for Pocket to take or split when it needs
-them: the command line (`Args`, `parse_args`), the start in `run` (window, font, catalog scan, bank
-choice, audio and MIDI opened), `Loaded` (a song prepared with its parts and lanes), and `App`'s
-bank, download, install and file-dialog handling.
+them: the command line (`Args`, `parse_args`), the bank choice, audio and MIDI opened in `run`,
+`Loaded` (a song prepared with its parts and lanes), and `App`'s bank and download handling.
 
 ## Starting
 
@@ -53,8 +61,10 @@ bank, download, install and file-dialog handling.
    `--midi-thru`, `--held` and `--port-list`; `--locale` and `--language-list`). `PM_SOUNDFONT` and
    `PM_PACKAGES` fill in what is not given. Then the language is set (below), before any word is
    said.
-2. Open the window (1280×720, resizable, high pixel density, with the app's icon) and load the font at 20 pt times the
-   display scale, and the lyrics' font at 1.6 times that.
+2. Open the window (`pm_machine_core::window::start`: where it was left, else 1280×720, or the size
+   `--window` or `--phone` gives; resizable, high pixel density, with the app's icon) and load the
+   font at 20 pt times the display scale, and the lyrics' font at 1.6 times that. The touch sizes
+   are the device's unless `--touch` or `--phone` chose them.
 3. Work out the package folders and scan the catalog. The data folder comes from `directories`'
    `BaseDirs::data_dir`, with `PianoMachine` (`pianomachine` on Linux) and `packages` under it,
    created when missing.
@@ -393,3 +403,34 @@ shows what changes on its own: a download's progress, a notice going away. Betwe
 drawn the loop sleeps about a frame (`REST`), so input is still taken at once. Profiled on an
 iPad (6th generation), a paused song or the song list cost as much as a playing song, about 15%
 of a core with SDL presenting sixty frames a second; resting it is about 1% (2026-12-05).
+
+## Pocket: `pm-pocket`
+
+**PianoMachine Pocket is the crate `crates/machine/pm-pocket`, its library `pm_pocket` and its
+executables `pianomachine-pocket` and `pianomachine-pocket-console`** (2026-12-06), as the app's
+two: everything is in the library, `pianomachine-pocket` is GUI-subsystem on Windows and its twin
+keeps a console. `build.rs` puts `icon/pianomachine-pocket.ico` and Pocket's version information in
+the Windows executable; the window takes the same drawing from
+`pm_display::set_program_window_icon(.., Program::Pocket)` and is titled "PianoMachine Pocket"
+and the version. Its `midi` feature turns on `pm-machine-core/midi`, for the screens that will
+play.
+
+- **Its start is the core's**: `pm_machine_core::window::start` opens the window (where it was
+  left; the first time at an iPhone 15's 393×852 in portrait; or at `--window`/`--phone`'s size)
+  turning to portrait and landscape on a device, and `SongList::open` reads the catalog, Recent,
+  the favorites and the language. No bank, audio or MIDI is opened yet: nothing plays.
+- **Its settings are `pocket-settings.json`** (`settings::use_file_name`, called first in `main`),
+  the same `Settings` shape beside the app's file; the data folder is the app's
+  ([the decision](../decisions/interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-and-banks)).
+- **One `Screen` at a time**: `Screen::Songs`, the song list (`SongList`, drawn with the product's
+  name "PianoMachine Pocket"), and `Screen::All`, for now a placeholder with the song's title and
+  the way back (Esc or a tap); a song chosen from the list goes first in Recent. The loop hands
+  each event to the screen showing and draws it, so All and the lanes are added as screens with
+  their own events and pictures. The language list (Ctrl+L) is Pocket's own, over the song list.
+- **The song list fits a phone** through `pm-display`'s layout: under 600 points wide the title
+  row's buttons are pictures alone (Open file a page), the margins narrow, and a list picked from
+  takes nearly the whole width; the songs are one column in portrait and two in an iPhone's
+  landscape, by `BrowserLayout`'s 340-point cell.
+- `--screenshot` draws the song list with `--search`, `--song-language`, `--song-language-list`,
+  `--song-folder-list`, `--language-list` and `--table`, at the size and touch sizes given;
+  `task screenshot:pocket` draws it at an iPhone 15's size.

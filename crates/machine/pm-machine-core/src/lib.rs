@@ -13,14 +13,15 @@
 //! - **Opening songs** ([`opened`], [`pick`], [`song_folder`]): packages added from outside, a file
 //!   picked and scored, the folders of loose MIDI and KAR files.
 //! - **The song list's state** ([`browser`], [`favorites_menu`], [`backup`], [`song_language`]):
-//!   Recent, Favorites and their folders, and the songs' languages.
+//!   Recent, Favorites and their folders, and the songs' languages; and [`song_list`], the song
+//!   list itself, which both apps show: what a click, a key or a dialog's answer does there.
 //! - **The words** ([`words`], [`language`]): the catalogs, the language spoken and its list.
-//! - **The window and the device** ([`window`], [`touch`], [`pacing`], [`ioscfg`], [`phone`]): the
-//!   window remembered, touch gestures, when to draw, the iOS container's folders and the run on a
-//!   device.
+//! - **The window and the device** ([`window`], [`form`], [`touch`], [`pacing`], [`ioscfg`],
+//!   [`phone`]): the window opened and remembered, its size and touch sizes chosen at run time,
+//!   touch gestures, when to draw, the iOS container's folders and the run on a device.
 //!
-//! Nothing here draws a screen of its own: the pictures are `pm-display`'s, and which screen shows
-//! what is each app's.
+//! Nothing here draws a screen of its own but the song list, through `pm-display`'s pictures; the
+//! other screens, and which screen shows when, are each app's.
 
 pub mod audio;
 pub mod backup;
@@ -30,6 +31,7 @@ pub mod clock;
 pub mod favorites_menu;
 pub mod fetch;
 pub mod folders;
+pub mod form;
 pub mod ioscfg;
 pub mod language;
 #[cfg(feature = "midi")]
@@ -42,6 +44,7 @@ pub mod practice;
 pub mod settings;
 pub mod song_folder;
 pub mod song_language;
+pub mod song_list;
 pub mod touch;
 pub mod window;
 pub mod words;

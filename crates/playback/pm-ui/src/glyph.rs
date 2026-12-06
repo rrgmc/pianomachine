@@ -64,6 +64,8 @@ pub enum Glyph {
     Dots,
     /// A folder with a tab.
     Folder,
+    /// A page with its top right corner folded: a file.
+    File,
     /// A diagonal pencil: rename.
     Pencil,
     /// An arrow turning back, counterclockwise: undo, or to the start.
@@ -311,6 +313,22 @@ impl Picture for Glyph {
                     w,
                     color,
                 );
+            }
+            Self::File => {
+                // A page, its top right corner cut off and folded down.
+                pen.stroke(
+                    &[
+                        p(5.5, 3.0),
+                        p(13.5, 3.0),
+                        p(18.5, 8.0),
+                        p(18.5, 21.0),
+                        p(5.5, 21.0),
+                    ],
+                    true,
+                    w,
+                    color,
+                );
+                pen.stroke(&[p(13.5, 3.0), p(13.5, 8.0), p(18.5, 8.0)], false, w, color);
             }
             Self::Pencil => {
                 pen.stroke(

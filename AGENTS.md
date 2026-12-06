@@ -48,8 +48,9 @@ and never copy it into a tracked file.
   widgets, pictures and text, nothing of the app), `crates/playback/pm-midi` (MIDI
   out and in, for the app's `midi` feature), `crates/playback/pm-bank` (the bundled GM bank,
   GeneralUser GS), `crates/machine/pm-machine-core` (what the
-  app and Pocket share: settings, bank, audio, MIDI, opening songs, words, the device run),
-  `crates/machine/pianomachine` (the app), `crates/machine/pm-machine-ios` (the iOS app's static
+  app and Pocket share: settings, bank, audio, MIDI, the song list, words, the window, the device run),
+  `crates/machine/pianomachine` (the app), `crates/machine/pm-pocket` (PianoMachine Pocket,
+  `pianomachine-pocket`), `crates/machine/pm-machine-ios` (the iOS app's static
   library; the shell is `ports/machine/ios`), `crates/machine/pm-api` (the app's
   loopback HTTP API, `km-api`'s shape), `crates/machine/pm-pack` (the
   command line over specs), `crates/song/pm-curation` (the Package Builder's database, scan and words),

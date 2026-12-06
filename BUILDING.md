@@ -55,6 +55,8 @@ Never commit a path to a bank.
 | `task midi-ports` | the MIDI outputs and inputs, as `--midi-out` and `--midi-in` match them |
 | `task screenshot SONG=… AT=30` | draws the screen 30 seconds into the song, into `screenshot.bmp` (`OUT=shot.png` for a PNG) |
 | `task screenshots` | draws the README's pictures in `docs/images` again |
+| `task run:pocket [-- --phone portrait]` | PianoMachine Pocket, release build, on the song list; `--phone portrait` or `landscape` opens it at an iPhone 15's size with the touch sizes |
+| `task screenshot:pocket [PHONE=landscape] OUT=…` | draws Pocket's song list at an iPhone 15's size, portrait unless `PHONE=landscape`, into `screenshot.bmp` (`OUT=shot.png` for a PNG) |
 | `task builder DIR=… -- --init` | the PM Package Builder, starting to curate a folder; `task builder` alone opens the folder opened last (`-- --pick` to choose) |
 | `task pack -- spec songs.json a.kar b.mid` | `pm-pack`, the command line over specs (also `score`, `build`, `describe`) |
 
@@ -68,12 +70,31 @@ cargo run --release -p pianomachine --features midi -- song.kar
 task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
 ```
 
+### PianoMachine Pocket
+
+Pocket (`crates/machine/pm-pocket`) is the second, simpler app; it is built with the workspace and
+is not yet in the release carriers. `cargo run --release -p pm-pocket` (`task run:pocket`) runs it;
+on Windows `pianomachine-pocket-console` is its twin with a console, for `--help` and the log. It
+keeps its own settings, `pocket-settings.json` beside the app's `settings.json`, and reads the
+app's data folder.
+
+**Phone-sized windows on the desktop**: both apps take `--window WxH` (points), `--touch on|off`
+(a finger's sizes or the mouse's) and `--phone portrait|landscape` (an iPhone 15's 393×852 or
+852×393, touched), for a run or with `--screenshot`, which is how a screen is checked at a phone's
+size before a phone runs it:
+
+```sh
+task screenshot:pocket PHONE=portrait OUT=pocket.png -- --search bach
+task screenshot SONG=song.kar OUT=phone.png -- --phone landscape
+```
+
 ### Trying a change
 
 Never try a change on the default ports (7370–7379) or with your own songs and settings: see
 [the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
 `PM_DATA=local/trial` keeps the app off your data folder (its packages and downloads), as
-`PM_SETTINGS=` and `PM_VIEWS=` keep it off your settings and views.
+`PM_SETTINGS=` and `PM_VIEWS=` keep it off your settings and views; Pocket reads the same
+variables.
 
 ### The README's screenshots
 

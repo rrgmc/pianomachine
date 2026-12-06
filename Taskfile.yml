@@ -9,6 +9,8 @@
 #   task screenshot SONG=... AT=30 PART=1  # draw the screen 30 s into a song, playing part 1, into OUT
 #   task screenshot SONG=... -- --speed 75 --colors hand  # with practice aids and display options
 #   task screenshots                       # draw the README's pictures in docs/images again
+#   task run:pocket -- --phone portrait    # PianoMachine Pocket, in an iPhone 15-sized window, touched
+#   task screenshot:pocket PHONE=landscape OUT=pocket.png  # Pocket's song list at an iPhone 15's size
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
@@ -52,6 +54,8 @@ vars:
   PART: ''
   MUTE: ''
   OUT: 'screenshot.bmp'
+  # For `screenshot:pocket`: the iPhone 15's orientation, portrait or landscape.
+  PHONE: 'portrait'
   DIR: ''
   LIMIT: ''
   SPEC: ''
@@ -117,10 +121,10 @@ tasks:
       - task: check-midi
 
   check-midi:
-    desc: 'Clippy and the tests of the app and pm-machine-core built with the `midi` feature (part of `check`; pm-midi itself is in the workspace''s)'
+    desc: 'Clippy and the tests of the app, Pocket and pm-machine-core built with the `midi` feature (part of `check`; pm-midi itself is in the workspace''s)'
     cmds:
-      - cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
-      - cargo test -p pianomachine -p pm-machine-core --locked --features midi
+      - cargo clippy -p pianomachine -p pm-pocket -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+      - cargo test -p pianomachine -p pm-pocket -p pm-machine-core --locked --features midi
 
   run:
     desc: 'Play SONG at once (release build), playing PART (1,3) and muting MUTE; without SONG, drop a file on the window'
@@ -156,6 +160,16 @@ tasks:
       vars: [SONG]
     cmds:
       - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
+
+  run:pocket:
+    desc: 'Run PianoMachine Pocket (release build) on the song list; `-- --phone portrait|landscape` opens it at an iPhone 15''s size with the touch sizes, `-- --window WxH` at any size'
+    cmds:
+      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- {{.CLI_ARGS}}
+
+  screenshot:pocket:
+    desc: 'Draw Pocket''s song list at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, into OUT (default screenshot.bmp); options after --, such as `--search TEXT` or `--window WxH --touch off`'
+    cmds:
+      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --phone {{.PHONE}} {{.CLI_ARGS}}
 
   screenshots:
     desc: 'Draw the README''s pictures in docs/images again, from the demo songs in tools/dev/screenshots; `-- OUT_DIR` draws them elsewhere, to compare'

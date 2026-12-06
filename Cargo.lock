@@ -2750,6 +2750,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "pm-pocket"
+version = "1.7.0"
+dependencies = [
+ "anyhow",
+ "pm-display",
+ "pm-machine-core",
+ "sdl3",
+ "tracing",
+ "winresource",
+]
+
+[[package]]
 name = "pm-register"
 version = "1.7.0"
 dependencies = [

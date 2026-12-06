@@ -1,8 +1,13 @@
 //! The window's place and size remembered between runs: read off the window while it is an
 //! ordinary one, and put back only where a display still shows its title bar.
 
+use std::path::Path;
+
+use anyhow::{Context, Result};
+use pm_display::icon::Program;
 use sdl3::render::WindowCanvas;
 
+use crate::form::Form;
 use crate::settings::WindowRect;
 
 /// Whether the window fills a device's screen, with no place or size of its own to remember.
@@ -55,6 +60,140 @@ pub fn reachable_position(rect: WindowRect, displays: &[sdl3::rect::Rect]) -> Op
                 .is_some_and(|shared| shared.width() >= wanted)
         })
         .then_some((x, y))
+}
+
+/// SDL started and the window open: what [`start`] gives an app.
+pub struct Started {
+    /// SDL itself, kept for as long as the window.
+    pub sdl: sdl3::Sdl,
+    /// Its video, for the screen saver and text input.
+    pub video: sdl3::VideoSubsystem,
+    /// The window, to draw in.
+    pub canvas: WindowCanvas,
+    /// Its events.
+    pub events: sdl3::EventPump,
+    /// The display's pixels per point, at least 1.
+    pub scale: f32,
+    /// The rect the window opened at: kept up to date by the app as it is moved and resized, and
+    /// remembered at close.
+    pub windowed: WindowRect,
+}
+
+/// Starts SDL and opens the app's window, titled `title` with `program`'s icon: at the rect
+/// `saved` (its position kept only where a display still shows its title bar), or at the size
+/// `form` chose, resizable, at the display's pixel density. On a device it fills the screen,
+/// turning to `orientations` (SDL's hint, such as `"LandscapeLeft LandscapeRight"`).
+pub fn start(
+    title: &str,
+    program: Program,
+    saved: WindowRect,
+    form: &Form,
+    orientations: &str,
+) -> Result<Started> {
+    // The click that brings the window to the front also acts. SDL drops it by default on every
+    // desktop (Windows, macOS, X11 and Wayland), so a button clicked while another window was in
+    // front did nothing the first time.
+    sdl3::hint::set("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");
+    let sdl = sdl3::init().context("starting SDL")?;
+    let video = sdl.video().context("starting SDL video")?;
+    sdl3::hint::set("SDL_RENDER_VSYNC", "1");
+    // SDL chooses the orientations itself when it makes the window, over the `Info.plist`'s list
+    // (and on Android over the manifest's).
+    if WINDOW_IS_FIXED {
+        sdl3::hint::set("SDL_ORIENTATIONS", orientations);
+    }
+    // OpenGL ES on iOS, not Metal. SDL's Metal renderer makes a new buffer each time a frame goes
+    // from shapes to text or back, and the screen does that hundreds of times a frame (a note and
+    // its name, a key and its name). On an iPad's A10 that dropped about two frames a second, and
+    // the notes jumped; with OpenGL ES it holds sixty (2026-12-02). An environment variable of
+    // the same name still overrides it.
+    if cfg!(target_os = "ios") {
+        sdl3::hint::set("SDL_RENDER_DRIVER", "opengles2");
+    }
+    // The size chosen for the run, where it was left otherwise.
+    let saved = match form.size {
+        Some((width, height)) => WindowRect {
+            width,
+            height,
+            ..saved
+        },
+        None => saved,
+    };
+    // The rect the window opens at: the saved one, its position tested against the displays
+    // connected now.
+    let windowed = {
+        let displays: Vec<sdl3::rect::Rect> = video
+            .displays()
+            .map(|all| all.iter().filter_map(|d| d.get_bounds().ok()).collect())
+            .unwrap_or_default();
+        let position = reachable_position(saved, &displays);
+        if saved.position.is_some() && position.is_none() {
+            tracing::info!(
+                rect = ?saved,
+                "the saved window position is on no connected display; centering it"
+            );
+        }
+        WindowRect { position, ..saved }
+    };
+    let mut builder = video.window(title, windowed.width.max(320), windowed.height.max(240));
+    builder.resizable().high_pixel_density();
+    match windowed.position {
+        Some((x, y)) if !WINDOW_IS_FIXED => builder.position(x, y),
+        _ => builder.position_centered(),
+    };
+    // On a device the window fills the screen anyway; borderless also hides the status bar, which
+    // SDL's UIKit view controller shows over a window with a border, on top of the title.
+    if WINDOW_IS_FIXED {
+        builder.borderless();
+    }
+    let mut window = builder.build().context("opening the window")?;
+    pm_display::set_program_window_icon(&mut window, program);
+    let scale = window.display_scale().max(1.0);
+    let canvas = window.into_canvas();
+    let events = sdl.event_pump().context("SDL events")?;
+    Ok(Started {
+        sdl,
+        video,
+        canvas,
+        events,
+        scale,
+        windowed,
+    })
+}
+
+/// Writes the frame drawn in `canvas` to `out`: a PNG for a name ending in `.png`, else a BMP.
+/// The PNG comes out the same bytes for the same picture, so a screenshot drawn again with no
+/// change leaves git clean.
+pub fn save_frame(canvas: &mut WindowCanvas, out: &Path) -> Result<()> {
+    let surface = canvas.read_pixels(None).context("reading the frame")?;
+    let png = out
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"));
+    if png {
+        // `RGBA32` is R, G, B, A in memory whatever the machine's endianness, as the PNG wants.
+        let rgba = sdl3::pixels::PixelFormat::try_from(sdl3::sys::pixels::SDL_PIXELFORMAT_RGBA32)
+            .context("no RGBA pixel format")?;
+        let frame = surface
+            .convert_format(rgba)
+            .context("converting the frame to RGBA")?;
+        let (width, height) = frame.size();
+        let row = width as usize * 4;
+        let pitch = frame.pitch() as usize;
+        let pixels = frame.with_lock(|bytes| {
+            bytes
+                .chunks(pitch)
+                .take(height as usize)
+                .flat_map(|line| &line[..row])
+                .copied()
+                .collect::<Vec<u8>>()
+        });
+        std::fs::write(out, pm_display::png::encode(width, height, &pixels))
+    } else {
+        surface.save_bmp(out).map_err(std::io::Error::other)
+    }
+    .with_context(|| format!("writing {}", out.display()))?;
+    tracing::info!(file = %out.display(), "screenshot written");
+    Ok(())
 }
 
 #[cfg(test)]
