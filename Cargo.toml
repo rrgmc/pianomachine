@@ -26,6 +26,8 @@ members = [
     "crates/machine/pm-machine-core",
     # The application.
     "crates/machine/pianomachine",
+    # PianoMachine Pocket: the second, simpler app for playing along, on phones and desktops.
+    "crates/machine/pm-pocket",
     # The app as an iOS application's static library, as KaraokeMachine's `km-machine-ios`.
     "crates/machine/pm-machine-ios",
     # Its HTTP control API, laid out as KaraokeMachine's `km-api`.

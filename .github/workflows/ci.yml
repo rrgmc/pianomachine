@@ -90,10 +90,10 @@ jobs:
       # No separate build: `clippy --all-targets` type-checks every target and `cargo test` links them.
       - run: cargo pm-lint
       - run: cargo pm-test
-      - name: The app with the midi feature
+      - name: The apps with the midi feature
         run: |
-          cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
-          cargo test -p pianomachine -p pm-machine-core --locked --features midi
+          cargo clippy -p pianomachine -p pm-pocket -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+          cargo test -p pianomachine -p pm-pocket -p pm-machine-core --locked --features midi
 
   desktop:
     needs: changes
@@ -118,10 +118,10 @@ jobs:
       # The `desktop` feature is target-gated to the two platforms that have its webview.
       - run: cargo clippy -p pm-package-builder --all-targets --locked --features pm-package-builder/desktop -- -D warnings
       - run: cargo pm-test
-      - name: The app with the midi feature
+      - name: The apps with the midi feature
         run: |
-          cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
-          cargo test -p pianomachine -p pm-machine-core --locked --features midi
+          cargo clippy -p pianomachine -p pm-pocket -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+          cargo test -p pianomachine -p pm-pocket -p pm-machine-core --locked --features midi
 
   # Fragments in changelog.d/: a change people would notice adds one, or carries `no-changelog`.
   changelog:

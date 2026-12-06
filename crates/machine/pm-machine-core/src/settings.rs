@@ -9,6 +9,8 @@
 //! The file is written when the person changes a setting in the app, not at the start. A command
 //! line switch applies to its run only and is not written. `PM_SETTINGS` names another file for
 //! this run, and set but empty keeps none, so tests and trial runs leave a person's settings alone.
+//! PianoMachine Pocket keeps the same shape in a file of its own, `pocket-settings.json` beside
+//! this one ([`use_file_name`]).
 
 use std::path::{Path, PathBuf};
 

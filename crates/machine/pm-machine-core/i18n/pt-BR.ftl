@@ -458,3 +458,7 @@ favorites-imported = Importadas { $folders ->
     [one] 1 música
    *[other] { $songs } músicas
  }, somadas às suas
+
+## PianoMachine Pocket
+
+pocket-all-soon = A música toda numa faixa vem aqui em seguida. Esc ou um toque: de volta às músicas.

@@ -465,3 +465,7 @@ favorites-imported = Imported { $folders ->
     [one] 1 song
    *[other] { $songs } songs
  }, adding to yours
+
+## PianoMachine Pocket
+
+pocket-all-soon = The whole song in one lane comes here next. Esc or a tap: back to the songs.
