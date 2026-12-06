@@ -1,0 +1,1 @@
+- Keyboard: each C's octave number sits on a small tag in its octave's color, readable on any lit key.
