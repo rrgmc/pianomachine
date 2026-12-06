@@ -4466,7 +4466,6 @@ impl App {
             played_chord: self.played_chord_setting(),
             input_keyboard: self.input_keyboard_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
-            lane_names: self.lane_names_shown(),
             bank: self.bank_name.clone(),
             note_timing_ms: self.note_timing_ms,
             bank_status: self
@@ -4954,7 +4953,6 @@ impl App {
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
-            SideHit::NameLane(lane) => self.start_lane_naming(lane),
             SideHit::RollChords(choice) => {
                 if choice != self.roll_chords {
                     // Stepped to from the one before, so it is remembered and said.

@@ -438,7 +438,7 @@ with its own keyboard, and put each part on the one you want.
   notes fall, so you see which lane it falls on, while that part is played. Picking a part of
   drums frames a lane only where the drums have one of their own.
 - **Name a lane**, such as "Right hand": click its number at the top of the lane or its
-  **Rename** in the View panel, or press
+  **Rename** in the Lanes panel, or press
   **Alt+N** for the lane of the part picked in the Parts panel, type the
   name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
   shows at the top of the lane, after its number. It moves with the lane's parts when you rotate
@@ -556,8 +556,7 @@ The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, two-line lyrics, chords over the lyrics, note names, repeated
 note names, how the keys fit, the colors, softer colors, the drum pads, which chords the lanes show, the last chord in their corner, beat lines on
-the lanes, the hit line, the chord you play (with MIDI only) and its split, and a **Rename** for each lane
-(how many there are, and Rotate, are in the Parts panel).
+the lanes, the hit line, and the chord you play (with MIDI only) and its split.
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
 how its download is going), the **Note timing** of the falling notes against the sound, the MIDI instruments out and in (**Change** opens their lists), how loud
