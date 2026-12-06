@@ -388,8 +388,8 @@ with its own keyboard, and put each part on the one you want.
   shows, and each click steps it: **Notes** (its parts' notes), **Chart** (the song's own chord
   chart, offered only when the song has one) and **Chords** (the chords found in the notes of the
   parts on the lane, all of them together, so a bass line under a tune is enough; a lane that finds
-  none says *No chords*). On a lane of chords each chord falls as a little keyboard diagram, its
-  keys lit in blue and its name over it, lined up with the keys below; as it reaches them, those
+  none says *No chords*). On a lane of chords each chord falls as a little keyboard diagram of just
+  the keys around it, its keys lit in blue and its name over it, lined up with the keys below; as it reaches them, those
   keys light in blue until the next chord. The
   chords sit in the octave under middle C, each in the inversion nearest the one before, so the
   hand moves as little as it can; a chord over another bass (`C/E`) has that bass as one more key

@@ -2595,7 +2595,7 @@ impl Screen {
                 .clamp(chord_lane::CARD_LEAST, chord_lane::CARD_MOST);
             let heights =
                 chord_lane::card_heights(&bottoms, want, chord_lane::CARD_LEAST, name_h + 2.0);
-            let (left, right) = frame.keyboard.edges();
+            let (_, right) = frame.keyboard.edges();
             let mut names = Vec::new();
             for ((chord, &bottom), &h) in shown_cards.iter().zip(&bottoms).zip(&heights) {
                 let top = (bottom - h).max(frame.top);
@@ -2605,7 +2605,7 @@ impl Screen {
                 let started = chord.start_us <= frame.now_us;
                 // Once it has started it goes dark, as a note does, so the next card stands out.
                 let dim = started && shown.dim_sounding;
-                draw_chord_card(
+                let x = draw_chord_card(
                     canvas,
                     frame.keyboard,
                     (top, bottom - top),
@@ -2613,19 +2613,19 @@ impl Screen {
                     dim,
                 )?;
                 if top - name_h >= frame.top {
-                    names.push((top - name_h, chord.name.as_str()));
+                    names.push((x, top - name_h, chord.name.as_str()));
                 }
             }
             // The names over every card, so a card never covers the name of the one below it.
             canvas.set_blend_mode(BlendMode::Blend);
-            for &(y, name) in &names {
+            for &(x, y, name) in &names {
                 let w = small.width(name) + 6.0;
                 canvas.set_draw_color(Color::RGBA(12, 14, 22, 190));
-                canvas.fill_rect(FRect::new(left, y, w.min(right - left), name_h))?;
+                canvas.fill_rect(FRect::new(x, y, w.min(right - x), name_h))?;
             }
             canvas.set_blend_mode(BlendMode::None);
-            for &(y, name) in &names {
-                small.draw(canvas, name, left + 3.0, y + 1.0, Color::RGB(150, 205, 245))?;
+            for &(x, y, name) in &names {
+                small.draw(canvas, name, x + 3.0, y + 1.0, Color::RGB(150, 205, 245))?;
             }
         }
         Ok(())
@@ -3796,16 +3796,23 @@ fn too_narrow_boards<'a>(
 const CHORD_KEY: Rgb = (80, 170, 235);
 
 /// Draws a chord's card on `keyboard`'s keys from `top`, `h` tall: a black and white strip of
-/// the keyboard, the black keys over the white as on a keyboard, those of `keys` lit in
-/// [`CHORD_KEY`]; the whole card darker when `dim`.
+/// [the keys around the chord](chord_lane::card_keys), each over its key on the keyboard, the
+/// black keys over the white as on a keyboard, those of `keys` lit in [`CHORD_KEY`]; the whole
+/// card darker when `dim`. Where the strip starts, from the left, for the chord's name.
 fn draw_chord_card(
     canvas: &mut WindowCanvas,
     keyboard: &Keyboard,
     (top, h): (f32, f32),
     keys: &[u8],
     dim: bool,
-) -> Result<(), sdl3::Error> {
-    let range = keyboard.range();
+) -> Result<f32, sdl3::Error> {
+    let shown = keyboard.range();
+    let (first, last) = chord_lane::card_keys(keys);
+    let range = KeyRange {
+        first: first.max(shown.first),
+        last: last.min(shown.last),
+    };
+    let left = keyboard.span(range.first).map_or(0.0, |span| span.x);
     let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
     let mut pen = Shapes::default();
     for black_pass in [false, true] {
@@ -3825,7 +3832,8 @@ fn draw_chord_card(
             pen.framed(rect, tone(fill), tone((60, 60, 66)), 1.0);
         }
     }
-    pen.draw(canvas)
+    pen.draw(canvas)?;
+    Ok(left)
 }
 
 /// What a lane of chords with no chords to show says, longest first.

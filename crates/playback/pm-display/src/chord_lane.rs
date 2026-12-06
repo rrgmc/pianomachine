@@ -104,6 +104,24 @@ pub(crate) fn card_heights(bottoms: &[f32], want: f32, least: f32, above: f32) -
         .collect()
 }
 
+/// The keys a chord's card shows for `keys`: a key more on either side, widened to the gaps
+/// between the groups of black keys (E to F, B to C), as chord diagrams cut a keyboard, so the
+/// twos and threes of black keys read at a glance.
+pub(crate) fn card_keys(keys: &[u8]) -> (u8, u8) {
+    let (Some(&lo), Some(&hi)) = (keys.iter().min(), keys.iter().max()) else {
+        return (0, 0);
+    };
+    let mut first = lo.saturating_sub(1);
+    while !matches!(first % 12, 0 | 5) && first > 0 {
+        first -= 1;
+    }
+    let mut last = hi.saturating_add(1).min(127);
+    while !matches!(last % 12, 4 | 11) && last < 127 {
+        last += 1;
+    }
+    (first, last)
+}
+
 /// One chord as a lane of chords plays it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Voiced {
@@ -375,6 +393,16 @@ mod tests {
         // Far apart, close, very close: the last has the room above it.
         let heights = card_heights(&[500.0, 300.0, 260.0, 255.0], 40.0, 14.0, 10.0);
         assert_eq!(heights, [40.0, 30.0, 14.0, 40.0]);
+    }
+
+    #[test]
+    fn a_card_shows_the_chords_keys_to_the_gaps_between_black_keys() {
+        // C E G: from the B under it, back to F; from the G# past it, on to B.
+        assert_eq!(card_keys(&[48, 52, 55]), (41, 59));
+        // F A C: from the E under it, back to C; from the C# past it, on to E.
+        assert_eq!(card_keys(&[53, 57, 60]), (48, 64));
+        // E G B: from the D# under it, back to C; from the C past it, on to E.
+        assert_eq!(card_keys(&[52, 55, 59]), (48, 64));
     }
 
     #[test]

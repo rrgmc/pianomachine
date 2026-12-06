@@ -1344,7 +1344,10 @@ the keyboard its keys light, in the same color, until the next chord** (2026-12-
   read as more notes to play rather than a chord: the eye had to gather the boxes into a shape.
   A chord diagram is the shape already, the way chord charts and apps draw a chord on a keyboard,
   so each card is a strip of the keyboard lined up key for key with the lane's own keys, white and
-  black, the chord's keys lit in **one color** (a light blue apart from every note color), the
+  black, **only the keys around the chord**: a key more on either side, widened to the gaps between
+  the groups of black keys (E to F, B to C), where chord diagrams cut a keyboard so its twos and
+  threes read at a glance (changed the same day; the strip first spanned the lane's whole keys,
+  which hid the chord's shape in a row of keys it does not use). The chord's keys are lit in **one color** (a light blue apart from every note color), the
   keys below lit in the same color while it sounds. A card is a ninth of the falling area tall at
   most, shorter where the next chord comes soon, so it and its name end where the next begins, but
   never under 14 pixels.

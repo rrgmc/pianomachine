@@ -228,7 +228,8 @@ plates to that lane's `Frame::chord_labels`, and `PianoRoll` leaves a note's let
 is drawn by `Screen::draw_chord_lanes`. The `chord_lane` module voices a list of `ChordSpan`s
 (`chord_lane::voice`: nearest inversion from the octave at C3, a slash chord's bass under it, a
 chord repeated straight after held as one) into a `Voicing`. Each chord in view is a card,
-`draw_chord_card`: the lane's `Keyboard` drawn again in a strip, the chord's keys in `CHORD_KEY`,
+`draw_chord_card`: the lane's `Keyboard` drawn again in a strip over `chord_lane::card_keys` (the
+chord's keys and one more each side, out to an E|F or B|C gap), the chord's keys in `CHORD_KEY`,
 its lower edge at `Frame::y_of` the chord's start and its height from `chord_lane::card_heights`
 (no SDL), with the name over it; the chord sounding lights its keys in `CHORD_KEY`.
 `Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
