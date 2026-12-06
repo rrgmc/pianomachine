@@ -41,20 +41,25 @@ dpkg -L pianomachine | grep -E '^/usr/(bin|share/(applications|mime/packages|ico
 echo
 echo "== every program starts"
 pianomachine --help | head -1
+pianomachine-pocket --help | head -1
 pm-package-builder --version
 out="$(pm-pack 2>&1 || true)"
 case "$out" in *usage*) echo "pm-pack: usage, as without arguments" ;; *) fail "pm-pack: $out" ;; esac
 
 echo
-echo "== the app draws a frame (SDL's dummy video driver, no sound)"
+echo "== the app and Pocket draw a frame (SDL's dummy video driver, no sound)"
 HOME=/tmp/home SDL_VIDEO_DRIVER=dummy pianomachine --no-api --no-download --screenshot /tmp/frame.bmp >/dev/null 2>&1 \
   || fail "the app did not draw its browser"
 [ -s /tmp/frame.bmp ] || fail "no frame was written"
 echo "  ok   $(wc -c </tmp/frame.bmp) bytes"
+HOME=/tmp/home SDL_VIDEO_DRIVER=dummy pianomachine-pocket --screenshot /tmp/pocket.bmp >/dev/null 2>&1 \
+  || fail "Pocket did not draw its song list"
+[ -s /tmp/pocket.bmp ] || fail "Pocket wrote no frame"
+echo "  ok   Pocket: $(wc -c </tmp/pocket.bmp) bytes"
 
 echo
 echo "== desktop entries and file types"
-for entry in pianomachine pm-package-builder; do
+for entry in pianomachine pianomachine-pocket pm-package-builder; do
   desktop-file-validate "/usr/share/applications/$entry.desktop" || fail "$entry.desktop does not validate"
   [ -f "/usr/share/icons/hicolor/256x256/apps/$entry.png" ] || fail "no icon for $entry"
   echo "  ok   $entry.desktop and its icon"
@@ -74,17 +79,24 @@ echo "== --register and --unregister, per user"
 export HOME=/tmp/user XDG_DATA_HOME=
 mkdir -p "$HOME"
 pianomachine --register
+pianomachine-pocket --register
 pm-package-builder --register
 share="$HOME/.local/share"
-for f in applications/pianomachine.desktop applications/pm-package-builder.desktop \
+for f in applications/pianomachine.desktop applications/pianomachine-pocket.desktop \
+         applications/pm-package-builder.desktop \
          mime/packages/pianomachine-package.xml mime/packages/pm-package-builder.xml \
-         icons/hicolor/256x256/apps/pianomachine.png icons/hicolor/256x256/apps/pm-package-builder.png; do
+         icons/hicolor/256x256/apps/pianomachine.png icons/hicolor/256x256/apps/pianomachine-pocket.png \
+         icons/hicolor/256x256/apps/pm-package-builder.png; do
   [ -f "$share/$f" ] || fail "--register wrote no $f"
 done
 grep -q '^Exec=/usr/bin/pianomachine %f$' "$share/applications/pianomachine.desktop" \
   || fail "the per-user entry does not name /usr/bin/pianomachine"
 desktop-file-validate "$share/applications/pianomachine.desktop"
+grep -q '^Exec=/usr/bin/pianomachine-pocket %f$' "$share/applications/pianomachine-pocket.desktop" \
+  || fail "the per-user entry does not name /usr/bin/pianomachine-pocket"
+desktop-file-validate "$share/applications/pianomachine-pocket.desktop"
 pianomachine --unregister
+pianomachine-pocket --unregister
 pm-package-builder --unregister
 left="$(find "$share" -type f -name 'p*' | grep -E 'pianomachine|pm-package-builder' || true)"
 [ -z "$left" ] || fail "--unregister left: $left"
@@ -93,7 +105,7 @@ echo "  ok   written, then removed"
 echo
 echo "== remove"
 apt-get remove -y -qq pianomachine >/dev/null
-for program in pianomachine pm-package-builder pm-pack; do
+for program in pianomachine pianomachine-pocket pm-package-builder pm-pack; do
   [ ! -e "/usr/bin/$program" ] || fail "/usr/bin/$program survived the removal"
 done
 echo "  ok   the programs are gone"
