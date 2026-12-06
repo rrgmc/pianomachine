@@ -10,12 +10,25 @@
 //! the lanes are the cells in reading order, and a lane's number is its place among them.
 //! [`Grid::toggle`] keeps that true, which is what lets the picker be a plain toggle: a click
 //! lights a cell, a click on a lit cell puts it out.
+//!
+//! A grid also holds how tall each row is drawn: [its share](Grid::shares) of the height, in
+//! percent. Rows share it evenly until the player says otherwise, dragging the room between two
+//! rows or stepping a row's share in the picker, and a view saves the shares with the shape. A
+//! change to how many rows there are puts them back to even, since the shares were for rows that
+//! are no longer the same.
 
 use crate::screen::Screen;
 
 /// How many cells a side the grid has: three, so the lanes it holds are at most
 /// [`Screen::MAX_LANES`], and every shape it offers is one the stage can draw.
 pub const GRID_SIDE: u8 = 3;
+
+/// The least share of the height a row of lanes keeps, in percent: a row thinner than that has
+/// no room left for its notes to fall in.
+pub const MIN_SHARE: u8 = 10;
+
+/// How far a press of the picker's stepper moves a row's share, in percent.
+pub const SHARE_STEP: u8 = 5;
 
 /// The shape the lanes stand in: how many lanes are on each row, from the top.
 ///
@@ -28,6 +41,9 @@ pub struct Grid {
     rows: [u8; GRID_SIDE as usize],
     /// How many rows hold a lane.
     used: u8,
+    /// Each row's share of the height, in percent, from the top: summing to 100 over the rows,
+    /// none under [`MIN_SHARE`]; all 0 while the rows share it evenly, which is how a grid starts.
+    shares: [u8; GRID_SIDE as usize],
 }
 
 impl Default for Grid {
@@ -36,6 +52,7 @@ impl Default for Grid {
         Self {
             rows: [1, 0, 0],
             used: 1,
+            shares: [0; GRID_SIDE as usize],
         }
     }
 }
@@ -50,6 +67,7 @@ impl Grid {
         let mut grid = Self {
             rows: [0; GRID_SIDE as usize],
             used: 0,
+            shares: [0; GRID_SIDE as usize],
         };
         for &row in rows {
             let row = row.min(GRID_SIDE);
@@ -137,7 +155,7 @@ impl Grid {
                 rows[row] = col + 1;
             }
         }
-        let grid = Self::new(&rows);
+        let grid = Self::new(&rows).sharing_as(self);
         if grid.lanes() == 0 {
             Self::default()
         } else {
@@ -173,7 +191,156 @@ impl Grid {
             }
             have -= 1;
         }
-        Self::new(&rows)
+        Self::new(&rows).sharing_as(&self)
+    }
+
+    /// The grid with `other`'s shares of the height, where the two have as many rows: a shape
+    /// changed within its rows keeps how tall they are drawn, and one that gained or lost a row
+    /// shares the height evenly again.
+    fn sharing_as(mut self, other: &Self) -> Self {
+        if self.used == other.used {
+            self.shares = other.shares;
+        }
+        self
+    }
+
+    /// The grid with its rows drawn `shares` of the height, in percent from the top, as a view or
+    /// the settings saved them. They are made to sum to 100 with none under [`MIN_SHARE`]; a list
+    /// that is empty, holds a 0, or is not one share a row, is even.
+    #[must_use]
+    pub fn with_shares(mut self, shares: &[u8]) -> Self {
+        self.shares = [0; GRID_SIDE as usize];
+        if shares.len() != usize::from(self.used) || shares.contains(&0) {
+            return self;
+        }
+        let parts: Vec<f32> = shares.iter().map(|&s| f32::from(s)).collect();
+        self.share_out(&parts);
+        self
+    }
+
+    /// The rows' shares of the height as saved: in percent from the top, or empty while they
+    /// share it evenly.
+    #[must_use]
+    pub fn saved_shares(&self) -> Vec<u8> {
+        if self.even() {
+            Vec::new()
+        } else {
+            self.shares[..usize::from(self.used)].to_vec()
+        }
+    }
+
+    /// Whether the rows share the height evenly.
+    #[must_use]
+    pub fn even(&self) -> bool {
+        self.shares.iter().all(|&s| s == 0)
+    }
+
+    /// Each row's share of the height in percent, from the top, as the picker says it: even
+    /// rows are a hundred shared out, the last taking what does not divide.
+    #[must_use]
+    pub fn shares(&self) -> Vec<u8> {
+        let used = usize::from(self.used);
+        if !self.even() {
+            return self.shares[..used].to_vec();
+        }
+        let each = 100 / self.used;
+        let mut shares = vec![each; used];
+        shares[used - 1] = 100 - each * (self.used - 1);
+        shares
+    }
+
+    /// Each row's part of the height, from the top: fractions summing to 1.
+    #[must_use]
+    pub fn fractions(&self) -> Vec<f32> {
+        let used = usize::from(self.used);
+        if self.even() {
+            return vec![1.0 / used as f32; used];
+        }
+        self.shares[..used]
+            .iter()
+            .map(|&s| f32::from(s) / 100.0)
+            .collect()
+    }
+
+    /// The grid with `row`'s share of the height, from 0, moved by `delta` percent, as far as
+    /// [`MIN_SHARE`] lets it and the other rows; the others give or take what it moved in
+    /// proportion to their own shares.
+    #[must_use]
+    pub fn step_share(mut self, row: usize, delta: i16) -> Self {
+        let used = usize::from(self.used);
+        if used < 2 || row >= used {
+            return self;
+        }
+        let shares: Vec<f32> = self.shares().iter().map(|&s| f32::from(s)).collect();
+        let most = 100.0 - f32::from(MIN_SHARE) * (used - 1) as f32;
+        let mine = (shares[row] + f32::from(delta)).clamp(f32::from(MIN_SHARE), most);
+        let others: f32 = shares.iter().sum::<f32>() - shares[row];
+        let rest = 100.0 - mine;
+        let parts: Vec<f32> = shares
+            .iter()
+            .enumerate()
+            .map(|(r, &s)| if r == row { mine } else { s / others * rest })
+            .collect();
+        self.share_out(&parts);
+        self
+    }
+
+    /// The grid with the room between rows `divider` and `divider + 1`, from 0, moved to `at`
+    /// of the way down the two of them (0 their top, 1 their foot), as dragging it does: the two
+    /// share what they had between them, each keeping [`MIN_SHARE`], and the other rows stay.
+    #[must_use]
+    pub fn with_divider(mut self, divider: usize, at: f32) -> Self {
+        let used = usize::from(self.used);
+        if divider + 1 >= used || !at.is_finite() {
+            return self;
+        }
+        let mut parts: Vec<f32> = self.shares().iter().map(|&s| f32::from(s)).collect();
+        let pair = parts[divider] + parts[divider + 1];
+        let least = f32::from(MIN_SHARE);
+        let top = (pair * at).clamp(least, (pair - least).max(least));
+        parts[divider] = top;
+        parts[divider + 1] = pair - top;
+        self.share_out(&parts);
+        self
+    }
+
+    /// Sets the shares from `parts`, one a row in any unit: scaled to percent, kept to
+    /// [`MIN_SHARE`], rounded, and evened out where every row comes to the same share give or
+    /// take the rounding.
+    fn share_out(&mut self, parts: &[f32]) {
+        let used = usize::from(self.used);
+        self.shares = [0; GRID_SIDE as usize];
+        let sum: f32 = parts.iter().sum();
+        if used < 2 || parts.len() != used || sum <= 0.0 {
+            return;
+        }
+        let least = f32::from(MIN_SHARE);
+        let mut shares: Vec<f32> = parts.iter().map(|&p| (p / sum * 100.0).max(least)).collect();
+        // Rows lifted to the least are paid for by the others, in proportion.
+        let over: f32 = shares.iter().sum::<f32>() - 100.0;
+        if over > 0.0 {
+            let room: f32 = shares.iter().map(|&s| s - least).sum();
+            if room > 0.0 {
+                for s in &mut shares {
+                    *s -= (*s - least) / room * over;
+                }
+            }
+        }
+        let mut rounded: Vec<i16> = shares.iter().map(|&s| s.round() as i16).collect();
+        let off = 100 - rounded.iter().sum::<i16>();
+        if let Some(widest) = (0..used).max_by_key(|&r| rounded[r]) {
+            rounded[widest] += off;
+        }
+        let (low, high) = (
+            rounded.iter().copied().min().unwrap_or(0),
+            rounded.iter().copied().max().unwrap_or(0),
+        );
+        if high - low <= 1 {
+            return;
+        }
+        for (slot, &share) in self.shares.iter_mut().zip(&rounded) {
+            *slot = share.clamp(0, 100) as u8;
+        }
     }
 
     /// Keeps the grid whole: closes up an empty row, and takes the lanes past
@@ -334,5 +501,72 @@ mod tests {
             [3],
             "a first row put out is the row under it"
         );
+    }
+
+    #[test]
+    fn rows_share_the_height_evenly_until_told_otherwise() {
+        let grid = Grid::new(&[2, 2, 1]);
+        assert!(grid.even());
+        assert_eq!(grid.shares(), [33, 33, 34], "the last takes what does not divide");
+        assert!(grid.saved_shares().is_empty(), "even is saved as nothing");
+        let tall = grid.with_shares(&[50, 25, 25]);
+        assert_eq!(tall.saved_shares(), [50, 25, 25]);
+        assert_eq!(tall.fractions(), [0.5, 0.25, 0.25]);
+        assert_ne!(tall, grid, "the shares are part of the shape a view compares");
+        assert!(
+            grid.with_shares(&[33, 33, 34]).even(),
+            "shares even give or take the rounding are even"
+        );
+        assert!(grid.with_shares(&[50, 50]).even(), "a share a row, or none");
+        assert!(grid.with_shares(&[50, 0, 50]).even());
+        assert_eq!(
+            grid.with_shares(&[2, 1, 1]).saved_shares(),
+            [50, 25, 25],
+            "scaled to percent"
+        );
+        assert_eq!(
+            grid.with_shares(&[98, 1, 1]).saved_shares(),
+            [80, 10, 10],
+            "no row under the least"
+        );
+    }
+
+    #[test]
+    fn a_row_steps_its_share_and_the_others_make_room() {
+        let grid = Grid::new(&[3, 3, 3]);
+        assert_eq!(grid.step_share(0, 5).shares(), [38, 31, 31]);
+        let short = Grid::new(&[3, 3]).step_share(1, -5);
+        assert_eq!(short.shares(), [55, 45]);
+        assert_eq!(
+            Grid::new(&[3, 3]).step_share(0, 100).shares(),
+            [90, 10],
+            "the other keeps the least"
+        );
+        assert!(
+            short.step_share(1, 5).even(),
+            "and stepped back it is even again"
+        );
+        assert!(Grid::new(&[3]).step_share(0, 5).even(), "one row is all of it");
+    }
+
+    #[test]
+    fn dragging_the_room_between_two_rows_moves_only_those_two() {
+        let grid = Grid::new(&[3, 3, 3]).with_shares(&[40, 30, 30]);
+        assert_eq!(grid.with_divider(1, 0.25).shares(), [40, 15, 45]);
+        assert_eq!(
+            grid.with_divider(0, 0.0).shares(),
+            [10, 60, 30],
+            "a row dragged shut keeps the least"
+        );
+        assert_eq!(grid.with_divider(2, 0.5), grid, "there is no fourth row");
+    }
+
+    #[test]
+    fn a_shape_keeps_its_shares_while_it_keeps_its_rows() {
+        let grid = Grid::new(&[2, 2]).with_shares(&[70, 30]);
+        assert_eq!(grid.holding(3).saved_shares(), [70, 30], "a lane off the last row");
+        assert_eq!(grid.toggle((0, 2)).saved_shares(), [70, 30]);
+        assert!(grid.holding(7).even(), "a row more is even again");
+        assert!(grid.toggle((1, 0)).even(), "and a row less");
     }
 }
