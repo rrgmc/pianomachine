@@ -171,7 +171,9 @@ always); on iOS that is `idleTimerDisabled`.
 **A second target of the same project**, `PianoMachinePocket`
 ([the decision](../decisions/foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket)):
 bundle identifier `com.rrgmc.pianomachine.pocket`, "PM Pocket" under the icon, the iPhone only
-(`TARGETED_DEVICE_FAMILY` `"1"` on the target, over the project's `"2"`), portrait and both
+(`TARGETED_DEVICE_FAMILY` `"1"`, and the iPad app's `"2"`, each on its target: XcodeGen writes
+`"1,2"` into every iOS application target, which overrides a project-level setting, so the iPad
+app's `.ipa` said both families until this was found reading Pocket's back), portrait and both
 landscapes in `UISupportedInterfaceOrientations` and in Pocket's `SDL_ORIENTATIONS`. It is the same
 shell over another archive:
 

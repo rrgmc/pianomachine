@@ -22,9 +22,6 @@ options:
 
 settings:
   base:
-    # iPad only for the full app: the screen is laid out for a tablet's width (`The iPad is the
-    # first device` in docs/decisions/foundations.md). Pocket's target sets its own, the iPhone.
-    TARGETED_DEVICE_FAMILY: "2"
     # No Intel simulator: build.sh builds `aarch64-apple-ios` and `aarch64-apple-ios-sim` only, and
     # without this a generic simulator destination asks for x86_64 as well.
     EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
@@ -51,6 +48,11 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.pianomachine
+        # **iPad only, on the target**: the screen is laid out for a tablet's width (`The iPad is
+        # the first device` in docs/decisions/foundations.md). XcodeGen writes "1,2" into every iOS
+        # application target, which overrode this setting at the project's level: the iPad app's
+        # .ipa said `UIDeviceFamily` [1, 2] until 2026-12-06, found when Pocket's was read back.
+        TARGETED_DEVICE_FAMILY: "2"
         # **On the target, not the project**: XcodeGen writes an empty one into every app target,
         # which overrides a project-level one. KaraokeMachine's team.
         DEVELOPMENT_TEAM: "5XV6P36QZR"
