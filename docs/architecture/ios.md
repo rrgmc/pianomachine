@@ -24,7 +24,7 @@ the screen.
 
 1. **`main.m`** creates `Library/Application Support/PianoMachine` and `Documents/packages`, sets
    the audio session to playback, and calls `pm_machine_configure` with the two folders.
-2. **`pm_machine_configure`** starts the log and publishes the folders (`ioscfg::publish`), and
+2. **`pm_machine_configure`** starts the log and publishes the folders (`pm_machine_core::ioscfg::publish`), and
    **`pm_machine_set_bluetooth_pairing`** hands down `main.m`'s function that shows Apple's
    Bluetooth MIDI pairing (`ioscfg::publish_bluetooth_pairing`). With it handed down, the Settings
    panel has a Bluetooth MIDI row (`MidiSettings::bluetooth`) whose Pair… calls it. It presents
@@ -32,8 +32,9 @@ the screen.
    queued on the main queue; `CoreAudioKit` is linked for it. A device paired there is a CoreMIDI
    port, which midir lists as any other.
 3. **`SDL_RunApp`** starts UIKit with SDL's own delegate and calls `SDL_main` on its thread.
-4. **`SDL_main`**, defined in `pm-machine-ios`, calls `pianomachine::run_on_phone`, which loads the
-   settings, takes the switches from them (there is no command line), turns the API off and runs the
+4. **`SDL_main`**, defined in `pm-machine-ios`, calls `pianomachine::run_on_phone`, which runs
+   inside `pm_machine_core::phone::run_on_phone` (the log, the panic logger, the settings loaded),
+   takes the switches from the settings (there is no command line), turns the API off and runs the
    same `run` as the desktop's `main`.
 
 **`SDL_main` is in the iOS crate, not the app's**: a `no_mangle` symbol in an upstream rlib need not

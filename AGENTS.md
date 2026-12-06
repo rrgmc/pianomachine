@@ -47,7 +47,9 @@ and never copy it into a tracked file.
   `crates/playback/pm-display` (SDL3 screen and song browser), `crates/playback/pm-ui` (the
   widgets, pictures and text, nothing of the app), `crates/playback/pm-midi` (MIDI
   out and in, for the app's `midi` feature), `crates/playback/pm-bank` (the bundled GM bank,
-  GeneralUser GS), `crates/machine/pianomachine` (the app), `crates/machine/pm-machine-ios` (the iOS app's static
+  GeneralUser GS), `crates/machine/pm-machine-core` (what the
+  app and Pocket share: settings, bank, audio, MIDI, opening songs, words, the device run),
+  `crates/machine/pianomachine` (the app), `crates/machine/pm-machine-ios` (the iOS app's static
   library; the shell is `ports/machine/ios`), `crates/machine/pm-api` (the app's
   loopback HTTP API, `km-api`'s shape), `crates/machine/pm-pack` (the
   command line over specs), `crates/song/pm-curation` (the Package Builder's database, scan and words),

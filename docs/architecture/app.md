@@ -13,6 +13,37 @@ each on it, because `#![windows_subsystem]` belongs to a binary's crate root. `p
 executable, and the window gets the same drawing at run time from `pm_display::set_window_icon`
 (`pm-display/src/icon.rs`, drawn at 64 pixels; a failure only warns).
 
+## What lives where: `pianomachine` and `pm-machine-core`
+
+**What a second app needs is in `crates/machine/pm-machine-core`** (2026-12-06), so PianoMachine
+Pocket ([the decision](../decisions/foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along))
+depends on it rather than on the full app. It is a library of modules, each `pub` and documented,
+and draws no screen of its own; its `midi` feature is what `pianomachine/midi` turns on.
+
+| `pm-machine-core` | What |
+|---|---|
+| `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`) |
+| `folders.rs` | the data folder, `packages`, `soundfonts`, `package_dirs`, the song folder open |
+| `bank.rs`, `fetch.rs` | reading a bank (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
+| `audio.rs`, `practice.rs`, `clock.rs` | the device lost and opened again, the practice aids as `Command`s, the song's time for the screen (`Clock`) and `FrameMeter` |
+| `midi.rs` (`midi`) | `MidiState`, the port lists and their tags |
+| `opened.rs`, `pick.rs`, `song_folder.rs` | a package added or a song opened from outside, the queue Install and iOS fill, a file picked and scored, the folders of loose files |
+| `browser.rs`, `favorites_menu.rs`, `backup.rs`, `song_language.rs` | the song list's state: the query and filters, Recent, Favorites and their folders, their backup, the songs' languages |
+| `words.rs`, `language.rs`, `i18n/` | the catalogs (the full app's too, for now), the language spoken and its list |
+| `window.rs`, `touch.rs`, `pacing.rs` | the window's place remembered, touch gestures, when to draw |
+| `ioscfg.rs`, `phone.rs`, `lib.rs` | the iOS container's folders, the run on a device (`run_on_phone`, the panic logger), `install_logging` |
+
+**`pianomachine` keeps the full app**: `lib.rs` (the command line, `App`, `Loaded`, the event loop,
+the screenshot), `bank.rs` (what the Settings panel does with the bank), `views.rs` and
+`views_menu.rs` (song views), `machine.rs` (the API's controller) and `register.rs`. Its `lib.rs`
+names the core's modules with `use`, so `crate::words`, `crate::settings` and the rest read as they
+did. The file names below are the module's, in whichever crate holds it.
+
+Still in `pianomachine` and tangled with its screens, for Pocket to take or split when it needs
+them: the command line (`Args`, `parse_args`), the start in `run` (window, font, catalog scan, bank
+choice, audio and MIDI opened), `Loaded` (a song prepared with its parts and lanes), and `App`'s
+bank, download, install and file-dialog handling.
+
 ## Starting
 
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--lanes`, `--lane`,
@@ -64,7 +95,7 @@ is how changes to the screens are checked without a person at the window.
 
 ## The language
 
-`words.rs` holds the app's Fluent catalogs (`i18n/en.ftl`, `i18n/pt-BR.ftl`) and **the one locale
+`words.rs` (in `pm-machine-core`) holds the app's Fluent catalogs (`i18n/en.ftl`, `i18n/pt-BR.ftl`) and **the one locale
 the whole window speaks**, in a static (`words::set_locale`, `words::locale`): sentences come from
 all over the app (MIDI, the sound device, the practice aids, the bank download), so `say(id)` and
 `say_with(id, values)` read it rather than have it threaded through each. `pm-display` stays
@@ -89,6 +120,7 @@ left as it is. `Loaded::part_lines` passes every part's name through it.
 
 Each catalog's tests check that both locales hold the same keys, that every key the source quotes
 (by its prefix: `keys-`, `songs-`, `midi-`, …) is in the catalog, and that none is left unused.
+The last two are `pianomachine/tests/words.rs`, which reads both crates' sources.
 
 ## Two screens
 

@@ -17,7 +17,8 @@ orientations; the iPhone comes once the screens work there.
   MIDI, opening packages and loose files, Recent and Favorites, the language, the mobile run loop.
   Move those into a crate both apps use, and leave the full app's screens where they are. The full
   app must behave the same after the split: `task check`, and the screenshots drawn again with no
-  change.
+  change. **Done** (2026-12-06): the crate is `crates/machine/pm-machine-core`; what it holds, and
+  what is still in `pianomachine`, is in [the app's notes](../architecture/app.md#what-lives-where-pianomachine-and-pm-machine-core).
 - **Pocket's crate and executable** (working names `crates/machine/pm-pocket`,
   `pianomachine-pocket`), with its own icon (`task icon`) and window title, and two executables on
   Windows as [every program with a window](../decisions/foundations.md#two-executables-on-windows).
