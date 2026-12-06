@@ -53,6 +53,10 @@ the bundled bank playing with no clear reason. `--no-download` still turns the d
 Settings panel offers the same download whenever Colombo is not on the device, for a download
 that failed.
 
+- **PianoMachine Pocket follows it** (2026-12-06): it chooses the bank at the start with the same
+  code as the full app, so it downloads Colombo at once too, on the desktop and on the iPhone, and
+  `--no-download` turns it off.
+
 **The Settings panel chooses the bank: Choose… picks a `.sf2` file, Default forgets it** (2026-12-02).
 The file is kept in `settings.json` (`soundfont`) and plays at every start; Default goes back to
 Colombo when it is on the computer, else the bundled bank. `--soundfont` and `PM_SOUNDFONT` still

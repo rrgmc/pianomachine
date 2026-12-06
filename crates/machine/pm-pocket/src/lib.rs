@@ -2,8 +2,8 @@
 //! on the desktops.
 //!
 //! ```text
-//! pianomachine-pocket [--packages DIR]... [--song-folder DIR] [--soundfont BANK.sf2] [--locale TAG]
-//!                     [--window WxH] [--touch on|off] [--phone portrait|landscape]
+//! pianomachine-pocket [--packages DIR]... [--song-folder DIR] [--soundfont BANK.sf2 | --no-download]
+//!                     [--locale TAG] [--window WxH] [--touch on|off] [--phone portrait|landscape]
 //!                     [--safe-area L,T,R,B] [--play] [SONG]
 //! pianomachine-pocket --screenshot OUT.png|OUT.bmp [--search TEXT] [--song-language TAG]
 //!                     [--song-language-list] [--song-folder-list] [--language-list] [--table] ...
@@ -32,6 +32,13 @@
 //! (its place: no lane, lane 1, lane 2) and Shift with it (its mute), and with MIDI O, I, T and
 //! Shift+O, Shift+I. Pocket's own: Tab the menu, E between All and the lanes, P the Parts
 //! dialog, Esc back.
+//!
+//! **The bank is chosen as the full app chooses it** ([`pm_machine_core::bank::start`]): from
+//! `--soundfont`, else from `PM_SOUNDFONT`, else the file chosen in Settings. With neither, Pocket
+//! plays the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is
+//! there, the bundled GeneralUser GS plays while Colombo downloads, and Pocket changes to it when
+//! it has, mid-song too (`--no-download` turns that off). When a bank set does not load, the
+//! bundled one plays, with a notice saying why.
 //!
 //! **The safe area is kept clear** on All: the window's own, or the one `--safe-area` or `--phone`
 //! fakes ([`pm_machine_core::form`]).
@@ -116,8 +123,8 @@ const TOUCH_MOUSE: u32 = u32::MAX;
 /// How far a panel moves for a line of a finger's drag or a step of the wheel, in points.
 const PANEL_LINE_PT: f32 = 24.0;
 
-const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-folder DIR] [--soundfont BANK.sf2] \
-                     [--locale TAG] [--play] [SONG]\n       \
+const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-folder DIR] \
+                     [--soundfont BANK.sf2 | --no-download] [--locale TAG] [--play] [SONG]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--song-language TAG] [--song-language-list] [--song-folder-list] [--language-list] [--table]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS] \
@@ -171,6 +178,8 @@ struct Args {
     locale: Option<String>,
     /// The bank for this run (`--soundfont`, else `PM_SOUNDFONT`).
     soundfont: Option<PathBuf>,
+    /// Whether, with no bank set, Colombo may be downloaded (not with `--no-download`).
+    download: bool,
     /// A song to open in All at the start, a package's first or a loose file.
     song: Option<PathBuf>,
     /// Where in the song a screenshot draws it, in seconds (`--at`).
@@ -233,6 +242,7 @@ fn parse_args(
             click_volume: settings.practice.click_volume,
             ..Practice::default()
         },
+        download: true,
         ..Args::default()
     };
     #[cfg(feature = "midi")]
@@ -261,6 +271,7 @@ fn parse_args(
             "--song-folder" => args.song_folder = Some(value("a folder")?.into()),
             "--locale" => args.locale = Some(value("a language, such as pt-BR")?),
             "--soundfont" => args.soundfont = Some(value("a SoundFont file")?.into()),
+            "--no-download" => args.download = false,
             "--at" => {
                 args.at = value("a time in seconds")?
                     .parse()
@@ -1336,6 +1347,7 @@ impl Pocket {
             match self.player.set_soundfont(soundfont) {
                 Err(e) => self.banks.colombo_refused(&e),
                 Ok(()) => {
+                    tracing::info!(bank = colombo, "the downloaded bank plays");
                     self.banks.playing(colombo);
                     self.notify(say_with("bank-now-playing", &[("bank", colombo.into())]));
                 }
@@ -1764,25 +1776,17 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let size = canvas
         .output_size()
         .map_or((393.0, 852.0), |(w, h)| (w as f32, h as f32));
-    // The bank: the one given, the one chosen in the full app's way, Colombo once downloaded, else
-    // the bundled one. A screenshot plays nothing, and names the bundled one.
-    let (soundfont, banks) = if args.screenshot.is_some() {
-        (None, Banks::starting(None, false))
-    } else {
-        let chosen = pm_machine_core::bank::chosen_path(
-            args.soundfont.clone(),
-            settings.soundfont.as_deref(),
-        );
-        let (soundfont, notice, problem) =
-            pm_machine_core::bank::choose_soundfont(chosen.as_deref());
-        let mut banks = Banks::starting(chosen.as_deref(), notice.is_empty());
-        if problem {
-            problems.extend(notice);
-        } else {
-            banks.notice = notice;
-        }
-        (soundfont, banks)
-    };
+    // The bank, chosen as the full app chooses it: the one given, the one chosen in Settings,
+    // Colombo once downloaded, else the bundled one while Colombo downloads. Chosen before a
+    // screenshot too, so the song list's shows the notice as Pocket would.
+    let start = pm_machine_core::bank::start(
+        args.soundfont.clone(),
+        settings.soundfont.as_deref(),
+        args.download,
+        args.screenshot.is_some(),
+    );
+    let (soundfont, banks) = (start.soundfont, start.banks);
+    problems.extend(start.problems);
     let faked_safe_area = args.form.safe_area;
     #[cfg_attr(not(feature = "midi"), allow(unused_mut))]
     let mut player = Player::new(soundfont, args.practice.clone());
@@ -2152,6 +2156,12 @@ mod tests {
         assert_eq!(a.lookahead, Some(2.0));
         assert!(args(&["--at", "-1"]).is_err());
         assert!(args(&["--lookahead", "0"]).is_err());
+    }
+
+    #[test]
+    fn colombo_downloads_unless_the_command_line_says_not_to() {
+        assert!(args(&[]).unwrap().download);
+        assert!(!args(&["--no-download"]).unwrap().download);
     }
 
     #[test]

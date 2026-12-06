@@ -330,6 +330,56 @@ impl Banks {
     }
 }
 
+/// The bank a program starts with, as [`start`] chose it.
+pub struct Start {
+    /// The bank to play: the one set, else the bundled one; `None` when none read at all.
+    pub soundfont: Option<Arc<SoundFont>>,
+    /// The bank playing, its notice for the song list, and Colombo's download when it started.
+    pub banks: Banks,
+    /// What every screen shows: a bank set that did not read, or none read at all.
+    pub problems: Vec<String>,
+}
+
+/// Chooses the bank to start with, the same in both programs: `given` for the run
+/// (`--soundfont`, `PM_SOUNDFONT`), else the file chosen in Settings (`setting`), else Colombo
+/// once it is in the data folder, else the bundled one.
+///
+/// A bank set that did not load is a problem, shown on every screen; with none set, the notice
+/// stays on the song list, where it is read before a song opens. With no bank set and no Colombo
+/// yet, Colombo downloads while the bundled bank plays, when `download` allows it (not with
+/// `--no-download`), and not for a `screenshot`, which exits at once. A tablet or a phone
+/// downloads it too, as a computer does. The program changes to it once it is downloaded
+/// ([`Banks::poll_fetch`]).
+#[must_use]
+pub fn start(
+    given: Option<PathBuf>,
+    setting: Option<&str>,
+    download: bool,
+    screenshot: bool,
+) -> Start {
+    let chosen = chosen_path(given, setting);
+    let (soundfont, notice, problem) = choose_soundfont(chosen.as_deref());
+    let mut banks = Banks::starting(chosen.as_deref(), notice.is_empty());
+    let problems = if problem {
+        notice
+    } else {
+        banks.notice = notice;
+        Vec::new()
+    };
+    let wants_colombo = chosen.is_none() && download && !screenshot;
+    if wants_colombo
+        && let Some(dir) = colombo_path().as_deref().and_then(Path::parent)
+        && let Err(e) = banks.download_into(dir.to_owned())
+    {
+        tracing::warn!("could not start downloading Colombo: {e}");
+    }
+    Start {
+        soundfont,
+        banks,
+        problems,
+    }
+}
+
 /// Where the downloaded Colombo bank is, or would be.
 #[must_use]
 pub fn colombo_path() -> Option<PathBuf> {
@@ -442,5 +492,19 @@ mod tests {
         assert_eq!(notice.len(), 2);
         assert!(notice[0].starts_with("Cannot load the sound bank no-such-bank.sf2: "));
         assert!(notice[1].starts_with("Playing the bundled"));
+    }
+
+    #[test]
+    fn a_bank_set_that_does_not_load_is_a_problem_and_downloads_nothing() {
+        let start = start(Some(PathBuf::from("no-such-bank.sf2")), None, true, false);
+        assert!(start.soundfont.is_some());
+        assert_eq!(start.problems.len(), 2);
+        assert!(start.problems[0].starts_with("Cannot load the sound bank no-such-bank.sf2: "));
+        assert!(start.banks.notice.is_empty());
+        assert_eq!(start.banks.name, pm_bank::NAME);
+        assert!(
+            start.banks.fetch.is_none(),
+            "a bank was set: Colombo is not downloaded"
+        );
     }
 }
