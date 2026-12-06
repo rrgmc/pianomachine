@@ -471,3 +471,17 @@ favorites-imported = Imported { $folders ->
 # The folding menu's items.
 pocket-menu-songs = Songs
 pocket-menu-all = All
+pocket-menu-lanes = Lanes
+pocket-menu-parts = Parts
+pocket-menu-speed = Speed and loop
+pocket-menu-transpose = Transpose
+pocket-menu-metronome = Metronome and count-in
+pocket-menu-sound = MIDI and sound
+
+# The Parts dialog: each part in lane 1, lane 2 or none, and the lyrics' strip under the lanes.
+pocket-parts-no-lane = None
+pocket-parts-lyrics = Lyrics under the lanes
+
+# What a key or a button just did.
+pocket-notice-speed = Speed { $percent }%
+pocket-notice-transpose = Transpose { $semitones }

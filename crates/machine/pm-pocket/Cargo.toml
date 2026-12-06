@@ -31,7 +31,7 @@ path = "src/bin/pianomachine-pocket-console.rs"
 
 [features]
 # MIDI out and in, as the full app's `midi`: it turns on `pm-machine-core`'s. Off by default.
-midi = ["pm-machine-core/midi"]
+midi = ["dep:pm-midi", "pm-machine-core/midi"]
 
 [dependencies]
 # What the full app shares with Pocket: settings, the song list, the words, the window.
@@ -45,6 +45,13 @@ rustysynth = { workspace = true }
 sdl3 = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
+# The Parts dialog's words for the parts' roles, from pm-display's catalog.
+pm-locale = { workspace = true }
+# Each song's lanes, kept on the device.
+serde = { workspace = true }
+serde_json = { workspace = true }
+# The MIDI ports' names and levels, with `midi`.
+pm-midi = { workspace = true, optional = true }
 
 # `build.rs` puts the icon and version information in the Windows executable.
 [target.'cfg(windows)'.build-dependencies]
