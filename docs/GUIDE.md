@@ -60,8 +60,8 @@ many keyboards list their sounds, and again to translated; your choice is rememb
 PianoMachine plays out of the box with the General MIDI bank that comes with it, GeneralUser GS, and
 says so on the screen. When no other bank is set, it also downloads the recommended Colombo
 SoundFont (262 MB) into its data folder and switches to it once it is ready; later starts use it at
-once. `--no-download` turns the download off. On an iPad it asks first: tap **Download** on the
-notice over the song, or in the Settings panel.
+once. This is the same on a computer and on an iPad. `--no-download` turns the download off. If
+the download fails, start it again with **Download** in the Settings panel.
 
 To use another General MIDI bank, pick its `.sf2` file with **Choose…** in the Settings panel;
 **Default** goes back to Colombo. For one run, give it with `--soundfont bank.sf2` or the
@@ -714,7 +714,8 @@ a human chart about three beats in four.
 `--last-chord on`) names, in the top-right corner of each lane, the last chord to reach the
 keyboard, in larger letters on a dark plate, until the next one does: what is sounding, without
 looking down the lane. After a chord ends with none after it, as in a break, it goes away two
-seconds later. It shows the chords the lanes show, so it needs **Chords on the lanes** on.
+seconds later. It shows the chords the lanes show, so it needs **Chords on the lanes** on; a lane
+of chords, as keys or as a guitar's or ukulele's neck, names the chords it plays itself.
 
 **Name the chord you play** (the View panel; off at first, or `--played-chord on`) names the chords you
 are holding on the MIDI instrument: the keys below **Left hand below** (middle C at first,

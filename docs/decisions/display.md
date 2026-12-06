@@ -1506,6 +1506,10 @@ start** (2026-12-02; experimental until 2026-12-03).
   it goes (asked the same day): a break with no notes names no chord. Two seconds bridges a chord
   played short and the gap before the next; a chart's chord lasts until the next, so its last
   chord stays until the song ends.
+- **A lane of chords names its own** (2026-12-06): the keys' or the neck's, from the chords it
+  plays rather than the chords on the lanes, since it draws no chord lines and its cards are what
+  it reads; asked when a guitar lane showed no corner. It still needs chords on the lanes on, as
+  the switch is offered only then.
 - **Top-right**: the lane's number and its icons hold the top-left corner.
 - **Off by default**: like the chords on the lanes it builds on (settled 2026-12-03: [no setting is experimental](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)).
 

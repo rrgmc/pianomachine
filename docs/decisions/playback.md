@@ -45,12 +45,13 @@ it is checked and loaded the app changes to it, mid-song too, and later starts l
   installers do. `--no-download` turns it off; a failure is a notice, and the next start tries
   again. Revisit when there is a settings page or an installer.
 
-**On a tablet or a phone the app asks before downloading Colombo; a computer still downloads it
-at once** (2026-12-02). A notice over the song offers it, with its size (274 MB to download),
-**Download** and **Not now**; Not now holds for the run, and the next start asks again. The
-Settings panel offers the same download whenever Colombo is not on the device. A device may be on
-a phone's data or short of space, and an iPad has no installer that could ask; a computer's
-download was decided above and stays.
+**A tablet or a phone downloads Colombo at once, as a computer does** (2026-12-06). From
+2026-12-02 to 2026-12-06 a device asked first, in a notice over the song with **Download** and
+**Not now**, because it may be on a phone's data or short of space. The question was in the way:
+the person expects the app to sound right from the start, and a missed or declined notice left
+the bundled bank playing with no clear reason. `--no-download` still turns the download off. The
+Settings panel offers the same download whenever Colombo is not on the device, for a download
+that failed.
 
 **The Settings panel chooses the bank: Choose… picks a `.sf2` file, Default forgets it** (2026-12-02).
 The file is kept in `settings.json` (`soundfont`) and plays at every start; Default goes back to

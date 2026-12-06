@@ -197,6 +197,18 @@ impl Voicing {
             .iter()
             .take_while(move |c| c.start_us <= until_us)
     }
+
+    /// The name of the last chord to start at or before `now_us`, as the lanes' corner names it
+    /// ([`roll_chords::last_passed`](crate::roll_chords::last_passed)): sounding or not, `None`
+    /// before the first and once it ended more than `linger_us` ago.
+    pub fn last_passed(&self, now_us: u64, linger_us: u64) -> Option<&str> {
+        let passed = self.chords.partition_point(|c| c.start_us <= now_us);
+        passed
+            .checked_sub(1)
+            .map(|i| &self.chords[i])
+            .filter(|c| now_us <= c.end_us.saturating_add(linger_us))
+            .map(|c| c.name.as_str())
+    }
 }
 
 /// The song's chart as chords, transposed by `transpose`: each lasting until the next symbol, the
@@ -387,6 +399,22 @@ mod tests {
         // Without the bass, the chord alone, still named for its bass.
         assert_eq!(voiced.chords[0].played(false), voiced.chords[0].keys);
         assert_eq!(voiced.chords[0].played(false).len(), 3);
+    }
+
+    #[test]
+    fn the_last_chord_is_the_last_to_start() {
+        let voiced = voice(&[
+            span(100, 200, chord(0, ChordKind::Maj)),
+            span(300, 400, chord(7, ChordKind::Maj)),
+        ])
+        .unwrap();
+        let last = |now| voiced.last_passed(now, 50);
+        assert_eq!(last(50), None, "before the first");
+        assert_eq!(last(100), Some("C"), "as it starts");
+        assert_eq!(last(250), Some("C"), "kept a while past its end");
+        assert_eq!(last(299), None, "gone once the while is over");
+        assert_eq!(last(300), Some("G"));
+        assert_eq!(last(451), None);
     }
 
     #[test]

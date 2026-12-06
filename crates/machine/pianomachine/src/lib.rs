@@ -3249,9 +3249,6 @@ struct App {
     folder_wanted: Option<FolderFor>,
     /// The folder dialog open, and what its answer is for.
     folder_pick: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
-    /// Whether the recommended bank's download is offered in a notice, as on a device, which asks
-    /// before downloading it.
-    download_offered: bool,
     /// Whether a bank file is to be asked for, which the main loop does with the system's dialog.
     bank_wanted: bool,
     /// The bank file dialog open.
@@ -4545,16 +4542,6 @@ impl App {
                 vec![NoticeAction::ReopenAudio],
             ));
         }
-        if let Some(offer) = self.download_offer() {
-            notices.push((
-                Notice {
-                    text: offer,
-                    actions: vec![say("notice-download"), say("notice-not-now")],
-                    problem: false,
-                },
-                vec![NoticeAction::Download, NoticeAction::NotNow],
-            ));
-        }
         let counting_in = self
             .audio
             .as_ref()
@@ -4673,8 +4660,6 @@ impl App {
                         NoticeAction::ReopenAudio => {
                             self.reopen_audio();
                         }
-                        NoticeAction::Download => self.start_download(),
-                        NoticeAction::NotNow => self.decline_download(),
                     }
                 }
             }
@@ -6908,10 +6893,6 @@ impl App {
 enum NoticeAction {
     /// Opens the audio output again.
     ReopenAudio,
-    /// Downloads the recommended bank.
-    Download,
-    /// Offers the download no more in this run.
-    NotNow,
 }
 
 /// The switches the panels show, used less often than the practice aids.
@@ -9217,7 +9198,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         bank_name: String::new(),
         folder_wanted: None,
         folder_pick: None,
-        download_offered: false,
         bank_wanted: false,
         bank_pick: None,
         bank_load: None,
@@ -9250,14 +9230,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.bank_notice = notice;
     }
     // With no bank set and no Colombo yet, it downloads while the bundled bank plays; not for a
-    // screenshot, which exits at once. A device asks first, in a notice over the song: the bank is
-    // 274 MB, perhaps over a phone's data.
+    // screenshot, which exits at once. A tablet or a phone downloads it too, as a computer does.
     let wants_colombo = chosen.is_none() && args.download && args.screenshot.is_none();
-    app.download_offered = wants_colombo && ON_SCREEN_KEYBOARD;
-    if wants_colombo
-        && !ON_SCREEN_KEYBOARD
-        && let Some(dir) = colombo.as_deref().and_then(Path::parent)
-    {
+    if wants_colombo && let Some(dir) = colombo.as_deref().and_then(Path::parent) {
         let downloader = fetch::Downloader::default();
         match downloader.start(fetch::COLOMBO, dir.to_owned()) {
             Ok(()) => app.fetch = Some(downloader),

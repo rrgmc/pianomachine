@@ -179,8 +179,6 @@ songs-no-folder = No folder is open: choose one with Folder.
 
 status-count-in = Count-in { $beat }
 notice-try-again = Try again
-notice-download = Download
-notice-not-now = Not now
 
 ## The parts and the lanes
 
@@ -313,7 +311,6 @@ bank-now-playing = Now playing with { $bank }
 bank-bundled-for-now = Playing the bundled { $bank } for now
 bank-bundled-advice = Playing the bundled { $bank }; Colombo sounds better
 bank-next-start = { $bank } will be downloaded the next time the app starts
-bank-offer = Playing the bundled { $bank }. { $better } sounds better ({ $size } MB to download).
 bank-offer-line = { $bank }, { $size } MB
 bank-loading = Loading { $bank }…
 fetch-downloading = Downloading { $bank }, the recommended bank: { $percent }% of { $total } MB
