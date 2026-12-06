@@ -2766,6 +2766,11 @@ impl Screen {
             let Some(voicing) = self.lane_voicing(shown, lane) else {
                 continue;
             };
+            // The last chord in the corner, from the lane's own chords: the switch is offered
+            // only with chords on the lanes, so it counts only then, as on a lane of notes.
+            let corner = (shown.last_chord && shown.roll_chords != RollChords::Off)
+                .then(|| voicing.last_passed(frame.now_us, roll_chords::LINGER_US))
+                .flatten();
             let on = parts.get(lane).map_or(&[][..], Vec::as_slice);
             let silent = !on.is_empty() && on.iter().all(|&p| silent(Some(p), shown));
             // Blue, or with the notes' colors as the notes are colored: by part, the lane's
@@ -2812,6 +2817,9 @@ impl Screen {
                     &key_color,
                     shown.dim_sounding,
                 )?;
+                if let Some(name) = corner {
+                    roll_chords::draw_last(canvas, text, frame, name)?;
+                }
                 continue;
             }
             if !silent
@@ -2871,6 +2879,9 @@ impl Screen {
                 }
             }
             draw_card_names(canvas, text, &names, right)?;
+            if let Some(name) = corner {
+                roll_chords::draw_last(canvas, text, frame, name)?;
+            }
         }
         Ok(necks)
     }

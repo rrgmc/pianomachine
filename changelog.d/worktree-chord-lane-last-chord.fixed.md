@@ -1,0 +1,1 @@
+- The last chord in the corner now shows on a lane of chords too, keys or a guitar's or ukulele's neck, naming the chords that lane plays.

@@ -177,7 +177,9 @@ keyboard and the text.
   `roll_chords::draw_beats`, and across every lane of drums by
   `roll_chords::draw_beats_across`. **The last chord** (`Shown::last_chord`) is drawn by
   `roll_chords::draw` with the chords, in the lane's top-right corner (`last_passed` picks the
-  last mark started at or before `now_us`, `draw_last` draws it on a plate).
+  last mark started at or before `now_us`, `draw_last` draws it on a plate); on a lane of
+  chords, whose marks are cleared, `Screen::draw_chord_lanes` draws it from the lane's own
+  `Voicing::last_passed`.
 
 ## Lyrics
 
