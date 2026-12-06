@@ -1,0 +1,1 @@
+- With note names on, the dots on a guitar or ukulele lane's neck carry their notes' letters.

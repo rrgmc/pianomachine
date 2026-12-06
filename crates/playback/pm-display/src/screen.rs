@@ -49,7 +49,7 @@ use crate::text::Text;
 use crate::ui::{DebugTexts, Shapes, outline_rect};
 use crate::view::{
     self, DrumStrip, DrumTrack, DrumTracks, Frame, Keys, Lit, Paint, PartView, PianoRoll,
-    pass_boxes, queue_label, queue_octave, rgb, run_starts,
+    label_box, pass_boxes, queue_label, queue_octave, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -2797,6 +2797,7 @@ impl Screen {
                     fingering,
                     colors,
                     sounding: now.is_some() && !silent,
+                    names: shown.note_names,
                 });
                 self.draw_fret_cards(
                     canvas,
@@ -4301,13 +4302,16 @@ struct Neck {
     colors: Vec<Option<Rgb>>,
     /// Whether the chord sounds: on a lane whose parts are all silent, its shape is dimmed.
     sounding: bool,
+    /// Whether each fretted dot carries its note's letter, as a chord card's keys do.
+    names: bool,
 }
 
 /// Draws a lane's neck where its keys would be, from `y`, `h` tall, across `keyboard`'s edges:
 /// [`NECK_FRETS`] frets of the strings falling above, as a chord box draws them, the nut at the
 /// top where the shape fits there and the first fret's number beside it where not; the chord
-/// sounding's frets dotted in their strings' colors, a string left out marked `x` over the nut
-/// and an open one with a ring; its name left of the frets, where there is room.
+/// sounding's frets dotted in their strings' colors, each with its note's letter when
+/// [`Neck::names`] and the dot has room, a string left out marked `x` over the nut and an open
+/// one with a ring, too small for a letter; its name left of the frets, where there is room.
 fn draw_neck(
     canvas: &mut WindowCanvas,
     text: &Text,
@@ -4351,7 +4355,9 @@ fn draw_neck(
         pen.rect(FRect::new(x - 0.75, nut_y, 1.5, board_h), (205, 200, 190));
     }
     let mut crosses: Vec<f32> = Vec::new();
+    let mut letters = DebugTexts::default();
     if let Some(fingering) = &neck.fingering {
+        let notes: Vec<Option<u8>> = fingering.notes(neck.tuning).collect();
         let r = (gap * 0.3).min(fret_h * 0.38).max(2.0);
         let tone = |color: Rgb| {
             if neck.sounding {
@@ -4374,12 +4380,20 @@ fn draw_neck(
                     if row < NECK_FRETS {
                         let cy = nut_y + fret_h * (f32::from(row) + 0.5);
                         pen.circle((x, cy), r, color);
+                        if neck.names
+                            && let Some(Some(key)) = notes.get(s)
+                        {
+                            let name = note_name(*key);
+                            let ink = rgb(text_on(color));
+                            queue_label(&mut letters, name, dot_label(name, (x, cy), r), ink);
+                        }
                     }
                 }
             }
         }
     }
     pen.draw(canvas)?;
+    letters.draw(canvas)?;
     let w = small.width("x");
     for x in crosses {
         small.draw(canvas, "x", x - w / 2.0, y + 1.0, Color::RGB(150, 150, 160))?;
@@ -4400,6 +4414,19 @@ fn draw_neck(
         }
     }
     Ok(())
+}
+
+/// The box to give [`queue_label`] for `text` on a dot centered at `center`, `r` in radius: the
+/// square inside the circle, moved so the letters [`queue_label`] sets at its foot sit at the
+/// dot's middle. A dot too small for them gets the square as it is, which drops them.
+fn dot_label(text: &str, (cx, cy): (f32, f32), r: f32) -> FRect {
+    let side = r * std::f32::consts::SQRT_2;
+    let square = FRect::new(cx - side / 2.0, cy - side / 2.0, side, side);
+    let Some(letters) = label_box(text, square) else {
+        return square;
+    };
+    let middle = letters.y + letters.h / 2.0;
+    FRect::new(square.x, square.y + cy - middle, side, side)
 }
 
 /// How long a chord lasts, on a lane of chords: a thin bar in its `key_color` up from each of
@@ -6327,6 +6354,21 @@ mod tests {
         let xs = string_xs((0.0, 1000.0), 6);
         assert_eq!(string_gap(&xs), STRING_GAP_MOST);
         assert_eq!((xs[0] + xs[5]) / 2.0, 500.0);
+    }
+
+    #[test]
+    fn a_dots_letter_sits_in_its_middle_or_not_at_all() {
+        // The widest a neck's dot gets: a sharp's name fits, centered, inside the circle.
+        let r = STRING_GAP_MOST * 0.3;
+        for name in ["D", "F#"] {
+            let letters = label_box(name, dot_label(name, (100.0, 50.0), r)).unwrap();
+            assert!((letters.x + letters.w / 2.0 - 100.0).abs() < 0.01, "{name}");
+            assert!((letters.y + letters.h / 2.0 - 50.0).abs() < 0.01, "{name}");
+            let corner = (letters.w / 2.0).hypot(letters.h / 2.0);
+            assert!(corner <= r, "{name} reaches out of the dot");
+        }
+        // A dot of a narrow lane is too small for even one letter.
+        assert_eq!(label_box("D", dot_label("D", (100.0, 50.0), 4.0)), None);
     }
 
     #[test]

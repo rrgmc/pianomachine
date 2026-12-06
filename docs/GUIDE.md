@@ -421,7 +421,8 @@ with its own keyboard, and put each part on the one you want.
   lasts, onto a neck at the foot of the lane. The neck shows the chord sounding as a chord box
   does, its frets dotted and its name beside it, an `x` over a string left out and a ring
   over an open one, and the first fret's number beside it when the shape sits higher up the
-  neck. Each chord is held the easiest way, the same way each time: the open shapes chord
+  neck. With note names on, each dot carries its note's letter where it has room, so a note
+  played on two strings, an octave apart, shows the same letter on both. Each chord is held the easiest way, the same way each time: the open shapes chord
   charts print, and a barre past them (F as `133211`); on a guitar the lowest string
   played is the chord's bass, so `C/E` starts on its E, and the Bass button is not offered.
   The instrument is saved in the song's views with the type.
