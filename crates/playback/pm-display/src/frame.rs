@@ -2,8 +2,8 @@
 //! stage, where the notes fall, with a panel beside it or over it.
 //!
 //! - **The title row**: ‹ Songs, the song's title and artist, the MIDI ports' state, Show every
-//!   part, and the four panel buttons (Parts, Practice, View, Settings), pictures only on a touch
-//!   screen.
+//!   part, and the five panel buttons (Parts, Lanes, Practice, View, Settings), pictures only on a
+//!   touch screen or where a narrow window has no room for their words.
 //! - **The bottom bar**: back to the start, play and pause, the time, the seek bar with the loop
 //!   on it, the loop button and the speed, which opens Practice; on a device, the battery at the
 //!   right end.
@@ -273,19 +273,44 @@ impl SongFrame {
         );
         let y = (title_h - t) / 2.0;
         let songs = words.msg("frame-songs");
-        let back_w = ui::button_width(text, s, &songs, Some(Glyph::Back));
+        let favorite_w = view.favorite.map_or(0.0, |_| t);
+        // What the buttons on the right take, with or without the panels' words, Show every part
+        // a picture alone: where a narrow window has no room for the words, the panel buttons are
+        // pictures alone, as on a touch screen, and narrower still ‹ Songs loses its word too, so
+        // nothing on the row lies over anything else.
+        let names: Vec<String> = PanelId::ALL.iter().map(|id| id.name(words)).collect();
+        let right_w = |worded: bool| {
+            let panels: f32 = PanelId::ALL
+                .iter()
+                .zip(&names)
+                .map(|(id, name)| {
+                    let label = if worded { name.as_str() } else { "" };
+                    ui::button_width(text, s, label, Some(id.glyph())) + s.pt(4.0)
+                })
+                .sum();
+            panels + ui::button_width(text, s, "", Some(Glyph::Every)) + s.pt(4.0)
+        };
+        let left_w = |back_label: &str| {
+            pad + ui::button_width(text, s, back_label, Some(Glyph::Back)) + gap * 2.0 + favorite_w
+        };
+        let panel_words = !s.touch && width - pad - right_w(true) >= left_w(&songs);
+        let back_label = if panel_words || width - pad - right_w(false) >= left_w(&songs) {
+            songs.as_ref()
+        } else {
+            ""
+        };
+        let back_w = ui::button_width(text, s, back_label, Some(Glyph::Back));
         layer.button(
             FRect::new(pad, y, back_w, t),
-            (&songs, Some(Glyph::Back)),
+            (back_label, Some(Glyph::Back)),
             Style::Plain,
             false,
             FrameHit::Back,
         );
         // The panel buttons from the right.
         let mut right = width - pad;
-        for id in PanelId::ALL.iter().rev() {
-            let name = id.name(words);
-            let label = if s.touch { "" } else { name.as_str() };
+        for (id, name) in PanelId::ALL.iter().zip(&names).rev() {
+            let label = if panel_words { name.as_str() } else { "" };
             let w = ui::button_width(text, s, label, Some(id.glyph()));
             right -= w;
             layer.button(
@@ -300,7 +325,7 @@ impl SongFrame {
         // Show every part, left of Parts, its three states in its look: with its words, as the panel
         // buttons, while the title keeps its room; a picture alone on a touch screen or when not.
         let every_words = words.msg("frame-every");
-        let title_left = pad + back_w + gap * 2.0 + view.favorite.map_or(0.0, |_| t);
+        let title_left = pad + back_w + gap * 2.0 + favorite_w;
         let worded = ui::button_width(text, s, &every_words, Some(Glyph::Every));
         let label = if !s.touch && right - worded > title_left + s.pt(160.0) {
             every_words.as_ref()
@@ -893,6 +918,68 @@ mod tests {
         assert!(middle.abs_diff(107_000_000) < 2_000_000, "{middle}");
         assert_eq!(frame.seek_at(0.0), 0);
         assert_eq!(frame.seek_at(10_000.0), 214_000_000);
+    }
+
+    #[test]
+    fn the_title_rows_buttons_never_lie_over_one_another_however_narrow_the_window() {
+        let text = Text::debug();
+        // Down to 320 points with a mouse: the row's seven pictures alone need about that, and
+        // their fingertip targets need 480, which a device's app, held landscape, always has.
+        for locale in [
+            pm_locale::Locale::English,
+            pm_locale::Locale::BrazilianPortuguese,
+        ] {
+            for touch in [false, true] {
+                for width in [320.0, 480.0, 600.0, 800.0, 1280.0, 2560.0] {
+                    if touch && width < 480.0 {
+                        continue;
+                    }
+                    let view = FrameView {
+                        locale,
+                        scale: Scale::new(1.0, touch),
+                        ..view(touch)
+                    };
+                    let frame = SongFrame::new(&text, &view, (width, 800.0));
+                    let row: Vec<FRect> = frame
+                        .layer
+                        .widgets
+                        .iter()
+                        .filter(|w| w.hit.is_some() && w.rect.y < SongFrame::title_h(view.scale))
+                        .map(|w| w.rect)
+                        .collect();
+                    assert!(row.len() >= 8, "{locale:?} {width}: {row:?}");
+                    for (i, a) in row.iter().enumerate() {
+                        for b in &row[i + 1..] {
+                            let apart = a.x + a.w <= b.x + 0.01 || b.x + b.w <= a.x + 0.01;
+                            assert!(apart, "{locale:?} touch {touch} {width}: {a:?} {b:?}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_narrow_window_shows_the_panel_buttons_as_pictures_and_a_wide_one_names_them() {
+        let text = Text::debug();
+        let label = |width: f32, hit: FrameHit| {
+            let frame = SongFrame::new(&text, &view(false), (width, 1600.0));
+            frame
+                .layer
+                .widgets
+                .iter()
+                .find_map(|w| match (&w.kind, w.hit) {
+                    (Kind::Button { label, .. }, Some(h)) if h == hit => Some(label.clone()),
+                    _ => None,
+                })
+                .expect("the button")
+        };
+        let parts = FrameHit::Panel(PanelId::Parts);
+        assert_eq!(label(2560.0, parts), "Parts");
+        assert_eq!(label(2560.0, FrameHit::Back), "Songs");
+        assert_eq!(label(800.0, parts), "", "no room for the words");
+        assert_eq!(label(800.0, FrameHit::Back), "Songs", "it keeps its own");
+        assert_eq!(label(400.0, FrameHit::Back), "", "narrower still");
     }
 
     #[test]
