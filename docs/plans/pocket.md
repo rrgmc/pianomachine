@@ -21,14 +21,14 @@ moves to the iOS notes.
 
 ## On a Mac, in the iOS simulator
 
-- **It starts**: `SDL_main` reached, the container's folders, the font, the first frame; it fills
-  the screen rather than running letterboxed (`UILaunchScreen`).
-- **The safe area** around the Dynamic Island and the home indicator, in portrait and both
-  landscapes, on the song list, All and the lanes, and the turn between them.
-- **Sound** through the audio session.
-- **The on-screen keyboard over the search**, in landscape especially, where SDL moves the view.
-- **Colombo's download** on the first start, and **Install, the Files app and Open in**.
-- **The iPad app unchanged** in the iPad simulator, since the iOS project now holds two targets.
+**Checked** in the iPhone 17 simulator, iOS 27, debug build (2026-12-06); what it showed is in
+[the iOS notes](../architecture/ios.md#checked). It starts full screen; the safe area holds in
+portrait and both landscapes on the song list, All and the lanes, and through the turns; a song
+plays (the clock runs, CoreAudio open; the simulator's sound was not listened to); the search's
+keyboard leaves the search in view; Colombo downloads on the first start; Install, the Files app
+and Open in work; the iPad app still lists, opens and plays a song in the iPad simulator. Two
+faults were fixed on the way: the keyboard in landscape shrank the screen (SDL 3.4.14 on iOS 27,
+worked around until SDL is raised), and Esc closed the app on a device.
 
 ## On a Mac's desktop, by hand
 
@@ -38,7 +38,10 @@ panels; on macOS and on Linux too, where the release checks only start it and dr
 
 ## On an iPhone
 
-- **Touch**: taps, drags and flings on the song list, the menu, the Parts dialog and the panels.
+- **Touch**: taps, drags and flings on the song list, the menu, the Parts dialog and the panels,
+  by a finger rather than the simulator's pointer.
+- **Sound heard**, through the audio session.
+- **The CJK fallback fonts**, which the simulator finds in the Mac's own fonts.
 - **Sound with the ringer switch off**.
 - **A keyboard over USB MIDI**, and **Bluetooth MIDI** paired from the Sound panel's sheet.
 - **The screen kept on while playing**, and allowed to sleep when paused.

@@ -832,7 +832,7 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
 
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
-  search; with no search, **Esc** quits.
+  search; with no search, **Esc** quits on a computer and does nothing on a tablet or a phone.
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
   last, most recent first), the songs of one package, the songs of the
   [folder](#playing-from-a-folder-of-files) you opened, or, last after a thin line, the songs of
