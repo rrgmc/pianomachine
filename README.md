@@ -102,6 +102,13 @@ pianomachine song.kar
 everything**: parts, lanes and views, drums, practicing, lyrics and chords, MIDI, packages
 and the Package Builder, PianoMachine Pocket, and every key.
 
+## Related apps
+
+- [KaraokeMachine](https://github.com/rrgmc/karaokemachine): a karaoke machine for the television,
+  with any phone on the network as its remote.
+- [TickTapDrum](https://github.com/rrgmc/ticktapdrum): make drum beats by tapping boxes in a grid,
+  with no music knowledge needed.
+
 ## Documents
 
 - [`docs/GUIDE.md`](docs/GUIDE.md): the user guide.

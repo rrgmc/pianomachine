@@ -16,6 +16,7 @@ use crate::grid::{GRID_SIDE, Grid};
 use crate::parts::Role;
 use crate::pictures;
 use crate::screen::{PartKind, PartLine, Screen};
+use crate::staff_lane::LaneClef;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 use crate::view::falling_fill;
@@ -54,6 +55,8 @@ pub enum LanesHit {
     /// A lane of chords' instrument button: what it is drawn as stepped to this, by lane index
     /// from 0.
     Instrument(u8, LaneInstrument),
+    /// A staff chord lane's Clef button: which clef it uses stepped to this, by lane index from 0.
+    Clef(u8, LaneClef),
     /// A part's role picked from an unfolded lane's parts list.
     PartRole(usize, Role),
     /// A part's controls opened on a line under it in the slim panel, or closed. A right-click or
@@ -95,8 +98,10 @@ pub struct LaneLine {
     pub kind: LaneType,
     /// Whether, showing chords, the lane shows a slash chord's bass.
     pub bass: LaneBass,
-    /// What the lane, showing chords, is drawn as: keys, or a fretted instrument's strings.
+    /// What the lane, showing chords, is drawn as: keys, a fretted instrument's strings, or a staff.
     pub instrument: LaneInstrument,
+    /// Which clef a staff chord lane uses.
+    pub clef: LaneClef,
     /// The parts currently on this lane, by their index in [`LanesView::parts`].
     pub parts: Vec<usize>,
 }
@@ -751,7 +756,17 @@ fn next_instrument(instrument: LaneInstrument) -> LaneInstrument {
     match instrument {
         LaneInstrument::Keys => LaneInstrument::Guitar,
         LaneInstrument::Guitar => LaneInstrument::Ukulele,
-        LaneInstrument::Ukulele => LaneInstrument::Keys,
+        LaneInstrument::Ukulele => LaneInstrument::Staff,
+        LaneInstrument::Staff => LaneInstrument::Keys,
+    }
+}
+
+/// The next clef setting in the Lanes panel's cycle: auto, treble, bass and round.
+fn next_clef(clef: LaneClef) -> LaneClef {
+    match clef {
+        LaneClef::Auto => LaneClef::Treble,
+        LaneClef::Treble => LaneClef::Bass,
+        LaneClef::Bass => LaneClef::Auto,
     }
 }
 
@@ -809,6 +824,7 @@ fn lay_out_lane_settings(
         LaneInstrument::Keys => "lanes-instrument-keys",
         LaneInstrument::Guitar => "lanes-instrument-guitar",
         LaneInstrument::Ukulele => "lanes-instrument-ukulele",
+        LaneInstrument::Staff => "lanes-instrument-staff",
     });
     right = lay_out_tiny_step(
         layer,
@@ -820,17 +836,48 @@ fn lay_out_lane_settings(
             LanesHit::Instrument(col_idx, next_instrument(col.instrument)),
         ),
     ) - gap;
-    // Its bass, on keys: a shape held on strings has its bass in it.
-    if col.instrument == LaneInstrument::Keys {
+    // Its clef, on a staff.
+    let mut row_y = at.y;
+    if col.instrument == LaneInstrument::Staff {
+        let clef = words.msg(match col.clef {
+            LaneClef::Auto => "lanes-clef-auto",
+            LaneClef::Treble => "lanes-clef-treble",
+            LaneClef::Bass => "lanes-clef-bass",
+        });
+        let need = tiny_step_width(text, s, &clef);
+        if right - need < at.x {
+            row_y += rh;
+            right = at.x + at.w;
+        }
+        let cy = row_y + (rh - ch) / 2.0;
+        right = lay_out_tiny_step(
+            layer,
+            text,
+            (at.x, right, cy),
+            &clef,
+            (
+                col.clef != LaneClef::Auto,
+                LanesHit::Clef(col_idx, next_clef(col.clef)),
+            ),
+        ) - gap;
+    }
+    // Its bass, on keys or a staff: a shape held on strings has its bass in it.
+    if matches!(col.instrument, LaneInstrument::Keys | LaneInstrument::Staff) {
         let bass = words.msg(match col.bass {
             LaneBass::Auto => "lanes-bass-auto",
             LaneBass::On => "lanes-bass-on",
             LaneBass::Off => "lanes-bass-off",
         });
+        let need = tiny_step_width(text, s, &bass);
+        if right - need < at.x {
+            row_y += rh;
+            right = at.x + at.w;
+        }
+        let by = row_y + (rh - ch) / 2.0;
         lay_out_tiny_step(
             layer,
             text,
-            (at.x, right, y),
+            (at.x, right, by),
             &bass,
             (
                 col.bass != LaneBass::Auto,
@@ -838,7 +885,12 @@ fn lay_out_lane_settings(
             ),
         );
     }
-    at.y + rh
+    row_y + rh
+}
+
+/// The width a tiny step button needs for `words`.
+fn tiny_step_width(text: &Text, s: Scale, words: &str) -> f32 {
+    text.tiny().width(words) + s.pt(14.0)
 }
 
 /// Lays out a button that steps a setting, its `words` tiny so it stays small, ending at
@@ -1292,6 +1344,7 @@ mod tests {
                 kind: LaneType::Notes,
                 bass: LaneBass::Auto,
                 instrument: LaneInstrument::Keys,
+                clef: LaneClef::Auto,
                 parts: vec![0],
             },
             LaneLine {
@@ -1303,6 +1356,7 @@ mod tests {
                 kind: LaneType::Notes,
                 bass: LaneBass::Auto,
                 instrument: LaneInstrument::Keys,
+                clef: LaneClef::Auto,
                 parts: vec![1],
             },
         ];
@@ -1450,6 +1504,36 @@ mod tests {
         let (x, y) = center_of(&on_guitar, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
         assert_eq!(on_guitar.hit(x, y), Some(hit));
         assert!(center_of(&on_guitar, LanesHit::Bass(0, LaneBass::On)).is_none());
+        assert!(center_of(&on_guitar, LanesHit::Clef(0, LaneClef::Treble)).is_none());
+
+        // On a staff, both Clef and Bass are offered, and Instrument steps back to Keys.
+        chords[0].instrument = LaneInstrument::Staff;
+        let on_staff = LanesLayout::new(
+            &text,
+            (Scale::default(), Locale::English),
+            area,
+            &LanesView {
+                lanes: &chords,
+                parts: &parts,
+                cursor: None,
+                grid: Grid::of(2, 0),
+                opened: &[0],
+                slim: true,
+                parts_opened: &[],
+                lane_open: None,
+                has_chart: true,
+            },
+            false,
+            0.0,
+        );
+        for hit in [
+            LanesHit::Instrument(0, LaneInstrument::Keys),
+            LanesHit::Clef(0, LaneClef::Treble),
+            LanesHit::Bass(0, LaneBass::On),
+        ] {
+            let (x, y) = center_of(&on_staff, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
+            assert_eq!(on_staff.hit(x, y), Some(hit));
+        }
     }
 
     #[test]
@@ -1461,6 +1545,9 @@ mod tests {
         assert_eq!(next_bass(LaneBass::Auto), LaneBass::On);
         assert_eq!(next_bass(LaneBass::On), LaneBass::Off);
         assert_eq!(next_bass(LaneBass::Off), LaneBass::Auto);
+        assert_eq!(next_clef(LaneClef::Auto), LaneClef::Treble);
+        assert_eq!(next_clef(LaneClef::Treble), LaneClef::Bass);
+        assert_eq!(next_clef(LaneClef::Bass), LaneClef::Auto);
         for i in LaneInstrument::ALL {
             let back = (0..LaneInstrument::ALL.len()).fold(i, |i, _| next_instrument(i));
             assert_eq!(back, i, "every instrument once round");
@@ -1485,6 +1572,7 @@ mod tests {
                 kind: LaneType::Notes,
                 bass: LaneBass::Auto,
                 instrument: LaneInstrument::Keys,
+                clef: LaneClef::Auto,
                 parts: vec![0],
             },
             LaneLine {
@@ -1496,6 +1584,7 @@ mod tests {
                 kind: LaneType::Notes,
                 bass: LaneBass::Auto,
                 instrument: LaneInstrument::Keys,
+                clef: LaneClef::Auto,
                 parts: vec![1],
             },
         ];
@@ -1541,6 +1630,7 @@ mod tests {
             kind: LaneType::Notes,
             bass: LaneBass::Auto,
             instrument: LaneInstrument::Keys,
+            clef: LaneClef::Auto,
             parts: vec![0],
         }];
         let area = FRect::new(0.0, 48.0, 1280.0, 620.0);

@@ -14,6 +14,7 @@
 //! * [`roll_chords`] draws a song's chords across the lanes.
 //! * [`chord_lane`] voices a song's chords for a lane that shows chords in place of notes.
 //! * [`fretted`] finds how a guitar or a ukulele holds a chord, for a lane of chords drawn on strings.
+//! * [`staff_lane`] picks clefs and spells chords for a lane of chords drawn on a musical staff.
 //! * [`browser`] draws the song list.
 //! * [`battery`] draws the device's battery at the bottom right, on a device.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
@@ -41,6 +42,7 @@ pub mod png;
 pub mod roll_chords;
 pub mod screen;
 pub mod sections;
+pub mod staff_lane;
 pub mod text;
 pub mod ui;
 pub mod view;
@@ -75,6 +77,7 @@ pub use crate::parts::{
 pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown};
+pub use crate::staff_lane::LaneClef;
 pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumTrack, DrumTracks, PartView, PianoRoll};
 pub use pm_locale::Locale;

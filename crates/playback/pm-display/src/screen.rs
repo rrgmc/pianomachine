@@ -30,6 +30,7 @@ use std::rc::Rc;
 
 use pm_locale::Catalog;
 use pm_song::{NO_PART, Note, Parts, Song};
+use pm_staff::{Clef, ClusterLayout, Duration, NoteHead, StaffMetrics, StaffStyle};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
@@ -45,6 +46,7 @@ use crate::pictures;
 use crate::played;
 use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections};
+use crate::staff_lane::{self, LaneClef};
 use crate::text::Text;
 use crate::ui::{DebugTexts, Shapes, outline_rect};
 use crate::view::{
@@ -210,9 +212,12 @@ pub struct Shown<'a> {
     /// [`Shown::lane_types`] is; a lane past the list follows [`Shown::chord_bass`].
     pub lane_bass: &'a [LaneBass],
     /// What each lane of chords is drawn as, by lane number from 0, read as
-    /// [`Shown::lane_types`] is: keys, or [a fretted instrument's strings](LaneInstrument). A lane
-    /// past the list is keys.
+    /// [`Shown::lane_types`] is: keys, [a fretted instrument's strings](LaneInstrument), or a
+    /// musical staff. A lane past the list is keys.
     pub lane_instruments: &'a [LaneInstrument],
+    /// Which clef each staff chord lane uses, by lane number from 0, read as
+    /// [`Shown::lane_types`] is; a lane past the list uses [`LaneClef::Auto`].
+    pub lane_clefs: &'a [LaneClef],
     /// Each lane's own number, from 0, by its place among the lanes drawn, once only some are
     /// [kept](Screen::lanes_kept): how [`Shown::lane_types`] is read. Empty while every lane is
     /// its own.
@@ -249,6 +254,9 @@ pub struct Shown<'a> {
     /// Whether the dots and rings on a fretted lane's neck carry their notes' letters: a
     /// setting of its own, apart from [`Shown::note_names`].
     pub neck_names: bool,
+    /// Whether a staff chord lane's noteheads carry their notes' letters beside them: a
+    /// setting of its own, apart from [`Shown::note_names`].
+    pub staff_names: bool,
     /// Whether each part is muted, by part number.
     pub muted: &'a [bool],
     /// Whether each part is soloed, by part number. A part that is muted, or not soloed while
@@ -281,6 +289,8 @@ pub struct Shown<'a> {
     /// Whether a lane of chords lights its chords' keys in the notes' colors, as
     /// [`Shown::scheme`] colors them, rather than all in one blue.
     pub chord_note_colors: bool,
+    /// Whether a staff chord lane colors its noteheads in the notes' colors rather than blue.
+    pub staff_note_colors: bool,
     /// Whether a lane of chords shows a slash chord's bass under the chord, where the lane
     /// does not say (the View panel's switch).
     pub chord_bass: bool,
@@ -1872,6 +1882,7 @@ impl Screen {
             lane_types: &[],
             lane_bass: &[],
             lane_instruments: &[],
+            lane_clefs: &[],
             lane_own: &[],
             every: false,
             every_grid: false,
@@ -2128,8 +2139,9 @@ impl Screen {
         let muted_tracks = shown.map_or([false; DrumTrack::ALL.len()], |s| s.muted_tracks);
         let solo_tracks = shown.map_or([false; DrumTrack::ALL.len()], |s| s.solo_tracks);
         let soft_colors = shown.is_some_and(|s| s.soft_colors);
-        // What the neck of each lane drawn as a fretted instrument shows, in place of its keys.
-        let mut necks: Vec<Option<Neck>> = Vec::new();
+        // What the foot of each non-keyed chord lane shows, in place of its keys (a fretted
+        // instrument's neck or a stationary chord staff).
+        let mut feet: Vec<Option<ChordFoot>> = Vec::new();
 
         if let Some(shown) = shown {
             // The tracks of every lane of drums.
@@ -2225,7 +2237,7 @@ impl Screen {
             // The chords' lines under the notes, their names over them.
             draw_roll_chords(canvas, (text, Layer::Lines), &frames, &marks, shown)?;
             self.draw_notes(canvas, &frames, shown, kinds, &mut lits)?;
-            necks = self.draw_chord_lanes(canvas, text, &frames, shown, kinds, &mut lits)?;
+            feet = self.draw_chord_lanes(canvas, text, &frames, shown, kinds, &mut lits)?;
             draw_roll_chords(canvas, (text, Layer::Names), &frames, &marks, shown)?;
             if let Some(fit) = fit {
                 for ((frame, change), kind) in frames.iter().zip(&fit.coming).zip(kinds) {
@@ -2270,10 +2282,17 @@ impl Screen {
         }
 
         for (lane, ((board, lit), kind)) in boards.iter().zip(&lits).zip(kinds).enumerate() {
-            if let Some(Some(neck)) = necks.get(lane) {
-                draw_neck(canvas, text, board, (hit_y, keys_h), neck)?;
-            } else if kind.keyed() {
-                self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
+            match feet.get(lane).and_then(Option::as_ref) {
+                Some(ChordFoot::Neck(neck)) => {
+                    draw_neck(canvas, text, board, (hit_y, keys_h), neck)?;
+                }
+                Some(ChordFoot::Staff(staff)) => {
+                    draw_staff_foot(canvas, text, board, (hit_y, keys_h), staff)?;
+                }
+                None if kind.keyed() => {
+                    self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
+                }
+                None => {}
             }
         }
         // A lane the lyrics have to themselves: their two rows, from its top to the foot of the
@@ -2713,6 +2732,18 @@ impl Screen {
             .unwrap_or_default()
     }
 
+    /// Which clef the staff chord lane `lane` of `shown`, read as [`Screen::lane_type`] reads it,
+    /// uses.
+    fn lane_clef(shown: &Shown, lane: usize) -> LaneClef {
+        let own = if shown.lane_own.is_empty() {
+            Some(lane)
+        } else {
+            shown.lane_own.get(lane).map(|&n| usize::from(n))
+        };
+        own.and_then(|own| shown.lane_clefs.get(own).copied())
+            .unwrap_or_default()
+    }
+
     /// How `chord` is held on `instrument`, found once and kept; `None` on keys, or with no
     /// shape found.
     fn fingering(
@@ -2804,11 +2835,11 @@ impl Screen {
         shown: Shown,
         kinds: &[LaneKind],
         lits: &mut [Lit],
-    ) -> Result<Vec<Option<Neck>>, sdl3::Error> {
+    ) -> Result<Vec<Option<ChordFoot>>, sdl3::Error> {
         let parts = self.lane_parts(shown.played, Place::of(&shown));
         let small = text.small();
         let name_h = small.line_height() + 2.0;
-        let mut necks = vec![None; frames.len()];
+        let mut feet = vec![None; frames.len()];
         for (lane, frame) in frames.iter().enumerate() {
             if kinds.get(lane) != Some(&LaneKind::Chords) {
                 continue;
@@ -2830,9 +2861,14 @@ impl Screen {
                 soft: shown.soft_colors,
                 part_color: on.first().and_then(|&p| self.part_colors.get(p).copied()),
             };
-            let note_colors = shown.chord_note_colors;
             // A lane's own settings are by its own number, the every lane left out.
             let own = lane - usize::from(shown.every);
+            let instrument = Self::lane_instrument(&shown, own);
+            let note_colors = if instrument == LaneInstrument::Staff {
+                shown.staff_note_colors
+            } else {
+                shown.chord_note_colors
+            };
             let bass = Self::lane_bass(&shown, own);
             let key_color = move |key: u8| {
                 if note_colors {
@@ -2841,7 +2877,6 @@ impl Screen {
                     CHORD_KEY
                 }
             };
-            let instrument = Self::lane_instrument(&shown, own);
             if let Some(tuning) = instrument.tuning() {
                 let now = voicing
                     .between(frame.now_us, frame.now_us)
@@ -2851,14 +2886,14 @@ impl Screen {
                 let colors = fingering.as_ref().map_or_else(Vec::new, |f| {
                     f.notes(tuning).map(|n| n.map(key_color)).collect()
                 });
-                necks[lane] = Some(Neck {
+                feet[lane] = Some(ChordFoot::Neck(Neck {
                     tuning,
                     name: now.map(|c| c.name.clone()),
                     fingering,
                     colors,
                     sounding: now.is_some() && !silent,
                     names: shown.neck_names,
-                });
+                }));
                 self.draw_fret_cards(
                     canvas,
                     text,
@@ -2866,6 +2901,64 @@ impl Screen {
                     (&voicing, instrument, tuning),
                     &key_color,
                     shown.dim_sounding,
+                )?;
+                if let Some(name) = corner {
+                    roll_chords::draw_last(canvas, text, frame, name)?;
+                }
+                continue;
+            }
+            if instrument == LaneInstrument::Staff {
+                let auto = staff_lane::auto_clef(shown.song, shown.parts, on, shown.transpose);
+                let clef = Self::lane_clef(&shown, own).resolve(auto);
+                let now = voicing
+                    .between(frame.now_us, frame.now_us)
+                    .next()
+                    .filter(|c| c.start_us <= frame.now_us);
+                let duration = now.map(|c| {
+                    let us_per_q = f64::from(
+                        shown
+                            .song
+                            .tempo_map
+                            .tempo_at(c.start_us)
+                            .us_per_quarter
+                            .max(1),
+                    );
+                    Duration::from_beats(c.end_us.saturating_sub(c.start_us) as f64 / us_per_q)
+                });
+                let notes = now.map_or_else(Vec::new, |c| {
+                    let keys = c.played(bass);
+                    let spelled = staff_lane::spell_voiced(c.chord, &keys, clef);
+                    spelled
+                        .into_iter()
+                        .zip(keys)
+                        .map(|(pitch, key)| NoteHead {
+                            label: shown.staff_names.then(|| pitch.label()),
+                            pitch,
+                            color: key_color(key),
+                            hollow: false,
+                        })
+                        .collect()
+                });
+                feet[lane] = Some(ChordFoot::Staff(StaffFoot {
+                    clef,
+                    name: now.map(|c| c.name.clone()),
+                    notes,
+                    duration,
+                    sounding: now.is_some() && !silent,
+                    names: shown.staff_names,
+                    note_colors: shown.staff_note_colors,
+                }));
+                self.draw_staff_cards(
+                    canvas,
+                    text,
+                    frame,
+                    (&voicing, &shown.song.tempo_map, clef, bass),
+                    &key_color,
+                    (
+                        shown.dim_sounding,
+                        shown.staff_names,
+                        shown.staff_note_colors,
+                    ),
                 )?;
                 if let Some(name) = corner {
                     roll_chords::draw_last(canvas, text, frame, name)?;
@@ -2933,7 +3026,166 @@ impl Screen {
                 roll_chords::draw_last(canvas, text, frame, name)?;
             }
         }
-        Ok(necks)
+        Ok(feet)
+    }
+
+    /// Draws the chords of a lane drawn as a musical staff (`voicing`, on `clef`, with optional
+    /// slash-chord `bass`) on `frame`: each chord falls as a framed mini-staff card with a clef
+    /// and stacked noteheads, a single vertical duration ribbon rising from its top to the next
+    /// chord, and its name above.
+    fn draw_staff_cards(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        frame: &Frame,
+        (voicing, tempo_map, clef, bass): (&Voicing, &pm_song::TempoMap, Clef, bool),
+        key_color: &dyn Fn(u8) -> Rgb,
+        (dim_sounding, staff_names, staff_note_colors): (bool, bool, bool),
+    ) -> Result<(), sdl3::Error> {
+        let small = text.small();
+        let tiny = text.tiny();
+        let name_h = small.line_height() + 2.0;
+        let (left, right) = frame.keyboard.edges();
+        let lane_w = right - left;
+        let card_w = (lane_w - 8.0).clamp(48.0, 240.0).min(lane_w);
+        let card_left = left + (lane_w - card_w) * 0.5;
+
+        let until = frame.now_us + frame.lookahead_us;
+        let cards: Vec<&chord_lane::Voiced> = voicing
+            .between(frame.now_us, until)
+            .filter(|c| c.start_us <= until)
+            .collect();
+        let bottoms: Vec<f32> = cards
+            .iter()
+            .map(|c| frame.y_unclamped(c.start_us))
+            .collect();
+        let least = 36.0;
+        let want = ((frame.hit_y - frame.top) * 0.14).clamp(44.0, 88.0);
+        let heights = chord_lane::card_heights(&bottoms, want, least, name_h + 2.0);
+
+        let mut pen = Shapes::default();
+        let mut names = Vec::new();
+        let mut labels: Vec<(StaffMetrics, ClusterLayout, FRect)> = Vec::new();
+
+        for ((chord, &bottom), &h) in cards.iter().zip(&bottoms).zip(&heights) {
+            let top = bottom - h;
+            let dim = dim_sounding && chord.start_us <= frame.now_us;
+            let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
+            let keys = chord.played(bass);
+            let us_per_q = f64::from(tempo_map.tempo_at(chord.start_us).us_per_quarter.max(1));
+            let duration =
+                Duration::from_beats(chord.end_us.saturating_sub(chord.start_us) as f64 / us_per_q);
+
+            // Subtle card-width hold band rising from the card's top to just under the next chord.
+            let (y0, y1) = (
+                (frame.y_unclamped(chord.end_us) + CHORD_GAP).max(frame.top),
+                top.min(frame.hit_y),
+            );
+            if y1 - y0 >= 1.0 {
+                let band_fill = tone((25, 29, 40));
+                let band_edge = tone((54, 62, 82));
+                pen.rect(FRect::new(card_left, y0, card_w, y1 - y0), band_fill);
+                pen.rect(FRect::new(card_left, y0, card_w, 1.0), band_edge);
+                pen.rect(FRect::new(card_left, y0, 1.0, y1 - y0), band_edge);
+                pen.rect(
+                    FRect::new(card_left + card_w - 1.0, y0, 1.0, y1 - y0),
+                    band_edge,
+                );
+            }
+
+            if top >= frame.hit_y || bottom <= frame.top {
+                continue;
+            }
+            pen.framed(
+                FRect::new(card_left, top, card_w, h),
+                tone(FRET_CARD),
+                tone((90, 100, 125)),
+                1.0,
+            );
+            let spelled = staff_lane::spell_voiced(chord.chord, &keys, clef);
+            let heads: Vec<NoteHead> = spelled
+                .into_iter()
+                .zip(&keys)
+                .map(|(pitch, &key)| NoteHead {
+                    label: staff_names.then(|| pitch.label()),
+                    pitch,
+                    color: tone(key_color(key)),
+                    hollow: false,
+                })
+                .collect();
+            let mut step_min = heads
+                .iter()
+                .map(|n| n.pitch.staff_step(clef))
+                .min()
+                .unwrap_or(0);
+            let mut step_max = heads
+                .iter()
+                .map(|n| n.pitch.staff_step(clef))
+                .max()
+                .unwrap_or(8);
+            if duration.has_stem() {
+                if step_min + step_max < 8 {
+                    step_max += 3;
+                } else {
+                    step_min -= 3;
+                }
+            }
+            let inner = FRect::new(card_left + 4.0, top + 2.0, card_w - 8.0, h - 4.0);
+            let metrics = StaffMetrics::from_rect(inner, step_min, step_max);
+            let style = StaffStyle {
+                line_color: tone((105, 112, 130)),
+                ledger_color: tone((135, 142, 160)),
+                clef_color: tone((185, 192, 210)),
+                accidental_color: None,
+                stem_color: staff_note_colors.then(|| tone((185, 192, 210))),
+            };
+            pm_staff::draw_staff_lines(
+                &mut pen,
+                &metrics,
+                inner.x,
+                inner.x + inner.w,
+                style.line_color,
+            );
+            let clef_w = metrics.clef_width();
+            pm_staff::draw_clef(
+                &mut pen,
+                &metrics,
+                clef,
+                inner.x + clef_w * 0.52,
+                style.clef_color,
+            );
+            let cluster_cx = (inner.x + clef_w + inner.x + inner.w) * 0.5;
+            let cluster = ClusterLayout::layout_with_duration(
+                &metrics,
+                clef,
+                cluster_cx,
+                &heads,
+                Some(duration),
+            );
+            pm_staff::draw_cluster(&mut pen, &metrics, &cluster, &style);
+            if staff_names {
+                labels.push((metrics, cluster, inner));
+            }
+            if top - name_h >= frame.top && top <= frame.hit_y {
+                names.push((card_left, top - name_h, chord.name.as_str()));
+            }
+        }
+        let previous = canvas.clip_rect();
+        canvas.set_clip_rect(sdl3::rect::Rect::new(
+            left.floor() as i32,
+            frame.top.floor() as i32,
+            lane_w.ceil().max(1.0) as u32,
+            (frame.hit_y - frame.top).ceil().max(1.0) as u32,
+        ));
+        let drawn = pen.draw(canvas).and_then(|()| {
+            for (metrics, cluster, bounds) in &labels {
+                pm_staff::draw_cluster_labels(canvas, tiny, metrics, cluster, *bounds)?;
+            }
+            Ok(())
+        });
+        canvas.set_clip_rect(previous);
+        drawn?;
+        draw_card_names(canvas, text, &names, right)
     }
 
     /// Draws the chords of a lane drawn as a fretted instrument (`voicing`, held on
@@ -4391,6 +4643,34 @@ fn string_gap(xs: &[f32]) -> f32 {
     }
 }
 
+/// What sits at the foot of a non-keyed chord lane, in place of its keyboard.
+#[derive(Debug, Clone)]
+enum ChordFoot {
+    /// A fretted instrument's stationary chord-box neck.
+    Neck(Neck),
+    /// A stationary musical staff showing the currently sounding chord.
+    Staff(StaffFoot),
+}
+
+/// What the stationary staff at the foot of a staff chord lane shows.
+#[derive(Debug, Clone)]
+struct StaffFoot {
+    /// Resolved clef for the lane.
+    clef: Clef,
+    /// The chord sounding's name; `None` before the first chord.
+    name: Option<String>,
+    /// The sounding chord's noteheads, empty before the first chord.
+    notes: Vec<NoteHead>,
+    /// Written duration of the sounding chord, if any.
+    duration: Option<Duration>,
+    /// Whether the chord sounds: on a lane whose parts are all silent, its notes are dimmed.
+    sounding: bool,
+    /// Whether each notehead carries its note's letter beside it ([`Shown::staff_names`]).
+    names: bool,
+    /// Whether noteheads are colored by pitch/part/octave (so stems stay neutral gray).
+    note_colors: bool,
+}
+
 /// What the neck of a lane drawn as a fretted instrument shows: the chord sounding's shape.
 #[derive(Debug, Clone)]
 struct Neck {
@@ -4531,6 +4811,101 @@ fn draw_neck(
         let w = small.width(name);
         let ny = nut_y + fret_h * 2.0;
         if left + 6.0 + w <= board_left - 4.0 && ny + small.line_height() <= y + h {
+            small.draw(canvas, name, left + 6.0, ny, Color::RGB(150, 205, 245))?;
+        }
+    }
+    Ok(())
+}
+
+/// Draws a staff chord lane's stationary foot staff where its keys would be, from `y`, `h` tall,
+/// across `keyboard`'s edges: five lines, clef, the currently sounding chord's noteheads (dimmed
+/// when silent), optional note letters, and the chord's name left of the staff where there is room.
+fn draw_staff_foot(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    keyboard: &Keyboard,
+    (y, h): (f32, f32),
+    staff: &StaffFoot,
+) -> Result<(), sdl3::Error> {
+    const BACK: Rgb = (18, 18, 24);
+    let small = text.small();
+    let (left, right) = keyboard.edges();
+    let lane_w = right - left;
+    let mut pen = Shapes::default();
+    pen.rect(FRect::new(left, y, lane_w, h), BACK);
+
+    let pad_y = (h * 0.08).clamp(4.0, 12.0);
+    let staff_w = (lane_w - 16.0).clamp(60.0, 320.0).min(lane_w);
+    let staff_left = left + (lane_w - staff_w) * 0.5;
+    let inner = FRect::new(staff_left, y + pad_y, staff_w, (h - 2.0 * pad_y).max(12.0));
+
+    let step_min = staff
+        .notes
+        .iter()
+        .map(|n| n.pitch.staff_step(staff.clef))
+        .min()
+        .unwrap_or(0);
+    let step_max = staff
+        .notes
+        .iter()
+        .map(|n| n.pitch.staff_step(staff.clef))
+        .max()
+        .unwrap_or(8);
+    let metrics = StaffMetrics::from_rect(inner, step_min, step_max);
+    let style = StaffStyle {
+        line_color: (115, 122, 140),
+        ledger_color: (155, 162, 180),
+        clef_color: (205, 210, 224),
+        accidental_color: None,
+        stem_color: staff.note_colors.then_some((205, 210, 224)),
+    };
+
+    pm_staff::draw_staff_lines(
+        &mut pen,
+        &metrics,
+        inner.x,
+        inner.x + inner.w,
+        style.line_color,
+    );
+    let clef_w = metrics.clef_width();
+    pm_staff::draw_clef(
+        &mut pen,
+        &metrics,
+        staff.clef,
+        inner.x + clef_w * 0.52,
+        style.clef_color,
+    );
+
+    let notes: Vec<NoteHead> = staff
+        .notes
+        .iter()
+        .map(|n| NoteHead {
+            color: if staff.sounding {
+                n.color
+            } else {
+                shade(n.color, 0.5)
+            },
+            ..n.clone()
+        })
+        .collect();
+    let cluster_cx = (inner.x + clef_w + inner.x + inner.w) * 0.5;
+    let cluster = ClusterLayout::layout_with_duration(
+        &metrics,
+        staff.clef,
+        cluster_cx,
+        &notes,
+        staff.duration,
+    );
+    pm_staff::draw_cluster(&mut pen, &metrics, &cluster, &style);
+    pen.draw(canvas)?;
+
+    if staff.names && !notes.is_empty() {
+        pm_staff::draw_cluster_labels(canvas, small, &metrics, &cluster, inner)?;
+    }
+    if let Some(name) = &staff.name {
+        let w = small.width(name);
+        let ny = y + (h - small.line_height()) * 0.5;
+        if left + 6.0 + w <= staff_left - 6.0 && ny + small.line_height() <= y + h {
             small.draw(canvas, name, left + 6.0, ny, Color::RGB(150, 205, 245))?;
         }
     }
@@ -5761,10 +6136,12 @@ mod tests {
             lane_types: &[],
             lane_bass: &[],
             lane_instruments: &[],
+            lane_clefs: &[],
             lane_own: &[],
             note_names: true,
             repeated_names: true,
             neck_names: false,
+            staff_names: false,
             muted: &off,
             solo: &off,
             loop_marks: [None; 2],
@@ -5784,6 +6161,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            staff_note_colors: false,
             chord_bass: true,
             held: 0,
             held_drums: 0,
@@ -5828,10 +6206,12 @@ mod tests {
             lane_types: &[],
             lane_bass: &[],
             lane_instruments: &[],
+            lane_clefs: &[],
             lane_own: &[],
             note_names: true,
             repeated_names: true,
             neck_names: false,
+            staff_names: false,
             muted,
             solo,
             loop_marks: [None; 2],
@@ -5851,6 +6231,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            staff_note_colors: false,
             chord_bass: true,
             held: 0,
             held_drums: 0,
@@ -5991,11 +6372,13 @@ mod tests {
             lane_types: &[],
             lane_bass: &[],
             lane_instruments: &[],
+            lane_clefs: &[],
             lane_own: &[],
             every: true,
             note_names: false,
             repeated_names: true,
             neck_names: false,
+            staff_names: false,
             muted: &off,
             solo: &off,
             loop_marks: [None; 2],
@@ -6015,6 +6398,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            staff_note_colors: false,
             chord_bass: true,
             held: 0,
             held_drums: 0,
@@ -6175,10 +6559,12 @@ mod tests {
             lane_types: &[],
             lane_bass: &[],
             lane_instruments: &[],
+            lane_clefs: &[],
             lane_own: &[],
             note_names: true,
             repeated_names: true,
             neck_names: false,
+            staff_names: false,
             muted: off,
             solo: off,
             loop_marks: [None; 2],
@@ -6198,6 +6584,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            staff_note_colors: false,
             chord_bass: true,
             held: 0,
             held_drums: 0,
@@ -6324,11 +6711,13 @@ mod tests {
             lane_types: &[],
             lane_bass: &[],
             lane_instruments: &[],
+            lane_clefs: &[],
             lane_own: &[],
             every,
             note_names: true,
             repeated_names: true,
             neck_names: false,
+            staff_names: false,
             muted: &[],
             solo: &[],
             loop_marks: [None; 2],
@@ -6348,6 +6737,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            staff_note_colors: false,
             chord_bass: true,
             held: 0,
             held_drums: 0,
@@ -6608,6 +6998,7 @@ mod tests {
     #[test]
     fn a_lanes_instrument_is_read_by_its_own_number() {
         let instruments = [LaneInstrument::Keys, LaneInstrument::Guitar];
+        let clefs = [LaneClef::Auto, LaneClef::Bass];
         let lane_own = [1];
         let song = Song {
             notes: vec![note(72, 0)],
@@ -6616,9 +7007,12 @@ mod tests {
         let parts = Parts::automatic(&song);
         let shown = Shown {
             lane_instruments: &instruments,
+            lane_clefs: &clefs,
             ..kept_shown(&song, &parts, &[true], &[0], 2, false)
         };
         assert_eq!(Screen::lane_instrument(&shown, 1), LaneInstrument::Guitar);
+        assert_eq!(Screen::lane_clef(&shown, 1), LaneClef::Bass);
+        assert_eq!(Screen::lane_clef(&shown, 2), LaneClef::Auto);
         assert_eq!(
             Screen::lane_instrument(&shown, 2),
             LaneInstrument::Keys,

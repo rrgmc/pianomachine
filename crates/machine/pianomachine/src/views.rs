@@ -196,10 +196,14 @@ pub struct View {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_bass: Vec<String>,
     /// What each lane of chords is drawn as, by lane from the first, as
-    /// `pm_display::LaneInstrument` names it (`keys`, `guitar`, `ukulele`); empty while every
-    /// lane is drawn on keys.
+    /// `pm_display::LaneInstrument` names it (`keys`, `guitar`, `ukulele`, `staff`); empty while
+    /// every lane is drawn on keys.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_instruments: Vec<String>,
+    /// Which clef each staff chord lane uses, by lane from the first, as `pm_display::LaneClef`
+    /// names it (`auto`, `treble`, `bass`); empty while every lane is auto.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lane_clefs: Vec<String>,
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
@@ -621,6 +625,7 @@ mod tests {
             lane_types: Vec::new(),
             lane_bass: Vec::new(),
             lane_instruments: Vec::new(),
+            lane_clefs: Vec::new(),
             parts: vec![setting("Piano", &[0])],
             lyrics_lane: 0,
             lyrics_place: LyricsPlaceSetting::Default,
