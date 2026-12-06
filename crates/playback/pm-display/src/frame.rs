@@ -397,18 +397,193 @@ impl SongFrame {
         let bar_y = height - bar_h;
         layer.fill(FRect::new(0.0, bar_y, width, bar_h), theme::PANEL, 0.0);
         layer.fill(FRect::new(0.0, bar_y, width, s.pt(1.0)), theme::LINE, 0.0);
-        let play = Self::play_side(s);
+        let bar = BarView {
+            transport: view.transport,
+            restart: true,
+            practice: true,
+            battery: view.battery,
+            seek_timeline: view.seek_timeline,
+        };
+        let seek = Bar::lay_out(
+            &mut layer,
+            text,
+            words,
+            &bar,
+            FRect::new(pad + s.pt(4.0), bar_y, width - 2.0 * pad - s.pt(4.0), bar_h),
+        );
+
+        let body = FRect::new(0.0, title_h, width, (bar_y - title_h).max(1.0));
+        let stage = match view.side {
+            Some((w, false)) => FRect::new(body.x, body.y, (body.w - w).max(1.0), body.h),
+            _ => body,
+        };
+
+        // The notices, at the top of the stage, centered on it.
+        let mut notices = Layer::new(s);
+        let mut y = stage.y + s.pt(12.0);
+        let line_h = small.line_height();
+        for (n, notice) in view.notices.iter().enumerate() {
+            let buttons: Vec<f32> = notice
+                .actions
+                .iter()
+                .map(|a| ui::button_width(text, s, a, None))
+                .collect();
+            let buttons_w: f32 = buttons.iter().map(|w| w + gap).sum();
+            let card_pad = s.pt(14.0);
+            let room = stage.w - 2.0 * s.pt(16.0);
+            let text_w = small
+                .width(&notice.text)
+                .min(room - buttons_w - 2.0 * card_pad);
+            let card_h = if notice.actions.is_empty() {
+                line_h + 2.0 * s.pt(10.0)
+            } else {
+                t + 2.0 * s.pt(6.0)
+            };
+            let card_w = text_w + buttons_w + 2.0 * card_pad;
+            let card = FRect::new(stage.x + (stage.w - card_w) / 2.0, y, card_w, card_h);
+            notices.fill(card, theme::NOTICE, s.pt(10.0));
+            notices.push(
+                card,
+                Kind::Outline {
+                    color: if notice.problem {
+                        theme::PROBLEM
+                    } else {
+                        theme::NOTICE_LINE
+                    },
+                    radius: s.pt(10.0),
+                },
+                None,
+            );
+            notices.label(
+                FRect::new(card.x + card_pad, card.y, text_w, card_h),
+                &notice.text,
+                Size::Small,
+                theme::INK,
+                Align::Left,
+            );
+            let mut bx = card.x + card_pad + text_w + gap;
+            for (i, (action, w)) in notice.actions.iter().zip(&buttons).enumerate() {
+                notices.button(
+                    FRect::new(bx, card.y + (card_h - t) / 2.0, *w, t),
+                    (action, None),
+                    Style::Chip,
+                    false,
+                    FrameHit::Notice(n, i),
+                );
+                bx += w + gap;
+            }
+            y += card_h + gap;
+        }
+
+        Self {
+            layer,
+            notices,
+            stage,
+            body,
+            seek: seek.seek,
+            duration_us: view.transport.duration_us,
+        }
+    }
+
+    /// What a click at `(x, y)` hit: a notice's button over the bars' widgets.
+    #[must_use]
+    pub fn hit(&self, x: f32, y: f32) -> Option<FrameHit> {
+        self.notices.hit(x, y).or_else(|| self.layer.hit(x, y))
+    }
+
+    /// Whether `(x, y)` is on the title row, the bottom bar or a notice, rather than the stage.
+    #[must_use]
+    pub fn covers(&self, x: f32, y: f32) -> bool {
+        !ui::inside(self.body, x, y) || self.notices.covers(x, y)
+    }
+
+    /// The place in the song the seek bar gives at `x`, clamped to its ends: for a click on it and
+    /// for dragging along it.
+    #[must_use]
+    pub fn seek_at(&self, x: f32) -> u64 {
+        Bar {
+            seek: self.seek,
+            duration_us: self.duration_us,
+        }
+        .seek_at(x)
+    }
+
+    /// Draws the title row and the bottom bar; `pointer`, where the mouse is, lights the button
+    /// under it.
+    pub fn draw(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+    ) -> Result<(), sdl3::Error> {
+        self.layer.draw(canvas, text, pointer)
+    }
+
+    /// Draws the notices, over the stage.
+    pub fn draw_notices(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        pointer: Option<(f32, f32)>,
+    ) -> Result<(), sdl3::Error> {
+        self.notices.draw(canvas, text, pointer)
+    }
+}
+
+/// What [the bottom bar](Bar::lay_out) shows.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BarView<'a> {
+    /// Where the song is.
+    pub transport: Transport,
+    /// Whether the bar starts with the button back to the start.
+    pub restart: bool,
+    /// Whether the loop button and the speed are at its right end.
+    pub practice: bool,
+    /// The device's battery, at the right end; `None` on a computer.
+    pub battery: Option<Battery>,
+    /// Combined timeline of the parts on the lanes, drawn under the seek bar; `None` when hidden.
+    pub seek_timeline: Option<&'a [f32]>,
+}
+
+/// The bottom bar's seek bar, laid out: what a place on it stands for.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Bar {
+    /// The seek bar's track.
+    pub seek: FRect,
+    /// The song's length, in microseconds.
+    pub duration_us: u64,
+}
+
+impl Bar {
+    /// Lays out the bottom bar's widgets across `rect` into `layer`, its words in `words`: back
+    /// to the start, play and pause, the time, and the seek bar taking what the loop button, the
+    /// speed and the battery leave at the right. The song frame's bar, and any other screen's.
+    pub fn lay_out(
+        layer: &mut Layer<FrameHit>,
+        text: &Text,
+        words: &Catalog,
+        view: &BarView,
+        rect: FRect,
+    ) -> Self {
+        let s = layer.scale;
+        let gap = s.gap();
+        let t = s.target();
+        let small = text.small();
+        let (bar_y, bar_h) = (rect.y, rect.h);
+        let play = SongFrame::play_side(s);
         let round = s.pt(if s.touch { 46.0 } else { 40.0 });
         let mid = bar_y + bar_h / 2.0;
-        let mut x = pad + s.pt(4.0);
-        layer.button(
-            FRect::new(x, mid - round / 2.0, round, round),
-            ("", Some(Glyph::Restart)),
-            Style::Round,
-            false,
-            FrameHit::Restart,
-        );
-        x += round + gap * 1.5;
+        let mut x = rect.x;
+        if view.restart {
+            layer.button(
+                FRect::new(x, mid - round / 2.0, round, round),
+                ("", Some(Glyph::Restart)),
+                Style::Round,
+                false,
+                FrameHit::Restart,
+            );
+            x += round + gap * 1.5;
+        }
         let tr = view.transport;
         layer.button(
             FRect::new(x, mid - play / 2.0, play, play),
@@ -441,44 +616,46 @@ impl SongFrame {
         );
         x += time_w + gap * 2.0;
         // The battery, the speed and the loop from the right.
-        let mut right = width - pad;
+        let mut right = rect.x + rect.w;
         if let Some(battery) = view.battery {
-            battery::push(&mut layer, text, s, battery, (right, mid));
+            battery::push(layer, text, s, battery, (right, mid));
             right -= battery::width(text, s, battery) + gap * 2.0;
         }
-        let speed = words.msg_with("frame-speed", &[("percent", tr.speed.into())]);
-        let speed_w = ui::button_width(text, s, &speed, None);
-        right -= speed_w;
-        layer.button(
-            FRect::new(right, mid - t / 2.0, speed_w, t),
-            (&speed, None),
-            Style::Chip,
-            tr.speed != 100,
-            FrameHit::Speed,
-        );
-        right -= gap;
-        let looped = match (tr.loop_a, tr.loop_b) {
-            (Some(a), Some(b)) => words
-                .msg_with(
-                    "frame-loop-span",
-                    &[("from", clock(a).into()), ("to", clock(b).into())],
-                )
-                .into_owned(),
-            (Some(a), None) => words
-                .msg_with("frame-loop-from", &[("from", clock(a).into())])
-                .into_owned(),
-            _ => words.msg("frame-loop").into_owned(),
-        };
-        let loop_w = ui::button_width(text, s, &looped, Some(Glyph::Loop));
-        right -= loop_w;
-        layer.button(
-            FRect::new(right, mid - t / 2.0, loop_w, t),
-            (&looped, Some(Glyph::Loop)),
-            Style::Chip,
-            tr.loop_a.is_some(),
-            FrameHit::Loop,
-        );
-        right -= gap * 2.0;
+        if view.practice {
+            let speed = words.msg_with("frame-speed", &[("percent", tr.speed.into())]);
+            let speed_w = ui::button_width(text, s, &speed, None);
+            right -= speed_w;
+            layer.button(
+                FRect::new(right, mid - t / 2.0, speed_w, t),
+                (&speed, None),
+                Style::Chip,
+                tr.speed != 100,
+                FrameHit::Speed,
+            );
+            right -= gap;
+            let looped = match (tr.loop_a, tr.loop_b) {
+                (Some(a), Some(b)) => words
+                    .msg_with(
+                        "frame-loop-span",
+                        &[("from", clock(a).into()), ("to", clock(b).into())],
+                    )
+                    .into_owned(),
+                (Some(a), None) => words
+                    .msg_with("frame-loop-from", &[("from", clock(a).into())])
+                    .into_owned(),
+                _ => words.msg("frame-loop").into_owned(),
+            };
+            let loop_w = ui::button_width(text, s, &looped, Some(Glyph::Loop));
+            right -= loop_w;
+            layer.button(
+                FRect::new(right, mid - t / 2.0, loop_w, t),
+                (&looped, Some(Glyph::Loop)),
+                Style::Chip,
+                tr.loop_a.is_some(),
+                FrameHit::Loop,
+            );
+            right -= gap * 2.0;
+        }
         // The seek bar takes the rest: a track, the loop on it, how far the song has gone, and a
         // knob where it is. With the combined timeline on, the slider sits a little higher and the
         // chart fills the room under it, aligned with the track.
@@ -550,89 +727,11 @@ impl SongFrame {
             );
         }
 
-        let body = FRect::new(0.0, title_h, width, (bar_y - title_h).max(1.0));
-        let stage = match view.side {
-            Some((w, false)) => FRect::new(body.x, body.y, (body.w - w).max(1.0), body.h),
-            _ => body,
-        };
-
-        // The notices, at the top of the stage, centered on it.
-        let mut notices = Layer::new(s);
-        let mut y = stage.y + s.pt(12.0);
-        let line_h = small.line_height();
-        for (n, notice) in view.notices.iter().enumerate() {
-            let buttons: Vec<f32> = notice
-                .actions
-                .iter()
-                .map(|a| ui::button_width(text, s, a, None))
-                .collect();
-            let buttons_w: f32 = buttons.iter().map(|w| w + gap).sum();
-            let card_pad = s.pt(14.0);
-            let room = stage.w - 2.0 * s.pt(16.0);
-            let text_w = small
-                .width(&notice.text)
-                .min(room - buttons_w - 2.0 * card_pad);
-            let card_h = if notice.actions.is_empty() {
-                line_h + 2.0 * s.pt(10.0)
-            } else {
-                t + 2.0 * s.pt(6.0)
-            };
-            let card_w = text_w + buttons_w + 2.0 * card_pad;
-            let card = FRect::new(stage.x + (stage.w - card_w) / 2.0, y, card_w, card_h);
-            notices.fill(card, theme::NOTICE, s.pt(10.0));
-            notices.push(
-                card,
-                Kind::Outline {
-                    color: if notice.problem {
-                        theme::PROBLEM
-                    } else {
-                        theme::NOTICE_LINE
-                    },
-                    radius: s.pt(10.0),
-                },
-                None,
-            );
-            notices.label(
-                FRect::new(card.x + card_pad, card.y, text_w, card_h),
-                &notice.text,
-                Size::Small,
-                theme::INK,
-                Align::Left,
-            );
-            let mut bx = card.x + card_pad + text_w + gap;
-            for (i, (action, w)) in notice.actions.iter().zip(&buttons).enumerate() {
-                notices.button(
-                    FRect::new(bx, card.y + (card_h - t) / 2.0, *w, t),
-                    (action, None),
-                    Style::Chip,
-                    false,
-                    FrameHit::Notice(n, i),
-                );
-                bx += w + gap;
-            }
-            y += card_h + gap;
-        }
 
         Self {
-            layer,
-            notices,
-            stage,
-            body,
             seek: track,
             duration_us: tr.duration_us,
         }
-    }
-
-    /// What a click at `(x, y)` hit: a notice's button over the bars' widgets.
-    #[must_use]
-    pub fn hit(&self, x: f32, y: f32) -> Option<FrameHit> {
-        self.notices.hit(x, y).or_else(|| self.layer.hit(x, y))
-    }
-
-    /// Whether `(x, y)` is on the title row, the bottom bar or a notice, rather than the stage.
-    #[must_use]
-    pub fn covers(&self, x: f32, y: f32) -> bool {
-        !ui::inside(self.body, x, y) || self.notices.covers(x, y)
     }
 
     /// The place in the song the seek bar gives at `x`, clamped to its ends: for a click on it and
@@ -641,27 +740,6 @@ impl SongFrame {
     pub fn seek_at(&self, x: f32) -> u64 {
         let share = ((x - self.seek.x) / self.seek.w.max(1.0)).clamp(0.0, 1.0);
         (self.duration_us as f64 * f64::from(share)) as u64
-    }
-
-    /// Draws the title row and the bottom bar; `pointer`, where the mouse is, lights the button
-    /// under it.
-    pub fn draw(
-        &self,
-        canvas: &mut WindowCanvas,
-        text: &Text,
-        pointer: Option<(f32, f32)>,
-    ) -> Result<(), sdl3::Error> {
-        self.layer.draw(canvas, text, pointer)
-    }
-
-    /// Draws the notices, over the stage.
-    pub fn draw_notices(
-        &self,
-        canvas: &mut WindowCanvas,
-        text: &Text,
-        pointer: Option<(f32, f32)>,
-    ) -> Result<(), sdl3::Error> {
-        self.notices.draw(canvas, text, pointer)
     }
 }
 

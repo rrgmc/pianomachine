@@ -528,6 +528,9 @@ impl Screen {
     /// How long a note falls below the hit line before it reaches the keys, in microseconds: a
     /// short way, so the line stays close to the keys, but long enough to see a note cross it.
     pub const HIT_LINE_US: u64 = 250_000;
+    /// How far ahead a screen shows unless told otherwise ([`Screen::set_lookahead`]), in
+    /// microseconds.
+    pub const LOOKAHEAD_US: u64 = 3_000_000;
     /// Each lane's own color, by its number from 0, the same whichever song is shown: its number
     /// chip over the lane and the Play box of every part played on it are filled with it, so a
     /// part's lane is told at a glance. One for each of the [`Self::MAX_LANES`].
@@ -662,7 +665,7 @@ impl Screen {
     pub fn new(range: KeyRange) -> Self {
         Self {
             range,
-            lookahead_us: 3_000_000,
+            lookahead_us: Self::LOOKAHEAD_US,
             box_lookahead_us: Cell::new(None),
             views: Vec::new(),
             drum_parts: Vec::new(),
@@ -793,6 +796,24 @@ impl Screen {
             })
             .collect();
         screen
+    }
+
+    /// How far ahead the screen shows, in microseconds: the time a note takes to fall. A new
+    /// screen shows [`Screen::LOOKAHEAD_US`].
+    #[must_use]
+    pub fn lookahead_us(&self) -> u64 {
+        self.lookahead_us
+    }
+
+    /// Shows `lookahead_us` ahead rather than [`Screen::LOOKAHEAD_US`], at least a tenth of a
+    /// second: a short stage that keeps its notes tall, as PianoMachine Pocket's on a phone.
+    /// Auto-fit's sections follow it, as they hold the notes in view.
+    pub fn set_lookahead(&mut self, lookahead_us: u64) {
+        let lookahead_us = lookahead_us.max(100_000);
+        if lookahead_us != self.lookahead_us {
+            self.lookahead_us = lookahead_us;
+            self.fitted.borrow_mut().clear();
+        }
     }
 
     /// Replaces the per-part colors drawn in [`Scheme::Part`]: called when the player overrides a
