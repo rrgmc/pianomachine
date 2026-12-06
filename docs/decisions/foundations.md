@@ -93,7 +93,8 @@ a step on the way, and the iPad opens on the same screen as the desktop.
   `devicectl`**, as KaraokeMachine's iPad app is; the App Store is a decision for later.
 - **What every mobile platform shares lives in the app's own crate**, laid out as KaraokeMachine's
   (`run_on_phone`, the panic log, the on-screen keyboard, the landscape lock); the iOS crate and
-  shell hold only what is iOS's own. So Android, when it comes, adds a shell and not a second app.
+  shell hold only what is iOS's own. Since Pocket (2026-12-06) the part both apps use, the run on a
+  device and the panic log among it, is in `pm-machine-core`, which both apps' crates depend on. So Android, when it comes, adds a shell and not a second app.
 
 This does not end [Desktop first](#desktop-first) for v1: the desktops stay where the app is built,
 checked and released.

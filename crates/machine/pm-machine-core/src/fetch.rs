@@ -63,7 +63,12 @@ pub enum Fetching {
     #[default]
     Idle,
     /// Downloading: bytes read so far, of how many.
-    Working { done: u64, total: u64 },
+    Working {
+        /// Bytes read so far.
+        done: u64,
+        /// Bytes in all, as the server said, else the archive's expected size.
+        total: u64,
+    },
     /// Downloaded, taken out of the archive and checked; the bank is being loaded.
     Loading,
     /// On disk and loaded; [`Downloader::take`] hands it over once.
@@ -284,7 +289,7 @@ fn extract_member(archive: &Path, member: &str, out: &Path, digest: &str) -> Res
 
 /// Loads the bank, so one the synthesizer refuses never takes the real name, then moves it there.
 fn finish(part: &Path, path: &Path) -> Result<Arc<SoundFont>, String> {
-    let soundfont = crate::load_soundfont(part)
+    let soundfont = crate::bank::load_soundfont(part)
         .map_err(|e| format!("it downloaded correctly but will not load: {e}"))?;
     std::fs::rename(part, path).map_err(|e| format!("could not put it in place: {e}"))?;
     Ok(soundfont)

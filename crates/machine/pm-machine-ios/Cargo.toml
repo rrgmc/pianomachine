@@ -30,4 +30,6 @@ midi = ["pianomachine/midi"]
 [dependencies]
 # The app itself, which links SDL3 and SDL3_ttf.
 pianomachine = { workspace = true }
+# What the app shares with Pocket: the log and the container's folders the shell hands down.
+pm-machine-core = { workspace = true }
 tracing = { workspace = true }

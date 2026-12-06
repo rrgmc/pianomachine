@@ -66,7 +66,7 @@ pub unsafe extern "C" fn pm_machine_configure(support: *const c_char, documents:
         let support = unsafe { read(support) };
         let documents = unsafe { read(documents) };
         // The log first, so a complaint about either folder has somewhere to go.
-        pianomachine::install_logging();
+        pm_machine_core::install_logging();
         let (Some(support), Some(documents)) = (support, documents) else {
             tracing::error!(
                 "the container's folders were not both passed; the app will look for them where a \
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn pm_machine_configure(support: *const c_char, documents:
             return;
         };
         tracing::info!(%support, %documents, "the container named its folders");
-        pianomachine::ioscfg::publish(&support, &documents);
+        pm_machine_core::ioscfg::publish(&support, &documents);
     });
 }
 
@@ -89,7 +89,7 @@ pub unsafe extern "C" fn pm_machine_configure(support: *const c_char, documents:
 pub extern "C" fn pm_machine_set_bluetooth_pairing(show: Option<extern "C" fn()>) {
     guard("set_bluetooth_pairing", (), || {
         if let Some(show) = show {
-            pianomachine::ioscfg::publish_bluetooth_pairing(show);
+            pm_machine_core::ioscfg::publish_bluetooth_pairing(show);
         }
     });
 }
@@ -104,7 +104,7 @@ pub extern "C" fn pm_machine_set_bluetooth_pairing(show: Option<extern "C" fn()>
 pub extern "C" fn pm_machine_set_package_picker(show: Option<extern "C" fn()>) {
     guard("set_package_picker", (), || {
         if let Some(show) = show {
-            pianomachine::ioscfg::publish_package_picker(show);
+            pm_machine_core::ioscfg::publish_package_picker(show);
         }
     });
 }
@@ -124,7 +124,7 @@ pub extern "C" fn pm_machine_set_package_picker(show: Option<extern "C" fn()>) {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn pm_machine_open_package(path: *const c_char) {
     guard("open_package", (), || match unsafe { read(path) } {
-        Some(path) => pianomachine::ioscfg::open_package(path),
+        Some(path) => pm_machine_core::ioscfg::open_package(path),
         None => tracing::warn!("the shell chose a package and passed no path"),
     });
 }

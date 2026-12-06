@@ -24,8 +24,11 @@ pub const REST: Duration = Duration::from_millis(16);
 /// and the keys held on a MIDI instrument.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Shown {
+    /// The song's position, in microseconds.
     pub position_us: u64,
+    /// Whether the song plays.
     pub playing: bool,
+    /// The keys held on a MIDI instrument, one bit per key: outside the drum channel, and on it.
     pub held: (u128, u128),
 }
 

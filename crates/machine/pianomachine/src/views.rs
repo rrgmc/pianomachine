@@ -314,18 +314,8 @@ pub fn unused_name(name: &str, used: &[&str]) -> String {
         .unwrap_or_else(|| name.to_owned())
 }
 
-/// `path` short enough for a line of the list or a notice: as it is up to 48 characters, else its
-/// last three folders after an ellipsis.
-pub fn short_path(path: &Path) -> String {
-    let full = path.to_string_lossy();
-    if full.chars().count() <= 48 {
-        return full.into_owned();
-    }
-    let names: Vec<_> = path.iter().map(|n| n.to_string_lossy()).collect();
-    let sep = std::path::MAIN_SEPARATOR.to_string();
-    let tail = names[names.len().saturating_sub(3)..].join(&sep);
-    format!("\u{2026}{sep}{tail}")
-}
+/// `path` short enough for a line of a list or a notice; shared with the song folders' list.
+pub use pm_machine_core::song_folder::short_path;
 
 /// "`word` N" for the next view (`word` is "View" in the language spoken), N one more than the
 /// views there are, or past it when that name is used.

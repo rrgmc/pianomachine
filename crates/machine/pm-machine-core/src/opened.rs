@@ -66,8 +66,8 @@ pub fn open_package(path: impl AsRef<Path>) {
         .push(path);
 }
 
-/// The packages chosen since the last call, oldest first.
-pub(crate) fn take_opened() -> Vec<PathBuf> {
+/// The packages chosen since the last call, oldest first: the main loop drains them once a frame.
+pub fn take_opened() -> Vec<PathBuf> {
     let mut opened = OPENED
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

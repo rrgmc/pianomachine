@@ -5,15 +5,15 @@
 //! Only what is shown and which line is chosen: the app does what a line asks (see
 //! `App::views_key`). Drawn as the screen's `ChoiceList`, as the MIDI port list is.
 
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use pm_display::ChoiceList;
 
 use crate::views::{ImportPlan, SongViews};
 use crate::words::{say, say_hint, say_with};
 
-/// How long a first Delete waits for the second that confirms it.
-pub const DELETE_CONFIRM_FOR: Duration = Duration::from_millis(2500);
+/// How long a first Delete waits for the second that confirms it, as in the favorites' list.
+pub use pm_machine_core::favorites_menu::DELETE_CONFIRM_FOR;
 
 /// What a line of the Views list does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -117,10 +117,10 @@ tasks:
       - task: check-midi
 
   check-midi:
-    desc: 'Clippy and the tests of the app built with the `midi` feature (part of `check`; pm-midi itself is in the workspace''s)'
+    desc: 'Clippy and the tests of the app and pm-machine-core built with the `midi` feature (part of `check`; pm-midi itself is in the workspace''s)'
     cmds:
-      - cargo clippy -p pianomachine --all-targets --locked --features midi -- -D warnings
-      - cargo test -p pianomachine --locked --features midi
+      - cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+      - cargo test -p pianomachine -p pm-machine-core --locked --features midi
 
   run:
     desc: 'Play SONG at once (release build), playing PART (1,3) and muting MUTE; without SONG, drop a file on the window'

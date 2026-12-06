@@ -183,29 +183,25 @@
 //! **Ctrl+,** opens and closes Settings, and Escape closes the panel open. `--panel
 //! practice|view|settings` draws one in a screenshot. See `pm_display::panels`.
 
-mod audio;
-mod backup;
 mod bank;
-mod browser;
-mod favorites_menu;
-mod fetch;
-pub mod ioscfg;
-mod language;
 mod machine;
-#[cfg(feature = "midi")]
-mod midi;
-mod opened;
-mod pacing;
-mod pick;
-mod practice;
 mod register;
-mod settings;
-mod song_folder;
-mod song_language;
-mod touch;
 mod views;
 mod views_menu;
-mod words;
+
+// What Pocket shares, in `pm-machine-core`: named here so the modules read as they did when they
+// were this crate's own.
+use pm_machine_core::bank::{choose_soundfont, colombo_path};
+use pm_machine_core::clock::{Clock, FrameMeter};
+use pm_machine_core::folders::{open_song_folder, package_dirs};
+#[cfg(feature = "midi")]
+use pm_machine_core::midi;
+use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect, reachable_position};
+use pm_machine_core::{
+    audio, backup, browser, favorites_menu, fetch, language, opened, pacing, pick, practice,
+    settings, song_folder, song_language, touch, words,
+};
+use pm_machine_core::{install_logging, ioscfg};
 
 use std::path::{Path, PathBuf};
 
@@ -1385,275 +1381,6 @@ fn parse_args(
         }
     }
     Ok(args)
-}
-
-/// The data folder: `%APPDATA%\PianoMachine` on Windows,
-/// `~/Library/Application Support/PianoMachine` on macOS, `~/.local/share/pianomachine` on Linux,
-/// and the container's Application Support folder on iOS ([`ioscfg`]). `PM_DATA` names another for
-/// the run, so a trial run or a screenshot reads none of the person's packages.
-fn data_dir() -> Option<PathBuf> {
-    if let Some(dirs) = ioscfg::dirs() {
-        return Some(dirs.support.clone());
-    }
-    if let Some(named) = std::env::var_os("PM_DATA").filter(|v| !v.is_empty()) {
-        return Some(PathBuf::from(named));
-    }
-    let name = if cfg!(any(windows, target_os = "macos")) {
-        "PianoMachine"
-    } else {
-        "pianomachine"
-    };
-    directories::BaseDirs::new().map(|dirs| dirs.data_dir().join(name))
-}
-
-/// The data folder's `packages` folder; on iOS the one in `Documents`, which the Files app shows,
-/// so a package can be copied in by hand.
-/// The folder of loose MIDI and KAR files to read: the first of the folders remembered, when it
-/// is still a folder. A folder that has gone is left in the list and simply not read.
-fn open_song_folder(settings: &settings::Settings) -> Option<PathBuf> {
-    settings
-        .song_folders
-        .first()
-        .map(PathBuf::from)
-        .filter(|dir| dir.is_dir())
-}
-
-fn default_packages_dir() -> Option<PathBuf> {
-    if let Some(dirs) = ioscfg::dirs() {
-        return Some(dirs.documents.join("packages"));
-    }
-    data_dir().map(|dir| dir.join("packages"))
-}
-
-/// The data folder's `soundfonts` folder, where Colombo is downloaded to.
-fn soundfonts_dir() -> Option<PathBuf> {
-    data_dir().map(|dir| dir.join("soundfonts"))
-}
-
-/// Every folder packages are read from, and problems finding them. The data folder's is created
-/// when missing, so there is somewhere to put packages.
-fn package_dirs(args: &Args) -> (Vec<PathBuf>, Option<PathBuf>, Vec<String>) {
-    let mut dirs = args.packages.clone();
-    if let Some(list) = std::env::var_os("PM_PACKAGES").filter(|v| !v.is_empty()) {
-        dirs.extend(std::env::split_paths(&list));
-    }
-    let mut problems = Vec::new();
-    let default = default_packages_dir();
-    match &default {
-        Some(dir) => match std::fs::create_dir_all(dir) {
-            Ok(()) => dirs.push(dir.clone()),
-            Err(e) => problems.push(say_with(
-                "folder-cannot-create",
-                &[
-                    ("folder", dir.display().to_string().into()),
-                    ("error", e.to_string().into()),
-                ],
-            )),
-        },
-        None => problems.push(say("folder-none")),
-    }
-    (dirs, default, problems)
-}
-
-/// The playing position, smoothed between the audio thread's updates.
-/// The song's time for the screen, moving smoothly between the audio thread's reports.
-///
-/// **The reports are uneven**: the audio thread reports once per buffer, when it fills one, and a
-/// device fills them in bursts. An iPad's are longer than a desktop's, and it may fill two close
-/// together and then none for a while. Snapping to each report made the falling notes jump a little
-/// on every buffer, constantly. So what is shown runs on the wall clock at the song's speed, and is
-/// steered a fraction of the way toward the reports each frame ([`STEER`], at most
-/// [`STEER_MAX_US`]): a report early or late moves it a little over many frames, never back,
-/// rather than at once.
-///
-/// **What is shown is what is heard**: a report is the position the audio thread has just
-/// rendered, which the speakers play some tens of milliseconds later (42 ms on a desktop's own
-/// output, more over Bluetooth). Shown as reported, the notes reached the keyboard before they were
-/// heard. So the target runs behind the reports by the lag the audio thread measures, plus the
-/// person's own note timing, and steering takes the screen there.
-#[derive(Default)]
-struct Clock {
-    reported_us: u64,
-    at: Option<Instant>,
-    /// What was shown last, and when.
-    shown: Option<(u64, Instant)>,
-    /// When the song last started moving, and how many frames since: for the start's trace.
-    started: Option<(Instant, u32)>,
-    /// Whether the song has started moving and no report has come since: then nothing is carried
-    /// forward. An iPad's audio took half a second to send its first report after Play, and
-    /// carrying the time on through that ran the notes ahead and snapped them back, up and down.
-    waiting: bool,
-    /// Whether the last report went back from the one before: a seek or a loop, which is the
-    /// only thing that moves what is shown back.
-    went_back: bool,
-}
-
-/// How much of the gap between what is shown and the reports is closed each frame.
-const STEER: i64 = 32;
-
-/// The most a frame's step is changed by steering, in microseconds: about six percent of a 60 Hz
-/// frame. Steering harder showed: on an iPad an eighth of the gap moved the song's time up to
-/// 7 ms off the wall clock in one frame, which is a visible jump. The two clocks run at the same
-/// rate, so a small, steady correction keeps up.
-const STEER_MAX_US: i64 = 1_000;
-
-/// A gap past which what is shown jumps to the reports at once: a seek or a loop, back only when
-/// the reports went back.
-const SNAP_US: i64 = 150_000;
-
-/// The most time carried forward past the last report, should the reports stop.
-const CARRY_US: u64 = 250_000;
-
-impl Clock {
-    /// The time to show at `now`, from the last report: `reported_us`, while `playing` at `speed`
-    /// percent, `behind_us` of the wall clock behind the reports (less than none is ahead).
-    fn now_at(
-        &mut self,
-        reported_us: u64,
-        playing: bool,
-        speed: u16,
-        behind_us: i64,
-        now: Instant,
-    ) -> u64 {
-        if reported_us != self.reported_us || self.at.is_none() {
-            self.went_back = reported_us < self.reported_us;
-            self.waiting = false;
-            self.reported_us = reported_us;
-            self.at = Some(now);
-        }
-        if !playing {
-            self.shown = None;
-            self.started = None;
-            return reported_us;
-        }
-        if self.shown.is_none() {
-            self.waiting = true;
-        }
-        let at_speed = |from: Instant| {
-            now.saturating_duration_since(from).as_micros() as u64 * u64::from(speed) / 100
-        };
-        let carried = if self.waiting {
-            0
-        } else {
-            self.at.map_or(0, at_speed).min(CARRY_US)
-        };
-        let behind = behind_us * i64::from(speed) / 100;
-        let target = (reported_us + carried).saturating_add_signed(-behind);
-        let shown = match self.shown {
-            // Waiting for the music to move: so is what is shown, where it stopped; steering takes
-            // it behind the reports once they move, rather than back at once.
-            Some(_) if self.waiting => reported_us,
-            Some((shown, then)) => {
-                let ran = shown + at_speed(then);
-                let gap = target as i64 - ran as i64;
-                if gap > SNAP_US || (gap < -SNAP_US && self.went_back) {
-                    target
-                } else if gap < -SNAP_US {
-                    // Ahead of the reports with no seek: wait for them rather than go back.
-                    shown
-                } else {
-                    let steer = (gap / STEER).clamp(-STEER_MAX_US, STEER_MAX_US);
-                    ran.saturating_add_signed(steer).max(shown)
-                }
-            }
-            None => reported_us,
-        };
-        self.shown = Some((shown, now));
-        // The first two seconds, frame by frame, at trace level: what jumps when a song starts.
-        let (since, frames) = self.started.get_or_insert((now, 0));
-        *frames += 1;
-        if *frames <= 120 {
-            tracing::trace!(
-                target: "pianomachine::clock",
-                ms = now.saturating_duration_since(*since).as_millis() as u64,
-                reported_ms = reported_us / 1000,
-                target_ms = target / 1000,
-                shown_ms = shown / 1000,
-                "clock"
-            );
-        }
-        shown
-    }
-}
-
-/// How evenly frames come, logged every [`FrameMeter::EVERY`] at debug level under
-/// `pianomachine::frames`: for finding why the falling notes are not smooth on a device
-/// (`RUST_LOG=info,pianomachine::frames=debug`).
-///
-/// Per frame: the time from one present to the next, the time spent on events and on drawing, and,
-/// while a song plays, how far the song's time moved against the wall clock at the song's speed,
-/// which is what a jump on screen is.
-#[derive(Default)]
-struct FrameMeter {
-    since: Option<Instant>,
-    last_present: Option<Instant>,
-    last_song: Option<(u64, Instant)>,
-    frames: u32,
-    longest_us: u64,
-    /// Frames more than 1.2 of a 60 Hz frame apart: a refresh likely missed.
-    late: u32,
-    events_us: u64,
-    draw_us: u64,
-    /// The largest gap between how far the song moved in a frame and how far it should have.
-    step_off_us: u64,
-}
-
-impl FrameMeter {
-    const EVERY: Duration = Duration::from_secs(5);
-
-    fn frame(
-        &mut self,
-        start: Instant,
-        events_done: Instant,
-        drawn: Instant,
-        song: Option<(u64, u16)>,
-    ) {
-        if !tracing::enabled!(target: "pianomachine::frames", tracing::Level::DEBUG) {
-            return;
-        }
-        let now = Instant::now();
-        let us = |d: Duration| d.as_micros() as u64;
-        self.frames += 1;
-        self.events_us = self.events_us.max(us(events_done - start));
-        self.draw_us = self.draw_us.max(us(drawn - events_done));
-        if let Some(last) = self.last_present {
-            let gap = us(now - last);
-            self.longest_us = self.longest_us.max(gap);
-            if gap > 20_000 {
-                self.late += 1;
-            }
-        }
-        self.last_present = Some(now);
-        match (song, self.last_song) {
-            (Some((at, speed)), Some((was, then))) => {
-                let moved = at.saturating_sub(was);
-                let should = us(start - then) * u64::from(speed) / 100;
-                self.step_off_us = self.step_off_us.max(moved.abs_diff(should));
-                self.last_song = Some((at, start));
-            }
-            (Some((at, _)), None) => self.last_song = Some((at, start)),
-            (None, _) => self.last_song = None,
-        }
-        let since = *self.since.get_or_insert(now);
-        if now - since >= Self::EVERY {
-            let secs = (now - since).as_secs_f32();
-            tracing::debug!(
-                target: "pianomachine::frames",
-                fps = format_args!("{:.1}", self.frames as f32 / secs),
-                longest_ms = format_args!("{:.1}", self.longest_us as f32 / 1000.0),
-                late = self.late,
-                events_ms = format_args!("{:.1}", self.events_us as f32 / 1000.0),
-                draw_ms = format_args!("{:.1}", self.draw_us as f32 / 1000.0),
-                song_step_off_ms = format_args!("{:.1}", self.step_off_us as f32 / 1000.0),
-                "frames"
-            );
-            *self = Self {
-                last_present: self.last_present,
-                last_song: self.last_song,
-                ..Self::default()
-            };
-        }
-    }
 }
 
 /// What a song with curated parts was prepared from, to prepare it again grouped the other way.
@@ -3254,7 +2981,7 @@ struct App {
     /// The bank file dialog open.
     bank_pick: Option<Receiver<Option<PathBuf>>>,
     /// A bank being read, which plays once read.
-    bank_load: Option<bank::Loading>,
+    bank_load: Option<pm_machine_core::bank::Loading>,
 }
 
 impl App {
@@ -8589,55 +8316,6 @@ fn singing_parts(song: &Song, parts: &Parts) -> Vec<bool> {
     sings
 }
 
-fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
-    let mut file = std::fs::File::open(path)?;
-    let soundfont = SoundFont::new(&mut file).map_err(|e| anyhow::anyhow!("{e}"))?;
-    Ok(Arc::new(soundfont))
-}
-
-/// The bank to play with: the one set, else the bundled one, with a notice saying why when it is
-/// the bundled one (or why there is none at all), a line each for the reason and the advice. The
-/// notice is a problem (`true`) when a bank was set and did not load, or none loaded at all.
-fn choose_soundfont(path: Option<&Path>) -> (Option<Arc<SoundFont>>, Vec<String>, bool) {
-    let reason = match path {
-        None => say("bank-none"),
-        Some(path) => match load_soundfont(path) {
-            Ok(soundfont) => {
-                tracing::info!(path = %path.display(), "SoundFont loaded");
-                return (Some(soundfont), Vec::new(), false);
-            }
-            Err(e) => {
-                tracing::error!(path = %path.display(), "SoundFont: {e}");
-                say_with(
-                    "bank-cannot-load",
-                    &[
-                        ("path", path.display().to_string().into()),
-                        ("error", e.to_string().into()),
-                    ],
-                )
-            }
-        },
-    };
-    match pm_bank::load() {
-        Ok(soundfont) => {
-            let advice = say_with("bank-bundled-advice", &[("bank", pm_bank::NAME.into())]);
-            tracing::warn!("{reason}. {advice}");
-            (Some(soundfont), vec![reason, advice], path.is_some())
-        }
-        Err(e) => {
-            tracing::error!("bundled SoundFont: {e}");
-            let problem = say_with(
-                "bank-bundled-failed",
-                &[
-                    ("bank", pm_bank::NAME.into()),
-                    ("error", e.to_string().into()),
-                ],
-            );
-            (None, vec![reason, problem], true)
-        }
-    }
-}
-
 /// The first song of the package at `path`, for a screenshot: by channel when `by_channel`.
 fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
     let package = pm_pkg::Package::open(path)?;
@@ -8802,23 +8480,6 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
     Ok(())
 }
 
-/// Sends the log to standard error, once: the desktop's [`main`] and a device's `run_on_phone`
-/// call it, and so may the iOS shell before either (`pm_machine_configure`), and a second
-/// subscriber would be a panic. Xcode's console shows an iOS app's standard error; Android, which
-/// points it at nothing, will need a logcat writer here.
-pub fn install_logging() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| {
-        tracing_subscriber::fmt()
-            .with_env_filter(
-                tracing_subscriber::EnvFilter::try_from_default_env()
-                    .unwrap_or_else(|_| "info".into()),
-            )
-            .with_writer(std::io::stderr)
-            .init();
-    });
-}
-
 /// Runs the app on the process's command line: what both executables do.
 pub fn main() -> Result<()> {
     install_logging();
@@ -8835,53 +8496,20 @@ pub fn main() -> Result<()> {
 // -- Android and iOS ----------------------------------------------------------------------------
 
 /// Runs the app on a tablet or a phone, and returns its exit code (which nothing reads: on a device
-/// any return ends the app). KaraokeMachine's `run_on_phone`.
-///
-/// **One body for both mobile platforms**, since SDL asks the same of each: on iOS `main.m` hands
-/// `SDL_RunApp` the `SDL_main` that `pm-machine-ios` exports, and on Android `SDLActivity` will
-/// call one this crate exports. Each platform's own steps (the folders on iOS, a JavaVM and assets
-/// on Android) happen before this, in its shell.
+/// any return ends the app). KaraokeMachine's `run_on_phone`; the steps every app takes on a
+/// device are [`pm_machine_core::phone::run_on_phone`]'s.
 ///
 /// **There is no command line**, as SDL calls the entry point with an argument vector it made up,
 /// so every switch starts from the settings. **The API is off**: it serves a Package Builder on the
 /// same computer, and a tablet has none (`docs/research/mobile-port.md`, "How songs reach the
-/// tablet"). A panic is written to the log with a backtrace, since nothing else on a device would
-/// say it.
+/// tablet").
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn run_on_phone() -> std::ffi::c_int {
-    install_logging();
-    install_panic_logger();
-    let settings = Settings::load();
-    let result = parse_args(&settings, std::iter::empty()).and_then(|mut args| {
+    pm_machine_core::phone::run_on_phone(|settings| {
+        let mut args = parse_args(&settings, std::iter::empty())?;
         args.api = Some(false);
         run(settings, args)
-    });
-    match result {
-        Ok(()) => {
-            // Said, because on a device a clean return looks like a crash: the window vanishes.
-            tracing::info!("the app stopped normally");
-            0
-        }
-        Err(e) => {
-            tracing::error!("the app stopped with an error: {e:#}");
-            1
-        }
-    }
-}
-
-/// Logs a panic through `tracing`, with a backtrace, then hands it to the hook that was there.
-/// `RUST_BACKTRACE` is set by nothing on a device, so the backtrace is forced.
-#[cfg(any(target_os = "android", target_os = "ios"))]
-fn install_panic_logger() {
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        tracing::error!(
-            panic = %info,
-            backtrace = %std::backtrace::Backtrace::force_capture(),
-            "the app panicked"
-        );
-        previous(info);
-    }));
+    })
 }
 
 /// The `which` of a mouse event SDL made from a touch.
@@ -8900,9 +8528,6 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
         app.song_click(size, x, y);
     }
 }
-
-/// Whether the window fills a device's screen, with no place or size of its own to remember.
-const WINDOW_IS_FIXED: bool = cfg!(any(target_os = "android", target_os = "ios"));
 
 /// What the title bar says: the app's name and the version it was built from, so a player can
 /// read which build they are running without looking anywhere else.
@@ -8924,55 +8549,6 @@ const VIEWS_FOLDER_CHOICE: bool = !cfg!(any(target_os = "android", target_os = "
 /// Whether Settings offers the control API: not on a tablet or a phone, where the only client, a
 /// Package Builder on the same computer, cannot be.
 const API_CHOICE: bool = !cfg!(any(target_os = "android", target_os = "ios"));
-
-/// The window's rect right now, or `None` where it is not an ordinary window.
-///
-/// **Fullscreen, maximized and minimized are all skipped**, because none of them is a rect somebody
-/// chose: a maximized window closed and reopened at the size of the screen can no longer be
-/// un-maximized to anything, and a minimized one reports a place off the desktop on Windows.
-fn plain_window_rect(canvas: &WindowCanvas) -> Option<WindowRect> {
-    let window = canvas.window();
-    let fullscreen = window.fullscreen_state() != sdl3::video::FullscreenType::Off;
-    if fullscreen || window.is_maximized() || window.is_minimized() {
-        return None;
-    }
-    let (width, height) = window.size();
-    Some(WindowRect {
-        position: Some(window.position()),
-        width,
-        height,
-    })
-}
-
-/// How much of a saved window's top edge must land on a display for the position to be used.
-///
-/// The title bar is what a window is dragged by, so a window whose title bar is off every screen
-/// cannot be brought back without a keyboard trick most people do not know.
-const REACHABLE_STRIP: (u32, u32) = (100, 32);
-
-/// The saved position, if it would put the window's title bar on a display that is still there.
-///
-/// **A monitor unplugged since the last close is the case this exists for.** The position was
-/// real when it was written; opened on a desk with one screen fewer, it is a window nobody can
-/// see. Centered is the answer there, and so is a position with no displays to test it against.
-fn reachable_position(rect: WindowRect, displays: &[sdl3::rect::Rect]) -> Option<(i32, i32)> {
-    let (x, y) = rect.position?;
-    let strip = sdl3::rect::Rect::new(
-        x,
-        y,
-        rect.width.max(1),
-        REACHABLE_STRIP.1.min(rect.height.max(1)),
-    );
-    let wanted = REACHABLE_STRIP.0.min(strip.width());
-    displays
-        .iter()
-        .any(|display| {
-            display
-                .intersection(strip)
-                .is_some_and(|shared| shared.width() >= wanted)
-        })
-        .then_some((x, y))
-}
 
 /// Runs the app with `settings` and the switches in `args`, until it is closed.
 fn run(mut settings: Settings, args: Args) -> Result<()> {
@@ -9044,7 +8620,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let mut canvas = window.into_canvas();
     let mut events = sdl.event_pump().context("SDL events")?;
 
-    let (dirs, packages_dir, mut problems) = package_dirs(&args);
+    let (dirs, packages_dir, mut problems) = package_dirs(&args.packages);
     problems.extend(font_problem.map(|problem| {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));
@@ -9206,7 +8782,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
     // stays on the browser, where it is read before a song opens. Chosen before a screenshot too,
     // so the browser's shows the notice as the app would.
-    let colombo = soundfonts_dir().map(|dir| dir.join(fetch::COLOMBO.name));
+    let colombo = colombo_path();
     let chosen = args
         .soundfont
         .clone()
@@ -9714,151 +9290,6 @@ mod tests {
         let moved = args(&off, &["--api-port", "7570"]);
         assert_eq!(moved.api, Some(true));
         assert_eq!(moved.api_port, Some(7570));
-    }
-
-    #[test]
-    fn a_window_saved_on_a_missing_monitor_is_centered() {
-        use sdl3::rect::Rect;
-        let rect = |x, y| WindowRect {
-            position: Some((x, y)),
-            width: 1000,
-            height: 600,
-        };
-        // Two screens, the left one at a negative x, which is how a desk with the primary on the
-        // right reports itself.
-        let primary = Rect::new(0, 0, 1920, 1080);
-        let left = Rect::new(-1920, 0, 1920, 1080);
-
-        assert_eq!(
-            reachable_position(rect(200, 100), &[primary]),
-            Some((200, 100))
-        );
-        assert_eq!(
-            reachable_position(rect(-1500, 100), &[primary, left]),
-            Some((-1500, 100))
-        );
-        // The left monitor has gone.
-        assert_eq!(reachable_position(rect(-1500, 100), &[primary]), None);
-        // A title bar with only a sliver on screen cannot be grabbed.
-        assert_eq!(reachable_position(rect(1900, 100), &[primary]), None);
-        // Above the top edge, where the bar is off screen and the body is not.
-        assert_eq!(reachable_position(rect(200, -200), &[primary]), None);
-        // Nothing to test against, and nothing saved.
-        assert_eq!(reachable_position(rect(200, 100), &[]), None);
-        let centered = WindowRect {
-            position: None,
-            ..rect(0, 0)
-        };
-        assert_eq!(reachable_position(centered, &[primary]), None);
-    }
-
-    #[test]
-    fn the_clock_runs_smoothly_through_uneven_reports() {
-        let start = Instant::now();
-        let at = |ms: u64| start + Duration::from_millis(ms);
-        let mut clock = Clock::default();
-        assert_eq!(clock.now_at(1_000_000, true, 100, 0, at(0)), 1_000_000);
-        // Frames every 16 ms; the audio reports every 40 ms but 10 ms late every other time.
-        let mut last = 1_000_000;
-        let mut worst_step = 0;
-        for frame in 1..=60u64 {
-            let ms = frame * 16;
-            let buffer = ms / 40;
-            let late = if buffer % 2 == 1 && ms % 40 < 10 {
-                1
-            } else {
-                0
-            };
-            let reported = 1_000_000 + (buffer - late) * 40_000;
-            let shown = clock.now_at(reported, true, 100, 0, at(ms));
-            assert!(shown >= last, "never back, frame {frame}");
-            // From the second frame after the music first moves: until then it waits.
-            if frame > 4 {
-                worst_step = worst_step.max((shown - last).abs_diff(16_000));
-            }
-            last = shown;
-        }
-        assert!(
-            worst_step <= 1_000,
-            "steps stay near a frame: worst off by {worst_step} us"
-        );
-        assert!(
-            last.abs_diff(1_000_000 + 960_000) < 40_000,
-            "and keep up: {last}"
-        );
-    }
-
-    #[test]
-    fn the_clock_waits_for_the_first_report_after_play() {
-        let start = Instant::now();
-        let at = |ms: u64| start + Duration::from_millis(ms);
-        let mut clock = Clock::default();
-        // Paused long enough at 0 that carrying on would run to the limit.
-        assert_eq!(clock.now_at(0, false, 100, 0, at(0)), 0);
-        let mut last = 0;
-        for frame in 1..=30u64 {
-            let ms = 1_000 + frame * 16;
-            // The audio reports nothing for the first 300 ms, then moves.
-            let reported = if ms < 1_300 { 0 } else { (ms - 1_300) * 1_000 };
-            let shown = clock.now_at(reported, true, 100, 0, at(ms));
-            assert!(
-                shown >= last,
-                "never back, frame {frame}: {shown} after {last}"
-            );
-            assert!(
-                shown <= reported + 20_000,
-                "never ahead of the music, frame {frame}"
-            );
-            last = shown;
-        }
-    }
-
-    #[test]
-    fn the_clock_settles_behind_the_reports_by_what_the_sound_lags_without_going_back() {
-        let start = Instant::now();
-        let at = |ms: u64| start + Duration::from_millis(ms);
-        let mut clock = Clock::default();
-        assert_eq!(
-            clock.now_at(1_000_000, false, 100, 42_000, at(0)),
-            1_000_000
-        );
-        // Play: the first frame shows where the song stopped, not 42 ms before it.
-        assert_eq!(
-            clock.now_at(1_000_000, true, 100, 42_000, at(16)),
-            1_000_000
-        );
-        let mut last = 1_000_000;
-        for frame in 2..=150u64 {
-            let ms = frame * 16;
-            // The audio reports every 10 ms from the frame after Play.
-            let reported = 1_000_000 + (ms - 16) / 10 * 10_000;
-            let shown = clock.now_at(reported, true, 100, 42_000, at(ms));
-            assert!(shown >= last, "never back, frame {frame}");
-            last = shown;
-        }
-        let heard = 1_000_000 + (150 * 16 - 16) * 1_000 - 42_000;
-        assert!(last.abs_diff(heard) < 10_000, "{last} near {heard}");
-        // At half speed the same lag is half as much of the song.
-        let mut clock = Clock::default();
-        clock.now_at(0, true, 50, 40_000, at(0));
-        for frame in 1..=200u64 {
-            last = clock.now_at(frame * 8_000, true, 50, 40_000, at(frame * 16));
-        }
-        assert!(last.abs_diff(200 * 8_000 - 20_000) < 5_000, "{last}");
-    }
-
-    #[test]
-    fn the_clock_jumps_on_a_seek_and_stops_with_the_song() {
-        let start = Instant::now();
-        let at = |ms: u64| start + Duration::from_millis(ms);
-        let mut clock = Clock::default();
-        clock.now_at(1_000_000, true, 100, 0, at(0));
-        assert_eq!(clock.now_at(5_000_000, true, 100, 0, at(16)), 5_000_000);
-        assert_eq!(clock.now_at(5_000_000, false, 100, 0, at(32)), 5_000_000);
-        // At half speed, time moves half as fast, once the music moves.
-        clock.now_at(0, true, 50, 0, at(100));
-        assert_eq!(clock.now_at(10_000, true, 50, 0, at(120)), 10_000);
-        assert_eq!(clock.now_at(10_000, true, 50, 0, at(160)), 30_000);
     }
 
     /// A sung line on channel 3, a note a beat under a syllable each, from a track named
@@ -10743,27 +10174,6 @@ mod tests {
         );
         assert!(shown.muted_tracks[kick] && !shown.muted_tracks[snare]);
         assert!(shown.solo_tracks[snare]);
-    }
-
-    #[test]
-    fn without_a_bank_the_bundled_one_plays_and_says_why() {
-        let (soundfont, notice, problem) = choose_soundfont(None);
-        assert!(soundfont.is_some());
-        assert!(!problem);
-        assert_eq!(notice.len(), 2);
-        assert_eq!(notice[0], "No sound bank chosen");
-        assert!(notice[1].starts_with("Playing the bundled GeneralUser GS"));
-        assert!(notice[1].contains("Colombo") && !notice[1].contains("PM_SOUNDFONT"));
-    }
-
-    #[test]
-    fn a_bank_that_does_not_load_falls_back_to_the_bundled_one() {
-        let (soundfont, notice, problem) = choose_soundfont(Some(Path::new("no-such-bank.sf2")));
-        assert!(soundfont.is_some());
-        assert!(problem);
-        assert_eq!(notice.len(), 2);
-        assert!(notice[0].starts_with("Cannot load the sound bank no-such-bank.sf2: "));
-        assert!(notice[1].starts_with("Playing the bundled"));
     }
 
     #[test]
