@@ -7,13 +7,13 @@
 #   tools/platform/macos/app-bundle.sh --no-build   # bundle what dist/bin-console/macos holds
 #   tools/platform/macos/app-bundle.sh -v
 #
-#   -> dist/macos/PianoMachine.app, PM Package Builder.app, pm-pack
+#   -> dist/macos/PianoMachine.app, PianoMachine Pocket.app, PM Package Builder.app, pm-pack
 #
 # **tools/dist/bin.sh runs this with --no-build** and copies the bundles into dist/bin/macos, so
 # staging without --no-build only runs bin.sh. The bundles wrap the bare executables in
 # dist/bin-console/macos, since dist/bin/macos holds the bundles instead of them.
 #
-# Each bundle is the executable bin.sh staged, its Info.plist (with the document type it opens) and
+# Each bundle is the executable bin.sh staged, its Info.plist (with the document type it opens, if any) and
 # its icon as an `.icns`, drawn from the program's 256-pixel PNG with sips and iconutil, so no
 # `.icns` is kept in the repository. The instrument bank and the pages are inside the executables,
 # so a bundle holds nothing else.
@@ -65,6 +65,7 @@ mkdir -p "$OUT"
 plist_of() { # <program>
   case "$1" in
     pianomachine) printf 'tools/platform/macos/Info.plist' ;;
+    pianomachine-pocket) printf 'tools/platform/macos/Info.pocket.plist' ;;
     pm-package-builder) printf 'tools/platform/macos/Info.package-builder.plist' ;;
   esac
 }
