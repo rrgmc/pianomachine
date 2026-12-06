@@ -59,6 +59,12 @@ const PAD: f32 = 12.0;
 /// The widest the list gets, as a share of the window.
 const SHARE: f32 = 0.8;
 
+/// An area narrower than this many points, a phone's in portrait, gives the list [`NARROW_SHARE`].
+const NARROW_PT: f32 = 600.0;
+
+/// How much of a narrow area's width the list may take.
+const NARROW_SHARE: f32 = 0.94;
+
 impl ChoiceLayout {
     /// Lays `list` out over `area` (the falling area), its text in `text`, at `scale`: on a touch
     /// screen each line is at least the touch target high.
@@ -75,7 +81,13 @@ impl ChoiceLayout {
             .map(|item| text.width(item) + text.width("\u{2022} "))
             .chain([text.width(&list.title), small.width(&list.hint)])
             .fold(0.0, f32::max);
-        let w = (widest + 2.0 * PAD).min(area.w * SHARE);
+        // On a phone's width the list takes nearly all of it, as its lines would not fit in less.
+        let share = if area.w < scale.pt(NARROW_PT) {
+            NARROW_SHARE
+        } else {
+            SHARE
+        };
+        let w = (widest + 2.0 * PAD).min(area.w * share);
         // Heading and hint around the lines.
         let chrome = line_h + small.line_height() + 3.0 * PAD;
         let room = ((area.h - chrome) / line_h).floor().max(1.0) as usize;

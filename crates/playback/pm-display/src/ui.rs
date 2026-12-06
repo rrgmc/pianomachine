@@ -116,6 +116,8 @@ pub enum Glyph {
     Collapse,
     /// A folder with a tab: the folder of loose files.
     Folder,
+    /// A page with a folded corner: a file opened on its own.
+    File,
     /// A bar filled across the top over an empty box: the row above the notes.
     Above,
     /// A diagonal pencil: rename.
@@ -162,6 +164,7 @@ impl Glyph {
             Self::Expand => G::Expand,
             Self::Collapse => G::Collapse,
             Self::Folder => G::Folder,
+            Self::File => G::File,
             Self::Rename => G::Pencil,
             Self::ChevronRight => G::ChevronRight,
             Self::ChevronDown => G::ChevronDown,
@@ -197,6 +200,7 @@ impl From<pm_ui::Glyph> for Glyph {
             G::Pin => Self::Pin,
             G::Dots => Self::More,
             G::Folder => Self::Folder,
+            G::File => Self::File,
             G::Pencil => Self::Rename,
             G::Undo => Self::Restart,
             G::Redo => Self::Rotate,
@@ -265,7 +269,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 36] = [
+    const ALL: [Glyph; 37] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -297,6 +301,7 @@ mod tests {
         Glyph::Expand,
         Glyph::Collapse,
         Glyph::Folder,
+        Glyph::File,
         Glyph::Above,
         Glyph::Rename,
         Glyph::ChevronRight,

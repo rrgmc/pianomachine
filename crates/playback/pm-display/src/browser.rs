@@ -82,6 +82,10 @@ pub enum BrowserHit {
     Scrollbar,
 }
 
+/// A window narrower than this many points is laid out as a phone's in portrait: the title row's
+/// buttons as pictures alone, and narrower margins.
+const NARROW_PT: f32 = 600.0;
+
 /// What the list's layout depends on: the window, the scale, and the filters.
 #[derive(Debug, Clone, Copy)]
 pub struct BrowserFrame<'a> {
@@ -174,6 +178,9 @@ pub struct BrowserLayout {
     footer: FRect,
     /// The scroll bar's track, in the margin right of the songs.
     track: FRect,
+    /// Where the title row's first button starts, in pixels from the left: the product's name
+    /// stays left of it.
+    title_room: f32,
     /// Where a press takes the scroll bar: the whole margin right of the songs.
     bar: FRect,
     /// Whether the songs are a table: one column of lines, under a line naming the columns.
@@ -200,60 +207,69 @@ impl BrowserLayout {
             theme::LINE,
             0.0,
         );
+        // A window as narrow as a phone in portrait shows the title row's buttons as pictures
+        // alone, so the product's name keeps its room, and the list's margins are narrower.
+        let narrow = width < s.pt(NARROW_PT);
         let mut right = width - pad;
-        if back {
-            let label = words.msg("browser-back");
-            let w = ui::button_width(text, s, &label, Some(Glyph::Play));
-            right -= w;
-            chrome.button(
-                FRect::new(right, (title_h - t) / 2.0, w, t),
-                (&label, Some(Glyph::Play)),
-                Style::Chip,
-                false,
-                BrowserHit::Back,
-            );
-            right -= s.pt(8.0);
-        }
-        if frame.open_file {
-            let label = words.msg("browser-open-file");
-            let w = ui::button_width(text, s, &label, None);
-            right -= w;
-            chrome.button(
-                FRect::new(right, (title_h - t) / 2.0, w, t),
-                (&label, None),
-                Style::Chip,
-                false,
+        let mut title_room = right;
+        let mut placed = false;
+        let buttons = [
+            (back, "browser-back", Some(Glyph::Play), BrowserHit::Back),
+            (
+                frame.open_file,
+                "browser-open-file",
+                None,
                 BrowserHit::OpenFile,
-            );
-            right -= s.pt(8.0);
-        }
-        if frame.open_folder {
-            let label = words.msg("browser-folders");
-            let w = ui::button_width(text, s, &label, Some(Glyph::Folder));
-            right -= w;
-            chrome.button(
-                FRect::new(right, (title_h - t) / 2.0, w, t),
-                (&label, Some(Glyph::Folder)),
-                Style::Chip,
-                false,
+            ),
+            (
+                frame.open_folder,
+                "browser-folders",
+                Some(Glyph::Folder),
                 BrowserHit::Folders,
-            );
-            right -= s.pt(8.0);
-        }
-        if frame.install {
-            let label = words.msg("browser-install");
-            let w = ui::button_width(text, s, &label, Some(Glyph::Plus));
+            ),
+            (
+                frame.install,
+                "browser-install",
+                Some(Glyph::Plus),
+                BrowserHit::Install,
+            ),
+        ];
+        for (shown, key, glyph, hit) in buttons {
+            if !shown {
+                continue;
+            }
+            if placed {
+                right -= s.pt(8.0);
+            }
+            placed = true;
+            let (label, glyph) = if narrow {
+                (String::new(), Some(glyph.unwrap_or(Glyph::File)))
+            } else {
+                (words.msg(key).into_owned(), glyph)
+            };
+            let w = if narrow {
+                t
+            } else {
+                ui::button_width(text, s, &label, glyph)
+            };
             right -= w;
             chrome.button(
                 FRect::new(right, (title_h - t) / 2.0, w, t),
-                (&label, Some(Glyph::Plus)),
+                (&label, glyph),
                 Style::Chip,
                 false,
-                BrowserHit::Install,
+                hit,
             );
+            title_room = right;
         }
 
-        let margin = if s.touch { s.pt(28.0) } else { s.pt(24.0) };
+        let margin = if narrow {
+            s.pt(14.0)
+        } else if s.touch {
+            s.pt(28.0)
+        } else {
+            s.pt(24.0)
+        };
         let inner = (width - 2.0 * margin).max(1.0);
         let search_h = s.target().max(s.pt(40.0));
         let search = FRect::new(margin, title_h + s.pt(16.0), inner, search_h);
@@ -425,6 +441,7 @@ impl BrowserLayout {
             cell: (cell_w, cell_h, cell_gap),
             footer,
             track,
+            title_room,
             bar,
             table: frame.table,
             size: frame.size,
@@ -518,24 +535,38 @@ impl BrowserLayout {
 
     /// A table line's columns in `cell`: the title, the artist, how well it suits playing along,
     /// how well its words suit singing along, the length and the parts.
+    ///
+    /// A line too narrow for them all, as a phone's in portrait, leaves out the scores and then
+    /// the artist (a column left out is zero wide), so the title keeps room to be read.
     fn columns(&self, cell: FRect) -> [FRect; 6] {
         let s = self.scale;
         let star = self.star_rect(cell);
         let gap = s.pt(16.0);
         let parts_w = s.pt(80.0);
         let length_w = s.pt(56.0);
-        let score_w = s.pt(40.0);
         let parts_x = star.x - s.pt(8.0) - parts_w;
         let length_x = parts_x - gap - length_w;
-        let sing_x = length_x - gap - score_w;
-        let play_x = sing_x - gap - score_w;
         let left = cell.x + s.pt(14.0);
-        let words_w = (play_x - gap - left - gap).max(2.0);
-        let title_w = words_w * 0.55;
+        let room = |right: f32| (right - gap - left - gap).max(2.0);
+        let enough = s.pt(240.0);
+        let mut score_w = s.pt(40.0);
+        let mut sing_x = length_x - gap - score_w;
+        let mut play_x = sing_x - gap - score_w;
+        if room(play_x) < enough {
+            score_w = 0.0;
+            sing_x = length_x;
+            play_x = length_x;
+        }
+        let words_w = room(play_x);
+        let title_w = if words_w < enough {
+            words_w + gap
+        } else {
+            words_w * 0.55
+        };
         let artist_x = left + title_w + gap;
         [
             FRect::new(left, cell.y, title_w, cell.h),
-            FRect::new(artist_x, cell.y, words_w - title_w, cell.h),
+            FRect::new(artist_x, cell.y, (words_w - title_w).max(0.0), cell.h),
             FRect::new(play_x, cell.y, score_w, cell.h),
             FRect::new(sing_x, cell.y, score_w, cell.h),
             FRect::new(length_x, cell.y, length_w, cell.h),
@@ -863,6 +894,9 @@ impl BrowserLayout {
             "browser-column-parts",
         ];
         for (n, (column, key)) in self.columns(head).into_iter().zip(names).enumerate() {
+            if column.w <= 0.0 {
+                continue;
+            }
             layer.label(
                 column,
                 &words.msg(key),
@@ -947,10 +981,12 @@ impl BrowserLayout {
                 (Some(_), false) => (words.msg("browser-unplayable").into_owned(), theme::PROBLEM),
                 (None, _) => (row.artist.clone().unwrap_or_default(), theme::DIM),
             };
-            let second = ui::fit(text.small(), &second, artist.w);
-            layer.label(artist, &second, Size::Small, color, Align::Left);
+            if artist.w > 0.0 {
+                let second = ui::fit(text.small(), &second, artist.w);
+                layer.label(artist, &second, Size::Small, color, Align::Left);
+            }
             for (column, score) in [(play, row.play), (sing, row.sing)] {
-                if let Some(score) = score {
+                if let Some(score) = score.filter(|_| column.w > 0.0) {
                     layer.label(
                         column,
                         &score.to_string(),
@@ -1049,7 +1085,7 @@ pub fn draw_browser(
     let large = text.line_height();
     let small = text.small().line_height();
     let top = (title_h - large - small) / 2.0;
-    let name_w = layout.size.0 / 2.0;
+    let name_w = (layout.title_room - s.pt(24.0)).max(1.0);
     chrome.label(
         FRect::new(s.pt(16.0), top, name_w, large),
         view.product,
