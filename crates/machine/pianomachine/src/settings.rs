@@ -301,8 +301,7 @@ pub struct DisplaySettings {
     /// View panel). Off at first.
     pub chord_note_colors: bool,
     /// Whether a lane of chords shows a slash chord's bass under the chord where the lane does
-    /// not say (the View panel). Off at first: a key that is not in the chord confuses a
-    /// beginner.
+    /// not say (the View panel). On at first: the bass is part of a slash chord.
     pub chord_bass: bool,
     /// Whether the song list shows the songs as a table rather than a grid.
     pub song_table: bool,
@@ -388,7 +387,7 @@ impl Default for DisplaySettings {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
-            chord_bass: false,
+            chord_bass: true,
             translate_instruments: true,
             song_table: false,
             chords: false,

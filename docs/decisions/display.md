@@ -1339,12 +1339,14 @@ the keyboard its keys light, in the same color, until the next chord** (2026-12-
   in root position. **A slash chord's bass is one key more, under the chord**, as a pianist's
   left hand plays `C/E`, **where shown** (below). Root position every time was weighed and turned
   down: it makes the hand jump where the music does not.
-- **A slash chord's bass key is hidden at first; the View panel's Chord bass key, or
-  `--chord-bass on|off`, shows it, and a lane of chords' Bass button in the Lanes panel (auto,
-  on, off), or `--lane-bass C:auto|on|off`, overrides it for that lane** (2026-12-05). A key under
-  the chord that is not one of its tones confuses a beginner, who reads every lit key as the
-  chord; and a hand that does not play the bass, or a keyboard style that plays it, has no use
-  for it. A lane for the left hand may still want it, so the lane can say. The name keeps the
+- **A slash chord's bass key is shown at first; the View panel's Chord bass key, or
+  `--chord-bass on|off`, hides it, and a lane of chords' Bass button in the Lanes panel (auto,
+  on, off), or `--lane-bass C:auto|on|off`, overrides it for that lane** (2026-12-05). Shown is
+  the chord as written: the bass is part of a slash chord. Hidden is for a beginner, who reads
+  every lit key as the chord and is confused by a key that is not one of its tones, and for a
+  hand that does not play the bass, or a keyboard style that plays it (hidden at first was
+  tried the same day and turned back). One lane may want it and another not, so the lane can
+  say. The name keeps the
   bass (`E/B`) either way: it is the chord's name, and says what the bass plays. The lane's keys
   fit the bass whether shown or not, so turning it off or on does not move them. Saved in the
   song's views with the lane types.

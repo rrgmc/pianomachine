@@ -136,7 +136,7 @@
 //! play are the brightest on the screen; the key it lights keeps the note's full color. The
 //! View panel's Chord keys in note colors, or `--chord-note-colors on|off`, has a lane of chords
 //! light its keys in the notes' colors rather than in blue. The View panel's Chord bass key, or
-//! `--chord-bass on|off`, has a lane of chords show a slash chord's bass under the chord (off at
+//! `--chord-bass on|off`, has a lane of chords show a slash chord's bass under the chord (on at
 //! first); a lane's Bass button in the Lanes panel, or `--lane-bass C:auto|on|off`, overrides it
 //! for that lane.
 //!

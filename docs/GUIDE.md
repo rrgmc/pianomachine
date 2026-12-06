@@ -395,11 +395,11 @@ with its own keyboard, and put each part on the one you want.
   held note. **Chord keys in note colors** in the View panel (`--chord-note-colors on`) lights
   them in the notes' colors instead of blue. With note names on, each lit key of a diagram carries its letter. The
   chords sit in the octave under middle C, each in the inversion nearest the one before, so the
-  hand moves as little as it can. A chord over another bass (`E/B`, E with B in the bass) keeps
-  its name, but its bass key is hidden at first, so only the chord's own keys light; **Chord bass
-  key** in the View panel (`--chord-bass on`) shows it as one more key under the chord, and a lane
-  of chords' **Bass** button in the Lanes panel (auto, on, off; `--lane-bass 2:on`) sets it for
-  that lane alone, say for a left hand that plays the bass. Chords follow the song's transposition. Put the melody on one lane and its chords on
+  hand moves as little as it can. A chord over another bass (`E/B`, E with B in the bass) has
+  that bass as one more key under the chord. To light only the chord's own keys, turn off **Chord
+  bass key** in the View panel (`--chord-bass off`); a lane of chords' **Bass** button in the
+  Lanes panel (auto, on, off; `--lane-bass 2:off`) sets it for that lane alone, say for a right
+  hand that leaves the bass to the left. The name keeps the bass either way. Chords follow the song's transposition. Put the melody on one lane and its chords on
   another to practice both hands, or play the chords into a keyboard's accompaniment style. The
   type is saved in the song's views; `--lane-type 2:chart` sets lane 2 at the start.
 
