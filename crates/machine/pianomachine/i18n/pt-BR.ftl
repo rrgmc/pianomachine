@@ -269,9 +269,9 @@ notice-chord-bass-on = Baixo dos acordes mostrado
 notice-chord-bass-off = Baixo dos acordes escondido
 notice-instruments-translated = Nomes dos instrumentos em português
 notice-instruments-original = Nomes dos instrumentos no original, em inglês
-notice-api-port-busy = Tocar de fora está desligado: a porta { $port } está em uso
-notice-api-on = Tocar de fora está ligado, na porta { $port }
-notice-api-off = Tocar de fora está desligado
+notice-api-port-busy = Controle pelo Package Builder está desligado: a porta { $port } está em uso
+notice-api-on = Controle pelo Package Builder está ligado, na porta { $port }
+notice-api-off = Controle pelo Package Builder está desligado
 
 ## O idioma
 

@@ -115,6 +115,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 - [One layout for the mouse and for touch](interface.md#one-layout-for-the-mouse-and-for-touch)
 - [No setting is experimental: each is in its panel's own groups](interface.md#no-setting-is-experimental-each-is-in-its-panels-own-groups)
+- [The View and Settings panels are in foldable sections](interface.md#the-view-and-settings-panels-are-in-foldable-sections)
 - [Songs are picked in the app's own window](interface.md#songs-are-picked-in-the-apps-own-window)
 - [There is no phone remote](interface.md#there-is-no-phone-remote)
 - [The song list is one list, searched as you type](interface.md#the-song-list-is-one-list-searched-as-you-type)
