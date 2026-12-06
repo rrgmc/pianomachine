@@ -4,7 +4,10 @@
  * Hand-written and committed. `tests/header_matches.rs` keeps this file and `src/ffi.rs` agreeing:
  * a C symbol has no mangling, so a changed signature still links and goes wrong only on a device.
  *
- * Included by `ports/machine/ios/PianoMachine/main.m`.
+ * Included by `ports/machine/ios/PianoMachine/main.m`. **Both apps export it**: libpm_machine_ios.a
+ * (the iPad app) and libpm_pocket_ios.a (PianoMachine Pocket, on the iPhone), so the one main.m
+ * starts either; each crate's tests/header_matches.rs checks its own src/ffi.rs against this file.
+ * In Pocket, "settings.json" below is pocket-settings.json.
  *
  * THREADING
  *   Call pm_machine_configure on the main thread before SDL_main. SDL_RunApp calls SDL_main on the

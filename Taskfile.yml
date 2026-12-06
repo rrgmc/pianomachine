@@ -23,6 +23,8 @@
 #   task icon                              # draw the app's, Pocket's and pm-pack's icons (icon/) again
 #   task build:ios                         # the iPad app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios IPAD=<id>             # the iPad app, signed, installed and started on the iPad
+#   task build:ios:pocket                  # PianoMachine Pocket for the iPhone, the same way (SIM=1 RELEASE=1 NOAPP=1)
+#   task install:ios:pocket IPHONE=<id>    # Pocket, signed, installed and started on the iPhone
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
 #   task dist:windows                      # Windows: the setup program and the portable copy
@@ -203,10 +205,11 @@ tasks:
     cmds:
       - cargo run -q -p pm-display --example icons -- icon
 
-  # -- the iPad -----------------------------------------------------------------------------------
+  # -- the iPad and the iPhone ----------------------------------------------------------------------
   #
   # As KaraokeMachine's `build:ios`: the scripts are in tools/port/machine/ios and need a Mac with
-  # Xcode, `xcodegen` and the two iOS Rust targets. See docs/architecture/ios.md.
+  # Xcode, `xcodegen` and the two iOS Rust targets. See docs/architecture/ios.md. `build:ios` is the
+  # iPad app, and Pocket, the iPhone's, is the suffixed pair, as KaraokeMachine's remote is.
 
   build:ios:
     desc: 'The iPad app: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1; IPA=1 with RELEASE=1 DEVICE=1 packages the release''s unsigned .ipa)'
@@ -221,6 +224,20 @@ tasks:
       vars: [IPAD]
     cmds:
       - '"{{.SH}}" tools/port/machine/ios/install.sh "{{.IPAD}}" {{.CLI_ARGS}}'
+
+  build:ios:pocket:
+    desc: 'PianoMachine Pocket for the iPhone: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1; IPA=1 with RELEASE=1 DEVICE=1 packages the release''s unsigned .ipa)'
+    platforms: [darwin]
+    cmds:
+      - '"{{.SH}}" tools/port/machine/ios/build.sh --pocket {{if .RELEASE}}--release{{end}} {{if .SIM}}--sim-only{{end}} {{if .DEVICE}}--device-only{{end}} {{if .NOAPP}}--no-app{{end}} {{if .IPA}}--ipa{{end}} {{.CLI_ARGS}}'
+
+  install:ios:pocket:
+    desc: 'PianoMachine Pocket, built signed (release) and installed and started on the iPhone IPHONE (its id from `xcrun devicectl list devices`)'
+    platforms: [darwin]
+    requires:
+      vars: [IPHONE]
+    cmds:
+      - '"{{.SH}}" tools/port/machine/ios/install.sh --pocket "{{.IPHONE}}" {{.CLI_ARGS}}'
 
   # -- staging ------------------------------------------------------------------------------------
   #

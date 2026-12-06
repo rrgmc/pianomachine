@@ -12,7 +12,7 @@ name: Release
 # | linux       | ubuntu, Docker          | the .deb, the tarball, the portable copy (x86_64)         |
 # | linux-arm64 | ubuntu on arm64, Docker | the same three for arm64                                  |
 # | macos       | macos                   | the notarized .pkg, or nothing without the secrets        |
-# | ios         | macos                   | the unsigned .ipa                                         |
+# | ios         | macos                   | the unsigned .ipa of the iPad app and of Pocket (iPhone)  |
 #
 # **The macOS package is published notarized or not at all.** Notarizing takes two Developer ID
 # certificates and an Apple account, which reach the `macos` job as secrets. Without them that job
@@ -322,7 +322,10 @@ jobs:
           rustup toolchain install --no-self-update
           rustup target add aarch64-apple-ios
           brew install xcodegen
+      # The iPad app, then PianoMachine Pocket for the iPhone: two targets of the one project, each
+      # build leaving the other's xcframework and .ipa in place.
       - run: bash tools/port/machine/ios/build.sh --release --device-only --ipa
+      - run: bash tools/port/machine/ios/build.sh --pocket --release --device-only --ipa
       - uses: actions/upload-artifact@v7
         with:
           name: ios

@@ -23,7 +23,7 @@ Two neighbors worth knowing before you start:
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line; `pm-machine-core`, what it shares with Pocket; `pm-pocket`, Pocket's screens and loop |
 | [`api.md`](architecture/api.md) | `pm-api`: the app's loopback HTTP API, KaraokeMachine's `km-api` in shape; how the app and the Builder use it |
 | [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages, song editing and translations |
-| [`ios.md`](architecture/ios.md) | The iPad app: `pm-machine-ios`, the Xcode shell, the container's folders, the bundled font, the build and what the screen needed |
+| [`ios.md`](architecture/ios.md) | The iPad app and Pocket on the iPhone: `pm-machine-ios`, `pm-pocket-ios`, the Xcode shell, the container's folders, the bundled font, the build and what the screen needed |
 | [`from-karaokemachine.md`](architecture/from-karaokemachine.md) | What was copied from KaraokeMachine, what changed since, and what could be shared |
 | [`releases.md`](architecture/releases.md) | The release carriers (setup programs, `.pkg`, `.deb`, tarball, portable copies), their scripts and `release.yml`; `pm-register`, the file associations |
 
@@ -50,6 +50,7 @@ crates/machine/pianomachine     the app                                  -> pm-m
 crates/machine/pm-pocket        PianoMachine Pocket                      -> pm-machine-core, pm-display
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
 crates/machine/pm-machine-ios   the iOS app's static library            -> pianomachine, pm-machine-core
+crates/machine/pm-pocket-ios    Pocket's iPhone static library          -> pm-pocket, pm-machine-core
 tools/cmd/pm-package-builder    the Package Builder                      -> pm-curation, pm-audio, pm-bank, pm-api
 ```
 

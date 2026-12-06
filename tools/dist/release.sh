@@ -25,9 +25,10 @@
 #                 pianomachine-portable-<v>-linux-x86_64.tar.gz
 #   linux-arm64   the same three for arm64 / aarch64
 #   macos         pianomachine-setup-<v>-macos-<arch>.pkg, notarized (never an -unsigned one)
-#   ios           pianomachine-<v>-ios-unsigned.ipa, unsigned on purpose: no signature this
-#                 repository can make installs on a stranger's iPad, so the person installing
-#                 signs it with their own Apple ID
+#   ios           pianomachine-<v>-ios-unsigned.ipa (the iPad app) and
+#                 pianomachine-pocket-<v>-ios-unsigned.ipa (PianoMachine Pocket, the iPhone's),
+#                 unsigned on purpose: no signature this repository can make installs on a
+#                 stranger's device, so the person installing signs it with their own Apple ID
 
 set -euo pipefail
 
@@ -89,7 +90,8 @@ carriers() { # <platform>
       patterns=("dist/setup/macos/pianomachine-setup-$VERSION-macos-*[0-9a-z].pkg")
       ;;
     ios)
-      patterns=("dist/ipa/ios/pianomachine-$VERSION-ios-unsigned.ipa")
+      patterns=("dist/ipa/ios/pianomachine-$VERSION-ios-unsigned.ipa"
+        "dist/ipa/ios/pianomachine-pocket-$VERSION-ios-unsigned.ipa")
       ;;
     *)
       echo "release: unknown platform $1" >&2
@@ -159,9 +161,11 @@ as your accompaniment.
 | [\`pianomachine_$VERSION-1_arm64.deb\`]($dl/pianomachine_$VERSION-1_arm64.deb) | Raspberry Pi OS, and Debian on arm64 |
 | [\`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\`]($dl/pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz) | Any other Linux |
 | [\`pianomachine-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-$VERSION-ios-unsigned.ipa) | iPad |
+| [\`pianomachine-pocket-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-pocket-$VERSION-ios-unsigned.ipa) | iPhone: PianoMachine Pocket |
 
 Each of these has PianoMachine, PianoMachine Pocket, the PM Package Builder and \`pm-pack\`; the
-iPad's has the app alone. **Every file** below describes them, and has the portable copies.
+iPad's has the app alone, and the iPhone's PianoMachine Pocket alone. **Every file** below describes
+them, and has the portable copies.
 NOTES
   if [ -n "$section" ]; then
     printf '\n## What changed\n\n%s\n' "$section"
@@ -182,6 +186,7 @@ NOTES
 | \`pianomachine-portable-$VERSION-linux-x86_64.tar.gz\` | Any 64-bit Linux: **a portable copy**. Unpack it anywhere and run it; nothing is installed. |
 | \`pianomachine-portable-$VERSION-linux-aarch64.tar.gz\` | Any 64-bit Linux on ARM: **a portable copy**, the same as the one above. |
 | \`pianomachine-$VERSION-ios-unsigned.ipa\` | The app on an iPad. Sign it before installing it; see **Before you install** below. |
+| \`pianomachine-pocket-$VERSION-ios-unsigned.ipa\` | PianoMachine Pocket on an iPhone, the simpler app for playing along. Sign it as the iPad's. |
 
 \`SHA256SUMS.txt\` holds the checksum of each file. The portable copies and the tarballs register no
 file types: run \`pianomachine --register\` and \`pm-package-builder --register\` for that.
@@ -190,8 +195,8 @@ file types: run \`pianomachine --register\` and \`pm-package-builder --register\
 
 - **Windows** shows *"Windows protected your PC"*, because the setup program is not code-signed yet.
   Click **More info**, then **Run anyway**.
-- **The iPad \`.ipa\` is unsigned, and you sign it yourself** with your own Apple ID, using a
-  sideloading tool on a computer. An app signed with a free Apple ID stops opening after seven days
+- **The iPad and iPhone \`.ipa\` files are unsigned, and you sign them yourself** with your own
+  Apple ID, using a sideloading tool on a computer. An app signed with a free Apple ID stops opening after seven days
   and is signed again the same way.
 NOTES
   case ",$ELSEWHERE," in
