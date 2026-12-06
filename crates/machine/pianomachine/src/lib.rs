@@ -412,7 +412,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--lane-name C:NAME]... [--lane-type C:notes|chart|parts]... [--lane-bass C:auto|on|off]... [--lane-instrument C:keys|guitar|ukulele]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--lanes-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--seek-timeline on|off] [--lanes-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--lanes N] \
@@ -492,6 +492,9 @@ struct Args {
     every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage at the start (`--grid-speed`).
     grid_speed: bool,
+    /// Whether the combined timeline of the parts on the lanes is shown under the seek bar at the
+    /// start (`--seek-timeline`).
+    seek_timeline: bool,
     /// The shape the lanes stand in at the start: the lanes on each row, from the top, as
     /// remembered or as `--lanes-per-row` says the width of. Empty is one row.
     grid: Vec<u8>,
@@ -869,6 +872,7 @@ fn parse_args(
         hit_line: settings.display.hit_line,
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
+        seek_timeline: settings.display.seek_timeline,
         grid: if settings.display.grid.is_empty() {
             LaneGrid::of(Screen::MAX_LANES, settings.display.row_lanes)
                 .rows()
@@ -1143,6 +1147,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--grid-speed needs on or off"),
+                };
+            }
+            Some("--seek-timeline") => {
+                args.seek_timeline = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--seek-timeline needs on or off"),
                 };
             }
             Some("--beat-lines") => {
@@ -3050,6 +3061,9 @@ struct App {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing less ahead (the
     /// View panel).
     grid_speed: bool,
+    /// Whether the combined timeline of the parts on the lanes is shown under the seek bar (the
+    /// View panel).
+    seek_timeline: bool,
     /// The shape the lanes stand in (the Parts panel): the lanes on each row, from the top.
     /// It is the app's rather than the song's, as the lanes a row were. Read through
     /// [`App::shape`], which keeps it holding the lanes the song has.
@@ -4599,6 +4613,14 @@ impl App {
         let (tags, connected) = self.midi_tags();
         let notices: Vec<Notice> = self.notices().into_iter().map(|(n, _)| n).collect();
         let (now_us, playing) = self.shown_position;
+        let seek_timeline = self
+            .seek_timeline
+            .then(|| {
+                self.loaded
+                    .as_ref()
+                    .map(|l| self.screen.combined_timeline(&l.played))
+            })
+            .flatten();
         let view = FrameView {
             title: &self.title,
             artist: self.artist.as_deref(),
@@ -4623,6 +4645,7 @@ impl App {
             scale: self.scale,
             side: self.side_width(),
             battery: self.battery.0,
+            seek_timeline: seek_timeline.as_ref().map(|a| a.as_slice()),
         };
         SongFrame::new(&self.text, &view, self.frame_size)
     }
@@ -4804,6 +4827,7 @@ impl App {
             hit_line: self.hit_line,
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
+            seek_timeline: self.seek_timeline,
             played_chord: self.played_chord_setting(),
             input_keyboard: self.input_keyboard_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
@@ -5307,6 +5331,7 @@ impl App {
             SideHit::HitLine => self.toggle_hit_line(),
             SideHit::EveryGrid => self.toggle_every_grid(),
             SideHit::GridSpeed => self.toggle_grid_speed(),
+            SideHit::SeekTimeline => self.toggle_seek_timeline(),
             SideHit::PlayedChord => self.toggle_played_chord(),
             SideHit::InputKeyboard => self.toggle_input_keyboard(),
             SideHit::InputSize(larger) => self.step_input_size(larger),
@@ -7322,6 +7347,19 @@ impl App {
         }));
     }
 
+    /// Combined timeline of the parts on the lanes under the seek bar, or not (the View panel),
+    /// remembered.
+    fn toggle_seek_timeline(&mut self) {
+        self.seek_timeline = !self.seek_timeline;
+        let on = self.seek_timeline;
+        self.remember(|s| s.display.seek_timeline = on);
+        self.notify(say(if on {
+            "notice-seek-timeline-on"
+        } else {
+            "notice-seek-timeline-off"
+        }));
+    }
+
     fn toggle_beat_lines(&mut self) {
         self.beat_lines = !self.beat_lines;
         let on = self.beat_lines;
@@ -9000,6 +9038,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         hit_line: args.hit_line,
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
+        seek_timeline: args.seek_timeline,
         lanes_grid: LaneGrid::new(&args.grid),
         last_chord: args.last_chord,
         played_chord: args.played_chord,

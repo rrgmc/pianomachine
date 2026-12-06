@@ -1500,6 +1500,23 @@ stacks the lyrics above the notes on two lines instead of sharing one line side 
 waiting line; two stacked lines give each line the full width, shrinking only when needed, as the
 lyrics lane already does.
 
+## A combined timeline of the parts on the lanes can be drawn under the seek bar
+
+**The View panel's Timeline under seek bar (off at first, remembered; `--seek-timeline on|off`)
+draws the combined activity chart of every part on a lane directly under the seek slider in the
+bottom bar** (2026-12-06). While playing with the Parts panel closed, the per-part timelines are
+out of sight, so seeing where the parts you are playing come in, peak and drop out across the
+whole song required reopening Parts. Putting the combined chart under the seek slider keeps it
+aligned with the playhead and loop markers, and clicking or dragging anywhere on the chart seeks
+the song.
+
+- **Only the parts on the lanes**: the chart merges the sounding stretches and note onsets of the
+  parts whose role is *I play* or *Shown*, normalized to their own busiest stretch (the same
+  square-root curve and held-note floor as the Parts panel's timelines), so unplayed accompaniment
+  or drums never flatten what the player is learning. With no part on a lane the chart stays empty.
+- **Inside the existing bottom bar**: when on, the seek slider shifts slightly upward so the chart
+  fills the room below it without taking height away from the stage.
+
 ## The widgets are a crate of their own, kept apart as a library
 
 **The widgets, the pictures on them, the text and the color arithmetic are `pm-ui`, a crate that

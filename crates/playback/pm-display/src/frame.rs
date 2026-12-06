@@ -185,6 +185,8 @@ pub struct FrameView<'a> {
     pub side: Option<(f32, bool)>,
     /// The device's battery, at the bottom bar's right end; `None` on a computer.
     pub battery: Option<Battery>,
+    /// Combined timeline of the parts on the lanes, drawn under the seek bar; `None` when hidden.
+    pub seek_timeline: Option<&'a [f32]>,
 }
 
 /// The frame laid out.
@@ -468,12 +470,25 @@ impl SongFrame {
         );
         right -= gap * 2.0;
         // The seek bar takes the rest: a track, the loop on it, how far the song has gone, and a
-        // knob where it is.
-        let seek = FRect::new(x, mid - t / 2.0, (right - x).max(0.0), t);
+        // knob where it is. With the combined timeline on, the slider sits a little higher and the
+        // chart fills the room under it, aligned with the track.
+        let knob = s.pt(16.0);
+        let seek_mid = if view.seek_timeline.is_some() {
+            mid - s.pt(8.0)
+        } else {
+            mid
+        };
+        let seek_top = (seek_mid - t / 2.0).max(bar_y);
+        let seek_h = if view.seek_timeline.is_some() {
+            (bar_y + bar_h - seek_top).max(t)
+        } else {
+            t
+        };
+        let seek = FRect::new(x, seek_top, (right - x).max(0.0), seek_h);
         let duration = tr.duration_us.max(1);
         let at = |us: u64| seek.x + seek.w * (us.min(duration) as f32 / duration as f32);
         let track_h = s.pt(4.0);
-        let track = FRect::new(seek.x, mid - track_h / 2.0, seek.w, track_h);
+        let track = FRect::new(seek.x, seek_mid - track_h / 2.0, seek.w, track_h);
         layer.push(
             seek,
             Kind::Fill {
@@ -487,7 +502,7 @@ impl SongFrame {
             let b = tr.loop_b.unwrap_or(a);
             let loop_h = s.pt(12.0);
             let (from, to) = (at(a), at(b).max(at(a) + s.pt(2.0)));
-            let band = FRect::new(from, mid - loop_h / 2.0, to - from, loop_h);
+            let band = FRect::new(from, seek_mid - loop_h / 2.0, to - from, loop_h);
             layer.fill(band, over(theme::ACCENT, theme::PANEL, 0.25), s.pt(3.0));
             layer.push(
                 band,
@@ -504,12 +519,26 @@ impl SongFrame {
             theme::INK,
             track_h / 2.0,
         );
-        let knob = s.pt(16.0);
         layer.push(
-            FRect::new(now_x - knob / 2.0, mid - knob / 2.0, knob, knob),
+            FRect::new(now_x - knob / 2.0, seek_mid - knob / 2.0, knob, knob),
             Kind::Dot { color: theme::INK },
             None,
         );
+        if let Some(heights) = view.seek_timeline {
+            let chart_top = seek_mid + knob / 2.0 + s.pt(3.0);
+            let chart_bottom = bar_y + bar_h - s.pt(6.0);
+            let chart_h = (chart_bottom - chart_top).max(s.pt(4.0));
+            let progress = (tr.now_us.min(duration) as f32 / duration as f32).clamp(0.0, 1.0);
+            layer.push(
+                FRect::new(track.x, chart_top, track.w, chart_h),
+                Kind::Bars {
+                    heights: heights.to_vec(),
+                    color: over(theme::ACCENT, theme::PANEL, 0.55),
+                    mark: Some((progress, over(theme::INK, theme::PANEL, 0.55))),
+                },
+                None,
+            );
+        }
 
         let body = FRect::new(0.0, title_h, width, (bar_y - title_h).max(1.0));
         let stage = match view.side {
@@ -652,6 +681,7 @@ mod tests {
             scale: Scale::new(2.0, touch),
             side: None,
             battery: None,
+            seek_timeline: None,
         }
     }
 
@@ -810,6 +840,62 @@ mod tests {
         let (x, y) = center(&frame, FrameHit::Notice(0, 0));
         assert_eq!(frame.hit(x, y), Some(FrameHit::Notice(0, 0)));
         assert!(frame.covers(x, y));
+    }
+
+    #[test]
+    fn the_seek_timeline_draws_bars_under_the_seek_bar_and_stays_clickable() {
+        let text = Text::debug();
+        let size = (2560.0, 1600.0);
+        let without = SongFrame::new(&text, &view(false), size);
+        assert!(
+            !without
+                .layer
+                .widgets
+                .iter()
+                .any(|w| matches!(w.kind, Kind::Bars { .. })),
+            "no chart when off"
+        );
+
+        let heights = [0.5f32; 96];
+        let with = SongFrame::new(
+            &text,
+            &FrameView {
+                seek_timeline: Some(&heights),
+                ..view(false)
+            },
+            size,
+        );
+        let bars = with
+            .layer
+            .widgets
+            .iter()
+            .find(|w| matches!(w.kind, Kind::Bars { .. }))
+            .expect("combined timeline bars");
+        let knob = with
+            .layer
+            .widgets
+            .iter()
+            .find(|w| matches!(w.kind, Kind::Dot { .. }))
+            .expect("seek knob");
+        assert!(
+            bars.rect.y > knob.rect.y + knob.rect.h,
+            "chart sits below the knob: bars={:?} knob={:?}",
+            bars.rect,
+            knob.rect
+        );
+        assert!(
+            (bars.rect.x - with.seek.x).abs() < 0.01 && (bars.rect.w - with.seek.w).abs() < 0.01,
+            "chart aligns with the seek track"
+        );
+        assert!(
+            bars.rect.y + bars.rect.h <= size.1,
+            "chart stays inside the bottom bar"
+        );
+        // Clicking directly on the chart under the slider still seeks.
+        let cx = bars.rect.x + bars.rect.w / 2.0;
+        let cy = bars.rect.y + bars.rect.h / 2.0;
+        assert_eq!(with.hit(cx, cy), Some(FrameHit::Seek));
+        assert!(with.seek_at(cx).abs_diff(107_000_000) < 2_000_000);
     }
 
     #[test]
