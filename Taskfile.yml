@@ -11,6 +11,8 @@
 #   task screenshots                       # draw the README's pictures in docs/images again
 #   task run:pocket -- --phone portrait    # PianoMachine Pocket, in an iPhone 15-sized window, touched
 #   task screenshot:pocket PHONE=landscape OUT=pocket.png  # Pocket's song list at an iPhone 15's size
+#   task screenshot:pocket SONG=song.kar AT=40 MENU=1 OUT=all.png  # ...or All, AT seconds into SONG
+#   task all-range DIR=path/to/songs LIMIT=4000  # what Pocket's All needs over a sample of songs: keys, note heights
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
@@ -54,8 +56,11 @@ vars:
   PART: ''
   MUTE: ''
   OUT: 'screenshot.bmp'
-  # For `screenshot:pocket`: the iPhone 15's orientation, portrait or landscape.
+  # For `screenshot:pocket`: the iPhone 15's orientation, portrait or landscape; MENU=1 unfolds
+  # All's menu; SAFE=L,T,R,B keeps that safe area (in points) rather than the iPhone's.
   PHONE: 'portrait'
+  MENU: ''
+  SAFE: ''
   DIR: ''
   LIMIT: ''
   SPEC: ''
@@ -162,14 +167,14 @@ tasks:
       - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
 
   run:pocket:
-    desc: 'Run PianoMachine Pocket (release build) on the song list; `-- --phone portrait|landscape` opens it at an iPhone 15''s size with the touch sizes, `-- --window WxH` at any size'
+    desc: 'Run PianoMachine Pocket (release build) on the song list, or playing SONG in All; `-- --phone portrait|landscape` opens it at an iPhone 15''s size with the touch sizes and safe area, `-- --window WxH` at any size'
     cmds:
-      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- {{.CLI_ARGS}}
+      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- {{.CLI_ARGS}} {{if .SONG}}--play "{{.SONG}}"{{end}}
 
   screenshot:pocket:
-    desc: 'Draw Pocket''s song list at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, into OUT (default screenshot.bmp); options after --, such as `--search TEXT` or `--window WxH --touch off`'
+    desc: 'Draw Pocket at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, with its safe area (SAFE=L,T,R,B for another), into OUT (default screenshot.bmp): the song list, or with SONG All AT seconds in, MENU=1 with the menu unfolded; options after --, such as `--search TEXT` or `--window WxH --touch off`'
     cmds:
-      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --phone {{.PHONE}} {{.CLI_ARGS}}
+      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --phone {{.PHONE}} {{if .SAFE}}--safe-area {{.SAFE}}{{end}} {{if .MENU}}--menu{{end}} {{.CLI_ARGS}} {{if .SONG}}--at {{.AT}} "{{.SONG}}"{{end}}
 
   screenshots:
     desc: 'Draw the README''s pictures in docs/images again, from the demo songs in tools/dev/screenshots; `-- OUT_DIR` draws them elsewhere, to compare'
@@ -348,6 +353,13 @@ tasks:
       vars: [DIR]
     cmds:
       - cargo run --release -q -p pm-song --example chords -- "{{.DIR}}" {{.LIMIT}}
+
+  all-range:
+    desc: 'Measure what Pocket''s All needs over a sample of LIMIT (default 3000) MIDI/KAR files spread over DIR: the white keys of auto-fit''s sections, and how tall notes fall with each lookahead'
+    requires:
+      vars: [DIR]
+    cmds:
+      - cargo run --release -q -p pm-display --example all_range -- "{{.DIR}}" {{.LIMIT}}
 
   score-survey:
     desc: 'Suggest parts for every MIDI/KAR file under DIR (at most LIMIT), score them, find their melody channel, and count broken suggestions'
