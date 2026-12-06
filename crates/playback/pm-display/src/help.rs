@@ -86,6 +86,9 @@ const COLUMN_GAP: f32 = 28.0;
 const MAX_COLUMNS: usize = 4;
 /// The share of the area the sheet takes at most, each way.
 const SHARE: f32 = 0.98;
+/// The most of a squeezed column the keys take, so what they do keeps room to be read: a key
+/// named in words ("Esquerda / Direita") wraps rather than pushing its words to a letter a line.
+const KEYS_SHARE: f32 = 0.45;
 
 impl HelpLayout {
     /// Lays `sheet` out over `area`, its keys and words in `text`, the heading and the footer
@@ -93,7 +96,7 @@ impl HelpLayout {
     pub fn new(text: &Text, area: FRect, sheet: &HelpSheet) -> Self {
         let more = crate::words::messages(sheet.locale).msg("help-more");
         let line_h = text.line_height() + 2.0;
-        let keys_w = sheet
+        let widest_keys = sheet
             .sections
             .iter()
             .flat_map(|s| &s.keys)
@@ -110,13 +113,20 @@ impl HelpLayout {
             })
             .fold(0.0, f32::max);
         let max_w = (area.w * SHARE - 2.0 * PAD).max(1.0);
-        let column_w = (keys_w + KEYS_GAP + words_w).min(max_w);
+        let column_w = (widest_keys + KEYS_GAP + words_w).min(max_w);
+        // The keys keep their widest when the column has room for it beside the words, and are
+        // held to a share of it when it has not.
+        let keys_w = widest_keys
+            .min((column_w - KEYS_GAP - words_w).max((column_w - KEYS_GAP) * KEYS_SHARE))
+            .max(1.0);
         let words_room = (column_w - keys_w - KEYS_GAP).max(1.0);
         let columns = (((max_w + COLUMN_GAP) / (column_w + COLUMN_GAP)).floor() as usize)
             .clamp(1, MAX_COLUMNS);
         let key_rows = |s: usize, k: usize| {
-            ui::wrap(text, &sheet.sections[s].keys[k].1, words_room)
+            let (keys, words) = &sheet.sections[s].keys[k];
+            ui::wrap(text, keys, keys_w)
                 .len()
+                .max(ui::wrap(text, words, words_room).len())
                 .max(1)
         };
         // The heading over the columns, and the footer under them: its hints wrapped to the
@@ -239,7 +249,10 @@ impl HelpLayout {
                 }
                 HelpLine::Key(s, k) => {
                     let (keys, words) = &sheet.sections[s].keys[k];
-                    text.draw(canvas, keys, x, y_text, amber)?;
+                    for (n, line) in ui::wrap(text, keys, self.keys_w).iter().enumerate() {
+                        let y = y_text + n as f32 * self.line_h;
+                        text.draw(canvas, line, x, y, amber)?;
+                    }
                     let words_x = x + self.keys_w + KEYS_GAP;
                     let lines = ui::wrap(text, words, self.words_w);
                     for (n, line) in lines.iter().enumerate() {
@@ -470,6 +483,37 @@ mod tests {
             "{:?}",
             layout.rect
         );
+    }
+
+    #[test]
+    fn a_wide_key_wraps_in_a_narrow_sheet_rather_than_squeezing_its_words() {
+        let text = Text::debug();
+        let mut sheet = sheet(&[3]);
+        sheet.sections[0].keys[1] = ("Esquerda / Direita".into(), "voltar / avancar 5 s".into());
+        let area = FRect::new(0.0, 0.0, 440.0, 600.0);
+        let layout = HelpLayout::new(&text, area, &sheet);
+        assert!(text.width(&sheet.sections[0].keys[1].0) > layout.keys_w);
+        assert!(
+            layout.words_w >= layout.keys_w,
+            "{} {}",
+            layout.words_w,
+            layout.keys_w
+        );
+        let wide = layout.pages[0]
+            .iter()
+            .find(|p| p.line == HelpLine::Key(0, 1))
+            .copied()
+            .expect("placed");
+        let keys = ui::wrap(&text, &sheet.sections[0].keys[1].0, layout.keys_w);
+        assert!(keys.len() > 1, "{keys:?}");
+        // It breaks between its words, never inside one.
+        let whole: Vec<&str> = sheet.sections[0].keys[1].0.split_whitespace().collect();
+        let broken: Vec<&str> = keys.iter().flat_map(|l| l.split_whitespace()).collect();
+        assert_eq!(broken, whole);
+        assert!(wide.rows >= keys.len(), "{wide:?}");
+        // With room, the keys keep their widest and stay on one line.
+        let roomy = HelpLayout::new(&text, FRect::new(0.0, 0.0, 1200.0, 600.0), &sheet);
+        assert_eq!(roomy.keys_w, text.width(&sheet.sections[0].keys[1].0));
     }
 
     #[test]

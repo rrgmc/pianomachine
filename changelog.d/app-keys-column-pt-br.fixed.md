@@ -1,0 +1,1 @@
+The keys sheet names Space, Left / Right, Up / Down and "H or ?" in Portuguese too, and in a narrow sheet, such as beside an open panel, a long key name wraps instead of squeezing what it does to a letter a line.
