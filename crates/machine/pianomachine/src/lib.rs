@@ -4616,9 +4616,10 @@ impl App {
         let seek_timeline = self
             .seek_timeline
             .then(|| {
+                let bins = SongFrame::seek_timeline_bins(self.frame_size.0, self.scale);
                 self.loaded
                     .as_ref()
-                    .map(|l| self.screen.combined_timeline(&l.played))
+                    .map(|l| self.screen.combined_timeline(&l.song, &l.played, bins))
             })
             .flatten();
         let view = FrameView {
@@ -4645,7 +4646,7 @@ impl App {
             scale: self.scale,
             side: self.side_width(),
             battery: self.battery.0,
-            seek_timeline: seek_timeline.as_ref().map(|a| a.as_slice()),
+            seek_timeline: seek_timeline.as_deref(),
         };
         SongFrame::new(&self.text, &view, self.frame_size)
     }

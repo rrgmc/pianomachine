@@ -241,6 +241,16 @@ impl SongFrame {
         scale.pt(if scale.touch { 56.0 } else { 48.0 })
     }
 
+    /// How many timeline bars fit across the seek bar in a window `width` pixels wide at `scale`:
+    /// one bar per logical point (at least 1.5 physical pixels so no bar rounds away), adapting to
+    /// both tablets and wide desktop monitors.
+    #[must_use]
+    pub fn seek_timeline_bins(width: f32, scale: Scale) -> usize {
+        let seek_w = (width - scale.pt(380.0)).max(scale.pt(96.0));
+        let bar_px = scale.pt(1.0).max(1.5);
+        ((seek_w / bar_px).floor() as usize).clamp(96, 2048)
+    }
+
     /// Lays out the frame of a window `size` (width, height) in pixels, its text in `text`.
     #[must_use]
     pub fn new(text: &Text, view: &FrameView, size: (f32, f32)) -> Self {

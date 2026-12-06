@@ -363,12 +363,9 @@ pub struct Screen {
     /// stretches of it, each the height of its bar in the part's timeline, from 0 (silent) to 1
     /// (the busiest stretch of any part); see [`timeline_heights`].
     activity: Vec<[f32; TIMELINE_BINS]>,
-    /// Whether each part sounds in each seek-bar timeline stretch, by part number; kept so
-    /// [`Screen::combined_timeline`] can combine any subset of parts at full seek-bar resolution.
-    timeline_sounding: Vec<[bool; SEEK_TIMELINE_BINS]>,
-    /// How many notes of each part start in each seek-bar timeline stretch, by part number; see
-    /// [`Self::timeline_sounding`].
-    timeline_onsets: Vec<[u32; SEEK_TIMELINE_BINS]>,
+    /// Cached combined timeline for the seek bar, recomputed only when the parts on the lanes or
+    /// the seek bar's bin count change.
+    seek_cache: RefCell<Option<SeekTimelineCache>>,
     /// Whether each of the song's notes starts a run of its key in its part, by note index; see
     /// [`run_starts`]. Empty for a screen not made for a song.
     run_starts: Vec<bool>,
@@ -559,40 +556,50 @@ impl Screen {
         &self.activity
     }
 
-    /// Combined timeline for the parts where `included[part]` is true: how busily those parts
-    /// together play in each of [`SEEK_TIMELINE_BINS`] stretches of the song, from 0 (silent) to 1
-    /// (their busiest stretch). All zeroes when no part is included or none has notes.
+    /// Combined timeline for the parts where `included[part]` is true across `bins` equal stretches
+    /// of `song`, from 0 (silent) to 1 (their busiest stretch). All zeroes when no part is included
+    /// or none has notes. Cached for the last `(included, bins)` so per-frame calls do no work
+    /// until the parts on the lanes or the bar's width change.
     #[must_use]
-    pub fn combined_timeline(&self, included: &[bool]) -> [f32; SEEK_TIMELINE_BINS] {
-        let mut sounding = [false; SEEK_TIMELINE_BINS];
-        let mut onsets = [0u32; SEEK_TIMELINE_BINS];
+    pub fn combined_timeline(&self, song: &Song, included: &[bool], bins: usize) -> Vec<f32> {
+        let bins = bins.max(1);
+        if let Some(cached) = self.seek_cache.borrow().as_ref()
+            && cached.bins == bins
+            && cached.included.as_slice() == included
+        {
+            return cached.heights.clone();
+        }
+        let mut sounding = vec![false; bins];
+        let mut onsets = vec![0u32; bins];
         let mut any = false;
-        for (part, &on) in included.iter().enumerate() {
-            if !on {
+        for (i, note) in song.notes.iter().enumerate() {
+            let part = usize::from(self.note_part.get(i).copied().unwrap_or(NO_PART));
+            if !included.get(part).copied().unwrap_or(false) {
                 continue;
             }
-            if let (Some(part_sounding), Some(part_onsets)) = (
-                self.timeline_sounding.get(part),
-                self.timeline_onsets.get(part),
-            ) {
-                for at in 0..SEEK_TIMELINE_BINS {
-                    if part_sounding[at] {
-                        sounding[at] = true;
-                        any = true;
-                    }
-                    onsets[at] = onsets[at].saturating_add(part_onsets[at]);
-                }
-            }
+            let (from, to) = timeline_bins_n(note.start_us, note.end_us, song.duration_us, bins);
+            sounding[from..=to].fill(true);
+            onsets[from] = onsets[from].saturating_add(1);
+            any = true;
         }
-        if !any {
-            return [0.0; SEEK_TIMELINE_BINS];
-        }
-        let busiest = onsets.iter().copied().max().unwrap_or(0).max(1) as f32;
-        std::array::from_fn(|at| match onsets[at] {
-            0 if sounding[at] => TIMELINE_HELD,
-            0 => 0.0,
-            n => TIMELINE_HELD + (1.0 - TIMELINE_HELD) * (n as f32 / busiest).sqrt(),
-        })
+        let heights = if !any {
+            vec![0.0; bins]
+        } else {
+            let busiest = onsets.iter().copied().max().unwrap_or(0).max(1) as f32;
+            (0..bins)
+                .map(|at| match onsets[at] {
+                    0 if sounding[at] => TIMELINE_HELD,
+                    0 => 0.0,
+                    n => TIMELINE_HELD + (1.0 - TIMELINE_HELD) * (n as f32 / busiest).sqrt(),
+                })
+                .collect()
+        };
+        *self.seek_cache.borrow_mut() = Some(SeekTimelineCache {
+            included: included.to_vec(),
+            bins,
+            heights: heights.clone(),
+        });
+        heights
     }
 
     /// How far into the song `now_us` is, from 0 to 1, for the mark across the timelines.
@@ -660,8 +667,7 @@ impl Screen {
             part_notes: Vec::new(),
             duration_us: 0,
             activity: Vec::new(),
-            timeline_sounding: Vec::new(),
-            timeline_onsets: Vec::new(),
+            seek_cache: RefCell::new(None),
             fitted: RefCell::new(Vec::new()),
             lane_labels: RefCell::new(Vec::new()),
             note_spots: RefCell::new(Vec::new()),
@@ -732,24 +738,10 @@ impl Screen {
         screen.run_starts = run_starts(&song.notes, &parts.note_part);
         let mut sounding = vec![[false; TIMELINE_BINS]; parts.parts.len()];
         let mut onsets = vec![[0u32; TIMELINE_BINS]; parts.parts.len()];
-        let mut seek_sounding = vec![[false; SEEK_TIMELINE_BINS]; parts.parts.len()];
-        let mut seek_onsets = vec![[0u32; SEEK_TIMELINE_BINS]; parts.parts.len()];
         for (i, note) in song.notes.iter().enumerate() {
             let part = usize::from(parts.note_part.get(i).copied().unwrap_or(NO_PART));
             if let (Some(on), Some(starts)) = (sounding.get_mut(part), onsets.get_mut(part)) {
                 let (from, to) = timeline_bins(note.start_us, note.end_us, song.duration_us);
-                on[from..=to].fill(true);
-                starts[from] += 1;
-            }
-            if let (Some(on), Some(starts)) =
-                (seek_sounding.get_mut(part), seek_onsets.get_mut(part))
-            {
-                let (from, to) = timeline_bins_n(
-                    note.start_us,
-                    note.end_us,
-                    song.duration_us,
-                    SEEK_TIMELINE_BINS,
-                );
                 on[from..=to].fill(true);
                 starts[from] += 1;
             }
@@ -773,8 +765,6 @@ impl Screen {
             }
         }
         screen.activity = timeline_heights(&sounding, &onsets);
-        screen.timeline_sounding = seek_sounding;
-        screen.timeline_onsets = seek_onsets;
         (
             screen.part_chords,
             screen.part_chords_struck,
@@ -3508,12 +3498,16 @@ fn input_lit(range: KeyRange, held: u128, soft: bool) -> Lit {
     lit
 }
 
+/// Cached combined timeline for the seek bar.
+#[derive(Debug)]
+struct SeekTimelineCache {
+    included: Vec<bool>,
+    bins: usize,
+    heights: Vec<f32>,
+}
+
 /// How many stretches of the song a part's timeline marks in the Parts panel.
 pub const TIMELINE_BINS: usize = 96;
-
-/// How many stretches of the song the combined timeline under the seek bar marks: finer than
-/// [`TIMELINE_BINS`] because the seek bar spans most of the window's width.
-pub const SEEK_TIMELINE_BINS: usize = 384;
 
 /// The first and last of the [`TIMELINE_BINS`] stretches of a song `duration_us` long that a note
 /// from `start_us` to `end_us` sounds in.
@@ -7243,14 +7237,15 @@ mod tests {
         // No parts included -> all zeroes.
         assert!(
             screen
-                .combined_timeline(&[false, false, false])
+                .combined_timeline(&song, &[false, false, false], 384)
                 .iter()
                 .all(|&h| h == 0.0)
         );
 
         // Parts 0 and 1 combined, part 2 excluded: bin 10 (4 onsets) is the busiest -> 1.0,
         // bin 0 (1 onset) is lower, bin 1 (held) is TIMELINE_HELD, bin 20 (part 2) is 0.0.
-        let combined = screen.combined_timeline(&[true, true, false]);
+        let combined = screen.combined_timeline(&song, &[true, true, false], 384);
+        assert_eq!(combined.len(), 384);
         assert!((combined[10] - 1.0).abs() < 1e-6, "busiest included bin");
         assert!(
             (combined[0] - (TIMELINE_HELD + (1.0 - TIMELINE_HELD) * 0.5)).abs() < 1e-6,
@@ -7258,6 +7253,11 @@ mod tests {
         );
         assert_eq!(combined[1], TIMELINE_HELD, "held stretch");
         assert_eq!(combined[20], 0.0, "excluded part is not counted");
+
+        // Changing bin count recomputes to the requested resolution.
+        let finer = screen.combined_timeline(&song, &[true, true, false], 768);
+        assert_eq!(finer.len(), 768);
+        assert!(finer[20] > 0.0, "bin 10 at 384 maps to bin 20 at 768");
     }
 
     #[test]
