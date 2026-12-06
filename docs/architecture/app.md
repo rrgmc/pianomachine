@@ -139,7 +139,9 @@ left as it is. `Loaded::part_lines` passes every part's name through it.
 
 Each catalog's tests check that both locales hold the same keys, that every key the source quotes
 (by its prefix: `keys-`, `songs-`, `midi-`, …) is in the catalog, and that none is left unused.
-The last two are `pianomachine/tests/words.rs`, which reads both crates' sources.
+The last two are `pianomachine/tests/words.rs`, which reads both crates' sources; it also
+checks that a plural's `[one]` says its number (`{ $count } song`), never a written 1, since
+Portuguese and French take 0 as `one` too.
 
 ## Two screens
 

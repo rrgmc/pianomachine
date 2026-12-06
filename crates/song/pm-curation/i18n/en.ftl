@@ -300,78 +300,78 @@ said-playing-on-app = Playing { $title } on PianoMachine at { $url }
 ## Bulk actions
 
 confirm-language = Set the language of { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }?
 confirm-language-clear = Clear the language of { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }?
 confirm-tag = Tag { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  } with { $tag }?
 confirm-untag = Untag { $tag } from { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }?
 confirm-delete = Throw away { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }?
 confirm-undelete = Bring back { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }?
 confirm-file = Put { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  } into { $favorite }?
 confirm-unfile = Take { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  } out of { $favorite }?
 confirm-add-to-package = Add { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  } to the package?
 confirm-package-from-filter = Make { $name } from { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }?
 said-tick-some = Tick some songs first.
 said-choose-favorite = Choose a favorite.
 said-favorite-gone = That favorite is gone.
 said-language-set = Set the language of { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }.
 said-tagged = Tagged { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }.
 said-untagged = Untagged { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }.
 said-deleted = Threw away { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }.
 said-undeleted = Brought back { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }.
 said-filed-into = Put { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  } into { $favorite }.
 said-took-out = Took { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  } out of { $favorite }.
 said-filed = Filed { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }.
 
@@ -386,12 +386,12 @@ song-empty-goes-back = An empty title or artist goes back to what the file said.
 song-length = Length
 song-note-count = Notes
 song-notes-on-channels = { $notes } on { $channels ->
-    [one] 1 channel
+    [one] { $channels } channel
    *[other] { $channels } channels
  }
 song-words = Words
 song-lines = { $count ->
-    [one] 1 line
+    [one] { $count } line
    *[other] { $count } lines
  }
 song-none = none
@@ -661,7 +661,7 @@ package-build = Build
 package-build-note = Each song goes in with its suggested parts and its fixes, scored with your rating. A song that cannot go in stops the build, with every reason listed.
 package-empty = No songs yet.
 package-count = { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }
 package-number = Number
@@ -669,11 +669,11 @@ package-source-missing = No copy of its file is on the disk any more.
 package-numbering-note = A number is yours: removing a song leaves a gap, which Renumber closes.
 said-choose-package = Choose a package.
 said-added = Added { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  }.
 said-added-some = Added { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  } (the others were in it already).
 said-nothing-new = Nothing new: every song filed there is in the package already.
@@ -686,7 +686,7 @@ said-source-added = Now sourced from { $name }. Press Add what is new to bring i
 said-source-removed = No longer sourced from { $name }. The songs it put in stay.
 said-say-where = Say where to write the package.
 said-built = Built { $name } with { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
  } into { $path }.
 
@@ -704,10 +704,10 @@ folders-only-this = Only these songs
 duplicates-heading = Near-identical songs
 duplicates-none = No two songs play the same notes. A scan groups them as it reads.
 duplicates-found = { $groups ->
-    [one] 1 group
+    [one] { $groups } group
    *[other] { $groups } groups
  } of songs that play the same notes; { $hidden ->
-    [one] 1 version is
+    [one] { $hidden } version is
    *[other] { $hidden } versions are
  } set aside behind the best of each (the highest suitability, then the most copies on disk).
 duplicates-nothing-to-judge = Nothing here asks to be judged: the Songs page lists the best version of each group, and its Every version box lists them all, to listen to both.
@@ -716,12 +716,12 @@ duplicates-look-again = Group them again
 duplicates-look-again-note = From nothing, over every song as it is now.
 duplicates-identical-heading = Identical files
 duplicates-identical = Files with the same bytes are one song already: { $count ->
-    [one] 1 song has
+    [one] { $count } song has
    *[other] { $count } songs have
  } more than one copy on disk.
 duplicates-more-than-one-copy = Songs with more than one copy →
 said-grouped = Grouped again: { $groups ->
-    [one] 1 group
+    [one] { $groups } group
    *[other] { $groups } groups
  }, { $hidden } set aside.
 said-scan-groups = A scan is running: it groups them when it finishes.
@@ -748,7 +748,7 @@ scan-never-run = Never scanned
 scan-none-yet = No scan since the folder was opened.
 scan-finished = Finished
 scan-tally = { $found ->
-    [one] 1 song file
+    [one] { $found } song file
    *[other] { $found } song files
  } found · { $read } of { $total } new or changed read
 scan-failed = { $count } could not be read
@@ -772,7 +772,7 @@ failures-set-aside = Set aside
 failures-set-aside-title = Set them aside: they stop counting as unreadable. The files stay on the disk.
 failures-restore = Bring back
 failures-dismissed = { $count ->
-    [one] 1 file set aside
+    [one] { $count } file set aside
    *[other] { $count } files set aside
  }
 failures-still-here = They are still on the disk, and still read by every scan.
