@@ -29,7 +29,7 @@ impl Battery {
     /// The battery now, from SDL; `None` when there is none, or SDL cannot tell its level.
     #[expect(
         unsafe_code,
-        reason = "SDL_GetPowerInfo has no safe wrapper in sdl3 0.18.4; it only writes the one \
+        reason = "SDL_GetPowerInfo has no safe wrapper in sdl3 0.23; it only writes the one \
                   integer it is given, and takes a null pointer for the seconds left"
     )]
     #[must_use]

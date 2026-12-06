@@ -116,6 +116,10 @@ pub struct BrowserFrame<'a> {
     /// What the folder's chip says: the name of the folder of loose files open. `None` leaves the
     /// chip out, as when no folder is open.
     pub folder: Option<&'a str>,
+    /// The line at the bottom: how many songs match, and the keys, as hints set apart by two
+    /// spaces or more. A window too narrow for it on one line takes it on more, between two
+    /// hints, and the songs end higher.
+    pub footer: &'a str,
 }
 
 /// What the song list shows this frame.
@@ -145,8 +149,6 @@ pub struct BrowserView<'a> {
     pub subtitle: &'a str,
     /// What the list says when no song shows.
     pub empty: &'a str,
-    /// A line at the bottom: how many songs match, and the keys.
-    pub footer: &'a str,
     /// Problems and notices, drawn over the bottom of the list.
     pub messages: &'a [String],
     /// Whether a song is open, so the title row offers the way back to it.
@@ -174,8 +176,10 @@ pub struct BrowserLayout {
     pub rows: usize,
     /// A song's width and height, and the gap between two.
     cell: (f32, f32, f32),
-    /// The footer's line.
+    /// The footer's lines, together.
     footer: FRect,
+    /// What the footer says, a line each: [`BrowserFrame::footer`] wrapped to its width.
+    footer_lines: Vec<String>,
     /// The scroll bar's track, in the margin right of the songs.
     track: FRect,
     /// Where the title row's first button starts, in pixels from the left: the product's name
@@ -402,7 +406,9 @@ impl BrowserLayout {
             list_y += small + s.pt(8.0);
         }
 
-        let footer = FRect::new(margin, height - s.pt(10.0) - small, inner, small);
+        let footer_lines = ui::wrap_hints(text.small(), frame.footer, inner);
+        let footer_h = small * footer_lines.len().max(1) as f32;
+        let footer = FRect::new(margin, height - s.pt(10.0) - footer_h, inner, footer_h);
         let list = FRect::new(
             margin,
             list_y,
@@ -440,6 +446,7 @@ impl BrowserLayout {
             rows,
             cell: (cell_w, cell_h, cell_gap),
             footer,
+            footer_lines,
             track,
             title_room,
             bar,
@@ -868,7 +875,9 @@ impl BrowserLayout {
                 );
             }
         }
-        let mut footer = self.footer;
+        // The battery at the right end of the footer's first line.
+        let step = small.line_height();
+        let mut footer = FRect::new(self.footer.x, self.footer.y, self.footer.w, step);
         if let Some(battery) = view.battery {
             let right = footer.x + footer.w;
             battery::push(
@@ -880,7 +889,11 @@ impl BrowserLayout {
             );
             footer.w = (footer.w - battery::width(text, s, battery) - s.gap() * 2.0).max(0.0);
         }
-        layer.label(footer, view.footer, Size::Small, theme::DIM, Align::Left);
+        for words in &self.footer_lines {
+            layer.label(footer, words, Size::Small, theme::DIM, Align::Left);
+            footer.y += step;
+            footer.w = self.footer.w;
+        }
         layer
     }
 }
@@ -1172,6 +1185,27 @@ mod tests {
             open_folder: true,
             install: true,
             folder: None,
+            footer: "",
+        };
+        BrowserLayout::new(&text, &frame, false)
+    }
+
+    /// The song list `size` pixels big, its footer saying `footer`.
+    fn with_footer(size: (f32, f32), footer: &str) -> BrowserLayout {
+        let text = Text::debug();
+        let frame = BrowserFrame {
+            size,
+            scale: Scale::new(1.0, false),
+            folders: &FOLDERS,
+            packages: &[],
+            language: None,
+            locale: pm_locale::Locale::English,
+            table: false,
+            open_file: true,
+            open_folder: true,
+            install: true,
+            folder: None,
+            footer,
         };
         BrowserLayout::new(&text, &frame, false)
     }
@@ -1191,6 +1225,7 @@ mod tests {
             open_folder: false,
             install: false,
             folder: None,
+            footer: "",
         };
         let table = BrowserLayout::new(&text, &frame, false);
         assert!(
@@ -1237,7 +1272,6 @@ mod tests {
             selected: None,
             subtitle: "",
             empty,
-            footer: "",
             messages: &[],
             back: false,
             choices: None,
@@ -1267,6 +1301,83 @@ mod tests {
             lines.windows(2).all(|p| p[0].1.y < p[1].1.y),
             "one under another"
         );
+    }
+
+    #[test]
+    fn the_footers_keys_wrap_in_a_narrow_window_rather_than_being_cut() {
+        let text = Text::debug();
+        let footer = "18 of 18 songs    Type to search  Arrows choose  Enter play              Ctrl+O open a file  Ctrl+Shift+O a folder  Ctrl+I install packages  Ctrl+D star              Esc quit  Ctrl+L language";
+        let hints = |s: &str| -> Vec<String> {
+            s.split("  ")
+                .map(str::trim)
+                .filter(|h| !h.is_empty())
+                .map(str::to_owned)
+                .collect()
+        };
+        // A window 600 points wide, as the person's was.
+        let narrow = with_footer((600.0, 800.0), footer);
+        let lines = &narrow.footer_lines;
+        assert!(lines.len() > 1, "{lines:?}");
+        for line in lines {
+            assert!(
+                text.small().width(line) <= narrow.footer.w,
+                "{line:?} is cut"
+            );
+        }
+        assert_eq!(
+            hints(&lines.join("  ")),
+            hints(footer),
+            "every hint shows, whole"
+        );
+        assert!(
+            narrow.list.y + narrow.list.h <= narrow.footer.y,
+            "the songs end above the footer"
+        );
+        let content = narrow.content(&text, &view_of(&[]), pm_locale::Locale::English);
+        let drawn: Vec<FRect> = content
+            .widgets
+            .iter()
+            .filter(|w| matches!(&w.kind, Kind::Label { text, .. } if lines.contains(text)))
+            .map(|w| w.rect)
+            .collect();
+        assert_eq!(drawn.len(), lines.len(), "a label a line");
+        assert!(
+            drawn.windows(2).all(|p| p[0].y < p[1].y),
+            "one under another"
+        );
+        assert!(
+            drawn.iter().all(|r| r.y + r.h <= 800.0),
+            "inside the window"
+        );
+        // Wide enough for it all, it is the one line it was, and the songs end where they did.
+        let wide = with_footer((2000.0, 800.0), footer);
+        let short = with_footer((2000.0, 800.0), "18 of 18 songs");
+        assert_eq!(wide.footer_lines, [footer]);
+        assert!((wide.list.h - short.list.h).abs() < 0.01);
+        assert!(narrow.footer.h > wide.footer.h);
+    }
+
+    /// A song list's view with `rows`, and nothing else.
+    fn view_of(rows: &[BrowserRow]) -> BrowserView<'_> {
+        BrowserView {
+            product: "PianoMachine",
+            query: "",
+            typing: false,
+            filter: SongFilter::All,
+            language: false,
+            rows,
+            total: rows.len(),
+            first: 0,
+            scrolling: false,
+            selected: None,
+            subtitle: "",
+            empty: "",
+            messages: &[],
+            back: false,
+            choices: None,
+            pointer: None,
+            battery: None,
+        }
     }
 
     #[test]

@@ -78,11 +78,11 @@ rtrb = "0.4.1"
 midir = "0.11.1"
 # `unsafe_textures` lets a texture outlive the creator's borrow, which is what lets `pm-display`'s
 # `Text` keep rendered strings from frame to frame, as KaraokeMachine's `TextCache` does.
-sdl3 = { version = "0.18.4", features = ["build-from-source-static", "ttf", "unsafe_textures"] }
+sdl3 = { version = "0.23.0", features = ["build-from-source-static", "ttf", "unsafe_textures"] }
 # Named only to turn features off on the dependency `ttf` brings, as KaraokeMachine does: SDL3_ttf's
 # vendored HarfBuzz and plutosvg compile against the debug CRT on MSVC and break the link. Complex
 # script shaping and SVG glyphs are not needed.
-sdl3-ttf-sys = { version = "0.6.1", features = ["no-sdlttf-harfbuzz", "no-sdlttf-plutosvg"] }
+sdl3-ttf-sys = { version = "0.7.2", features = ["no-sdlttf-harfbuzz", "no-sdlttf-plutosvg"] }
 # The per-user data folder that holds the packages folder.
 directories = "6.0.0"
 thiserror = "2.0.20"
@@ -101,8 +101,6 @@ sha2 = "0.11.0"
 ureq = "3.4.0"
 zip = "9.0.5"
 anyhow = "1.0.104"
-# Pocket on iOS tells UIKit its orientations changed; the version cpal already locks.
-objc2 = "0.6.5"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 # The Package Builder's local web server, at KaraokeMachine's versions.

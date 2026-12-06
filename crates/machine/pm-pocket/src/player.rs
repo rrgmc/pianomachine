@@ -43,6 +43,9 @@ pub struct Player {
     pub audio: Option<AudioOutput>,
     /// Whether the output is open, and where the song waits when it is not.
     pub device: Device,
+    /// Where the song waits while no output is open but the device is taken as open, before the
+    /// start tries it: a screenshot's `--at`, which [`Device::seek`] drops while `Open`.
+    waiting_us: u64,
     /// The song's time as shown.
     clock: Clock,
     /// The practice aids as the player set them: the count-in heard only on the lanes.
@@ -75,6 +78,7 @@ impl Player {
             // Taken as open until the start tries it, as the full app does: a screenshot never
             // opens it, and shows no problem for it.
             device: Device::Open,
+            waiting_us: 0,
             clock: Clock::default(),
             practice,
             note_timing_ms: 0,
@@ -119,7 +123,7 @@ impl Player {
             song: Arc::clone(song),
             parts: Arc::clone(parts),
             number: *number,
-            position_us: self.device.paused_at_us().unwrap_or(0),
+            position_us: self.waiting_at_us(),
         });
         for command in restore_commands(&self.told(), place, self.to_midi()) {
             audio.send(command);
@@ -143,6 +147,7 @@ impl Player {
         self.number += 1;
         self.clock = Clock::default();
         self.device.seek(0);
+        self.waiting_us = 0;
         self.practice.for_new_song();
         self.heard = Heard::Whole;
         if let Some(audio) = &mut self.audio {
@@ -285,15 +290,21 @@ impl Player {
                     .as_ref()
                     .map_or(0, |(song, _, _)| song.duration_us);
                 self.device.seek(position_us.min(end));
+                self.waiting_us = position_us.min(end);
             }
             (None, _) => {}
         }
     }
 
+    /// Where the song waits while the output is not open.
+    fn waiting_at_us(&self) -> u64 {
+        self.device.paused_at_us().unwrap_or(self.waiting_us)
+    }
+
     /// Where the song is, as heard at `now`, and whether it plays.
     pub fn position(&mut self, now: Instant) -> (u64, bool) {
         let Some(audio) = &self.audio else {
-            return (self.device.paused_at_us().unwrap_or(0), false);
+            return (self.waiting_at_us(), false);
         };
         let shared = audio.shared();
         if shared.song.load(Ordering::Acquire) != self.number {
@@ -411,5 +422,29 @@ mod tests {
         assert_eq!(player.practice.transpose, 0);
         assert_eq!(player.practice.loop_a, None);
         assert!(player.practice.metronome);
+    }
+
+    #[test]
+    fn a_seek_before_the_output_opens_moves_where_the_song_waits() {
+        let mut player = Player::new(None, Practice::default());
+        let song = Song {
+            duration_us: 30_000_000,
+            ..Song::default()
+        };
+        player.load(Arc::new(song), Arc::new(Parts::default()));
+        player.seek(15_000_000);
+        assert_eq!(player.position(Instant::now()), (15_000_000, false));
+        player.seek(99_000_000);
+        assert_eq!(
+            player.position(Instant::now()).0,
+            30_000_000,
+            "held at the end"
+        );
+        player.load(Arc::new(Song::default()), Arc::new(Parts::default()));
+        assert_eq!(
+            player.position(Instant::now()).0,
+            0,
+            "a new song starts at the start"
+        );
     }
 }
