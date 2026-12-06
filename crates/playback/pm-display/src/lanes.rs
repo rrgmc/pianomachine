@@ -307,9 +307,11 @@ impl LanesLayout {
         let title = PanelId::Lanes.name(words);
         let header = panel.header;
         let t = s.target();
-        // Every button of the header is a picture: Views, Open every, the pin, the width and Close.
-        let buttons_w = 5.0f32.mul_add(t, 5.0 * s.gap());
-        let title_w = (text.width(&title) + s.gap()).min((header.w - buttons_w).max(0.0));
+        // Every button of the header is a picture: Views, Open every, the pin, the width and Close;
+        // set close together on a touch screen, so the name has room.
+        let gap = SidePanel::button_gap(s);
+        let buttons_w = 5.0f32.mul_add(t, 5.0 * gap);
+        let title_w = (text.width(&title) + gap).min((header.w - buttons_w).max(0.0));
         panel.lay_out(&mut chrome, &title, title_w);
         let right = header.x + header.w - t;
         chrome.button(
@@ -320,7 +322,7 @@ impl LanesLayout {
             LanesHit::Close,
         );
         // Beside Close, the panel slim or whole: arrows toward the edge it shrinks to, or away.
-        let right = right - s.gap() - t;
+        let right = right - gap - t;
         chrome.button(
             FRect::new(right, header.y, t, t),
             (
@@ -336,7 +338,7 @@ impl LanesLayout {
             LanesHit::Slim,
         );
         // The pin, its picture alone, lit while pinned.
-        let pin_x = right - s.gap() - t;
+        let pin_x = right - gap - t;
         chrome.button(
             FRect::new(pin_x, header.y, t, t),
             ("", Some(Glyph::Pin)),
@@ -350,7 +352,7 @@ impl LanesLayout {
         } else {
             Glyph::Expand
         };
-        let open_x = pin_x - s.gap() - t;
+        let open_x = pin_x - gap - t;
         chrome.button(
             FRect::new(open_x, header.y, t, t),
             ("", Some(glyph)),
@@ -359,7 +361,7 @@ impl LanesLayout {
             LanesHit::OpenEvery,
         );
         chrome.button(
-            FRect::new(open_x - s.gap() - t, header.y, t, t),
+            FRect::new(open_x - gap - t, header.y, t, t),
             ("", Some(Glyph::Views)),
             Style::Plain,
             false,
@@ -1317,6 +1319,53 @@ mod tests {
                 sings: false,
             },
         ]
+    }
+
+    #[test]
+    fn the_slim_panel_s_name_has_as_much_room_on_a_touch_screen_as_with_a_mouse() {
+        // Five buttons a finger's size, with the usual gap between them, left "Lanes" cut to
+        // "La…" on an iPad. The debug font is wider than any name, so the room is all it gets.
+        let parts = sample_parts();
+        let room = |touch: bool, locale: Locale| {
+            let layout = LanesLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, touch), locale),
+                FRect::new(0.0, 0.0, 1180.0, 700.0),
+                &LanesView {
+                    lanes: &[],
+                    parts: &parts,
+                    cursor: None,
+                    grid: Grid::of(1, 0),
+                    opened: &[],
+                    slim: true,
+                    parts_opened: &[],
+                    lane_open: None,
+                    has_chart: false,
+                },
+                false,
+                0.0,
+            );
+            layout
+                .chrome
+                .widgets
+                .iter()
+                .find(|w| {
+                    matches!(
+                        &w.kind,
+                        Kind::Label {
+                            size: Size::Large,
+                            ..
+                        }
+                    )
+                })
+                .map(|w| w.rect.w)
+                .expect("the panel's name")
+        };
+        for locale in Locale::ALL.iter().copied() {
+            let (touch, mouse) = (room(true, locale), room(false, locale));
+            assert!(touch >= mouse - 0.01, "{locale:?}: {touch} < {mouse}");
+            assert!(touch >= 80.0, "{locale:?}: {touch}");
+        }
     }
 
     fn center_of(layout: &LanesLayout, hit: LanesHit) -> Option<(f32, f32)> {
