@@ -66,6 +66,10 @@ when the port starts is a decision of its own.
 
 What a port involves is in [the mobile research](../research/mobile-port.md).
 
+**Phones come as [PianoMachine Pocket](#pianomachine-pocket-is-a-second-app-for-playing-along), the
+iPhone first** (2026-12-06). The order above stays for the full app: the iPad, then Android
+tablets.
+
 ## The iPad port runs the whole app, and starts now
 
 **The iPad port has started, and it is the whole app: the same song list, screen, parts list,
@@ -93,6 +97,37 @@ a step on the way, and the iPad opens on the same screen as the desktop.
 
 This does not end [Desktop first](#desktop-first) for v1: the desktops stay where the app is built,
 checked and released.
+
+## PianoMachine Pocket is a second app, for playing along
+
+**PianoMachine Pocket is a second, simpler app, for picking a song and playing along at once: the
+song list, the whole song in one lane, and one or two lanes of parts the player chooses. It runs on
+phones and on the desktops, the iPhone first** (2026-12-06). It answers what [the phone
+research](../research/phone.md) asked a phone to be for, and takes the place of the compact layout
+of the full app it proposed. Its screens are in [the interface](interface.md#pockets-screens-the-song-list-all-and-the-lanes);
+what it is built in is [the plan](../plans/pocket.md).
+
+- **The full app is for setting a song up, and a phone is not.** Up to nine lanes, roles, lane
+  types, song views and a grid of every part are worth having on a desktop or an iPad. On a phone
+  the height runs out (about 200 points for the falling notes in landscape): one or two lanes fit,
+  the grid does not, and the setup is cramped. A compact layout of the full app would have kept its
+  panels and settings, cut down; Pocket starts from the little a phone does well, and leaves the
+  rest out.
+- **A second app, not a mode of the full one.** [One layout for the mouse and for
+  touch](interface.md#one-layout-for-the-mouse-and-for-touch) keeps one interface in the full app;
+  a simple mode inside it would be the second interface that entry turned down. Two apps each keep
+  one layout, and the full app, on the iPad too, does not change.
+- **Released on the desktops as well**, as a simpler player for anyone who wants one. It is built
+  and checked on the desktop in a phone-sized window, as everything else is, before a phone.
+- **The iPhone first, since the iOS shell exists**: it adds the iPhone, the safe area and portrait.
+  Android comes with the Android port, which keeps its place
+  [after the iPad](#the-ipad-is-the-first-device-android-after-it).
+- **The same packages and the same shared code**: it reads `.pmpkg` packages and loose MIDI and
+  KAR files as the full app does, and its song list, playback and lanes are the shared crates' own,
+  not copies.
+- **Its own name and icon**, as [every program](#every-program-has-its-own-icon).
+- **No song views and no Package Builder.** Pocket remembers each song's lanes on the device
+  instead; a song's parts are still curated on a desktop.
 
 ## A folder with everything in it
 
