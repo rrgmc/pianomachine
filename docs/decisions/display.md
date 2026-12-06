@@ -1337,8 +1337,17 @@ the keyboard its keys light, in the same color, until the next chord** (2026-12-
 - **Voiced in the inversion nearest the chord before**, as a player moves with the least travel,
   its lowest chord tone in the octave from C3 (the left hand's, under middle C); the first chord
   in root position. **A slash chord's bass is one key more, under the chord**, as a pianist's
-  left hand plays `C/E`. Root position every time was weighed and turned down: it makes the hand
-  jump where the music does not.
+  left hand plays `C/E`, **where shown** (below). Root position every time was weighed and turned
+  down: it makes the hand jump where the music does not.
+- **A slash chord's bass key is hidden at first; the View panel's Chord bass key, or
+  `--chord-bass on|off`, shows it, and a lane of chords' Bass button in the Lanes panel (auto,
+  on, off), or `--lane-bass C:auto|on|off`, overrides it for that lane** (2026-12-05). A key under
+  the chord that is not one of its tones confuses a beginner, who reads every lit key as the
+  chord; and a hand that does not play the bass, or a keyboard style that plays it, has no use
+  for it. A lane for the left hand may still want it, so the lane can say. The name keeps the
+  bass (`E/B`) either way: it is the chord's name, and says what the bass plays. The lane's keys
+  fit the bass whether shown or not, so turning it off or on does not move them. Saved in the
+  song's views with the lane types.
 - **A diagram per chord, not bars of notes** (changed the same day; each chord first fell as a
   block of note boxes, one per key, as long as the chord lasted, in the notes' colors). Tried, it
   read as more notes to play rather than a chord: the eye had to gather the boxes into a shape.

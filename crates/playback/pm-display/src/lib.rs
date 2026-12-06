@@ -49,7 +49,7 @@ pub use crate::browser::{
     browser_choice_hit, draw_browser,
 };
 pub use crate::choices::{ChoiceHit, ChoiceList};
-pub use crate::chord_lane::LaneType;
+pub use crate::chord_lane::{LaneBass, LaneType};
 pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::frame::{Every, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};

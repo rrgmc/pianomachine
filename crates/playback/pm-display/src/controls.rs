@@ -37,6 +37,8 @@ pub struct Controls {
     pub dim_sounding: bool,
     /// Whether a lane of chords lights its keys in the notes' colors.
     pub chord_note_colors: bool,
+    /// Whether a lane of chords shows a slash chord's bass, where the lane does not say.
+    pub chord_bass: bool,
     /// The position, in microseconds.
     pub now_us: u64,
     /// The song's length, in microseconds.
@@ -105,6 +107,8 @@ pub enum ControlHit {
     /// A lane of chords lighting its keys in the notes' colors, or in blue, as the View panel's
     /// line.
     ChordNoteColors,
+    /// A lane of chords showing a slash chord's bass, or not, as the View panel's line.
+    ChordBass,
     /// The seek bar, at this position in microseconds.
     Seek(u64),
     /// A packaged song's parts by channel or curated, as `C`.

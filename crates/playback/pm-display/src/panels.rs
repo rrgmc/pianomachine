@@ -685,6 +685,7 @@ fn view(rows: &mut Rows, state: &PanelState) {
     let (soft, soft_hint) = (w("panel-soft-colors"), w("panel-soft-colors-hint"));
     let (strength, strength_hint) = (w("panel-note-strength"), w("panel-note-strength-hint"));
     let (dim, dim_hint) = (w("panel-dim-sounding"), w("panel-dim-sounding-hint"));
+    let (chord_bass, chord_bass_hint) = (w("panel-chord-bass"), w("panel-chord-bass-hint"));
     let (chord_colors, chord_colors_hint) = (
         w("panel-chord-note-colors"),
         w("panel-chord-note-colors-hint"),
@@ -727,6 +728,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
             c.chord_note_colors,
             SideHit::Control(ControlHit::ChordNoteColors),
         ),
+    );
+    rows.row(
+        &chord_bass,
+        Some(&chord_bass_hint),
+        Control::Switch(c.chord_bass, SideHit::Control(ControlHit::ChordBass)),
     );
     rows.row(
         &drums,

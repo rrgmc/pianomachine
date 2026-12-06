@@ -300,6 +300,10 @@ pub struct DisplaySettings {
     /// Whether a lane of chords lights its keys in the notes' colors rather than in blue (the
     /// View panel). Off at first.
     pub chord_note_colors: bool,
+    /// Whether a lane of chords shows a slash chord's bass under the chord where the lane does
+    /// not say (the View panel). Off at first: a key that is not in the chord confuses a
+    /// beginner.
+    pub chord_bass: bool,
     /// Whether the song list shows the songs as a table rather than a grid.
     pub song_table: bool,
     /// Whether the General MIDI instrument names that name a part are said in the app's language
@@ -384,6 +388,7 @@ impl Default for DisplaySettings {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            chord_bass: false,
             translate_instruments: true,
             song_table: false,
             chords: false,

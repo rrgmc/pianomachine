@@ -235,7 +235,9 @@ the keys, cut at `Frame::hit_y`) and its height from `chord_lane::card_heights` 
 name over it and, with note names on, each lit key's letter (`queue_label`); `draw_chord_length`
 draws a bar up from each of its keys, from the card's top to `CHORD_GAP` under its end at
 `Frame::y_unclamped`; the chord sounding lights its keys. The keys are `CHORD_KEY`, or with
-`Shown::chord_note_colors` the lane's `Coloring::of` each key.
+`Shown::chord_note_colors` the lane's `Coloring::of` each key. A `Voiced` keeps a slash chord's
+bass apart (`Voiced::bass`) and `Voiced::played` adds it or not, as `Screen::lane_bass` reads the
+lane's `LaneBass` (`Shown::lane_bass`) over the View panel's `Shown::chord_bass`.
 `Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
 lane's, the chart's or, from `Screen::parts_voicing`, the chords of its parts' notes together
 (`Detector::ARRANGEMENT` for two parts or more, `Detector::PART` for one), detected and voiced

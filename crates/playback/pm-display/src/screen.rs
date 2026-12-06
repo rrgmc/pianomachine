@@ -33,7 +33,7 @@ use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
-use crate::chord_lane::{self, LaneType, Voicing};
+use crate::chord_lane::{self, LaneBass, LaneType, Voicing};
 use crate::color::{Coloring, Rgb, Scheme, pitch_class, shade, soften, text_on, tint};
 use crate::grid::Grid;
 use crate::help::{HelpLayout, HelpSheet};
@@ -204,6 +204,9 @@ pub struct Shown<'a> {
     /// What each lane shows, by lane number from 0: its parts' notes, or [chords](LaneType)
     /// voiced on its keys. A lane past the list shows notes.
     pub lane_types: &'a [LaneType],
+    /// Whether each lane of chords shows a slash chord's bass, by lane number from 0, read as
+    /// [`Shown::lane_types`] is; a lane past the list follows [`Shown::chord_bass`].
+    pub lane_bass: &'a [LaneBass],
     /// Each lane's own number, from 0, by its place among the lanes drawn, once only some are
     /// [kept](Screen::lanes_kept): how [`Shown::lane_types`] is read. Empty while every lane is
     /// its own.
@@ -269,6 +272,9 @@ pub struct Shown<'a> {
     /// Whether a lane of chords lights its chords' keys in the notes' colors, as
     /// [`Shown::scheme`] colors them, rather than all in one blue.
     pub chord_note_colors: bool,
+    /// Whether a lane of chords shows a slash chord's bass under the chord, where the lane
+    /// does not say (the View panel's switch).
+    pub chord_bass: bool,
     /// Which chords the lanes show: none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
@@ -1687,6 +1693,7 @@ impl Screen {
             lane: zeros,
             lanes: 1,
             lane_types: &[],
+            lane_bass: &[],
             lane_own: &[],
             every: false,
             every_grid: false,
@@ -2492,6 +2499,19 @@ impl Screen {
             .unwrap_or_default()
     }
 
+    /// Whether the lane of chords `lane` of `shown`, read as [`Screen::lane_type`] reads it,
+    /// shows a slash chord's bass.
+    fn lane_bass(shown: &Shown, lane: usize) -> bool {
+        let own = if shown.lane_own.is_empty() {
+            Some(lane)
+        } else {
+            shown.lane_own.get(lane).map(|&n| usize::from(n))
+        };
+        own.and_then(|own| shown.lane_bass.get(own).copied())
+            .unwrap_or_default()
+            .shows(shown.chord_bass)
+    }
+
     /// The chords lane `lane` of `shown` plays, among every lane drawn, the every lane first when
     /// it shows, when it is a lane of chords: the song's chart, or the chords of the notes of
     /// its parts together. `None` where there are none.
@@ -2586,6 +2606,7 @@ impl Screen {
                 part_color: on.first().and_then(|&p| self.part_colors.get(p).copied()),
             };
             let note_colors = shown.chord_note_colors;
+            let bass = Self::lane_bass(&shown, lane);
             let key_color = move |key: u8| {
                 if note_colors {
                     coloring.of(key)
@@ -2597,7 +2618,7 @@ impl Screen {
                 && let Some(chord) = voicing.between(frame.now_us, frame.now_us).next()
                 && chord.start_us <= frame.now_us
             {
-                for &key in &chord.keys {
+                for key in chord.played(bass) {
                     lits[lane][usize::from(key)] = Some(key_color(key));
                 }
             }
@@ -2622,6 +2643,7 @@ impl Screen {
             let mut names = Vec::new();
             for ((chord, &bottom), &h) in shown_cards.iter().zip(&bottoms).zip(&heights) {
                 let top = bottom - h;
+                let keys = chord.played(bass);
                 let started = chord.start_us <= frame.now_us;
                 // Once it has started it goes dark, as a note does, so the next card stands out.
                 let dim = started && shown.dim_sounding;
@@ -2629,7 +2651,7 @@ impl Screen {
                     canvas,
                     frame,
                     &key_color,
-                    &chord.keys,
+                    &keys,
                     (frame.y_unclamped(chord.end_us), top),
                     dim,
                 )?;
@@ -2641,7 +2663,7 @@ impl Screen {
                     frame.keyboard,
                     (top, h),
                     (frame.top, frame.hit_y),
-                    (&chord.keys, &key_color),
+                    (&keys, &key_color),
                     (dim, frame.names),
                 )?;
                 if top - name_h >= frame.top && top <= frame.hit_y {
@@ -5037,6 +5059,7 @@ mod tests {
             lanes: 1,
             lane_hidden: &[],
             lane_types: &[],
+            lane_bass: &[],
             lane_own: &[],
             note_names: true,
             repeated_names: true,
@@ -5059,6 +5082,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            chord_bass: true,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5100,6 +5124,7 @@ mod tests {
             lanes: 1,
             lane_hidden: &[],
             lane_types: &[],
+            lane_bass: &[],
             lane_own: &[],
             note_names: true,
             repeated_names: true,
@@ -5122,6 +5147,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            chord_bass: true,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5259,6 +5285,7 @@ mod tests {
             lanes: 2,
             lane_hidden: &[],
             lane_types: &[],
+            lane_bass: &[],
             lane_own: &[],
             every: true,
             note_names: false,
@@ -5282,6 +5309,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            chord_bass: true,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5439,6 +5467,7 @@ mod tests {
             lanes: 1,
             lane_hidden: &[],
             lane_types: &[],
+            lane_bass: &[],
             lane_own: &[],
             note_names: true,
             repeated_names: true,
@@ -5461,6 +5490,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            chord_bass: true,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5584,6 +5614,7 @@ mod tests {
             lanes,
             lane_hidden: &[],
             lane_types: &[],
+            lane_bass: &[],
             lane_own: &[],
             every,
             note_names: true,
@@ -5607,6 +5638,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            chord_bass: true,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5743,6 +5775,25 @@ mod tests {
         let names: Vec<&str> = voicing.chords.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["D", "A/C#"]);
         assert_eq!(stage.boards[1].range(), voicing.range, "the chords' keys");
+        // A/C#'s bass shows as the View panel's switch says, unless the lane says otherwise;
+        // the name keeps it either way.
+        let slash = &voicing.chords[1];
+        assert_eq!(slash.bass.map(|k| k % 12), Some(1), "a C# under the chord");
+        for (global, lane_bass, shows) in [
+            (true, LaneBass::Auto, true),
+            (false, LaneBass::Auto, false),
+            (false, LaneBass::On, true),
+            (true, LaneBass::Off, false),
+        ] {
+            let bass = [LaneBass::Auto, lane_bass];
+            let with = Shown {
+                lane_bass: &bass,
+                chord_bass: global,
+                ..shown
+            };
+            assert_eq!(Screen::lane_bass(&with, 1), shows, "{global} {lane_bass:?}");
+            assert_eq!(slash.played(shows).len(), if shows { 4 } else { 3 });
+        }
         // Only the first lane's part falls; the second's notes give way to the chords.
         let (kept_lane, numbers) = screen.lanes_kept(&shown);
         let played = Screen::kept_played(&shown, &numbers);

@@ -7,7 +7,7 @@
 use pm_locale::{Catalog, Locale};
 use sdl3::render::{FRect, WindowCanvas};
 
-use crate::chord_lane::LaneType;
+use crate::chord_lane::{LaneBass, LaneType};
 use crate::color::{Rgb, mix, text_on};
 use crate::frame::PanelId;
 use crate::grid::{GRID_SIDE, Grid};
@@ -46,6 +46,8 @@ pub enum LanesHit {
     Rename(u8),
     /// Step what a lane shows, its notes or chords, by lane index from 0.
     Type(u8),
+    /// A lane of chords' Bass button clicked: steps whether it shows a slash chord's bass.
+    Bass(u8),
     /// A part's role picked from an unfolded lane's parts list.
     PartRole(usize, Role),
     /// A part's controls opened on a line under it in the slim panel, or closed. A right-click or
@@ -85,6 +87,8 @@ pub struct LaneLine {
     pub solo: bool,
     /// What the lane shows: its parts' notes, or chords.
     pub kind: LaneType,
+    /// Whether, showing chords, the lane shows a slash chord's bass.
+    pub bass: LaneBass,
     /// The parts currently on this lane, by their index in [`LanesView::parts`].
     pub parts: Vec<usize>,
 }
@@ -557,6 +561,29 @@ fn lay_out_lane_card(
         col.kind.chords(),
         LanesHit::Type(col_idx),
     );
+    // A lane of chords: whether it shows a slash chord's bass, as the View panel says, or always
+    // or never here.
+    if col.kind.chords() {
+        right -= btn_gap;
+        let bass = words.msg(match col.bass {
+            LaneBass::Auto => "lanes-bass-auto",
+            LaneBass::On => "lanes-bass-on",
+            LaneBass::Off => "lanes-bass-off",
+        });
+        let bass_w = ui::button_width(text, s, &bass, None).min(s.pt(90.0));
+        right -= bass_w;
+        layer.button(
+            FRect::new(right, ctrl_y, bass_w, ch),
+            (&bass, None),
+            if col.bass == LaneBass::Auto {
+                Style::Mini
+            } else {
+                Style::SegmentTint(theme::ACCENT)
+            },
+            col.bass != LaneBass::Auto,
+            LanesHit::Bass(col_idx),
+        );
+    }
 
     // Left side: fold chevron, lane number square, lane name.
     let mut left = inner.x;
@@ -1110,6 +1137,7 @@ mod tests {
                 muted: false,
                 solo: false,
                 kind: LaneType::Notes,
+                bass: LaneBass::Auto,
                 parts: vec![0],
             },
             LaneLine {
@@ -1119,6 +1147,7 @@ mod tests {
                 muted: true,
                 solo: false,
                 kind: LaneType::Notes,
+                bass: LaneBass::Auto,
                 parts: vec![1],
             },
         ];
@@ -1215,6 +1244,7 @@ mod tests {
                 muted: false,
                 solo: false,
                 kind: LaneType::Notes,
+                bass: LaneBass::Auto,
                 parts: vec![0],
             },
             LaneLine {
@@ -1224,6 +1254,7 @@ mod tests {
                 muted: false,
                 solo: false,
                 kind: LaneType::Notes,
+                bass: LaneBass::Auto,
                 parts: vec![1],
             },
         ];
@@ -1266,6 +1297,7 @@ mod tests {
             muted: false,
             solo: false,
             kind: LaneType::Notes,
+            bass: LaneBass::Auto,
             parts: vec![0],
         }];
         let area = FRect::new(0.0, 48.0, 1280.0, 620.0);

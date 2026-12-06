@@ -69,6 +69,56 @@ impl LaneType {
     }
 }
 
+/// Whether a lane of chords shows a slash chord's bass, the key under the chord: as the View
+/// panel's switch says, or always or never on this lane. The name keeps the bass either way.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LaneBass {
+    /// As [the View panel's switch](crate::Shown::chord_bass) says.
+    #[default]
+    Auto,
+    /// Always shown on this lane.
+    On,
+    /// Never shown on this lane.
+    Off,
+}
+
+impl LaneBass {
+    /// Every setting, in the order the Lanes panel steps through them.
+    pub const ALL: [LaneBass; 3] = [LaneBass::Auto, LaneBass::On, LaneBass::Off];
+
+    /// The setting's name in the song's views and for `--lane-bass`.
+    pub fn name(self) -> &'static str {
+        match self {
+            LaneBass::Auto => "auto",
+            LaneBass::On => "on",
+            LaneBass::Off => "off",
+        }
+    }
+
+    /// The setting named `name`, as [`LaneBass::name`] gives it.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|b| b.name() == name)
+    }
+
+    /// The setting after this one in the Lanes panel, round from the last to the first.
+    pub fn next(self) -> Self {
+        match self {
+            LaneBass::Auto => LaneBass::On,
+            LaneBass::On => LaneBass::Off,
+            LaneBass::Off => LaneBass::Auto,
+        }
+    }
+
+    /// Whether the bass is shown, `global` being the View panel's switch.
+    pub fn shows(self, global: bool) -> bool {
+        match self {
+            LaneBass::Auto => global,
+            LaneBass::On => true,
+            LaneBass::Off => false,
+        }
+    }
+}
+
 /// The lowest key a voicing's lowest chord tone may take, C3, an octave under middle C; the
 /// highest is the B above, just under middle C.
 const LOW: u8 = 48;
@@ -129,10 +179,23 @@ pub(crate) struct Voiced {
     pub start_us: u64,
     /// When it ends.
     pub end_us: u64,
-    /// Its keys, lowest first: a slash chord's bass, then the chord.
+    /// The chord's own keys, lowest first.
     pub keys: Vec<u8>,
-    /// Its name.
+    /// A slash chord's bass, the key under the chord; `None` when the root is the bass.
+    pub bass: Option<u8>,
+    /// Its name, a slash chord's bass in it whether the key is shown or not.
     pub name: String,
+}
+
+impl Voiced {
+    /// The keys to light, lowest first: with `bass`, a slash chord's bass under the chord.
+    pub fn played(&self, bass: bool) -> Vec<u8> {
+        self.bass
+            .filter(|_| bass)
+            .into_iter()
+            .chain(self.keys.iter().copied())
+            .collect()
+    }
 }
 
 /// A song's chords as a lane of chords plays them.
@@ -192,22 +255,25 @@ pub(crate) fn voice(spans: &[ChordSpan]) -> Option<Voicing> {
             continue;
         }
         let keys = nearest(span.chord, before.as_ref().map(|(_, keys)| keys.as_slice()));
-        let mut all = keys.clone();
-        if span.chord.bass != span.chord.root {
-            all.insert(0, bass_under(span.chord.bass, keys[0]));
-        }
+        let bass =
+            (span.chord.bass != span.chord.root).then(|| bass_under(span.chord.bass, keys[0]));
         chords.push(Voiced {
             start_us: span.start_us,
             end_us: span.end_us,
-            keys: all,
+            keys: keys.clone(),
+            bass,
             name: span.chord.to_string(),
         });
         before = Some((span.chord, keys));
     }
-    let lo = chords.iter().filter_map(|c| c.keys.first()).min()?;
+    // The keys fit the bass whether it is shown or not, so turning it off does not move them.
+    let lo = chords
+        .iter()
+        .filter_map(|c| c.played(true).first().copied())
+        .min()?;
     let hi = chords.iter().filter_map(|c| c.keys.last()).max()?;
     Some(Voicing {
-        range: KeyRange::fitting(*lo, *hi),
+        range: KeyRange::fitting(lo, *hi),
         chords,
     })
 }
@@ -331,10 +397,13 @@ mod tests {
             bass: 4,
         };
         let voiced = voice(&[span(0, 1_000, c_over_e)]).unwrap();
-        let keys = &voiced.chords[0].keys;
+        let keys = voiced.chords[0].played(true);
         assert_eq!(keys[0] % 12, 4, "an E at the bottom");
         assert!(keys[0] < keys[1]);
         assert_eq!(voiced.chords[0].name, "C/E");
+        // Without the bass, the chord alone, still named for its bass.
+        assert_eq!(voiced.chords[0].played(false), voiced.chords[0].keys);
+        assert_eq!(voiced.chords[0].played(false).len(), 3);
     }
 
     #[test]
@@ -368,7 +437,7 @@ mod tests {
         assert_eq!(range.first % 12, 0);
         assert_eq!(range.last % 12, 0);
         for c in &voiced.chords {
-            assert!(c.keys.iter().all(|&k| range.contains(k)));
+            assert!(c.played(true).iter().all(|&k| range.contains(k)));
         }
         assert!(voice(&[]).is_none());
     }
