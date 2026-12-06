@@ -1226,7 +1226,7 @@ harm with that a second click would not, so the click goes through.
 
 **A lane's header in the Lanes panel keeps its number, its name and three pictures: Show/Hide,
 Mute and Solo. What the lane shows, a lane of chords' bass key and Rename are buttons on one
-line inside the lane, unfolded, over its parts** (2026-12-05). What a lane shows was a text button on
+line inside the lane, unfolded, over its parts, lined up at the right under the header's** (2026-12-05). What a lane shows was a text button on
 the header, then a second one for the bass; with Rename beside them the header no longer fitted
 the slim panel or a tablet, and every new lane setting would have made it worse. Show, Mute and
 Solo are switched while playing, so they stay one click away; the others are set once for a song.

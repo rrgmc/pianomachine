@@ -740,8 +740,8 @@ fn next_bass(bass: LaneBass) -> LaneBass {
 }
 
 /// Lays out an unfolded lane's settings on one line from the top of `at`, `at.w` wide, as
-/// buttons that step: what it shows, a lane of chords' bass in tiny words, and Rename at the
-/// right. Where the next thing goes.
+/// buttons that step, lined up at the right: what it shows, a lane of chords' bass in tiny words,
+/// and Rename. Where the next thing goes.
 fn lay_out_lane_settings(
     layer: &mut Layer<LanesHit>,
     text: &Text,
@@ -755,24 +755,18 @@ fn lay_out_lane_settings(
     let rh = setting_row_h(s);
     let y = at.y + (rh - ch) / 2.0;
     let gap = s.pt(4.0);
-    let mut x = at.x;
-    let room = |x: f32| (at.x + at.w - ch - gap - x).max(0.0);
 
-    // What it shows.
-    let kind = words.msg(type_key(col.kind));
-    let kind_w = ui::button_width(text, s, &kind, None).min(room(x));
+    // Laid out from the right, so the buttons line up under the header's: Rename, then a lane
+    // of chords' bass, then what it shows.
+    let mut right = at.x + at.w - ch;
     layer.button(
-        FRect::new(x, y, kind_w, ch),
-        (&kind, None),
-        if col.kind.chords() {
-            Style::SegmentTint(theme::ACCENT)
-        } else {
-            Style::Mini
-        },
-        col.kind.chords(),
-        LanesHit::Type(col_idx, next_type(col.kind, has_chart)),
+        FRect::new(right, y, ch, ch),
+        ("", Some(Glyph::Rename)),
+        Style::Mini,
+        col.naming,
+        LanesHit::Rename(col_idx),
     );
-    x += kind_w + gap;
+    right -= gap;
 
     // A lane of chords' bass, its words tiny so the button stays small.
     if col.kind.chords() {
@@ -782,8 +776,9 @@ fn lay_out_lane_settings(
             LaneBass::Off => "lanes-bass-off",
         });
         let set = col.bass != LaneBass::Auto;
-        let bass_w = (text.tiny().width(&bass) + s.pt(14.0)).min(room(x));
-        let rect = FRect::new(x, y, bass_w, ch);
+        let bass_w = (text.tiny().width(&bass) + s.pt(14.0)).min((right - at.x).max(0.0));
+        right -= bass_w;
+        let rect = FRect::new(right, y, bass_w, ch);
         layer.button(
             rect,
             ("", None),
@@ -802,15 +797,22 @@ fn lay_out_lane_settings(
         };
         let fitted = ui::fit(text.tiny(), &bass, bass_w - s.pt(6.0));
         layer.label(rect, &fitted, Size::Tiny, ink, Align::Center);
+        right -= gap;
     }
 
-    // Rename, at the right.
+    // What it shows.
+    let kind = words.msg(type_key(col.kind));
+    let kind_w = ui::button_width(text, s, &kind, None).min((right - at.x).max(0.0));
     layer.button(
-        FRect::new(at.x + at.w - ch, y, ch, ch),
-        ("", Some(Glyph::Rename)),
-        Style::Mini,
-        col.naming,
-        LanesHit::Rename(col_idx),
+        FRect::new(right - kind_w, y, kind_w, ch),
+        (&kind, None),
+        if col.kind.chords() {
+            Style::SegmentTint(theme::ACCENT)
+        } else {
+            Style::Mini
+        },
+        col.kind.chords(),
+        LanesHit::Type(col_idx, next_type(col.kind, has_chart)),
     );
     at.y + rh
 }
