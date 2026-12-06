@@ -1712,6 +1712,67 @@ fn first_rect(settings: &Settings) -> WindowRect {
 }
 
 /// Runs Pocket with `settings` and the switches in `args`, until it is closed.
+/// The orientations Pocket turns to: all but upside down.
+const ORIENTATIONS: &str = "Portrait LandscapeLeft LandscapeRight";
+
+/// While the on-screen keyboard is up, the phone keeps the orientation it is in (iOS only).
+///
+/// A workaround for SDL 3.4.14's `UIKit_ComputeViewFrame`: each time the keyboard rises or falls,
+/// SDL lays its view out again and, when `statusBarOrientation` says portrait but the window is
+/// wider than tall, swaps the width and height. On iOS 27 `statusBarOrientation` no longer
+/// answers, so in landscape the screen shrank to a portrait-wide strip until the app restarted.
+/// With only landscape allowed, SDL takes landscape from the allowed orientations and swaps
+/// nothing; in portrait, the phone not turning keeps it from getting there. The phone does not
+/// turn while typing. Upstream fixed it in SDL 3.4.18 (libsdl-org/SDL#16355): remove this once
+/// SDL is at 3.4.18 or later.
+#[cfg(target_os = "ios")]
+#[expect(
+    unsafe_code,
+    reason = "UIKit's view controller is reached only through SDL's window property and an \
+              Objective-C message; neither has a safe wrapper"
+)]
+fn hold_orientation(window: &sdl3::video::Window, typing: bool) {
+    let (w, h) = window.size();
+    let held = match (typing, w > h) {
+        (false, _) => ORIENTATIONS,
+        (true, true) => "LandscapeLeft LandscapeRight",
+        (true, false) => "Portrait",
+    };
+    sdl3::hint::set("SDL_ORIENTATIONS", held);
+    // UIKit keeps the orientations it was last given until the view controller says they changed.
+    use objc2::runtime::AnyObject;
+    use objc2::{msg_send, sel};
+    use sdl3::sys::{properties, video};
+    // SAFETY: SDL's own UIWindow and its root view controller, on the main thread, where SDL runs
+    // `SDL_main` on iOS; the selector is checked before it is sent (iOS 16 and later).
+    unsafe {
+        let props = video::SDL_GetWindowProperties(window.raw());
+        let uiwindow = properties::SDL_GetPointerProperty(
+            props,
+            video::SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER,
+            std::ptr::null_mut(),
+        ) as *mut AnyObject;
+        if uiwindow.is_null() {
+            return;
+        }
+        let controller: *mut AnyObject = msg_send![uiwindow, rootViewController];
+        if controller.is_null() {
+            return;
+        }
+        let can: bool = msg_send![
+            controller,
+            respondsToSelector: sel!(setNeedsUpdateOfSupportedInterfaceOrientations)
+        ];
+        if can {
+            let () = msg_send![controller, setNeedsUpdateOfSupportedInterfaceOrientations];
+        }
+    }
+}
+
+/// Only iOS needs the orientation held while typing.
+#[cfg(not(target_os = "ios"))]
+fn hold_orientation(_window: &sdl3::video::Window, _typing: bool) {}
+
 fn run(mut settings: Settings, args: Args) -> Result<()> {
     words::set_locale(words::chosen_or_system(
         args.locale.as_deref().or(settings.locale.as_deref()),
@@ -1722,7 +1783,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         first_rect(&settings),
         &args.form,
         // A phone turns: the layout is taken from the window's shape.
-        "Portrait LandscapeLeft LandscapeRight",
+        ORIENTATIONS,
     )?;
     let video = started.video;
     let mut canvas = started.canvas;
@@ -1838,9 +1899,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         if wants_text != text_input.is_active(canvas.window()) {
             if wants_text {
+                hold_orientation(canvas.window(), true);
                 text_input.start(canvas.window());
             } else {
                 text_input.stop(canvas.window());
+                hold_orientation(canvas.window(), false);
             }
         }
         let mut had_events = false;
