@@ -681,6 +681,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
     let (soft, soft_hint) = (w("panel-soft-colors"), w("panel-soft-colors-hint"));
     let (strength, strength_hint) = (w("panel-note-strength"), w("panel-note-strength-hint"));
     let (dim, dim_hint) = (w("panel-dim-sounding"), w("panel-dim-sounding-hint"));
+    let (chord_bass, chord_bass_hint) = (w("panel-chord-bass"), w("panel-chord-bass-hint"));
+    let (chord_colors, chord_colors_hint) = (
+        w("panel-chord-note-colors"),
+        w("panel-chord-note-colors-hint"),
+    );
     let schemes: Vec<String> = Scheme::ALL.iter().map(|s| s.label(rows.words)).collect();
     let chosen = Scheme::ALL.iter().position(|&s| s == c.scheme);
     let (drums, drums_hint) = (w("panel-drum-tracks"), w("panel-drum-tracks-hint"));
@@ -711,6 +716,19 @@ fn view(rows: &mut Rows, state: &PanelState) {
         &dim,
         Some(&dim_hint),
         Control::Switch(c.dim_sounding, SideHit::Control(ControlHit::DimSounding)),
+    );
+    rows.row(
+        &chord_colors,
+        Some(&chord_colors_hint),
+        Control::Switch(
+            c.chord_note_colors,
+            SideHit::Control(ControlHit::ChordNoteColors),
+        ),
+    );
+    rows.row(
+        &chord_bass,
+        Some(&chord_bass_hint),
+        Control::Switch(c.chord_bass, SideHit::Control(ControlHit::ChordBass)),
     );
     rows.row(
         &drums,

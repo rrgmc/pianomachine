@@ -1305,6 +1305,85 @@ start** (2026-12-03).
   the grid is there to watch every part at once. Notes in a box fall to its keys as they do with
   the line off. The player's own lanes show the line as always.
 
+## A lane can show chords in place of its notes
+
+**Each lane has a type, set in it in the Lanes panel: its parts' notes (the default), the
+song's chart, or the chords detected from its parts. A lane of chords drops its parts' notes and
+lets each chord fall as a chord diagram: a black and white strip of the lane's keys with the
+chord's keys lit, its name over it, its lower edge at the moment the chord starts. As it reaches
+the keyboard its keys light, in the same color, until the next chord** (2026-12-05).
+
+- **Why**: a player who accompanies (a left hand of chords, a keyboard whose style follows the
+  chord played) reads the harmony, not the arrangement's notes. The names on the lanes say what
+  the chord is; the keys say where the hand goes. No learning app was found that lets chords fall
+  onto keys: Chordify, Yamaha's Chord Tracker and Casio's Chordana Viewer show a chart that
+  scrolls with a keyboard diagram beside it.
+- **A lane setting, not a display setting**: one lane can play chords beside another playing the
+  melody. It is saved with the song's views, as a lane's name is, and `--lane-type C:TYPE` sets it
+  at the start. A lane of drums, and the one the lyrics have to themselves, stay what their parts
+  make them; the every lane and the boxes of the all-parts grid always show notes.
+- **The source is the lane's**: the song's chart, or **the chords of the notes of its parts
+  together** (changed the same day; it was the chords of the one part on it that names chords
+  longest, as [on the lanes](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)).
+  Tried on a lane holding a bass and a tune, the per-part way named nothing: each plays one note
+  at a time, so each is left unnamed, though together they spell the harmony. Two parts or more
+  are now read as the whole arrangement is (every beat with a note named); one part alone is still
+  read as a part, so a tune alone is not guessed into chords. A lane with no chords to show says
+  so across its top rather than standing empty. The button steps notes, chart (only when the song
+  has a chart), parts' chords, and round. Whatever the chords-on-the-lanes setting says, a lane of
+  chords names its own chords, on their cards, and draws no chord lines.
+- **Transposed with the song, and named in English** (`Am7`, `C/E`), the chart's too: the keys
+  pressed are the keys that sound, so the name has to say those keys, not the written ones.
+- **Voiced in the inversion nearest the chord before**, as a player moves with the least travel,
+  its lowest chord tone in the octave from C3 (the left hand's, under middle C); the first chord
+  in root position. **A slash chord's bass is one key more, under the chord**, as a pianist's
+  left hand plays `C/E`, **where shown** (below). Root position every time was weighed and turned
+  down: it makes the hand jump where the music does not.
+- **A slash chord's bass key is shown at first; the View panel's Chord bass key, or
+  `--chord-bass on|off`, hides it, and a lane of chords' Bass button in the Lanes panel (auto,
+  on, off), or `--lane-bass C:auto|on|off`, overrides it for that lane** (2026-12-05). Shown is
+  the chord as written: the bass is part of a slash chord. Hidden is for a beginner, who reads
+  every lit key as the chord and is confused by a key that is not one of its tones, and for a
+  hand that does not play the bass, or a keyboard style that plays it (hidden at first was
+  tried the same day and turned back). One lane may want it and another not, so the lane can
+  say. The name keeps the
+  bass (`E/B`) either way: it is the chord's name, and says what the bass plays. The lane's keys
+  fit the bass whether shown or not, so turning it off or on does not move them. Saved in the
+  song's views with the lane types.
+- **A diagram per chord, not bars of notes** (changed the same day; each chord first fell as a
+  block of note boxes, one per key, as long as the chord lasted, in the notes' colors). Tried, it
+  read as more notes to play rather than a chord: the eye had to gather the boxes into a shape.
+  A chord diagram is the shape already, the way chord charts and apps draw a chord on a keyboard,
+  so each card is a strip of the keyboard lined up key for key with the lane's own keys, white and
+  black, **only the keys around the chord**: a key more on either side, widened to the gaps between
+  the groups of black keys (E to F, B to C), where chord diagrams cut a keyboard so its twos and
+  threes read at a glance (changed the same day; the strip first spanned the lane's whole keys,
+  which hid the chord's shape in a row of keys it does not use). The chord's keys are lit in **one color** (a light blue apart from every note color), the
+  keys below lit in the same color while it sounds. A card is a ninth of the falling area tall at
+  most, shorter where the next chord comes soon, so it and its name end where the next begins, but
+  never under 14 pixels. It **falls on into the keys** as a note does, its lower edge reaching
+  them as the chord starts and the rest sliding behind them (changed the same day; a card first
+  stopped on the keys and vanished, which jumped where a note glides). With note names on, each lit
+  key carries its letter, as a falling note does. **How long a chord lasts** shows as a thin bar
+  up from each lit key, from the card's top to just under the next chord, so the card is the foot
+  of a held note per key and falls into the keys as a note's box does (added the same day: a card
+  alone said when a chord starts, never how long to hold it; an outline as wide as the card was
+  tried first and was not easy to read, and a card stretched to the chord's length, a tinted band
+  and a bar at its side were weighed against these bars).
+- **The View panel's Chord keys in note colors, or `--chord-note-colors on|off`, lights a lane of
+  chords' keys in the notes' colors** (by pitch, part or octave, as the notes are; by part, the
+  lane's first part's) instead of the one blue; off at first, remembered as the other switches
+  are. The blue keeps a chord one shape; the notes' colors tie each key to the same key's notes on
+  the other lanes, which a player who reads the colors may want more.
+- **Held, not restruck**: a chord is one card however long it lasts, the same chord twice in a row
+  as one, and the keys stay lit until the next; the player keeps their own rhythm (or the
+  keyboard's style keeps it).
+- **The keys fit every chord of the song at once**, C to C, and stay still: auto-fit leaves a lane
+  of chords alone.
+- **Silent with its parts**: the chords light the keys unless every part on the lane is muted or
+  left out of a solo, as a part's own notes do. Nothing is heard of them; the lane changes only
+  what is drawn.
+
 ## The last chord can be named in the lanes' corner
 
 **With chords on the lanes, the last chord to reach the keyboard can be named in each lane's

@@ -29,6 +29,8 @@ frame-loop-span = Loop { $from }-{ $to }
 
 screen-too-narrow-long = Too narrow: widen the window
 screen-too-narrow-short = Too narrow
+screen-no-chords-long = No chords: its parts play single notes
+screen-no-chords-short = No chords
 
 ## The lane of its own that Show every part adds, left of the others
 
@@ -143,6 +145,10 @@ panel-note-strength = Note strength
 panel-note-strength-hint = A triangle on strong, lighter on soft
 panel-dim-sounding = Darken sounding notes
 panel-dim-sounding-hint = Dark once struck, so the next ones stand out
+panel-chord-note-colors = Chord keys in note colors
+panel-chord-note-colors-hint = On a lane of chords, not blue
+panel-chord-bass = Chord bass key
+panel-chord-bass-hint = A slash chord's bass, under the chord
 panel-drum-tracks = Drum pads
 panel-drum-tracks-hint = The row of pads always, not only under the all-parts grid
 panel-lane = Lane { $lane }
@@ -220,3 +226,11 @@ parts-color-default = Default
 
 ## The Lanes panel.
 lanes-empty = No parts
+# What a lane shows, on its card's button: its parts' notes, or chords voiced on its keys,
+# from the song's chart or detected from its parts.
+lanes-type-notes = Notes
+lanes-type-chart = Chart
+lanes-type-parts = Chords
+lanes-bass-auto = Bass: auto
+lanes-bass-on = Bass: on
+lanes-bass-off = Bass: off

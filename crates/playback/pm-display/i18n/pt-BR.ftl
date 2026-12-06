@@ -21,6 +21,8 @@ frame-loop-span = Repetir { $from }-{ $to }
 
 screen-too-narrow-long = Estreita demais: alargue a janela
 screen-too-narrow-short = Estreita demais
+screen-no-chords-long = Sem acordes: as partes tocam notas soltas
+screen-no-chords-short = Sem acordes
 
 ## A pista própria que Mostrar todas acrescenta, à esquerda das outras
 
@@ -135,6 +137,10 @@ panel-note-strength = Força das notas
 panel-note-strength-hint = Triângulo na forte, clara na fraca
 panel-dim-sounding = Escurecer notas tocadas
 panel-dim-sounding-hint = Escurecem ao tocar; as próximas se destacam
+panel-chord-note-colors = Teclas dos acordes nas cores das notas
+panel-chord-note-colors-hint = Na pista de acordes, em vez de azul
+panel-chord-bass = Baixo dos acordes
+panel-chord-bass-hint = O baixo do acorde com barra, embaixo
 panel-drum-tracks = Pads de bateria
 panel-drum-tracks-hint = A fila de pads sempre, não só sob a grade de todas as partes
 panel-lane = Pista { $lane }
@@ -212,3 +218,11 @@ parts-color-default = Padrão
 
 ## The Lanes panel.
 lanes-empty = Nenhuma parte
+# O que uma pista mostra, no botão do seu cartão: as notas das suas partes, ou acordes nas
+# suas teclas, da cifra da música ou detectados das suas partes.
+lanes-type-notes = Notas
+lanes-type-chart = Cifra
+lanes-type-parts = Acordes
+lanes-bass-auto = Baixo: auto
+lanes-bass-on = Baixo: sim
+lanes-bass-off = Baixo: não

@@ -68,6 +68,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Chords can be shown on the piano rolls, from the chart or detected per part](display.md#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)
 - [Beat lines can be drawn on the piano rolls](display.md#beat-lines-can-be-drawn-on-the-piano-rolls)
 - [The moment to play can be a line above the keys](display.md#the-moment-to-play-can-be-a-line-above-the-keys)
+- [A lane can show chords in place of its notes](display.md#a-lane-can-show-chords-in-place-of-its-notes)
 - [The last chord can be named in the lanes' corner](display.md#the-last-chord-can-be-named-in-the-lanes-corner)
 - [The chord played on a MIDI instrument can be named above the keys](display.md#the-chord-played-on-a-midi-instrument-can-be-named-above-the-keys)
 - [The widgets are a crate of their own, kept apart as a library](display.md#the-widgets-are-a-crate-of-their-own-kept-apart-as-a-library)
@@ -131,6 +132,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it)
 - [The instrument names can stay in English](interface.md#the-instrument-names-can-stay-in-english)
 - [The click that brings the window to the front also acts](interface.md#the-click-that-brings-the-window-to-the-front-also-acts)
+- [A lane's settings are inside it, unfolded](interface.md#a-lanes-settings-are-inside-it-unfolded)
 
 ## [Failures](failures.md)
 

@@ -223,6 +223,29 @@ Nothing is reserved for the names, so a name and a note's own letter can meet; t
 plates to that lane's `Frame::chord_labels`, and `PianoRoll` leaves a note's letter off where
 `view::label_box` says it would fall under one (`under_chord_label`).
 
+**A lane of chords** (`LaneKind::Chords`, for a lane whose `Shown::lane_types` entry is
+`LaneType::Chart` or `LaneType::Parts`; `Shown::lane_own` maps a kept lane back to its own number)
+is drawn by `Screen::draw_chord_lanes`. The `chord_lane` module voices a list of `ChordSpan`s
+(`chord_lane::voice`: nearest inversion from the octave at C3, a slash chord's bass under it, a
+chord repeated straight after held as one) into a `Voicing`. Each chord in view is a card,
+`draw_chord_card`: the lane's `Keyboard` drawn again in a strip over `chord_lane::card_keys` (the
+chord's keys and one more each side, out to an E|F or B|C gap), the chord's keys in `CHORD_KEY`,
+its lower edge at `Frame::y_unclamped` the chord's start (past the hit line, so it slides behind
+the keys, cut at `Frame::hit_y`) and its height from `chord_lane::card_heights` (no SDL), with the
+name over it and, with note names on, each lit key's letter (`queue_label`); `draw_chord_length`
+draws a bar up from each of its keys, from the card's top to `CHORD_GAP` under its end at
+`Frame::y_unclamped`; the chord sounding lights its keys. The keys are `CHORD_KEY`, or with
+`Shown::chord_note_colors` the lane's `Coloring::of` each key. A `Voiced` keeps a slash chord's
+bass apart (`Voiced::bass`) and `Voiced::played` adds it or not, as `Screen::lane_bass` reads the
+lane's `LaneBass` (`Shown::lane_bass`) over the View panel's `Shown::chord_bass`.
+`Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
+lane's, the chart's or, from `Screen::parts_voicing`, the chords of its parts' notes together
+(`Detector::ARRANGEMENT` for two parts or more, `Detector::PART` for one), detected and voiced
+once per set of parts and kept in `Screen::lane_voicings`. A lane of chords with none draws
+`draw_lane_notice` with `NO_CHORDS`. `Screen::stage` gives the lane the voicing's keys whatever
+its parts or auto-fit say. `sort_notes` drops the notes of parts on a lane of chords, and the lane
+draws no chord lines whatever `Shown::roll_chords` says.
+
 The marks each lane shows come from `Screen::roll_chord_marks`, once per frame drawn, narrowed
 to the view; `draw_roll_chords` then draws a layer of them over each lane, and a lane whose
 parts name no chord draws nothing.
@@ -390,7 +413,10 @@ is wider (460 or 480 points), never more than 60% of the window, so the names ke
 Past it the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
 the grid picker; under them, Reset ("Sure?" while armed) and Rotate (`Glyph::Rotate`, a disabled chip with one lane; the
 Views button is on the Lanes panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its picture
-(`Glyph::Views`) alone), and at the foot the By channel switch. The header has the
+(`Glyph::Views`) alone; a lane's card there has Show, Mute and Solo on its header and, unfolded,
+`lay_out_lane_settings`' line over its parts: `LanesHit::Type(lane, LaneType)` and
+`LanesHit::Bass(lane, LaneBass)` carrying the value the button steps to (`next_type`,
+`next_bass`; the Bass button's words in `Size::Tiny`, `Text::tiny`), and `LanesHit::Rename`), and at the foot the By channel switch. The header has the
 title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.

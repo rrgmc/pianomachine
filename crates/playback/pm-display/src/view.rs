@@ -386,9 +386,15 @@ impl Frame<'_> {
     /// The height of the moment `t_us`: [`Frame::line_y`] now, [`Frame::top`] a lookahead ahead,
     /// and a moment past falling on below the line, no lower than [`Frame::hit_y`].
     pub fn y_of(&self, t_us: u64) -> f32 {
+        self.y_unclamped(t_us).min(self.hit_y)
+    }
+
+    /// As [`Frame::y_of`], falling on past [`Frame::hit_y`] into the keys and below: for a shape
+    /// that slides behind the keys rather than stopping on them.
+    pub fn y_unclamped(&self, t_us: u64) -> f32 {
         let ahead = (t_us as f64 - self.now_us as f64) / self.lookahead_us.max(1) as f64;
         let y = f64::from(self.line_y) - ahead * f64::from((self.line_y - self.top).max(1.0));
-        (y as f32).min(self.hit_y)
+        y as f32
     }
 
     /// How long a note takes to fall from the line to the keys, in microseconds: none without

@@ -375,6 +375,8 @@ mod tests {
                     grid: Vec::new(),
                     lane_names: Vec::new(),
                     lane_hidden: Vec::new(),
+                    lane_types: Vec::new(),
+                    lane_bass: Vec::new(),
                     parts: Vec::new(),
                     lyrics_lane: 0,
                     lyrics_place: LyricsPlaceSetting::default(),
