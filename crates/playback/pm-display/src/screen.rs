@@ -2365,9 +2365,12 @@ impl Screen {
         }
         // A lane whose keys the window squeezes too narrow to read says so, rather than a lane
         // being refused: the player widens the window or takes a lane away. The all-parts side
-        // (both its lane and the boxes of its grid) skips the warning: the person can see it.
-        for board in too_narrow_boards(boards, kinds, inside, shown.is_some_and(|s| s.every)) {
-            draw_lane_notice(canvas, text, overlay.words(), board, top, &TOO_NARROW)?;
+        // (both its lane and the boxes of its grid) and stretched phone screens skip the warning:
+        // on a phone there is no window to widen, and the person can see it.
+        if !self.stretch {
+            for board in too_narrow_boards(boards, kinds, inside, shown.is_some_and(|s| s.every)) {
+                draw_lane_notice(canvas, text, overlay.words(), board, top, &TOO_NARROW)?;
+            }
         }
         // A lane of chords with none to show says so, rather than standing empty: its parts may
         // play one note at a time, or the song may have no chart.

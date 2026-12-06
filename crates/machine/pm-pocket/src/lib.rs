@@ -714,8 +714,23 @@ impl Pocket {
             two_lines: d.lyrics_two_lines,
             position: d.lyrics_position(),
         });
+        let seek_timeline = d.seek_timeline.then(|| {
+            let bins = pm_display::SongFrame::seek_timeline_bins(self.size.0, self.scale);
+            match self.screen {
+                Screen::Lanes => self
+                    .lanes
+                    .as_ref()
+                    .map_or_else(|| all.timeline(bins), |lanes| lanes.timeline(bins)),
+                _ => all.timeline(bins),
+            }
+        });
         Some(all::lay_out(
-            &self.text, form, insets, transport, lyrics, None,
+            &self.text,
+            form,
+            insets,
+            transport,
+            lyrics,
+            seek_timeline.as_deref(),
         ))
     }
 

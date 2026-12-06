@@ -357,6 +357,19 @@ impl All {
         }
     }
 
+    /// Combined note-density timeline for the seek bar, over `bins` bins: the chosen family's
+    /// parts, or every part when all are shown.
+    #[must_use]
+    pub fn timeline(&self, bins: usize) -> Vec<f32> {
+        if self.family.is_some() {
+            self.screen
+                .combined_timeline(&self.song, &self.family_played, bins)
+        } else {
+            let every = vec![true; self.parts.parts.len()];
+            self.screen.combined_timeline(&self.song, &every, bins)
+        }
+    }
+
     /// The song as the lane shows it, looking as `look` and `display` say.
     fn shown(&self, look: Look, display: &DisplaySettings) -> Shown<'_> {
         let single_family = self.family.is_some();

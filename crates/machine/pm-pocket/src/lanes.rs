@@ -310,6 +310,14 @@ impl Lanes {
         self.screen.lookahead_us()
     }
 
+    /// Combined note-density timeline for the seek bar, over `bins` bins, for the parts on the
+    /// lanes.
+    #[must_use]
+    pub fn timeline(&self, bins: usize) -> Vec<f32> {
+        self.screen
+            .combined_timeline(&self.song, &self.setup.played, bins)
+    }
+
     /// Each part's line for the pictures over the lanes: `colors`' lines with this setup's
     /// switches.
     fn lines(&self, colors: &[PartLine]) -> Vec<PartLine> {
