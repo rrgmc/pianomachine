@@ -340,6 +340,62 @@ pub struct PanelState {
     pub folded: Vec<PanelSection>,
 }
 
+/// A piece of a panel shown on its own: Pocket's panels, one at a time over the notes, each the
+/// full app's rows for what its menu item names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sheet {
+    /// The speed, and the loop: the Practice panel's.
+    SpeedLoop,
+    /// The transpose: the Practice panel's.
+    Transpose,
+    /// The metronome, the count-in and their clicks' volume: the Practice panel's.
+    Metronome,
+    /// The bank, the notes' timing, and MIDI out and in: the Settings panel's.
+    Sound,
+}
+
+impl Sheet {
+    /// Every sheet, in the order Pocket's menu lists them.
+    pub const ALL: [Self; 4] = [
+        Self::SpeedLoop,
+        Self::Transpose,
+        Self::Metronome,
+        Self::Sound,
+    ];
+
+    /// The widest a sheet gets, in points: a phone's screen in portrait, and on a wider one room
+    /// left beside it for the notes.
+    pub const MOST_PT: f32 = 440.0;
+
+    /// Lays out its rows.
+    fn lay_out(self, rows: &mut Rows, state: &PanelState) {
+        match self {
+            Self::SpeedLoop => {
+                rows.begin();
+                speed_row(rows, state);
+                rows.end();
+                rows.begin();
+                loop_row(rows, state);
+                rows.end();
+            }
+            Self::Transpose => {
+                rows.begin();
+                transpose_row(rows, state);
+                rows.end();
+            }
+            Self::Metronome => {
+                rows.begin();
+                click_rows(rows, state);
+                rows.end();
+            }
+            Self::Sound => {
+                sound_section(rows, state);
+                midi_sections(rows, state);
+            }
+        }
+    }
+}
+
 /// A side panel laid out.
 #[derive(Debug, Clone)]
 pub struct SidePanelLayout {
@@ -585,6 +641,42 @@ impl Rows<'_> {
     }
 }
 
+/// Gives every widget of `layer` that takes a press smaller than the touch target a pad that
+/// takes it too, centered on it, as big as the target, drawn as nothing: a stepper's buttons and a
+/// switch keep their look, and a finger anywhere in the target's square presses them. Laid over
+/// what is there, so a pad wins over a widget beside it.
+fn pad_to_target(layer: &mut Layer<SideHit>) {
+    let t = layer.scale.target();
+    let pads: Vec<(FRect, SideHit)> = layer
+        .widgets
+        .iter()
+        .filter(|w| w.rect.w < t || w.rect.h < t)
+        .filter_map(|w| {
+            let hit = w.hit?;
+            let (pw, ph) = (w.rect.w.max(t), w.rect.h.max(t));
+            let rect = FRect::new(
+                w.rect.x - (pw - w.rect.w) / 2.0,
+                w.rect.y - (ph - w.rect.h) / 2.0,
+                pw,
+                ph,
+            );
+            Some((rect, hit))
+        })
+        .collect();
+    for (rect, hit) in pads {
+        layer.push(
+            rect,
+            Kind::Label {
+                text: String::new(),
+                size: Size::Small,
+                color: theme::INK,
+                align: Align::Left,
+            },
+            Some(hit),
+        );
+    }
+}
+
 /// A transpose's words, its sign always shown.
 fn signed(value: i8) -> String {
     format!("{value:+}")
@@ -623,6 +715,61 @@ impl SidePanelLayout {
         let words = crate::words::messages(locale);
         let width = Self::width(scale, area.w);
         let panel = SidePanel::at_right(area, width, scale, over);
+        Self::lay_out(
+            text,
+            (scale, words),
+            (panel, &id.name(words)),
+            state,
+            scroll,
+            |rows| match id {
+                PanelId::Practice => practice(rows, state),
+                PanelId::View => view(rows, state),
+                PanelId::Settings => settings(rows, state),
+                PanelId::Parts | PanelId::Lanes => {}
+            },
+        )
+    }
+
+    /// Lays out `sheet`, a piece of a panel on its own, titled `title`, over `area` (the room
+    /// between the window's safe edges), as wide as a phone's screen and no wider than
+    /// [`Sheet::MOST_PT`], at its right, scrolled down by `scroll` pixels: Pocket's panels, one
+    /// at a time over the notes.
+    #[must_use]
+    pub fn sheet(
+        text: &Text,
+        (scale, locale): (Scale, pm_locale::Locale),
+        area: FRect,
+        (sheet, title): (Sheet, &str),
+        state: &PanelState,
+        scroll: f32,
+    ) -> Self {
+        let words = crate::words::messages(locale);
+        let width = scale.pt(Sheet::MOST_PT).min(area.w);
+        let panel = SidePanel::at_right(area, width, scale, true);
+        let mut layout = Self::lay_out(
+            text,
+            (scale, words),
+            (panel, title),
+            state,
+            scroll,
+            |rows| sheet.lay_out(rows, state),
+        );
+        if scale.touch {
+            pad_to_target(&mut layout.rows);
+        }
+        layout
+    }
+
+    /// Lays out `panel`, titled `title`, its rows as `fill` lays them out, scrolled down by
+    /// `scroll` pixels.
+    fn lay_out(
+        text: &Text,
+        (scale, words): (Scale, &Catalog),
+        (panel, title): (SidePanel, &str),
+        state: &PanelState,
+        scroll: f32,
+        fill: impl FnOnce(&mut Rows),
+    ) -> Self {
         let mut layer = Layer::new(scale);
         let top = panel.body.y - scroll;
         let mut rows = Rows {
@@ -637,12 +784,7 @@ impl SidePanelLayout {
             folded: &state.folded,
             sections: Vec::new(),
         };
-        match id {
-            PanelId::Practice => practice(&mut rows, state),
-            PanelId::View => view(&mut rows, state),
-            PanelId::Settings => settings(&mut rows, state),
-            PanelId::Parts | PanelId::Lanes => {}
-        }
+        fill(&mut rows);
         // What the rows hold: the room after the last group left out.
         let content_h = rows.y - rows.trail - top;
         let sections = rows.sections;
@@ -660,7 +802,7 @@ impl SidePanelLayout {
         } else {
             fold_x - panel.header.x
         };
-        panel.lay_out(&mut chrome, &id.name(words), title_w);
+        panel.lay_out(&mut chrome, title, title_w);
         // With sections, a button before the close folds them all; with any folded, it unfolds
         // them all.
         if !sections.is_empty() {
@@ -740,16 +882,26 @@ impl SidePanelLayout {
 }
 
 fn practice(rows: &mut Rows, state: &PanelState) {
-    let c = &state.controls;
+    rows.begin();
+    speed_row(rows, state);
+    transpose_row(rows, state);
+    rows.end();
+    rows.begin();
+    click_rows(rows, state);
+    rows.end();
+    rows.begin();
+    loop_row(rows, state);
+    rows.end();
+}
+
+/// The speed's row: its stepper.
+fn speed_row(rows: &mut Rows, state: &PanelState) {
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
     let (speed, speed_hint) = (w("panel-speed"), w("panel-speed-hint"));
-    let (transpose, transpose_hint) = (w("panel-transpose"), w("panel-transpose-hint"));
-    let speed_value = rows
-        .words
-        .msg_with("frame-speed", &[("percent", c.speed.into())])
+    let speed_value = words
+        .msg_with("frame-speed", &[("percent", state.controls.speed.into())])
         .into_owned();
-    rows.begin();
     rows.row(
         &speed,
         Some(&speed_hint),
@@ -759,23 +911,35 @@ fn practice(rows: &mut Rows, state: &PanelState) {
             SideHit::Control(ControlHit::Faster),
         ),
     );
+}
+
+/// The transpose's row: its stepper.
+fn transpose_row(rows: &mut Rows, state: &PanelState) {
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
+    let (transpose, transpose_hint) = (w("panel-transpose"), w("panel-transpose-hint"));
     rows.row(
         &transpose,
         Some(&transpose_hint),
         Control::Stepper(
-            signed(c.transpose),
+            signed(state.controls.transpose),
             SideHit::Control(ControlHit::TransposeDown),
             SideHit::Control(ControlHit::TransposeUp),
         ),
     );
-    rows.end();
+}
+
+/// The clicks' rows: the metronome, the count-in and their volume.
+fn click_rows(rows: &mut Rows, state: &PanelState) {
+    let c = &state.controls;
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
     let (metronome, count_in, count_hint, volume) = (
         w("panel-metronome"),
         w("panel-count-in"),
         w("panel-count-in-hint"),
         w("panel-click-volume"),
     );
-    rows.begin();
     rows.row(
         &metronome,
         None,
@@ -795,11 +959,17 @@ fn practice(rows: &mut Rows, state: &PanelState) {
             SideHit::ClickVolume(true),
         ),
     );
-    rows.end();
+}
+
+/// The loop's row: where it is, and the button for its next step.
+fn loop_row(rows: &mut Rows, state: &PanelState) {
+    let c = &state.controls;
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
     let looped = w("panel-loop");
     let (hint, buttons) = match (c.loop_a, c.loop_b) {
         (Some(a), Some(b)) => (
-            rows.words
+            words
                 .msg_with(
                     "panel-loop-span",
                     &[("from", clock(a).into()), ("to", clock(b).into())],
@@ -808,7 +978,7 @@ fn practice(rows: &mut Rows, state: &PanelState) {
             vec![(w("panel-loop-clear"), ControlHit::ClearLoop)],
         ),
         (Some(a), None) => (
-            rows.words
+            words
                 .msg_with("panel-loop-from", &[("from", clock(a).into())])
                 .into_owned(),
             vec![
@@ -821,7 +991,6 @@ fn practice(rows: &mut Rows, state: &PanelState) {
             vec![(w("panel-loop-start"), ControlHit::LoopA)],
         ),
     };
-    rows.begin();
     rows.row(
         &looped,
         Some(&hint),
@@ -832,7 +1001,6 @@ fn practice(rows: &mut Rows, state: &PanelState) {
                 .collect(),
         ),
     );
-    rows.end();
 }
 
 fn view(rows: &mut Rows, state: &PanelState) {
@@ -1032,7 +1200,8 @@ fn roll_chords_key(chords: RollChords) -> &'static str {
     }
 }
 
-fn settings(rows: &mut Rows, state: &PanelState) {
+/// The Sound section: the bank and the notes' timing.
+fn sound_section(rows: &mut Rows, state: &PanelState) {
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
     rows.section(PanelSection::Sound, |rows| {
@@ -1076,6 +1245,12 @@ fn settings(rows: &mut Rows, state: &PanelState) {
             ),
         );
     });
+}
+
+/// The MIDI out and MIDI in sections, in a build with MIDI.
+fn midi_sections(rows: &mut Rows, state: &PanelState) {
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
     if let Some(midi) = &state.midi {
         rows.section(PanelSection::MidiOut, |rows| {
             let name = midi
@@ -1132,6 +1307,13 @@ fn settings(rows: &mut Rows, state: &PanelState) {
             }
         });
     }
+}
+
+fn settings(rows: &mut Rows, state: &PanelState) {
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
+    sound_section(rows, state);
+    midi_sections(rows, state);
     rows.section(PanelSection::Language, |rows| {
         rows.row(
             &w("panel-language"),
@@ -1280,6 +1462,78 @@ mod tests {
                     "{id:?}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn each_sheet_is_its_panel_s_rows_for_it_with_a_finger_s_targets_on_a_phone() {
+        // An iPhone 15 in portrait, at 3 pixels a point, touched.
+        let scale = Scale::new(3.0, true);
+        let area = FRect::new(0.0, 177.0, 1179.0, 2379.0);
+        let wanted = |sheet: Sheet| -> Vec<SideHit> {
+            match sheet {
+                Sheet::SpeedLoop => vec![
+                    SideHit::Control(ControlHit::Slower),
+                    SideHit::Control(ControlHit::Faster),
+                    SideHit::Control(ControlHit::LoopA),
+                ],
+                Sheet::Transpose => vec![
+                    SideHit::Control(ControlHit::TransposeDown),
+                    SideHit::Control(ControlHit::TransposeUp),
+                ],
+                Sheet::Metronome => vec![
+                    SideHit::Control(ControlHit::Metronome),
+                    SideHit::Control(ControlHit::CountIn),
+                    SideHit::ClickVolume(true),
+                ],
+                Sheet::Sound => vec![
+                    SideHit::DownloadBank,
+                    SideHit::MidiOut,
+                    SideHit::MidiIn,
+                    SideHit::Thru,
+                ],
+            }
+        };
+        for sheet in Sheet::ALL {
+            let layout = SidePanelLayout::sheet(
+                &Text::debug(),
+                (scale, pm_locale::Locale::English),
+                area,
+                (sheet, "Sheet"),
+                &state(),
+                0.0,
+            );
+            assert!(
+                layout.panel.rect.w > area.w * 0.9,
+                "{sheet:?} fills a phone"
+            );
+            for hit in wanted(sheet) {
+                let r = find(&layout, hit);
+                let (x, y) = (r.x + r.w / 2.0, r.y + r.h / 2.0);
+                if y > layout.body.y + layout.body.h - scale.pt(22.0) {
+                    // Scrolled out of sight, under the phone's foot.
+                    continue;
+                }
+                // Anywhere in a 44-point square round it takes the press.
+                let reach = scale.pt(21.5);
+                for (dx, dy) in [
+                    (0.0, 0.0),
+                    (0.0, -reach),
+                    (0.0, reach),
+                    (-reach, 0.0),
+                    (reach, 0.0),
+                ] {
+                    assert_eq!(layout.hit(x + dx, y + dy), Some(hit), "{sheet:?} {hit:?}");
+                }
+            }
+            assert!(
+                !layout
+                    .rows
+                    .widgets
+                    .iter()
+                    .any(|w| w.hit == Some(SideHit::Language)),
+                "{sheet:?} holds only its own rows"
+            );
         }
     }
 
