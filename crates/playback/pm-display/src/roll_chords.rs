@@ -104,7 +104,7 @@ const LAST: Color = Color::RGB(110, 200, 255);
 const PLATE: Color = Color::RGBA(12, 14, 22, 200);
 /// How long the last chord stays named in the corner after it ends, with no chord after it: long
 /// enough to bridge a chord played short, short enough that a break clears it.
-const LINGER_US: u64 = 2_000_000;
+pub(crate) const LINGER_US: u64 = 2_000_000;
 /// Room between a name and the line under it, and either edge of its plate, in pixels.
 const PAD: f32 = 3.0;
 /// A chord name's size against the main text size: two steps below the note names in the boxes,

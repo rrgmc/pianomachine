@@ -714,7 +714,8 @@ a human chart about three beats in four.
 `--last-chord on`) names, in the top-right corner of each lane, the last chord to reach the
 keyboard, in larger letters on a dark plate, until the next one does: what is sounding, without
 looking down the lane. After a chord ends with none after it, as in a break, it goes away two
-seconds later. It shows the chords the lanes show, so it needs **Chords on the lanes** on.
+seconds later. It shows the chords the lanes show, so it needs **Chords on the lanes** on; a lane
+of chords, as keys or as a guitar's or ukulele's neck, names the chords it plays itself.
 
 **Name the chord you play** (the View panel; off at first, or `--played-chord on`) names the chords you
 are holding on the MIDI instrument: the keys below **Left hand below** (middle C at first,
