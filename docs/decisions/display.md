@@ -1243,6 +1243,33 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   than a gap, but it is the weakest thing on the lane. **Half** of the beats: a third named 2
   points more of the song and the beats it added agreed 6 points less, and two thirds named 1.6
   points less for no better names.
+- **A power chord is named, as `A5`** (2026-12-06): where a beat's notes are a root and the
+  fifth above it, sounding together with the root lowest, and nothing else (octaves included),
+  the beat is named the power chord, and it counts as a chord's beat for the part's test above.
+  **Why**: it is the chord of a distorted rock guitar (`A-E-A`), which never plays a third, so a
+  part of nothing but power chords went unnamed, its lane of chords empty and its neck bare; and
+  where one was named, the tie between major and minor gave it a third it never had. A power
+  chord is a chord as chord charts print it, so its name looks like any other's. **Only that
+  exact shape**: a fifth with any third note beside it scores as the triad it is, a root and
+  fifth played one after the other are a line, and a fourth (the fifth with its root on top) is
+  left alone, so a melody, a bass line or two voices crossing are not taken for one. **A beat is
+  a power chord's when the root and fifth alone are what sounds together longest in it**, for at
+  least half the time anything sounds: a rock guitar pushes its changes ahead of the beat, so the
+  beat it strikes in holds the chord before too, and read as one mix it was named a third chord
+  (`D5` then `G5` read as `Gsus2`), the right name coming a beat later, too close to show. The
+  chord before ringing on, or a string of it a few milliseconds past the beat, no longer counts
+  against it. A piano's
+  open fifth is named the same way, being the same chord.
+- **A rest keeps a part's chord only when the part plays on within a bar** (2026-12-06): a rest
+  of up to four silent beats between the part's notes keeps the chord before it; a longer rest,
+  or one where the part stops for good, ends the chord at the part's last note, so the rest shows
+  no name. **Why**: the hold ran up to a bar into every rest, however long, and the lanes repeat
+  a long chord's name at bar lines and keep it in the corner while it lasts, so a guitar that
+  ended a phrase and rested had its last chord named over empty lane, which reads as a cue to
+  play. **The short rest is kept** because a comped part that strikes on 1 and 3 leaves whole
+  beats silent between its strums, and its name should not blink there. Rather than drawing the
+  repeats only where notes sound, the span itself ends, so the lane, its repeats, the corner and
+  the chord lane all agree. The corner still lingers two seconds past the chord's end, as before.
 - **The whole vocabulary, sevenths and all, not major and minor alone**: major and minor alone
   agree about 3 points more on root and major-minor, but lose the sevenths a chord player wants
   and a quarter of charted chords are.
