@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_display::{PanelSection, RollChords, Scheme, ScreenOn};
+use pm_display::{LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn};
 use serde::{Deserialize, Serialize};
 
 /// The environment variable naming the file this run's settings live in.
@@ -252,6 +252,8 @@ impl Default for MidiSettings {
 pub struct DisplaySettings {
     /// Whether the lyrics are shown (L).
     pub lyrics: bool,
+    /// Where the lyrics' strip sits in Pocket: `top` (default) or `bottom`.
+    pub lyrics_position: String,
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one
     /// line side by side (the View panel).
     pub lyrics_two_lines: bool,
@@ -404,6 +406,7 @@ impl Default for DisplaySettings {
     fn default() -> Self {
         Self {
             lyrics: true,
+            lyrics_position: LyricsPosition::default().name().to_owned(),
             lyrics_two_lines: false,
             note_names: true,
             repeated_names: true,
@@ -483,6 +486,16 @@ impl DisplaySettings {
     /// Which chords the lanes show; none for a name this build does not know.
     pub fn roll_chords(&self) -> RollChords {
         RollChords::from_name(&self.roll_chords).unwrap_or_default()
+    }
+
+    /// Where the lyrics' strip sits; an unknown name is the default (`Top`).
+    pub fn lyrics_position(&self) -> LyricsPosition {
+        LyricsPosition::from_name(&self.lyrics_position).unwrap_or_default()
+    }
+
+    /// Sets where the lyrics' strip sits.
+    pub fn set_lyrics_position(&mut self, position: LyricsPosition) {
+        position.name().clone_into(&mut self.lyrics_position);
     }
 
     /// When the screen is kept from sleeping; an unknown name is the default.

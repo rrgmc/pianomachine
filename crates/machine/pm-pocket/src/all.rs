@@ -23,17 +23,17 @@
 use std::sync::Arc;
 
 use pm_display::chord_lane::{LaneBass, LaneType};
-use pm_display::color::Scheme;
 use pm_display::fretted::LaneInstrument;
 use pm_display::staff_lane::LaneClef;
 use pm_display::ui::{Layer, Scale, theme};
 use pm_display::view::DrumTrack;
 use pm_display::{
-    Bar, BarView, FrameHit, Grid, LyricsView, Overlay, PartKind, PartLine, RollChords, Screen,
+    Bar, BarView, FrameHit, Grid, LyricsPosition, LyricsView, Overlay, PartKind, PartLine, Screen,
     Shown, Text, Transport,
 };
 use pm_machine_core::form::Insets;
 use pm_machine_core::prepared::{Prepared, singing_parts};
+use pm_machine_core::settings::DisplaySettings;
 use pm_machine_core::words;
 use pm_song::{Parts, Song};
 use sdl3::render::{FRect, WindowCanvas};
@@ -75,6 +75,23 @@ pub struct All {
     off: Vec<bool>,
     /// Each part's line, for the pictures over the lane.
     lines: Vec<PartLine>,
+    /// The distinct part families present in the song, in first-appearance order.
+    families: Vec<PartKind>,
+    /// The part family currently shown alone; `None` shows every part.
+    family: Option<PartKind>,
+    /// Which parts belong to [`Self::family`], by part number.
+    family_played: Vec<bool>,
+}
+
+/// How the lyrics' strip is laid out and drawn, when shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LyricsStrip {
+    /// Whether the chord symbols the song marks are drawn over the words.
+    pub chords: bool,
+    /// Whether the lyrics take two stacked lines instead of one.
+    pub two_lines: bool,
+    /// Whether the strip sits at the top of the screen or at the bottom.
+    pub position: LyricsPosition,
 }
 
 /// What the player chose for how a song's lane looks, and the keys held on the MIDI input: the
@@ -93,8 +110,10 @@ pub struct Look {
 pub struct Layout {
     /// Where the lane falls, with its keys and the row of pads.
     pub stage: FRect,
-    /// The lyrics' strip, when the song has lyrics.
+    /// The lyrics' strip, when shown.
     pub lyrics: Option<FRect>,
+    /// Whether the lyrics' strip draws chords over the words, and whether it takes two lines.
+    pub lyrics_view: (bool, bool),
     /// The bar's background, to the window's edges.
     pub bar_back: FRect,
     /// The bar's widgets.
@@ -107,14 +126,16 @@ pub struct Layout {
 
 /// Lays a song's screen out in a window `size` pixels, keeping `insets` (in pixels) clear, its text
 /// in `text`, at `transport`: the stage, the bar at the foot with the menu's button at its left
-/// end, and, with `lyrics`, a strip of them over the bar, or beside it in landscape.
+/// end, and, with `lyrics`, a strip of them at the top or bottom (beside the bar in landscape when
+/// at the bottom and short enough to fit).
 #[must_use]
 pub fn lay_out(
     text: &Text,
     (size, scale): ((f32, f32), Scale),
     insets: Insets,
     transport: Transport,
-    lyrics: bool,
+    lyrics: Option<LyricsStrip>,
+    seek_timeline: Option<&[f32]>,
 ) -> Layout {
     let (w, h) = size;
     let area = FRect::new(
@@ -124,35 +145,55 @@ pub fn lay_out(
         (h - insets.top - insets.bottom).max(1.0),
     );
     let bar_h = pm_display::SongFrame::bar_h(scale);
-    let lyrics_h = if lyrics {
-        pm_display::lyrics::row_height(text, false, false)
-    } else {
-        0.0
-    };
     let pad = scale.pt(8.0);
     let bar_y = area.y + area.h - bar_h;
-    // In landscape the lyrics stand beside the bar, the height being what runs short.
-    let beside = area.w > area.h && lyrics_h > 0.0;
-    let bar_w = if beside {
-        (area.w * 0.45).max(scale.pt(320.0)).min(area.w)
-    } else {
-        area.w
+    let (stage, lyrics_rect, bar_w, lyrics_view) = match lyrics {
+        Some(strip) => {
+            let lyrics_h = pm_display::lyrics::row_height(text, strip.chords, strip.two_lines);
+            match strip.position {
+                LyricsPosition::Top => {
+                    let rect = FRect::new(area.x, area.y, area.w, lyrics_h);
+                    let stage = FRect::new(
+                        area.x,
+                        area.y + lyrics_h,
+                        area.w,
+                        (area.h - bar_h - lyrics_h).max(1.0),
+                    );
+                    (stage, Some(rect), area.w, (strip.chords, strip.two_lines))
+                }
+                LyricsPosition::Bottom => {
+                    // In landscape, a one-line strip without chords shares the bar's row.
+                    let beside = area.w > area.h && lyrics_h <= bar_h;
+                    if beside {
+                        let bar_w = (area.w * 0.45).max(scale.pt(320.0)).min(area.w);
+                        let rect = FRect::new(
+                            area.x + bar_w,
+                            bar_y + (bar_h - lyrics_h) / 2.0,
+                            (area.w - bar_w).max(1.0),
+                            lyrics_h,
+                        );
+                        let stage = FRect::new(area.x, area.y, area.w, (area.h - bar_h).max(1.0));
+                        (stage, Some(rect), bar_w, (strip.chords, strip.two_lines))
+                    } else {
+                        let rect = FRect::new(area.x, bar_y - lyrics_h, area.w, lyrics_h);
+                        let stage = FRect::new(
+                            area.x,
+                            area.y,
+                            area.w,
+                            (area.h - bar_h - lyrics_h).max(1.0),
+                        );
+                        (stage, Some(rect), area.w, (strip.chords, strip.two_lines))
+                    }
+                }
+            }
+        }
+        None => (
+            FRect::new(area.x, area.y, area.w, (area.h - bar_h).max(1.0)),
+            None,
+            area.w,
+            (false, false),
+        ),
     };
-    let (stage_h, lyrics) = if beside {
-        let strip = FRect::new(
-            area.x + bar_w,
-            bar_y + (bar_h - lyrics_h) / 2.0,
-            (area.w - bar_w).max(1.0),
-            lyrics_h,
-        );
-        (area.h - bar_h, Some(strip))
-    } else if lyrics_h > 0.0 {
-        let strip = FRect::new(area.x, bar_y - lyrics_h, area.w, lyrics_h);
-        (area.h - bar_h - lyrics_h, Some(strip))
-    } else {
-        (area.h - bar_h, None)
-    };
-    let stage = FRect::new(area.x, area.y, area.w, stage_h.max(1.0));
     let mut bar = Layer::new(scale);
     let t = scale.target();
     let menu_button = FRect::new(area.x + pad, bar_y + (bar_h - t) / 2.0, t, t);
@@ -163,7 +204,7 @@ pub fn lay_out(
         restart: false,
         practice: false,
         battery: None,
-        seek_timeline: None,
+        seek_timeline,
     };
     let seek = Bar::lay_out(
         &mut bar,
@@ -174,7 +215,8 @@ pub fn lay_out(
     );
     Layout {
         stage,
-        lyrics,
+        lyrics: lyrics_rect,
+        lyrics_view,
         bar_back: FRect::new(0.0, bar_y, w, h - bar_y),
         bar,
         seek,
@@ -196,7 +238,7 @@ impl All {
                 .iter()
                 .map(|part| PartKind::of_program(part.program)),
         );
-        let lines = prepared
+        let lines: Vec<PartLine> = prepared
             .parts
             .parts
             .iter()
@@ -216,6 +258,12 @@ impl All {
                 kind: PartKind::of_program(part.program),
             })
             .collect();
+        let mut families = Vec::new();
+        for line in &lines {
+            if !families.contains(&line.kind) {
+                families.push(line.kind);
+            }
+        }
         Self {
             song: Arc::new(prepared.song),
             parts: Arc::new(prepared.parts),
@@ -227,26 +275,50 @@ impl All {
             lane: vec![0; count],
             off: vec![false; count],
             lines,
+            families,
+            family: None,
+            family_played: vec![false; count],
         }
+    }
+
+    /// The distinct part families in this song.
+    #[must_use]
+    pub fn families(&self) -> &[PartKind] {
+        &self.families
+    }
+
+    /// The part family currently shown alone; `None` shows every part.
+    #[must_use]
+    pub fn family(&self) -> Option<PartKind> {
+        self.family
+    }
+
+    /// Cycles to the next part family: all parts, then each family in turn, and back to all parts.
+    /// Returns the new family, or `None` when the song has fewer than two families to switch
+    /// between.
+    pub fn next_family(&mut self) -> Option<Option<PartKind>> {
+        if self.families.len() <= 1 {
+            return None;
+        }
+        let next = match self.family {
+            None => Some(self.families[0]),
+            Some(current) => self
+                .families
+                .iter()
+                .position(|&k| k == current)
+                .and_then(|i| self.families.get(i + 1).copied()),
+        };
+        self.family = next;
+        for (played, line) in self.family_played.iter_mut().zip(&self.lines) {
+            *played = Some(line.kind) == next;
+        }
+        Some(next)
     }
 
     /// Whether the lyrics have a strip: the song has some.
     #[must_use]
     pub fn has_lyrics(&self) -> bool {
         !self.song.lyrics.is_empty()
-    }
-
-    /// Lays All out in a window `size` pixels, keeping `insets` (in pixels) clear, its text in
-    /// `text`, at `transport`: the lyrics' strip whenever the song has lyrics.
-    #[must_use]
-    pub fn layout(
-        &self,
-        text: &Text,
-        form: ((f32, f32), Scale),
-        insets: Insets,
-        transport: Transport,
-    ) -> Layout {
-        lay_out(text, form, insets, transport, self.has_lyrics())
     }
 
     /// Fits how far ahead the lane shows to a stage `stage_h` pixels tall at `px` pixels a point,
@@ -278,33 +350,40 @@ impl All {
         &self.lines
     }
 
-    /// The song as the lane shows it, looking as `look` says.
-    fn shown(&self, look: Look) -> Shown<'_> {
+    /// The song as the lane shows it, looking as `look` and `display` say.
+    fn shown(&self, look: Look, display: &DisplaySettings) -> Shown<'_> {
+        let single_family = self.family.is_some();
+        let drums_only = self.family == Some(PartKind::Drums);
         Shown {
             spotlight: None,
             lyrics: None,
             lyrics_lane: None,
-            scheme: Scheme::Part,
-            soft_colors: false,
-            note_strength: false,
-            dim_sounding: false,
-            chord_note_colors: false,
-            staff_note_colors: false,
-            chord_bass: false,
-            roll_chords: RollChords::Off,
-            beat_lines: false,
-            hit_line: false,
-            every_grid: false,
-            grid_speed: false,
+            scheme: display.scheme(),
+            soft_colors: display.soft_colors,
+            note_strength: display.note_strength,
+            dim_sounding: display.dim_sounding,
+            chord_note_colors: display.chord_note_colors,
+            staff_note_colors: display.staff_note_colors,
+            chord_bass: display.chord_bass,
+            roll_chords: display.roll_chords(),
+            beat_lines: display.beat_lines,
+            hit_line: display.hit_line,
+            every_grid: !single_family && display.every_grid,
+            grid_speed: !single_family && display.grid_speed,
             grid: Grid::of(1, 0),
             of_row: None,
-            last_chord: false,
+            last_chord: display.last_chord,
             played_chords: None,
             input_keys: None,
             song: &self.song,
             parts: &self.parts,
-            // Nothing played: the every lane alone takes the whole stage.
-            played: &[],
+            // Nothing played when showing every part: the every lane alone takes the whole stage.
+            // With a family chosen, only that family's parts fall.
+            played: if single_family {
+                &self.family_played
+            } else {
+                &[]
+            },
             lane: &self.lane,
             lanes: 1,
             lane_hidden: &[false],
@@ -313,42 +392,57 @@ impl All {
             lane_instruments: &[LaneInstrument::Keys],
             lane_clefs: &[LaneClef::Auto],
             lane_own: &[],
-            every: true,
-            note_names: false,
-            repeated_names: false,
-            neck_names: false,
-            staff_names: false,
+            every: !single_family,
+            note_names: display.note_names,
+            repeated_names: display.repeated_names,
+            neck_names: display.neck_names,
+            staff_names: display.staff_names,
             muted: &self.off,
             solo: &self.off,
             loop_marks: look.loop_marks,
             transpose: look.transpose,
             held: look.held.0,
             held_drums: look.held.1,
-            drums_always: true,
-            auto_fit: true,
+            drums_always: if single_family {
+                !drums_only && display.drums_always
+            } else {
+                true
+            },
+            auto_fit: display.auto_fit,
             muted_tracks: [false; DrumTrack::ALL.len()],
             solo_tracks: [false; DrumTrack::ALL.len()],
         }
     }
 
-    /// Draws All at `now_us` as `layout` lays it out, looking as `look` says; `pointer` lights
-    /// the button under it.
+    /// Draws All at `now_us` as `layout` lays it out, looking as `look` and `display` say;
+    /// `pointer` lights the button under it.
     pub fn draw(
         &self,
         canvas: &mut WindowCanvas,
         text: &Text,
         (layout, scale, look): (&Layout, Scale, Look),
+        display: &DisplaySettings,
         now_us: u64,
         pointer: Option<(f32, f32)>,
     ) -> Result<(), sdl3::Error> {
         let (r, g, b) = pm_display::ui::theme::STAGE;
         canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
         canvas.clear();
-        let overlay = overlay(self.lines.clone(), scale);
+        let mut lines = self.lines.clone();
+        let mut lane_names = Vec::new();
+        if let Some(kind) = self.family {
+            for (line, &played) in lines.iter_mut().zip(&self.family_played) {
+                line.played = played;
+            }
+            let catalog = pm_display::words::messages(words::locale());
+            lane_names.push(catalog.msg(kind.label_key()).into_owned());
+        }
+        let mut overlay = overlay(lines, scale);
+        overlay.lane_names = lane_names;
         self.screen.draw(
             canvas,
             text,
-            Some(self.shown(look)),
+            Some(self.shown(look, display)),
             now_us,
             &overlay,
             layout.stage,
@@ -387,10 +481,11 @@ pub fn draw_under(
     canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
     canvas.fill_rect(layout.bar_back)?;
     if let Some(strip) = layout.lyrics {
+        let (chords, two_lines) = layout.lyrics_view;
         let view = LyricsView {
             font: text,
-            chords: false,
-            two_lines: false,
+            chords,
+            two_lines,
         };
         pm_display::lyrics::draw_lyrics(canvas, view, song, now_us, strip)?;
     }
@@ -406,5 +501,81 @@ mod tests {
         assert_eq!(lookahead_for(600.0), 3_000_000);
         assert_eq!(lookahead_for(260.0), 2_000_000);
         assert_eq!(lookahead_for(100.0), LOOKAHEAD_LEAST_US);
+    }
+
+    #[test]
+    fn lyrics_sit_at_the_top_by_default_and_move_to_the_bottom_when_chosen() {
+        let text = Text::debug();
+        let scale = Scale::new(1.0, false);
+        let top = lay_out(
+            &text,
+            ((400.0, 800.0), scale),
+            Insets::default(),
+            Transport::default(),
+            Some(LyricsStrip {
+                chords: false,
+                two_lines: false,
+                position: LyricsPosition::Top,
+            }),
+            None,
+        );
+        let top_rect = top.lyrics.unwrap();
+        assert_eq!(top_rect.y, 0.0);
+        assert!(top.stage.y >= top_rect.h - 0.5);
+
+        let bottom = lay_out(
+            &text,
+            ((400.0, 800.0), scale),
+            Insets::default(),
+            Transport::default(),
+            Some(LyricsStrip {
+                chords: false,
+                two_lines: false,
+                position: LyricsPosition::Bottom,
+            }),
+            None,
+        );
+        let bottom_rect = bottom.lyrics.unwrap();
+        assert_eq!(bottom.stage.y, 0.0);
+        assert!(bottom_rect.y >= bottom.stage.h - 0.5);
+    }
+
+    #[test]
+    fn all_cycles_through_part_families_and_back_to_all() {
+        use pm_song::Part;
+        let prepared = Prepared {
+            song: Song::default(),
+            parts: Parts {
+                parts: vec![
+                    Part {
+                        name: "Piano".into(),
+                        program: Some(0),
+                        selectors: Vec::new(),
+                    },
+                    Part {
+                        name: "Guitar".into(),
+                        program: Some(25),
+                        selectors: Vec::new(),
+                    },
+                    Part {
+                        name: "Organ".into(),
+                        program: Some(16),
+                        selectors: Vec::new(),
+                    },
+                ],
+                ..Parts::default()
+            },
+            curation: None,
+            hash: None,
+        };
+        let mut all = All::new(prepared, "Song".into(), None);
+        assert_eq!(all.families(), &[PartKind::Keys, PartKind::Guitar]);
+        assert_eq!(all.family(), None);
+        assert_eq!(all.next_family(), Some(Some(PartKind::Keys)));
+        assert_eq!(all.family_played, vec![true, false, true]);
+        assert_eq!(all.next_family(), Some(Some(PartKind::Guitar)));
+        assert_eq!(all.family_played, vec![false, true, false]);
+        assert_eq!(all.next_family(), Some(None));
+        assert_eq!(all.family_played, vec![false, false, false]);
     }
 }

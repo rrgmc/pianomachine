@@ -18,12 +18,12 @@
 use std::sync::Arc;
 
 use pm_display::chord_lane::{LaneBass, LaneType};
-use pm_display::color::Scheme;
 use pm_display::fretted::LaneInstrument;
 use pm_display::staff_lane::LaneClef;
 use pm_display::ui::Scale;
 use pm_display::view::DrumTrack;
-use pm_display::{Grid, PartLine, Role, RollChords, Screen, Shown, Text};
+use pm_display::{Grid, PartLine, Role, Screen, Shown, Text};
+use pm_machine_core::settings::DisplaySettings;
 use pm_song::{Parts, Song};
 use sdl3::render::{FRect, WindowCanvas};
 
@@ -33,7 +33,7 @@ use crate::player::Heard;
 /// The most lanes Pocket has.
 pub const LANES: u8 = 2;
 
-/// Each part's lane and switches, by part number, as the full app keeps them.
+/// Each part's lane and switches, by part number, and each lane's mode, as the full app keeps them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Setup {
     /// Whether each part is in a lane: its notes fall.
@@ -42,6 +42,14 @@ pub struct Setup {
     pub muted: Vec<bool>,
     /// The lane each part is in, from 0, while it is in one; 0 otherwise.
     pub lane: Vec<u8>,
+    /// What each lane shows: its parts' notes, or chords.
+    pub lane_types: [LaneType; LANES as usize],
+    /// What each chord lane is drawn as: keys, guitar, ukulele or staff.
+    pub lane_instruments: [LaneInstrument; LANES as usize],
+    /// Whether each chord lane on keys shows a slash chord's bass.
+    pub lane_bass: [LaneBass; LANES as usize],
+    /// Which clef each staff chord lane uses.
+    pub lane_clefs: [LaneClef; LANES as usize],
 }
 
 impl Setup {
@@ -52,6 +60,10 @@ impl Setup {
             played: vec![false; count],
             muted: vec![false; count],
             lane: vec![0; count],
+            lane_types: [LaneType::Notes; LANES as usize],
+            lane_instruments: [LaneInstrument::Keys; LANES as usize],
+            lane_bass: [LaneBass::Auto; LANES as usize],
+            lane_clefs: [LaneClef::Auto; LANES as usize],
         }
     }
 
@@ -67,10 +79,47 @@ impl Setup {
         self.played.is_empty()
     }
 
-    /// Whether it is as a song starts: every part heard and in no lane.
+    /// Whether it is as a song starts: every part heard and in no lane, and every lane at its
+    /// default settings.
     #[must_use]
     pub fn is_fresh(&self) -> bool {
-        !self.played.contains(&true) && !self.muted.contains(&true)
+        !self.played.contains(&true)
+            && !self.muted.contains(&true)
+            && self.lane_types.iter().all(|&t| t == LaneType::Notes)
+            && self
+                .lane_instruments
+                .iter()
+                .all(|&i| i == LaneInstrument::Keys)
+            && self.lane_bass.iter().all(|&b| b == LaneBass::Auto)
+            && self.lane_clefs.iter().all(|&c| c == LaneClef::Auto)
+    }
+
+    /// Sets what `lane` (from 0) shows.
+    pub fn set_lane_type(&mut self, lane: u8, kind: LaneType) {
+        if let Some(slot) = self.lane_types.get_mut(usize::from(lane)) {
+            *slot = kind;
+        }
+    }
+
+    /// Sets what `lane` (from 0), showing chords, is drawn as.
+    pub fn set_lane_instrument(&mut self, lane: u8, instrument: LaneInstrument) {
+        if let Some(slot) = self.lane_instruments.get_mut(usize::from(lane)) {
+            *slot = instrument;
+        }
+    }
+
+    /// Sets whether `lane` (from 0), showing chords on keys, shows a slash chord's bass.
+    pub fn set_lane_bass(&mut self, lane: u8, bass: LaneBass) {
+        if let Some(slot) = self.lane_bass.get_mut(usize::from(lane)) {
+            *slot = bass;
+        }
+    }
+
+    /// Sets which clef `lane` (from 0), showing chords on a staff, uses.
+    pub fn set_lane_clef(&mut self, lane: u8, clef: LaneClef) {
+        if let Some(slot) = self.lane_clefs.get_mut(usize::from(lane)) {
+            *slot = clef;
+        }
     }
 
     /// The lane `part` is in, from 0; `None` for none, or a part there is not.
@@ -122,10 +171,12 @@ impl Setup {
         }
     }
 
-    /// How many lanes are drawn: two while a part is in lane 2, else one.
+    /// How many lanes are drawn: two while a part is in lane 2 or lane 2 shows the song's chart,
+    /// else one.
     #[must_use]
     pub fn lanes(&self) -> u8 {
-        let second = (0..self.len()).any(|i| self.lane_of(i) == Some(1));
+        let second = (0..self.len()).any(|i| self.lane_of(i) == Some(1))
+            || self.lane_types[1] == LaneType::Chart;
         if second { 2 } else { 1 }
     }
 
@@ -213,35 +264,29 @@ impl Lanes {
             .collect()
     }
 
-    /// The lanes as the screen shows them on `stage`, looking as `look` says, the notes colored
-    /// by `scheme`.
-    fn shown(&self, stage: FRect, look: Look, (scheme, auto_fit): (Scheme, bool)) -> Shown<'_> {
+    /// The lanes as the screen shows them on `stage`, looking as `look` and `display` say.
+    fn shown(&self, stage: FRect, look: Look, display: &DisplaySettings) -> Shown<'_> {
         const LANE_HIDDEN: [bool; LANES as usize] = [false; LANES as usize];
-        const LANE_TYPES: [LaneType; LANES as usize] = [LaneType::Notes; LANES as usize];
-        const LANE_BASS: [LaneBass; LANES as usize] = [LaneBass::Auto; LANES as usize];
-        const LANE_INSTRUMENTS: [LaneInstrument; LANES as usize] =
-            [LaneInstrument::Keys; LANES as usize];
-        const LANE_CLEFS: [LaneClef; LANES as usize] = [LaneClef::Auto; LANES as usize];
         let lanes = self.setup.lanes();
         Shown {
             spotlight: None,
             lyrics: None,
             lyrics_lane: None,
-            scheme,
-            soft_colors: false,
-            note_strength: false,
-            dim_sounding: false,
-            chord_note_colors: false,
-            staff_note_colors: false,
-            chord_bass: false,
-            roll_chords: RollChords::Off,
-            beat_lines: false,
-            hit_line: false,
+            scheme: display.scheme(),
+            soft_colors: display.soft_colors,
+            note_strength: display.note_strength,
+            dim_sounding: display.dim_sounding,
+            chord_note_colors: display.chord_note_colors,
+            staff_note_colors: display.staff_note_colors,
+            chord_bass: display.chord_bass,
+            roll_chords: display.roll_chords(),
+            beat_lines: display.beat_lines,
+            hit_line: display.hit_line,
             every_grid: false,
             grid_speed: false,
             grid: Grid::of(lanes, if Self::stacked(stage) { 1 } else { 0 }),
             of_row: None,
-            last_chord: false,
+            last_chord: display.last_chord,
             played_chords: None,
             input_keys: None,
             song: &self.song,
@@ -250,40 +295,38 @@ impl Lanes {
             lane: &self.setup.lane,
             lanes,
             lane_hidden: &LANE_HIDDEN,
-            lane_types: &LANE_TYPES,
-            lane_bass: &LANE_BASS,
-            lane_instruments: &LANE_INSTRUMENTS,
-            lane_clefs: &LANE_CLEFS,
+            lane_types: &self.setup.lane_types,
+            lane_bass: &self.setup.lane_bass,
+            lane_instruments: &self.setup.lane_instruments,
+            lane_clefs: &self.setup.lane_clefs,
             lane_own: &[],
             every: false,
-            note_names: false,
-            repeated_names: false,
-            neck_names: false,
-            staff_names: false,
+            note_names: display.note_names,
+            repeated_names: display.repeated_names,
+            neck_names: display.neck_names,
+            staff_names: display.staff_names,
             muted: &self.setup.muted,
             solo: &[],
             loop_marks: look.loop_marks,
             transpose: look.transpose,
             held: look.held.0,
             held_drums: look.held.1,
-            // Only the parts in a lane are drawn: a drum part in one falls in its own tracks.
-            drums_always: false,
-            auto_fit,
+            drums_always: display.drums_always,
+            auto_fit: display.auto_fit,
             muted_tracks: [false; DrumTrack::ALL.len()],
             solo_tracks: [false; DrumTrack::ALL.len()],
         }
     }
 
-    /// Draws the lanes at `now_us` as `layout` lays them out, looking as `look` says, the notes
-    /// colored by `scheme` and the keys fitted as `auto_fit`, the pictures over them from
-    /// `colors`; `pointer` lights the button under it.
+    /// Draws the lanes at `now_us` as `layout` lays them out, looking as `look` and `display` say,
+    /// the pictures over them from `colors`; `pointer` lights the button under it.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &self,
         canvas: &mut WindowCanvas,
         text: &Text,
         (layout, scale, look): (&Layout, Scale, Look),
-        (scheme, auto_fit, colors): (Scheme, bool, &[PartLine]),
+        (display, colors): (&DisplaySettings, &[PartLine]),
         now_us: u64,
         pointer: Option<(f32, f32)>,
     ) -> Result<(), sdl3::Error> {
@@ -294,7 +337,7 @@ impl Lanes {
         self.screen.draw(
             canvas,
             text,
-            Some(self.shown(layout.stage, look, (scheme, auto_fit))),
+            Some(self.shown(layout.stage, look, display)),
             now_us,
             &overlay,
             layout.stage,

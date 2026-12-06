@@ -4284,6 +4284,7 @@ impl App {
             controls,
             click_volume: self.practice.click_volume,
             lyrics_two_lines: self.lyrics_two_lines,
+            lyrics_position: None,
             last_chord: self.last_chord,
             hit_line: self.hit_line,
             every_grid: self.every_grid,
@@ -4814,6 +4815,7 @@ impl App {
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LyricsTwoLines => self.toggle_lyrics_two_lines(),
+            SideHit::LyricsPosition(_) => {}
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::HitLine => self.toggle_hit_line(),
             SideHit::EveryGrid => self.toggle_every_grid(),

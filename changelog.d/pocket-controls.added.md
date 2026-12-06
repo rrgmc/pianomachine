@@ -1,0 +1,1 @@
+- PianoMachine Pocket: `Ctrl+R` toggles portrait and landscape on desktop; clicking the stage (or `F`) on All cycles through part families; new Lane settings dialog (`C`) for chord mode, guitar/ukulele/staff instruments, slash chord bass, and clef; full View settings panel (`V`) including top or bottom lyrics position (default top).

@@ -477,15 +477,27 @@ pocket-menu-songs = Songs
 pocket-menu-all = All
 pocket-menu-lanes = Lanes
 pocket-menu-parts = Parts
+pocket-menu-lane-config = Lane settings
+pocket-menu-view = View
 pocket-menu-speed = Speed and loop
 pocket-menu-transpose = Transpose
 pocket-menu-metronome = Metronome and count-in
 pocket-menu-sound = MIDI and sound
 
-# The Parts dialog: each part in lane 1, lane 2 or none, and the lyrics' strip under the lanes.
+# The Parts dialog: each part in lane 1, lane 2 or none, and the lyrics switch.
 pocket-parts-no-lane = None
-pocket-parts-lyrics = Lyrics under the lanes
+pocket-parts-lyrics = Show the lyrics
+
+# The Lanes configuration dialog: each lane's mode, instrument, slash chord bass and clef.
+pocket-lanes-mode = Mode
+pocket-lanes-instrument = Instrument
+pocket-lanes-bass = Slash chord bass
+pocket-lanes-clef = Clef
 
 # What a key or a button just did.
 pocket-notice-speed = Speed { $percent }%
 pocket-notice-transpose = Transpose { $semitones }
+pocket-notice-lyrics-top = Lyrics at the top
+pocket-notice-lyrics-bottom = Lyrics at the bottom
+pocket-notice-portrait = Portrait
+pocket-notice-landscape = Landscape

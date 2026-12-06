@@ -157,6 +157,12 @@ pub enum PartKind {
 }
 
 impl PartKind {
+    /// The catalog key naming this kind of instrument (as the all-parts grid labels its boxes).
+    #[must_use]
+    pub fn label_key(self) -> &'static str {
+        grid_name_id(self)
+    }
+
     /// The kind of a part playing GM `program`, from 0; `None` is a drum part.
     pub fn of_program(program: Option<u8>) -> Self {
         let Some(program) = program else {

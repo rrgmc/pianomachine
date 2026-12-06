@@ -61,8 +61,8 @@ use anyhow::{Context, Result, bail};
 use pm_display::icon::Program;
 use pm_display::ui::{Align, Layer, Scale, Size, theme};
 use pm_display::{
-    BrowserHit, BrowserLayout, ChoiceHit, ChoiceList, ControlHit, Controls, PanelSection,
-    PanelState, Sheet, SideHit, SidePanelLayout, Text,
+    BrowserHit, BrowserLayout, ChoiceHit, ChoiceList, ControlHit, Controls, LyricsPosition,
+    PanelSection, PanelState, RollChords, Sheet, SideHit, SidePanelLayout, Text,
 };
 use pm_machine_core::bank::Banks;
 use pm_machine_core::browser::Grid;
@@ -77,6 +77,7 @@ use pm_machine_core::words::{self, say, say_with};
 use pm_machine_core::{install_logging, opened, pacing, song_language, touch};
 
 pub mod all;
+pub mod lane_config;
 pub mod lanes;
 pub mod menu;
 pub mod parts;
@@ -84,7 +85,8 @@ pub mod player;
 mod register;
 pub mod remembered;
 
-use all::{All, Look};
+use all::{All, Look, LyricsStrip};
+use lane_config::{LaneConfigHit, LaneConfigLayout, LaneConfigView};
 use lanes::{LANES, Lanes, Setup};
 use menu::{Item, MenuHit, MenuView};
 use parts::{PartsHit, PartsLayout, PartsView};
@@ -129,18 +131,21 @@ const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-fold
                      [--song-language TAG] [--song-language-list] [--song-folder-list] [--language-list] [--table]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS] \
                      [--screen all|lanes] [--lane L:N,N] [--mute N,N] [--lyrics on|off] \
-                     [--panel parts|speed|transpose|metronome|sound] [--held KEYS] [--held-drums KEYS] SONG\n       \
+                     [--panel parts|lanes|view|speed|transpose|metronome|sound] [--held KEYS] [--held-drums KEYS] SONG\n       \
                      practice aids, for a run or a screenshot: [--speed PERCENT] [--transpose N] [--loop A,B] \
                      [--metronome] [--no-count-in] [--click-volume PERCENT]\n       \
                      MIDI, built with it: [--midi-out NAME] [--midi-in NAME] [--midi-thru]\n       \
                      pianomachine-pocket --register | --unregister   (its menu entry, on Linux)\n       \
                      window, for a run or a screenshot: ";
 
-/// A panel open over All or the lanes: the Parts dialog, or one of the menu's panels.
+/// A panel open over All or the lanes: the Parts dialog, the Lanes configuration dialog, or one
+/// of the menu's panels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Panel {
     /// The Parts dialog.
     Parts,
+    /// The Lanes configuration dialog.
+    LaneConfig,
     /// A panel of the menu's.
     Sheet(Sheet),
 }
@@ -150,6 +155,8 @@ impl Panel {
     fn named(name: &str) -> Option<Self> {
         Some(match name {
             "parts" => Self::Parts,
+            "lanes" => Self::LaneConfig,
+            "view" => Self::Sheet(Sheet::View),
             "speed" => Self::Sheet(Sheet::SpeedLoop),
             "transpose" => Self::Sheet(Sheet::Transpose),
             "metronome" => Self::Sheet(Sheet::Metronome),
@@ -162,6 +169,7 @@ impl Panel {
     fn item(self) -> Item {
         match self {
             Self::Parts => Item::Parts,
+            Self::LaneConfig => Item::LaneConfig,
             Self::Sheet(sheet) => Item::Sheet(sheet),
         }
     }
@@ -314,9 +322,11 @@ fn parse_args(
                 });
             }
             "--panel" => {
-                let name = value("parts, speed, transpose, metronome or sound")?;
+                let name = value("parts, lanes, view, speed, transpose, metronome or sound")?;
                 args.panel = Some(Panel::named(&name).with_context(|| {
-                    format!("--panel: {name} is not parts, speed, transpose, metronome or sound")
+                    format!(
+                        "--panel: {name} is not parts, lanes, view, speed, transpose, metronome or sound"
+                    )
                 })?);
             }
             "--held" => {
@@ -691,21 +701,20 @@ impl Pocket {
     }
 
     /// The song's screen laid out in the window as it is now, at `transport`; `None` with no
-    /// song. The lanes have the lyrics' strip only while it is wanted.
+    /// song.
     fn song_layout(&self, transport: Transport) -> Option<all::Layout> {
         let all = self.all.as_ref()?;
         let insets = self.safe_area.scaled(self.scale.px);
         let form = (self.size, self.scale);
-        Some(match self.screen {
-            Screen::Lanes => all::lay_out(
-                &self.text,
-                form,
-                insets,
-                transport,
-                self.lyrics_strip && all.has_lyrics(),
-            ),
-            _ => all.layout(&self.text, form, insets, transport),
-        })
+        let d = &self.settings.display;
+        let lyrics = (self.lyrics_strip && all.has_lyrics()).then(|| LyricsStrip {
+            chords: d.chords,
+            two_lines: d.lyrics_two_lines,
+            position: d.lyrics_position(),
+        });
+        Some(all::lay_out(
+            &self.text, form, insets, transport, lyrics, None,
+        ))
     }
 
     /// Where the song is, as the bar shows it.
@@ -758,10 +767,14 @@ impl Pocket {
             Item::Songs => self.back_to_songs(),
             Item::All => self.go(Screen::All),
             Item::Lanes => self.go(Screen::Lanes),
-            // The parts are put in the lanes, so they are set where they are seen.
+            // The parts and lane settings apply to the lanes, so they open where the lanes are seen.
             Item::Parts => {
                 self.go(Screen::Lanes);
                 self.open_panel(Panel::Parts);
+            }
+            Item::LaneConfig => {
+                self.go(Screen::Lanes);
+                self.open_panel(Panel::LaneConfig);
             }
             Item::Sheet(sheet) => self.open_panel(Panel::Sheet(sheet)),
         }
@@ -792,6 +805,7 @@ impl Pocket {
         );
         #[cfg(not(feature = "midi"))]
         let midi = None;
+        let d = &self.settings.display;
         PanelState {
             controls: Controls {
                 speed: practice.speed,
@@ -800,9 +814,33 @@ impl Pocket {
                 loop_b: practice.loop_b,
                 metronome: practice.metronome,
                 count_in: practice.count_in,
+                lyrics: self.lyrics_strip,
+                chords: d.chords,
+                names: d.note_names,
+                repeats: d.repeated_names,
+                auto_fit: d.auto_fit,
+                scheme: d.scheme(),
+                soft_colors: d.soft_colors,
+                note_strength: d.note_strength,
+                dim_sounding: d.dim_sounding,
+                chord_note_colors: d.chord_note_colors,
+                staff_note_colors: d.staff_note_colors,
+                neck_names: d.neck_names,
+                staff_names: d.staff_names,
+                chord_bass: d.chord_bass,
+                drums_always: d.drums_always,
+                roll_chords: d.roll_chords(),
+                beat_lines: d.beat_lines,
                 ..Controls::default()
             },
             click_volume: practice.click_volume,
+            lyrics_two_lines: d.lyrics_two_lines,
+            lyrics_position: Some(d.lyrics_position()),
+            last_chord: d.last_chord,
+            hit_line: d.hit_line,
+            every_grid: d.every_grid,
+            grid_speed: d.grid_speed,
+            seek_timeline: d.seek_timeline,
             bank: self.banks.name.clone(),
             note_timing_ms: self.player.note_timing_ms,
             bank_status: self.banks.status(),
@@ -810,7 +848,7 @@ impl Pocket {
                 .banks
                 .choices(self.settings.soundfont.as_deref(), !ON_SCREEN_KEYBOARD),
             midi,
-            folded: self.settings.display.folded_sections(),
+            folded: d.folded_sections(),
             ..PanelState::default()
         }
     }
@@ -859,12 +897,46 @@ impl Pocket {
         ))
     }
 
+    /// The Lanes configuration dialog, laid out; `None` unless it is open.
+    fn lane_config_layout(&self) -> Option<LaneConfigLayout> {
+        if self.panel != Some(Panel::LaneConfig) {
+            return None;
+        }
+        let (all, lanes) = (self.all.as_ref()?, self.lanes.as_ref()?);
+        let title = say("pocket-menu-lane-config");
+        let mode_label = say("pocket-lanes-mode");
+        let instrument_label = say("pocket-lanes-instrument");
+        let bass_label = say("pocket-lanes-bass");
+        let clef_label = say("pocket-lanes-clef");
+        let view = LaneConfigView {
+            title: &title,
+            mode_label: &mode_label,
+            instrument_label: &instrument_label,
+            bass_label: &bass_label,
+            clef_label: &clef_label,
+            has_chart: pm_song::read_chart(&all.song.chord_marks).is_some(),
+            setup: &lanes.setup,
+            words: pm_display::words::messages(words::locale()),
+            scale: self.scale,
+        };
+        Some(LaneConfigLayout::new(
+            &self.text,
+            &view,
+            self.panel_area(),
+            self.panel_scroll,
+        ))
+    }
+
     /// Scrolls the open panel down by `pixels`, held to its rows.
     fn scroll_panel(&mut self, pixels: f32) {
-        let most = match (self.sheet_layout(), self.parts_layout()) {
-            (Some(sheet), _) => sheet.max_scroll(),
-            (_, Some(parts)) => parts.max_scroll(),
-            _ => return,
+        let most = if let Some(sheet) = self.sheet_layout() {
+            sheet.max_scroll()
+        } else if let Some(parts) = self.parts_layout() {
+            parts.max_scroll()
+        } else if let Some(lanes) = self.lane_config_layout() {
+            lanes.max_scroll()
+        } else {
+            return;
         };
         self.panel_scroll = (self.panel_scroll + pixels).clamp(0.0, most);
     }
@@ -873,6 +945,43 @@ impl Pocket {
     fn on_panel(&self, (x, y): (f32, f32)) -> bool {
         self.sheet_layout().is_some_and(|l| l.covers(x, y))
             || self.parts_layout().is_some_and(|l| l.covers(x, y))
+            || self.lane_config_layout().is_some_and(|l| l.covers(x, y))
+    }
+
+    /// A press on the Lanes configuration dialog.
+    fn lane_config_hit(&mut self, hit: LaneConfigHit) {
+        match hit {
+            LaneConfigHit::Close => self.panel = None,
+            LaneConfigHit::Inside => {}
+            LaneConfigHit::Type(lane, kind) => {
+                self.change_setup(|setup| setup.set_lane_type(lane, kind));
+            }
+            LaneConfigHit::Instrument(lane, instrument) => {
+                self.change_setup(|setup| setup.set_lane_instrument(lane, instrument));
+            }
+            LaneConfigHit::Bass(lane, bass) => {
+                self.change_setup(|setup| setup.set_lane_bass(lane, bass));
+            }
+            LaneConfigHit::Clef(lane, clef) => {
+                self.change_setup(|setup| setup.set_lane_clef(lane, clef));
+            }
+        }
+    }
+
+    /// Cycles the part family shown on All and notifies the player.
+    fn cycle_family(&mut self) {
+        let Some(all) = &mut self.all else {
+            return;
+        };
+        let Some(family) = all.next_family() else {
+            return;
+        };
+        let catalog = pm_display::words::messages(words::locale());
+        let name = match family {
+            Some(kind) => catalog.msg(kind.label_key()).into_owned(),
+            None => catalog.msg("screen-every-lane").into_owned(),
+        };
+        self.notify(name);
     }
 
     /// A press on the Parts dialog.
@@ -937,17 +1046,98 @@ impl Pocket {
             }
             SideHit::FoldAll(fold) => {
                 let mut folded = self.settings.display.folded_sections();
-                for section in [
-                    PanelSection::Sound,
-                    PanelSection::MidiOut,
-                    PanelSection::MidiIn,
-                ] {
+                let sections: &[PanelSection] = match self.panel {
+                    Some(Panel::Sheet(Sheet::View)) => &[
+                        PanelSection::Lyrics,
+                        PanelSection::Notes,
+                        PanelSection::Chords,
+                        PanelSection::Keyboard,
+                        PanelSection::Lanes,
+                    ],
+                    _ => &[
+                        PanelSection::Sound,
+                        PanelSection::MidiOut,
+                        PanelSection::MidiIn,
+                    ],
+                };
+                for &section in sections {
                     folded.retain(|&s| s != section);
                     if fold {
                         folded.push(section);
                     }
                 }
                 self.remember(|s| s.display.set_folded_sections(&folded));
+            }
+            SideHit::LyricsTwoLines => {
+                let on = !self.settings.display.lyrics_two_lines;
+                self.remember(|s| s.display.lyrics_two_lines = on);
+                self.notify(say(if on {
+                    "notice-lyrics-two-lines-on"
+                } else {
+                    "notice-lyrics-two-lines-off"
+                }));
+            }
+            SideHit::LyricsPosition(position) => {
+                self.remember(|s| s.display.set_lyrics_position(position));
+                self.notify(say(match position {
+                    LyricsPosition::Top => "pocket-notice-lyrics-top",
+                    LyricsPosition::Bottom => "pocket-notice-lyrics-bottom",
+                }));
+            }
+            SideHit::LastChord => {
+                let on = !self.settings.display.last_chord;
+                self.remember(|s| s.display.last_chord = on);
+                self.notify(say(if on {
+                    "notice-last-chord-on"
+                } else {
+                    "notice-last-chord-off"
+                }));
+            }
+            SideHit::HitLine => {
+                let on = !self.settings.display.hit_line;
+                self.remember(|s| s.display.hit_line = on);
+                self.notify(say(if on {
+                    "notice-hit-line-on"
+                } else {
+                    "notice-hit-line-off"
+                }));
+            }
+            SideHit::EveryGrid => {
+                let on = !self.settings.display.every_grid;
+                self.remember(|s| s.display.every_grid = on);
+                self.notify(say(if on {
+                    "notice-every-grid-on"
+                } else {
+                    "notice-every-grid-off"
+                }));
+            }
+            SideHit::GridSpeed => {
+                let on = !self.settings.display.grid_speed;
+                self.remember(|s| s.display.grid_speed = on);
+                self.notify(say(if on {
+                    "notice-grid-speed-on"
+                } else {
+                    "notice-grid-speed-off"
+                }));
+            }
+            SideHit::SeekTimeline => {
+                let on = !self.settings.display.seek_timeline;
+                self.remember(|s| s.display.seek_timeline = on);
+                self.notify(say(if on {
+                    "notice-seek-timeline-on"
+                } else {
+                    "notice-seek-timeline-off"
+                }));
+            }
+            SideHit::RollChords(choice) => {
+                self.remember(|s| choice.name().clone_into(&mut s.display.roll_chords));
+                let value = say(match choice {
+                    RollChords::Off => "settings-off",
+                    RollChords::Chart => "settings-roll-chords-chart",
+                    RollChords::Detected => "settings-roll-chords-detected",
+                    RollChords::Struck => "settings-roll-chords-struck",
+                });
+                self.notify(say_with("notice-roll-chords", &[("value", value.into())]));
             }
             SideHit::NoteTiming(later) => self.step_note_timing(later),
             SideHit::DownloadBank => {
@@ -1092,6 +1282,141 @@ impl Pocket {
                 }));
             }
             ControlHit::Lyrics => self.toggle_lyrics(),
+            ControlHit::Chords => {
+                let on = !self.settings.display.chords;
+                self.remember(|s| s.display.chords = on);
+                let has = self
+                    .all
+                    .as_ref()
+                    .is_some_and(|a| !a.song.chord_marks.is_empty());
+                self.notify(say(match (on, has) {
+                    (true, false) => "notice-no-chords",
+                    (true, true) => "notice-chords-on",
+                    (false, _) => "notice-chords-off",
+                }));
+            }
+            ControlHit::Names => {
+                let on = !self.settings.display.note_names;
+                self.remember(|s| s.display.note_names = on);
+                self.notify(say(if on {
+                    "notice-note-names-on"
+                } else {
+                    "notice-note-names-off"
+                }));
+            }
+            ControlHit::Repeats => {
+                let on = !self.settings.display.repeated_names;
+                self.remember(|s| s.display.repeated_names = on);
+                self.notify(say(if on {
+                    "notice-repeated-named"
+                } else {
+                    "notice-first-named"
+                }));
+            }
+            ControlHit::AutoFit => {
+                let on = !self.settings.display.auto_fit;
+                self.remember(|s| s.display.auto_fit = on);
+                self.notify(say(if on {
+                    "notice-fit-section"
+                } else {
+                    "notice-fit-song"
+                }));
+            }
+            ControlHit::Scheme(scheme) => {
+                self.remember(|s| s.display.set_scheme(scheme));
+                let name = scheme.name(pm_display::words::messages(words::locale()));
+                self.notify(say_with("notice-colors", &[("scheme", name.into())]));
+            }
+            ControlHit::SoftColors => {
+                let on = !self.settings.display.soft_colors;
+                self.remember(|s| s.display.soft_colors = on);
+                self.notify(say(if on {
+                    "notice-soft-colors-on"
+                } else {
+                    "notice-soft-colors-off"
+                }));
+            }
+            ControlHit::NoteStrength => {
+                let on = !self.settings.display.note_strength;
+                self.remember(|s| s.display.note_strength = on);
+                self.notify(say(if on {
+                    "notice-note-strength-on"
+                } else {
+                    "notice-note-strength-off"
+                }));
+            }
+            ControlHit::DimSounding => {
+                let on = !self.settings.display.dim_sounding;
+                self.remember(|s| s.display.dim_sounding = on);
+                self.notify(say(if on {
+                    "notice-dim-sounding-on"
+                } else {
+                    "notice-dim-sounding-off"
+                }));
+            }
+            ControlHit::ChordNoteColors => {
+                let on = !self.settings.display.chord_note_colors;
+                self.remember(|s| s.display.chord_note_colors = on);
+                self.notify(say(if on {
+                    "notice-chord-note-colors-on"
+                } else {
+                    "notice-chord-note-colors-off"
+                }));
+            }
+            ControlHit::StaffNoteColors => {
+                let on = !self.settings.display.staff_note_colors;
+                self.remember(|s| s.display.staff_note_colors = on);
+                self.notify(say(if on {
+                    "notice-staff-note-colors-on"
+                } else {
+                    "notice-staff-note-colors-off"
+                }));
+            }
+            ControlHit::NeckNames => {
+                let on = !self.settings.display.neck_names;
+                self.remember(|s| s.display.neck_names = on);
+                self.notify(say(if on {
+                    "notice-neck-names-on"
+                } else {
+                    "notice-neck-names-off"
+                }));
+            }
+            ControlHit::StaffNames => {
+                let on = !self.settings.display.staff_names;
+                self.remember(|s| s.display.staff_names = on);
+                self.notify(say(if on {
+                    "notice-staff-names-on"
+                } else {
+                    "notice-staff-names-off"
+                }));
+            }
+            ControlHit::ChordBass => {
+                let on = !self.settings.display.chord_bass;
+                self.remember(|s| s.display.chord_bass = on);
+                self.notify(say(if on {
+                    "notice-chord-bass-on"
+                } else {
+                    "notice-chord-bass-off"
+                }));
+            }
+            ControlHit::DrumTracks => {
+                let on = !self.settings.display.drums_always;
+                self.remember(|s| s.display.drums_always = on);
+                self.notify(say(if on {
+                    "notice-drums-always"
+                } else {
+                    "notice-drums-with-part"
+                }));
+            }
+            ControlHit::BeatLines => {
+                let on = !self.settings.display.beat_lines;
+                self.remember(|s| s.display.beat_lines = on);
+                self.notify(say(if on {
+                    "notice-beat-lines-on"
+                } else {
+                    "notice-beat-lines-off"
+                }));
+            }
             _ => {}
         }
     }
@@ -1172,6 +1497,12 @@ impl Pocket {
             self.parts_hit(hit);
             return;
         }
+        if let Some(lanes) = self.lane_config_layout()
+            && let Some(hit) = lanes.hit(x, y)
+        {
+            self.lane_config_hit(hit);
+            return;
+        }
         match layout.bar.hit(x, y) {
             Some(FrameHit::PlayPause) => self.player.play_pause(),
             Some(FrameHit::Restart) => self.player.home(),
@@ -1182,6 +1513,10 @@ impl Pocket {
             }
             // A tap on the notes closes the panel over them.
             None if self.panel.is_some() && y < layout.bar_back.y => self.panel = None,
+            // On All, a tap on the stage toggles between part families.
+            None if self.screen == Screen::All && pm_display::ui::inside(layout.stage, x, y) => {
+                self.cycle_family();
+            }
             _ => {}
         }
     }
@@ -1269,6 +1604,9 @@ impl Pocket {
                 self.go(to);
             }
             Keycode::P => self.menu_item(Item::Parts),
+            Keycode::C => self.menu_item(Item::LaneConfig),
+            Keycode::V => self.open_panel(Panel::Sheet(Sheet::View)),
+            Keycode::F if self.screen == Screen::All => self.cycle_family(),
             #[cfg(feature = "midi")]
             Keycode::O if shift => self.open_port_list(pm_midi::Direction::Out),
             #[cfg(feature = "midi")]
@@ -1546,16 +1884,11 @@ impl Pocket {
                     return Ok(());
                 };
                 lanes.fit_lookahead(layout.stage, self.scale.px, self.lookahead_us);
-                let colors = (
-                    self.settings.display.scheme(),
-                    self.settings.display.auto_fit,
-                    all.lines(),
-                );
                 lanes.draw(
                     canvas,
                     &self.text,
                     form,
-                    colors,
+                    (&self.settings.display, all.lines()),
                     transport.now_us,
                     self.pointer,
                 )?;
@@ -1565,7 +1898,14 @@ impl Pocket {
                     return Ok(());
                 };
                 all.fit_lookahead(layout.stage.h, self.scale.px, self.lookahead_us);
-                all.draw(canvas, &self.text, form, transport.now_us, self.pointer)?;
+                all.draw(
+                    canvas,
+                    &self.text,
+                    form,
+                    &self.settings.display,
+                    transport.now_us,
+                    self.pointer,
+                )?;
             }
         }
         let counting = self.player.counting_in();
@@ -1582,6 +1922,9 @@ impl Pocket {
         }
         if let Some(parts) = self.parts_layout() {
             parts.draw(canvas, &self.text, self.pointer)?;
+        }
+        if let Some(lanes) = self.lane_config_layout() {
+            lanes.draw(canvas, &self.text, self.pointer)?;
         }
         if let Some(menu) = menu {
             menu::draw(
@@ -1650,7 +1993,10 @@ impl Pocket {
                 }
             });
         }
-        if args.lanes || !args.lane.is_empty() || args.panel == Some(Panel::Parts) {
+        if args.lanes
+            || !args.lane.is_empty()
+            || matches!(args.panel, Some(Panel::Parts | Panel::LaneConfig))
+        {
             self.go(Screen::Lanes);
         }
         // The song's own aids, which a song opened clears, as given.
@@ -1698,11 +2044,15 @@ pub fn main() -> Result<()> {
     let arguments: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
     // A screenshot draws what a new install would, whatever this person has chosen.
     let screenshot = arguments.iter().any(|a| a == "--screenshot");
-    let settings = if screenshot {
+    let fresh = screenshot || !settings::file().is_some_and(|p| p.exists());
+    let mut settings = if screenshot {
         Settings::default()
     } else {
         Settings::load()
     };
+    if fresh {
+        settings.display.every_grid = false;
+    }
     let args = parse_args(&settings, arguments)?;
     run(settings, args)
 }
@@ -1897,7 +2247,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     scancode,
                     ..
                 } => {
-                    if !pocket.key(key, keymod, scancode) {
+                    if !WINDOW_IS_FIXED
+                        && key == Keycode::R
+                        && keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD)
+                    {
+                        rotate_window(&mut canvas, &mut pocket, &mut windowed);
+                    } else if !pocket.key(key, keymod, scancode) {
                         break 'running;
                     }
                 }
@@ -2067,6 +2422,42 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     Ok(())
 }
 
+/// Swaps the window's width and height on desktop (portrait <-> landscape), keeping faked phone
+/// safe-area insets in step when `--phone` was used.
+fn rotate_window(canvas: &mut WindowCanvas, pocket: &mut Pocket, windowed: &mut WindowRect) {
+    let window = canvas.window();
+    let fullscreen = window.fullscreen_state() != sdl3::video::FullscreenType::Off;
+    if fullscreen || window.is_maximized() || window.is_minimized() {
+        return;
+    }
+    let (w, h) = window.size();
+    if w == h {
+        return;
+    }
+    if let Err(e) = canvas.window_mut().set_size(h, w) {
+        tracing::warn!("cannot rotate window: {e}");
+        return;
+    }
+    if let Some(insets) = pocket.faked_safe_area {
+        if insets == pm_machine_core::form::IPHONE_15_PORTRAIT_INSETS && h > w {
+            pocket.faked_safe_area = Some(pm_machine_core::form::IPHONE_15_LANDSCAPE_INSETS);
+        } else if insets == pm_machine_core::form::IPHONE_15_LANDSCAPE_INSETS && w > h {
+            pocket.faked_safe_area = Some(pm_machine_core::form::IPHONE_15_PORTRAIT_INSETS);
+        }
+    }
+    if let Ok((pw, ph)) = canvas.output_size() {
+        pocket.size = (pw as f32, ph as f32);
+    }
+    if let Some(rect) = plain_window_rect(canvas) {
+        *windowed = rect;
+    }
+    pocket.notify(say(if h > w {
+        "pocket-notice-landscape"
+    } else {
+        "pocket-notice-portrait"
+    }));
+}
+
 /// Draws one frame into `out` and returns: with a song, All or the lanes at `--at`, its parts in
 /// the lanes `--lane` and `--mute` say, with the menu unfolded or a panel open if asked; or else
 /// the song list, with the lists asked for open.
@@ -2200,7 +2591,15 @@ mod tests {
         assert_eq!(a.held.0, (1 << 60) | (1 << 64));
         assert_eq!(a.lyrics, Some(false));
         assert!(args(&["--lane", "3:1"]).is_err(), "two lanes at most");
-        assert!(args(&["--panel", "view"]).is_err());
+        assert_eq!(
+            args(&["--panel", "view"]).unwrap().panel,
+            Some(Panel::Sheet(Sheet::View))
+        );
+        assert_eq!(
+            args(&["--panel", "lanes"]).unwrap().panel,
+            Some(Panel::LaneConfig)
+        );
+        assert!(args(&["--panel", "unknown"]).is_err());
         assert!(args(&["--screen", "grid"]).is_err());
     }
 
