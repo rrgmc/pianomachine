@@ -7,10 +7,12 @@ CLAUDE.local.md
 /screenshot.bmp
 # personal-rules: worktrees and machine-local notes never get committed.
 .claude/settings.local.json
-# The iOS app's generated project and staged files (tools/port/machine/ios/build.sh).
+# The iOS apps' generated project and staged files (tools/port/machine/ios/build.sh).
 /ports/machine/ios/PianoMachine.xcodeproj/
 /ports/machine/ios/PianoMachine/Info.plist
 /ports/machine/ios/PianoMachine/assets/
 /ports/machine/ios/PianoMachine/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+/ports/machine/ios/Pocket/Info.plist
+/ports/machine/ios/Pocket/Assets.xcassets/AppIcon.appiconset/icon-1024.png
 /ports/machine/ios/Frameworks/
 /ports/machine/ios/build/

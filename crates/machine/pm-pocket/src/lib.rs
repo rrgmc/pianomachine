@@ -590,11 +590,12 @@ impl Pocket {
         }
     }
 
-    /// The song list's layout in the window.
+    /// The song list's layout in its room ([`Pocket::songs_rect`]), from the room's top left.
     fn layout(&self) -> BrowserLayout {
+        let room = self.songs_rect();
         self.songs.layout(
             &self.text,
-            self.size,
+            (room.w, room.h),
             self.scale,
             self.settings.display.song_table,
             self.all.is_some(),
@@ -609,6 +610,41 @@ impl Pocket {
             insets.top,
             (self.size.0 - insets.left - insets.right).max(1.0),
             (self.size.1 - insets.top - insets.bottom).max(1.0),
+        )
+    }
+
+    /// The song list's room: the safe area, in whole pixels, as SDL's viewport takes it. On a
+    /// phone that keeps the list clear of the Dynamic Island or the notch and of the home
+    /// indicator, as All is; on a computer it is the whole window.
+    fn songs_rect(&self) -> FRect {
+        let safe = self.safe_rect();
+        let (x, y) = (safe.x.round(), safe.y.round());
+        FRect::new(
+            x,
+            y,
+            (safe.x + safe.w).round() - x,
+            (safe.y + safe.h).round() - y,
+        )
+    }
+
+    /// A point in the window, in pixels, as the song list's layout reads it: from its room's top
+    /// left.
+    fn in_songs(&self, (x, y): (f32, f32)) -> (f32, f32) {
+        let room = self.songs_rect();
+        (x - room.x, y - room.y)
+    }
+
+    /// The search field in window points, for a window `points_w` points wide: what the on-screen
+    /// keyboard leaves in view.
+    fn search_area(&self, points_w: u32) -> sdl3::rect::Rect {
+        let px = self.size.0 / points_w.max(1) as f32;
+        let room = self.songs_rect();
+        let search = self.layout().search();
+        sdl3::rect::Rect::new(
+            ((room.x + search.x) / px) as i32,
+            ((room.y + search.y) / px) as i32,
+            (search.w / px).max(1.0) as u32,
+            (search.h / px).max(1.0) as u32,
         )
     }
 
@@ -1359,10 +1395,12 @@ impl Pocket {
         if self.screen.of_song() {
             return self.song_press((x, y));
         }
+        let (x, y) = self.in_songs((x, y));
+        let room = self.songs_rect();
+        let room = (room.w, room.h);
         if let Some(list) = &self.language_list {
             let view = list.view();
-            let hit =
-                pm_display::browser_choice_hit(&self.text, (self.size, self.scale), &view, x, y);
+            let hit = pm_display::browser_choice_hit(&self.text, (room, self.scale), &view, x, y);
             match hit {
                 ChoiceHit::Item(line) => self.pick_language(line),
                 ChoiceHit::Outside => self.language_list = None,
@@ -1370,8 +1408,7 @@ impl Pocket {
             }
         } else if let Some(menu) = &self.songs.favorites_menu {
             let view = menu.view(&self.songs.browser.folders);
-            let hit =
-                pm_display::browser_choice_hit(&self.text, (self.size, self.scale), &view, x, y);
+            let hit = pm_display::browser_choice_hit(&self.text, (room, self.scale), &view, x, y);
             self.songs.favorites_click(hit, &mut self.settings);
         } else {
             let layout = self.layout();
@@ -1440,10 +1477,21 @@ impl Pocket {
             messages: self.messages(),
             notice: notice.as_deref(),
             choices: self.choices(),
-            pointer: self.pointer,
+            pointer: self.pointer.map(|at| self.in_songs(at)),
             battery: None,
         };
-        self.songs.draw(canvas, &self.text, &layout, shown)
+        // Drawn in its room, which SDL's viewport offsets and clips; the clear still fills the
+        // whole window, so the safe area's edges are the list's background.
+        let room = self.songs_rect();
+        canvas.set_viewport(sdl3::rect::Rect::new(
+            room.x as i32,
+            room.y as i32,
+            room.w.max(1.0) as u32,
+            room.h.max(1.0) as u32,
+        ));
+        let drawn = self.songs.draw(canvas, &self.text, &layout, shown);
+        canvas.set_viewport(None);
+        drawn
     }
 
     /// The notice showing now, if one is.
@@ -1631,6 +1679,23 @@ pub fn main() -> Result<()> {
     run(settings, args)
 }
 
+/// Runs Pocket on a phone, and returns its exit code (which nothing reads: on a device any return
+/// ends the app): what `pm-pocket-ios`'s `SDL_main` calls. The full app's `run_on_phone`, with
+/// Pocket's settings file; the steps every app takes on a device are
+/// [`pm_machine_core::phone::run_on_phone`]'s.
+///
+/// **There is no command line**, as SDL calls the entry point with an argument vector it made up,
+/// so every switch starts from the settings.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub fn run_on_phone() -> std::ffi::c_int {
+    // Before the settings are read, which `run_on_phone` does first.
+    settings::use_file_name(SETTINGS_FILE);
+    pm_machine_core::phone::run_on_phone(|settings| {
+        let args = parse_args(&settings, std::iter::empty())?;
+        run(settings, args)
+    })
+}
+
 /// Where Pocket's window opens: where it was left, or, the first time, at an iPhone 15's size in
 /// portrait, the phone it is made for.
 fn first_rect(settings: &Settings) -> WindowRect {
@@ -1754,9 +1819,23 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     }
 
     let text_input = video.text_input();
+    // Where the on-screen keyboard leaves room, last told to SDL, in window points.
+    let mut text_area: Option<sdl3::rect::Rect> = None;
+    // SDL keeps the screen on from the start; Pocket keeps it on as its settings say, by default
+    // only while a song plays (`idleTimerDisabled` on iOS).
+    let mut screen_kept_on = !video.is_screen_saver_enabled();
     let mut pacing = pacing::Pacing::default();
     'running: loop {
         let wants_text = pocket.wants_text();
+        // The search field, told to SDL before the keyboard rises: on iOS SDL moves the screen up
+        // when the keyboard would cover it, as it would on a phone in landscape.
+        if wants_text && pocket.screen == Screen::Songs && !pocket.songs.naming_folder() {
+            let area = pocket.search_area(canvas.window().size().0);
+            if text_area != Some(area) {
+                text_input.set_rect(canvas.window(), area, 0);
+                text_area = Some(area);
+            }
+        }
         if wants_text != text_input.is_active(canvas.window()) {
             if wants_text {
                 text_input.start(canvas.window());
@@ -1775,6 +1854,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             let px = pocket.size.0 / points_w.max(1) as f32;
             match event {
                 Event::Quit { .. } => break 'running,
+                // A device's app leaving the screen (another app, the home screen, the lock)
+                // pauses the song, which would otherwise play on unseen.
+                Event::AppWillEnterBackground { .. } => pocket.player.pause(),
                 Event::KeyDown {
                     keycode: Some(key),
                     keymod,
@@ -1804,9 +1886,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let at = (x * px, y * px);
                     pocket.fling = None;
                     // A finger on the scroll bar drags it, as the mouse does.
-                    let on_bar = pocket.screen == Screen::Songs
-                        && !pocket.list_open()
-                        && pocket.layout().hit(0, at.0, at.1) == Some(BrowserHit::Scrollbar);
+                    let on_bar = pocket.screen == Screen::Songs && !pocket.list_open() && {
+                        let (x, y) = pocket.in_songs(at);
+                        pocket.layout().hit(0, x, y) == Some(BrowserHit::Scrollbar)
+                    };
                     // A finger waits to be a tap or a drag on the song list, and on a panel
                     // over the notes, which it scrolls.
                     let scrolls = match pocket.screen {
@@ -1835,7 +1918,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                     if pocket.songs.scroll_grab.is_some() && pocket.screen == Screen::Songs {
                         let layout = pocket.layout();
-                        pocket.songs.drag_scrollbar(&layout, y * px);
+                        let (_, y) = pocket.in_songs((x * px, y * px));
+                        pocket.songs.drag_scrollbar(&layout, y);
                     }
                 }
                 Event::MouseButtonUp {
@@ -1890,6 +1974,15 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         let busy = had_events || pocket.fling.is_some() || pocket.touch.is_some();
         let (position_us, playing) = pocket.player.position(Instant::now());
+        let keep_on = pocket.settings.display.screen_on().keeps_on(playing);
+        if keep_on != screen_kept_on {
+            if keep_on {
+                video.disable_screen_saver();
+            } else {
+                video.enable_screen_saver();
+            }
+            screen_kept_on = keep_on;
+        }
         let shown = pacing::Shown {
             position_us,
             playing: playing && pocket.screen.of_song(),

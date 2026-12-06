@@ -1,5 +1,8 @@
-# XcodeGen spec for the app's iOS application, copied from KaraokeMachine's
-# `ports/machine/ios/project.yml`.
+# XcodeGen spec for the iOS applications, copied from KaraokeMachine's
+# `ports/machine/ios/project.yml`: **two targets**, the iPad app (`PianoMachine`) and PianoMachine
+# Pocket on the iPhone (`PianoMachinePocket`). They share the shell, `PianoMachine/main.m`, since
+# their static libraries export the same C surface (`pm_machine.h`); each links its own
+# xcframework and has its own icon, bundle identifier and Info.plist.
 #
 # **Generate the project with `tools/port/machine/ios/build.sh`** (`task build:ios`), which builds
 # the Rust static library first: the app cannot compile without the xcframework it makes, nor run
@@ -19,9 +22,6 @@ options:
 
 settings:
   base:
-    # iPad only, to begin with: the screen is laid out for a tablet's width, and phones come after
-    # (`The iPad is the first device` in docs/decisions/foundations.md).
-    TARGETED_DEVICE_FAMILY: "2"
     # No Intel simulator: build.sh builds `aarch64-apple-ios` and `aarch64-apple-ios-sim` only, and
     # without this a generic simulator destination asks for x86_64 as well.
     EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
@@ -48,6 +48,11 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.pianomachine
+        # **iPad only, on the target**: the screen is laid out for a tablet's width (`The iPad is
+        # the first device` in docs/decisions/foundations.md). XcodeGen writes "1,2" into every iOS
+        # application target, which overrode this setting at the project's level: the iPad app's
+        # .ipa said `UIDeviceFamily` [1, 2] until 2026-12-06, found when Pocket's was read back.
+        TARGETED_DEVICE_FAMILY: "2"
         # **On the target, not the project**: XcodeGen writes an empty one into every app target,
         # which overrides a project-level one. KaraokeMachine's team.
         DEVELOPMENT_TEAM: "5XV6P36QZR"
@@ -142,6 +147,110 @@ targets:
               public.filename-extension:
                 - pmpkg
 
+  # **PianoMachine Pocket, on the iPhone**: the iPad app's shell over `pm-pocket-ios`'s archive.
+  # `tools/port/machine/ios/build.sh --pocket` builds it.
+  PianoMachinePocket:
+    type: application
+    platform: iOS
+    sources:
+      # The shell's one file, shared with the iPad app.
+      - path: PianoMachine/main.m
+      # The icon (icon/pianomachine-pocket-1024.png, staged by build.sh) and the generated
+      # Info.plist.
+      - path: Pocket
+      # The same staged font, as a folder reference: see the iPad app's target.
+      - path: PianoMachine/assets
+        type: folder
+    dependencies:
+      - framework: Frameworks/PmPocket.xcframework
+        embed: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rrgmc.pianomachine.pocket
+        # **The iPhone only**: Pocket is laid out for a phone's screen, and the iPad has the full app.
+        TARGETED_DEVICE_FAMILY: "1"
+        DEVELOPMENT_TEAM: "5XV6P36QZR"
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        HEADER_SEARCH_PATHS: $(inherited) $(SRCROOT)/Frameworks/PmPocket.xcframework/ios-arm64/Headers
+        # The iPad app's list: the two archives link the same crates (SDL, cpal, midir), and main.m
+        # the same frameworks.
+        OTHER_LDFLAGS: >-
+          -liconv
+          -framework AVFAudio
+          -framework AVFoundation
+          -framework AudioToolbox
+          -framework CoreAudio
+          -framework CoreAudioKit
+          -framework CoreBluetooth
+          -framework CoreFoundation
+          -framework CoreGraphics
+          -framework CoreHaptics
+          -framework CoreMedia
+          -framework CoreMIDI
+          -framework CoreMotion
+          -framework CoreVideo
+          -framework Foundation
+          -framework GameController
+          -framework Metal
+          -framework OpenGLES
+          -framework QuartzCore
+          -framework UIKit
+          -framework UniformTypeIdentifiers
+    info:
+      path: Pocket/Info.plist
+      properties:
+        # **"PM Pocket" under the icon**: a home screen cuts a name past about twelve characters,
+        # and "PianoMachine Pocket" would read "PianoMachin…", as the iPad app's does not. The short
+        # name is KaraokeMachine's "KM Remote" (`CFBundleName` is capped at fifteen characters);
+        # the whole name is in the Bluetooth sentence below and on the desktops' window title.
+        CFBundleDisplayName: PM Pocket
+        CFBundleName: PM Pocket
+        CFBundleShortVersionString: "${PM_VERSION}"
+        CFBundleVersion: "1"
+        # **A launch screen, or an iPhone runs the app letterboxed** at an old phone's size: iOS
+        # takes an app with none for one made before the current screens. Empty: the system's
+        # background, until SDL's first frame.
+        UILaunchScreen: {}
+        # **Portrait and both landscapes**, as SDL is told through `SDL_ORIENTATIONS` in Pocket's
+        # `run`, which SDL takes over this list when it makes the window. No upside-down portrait,
+        # which an iPhone with Face ID does not turn to.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # As the iPad app's: songs come in through the Files app and Open in, since SDL has no file
+        # dialog on iOS.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        LSApplicationCategoryType: public.app-category.music
+        NSBluetoothAlwaysUsageDescription:
+          PianoMachine Pocket lights the screen's keys from a piano or keyboard connected over Bluetooth MIDI.
+        # The iPad app's document types: packages, and MIDI files as an alternative.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: PianoMachine song package
+            LSItemContentTypes:
+              - com.rrgmc.pianomachine.pmpkg
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+          - CFBundleTypeName: MIDI song
+            LSItemContentTypes:
+              - public.midi-audio
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+        # **Imported, not exported**: the iPad app exports the type, and two apps exporting one
+        # identifier is a conflict the system settles as it likes. An iPhone has no iPad app on
+        # it, so the import is what declares the type there; where both are installed the
+        # declarations agree.
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.rrgmc.pianomachine.pmpkg
+            UTTypeDescription: PianoMachine song package
+            UTTypeConformsTo:
+              - public.data
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - pmpkg
+
 # Declared rather than left to Xcode: without a scheme on disk `xcodebuild` makes one whose target
 # has no supported platforms, and rejects every `-destination`.
 schemes:
@@ -149,6 +258,14 @@ schemes:
     build:
       targets:
         PianoMachine: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  PianoMachinePocket:
+    build:
+      targets:
+        PianoMachinePocket: all
     run:
       config: Debug
     archive:

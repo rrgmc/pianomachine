@@ -3,7 +3,8 @@
 > Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
 > [`docs/decisions/`](../decisions/); this file says how the thing is built.
 
-The app as an iPad application. The decision is
+The app as an iPad application, and PianoMachine Pocket as an iPhone one
+([Pocket on the iPhone](#pocket-on-the-iphone), below). The decision is
 [The iPad port runs the whole app](../decisions/foundations.md#the-ipad-port-runs-the-whole-app-and-starts-now);
 the work still to do is in [the iPad plan](../plans/ipad.md). It is KaraokeMachine's machine on iOS
 (its `docs/architecture/ios.md`), copied and cut down: no video decoder, no web pages, no menu over
@@ -14,11 +15,13 @@ the screen.
 | Where | What |
 |---|---|
 | `crates/machine/pianomachine` | the app, with what every mobile platform shares: `run_on_phone`, `install_logging`, the panic log, `ioscfg` (the container's folders), the on-screen keyboard rule, `opened::dropped_path` |
-| `crates/machine/pm-machine-ios` | a `staticlib`: `pm_machine_configure`, `pm_machine_set_bluetooth_pairing` and `SDL_main`, in C, and nothing that thinks |
-| `ports/machine/ios` | `project.yml` (XcodeGen), `PianoMachine/main.m`, the asset catalog |
-| `tools/port/machine/ios` | `build.sh` (the library, the xcframework, the project, the app), `assets.sh` (the font), `install.sh` (signed, onto an iPad) |
+| `crates/machine/pm-machine-ios` | a `staticlib`: `pm_machine_configure`, `pm_machine_set_bluetooth_pairing`, `pm_machine_set_package_picker`, `pm_machine_open_package` and `SDL_main`, in C, and nothing that thinks |
+| `crates/machine/pm-pocket-ios` | the same for Pocket: the same five exports over `pm-pocket` |
+| `ports/machine/ios` | `project.yml` (XcodeGen; the `PianoMachine` and `PianoMachinePocket` targets), `PianoMachine/main.m` (both apps'), each app's asset catalog |
+| `tools/port/machine/ios` | `build.sh` (the library, the xcframework, the project, the app; `--pocket` for Pocket), `assets.sh` (the font), `install.sh` (signed, onto an iPad, or with `--pocket` an iPhone) |
 
-`task build:ios` and `task install:ios` run the scripts; [`BUILDING.md`](../../BUILDING.md) says how.
+`task build:ios` and `task install:ios` run the scripts for the iPad app, `task build:ios:pocket`
+and `task install:ios:pocket` for Pocket; [`BUILDING.md`](../../BUILDING.md) says how.
 
 ## How it starts
 
@@ -158,10 +161,63 @@ always); on iOS that is `idleTimerDisabled`.
   third and the main thread by about a tenth, measured on one song with the Parts panel open. A
   single second's samples vary by a fifth with what the song plays, so compare builds over several
   recordings of the same scene.
-- **Landscape only**: `SDL_ORIENTATIONS` in the app and the `Info.plist`'s list, since SDL overrules
-  the list when it makes the window.
+- **Landscape only** for the iPad app: `SDL_ORIENTATIONS` in the app and the `Info.plist`'s list,
+  since SDL overrules the list when it makes the window. Pocket turns to portrait as well.
 - **A file opened in the app arrives as a drop event carrying a `file://` URL**, percent-encoded;
   `opened::dropped_path` turns it into the path.
+
+## Pocket on the iPhone
+
+**A second target of the same project**, `PianoMachinePocket`
+([the decision](../decisions/foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket)):
+bundle identifier `com.rrgmc.pianomachine.pocket`, "PM Pocket" under the icon, the iPhone only
+(`TARGETED_DEVICE_FAMILY` `"1"`, and the iPad app's `"2"`, each on its target: XcodeGen writes
+`"1,2"` into every iOS application target, which overrides a project-level setting, so the iPad
+app's `.ipa` said both families until this was found reading Pocket's back), portrait and both
+landscapes in `UISupportedInterfaceOrientations` and in Pocket's `SDL_ORIENTATIONS`. It is the same
+shell over another archive:
+
+- **`pm-pocket-ios` exports `pm-machine-ios`'s C surface symbol for symbol**, so the one `main.m`
+  and the one header (`pm_machine.h`) serve both apps, and each target links its own xcframework
+  (`PmMachine` or `PmPocket`). Its `SDL_main` calls `pm_pocket::run_on_phone`, which names Pocket's
+  settings file (`pocket-settings.json`) before `pm_machine_core::phone::run_on_phone` reads it and
+  runs Pocket's `run` with no command line. Its `tests/header_matches.rs` reads `pm-machine-ios`'s
+  header.
+- **`build.sh --pocket`** builds `pm-pocket-ios`, assembles `Frameworks/PmPocket.xcframework`, stages
+  `icon/pianomachine-pocket-1024.png` into `Pocket/Assets.xcassets`, and compiles the
+  `PianoMachinePocket` scheme; `--ipa` writes `pianomachine-pocket-<v>-ios-unsigned.ipa`. Each build
+  removes only its own xcframework, so the release's `ios` job builds the two apps one after the
+  other and keeps both `.ipa` files.
+- **`UILaunchScreen`, empty**: without a launch screen iOS runs an iPhone app letterboxed at an old
+  phone's size. The iPad app has none, and an iPad (6th generation) is the size it would be
+  letterboxed to anyway.
+- **The package type is imported**, not exported as the iPad app does: two apps exporting one
+  identifier is a conflict, and the import declares it on an iPhone all the same, for Open in and
+  for the document picker's `UTType`.
+- **Songs come in as on the iPad.** SDL 3.4's file dialog has no UIKit backend: its CMake build
+  takes `src/dialog/dummy` on iOS, whose every call answers "unsupported". So `SONG_FILE_DIALOG`
+  leaves Open file and Folder out on a device, in both apps; Install shows `main.m`'s document
+  picker; the Files app shows `Documents` (`UIFileSharingEnabled`,
+  `LSSupportsOpeningDocumentsInPlace`), packages going into `Documents/packages`; and Open in reaches
+  Pocket as a drop event, a package installed and a MIDI file played (`Pocket::open`).
+- **The song list keeps the safe area clear**: it is laid out in the window less the safe area and
+  drawn there through SDL's viewport (`Pocket::songs_rect`), its presses taken back into that room
+  (`Pocket::in_songs`), as All and the lanes already were. The full app's song list does not, which
+  an iPad without a notch has not needed.
+- **The on-screen keyboard leaves the search in view**: Pocket gives SDL the search field as the text
+  input area (`SDL_SetTextInputArea`) before the keyboard rises, and SDL's UIKit view controller moves
+  the view up when the keyboard would cover it (`updateKeyboard`).
+- **The screen is kept on while a song plays** (`SDL_DisableScreenSaver`, `idleTimerDisabled` on
+  iOS), as Pocket's settings' `screen_on` says, by default `playing`; and the song pauses on
+  `SDL_EVENT_WILL_ENTER_BACKGROUND`, as the iPad app's does.
+- **Sound, MIDI and the bank are the iPad app's**: `main.m` sets the audio session to playback;
+  midir's CoreMIDI backend reaches a USB MIDI keyboard, and the Sound panel's Bluetooth MIDI row
+  (from `ioscfg::has_bluetooth_pairing`) shows `main.m`'s pairing sheet; Colombo downloads into
+  Application Support on the first start, through the shared `Banks`.
+
+**Not yet run on an iPhone or in its simulator** (2026-12-06): the two `.ipa` files are built by
+the release workflow's dry run on a macOS runner, and their `Info.plist`s read back; nothing about
+how Pocket behaves on a phone is checked. See [the plan](../plans/pocket.md#4-the-iphone).
 
 ## Checked
 

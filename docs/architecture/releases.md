@@ -27,6 +27,7 @@ packages what is staged.
 | `tools/platform/macos/app-bundle.sh` | an `.app` per windowed program | `dist/macos/*.app` |
 | `tools/platform/macos/installer.sh` | the `.pkg` (`--notarize` for a release) | `dist/setup/macos/pianomachine-setup-<v>-macos-<arch>.pkg` |
 | `tools/port/machine/ios/build.sh --release --device-only --ipa` | the iPad app, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-<v>-ios-unsigned.ipa` |
+| `tools/port/machine/ios/build.sh --pocket --release --device-only --ipa` | PianoMachine Pocket for the iPhone, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-pocket-<v>-ios-unsigned.ipa` |
 | `tools/dist/release.sh` | fills the GitHub release from `dist/` | a draft release, with `SHA256SUMS.txt` |
 
 `tools/dist/common.sh` holds what they share: the version (read from `Cargo.toml`), the platform,
@@ -120,7 +121,7 @@ template does not replace it) runs on a pushed `v*` tag:
 1. `tag` checks the tag is `vX.Y.Z[-pre]`, is `v` + `Cargo.toml`'s version and is on the default
    branch.
 2. `windows`, `linux` (ubuntu), `linux-arm64` (`ubuntu-24.04-arm`), `macos` and `ios` (macOS,
-   no secrets: the `.ipa` is unsigned) build and check their carriers in parallel and upload them
+   no secrets: the iPad's and the iPhone's `.ipa` are unsigned, built one after the other) build and check their carriers in parallel and upload them
    as artifacts.
 3. `release` downloads them back under `dist/` and runs `release.sh --upload`, which refuses a
    missing carrier, writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file and `SHA256SUMS.txt`.

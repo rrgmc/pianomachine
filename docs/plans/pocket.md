@@ -108,6 +108,30 @@ on the built-in sound; not yet with a keyboard plugged in, nor by touch on a dev
 
 Done when Pocket is installed on an iPhone and a song is played along with in both orientations.
 
+**Written, not yet run on an iPhone** (2026-12-06). There is no Mac where it was written, so the
+only build is the release workflow's dry run on a macOS runner, which compiles both apps and packs
+both `.ipa` files; how it is built is in [the iOS notes](../architecture/ios.md#pocket-on-the-iphone).
+What is in place: the `PianoMachinePocket` target over `pm-pocket-ios`
+([the decision](../decisions/foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket)),
+`task build:ios:pocket` and `task install:ios:pocket`; songs through Install, the Files app and Open
+in, since SDL's file dialog does nothing on iOS (its dummy backend), with Open file and Folder left
+out as on the iPad; the song list inside the safe area; the search given to SDL as the text input
+area; the screen kept on while a song plays, and the song paused when the app leaves the screen.
+**Unverified**, every item needing an iPhone or its simulator:
+
+- that it starts at all: `SDL_main` reached, the container's folders, the font, the first frame;
+  and that it fills the screen rather than running letterboxed (`UILaunchScreen`);
+- the safe area around the Dynamic Island and the home indicator, in portrait and both landscapes,
+  on the song list, All and the lanes, and the turn between them;
+- sound through the audio session, with the ringer switch off;
+- a keyboard over USB MIDI, and Bluetooth MIDI paired from the Sound panel's sheet;
+- the screen kept on while playing, and allowed to sleep when paused;
+- the on-screen keyboard over the search, in landscape especially, where SDL moves the view;
+- Colombo's download on the first start, and Install, the Files app and Open in on an iPhone;
+- touch: taps, drags and flings on the song list, the menu, the Parts dialog and the panels;
+- the frame rate on a phone, and a song played along with in both orientations, which is what
+  finishes this milestone.
+
 ## 5. Releases
 
 - **The desktops**: Pocket in every carrier as one more program

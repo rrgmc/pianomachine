@@ -21,6 +21,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The iPad is the first device, Android after it](foundations.md#the-ipad-is-the-first-device-android-after-it)
 - [The iPad port runs the whole app, and starts now](foundations.md#the-ipad-port-runs-the-whole-app-and-starts-now)
 - [PianoMachine Pocket is a second app, for playing along](foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along)
+- [Pocket on the iPhone is an app of its own, "PM Pocket"](foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket)
 - [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
 - [Every program has its own icon](foundations.md#every-program-has-its-own-icon)
