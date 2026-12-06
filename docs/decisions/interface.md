@@ -574,7 +574,8 @@ already shared. The other settings stay each app's own.
   holding a lock beside it (`song-lists.json.lock`) for that moment. Neither app writes from a
   copy it read earlier, so two apps open at once never undo each other's changes.
 - **Each app reads the other's changes when it looks.** When the song list is shown and when the
-  window gains focus, an app checks the file's modified time and reads it again if it changed: a
+  window gains focus, an app reads the file again and takes it if it differs from what it last read or wrote (2026-12-06: not
+  by its modified time, which can miss a change made within the same tick): a
   song starred in Pocket shows starred in the app without starting it again.
 - **Moved over once, and merged.** At its first start with this, each app moves the lists its
   settings file held into `song-lists.json` and takes them out of the settings file: into a new
