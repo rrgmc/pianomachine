@@ -1246,10 +1246,13 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   chord is a chord as chord charts print it, so its name looks like any other's. **Only that
   exact shape**: a fifth with any third note beside it scores as the triad it is, a root and
   fifth played one after the other are a line, and a fourth (the fifth with its root on top) is
-  left alone, so a melody, a bass line or two voices crossing are not taken for one. A note
-  sounding for under an eighth of the beat is not counted against it: in a played file the last
-  chord's low string rings a few milliseconds into the next beat, and that alone kept a whole
-  guitar part's `A5` an `A`. A piano's
+  left alone, so a melody, a bass line or two voices crossing are not taken for one. **A beat is
+  a power chord's when the root and fifth alone are what sounds together longest in it**, for at
+  least half the time anything sounds: a rock guitar pushes its changes ahead of the beat, so the
+  beat it strikes in holds the chord before too, and read as one mix it was named a third chord
+  (`D5` then `G5` read as `Gsus2`), the right name coming a beat later, too close to show. The
+  chord before ringing on, or a string of it a few milliseconds past the beat, no longer counts
+  against it. A piano's
   open fifth is named the same way, being the same chord.
 - **The whole vocabulary, sevenths and all, not major and minor alone**: major and minor alone
   agree about 3 points more on root and major-minor, but lose the sevenths a chord player wants

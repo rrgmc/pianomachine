@@ -108,11 +108,12 @@ sound at one moment, and every window of a part that does that in at least half 
 sounds in (`Gate::Chordal { together: 3, percent: 50 }`, decided once per group over all its
 windows, before any window is scored). It keeps the chord through windows whose notes are all its
 tones and through a rest of up to four beats, and leaves the rest unnamed.
-`ChordKind::Power` is in the vocabulary but scores only in a window that `Heard::power` marks:
-its pitch classes exactly the bass and the fifth above it, the two sounding together, a pitch
-class under `POWER_SLIVER` (an eighth) of the window not counted, so the last chord ringing a few
-milliseconds past the beat does not spoil it; elsewhere
-its score is negative infinity. Such a window also passes the `Chordal` gate, so a part of power
+`ChordKind::Power` is in the vocabulary but scores only in a window that `Heard::power` marks
+(`power`): the set of keys sounding at once that sounds longest in it is a root, lowest, and the
+fifth above it, for at least half the time anything sounds. There it scores as a pure window
+would (1 and the bass bonus), and its root is the bass, so a change struck off the beat, with the
+chord before ringing into the window, names that window; elsewhere its score is negative
+infinity. Such a window also passes the `Chordal` gate, so a part of power
 chords proves it plays chords.
 
 `Detector::detect_groups` passes over the notes once, putting each note's piece of each window in
