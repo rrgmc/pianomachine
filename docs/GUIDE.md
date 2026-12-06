@@ -86,7 +86,8 @@ if the sound does. It is remembered; `--note-timing MS` sets it for one run.
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
 the song list), the song's title and artist, the MIDI instruments in use, and five tabs: **Parts**,
 **Lanes**, **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
-one is open at a time. The panels sit beside the notes, which narrow to make room; **Pin** in
+one is open at a time. In a narrow window, the tabs show as pictures alone when their names don't fit, as on
+a touch screen, and narrower still **‹ Songs** shows only its arrow. The panels sit beside the notes, which narrow to make room; **Pin** in
 the Parts or Lanes panel's header (a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
