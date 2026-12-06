@@ -77,6 +77,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A combined timeline of the parts on the lanes can be drawn under the seek bar](display.md#a-combined-timeline-of-the-parts-on-the-lanes-can-be-drawn-under-the-seek-bar)
 - [The widgets are a crate of their own, kept apart as a library](display.md#the-widgets-are-a-crate-of-their-own-kept-apart-as-a-library)
 - [Pocket's All keeps its notes tall, and its keys narrow in portrait](display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait)
+- [Pocket's lanes stretch to fill their width](display.md#pockets-lanes-stretch-to-fill-their-width)
 
 ## [Playback](playback.md)
 
@@ -122,11 +123,12 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Songs are picked in the app's own window](interface.md#songs-are-picked-in-the-apps-own-window)
 - [There is no phone remote](interface.md#there-is-no-phone-remote)
 - [The song list is one list, searched as you type](interface.md#the-song-list-is-one-list-searched-as-you-type)
-- [Recent and Favorites are kept on each device](interface.md#recent-and-favorites-are-kept-on-each-device)
+- [Recent and Favorites are kept on each device, and shared by the app and Pocket](interface.md#recent-and-favorites-are-kept-on-each-device-and-shared-by-the-app-and-pocket)
 - [The screen stays on while a song plays](interface.md#the-screen-stays-on-while-a-song-plays)
 - [The keys for parts](interface.md#the-keys-for-parts)
 - [Text is drawn in a system font](interface.md#text-is-drawn-in-a-system-font)
 - [On a touch screen the hints name no keys](interface.md#on-a-touch-screen-the-hints-name-no-keys)
+- [Esc never ends the app on a tablet or a phone](interface.md#esc-never-ends-the-app-on-a-tablet-or-a-phone)
 - [The keys for the practice aids](interface.md#the-keys-for-the-practice-aids)
 - [The practice aids with the mouse](interface.md#the-practice-aids-with-the-mouse)
 - [The Settings list holds what is changed less often](interface.md#the-settings-list-holds-what-is-changed-less-often)
@@ -143,7 +145,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Pocket's screens: the song list, All and the lanes](interface.md#pockets-screens-the-song-list-all-and-the-lanes)
 - [Pocket's All: the lane over the pads, the lyrics and the bar, the menu at the bar's end](interface.md#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end)
 - [Pocket's lanes: the Parts dialog, a panel at a time, each song's lanes kept on the device](interface.md#pockets-lanes-the-parts-dialog-a-panel-at-a-time-each-songs-lanes-kept-on-the-device)
-- [Pocket keeps its own settings, and shares the songs and banks](interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-and-banks)
+- [Pocket keeps its own settings, and shares the songs, banks, Recent and Favorites](interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-banks-recent-and-favorites)
 - [A window's size and touch sizes can be chosen for a run](interface.md#a-windows-size-and-touch-sizes-can-be-chosen-for-a-run)
 
 ## [Failures](failures.md)

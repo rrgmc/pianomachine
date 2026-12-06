@@ -522,13 +522,20 @@ impl Rows<'_> {
         self.end();
     }
 
-    /// A row: `label` and, under it, `hint`, with `control` at the right.
+    /// A row: `label` and, under it, `hint`, with `control` at the right. With no control, the
+    /// label is a line of news (the bank's download) and wraps onto as many lines as it takes,
+    /// so a phone's narrow panel shows all of it.
     fn row(&mut self, label: &str, hint: Option<&str>, control: Control) {
         let s = self.s();
         let small = self.text.small();
         let pad = s.pt(12.0);
         let line = small.line_height();
-        let words_h = line * if hint.is_some() { 2.0 } else { 1.0 };
+        let labels = match control {
+            Control::Nothing => ui::wrap(small, label, self.w - 2.0 * pad - s.gap()),
+            _ => Vec::new(),
+        };
+        let label_lines = labels.len().max(1);
+        let words_h = line * (label_lines + usize::from(hint.is_some())) as f32;
         let mut h = words_h.max(s.target()) + s.pt(12.0);
         let inner = FRect::new(self.x + pad, self.y, self.w - 2.0 * pad, h);
         let t = s.target();
@@ -606,16 +613,28 @@ impl Rows<'_> {
         };
         let words_w = (left - s.gap() - inner.x).max(0.0);
         let top = self.y + (h - words_h) / 2.0;
-        self.layer.label(
-            FRect::new(inner.x, top, words_w, line),
-            label,
-            Size::Small,
-            theme::INK,
-            Align::Left,
-        );
-        if let Some(hint) = hint {
+        if labels.is_empty() {
             self.layer.label(
-                FRect::new(inner.x, top + line, words_w, line),
+                FRect::new(inner.x, top, words_w, line),
+                label,
+                Size::Small,
+                theme::INK,
+                Align::Left,
+            );
+        }
+        for (i, words) in labels.iter().enumerate() {
+            self.layer.label(
+                FRect::new(inner.x, top + i as f32 * line, words_w, line),
+                words,
+                Size::Small,
+                theme::INK,
+                Align::Left,
+            );
+        }
+        if let Some(hint) = hint {
+            let below = top + label_lines as f32 * line;
+            self.layer.label(
+                FRect::new(inner.x, below, words_w, line),
                 hint,
                 Size::Small,
                 theme::DIM,
@@ -1535,6 +1554,56 @@ mod tests {
                 "{sheet:?} holds only its own rows"
             );
         }
+    }
+
+    #[test]
+    fn the_bank_s_download_shows_whole_on_a_phone_its_progress_included() {
+        // An iPhone 17 in portrait, touched, at a pixel a point: the debug font's line is
+        // wider than the panel there, as the system font's is on the phone.
+        let scale = Scale::new(1.0, true);
+        let area = FRect::new(0.0, 59.0, 402.0, 800.0);
+        let text = Text::debug();
+        let status = "Downloading Colombo GM GS2, the recommended bank: 25% of 200 MB";
+        let state = PanelState {
+            bank_status: Some(status.into()),
+            ..state()
+        };
+        let layout = SidePanelLayout::sheet(
+            &text,
+            (scale, pm_locale::Locale::English),
+            area,
+            (Sheet::Sound, "MIDI and sound"),
+            &state,
+            0.0,
+        );
+        let labels: Vec<(&str, FRect)> = layout
+            .rows
+            .widgets
+            .iter()
+            .filter_map(|w| match &w.kind {
+                ui::Kind::Label { text: words, .. } => Some((words.as_str(), w.rect)),
+                _ => None,
+            })
+            .collect();
+        let at = labels
+            .iter()
+            .position(|(words, _)| status.starts_with(words))
+            .expect("the download's first line");
+        let lines = &labels[at..at
+            + labels[at..]
+                .iter()
+                .take_while(|(w, _)| status.contains(w))
+                .count()];
+        assert!(lines.len() > 1, "it wraps: {lines:?}");
+        let said: Vec<&str> = lines.iter().map(|(words, _)| *words).collect();
+        assert_eq!(said.join(" "), status, "every word shows, the progress too");
+        for (words, rect) in lines {
+            assert!(text.small().width(words) <= rect.w, "{words:?} is cut");
+        }
+        // The row is as tall as its lines: the download's offer comes under the last one.
+        let last = lines.last().expect("a line").1;
+        let offer = find(&layout, SideHit::DownloadBank);
+        assert!(last.y + last.h <= offer.y, "{last:?} {offer:?}");
     }
 
     #[test]

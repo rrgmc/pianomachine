@@ -2,8 +2,8 @@
 //! on the desktops.
 //!
 //! ```text
-//! pianomachine-pocket [--packages DIR]... [--song-folder DIR] [--soundfont BANK.sf2] [--locale TAG]
-//!                     [--window WxH] [--touch on|off] [--phone portrait|landscape]
+//! pianomachine-pocket [--packages DIR]... [--song-folder DIR] [--soundfont BANK.sf2 | --no-download]
+//!                     [--locale TAG] [--window WxH] [--touch on|off] [--phone portrait|landscape]
 //!                     [--safe-area L,T,R,B] [--play] [SONG]
 //! pianomachine-pocket --screenshot OUT.png|OUT.bmp [--search TEXT] [--song-language TAG]
 //!                     [--song-language-list] [--song-folder-list] [--language-list] [--table] ...
@@ -33,14 +33,21 @@
 //! Shift+O, Shift+I. Pocket's own: Tab the menu, E between All and the lanes, P the Parts
 //! dialog, Esc back.
 //!
+//! **The bank is chosen as the full app chooses it** ([`pm_machine_core::bank::start`]): from
+//! `--soundfont`, else from `PM_SOUNDFONT`, else the file chosen in Settings. With neither, Pocket
+//! plays the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is
+//! there, the bundled GeneralUser GS plays while Colombo downloads, and Pocket changes to it when
+//! it has, mid-song too (`--no-download` turns that off). When a bank set does not load, the
+//! bundled one plays, with a notice saying why.
+//!
 //! **The safe area is kept clear** on All: the window's own, or the one `--safe-area` or `--phone`
 //! fakes ([`pm_machine_core::form`]).
 //!
 //! **Its settings are its own** (`pocket-settings.json`, beside the full app's `settings.json`):
-//! the window, the language, Recent and the favorites folders, and the player's switches as the
-//! full app keeps them (the metronome, the count-in and its click, the lyrics, the MIDI level, the
-//! notes' timing, the bank). The data folder, with the packages and the banks, is the full
-//! app's.
+//! the window, the language, and the player's switches as the full app keeps them (the metronome,
+//! the count-in and its click, the lyrics, the MIDI level, the notes' timing, the bank). Recent
+//! and the favorites folders are the full app's too, shared through `song-lists.json` beside both
+//! ([`pm_machine_core::song_lists`]), and so is the data folder, with the packages and the banks.
 //!
 //! `--window WxH`, `--touch on|off` and `--phone portrait|landscape` open the window at a size and
 //! with the touch sizes for the run ([`pm_machine_core::form`]), a screenshot's too: `--phone
@@ -64,6 +71,7 @@ use pm_machine_core::language::LanguageList;
 use pm_machine_core::practice::Practice;
 use pm_machine_core::settings::{self, Settings, WindowRect};
 use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
+use pm_machine_core::song_lists::SongLists;
 use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::words::{self, say, say_with};
 use pm_machine_core::{install_logging, opened, pacing, song_language, touch};
@@ -115,8 +123,8 @@ const TOUCH_MOUSE: u32 = u32::MAX;
 /// How far a panel moves for a line of a finger's drag or a step of the wheel, in points.
 const PANEL_LINE_PT: f32 = 24.0;
 
-const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-folder DIR] [--soundfont BANK.sf2] \
-                     [--locale TAG] [--play] [SONG]\n       \
+const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-folder DIR] \
+                     [--soundfont BANK.sf2 | --no-download] [--locale TAG] [--play] [SONG]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--song-language TAG] [--song-language-list] [--song-folder-list] [--language-list] [--table]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS] \
@@ -170,6 +178,8 @@ struct Args {
     locale: Option<String>,
     /// The bank for this run (`--soundfont`, else `PM_SOUNDFONT`).
     soundfont: Option<PathBuf>,
+    /// Whether, with no bank set, Colombo may be downloaded (not with `--no-download`).
+    download: bool,
     /// A song to open in All at the start, a package's first or a loose file.
     song: Option<PathBuf>,
     /// Where in the song a screenshot draws it, in seconds (`--at`).
@@ -232,6 +242,7 @@ fn parse_args(
             click_volume: settings.practice.click_volume,
             ..Practice::default()
         },
+        download: true,
         ..Args::default()
     };
     #[cfg(feature = "midi")]
@@ -260,6 +271,7 @@ fn parse_args(
             "--song-folder" => args.song_folder = Some(value("a folder")?.into()),
             "--locale" => args.locale = Some(value("a language, such as pt-BR")?),
             "--soundfont" => args.soundfont = Some(value("a SoundFont file")?.into()),
+            "--no-download" => args.download = false,
             "--at" => {
                 args.at = value("a time in seconds")?
                     .parse()
@@ -450,7 +462,10 @@ impl Pocket {
                 Told::Problem(why) => self.song_problem = Some(why),
                 Told::Fine => self.song_problem = None,
                 Told::Problems(problems) => self.problems.extend(problems),
-                Told::Browse => self.screen = Screen::Songs,
+                Told::Browse => {
+                    self.screen = Screen::Songs;
+                    self.songs.reload_lists();
+                }
                 Told::Back if self.all.is_some() => self.go(Screen::All),
                 Told::Back => {}
                 Told::Open => self.open_selected(),
@@ -479,7 +494,7 @@ impl Pocket {
         let (title, artist) = (song.title.clone(), song.artist.clone());
         match Prepared::read_listed(&self.songs.catalog, index) {
             Ok(prepared) => {
-                self.songs.opened(index, &mut self.settings);
+                self.songs.opened(index);
                 self.show(All::new(prepared, title, artist));
             }
             Err(why) => self.song_problem = Some(why),
@@ -563,6 +578,7 @@ impl Pocket {
         self.panel = None;
         self.dragging = None;
         self.screen = Screen::Songs;
+        self.songs.reload_lists();
     }
 
     /// Opens a file handed to Pocket from outside: a package is added to the list, anything else
@@ -1331,6 +1347,7 @@ impl Pocket {
             match self.player.set_soundfont(soundfont) {
                 Err(e) => self.banks.colombo_refused(&e),
                 Ok(()) => {
+                    tracing::info!(bank = colombo, "the downloaded bank plays");
                     self.banks.playing(colombo);
                     self.notify(say_with("bank-now-playing", &[("bank", colombo.into())]));
                 }
@@ -1349,7 +1366,7 @@ impl Pocket {
             self.song_key(key, keymod, scancode);
             return true;
         }
-        let taken = self.songs.favorites_key(key, &mut self.settings);
+        let taken = self.songs.favorites_key(key);
         self.heed();
         if taken {
             return true;
@@ -1420,7 +1437,7 @@ impl Pocket {
         } else if let Some(menu) = &self.songs.favorites_menu {
             let view = menu.view(&self.songs.browser.folders);
             let hit = pm_display::browser_choice_hit(&self.text, (room, self.scale), &view, x, y);
-            self.songs.favorites_click(hit, &mut self.settings);
+            self.songs.favorites_click(hit);
         } else {
             let layout = self.layout();
             self.songs
@@ -1723,6 +1740,67 @@ fn first_rect(settings: &Settings) -> WindowRect {
 }
 
 /// Runs Pocket with `settings` and the switches in `args`, until it is closed.
+/// The orientations Pocket turns to: all but upside down.
+const ORIENTATIONS: &str = "Portrait LandscapeLeft LandscapeRight";
+
+/// While the on-screen keyboard is up, the phone keeps the orientation it is in (iOS only).
+///
+/// A workaround for SDL 3.4.14's `UIKit_ComputeViewFrame`: each time the keyboard rises or falls,
+/// SDL lays its view out again and, when `statusBarOrientation` says portrait but the window is
+/// wider than tall, swaps the width and height. On iOS 27 `statusBarOrientation` no longer
+/// answers, so in landscape the screen shrank to a portrait-wide strip until the app restarted.
+/// With only landscape allowed, SDL takes landscape from the allowed orientations and swaps
+/// nothing; in portrait, the phone not turning keeps it from getting there. The phone does not
+/// turn while typing. Upstream fixed it in SDL 3.4.18 (libsdl-org/SDL#16355): remove this once
+/// SDL is at 3.4.18 or later.
+#[cfg(target_os = "ios")]
+#[expect(
+    unsafe_code,
+    reason = "UIKit's view controller is reached only through SDL's window property and an \
+              Objective-C message; neither has a safe wrapper"
+)]
+fn hold_orientation(window: &sdl3::video::Window, typing: bool) {
+    let (w, h) = window.size();
+    let held = match (typing, w > h) {
+        (false, _) => ORIENTATIONS,
+        (true, true) => "LandscapeLeft LandscapeRight",
+        (true, false) => "Portrait",
+    };
+    sdl3::hint::set("SDL_ORIENTATIONS", held);
+    // UIKit keeps the orientations it was last given until the view controller says they changed.
+    use objc2::runtime::AnyObject;
+    use objc2::{msg_send, sel};
+    use sdl3::sys::{properties, video};
+    // SAFETY: SDL's own UIWindow and its root view controller, on the main thread, where SDL runs
+    // `SDL_main` on iOS; the selector is checked before it is sent (iOS 16 and later).
+    unsafe {
+        let props = video::SDL_GetWindowProperties(window.raw());
+        let uiwindow = properties::SDL_GetPointerProperty(
+            props,
+            video::SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER,
+            std::ptr::null_mut(),
+        ) as *mut AnyObject;
+        if uiwindow.is_null() {
+            return;
+        }
+        let controller: *mut AnyObject = msg_send![uiwindow, rootViewController];
+        if controller.is_null() {
+            return;
+        }
+        let can: bool = msg_send![
+            controller,
+            respondsToSelector: sel!(setNeedsUpdateOfSupportedInterfaceOrientations)
+        ];
+        if can {
+            let () = msg_send![controller, setNeedsUpdateOfSupportedInterfaceOrientations];
+        }
+    }
+}
+
+/// Only iOS needs the orientation held while typing.
+#[cfg(not(target_os = "ios"))]
+fn hold_orientation(_window: &sdl3::video::Window, _typing: bool) {}
+
 fn run(mut settings: Settings, args: Args) -> Result<()> {
     words::set_locale(words::chosen_or_system(
         args.locale.as_deref().or(settings.locale.as_deref()),
@@ -1733,40 +1811,43 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         first_rect(&settings),
         &args.form,
         // A phone turns: the layout is taken from the window's shape.
-        "Portrait LandscapeLeft LandscapeRight",
+        ORIENTATIONS,
     )?;
     let video = started.video;
     let mut canvas = started.canvas;
     let mut events = started.events;
     let mut windowed = started.windowed;
     let (text, font_problem) = pm_display::text::system(TEXT_PT * started.scale);
-    let (songs, mut problems) =
-        SongList::open(&mut settings, &args.packages, args.song_folder.clone());
+    // Recent and the favorites, shared with the other app; a screenshot reads them and writes
+    // nothing.
+    let lists = if args.screenshot.is_some() {
+        SongLists::read_only()
+    } else {
+        SongLists::open(&mut settings)
+    };
+    let (songs, mut problems) = SongList::open(
+        &mut settings,
+        lists,
+        &args.packages,
+        args.song_folder.clone(),
+    );
     problems.extend(font_problem.map(|problem| {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));
     let size = canvas
         .output_size()
         .map_or((393.0, 852.0), |(w, h)| (w as f32, h as f32));
-    // The bank: the one given, the one chosen in the full app's way, Colombo once downloaded, else
-    // the bundled one. A screenshot plays nothing, and names the bundled one.
-    let (soundfont, banks) = if args.screenshot.is_some() {
-        (None, Banks::starting(None, false))
-    } else {
-        let chosen = pm_machine_core::bank::chosen_path(
-            args.soundfont.clone(),
-            settings.soundfont.as_deref(),
-        );
-        let (soundfont, notice, problem) =
-            pm_machine_core::bank::choose_soundfont(chosen.as_deref());
-        let mut banks = Banks::starting(chosen.as_deref(), notice.is_empty());
-        if problem {
-            problems.extend(notice);
-        } else {
-            banks.notice = notice;
-        }
-        (soundfont, banks)
-    };
+    // The bank, chosen as the full app chooses it: the one given, the one chosen in Settings,
+    // Colombo once downloaded, else the bundled one while Colombo downloads. Chosen before a
+    // screenshot too, so the song list's shows the notice as Pocket would.
+    let start = pm_machine_core::bank::start(
+        args.soundfont.clone(),
+        settings.soundfont.as_deref(),
+        args.download,
+        args.screenshot.is_some(),
+    );
+    let (soundfont, banks) = (start.soundfont, start.banks);
+    problems.extend(start.problems);
     let faked_safe_area = args.form.safe_area;
     #[cfg_attr(not(feature = "midi"), allow(unused_mut))]
     let mut player = Player::new(soundfont, args.practice.clone());
@@ -1849,9 +1930,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         if wants_text != text_input.is_active(canvas.window()) {
             if wants_text {
+                hold_orientation(canvas.window(), true);
                 text_input.start(canvas.window());
             } else {
                 text_input.stop(canvas.window());
+                hold_orientation(canvas.window(), false);
             }
         }
         let mut had_events = false;
@@ -1953,6 +2036,13 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     win_event: WindowEvent::MouseLeave,
                     ..
                 } => pocket.pointer = None,
+                // The full app, open beside it, may have changed Recent or the favorites.
+                Event::Window {
+                    win_event: WindowEvent::FocusGained,
+                    ..
+                } => {
+                    pocket.songs.reload_lists();
+                }
                 Event::Window {
                     win_event: WindowEvent::Moved(..) | WindowEvent::Resized(..),
                     ..
@@ -2132,6 +2222,12 @@ mod tests {
         assert_eq!(a.lookahead, Some(2.0));
         assert!(args(&["--at", "-1"]).is_err());
         assert!(args(&["--lookahead", "0"]).is_err());
+    }
+
+    #[test]
+    fn colombo_downloads_unless_the_command_line_says_not_to() {
+        assert!(args(&[]).unwrap().download);
+        assert!(!args(&["--no-download"]).unwrap().download);
     }
 
     #[test]
