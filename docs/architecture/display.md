@@ -388,7 +388,9 @@ frame still lights its pad; the lane skips notes that have ended.
 
 `frame::SongFrame` lays out what is around the stage, with no drawing, from a `FrameView`: the
 title row (Songs, the title and artist, the MIDI ports' tags, Show every part, and the Parts,
-Practice, View and Settings tabs, the open one lit) and the bottom bar (Restart, Play or Pause, the time, the seek
+Lanes, Practice, View and Settings tabs, the open one lit; where the window is too narrow for the
+tabs' words beside Songs, the tabs are pictures alone, as on a touch screen, and narrower still
+Songs is its arrow alone, so nothing on the row lies over anything else) and the bottom bar (Restart, Play or Pause, the time, the seek
 bar, Loop with its span, and the speed). The notices (`Notice`: words, buttons, and whether it is
 a problem) are laid out at the top of the stage, centered on it, each with its buttons. A click is
 a `FrameHit`; `SongFrame::seek_at(x)` gives the bar's position at any `x`, clamped to its ends,
@@ -637,12 +639,15 @@ no drawing (`HelpLayout`), so a click is found from the layout that draws it: on
 wide as the widest keys plus the widest words, as many lanes as the width holds (at most four),
 and as many rows as the height holds. Sections flow down the lanes; a section starts a new
 column unless its heading and three of its keys fit, one carried on into the next column has
-its heading repeated there, marked "(more)" in the sheet's language, and never carries one key on alone. What does not fit goes on further pages. The panel
+its heading repeated there, marked "(more)" in the sheet's language, and never carries one key on alone. What does not fit goes on further pages. Words too wide for
+their column wrap onto the rows under their key, kept in one column, and the footer's hints wrap
+between hints (`ui::wrap_hints`, as the song list's footer), so a narrow window cuts nothing. The panel
 takes the most lanes and rows of any page, so it keeps its size as the pages turn.
 `Screen::help_pages` says how many pages a frame size gives, for the app to turn them round, and
 `Screen::help_hit` whether a click is on the sheet. The app fills the
 sheet (`keys_sheet`), with
-the MIDI section only with the `midi` feature, and `--keys PAGE` draws it in a screenshot.
+the MIDI section only with the `midi` feature, and `--keys PAGE` opens it at that page over the
+song given, at the start and in a screenshot.
 
 ## Text
 
