@@ -487,9 +487,10 @@ rows of a chevron (`Glyph::ChevronRight`, or `ChevronDown` while opened, a `Kind
 role's color (`Style::SegmentTint`) and carrying `PartsHit::Open(index)`, with a `Glyph::Solo`
 picture beside the light while the part is soloed; the name is no button, so a click on it falls
 through to the row's own `PartsHit::Select`. Then the
-buttons under them as pictures (`PartsHit::OpenEvery` first, `Glyph::Expand`, or `Glyph::Collapse`
-once `parts::all_opened`, then `Glyph::Restart` and `Glyph::Rotate`), the pin as a picture, the
-header's own buttons kept, and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
+buttons under them as pictures (`Glyph::Restart` and `Glyph::Rotate`), the pin as a picture, the
+header's own buttons kept with `PartsHit::OpenEvery` added between the timelines and the pin, as the
+Lanes panel's header has it (`Glyph::Expand`, or `Glyph::Collapse`, lit, once `parts::all_opened`),
+and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
 its name holding the four roles as pictures (`RowLayout::roles`) and Solo at its right; the lane
 chip is not repeated there, since it is on the row itself. A right-click on that button, or a long
 press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::Open`, and
