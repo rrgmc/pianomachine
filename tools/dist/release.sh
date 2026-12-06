@@ -160,8 +160,8 @@ as your accompaniment.
 | [\`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\`]($dl/pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz) | Any other Linux |
 | [\`pianomachine-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-$VERSION-ios-unsigned.ipa) | iPad |
 
-Each of these has PianoMachine, the PM Package Builder and \`pm-pack\`; the iPad's has the app
-alone. **Every file** below describes them, and has the portable copies.
+Each of these has PianoMachine, PianoMachine Pocket, the PM Package Builder and \`pm-pack\`; the
+iPad's has the app alone. **Every file** below describes them, and has the portable copies.
 NOTES
   if [ -n "$section" ]; then
     printf '\n## What changed\n\n%s\n' "$section"

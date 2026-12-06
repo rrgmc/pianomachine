@@ -139,6 +139,8 @@ fi
   for exe in "$OUT"/*; do
     base="$(basename "$exe")"
     case "$base" in
+      pianomachine-pocket-console*) line="PianoMachine Pocket, printing to the terminal that started it" ;;
+      pianomachine-pocket*) line="PianoMachine Pocket: pick a song and play along, in one lane or two" ;;
       pianomachine-console*) line="the app, printing to the terminal that started it" ;;
       pianomachine*) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
       pm-package-builder-console*) line="the Package Builder, printing to its terminal" ;;
@@ -166,6 +168,10 @@ fi
   echo "    $BUILDER_REGISTER"
   echo
   echo "and --unregister to take that back. Move the folder and run them again."
+  if [ "$PLATFORM" = linux ]; then
+    echo "./pianomachine-pocket --register puts PianoMachine Pocket in the menus too; it opens"
+    echo "no file type of its own."
+  fi
   echo
   echo "PianoMachine is under the terms in LICENSE.txt. The bundled GeneralUser GS bank is under"
   echo "LICENSE-GeneralUser-GS.txt."
