@@ -727,7 +727,6 @@ impl Bar {
             );
         }
 
-
         Self {
             seek: track,
             duration_us: tr.duration_us,

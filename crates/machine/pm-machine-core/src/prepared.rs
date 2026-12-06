@@ -105,6 +105,26 @@ impl Prepared {
         }
     }
 
+    /// The first song of the package at `path`, its notes grouped as `grouping` says, with its
+    /// title and artist: what a screenshot of a package draws.
+    pub fn first_of_package(
+        path: &Path,
+        grouping: Grouping,
+    ) -> anyhow::Result<(Self, String, Option<String>)> {
+        use anyhow::Context;
+        let package = pm_pkg::Package::open(path)?;
+        let number = package
+            .manifest
+            .songs
+            .first()
+            .map(|s| s.number)
+            .context("the package has no songs")?;
+        let (midi, entry) = package.read(number)?;
+        let (title, artist) = (entry.title.clone(), entry.artist.clone());
+        let prepared = Self::curated(midi.into(), Arc::new(entry), grouping)?;
+        Ok((prepared, title, artist))
+    }
+
     /// The loose MIDI or KAR file at `path`, with its title, its name without the extension; or
     /// why it cannot be played, in the person's words.
     pub fn read_file(path: &Path) -> Result<(Self, String), String> {

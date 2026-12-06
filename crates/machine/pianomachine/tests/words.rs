@@ -51,11 +51,15 @@ fn asked() -> Vec<&'static str> {
         include_str!("../../pm-machine-core/src/opened.rs"),
         include_str!("../../pm-machine-core/src/pick.rs"),
         include_str!("../../pm-machine-core/src/practice.rs"),
+        include_str!("../../pm-machine-core/src/prepared.rs"),
         include_str!("../../pm-machine-core/src/song_folder.rs"),
         include_str!("../../pm-machine-core/src/song_language.rs"),
         include_str!("../../pm-machine-core/src/song_list.rs"),
         // Pocket's, which speaks from the same catalog.
         include_str!("../../pm-pocket/src/lib.rs"),
+        include_str!("../../pm-pocket/src/all.rs"),
+        include_str!("../../pm-pocket/src/menu.rs"),
+        include_str!("../../pm-pocket/src/player.rs"),
     ];
     sources
         .iter()

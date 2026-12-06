@@ -198,7 +198,10 @@ mod tests {
         assert_eq!(form.safe_area, Some(Insets::default()));
         let form = read(&["--safe-area", "10, 20,30,40"]).unwrap();
         let sides = form.safe_area.unwrap();
-        assert_eq!((sides.left, sides.top, sides.right, sides.bottom), (10.0, 20.0, 30.0, 40.0));
+        assert_eq!(
+            (sides.left, sides.top, sides.right, sides.bottom),
+            (10.0, 20.0, 30.0, 40.0)
+        );
         assert!(read(&["--safe-area", "1,2,3"]).is_err());
         assert!(read(&["--safe-area", "1,2,3,x"]).is_err());
         assert!(read(&["--safe-area", "1,2,3,400"]).is_err());

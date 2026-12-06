@@ -2754,8 +2754,12 @@ name = "pm-pocket"
 version = "1.7.0"
 dependencies = [
  "anyhow",
+ "pm-audio",
  "pm-display",
  "pm-machine-core",
+ "pm-pkg",
+ "pm-song",
+ "rustysynth",
  "sdl3",
  "tracing",
  "winresource",

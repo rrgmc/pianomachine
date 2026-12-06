@@ -197,9 +197,9 @@ use pm_display::icon::Program;
 use pm_machine_core::bank::{choose_soundfont, colombo_path};
 use pm_machine_core::clock::{Clock, FrameMeter};
 use pm_machine_core::form::Form;
-use pm_machine_core::prepared::{Curation, Prepared, busiest_part, singing_parts};
 #[cfg(feature = "midi")]
 use pm_machine_core::midi;
+use pm_machine_core::prepared::{Curation, Prepared, busiest_part, singing_parts};
 use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
 use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::{
@@ -3074,7 +3074,12 @@ impl App {
                     title,
                 } => {
                     tracing::info!(title, "playing a song sent to the API");
-                    let loaded = Loaded::from(Prepared::from_package(loaded, midi, entry, Grouping::Curated));
+                    let loaded = Loaded::from(Prepared::from_package(
+                        loaded,
+                        midi,
+                        entry,
+                        Grouping::Curated,
+                    ));
                     self.show(loaded, title, None);
                     self.send(Command::Play);
                     shown = true;
@@ -7159,20 +7164,13 @@ fn part_key(key: Keycode) -> Option<usize> {
 
 /// The first song of the package at `path`, for a screenshot: by channel when `by_channel`.
 fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
-    let package = pm_pkg::Package::open(path)?;
-    let number = package
-        .manifest
-        .songs
-        .first()
-        .map(|s| s.number)
-        .context("the package has no songs")?;
-    let (midi, entry) = package.read(number)?;
     let grouping = if by_channel {
         Grouping::ByChannel
     } else {
         Grouping::Curated
     };
-    Ok(Loaded::curated(midi.into(), Arc::new(entry), grouping)?)
+    let (prepared, _, _) = Prepared::first_of_package(path, grouping)?;
+    Ok(Loaded::from(prepared))
 }
 
 /// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given (a package's
