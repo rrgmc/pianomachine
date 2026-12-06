@@ -59,6 +59,16 @@ it is built is in [the app's notes](../architecture/app.md#pocket-pm-pocket).
 Done when songs from the corpus open in All and play in both orientations, with screenshots of
 each.
 
+**Done** (2026-12-06). A song opens in All through `pm_machine_core::prepared` (moved out of the
+full app, which makes its `Loaded` from it) and plays through the shared bank and audio pieces;
+the bar is the full app's (`pm_display::Bar`); the menu (Songs, All) is at the bar's left end;
+the layout takes the window's shape and keeps the safe area, read with `SDL_GetWindowSafeArea` or
+faked with `--safe-area`/`--phone`. Measured over the corpus, decided: the lookahead follows the
+stage's height on Pocket (about 2.3 s in landscape, 3 s in portrait), and portrait's narrow keys
+(11 points a white key at the median) are kept
+([the decisions](../decisions/interface.md#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end),
+[the numbers](../architecture/app.md#all-measured)).
+
 ## 3. The lanes
 
 - **The lanes screen**: one empty lane at first; one or two lanes, side by side in landscape and

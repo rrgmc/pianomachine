@@ -1612,3 +1612,35 @@ little input and has no widgets of its kind, so there is no counterpart to follo
 ([the code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines) where there is
 one). The split is for the boundary itself: the compiler, not a convention, keeps the app out of the
 widgets.
+
+## Pocket's All keeps its notes tall, and its keys narrow in portrait
+
+**On Pocket's All, how far ahead the lane shows follows the stage's height: the stage's height in
+points over 130 points a second, between 1.5 and 3 seconds. Portrait's narrow keys are kept: the
+lane keeps auto-fit's sections and the player turns the phone for wider keys** (2026-12-06). The
+full app keeps its 3 seconds on every stage.
+
+Measured over 3,841 songs sampled evenly from a corpus of about 620,000 MIDI and KAR files (`task
+all-range`; the numbers are in [the app's notes](../architecture/app.md#all-measured)):
+
+- **A phone in landscape leaves about 200 points for the notes to fall**, under its safe area, the
+  bar and the pads. Over 3 seconds a tenth of all notes are under 5.4 points tall and 12% under 6,
+  hard to tell from the line between two notes; over 2 seconds the tenth is at 8.1 points and 5%
+  are under 6. The busiest moment of a median song has 71 notes in view at 3 seconds, 52 at 2: the
+  busy passages read, as the screenshots of a dense arrangement showed, but the short notes are
+  slivers at 3 seconds.
+- **So the lane shows less ahead when it is short**: 130 points a second puts a sixteenth at 120
+  beats a minute (125 ms) at 16 points, and gives about 2.3 seconds to a phone in landscape and the
+  full 3 seconds to one in portrait (about 650 points of stage). Less than 1.5 seconds would leave
+  too little warning of what comes. Auto-fit hardly changes with it (35 white keys at the median
+  either way), so the keys do not grow busier.
+- **Only Pocket**: the full app's stages are an iPad's or a desktop's, 560 points or more, where the
+  rule gives 3 seconds anyway; a desktop window made small could use it too, but nothing there has
+  asked for it.
+- **Portrait's keys**: auto-fit's sections hold a median of 35 white keys (time-weighted; 41 at the
+  90th percentile), so across 393 points a white key is 11.2 points at the median, under the
+  screen's 12-point warning for 61% of the time. The estimate of about 12 points held. Narrower
+  ranges would leave notes off the keys, and the lane is for looking at the whole song, not for
+  playing it: it stays as it is, and [the warning is not shown on the every
+  lane](#the-too-narrow-warning-skips-the-all-parts-side). Turned to landscape the same keys are
+  about 21 points wide.

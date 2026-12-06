@@ -392,7 +392,11 @@ Practice, View and Settings tabs, the open one lit) and the bottom bar (Restart,
 bar, Loop with its span, and the speed). The notices (`Notice`: words, buttons, and whether it is
 a problem) are laid out at the top of the stage, centered on it, each with its buttons. A click is
 a `FrameHit`; `SongFrame::seek_at(x)` gives the bar's position at any `x`, clamped to its ends,
-for a drag that leaves it. Show every part (`FrameHit::Every`) is `Glyph::Every` left of Parts,
+for a drag that leaves it. **The bar's widgets are `frame::Bar::lay_out`**, into any
+`Layer<FrameHit>` across a rectangle, from a `BarView` (the `Transport`, whether it starts with
+Restart, whether Loop and the speed are at its end, the battery, the seek timeline); it returns a
+`Bar`, whose `seek_at` is the frame's. The frame's bar is one call of it, and Pocket's All lays out
+its own (no Restart, no Loop or speed) after its menu's button. Show every part (`FrameHit::Every`) is `Glyph::Every` left of Parts,
 looking as `Every::style` says for `FrameView::every`: plain while off, `Style::PlainAccent` lit
 (words, picture and border in the accent) for `Every::Beside`, and `Style::PlainTint(theme::ALONE)`
 for `Every::Alone`; with its words (*All parts*) while the title keeps 160 points and
