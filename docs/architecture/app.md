@@ -164,7 +164,22 @@ Portuguese and French take 0 as `one` too.
   start `SongLists::open` moves what the settings file held (`Settings::recent`,
   `favorite_folders`, and through `Settings::take_favorites` the flat `favorites` list of earlier
   builds, now read and never written) into the file, merged into one the other app made, and
-  writes the settings without them; there is always at least one folder. A screenshot uses
+  writes the settings without them; there is always at least one folder. **The first folder,
+  made when there is none, is stored unnamed** (`FavoriteFolder::first`, an empty `name`) until
+  the person renames it, and every place that shows a folder's name says it through
+  `FavoriteFolder::shown_name`, from the catalog's `favorites-first-folder` (`song_lists::FIRST_FOLDER`)
+  in the language now: before, it was made with that word as its name, so a file made in English
+  said "Favorites" in Portuguese, and kept saying it after a change of language. Edits still go
+  by the stored name (empty for it); a rename to the name it shows changes nothing, and a new
+  folder never takes that name (`unused_name` counts it). Data from before is taken over once,
+  where it is read: a `song-lists.json` of shape 1 and the settings' `favorite_folders` hand
+  their first folder named as the first folder is in any language ("Favorites", "Favoritas";
+  `settings::named_first`, `adopt_first`) to the unnamed one, unless one is unnamed already;
+  shape 2 files are taken as written, so a folder the person later names "Favorites" stays
+  theirs. The favorites file (`backup.rs`, format 2) marks that folder `first` and names it in the
+  export's language for a person reading it and for older builds, which go by the name; an
+  import puts a marked folder's songs into the first folder here, and a format 1 file's
+  first folder is known by its name as above. A screenshot uses
   `SongLists::read_only`. A song taken out under its
   folder's filter stays in view until the filter or the search changes. The star and Ctrl+D call
   `App::toggle_favorite`: under a folder's filter it toggles that folder, else it opens

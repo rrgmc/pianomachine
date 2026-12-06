@@ -1333,6 +1333,20 @@ impl SidePanel {
         );
     }
 
+    /// The room between the header's picture buttons: the usual gap with a mouse, and two points
+    /// on a touch screen. There each picture is already in a target a finger's size, wide enough
+    /// to keep it apart from the next one, and five of them with the usual gap between left a
+    /// slim panel's name too little room: "Partes" was cut to "Part…" on an iPad. Two points
+    /// keep two lit buttons side by side from running together.
+    #[must_use]
+    pub fn button_gap(scale: Scale) -> f32 {
+        if scale.touch {
+            scale.pt(2.0)
+        } else {
+            scale.gap()
+        }
+    }
+
     /// Lays out the header's pin button, its words `label` (Pin or Pinned), ending a gap before
     /// `right`, lit while the panel is pinned beside the notes rather than over them. Returns
     /// where it starts, for what comes before it.

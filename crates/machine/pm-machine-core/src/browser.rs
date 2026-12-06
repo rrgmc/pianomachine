@@ -300,11 +300,12 @@ impl Browser {
     }
 
     /// Renames favorites folder `folder` to `name` (" 2" after it when another has it). Returns
-    /// whether the name changed.
+    /// whether the name changed: the first folder given the name it is shown by keeps being said
+    /// in the language.
     pub fn rename_folder(&mut self, folder: usize, name: &str) -> bool {
         let name = self.unused_folder_name(name, Some(folder));
         match self.folders.get_mut(folder) {
-            Some(f) if f.name != name => {
+            Some(f) if f.shown_name() != name => {
                 f.name = name;
                 true
             }
@@ -661,6 +662,27 @@ mod tests {
         assert_eq!(b.filter, SongFilter::All, "its folder gone");
         assert!(b.delete_folder(&catalog, 0).is_none(), "never the last");
         assert_eq!(b.folders.len(), 1);
+    }
+
+    #[test]
+    fn the_first_folder_keeps_being_said_in_the_language_until_renamed() {
+        let catalog = catalog();
+        let mut b = Browser::new(
+            &catalog,
+            Vec::new(),
+            vec![FavoriteFolder::first(Vec::new())],
+        );
+        let said = b.folders[0].shown_name();
+        // Its name typed back unchanged, as F2 then Enter does, is no new name.
+        assert!(!b.rename_folder(0, &said));
+        assert!(b.folders[0].is_first());
+        // A new folder never shows the same name.
+        let new = b.add_folder(&said);
+        assert_eq!(b.folders[new].name, format!("{said} 2"));
+        // Renamed, it is the person's.
+        assert!(b.rename_folder(0, "Mine"));
+        assert_eq!(b.folders[0].name, "Mine");
+        assert!(!b.folders[0].is_first());
     }
 
     #[test]

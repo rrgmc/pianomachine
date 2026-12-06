@@ -101,10 +101,70 @@ pub struct ApiSettings {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct FavoriteFolder {
-    /// What the folder is called, as its filter says it.
+    /// What the folder is called, as its filter says it; **empty for the first folder, the one
+    /// made when there is none, until the person renames it**. That one is said from the catalog
+    /// (`favorites-first-folder`) whenever it is shown ([`Self::shown_name`]), so it follows the
+    /// app's language, even after a change of it. A person's names are never empty.
     pub name: String,
     /// The songs in it, by their catalog key (`pm_pkg::CatalogSong::key`), in the order added.
     pub songs: Vec<String>,
+}
+
+impl FavoriteFolder {
+    /// The first folder, unnamed, holding `songs`.
+    pub fn first(songs: Vec<String>) -> Self {
+        Self {
+            name: String::new(),
+            songs,
+        }
+    }
+
+    /// Whether this is the first folder, never renamed, its name said in the app's language.
+    pub fn is_first(&self) -> bool {
+        self.name.is_empty()
+    }
+
+    /// What the folder is called on the screen: its name, or the first folder's in the app's
+    /// language now.
+    pub fn shown_name(&self) -> String {
+        self.name_in(crate::words::locale())
+    }
+
+    /// What the folder is called in `locale`: its name, or the first folder's in that language.
+    pub fn name_in(&self, locale: pm_locale::Locale) -> String {
+        if self.is_first() {
+            crate::words::messages(locale)
+                .msg(crate::song_lists::FIRST_FOLDER)
+                .into_owned()
+        } else {
+            self.name.clone()
+        }
+    }
+}
+
+/// Which of `names` was the first favorites folder, named in a language when it was made, as
+/// builds before the unnamed first folder did: the first that is the first folder's name in any
+/// language ("Favorites", "Favoritas"). A person who named a folder that themselves gets it said
+/// in the language too, which is the same word.
+pub fn named_first<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<usize> {
+    let said: Vec<_> = pm_locale::Locale::ALL
+        .iter()
+        .map(|&locale| crate::words::messages(locale).msg(crate::song_lists::FIRST_FOLDER))
+        .collect();
+    names
+        .into_iter()
+        .position(|name| said.iter().any(|s| s == name))
+}
+
+/// Takes a first folder named in a language by an older build ([`named_first`]) for the unnamed
+/// one, so it is said in the language now; unless a folder is already the first.
+pub fn adopt_first(folders: &mut [FavoriteFolder]) {
+    if folders.iter().any(FavoriteFolder::is_first) {
+        return;
+    }
+    if let Some(i) = named_first(folders.iter().map(|f| f.name.as_str())) {
+        folders[i].name.clear();
+    }
 }
 
 /// A window's place on the desktop.
@@ -185,17 +245,16 @@ impl Default for Settings {
 
 impl Settings {
     /// Takes the favorites' folders this file held, leaving none: with no folders kept but the
-    /// songs starred before favorites had folders, one named `first` holding them; with neither,
-    /// none.
-    pub fn take_favorites(&mut self, first: &str) -> Vec<FavoriteFolder> {
+    /// songs starred before favorites had folders, the first folder holding them; with neither,
+    /// none. A first folder these files named in a language is taken for the unnamed one
+    /// ([`adopt_first`]).
+    pub fn take_favorites(&mut self) -> Vec<FavoriteFolder> {
         let old = std::mem::take(&mut self.favorites);
-        let folders = std::mem::take(&mut self.favorite_folders);
+        let mut folders = std::mem::take(&mut self.favorite_folders);
         if folders.is_empty() && !old.is_empty() {
-            return vec![FavoriteFolder {
-                name: first.to_owned(),
-                songs: old,
-            }];
+            return vec![FavoriteFolder::first(old)];
         }
+        adopt_first(&mut folders);
         folders
     }
 
@@ -701,25 +760,62 @@ mod tests {
     fn the_songs_starred_before_folders_become_the_first_folder() {
         let mut old: Settings = serde_json::from_str(r#"{"favorites": ["a", "b"]}"#).unwrap();
         assert!(old.holds_song_lists());
-        let folders = old.take_favorites("Favorites");
+        let folders = old.take_favorites();
         assert_eq!(
             folders,
-            [FavoriteFolder {
-                name: "Favorites".into(),
-                songs: vec!["a".into(), "b".into()],
-            }]
+            [FavoriteFolder::first(vec!["a".into(), "b".into()])]
         );
+        assert!(folders[0].is_first(), "unnamed, said in the language");
         assert!(!old.holds_song_lists(), "taken");
-        assert!(Settings::default().take_favorites("Favorites").is_empty());
+        assert!(Settings::default().take_favorites().is_empty());
         let mut both: Settings = serde_json::from_str(
             r#"{"favorites": ["a"], "favorite_folders": [{"name": "Bach", "songs": ["b"]}]}"#,
         )
         .unwrap();
-        assert_eq!(
-            both.take_favorites("Favorites")[0].name,
-            "Bach",
-            "the folders win"
-        );
+        assert_eq!(both.take_favorites()[0].name, "Bach", "the folders win");
+    }
+
+    #[test]
+    fn a_first_folder_named_in_a_language_is_said_in_the_language_now() {
+        let folder = |name: &str| FavoriteFolder {
+            name: name.into(),
+            songs: vec!["a".into()],
+        };
+        // Older builds named it in the language of the day: in either, it is the first folder.
+        for named in ["Favorites", "Favoritas"] {
+            let mut folders = vec![folder("Bach"), folder(named), folder("Favorites")];
+            adopt_first(&mut folders);
+            assert!(folders[1].is_first(), "{named}");
+            assert_eq!(folders[1].songs, ["a"], "its songs kept");
+            assert_eq!(folders[0].name, "Bach", "a person's name is kept");
+            assert_eq!(folders[2].name, "Favorites", "only one is the first");
+        }
+        // One already unnamed stays the first; a name another way is the person's own.
+        let mut folders = vec![FavoriteFolder::first(Vec::new()), folder("Favorites")];
+        adopt_first(&mut folders);
+        assert_eq!(folders[1].name, "Favorites");
+        let mut folders = vec![folder("favorites"), folder("Favorites to learn")];
+        adopt_first(&mut folders);
+        assert!(!folders.iter().any(FavoriteFolder::is_first));
+        // From the settings, as from the shared file.
+        let mut old: Settings = serde_json::from_str(
+            r#"{"favorite_folders": [{"name": "Favorites", "songs": ["b"]}]}"#,
+        )
+        .unwrap();
+        assert!(old.take_favorites()[0].is_first());
+    }
+
+    #[test]
+    fn the_first_folder_is_said_in_the_language_and_a_name_as_it_is() {
+        use pm_locale::Locale::{BrazilianPortuguese, English};
+        let first = FavoriteFolder::first(Vec::new());
+        let named = FavoriteFolder {
+            name: "Bach".into(),
+            songs: Vec::new(),
+        };
+        assert_eq!(first.name_in(BrazilianPortuguese), "Favoritas");
+        assert_eq!(first.name_in(English), "Favorites");
+        assert_eq!(named.name_in(BrazilianPortuguese), "Bach");
     }
 
     #[test]

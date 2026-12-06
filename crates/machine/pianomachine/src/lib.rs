@@ -419,7 +419,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--lanes N] \
                      [--lanes-per-row N|all] [--lane C:N,N]... [--lane-name C:NAME]... [--lane-type C:TYPE]... [--lane-bass C:auto|on|off]... [--lane-instrument C:INSTRUMENT]... [--lane-clef C:auto|treble|bass]... \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] [--panel-over] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|slim|lanes|slim-lanes|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -604,6 +604,9 @@ struct Args {
     /// Whether that panel is the slim Parts panel, the part in focus opened (`--panel slim`);
     /// `None` leaves the remembered setting alone.
     parts_slim: Option<bool>,
+    /// Whether that panel is the slim Lanes panel (`--panel slim-lanes`), as a tablet opens it;
+    /// `None` leaves the remembered setting alone.
+    lanes_slim: Option<bool>,
     /// Whether that panel lies over the notes rather than pinned beside them (`--panel-over`).
     panel_over: bool,
     /// The page of the keys sheet open over the song given, at the start and in a screenshot,
@@ -911,6 +914,7 @@ fn parse_args(
         language_list: false,
         panel: Some(PanelId::Parts),
         parts_slim: None,
+        lanes_slim: None,
         panel_over: false,
         table: false,
         song_language: None,
@@ -1014,6 +1018,10 @@ fn parse_args(
                     Some("none") => None,
                     Some("parts") => Some(PanelId::Parts),
                     Some("lanes") => Some(PanelId::Lanes),
+                    Some("slim-lanes") => {
+                        args.lanes_slim = Some(true);
+                        Some(PanelId::Lanes)
+                    }
                     Some("slim") => {
                         args.parts_slim = Some(true);
                         Some(PanelId::Parts)
@@ -1022,7 +1030,10 @@ fn parse_args(
                     Some("view") => Some(PanelId::View),
                     Some("settings") => Some(PanelId::Settings),
                     _ => {
-                        bail!("--panel needs parts, slim, lanes, practice, view, settings or none")
+                        bail!(
+                            "--panel needs parts, slim, lanes, slim-lanes, practice, view, \
+                             settings or none"
+                        )
                     }
                 };
             }
@@ -7254,6 +7265,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.shown_position = (args.at_us, false);
             app.panel = args.panel;
             app.parts_slim = args.parts_slim.unwrap_or(app.parts_slim);
+            app.lanes_slim = args.lanes_slim.unwrap_or(app.lanes_slim);
             app.panels_pinned = !args.panel_over;
             app.keys_page = args.keys_page;
             // The slim panel with the part in focus opened, so its controls are seen.

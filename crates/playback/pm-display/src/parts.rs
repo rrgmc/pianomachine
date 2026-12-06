@@ -658,10 +658,11 @@ impl PartsLayout {
         let title = words.msg("frame-parts");
         let header = panel.header;
         // Every button of the header is a picture: the timelines, open every (slim only), the pin,
-        // the width and Close.
+        // the width and Close; set close together on a touch screen, so the name has room.
+        let gap = SidePanel::button_gap(s);
         let count = if view.slim { 5.0f32 } else { 4.0 };
-        let buttons_w = count.mul_add(t, count * s.gap());
-        let title_w = (text.width(&title) + s.gap()).min((header.w - buttons_w).max(0.0));
+        let buttons_w = count.mul_add(t, count * gap);
+        let title_w = (text.width(&title) + gap).min((header.w - buttons_w).max(0.0));
         panel.lay_out(&mut chrome, &title, title_w);
         let right = header.x + header.w - t;
         chrome.button(
@@ -672,7 +673,7 @@ impl PartsLayout {
             PartsHit::Close,
         );
         // Beside Close, the panel slim or whole: arrows toward the edge it shrinks to, or away.
-        let right = right - s.gap() - t;
+        let right = right - gap - t;
         chrome.button(
             FRect::new(right, header.y, t, t),
             (
@@ -688,7 +689,7 @@ impl PartsLayout {
             PartsHit::Slim,
         );
         // The pin, its picture alone, lit while pinned.
-        let pin_x = right - s.gap() - t;
+        let pin_x = right - gap - t;
         chrome.button(
             FRect::new(pin_x, header.y, t, t),
             ("", Some(Glyph::Pin)),
@@ -698,7 +699,7 @@ impl PartsLayout {
         );
         // The slim panel opens or closes every part's controls at once, beside the pin as on the
         // Lanes panel: the picture says what a click does, lit while all are open.
-        let mut next_x = pin_x - s.gap() - t;
+        let mut next_x = pin_x - gap - t;
         if view.slim {
             let all_open = all_opened(view);
             chrome.button(
@@ -715,7 +716,7 @@ impl PartsLayout {
                 all_open,
                 PartsHit::OpenEvery,
             );
-            next_x -= s.gap() + t;
+            next_x -= gap + t;
         }
         // The timelines, for a touch screen with no G key; lit while they are shown.
         let timelines = FRect::new(next_x, header.y, t, t);
@@ -2060,6 +2061,51 @@ mod tests {
             touch,
             scroll,
         )
+    }
+
+    /// The room the header leaves the panel's name: its label's width.
+    fn title_room(layout: &PartsLayout) -> f32 {
+        layout
+            .chrome
+            .widgets
+            .iter()
+            .find(|w| {
+                matches!(
+                    &w.kind,
+                    Kind::Label {
+                        size: Size::Large,
+                        ..
+                    }
+                )
+            })
+            .map(|w| w.rect.w)
+            .expect("the panel's name")
+    }
+
+    #[test]
+    fn the_slim_panel_s_name_has_as_much_room_on_a_touch_screen_as_with_a_mouse() {
+        // Five buttons a finger's size, with the usual gap between them, left "Partes" cut to
+        // "Part…" on an iPad. The debug font is wider than any name, so the room is all it gets.
+        let parts = parts(3);
+        let room = |touch: bool, locale: Locale| {
+            let view = PartsView {
+                slim: true,
+                ..view(&parts)
+            };
+            title_room(&PartsLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, touch), locale),
+                FRect::new(0.0, 0.0, 1180.0, 700.0),
+                &view,
+                false,
+                0.0,
+            ))
+        };
+        for locale in Locale::ALL.iter().copied() {
+            let (touch, mouse) = (room(true, locale), room(false, locale));
+            assert!(touch >= mouse - 0.01, "{locale:?}: {touch} < {mouse}");
+            assert!(touch >= 80.0, "{locale:?}: {touch}");
+        }
     }
 
     /// Every widget of the panel, the bar and the picker open on it.

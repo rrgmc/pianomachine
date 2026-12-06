@@ -21,6 +21,12 @@
 //! merge unites favorites folders of the same name, case aside, with no song twice, and puts this
 //! app's Recent first and the other's songs not in it after, to [`RECENT_MOST`]. A file that does
 //! not parse is kept as `song-lists.json.bad`, and the app goes on with none.
+//!
+//! **The first favorites folder is kept unnamed** until the person renames it, and said in the
+//! app's language whenever it is shown ([`FavoriteFolder::shown_name`]), so it follows a change
+//! of language. Files of shape 1 named it in the language it was made in; reading one takes the
+//! first folder with such a name for the unnamed one ([`settings::adopt_first`]), and the next
+//! write is shape 2. See the song list in `docs/architecture/app.md`.
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -30,13 +36,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::backup;
 use crate::settings::{self, FavoriteFolder, RECENT_MOST, Settings};
-use crate::words::say;
+
+/// The catalog key the first favorites folder is said by, unnamed
+/// ([`FavoriteFolder::shown_name`]).
+pub const FIRST_FOLDER: &str = "favorites-first-folder";
 
 /// The file's name, in the settings folder.
 pub const FILE_NAME: &str = "song-lists.json";
 
 /// The file shape this build writes.
-pub const CURRENT_SONG_LISTS_VERSION: u32 = 1;
+pub const CURRENT_SONG_LISTS_VERSION: u32 = 2;
 
 fn current_song_lists_version() -> u32 {
     CURRENT_SONG_LISTS_VERSION
@@ -164,13 +173,14 @@ impl Edit {
     }
 }
 
-/// `name`, or `name 2`, `name 3`…: the first no folder of `folders` but `except` has.
+/// `name`, or `name 2`, `name 3`…: the first no folder of `folders` but `except` has, the first
+/// folder's name in the language now counted.
 pub fn unused_name(folders: &[FavoriteFolder], name: &str, except: Option<usize>) -> String {
     let taken = |n: &str| {
         folders
             .iter()
             .enumerate()
-            .any(|(i, f)| Some(i) != except && f.name == n)
+            .any(|(i, f)| Some(i) != except && f.shown_name() == n)
     };
     let mut candidate = name.to_owned();
     let mut number = 2;
@@ -199,8 +209,6 @@ pub struct SongLists {
     file: Option<PathBuf>,
     /// Whether this run writes the file; a screenshot only reads it.
     writes: bool,
-    /// The name of the favorites folder made when there is none.
-    first: String,
     /// The lists, with never no favorites folder.
     lists: Lists,
     /// The file's text as last read or written, to tell when another app changed it; `None` when
@@ -219,11 +227,10 @@ impl SongLists {
     }
 
     /// This run's lists, from the shared file, taking in any the settings still hold and writing
-    /// the settings without them. A favorites folder made when there is none is named in the
-    /// app's language, so the words must be set first.
+    /// the settings without them.
     pub fn open(settings: &mut Settings) -> Self {
         let held = settings.holds_song_lists();
-        let lists = Self::open_at(Self::file(), settings, &say("favorites-first-folder"));
+        let lists = Self::open_at(Self::file(), settings);
         if held && lists.file.is_some() {
             settings.save();
         }
@@ -233,14 +240,13 @@ impl SongLists {
     /// The lists in the shared file for a run that writes nothing, a screenshot's: the file is
     /// read, and never made, moved aside or written.
     pub fn read_only() -> Self {
-        Self::read_only_at(Self::file(), &say("favorites-first-folder"))
+        Self::read_only_at(Self::file())
     }
 
-    fn read_only_at(file: Option<PathBuf>, first: &str) -> Self {
+    fn read_only_at(file: Option<PathBuf>) -> Self {
         let mut lists = Self {
             file,
             writes: false,
-            first: first.to_owned(),
             lists: Lists::default(),
             seen: None,
         };
@@ -255,17 +261,15 @@ impl SongLists {
     }
 
     /// The lists in `file` (none for no file kept), taking in those `settings` hold, which are
-    /// emptied: into a new file when there is none, else merged into the file's. `first` names
-    /// the favorites folder made when there is none.
-    pub fn open_at(file: Option<PathBuf>, settings: &mut Settings, first: &str) -> Self {
+    /// emptied: into a new file when there is none, else merged into the file's.
+    pub fn open_at(file: Option<PathBuf>, settings: &mut Settings) -> Self {
         let held = Lists {
             recent: std::mem::take(&mut settings.recent),
-            folders: settings.take_favorites(first),
+            folders: settings.take_favorites(),
         };
         let mut lists = Self {
             file: file.clone(),
             writes: true,
-            first: first.to_owned(),
             lists: held.clone(),
             seen: None,
         };
@@ -372,13 +376,19 @@ impl SongLists {
             }
         };
         match serde_json::from_str::<Stored>(&text) {
-            Ok(stored) => Read::Lists(
-                Lists {
-                    recent: stored.recent,
-                    folders: stored.favorite_folders,
-                },
-                text,
-            ),
+            Ok(mut stored) => {
+                // Shape 1 named the first folder in the language it was made in.
+                if stored.song_lists_version < 2 {
+                    settings::adopt_first(&mut stored.favorite_folders);
+                }
+                Read::Lists(
+                    Lists {
+                        recent: stored.recent,
+                        folders: stored.favorite_folders,
+                    },
+                    text,
+                )
+            }
             Err(error) => {
                 let broken = file.with_extension("json.bad");
                 tracing::error!(
@@ -425,13 +435,11 @@ impl SongLists {
         }
     }
 
-    /// Makes the first favorites folder when there is none: the song list always has one.
+    /// Makes the first favorites folder, unnamed, when there is none: the song list always has
+    /// one.
     fn never_none(&mut self) {
         if self.lists.folders.is_empty() {
-            self.lists.folders.push(FavoriteFolder {
-                name: self.first.clone(),
-                songs: Vec::new(),
-            });
+            self.lists.folders.push(FavoriteFolder::first(Vec::new()));
         }
     }
 }
@@ -455,10 +463,12 @@ fn merged(held: &Lists, found: &Lists) -> Lists {
 /// `folders` as a favorites document, to merge with [`backup::merge`].
 fn document_of(folders: &[FavoriteFolder]) -> backup::Document {
     backup::Document {
+        format: backup::FORMAT,
         folders: folders
             .iter()
             .map(|folder| backup::FolderDoc {
                 name: folder.name.clone(),
+                first: folder.is_first(),
                 songs: folder
                     .songs
                     .iter()
@@ -579,11 +589,11 @@ mod tests {
     }
 
     fn open(file: &Path) -> SongLists {
-        SongLists::open_at(
-            Some(file.to_path_buf()),
-            &mut Settings::default(),
-            "Favorites",
-        )
+        SongLists::open_at(Some(file.to_path_buf()), &mut Settings::default())
+    }
+
+    fn first(songs: &[&str]) -> FavoriteFolder {
+        FavoriteFolder::first(songs.iter().map(|&s| s.to_owned()).collect())
     }
 
     #[test]
@@ -596,8 +606,9 @@ mod tests {
                                      {"name": "Bach", "songs": ["b", "c"]}]}"#,
         )
         .unwrap();
-        let lists = SongLists::open_at(Some(file.clone()), &mut settings, "Favorites");
-        let want = [named("Favorites", &["a"]), named("Bach", &["b", "c"])];
+        let lists = SongLists::open_at(Some(file.clone()), &mut settings);
+        // The first folder, named in English when it was made, is said in the language now.
+        let want = [first(&["a"]), named("Bach", &["b", "c"])];
         assert_eq!(lists.folders(), want);
         assert_eq!(lists.recent(), ["c", "a"]);
         let written = stored(&file);
@@ -616,8 +627,8 @@ mod tests {
         let file = dir.join(FILE_NAME);
         let mut settings: Settings =
             serde_json::from_str(r#"{"favorites": ["a", "b"], "recent": ["b"]}"#).unwrap();
-        let lists = SongLists::open_at(Some(file.clone()), &mut settings, "Favoritos");
-        assert_eq!(lists.folders(), [named("Favoritos", &["a", "b"])]);
+        let lists = SongLists::open_at(Some(file.clone()), &mut settings);
+        assert_eq!(lists.folders(), [first(&["a", "b"])]);
         assert_eq!(lists.recent(), ["b"]);
         assert_eq!(stored(&file).favorite_folders, lists.folders());
         assert!(!settings.holds_song_lists());
@@ -629,11 +640,16 @@ mod tests {
         let dir = folder("fresh");
         let file = dir.join(FILE_NAME);
         let lists = open(&file);
-        assert_eq!(lists.folders(), [named("Favorites", &[])]);
+        assert_eq!(
+            lists.folders(),
+            [first(&[])],
+            "unnamed, said in the language"
+        );
         assert!(lists.recent().is_empty());
         assert_eq!(stored(&file).favorite_folders, lists.folders());
-        let kept = SongLists::open_at(None, &mut Settings::default(), "Favs");
-        assert_eq!(kept.folders(), [named("Favs", &[])], "no file kept");
+        assert_eq!(stored(&file).song_lists_version, CURRENT_SONG_LISTS_VERSION);
+        let kept = SongLists::open_at(None, &mut Settings::default());
+        assert_eq!(kept.folders(), [first(&[])], "no file kept");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -647,16 +663,16 @@ mod tests {
                                      {"name": "Bach", "songs": ["c"]}]}"#,
         )
         .unwrap();
-        SongLists::open_at(Some(file.clone()), &mut app, "Favorites");
+        SongLists::open_at(Some(file.clone()), &mut app);
         let mut pocket: Settings = serde_json::from_str(
             r#"{"recent": ["z", "w"],
                 "favorite_folders": [{"name": "favorites", "songs": ["b", "d"]},
                                      {"name": "Jazz", "songs": ["e"]}]}"#,
         )
         .unwrap();
-        let lists = SongLists::open_at(Some(file.clone()), &mut pocket, "Favorites");
+        let lists = SongLists::open_at(Some(file.clone()), &mut pocket);
         let want = [
-            named("Favorites", &["a", "b", "d"]),
+            first(&["a", "b", "d"]),
             named("Bach", &["c"]),
             named("Jazz", &["e"]),
         ];
@@ -672,7 +688,7 @@ mod tests {
         );
         assert_eq!(stored(&file).favorite_folders, want);
         assert!(!pocket.holds_song_lists());
-        let again = SongLists::open_at(Some(file.clone()), &mut pocket, "Favorites");
+        let again = SongLists::open_at(Some(file.clone()), &mut pocket);
         assert_eq!(again.folders(), want, "merged once");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -698,15 +714,15 @@ mod tests {
         let file = dir.join(FILE_NAME);
         let mut app = open(&file);
         let mut pocket = open(&file);
-        app.apply(&put("Favorites", "a"));
+        app.apply(&put("", "a"));
         // Pocket has not reloaded: its copy has no "a", and its change keeps it all the same.
-        pocket.apply(&put("Favorites", "b"));
+        pocket.apply(&put("", "b"));
         pocket.apply(&Edit::Make {
             folder: "Jazz".into(),
         });
         app.apply(&put("Jazz", "c"));
         app.apply(&Edit::Rename {
-            from: "Favorites".into(),
+            from: String::new(),
             to: "Mine".into(),
         });
         pocket.apply(&Edit::File {
@@ -745,17 +761,17 @@ mod tests {
         let file = dir.join(FILE_NAME);
         let mut app = open(&file);
         assert!(!app.reload(), "nothing changed");
-        app.apply(&put("Favorites", "a"));
+        app.apply(&put("", "a"));
         assert!(!app.reload(), "its own change");
         let text = serde_json::to_string(&Stored {
-            song_lists_version: 1,
+            song_lists_version: CURRENT_SONG_LISTS_VERSION,
             recent: vec!["r".into()],
-            favorite_folders: vec![named("Favorites", &["a", "b"])],
+            favorite_folders: vec![first(&["a", "b"])],
         })
         .unwrap();
         std::fs::write(&file, text).unwrap();
         assert!(app.reload(), "another app's change");
-        assert_eq!(app.folders(), [named("Favorites", &["a", "b"])]);
+        assert_eq!(app.folders(), [first(&["a", "b"])]);
         assert_eq!(app.recent(), ["r"]);
         assert!(!app.reload(), "read once");
         let _ = std::fs::remove_dir_all(&dir);
@@ -766,18 +782,18 @@ mod tests {
         let dir = folder("damaged");
         let file = dir.join(FILE_NAME);
         std::fs::write(&file, "{ not json").unwrap();
-        let shown = SongLists::read_only_at(Some(file.clone()), "Favorites");
-        assert_eq!(shown.folders(), [named("Favorites", &[])]);
+        let shown = SongLists::read_only_at(Some(file.clone()));
+        assert_eq!(shown.folders(), [first(&[])]);
         assert!(file.exists(), "a screenshot moves nothing");
-        let lists = SongLists::open_at(Some(file.clone()), &mut Settings::default(), "Favs");
-        assert_eq!(lists.folders(), [named("Favs", &[])]);
+        let lists = SongLists::open_at(Some(file.clone()), &mut Settings::default());
+        assert_eq!(lists.folders(), [first(&[])]);
         assert_eq!(
             std::fs::read_to_string(dir.join("song-lists.json.bad")).unwrap(),
             "{ not json"
         );
         assert_eq!(
             stored(&file).favorite_folders,
-            [named("Favs", &[])],
+            [first(&[])],
             "a good file in its place"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -787,10 +803,10 @@ mod tests {
     fn a_read_only_run_writes_nothing() {
         let dir = folder("read-only");
         let file = dir.join(FILE_NAME);
-        let mut shown = SongLists::read_only_at(Some(file.clone()), "Favorites");
-        shown.apply(&put("Favorites", "a"));
+        let mut shown = SongLists::read_only_at(Some(file.clone()));
+        shown.apply(&put("", "a"));
         shown.apply(&opened("s"));
-        assert_eq!(shown.folders(), [named("Favorites", &["a"])]);
+        assert_eq!(shown.folders(), [first(&["a"])]);
         assert_eq!(shown.recent(), ["s"]);
         assert!(!file.exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -802,14 +818,14 @@ mod tests {
         let file = dir.join(FILE_NAME);
         let mut app = open(&file);
         let mut pocket = open(&file);
-        pocket.apply(&put("Favorites", "a"));
+        pocket.apply(&put("", "a"));
         app.apply(&Edit::Import(document_of(&[
-            named("Favorites", &["b"]),
+            first(&["b"]),
             named("Jazz", &["c"]),
         ])));
         assert_eq!(
             stored(&file).favorite_folders,
-            [named("Favorites", &["a", "b"]), named("Jazz", &["c"])]
+            [first(&["a", "b"]), named("Jazz", &["c"])]
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -820,5 +836,42 @@ mod tests {
         assert_eq!(unused_name(&folders, "Jazz", None), "Jazz 2");
         assert_eq!(unused_name(&folders, "Jazz", Some(1)), "Jazz");
         assert_eq!(unused_name(&folders, "Rock", None), "Rock");
+        // Nor the first folder's, as it is said now.
+        let folders = [first(&[]), named("Bach", &[])];
+        let said = folders[0].shown_name();
+        assert_eq!(unused_name(&folders, &said, None), format!("{said} 2"));
+        assert_eq!(unused_name(&folders, &said, Some(0)), said);
+    }
+
+    #[test]
+    fn a_file_of_shape_1_has_its_first_folder_said_in_the_language() {
+        let dir = folder("shape-1");
+        let file = dir.join(FILE_NAME);
+        let old = r#"{"song_lists_version": 1, "recent": [],
+            "favorite_folders": [{"name": "Favorites", "songs": ["a"]},
+                                 {"name": "Favoritas", "songs": ["b"]}]}"#;
+        std::fs::write(&file, old).unwrap();
+        let mut lists = open(&file);
+        assert_eq!(
+            lists.folders(),
+            [first(&["a"]), named("Favoritas", &["b"])],
+            "the first only"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            old,
+            "nothing to write yet"
+        );
+        lists.apply(&put("", "c"));
+        let written = stored(&file);
+        assert_eq!(written.song_lists_version, CURRENT_SONG_LISTS_VERSION);
+        assert_eq!(written.favorite_folders[0], first(&["a", "c"]));
+        // Shape 2 is taken as it is: a person's "Favorites" stays theirs.
+        let new = r#"{"song_lists_version": 2, "recent": [],
+            "favorite_folders": [{"name": "Favorites", "songs": ["a"]}]}"#;
+        std::fs::write(&file, new).unwrap();
+        assert!(lists.reload());
+        assert_eq!(lists.folders(), [named("Favorites", &["a"])]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
