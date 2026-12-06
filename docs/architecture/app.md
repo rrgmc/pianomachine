@@ -4,6 +4,8 @@
 > [`docs/decisions/`](../decisions/); this file says how the thing is built.
 
 `crates/machine/pianomachine` joins the other crates: one window, one event loop, two screens.
+PianoMachine Pocket, `crates/machine/pm-pocket`, is a second app over the same machine; it is at
+the end of this note.
 
 Everything is in the library (`src/lib.rs`, `pianomachine::main`); the two executables are a line
 each on it, because `#![windows_subsystem]` belongs to a binary's crate root. `pianomachine`
@@ -401,3 +403,34 @@ shows what changes on its own: a download's progress, a notice going away. Betwe
 drawn the loop sleeps about a frame (`REST`), so input is still taken at once. Profiled on an
 iPad (6th generation), a paused song or the song list cost as much as a playing song, about 15%
 of a core with SDL presenting sixty frames a second; resting it is about 1% (2026-12-05).
+
+## Pocket: `pm-pocket`
+
+**PianoMachine Pocket is the crate `crates/machine/pm-pocket`, its library `pm_pocket` and its
+executables `pianomachine-pocket` and `pianomachine-pocket-console`** (2026-12-06), as the app's
+two: everything is in the library, `pianomachine-pocket` is GUI-subsystem on Windows and its twin
+keeps a console. `build.rs` puts `icon/pianomachine-pocket.ico` and Pocket's version information in
+the Windows executable; the window takes the same drawing from
+`pm_display::set_program_window_icon(.., Program::Pocket)` and is titled "PianoMachine Pocket"
+and the version. Its `midi` feature turns on `pm-machine-core/midi`, for the screens that will
+play.
+
+- **Its start is the core's**: `pm_machine_core::window::start` opens the window (where it was
+  left; the first time at an iPhone 15's 393×852 in portrait; or at `--window`/`--phone`'s size)
+  turning to portrait and landscape on a device, and `SongList::open` reads the catalog, Recent,
+  the favorites and the language. No bank, audio or MIDI is opened yet: nothing plays.
+- **Its settings are `pocket-settings.json`** (`settings::use_file_name`, called first in `main`),
+  the same `Settings` shape beside the app's file; the data folder is the app's
+  ([the decision](../decisions/interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-and-banks)).
+- **One `Screen` at a time**: `Screen::Songs`, the song list (`SongList`, drawn with the product's
+  name "PianoMachine Pocket"), and `Screen::All`, for now a placeholder with the song's title and
+  the way back (Esc or a tap); a song chosen from the list goes first in Recent. The loop hands
+  each event to the screen showing and draws it, so All and the lanes are added as screens with
+  their own events and pictures. The language list (Ctrl+L) is Pocket's own, over the song list.
+- **The song list fits a phone** through `pm-display`'s layout: under 600 points wide the title
+  row's buttons are pictures alone (Open file a page), the margins narrow, and a list picked from
+  takes nearly the whole width; the songs are one column in portrait and two in an iPhone's
+  landscape, by `BrowserLayout`'s 340-point cell.
+- `--screenshot` draws the song list with `--search`, `--song-language`, `--song-language-list`,
+  `--song-folder-list`, `--language-list` and `--table`, at the size and touch sizes given;
+  `task screenshot:pocket` draws it at an iPhone 15's size.

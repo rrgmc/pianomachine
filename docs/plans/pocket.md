@@ -5,7 +5,9 @@ lanes of chosen parts, on phones and on the desktops, the iPhone first
 ([the decision](../decisions/foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along),
 [its screens](../decisions/interface.md#pockets-screens-the-song-list-all-and-the-lanes)). What a
 phone's screen holds was worked out in [the phone research](../research/phone.md). The names of
-crates and executables below are working names, settled in milestone 1.
+crates and executables were settled in milestone 1: the crate `crates/machine/pm-pocket` (library
+`pm_pocket`), the executables `pianomachine-pocket` and `pianomachine-pocket-console`, the window
+title "PianoMachine Pocket", the settings file `pocket-settings.json`.
 
 Each milestone is built and checked on the desktop first, in a phone-sized window in both
 orientations; the iPhone comes once the screens work there.
@@ -19,17 +21,25 @@ orientations; the iPhone comes once the screens work there.
   app must behave the same after the split: `task check`, and the screenshots drawn again with no
   change. **Done** (2026-12-06): the crate is `crates/machine/pm-machine-core`; what it holds, and
   what is still in `pianomachine`, is in [the app's notes](../architecture/app.md#what-lives-where-pianomachine-and-pm-machine-core).
-- **Pocket's crate and executable** (working names `crates/machine/pm-pocket`,
-  `pianomachine-pocket`), with its own icon (`task icon`) and window title, and two executables on
-  Windows as [every program with a window](../decisions/foundations.md#two-executables-on-windows).
+- **Pocket's crate and executable** (`crates/machine/pm-pocket`, `pianomachine-pocket`), with its
+  own icon (`task icon`) and window title, and two executables on Windows as [every program with a
+  window](../decisions/foundations.md#two-executables-on-windows).
 - **The song list**, `pm-display`'s browser as it is, laid out for a phone's width: one column in
   portrait, more where they fit.
 - **Phone-sized windows on the desktop**: a window size and the touch sizes chosen at run time
   rather than only by `ON_SCREEN_KEYBOARD`, for `--screenshot` too (the research note's first
   step), so every later screen is checked in a picture at an iPhone's size in both orientations.
 
-Done when Pocket opens on the song list on the desktop, in a phone-sized window, and the full app
-is unchanged.
+**Done** (2026-12-06). The song list itself moved into `pm-machine-core` (`SongList`), with the
+window's start and a frame's save, so both apps run the same one; Pocket's loop shows one `Screen`
+at a time (the song list, and All as a placeholder until milestone 2). `--window`, `--touch` and
+`--phone` choose the size and touch sizes in both apps
+([the decision](../decisions/interface.md#a-windows-size-and-touch-sizes-can-be-chosen-for-a-run)),
+`task run:pocket` and `task screenshot:pocket` run and draw Pocket, and Pocket keeps its own
+settings over the app's data folder
+([the decision](../decisions/interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-and-banks)).
+Under 600 points wide the song list's title row shows pictures alone and its margins narrow. How
+it is built is in [the app's notes](../architecture/app.md#pocket-pm-pocket).
 
 ## 2. All
 

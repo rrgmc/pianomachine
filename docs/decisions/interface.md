@@ -1337,3 +1337,35 @@ three screens: the full app's song list, All, and the lanes; a song opens in All
   the screen to the notes; unfolded, it lies over them.
 - **Every screen turns, portrait and landscape.** All in portrait has narrow keys (about 12 points
   a white key over a whole song's range, worked out, not drawn); the player can turn the phone.
+
+## Pocket keeps its own settings, and shares the songs and banks
+
+**PianoMachine Pocket keeps its own settings file, `pocket-settings.json` beside the full app's
+`settings.json`, with its own window, language, Recent and favorites folders; the data folder, with
+the packages, the folder of loose songs and the downloaded banks, is the full app's**
+(2026-12-06).
+
+- **One data folder**, because the songs and the banks are the same files for both apps: a
+  package installed in one is listed in the other, and Colombo is downloaded once.
+- **A settings file of its own**, because each app writes its whole file whenever the person
+  changes something, from what it read at the start: two apps open at once on one file would each
+  undo the other's changes. And much of the full app's file is its own screens' (lanes, panels,
+  views), while Pocket's window is a phone's shape where the app's is a desktop's.
+- **Recent and Favorites are Pocket's own too.** They are kept [on each
+  device](#recent-and-favorites-are-kept-on-each-device) as habits there, and a phone has only
+  Pocket; on a desktop with both apps, the favorites move between them by export and import, as
+  between devices. Sharing them would need a file both apps lock or merge, which nothing else
+  needs.
+- **On a device the file is in the app's container**, as the full app's is on the iPad.
+
+## A window's size and touch sizes can be chosen for a run
+
+**Both apps take `--window WxH` (in points), `--touch on|off` and `--phone portrait|landscape`, an
+iPhone 15's 393×852 or 852×393 with the touch sizes, for a run and for `--screenshot`; none is
+remembered** (2026-12-06). The touch sizes were chosen at compile time, by the platform, and a
+screenshot drew at the desktop's 1280×720, so a phone's screen could only be worked out, not seen
+([the phone research](../research/phone.md#a-first-step)). With these, every screen Pocket gains
+is drawn and checked at a phone's size in both orientations on the desktop, before a phone runs
+it. Whether text input brings up an on-screen keyboard stays the device's: a desktop window drawn
+with a finger's sizes still has a keyboard. Pocket's window opens, the first time on a desktop, at
+the iPhone 15's size in portrait, and where it was left after that.

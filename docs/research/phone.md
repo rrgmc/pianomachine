@@ -152,6 +152,9 @@ Setting a song up stays possible but is not made for the phone; song views are o
 
 ## A first step
 
+> **Done** (2026-12-06): `--window`, `--touch` and `--phone` ([the
+> decision](../decisions/interface.md#a-windows-size-and-touch-sizes-can-be-chosen-for-a-run)).
+
 **Let `--screenshot` draw at a given size with the touch sizes**, so the phone screen can be looked
 at, on the desktop, before anything is built for it: a window size, and the touch scale chosen at
 run time rather than only by `ON_SCREEN_KEYBOARD`. Every size in this note is then checked in a
