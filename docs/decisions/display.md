@@ -116,6 +116,14 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     the lanes played beside it take the rest. A short last row still shares the width among its
     boxes, but no box past the width its keys need. The grid alone keeps the stage it is drawn
     on: the width it does not use stays empty rather than becoming a lane of its own.
+  - **Alone, the grid stands in the middle of the stage** (2026-12-06; until then at its left
+    edge). With a panel open whole on an iPad, a grid of six kinds stood left with some 190
+    points of dark between it and the panel, and with no panel at all the dark was wider still.
+    The width left over is now split on either side of the grid, as a lane's keyboard stands in
+    the middle of its lane, and its row of drum pads stands under it. The boxes were not widened
+    to fill it, as Pocket's lanes are: the full app caps a white key against its height
+    everywhere, and a box past its keys would only draw fatter keys than a lane of the player's
+    own. Beside the lanes played, the grid stays left, where the every lane stands.
   - **Short keys never make unreadable notes**: a white key is capped against the keys' height,
     so shortening them would narrow the notes without end. The cap holds at the width below which
     a lane calls itself too narrow to read, which a stage's taller keys never reach, so a box

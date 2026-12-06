@@ -119,9 +119,6 @@ const DRAG_SEEK_US: u64 = 50_000;
 /// How far the arrow keys move the song, in microseconds.
 const SEEK_STEP_US: u64 = 5_000_000;
 
-/// The `which` of a mouse event SDL made from a touch.
-const TOUCH_MOUSE: u32 = u32::MAX;
-
 /// How far a panel moves for a line of a finger's drag or a step of the wheel, in points.
 const PANEL_LINE_PT: f32 = 24.0;
 
@@ -455,8 +452,9 @@ struct Pocket {
     notice: Option<(String, Instant)>,
     /// The list of languages spoken open (Ctrl+L), if it is.
     language_list: Option<LanguageList>,
-    /// Where the mouse is, in pixels; `None` once it leaves the window.
-    pointer: Option<(f32, f32)>,
+    /// Where the mouse is, in pixels; nowhere once it leaves the window, or once a finger lifts
+    /// (see [`touch::Hover`]).
+    pointer: touch::Hover,
     /// A finger down over the song list or a panel, until it is lifted: see [`touch`].
     touch: Option<touch::Press>,
     /// What a finger flung keeps scrolling, until it stops.
@@ -1911,7 +1909,7 @@ impl Pocket {
             messages: self.messages(),
             notice: notice.as_deref(),
             choices: self.choices(),
-            pointer: self.pointer.map(|at| self.in_songs(at)),
+            pointer: self.pointer.at().map(|at| self.in_songs(at)),
             battery: None,
         };
         // Drawn in its room, which SDL's viewport offsets and clips; the clear still fills the
@@ -1958,7 +1956,7 @@ impl Pocket {
                     form,
                     (&self.settings.display, all.lines()),
                     transport.now_us,
-                    self.pointer,
+                    self.pointer.at(),
                 )?;
             }
             _ => {
@@ -1972,7 +1970,7 @@ impl Pocket {
                     form,
                     &self.settings.display,
                     transport.now_us,
-                    self.pointer,
+                    self.pointer.at(),
                 )?;
             }
         }
@@ -1986,20 +1984,20 @@ impl Pocket {
             self.draw_notice(canvas, &notice, layout.stage)?;
         }
         if let Some(sheet) = self.sheet_layout() {
-            sheet.draw(canvas, &self.text, self.pointer)?;
+            sheet.draw(canvas, &self.text, self.pointer.at())?;
         }
         if let Some(parts) = self.parts_layout() {
-            parts.draw(canvas, &self.text, self.pointer)?;
+            parts.draw(canvas, &self.text, self.pointer.at())?;
         }
         if let Some(lanes) = self.lane_config_layout() {
-            lanes.draw(canvas, &self.text, self.pointer)?;
+            lanes.draw(canvas, &self.text, self.pointer.at())?;
         }
         if let Some(menu) = menu {
             menu::draw(
                 canvas,
                 &self.text,
                 (&menu, self.menu_open, self.size),
-                self.pointer,
+                self.pointer.at(),
             )?;
         }
         #[cfg(feature = "midi")]
@@ -2252,7 +2250,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         song_problem: None,
         notice: None,
         language_list: None,
-        pointer: None,
+        pointer: touch::Hover::default(),
         touch: None,
         fling: None,
         size,
@@ -2358,14 +2356,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         Screen::Songs => !on_bar,
                         _ => pocket.on_panel(at),
                     };
-                    if which == TOUCH_MOUSE && scrolls {
+                    if which == touch::TOUCH_MOUSE && scrolls {
                         pocket.touch = Some(touch::Press::new(at, Instant::now()));
                     } else {
                         pocket.left_press(at);
                     }
                 }
                 Event::MouseMotion { x, y, .. } => {
-                    pocket.pointer = Some((x * px, y * px));
+                    pocket.pointer.moved((x * px, y * px));
                     if pocket.screen.of_song() {
                         pocket.drag_seek(x * px);
                     }
@@ -2386,8 +2384,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 }
                 Event::MouseButtonUp {
                     mouse_btn: MouseButton::Left,
+                    which,
                     ..
                 } => {
+                    // A finger lifted leaves no button lit, as if a mouse rested there.
+                    pocket.pointer.lifted(which);
                     // A touch that did not become a drag is the tap it waited to be.
                     if let Some(press) = pocket.touch.take() {
                         if press.dragged {
@@ -2403,7 +2404,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 Event::Window {
                     win_event: WindowEvent::MouseLeave,
                     ..
-                } => pocket.pointer = None,
+                } => pocket.pointer.left(),
                 // The full app, open beside it, may have changed Recent or the favorites.
                 Event::Window {
                     win_event: WindowEvent::FocusGained,

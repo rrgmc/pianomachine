@@ -352,7 +352,8 @@ the whole stage, `Screen::pads_h` tall (a line of the small font plus `PADS_ROOM
 `draw` takes that band off the stage before anything else is laid out, draws the rest above it,
 and ends with `Screen::draw_band`; `pad_hit` answers the band first and then hits what is left.
 Where only the grid asks for pads, `Screen::grid_pads_row` puts them across the foot of the grid
-instead, and returns `None` once `drums_always` asks for the screen's own, so the pads are drawn
+instead (`Screen::grid_pads_placed` moves them under it, by `GridLayout::left`: alone on the stage,
+the grid and its pads stand in the middle of it, beside the lanes played at its left edge), and returns `None` once `drums_always` asks for the screen's own, so the pads are drawn
 once. `Screen::pads_lit` lights a pad from every drum note of the song sounding now, whatever
 part it is in and whether or not it is played; a silenced part's hits and a muted track's light
 nothing. The pads are `detailed` (a track per `DrumSound`, 13) where each would be at least

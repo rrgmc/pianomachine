@@ -7,6 +7,10 @@
 //! would have been. A mouse press is a click at once, as before. A drag let go while the finger
 //! still moves flings ([`Fling`]): what it scrolled keeps scrolling, slowing to a stop. For every
 //! mobile platform.
+//!
+//! A finger leaves no pointer behind ([`Hover`]): SDL keeps the mouse where the finger lifted, so
+//! the button last tapped would stay lit as if a mouse rested on it, and a lit toggle would no
+//! longer say whether it is on. A mouse, an iPad's included, still lights what it rests on.
 
 use std::time::{Duration, Instant};
 
@@ -106,6 +110,40 @@ impl Press {
             stop: FLING_UNTIL * point,
             last: at,
         })
+    }
+}
+
+/// The `which` SDL gives a mouse event it made from a touch (`SDL_TOUCH_MOUSEID`).
+pub const TOUCH_MOUSE: u32 = u32::MAX;
+
+/// Where the pointer is, in pixels, to light the button under it: where the mouse last moved,
+/// and where a finger is while it is down. A finger lifted takes it away, as a mouse leaving the
+/// window does, so nothing stays lit after a tap but what is on.
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
+pub struct Hover(Option<(f32, f32)>);
+
+impl Hover {
+    /// Where the pointer is, if anywhere.
+    pub fn at(self) -> Option<(f32, f32)> {
+        self.0
+    }
+
+    /// The mouse, or a finger down, moved to `at`.
+    pub fn moved(&mut self, at: (f32, f32)) {
+        self.0 = Some(at);
+    }
+
+    /// The button of mouse `which` was let go: a finger lifted ([`TOUCH_MOUSE`]) leaves nothing
+    /// lit, while a mouse stays where it is.
+    pub fn lifted(&mut self, which: u32) {
+        if which == TOUCH_MOUSE {
+            self.0 = None;
+        }
+    }
+
+    /// The pointer left the window.
+    pub fn left(&mut self) {
+        self.0 = None;
     }
 }
 
@@ -226,5 +264,24 @@ mod tests {
             None,
             "a tap"
         );
+    }
+
+    #[test]
+    fn a_finger_lifted_leaves_nothing_lit_and_a_mouse_stays() {
+        let mut hover = Hover::default();
+        assert_eq!(hover.at(), None);
+        // A tap: the finger lights the button while it is down, and nothing once it lifts.
+        hover.moved((10.0, 20.0));
+        assert_eq!(hover.at(), Some((10.0, 20.0)), "lit while pressed");
+        hover.lifted(TOUCH_MOUSE);
+        assert_eq!(hover.at(), None, "nothing lit after the tap");
+        // A mouse click leaves the button under the mouse lit.
+        hover.moved((30.0, 40.0));
+        hover.lifted(0);
+        assert_eq!(hover.at(), Some((30.0, 40.0)));
+        hover.lifted(1);
+        assert_eq!(hover.at(), Some((30.0, 40.0)), "any real mouse");
+        hover.left();
+        assert_eq!(hover.at(), None);
     }
 }
