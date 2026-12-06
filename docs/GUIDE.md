@@ -379,13 +379,13 @@ with its own keyboard, and put each part on the one you want.
 - **Lanes** in the title row opens the Lanes panel, with the **Views** button (a bookmark) among its header's buttons, listing every lane with buttons to
   **Show/Hide** (hiding the lane on the stage without deleting it or its parts, saved in views),
   **Mute**, and **Solo** all parts on that lane. Click a lane row to unfold or fold it: unfolded,
-  it shows a line of the lane's settings (what it shows, a lane of chords' **Bass**, and a pencil
+  it shows a line of the lane's settings (a lane of chords' **Bass**, what it shows, and a pencil
   to rename the lane), each click stepping one, then the parts on it with full part controls (roles, lane chip and
   Solo); the header button unfolds or folds every lane at once. The double arrow beside the close button
   switches the Lanes panel between **slim** and whole, remembered across runs: in slim mode
   unfolded part rows show a single role button that opens the four roles and Solo on a line under
   the name (right-click or hold that button to toggle Solo directly).
-- **A lane can show chords instead of notes.** The first button in the unfolded lane says what it
+- **A lane can show chords instead of notes.** The button left of the pencil in the unfolded lane says what it
   shows, and each click steps it (a lane of chords says so after its name): **Notes** (its parts' notes), **Chart** (the song's own chord
   chart, offered only when the song has one) and **Chords** (the chords found in the notes of the
   parts on the lane, all of them together, so a bass line under a tune is enough; a lane that finds

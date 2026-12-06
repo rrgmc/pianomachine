@@ -740,7 +740,7 @@ fn next_bass(bass: LaneBass) -> LaneBass {
 }
 
 /// Lays out an unfolded lane's settings on one line from the top of `at`, `at.w` wide, as
-/// buttons that step, lined up at the right: what it shows, a lane of chords' bass in tiny words,
+/// buttons that step, lined up at the right: a lane of chords' bass in tiny words, what it shows,
 /// and Rename. Where the next thing goes.
 fn lay_out_lane_settings(
     layer: &mut Layer<LanesHit>,
@@ -756,8 +756,9 @@ fn lay_out_lane_settings(
     let y = at.y + (rh - ch) / 2.0;
     let gap = s.pt(4.0);
 
-    // Laid out from the right, so the buttons line up under the header's: Rename, then a lane
-    // of chords' bass, then what it shows.
+    // Laid out from the right, so the buttons line up under the header's: Rename, then what it
+    // shows, then a lane of chords' bass, which comes and goes left of the type button rather
+    // than moving it.
     let mut right = at.x + at.w - ch;
     layer.button(
         FRect::new(right, y, ch, ch),
@@ -767,6 +768,22 @@ fn lay_out_lane_settings(
         LanesHit::Rename(col_idx),
     );
     right -= gap;
+
+    // What it shows.
+    let kind = words.msg(type_key(col.kind));
+    let kind_w = ui::button_width(text, s, &kind, None).min((right - at.x).max(0.0));
+    layer.button(
+        FRect::new(right - kind_w, y, kind_w, ch),
+        (&kind, None),
+        if col.kind.chords() {
+            Style::SegmentTint(theme::ACCENT)
+        } else {
+            Style::Mini
+        },
+        col.kind.chords(),
+        LanesHit::Type(col_idx, next_type(col.kind, has_chart)),
+    );
+    right -= kind_w + gap;
 
     // A lane of chords' bass, its words tiny so the button stays small.
     if col.kind.chords() {
@@ -797,23 +814,7 @@ fn lay_out_lane_settings(
         };
         let fitted = ui::fit(text.tiny(), &bass, bass_w - s.pt(6.0));
         layer.label(rect, &fitted, Size::Tiny, ink, Align::Center);
-        right -= gap;
     }
-
-    // What it shows.
-    let kind = words.msg(type_key(col.kind));
-    let kind_w = ui::button_width(text, s, &kind, None).min((right - at.x).max(0.0));
-    layer.button(
-        FRect::new(right - kind_w, y, kind_w, ch),
-        (&kind, None),
-        if col.kind.chords() {
-            Style::SegmentTint(theme::ACCENT)
-        } else {
-            Style::Mini
-        },
-        col.kind.chords(),
-        LanesHit::Type(col_idx, next_type(col.kind, has_chart)),
-    );
     at.y + rh
 }
 
