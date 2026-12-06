@@ -7,9 +7,6 @@ the rest of the song plays along as your accompaniment.
 
 ![A song with two lanes, lyrics and the Parts panel](docs/images/song.png)
 
-> **Status: early.** It plays, but it is still changing fast. See the
-> [release page](https://github.com/rrgmc/pianomachine/releases) for the latest version.
-
 ## Features
 
 - **Falling notes**, each labeled with its name and colored by pitch, by part or by octave.
@@ -30,13 +27,23 @@ the rest of the song plays along as your accompaniment.
 
 ![All parts as a grid: keys, bass, strings and winds, each in its own box, over a row of drum pads](docs/images/all-parts-grid.png)
 
+*Every part at once: a box per kind of instrument, each with its own keyboard.*
+
 ![A lane of chords: each chord falls as a little keyboard of its keys, beside the tune](docs/images/chords.png)
+
+*A lane of chords: each chord falls as a little keyboard of its keys, beside the tune.*
 
 ![The same chords on a guitar: frets on the strings, falling onto a chord box](docs/images/guitar.png)
 
+*The same chords on a guitar: frets on the strings, falling onto a chord box.*
+
 ![Practicing at 75% speed with a loop, the metronome and the row of drum pads](docs/images/practice.png)
 
+*Practicing at 75% speed, with a loop, the metronome and the drum pads.*
+
 ![The song list](docs/images/song-list.png)
+
+*The song list.*
 
 ## Installing
 
