@@ -2760,6 +2760,7 @@ dependencies = [
  "pm-machine-core",
  "pm-midi",
  "pm-pkg",
+ "pm-register",
  "pm-song",
  "rustysynth",
  "sdl3",

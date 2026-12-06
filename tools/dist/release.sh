@@ -163,8 +163,9 @@ as your accompaniment.
 | [\`pianomachine-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-$VERSION-ios-unsigned.ipa) | iPad |
 | [\`pianomachine-pocket-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-pocket-$VERSION-ios-unsigned.ipa) | iPhone: PianoMachine Pocket |
 
-Each of these has PianoMachine, the PM Package Builder and \`pm-pack\`; the iPad's has the app
-alone, and the iPhone's PianoMachine Pocket alone. **Every file** below describes them, and has the portable copies.
+Each of these has PianoMachine, PianoMachine Pocket, the PM Package Builder and \`pm-pack\`; the
+iPad's has the app alone, and the iPhone's PianoMachine Pocket alone. **Every file** below describes
+them, and has the portable copies.
 NOTES
   if [ -n "$section" ]; then
     printf '\n## What changed\n\n%s\n' "$section"

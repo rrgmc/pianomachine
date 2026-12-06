@@ -42,13 +42,16 @@ built by the same `ios` job and signed the same way by the person installing it.
 
 ## One carrier holds every program
 
-**Each carrier holds every program (the app, the PM Package Builder and `pm-pack`); there is no
-product split** (2026-12-01). KaraokeMachine ships its machine and its tools apart so a television
+**Each carrier holds every program (the app, PianoMachine Pocket, the PM Package Builder and
+`pm-pack`); there is no product split** (2026-12-01; Pocket since 2026-12-06). KaraokeMachine ships its machine and its tools apart so a television
 box can leave the tools out; PianoMachine has no appliance, and its programs together are smaller
 than one of KaraokeMachine's. The PM Spec Editor was a fourth until it was
 [retired](curation.md#the-spec-editor-is-retired) (2026-12-01); an upgrade takes it away. The
 installers on Windows and macOS offer each program as a component that can be left out instead; the
-`.deb` is one package.
+`.deb` is one package. [Pocket](foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along)
+is a component of its own, ticked by default and left out of Windows' "Just PianoMachine": it is a
+second way to play the same songs, not a part of the app, and someone who wants only one of them
+says so.
 
 ## The Windows setup program installs per user
 
@@ -139,6 +142,13 @@ How each platform records it, as KaraokeMachine's programs do:
 - **Linux**: the `.deb` installs each program's desktop entry, whose `MimeType=` names its type, and
   a shared-mime-info definition of the type. `--register` writes the same files under
   `~/.local/share` for the tarball and the portable copy.
+
+**On the desktops PianoMachine Pocket claims no type** (2026-12-06): `.pmpkg` stays the full
+app's, a package installed by it is listed in Pocket too (they share the data folder), and MIDI and
+KAR files are left alone as above. Its `--register` and `--unregister` write and remove only its
+Linux menu entry and icon, for the tarball and the portable copy, as the `.deb` installs them
+system-wide. On the iPhone, where it is the only app, it declares `.pmpkg` and MIDI files as the
+iPad app does below, so Open in reaches it.
 
 **On the iPad, MIDI files are opened too, as an alternative** (2026-12-02): the app declares
 `.pmpkg` as its own type and MIDI files (`public.midi-audio`) with the lowest rank, so it is offered

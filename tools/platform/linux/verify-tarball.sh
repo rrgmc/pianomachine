@@ -54,7 +54,7 @@ command -v tar >/dev/null 2>&1 || dnf install -y -q tar gzip >/dev/null
 
 check_folder() { # <folder>
   cd "$1"
-  for program in pianomachine pm-package-builder; do
+  for program in pianomachine pianomachine-pocket pm-package-builder; do
     env -i HOME=/tmp PATH=/usr/bin:/bin "./$program" --help >/dev/null || fail "$program will not start"
   done
   env -i HOME=/tmp PATH=/usr/bin:/bin ./pm-package-builder --version
@@ -65,7 +65,12 @@ check_folder() { # <folder>
     || fail "the app did not draw its browser"
   [ -s /tmp/frame.bmp ] || fail "no frame was written"
   rm -f /tmp/frame.bmp
-  echo "  ok   every program starts, and the app draws a frame"
+  env -i HOME=/tmp/frame PATH=/usr/bin:/bin SDL_VIDEO_DRIVER=dummy \
+    ./pianomachine-pocket --screenshot /tmp/frame.bmp >/dev/null 2>&1 \
+    || fail "Pocket did not draw its song list"
+  [ -s /tmp/frame.bmp ] || fail "Pocket wrote no frame"
+  rm -f /tmp/frame.bmp
+  echo "  ok   every program starts, and the app and Pocket draw a frame"
   cd /
 }
 
@@ -76,14 +81,18 @@ check_folder "$dir"
 export HOME=/tmp/user
 mkdir -p "$HOME"
 "$dir/install.sh" >/dev/null
-for f in applications/pianomachine.desktop applications/pm-package-builder.desktop \
+for f in applications/pianomachine.desktop applications/pianomachine-pocket.desktop \
+         applications/pm-package-builder.desktop \
          mime/packages/pianomachine-package.xml mime/packages/pm-package-builder.xml; do
   [ -f "$HOME/.local/share/$f" ] || fail "install.sh wrote no $f"
 done
 grep -q "^Exec=$dir/pianomachine %f$" "$HOME/.local/share/applications/pianomachine.desktop" \
   || fail "the menu entry does not point into the folder"
+grep -q "^Exec=$dir/pianomachine-pocket %f$" "$HOME/.local/share/applications/pianomachine-pocket.desktop" \
+  || fail "Pocket's menu entry does not point into the folder"
 "$dir/install.sh" --uninstall >/dev/null
 [ ! -e "$HOME/.local/share/applications/pianomachine.desktop" ] || fail "--uninstall left the entry"
+[ ! -e "$HOME/.local/share/applications/pianomachine-pocket.desktop" ] || fail "--uninstall left Pocket's entry"
 echo "  ok   install.sh adds the menu entries, --uninstall removes them"
 
 if [ -n "$portable" ]; then

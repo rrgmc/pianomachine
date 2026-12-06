@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  PianoMachine Pocket.app's manifest. tools/platform/macos/app-bundle.sh substitutes @VERSION@ and
+  copies this in; everything else is fixed. As Info.plist, the full app's, without its document
+  type: Pocket claims none (`File associations` in docs/decisions/distribution.md). A .pmpkg opens
+  with PianoMachine, and a package added there is in Pocket's song list too.
+-->
+<plist version="1.0">
+<dict>
+    <key>CFBundleName</key>
+    <string>PianoMachine Pocket</string>
+    <key>CFBundleDisplayName</key>
+    <string>PianoMachine Pocket</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.rrgmc.pianomachine.pocket</string>
+    <key>CFBundleExecutable</key>
+    <string>pianomachine-pocket</string>
+    <!-- Without extension: macOS looks for `<this>.icns` in Contents/Resources. -->
+    <key>CFBundleIconFile</key>
+    <string>pianomachine-pocket</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@VERSION@</string>
+    <key>CFBundleVersion</key>
+    <string>@VERSION@</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>11.0</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.music</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>

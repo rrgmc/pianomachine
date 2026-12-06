@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+# The .deb installs this file as it is; `pianomachine-pocket --register` (the tarball's install.sh)
+# writes it per user with `Exec=pianomachine-pocket` pointing at the executable's own path. See
+# pm-register.
+Name=PianoMachine Pocket
+GenericName=Music practice
+Comment=Pick a song and play along: the whole song in one lane, or one or two lanes of your parts
+# `%f`: a MIDI or KAR file given opens in All; with none it is the song list.
+Exec=pianomachine-pocket %f
+# A theme name: the PNG is installed under /usr/share/icons/hicolor/256x256/apps/.
+Icon=pianomachine-pocket
+Terminal=false
+Categories=AudioVideo;Audio;Music;Education;
+# No MimeType: Pocket claims no type. `.pmpkg` is the full app's, and MIDI and KAR files are left to
+# the programs that already own them; see `File associations` in docs/decisions/distribution.md.
+Keywords=piano;midi;karaoke;practice;keyboard;play along;
+# SDL names the X11 window class after the executable.
+StartupWMClass=pianomachine-pocket
+StartupNotify=false

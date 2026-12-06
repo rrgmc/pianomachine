@@ -28,6 +28,7 @@
 
     <choices-outline>
         <line choice="app"/>
+        <line choice="pocket"/>
         <line choice="builder"/>
         <line choice="tools"/>
         <line choice="docs"/>
@@ -37,6 +38,11 @@
             title="PianoMachine"
             description="Learn to play songs from MIDI and KAR files. Opens .pmpkg song packages.">
         <pkg-ref id="com.rrgmc.pianomachine.app"/>
+    </choice>
+    <choice id="pocket" visible="true" start_selected="true" start_enabled="true"
+            title="PianoMachine Pocket"
+            description="A simpler app for picking a song and playing along, in one lane or two.">
+        <pkg-ref id="com.rrgmc.pianomachine.pocket"/>
     </choice>
     <choice id="builder" visible="true" start_selected="true" start_enabled="true"
             title="PM Package Builder"
@@ -56,6 +62,8 @@
 
     <pkg-ref id="com.rrgmc.pianomachine.app" version="@VERSION@"
              auth="Root" onConclusion="None">#pianomachine-app.pkg</pkg-ref>
+    <pkg-ref id="com.rrgmc.pianomachine.pocket" version="@VERSION@"
+             auth="Root" onConclusion="None">#pianomachine-pocket.pkg</pkg-ref>
     <pkg-ref id="com.rrgmc.pianomachine.builder" version="@VERSION@"
              auth="Root" onConclusion="None">#pianomachine-builder.pkg</pkg-ref>
     <pkg-ref id="com.rrgmc.pianomachine.tools" version="@VERSION@"

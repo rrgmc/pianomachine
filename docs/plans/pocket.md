@@ -146,3 +146,17 @@ area; the screen kept on while a song plays, and the song paused when the app le
 
 Done when a release carries Pocket on every platform; then this plan is deleted, and what it found
 moves to the architecture notes and the decisions.
+
+**The desktop half is done** (2026-12-06): `bin.sh` stages `pianomachine-pocket` (and its console
+twin) with `midi`; it is a component of its own in the Windows setup program (its Start menu entry,
+the icon from its executable) and the macOS package (`PianoMachine Pocket.app`, its `.icns` drawn
+from its PNG, the `pianomachine-pocket` command), and in the `.deb`, the tarball and the portable
+copies, with a desktop entry and icon on Linux (`--register`, which claims no type). `verify:deb`
+and `verify:tarball` start it and have it draw a frame. The release workflow's desktop jobs run
+those scripts and so carry it; `ci.yml`'s `changes` needed nothing, as `crates/machine/pm-pocket`
+is code and runs the main jobs. The README, the guide (its own section), `docs/images/pocket.png`
+and a changelog fragment announce it.
+
+**The iPhone half is done too** (2026-12-06): the `ios` job builds both apps and packs
+`pianomachine-pocket-<version>-ios-unsigned.ipa` beside the iPad's, which `release.sh` uploads and
+lists, and the README's install table and the guide's Pocket section cover the iPhone.
