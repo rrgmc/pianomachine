@@ -10,7 +10,8 @@
 //! 3. **Scores**: for each root and each of the 15 [`ChordKind::DETECTED`] kinds, the cosine
 //!    similarity of the window's pitch classes with the chord's tones, less a prior against rarer
 //!    kinds, plus a bonus when the bass is the root. A power chord (`A5`) is a candidate only
-//!    where the window holds its root (the bass) and fifth and nothing else, sounding together.
+//!    where the window holds its root (the bass) and fifth and nothing else, sounding together
+//!    (a note ringing on for under an eighth of the window aside).
 //! 4. **Smoothing**: the best path through the windows (Viterbi), with a fixed cost for each change
 //!    of chord, so one passing beat does not become a chord.
 //!
@@ -518,7 +519,7 @@ impl Detector {
 
     /// The score of chord `(root, kind, mask)` for the window heard as `h`.
     fn score(&self, h: &Heard, (root, kind, mask): (u8, ChordKind, u16)) -> f32 {
-        if kind == ChordKind::Power && !(h.power && h.mask == mask) {
+        if kind == ChordKind::Power && !(h.power && h.bass == root) {
             return f32::NEG_INFINITY;
         }
         let inside: f32 = (0..12).filter(|p| mask & 1 << p != 0).map(|p| h.x[p]).sum();
@@ -575,7 +576,7 @@ struct Heard {
     /// The most distinct pitch classes sounding at one moment.
     together: u8,
     /// Whether the window is a power chord's: the bass and the fifth above it, sounding
-    /// together, and nothing else.
+    /// together, and nothing else but slivers (see [`POWER_SLIVER`]).
     power: bool,
 }
 
@@ -610,10 +611,21 @@ impl Heard {
             bass,
             distinct: mask.count_ones() as u8,
             together,
-            power: together == 2 && mask == self::mask(bass, ChordKind::Power),
+            power: {
+                let fifth = self::mask(bass, ChordKind::Power);
+                let kept = |key: u8| fifth & 1 << (key % 12) != 0;
+                let rest: Vec<_> = notes.iter().copied().filter(|n| kept(n.2)).collect();
+                (0..12).all(|p| (fifth & 1 << p != 0) == (x[p] >= POWER_SLIVER))
+                    && self::together(&rest) == 2
+            },
         })
     }
 }
+
+/// The least share of a window a pitch class sounds for to count against a power chord: a note
+/// of the chord before ringing a few milliseconds past the beat, as recorded playing leaves
+/// them, does not take the power chord's name away.
+const POWER_SLIVER: f32 = 0.125;
 
 /// The most distinct pitch classes of `notes` sounding at one moment; a note ending as another
 /// starts does not sound with it.
@@ -1284,6 +1296,26 @@ mod tests {
                 (8, "D5".to_owned())
             ]
         );
+    }
+
+    #[test]
+    fn a_power_chord_keeps_its_name_past_the_last_chords_tail() {
+        // D5 for a bar whose low D rings a sliver into the A5 bar, as played parts leave it.
+        let mut notes = block(0, 4, &[50, 57, 62]);
+        notes.extend(block(4, 4, &[45, 52, 57]));
+        let mut song = song(&notes);
+        song.notes.push(Note {
+            start_us: 0,
+            end_us: 4 * 500_000 + 10_000,
+            key: 38,
+            velocity: 90,
+            channel: 0,
+            track: 0,
+            drums: false,
+        });
+        song.notes.sort_by_key(|n| n.start_us);
+        let spans = Detector::PART.detect(&song, |_, _| true);
+        assert_eq!(names(&spans), [(0, "D5".to_owned()), (4, "A5".to_owned())]);
     }
 
     #[test]

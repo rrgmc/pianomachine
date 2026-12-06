@@ -109,7 +109,9 @@ sounds in (`Gate::Chordal { together: 3, percent: 50 }`, decided once per group 
 windows, before any window is scored). It keeps the chord through windows whose notes are all its
 tones and through a rest of up to four beats, and leaves the rest unnamed.
 `ChordKind::Power` is in the vocabulary but scores only in a window that `Heard::power` marks:
-its pitch classes exactly the bass and the fifth above it, the two sounding together; elsewhere
+its pitch classes exactly the bass and the fifth above it, the two sounding together, a pitch
+class under `POWER_SLIVER` (an eighth) of the window not counted, so the last chord ringing a few
+milliseconds past the beat does not spoil it; elsewhere
 its score is negative infinity. Such a window also passes the `Chordal` gate, so a part of power
 chords proves it plays chords.
 
