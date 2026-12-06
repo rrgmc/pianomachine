@@ -238,6 +238,8 @@ to keep a setup of the parts, save it as a [view](#views).
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
 `~/Library/Application Support/PianoMachine` on macOS and `~/.config/pianomachine` on Linux;
 delete it to go back to the defaults. A switch given on the command line is for that run only.
+Recent and your favorites folders are in `song-lists.json` in the same folder, shared with
+PianoMachine Pocket; delete it to start them afresh.
 
 ### Fonts
 
@@ -845,7 +847,7 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
 
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
-  search; with no search, **Esc** quits.
+  search; with no search, **Esc** quits on a computer and does nothing on a tablet or a phone.
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
   last, most recent first), the songs of one package, the songs of the
   [folder](#playing-from-a-folder-of-files) you opened, or, last after a thin line, the songs of
@@ -870,8 +872,11 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   takes it out, and makes folders. While the list shows one folder, the star puts a song in that folder or takes it
   out at once, and a song taken out stays in view until the list changes.
 - A song opened from the list has the same star after its name in the title row, filled while it
-  is in any folder. Recent and the favorites are kept on each computer or tablet, with your other
-  settings; the songs starred before folders came are in the first folder, **Favorites**.
+  is in any folder. Recent and the favorites are kept on each computer or tablet, beside your
+  other settings, and on a computer PianoMachine and PianoMachine Pocket share them: a song you
+  star or open in one is starred, or first in Recent, in the other, even with both open (it shows
+  when you go back to the song list or click into the window). On an iPhone or an iPad each app
+  keeps its own. The songs starred before folders came are in the first folder, **Favorites**.
 - **Export favorites to a file…** in the same list writes every folder and its songs into a file
   you choose, and **Import favorites from a file…** adds a file's folders to yours: a folder of
   the same name gets the songs it lacks, any other is added, and nothing you have is removed or
@@ -1069,8 +1074,15 @@ desktop's menus; `pianomachine-pocket` to type).
 ![PianoMachine Pocket on a phone-sized window: the tune in lane 1 over the bass in lane 2, the lyrics and the bar](images/pocket.png)
 
 It reads the same songs as PianoMachine: the packages you added there, your folder of MIDI and KAR
-files, and the downloaded instrument bank. Its own settings (window, language, Recent, Favorites,
-the switches below) are kept apart from PianoMachine's, so both can be open at once.
+files, and the downloaded instrument bank. On a computer it shares Recent and the favorites
+folders with PianoMachine too. Its own settings (window, language, the switches below) are kept
+apart from PianoMachine's, so both can be open at once.
+
+It chooses the instrument bank as PianoMachine does: with no other bank set, it plays the bundled
+GeneralUser GS while it downloads Colombo (262 MB) into the shared data folder, and switches to it
+once it is ready, mid-song too. This is the same on a computer and on an iPhone.
+`--no-download` turns the download off; **Download** in the menu's MIDI and sound panel starts it
+again after a failure.
 
 ### Its screens
 
@@ -1080,7 +1092,8 @@ the switches below) are kept apart from PianoMachine's, so both can be open at o
   song, and the whole song heard. Under it are the drums' row of pads, a line of the lyrics and the
   bar: play and pause, the time and the seek bar. Play starts at once, with no count-in.
 - **The lanes** are for playing a part yourself: one lane, or two while a part is in lane 2,
-  stacked when the window is taller than wide and side by side otherwise. They start empty; the
+  stacked when the window is taller than wide and side by side otherwise, each filling the whole
+  width it has (half of it, side by side), its keys widened to the part's range. They start empty; the
   Parts dialog fills them. Each song's lanes are remembered and opened again the next time.
 
 ### The Parts dialog

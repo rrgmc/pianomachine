@@ -55,6 +55,7 @@ fn asked() -> Vec<&'static str> {
         include_str!("../../pm-machine-core/src/song_folder.rs"),
         include_str!("../../pm-machine-core/src/song_language.rs"),
         include_str!("../../pm-machine-core/src/song_list.rs"),
+        include_str!("../../pm-machine-core/src/song_lists.rs"),
         // Pocket's, which speaks from the same catalog.
         include_str!("../../pm-pocket/src/lib.rs"),
         include_str!("../../pm-pocket/src/all.rs"),
@@ -90,4 +91,54 @@ fn no_message_is_left_unused() {
             "`{key}` is in the catalog and nothing asks for it"
         );
     }
+}
+
+/// A plural's `[one]` says its number rather than a written 1: Portuguese and French take 0 as
+/// `one` too, where "1 música" would be said for none.
+#[test]
+fn a_plurals_one_says_its_number() {
+    let catalogs = [
+        (
+            "pm-machine-core en",
+            include_str!("../../pm-machine-core/i18n/en.ftl"),
+        ),
+        (
+            "pm-machine-core pt-BR",
+            include_str!("../../pm-machine-core/i18n/pt-BR.ftl"),
+        ),
+        (
+            "pm-display en",
+            include_str!("../../../playback/pm-display/i18n/en.ftl"),
+        ),
+        (
+            "pm-display pt-BR",
+            include_str!("../../../playback/pm-display/i18n/pt-BR.ftl"),
+        ),
+        (
+            "pm-curation en",
+            include_str!("../../../song/pm-curation/i18n/en.ftl"),
+        ),
+        (
+            "pm-curation pt-BR",
+            include_str!("../../../song/pm-curation/i18n/pt-BR.ftl"),
+        ),
+    ];
+    let written: Vec<String> = catalogs
+        .iter()
+        .flat_map(|(name, text)| {
+            text.lines().enumerate().filter_map(move |(i, line)| {
+                let rest = line
+                    .trim_start()
+                    .trim_start_matches('*')
+                    .strip_prefix("[one]")?;
+                rest.trim_start()
+                    .starts_with("1 ")
+                    .then(|| format!("{name}:{}: {}", i + 1, line.trim()))
+            })
+        })
+        .collect();
+    assert!(
+        written.is_empty(),
+        "a written 1 in a plural's one: {written:#?}"
+    );
 }

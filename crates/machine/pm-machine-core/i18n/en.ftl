@@ -82,22 +82,22 @@ songs-back = Tab back to the song
 songs-none-in = No songs yet: put .pmpkg packages in { $folder }, or drop a MIDI or KAR file here
 songs-none = No songs yet: drop a MIDI or KAR file here
 songs-subtitle = { $songs ->
-    [one] 1 song
+    [one] { $songs } song
    *[other] { $songs } songs
  } in { $packages ->
-    [one] 1 package
+    [one] { $packages } package
    *[other] { $packages } packages
  }
 # The same, with the loose files of a folder among them.
 songs-subtitle-folder = { $songs ->
-    [one] 1 song
+    [one] { $songs } song
    *[other] { $songs } songs
  } in a folder
 songs-subtitle-both = { $songs ->
-    [one] 1 song
+    [one] { $songs } song
    *[other] { $songs } songs
  } in { $packages ->
-    [one] 1 package
+    [one] { $packages } package
    *[other] { $packages } packages
  } and a folder
 songs-none-files = No songs yet: copy .pmpkg packages into the PianoMachine folder in the Files app
@@ -169,7 +169,7 @@ song-folder-title = Songs from a folder
 song-folder-choose = Choose a folder…
 song-folder-close = Close the folder
 song-folder-opened = { $folder }: { $count ->
-    [one] 1 song
+    [one] { $count } song
    *[other] { $count } songs
 }
 song-folder-empty = No MIDI or KAR file in { $folder }
@@ -451,10 +451,10 @@ favorites-last-folder = The last folder cannot be deleted
 favorites-export = Export favorites to a file…
 favorites-import = Import favorites from a file…
 favorites-exported = { $folders ->
-    [one] 1 folder
+    [one] { $folders } folder
    *[other] { $folders } folders
  } ({ $songs ->
-    [one] 1 song
+    [one] { $songs } song
    *[other] { $songs } songs
  }) exported to { $file }
 favorites-cannot-export = Cannot export the favorites: { $error }
@@ -463,10 +463,10 @@ favorites-not-ours = { $file } is not a PianoMachine favorites file
 favorites-damaged = { $file } is damaged: nothing imported
 favorites-nothing-imported = Nothing new to import: every folder and song is here already
 favorites-imported = Imported { $folders ->
-    [one] 1 new folder
+    [one] { $folders } new folder
    *[other] { $folders } new folders
  } and { $songs ->
-    [one] 1 song
+    [one] { $songs } song
    *[other] { $songs } songs
  }, adding to yours
 

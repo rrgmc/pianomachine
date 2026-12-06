@@ -1683,3 +1683,35 @@ all-range`; the numbers are in [the app's notes](../architecture/app.md#all-meas
   playing it: it stays as it is, and [the warning is not shown on the every
   lane](#the-too-narrow-warning-skips-the-all-parts-side). Turned to landscape the same keys are
   about 21 points wide.
+
+## Pocket's lanes stretch to fill their width
+
+**On Pocket's lanes, each lane fills its whole cell: its keys are the part's range, widened, not
+capped against their height and centered. Two lanes side by side share the width evenly; a white
+key is held only at three times the full app's cap, 1.05 of the keys' height, which a phone never
+reaches** (2026-12-06). The full app is unchanged: its lanes stay as wide as their keys ask.
+
+- **Why**: the full app holds a white key to 0.35 of the keys' height, so a few octaves on a wide
+  window do not make fat notes, and centers what is left. On a phone that cap left a part of
+  narrow range in the middle of the screen with dark on either side: an octave was about 170
+  points of a portrait iPhone's 393, and two lanes in landscape took about 170 and 315 of the 734
+  between the insets. On a phone every point of width is a wider key and a wider note to hit, so
+  Pocket gives the lanes all of it.
+- **Wider keys over the same range, no keys added**: a lane shows the keys its part plays (or
+  auto-fit's section), as before; more keys around them would only shrink the ones played.
+- **Two lanes share the width evenly, not by their keys**: sized by key count, every white key is
+  as wide on both lanes, but a lane changes width each time auto-fit changes its keys, and the
+  lanes slide sideways while the song plays. An even share keeps each lane where it is, as the full
+  app's equal boxes do; the keys of a narrow part are then wider than the other lane's, which reads
+  as the part's own scale rather than as a fault.
+- **The keys keep their height**: the narrowest lane a phone draws, one octave across a portrait
+  iPhone in one of two stacked rows (or in half of landscape), has white keys about 49 points wide
+  and 58 tall. They read as broad keys, their letters and octave numbers clear, the black keys'
+  names written across rather than stacked; nothing asked for taller keys, which would take height
+  from the notes falling.
+- **A cap is kept, high**: with none, a desktop window far wider than tall would draw keys like
+  paving stones. At 1.05 of the keys' height it never binds on a phone and only holds such a
+  window, centering the keys in their share.
+- **All is unchanged**: its one lane is given at least three octaves alone, which already fill the
+  phone's width in either orientation; it takes the same switch, so a window it does not fill is
+  filled too.

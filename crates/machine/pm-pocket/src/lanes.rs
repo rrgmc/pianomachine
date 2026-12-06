@@ -154,7 +154,7 @@ impl Lanes {
     /// The lanes of `song`, set up as `setup` says.
     #[must_use]
     pub fn new(song: Arc<Song>, parts: Arc<Parts>, setup: Setup) -> Self {
-        let screen = Screen::for_song(&song, &parts, 0);
+        let screen = Screen::for_song(&song, &parts, 0).stretched();
         Self {
             setup,
             song,
@@ -168,7 +168,7 @@ impl Lanes {
     pub fn refit(&mut self, transpose: i8) {
         if transpose != self.transpose {
             let lookahead = self.screen.lookahead_us();
-            self.screen = Screen::for_song(&self.song, &self.parts, transpose);
+            self.screen = Screen::for_song(&self.song, &self.parts, transpose).stretched();
             self.screen.set_lookahead(lookahead);
             self.transpose = transpose;
         }

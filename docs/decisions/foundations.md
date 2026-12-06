@@ -128,7 +128,8 @@ what it is built in is [the plan](../plans/pocket.md).
   not copies.
 - **Its own name and icon**, as [every program](#every-program-has-its-own-icon).
 - **No song views and no Package Builder.** Pocket remembers each song's lanes on the device
-  instead; a song's parts are still curated on a desktop.
+  instead; a song's parts are still curated on a desktop. A view Pocket gains later [keeps files
+  of its own](interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-banks-recent-and-favorites).
 
 ## Pocket on the iPhone is an app of its own, "PM Pocket"
 

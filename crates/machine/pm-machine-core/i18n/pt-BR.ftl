@@ -77,22 +77,22 @@ songs-back = Tab volta à música
 songs-none-in = Nenhuma música ainda: ponha pacotes .pmpkg em { $folder }, ou solte aqui um arquivo MIDI ou KAR
 songs-none = Nenhuma música ainda: solte aqui um arquivo MIDI ou KAR
 songs-subtitle = { $songs ->
-    [one] 1 música
+    [one] { $songs } música
    *[other] { $songs } músicas
  } em { $packages ->
-    [one] 1 pacote
+    [one] { $packages } pacote
    *[other] { $packages } pacotes
  }
 # O mesmo, com os arquivos soltos de uma pasta entre elas.
 songs-subtitle-folder = { $songs ->
-    [one] 1 música
+    [one] { $songs } música
    *[other] { $songs } músicas
  } em uma pasta
 songs-subtitle-both = { $songs ->
-    [one] 1 música
+    [one] { $songs } música
    *[other] { $songs } músicas
  } em { $packages ->
-    [one] 1 pacote
+    [one] { $packages } pacote
    *[other] { $packages } pacotes
  } e uma pasta
 songs-none-files = Nenhuma música ainda: copie pacotes .pmpkg para a pasta PianoMachine no app Arquivos
@@ -164,7 +164,7 @@ song-folder-title = Músicas de uma pasta
 song-folder-choose = Escolher uma pasta…
 song-folder-close = Fechar a pasta
 song-folder-opened = { $folder }: { $count ->
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
 }
 song-folder-empty = Nenhum arquivo MIDI ou KAR em { $folder }
@@ -444,10 +444,10 @@ favorites-last-folder = A última pasta não pode ser apagada
 favorites-export = Exportar favoritas para um arquivo…
 favorites-import = Importar favoritas de um arquivo…
 favorites-exported = { $folders ->
-    [one] 1 pasta
+    [one] { $folders } pasta
    *[other] { $folders } pastas
  } ({ $songs ->
-    [one] 1 música
+    [one] { $songs } música
    *[other] { $songs } músicas
  }) exportadas para { $file }
 favorites-cannot-export = Não foi possível exportar as favoritas: { $error }
@@ -456,10 +456,10 @@ favorites-not-ours = { $file } não é um arquivo de favoritas do PianoMachine
 favorites-damaged = { $file } está danificado: nada foi importado
 favorites-nothing-imported = Nada novo para importar: todas as pastas e músicas já estão aqui
 favorites-imported = Importadas { $folders ->
-    [one] 1 pasta nova
+    [one] { $folders } pasta nova
    *[other] { $folders } pastas novas
  } e { $songs ->
-    [one] 1 música
+    [one] { $songs } música
    *[other] { $songs } músicas
  }, somadas às suas
 

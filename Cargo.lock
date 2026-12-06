@@ -2755,6 +2755,7 @@ name = "pm-pocket"
 version = "1.7.0"
 dependencies = [
  "anyhow",
+ "objc2",
  "pm-audio",
  "pm-display",
  "pm-locale",

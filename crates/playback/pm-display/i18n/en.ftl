@@ -105,7 +105,7 @@ browser-score-play = Play { $play }
 browser-score-sing = Sing { $sing }
 browser-score-both = Play { $play } · Sing { $sing }
 browser-parts = { $count ->
-    [one] 1 part
+    [one] { $count } part
    *[other] { $count } parts
 }
 
