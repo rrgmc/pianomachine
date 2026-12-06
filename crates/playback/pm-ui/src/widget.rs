@@ -161,6 +161,8 @@ pub enum Size {
     Large,
     /// [`Text::small`]: everything else.
     Small,
+    /// [`Text::tiny`]: a word that has to fit a small button.
+    Tiny,
 }
 
 impl Size {
@@ -168,6 +170,7 @@ impl Size {
         match self {
             Self::Large => text,
             Self::Small => text.small(),
+            Self::Tiny => text.tiny(),
         }
     }
 }

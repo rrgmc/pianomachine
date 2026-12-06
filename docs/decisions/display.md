@@ -1340,7 +1340,7 @@ the keyboard its keys light, in the same color, until the next chord** (2026-12-
   left hand plays `C/E`, **where shown** (below). Root position every time was weighed and turned
   down: it makes the hand jump where the music does not.
 - **A slash chord's bass key is shown at first; the View panel's Chord bass key, or
-  `--chord-bass on|off`, hides it, and a lane of chords' Bass line in the Lanes panel (auto,
+  `--chord-bass on|off`, hides it, and a lane of chords' Bass button in the Lanes panel (auto,
   on, off), or `--lane-bass C:auto|on|off`, overrides it for that lane** (2026-12-05). Shown is
   the chord as written: the bass is part of a slash chord. Hidden is for a beginner, who reads
   every lit key as the chord and is confused by a key that is not one of its tones, and for a

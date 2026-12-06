@@ -42,6 +42,9 @@ const SMALL_DEBUG_SCALE: f32 = 1.0;
 /// The small size against the main one.
 const SMALL: f32 = 0.7;
 
+/// The tiny size against the main one: for a word that has to fit a small button.
+const TINY: f32 = 0.55;
+
 /// Fonts tried in order, after `preferred`: the platform's usual sans-serif, or on iOS the one in
 /// the app's bundle.
 fn candidates(preferred: Option<PathBuf>) -> Vec<PathBuf> {
@@ -283,6 +286,8 @@ pub struct Text {
     debug_scale: f32,
     /// The same font smaller; `None` in the small one itself.
     small: Option<Box<Text>>,
+    /// The same font smaller still ([`Text::tiny`]); `None` in the smaller sizes.
+    tiny: Option<Box<Text>>,
     /// Characters the font lacks, each with the one drawn in its place ([`Text::stand_in`]).
     stand_ins: Vec<(char, char)>,
     /// The strings this size has drawn, as textures. In a `RefCell` because drawing takes `&self`:
@@ -347,7 +352,19 @@ impl Text {
                             Self::sized(None, SMALL_DEBUG_SCALE, None, Vec::new())
                         }
                     };
-                    let text = Self::sized(Some(font), DEBUG_SCALE, Some(small), fallbacks);
+                    let tiny = match ttf.load_font(path, px * TINY) {
+                        Ok(mut tiny) => {
+                            unkerned(&mut tiny);
+                            let fallbacks = attach_fallbacks(&ttf, &tiny, &behind, px * TINY);
+                            Self::sized(Some(tiny), SMALL_DEBUG_SCALE, None, fallbacks)
+                        }
+                        Err(e) => {
+                            tracing::warn!(font = %path.display(), "tiny size refused: {e}");
+                            Self::sized(None, SMALL_DEBUG_SCALE, None, Vec::new())
+                        }
+                    };
+                    let mut text = Self::sized(Some(font), DEBUG_SCALE, Some(small), fallbacks);
+                    text.tiny = Some(Box::new(tiny));
                     return (text, None);
                 }
                 Err(e) => tracing::warn!(font = %path.display(), "font refused: {e}"),
@@ -376,6 +393,7 @@ impl Text {
             font,
             debug_scale,
             small: small.map(Box::new),
+            tiny: None,
             stand_ins: Vec::new(),
             rendered: RefCell::new(Rendered::default()),
             fallbacks,
@@ -396,6 +414,7 @@ impl Text {
         self.small = self
             .small
             .map(|small| Box::new(small.stand_in(missing, with)));
+        self.tiny = self.tiny.map(|tiny| Box::new(tiny.stand_in(missing, with)));
         self
     }
 
@@ -403,6 +422,12 @@ impl Text {
     /// `small` is itself.
     pub fn small(&self) -> &Self {
         self.small.as_deref().unwrap_or(self)
+    }
+
+    /// The same font smaller still, for a word on a small button; the small size where there is
+    /// no tiny one, as with the debug font.
+    pub fn tiny(&self) -> &Self {
+        self.tiny.as_deref().unwrap_or_else(|| self.small())
     }
 
     /// Height of a line, in pixels.

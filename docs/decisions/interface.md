@@ -1225,13 +1225,14 @@ harm with that a second click would not, so the click goes through.
 ## A lane's settings are inside it, unfolded
 
 **A lane's header in the Lanes panel keeps its number, its name and three pictures: Show/Hide,
-Mute and Solo. What the lane shows, a lane of chords' bass key and its name are set on lines
-inside the lane, unfolded, over its parts** (2026-12-05). What a lane shows was a text button on
+Mute and Solo. What the lane shows, a lane of chords' bass key and Rename are buttons on one
+line inside the lane, unfolded, over its parts** (2026-12-05). What a lane shows was a text button on
 the header, then a second one for the bass; with Rename beside them the header no longer fitted
 the slim panel or a tablet, and every new lane setting would have made it worse. Show, Mute and
 Solo are switched while playing, so they stay one click away; the others are set once for a song.
-A line each, words at the left and a choice at the right, has room for whatever a lane gains
-next. A settings sheet behind a gear on the header was weighed and turned down: another layer
+Each is a button that steps through its values, as on the header before, the Bass button's words
+in the tiny size so it stays small; a line of a setting each, words at the left and a choice at
+the right, was tried the same day and took too much room. A settings sheet behind a gear on the header was weighed and turned down: another layer
 over a panel, for no room the unfolded lane does not already have. A lane of chords says so after
 its name, in the accent, so a folded lane still tells what it shows.
 

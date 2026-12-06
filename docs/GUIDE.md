@@ -379,14 +379,14 @@ with its own keyboard, and put each part on the one you want.
 - **Lanes** in the title row opens the Lanes panel, with the **Views** button (a bookmark) among its header's buttons, listing every lane with buttons to
   **Show/Hide** (hiding the lane on the stage without deleting it or its parts, saved in views),
   **Mute**, and **Solo** all parts on that lane. Click a lane row to unfold or fold it: unfolded,
-  it shows the lane's settings (**Shows**, a lane of chords' **Bass**, and **Name** with its
-  pencil to rename the lane), then the parts on it with full part controls (roles, lane chip and
+  it shows a line of the lane's settings (what it shows, a lane of chords' **Bass**, and a pencil
+  to rename the lane), each click stepping one, then the parts on it with full part controls (roles, lane chip and
   Solo); the header button unfolds or folds every lane at once. The double arrow beside the close button
   switches the Lanes panel between **slim** and whole, remembered across runs: in slim mode
   unfolded part rows show a single role button that opens the four roles and Solo on a line under
   the name (right-click or hold that button to toggle Solo directly).
-- **A lane can show chords instead of notes.** **Shows**, in the unfolded lane, picks what it
-  shows (a lane of chords says so after its name): **Notes** (its parts' notes), **Chart** (the song's own chord
+- **A lane can show chords instead of notes.** The first button in the unfolded lane says what it
+  shows, and each click steps it (a lane of chords says so after its name): **Notes** (its parts' notes), **Chart** (the song's own chord
   chart, offered only when the song has one) and **Chords** (the chords found in the notes of the
   parts on the lane, all of them together, so a bass line under a tune is enough; a lane that finds
   none says *No chords*). On a lane of chords each chord falls as a little keyboard diagram of just
@@ -398,7 +398,7 @@ with its own keyboard, and put each part on the one you want.
   chords sit in the octave under middle C, each in the inversion nearest the one before, so the
   hand moves as little as it can. A chord over another bass (`E/B`, E with B in the bass) has
   that bass as one more key under the chord. To light only the chord's own keys, turn off **Chord
-  bass key** in the View panel (`--chord-bass off`); a lane of chords' **Bass** line in the
+  bass key** in the View panel (`--chord-bass off`); a lane of chords' **Bass** button in the
   Lanes panel (auto, on, off; `--lane-bass 2:off`) sets it for that lane alone, say for a right
   hand that leaves the bass to the left. The name keeps the bass either way. Chords follow the song's transposition. Put the melody on one lane and its chords on
   another to practice both hands, or play the chords into a keyboard's accompaniment style. The
