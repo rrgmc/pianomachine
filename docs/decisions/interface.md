@@ -336,6 +336,45 @@ the lanes and the keys. Each keeps its default (off), its key and its command-li
 - **A setting being tried from now on** goes where it belongs from the start, its decision saying
   what is not settled, rather than under a heading of its own.
 
+> Where each setting sits was replaced 2026-12-06 by [the sections](#the-view-and-settings-panels-are-in-foldable-sections).
+
+## The View and Settings panels are in foldable sections
+
+**Every group of the View and Settings panels is a section with a heading, its name and a line
+saying what it holds, folded away and opened again with a click on the heading; which are folded
+is remembered** (2026-12-06). The View panel had grown to some thirty rows in three groups, the
+last a mix of chords, guide lines, the grid, the seek bar's timeline and the player's keyboard,
+and nothing said what a group was about. Headings say where to look, and folding lets a person
+keep only the sections they change in view.
+
+- **The sections.** View: *Lyrics* (show them, two lines, chords over them); *Falling notes*
+  (names, repeated names, color by, softer colors, strength, darken struck notes); *Chords* (on
+  the lanes, the last chord in the corner, chord keys in note colors, the slash chord bass, the
+  chord you play and its split); *Keyboard* (fit to what is playing, your own keyboard and its
+  size); *Lanes and grid* (the hit line, beat lines, all parts as a grid, the grid at full speed,
+  the drum pads always, the timeline under the seek bar). Settings: *Sound* (the bank, the note
+  timing); *MIDI out* (the device, the volume sent, fewer messages); *MIDI in* (the device, the
+  channels heard, thru, Bluetooth pairing); *Language* (the language, the instrument names);
+  *General* (the screen kept on, the views folder, the Package Builder's control). A section with
+  nothing to show on a device, as MIDI without the `midi` feature, is left out. The Practice panel
+  keeps its three short groups without headings: it has six rows, and folding them would hide aids
+  used while playing.
+- **All open at first**, so nothing a person knew where to find is hidden by the change. The
+  button beside Close folds every section of the panel while all are open, and opens them all
+  while any is folded, as the Lanes panel's does for its lanes. The folded sections are kept in
+  `settings.json` by name; a name a later build drops is ignored.
+- **A row that means something only with another on shows only then**: the repeated names with
+  the note names, the last chord with chords on the lanes (it is drawn nowhere else), the split
+  with the chord played, the size with the player's keyboard. A switch that does nothing reads as
+  broken.
+- **The rows were renamed where the name did not say what they do**, each with a line under it
+  where one helps, and no key named in that line (a touch screen has no keys): *Two lines above
+  the notes*, *Fit to what is playing*, *Color by*, *Darken struck notes*, *Slash chord bass*,
+  *Last chord in the corner*, *Grid at full speed*, *Drum pads always*, *Show your keyboard*,
+  *Volume sent*, *Fewer messages* (was *Thin*), and *Package Builder control* (was *Playing from
+  outside*, which did not say who plays). MIDI out's and in's own rows are *Device*, under their
+  section's name. Every key, command-line option and `settings.json` key is unchanged.
+
 ## The screen stays on while a song plays
 
 **The app keeps the screen from sleeping only while a song plays, and pauses the song when a

@@ -397,7 +397,16 @@ points wide docked beside the stage with a mouse, 400 over it on a touch screen,
 60% of the window. Each is a header (its name and Close) over groups of rows on a darker fill: a
 row's words, a smaller line under them when they need explaining, and its control at the right
 (a switch, a stepper, a choice of several, or buttons). A choice too wide to share the line goes
-under the words. A panel taller than the window scrolls (`max_scroll`); its rows are drawn
+under the words. The View and Settings panels' groups are `PanelSection`s (`Rows::section`): a
+heading on the group's own fill (a chevron, the section's name in the accent and what it holds
+dimmed under it) that takes the click as `SideHit::Fold`, and the rows under it only while the
+section is not in `PanelState::folded`. The header then has a button left of Close,
+`SideHit::FoldAll`: Collapse folds every section of the panel while all are open, Expand opens
+them all otherwise. The app keeps the folded ones in `settings.json` by `PanelSection::name`
+(`display.folded_sections`), so a section stays folded from one run to the next. A row that only
+means something with another on (the repeated names with the note names, the last chord with
+chords on the lanes, the split with the chord played, the size with the player's keyboard) is
+left out while that one is off. A panel taller than the window scrolls (`max_scroll`); its rows are drawn
 clipped to the room under the header, and a click outside that room never reaches a row scrolled
 away. What the panels show arrives as `PanelState`: the practice aids and switches (`Controls`),
 the click volume, the lanes' names, the bank, the MIDI settings (`None` without the `midi`

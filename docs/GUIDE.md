@@ -124,11 +124,11 @@ of a solo, lights no keys.
   triangle is drawn; a lighter note there could be read as another part. By octave, too, only the
   triangle: a lighter note there would read as a higher one. Off at first; start with
   `--note-strength on` to have it on.
-- **Darken sounding notes** in the View panel draws a note dark as soon as it starts sounding,
+- **Darken struck notes** in the View panel draws a note dark as soon as it starts sounding,
   until it has fallen out of sight. The notes still to play are then the brightest on the
   screen, so the next one is easy to find, even while a long note is held. The dark note still
   shows how long to hold it, and the key it lights keeps the full color. Off at first; start with `--dim-sounding on` to have it on.
-- **Timeline under seek bar** in the View panel draws a combined activity chart of all parts on the
+- **Timeline under the seek bar** in the View panel draws a combined activity chart of all parts on the
   lanes directly under the seek slider in the bottom bar, aligned with the playhead and loop
   markers, so you can see where your parts play even with the Parts panel closed. Clicking or
   dragging on the chart seeks the song. Off at first; start with `--seek-timeline on` to have it
@@ -205,13 +205,13 @@ without giving it a quarter of the screen. Nothing falls into them. A pad carrie
 or the drum's picture where the name would not fit across it. Where the grid is wide enough, the
 row has a pad for each of the thirteen drum sounds, as a lane of drums does; narrower, it has the
 six tracks. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is
-there whatever **Drum pads: always** says, since it takes so little room; with that switch on the
+there whatever **Drum pads always** says, since it takes so little room; with that switch on the
 row is drawn once across the whole width instead, under the grid and your lanes alike. A song with a single kind of melodic
 instrument stays one
 lane, which shows the same. With parts of your own played, the grid
 takes the All parts lane's place, left of your lanes, in at least two fifths of the width. While the Parts panel is open, the box
 holding the selected part is framed in blue, as a lane is, and every box is framed in gray, keys
-and all, so the boxes read apart. With **Boxes and rows at full speed**
+and all, so the boxes read apart. With **Grid at full speed**
 (the View panel; on at first, or `--grid-speed off`), notes in a box, or in a
 [row of lanes](#more-lanes), fall as fast as on the whole screen, each showing a little less of
 what is coming; turn it off to see the whole three seconds ahead in every one, with the notes
@@ -221,7 +221,7 @@ with `--every-grid off` to have it off for one run.
 ### Auto-fit
 
 The keyboard fits the passage being played, so the keys get wider where the notes stay close
-together. **Z** (or **Fit the keyboard** in the View panel) turns this off, and the keyboard covers the range of
+together. **Z** (or **Fit to what is playing** in the View panel) turns this off, and the keyboard covers the range of
 the whole song. To keep the keyboard from changing all the time, it is fitted in sections of at least
 fifteen seconds. With several lanes, a lane whose parts have finished, or rest for a long while,
 shrinks to one octave, giving its room to the others. Each change falls toward the keyboard as a blue line, with arrows showing which way
@@ -406,8 +406,8 @@ with its own keyboard, and put each part on the one you want.
   them in the notes' colors instead of blue. With note names on, each lit key of a diagram carries its letter. The
   chords sit in the octave under middle C, each in the inversion nearest the one before, so the
   hand moves as little as it can. A chord over another bass (`E/B`, E with B in the bass) has
-  that bass as one more key under the chord. To light only the chord's own keys, turn off **Chord
-  bass key** in the View panel (`--chord-bass off`); a lane of chords' **Bass** button in the
+  that bass as one more key under the chord. To light only the chord's own keys, turn off **Slash
+  chord bass** in the View panel (`--chord-bass off`); a lane of chords' **Bass** button in the
   Lanes panel (auto, on, off; `--lane-bass 2:off`) sets it for that lane alone, say for a right
   hand that leaves the bass to the left. The name keeps the bass either way. Chords follow the song's transposition. Put the melody on one lane and its chords on
   another to practice both hands, or play the chords into a keyboard's accompaniment style. The
@@ -494,7 +494,7 @@ with its own keyboard, and put each part on the one you want.
   **All parts** beside your lanes it is the first of them, and since it stands on a cell of its
   own the last row can run one lane longer than the grid says. A lane of drums takes a place in
   the rows like any other, its tracks falling in it. The rows are shorter than the whole
-  screen, so with **Boxes and rows at full speed** (the View panel, on at first) each shows a
+  screen, so with **Grid at full speed** (the View panel, on at first) each shows a
   little less of what is coming and the notes fall at the speed you are used to. PianoMachine
   remembers the choice.
 - **How tall each row is.** Drag the dark line between two rows up or down to give one more of
@@ -562,7 +562,7 @@ quarter of the screen. Nothing falls into the pads.
 - The row is there under the [all-parts grid](#one-part-at-a-time), because it costs the boxes
   almost no room. **D** (or `--drums`) keeps it shown whenever the song has drums, whatever else is
   on the screen, with the drums of parts you are not playing lighting it, to keep time by. With the
-  grid and **Drum pads: always** both on, the row is drawn once across the whole width, never twice.
+  grid and **Drum pads always** both on, the row is drawn once across the whole width, never twice.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
   it has the six tracks: hi-hat, snare, kick, toms, cymbals and other drums.
 - **To watch the hits coming**, give the drums a lane of their own. That lane shows no keys:
@@ -607,24 +607,42 @@ on a touch screen, speed − or + to step by 10% instead of 5%), the metronome, 
 count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
 The bottom bar's **Loop** button does the same three steps.
 
-The **View** panel has what the screen shows: lyrics, two-line lyrics, chords over the lyrics, note names, repeated
-note names, how the keys fit, the colors, softer colors, the drum pads, which chords the lanes show, the last chord in their corner, beat lines on
-the lanes, the hit line, and the chord you play (with MIDI only) and its split.
+The **View** and **Settings** panels are in sections, each headed by its name and a line saying
+what it holds. Click a heading to fold the section away, and again to open it; the button beside
+the panel's close button folds every section, or, with any folded, opens them all. Which sections
+are folded is remembered. A setting that only matters with another one on shows only then: the
+repeated note names with the note names, the last chord with chords on the lanes, the split with
+the chord you play, and your keyboard's size with your keyboard shown.
 
-The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
-how its download is going), the **Note timing** of the falling notes against the sound, the MIDI instruments out and in (**Change** opens their lists), how loud
-the song is sent to the device, the channels heard, MIDI thru and thinning, the language, the instrument names translated or in their original English,
-the views folder, and **Playing from outside**, which lets the PM Package Builder play songs here
-(off until you switch it on; neither row is on an iPad). **Ctrl+,** opens and closes it, and
-**Esc** closes any panel. The keys for
-each setting still work as before, and every change is remembered.
+The **View** panel has what the screen shows:
+
+| Section | Holds |
+|---|---|
+| **Lyrics** | Show the lyrics, two lines above the notes, chords over the lyrics |
+| **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, softer colors, note strength, darken struck notes |
+| **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, the slash chord bass, and the chord you play and its split (with MIDI only) |
+| **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
+| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drum pads always, the timeline under the seek bar |
+
+The **Settings** panel has what you change least:
+
+| Section | Holds |
+|---|---|
+| **Sound** | The sound bank playing (**Choose…** another, and how its download is going), and the **Note timing** of the falling notes against the sound |
+| **MIDI out** | The device the song is sent to (**Change** opens the list), the volume sent, and fewer messages for a slow link |
+| **MIDI in** | The device you play on, the channels heard, MIDI thru, and Bluetooth pairing on an iPad |
+| **Language** | The language, and the instrument names translated or in their original English |
+| **General** | Keep the screen on (on a tablet or phone), the views folder, and **Package Builder control**, which lets the PM Package Builder play songs here (off until you switch it on; neither row is on an iPad) |
+
+**Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel. The keys for each
+setting still work as before, and every change is remembered.
 
 ## Lyrics
 
 A KAR or MIDI file with lyrics shows them on a line of their own above the falling notes, never over
 them. The line being sung and the next one alternate between the left and right halves of the
 screen (a line too long for half the screen is shown alone), and the words turn amber as they are
-sung. Turn on **Two-line lyrics** in the View panel (or start with `--lyrics-lines 2`) to stack the
+sung. Turn on **Two lines above the notes** in the View panel (or start with `--lyrics-lines 2`) to stack the
 two lines one above the other instead, each centered across the full width and shrunk only when too
 long for the window. **L** hides and shows the lyrics, giving their space back to the notes; `--lyrics off` starts
 with them hidden.
@@ -687,13 +705,13 @@ lines up with its notes. A chord held for a long time is named again, with no li
 about half a lane further up, so its name stays in sight while it lasts. Detected chords agree with
 a human chart about three beats in four.
 
-**Last chord in the lanes' corner** (the View panel; off at first, or
+**Last chord in the corner** (the View panel; off at first, or
 `--last-chord on`) names, in the top-right corner of each lane, the last chord to reach the
 keyboard, in larger letters on a dark plate, until the next one does: what is sounding, without
 looking down the lane. After a chord ends with none after it, as in a break, it goes away two
 seconds later. It shows the chords the lanes show, so it needs **Chords on the lanes** on.
 
-**The chord you play** (the View panel; off at first, or `--played-chord on`) names the chords you
+**Name the chord you play** (the View panel; off at first, or `--played-chord on`) names the chords you
 are holding on the MIDI instrument: the keys below **Left hand below** (middle C at first,
 `--chord-split KEY`) name the left-hand chord, and the keys from that key up name the right-hand
 chord independently, so a single-note melody in one hand does not change the other hand's chord.
@@ -702,7 +720,7 @@ otherwise they sit just above the left and right ends of the lanes' keys. Keys t
 the app knows are left unnamed rather than guessed at, and the lowest key you hold names the bass,
 so an inversion reads as one (`C/E`). It needs a MIDI instrument chosen under **MIDI in**.
 
-**Your own keyboard** (the View panel; off at first, or `--input-keyboard on`) draws every key
+**Show your keyboard** (the View panel; off at first, or `--input-keyboard on`) draws every key
 your instrument has as a band across the foot of the screen, under the lanes' keys and over the
 row of drum pads, lighting the keys you hold in their pitch-class color. The lanes' keys fit the
 parts you play, so a key you press outside them is not marked there: this band is where every press
@@ -768,7 +786,7 @@ as drums and no song inherits the effects, tuning or drum settings of the one be
 
 **How loud the song plays on the device.** A song file sets each of its parts near the top of its
 range, so on a keyboard the song can drown out the keys you press yourself. **Shift+[** sends it
-quieter, down to 10%, and **Shift+]** back up to 100%; MIDI level in the Settings panel does the
+quieter, down to 10%, and **Shift+]** back up to 100%; **Volume sent** under MIDI out in the Settings panel does the
 same, and the top right says the level while it is below 100%. It turns the song's parts down, not
 the dynamics of their playing, and it changes nothing on the built-in synthesizer. If the song is
 too quiet instead, turn the device up: the app only lowers. The level is remembered, so a keyboard
@@ -777,7 +795,7 @@ remembered.
 
 **Input.** The keys you press are marked on the on-screen keyboard with an outline and a bar, over
 the color of the note the song plays there. Nothing grades what you play. Those keys fit the parts
-you play, so a press outside them is not marked there; **Your own keyboard** in the View panel
+you play, so a press outside them is not marked there; **Show your keyboard** in the View panel
 draws your whole instrument across the foot of the screen, where every press of yours shows. `--midi-in-channels 1-4`
 reads only those channels: on a Yamaha arranger keyboard, channels 1 to 4 are your hands, so its
 accompaniment style does not light keys.
@@ -787,7 +805,7 @@ channel your keyboard sends. It is useful with a keyboard that has no sound of i
 input and output are the same keyboard, it already sounds its own keys, so thru holds back and says
 "Thru (same device)".
 
-**Slow links.** Over Bluetooth MIDI, busy songs can fall behind. **W**, or Thin in the Settings
+**Slow links.** Over Bluetooth MIDI, busy songs can fall behind. **W**, or **Fewer messages** in the Settings
 panel, leaves out repeated controller values and pitch bends that change nothing audible, so the
 song keeps time.
 
@@ -987,7 +1005,7 @@ parts were edited; a scan never undoes an edit.
 PianoMachine instead of playing it in the page. PianoMachine opens it with its parts, fixes and
 transpose, so you hear it exactly as it will be played. The header shows which is chosen (▶ here,
 or ▶ PianoMachine). **PianoMachine does not listen until you turn it on**: in its Settings panel,
-switch on **Playing from outside**, which it remembers. It then listens on `127.0.0.1:7370`, from
+switch on **Package Builder control** (under General), which it remembers. It then listens on `127.0.0.1:7370`, from
 this computer only; `--api-port N` moves it (type that port in Settings' "PianoMachine's port"),
 `--api` turns it on for one run and `--no-api` off.
 

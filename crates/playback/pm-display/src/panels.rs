@@ -5,6 +5,10 @@
 //! the left, a smaller line under them when they need explaining, and what changes it at the right
 //! (a switch, a stepper, a choice of several or a button). A panel taller than the window scrolls.
 //!
+//! The View and Settings panels' groups are [`PanelSection`]s: each headed by its name and what it
+//! holds, and folded to that heading with a click on it. A button in the panel's header folds or
+//! unfolds them all.
+//!
 //! [`SidePanelLayout::new`] lays a panel out with no drawing, so a click is found from the layout
 //! that draws it. Every word is this crate's, but what the app knows (the bank, the ports, the
 //! language) arrives worded.
@@ -17,7 +21,7 @@ use crate::controls::{ControlHit, Controls};
 use crate::frame::{PanelId, clock};
 use crate::roll_chords::RollChords;
 use crate::text::Text;
-use crate::ui::{self, Align, Glyph, Layer, Scale, SidePanel, Size, Style, theme};
+use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 
 /// When the app keeps the screen from sleeping.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -68,11 +72,112 @@ impl ScreenOn {
     }
 }
 
+/// A foldable section of the View or Settings panel: a group of related rows under a heading.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PanelSection {
+    /// The lyrics, and the chords over them.
+    Lyrics,
+    /// How the falling notes are drawn: names, colors, strength.
+    Notes,
+    /// The chords on the lanes, and the chord played on a MIDI instrument.
+    Chords,
+    /// The keys under the notes, and the player's own keyboard.
+    Keyboard,
+    /// The lanes and the grid: guide lines, the all-parts grid, the drum pads, the timeline.
+    Lanes,
+    /// The sound bank, and the notes' timing against it.
+    Sound,
+    /// The song sent to a MIDI instrument.
+    MidiOut,
+    /// A MIDI instrument played along.
+    MidiIn,
+    /// The language, and the instrument names.
+    Language,
+    /// What is left: the screen kept on, the views folder, the control API.
+    General,
+}
+
+impl PanelSection {
+    /// Every section, in the order the panels show them.
+    pub const ALL: [PanelSection; 10] = [
+        PanelSection::Lyrics,
+        PanelSection::Notes,
+        PanelSection::Chords,
+        PanelSection::Keyboard,
+        PanelSection::Lanes,
+        PanelSection::Sound,
+        PanelSection::MidiOut,
+        PanelSection::MidiIn,
+        PanelSection::Language,
+        PanelSection::General,
+    ];
+
+    /// The section's name in `settings.json`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            PanelSection::Lyrics => "lyrics",
+            PanelSection::Notes => "notes",
+            PanelSection::Chords => "chords",
+            PanelSection::Keyboard => "keyboard",
+            PanelSection::Lanes => "lanes",
+            PanelSection::Sound => "sound",
+            PanelSection::MidiOut => "midi-out",
+            PanelSection::MidiIn => "midi-in",
+            PanelSection::Language => "language",
+            PanelSection::General => "general",
+        }
+    }
+
+    /// The section named `name`, as [`PanelSection::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.name() == name)
+    }
+
+    /// The panel the section is in.
+    #[must_use]
+    pub fn panel(self) -> PanelId {
+        match self {
+            PanelSection::Lyrics
+            | PanelSection::Notes
+            | PanelSection::Chords
+            | PanelSection::Keyboard
+            | PanelSection::Lanes => PanelId::View,
+            PanelSection::Sound
+            | PanelSection::MidiOut
+            | PanelSection::MidiIn
+            | PanelSection::Language
+            | PanelSection::General => PanelId::Settings,
+        }
+    }
+
+    /// The keys of the section's heading and of what it holds, said under it.
+    fn keys(self) -> (&'static str, &'static str) {
+        match self {
+            PanelSection::Lyrics => ("panel-section-lyrics", "panel-section-lyrics-hint"),
+            PanelSection::Notes => ("panel-section-notes", "panel-section-notes-hint"),
+            PanelSection::Chords => ("panel-section-chords", "panel-section-chords-hint"),
+            PanelSection::Keyboard => ("panel-section-keyboard", "panel-section-keyboard-hint"),
+            PanelSection::Lanes => ("panel-section-lanes", "panel-section-lanes-hint"),
+            PanelSection::Sound => ("panel-section-sound", "panel-section-sound-hint"),
+            PanelSection::MidiOut => ("panel-section-midi-out", "panel-section-midi-out-hint"),
+            PanelSection::MidiIn => ("panel-section-midi-in", "panel-section-midi-in-hint"),
+            PanelSection::Language => ("panel-section-language", "panel-section-language-hint"),
+            PanelSection::General => ("panel-section-general", "panel-section-general-hint"),
+        }
+    }
+}
+
 /// What a click on a panel hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SideHit {
     /// The header's close button.
     Close,
+    /// A section's heading: folds the section, or unfolds it.
+    Fold(PanelSection),
+    /// The header's fold button: folds every section of the panel (`true`), or unfolds them all.
+    FoldAll(bool),
     /// A practice aid or a display switch, as its key does it.
     Control(ControlHit),
     /// The click louder (`true`) or quieter, as `]` and `[`.
@@ -231,6 +336,8 @@ pub struct PanelState {
     /// Whether the control API is listening; `None` where there is no choice of it (a tablet or a
     /// phone, which no Package Builder can reach).
     pub api: Option<bool>,
+    /// The sections folded to their heading; every other is open.
+    pub folded: Vec<PanelSection>,
 }
 
 /// A side panel laid out.
@@ -261,6 +368,10 @@ struct Rows<'a> {
     /// The room left under the last group, to go before what comes next: not part of what the
     /// panel holds when nothing does.
     trail: f32,
+    /// The sections folded to their heading.
+    folded: &'a [PanelSection],
+    /// The sections laid out so far, open or folded.
+    sections: Vec<PanelSection>,
 }
 
 /// A row's control at the right.
@@ -292,6 +403,67 @@ impl Rows<'_> {
             self.trail = self.s().pt(12.0);
             self.y += self.trail;
         }
+    }
+
+    /// A section: a heading (a chevron, the section's name and what it holds) that folds it with a
+    /// click, and, unless it is folded, the rows `body` lays out under it, all on one group's fill.
+    fn section(&mut self, section: PanelSection, body: impl FnOnce(&mut Self)) {
+        let open = !self.folded.contains(&section);
+        self.sections.push(section);
+        self.begin();
+        let s = self.s();
+        let line = self.text.small().line_height();
+        let pad = s.pt(12.0);
+        let words_h = 2.0 * line;
+        let h = words_h.max(s.target()) + s.pt(12.0);
+        // The whole heading takes the click, laid over the group's fill in its color.
+        self.layer.push(
+            FRect::new(self.x, self.y, self.w, h),
+            Kind::Fill {
+                color: theme::STAGE,
+                radius: s.pt(10.0),
+            },
+            Some(SideHit::Fold(section)),
+        );
+        let side = s.pt(14.0);
+        let x = self.x + pad;
+        self.layer.push(
+            FRect::new(x, self.y + (h - side) / 2.0, side, side),
+            Kind::Picture {
+                glyph: if open {
+                    Glyph::ChevronDown
+                } else {
+                    Glyph::ChevronRight
+                },
+                color: if open { theme::INK } else { theme::DIM },
+            },
+            None,
+        );
+        let words_x = x + side + s.pt(8.0);
+        let words_w = (self.x + self.w - pad - words_x).max(0.0);
+        let top = self.y + (h - words_h) / 2.0;
+        let (title, about) = section.keys();
+        let (title, about) = (self.words.msg(title), self.words.msg(about));
+        self.layer.label(
+            FRect::new(words_x, top, words_w, line),
+            &title,
+            Size::Small,
+            theme::ACCENT,
+            Align::Left,
+        );
+        self.layer.label(
+            FRect::new(words_x, top + line, words_w, line),
+            &about,
+            Size::Small,
+            theme::DIM,
+            Align::Left,
+        );
+        self.y += h;
+        self.trail = 0.0;
+        if open {
+            body(self);
+        }
+        self.end();
     }
 
     /// A row: `label` and, under it, `hint`, with `control` at the right.
@@ -462,6 +634,8 @@ impl SidePanelLayout {
             y: top,
             group: None,
             trail: 0.0,
+            folded: &state.folded,
+            sections: Vec::new(),
         };
         match id {
             PanelId::Practice => practice(&mut rows, state),
@@ -471,6 +645,7 @@ impl SidePanelLayout {
         }
         // What the rows hold: the room after the last group left out.
         let content_h = rows.y - rows.trail - top;
+        let sections = rows.sections;
         // Over the notes, a panel ends under its rows; a scroll kept from when they were longer
         // is let go.
         let panel = panel.fit(content_h, scale);
@@ -478,8 +653,33 @@ impl SidePanelLayout {
         layer.shift(scroll - held);
         let mut chrome = Layer::new(scale);
         let t = scale.target();
-        panel.lay_out(&mut chrome, &id.name(words), panel.header.w - t);
         let close = panel.header.x + panel.header.w - t;
+        let fold_x = close - scale.gap() - t;
+        let title_w = if sections.is_empty() {
+            panel.header.w - t
+        } else {
+            fold_x - panel.header.x
+        };
+        panel.lay_out(&mut chrome, &id.name(words), title_w);
+        // With sections, a button before the close folds them all; with any folded, it unfolds
+        // them all.
+        if !sections.is_empty() {
+            let all_open = sections.iter().all(|s| !state.folded.contains(s));
+            chrome.button(
+                FRect::new(fold_x, panel.header.y, t, t),
+                (
+                    "",
+                    Some(if all_open {
+                        Glyph::Collapse
+                    } else {
+                        Glyph::Expand
+                    }),
+                ),
+                Style::Plain,
+                false,
+                SideHit::FoldAll(all_open),
+            );
+        }
         chrome.button(
             FRect::new(close, panel.header.y, t, t),
             ("", Some(Glyph::Close)),
@@ -639,207 +839,182 @@ fn view(rows: &mut Rows, state: &PanelState) {
     let c = &state.controls;
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
-    let (lyrics, two_lines, two_lines_hint, chords, names, repeats, fit, fit_hint) = (
-        w("panel-lyrics"),
-        w("panel-lyrics-two-lines"),
-        w("panel-lyrics-two-lines-hint"),
-        w("panel-chords"),
-        w("panel-note-names"),
-        w("panel-repeated-names"),
-        w("panel-auto-fit"),
-        w("panel-auto-fit-hint"),
-    );
-    rows.begin();
-    rows.row(
-        &lyrics,
-        None,
-        Control::Switch(c.lyrics, SideHit::Control(ControlHit::Lyrics)),
-    );
-    rows.row(
-        &two_lines,
-        Some(&two_lines_hint),
-        Control::Switch(state.lyrics_two_lines, SideHit::LyricsTwoLines),
-    );
-    rows.row(
-        &chords,
-        None,
-        Control::Switch(c.chords, SideHit::Control(ControlHit::Chords)),
-    );
-    rows.row(
-        &names,
-        None,
-        Control::Switch(c.names, SideHit::Control(ControlHit::Names)),
-    );
-    rows.row(
-        &repeats,
-        None,
-        Control::Switch(c.repeats, SideHit::Control(ControlHit::Repeats)),
-    );
-    rows.row(
-        &fit,
-        Some(&fit_hint),
-        Control::Switch(c.auto_fit, SideHit::Control(ControlHit::AutoFit)),
-    );
-    rows.end();
-    let colors = w("panel-colors");
-    let (soft, soft_hint) = (w("panel-soft-colors"), w("panel-soft-colors-hint"));
-    let (strength, strength_hint) = (w("panel-note-strength"), w("panel-note-strength-hint"));
-    let (dim, dim_hint) = (w("panel-dim-sounding"), w("panel-dim-sounding-hint"));
-    let (chord_bass, chord_bass_hint) = (w("panel-chord-bass"), w("panel-chord-bass-hint"));
-    let (chord_colors, chord_colors_hint) = (
-        w("panel-chord-note-colors"),
-        w("panel-chord-note-colors-hint"),
-    );
-    let schemes: Vec<String> = Scheme::ALL.iter().map(|s| s.label(rows.words)).collect();
-    let chosen = Scheme::ALL.iter().position(|&s| s == c.scheme);
-    let (drums, drums_hint) = (w("panel-drum-tracks"), w("panel-drum-tracks-hint"));
-    rows.begin();
-    rows.row(
-        &colors,
-        None,
-        Control::Choice(
-            schemes,
-            chosen,
-            Scheme::ALL
-                .iter()
-                .map(|&s| SideHit::Control(ControlHit::Scheme(s)))
-                .collect(),
-        ),
-    );
-    rows.row(
-        &soft,
-        Some(&soft_hint),
-        Control::Switch(c.soft_colors, SideHit::Control(ControlHit::SoftColors)),
-    );
-    rows.row(
-        &strength,
-        Some(&strength_hint),
-        Control::Switch(c.note_strength, SideHit::Control(ControlHit::NoteStrength)),
-    );
-    rows.row(
-        &dim,
-        Some(&dim_hint),
-        Control::Switch(c.dim_sounding, SideHit::Control(ControlHit::DimSounding)),
-    );
-    rows.row(
-        &chord_colors,
-        Some(&chord_colors_hint),
-        Control::Switch(
-            c.chord_note_colors,
-            SideHit::Control(ControlHit::ChordNoteColors),
-        ),
-    );
-    rows.row(
-        &chord_bass,
-        Some(&chord_bass_hint),
-        Control::Switch(c.chord_bass, SideHit::Control(ControlHit::ChordBass)),
-    );
-    rows.row(
-        &drums,
-        Some(&drums_hint),
-        Control::Switch(c.drums_always, SideHit::Control(ControlHit::DrumTracks)),
-    );
-    rows.end();
-    // The chords and beats drawn on the lanes, and the chord played on a MIDI instrument.
-    let (beats, roll_chords, last) = (
-        w("panel-beat-lines"),
-        w("panel-roll-chords"),
-        w("panel-last-chord"),
-    );
-    let sources: Vec<String> = RollChords::ALL
-        .iter()
-        .map(|&c| w(roll_chords_key(c)))
-        .collect();
-    rows.begin();
-    rows.row(
-        &roll_chords,
-        None,
-        Control::Choice(
-            sources,
-            RollChords::ALL.iter().position(|&r| r == c.roll_chords),
-            RollChords::ALL
-                .iter()
-                .map(|&r| SideHit::RollChords(r))
-                .collect(),
-        ),
-    );
-    rows.row(
-        &last,
-        None,
-        Control::Switch(state.last_chord, SideHit::LastChord),
-    );
-    rows.row(
-        &beats,
-        None,
-        Control::Switch(c.beat_lines, SideHit::Control(ControlHit::BeatLines)),
-    );
-    let (hit_line, hit_hint) = (w("panel-hit-line"), w("panel-hit-line-hint"));
-    rows.row(
-        &hit_line,
-        Some(&hit_hint),
-        Control::Switch(state.hit_line, SideHit::HitLine),
-    );
-    let (grid, grid_hint) = (w("panel-every-grid"), w("panel-every-grid-hint"));
-    rows.row(
-        &grid,
-        Some(&grid_hint),
-        Control::Switch(state.every_grid, SideHit::EveryGrid),
-    );
-    let (speed, speed_hint) = (w("panel-grid-speed"), w("panel-grid-speed-hint"));
-    rows.row(
-        &speed,
-        Some(&speed_hint),
-        Control::Switch(state.grid_speed, SideHit::GridSpeed),
-    );
-    let (seek_tl, seek_tl_hint) = (w("panel-seek-timeline"), w("panel-seek-timeline-hint"));
-    rows.row(
-        &seek_tl,
-        Some(&seek_tl_hint),
-        Control::Switch(state.seek_timeline, SideHit::SeekTimeline),
-    );
-    // Only where there is a MIDI instrument to play the chord on.
-    if let Some((on, split)) = &state.played_chord {
-        let (played, played_hint) = (w("panel-played-chord"), w("panel-played-chord-hint"));
+    rows.section(PanelSection::Lyrics, |rows| {
         rows.row(
-            &played,
-            Some(&played_hint),
-            Control::Switch(*on, SideHit::PlayedChord),
+            &w("panel-lyrics"),
+            None,
+            Control::Switch(c.lyrics, SideHit::Control(ControlHit::Lyrics)),
         );
-        if *on {
-            let (label, hint) = (w("panel-chord-split"), w("panel-chord-split-hint"));
+        rows.row(
+            &w("panel-lyrics-two-lines"),
+            Some(&w("panel-lyrics-two-lines-hint")),
+            Control::Switch(state.lyrics_two_lines, SideHit::LyricsTwoLines),
+        );
+        rows.row(
+            &w("panel-chords"),
+            Some(&w("panel-chords-hint")),
+            Control::Switch(c.chords, SideHit::Control(ControlHit::Chords)),
+        );
+    });
+    rows.section(PanelSection::Notes, |rows| {
+        rows.row(
+            &w("panel-note-names"),
+            Some(&w("panel-note-names-hint")),
+            Control::Switch(c.names, SideHit::Control(ControlHit::Names)),
+        );
+        // Only while the notes are named.
+        if c.names {
             rows.row(
-                &label,
-                Some(&hint),
-                Control::Stepper(
-                    split.clone(),
-                    SideHit::ChordSplit(false),
-                    SideHit::ChordSplit(true),
-                ),
+                &w("panel-repeated-names"),
+                Some(&w("panel-repeated-names-hint")),
+                Control::Switch(c.repeats, SideHit::Control(ControlHit::Repeats)),
             );
         }
-    }
-    // Only where there is an instrument of the player's own to draw.
-    if let Some((on, size)) = &state.input_keyboard {
-        let (board, board_hint) = (w("panel-input-keyboard"), w("panel-input-keyboard-hint"));
+        let schemes: Vec<String> = Scheme::ALL.iter().map(|s| s.label(words)).collect();
         rows.row(
-            &board,
-            Some(&board_hint),
-            Control::Switch(*on, SideHit::InputKeyboard),
+            &w("panel-colors"),
+            None,
+            Control::Choice(
+                schemes,
+                Scheme::ALL.iter().position(|&s| s == c.scheme),
+                Scheme::ALL
+                    .iter()
+                    .map(|&s| SideHit::Control(ControlHit::Scheme(s)))
+                    .collect(),
+            ),
         );
-        if *on {
-            let (label, hint) = (w("panel-input-size"), w("panel-input-size-hint"));
+        rows.row(
+            &w("panel-soft-colors"),
+            Some(&w("panel-soft-colors-hint")),
+            Control::Switch(c.soft_colors, SideHit::Control(ControlHit::SoftColors)),
+        );
+        rows.row(
+            &w("panel-note-strength"),
+            Some(&w("panel-note-strength-hint")),
+            Control::Switch(c.note_strength, SideHit::Control(ControlHit::NoteStrength)),
+        );
+        rows.row(
+            &w("panel-dim-sounding"),
+            Some(&w("panel-dim-sounding-hint")),
+            Control::Switch(c.dim_sounding, SideHit::Control(ControlHit::DimSounding)),
+        );
+    });
+    rows.section(PanelSection::Chords, |rows| {
+        let sources: Vec<String> = RollChords::ALL
+            .iter()
+            .map(|&c| w(roll_chords_key(c)))
+            .collect();
+        rows.row(
+            &w("panel-roll-chords"),
+            Some(&w("panel-roll-chords-hint")),
+            Control::Choice(
+                sources,
+                RollChords::ALL.iter().position(|&r| r == c.roll_chords),
+                RollChords::ALL
+                    .iter()
+                    .map(|&r| SideHit::RollChords(r))
+                    .collect(),
+            ),
+        );
+        // The last chord is named only where the lanes show chords.
+        if c.roll_chords != RollChords::Off {
             rows.row(
-                &label,
-                Some(&hint),
-                Control::Stepper(
-                    size.clone(),
-                    SideHit::InputSize(false),
-                    SideHit::InputSize(true),
-                ),
+                &w("panel-last-chord"),
+                Some(&w("panel-last-chord-hint")),
+                Control::Switch(state.last_chord, SideHit::LastChord),
             );
         }
-    }
-    rows.end();
+        rows.row(
+            &w("panel-chord-note-colors"),
+            Some(&w("panel-chord-note-colors-hint")),
+            Control::Switch(
+                c.chord_note_colors,
+                SideHit::Control(ControlHit::ChordNoteColors),
+            ),
+        );
+        rows.row(
+            &w("panel-chord-bass"),
+            Some(&w("panel-chord-bass-hint")),
+            Control::Switch(c.chord_bass, SideHit::Control(ControlHit::ChordBass)),
+        );
+        // Only where there is a MIDI instrument to play the chord on.
+        if let Some((on, split)) = &state.played_chord {
+            rows.row(
+                &w("panel-played-chord"),
+                Some(&w("panel-played-chord-hint")),
+                Control::Switch(*on, SideHit::PlayedChord),
+            );
+            if *on {
+                rows.row(
+                    &w("panel-chord-split"),
+                    Some(&w("panel-chord-split-hint")),
+                    Control::Stepper(
+                        split.clone(),
+                        SideHit::ChordSplit(false),
+                        SideHit::ChordSplit(true),
+                    ),
+                );
+            }
+        }
+    });
+    rows.section(PanelSection::Keyboard, |rows| {
+        rows.row(
+            &w("panel-auto-fit"),
+            Some(&w("panel-auto-fit-hint")),
+            Control::Switch(c.auto_fit, SideHit::Control(ControlHit::AutoFit)),
+        );
+        // Only where there is an instrument of the player's own to draw.
+        if let Some((on, size)) = &state.input_keyboard {
+            rows.row(
+                &w("panel-input-keyboard"),
+                Some(&w("panel-input-keyboard-hint")),
+                Control::Switch(*on, SideHit::InputKeyboard),
+            );
+            if *on {
+                rows.row(
+                    &w("panel-input-size"),
+                    Some(&w("panel-input-size-hint")),
+                    Control::Stepper(
+                        size.clone(),
+                        SideHit::InputSize(false),
+                        SideHit::InputSize(true),
+                    ),
+                );
+            }
+        }
+    });
+    rows.section(PanelSection::Lanes, |rows| {
+        rows.row(
+            &w("panel-hit-line"),
+            Some(&w("panel-hit-line-hint")),
+            Control::Switch(state.hit_line, SideHit::HitLine),
+        );
+        rows.row(
+            &w("panel-beat-lines"),
+            Some(&w("panel-beat-lines-hint")),
+            Control::Switch(c.beat_lines, SideHit::Control(ControlHit::BeatLines)),
+        );
+        rows.row(
+            &w("panel-every-grid"),
+            Some(&w("panel-every-grid-hint")),
+            Control::Switch(state.every_grid, SideHit::EveryGrid),
+        );
+        rows.row(
+            &w("panel-grid-speed"),
+            Some(&w("panel-grid-speed-hint")),
+            Control::Switch(state.grid_speed, SideHit::GridSpeed),
+        );
+        rows.row(
+            &w("panel-drum-tracks"),
+            Some(&w("panel-drum-tracks-hint")),
+            Control::Switch(c.drums_always, SideHit::Control(ControlHit::DrumTracks)),
+        );
+        rows.row(
+            &w("panel-seek-timeline"),
+            Some(&w("panel-seek-timeline-hint")),
+            Control::Switch(state.seek_timeline, SideHit::SeekTimeline),
+        );
+    });
 }
 
 /// The key of the words for `chords`.
@@ -855,178 +1030,162 @@ fn roll_chords_key(chords: RollChords) -> &'static str {
 fn settings(rows: &mut Rows, state: &PanelState) {
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
-    let bank = w("panel-bank");
-    rows.begin();
-    let choices = &state.bank_choices;
-    let mut buttons = Vec::new();
-    if choices.choose {
-        buttons.push((w("panel-bank-choose"), SideHit::ChooseBank));
-    }
-    if choices.chosen {
-        buttons.push((w("panel-bank-default"), SideHit::DefaultBank));
-    }
-    let control = if buttons.is_empty() {
-        Control::Nothing
-    } else {
-        Control::Buttons(buttons)
-    };
-    rows.row(&bank, Some(&state.bank), control);
-    if let Some(status) = &state.bank_status {
-        rows.row(status, None, Control::Nothing);
-    }
-    if let Some(offer) = &choices.download {
-        let download = w("panel-bank-download");
-        rows.row(
-            offer,
-            None,
-            Control::Button(download, SideHit::DownloadBank),
-        );
-    }
-    let (timing, timing_hint) = (w("panel-note-timing"), w("panel-note-timing-hint"));
-    let timing_value = words
-        .msg_with(
-            "panel-note-timing-value",
-            &[("ms", signed_ms(state.note_timing_ms).into())],
-        )
-        .into_owned();
-    rows.row(
-        &timing,
-        Some(&timing_hint),
-        Control::Stepper(
-            timing_value,
-            SideHit::NoteTiming(false),
-            SideHit::NoteTiming(true),
-        ),
-    );
-    rows.end();
-    if let Some(midi) = &state.midi {
-        let (out, input, change, none) = (
-            w("panel-midi-out"),
-            w("panel-midi-in"),
-            w("panel-change"),
-            w("panel-midi-none"),
-        );
-        let builtin = w("panel-midi-builtin");
-        let out_name = midi.output.clone().unwrap_or(builtin);
-        let in_name = midi.input.clone().unwrap_or(none);
-        rows.begin();
-        rows.row(
-            &out,
-            Some(&out_name),
-            Control::Button(change.clone(), SideHit::MidiOut),
-        );
-        let (level, level_hint) = (w("panel-midi-level"), w("panel-midi-level-hint"));
-        rows.row(
-            &level,
-            Some(&level_hint),
-            Control::Stepper(
-                format!("{}%", midi.level),
-                SideHit::MidiLevel(false),
-                SideHit::MidiLevel(true),
-            ),
-        );
-        rows.row(
-            &input,
-            Some(&in_name),
-            Control::Button(change, SideHit::MidiIn),
-        );
-        let channels = midi
-            .channels
-            .clone()
-            .unwrap_or_else(|| w("panel-channels-all"));
-        rows.row(&w("panel-channels"), None, Control::Value(&channels));
-        if midi.bluetooth {
-            let (bluetooth, hint, connect) = (
-                w("panel-bluetooth"),
-                w("panel-bluetooth-hint"),
-                w("panel-bluetooth-connect"),
-            );
+    rows.section(PanelSection::Sound, |rows| {
+        let choices = &state.bank_choices;
+        let mut buttons = Vec::new();
+        if choices.choose {
+            buttons.push((w("panel-bank-choose"), SideHit::ChooseBank));
+        }
+        if choices.chosen {
+            buttons.push((w("panel-bank-default"), SideHit::DefaultBank));
+        }
+        let control = if buttons.is_empty() {
+            Control::Nothing
+        } else {
+            Control::Buttons(buttons)
+        };
+        rows.row(&w("panel-bank"), Some(&state.bank), control);
+        if let Some(status) = &state.bank_status {
+            rows.row(status, None, Control::Nothing);
+        }
+        if let Some(offer) = &choices.download {
             rows.row(
-                &bluetooth,
-                Some(&hint),
-                Control::Button(connect, SideHit::Bluetooth),
+                offer,
+                None,
+                Control::Button(w("panel-bank-download"), SideHit::DownloadBank),
             );
         }
-        let (thru, thru_hint, thin, thin_hint) = (
-            w("panel-thru"),
-            w("panel-thru-hint"),
-            w("panel-thin"),
-            w("panel-thin-hint"),
-        );
+        let timing_value = words
+            .msg_with(
+                "panel-note-timing-value",
+                &[("ms", signed_ms(state.note_timing_ms).into())],
+            )
+            .into_owned();
         rows.row(
-            &thru,
-            Some(&thru_hint),
-            Control::Switch(midi.thru, SideHit::Thru),
-        );
-        rows.row(
-            &thin,
-            Some(&thin_hint),
-            Control::Switch(midi.thin, SideHit::Thin),
-        );
-        rows.end();
-    }
-    let (language, names, change) = (
-        w("panel-language"),
-        w("panel-instrument-names"),
-        w("panel-change"),
-    );
-    rows.begin();
-    rows.row(
-        &language,
-        Some(&state.language),
-        Control::Button(change.clone(), SideHit::Language),
-    );
-    rows.row(
-        &names,
-        None,
-        Control::Choice(
-            vec![w("panel-names-translated"), w("panel-names-original")],
-            Some(usize::from(!state.translate_instruments)),
-            vec![
-                SideHit::InstrumentNames(true),
-                SideHit::InstrumentNames(false),
-            ],
-        ),
-    );
-    rows.end();
-    if let Some(chosen) = state.screen_on {
-        let screen = w("panel-screen-on");
-        let choices: Vec<String> = ScreenOn::ALL.iter().map(|&c| w(c.key())).collect();
-        rows.begin();
-        rows.row(
-            &screen,
-            None,
-            Control::Choice(
-                choices,
-                ScreenOn::ALL.iter().position(|&c| c == chosen),
-                ScreenOn::ALL
-                    .iter()
-                    .map(|&c| SideHit::ScreenOn(c))
-                    .collect(),
+            &w("panel-note-timing"),
+            Some(&w("panel-note-timing-hint")),
+            Control::Stepper(
+                timing_value,
+                SideHit::NoteTiming(false),
+                SideHit::NoteTiming(true),
             ),
         );
-        rows.end();
+    });
+    if let Some(midi) = &state.midi {
+        rows.section(PanelSection::MidiOut, |rows| {
+            let name = midi
+                .output
+                .clone()
+                .unwrap_or_else(|| w("panel-midi-builtin"));
+            rows.row(
+                &w("panel-midi-out"),
+                Some(&name),
+                Control::Button(w("panel-change"), SideHit::MidiOut),
+            );
+            rows.row(
+                &w("panel-midi-level"),
+                Some(&w("panel-midi-level-hint")),
+                Control::Stepper(
+                    format!("{}%", midi.level),
+                    SideHit::MidiLevel(false),
+                    SideHit::MidiLevel(true),
+                ),
+            );
+            rows.row(
+                &w("panel-thin"),
+                Some(&w("panel-thin-hint")),
+                Control::Switch(midi.thin, SideHit::Thin),
+            );
+        });
+        rows.section(PanelSection::MidiIn, |rows| {
+            let name = midi.input.clone().unwrap_or_else(|| w("panel-midi-none"));
+            rows.row(
+                &w("panel-midi-in"),
+                Some(&name),
+                Control::Button(w("panel-change"), SideHit::MidiIn),
+            );
+            let channels = midi
+                .channels
+                .clone()
+                .unwrap_or_else(|| w("panel-channels-all"));
+            rows.row(
+                &w("panel-channels"),
+                Some(&w("panel-channels-hint")),
+                Control::Value(&channels),
+            );
+            rows.row(
+                &w("panel-thru"),
+                Some(&w("panel-thru-hint")),
+                Control::Switch(midi.thru, SideHit::Thru),
+            );
+            if midi.bluetooth {
+                rows.row(
+                    &w("panel-bluetooth"),
+                    Some(&w("panel-bluetooth-hint")),
+                    Control::Button(w("panel-bluetooth-connect"), SideHit::Bluetooth),
+                );
+            }
+        });
     }
-    if state.views_folder_choice {
-        let folder = w("panel-views-folder");
-        let where_ = state
-            .views_folder
-            .clone()
-            .unwrap_or_else(|| w("panel-views-folder-none"));
-        rows.begin();
+    rows.section(PanelSection::Language, |rows| {
         rows.row(
-            &folder,
-            Some(&where_),
-            Control::Button(change, SideHit::ViewsFolder),
+            &w("panel-language"),
+            Some(&state.language),
+            Control::Button(w("panel-change"), SideHit::Language),
         );
-        rows.end();
+        rows.row(
+            &w("panel-instrument-names"),
+            None,
+            Control::Choice(
+                vec![w("panel-names-translated"), w("panel-names-original")],
+                Some(usize::from(!state.translate_instruments)),
+                vec![
+                    SideHit::InstrumentNames(true),
+                    SideHit::InstrumentNames(false),
+                ],
+            ),
+        );
+    });
+    // What is left depends on the device: the screen on a tablet, files and the control API on a
+    // computer; with none of it, no section.
+    if state.screen_on.is_none() && !state.views_folder_choice && state.api.is_none() {
+        return;
     }
-    if let Some(on) = state.api {
-        let (api, hint) = (w("panel-api"), w("panel-api-hint"));
-        rows.begin();
-        rows.row(&api, Some(&hint), Control::Switch(on, SideHit::Api));
-        rows.end();
-    }
+    rows.section(PanelSection::General, |rows| {
+        if let Some(chosen) = state.screen_on {
+            let choices: Vec<String> = ScreenOn::ALL.iter().map(|&c| w(c.key())).collect();
+            rows.row(
+                &w("panel-screen-on"),
+                None,
+                Control::Choice(
+                    choices,
+                    ScreenOn::ALL.iter().position(|&c| c == chosen),
+                    ScreenOn::ALL
+                        .iter()
+                        .map(|&c| SideHit::ScreenOn(c))
+                        .collect(),
+                ),
+            );
+        }
+        if state.views_folder_choice {
+            let where_ = state
+                .views_folder
+                .clone()
+                .unwrap_or_else(|| w("panel-views-folder-none"));
+            rows.row(
+                &w("panel-views-folder"),
+                Some(&where_),
+                Control::Button(w("panel-change"), SideHit::ViewsFolder),
+            );
+        }
+        if let Some(on) = state.api {
+            rows.row(
+                &w("panel-api"),
+                Some(&w("panel-api-hint")),
+                Control::Switch(on, SideHit::Api),
+            );
+        }
+    });
 }
 
 /// Whether `kind` is a widget a click on does something: for the tests.
@@ -1045,6 +1204,8 @@ mod tests {
                 speed: 100,
                 lanes: 2,
                 count_in: true,
+                names: true,
+                roll_chords: RollChords::Chart,
                 ..Controls::default()
             },
             click_volume: 100,
@@ -1357,6 +1518,111 @@ mod tests {
         };
         assert!(has_folder(true), "on a computer");
         assert!(!has_folder(false), "not on a tablet");
+    }
+
+    fn has(layout: &SidePanelLayout, hit: SideHit) -> bool {
+        layout
+            .chrome
+            .widgets
+            .iter()
+            .chain(&layout.rows.widgets)
+            .any(|w| w.hit == Some(hit))
+    }
+
+    #[test]
+    fn every_section_heading_folds_its_rows_away() {
+        for (id, section, row) in [
+            (
+                PanelId::View,
+                PanelSection::Lyrics,
+                SideHit::Control(ControlHit::Lyrics),
+            ),
+            (PanelId::View, PanelSection::Chords, SideHit::LastChord),
+            (PanelId::Settings, PanelSection::Sound, SideHit::ChooseBank),
+            (PanelId::Settings, PanelSection::MidiIn, SideHit::MidiIn),
+            (PanelId::Settings, PanelSection::General, SideHit::Api),
+        ] {
+            let open = lay_out(id, false, 4000.0, 0.0);
+            let heading = find(&open, SideHit::Fold(section));
+            assert_eq!(
+                open.hit(heading.x + 4.0, heading.y + heading.h / 2.0),
+                Some(SideHit::Fold(section)),
+                "{section:?}: the whole heading takes the click"
+            );
+            assert!(has(&open, row), "{section:?} open");
+            let folded = SidePanelLayout::new(
+                &Text::debug(),
+                (Scale::new(2.0, false), pm_locale::Locale::English),
+                FRect::new(0.0, 100.0, 2560.0, 4000.0),
+                (id, true),
+                &PanelState {
+                    folded: vec![section],
+                    ..state()
+                },
+                0.0,
+            );
+            assert!(has(&folded, SideHit::Fold(section)), "the heading stays");
+            assert!(!has(&folded, row), "{section:?} folded");
+            assert!(folded.content_h < open.content_h);
+        }
+    }
+
+    #[test]
+    fn the_header_folds_every_section_or_unfolds_them_all() {
+        let open = lay_out(PanelId::View, false, 4000.0, 0.0);
+        assert!(has(&open, SideHit::FoldAll(true)), "all open: fold them");
+        let one = SidePanelLayout::new(
+            &Text::debug(),
+            (Scale::new(2.0, false), pm_locale::Locale::English),
+            FRect::new(0.0, 100.0, 2560.0, 4000.0),
+            (PanelId::View, true),
+            &PanelState {
+                folded: vec![PanelSection::Notes],
+                ..state()
+            },
+            0.0,
+        );
+        assert!(has(&one, SideHit::FoldAll(false)), "one folded: unfold all");
+        // A section of the other panel folded is not this one's.
+        let other = SidePanelLayout::new(
+            &Text::debug(),
+            (Scale::new(2.0, false), pm_locale::Locale::English),
+            FRect::new(0.0, 100.0, 2560.0, 4000.0),
+            (PanelId::View, true),
+            &PanelState {
+                folded: vec![PanelSection::Sound],
+                ..state()
+            },
+            0.0,
+        );
+        assert!(has(&other, SideHit::FoldAll(true)));
+        let practice = lay_out(PanelId::Practice, false, 4000.0, 0.0);
+        assert!(!has(&practice, SideHit::FoldAll(true)), "no sections");
+        // Every section of the View panel is the View panel's, and so on.
+        for section in PanelSection::ALL {
+            let layout = lay_out(section.panel(), false, 4000.0, 0.0);
+            assert!(has(&layout, SideHit::Fold(section)), "{section:?}");
+            assert_eq!(PanelSection::from_name(section.name()), Some(section));
+        }
+    }
+
+    #[test]
+    fn the_last_chord_is_offered_only_with_chords_on_the_lanes() {
+        let mut off = state();
+        off.controls.roll_chords = RollChords::Off;
+        let layout = SidePanelLayout::new(
+            &Text::debug(),
+            (Scale::new(2.0, false), pm_locale::Locale::English),
+            FRect::new(0.0, 100.0, 2560.0, 4000.0),
+            (PanelId::View, true),
+            &off,
+            0.0,
+        );
+        assert!(!has(&layout, SideHit::LastChord));
+        assert!(has(
+            &lay_out(PanelId::View, false, 4000.0, 0.0),
+            SideHit::LastChord
+        ));
     }
 
     #[test]

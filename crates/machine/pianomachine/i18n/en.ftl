@@ -274,9 +274,9 @@ notice-chord-bass-on = Chord bass keys shown
 notice-chord-bass-off = Chord bass keys hidden
 notice-instruments-translated = Instrument names in English
 notice-instruments-original = Instrument names in their original English
-notice-api-port-busy = Playing from outside is off: port { $port } is in use
-notice-api-on = Playing from outside is on, at port { $port }
-notice-api-off = Playing from outside is off
+notice-api-port-busy = Package Builder control is off: port { $port } is in use
+notice-api-on = Package Builder control is on, at port { $port }
+notice-api-off = Package Builder control is off
 
 ## The language
 

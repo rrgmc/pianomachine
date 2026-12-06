@@ -223,8 +223,8 @@ use pm_display::{
 use pm_display::{
     ChoiceHit, ColorOpen, Every, FrameHit, FrameView, LaneBass, LaneInstrument, LaneLine, LaneOf,
     LaneType, LanesHit, LanesLayout, LanesView, LyricsLine, LyricsPlace, Notice, PanelId,
-    PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit,
-    SidePanelLayout, SongFrame, Transport,
+    PanelSection, PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn,
+    SideHit, SidePanelLayout, SongFrame, Transport,
 };
 use pm_display::{GRID_SIDE, Grid as LaneGrid, SHARE_STEP};
 use pm_pkg::{Catalog, Grouping, SongEntry};
@@ -4811,6 +4811,7 @@ impl App {
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
             views_folder_choice: VIEWS_FOLDER_CHOICE,
             api: API_CHOICE.then(|| self.api.is_some()),
+            folded: self.settings.display.folded_sections(),
         }
     }
 
@@ -5311,6 +5312,8 @@ impl App {
     fn side_click(&mut self, hit: SideHit) {
         match hit {
             SideHit::Close => self.panel = None,
+            SideHit::Fold(section) => self.toggle_section(section),
+            SideHit::FoldAll(fold) => self.fold_sections(fold),
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LyricsTwoLines => self.toggle_lyrics_two_lines(),
@@ -7393,6 +7396,31 @@ impl App {
         } else {
             "notice-seek-timeline-off"
         }));
+    }
+
+    /// Folds a section of the View or Settings panel to its heading, or unfolds it, remembered.
+    fn toggle_section(&mut self, section: PanelSection) {
+        let mut folded = self.settings.display.folded_sections();
+        if let Some(at) = folded.iter().position(|&s| s == section) {
+            folded.remove(at);
+        } else {
+            folded.push(section);
+        }
+        self.remember(|s| s.display.set_folded_sections(&folded));
+    }
+
+    /// Folds every section of the panel open (`fold`), or unfolds them all, remembered.
+    fn fold_sections(&mut self, fold: bool) {
+        let Some(panel) = self.panel else {
+            return;
+        };
+        let mut folded = self.settings.display.folded_sections();
+        folded.retain(|s| s.panel() != panel);
+        if fold {
+            folded.extend(PanelSection::ALL.into_iter().filter(|s| s.panel() == panel));
+        }
+        self.panel_scroll = 0.0;
+        self.remember(|s| s.display.set_folded_sections(&folded));
     }
 
     fn toggle_beat_lines(&mut self) {
