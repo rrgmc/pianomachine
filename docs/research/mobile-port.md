@@ -188,6 +188,9 @@ check is the iPad's (about 1,180×820 points, near 4:3), not the 16:10 of most A
 
 ## Phones
 
+> Brought up to date for the redesigned screen, with the sizes worked out from its layout code,
+> in [the phone note](phone.md) (2026-12-06).
+
 **Inferred** from the sizes: a phone in landscape is about 840 to 930 points wide and 390 to 430
 high. Take away the title row and the control strip and roughly 300 points are left for falling
 notes and the keyboard, with the parts column eating into the width. Auto-fit (the keys follow the
