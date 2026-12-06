@@ -1597,7 +1597,9 @@ impl Screen {
     /// A box is no wider than its own keys need: the keys of a box are capped against their
     /// height ([`Screen::max_white`]), so a box given more width than that would only pad its
     /// keyboard with dark on either side. The grid keeps the width its boxes use and leaves the
-    /// rest, which the lanes played beside it take. That cap is what
+    /// rest, which the lanes played beside it take; with no lane beside, the grid stands in the
+    /// middle of the stage, as a lane's keyboard stands in the middle of its lane, rather than
+    /// leaving all the rest on one side. That cap is what
     /// [`grid_across`] weighs the arrangements by, since it is the box the player sees; with no
     /// lane beside to take the width left over, an arrangement that fills the room is worth
     /// boxes further off the shape.
@@ -1640,12 +1642,18 @@ impl Screen {
         let box_h = grid_box_size(across, rows, area, Self::GRID_GAP).1;
         let box_w = widest(box_h);
         let gaps = Self::GRID_GAP * (across - 1) as f32;
-        let width = (box_w * across as f32 + gaps).min(room).max(1.0).ceil();
+        let used = (box_w * across as f32 + gaps).min(room).max(1.0).ceil();
+        let left = if room >= width {
+            ((width - used) / 2.0).floor().max(0.0)
+        } else {
+            0.0
+        };
         Some(GridLayout {
             groups,
             across,
             box_w,
-            width,
+            width: used,
+            left,
         })
     }
 
@@ -1669,7 +1677,8 @@ impl Screen {
 
     /// The boxes of [the grid](Shown::every_grid) for `shown` in a stage `size`, under the lyrics
     /// row and over [the row of drum pads](Screen::grid_pads) where one shows, in [its
-    /// width](Screen::grid_width); `None` when the grid is not shown.
+    /// width](Screen::grid_width) from [its left edge](GridLayout::left); `None` when the grid
+    /// is not shown.
     fn grid_cells(
         &self,
         text: &Text,
@@ -1677,7 +1686,8 @@ impl Screen {
         (width, height): (f32, f32),
     ) -> Option<Vec<GridCell>> {
         let grid = self.grid_layout(text, shown, (width, height))?;
-        let area = self.grid_area(text, shown, grid.width, height);
+        let mut area = self.grid_area(text, shown, grid.width, height);
+        area.x += grid.left;
         let rects = grid_rects_across(
             grid.groups.len(),
             grid.across,
@@ -1764,6 +1774,22 @@ impl Screen {
         let area = (height - top).max(1.0);
         let h = Self::pads_h(text).min(area);
         Some((strip, FRect::new(0.0, top + area - h, width, h)))
+    }
+
+    /// [The grid's own row of drum pads](Screen::grid_pads_row) of `shown` where it is drawn in a
+    /// stage `size`: as wide as [the grid](Screen::grid_width) and under its boxes, from [its left
+    /// edge](GridLayout::left). `None` where the grid or the row does not show.
+    fn grid_pads_placed(
+        &self,
+        text: &Text,
+        shown: &Shown,
+        size: (f32, f32),
+    ) -> Option<(DrumStrip, FRect)> {
+        let grid = self.grid_layout(text, shown, size)?;
+        let (mut strip, mut row) = self.grid_pads_row(text, shown, (grid.width, size.1))?;
+        strip.x += grid.left;
+        row.x += grid.left;
+        Some((strip, row))
     }
 
     /// How tall a row of drum pads is, in pixels: a line of its labels and
@@ -1937,7 +1963,7 @@ impl Screen {
         // the grid lights as they are hit, so they take a band rather than a strip the whole
         // height of it. With the screen's own band, drawn across the width under everything,
         // the grid keeps no row of its own: the drums are shown once.
-        if let Some((strip, row)) = self.grid_pads_row(text, &shown, (grid_w, stage.h)) {
+        if let Some((strip, row)) = self.grid_pads_placed(text, &shown, (stage.w, stage.h)) {
             self.draw_band(canvas, text, overlay, (&shown, strip, row), now_us)?;
         }
         let zeros = vec![0u8; shown.lane.len().max(self.views.len())];
@@ -2544,11 +2570,13 @@ impl Screen {
                 return self.pad_hit_in(text, rest, beside, now_us, (x - x0, y));
             }
             // The drums are a row of pads across the foot of the grid.
-            if let Some((strip, row)) = self.grid_pads_row(text, &shown, (grid_w, size.1))
+            if let Some((strip, row)) = self.grid_pads_placed(text, &shown, size)
                 && y >= row.y
                 && y < row.y + row.h
+                && x >= row.x
+                && x < row.x + row.w
             {
-                let slot = (x / strip.track_w) as usize;
+                let slot = ((x - strip.x) / strip.track_w) as usize;
                 return (slot < strip.slots()).then(|| strip.slot_track(slot));
             }
             let cell = cells.iter().find(|c| {
@@ -4221,12 +4249,14 @@ enum Inside<'a> {
 }
 
 /// How [the grid](Shown::every_grid) is laid out: the boxes' groups (a kind of instrument and
-/// its parts), how many stand across a row, how wide one is drawn, and how wide the grid is.
+/// its parts), how many stand across a row, how wide one is drawn, how wide the grid is, and
+/// where its left edge stands in the stage.
 struct GridLayout {
     groups: Vec<(PartKind, Vec<bool>)>,
     across: usize,
     box_w: f32,
     width: f32,
+    left: f32,
 }
 
 /// A box of [the grid](Shown::every_grid): where it lies in the stage, its kind of instrument,
@@ -7655,9 +7685,16 @@ mod tests {
         let cells = screen.grid_cells(&text, &grid, size).expect("a grid");
         // Every box holds its keys and the frame around them, and no more.
         let layout = screen.grid_layout(&text, &grid, size).expect("a grid");
+        // With no lane beside to take the rest, the grid stands in the middle of the stage.
+        assert!(
+            (layout.left * 2.0 + width - room).abs() <= 1.0,
+            "{} from the left, {width} wide, in {room}",
+            layout.left
+        );
         for cell in &cells {
             assert!(
-                cell.rect.x + cell.rect.w <= width + 0.5,
+                cell.rect.x >= layout.left
+                    && cell.rect.x + cell.rect.w <= layout.left + width + 0.5,
                 "{:?} is inside the grid",
                 cell.rect
             );
@@ -7824,6 +7861,27 @@ mod tests {
         assert_eq!(
             left[0].rect.x, 0.0,
             "the boxes start at the grid's left edge"
+        );
+        // Alone on a stage wider than its boxes need, the grid stands in the middle of it, and
+        // its row of pads under it.
+        let size = (2400.0, 700.0);
+        let middle = screen.grid_cells(&text, &grid, size).expect("a grid");
+        let width = screen.grid_width(&text, &grid, size);
+        let (strip, row) = screen
+            .grid_pads_placed(&text, &grid, size)
+            .expect("a row of pads");
+        assert!(middle[0].rect.x > 0.0, "{:?}", middle[0].rect);
+        assert!((middle[0].rect.x * 2.0 + width - size.0).abs() <= 1.0);
+        assert_eq!((row.x, row.w), (middle[0].rect.x, width), "under the grid");
+        assert_eq!(strip.x, row.x);
+        // Beside the lanes played, it keeps to the left.
+        assert_eq!(
+            screen
+                .grid_pads_placed(&text, &beside, size)
+                .expect("a row of pads")
+                .1
+                .x,
+            0.0
         );
         let others = screen.beside_shown(&beside);
         assert!(
