@@ -246,7 +246,8 @@ A lane's settings are read by its own number (`lane` less one while the every la
 strings are `string_xs` across the lane (at most `STRING_GAP_MOST` apart, around its middle),
 each chord a dark row (`FRET_CARD`) of its strings' frets, sized and placed as the key cards
 are (`chord_lane::card_heights`), with a bar up each string sounded, in `key_color` of the
-note it sounds. It gives back a `Neck` per lane (the chord sounding's name, shape and string
+note it sounds, an open string's hollow (`hollow_bar`: `hollow_edges`, `HOLLOW_EDGE` thick, or
+filled when too narrow for a hollow to show). It gives back a `Neck` per lane (the chord sounding's name, shape and string
 colors), which `draw_neck` draws where `draw_keyboard` would: `NECK_FRETS` frets from
 `Fingering::first_fret`, dots, `x` and rings over the nut. With `Shown::neck_names` (a
 switch of its own, not `note_names`) each dot and ring takes its note's letter, set by

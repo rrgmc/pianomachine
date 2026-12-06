@@ -2880,7 +2880,8 @@ impl Screen {
     /// row with each string's fret on it as a line of tab writes it (`x`, `0`, `3`), its name
     /// over it and its lower edge at the moment it starts, falling on behind the neck as a card
     /// of keys falls into the keys; and a thin bar up from each string it sounds for as long as
-    /// it lasts, in `key_color` of the note the string sounds. Darker once started, with `dim`.
+    /// it lasts, in `key_color` of the note the string sounds, hollow for an open string as its
+    /// ring on the neck is. Darker once started, with `dim`.
     /// A chord with no shape found is a card with no frets on it, its name over it.
     fn draw_fret_cards(
         &self,
@@ -2929,12 +2930,21 @@ impl Screen {
             );
             if y1 - y0 >= 1.0 {
                 let w = (gap * 0.16).max(3.0);
-                for (&x, note) in xs.iter().zip(&notes) {
+                let open = |s: usize| {
+                    fingering
+                        .as_ref()
+                        .is_some_and(|f| f.frets.get(s) == Some(&Some(0)))
+                };
+                for (s, (&x, note)) in xs.iter().zip(&notes).enumerate() {
                     if let Some(note) = note {
-                        pen.rect(
-                            FRect::new(x - w / 2.0, y0, w, y1 - y0),
-                            tone(key_color(*note)),
-                        );
+                        let bar = FRect::new(x - w / 2.0, y0, w, y1 - y0);
+                        let color = tone(key_color(*note));
+                        // An open string's bar is hollow, as its ring on the neck is.
+                        if open(s) {
+                            hollow_bar(&mut pen, bar, color);
+                        } else {
+                            pen.rect(bar, color);
+                        }
                     }
                 }
             }
@@ -4440,6 +4450,35 @@ fn draw_neck(
         }
     }
     Ok(())
+}
+
+/// How thick the edge of an open string's hollow bar is, in pixels: as thick as the rim of its
+/// ring on the neck.
+const HOLLOW_EDGE: f32 = 1.5;
+
+/// Draws `bar` in `color` as an open string's: its [`hollow_edges`], or filled when it is too
+/// narrow to show a hollow.
+fn hollow_bar(pen: &mut Shapes, bar: FRect, color: Rgb) {
+    match hollow_edges(bar) {
+        Some(edges) => edges.into_iter().for_each(|edge| pen.rect(edge, color)),
+        None => pen.rect(bar, color),
+    }
+}
+
+/// The four edges of `bar`, [`HOLLOW_EDGE`] thick, sides full height and ends between them, so
+/// nothing is drawn twice; `None` when the bar is too narrow or short for a hollow to show.
+fn hollow_edges(bar: FRect) -> Option<[FRect; 4]> {
+    let e = HOLLOW_EDGE;
+    if bar.w <= 3.0 * e || bar.h <= 3.0 * e {
+        return None;
+    }
+    let inner_w = bar.w - 2.0 * e;
+    Some([
+        FRect::new(bar.x, bar.y, e, bar.h),
+        FRect::new(bar.x + bar.w - e, bar.y, e, bar.h),
+        FRect::new(bar.x + e, bar.y, inner_w, e),
+        FRect::new(bar.x + e, bar.y + bar.h - e, inner_w, e),
+    ])
 }
 
 /// How tall the row over a neck's nut is, for the `x` and the rings, on a neck `h` tall whose
@@ -6430,6 +6469,23 @@ mod tests {
         }
         // A dot of a narrow lane is too small for even one letter.
         assert_eq!(label_box("D", dot_label("D", (100.0, 50.0), 4.0)), None);
+    }
+
+    #[test]
+    fn an_open_strings_bar_is_hollow_where_it_is_wide_enough() {
+        // A neck's widest strings give a bar 7 pixels wide: a rim each side, a hollow between.
+        let bar = FRect::new(10.0, 100.0, STRING_GAP_MOST * 0.16, 200.0);
+        let [left, right, top, bottom] = hollow_edges(bar).unwrap();
+        assert_eq!((left.x, left.w, left.h), (bar.x, HOLLOW_EDGE, bar.h));
+        assert_eq!(right.x + right.w, bar.x + bar.w);
+        assert_eq!((top.y, bottom.y + bottom.h), (bar.y, bar.y + bar.h));
+        let hollow = bar.w - left.w - right.w;
+        assert!(hollow >= 2.0 * HOLLOW_EDGE, "the hollow shows: {hollow}");
+        // The ends sit between the sides, so no pixel is drawn twice.
+        assert_eq!((top.x, top.w), (left.x + left.w, hollow));
+        // The narrowest bar, 3 pixels, or a sliver of one at the top of the stage, is filled.
+        assert!(hollow_edges(FRect::new(0.0, 0.0, 3.0, 200.0)).is_none());
+        assert!(hollow_edges(FRect::new(0.0, 0.0, 7.0, 3.0)).is_none());
     }
 
     #[test]
