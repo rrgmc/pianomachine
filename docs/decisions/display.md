@@ -1237,6 +1237,17 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   than a gap, but it is the weakest thing on the lane. **Half** of the beats: a third named 2
   points more of the song and the beats it added agreed 6 points less, and two thirds named 1.6
   points less for no better names.
+- **A power chord is named, as `A5`** (2026-12-06): where a beat's notes are a root and the
+  fifth above it, sounding together with the root lowest, and nothing else (octaves included),
+  the beat is named the power chord, and it counts as a chord's beat for the part's test above.
+  **Why**: it is the chord of a distorted rock guitar (`A-E-A`), which never plays a third, so a
+  part of nothing but power chords went unnamed, its lane of chords empty and its neck bare; and
+  where one was named, the tie between major and minor gave it a third it never had. A power
+  chord is a chord as chord charts print it, so its name looks like any other's. **Only that
+  exact shape**: a fifth with any third note beside it scores as the triad it is, a root and
+  fifth played one after the other are a line, and a fourth (the fifth with its root on top) is
+  left alone, so a melody, a bass line or two voices crossing are not taken for one. A piano's
+  open fifth is named the same way, being the same chord.
 - **The whole vocabulary, sevenths and all, not major and minor alone**: major and minor alone
   agree about 3 points more on root and major-minor, but lose the sevenths a chord player wants
   and a quarter of charted chords are.

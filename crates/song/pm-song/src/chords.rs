@@ -7,9 +7,10 @@
 //! 1. **Windows**: each beat of the tempo map (or each bar).
 //! 2. **Pitch classes**: every note heard in the window, weighted by how long it sounds there; the
 //!    bass is the lowest note sounding through at least a quarter of the window.
-//! 3. **Scores**: for each root and each of the 14 [`ChordKind::DETECTED`] kinds, the cosine
+//! 3. **Scores**: for each root and each of the 15 [`ChordKind::DETECTED`] kinds, the cosine
 //!    similarity of the window's pitch classes with the chord's tones, less a prior against rarer
-//!    kinds, plus a bonus when the bass is the root.
+//!    kinds, plus a bonus when the bass is the root. A power chord (`A5`) is a candidate only
+//!    where the window holds its root (the bass) and fifth and nothing else, sounding together.
 //! 4. **Smoothing**: the best path through the windows (Viterbi), with a fixed cost for each change
 //!    of chord, so one passing beat does not become a chord.
 //!
@@ -39,7 +40,8 @@ pub enum ChordKind {
     Sus2,
     /// Suspended fourth: `Csus4`.
     Sus4,
-    /// Root and fifth only: `C5`. Read from charts, never detected.
+    /// Root and fifth only: `C5`. Detected only where the notes are those two and nothing
+    /// else, sounding together, the root lowest, as a rock guitar plays it.
     Power,
     /// Dominant seventh: `C7`.
     Dom7,
@@ -61,13 +63,14 @@ pub enum ChordKind {
 
 impl ChordKind {
     /// The kinds the detector names.
-    pub const DETECTED: [ChordKind; 14] = [
+    pub const DETECTED: [ChordKind; 15] = [
         ChordKind::Maj,
         ChordKind::Min,
         ChordKind::Dim,
         ChordKind::Aug,
         ChordKind::Sus2,
         ChordKind::Sus4,
+        ChordKind::Power,
         ChordKind::Dom7,
         ChordKind::Maj7,
         ChordKind::Min7,
@@ -401,7 +404,7 @@ impl Detector {
                 let held = heard
                     .iter()
                     .flatten()
-                    .filter(|h| h.together >= together)
+                    .filter(|h| h.together >= together || h.power)
                     .count();
                 sounding > 0 && held as u64 * 100 >= sounding as u64 * u64::from(percent)
             }
@@ -411,7 +414,7 @@ impl Detector {
             Gate::Any => true,
             Gate::Distinct(n) => h.distinct >= n,
             Gate::Together(n) => h.together >= n,
-            Gate::Chordal { together, .. } => holds_chords || h.together >= together,
+            Gate::Chordal { together, .. } => holds_chords || h.together >= together || h.power,
         };
         let scores: Vec<Option<Vec<f32>>> = heard
             .iter()
@@ -515,6 +518,9 @@ impl Detector {
 
     /// The score of chord `(root, kind, mask)` for the window heard as `h`.
     fn score(&self, h: &Heard, (root, kind, mask): (u8, ChordKind, u16)) -> f32 {
+        if kind == ChordKind::Power && !(h.power && h.mask == mask) {
+            return f32::NEG_INFINITY;
+        }
         let inside: f32 = (0..12).filter(|p| mask & 1 << p != 0).map(|p| h.x[p]).sum();
         let n = kind.tones().len() as f32;
         let mut s = inside / (h.norm * n.sqrt()) - kind.prior();
@@ -568,6 +574,9 @@ struct Heard {
     distinct: u8,
     /// The most distinct pitch classes sounding at one moment.
     together: u8,
+    /// Whether the window is a power chord's: the bass and the fifth above it, sounding
+    /// together, and nothing else.
+    power: bool,
 }
 
 impl Heard {
@@ -592,13 +601,16 @@ impl Heard {
         let mask = (0..12)
             .filter(|&p| x[p] > 0.0)
             .fold(0u16, |m, p| m | 1 << p);
+        let together = together(notes);
+        let bass = lowest_long.or(lowest)? % 12;
         Some(Self {
             x,
             norm,
             mask,
-            bass: lowest_long.or(lowest)? % 12,
+            bass,
             distinct: mask.count_ones() as u8,
-            together: together(notes),
+            together,
+            power: together == 2 && mask == self::mask(bass, ChordKind::Power),
         })
     }
 }
@@ -1252,12 +1264,55 @@ mod tests {
     }
 
     #[test]
+    fn a_power_chord_is_named_where_root_and_fifth_sound_alone() {
+        // A rock guitar's part: A5, E5 and D5 as root, fifth and octave, a bar each.
+        let mut notes = Vec::new();
+        for (bar, keys) in [[45, 52, 57], [40, 47, 52], [50, 57, 62]]
+            .iter()
+            .enumerate()
+        {
+            for beat in 0..4 {
+                notes.extend(block(bar as u64 * 4 + beat, 1, keys));
+            }
+        }
+        let spans = Detector::PART.detect(&song(&notes), |_, _| true);
+        assert_eq!(
+            names(&spans),
+            [
+                (0, "A5".to_owned()),
+                (4, "E5".to_owned()),
+                (8, "D5".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn a_fifth_with_anything_else_or_played_apart_is_no_power_chord() {
+        // A third beside the fifth makes it a triad again.
+        let spans = Detector::PART.detect(&song(&block(0, 4, &[45, 52, 60])), |_, _| true);
+        assert_eq!(names(&spans), [(0, "Am".to_owned())]);
+        // A line going root, fifth, root holds no chord.
+        let line: Vec<_> = [45, 52, 57, 52]
+            .iter()
+            .enumerate()
+            .flat_map(|(beat, &key)| block(beat as u64, 1, &[key]))
+            .collect();
+        assert!(Detector::PART.detect(&song(&line), |_, _| true).is_empty());
+        // A fourth, a fifth with its root on top, is none either.
+        assert!(
+            Detector::PART
+                .detect(&song(&block(0, 4, &[45, 50])), |_, _| true)
+                .is_empty()
+        );
+    }
+
+    #[test]
     fn a_part_that_plays_chords_is_named_through_a_bar_of_double_stops() {
         // A comping part: C for a bar, F for a bar, then a bar of D and F# two at a time, then G.
         // The thin bar holds no chord of its own and its notes are not the F's, so without the
         // whole-part gate it would go nameless.
         let mut notes = block(0, 4, &[48, 64, 67]);
-        notes.extend(block(4, 4, &[53, 60, 65]));
+        notes.extend(block(4, 4, &[53, 57, 60]));
         for beat in 8..12 {
             notes.extend(block(beat, 1, &[50, 66]));
         }

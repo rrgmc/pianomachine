@@ -655,7 +655,9 @@ file marks, as written, on every lane. **Detected per part** names the chords ea
 from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the lane of the part that
 holds the most chords: a part that plays one note at a time, such as the tune or the bass,
 gets none. Once a part has played chords through half the song, it is named wherever it plays, so
-a bar or two where it thins out to two notes still says what the chord is.
+a bar or two where it thins out to two notes still says what the chord is. A **power chord**, a
+root and its fifth alone (`A-E-A`, as a rock guitar plays it), is named with a 5 (`A5`), and a part
+that plays them is named as one that plays chords.
 A detected chord's line falls at the beat it is named from, or, with **detected per
 part, where struck**, where the chord's notes are played, so a chord played a little early or late
 lines up with its notes. A chord held for a long time is named again, with no line, at a bar line
