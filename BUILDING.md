@@ -76,7 +76,9 @@ Pocket (`crates/machine/pm-pocket`) is the second, simpler app; it is built with
 every desktop release carrier holds it, built with `midi`. `cargo run --release -p pm-pocket` (`task run:pocket`) runs it;
 on Windows `pianomachine-pocket-console` is its twin with a console, for `--help` and the log. It
 keeps its own settings, `pocket-settings.json` beside the app's `settings.json`, each song's lanes
-in `pocket-lanes/` beside it, and reads the app's data folder. Built with `--features midi` it
+in `pocket-lanes/` beside it, and reads the app's data folder. Recent and the favorites folders
+are in `song-lists.json` beside both settings files, which the two apps share; `PM_SETTINGS`
+moves it with the settings file it names, and set but empty keeps none. Built with `--features midi` it
 plays to and from MIDI ports, as the app's `midi` feature.
 
 **Phone-sized windows on the desktop**: both apps take `--window WxH` (points), `--touch on|off`

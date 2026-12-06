@@ -203,6 +203,7 @@ use pm_machine_core::form::Form;
 use pm_machine_core::midi;
 use pm_machine_core::prepared::{Curation, Prepared, busiest_part, singing_parts};
 use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
+use pm_machine_core::song_lists::SongLists;
 use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::{
     audio, browser, fetch, language, opened, pacing, practice, settings, song_language, touch,
@@ -2881,10 +2882,7 @@ impl App {
             Ok(prepared) => {
                 self.show(Loaded::from(prepared), title, artist);
                 self.song_key = Some(key);
-                if self.songs.browser.opened(&self.songs.catalog, index) {
-                    let recent = self.songs.browser.recent.clone();
-                    self.remember(|s| s.recent = recent);
-                }
+                self.songs.opened(index);
             }
             Err(why) => self.song_problem = Some(why),
         }
@@ -2933,6 +2931,7 @@ impl App {
     fn back_to_browser(&mut self) {
         self.send(Command::Pause);
         self.browsing = true;
+        self.songs.reload_lists();
     }
 
     /// Whether the player plays `part`: its notes are drawn. It still sounds unless muted.
@@ -6338,7 +6337,10 @@ impl App {
                 Told::Problem(why) => self.song_problem = Some(why),
                 Told::Fine => self.song_problem = None,
                 Told::Problems(problems) => self.problems.extend(problems),
-                Told::Browse => self.browsing = true,
+                Told::Browse => {
+                    self.browsing = true;
+                    self.songs.reload_lists();
+                }
                 Told::Back => self.browsing = false,
                 Told::Open => self.open_selected(),
                 Told::Load(path) => self.load(&path),
@@ -6415,14 +6417,14 @@ impl App {
 
     /// A song's star, or Ctrl+D, for song `index` of the catalog.
     fn toggle_favorite(&mut self, index: usize) {
-        self.songs.toggle_favorite(index, &mut self.settings);
+        self.songs.toggle_favorite(index);
         self.heed();
     }
 
     /// A key pressed on either screen while the favorites folders' list may be open. Returns
     /// whether the key was taken: the open list takes every key.
     fn favorites_key(&mut self, key: Keycode) -> bool {
-        let taken = self.songs.favorites_key(key, &mut self.settings);
+        let taken = self.songs.favorites_key(key);
         self.heed();
         taken
     }
@@ -6450,7 +6452,7 @@ impl App {
                 )
                 .unwrap_or(ChoiceHit::Outside)
         };
-        self.songs.favorites_click(hit, &mut self.settings);
+        self.songs.favorites_click(hit);
         self.heed();
         true
     }
@@ -7209,8 +7211,19 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let (text, font_problem) = pm_display::text::system(TEXT_PT * scale);
     let (lyric_text, _) = pm_display::text::system(TEXT_PT * LYRICS_SCALE * scale);
 
-    let (songs, mut problems) =
-        SongList::open(&mut settings, &args.packages, args.song_folder.clone());
+    // Recent and the favorites, shared with the other app; a screenshot reads them and writes
+    // nothing.
+    let lists = if args.screenshot.is_some() {
+        SongLists::read_only()
+    } else {
+        SongLists::open(&mut settings)
+    };
+    let (songs, mut problems) = SongList::open(
+        &mut settings,
+        lists,
+        &args.packages,
+        args.song_folder.clone(),
+    );
     problems.extend(font_problem.map(|problem| {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));
@@ -7578,6 +7591,13 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     win_event: WindowEvent::MouseLeave,
                     ..
                 } => app.pointer = None,
+                // Pocket, open beside it, may have changed Recent or the favorites.
+                Event::Window {
+                    win_event: WindowEvent::FocusGained,
+                    ..
+                } => {
+                    app.songs.reload_lists();
+                }
                 // Where the window is, read from the window rather than taken from the event,
                 // as the event may describe a maximize that has already landed.
                 Event::Window {
