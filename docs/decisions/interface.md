@@ -1530,6 +1530,10 @@ Pocket's lanes above).
   at the bottom over/beside the bar. On All and on the lanes, the lyrics switch controls whether the
   strip is shown.
 
+- **Language panel (menu *Language*)**: exposes the Settings panel's Language section (app language
+  picker and translated/original instrument names), and `Ctrl+L` / `Ctrl+Shift+L` work on every
+  screen.
+
 ## A window's size and touch sizes can be chosen for a run
 
 **Both apps take `--window WxH` (in points), `--touch on|off` and `--phone portrait|landscape`, an

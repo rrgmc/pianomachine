@@ -396,16 +396,19 @@ pub enum Sheet {
     View,
     /// The bank, the notes' timing, and MIDI out and in: the Settings panel's.
     Sound,
+    /// The app's language and instrument names: the Settings panel's Language section.
+    Language,
 }
 
 impl Sheet {
     /// Every sheet, in the order Pocket's menu lists them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::SpeedLoop,
         Self::Transpose,
         Self::Metronome,
         Self::View,
         Self::Sound,
+        Self::Language,
     ];
 
     /// The widest a sheet gets, in points: a phone's screen in portrait, and on a wider one room
@@ -438,6 +441,7 @@ impl Sheet {
                 sound_section(rows, state);
                 midi_sections(rows, state);
             }
+            Self::Language => language_section(rows, state),
         }
     }
 }
@@ -1410,11 +1414,10 @@ fn midi_sections(rows: &mut Rows, state: &PanelState) {
     }
 }
 
-fn settings(rows: &mut Rows, state: &PanelState) {
+/// The Language section: the app's language and whether instrument names are translated.
+fn language_section(rows: &mut Rows, state: &PanelState) {
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
-    sound_section(rows, state);
-    midi_sections(rows, state);
     rows.section(PanelSection::Language, |rows| {
         rows.row(
             &w("panel-language"),
@@ -1434,6 +1437,14 @@ fn settings(rows: &mut Rows, state: &PanelState) {
             ),
         );
     });
+}
+
+fn settings(rows: &mut Rows, state: &PanelState) {
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
+    sound_section(rows, state);
+    midi_sections(rows, state);
+    language_section(rows, state);
     // What is left depends on the device: the screen on a tablet, files and the control API on a
     // computer; with none of it, no section.
     if state.screen_on.is_none() && !state.views_folder_choice && state.api.is_none() {
@@ -1600,6 +1611,11 @@ mod tests {
                     SideHit::MidiIn,
                     SideHit::Thru,
                 ],
+                Sheet::Language => vec![
+                    SideHit::Language,
+                    SideHit::InstrumentNames(true),
+                    SideHit::InstrumentNames(false),
+                ],
             }
         };
         for sheet in Sheet::ALL {
@@ -1639,7 +1655,7 @@ mod tests {
                     .rows
                     .widgets
                     .iter()
-                    .any(|w| w.hit == Some(SideHit::Language)),
+                    .any(|w| w.hit == Some(SideHit::ViewsFolder)),
                 "{sheet:?} holds only its own rows"
             );
         }

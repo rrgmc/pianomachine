@@ -350,6 +350,13 @@ impl All {
         &self.lines
     }
 
+    /// Re-reads each part's display name after the language or instrument-name setting changes.
+    pub fn refresh_names(&mut self) {
+        for (line, part) in self.lines.iter_mut().zip(&self.parts.parts) {
+            line.name = words::instrument_name(&part.name);
+        }
+    }
+
     /// The song as the lane shows it, looking as `look` and `display` say.
     fn shown(&self, look: Look, display: &DisplaySettings) -> Shown<'_> {
         let single_family = self.family.is_some();

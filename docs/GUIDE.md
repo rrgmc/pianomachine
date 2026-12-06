@@ -1130,6 +1130,8 @@ PianoMachine's own controls, one at a time at the right:
 - **Metronome and count-in**, and the click's volume. The count-in plays on the lanes only.
 - **MIDI and sound**: the MIDI output and input, thru, the volume sent and fewer messages, and the
   instrument bank (choose a file, the bundled bank, or download Colombo).
+- **Language**: the language Pocket speaks, and whether General MIDI instrument names are
+  translated or kept in English.
 
 The switches are remembered; the speed, the loop and the transpose belong to the song and start
 again with each song, as in PianoMachine.
@@ -1157,7 +1159,8 @@ again with each song, as in PianoMachine.
 | **L** | Show or hide the lyrics |
 | **O** / **I**, **Shift+O** / **Shift+I**, **T** | Next MIDI output, input; their lists; MIDI thru |
 | **Esc** / **Backspace** | Close what is open, then back to the song list (the song pauses) |
-| **Ctrl+L** | Choose the language, on the song list |
+| **Ctrl+L** | Choose the language (on any screen) |
+| **Ctrl+Shift+L** | Instrument names translated or in their original English |
 
 ### Pocket's command line
 

@@ -131,7 +131,7 @@ const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-fold
                      [--song-language TAG] [--song-language-list] [--song-folder-list] [--language-list] [--table]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS] \
                      [--screen all|lanes] [--lane L:N,N] [--mute N,N] [--lyrics on|off] \
-                     [--panel parts|lanes|view|speed|transpose|metronome|sound] [--held KEYS] [--held-drums KEYS] SONG\n       \
+                     [--panel parts|lanes|view|speed|transpose|metronome|sound|language] [--held KEYS] [--held-drums KEYS] SONG\n       \
                      practice aids, for a run or a screenshot: [--speed PERCENT] [--transpose N] [--loop A,B] \
                      [--metronome] [--no-count-in] [--click-volume PERCENT]\n       \
                      MIDI, built with it: [--midi-out NAME] [--midi-in NAME] [--midi-thru]\n       \
@@ -161,6 +161,7 @@ impl Panel {
             "transpose" => Self::Sheet(Sheet::Transpose),
             "metronome" => Self::Sheet(Sheet::Metronome),
             "sound" => Self::Sheet(Sheet::Sound),
+            "language" => Self::Sheet(Sheet::Language),
             _ => return None,
         })
     }
@@ -322,10 +323,11 @@ fn parse_args(
                 });
             }
             "--panel" => {
-                let name = value("parts, lanes, view, speed, transpose, metronome or sound")?;
+                let name =
+                    value("parts, lanes, view, speed, transpose, metronome, sound or language")?;
                 args.panel = Some(Panel::named(&name).with_context(|| {
                     format!(
-                        "--panel: {name} is not parts, lanes, view, speed, transpose, metronome or sound"
+                        "--panel: {name} is not parts, lanes, view, speed, transpose, metronome, sound or language"
                     )
                 })?);
             }
@@ -848,6 +850,8 @@ impl Pocket {
                 .banks
                 .choices(self.settings.soundfont.as_deref(), !ON_SCREEN_KEYBOARD),
             midi,
+            language: words::locale().endonym().to_owned(),
+            translate_instruments: d.translate_instruments,
             folded: d.folded_sections(),
             ..PanelState::default()
         }
@@ -1063,6 +1067,7 @@ impl Pocket {
                         PanelSection::Keyboard,
                         PanelSection::Lanes,
                     ],
+                    Some(Panel::Sheet(Sheet::Language)) => &[PanelSection::Language],
                     _ => &[
                         PanelSection::Sound,
                         PanelSection::MidiOut,
@@ -1178,6 +1183,10 @@ impl Pocket {
                 }
             }
             SideHit::Bluetooth => pm_machine_core::ioscfg::show_bluetooth_pairing(),
+            SideHit::Language => {
+                self.language_list = Some(LanguageList::new(self.settings.locale.as_deref()));
+            }
+            SideHit::InstrumentNames(translated) => self.set_translate_instruments(translated),
             // The rest are the full app's panels' only.
             _ => {}
         }
@@ -1467,6 +1476,16 @@ impl Pocket {
 
     /// A left click or a tap on All or the lanes, at `(x, y)` in pixels.
     fn song_press(&mut self, (x, y): (f32, f32)) {
+        if let Some(list) = &self.language_list {
+            let view = list.view();
+            let form = (self.size, self.scale);
+            match pm_display::browser_choice_hit(&self.text, form, &view, x, y) {
+                ChoiceHit::Item(line) => self.pick_language(line),
+                ChoiceHit::Outside => self.language_list = None,
+                ChoiceHit::Inside => {}
+            }
+            return;
+        }
         #[cfg(feature = "midi")]
         if let Some(list) = &self.port_list {
             let view = list.view();
@@ -1725,12 +1744,19 @@ impl Pocket {
         going
     }
 
-    /// A key while the language list may be open on the song list, or Ctrl+L to open it. Returns
-    /// whether the key was taken: the open list takes every key.
+    /// A key while the language list may be open, or Ctrl+L to open it (or Ctrl+Shift+L to toggle
+    /// instrument name translation). Returns whether the key was taken: the open list takes every
+    /// key.
     fn language_key(&mut self, key: Keycode, keymod: Mod) -> bool {
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
+        let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let Some(list) = &mut self.language_list else {
-            if key == Keycode::L && ctrl && self.screen == Screen::Songs {
+            if key == Keycode::L && ctrl && shift {
+                let next = !self.settings.display.translate_instruments;
+                self.set_translate_instruments(next);
+                return true;
+            }
+            if key == Keycode::L && ctrl {
                 self.language_list = Some(LanguageList::new(self.settings.locale.as_deref()));
                 return true;
             }
@@ -1760,9 +1786,27 @@ impl Pocket {
         };
         let tag = choice.map(|locale| locale.tag().to_owned());
         words::set_locale(words::chosen_or_system(tag.as_deref()));
+        if let Some(all) = &mut self.all {
+            all.refresh_names();
+        }
         self.settings.locale = tag;
         self.settings.save();
         self.notify(say("language-chosen"));
+    }
+
+    /// Translates General MIDI instrument names (`translated`) or keeps them in English,
+    /// remembered.
+    fn set_translate_instruments(&mut self, translated: bool) {
+        words::set_translate_instruments(translated);
+        self.remember(|s| s.display.translate_instruments = translated);
+        if let Some(all) = &mut self.all {
+            all.refresh_names();
+        }
+        self.notify(say(if translated {
+            "notice-instruments-translated"
+        } else {
+            "notice-instruments-original"
+        }));
     }
 
     /// A left click, or a tap, at `(x, y)` in pixels.
@@ -1948,6 +1992,10 @@ impl Pocket {
             let view = list.view();
             pm_display::draw_choice_list(canvas, &self.text, (self.size, self.scale), &view)?;
         }
+        if let Some(list) = &self.language_list {
+            let view = list.view();
+            pm_display::draw_choice_list(canvas, &self.text, (self.size, self.scale), &view)?;
+        }
         Ok(())
     }
 
@@ -2106,6 +2154,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     words::set_locale(words::chosen_or_system(
         args.locale.as_deref().or(settings.locale.as_deref()),
     ));
+    words::set_translate_instruments(settings.display.translate_instruments);
     let started = pm_machine_core::window::start(
         WINDOW_TITLE,
         Program::Pocket,

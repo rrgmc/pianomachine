@@ -35,7 +35,7 @@ pub enum Item {
 
 impl Item {
     /// Every item, in the menu's order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::Songs,
         Self::All,
         Self::Lanes,
@@ -46,6 +46,7 @@ impl Item {
         Self::Sheet(Sheet::Transpose),
         Self::Sheet(Sheet::Metronome),
         Self::Sheet(Sheet::Sound),
+        Self::Sheet(Sheet::Language),
     ];
 
     /// Its words.
@@ -62,6 +63,7 @@ impl Item {
             Self::Sheet(Sheet::Transpose) => "pocket-menu-transpose",
             Self::Sheet(Sheet::Metronome) => "pocket-menu-metronome",
             Self::Sheet(Sheet::Sound) => "pocket-menu-sound",
+            Self::Sheet(Sheet::Language) => "pocket-menu-language",
         })
     }
 
@@ -77,7 +79,7 @@ impl Item {
             Self::Sheet(Sheet::SpeedLoop) => Glyph::Loop,
             Self::Sheet(Sheet::Transpose) => Glyph::Expand,
             Self::Sheet(Sheet::Metronome) => Glyph::Practice,
-            Self::Sheet(Sheet::Sound) => Glyph::Settings,
+            Self::Sheet(Sheet::Sound | Sheet::Language) => Glyph::Settings,
         }
     }
 }
