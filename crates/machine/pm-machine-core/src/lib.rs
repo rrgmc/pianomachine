@@ -3,7 +3,8 @@
 //! The full app (`pianomachine`) and Pocket each have their own screens and loop; under them is
 //! the same machine, here:
 //!
-//! - **The settings** ([`settings`]): `settings.json`, what the player chose between runs.
+//! - **The settings** ([`settings`]): `settings.json`, what the player chose between runs; and
+//!   [`song_lists`], Recent and the favorites folders, which the two apps share.
 //! - **The folders** ([`folders`]): the data folder, its packages and banks, the loose songs.
 //! - **The bank** ([`bank`], [`fetch`]): reading a SoundFont, the bundled one when there is none,
 //!   and downloading the recommended Colombo.
@@ -48,6 +49,7 @@ pub mod settings;
 pub mod song_folder;
 pub mod song_language;
 pub mod song_list;
+pub mod song_lists;
 pub mod touch;
 pub mod window;
 pub mod words;
