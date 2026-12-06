@@ -263,6 +263,7 @@ impl SongList {
             .iter()
             .any(|s| s.language.is_some())
             .then(|| song_language::chip_label(self.browser.language.as_deref()));
+        let footer = self.footer(scale.touch, back);
         BrowserLayout::new(
             text,
             &BrowserFrame {
@@ -277,9 +278,38 @@ impl SongList {
                 open_folder: SONG_FILE_DIALOG,
                 install: install_offered(),
                 folder: folder.as_deref(),
+                footer: &footer,
             },
             back,
         )
+    }
+
+    /// The line at the bottom of the song list: how many songs match, then the keys, unless the
+    /// screen is touched; `back` adds the way back to the song open. The keys are hints set apart
+    /// by two spaces, which a narrow window wraps between.
+    fn footer(&self, touch: bool, back: bool) -> String {
+        let unplayable = match self.catalog.unplayable() {
+            0 => String::new(),
+            n => format!(" {}", say_with("songs-unplayable", &[("count", n.into())])),
+        };
+        let count = say_with(
+            "songs-count",
+            &[
+                ("shown", self.browser.results.len().into()),
+                ("total", self.catalog.songs.len().into()),
+            ],
+        );
+        let keys = if touch {
+            String::new()
+        } else {
+            let back = if back {
+                format!("  {}", say("songs-back"))
+            } else {
+                String::new()
+            };
+            format!("    {}{back}", say("songs-keys"))
+        };
+        format!("{count}{unplayable}{keys}")
     }
 
     /// What the song list says when it shows no song.
@@ -325,28 +355,6 @@ impl SongList {
         // A notice given here, such as what a favorites import added, for as long as the song's
         // screen shows one.
         messages.extend(shown.notice.map(str::to_owned));
-        let unplayable = match self.catalog.unplayable() {
-            0 => String::new(),
-            n => format!(" {}", say_with("songs-unplayable", &[("count", n.into())])),
-        };
-        let count = say_with(
-            "songs-count",
-            &[
-                ("shown", self.browser.results.len().into()),
-                ("total", self.catalog.songs.len().into()),
-            ],
-        );
-        let keys = if shown.scale.touch {
-            String::new()
-        } else {
-            let back = if shown.back {
-                format!("  {}", say("songs-back"))
-            } else {
-                String::new()
-            };
-            format!("    {}{back}", say("songs-keys"))
-        };
-        let footer = format!("{count}{unplayable}{keys}");
         // The folder of loose files is a package to the catalog, but not to the person reading
         // how many packages their songs come from: it is named apart.
         let packages = self.catalog.curated_packages();
@@ -380,7 +388,6 @@ impl SongList {
                 selected,
                 subtitle: &subtitle,
                 empty: &empty,
-                footer: &footer,
                 messages: &messages,
                 back: shown.back,
                 choices: shown.choices.as_ref(),
