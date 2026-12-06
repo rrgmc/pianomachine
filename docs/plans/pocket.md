@@ -108,27 +108,46 @@ on the built-in sound; not yet with a keyboard plugged in, nor by touch on a dev
 
 Done when Pocket is installed on an iPhone and a song is played along with in both orientations.
 
-**Written, not yet run on an iPhone** (2026-12-06). There is no Mac where it was written, so the
-only build is the release workflow's dry run on a macOS runner, which compiles both apps and packs
-both `.ipa` files; how it is built is in [the iOS notes](../architecture/ios.md#pocket-on-the-iphone).
-What is in place: the `PianoMachinePocket` target over `pm-pocket-ios`
+**Built and run in the iPhone 17 simulator, iOS 27, debug build (2026-12-06)**; not yet on an
+iPhone. How it is built is in [the iOS notes](../architecture/ios.md#pocket-on-the-iphone). In
+place: the `PianoMachinePocket` target over `pm-pocket-ios`
 ([the decision](../decisions/foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket)),
 `task build:ios:pocket` and `task install:ios:pocket`; songs through Install, the Files app and Open
 in, since SDL's file dialog does nothing on iOS (its dummy backend), with Open file and Folder left
 out as on the iPad; the song list inside the safe area; the search given to SDL as the text input
 area; the screen kept on while a song plays, and the song paused when the app leaves the screen.
-**Unverified**, every item needing an iPhone or its simulator:
 
-- that it starts at all: `SDL_main` reached, the container's folders, the font, the first frame;
-  and that it fills the screen rather than running letterboxed (`UILaunchScreen`);
-- the safe area around the Dynamic Island and the home indicator, in portrait and both landscapes,
-  on the song list, All and the lanes, and the turn between them;
-- sound through the audio session, with the ringer switch off;
+**The simulator showed**, with nothing to change in the build:
+
+- it starts full screen, not letterboxed: `SDL_main` reached, the container's folders, the font,
+  the first frame;
+- the safe area around the Dynamic Island and the home indicator in portrait and both
+  landscapes, on the song list, All and the lanes, and turning between them;
+- the song list, All, the lanes with a part put in a lane from the Parts dialog, the menu, the
+  MIDI and sound panel scrolled by a drag, and the lyrics under the lanes;
+- a song playing: the clock runs and the notes fall, CoreAudio open at 48 kHz (the simulator's
+  sound was not listened to);
+- the on-screen keyboard over the search in portrait and landscape, the search staying in view
+  and typing filtering the list;
+- Colombo's download from the panel's Download, checked and loaded in place of the bundled bank;
+- Install: the document picker, the Files app showing PM Pocket's `Documents` with `packages`, a
+  package picked and installed; Open in, a package installed and a MIDI file played;
+- Bluetooth MIDI's Pair… showing Apple's sheet, closed by its Done.
+
+**Fixed on the way**: in landscape the on-screen keyboard shrank the screen to a portrait-wide
+strip (SDL 3.4.14 on iOS 27; Pocket now holds the orientation while typing, see [the iOS
+notes](../architecture/ios.md#pocket-on-the-iphone)); and Esc on the song list closed the app on a
+device ([the decision](../decisions/interface.md#esc-never-ends-the-app-on-a-tablet-or-a-phone)).
+Colombo's download on the first start is a separate change.
+
+**Unverified**, every item needing an iPhone:
+
+- sound through the audio session, heard, with the ringer switch off;
 - a keyboard over USB MIDI, and Bluetooth MIDI paired from the Sound panel's sheet;
 - the screen kept on while playing, and allowed to sleep when paused;
-- the on-screen keyboard over the search, in landscape especially, where SDL moves the view;
-- Colombo's download on the first start, and Install, the Files app and Open in on an iPhone;
-- touch: taps, drags and flings on the song list, the menu, the Parts dialog and the panels;
+- touch: taps, drags and flings on the song list, the menu, the Parts dialog and the panels, by a
+  finger rather than the simulator's pointer;
+- the CJK fallback fonts, which the simulator finds in the Mac's `/System/Library/Fonts`;
 - the frame rate on a phone, and a song played along with in both orientations, which is what
   finishes this milestone.
 
