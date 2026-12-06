@@ -1,0 +1,1 @@
+- Parts panel: the pin button in the header is now icon-only, matching the Lanes panel.

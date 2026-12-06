@@ -113,8 +113,6 @@ font-ttf-failed = No fonts: SDL_ttf failed: { $error }
 font-none = No system font found, so the text is drawn in a plain font
 
 ## The side panels: Practice, View and Settings.
-panel-pin = Pin
-panel-pinned = Pinned
 panel-speed = Speed
 panel-speed-hint = Slower to learn it
 panel-transpose = Transpose
