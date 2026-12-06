@@ -227,8 +227,8 @@ shell over another archive:
   (from `ioscfg::has_bluetooth_pairing`) shows `main.m`'s pairing sheet; Colombo downloads into
   Application Support on the first start, through the shared `Banks`.
 
-**Run in the iPhone 17 simulator, not yet on an iPhone** (2026-12-06): see [Checked](#checked) and
-[the plan](../plans/pocket.md#4-the-iphone).
+**Run in the iPhone 17 simulator, not yet on an iPhone** (2026-12-06): see [Checked](#checked);
+what is left to check is in [the plan](../plans/pocket.md).
 
 ## Checked
 
@@ -246,7 +246,8 @@ clock and OpenGL ES (2026-12-02): sixty frames a second while a song plays, Colo
 
 **Pocket in the iPhone 17 simulator, iOS 27, debug build (2026-12-06)**: it builds and links with
 no change, starts full screen, and keeps the safe area in portrait and both landscapes. Install,
-the Files app and Open in (a package and a MIDI file) work; Colombo downloads from the panel; the
+the Files app and Open in (a package and a MIDI file) work; Colombo downloads on the first start
+and from the panel; the
 search keyboard leaves the search in view once the orientation is held while typing. Xcode 27 has
 no Simulator app: Device Hub shows the simulator and turns it (Controls, Rotate Left and Right),
 and AXe (`brew install cameroncooke/axe/axe`) taps and types into it without the Mac's mouse.

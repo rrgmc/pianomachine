@@ -6,7 +6,7 @@
 #   tools/dist/bin.sh                  # build the release, then gather it into dist/bin{,-console}/
 #   tools/dist/bin.sh --no-build       # gather what target/release already holds; build nothing
 #   tools/dist/bin.sh --zip            # also produce a versioned archive of each folder
-#   tools/dist/bin.sh --no-midi        # the app without MIDI out and in
+#   tools/dist/bin.sh --no-midi        # the app and Pocket without MIDI out and in
 #   tools/dist/bin.sh --no-desktop     # the Package Builder without its window
 #   tools/dist/bin.sh -v               # watch the build; quiet is the default
 #
@@ -74,11 +74,11 @@ TRIPLE="$(rustc -vV | while read -r k v; do if [ "$k" = "host:" ]; then echo "$v
 # -- build ------------------------------------------------------------------------------------------
 
 FEATURES=()
-if [ "$MIDI" -eq 1 ]; then FEATURES+=(pianomachine/midi); fi
+if [ "$MIDI" -eq 1 ]; then FEATURES+=(pianomachine/midi pm-pocket/midi); fi
 if [ "$DESKTOP" -eq 1 ]; then FEATURES+=(pm-package-builder/desktop); fi
 
 if [ "$BUILD" -eq 1 ]; then
-  args=(build --release --locked -p pianomachine -p pm-pack -p pm-package-builder)
+  args=(build --release --locked -p pianomachine -p pm-pocket -p pm-pack -p pm-package-builder)
   if [ "${#FEATURES[@]}" -gt 0 ]; then
     args+=(--features "$(IFS=,; echo "${FEATURES[*]}")")
   fi
@@ -125,6 +125,7 @@ gather() {
 }
 
 gather pianomachine 1
+gather pianomachine-pocket 1
 gather pm-package-builder "$DESKTOP"
 gather pm-pack 0
 
@@ -165,7 +166,9 @@ readme() {
       exe="$(basename "$exe")"
       case "$exe" in
         PianoMachine.app) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
+        "PianoMachine Pocket.app") line="PianoMachine Pocket: pick a song and play along, in one lane or two" ;;
         "PM Package Builder.app") line="the Package Builder: curate a folder of MIDI and KAR files into .pmpkg packages" ;;
+        pianomachine-pocket*) line="PianoMachine Pocket: pick a song and play along, in one lane or two" ;;
         pianomachine*) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
         pm-package-builder*) line="the Package Builder: curate a folder of MIDI and KAR files into .pmpkg packages" ;;
         pm-pack*) line="the command line over specs: build, score and describe .pmpkg packages" ;;

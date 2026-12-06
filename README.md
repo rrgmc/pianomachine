@@ -5,6 +5,9 @@ Learn to play songs from MIDI and KAR files, on any instrument.
 Notes fall toward an on-screen keyboard in time with the music. Pick the parts you play yourself;
 the rest of the song plays along as your accompaniment.
 
+**PianoMachine Pocket** comes with it: a simpler app for picking a song and playing along at once,
+the whole song in one lane or your parts in one lane or two, made for a phone's screen.
+
 ![A song with two lanes, lyrics and the Parts panel](docs/images/song.png)
 
 ## Features
@@ -24,6 +27,8 @@ the rest of the song plays along as your accompaniment.
 - **Song packages** (`.pmpkg`), with parts chosen by a curator, and the **PM Package Builder** to
   make them. Any loose MIDI or KAR file plays too.
 - **English and Brazilian Portuguese.**
+- **PianoMachine Pocket**, the simpler app: the song list, the whole song in one lane, and one or
+  two lanes of the parts you choose, with the same practice aids and MIDI, in a phone-sized window.
 
 ![All parts as a grid: keys, bass, strings and winds, each in its own box, over a row of drum pads](docs/images/all-parts-grid.png)
 
@@ -45,11 +50,16 @@ the rest of the song plays along as your accompaniment.
 
 *The song list.*
 
+![PianoMachine Pocket in a phone-sized window: the tune in one lane over the bass in another](docs/images/pocket.png)
+
+*PianoMachine Pocket: the tune in one lane over the bass in another, on a phone's screen.*
+
 ## Installing
 
 Download the file for your platform from the
-[release page](https://github.com/rrgmc/pianomachine/releases). Each has PianoMachine, the PM
-Package Builder and `pm-pack`; the iPad's has the app alone.
+[release page](https://github.com/rrgmc/pianomachine/releases). Each has PianoMachine,
+PianoMachine Pocket, the PM Package Builder and `pm-pack`; the iPad's has the app alone, and the
+iPhone's PianoMachine Pocket alone.
 
 | Platform | File |
 |---|---|
@@ -58,9 +68,15 @@ Package Builder and `pm-pack`; the iPad's has the app alone.
 | Debian, Ubuntu | `pianomachine_<version>-1_amd64.deb` (or `_arm64`): `sudo apt install ./pianomachine_<version>-1_amd64.deb` |
 | Other Linux | `pianomachine-<version>-x86_64-unknown-linux-gnu.tar.gz` (run `./install.sh`) or `pianomachine-portable-<version>-linux-x86_64.tar.gz` (or `aarch64`) |
 | iPad | `pianomachine-<version>-ios-unsigned.ipa`: sign it with your own Apple ID, using a sideloading tool on a computer, to install it |
+| iPhone | `pianomachine-pocket-<version>-ios-unsigned.ipa`, PianoMachine Pocket ("PM Pocket" on the home screen): sign it with your own Apple ID, using a sideloading tool on a computer, to install it |
 
 Double-click a `.pmpkg` package to add it to PianoMachine. The portable copies and the tarball
 register no file types: run `pianomachine --register` and `pm-package-builder --register` for that.
+
+PianoMachine Pocket is in every desktop file: a component of its own in the Windows and macOS
+installers (ticked unless you leave it out), `pianomachine-pocket` in the `.deb`, the tarball and
+the portable copies. On Linux, `pianomachine-pocket --register` puts a portable copy in your menus;
+the tarball's `./install.sh` does it for you.
 
 ## Using it
 
@@ -81,9 +97,10 @@ pianomachine song.kar
 | **H** | Every key, on the screen |
 | **Esc** | Back to the song list |
 
-`pianomachine --help` lists the command-line options. **The [user guide](docs/GUIDE.md) covers
+`pianomachine --help` lists the command-line options. PianoMachine Pocket is
+`pianomachine-pocket`, or **PianoMachine Pocket** in your menus. **The [user guide](docs/GUIDE.md) covers
 everything**: parts, lanes and views, drums, practicing, lyrics and chords, MIDI, packages
-and the Package Builder, and every key.
+and the Package Builder, PianoMachine Pocket, and every key.
 
 ## Documents
 

@@ -73,7 +73,7 @@ task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
 ### PianoMachine Pocket
 
 Pocket (`crates/machine/pm-pocket`) is the second, simpler app; it is built with the workspace and
-is not yet in the release carriers. `cargo run --release -p pm-pocket` (`task run:pocket`) runs it;
+every desktop release carrier holds it, built with `midi`. `cargo run --release -p pm-pocket` (`task run:pocket`) runs it;
 on Windows `pianomachine-pocket-console` is its twin with a console, for `--help` and the log. It
 keeps its own settings, `pocket-settings.json` beside the app's `settings.json`, each song's lanes
 in `pocket-lanes/` beside it, and reads the app's data folder. Built with `--features midi` it
@@ -172,11 +172,11 @@ task dist:bin          # dist/bin/<platform> and dist/bin-console/<platform>
 task dist:bin ZIP=1    # ...and a versioned archive of each
 ```
 
-builds the release and gathers the app, the Package Builder and `pm-pack` into one folder, with
+builds the release and gathers the app, Pocket, the Package Builder and `pm-pack` into one folder, with
 nothing to install: the instrument bank and the pages are inside them. `dist/bin` holds the ones to
 double-click and `dist/bin-console` the ones to type, which print `--help` and the log to the
 terminal. On Windows these are GUI-subsystem executables, which open no console beside their window,
-and their `-console` twins. On macOS they are the `.app` bundles and the bare executables. `NO_MIDI=1` leaves MIDI out.
+and their `-console` twins. On macOS they are the `.app` bundles and the bare executables. `NO_MIDI=1` leaves MIDI out of the app and Pocket.
 
 ## The release carriers
 

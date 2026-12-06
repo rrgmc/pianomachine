@@ -408,6 +408,9 @@ pub struct Screen {
     /// The height the keys take in the stage being drawn, where it is not the one its own height
     /// asks for: [a box of the grid](Screen::grid_keys_h) has shorter keys than a stage.
     keys_h_set: Cell<Option<f32>>,
+    /// Whether the lanes [stretch](Screen::stretched) across their cells, every lane an even
+    /// share of its row, rather than being only as wide as their keys allow.
+    stretch: bool,
     /// Pixels per point of the frame last drawn ([`Overlay::scale`]), so the keys can tell a
     /// screen short to the eye from one only short in pixels: see [`Screen::keys_h`].
     px: Cell<f32>,
@@ -626,6 +629,12 @@ impl Screen {
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
+    /// A white key's widest on a [stretched](Screen::stretched) screen, against the keyboard's
+    /// height: three times [`Screen::MAX_WHITE_SHARE`]. On a phone it never binds (an octave
+    /// across a portrait iPhone, the narrowest range a lane beside another is given, has keys
+    /// about 0.8 of their height wide); it only keeps a window far wider than tall from drawing
+    /// keys like paving stones.
+    const STRETCH_WHITE_SHARE: f32 = 1.05;
     /// A stage's share of its height the keys take on a tall screen; see [`Screen::keys_h_at`].
     const KEYS_SHARE: f32 = 0.18;
     /// A stage's share of its height the keys take on a short screen; see [`Screen::keys_h_at`].
@@ -692,6 +701,7 @@ impl Screen {
             lyrics_h: 0.0,
             lyrics_apart: Cell::new(false),
             keys_h_set: Cell::new(None),
+            stretch: false,
             px: Cell::new(1.0),
             part_chords: Vec::new(),
             part_chords_struck: Vec::new(),
@@ -702,6 +712,16 @@ impl Screen {
             note_part: Vec::new(),
             transpose: 0,
         }
+    }
+
+    /// The screen with its lanes stretched across the stage, as PianoMachine Pocket draws them
+    /// on a phone: the lanes of a row share its width evenly and each fills its share, its keys
+    /// widened to the part's range rather than [capped against their height](Screen::max_white)
+    /// and centered. Off at first, so the full app's lanes stay as wide as their keys ask.
+    #[must_use]
+    pub fn stretched(mut self) -> Self {
+        self.stretch = true;
+        self
     }
 
     /// Keeps a row above the falling notes for lyrics drawn in `font`, when the song has lyrics
@@ -1067,6 +1087,12 @@ impl Screen {
     /// keys are tall enough that the floor never binds.
     fn max_white(keys_h: f32) -> f32 {
         (keys_h * Self::MAX_WHITE_SHARE).max(NARROW_WHITE)
+    }
+
+    /// The widest a white key gets on a [stretched](Screen::stretched) screen under keys `keys_h`
+    /// pixels tall: [`Screen::STRETCH_WHITE_SHARE`] of their height.
+    fn stretched_white(keys_h: f32) -> f32 {
+        (keys_h * Self::STRETCH_WHITE_SHARE).max(NARROW_WHITE)
     }
 
     /// The height the keys take in the stage being drawn, `height` pixels tall: [what it is told
@@ -2580,6 +2606,8 @@ impl Screen {
             // Equal boxes: every lane the width of a cell of the widest row, whatever its keys.
             if shown.grid.equal() {
                 lay_out_boxes(&ranges, 0.0, room, usize::from(shown.grid.across()))
+            } else if self.stretch {
+                lay_out_stretched(&ranges, &kinds, room, Self::stretched_white(keys_h))
             } else {
                 lay_out_lanes(&ranges, &kinds, 0.0, room, Self::max_white(keys_h))
             }
@@ -3900,6 +3928,30 @@ fn lay_out_boxes(ranges: &[KeyRange], left: f32, width: f32, cells: usize) -> Ve
             let board = Keyboard::within(range, x, cell);
             x += cell + Screen::LANE_GAP;
             board
+        })
+        .collect()
+}
+
+/// Lays the lanes out in the `width` pixels from 0 [stretched](Screen::stretched): each takes an
+/// even share of the width, [`Screen::LANE_GAP`] apart, and a lane of keys fills its share with
+/// its own range, its white keys no wider than `max_white` and centered in the share when that
+/// binds. A lane that is not of keys gets keys across its share only for its edges.
+fn lay_out_stretched(
+    ranges: &[KeyRange],
+    kinds: &[LaneKind],
+    width: f32,
+    max_white: f32,
+) -> Vec<Keyboard> {
+    lay_out_boxes(ranges, 0.0, width, ranges.len())
+        .into_iter()
+        .enumerate()
+        .map(|(lane, cell)| {
+            if kinds.get(lane).is_none_or(|k| k.keyed()) {
+                let (left, right) = cell.edges();
+                Keyboard::centered(ranges[lane], left, right - left, max_white)
+            } else {
+                cell
+            }
         })
         .collect()
 }
@@ -6949,6 +7001,61 @@ mod tests {
         // And the keys changing inside it do not move it.
         let moved = lay_out_boxes(&[wide], 0.0, 1016.0, 2);
         assert_eq!(moved[0].edges(), short[0].edges());
+    }
+
+    #[test]
+    fn stretched_lanes_share_the_width_evenly_and_fill_it() {
+        let narrow = KeyRange::fitting(60, 71);
+        let wide = KeyRange::around(36, 95);
+        let keys = [LaneKind::Keys, LaneKind::Keys];
+        let width = |b: &Keyboard| b.edges().1 - b.edges().0;
+        // Keys 60 tall: the full app's cap would hold the octave to 21 a white key.
+        let capped = lay_out_lanes(&[narrow], &keys, 0.0, 400.0, Screen::max_white(60.0));
+        assert!(width(&capped[0]) < 200.0, "the full app's lane is centered");
+        let boards = lay_out_stretched(
+            &[narrow, wide],
+            &keys,
+            1016.0,
+            Screen::stretched_white(60.0),
+        );
+        assert!((width(&boards[0]) - 500.0).abs() < 0.5, "half the width");
+        assert!((width(&boards[1]) - 500.0).abs() < 0.5, "however many keys");
+        assert_eq!(boards[0].range(), narrow, "no keys outside the range");
+        assert_eq!(boards[1].range(), wide);
+        // An octave across a portrait phone, the narrowest a lane gets there, fills it.
+        let phone = lay_out_stretched(&[narrow], &keys, 393.0, Screen::stretched_white(58.0));
+        assert!((width(&phone[0]) - 393.0).abs() < 0.5);
+        // Only a window far wider than its keys are tall holds them, centered.
+        let wide_window =
+            lay_out_stretched(&[narrow], &keys, 2000.0, Screen::stretched_white(60.0));
+        assert!((wide_window[0].white_width() - 63.0).abs() < 0.5);
+        assert!((wide_window[0].edges().0 - (2000.0 - 8.0 * 63.0) / 2.0).abs() < 0.5);
+    }
+
+    #[test]
+    fn a_stretched_screen_fills_the_stage_and_the_full_apps_does_not() {
+        // A melody within an octave, on one lane: alone, it is given three octaves of keys.
+        let song = Song {
+            notes: vec![note(60, 0), note(64, 0), note(67, 0), note(71, 0)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let played = [true];
+        let lane = [0];
+        let shown = kept_shown(&song, &parts, &played, &lane, 1, false);
+        let size = (900.0, 300.0);
+        let edges = |screen: &Screen| screen.stage(shown, size, 0).boards[0].edges();
+        let full = edges(&Screen::for_song(&song, &parts, 0));
+        let pocket = edges(&Screen::for_song(&song, &parts, 0).stretched());
+        assert!(
+            full.1 - full.0 < 900.0 - 1.0,
+            "the full app's keys are capped: {full:?}"
+        );
+        assert!(
+            (pocket.0).abs() < 0.5 && (pocket.1 - 900.0).abs() < 0.5,
+            "{pocket:?}"
+        );
     }
 
     #[test]
