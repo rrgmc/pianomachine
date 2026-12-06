@@ -1,1 +1,0 @@
-- On a guitar or ukulele lane, an open string's falling bar is hollow, as its ring on the neck is.

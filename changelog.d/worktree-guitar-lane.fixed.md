@@ -1,1 +1,0 @@
-- With Show every part on, a lane of chords' Bass button set the lane beside it instead.

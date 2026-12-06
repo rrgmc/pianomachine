@@ -1,1 +1,0 @@
-- Practice panel: right-click (or long-press on a touch screen) speed − or + to step by 10% instead of 5%.

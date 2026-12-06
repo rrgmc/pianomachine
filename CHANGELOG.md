@@ -5,6 +5,61 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.0] - 2026-12-06
+
+### Added
+
+- Timeline under seek bar, in the View panel (or `--seek-timeline on`), draws the combined part
+  activity chart for all parts on the lanes directly under the song position slider in the bottom
+  bar.
+- Practice panel: right-click (or long-press on a touch screen) speed − or + to step by 10% instead of 5%.
+- A lane can show chords instead of notes: from the song's chart or found in its parts' notes,
+  each chord falls as a small keyboard diagram, with bars as long as it lasts, and lights its
+  keys as it reaches them (`--lane-type 2:parts`).
+- Chord keys in note colors and Chord bass key, in the View panel, light a lane of chords' keys in
+  the notes' colors and show a slash chord's bass; a lane can override the bass for itself
+  (`--lane-bass 2:off`).
+- Darken sounding notes, in the View panel (or `--dim-sounding on`), draws a note dark once it
+  starts sounding, so the notes still to play stand out.
+- A lane of chords can be drawn for a guitar or a ukulele: each chord falls as a row of fret
+  numbers across the strings, onto a neck that shows the shape sounding
+  (`--lane-instrument 2:guitar`).
+- Note names on the neck, in the View panel (`--neck-names on`): the dots and open-string rings
+  on a guitar or ukulele lane's neck carry their notes' letters. Off at first.
+- Power chords (`A5`: a root and its fifth alone, as a rock guitar plays them) are named, so a
+  part of them gets chord names and a lane of chords.
+- Lanes: rows of lanes can be given their own heights — drag the line between two rows, or step each row's percent in the Grid picker (Even shares the height again); a view saves the heights with the shape. **Equal boxes** in the Grid picker makes every lane a box of the same width that keeps its width while auto-fit changes its keys.
+
+### Changed
+
+- Parts panel: the slim panel's button that opens or closes every part's controls is now in the header, as on the Lanes panel.
+- Parts panel: the pin button in the header is now icon-only, matching the Lanes panel.
+- **All parts** always colors its notes by part, while the **Colors** you choose now color only your own lanes; turning All parts on or off no longer changes your colors.
+- A lane's settings in the Lanes panel (what it shows, Rename) moved from its header to a line
+  inside the lane, unfolded; the header keeps Show, Mute and Solo.
+- The iPad app downloads the Colombo sound bank at its first start, as the computer programs do,
+  instead of asking first.
+- Lanes panel: a part picked on the screen (a note, its picture in a lane's label, or a click in a lane) is selected in the Lanes panel, its lane unfolded, instead of switching to the Parts panel.
+- On a guitar or ukulele lane, an open string's falling bar is hollow, as its ring on the neck is.
+- Keyboard: each C's octave number is written in its octave's color, readable on any lit key.
+- The View and Settings panels are grouped into sections (Lyrics, Falling notes, Chords, Keyboard,
+  Lanes and grid; Sound, MIDI out, MIDI in, Language, General), each with a line saying what it
+  holds. Click a heading to fold a section away; the button beside Close folds or opens them all,
+  and the app remembers which are folded.
+- Many settings have clearer names and a line explaining them, and a setting that only matters
+  with another one on (such as the last chord, with chords on the lanes) shows only then.
+  *Playing from outside* is now *Package Builder control*, and *Thin* is *Fewer messages*.
+
+### Removed
+
+- View panel: removed the per-lane Rename rows, now that each lane has its own Rename button in the Lanes panel.
+
+### Fixed
+
+- The last chord in the corner now shows on a lane of chords too, keys or a guitar's or ukulele's neck, naming the chords that lane plays.
+- With Show every part on, a lane of chords' Bass button set the lane beside it instead.
+- A part's detected chord is no longer named over a rest of more than a bar where the part plays nothing.
+
 ## [1.6.0] - 2026-12-05
 
 ### Added
