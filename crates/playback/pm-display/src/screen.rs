@@ -2585,12 +2585,12 @@ impl Screen {
             }
             // A card slides in at the top and falls on into the keys, gone behind them once its
             // top edge has passed, as a note falls; its lower edge reaches the line as the chord
-            // starts.
-            let from = frame.now_us.saturating_sub(frame.lookahead_us);
+            // starts. Over it an outline as tall as the chord lasts falls with it, as a note's
+            // box does, so it is in view while any of the chord is still to come.
             let until = frame.now_us + frame.lookahead_us;
             let shown_cards: Vec<&chord_lane::Voiced> = voicing
-                .between(from, until)
-                .filter(|c| c.start_us >= from && c.start_us <= until)
+                .between(frame.now_us, until)
+                .filter(|c| c.start_us <= until)
                 .collect();
             let bottoms: Vec<f32> = shown_cards
                 .iter()
@@ -2604,12 +2604,19 @@ impl Screen {
             let mut names = Vec::new();
             for ((chord, &bottom), &h) in shown_cards.iter().zip(&bottoms).zip(&heights) {
                 let top = bottom - h;
-                if top >= frame.hit_y || bottom <= frame.top {
-                    continue;
-                }
                 let started = chord.start_us <= frame.now_us;
                 // Once it has started it goes dark, as a note does, so the next card stands out.
                 let dim = started && shown.dim_sounding;
+                draw_chord_length(
+                    canvas,
+                    frame,
+                    chord_lane::card_keys(&chord.keys),
+                    (frame.y_unclamped(chord.end_us), top),
+                    dim,
+                )?;
+                if top >= frame.hit_y || bottom <= frame.top {
+                    continue;
+                }
                 let x = draw_chord_card(
                     canvas,
                     frame.keyboard,
@@ -3856,6 +3863,44 @@ fn draw_chord_card(
     pen.draw(canvas)?;
     letters.draw(canvas)?;
     Ok(left)
+}
+
+/// How long a chord lasts, on a lane of chords: an outline in [`CHORD_KEY`] over the card's keys
+/// `first..=last`, from `end_y`, where the chord ends, down to `top`, the card's top edge, cut to
+/// the falling area; open at the bottom, where the card closes it, and at the top while the end
+/// is still above the lane. Darker when `dim`.
+fn draw_chord_length(
+    canvas: &mut WindowCanvas,
+    frame: &Frame,
+    (first, last): (u8, u8),
+    (end_y, top): (f32, f32),
+    dim: bool,
+) -> Result<(), sdl3::Error> {
+    let shown = frame.keyboard.range();
+    let (Some(lo), Some(hi)) = (
+        frame.keyboard.span(first.max(shown.first)),
+        frame.keyboard.span(last.min(shown.last)),
+    ) else {
+        return Ok(());
+    };
+    let (y0, y1) = (end_y.max(frame.top), top.min(frame.hit_y));
+    if y1 - y0 < 1.0 {
+        return Ok(());
+    }
+    let (left, right) = (lo.x, hi.x + hi.w);
+    let color = if dim {
+        shade(CHORD_KEY, 0.5)
+    } else {
+        CHORD_KEY
+    };
+    let mut pen = Shapes::default();
+    let line = 2.0;
+    pen.rect(FRect::new(left, y0, line, y1 - y0), color);
+    pen.rect(FRect::new(right - line, y0, line, y1 - y0), color);
+    if end_y >= frame.top {
+        pen.rect(FRect::new(left, y0, right - left, line), color);
+    }
+    pen.draw(canvas)
 }
 
 /// What a lane of chords with no chords to show says, longest first.

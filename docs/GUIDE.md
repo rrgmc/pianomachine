@@ -391,7 +391,7 @@ with its own keyboard, and put each part on the one you want.
   none says *No chords*). On a lane of chords each chord falls as a little keyboard diagram of just
   the keys around it, its keys lit in blue and its name over it, lined up with the keys below; it
   falls on into the keys as a note does, and as it reaches them those keys light in blue until the
-  next chord. With note names on, each lit key of a diagram carries its letter. The
+  next chord. A blue outline above each diagram is as tall as the chord lasts, like a note's box. With note names on, each lit key of a diagram carries its letter. The
   chords sit in the octave under middle C, each in the inversion nearest the one before, so the
   hand moves as little as it can; a chord over another bass (`C/E`) has that bass as one more key
   under it. Chords follow the song's transposition. Put the melody on one lane and its chords on

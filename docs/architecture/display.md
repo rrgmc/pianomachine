@@ -232,7 +232,8 @@ chord repeated straight after held as one) into a `Voicing`. Each chord in view 
 chord's keys and one more each side, out to an E|F or B|C gap), the chord's keys in `CHORD_KEY`,
 its lower edge at `Frame::y_unclamped` the chord's start (past the hit line, so it slides behind
 the keys, cut at `Frame::hit_y`) and its height from `chord_lane::card_heights` (no SDL), with the
-name over it and, with note names on, each lit key's letter (`queue_label`); the chord sounding lights its keys in `CHORD_KEY`.
+name over it and, with note names on, each lit key's letter (`queue_label`); `draw_chord_length`
+outlines the chord's length above it, from `Frame::y_unclamped` its end down to the card's top; the chord sounding lights its keys in `CHORD_KEY`.
 `Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
 lane's, the chart's or, from `Screen::parts_voicing`, the chords of its parts' notes together
 (`Detector::ARRANGEMENT` for two parts or more, `Detector::PART` for one), detected and voiced
