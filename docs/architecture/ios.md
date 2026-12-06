@@ -78,6 +78,10 @@ always); on iOS that is `idleTimerDisabled`.
 - **SDL3 and SDL3_ttf build from source for `aarch64-apple-ios` and `-sim` with no patch**, as
   KaraokeMachine found, and so does every other crate the app links, `midir`'s CoreMIDI backend
   included. Nothing needed a change to build (2026-12-02).
+- **SDL must be 3.4.18 or later for iOS 27** (`sdl3` 0.23, `sdl3-sys` 0.7, SDL 3.4.22 since
+  2026-12-06). Before it, `UIKit_ComputeViewFrame` sized the view from `statusBarOrientation`,
+  which iOS 27 no longer answers: raising the on-screen keyboard in landscape shrank the view to a
+  portrait-wide strip until the app restarted (libsdl-org/SDL#16355).
 - **`DEVELOPER_DIR` and `CMAKE_POLICY_VERSION_MINIMUM` are set by the script**: `xcode-select` often
   points at the Command Line Tools, which have no iOS SDK, and CMake 4 refuses the FreeType inside
   SDL3_ttf without the second.
@@ -125,7 +129,7 @@ always); on iOS that is `idleTimerDisabled`.
 - **The window is borderless on a device**, which is what makes SDL's UIKit view controller hide
   the status bar over the title.
 - **The battery is read from SDL** (`SDL_GetPowerInfo`, in `pm_display::battery`, which has no
-  safe wrapper in `sdl3` 0.18.4), every 30 seconds (`BATTERY_EVERY`), on a device only
+  safe wrapper in `sdl3` 0.23), every 30 seconds (`BATTERY_EVERY`), on a device only
   (`SHOWS_BATTERY`). iOS gives the level in 5% steps.
 - **The renderer is OpenGL ES, not Metal** (`SDL_RENDER_DRIVER`, set in `run` on iOS). Profiled
   on the iPad with Instruments, about 70% of the main thread was in SDL's Metal renderer, which

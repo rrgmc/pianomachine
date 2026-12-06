@@ -1987,10 +1987,13 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         let (position_us, playing) = pocket.player.position(Instant::now());
         let keep_on = pocket.settings.display.screen_on().keeps_on(playing);
         if keep_on != screen_kept_on {
-            if keep_on {
-                video.disable_screen_saver();
+            let kept = if keep_on {
+                video.disable_screen_saver()
             } else {
-                video.enable_screen_saver();
+                video.enable_screen_saver()
+            };
+            if let Err(e) = kept {
+                tracing::warn!(keep_on, "cannot change whether the screen stays on: {e}");
             }
             screen_kept_on = keep_on;
         }
