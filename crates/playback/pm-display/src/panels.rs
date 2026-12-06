@@ -23,6 +23,44 @@ use crate::roll_chords::RollChords;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 
+/// Where the lyrics' strip sits: at the top of the stage, or at the bottom.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum LyricsPosition {
+    /// Above the falling notes.
+    #[default]
+    Top,
+    /// Below the falling notes, over or beside the bar.
+    Bottom,
+}
+
+impl LyricsPosition {
+    /// Every choice, in the order the View panel offers them.
+    pub const ALL: [LyricsPosition; 2] = [LyricsPosition::Top, LyricsPosition::Bottom];
+
+    /// The choice's name in `settings.json`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            LyricsPosition::Top => "top",
+            LyricsPosition::Bottom => "bottom",
+        }
+    }
+
+    /// The choice named `name`, as [`LyricsPosition::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|p| p.name() == name)
+    }
+
+    /// The key of the words for the choice.
+    fn key(self) -> &'static str {
+        match self {
+            LyricsPosition::Top => "panel-lyrics-top",
+            LyricsPosition::Bottom => "panel-lyrics-bottom",
+        }
+    }
+}
+
 /// When the app keeps the screen from sleeping.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ScreenOn {
@@ -184,6 +222,8 @@ pub enum SideHit {
     ClickVolume(bool),
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one.
     LyricsTwoLines,
+    /// Where the lyrics' strip sits: at the top or at the bottom.
+    LyricsPosition(LyricsPosition),
     /// The chord that last reached the keys named or not.
     LastChord,
     /// The hit line above the keys on or off.
@@ -294,6 +334,8 @@ pub struct PanelState {
     pub click_volume: u16,
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one.
     pub lyrics_two_lines: bool,
+    /// Where the lyrics' strip sits; `None` where the screen always puts them in one place.
+    pub lyrics_position: Option<LyricsPosition>,
     /// Whether the chord that last reached the keys is named.
     pub last_chord: bool,
     /// Whether notes are played as they cross a line above the keys.
@@ -350,17 +392,23 @@ pub enum Sheet {
     Transpose,
     /// The metronome, the count-in and their clicks' volume: the Practice panel's.
     Metronome,
+    /// What the screen shows: the View panel's sections.
+    View,
     /// The bank, the notes' timing, and MIDI out and in: the Settings panel's.
     Sound,
+    /// The app's language and instrument names: the Settings panel's Language section.
+    Language,
 }
 
 impl Sheet {
     /// Every sheet, in the order Pocket's menu lists them.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
         Self::SpeedLoop,
         Self::Transpose,
         Self::Metronome,
+        Self::View,
         Self::Sound,
+        Self::Language,
     ];
 
     /// The widest a sheet gets, in points: a phone's screen in portrait, and on a wider one room
@@ -388,10 +436,12 @@ impl Sheet {
                 click_rows(rows, state);
                 rows.end();
             }
+            Self::View => view(rows, state),
             Self::Sound => {
                 sound_section(rows, state);
                 midi_sections(rows, state);
             }
+            Self::Language => language_section(rows, state),
         }
     }
 }
@@ -552,23 +602,31 @@ impl Rows<'_> {
             Control::Stepper(value, minus, plus) => {
                 self.layer.stepper(self.text, inner, &value, (minus, plus))
             }
-            Control::Choice(options, chosen, hits)
-                if self.layer.choice_width(self.text, &options) > inner.w * 0.62 =>
-            {
-                below = Some((options, chosen, hits));
-                inner.x + inner.w
-            }
             Control::Choice(options, chosen, hits) => {
-                let w = self.layer.choice_width(self.text, &options);
-                let x = inner.x + inner.w - w;
-                self.layer.choice(
-                    self.text,
-                    FRect::new(x, control_y, w, t),
-                    (&options, chosen),
-                    |_| false,
-                    |i| hits[i],
-                );
-                x
+                let mut w = self.layer.choice_width(self.text, &options);
+                if s.touch {
+                    let narrowest = options
+                        .iter()
+                        .map(|o| {
+                            self.layer.choice_width(self.text, std::slice::from_ref(o)) - s.pt(4.0)
+                        })
+                        .fold(f32::INFINITY, f32::min);
+                    w += options.len() as f32 * (t - narrowest).max(0.0);
+                }
+                if w > inner.w * 0.62 {
+                    below = Some((options, chosen, hits));
+                    inner.x + inner.w
+                } else {
+                    let x = inner.x + inner.w - w;
+                    self.layer.choice(
+                        self.text,
+                        FRect::new(x, control_y, w, t),
+                        (&options, chosen),
+                        |_| false,
+                        |i| hits[i],
+                    );
+                    x
+                }
             }
             Control::Button(label, hit) => {
                 let w = ui::button_width(self.text, s, &label, None).min(inner.w * 0.6);
@@ -1032,6 +1090,21 @@ fn view(rows: &mut Rows, state: &PanelState) {
             None,
             Control::Switch(c.lyrics, SideHit::Control(ControlHit::Lyrics)),
         );
+        if let Some(position) = state.lyrics_position {
+            let places: Vec<String> = LyricsPosition::ALL.iter().map(|p| w(p.key())).collect();
+            rows.row(
+                &w("panel-lyrics-position"),
+                None,
+                Control::Choice(
+                    places,
+                    LyricsPosition::ALL.iter().position(|&p| p == position),
+                    LyricsPosition::ALL
+                        .iter()
+                        .map(|&p| SideHit::LyricsPosition(p))
+                        .collect(),
+                ),
+            );
+        }
         rows.row(
             &w("panel-lyrics-two-lines"),
             Some(&w("panel-lyrics-two-lines-hint")),
@@ -1341,11 +1414,10 @@ fn midi_sections(rows: &mut Rows, state: &PanelState) {
     }
 }
 
-fn settings(rows: &mut Rows, state: &PanelState) {
+/// The Language section: the app's language and whether instrument names are translated.
+fn language_section(rows: &mut Rows, state: &PanelState) {
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
-    sound_section(rows, state);
-    midi_sections(rows, state);
     rows.section(PanelSection::Language, |rows| {
         rows.row(
             &w("panel-language"),
@@ -1365,6 +1437,14 @@ fn settings(rows: &mut Rows, state: &PanelState) {
             ),
         );
     });
+}
+
+fn settings(rows: &mut Rows, state: &PanelState) {
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
+    sound_section(rows, state);
+    midi_sections(rows, state);
+    language_section(rows, state);
     // What is left depends on the device: the screen on a tablet, files and the control API on a
     // computer; with none of it, no section.
     if state.screen_on.is_none() && !state.views_folder_choice && state.api.is_none() {
@@ -1518,11 +1598,23 @@ mod tests {
                     SideHit::Control(ControlHit::CountIn),
                     SideHit::ClickVolume(true),
                 ],
+                Sheet::View => vec![
+                    SideHit::Control(ControlHit::Lyrics),
+                    SideHit::Control(ControlHit::Names),
+                    SideHit::Control(ControlHit::Scheme(Scheme::Part)),
+                    SideHit::RollChords(RollChords::Chart),
+                    SideHit::Control(ControlHit::AutoFit),
+                ],
                 Sheet::Sound => vec![
                     SideHit::DownloadBank,
                     SideHit::MidiOut,
                     SideHit::MidiIn,
                     SideHit::Thru,
+                ],
+                Sheet::Language => vec![
+                    SideHit::Language,
+                    SideHit::InstrumentNames(true),
+                    SideHit::InstrumentNames(false),
                 ],
             }
         };
@@ -1563,7 +1655,7 @@ mod tests {
                     .rows
                     .widgets
                     .iter()
-                    .any(|w| w.hit == Some(SideHit::Language)),
+                    .any(|w| w.hit == Some(SideHit::ViewsFolder)),
                 "{sheet:?} holds only its own rows"
             );
         }

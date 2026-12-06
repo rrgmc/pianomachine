@@ -31,8 +31,8 @@ use rustysynth::SoundFont;
 pub enum Heard {
     /// The whole song, with no count-in: All.
     Whole,
-    /// The parts not muted here, by part number, counted in if the count-in is on: the lanes.
-    Lanes(Vec<bool>),
+    /// The parts muted and soloed here, by part number, counted in if the count-in is on: the lanes.
+    Lanes(Vec<bool>, Vec<bool>),
 }
 
 /// The song shown, the bank and the output that plays it.
@@ -95,7 +95,7 @@ impl Player {
     /// The practice aids as the output is told them: the count-in only where it is heard.
     fn told(&self) -> Practice {
         Practice {
-            count_in: self.practice.count_in && matches!(self.heard, Heard::Lanes(_)),
+            count_in: self.practice.count_in && matches!(self.heard, Heard::Lanes(_, _)),
             ..self.practice.clone()
         }
     }
@@ -183,7 +183,7 @@ impl Player {
         let mutes = &audio.shared().mutes;
         match &self.heard {
             Heard::Whole => mutes.clear(),
-            Heard::Lanes(muted) => set_mutes(mutes, (muted, &[]), |_| true),
+            Heard::Lanes(muted, solo) => set_mutes(mutes, (muted, solo), |_| true),
         }
     }
 
@@ -401,7 +401,7 @@ mod tests {
         let mut player = Player::new(None, Practice::default());
         assert!(player.practice.count_in);
         assert!(!player.told().count_in, "All plays at once");
-        player.hear(Heard::Lanes(vec![true, false]));
+        player.hear(Heard::Lanes(vec![true, false], vec![false, false]));
         assert!(player.told().count_in);
         player.toggle_count_in();
         assert!(!player.told().count_in);

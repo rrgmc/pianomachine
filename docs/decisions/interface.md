@@ -1505,6 +1505,35 @@ favorites folders** (2026-12-06).
   would be wrong in the other, and each would overwrite what the other saved. Its lanes are kept
   apart already, in `pocket-lanes/`.
 
+## Pocket's controls: desktop rotation, part families, lane settings, View panel, and lyrics position
+
+**Pocket gains desktop orientation toggling, part-family cycling on All, a Lane settings dialog, the
+full View panel, and top-by-default lyrics positioning** (2026-12-06; amends Pocket's All and
+Pocket's lanes above).
+
+- **Desktop portrait/landscape toggle (`Ctrl+R`)**: on desktop, `Ctrl+R` swaps the window's width
+  and height on any screen (song list, All, or lanes), keeping `--phone` safe-area insets in step,
+  so desktop users and developers can switch orientations without dragging the window edge.
+- **All parts cycles part families**: clicking or tapping the stage on All (or pressing `F`) cycles
+  through every part, then each distinct `PartKind` family present in the song (Keys, Guitars, Bass,
+  Drums, etc.), and back to every part, while keeping the whole song heard.
+- **Lane settings dialog (`C`, menu *Lane settings*)**: toggles each lane's visibility (Show/Hide),
+  Mute, and Solo, and configures its mode (`Notes`, `Chart`, `Parts`), chord instrument (`Keys`,
+  `Guitar`, `Ukulele`, `Staff`), slash chord bass, and staff clef. Settings are saved per song
+  alongside the parts in `pocket-lanes/<song id>.json`.
+- **View panel (`V`, menu *View*)**: exposes `pm-display`'s View sections in Pocket's sheet layout
+  (lyrics, falling notes, color schemes, chords, keyboard auto-fit, guide lines, grid, drum pads),
+  saved in `pocket-settings.json`. Fresh Pocket installs still default `every_grid` off so All opens
+  as one lane.
+- **Lyrics position (top or bottom, default top)**: `display.lyrics_position` (`top` or `bottom`,
+  default `top`) lets the player place the lyrics' strip at the top of the screen above the notes or
+  at the bottom over/beside the bar. On All and on the lanes, the lyrics switch controls whether the
+  strip is shown.
+
+- **Language panel (menu *Language*)**: exposes the Settings panel's Language section (app language
+  picker and translated/original instrument names), and `Ctrl+L` / `Ctrl+Shift+L` work on every
+  screen.
+
 ## A window's size and touch sizes can be chosen for a run
 
 **Both apps take `--window WxH` (in points), `--touch on|off` and `--phone portrait|landscape`, an
