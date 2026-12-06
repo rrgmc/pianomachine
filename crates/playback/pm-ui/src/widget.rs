@@ -950,6 +950,46 @@ pub fn fit(font: &Text, words: &str, width: f32) -> String {
     chars[..lo].iter().collect::<String>().trim_end().to_owned() + ellipsis
 }
 
+/// `words` broken into lines that each fit `width` in `font`, at the spaces, so nothing is cut
+/// off; a word wider than a line on its own (a folder's path) is broken where the line ends. One
+/// line, whole, when they fit; none when there are no words.
+#[must_use]
+pub fn wrap(font: &Text, words: &str, width: f32) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    for word in words.split_whitespace() {
+        let joined = if line.is_empty() {
+            word.to_owned()
+        } else {
+            format!("{line} {word}")
+        };
+        if font.width(&joined) <= width {
+            line = joined;
+            continue;
+        }
+        if !line.is_empty() {
+            lines.push(std::mem::take(&mut line));
+        }
+        // The word alone: what does not fit goes on lines of its own, at least a letter each.
+        let mut rest = word;
+        while rest.chars().nth(1).is_some() && font.width(rest) > width {
+            let chars: Vec<(usize, char)> = rest.char_indices().collect();
+            let fits = (1..chars.len())
+                .rev()
+                .find(|&n| font.width(&rest[..chars[n].0]) <= width)
+                .unwrap_or(1);
+            let cut = chars[fits].0;
+            lines.push(rest[..cut].to_owned());
+            rest = &rest[cut..];
+        }
+        line = rest.to_owned();
+    }
+    if !line.is_empty() {
+        lines.push(line);
+    }
+    lines
+}
+
 /// Draws `text` in SDL's debug font `scale` times its size, its top left at `(x, y)` in the
 /// current viewport's pixels, in the draw color already set.
 ///
@@ -1312,6 +1352,39 @@ mod tests {
             (x - (r.x + 9.0)).abs() < 0.01,
             "and a short face is centered"
         );
+    }
+
+    #[test]
+    fn wrapped_words_keep_every_word_on_lines_that_fit() {
+        let font = Text::debug();
+        let words = "Downloading Colombo GM GS2, the recommended bank: 25% of 200 MB";
+        let width = font.width("Downloading Colombo GM");
+        let lines = wrap(&font, words, width);
+        assert!(lines.len() > 1, "{lines:?}");
+        assert!(lines.iter().all(|l| font.width(l) <= width), "{lines:?}");
+        assert_eq!(lines.join(" "), words, "nothing is lost");
+        assert!(
+            lines.last().is_some_and(|l| l.ends_with("25% of 200 MB")),
+            "{lines:?}"
+        );
+        // Words that fit stay one line, as they were; no words, no line.
+        assert_eq!(wrap(&font, "No songs yet", 1000.0), vec!["No songs yet"]);
+        assert!(wrap(&font, "  ", 1000.0).is_empty());
+    }
+
+    #[test]
+    fn a_word_wider_than_a_line_is_broken_where_the_line_ends() {
+        let font = Text::debug();
+        let path = "C:/Users/someone/AppData/Roaming/PianoMachine/packages";
+        let width = font.width("C:/Users/some");
+        let lines = wrap(&font, &format!("put packages in {path}, or"), width);
+        assert!(lines.iter().all(|l| font.width(l) <= width), "{lines:?}");
+        assert_eq!(
+            lines.concat().replace(' ', ""),
+            format!("putpackagesin{path},or")
+        );
+        // Even a line too narrow for one letter takes a letter, and ends.
+        assert_eq!(wrap(&font, "ab", 1.0), vec!["a", "b"]);
     }
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]

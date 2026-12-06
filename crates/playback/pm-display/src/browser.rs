@@ -821,14 +821,22 @@ impl BrowserLayout {
                     .is_some_and(|(x, y)| ui::inside(self.bar, x, y));
             layer.fill(thumb, if lit { theme::INK } else { theme::DIM }, radius);
         }
-        if view.rows.is_empty() && !view.empty.is_empty() {
-            layer.label(
-                FRect::new(self.list.x, self.list.y + s.pt(8.0), self.list.w, line),
-                view.empty,
-                Size::Large,
-                theme::DIM,
-                Align::Left,
-            );
+        // On as many lines as it takes: a phone is too narrow for it on one.
+        if view.rows.is_empty() {
+            for (i, words) in ui::wrap(text, view.empty, self.list.w).iter().enumerate() {
+                layer.label(
+                    FRect::new(
+                        self.list.x,
+                        self.list.y + s.pt(8.0) + i as f32 * line,
+                        self.list.w,
+                        line,
+                    ),
+                    words,
+                    Size::Large,
+                    theme::DIM,
+                    Align::Left,
+                );
+            }
         }
 
         // The messages, over the bottom of the list.
@@ -1207,6 +1215,58 @@ mod tests {
             .filter_map(|w| w.hit.filter(|h| matches!(h, BrowserHit::Table(_))))
             .collect();
         assert_eq!(modes, [BrowserHit::Table(false), BrowserHit::Table(true)]);
+    }
+
+    #[test]
+    fn what_an_empty_list_says_wraps_on_a_phone_rather_than_being_cut() {
+        let text = Text::debug();
+        // An iPhone in portrait, in points.
+        let l = layout((393.0, 852.0), true, &[]);
+        let empty =
+            "No songs yet: copy .pmpkg packages into the PianoMachine folder in the Files app";
+        let view = BrowserView {
+            product: "PianoMachine Pocket",
+            query: "",
+            typing: false,
+            filter: SongFilter::All,
+            language: false,
+            rows: &[],
+            total: 0,
+            first: 0,
+            scrolling: false,
+            selected: None,
+            subtitle: "",
+            empty,
+            footer: "",
+            messages: &[],
+            back: false,
+            choices: None,
+            pointer: None,
+            battery: None,
+        };
+        let content = l.content(&text, &view, pm_locale::Locale::English);
+        let lines: Vec<(&str, FRect)> = content
+            .widgets
+            .iter()
+            .filter_map(|w| match &w.kind {
+                Kind::Label { text: words, .. } if w.rect.y > l.list.y => {
+                    Some((words.as_str(), w.rect))
+                }
+                _ => None,
+            })
+            .filter(|(words, _)| !words.is_empty())
+            .collect();
+        assert!(lines.len() > 1, "{lines:?}");
+        for (words, rect) in &lines {
+            assert!(text.width(words) <= l.list.w, "{words:?} is cut");
+            assert!(rect.x + rect.w <= l.list.x + l.list.w + 0.01);
+        }
+        let said: Vec<&str> = lines.iter().map(|(words, _)| *words).collect();
+        assert_eq!(said.join(" "), empty, "every word shows");
+        assert!(
+            lines.windows(2).all(|p| p[0].1.y < p[1].1.y),
+            "one under another"
+        );
     }
 
     #[test]
