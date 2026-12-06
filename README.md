@@ -16,6 +16,8 @@ the rest of the song plays along as your accompaniment.
 - **Parts you take over**: give each instrument a role (play it yourself, watch it, hear it, or
   turn it off), solo or mute it, and split parts over up to nine side-by-side lanes, such as a
   right and a left hand. Save a setup as a view.
+- **Chords to play**: a lane can show the chords instead of the notes, from the song's chord chart
+  or found in its parts, as little keyboard diagrams or as frets on a guitar's or ukulele's strings.
 - **All parts at once**, as a grid: a box per kind of instrument, each with its own keyboard.
 - **Practice aids**: slow down or speed up, loop a passage, transpose, metronome and count-in.
 - **Lyrics**, karaoke style, with chords over them when the file has them.
@@ -27,6 +29,10 @@ the rest of the song plays along as your accompaniment.
 - **English and Brazilian Portuguese.**
 
 ![All parts as a grid: keys, bass, strings and winds, each in its own box, over a row of drum pads](docs/images/all-parts-grid.png)
+
+![A lane of chords: each chord falls as a little keyboard of its keys, beside the tune](docs/images/chords.png)
+
+![The same chords on a guitar: frets on the strings, falling onto a chord box](docs/images/guitar.png)
 
 ![Practicing at 75% speed with a loop, the metronome and the row of drum pads](docs/images/practice.png)
 

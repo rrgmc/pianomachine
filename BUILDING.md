@@ -77,7 +77,7 @@ Never try a change on the default ports (7370–7379) or with your own songs and
 
 ### The README's screenshots
 
-`task screenshots` draws the four pictures in `docs/images` again, on any machine:
+`task screenshots` draws the pictures in `docs/images` again, on any machine:
 [`tools/dev/screenshots.sh`](tools/dev/screenshots.sh) builds the app and `pm-pack`, makes the
 "Demo: Classics" package from [`tools/dev/screenshots/`](tools/dev/screenshots/) (public-domain
 tunes written for the pictures, and the spec that packs them), and draws each picture with
