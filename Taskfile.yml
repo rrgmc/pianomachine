@@ -158,7 +158,7 @@ tasks:
       - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
 
   screenshots:
-    desc: 'Draw the README''s four pictures in docs/images again, from the demo songs in tools/dev/screenshots; `-- OUT_DIR` draws them elsewhere, to compare'
+    desc: 'Draw the README''s pictures in docs/images again, from the demo songs in tools/dev/screenshots; `-- OUT_DIR` draws them elsewhere, to compare'
     cmds:
       - '"{{.SH}}" tools/dev/screenshots.sh {{.CLI_ARGS}}'
 

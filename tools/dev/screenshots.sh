@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 #
-# Draws the README's four pictures in docs/images, on any machine with the toolchain (`task screenshots`):
+# Draws the README's six pictures in docs/images, on any machine with the toolchain (`task screenshots`):
 #
 #   song.png             a song in two lanes, with the Parts panel
 #   practice.png         practicing at 75% with a loop, the metronome and the drum pads
 #   all-parts-grid.png   every part in its own box
+#   chords.png           the tune on one lane, its chords falling as keyboard diagrams on another
+#   guitar.png           the same chords as frets on a guitar's strings, onto a chord box
 #   song-list.png        the song list
 #
 # The songs are tools/dev/screenshots/: public-domain tunes written for these pictures as small
@@ -43,6 +45,9 @@ shot song.png --at 15 --every off --part 1,3 --lanes 2 --lane 1:1 --lane 2:3 \
 shot practice.png --at 9 --every off --part 1 --speed 75 --loop 5,15 --metronome --drums \
     --panel practice "$pkg"
 shot all-parts-grid.png --at 22 --every alone --panel none "$pkg"
+# Lane 2 finds the chords in the strings and the bass together: either alone is not enough.
+shot chords.png --at 15 --every off --part 1,2,3 --lanes 2 --lane 1:1 --lane 2:2,3     --lane-name "1:Melody" --lane-name "2:Chords" --lane-type 2:parts --panel none "$pkg"
+shot guitar.png --at 5 --every off --part 1,2,3 --lanes 2 --lane 1:1 --lane 2:2,3     --lane-name "1:Melody" --lane-name "2:Guitar" --lane-type 2:parts --lane-instrument 2:guitar     --panel none "$pkg"
 shot song-list.png --packages "$work/pkgs"
 
-echo "drew song.png, practice.png, all-parts-grid.png and song-list.png in $out"
+echo "drew song.png, practice.png, all-parts-grid.png, chords.png, guitar.png and song-list.png in $out"
