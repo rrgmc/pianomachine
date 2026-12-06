@@ -68,6 +68,8 @@ fn asked() -> Vec<&'static str> {
         .filter(|piece| {
             PREFIXES.iter().any(|p| piece.starts_with(p))
                 && piece.chars().all(|c| c.is_ascii_lowercase() || c == '-')
+                // A prefix the code tests for, such as `keys-key-`, names no message.
+                && !piece.ends_with('-')
         })
         .collect()
 }

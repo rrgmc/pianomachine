@@ -280,13 +280,22 @@ const BATTERY_EVERY: Duration = Duration::from_secs(30);
 /// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
 const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
-/// The keys sheet, open on page `page`: every key of the song screen, by what it is for.
+/// The keys sheet, open on page `page`: every key of the song screen, by what it is for. A key
+/// named in words (`keys-key-…`, such as Space or Up / Down) is said in the language; the others
+/// are written as the keyboard prints them.
 fn keys_sheet(page: usize) -> HelpSheet {
+    let key = |keys: &str| {
+        if keys.starts_with("keys-key-") {
+            say(keys)
+        } else {
+            keys.into()
+        }
+    };
     let section = |title: &str, keys: &[(&str, &str)]| HelpSection {
         title: say(title),
         keys: keys
             .iter()
-            .map(|&(keys, words)| (keys.into(), say(words)))
+            .map(|&(keys, words)| (key(keys), say(words)))
             .collect(),
     };
     #[cfg_attr(
@@ -297,11 +306,11 @@ fn keys_sheet(page: usize) -> HelpSheet {
         section(
             "keys-section-playing",
             &[
-                ("Space", "keys-play-pause"),
-                ("Left / Right", "keys-seek"),
+                ("keys-key-space", "keys-play-pause"),
+                ("keys-key-left-right", "keys-seek"),
                 ("Home", "keys-home"),
                 ("Esc", "keys-back"),
-                ("H or ?", "keys-sheet"),
+                ("keys-key-h-or-question", "keys-sheet"),
                 ("Ctrl+L", "keys-language"),
                 ("Ctrl+,", "keys-settings"),
             ],
@@ -340,7 +349,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
             "keys-section-practice",
             &[
                 ("- / =", "keys-speed"),
-                ("Up / Down", "keys-transpose"),
+                ("keys-key-up-down", "keys-transpose"),
                 ("A / B", "keys-loop"),
                 ("Backspace", "keys-clear-loop"),
                 ("M", "keys-metronome"),
