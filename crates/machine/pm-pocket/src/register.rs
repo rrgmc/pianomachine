@@ -23,7 +23,10 @@ const PROGRAM: Program = Program {
 /// Puts Pocket's entry, pointing at this executable, in the menus.
 pub fn register() -> Result<()> {
     let exe = pm_register::register(&PROGRAM, &[])?;
-    println!("registered: PianoMachine Pocket's menu entry runs {}", exe.display());
+    println!(
+        "registered: PianoMachine Pocket's menu entry runs {}",
+        exe.display()
+    );
     Ok(())
 }
 
