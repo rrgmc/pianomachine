@@ -1452,6 +1452,10 @@ the packages, the folder of loose songs and the downloaded banks, is the full ap
   between devices. Sharing them would need a file both apps lock or merge, which nothing else
   needs.
 - **On a device the file is in the app's container**, as the full app's is on the iPad.
+- **If Pocket gains a kind of view, its files are its own**, never the full app's views folder or
+  view files (2026-12-06). Pocket's screens are laid out for a phone, so a view saved by one app
+  would be wrong in the other, and each would overwrite what the other saved. Its lanes are kept
+  apart already, in `pocket-lanes/`.
 
 ## A window's size and touch sizes can be chosen for a run
 
