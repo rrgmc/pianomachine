@@ -2713,9 +2713,10 @@ struct App {
     drums_always: bool,
     /// Problems with sound, shown on both screens until they are fixed.
     problems: Vec<String>,
-    /// That the bundled bank plays because none is set: shown on the browser only, so the song's
-    /// screen keeps its own hints.
-    bank_notice: Vec<String>,
+    /// The bank playing and the changes to it under way: its name, what the browser says of it
+    /// (shown there only, so the song's screen keeps its own hints), Colombo's download, the
+    /// file dialog and the bank being read.
+    banks: pm_machine_core::bank::Banks,
     /// Why the last song did not open; cleared when one does.
     song_problem: Option<String>,
     /// Whether the browser is shown rather than the song.
@@ -2853,8 +2854,6 @@ struct App {
     api: Option<pm_api::Server>,
     /// The port the API listens on when it is turned on.
     api_port: u16,
-    /// Colombo downloading, while the bundled bank plays.
-    fetch: Option<fetch::Downloader>,
     /// The window's size in pixels as last seen, to tell whether another lane has room.
     frame_size: (f32, f32),
     /// Where the song views are kept.
@@ -2873,18 +2872,10 @@ struct App {
     panel_scroll: f32,
     /// Whether the finger on the screen pressed on the side panel, so a drag scrolls it.
     drag_on_panel: bool,
-    /// The sound bank playing, by name.
-    bank_name: String,
     /// A folder to ask for, which the main loop does with the system's dialog.
     folder_wanted: Option<FolderFor>,
     /// The folder dialog open, and what its answer is for.
     folder_pick: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
-    /// Whether a bank file is to be asked for, which the main loop does with the system's dialog.
-    bank_wanted: bool,
-    /// The bank file dialog open.
-    bank_pick: Option<Receiver<Option<PathBuf>>>,
-    /// A bank being read, which plays once read.
-    bank_load: Option<pm_machine_core::bank::Loading>,
     /// The song list: the catalog, the search and filters, and the lists and dialogs opened
     /// from it.
     songs: SongList,
@@ -2904,57 +2895,6 @@ impl App {
         {
             self.battery = (Battery::read(), Some(now));
         }
-    }
-
-    /// Shows how Colombo's download is going, and changes to it once it has loaded.
-    fn poll_fetch(&mut self) {
-        let Some(downloader) = &self.fetch else {
-            return;
-        };
-        if let Some(soundfont) = downloader.take() {
-            self.fetch = None;
-            if self.settings.soundfont.is_some() {
-                // A bank file was chosen while it downloaded: that one stays, and Default plays
-                // the one downloaded.
-                return;
-            }
-            if let Some(audio) = &mut self.audio
-                && let Err(e) = audio.set_soundfont(&soundfont)
-            {
-                tracing::error!("Colombo refused: {e}");
-                self.bank_notice = vec![say_with(
-                    "bank-download-refused",
-                    &[
-                        ("bank", fetch::COLOMBO.title.into()),
-                        ("error", e.to_string().into()),
-                    ],
-                )];
-                return;
-            }
-            // An output opened later builds its synthesizer from this one.
-            self.soundfont = Some(soundfont);
-            fetch::COLOMBO.title.clone_into(&mut self.bank_name);
-            self.bank_notice.clear();
-            self.notify(say_with(
-                "bank-now-playing",
-                &[("bank", fetch::COLOMBO.title.into())],
-            ));
-            return;
-        }
-        let status = downloader.status();
-        let mut notice = vec![say_with(
-            "bank-bundled-for-now",
-            &[("bank", pm_bank::NAME.into())],
-        )];
-        notice.extend(status.line(&fetch::COLOMBO));
-        if matches!(status, fetch::Fetching::Failed(_)) {
-            notice.push(say_with(
-                "bank-next-start",
-                &[("bank", fetch::COLOMBO.title.into())],
-            ));
-            self.fetch = None;
-        }
-        self.bank_notice = notice;
     }
 
     /// Shows `loaded`, titled `title` by `artist`, and hands it to the audio thread, paused at the
@@ -4009,7 +3949,7 @@ impl App {
     /// Every problem to show: sound, packages, the last song that did not open.
     fn messages(&self) -> Vec<String> {
         let mut messages = self.problems.clone();
-        messages.extend(self.bank_notice.iter().cloned());
+        messages.extend(self.banks.notice.iter().cloned());
         messages.extend(self.device.problem());
         messages.extend(self.song_problem.clone());
         messages
@@ -4332,12 +4272,9 @@ impl App {
             played_chord: self.played_chord_setting(),
             input_keyboard: self.input_keyboard_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
-            bank: self.bank_name.clone(),
+            bank: self.banks.name.clone(),
             note_timing_ms: self.note_timing_ms,
-            bank_status: self
-                .fetch
-                .as_ref()
-                .and_then(|d| d.status().line(&fetch::COLOMBO)),
+            bank_status: self.banks.status(),
             bank_choices: self.bank_choices(),
             midi,
             language: words::locale().endonym().to_owned(),
@@ -7420,7 +7357,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         },
         drums_always: args.drums,
         problems,
-        bank_notice: Vec::new(),
+        banks: pm_machine_core::bank::Banks::default(),
         song_problem: None,
         songs,
         browsing: true,
@@ -7488,7 +7425,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         orders: None,
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
-        fetch: None,
         frame_size: (1280.0, 720.0),
         views,
         song_views: views::SongViews::default(),
@@ -7500,12 +7436,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         fling: None,
         pressed_note: None,
         song_key: None,
-        bank_name: String::new(),
         folder_wanted: None,
         folder_pick: None,
-        bank_wanted: false,
-        bank_pick: None,
-        bank_load: None,
     };
 
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
@@ -7517,31 +7449,21 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.settings.soundfont.as_deref(),
     );
     let (soundfont, notice, problem) = choose_soundfont(chosen.as_deref());
-    app.bank_name = match chosen.as_deref() {
-        Some(path) if notice.is_empty() && colombo.as_deref() == Some(path) => {
-            fetch::COLOMBO.title.to_owned()
-        }
-        Some(path) if notice.is_empty() => path
-            .file_stem()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
-        _ => pm_bank::NAME.to_owned(),
-    };
     app.soundfont = soundfont;
+    app.banks = pm_machine_core::bank::Banks::starting(chosen.as_deref(), notice.is_empty());
     if problem {
         app.problems.extend(notice);
     } else {
-        app.bank_notice = notice;
+        app.banks.notice = notice;
     }
     // With no bank set and no Colombo yet, it downloads while the bundled bank plays; not for a
     // screenshot, which exits at once. A tablet or a phone downloads it too, as a computer does.
     let wants_colombo = chosen.is_none() && args.download && args.screenshot.is_none();
-    if wants_colombo && let Some(dir) = colombo.as_deref().and_then(Path::parent) {
-        let downloader = fetch::Downloader::default();
-        match downloader.start(fetch::COLOMBO, dir.to_owned()) {
-            Ok(()) => app.fetch = Some(downloader),
-            Err(e) => tracing::warn!("could not start downloading Colombo: {e}"),
-        }
+    if wants_colombo
+        && let Some(dir) = colombo.as_deref().and_then(Path::parent)
+        && let Err(e) = app.banks.download_into(dir.to_owned())
+    {
+        tracing::warn!("could not start downloading Colombo: {e}");
     }
 
     if let Some(out) = &args.screenshot {

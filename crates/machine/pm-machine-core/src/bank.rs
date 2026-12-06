@@ -2,7 +2,8 @@
 //!
 //! A bank is read on a thread of its own ([`Loading`]), as Colombo's 262 MB take seconds to load,
 //! and the app changes to it once it is read; a bank that does not read leaves the one playing
-//! alone. What the Settings panel offers, and what the app does with the answer, is each app's.
+//! alone. What the Settings panel offers, and the work of changing the bank, is [`Banks`], which
+//! both apps keep; what each does with a bank once it is read (its audio, its notices) is its own.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -14,6 +15,7 @@ use rustysynth::SoundFont;
 use crate::fetch;
 use crate::folders::soundfonts_dir;
 use crate::words::{say, say_with};
+use pm_display::BankChoices;
 
 /// What the settings keep once a bank read plays.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -72,6 +74,259 @@ impl Loading {
             Err(TryRecvError::Empty) => None,
             Err(TryRecvError::Disconnected) => Some(Err(say("bank-none"))),
         }
+    }
+}
+
+/// The bank playing and the changes to it under way: its name for the Settings panel, what the
+/// song list says of it, Colombo's download, the file dialog asked for and the bank being read.
+/// The app keeps the bank itself, and its audio output: what a change reads is handed back to it
+/// ([`Banks::poll_load`], [`Banks::poll_fetch`]).
+#[derive(Default)]
+pub struct Banks {
+    /// The bank playing, by name.
+    pub name: String,
+    /// What the song list says of the bank while it is not the one wanted: the bundled one for
+    /// now, Colombo's download.
+    pub notice: Vec<String>,
+    /// Colombo downloading.
+    pub fetch: Option<fetch::Downloader>,
+    /// Whether the file dialog is wanted: shown by the main loop, which has the window.
+    wanted: bool,
+    /// The file dialog's answer to come, while it is open.
+    pick: Option<Receiver<Option<PathBuf>>>,
+    /// The bank being read, to play once it is.
+    load: Option<Loading>,
+}
+
+/// A bank read on request, to play: what [`Banks::poll_load`] hands back.
+pub struct Read {
+    /// The bank.
+    pub soundfont: Arc<SoundFont>,
+    /// Its name.
+    pub name: String,
+    /// What the settings keep once it plays.
+    pub remember: Remember,
+}
+
+impl Banks {
+    /// The bank `chosen` playing at the start, if it `read`; `None`, or one that did not read,
+    /// is the bundled one.
+    #[must_use]
+    pub fn starting(chosen: Option<&Path>, read: bool) -> Self {
+        let name = match chosen {
+            Some(path) if read && colombo_path().as_deref() == Some(path) => {
+                fetch::COLOMBO.title.to_owned()
+            }
+            Some(path) if read => path
+                .file_stem()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            _ => pm_bank::NAME.to_owned(),
+        };
+        Self {
+            name,
+            ..Self::default()
+        }
+    }
+
+    /// Whether the recommended bank can be downloaded now: it is not on this device, not
+    /// downloading, no file is chosen (`setting`), and there is somewhere to put it.
+    #[must_use]
+    pub fn can_download(&self, setting: Option<&str>) -> bool {
+        self.fetch.is_none()
+            && setting.is_none()
+            && colombo_path().is_some_and(|path| !path.is_file())
+            && !self.name.starts_with(fetch::COLOMBO.title)
+    }
+
+    /// What the Settings panel offers to do with the bank: a file can be chosen where `choose`.
+    #[must_use]
+    pub fn choices(&self, setting: Option<&str>, choose: bool) -> BankChoices {
+        BankChoices {
+            download: self.can_download(setting).then(|| {
+                say_with(
+                    "bank-offer-line",
+                    &[
+                        ("bank", fetch::COLOMBO.title.into()),
+                        ("size", colombo_mb().into()),
+                    ],
+                )
+            }),
+            choose,
+            chosen: setting.is_some(),
+        }
+    }
+
+    /// How Colombo's download is going, while it downloads.
+    #[must_use]
+    pub fn status(&self) -> Option<String> {
+        self.fetch
+            .as_ref()
+            .and_then(|d| d.status().line(&fetch::COLOMBO))
+    }
+
+    /// Starts downloading the recommended bank, when it can be (no file `setting`); says why
+    /// it did not start.
+    pub fn start_download(&mut self, setting: Option<&str>) -> Result<(), String> {
+        if !self.can_download(setting) {
+            return Ok(());
+        }
+        let Some(dir) = colombo_path()
+            .as_deref()
+            .and_then(Path::parent)
+            .map(Path::to_owned)
+        else {
+            return Ok(());
+        };
+        self.download_into(dir).map_err(|e| {
+            tracing::warn!("could not start downloading Colombo: {e}");
+            say_with(
+                "bank-download-refused",
+                &[
+                    ("bank", fetch::COLOMBO.title.into()),
+                    ("error", e.to_string().into()),
+                ],
+            )
+        })
+    }
+
+    /// Starts downloading Colombo into `dir`, as at the start when no bank is set.
+    pub fn download_into(&mut self, dir: PathBuf) -> std::io::Result<()> {
+        let downloader = fetch::Downloader::default();
+        downloader.start(fetch::COLOMBO, dir)?;
+        self.fetch = Some(downloader);
+        Ok(())
+    }
+
+    /// Asks the system for a bank file, which the main loop shows with [`Banks::ask_file`].
+    pub fn want_file(&mut self) {
+        if self.pick.is_none() {
+            self.wanted = true;
+        }
+    }
+
+    /// Shows the system's file dialog for a bank, over `window`, when one was asked for, opening
+    /// where the file chosen now (`setting`) is.
+    pub fn ask_file(&mut self, window: &sdl3::video::Window, setting: Option<&str>) {
+        if !std::mem::take(&mut self.wanted) {
+            return;
+        }
+        let (answer, answered) = std::sync::mpsc::channel();
+        let start = setting
+            .map(Path::new)
+            .and_then(Path::parent)
+            .filter(|dir| dir.is_dir())
+            .map(Path::to_owned);
+        let filters = [sdl3::dialog::DialogFileFilter {
+            name: "SoundFont",
+            pattern: "sf2",
+        }];
+        let shown = sdl3::dialog::show_open_file_dialog(
+            &filters,
+            start,
+            false,
+            window,
+            Box::new(move |picked, _| {
+                let _ = answer.send(picked.ok().and_then(|files| files.into_iter().next()));
+            }),
+        );
+        match shown {
+            Ok(()) => self.pick = Some(answered),
+            Err(e) => tracing::warn!("no file dialog: {e:?}"),
+        }
+    }
+
+    /// Starts reading the file the dialog gave, once it has answered; returns the notice that it
+    /// is being read. A cancelled dialog does nothing.
+    pub fn poll_pick(&mut self) -> Option<String> {
+        let answered = self.pick.as_ref()?;
+        let picked = match answered.try_recv() {
+            Ok(picked) => picked,
+            Err(TryRecvError::Empty) => return None,
+            Err(TryRecvError::Disconnected) => None,
+        };
+        self.pick = None;
+        let path = picked?;
+        let remember = Remember::File(path.to_string_lossy().into());
+        Some(self.read(Some(path), remember))
+    }
+
+    /// Forgets the file chosen and reads the default bank: Colombo when it is on this device,
+    /// else the bundled one. Returns the notice that it is being read.
+    pub fn default_bank(&mut self) -> String {
+        let colombo = colombo_path().filter(|path| path.is_file());
+        self.read(colombo, Remember::Default)
+    }
+
+    /// Starts reading a bank, `None` for the bundled one; it plays, and `remember` is kept, once
+    /// read. Returns the notice that it is being read.
+    fn read(&mut self, path: Option<PathBuf>, remember: Remember) -> String {
+        let loading = Loading::start(path, remember);
+        let notice = say_with("bank-loading", &[("bank", loading.name.clone().into())]);
+        self.load = Some(loading);
+        notice
+    }
+
+    /// The bank being read, once it is read, or why it did not read; `None` while it reads or
+    /// with none being read. The app plays it, then calls [`Banks::playing`].
+    pub fn poll_load(&mut self) -> Option<Result<Read, String>> {
+        let read = self.load.as_ref()?.poll()?;
+        let Loading { name, remember, .. } = self.load.take()?;
+        Some(match read {
+            Ok(soundfont) => Ok(Read {
+                soundfont,
+                name,
+                remember,
+            }),
+            Err(e) => {
+                tracing::warn!(bank = name, "the bank did not read: {e}");
+                Err(e)
+            }
+        })
+    }
+
+    /// Notes that the bank `name` plays now.
+    pub fn playing(&mut self, name: &str) {
+        name.clone_into(&mut self.name);
+        self.notice.clear();
+    }
+
+    /// Colombo once downloaded, to play: not when a bank file was chosen while it downloaded
+    /// (`setting`), which stays, Default then playing the one downloaded. While it downloads,
+    /// the song list's notice says how it is going; a download that failed is let go.
+    pub fn poll_fetch(&mut self, setting: Option<&str>) -> Option<Arc<SoundFont>> {
+        let downloader = self.fetch.as_ref()?;
+        if let Some(soundfont) = downloader.take() {
+            self.fetch = None;
+            return setting.is_none().then_some(soundfont);
+        }
+        let status = downloader.status();
+        let mut notice = vec![say_with(
+            "bank-bundled-for-now",
+            &[("bank", pm_bank::NAME.into())],
+        )];
+        notice.extend(status.line(&fetch::COLOMBO));
+        if matches!(status, fetch::Fetching::Failed(_)) {
+            notice.push(say_with(
+                "bank-next-start",
+                &[("bank", fetch::COLOMBO.title.into())],
+            ));
+            self.fetch = None;
+        }
+        self.notice = notice;
+        None
+    }
+
+    /// Notes that Colombo, downloaded, was refused by the output: the song list says so.
+    pub fn colombo_refused(&mut self, error: &str) {
+        tracing::error!("Colombo refused: {error}");
+        self.notice = vec![say_with(
+            "bank-download-refused",
+            &[
+                ("bank", fetch::COLOMBO.title.into()),
+                ("error", error.into()),
+            ],
+        )];
     }
 }
 
