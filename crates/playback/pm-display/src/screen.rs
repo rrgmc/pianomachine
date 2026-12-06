@@ -246,6 +246,9 @@ pub struct Shown<'a> {
     /// Whether, with [`Shown::note_names`], every note of a run of one key in a part is named; off,
     /// only the first is.
     pub repeated_names: bool,
+    /// Whether the dots and rings on a fretted lane's neck carry their notes' letters: a
+    /// setting of its own, apart from [`Shown::note_names`].
+    pub neck_names: bool,
     /// Whether each part is muted, by part number.
     pub muted: &'a [bool],
     /// Whether each part is soloed, by part number. A part that is muted, or not soloed while
@@ -2797,7 +2800,7 @@ impl Screen {
                     fingering,
                     colors,
                     sounding: now.is_some() && !silent,
-                    names: shown.note_names,
+                    names: shown.neck_names,
                 });
                 self.draw_fret_cards(
                     canvas,
@@ -4302,16 +4305,17 @@ struct Neck {
     colors: Vec<Option<Rgb>>,
     /// Whether the chord sounds: on a lane whose parts are all silent, its shape is dimmed.
     sounding: bool,
-    /// Whether each fretted dot carries its note's letter, as a chord card's keys do.
+    /// Whether each dot and ring carries its note's letter ([`Shown::neck_names`]).
     names: bool,
 }
 
 /// Draws a lane's neck where its keys would be, from `y`, `h` tall, across `keyboard`'s edges:
 /// [`NECK_FRETS`] frets of the strings falling above, as a chord box draws them, the nut at the
 /// top where the shape fits there and the first fret's number beside it where not; the chord
-/// sounding's frets dotted in their strings' colors, each with its note's letter when
-/// [`Neck::names`] and the dot has room, a string left out marked `x` over the nut and an open
-/// one with a ring, too small for a letter; its name left of the frets, where there is room.
+/// sounding's frets dotted in their strings' colors, a string left out marked `x` over the nut
+/// and an open one with a ring; with [`Neck::names`], each dot and ring carries its note's letter
+/// where it has room, the rings grown to a dot's size for it; the chord's name left of the
+/// frets, where there is room.
 fn draw_neck(
     canvas: &mut WindowCanvas,
     text: &Text,
@@ -4326,9 +4330,9 @@ fn draw_neck(
     let gap = string_gap(&xs);
     let mut pen = Shapes::default();
     pen.rect(FRect::new(left, y, right - left, h), BACK);
-    let marks_h = (h * 0.22).clamp(8.0, small.line_height());
+    let marks_h = neck_marks_h(h, gap, small.line_height(), neck.names);
     let nut_y = y + marks_h + 3.0;
-    let fret_h = ((y + h - 4.0 - nut_y) / f32::from(NECK_FRETS)).max(1.0);
+    let fret_h = neck_fret_h(h, marks_h);
     let board_h = fret_h * f32::from(NECK_FRETS);
     let (board_left, board_w) = (xs[0] - gap * 0.3, xs[xs.len() - 1] - xs[0] + gap * 0.6);
     pen.rect(
@@ -4358,7 +4362,15 @@ fn draw_neck(
     let mut letters = DebugTexts::default();
     if let Some(fingering) = &neck.fingering {
         let notes: Vec<Option<u8>> = fingering.notes(neck.tuning).collect();
-        let r = (gap * 0.3).min(fret_h * 0.38).max(2.0);
+        let r = neck_dot_r(gap, fret_h);
+        let letter = |s: usize| {
+            notes
+                .get(s)
+                .copied()
+                .flatten()
+                .filter(|_| neck.names)
+                .map(note_name)
+        };
         let tone = |color: Rgb| {
             if neck.sounding {
                 color
@@ -4371,19 +4383,27 @@ fn draw_neck(
             match fret {
                 None => crosses.push(x),
                 Some(0) => {
-                    let (cy, r) = (y + 1.0 + marks_h / 2.0, (marks_h * 0.4).min(r));
-                    pen.circle((x, cy), r, color);
-                    pen.circle((x, cy), (r - 1.5).max(0.5), BACK);
+                    // With names, a ring nearly as big as a dot, its letter inside in its own
+                    // color.
+                    let ring = if neck.names {
+                        (r * OPEN_RING).min(marks_h / 2.0 - 1.0)
+                    } else {
+                        (marks_h * 0.4).min(r)
+                    };
+                    let (cy, inner) = (y + 1.0 + marks_h / 2.0, (ring - 1.5).max(0.5));
+                    pen.circle((x, cy), ring, color);
+                    pen.circle((x, cy), inner, BACK);
+                    if let Some(name) = letter(s) {
+                        let place = dot_label(name, (x, cy), inner);
+                        queue_label(&mut letters, name, place, rgb(color));
+                    }
                 }
                 Some(fret) => {
                     let row = fret.saturating_sub(first);
                     if row < NECK_FRETS {
                         let cy = nut_y + fret_h * (f32::from(row) + 0.5);
                         pen.circle((x, cy), r, color);
-                        if neck.names
-                            && let Some(Some(key)) = notes.get(s)
-                        {
-                            let name = note_name(*key);
+                        if let Some(name) = letter(s) {
                             let ink = rgb(text_on(color));
                             queue_label(&mut letters, name, dot_label(name, (x, cy), r), ink);
                         }
@@ -4395,8 +4415,10 @@ fn draw_neck(
     pen.draw(canvas)?;
     letters.draw(canvas)?;
     let w = small.width("x");
+    // In the middle of the row over the nut, level with the rings, when the row is taller.
+    let cross_y = y + 1.0 + ((marks_h - small.line_height()) / 2.0).max(0.0);
     for x in crosses {
-        small.draw(canvas, "x", x - w / 2.0, y + 1.0, Color::RGB(150, 150, 160))?;
+        small.draw(canvas, "x", x - w / 2.0, cross_y, Color::RGB(150, 150, 160))?;
     }
     if first > 1 {
         let label = format!("{first}fr");
@@ -4414,6 +4436,36 @@ fn draw_neck(
         }
     }
     Ok(())
+}
+
+/// How tall the row over a neck's nut is, for the `x` and the rings, on a neck `h` tall whose
+/// strings are `gap` apart, with text lines `line_h` tall: as tall as a line, at most; with
+/// `names`, tall enough for an open string's ring ([`OPEN_RING`] of a fretted dot) to hold its
+/// letter, but never more than [`NECK_MARKS_MOST`] of the neck.
+fn neck_marks_h(h: f32, gap: f32, line_h: f32, names: bool) -> f32 {
+    let plain = (h * 0.22).clamp(8.0, line_h);
+    if !names {
+        return plain;
+    }
+    let ring = 2.0 * OPEN_RING * neck_dot_r(gap, neck_fret_h(h, plain)) + 2.0;
+    plain.max(ring.min(h * NECK_MARKS_MOST))
+}
+
+/// An open string's ring, with note names, against a fretted dot: a little smaller, so the
+/// dots stay what the eye goes to, but big enough for a letter inside its rim.
+const OPEN_RING: f32 = 0.85;
+
+/// The most of a neck's height the row over its nut takes, so the frets keep the rest.
+const NECK_MARKS_MOST: f32 = 0.3;
+
+/// How tall each fret of a neck `h` tall is, below a row `marks_h` tall over its nut.
+fn neck_fret_h(h: f32, marks_h: f32) -> f32 {
+    ((h - marks_h - 7.0) / f32::from(NECK_FRETS)).max(1.0)
+}
+
+/// The radius of a fretted dot, on strings `gap` apart and frets `fret_h` tall.
+fn neck_dot_r(gap: f32, fret_h: f32) -> f32 {
+    (gap * 0.3).min(fret_h * 0.38).max(2.0)
 }
 
 /// The box to give [`queue_label`] for `text` on a dot centered at `center`, `r` in radius: the
@@ -5584,6 +5636,7 @@ mod tests {
             lane_own: &[],
             note_names: true,
             repeated_names: true,
+            neck_names: false,
             muted: &off,
             solo: &off,
             loop_marks: [None; 2],
@@ -5650,6 +5703,7 @@ mod tests {
             lane_own: &[],
             note_names: true,
             repeated_names: true,
+            neck_names: false,
             muted,
             solo,
             loop_marks: [None; 2],
@@ -5813,6 +5867,7 @@ mod tests {
             every: true,
             note_names: false,
             repeated_names: true,
+            neck_names: false,
             muted: &off,
             solo: &off,
             loop_marks: [None; 2],
@@ -5995,6 +6050,7 @@ mod tests {
             lane_own: &[],
             note_names: true,
             repeated_names: true,
+            neck_names: false,
             muted: off,
             solo: off,
             loop_marks: [None; 2],
@@ -6144,6 +6200,7 @@ mod tests {
             every,
             note_names: true,
             repeated_names: true,
+            neck_names: false,
             muted: &[],
             solo: &[],
             loop_marks: [None; 2],
@@ -6369,6 +6426,38 @@ mod tests {
         }
         // A dot of a narrow lane is too small for even one letter.
         assert_eq!(label_box("D", dot_label("D", (100.0, 50.0), 4.0)), None);
+    }
+
+    #[test]
+    fn with_names_an_open_strings_ring_holds_its_letter() {
+        // A neck as tall as a 1000-pixel window gives its keys, strings a neck's width apart.
+        let (h, gap, line_h) = (160.0, STRING_GAP_MOST, 16.0);
+        let plain = neck_marks_h(h, gap, line_h, false);
+        assert_eq!(
+            plain, line_h,
+            "without names the row over the nut is a line"
+        );
+        let marks = neck_marks_h(h, gap, line_h, true);
+        assert!(marks > plain && marks <= h * NECK_MARKS_MOST);
+        // The ring, as draw_neck sizes it, fits the row, and its letter fits inside its rim.
+        let dot = neck_dot_r(gap, neck_fret_h(h, marks));
+        let ring = (dot * OPEN_RING).min(marks / 2.0 - 1.0);
+        assert!(ring < dot, "a ring is a little smaller than a dot");
+        let inner = ring - 1.5;
+        for name in ["G", "E"] {
+            let letters = label_box(name, dot_label(name, (0.0, 0.0), inner)).expect(name);
+            assert!(letters.w.hypot(letters.h) / 2.0 <= inner, "{name}");
+        }
+        // However tall the neck, the row grows only as far as a line or its share, and a short
+        // neck, whose dots are too small for letters anyway, keeps its plain row.
+        for h in (60..=200).step_by(10).map(|h| h as f32) {
+            let plain = neck_marks_h(h, gap, line_h, false);
+            assert!(neck_marks_h(h, gap, line_h, true) <= plain.max(h * NECK_MARKS_MOST));
+        }
+        assert_eq!(
+            neck_marks_h(60.0, gap, line_h, true),
+            neck_marks_h(60.0, gap, line_h, false)
+        );
     }
 
     #[test]
