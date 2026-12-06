@@ -227,14 +227,12 @@ fn pick_fallbacks<'a>(
 /// **Before `face` draws anything**: SDL3_ttf caches each face's glyphs, so a face that has already
 /// drawn the missing-glyph box for a character keeps drawing it after a fallback is added
 /// (KaraokeMachine's finding).
-#[expect(
-    unsafe_code,
-    reason = "TTF_AddFallbackFont has no safe wrapper in sdl3 0.18.4; `Text::fallbacks` owns the \
-              faces it points at, and SDL3_ttf unlinks the two when either is closed"
-)]
+///
+/// `Text::fallbacks` keeps the faces opened for as long as `face`, and SDL3_ttf's `TTF_CloseFont`
+/// takes a face out of every fallback list it is in, whichever of the two is closed first.
 fn attach_fallbacks(
     ttf: &sdl3::ttf::Sdl3TtfContext,
-    face: &Font<'static>,
+    face: &mut Font<'static>,
     files: &[PathBuf],
     px: f32,
 ) -> Vec<Font<'static>> {
@@ -248,15 +246,9 @@ fn attach_fallbacks(
             }
         };
         unkerned(&mut fallback);
-        // SAFETY: both pointers are live faces. `fallback` is moved into `opened`, which the
-        // caller keeps in the same `Text` as `face`; and SDL3_ttf's `TTF_CloseFont` takes a face
-        // out of every fallback list it is in, whichever of the two is closed first.
-        let ok = unsafe { sdl3_ttf_sys::ttf::TTF_AddFallbackFont(face.raw(), fallback.raw()) };
-        if ok {
-            opened.push(fallback);
-        } else {
-            let error = sdl3::get_error();
-            tracing::warn!(font = %path.display(), "fallback font not attached: {error}");
+        match face.add_fallback_font(&fallback) {
+            Ok(()) => opened.push(fallback),
+            Err(e) => tracing::warn!(font = %path.display(), "fallback font not attached: {e}"),
         }
     }
     opened
@@ -340,11 +332,11 @@ impl Text {
                     unkerned(&mut font);
                     let names: Vec<_> = behind.iter().map(|p| file_name(p)).collect();
                     tracing::info!(font = %path.display(), fallbacks = ?names, "font loaded");
-                    let fallbacks = attach_fallbacks(&ttf, &font, &behind, px);
+                    let fallbacks = attach_fallbacks(&ttf, &mut font, &behind, px);
                     let small = match ttf.load_font(path, px * SMALL) {
                         Ok(mut small) => {
                             unkerned(&mut small);
-                            let fallbacks = attach_fallbacks(&ttf, &small, &behind, px * SMALL);
+                            let fallbacks = attach_fallbacks(&ttf, &mut small, &behind, px * SMALL);
                             Self::sized(Some(small), SMALL_DEBUG_SCALE, None, fallbacks)
                         }
                         Err(e) => {
@@ -355,7 +347,7 @@ impl Text {
                     let tiny = match ttf.load_font(path, px * TINY) {
                         Ok(mut tiny) => {
                             unkerned(&mut tiny);
-                            let fallbacks = attach_fallbacks(&ttf, &tiny, &behind, px * TINY);
+                            let fallbacks = attach_fallbacks(&ttf, &mut tiny, &behind, px * TINY);
                             Self::sized(Some(tiny), SMALL_DEBUG_SCALE, None, fallbacks)
                         }
                         Err(e) => {

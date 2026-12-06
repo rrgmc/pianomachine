@@ -687,10 +687,10 @@ Leelawadee UI on Windows; Hiragino, Arial Unicode or Apple SD Gothic Neo on macO
 Linux. `pick_fallbacks` takes a file only for a script none taken before it draws. Each is opened at
 the face's size and attached with SDL3_ttf's `TTF_AddFallbackFont` before the face draws anything
 (its glyph cache would keep a missing-glyph box otherwise); SDL3_ttf then draws and measures each
-character in the first face that has it. The call has no safe wrapper in `sdl3` 0.18.4, so it is
-under `#[expect(unsafe_code)]`, as is freeing a texture; `Text::fallbacks` owns the faces,
-and SDL3_ttf takes a face out of every fallback list when it is closed. A whole `--screenshot` run
-with all four attached takes 0.3 s.
+character in the first face that has it. The call goes through `sdl3`'s safe
+`Font::add_fallback_font` (raw FFI until `sdl3` 0.23); `Text::fallbacks` owns the faces, and
+SDL3_ttf takes a face out of every fallback list when it is closed. A whole `--screenshot` run with
+all four attached takes 0.3 s.
 
 SDL3_ttf's vendored HarfBuzz and plutosvg are turned off (`sdl3-ttf-sys` features
 `no-sdlttf-harfbuzz`, `no-sdlttf-plutosvg`), as in KaraokeMachine: on MSVC they compile against the
