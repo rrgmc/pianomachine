@@ -101,8 +101,6 @@ pub enum SideHit {
     ScreenOn(ScreenOn),
     /// The chords the lanes show.
     RollChords(RollChords),
-    /// Name the lane, from 0, as a click on its label.
-    NameLane(u8),
     /// The list of MIDI outputs.
     MidiOut,
     /// The list of MIDI inputs.
@@ -205,8 +203,6 @@ pub struct PanelState {
     /// what it is set to, said in full (`61 keys, C2 to C7`). `None` for a build without MIDI,
     /// which has no instrument of the player's to draw.
     pub input_keyboard: Option<(bool, String)>,
-    /// The lanes' names, by lane from 0; empty for one with none.
-    pub lane_names: Vec<String>,
     /// The bank playing, by name.
     pub bank: String,
     /// How much later than the sound the falling notes land, in milliseconds.
@@ -834,27 +830,6 @@ fn view(rows: &mut Rows, state: &PanelState) {
         }
     }
     rows.end();
-    // The lanes' names. How many there are, and Rotate, are in the Parts panel.
-    rows.begin();
-    let rename = w("panel-rename");
-    for lane in 0..c.lanes {
-        let label = rows
-            .words
-            .msg_with("panel-lane", &[("lane", (u32::from(lane) + 1).into())])
-            .into_owned();
-        let name = state
-            .lane_names
-            .get(usize::from(lane))
-            .filter(|n| !n.is_empty())
-            .cloned()
-            .unwrap_or_else(|| w("panel-lane-unnamed"));
-        rows.row(
-            &label,
-            Some(&name),
-            Control::Button(rename.clone(), SideHit::NameLane(lane)),
-        );
-    }
-    rows.end();
 }
 
 /// The key of the words for `chords`.
@@ -1074,7 +1049,6 @@ mod tests {
                 bluetooth: true,
                 ..MidiSettings::default()
             }),
-            lane_names: vec!["Left hand".into()],
             played_chord: Some((true, "C4".into())),
             input_keyboard: Some((true, "61 keys, C2 to C7".into())),
             language: "English".into(),
@@ -1172,10 +1146,7 @@ mod tests {
     #[test]
     fn the_band_of_the_players_own_keyboard_has_its_switch_and_its_size() {
         let state = || {
-            let mut state = PanelState {
-                lane_names: vec![String::new(), String::new()],
-                ..PanelState::default()
-            };
+            let mut state = PanelState::default();
             state.controls.lanes = 2;
             state.played_chord = Some((true, "C4".into()));
             state.input_keyboard = Some((true, "61 keys, C2 to C7".into()));

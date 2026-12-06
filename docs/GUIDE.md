@@ -86,7 +86,7 @@ The song fills the window between two bars. The **title row** at the top has **�
 the song list), the song's title and artist, the MIDI instruments in use, and five tabs: **Parts**,
 **Lanes**, **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
 one is open at a time. The panels sit beside the notes, which narrow to make room; **Pin** in
-the Parts or Lanes panel's header (on the Lanes panel, a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
+the Parts or Lanes panel's header (a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. On an iPad, the battery
@@ -457,7 +457,7 @@ with its own keyboard, and put each part on the one you want.
   notes fall, so you see which lane it falls on, while that part is played. Picking a part of
   drums frames a lane only where the drums have one of their own.
 - **Name a lane**, such as "Right hand": click its number at the top of the lane or its
-  **Rename** in the View panel, or press
+  **Rename** in the Lanes panel, or press
   **Alt+N** for the lane of the part picked in the Parts panel, type the
   name and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name
   shows at the top of the lane, after its number. It moves with the lane's parts when you rotate
@@ -568,14 +568,14 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and s
 
 ### The panels
 
-The **Practice** panel has the same aids: speed and transpose − and +, the metronome, the
+The **Practice** panel has the same aids: speed and transpose − and + (right-click, or long-press
+on a touch screen, speed − or + to step by 10% instead of 5%), the metronome, the
 count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
 The bottom bar's **Loop** button does the same three steps.
 
 The **View** panel has what the screen shows: lyrics, two-line lyrics, chords over the lyrics, note names, repeated
 note names, how the keys fit, the colors, softer colors, the drum pads, which chords the lanes show, the last chord in their corner, beat lines on
-the lanes, the hit line, the chord you play (with MIDI only) and its split, and a **Rename** for each lane
-(how many there are, and Rotate, are in the Parts panel).
+the lanes, the hit line, and the chord you play (with MIDI only) and its split.
 
 The **Settings** panel has what you change least: the sound bank playing (**Choose…** another, and
 how its download is going), the **Note timing** of the falling notes against the sound, the MIDI instruments out and in (**Change** opens their lists), how loud

@@ -196,9 +196,10 @@ narrow enough to leave the notes most of the window. The tab steps too, so a tab
 picker](display.md#the-lanes-and-the-lanes-a-row-are-set-together-by-picking-a-shape-on-a-grid-picker)
 since 2026-12-05). Which lane a part falls on is set in the Parts
 panel, so how the lanes stand belongs beside it, above the parts. The lanes'
-names stay in the View panel: they are set once a song's lanes are, not while trying parts out,
-and a line of them a lane would push the parts down. By channel is seldom changed once a song
-is set up, so it moves under Reset and Views, out of the way of the parts.
+names stayed in the View panel until 2026-12-05, when the dedicated Lanes panel gave each lane its
+own **Rename** button and the per-lane rename rows were removed from the View panel. By channel is
+seldom changed once a song is set up, so it moves under Reset and Views, out of the way of the
+parts.
 
 **Rotate is a button under the parts, between Reset and Views, dimmed while there is one lane**
 (2026-12-03; it was a row of the View panel). Rotating moves every part, so it is done while
@@ -900,7 +901,9 @@ that would close it (a long press on a row, for a rename and a delete) are not d
 2026-11-30). They sit together at the top right of the main block, need no Shift on any common
 layout, and read as minus and plus; the keypad's `-` and `+` do the same. What is set leads the
 status line, so the player always sees the song is not at its own tempo. `--speed PERCENT` sets it
-from the command line.
+from the command line. In the Practice panel, **right-clicking** (or long-pressing on a touch
+screen) speed `−` or `+` steps by **10%** instead of 5% (2026-12-05), so dialing a fast song down
+to 70% or 50% takes half as many clicks while keeping 5% steps for fine adjustment.
 
 **`A` sets a loop's start at the current position and `B` its end, which closes the loop and goes
 back to A; `Backspace` clears it** (2026-11-30). A and B are the names everyone uses for the two

@@ -115,8 +115,6 @@ font-ttf-failed = No fonts: SDL_ttf failed: { $error }
 font-none = No system font found, so the text is drawn in a plain font
 
 ## The side panels: Practice, View and Settings.
-panel-pin = Pin
-panel-pinned = Pinned
 panel-speed = Speed
 panel-speed-hint = Slower to learn it
 panel-transpose = Transpose
@@ -154,8 +152,6 @@ panel-chord-bass-hint = A slash chord's bass, under the chord
 panel-drum-tracks = Drum pads
 panel-drum-tracks-hint = The row of pads always, not only under the all-parts grid
 panel-lane = Lane { $lane }
-panel-lane-unnamed = No name
-panel-rename = Rename
 panel-beat-lines = Beat lines
 panel-hit-line = Hit line
 panel-hit-line-hint = Play as notes cross a line above the keys

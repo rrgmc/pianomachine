@@ -651,16 +651,8 @@ impl PartsLayout {
         let mut chrome = Layer::new(s);
         let title = words.msg("frame-parts");
         let header = panel.header;
-        // The title takes what the header's five buttons leave, so it is cut short rather than
-        // drawn under them in a narrow panel: Show every part, the timelines, Pin, the width and
-        // Close, of which only Pin carries words, and then only in the whole panel.
-        let pin_words = if over { "panel-pin" } else { "panel-pinned" };
-        let pin_w = if view.slim {
-            t
-        } else {
-            ui::button_width(text, s, &words.msg(pin_words), Some(Glyph::Pin))
-        };
-        let buttons_w = 4.0f32.mul_add(t, pin_w) + 5.0 * s.gap();
+        // Every button of the header is a picture: the timelines, the pin, the width and Close.
+        let buttons_w = 4.0f32.mul_add(t, 4.0 * s.gap());
         let title_w = (text.width(&title) + s.gap()).min((header.w - buttons_w).max(0.0));
         panel.lay_out(&mut chrome, &title, title_w);
         let right = header.x + header.w - t;
@@ -687,26 +679,15 @@ impl PartsLayout {
             false,
             PartsHit::Slim,
         );
-        let pin_x = if view.slim {
-            // Too narrow for the pin's words: its picture, lit while pinned.
-            let pin = FRect::new(right - s.gap() - t, header.y, t, t);
-            chrome.button(
-                pin,
-                ("", Some(Glyph::Pin)),
-                Style::Plain,
-                !over,
-                PartsHit::Pin,
-            );
-            pin.x
-        } else {
-            panel.pin(
-                &mut chrome,
-                text,
-                &words.msg(pin_words),
-                right,
-                PartsHit::Pin,
-            )
-        };
+        // The pin, its picture alone, lit while pinned.
+        let pin_x = right - s.gap() - t;
+        chrome.button(
+            FRect::new(pin_x, header.y, t, t),
+            ("", Some(Glyph::Pin)),
+            Style::Plain,
+            !over,
+            PartsHit::Pin,
+        );
         // The timelines, for a touch screen with no G key; lit while they are shown.
         let timelines = FRect::new(pin_x - s.gap() - t, header.y, t, t);
         chrome.button(
@@ -2824,6 +2805,25 @@ mod tests {
             for hit in hits {
                 assert_eq!(click(&layout, hit), Some(hit), "{count} parts: {hit:?}");
             }
+            let pin = widgets(&layout)
+                .into_iter()
+                .find(|w| w.hit == Some(PartsHit::Pin))
+                .expect("pin button");
+            assert!(
+                matches!(
+                    &pin.kind,
+                    ui::Kind::Button {
+                        label,
+                        glyph: Some(Glyph::Pin),
+                        ..
+                    } if label.is_empty()
+                ),
+                "pin button is icon-only"
+            );
+            assert!(
+                (pin.rect.w - pin.rect.h).abs() < 0.01,
+                "pin button is square"
+            );
             // The picker's own cells, open under the chip.
             let open = PartsLayout::new(
                 &Text::debug(),

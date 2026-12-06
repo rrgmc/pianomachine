@@ -107,8 +107,6 @@ font-ttf-failed = Sem fontes: o SDL_ttf falhou: { $error }
 font-none = Nenhuma fonte do sistema encontrada; o texto é desenhado numa fonte simples
 
 ## The side panels: Practice, View and Settings.
-panel-pin = Fixar
-panel-pinned = Fixado
 panel-speed = Velocidade
 panel-speed-hint = Mais lento para aprender
 panel-transpose = Transpor
@@ -146,8 +144,6 @@ panel-chord-bass-hint = O baixo do acorde com barra, embaixo
 panel-drum-tracks = Pads de bateria
 panel-drum-tracks-hint = A fila de pads sempre, não só sob a grade de todas as partes
 panel-lane = Pista { $lane }
-panel-lane-unnamed = Sem nome
-panel-rename = Renomear
 panel-beat-lines = Linhas de tempo
 panel-hit-line = Linha de toque
 panel-hit-line-hint = Toque quando a nota cruza a linha

@@ -3570,6 +3570,14 @@ impl App {
                 _ => return false,
             }
         }
+        if self.keys_page.is_none()
+            && self.views_menu.is_none()
+            && self.favorites_menu.is_none()
+            && let Some(side) = self.side_panel(&frame)
+            && side.covers(x, y)
+        {
+            return side.hit(x, y).is_some_and(|hit| self.side_right_click(hit));
+        }
         match frame.hit(x, y) {
             Some(FrameHit::Every) => {
                 self.every_right_click();
@@ -4699,7 +4707,6 @@ impl App {
             played_chord: self.played_chord_setting(),
             input_keyboard: self.input_keyboard_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
-            lane_names: self.lane_names_shown(),
             bank: self.bank_name.clone(),
             note_timing_ms: self.note_timing_ms,
             bank_status: self
@@ -5167,6 +5174,22 @@ impl App {
         }
     }
 
+    /// A right-click (or long press on a touch screen) on the side panel's `hit`: in Practice,
+    /// steps the speed by [`practice::SPEED_BIG_STEP`] (10%) instead of 5%. Returns whether it
+    /// acted.
+    fn side_right_click(&mut self, hit: SideHit) -> bool {
+        match hit {
+            SideHit::Control(ControlHit::Slower | ControlHit::Faster) => {
+                let up = hit == SideHit::Control(ControlHit::Faster);
+                if let Some(command) = self.practice.step_speed_by(up, practice::SPEED_BIG_STEP) {
+                    self.send(command);
+                }
+                true
+            }
+            _ => false,
+        }
+    }
+
     /// A click on the side panel's `hit`.
     fn side_click(&mut self, hit: SideHit) {
         match hit {
@@ -5184,7 +5207,6 @@ impl App {
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
-            SideHit::NameLane(lane) => self.start_lane_naming(lane),
             SideHit::RollChords(choice) => {
                 if choice != self.roll_chords {
                     // Stepped to from the one before, so it is remembered and said.
@@ -6394,7 +6416,7 @@ impl App {
     /// A right-click on the song screen at `x`, `y`: on a drum pad, toggles that drum's solo; on
     /// a view in the Views list, deletes it; on a part's Play button, makes it the only part
     /// played on its lane; on a part's View button or lane chip, puts it alone on a new
-    /// lane, or on the last if no part is played there.
+    /// lane, or on the last if no part is played there; in Practice, steps the speed by 10%.
     fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         self.finish_lane_naming(true);
         if self.favorites_menu.is_some() {
@@ -6424,6 +6446,16 @@ impl App {
         if frame.covers(x, y) {
             if frame.hit(x, y) == Some(FrameHit::Every) {
                 self.every_right_click();
+            }
+            return;
+        }
+        if self.keys_page.is_none()
+            && self.views_menu.is_none()
+            && let Some(side) = self.side_panel(&frame)
+            && side.covers(x, y)
+        {
+            if let Some(hit) = side.hit(x, y) {
+                self.side_right_click(hit);
             }
             return;
         }
