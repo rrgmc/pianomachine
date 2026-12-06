@@ -10,8 +10,10 @@
 //! is one [`Edit`], by song key and folder name rather than by place, applied to a fresh read of
 //! the file under a lock (`song-lists.json.lock`, held for the read, the edit and the write), and
 //! written through a temporary file and a rename ([`SongLists::apply`]). Each app notices the
-//! other's changes by the file's modified time and length ([`SongLists::reload`]), which the apps
-//! check when the song list is shown and when the window gains focus.
+//! other's changes by reading the file again and comparing it with what it last read or wrote
+//! ([`SongLists::reload`]), which the apps do when the song list is shown and when the window
+//! gains focus. The file's modified time and length would not do: two writes of the same length
+//! within one tick of the file system's clock look the same.
 //!
 //! **The settings files held the lists before** (`recent`, `favorite_folders`, and `favorites`
 //! before that). At the start ([`SongLists::open`]) they move here: into a new file when there is
@@ -22,7 +24,7 @@
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -179,23 +181,14 @@ pub fn unused_name(folders: &[FavoriteFolder], name: &str, except: Option<usize>
     candidate
 }
 
-/// What the file was when it was last read or written: its modified time and length.
-type Stamp = (SystemTime, u64);
-
-/// The file's stamp now, or `None` when there is no file.
-fn stamp(file: &Path) -> Option<Stamp> {
-    let meta = std::fs::metadata(file).ok()?;
-    Some((meta.modified().ok()?, meta.len()))
-}
-
 /// What reading the file found.
 enum Read {
     /// No file.
     Missing,
     /// A file that does not parse.
     Damaged,
-    /// The lists it holds.
-    Lists(Lists),
+    /// The lists it holds, and its text.
+    Lists(Lists, String),
 }
 
 /// Recent and the favorites folders as this app has them, and the file they are kept in: see the
@@ -210,8 +203,9 @@ pub struct SongLists {
     first: String,
     /// The lists, with never no favorites folder.
     lists: Lists,
-    /// The file as last read or written, to tell when another app changed it.
-    seen: Option<Stamp>,
+    /// The file's text as last read or written, to tell when another app changed it; `None` when
+    /// there was no file, or one that did not read.
+    seen: Option<String>,
 }
 
 impl SongLists {
@@ -251,10 +245,10 @@ impl SongLists {
             seen: None,
         };
         if let Some(file) = lists.file.clone()
-            && let Read::Lists(read) = lists.read(&file)
+            && let Read::Lists(read, text) = lists.read(&file)
         {
             lists.lists = read;
-            lists.seen = stamp(&file);
+            lists.seen = Some(text);
         }
         lists.never_none();
         lists
@@ -281,11 +275,11 @@ impl SongLists {
         };
         let _lock = Lock::take(&file);
         match lists.read(&file) {
-            Read::Lists(found) => {
+            Read::Lists(found, text) => {
                 lists.lists = merged(&held, &found);
                 lists.never_none();
                 if lists.lists == found {
-                    lists.seen = stamp(&file);
+                    lists.seen = Some(text);
                 } else {
                     tracing::info!(
                         file = %file.display(),
@@ -323,7 +317,7 @@ impl SongLists {
         };
         let _lock = Lock::take(&file);
         let (found, before) = match self.read(&file) {
-            Read::Lists(found) => (found.clone(), Some(found)),
+            Read::Lists(found, text) => (found.clone(), Some((found, text))),
             // Nothing to build on but this app's copy.
             Read::Missing | Read::Damaged => (self.lists.clone(), None),
         };
@@ -331,30 +325,32 @@ impl SongLists {
         edit.apply_to(&mut lists.recent, &mut lists.folders);
         self.lists = lists;
         self.never_none();
-        if before.as_ref() == Some(&self.lists) {
+        if let Some((before, text)) = before
+            && before == self.lists
+        {
             // The change was made already, here or in the other app.
-            self.seen = stamp(&file);
+            self.seen = Some(text);
         } else {
             self.write(&file);
         }
     }
 
-    /// Reads the file again if it changed since this app last read or wrote it: another app
-    /// changed the lists. Returns whether they changed.
+    /// Takes the file's lists if its text changed since this app last read or wrote it: another
+    /// app changed the lists. Returns whether they changed. The file is small, so it is read
+    /// every time rather than trusted to its modified time and length (see the [module](self)).
     pub fn reload(&mut self) -> bool {
         let Some(file) = self.file.clone() else {
             return false;
         };
-        let now = stamp(&file);
-        if now == self.seen {
-            return false;
-        }
-        self.seen = now;
-        let Read::Lists(read) = self.read(&file) else {
+        let Read::Lists(read, text) = self.read(&file) else {
             // Gone or damaged: this app's copy stands, and is written with the next change.
             self.seen = None;
             return false;
         };
+        if self.seen.as_deref() == Some(text.as_str()) {
+            return false;
+        }
+        self.seen = Some(text);
         let before = std::mem::replace(&mut self.lists, read);
         self.never_none();
         if self.lists == before {
@@ -376,10 +372,13 @@ impl SongLists {
             }
         };
         match serde_json::from_str::<Stored>(&text) {
-            Ok(stored) => Read::Lists(Lists {
-                recent: stored.recent,
-                folders: stored.favorite_folders,
-            }),
+            Ok(stored) => Read::Lists(
+                Lists {
+                    recent: stored.recent,
+                    folders: stored.favorite_folders,
+                },
+                text,
+            ),
             Err(error) => {
                 let broken = file.with_extension("json.bad");
                 tracing::error!(
@@ -414,11 +413,12 @@ impl SongLists {
                 .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
             text.push('\n');
             let temporary = file.with_extension(format!("json.{}.tmp", std::process::id()));
-            std::fs::write(&temporary, text)?;
-            rename_over(&temporary, file)
+            std::fs::write(&temporary, &text)?;
+            rename_over(&temporary, file)?;
+            Ok::<_, std::io::Error>(text)
         })();
         match written {
-            Ok(()) => self.seen = stamp(file),
+            Ok(text) => self.seen = Some(text),
             Err(error) => {
                 tracing::warn!(%error, file = %file.display(), "cannot remember the song lists");
             }
