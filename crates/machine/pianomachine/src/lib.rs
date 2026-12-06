@@ -199,6 +199,7 @@ use pm_machine_core::clock::{Clock, FrameMeter};
 use pm_machine_core::form::Form;
 #[cfg(feature = "midi")]
 use pm_machine_core::midi;
+use pm_machine_core::prepared::{Curation, Prepared, busiest_part, singing_parts};
 use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
 use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::{
@@ -1384,17 +1385,6 @@ fn parse_args(
     Ok(args)
 }
 
-/// What a song with curated parts was prepared from, to prepare it again grouped the other way.
-/// A loose file has none: its parts are already by channel.
-struct Curation {
-    /// The song's MIDI file, as the package holds it.
-    midi: Arc<[u8]>,
-    /// Its entry: the curated parts, the fixes and the default transpose.
-    entry: Arc<SongEntry>,
-    /// How its notes are grouped now.
-    grouping: Grouping,
-}
-
 /// A song ready to play: its notes, its parts, and each part's switches.
 struct Loaded {
     song: Arc<Song>,
@@ -1462,6 +1452,16 @@ struct Loaded {
     hash: Option<Arc<str>>,
 }
 
+impl From<Prepared> for Loaded {
+    /// A song prepared, as it opens: no part played, every part falling.
+    fn from(prepared: Prepared) -> Self {
+        let mut loaded = Self::new(prepared.song, prepared.parts);
+        loaded.curation = prepared.curation;
+        loaded.hash = prepared.hash;
+        loaded
+    }
+}
+
 /// The shape `view` stands its lanes in: the grid it saved, or, for a view saved before the
 /// grid was, the lanes a row it saved instead. Either way it is made to hold the view's own
 /// lanes, so the grid and the count cannot disagree.
@@ -1480,19 +1480,7 @@ fn view_grid(view: &views::View) -> LaneGrid {
 impl Loaded {
     fn new(song: Song, parts: Parts) -> Self {
         let count = parts.parts.len();
-        let mut notes = vec![0usize; count];
-        for (note, &part) in song.notes.iter().zip(&parts.note_part) {
-            if let Some(n) = notes.get_mut(usize::from(part)).filter(|_| !note.drums) {
-                *n += 1;
-            }
-        }
-        // The first of the busiest, so a tie goes to the part listed first.
-        let busiest = notes
-            .iter()
-            .enumerate()
-            .rev()
-            .max_by_key(|(_, n)| **n)
-            .map_or(0, |(part, _)| part);
+        let busiest = busiest_part(&song, &parts);
         let sings = singing_parts(&song, &parts);
         Self {
             song: Arc::new(song),
@@ -2175,27 +2163,9 @@ impl Loaded {
         Some(Role::of(*self.played.get(part)?, *self.muted.get(part)?))
     }
 
-    /// A loose file read from `bytes`, curated as the Package Builder suggests
-    /// ([`pm_pkg::spec::suggested_entry`]), so it can be switched to parts by channel as a packaged
-    /// song can; by channel at once if those parts cannot be prepared.
-    fn suggested(song: Song, bytes: Vec<u8>, title: String) -> Self {
-        let midi: Arc<[u8]> = bytes.into();
-        let entry = Arc::new(pm_pkg::spec::suggested_entry(song.clone(), title));
-        match Self::curated(Arc::clone(&midi), entry, Grouping::Curated) {
-            Ok(loaded) => loaded,
-            Err(e) => {
-                tracing::warn!("no suggested parts, by channel: {e}");
-                let mut loaded = Self::loose(song);
-                loaded.hash = Some(views::song_hash(&midi).into());
-                loaded
-            }
-        }
-    }
-
     /// A loose file, with one automatic part per channel.
     fn loose(song: Song) -> Self {
-        let parts = Parts::automatic(&song);
-        Self::new(song, parts)
+        Self::from(Prepared::loose(song))
     }
 
     /// A song with curated parts, prepared from `midi` and `entry` with its notes grouped as
@@ -2205,26 +2175,7 @@ impl Loaded {
         entry: Arc<SongEntry>,
         grouping: Grouping,
     ) -> Result<Self, pm_pkg::PackageError> {
-        let prepared = pm_pkg::prepare_as(&midi, &entry, grouping)?;
-        Ok(Self::prepared(prepared, midi, entry, grouping))
-    }
-
-    /// As [`Loaded::curated`], for a song already prepared from `midi` and `entry`. Its parts are
-    /// listed by GM family whatever order the package saved them in ([`Parts::by_family`]).
-    fn prepared(
-        prepared: pm_pkg::LoadedSong,
-        midi: Arc<[u8]>,
-        entry: Arc<SongEntry>,
-        grouping: Grouping,
-    ) -> Self {
-        let mut loaded = Self::new(prepared.song, prepared.parts.by_family());
-        loaded.hash = Some(views::song_hash(&midi).into());
-        loaded.curation = Some(Curation {
-            midi,
-            entry,
-            grouping,
-        });
-        loaded
+        Prepared::curated(midi, entry, grouping).map(Self::from)
     }
 
     /// How its notes are grouped, when it has curated parts to switch between; `None` for a loose
@@ -3084,29 +3035,9 @@ impl App {
 
     /// Opens a loose MIDI or KAR file.
     fn load(&mut self, path: &Path) {
-        let name = path.file_name().map_or_else(
-            || path.display().to_string(),
-            |n| n.to_string_lossy().into(),
-        );
-        // A loose file has no title but its name, shown without its extension.
-        let title = path
-            .file_stem()
-            .map_or_else(|| name.clone(), |n| n.to_string_lossy().into_owned());
-        let read = std::fs::read(path)
-            .map_err(pm_song::SongError::from)
-            .and_then(|bytes| Song::from_bytes(&bytes).map(|song| (song, bytes)));
-        match read {
-            Ok((song, bytes)) => {
-                let loaded = Loaded::suggested(song, bytes, title.clone());
-                self.show(loaded, title, None);
-            }
-            Err(e) => {
-                tracing::warn!(file = %path.display(), "cannot play: {e}");
-                self.song_problem = Some(say_with(
-                    "songs-cannot-play",
-                    &[("name", name.into()), ("error", e.to_string().into())],
-                ));
-            }
+        match Prepared::read_file(path) {
+            Ok((prepared, title)) => self.show(Loaded::from(prepared), title, None),
+            Err(why) => self.song_problem = Some(why),
         }
     }
 
@@ -3116,41 +3047,17 @@ impl App {
             return;
         };
         let song = &self.songs.catalog.songs[index];
-        let package = &self.songs.catalog.packages[song.package];
         let (title, artist, key) = (song.title.clone(), song.artist.clone(), song.key.clone());
-        // A loose file from a folder has no curated parts: it opens with the parts the Package
-        // Builder would suggest, as a file picked on its own does.
-        let folder = package.folder;
-        let loaded = package.read(song.number).and_then(|(midi, entry)| {
-            if folder {
-                let song =
-                    Song::from_bytes(&midi).map_err(|source| pm_pkg::PackageError::Song {
-                        number: entry.number,
-                        source,
-                    })?;
-                return Ok(Loaded::suggested(song, midi, entry.title.clone()));
-            }
-            Loaded::curated(midi.into(), Arc::new(entry), Grouping::Curated)
-        });
-        match loaded {
-            Ok(loaded) => {
-                self.show(loaded, title, artist);
+        match Prepared::read_listed(&self.songs.catalog, index) {
+            Ok(prepared) => {
+                self.show(Loaded::from(prepared), title, artist);
                 self.song_key = Some(key);
                 if self.songs.browser.opened(&self.songs.catalog, index) {
                     let recent = self.songs.browser.recent.clone();
                     self.remember(|s| s.recent = recent);
                 }
             }
-            Err(e) => {
-                tracing::warn!(package = %package.path.display(), song = song.number, "cannot play: {e}");
-                self.song_problem = Some(say_with(
-                    "songs-cannot-play",
-                    &[
-                        ("name", song.title.as_str().into()),
-                        ("error", e.to_string().into()),
-                    ],
-                ));
-            }
+            Err(why) => self.song_problem = Some(why),
         }
     }
 
@@ -3167,7 +3074,12 @@ impl App {
                     title,
                 } => {
                     tracing::info!(title, "playing a song sent to the API");
-                    let loaded = Loaded::prepared(loaded, midi, entry, Grouping::Curated);
+                    let loaded = Loaded::from(Prepared::from_package(
+                        loaded,
+                        midi,
+                        entry,
+                        Grouping::Curated,
+                    ));
                     self.show(loaded, title, None);
                     self.send(Command::Play);
                     shown = true;
@@ -7250,45 +7162,15 @@ fn part_key(key: Keycode) -> Option<usize> {
     Some(n - 1)
 }
 
-/// Which of `parts` play the sung line, by part number: those with notes on the channel
-/// KaraokeMachine's melody detection names. None when it names no channel, as it declines to
-/// where the signals disagree or the tune was left to the singer. A channel split between parts
-/// marks each part that takes some of it.
-fn singing_parts(song: &Song, parts: &Parts) -> Vec<bool> {
-    let mut sings = vec![false; parts.parts.len()];
-    let Some(channel) = pm_suitability::detect_melody(song)
-        .channel()
-        .map(|m| m.channel)
-    else {
-        return sings;
-    };
-    for (note, &part) in song.notes.iter().zip(&parts.note_part) {
-        if note.channel == channel
-            && !note.drums
-            && let Some(slot) = sings.get_mut(usize::from(part))
-        {
-            *slot = true;
-        }
-    }
-    sings
-}
-
 /// The first song of the package at `path`, for a screenshot: by channel when `by_channel`.
 fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
-    let package = pm_pkg::Package::open(path)?;
-    let number = package
-        .manifest
-        .songs
-        .first()
-        .map(|s| s.number)
-        .context("the package has no songs")?;
-    let (midi, entry) = package.read(number)?;
     let grouping = if by_channel {
         Grouping::ByChannel
     } else {
         Grouping::Curated
     };
-    Ok(Loaded::curated(midi.into(), Arc::new(entry), grouping)?)
+    let (prepared, _, _) = Prepared::first_of_package(path, grouping)?;
+    Ok(Loaded::from(prepared))
 }
 
 /// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given (a package's
@@ -7630,11 +7512,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     // stays on the browser, where it is read before a song opens. Chosen before a screenshot too,
     // so the browser's shows the notice as the app would.
     let colombo = colombo_path();
-    let chosen = args
-        .soundfont
-        .clone()
-        .or_else(|| app.settings.soundfont.as_ref().map(PathBuf::from))
-        .or_else(|| colombo.clone().filter(|path| path.is_file()));
+    let chosen = pm_machine_core::bank::chosen_path(
+        args.soundfont.clone(),
+        app.settings.soundfont.as_deref(),
+    );
     let (soundfont, notice, problem) = choose_soundfont(chosen.as_deref());
     app.bank_name = match chosen.as_deref() {
         Some(path) if notice.is_empty() && colombo.as_deref() == Some(path) => {

@@ -128,6 +128,8 @@ pub enum Glyph {
     ChevronDown,
     /// A lightning bolt, filled: plugged in.
     Bolt,
+    /// Three lines of one length: a menu that unfolds.
+    Menu,
 }
 
 impl Glyph {
@@ -169,7 +171,7 @@ impl Glyph {
             Self::ChevronRight => G::ChevronRight,
             Self::ChevronDown => G::ChevronDown,
             Self::Bolt => G::Bolt,
-            Self::Parts | Self::Lanes | Self::Timelines | Self::Above => return None,
+            Self::Parts | Self::Lanes | Self::Timelines | Self::Above | Self::Menu => return None,
         })
     }
 }
@@ -231,6 +233,11 @@ impl Picture for Glyph {
                 pen.stroke(&[p(4.0, 12.0), p(20.0, 12.0)], false, w, color);
                 pen.stroke(&[p(4.0, 18.0), p(14.0, 18.0)], false, w, color);
             }
+            Self::Menu => {
+                for y in [6.0, 12.0, 18.0] {
+                    pen.stroke(&[p(4.0, y), p(20.0, y)], false, w, color);
+                }
+            }
             Self::Lanes => {
                 for x in [4.0, 13.5] {
                     pen.stroke(
@@ -269,7 +276,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 37] = [
+    const ALL: [Glyph; 38] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -307,6 +314,7 @@ mod tests {
         Glyph::ChevronRight,
         Glyph::ChevronDown,
         Glyph::Bolt,
+        Glyph::Menu,
     ];
 
     #[test]

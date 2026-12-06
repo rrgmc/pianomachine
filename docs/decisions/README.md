@@ -75,6 +75,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The chord played on a MIDI instrument can be named above the keys](display.md#the-chord-played-on-a-midi-instrument-can-be-named-above-the-keys)
 - [A combined timeline of the parts on the lanes can be drawn under the seek bar](display.md#a-combined-timeline-of-the-parts-on-the-lanes-can-be-drawn-under-the-seek-bar)
 - [The widgets are a crate of their own, kept apart as a library](display.md#the-widgets-are-a-crate-of-their-own-kept-apart-as-a-library)
+- [Pocket's All keeps its notes tall, and its keys narrow in portrait](display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait)
 
 ## [Playback](playback.md)
 
@@ -139,6 +140,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A lane's settings are inside it, unfolded](interface.md#a-lanes-settings-are-inside-it-unfolded)
 - [All parts is always in part colors, and Colors is only for the lanes played](interface.md#all-parts-is-always-in-part-colors-and-colors-is-only-for-the-lanes-played)
 - [Pocket's screens: the song list, All and the lanes](interface.md#pockets-screens-the-song-list-all-and-the-lanes)
+- [Pocket's All: the lane over the pads, the lyrics and the bar, the menu at the bar's end](interface.md#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end)
 - [Pocket keeps its own settings, and shares the songs and banks](interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-and-banks)
 - [A window's size and touch sizes can be chosen for a run](interface.md#a-windows-size-and-touch-sizes-can-be-chosen-for-a-run)
 

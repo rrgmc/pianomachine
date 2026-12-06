@@ -26,14 +26,15 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 |---|---|
 | `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`) |
 | `folders.rs` | the data folder, `packages`, `soundfonts`, `package_dirs`, the song folder open |
-| `bank.rs`, `fetch.rs` | reading a bank (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
+| `bank.rs`, `fetch.rs` | the bank to read (`chosen_path`: given, set in Settings, or Colombo), reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
 | `audio.rs`, `practice.rs`, `clock.rs` | the device lost and opened again, the practice aids as `Command`s, the song's time for the screen (`Clock`) and `FrameMeter` |
 | `midi.rs` (`midi`) | `MidiState`, the port lists and their tags |
 | `opened.rs`, `pick.rs`, `song_folder.rs` | a package added or a song opened from outside, the queue Install and iOS fill, a file picked and scored, the folders of loose files |
+| `prepared.rs` | a song made ready to play (`Prepared`: its notes, its parts, the `Curation` it was prepared from, its id): from a package's entry, a loose file with the Builder's suggested parts (`read_file`), a song of the list (`read_listed`), a package's first (`first_of_package`); `song_hash`, `busiest_part`, `singing_parts` |
 | `browser.rs`, `favorites_menu.rs`, `backup.rs`, `song_language.rs` | the song list's state: the query and filters, Recent, Favorites and their folders, their backup, the songs' languages |
 | `song_list.rs` | the song list itself (`SongList`): the catalog, its check, the lists opened from it, the system's dialogs, what a click or a key does there, and its picture through `pm-display`; what only an app can do it tells as `Told` |
 | `words.rs`, `language.rs`, `i18n/` | the catalogs (the full app's too, for now), the language spoken and its list |
-| `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered; its size and touch sizes chosen at run time (`Form`: `--window`, `--touch`, `--phone`); touch gestures, when to draw |
+| `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered, its safe area (`safe_area`, `SDL_GetWindowSafeArea` in the crate's second `unsafe` block); its size, touch sizes and a faked safe area chosen at run time (`Form`: `--window`, `--touch`, `--phone`, `--safe-area`, `Insets`); touch gestures, when to draw |
 | `ioscfg.rs`, `phone.rs`, `lib.rs` | the iOS container's folders, the run on a device (`run_on_phone`, the panic logger), `install_logging` |
 
 **`pianomachine` keeps the full app**: `lib.rs` (the command line, `App`, `Loaded`, the event loop,
@@ -48,9 +49,16 @@ after each call does what it told (`App::heed`: a notice, a problem, back to the
 open). Pocket's loop does the same. The lists over every screen that are the app's own (the
 languages spoken, Views, the MIDI ports) stay in the app, drawn over the song list's.
 
+**A song is prepared once, for both apps** (2026-12-06): reading it from its package or its file
+and grouping its notes into parts is `prepared::Prepared`, and the full app's `Loaded` (the song
+with its parts' switches, lanes and views) is made from one (`impl From<Prepared> for Loaded`),
+as Pocket's `All` is. The full app's opening a song of the list, a loose file, a song the API
+sent and a screenshot's package all go through it.
+
 Still in `pianomachine` and tangled with its screens, for Pocket to take or split when it needs
-them: the command line (`Args`, `parse_args`), the bank choice, audio and MIDI opened in `run`,
-`Loaded` (a song prepared with its parts and lanes), and `App`'s bank and download handling.
+them: the command line (`Args`, `parse_args`), audio and MIDI opened in `run` (`App::open_audio`,
+with MIDI's queues), the rest of `Loaded`, and `App`'s bank download handling. Pocket opens its
+output without MIDI for now (`pm_pocket::player`).
 
 ## Starting
 
@@ -418,19 +426,77 @@ play.
 - **Its start is the core's**: `pm_machine_core::window::start` opens the window (where it was
   left; the first time at an iPhone 15's 393×852 in portrait; or at `--window`/`--phone`'s size)
   turning to portrait and landscape on a device, and `SongList::open` reads the catalog, Recent,
-  the favorites and the language. No bank, audio or MIDI is opened yet: nothing plays.
+  the favorites and the language. The bank is the full app's choice (`bank::chosen_path`, then
+  `choose_soundfont`: `--soundfont` or `PM_SOUNDFONT`, Settings' file, Colombo once downloaded,
+  else the bundled bank; Pocket does not download Colombo itself yet), and the audio output is
+  opened at the start, without MIDI.
 - **Its settings are `pocket-settings.json`** (`settings::use_file_name`, called first in `main`),
   the same `Settings` shape beside the app's file; the data folder is the app's
   ([the decision](../decisions/interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-and-banks)).
 - **One `Screen` at a time**: `Screen::Songs`, the song list (`SongList`, drawn with the product's
-  name "PianoMachine Pocket"), and `Screen::All`, for now a placeholder with the song's title and
-  the way back (Esc or a tap); a song chosen from the list goes first in Recent. The loop hands
-  each event to the screen showing and draws it, so All and the lanes are added as screens with
-  their own events and pictures. The language list (Ctrl+L) is Pocket's own, over the song list.
+  name "PianoMachine Pocket"), and `Screen::All`; a song chosen from the list goes first in
+  Recent. The loop hands each event to the screen showing and draws it, so the lanes are added as
+  a screen with its own events and picture. The language list (Ctrl+L) is Pocket's own, over the
+  song list.
+- **All** ([the decision](../decisions/interface.md#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end))
+  is `pm_pocket::all::All`: the `Prepared` song in `Arc`s, a `pm_display::Screen` fitted to it, and
+  the `Shown` that makes the screen draw the every lane alone (`every: true`, nothing played,
+  `Scheme::Part`, `auto_fit`, `drums_always`, the grid off). `All::layout` lays it out in the
+  window less the safe area (`window::safe_area`, read each frame, or `Form::safe_area` when
+  faked): the stage, the lyrics strip (`lyrics::draw_lyrics` in Pocket's 20-point font, one line,
+  beside the bar when the area is wider than tall), and the bar, `Bar::lay_out` after the menu's
+  button. Each frame `All::fit_lookahead` sets the screen's lookahead from the stage's height
+  (`all::lookahead_for`, [the decision](../decisions/display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait)).
+  Clicks go to the menu first, then the bar: play and pause, and the seek bar, dragged as the full
+  app's (`DRAG_SEEK_US`). Keys: Space or Enter plays and pauses, Home goes to the start, the arrows
+  move 5 seconds, Tab folds and unfolds the menu, Esc or Backspace folds it or goes back to the
+  songs, pausing.
+- **The menu** is `pm_pocket::menu`: `Item::ALL` (Songs, All) laid out as rows of a finger's size
+  under the song's title, in a `Layer<MenuHit>` over a veil that dims the notes; folded, only its
+  button. The items to come are added to the list.
+- **The sound** is `pm_pocket::player::Player`: `AudioOutput::open`, the bank, the song loaded with
+  `Command::Load`, the time shown through the core's `Clock`, and the core's `Device` and
+  `restore_commands` when the output is lost and opened again (`Player::tend`, each frame). Its
+  `Practice` is the default with no count-in.
 - **The song list fits a phone** through `pm-display`'s layout: under 600 points wide the title
   row's buttons are pictures alone (Open file a page), the margins narrow, and a list picked from
   takes nearly the whole width; the songs are one column in portrait and two in an iPhone's
   landscape, by `BrowserLayout`'s 340-point cell.
 - `--screenshot` draws the song list with `--search`, `--song-language`, `--song-language-list`,
-  `--song-folder-list`, `--language-list` and `--table`, at the size and touch sizes given;
-  `task screenshot:pocket` draws it at an iPhone 15's size.
+  `--song-folder-list`, `--language-list` and `--table`, at the size and touch sizes given; with a
+  song (a loose file, or a package's first song) it draws All at `--at` seconds, `--menu` unfolded,
+  `--lookahead` to compare with another lookahead. `task screenshot:pocket` draws it at an iPhone
+  15's size with its safe area (`SONG=`, `AT=`, `MENU=1`, `SAFE=`). A song given for a run opens in
+  All, and `--play` plays it.
+
+### All, measured
+
+`task all-range` (`pm-display`'s `all_range` example) reads a sample spread evenly over a folder
+and works out, for the every lane alone with auto-fit (all pitched notes in the song's shown
+range, `KeyRange::around`, `Sections` as the screen makes them): the white keys of each section,
+weighted by its length, and of the widest; and how tall the notes are falling over 200 points with
+each lookahead. Over 3,841 songs of 4,000 sampled from about 620,000 files (2026-12-06):
+
+| | p10 | p50 | p90 | p99 |
+|---|---|---|---|---|
+| White keys, the whole song (auto-fit off) | 29 | 43 | 50 | 57 |
+| White keys over the song, auto-fit, 3 s ahead | 26.7 | 35.1 | 41.5 | 47.6 |
+| The same, 2 s ahead | 26.5 | 34.8 | 41.2 | 47.2 |
+| A white key in portrait (393 points), auto-fit | 9.5 pt | 11.2 pt | 14.7 pt | 17.9 pt |
+| A note's length | 81 ms | 246 ms | 1.14 s | 3.6 s |
+| Its height over 200 points, 3 s ahead | 5.4 pt | 16.4 pt | 76 pt | 240 pt |
+| The same, 2 s ahead | 8.1 pt | 24.6 pt | 114 pt | 359 pt |
+| The same, 1.5 s ahead | 10.7 pt | 32.8 pt | 152 pt | 479 pt |
+| Notes in view at the song's busiest, 3 s ahead | 29 | 71 | 140 | 257 |
+| The same, 2 s ahead | 21 | 52 | 102 | 186 |
+
+- In portrait a white key is under 12 points for 61% of the songs' time (59.5% at 1.5 s ahead),
+  at some point in 83% of the songs, and over half the song in 65%.
+- The widest section is the whole song's range at every percentile: sections of at least fifteen
+  seconds reach the song's highest and lowest notes somewhere, so auto-fit narrows the keys
+  between those places, not at the song's widest.
+- Notes under 6 points tall falling over 200 points: 12% of them at 3 s ahead, 5% at 2 s, 3% at
+  1.5 s.
+- A phone in landscape (852×393, the iPhone 15's safe area) leaves a stage of 300 points and about
+  200 of fall under the pads; the drawn pictures, a dense rock section at 3 and at 2.3 seconds
+  ahead, both read, the short notes as slivers at 3 seconds.

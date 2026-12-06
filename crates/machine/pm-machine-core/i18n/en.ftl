@@ -468,4 +468,6 @@ favorites-imported = Imported { $folders ->
 
 ## PianoMachine Pocket
 
-pocket-all-soon = The whole song in one lane comes here next. Esc or a tap: back to the songs.
+# The folding menu's items.
+pocket-menu-songs = Songs
+pocket-menu-all = All

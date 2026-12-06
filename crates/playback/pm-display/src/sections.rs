@@ -171,6 +171,12 @@ impl Sections {
         })
     }
 
+    /// Each section's start, in microseconds, and its keys, in order: for measuring them, as the
+    /// `all_range` example does.
+    pub fn spans(&self) -> impl Iterator<Item = (u64, KeyRange)> + '_ {
+        self.starts.iter().copied().zip(self.ranges.iter().copied())
+    }
+
     /// How many sections there are.
     #[cfg(test)]
     fn len(&self) -> usize {

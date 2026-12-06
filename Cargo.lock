@@ -2542,7 +2542,6 @@ dependencies = [
  "sdl3",
  "serde",
  "serde_json",
- "sha2 0.11.3",
  "tracing",
  "winresource",
 ]
@@ -2650,6 +2649,7 @@ dependencies = [
  "pm-midi",
  "pm-pkg",
  "pm-song",
+ "pm-suitability",
  "rustysynth",
  "sdl3",
  "serde",
@@ -2754,8 +2754,12 @@ name = "pm-pocket"
 version = "1.7.0"
 dependencies = [
  "anyhow",
+ "pm-audio",
  "pm-display",
  "pm-machine-core",
+ "pm-pkg",
+ "pm-song",
+ "rustysynth",
  "sdl3",
  "tracing",
  "winresource",

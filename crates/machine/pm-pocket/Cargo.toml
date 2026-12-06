@@ -37,6 +37,11 @@ midi = ["pm-machine-core/midi"]
 # What the full app shares with Pocket: settings, the song list, the words, the window.
 pm-machine-core = { workspace = true }
 pm-display = { workspace = true }
+# The song All shows and plays.
+pm-song = { workspace = true }
+pm-pkg = { workspace = true }
+pm-audio = { workspace = true }
+rustysynth = { workspace = true }
 sdl3 = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }

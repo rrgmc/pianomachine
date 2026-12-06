@@ -160,6 +160,12 @@ at, on the desktop, before anything is built for it: a window size, and the touc
 run time rather than only by `ON_SCREEN_KEYBOARD`. Every size in this note is then checked in a
 picture rather than worked out.
 
+> **Measured** (2026-12-06): the range All needs, how dense notes read in about 200 points and
+> the lookahead were measured for Pocket and decided
+> ([the decision](../decisions/display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait)):
+> the lookahead follows the stage's height on Pocket. The safe area is read
+> (`SDL_GetWindowSafeArea`) by Pocket's All.
+
 ## Questions for decisions
 
 - Is a phone a goal, and which first: an iPhone (the iOS shell exists) or Android (the port not

@@ -1335,8 +1335,41 @@ three screens: the full app's song list, All, and the lanes; a song opens in All
 - **A folding menu at the left, on All and on the lanes, holds everything else**: Songs, All,
   Parts, Speed and loop, Transpose, Metronome and count-in, and MIDI and sound. Folded, it leaves
   the screen to the notes; unfolded, it lies over them.
-- **Every screen turns, portrait and landscape.** All in portrait has narrow keys (about 12 points
-  a white key over a whole song's range, worked out, not drawn); the player can turn the phone.
+- **Every screen turns, portrait and landscape.** All in portrait has narrow keys (about 11 points
+  a white key over a song's sections, [measured](display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait));
+  the player can turn the phone.
+
+## Pocket's All: the lane over the pads, the lyrics and the bar, the menu at the bar's end
+
+**All is the every lane on the stage, and under it, in order, the drums' pads, a strip of the
+lyrics one line tall and the full app's bar (play, the time, the seek bar), the folding menu's
+button at the bar's left end; in landscape the lyrics stand beside the bar. The window's safe area
+is kept clear, and a song plays at once, with no count-in** (2026-12-06).
+
+- **No title row.** A phone's height is what runs short (the title row and the bar took 36% of an
+  iPhone's in landscape, [the phone research](../research/phone.md#the-space-from-the-layout-code)),
+  and the song's title is read once, not while playing: the unfolded menu shows it at its top.
+- **The menu's button is at the bar's left end**, not over the notes. Over them it would cover the
+  lane's label and its leftmost keys' notes; in the bar it is in the row the thumb is already on,
+  and the bar has the room, as Pocket's bar leaves out the full app's loop, speed and back-to-the-
+  start buttons (Speed and loop come in the menu). Unfolded, the menu lies over the notes from the
+  left edge with the notes dimmed beside it; a tap beside it, Esc or the button folds it. Its items
+  are a list the screen lays out in order, so Parts, Speed and loop, Transpose, Metronome and
+  count-in, and MIDI and sound are added as items.
+- **In landscape the lyrics share the bar's row**, the bar on the left 45% (at least 320 points)
+  and the line on the rest: a separate strip would take another sixth of the stage's height, about
+  40 of 300 points, where the notes have only about 200. In portrait, where height is plentiful,
+  the strip is a row of its own over the bar. A song without lyrics has no strip.
+- **The safe area is kept clear**: the lane, the strip and the bar are laid out inside the window
+  less the system's insets (the Dynamic Island's band and the home indicator's), and only their
+  backgrounds reach the edges. On a desktop the insets are none, unless `--safe-area` or `--phone`
+  fakes them ([the window's form](#a-windows-size-and-touch-sizes-can-be-chosen-for-a-run)).
+- **The drums' row is always under the lane** when the song has drums (the full app's "drum tracks
+  always" on), as the decision on Pocket's screens puts it under the lane.
+- **Play starts the song at once, with no count-in**: All is the quick look at a song, heard from
+  the first tap. The count-in comes back with the menu's Metronome and count-in, for the lanes.
+- **Back to the songs pauses the song**, as the full app's ‹ Songs does; the menu's All, or the
+  song list's way back, returns to it where it was.
 
 ## Pocket keeps its own settings, and shares the songs and banks
 
@@ -1362,7 +1395,13 @@ the packages, the folder of loose songs and the downloaded banks, is the full ap
 
 **Both apps take `--window WxH` (in points), `--touch on|off` and `--phone portrait|landscape`, an
 iPhone 15's 393×852 or 852×393 with the touch sizes, for a run and for `--screenshot`; none is
-remembered** (2026-12-06). The touch sizes were chosen at compile time, by the platform, and a
+remembered** (2026-12-06). **`--safe-area L,T,R,B` fakes a safe area in points, and `--phone`
+fakes an iPhone 15's: 59 at the top and 34 at the bottom in portrait, 59 at either side and 21 at
+the bottom in landscape** (2026-12-06), so a screen that keeps the safe area clear is drawn as an
+iPhone would leave it; `--safe-area 0,0,0,0` after `--phone` draws the whole screen. The
+iPhone's numbers are its documented insets (both sides in landscape, as iOS keeps both clear
+whichever way the phone is turned), not measured on a device. Only a screen that reads the safe
+area keeps it clear: Pocket's All does, the full app does not yet. The touch sizes were chosen at compile time, by the platform, and a
 screenshot drew at the desktop's 1280×720, so a phone's screen could only be worked out, not seen
 ([the phone research](../research/phone.md#a-first-step)). With these, every screen Pocket gains
 is drawn and checked at a phone's size in both orientations on the desktop, before a phone runs

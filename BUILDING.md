@@ -80,13 +80,27 @@ app's data folder.
 
 **Phone-sized windows on the desktop**: both apps take `--window WxH` (points), `--touch on|off`
 (a finger's sizes or the mouse's) and `--phone portrait|landscape` (an iPhone 15's 393×852 or
-852×393, touched), for a run or with `--screenshot`, which is how a screen is checked at a phone's
-size before a phone runs it:
+852×393, touched, with its safe area), for a run or with `--screenshot`, which is how a screen is
+checked at a phone's size before a phone runs it. `--safe-area L,T,R,B` fakes a phone's safe area
+in points (`--phone` keeps an iPhone 15's: 59 at the top and 34 at the bottom in portrait, 59 at
+either side and 21 at the bottom in landscape; `--safe-area 0,0,0,0` after it takes it away). Only
+Pocket's All keeps it clear so far.
+
+Pocket opens a song given on its command line in All (`--play` plays it at once:
+`task run:pocket SONG=song.kar -- --phone landscape`). A screenshot with a song draws All at
+`--at` seconds, `--menu` with the menu unfolded, `--lookahead S` showing that far ahead rather
+than what the lane's height asks, to compare:
 
 ```sh
 task screenshot:pocket PHONE=portrait OUT=pocket.png -- --search bach
+task screenshot:pocket PHONE=landscape SONG=song.kar AT=40 MENU=1 OUT=all.png
+task screenshot:pocket SONG=song.kar AT=40 SAFE=0,0,0,0 OUT=all-no-inset.png
 task screenshot SONG=song.kar OUT=phone.png -- --phone landscape
 ```
+
+`task all-range DIR=… LIMIT=4000` measures what All needs over a sample spread across a folder of
+songs: the white keys of auto-fit's sections and how tall notes fall with each lookahead (the
+numbers are in [the app's notes](docs/architecture/app.md#all-measured)).
 
 ### Trying a change
 
