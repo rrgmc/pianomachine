@@ -28,7 +28,8 @@ plays (the clock runs, CoreAudio open; the simulator's sound was not listened to
 keyboard leaves the search in view; Colombo downloads on the first start; Install, the Files app
 and Open in work; the iPad app still lists, opens and plays a song in the iPad simulator. Two
 faults were fixed on the way: the keyboard in landscape shrank the screen (SDL 3.4.14 on iOS 27,
-worked around until SDL is raised), and Esc closed the app on a device.
+fixed by raising SDL to 3.4.22, which is still to be run in the simulator), and Esc closed the app
+on a device.
 
 ## On a Mac's desktop, by hand
 

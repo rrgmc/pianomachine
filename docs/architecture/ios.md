@@ -81,7 +81,10 @@ always); on iOS that is `idleTimerDisabled`.
 - **SDL must be 3.4.18 or later for iOS 27** (`sdl3` 0.23, `sdl3-sys` 0.7, SDL 3.4.22 since
   2026-12-06). Before it, `UIKit_ComputeViewFrame` sized the view from `statusBarOrientation`,
   which iOS 27 no longer answers: raising the on-screen keyboard in landscape shrank the view to a
-  portrait-wide strip until the app restarted (libsdl-org/SDL#16355).
+  portrait-wide strip until the app restarted (libsdl-org/SDL#16355). Until SDL was raised, Pocket
+  held the orientation it was in while text input was on (`SDL_ORIENTATIONS` and
+  `setNeedsUpdateOfSupportedInterfaceOrientations`); that workaround is gone, so the phone turns
+  while typing again.
 - **`DEVELOPER_DIR` and `CMAKE_POLICY_VERSION_MINIMUM` are set by the script**: `xcode-select` often
   points at the Command Line Tools, which have no iOS SDK, and CMake 4 refuses the FreeType inside
   SDL3_ttf without the second.
@@ -211,18 +214,6 @@ shell over another archive:
 - **The on-screen keyboard leaves the search in view**: Pocket gives SDL the search field as the text
   input area (`SDL_SetTextInputArea`) before the keyboard rises, and SDL's UIKit view controller moves
   the view up when the keyboard would cover it (`updateKeyboard`).
-- **The phone does not turn while the on-screen keyboard is up** (`hold_orientation`), a
-  workaround for SDL 3.4.14 on iOS 27. Each time the keyboard rises or falls, SDL's
-  `UIKit_ComputeViewFrame` lays its view out again and swaps the width and height when
-  `statusBarOrientation` says portrait but the window is wider than tall. iOS 27 no longer answers
-  `statusBarOrientation`, so in landscape the screen shrank to a portrait-wide strip, the rest
-  black, until the app restarted; turning with the keyboard up did the same. So while text input
-  is on, Pocket allows only the orientation it is in (`SDL_ORIENTATIONS`, then
-  `setNeedsUpdateOfSupportedInterfaceOrientations` on SDL's view controller, since UIKit keeps the
-  orientations it was given), and SDL then takes landscape from the allowed orientations. A turn
-  asked for while typing happens when the keyboard falls. The iPad app is landscape only and never
-  hit it. Upstream fixed it in SDL 3.4.18 (libsdl-org/SDL#16355): remove the workaround once SDL
-  is at 3.4.18 or later, which needs the `sdl3` crate past 0.18.
 - **The screen is kept on while a song plays** (`SDL_DisableScreenSaver`, `idleTimerDisabled` on
   iOS), as Pocket's settings' `screen_on` says, by default `playing`; and the song pauses on
   `SDL_EVENT_WILL_ENTER_BACKGROUND`, as the iPad app's does.
@@ -251,9 +242,9 @@ clock and OpenGL ES (2026-12-02): sixty frames a second while a song plays, Colo
 **Pocket in the iPhone 17 simulator, iOS 27, debug build (2026-12-06)**: it builds and links with
 no change, starts full screen, and keeps the safe area in portrait and both landscapes. Install,
 the Files app and Open in (a package and a MIDI file) work; Colombo downloads on the first start
-and from the panel; the search keyboard leaves the search in view once the orientation is held
-while typing. Xcode 27 has
-no Simulator app: Device Hub shows the simulator and turns it (Controls, Rotate Left and Right),
+and from the panel; the search keyboard leaves the search in view, with the orientation then held
+while typing (since SDL 3.4.22 it is not, which has not yet been run in the simulator). Xcode 27
+has no Simulator app: Device Hub shows the simulator and turns it (Controls, Rotate Left and Right),
 and AXe (`brew install cameroncooke/axe/axe`) taps and types into it without the Mac's mouse.
 **The iPad app in the iPad Air 11-inch (M4) simulator** the same day still lists, opens and plays
 a song; in a debug build SDL asserts once at the start in `SDL_UIKit_UpdateBatteryMonitoring`
