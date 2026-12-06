@@ -194,6 +194,9 @@ mod views_menu;
 // What Pocket shares, in `pm-machine-core`: named here so the modules read as they did when they
 // were this crate's own.
 use pm_display::icon::Program;
+#[cfg(feature = "midi")]
+use pm_machine_core::args::held_keys;
+use pm_machine_core::args::{lane_parts, part_numbers};
 use pm_machine_core::bank::{choose_soundfont, colombo_path};
 use pm_machine_core::clock::{Clock, FrameMeter};
 use pm_machine_core::form::Form;
@@ -680,47 +683,6 @@ fn key_range_of(pair: &str) -> Option<(u8, u8)> {
     (low < high).then_some((low, high))
 }
 
-/// Keys from a `--held` list such as `60,64,67`, one bit per key.
-#[cfg(feature = "midi")]
-fn held_keys(option: &str, list: Option<std::ffi::OsString>) -> Result<u128> {
-    let list = list.with_context(|| format!("{option} needs key numbers"))?;
-    list.to_string_lossy()
-        .split(',')
-        .filter(|k| !k.is_empty())
-        .try_fold(0u128, |held, key| {
-            let key: u8 = key
-                .trim()
-                .parse()
-                .ok()
-                .filter(|k| *k < 128)
-                .with_context(|| format!("{option}: {key} is not a key from 0 to 127"))?;
-            Ok(held | (1u128 << key))
-        })
-}
-
-/// The parts a `--lane` puts on a lane, `C:N,N` such as `2:3,4` (parts 3 and 4 on lane 2), as
-/// (part, lane), both numbered from 0.
-fn lane_parts(given: Option<std::ffi::OsString>) -> Result<Vec<(usize, u8)>> {
-    let given = given.context("--lane needs a lane and part numbers, such as 2:3,4")?;
-    let given = given.to_string_lossy();
-    let (lane, parts) = given
-        .split_once(':')
-        .context("--lane needs a lane and part numbers, such as 2:3,4")?;
-    let lane: u8 = lane
-        .trim()
-        .parse()
-        .ok()
-        .filter(|r| (1..=Screen::MAX_LANES).contains(r))
-        .with_context(|| {
-            format!(
-                "--lane: {lane} is not a lane from 1 to {}",
-                Screen::MAX_LANES
-            )
-        })?;
-    let parts = part_numbers("--lane", Some(parts.into()))?;
-    Ok(parts.into_iter().map(|part| (part, lane - 1)).collect())
-}
-
 /// A lane and its name from `--lane-name`, such as `2:Left hand`, the lane numbered from 0.
 fn lane_name(given: Option<std::ffi::OsString>) -> Result<(u8, String)> {
     let given = given.context("--lane-name needs a lane and a name, such as 2:Left hand")?;
@@ -805,23 +767,6 @@ fn lane_instrument(given: Option<std::ffi::OsString>) -> Result<(u8, LaneInstrum
         })?;
     let instrument = LaneInstrument::from_name(instrument.trim()).context(wrong)?;
     Ok((lane - 1, instrument))
-}
-
-/// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
-fn part_numbers(option: &str, list: Option<std::ffi::OsString>) -> Result<Vec<usize>> {
-    let list = list.with_context(|| format!("{option} needs part numbers"))?;
-    list.to_string_lossy()
-        .split(',')
-        .filter(|n| !n.is_empty())
-        .map(|n| {
-            n.trim()
-                .parse::<usize>()
-                .ok()
-                .filter(|n| *n >= 1)
-                .map(|n| n - 1)
-                .with_context(|| format!("{option}: {n} is not a part number"))
-        })
-        .collect()
 }
 
 /// The command line `arguments` (without the program's name), its switches starting from
@@ -931,7 +876,8 @@ fn parse_args(
     let mut it = arguments.into_iter();
     while let Some(arg) = it.next() {
         if let Some(option) = arg.to_str()
-            && args.form.option(option, || it.next())?
+            && (args.form.option(option, || it.next())?
+                || args.practice.option(option, || it.next())?)
         {
             continue;
         }
@@ -994,7 +940,7 @@ fn parse_args(
                         format!("--lanes needs a number from 1 to {}", Screen::MAX_LANES)
                     })?;
             }
-            Some("--lane") => args.lane.extend(lane_parts(it.next())?),
+            Some("--lane") => args.lane.extend(lane_parts(it.next(), Screen::MAX_LANES)?),
             Some("--lyrics-lane") => {
                 let lane: u8 = it
                     .next()
@@ -1048,7 +994,6 @@ fn parse_args(
                 args.api_port = Some(port);
                 args.api = Some(true);
             }
-            Some("--metronome") => args.practice.metronome = true,
             Some("--colors" | "--colours") => {
                 args.scheme = it
                     .next()
@@ -1249,7 +1194,6 @@ fn parse_args(
                     _ => bail!("--auto-fit needs on or off"),
                 };
             }
-            Some("--no-count-in") => args.practice.count_in = false,
             Some("--note-timing") => {
                 let (first, last) = settings::NOTE_TIMING_RANGE.into_inner();
                 args.note_timing_ms = it
@@ -1258,54 +1202,6 @@ fn parse_args(
                     .filter(|ms| settings::NOTE_TIMING_RANGE.contains(ms))
                     .with_context(|| {
                         format!("--note-timing needs milliseconds from {first} to {last}")
-                    })?;
-            }
-            Some("--click-volume") => {
-                args.practice.click_volume = it
-                    .next()
-                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
-                    .filter(|p| pm_audio::CLICK_VOLUME_RANGE.contains(p))
-                    .with_context(|| {
-                        format!(
-                            "--click-volume needs a percent from {} to {}",
-                            pm_audio::CLICK_VOLUME_RANGE.start(),
-                            pm_audio::CLICK_VOLUME_RANGE.end()
-                        )
-                    })?;
-            }
-            Some("--loop") => {
-                let (a, b) = it
-                    .next()
-                    .as_ref()
-                    .and_then(|s| s.to_str())
-                    .and_then(practice::parse_loop)
-                    .context("--loop needs A,B in seconds, B at least a quarter second after A")?;
-                args.practice.loop_a = Some(a);
-                args.practice.loop_b = Some(b);
-            }
-            Some("--transpose") => {
-                args.practice.transpose = it
-                    .next()
-                    .and_then(|s| s.to_str()?.trim_start_matches('+').parse().ok())
-                    .filter(|t: &i8| t.abs() <= practice::TRANSPOSE_MAX)
-                    .with_context(|| {
-                        format!(
-                            "--transpose needs semitones from -{0} to {0}",
-                            practice::TRANSPOSE_MAX
-                        )
-                    })?;
-            }
-            Some("--speed") => {
-                args.practice.speed = it
-                    .next()
-                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
-                    .filter(|p| pm_audio::SPEED_RANGE.contains(p))
-                    .with_context(|| {
-                        format!(
-                            "--speed needs a percent from {} to {}",
-                            pm_audio::SPEED_RANGE.start(),
-                            pm_audio::SPEED_RANGE.end()
-                        )
                     })?;
             }
             #[cfg(feature = "midi")]
