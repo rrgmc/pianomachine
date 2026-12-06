@@ -96,8 +96,8 @@ problem, show at the top of the notes, with a button when there is something to 
 
 Each key and each falling note is labeled with its note name (C, D, E…). Where the name is too wide,
 it is stacked (C over #). Every C on the keyboard also shows its octave number in small digits, so
-middle C reads C4. The number sits on a small tag in that octave's color, the color its C has when
-notes are colored by octave, so it reads the same whatever color the key lights up in.
+middle C reads C4. The number is written in that octave's color, as notes are colored by octave, a
+darker or lighter shade of it as needed to stand out on whatever color the key lights up in.
 
 A note keeps its color while it sounds, edged in white. A part that is muted, or left out
 of a solo, lights no keys.

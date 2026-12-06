@@ -372,10 +372,9 @@ frame still lights its pad; the lane skips notes that have ended.
   passed. `sort_notes` hands each list's flags beside its notes (`Falling`), and the `PianoRoll`
   asks `first_of_runs`, giving it `label_fit` on the whole note's height, so a run's name moves to
   its first note with room and stays there as it passes the keys; a run started before the list is
-  taken as named. A keyboard C gets its octave above its letter from `queue_octave`, which places a
-  chip (`octave_chip`) from the same `label_fit` the letter used and leaves the letter alone: the
-  chip goes into the keys' `Shapes`, filled with `color::octave` of the C and edged dark, its
-  digit into the texts drawn after them. `view::WHITE_FOR_NAMES` is the white
+  taken as named. A keyboard C gets its octave above its letter from `queue_octave`, which places the
+  digit from the same `label_fit` the letter used and leaves the letter alone, in
+  `color::octave_ink`: the octave's hue, dark or light against the key's fill. `view::WHITE_FOR_NAMES` is the white
   key's width at which a sharp fits across a black-key note on one line.
 
 ## The song frame and the side panels

@@ -3422,9 +3422,9 @@ impl Screen {
                     (None, false) => (110, 110, 118),
                 };
                 queue_label(&mut names, note_name(key), rect, rgb(label));
-                // A C carries its octave above its name, on a chip in the octave's color.
+                // A C carries its octave above its name, in the octave's hue.
                 if key % 12 == 0 {
-                    queue_octave(&mut pen, &mut names, key, note_name(key), rect);
+                    queue_octave(&mut names, key, note_name(key), rect, lit.unwrap_or(base));
                 }
                 if held & (1u128 << key) != 0 {
                     held_mark_shapes(&mut pen, rect, lit.unwrap_or(base));

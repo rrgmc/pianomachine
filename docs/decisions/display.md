@@ -888,12 +888,11 @@ middle C (MIDI 60), as scientific pitch notation counts. The C itself is drawn e
 other key's letter, at its size and place, so the row of letters stays even; the digit, at the
 smallest text scale, is left off a key too small for it.
 
-**The octave number sits on a chip in its octave's color, framed dark** (2026-12-06): the chip is
-the color the octave's C has when notes are colored by octave, in every color scheme, so the
-numbers along the keyboard tell the octaves apart the way that scheme does. On a chip of its own,
-its digit in the text color for that fill and the chip edged dark, it reads the same on an unlit
-key and on a key lit in any color, its own octave's included; a bare colored digit would vanish on
-a key lit near its color.
+**The octave number is written in its octave's hue** (2026-12-06): the hue that octave has when
+notes are colored by octave, in every color scheme, so the numbers along the keyboard tell the
+octaves apart the way that scheme does. Its shade is dark or light, whichever stands further from
+the key's color, so it reads on an unlit key and on a key lit in any color, its own octave's
+included. A chip in the octave's color behind the digit was tried first and was too heavy.
 
 **A black-key note is always drawn over the white-key notes beside it, whatever their part**
 (2026-12-01; before, only within a part, so another part's white-key note could cover a black-key

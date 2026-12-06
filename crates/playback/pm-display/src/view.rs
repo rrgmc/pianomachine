@@ -1025,81 +1025,32 @@ pub(crate) fn octave(key: u8) -> i8 {
     (key / 12) as i8 - 1
 }
 
-/// The edge of an octave chip: dark, so the chip stands apart from any color its key lights in,
-/// its own octave's included.
-const OCTAVE_CHIP_EDGE: Rgb = (40, 40, 46);
-
-/// Where [`queue_octave`] puts `key`'s octave chip in `rect`, above where [`queue_label`] puts
-/// `name`: the digits with a pixel of room and a pixel of edge round them; `None` where there is
-/// no room.
-pub(crate) fn octave_chip(key: u8, name: &str, rect: FRect) -> Option<FRect> {
-    let LabelFit {
+/// Adds `key`'s octave to `texts`, in small digits just above where [`queue_label`] puts `name`
+/// in `rect`, so the name itself is drawn exactly as on every other key; written in the octave's
+/// hue, dark or light against `fill`, the key's color ([`crate::color::octave_ink`]); nothing
+/// where there is no room.
+pub(crate) fn queue_octave(texts: &mut DebugTexts, key: u8, name: &str, rect: FRect, fill: Rgb) {
+    let Some(LabelFit {
         scale,
         stacked: false,
-    } = label_fit(name, rect.w, rect.h)?
+    }) = label_fit(name, rect.w, rect.h)
     else {
-        return None;
-    };
-    let digits = octave(key).to_string().chars().count() as f32;
-    let (w, h) = (digits * GLYPH + 4.0, GLYPH + 4.0);
-    let name_top = rect.y + rect.h - LABEL_MARGIN_Y / 2.0 - GLYPH * scale;
-    let y = name_top - 2.0 - h;
-    if w + LABEL_MARGIN_X > rect.w || y < rect.y + LABEL_MARGIN_Y / 2.0 {
-        return None;
-    }
-    Some(FRect::new(rect.x + (rect.w - w) / 2.0, y, w, h))
-}
-
-/// Adds `key`'s octave just above where [`queue_label`] puts `name` in `rect`, so the name itself
-/// is drawn exactly as on every other key: its digits on a chip in the octave's color (its C's, as
-/// [`crate::color::octave`] paints it), framed dark, so it reads the same on a key lit in any
-/// color; nothing where there is no room.
-pub(crate) fn queue_octave(
-    pen: &mut Shapes,
-    texts: &mut DebugTexts,
-    key: u8,
-    name: &str,
-    rect: FRect,
-) {
-    let Some(chip) = octave_chip(key, name, rect) else {
         return;
     };
-    let fill = crate::color::octave(key - key % 12);
-    pen.framed(chip, fill, OCTAVE_CHIP_EDGE, 1.0);
-    texts.push(
-        &octave(key).to_string(),
-        chip.x + 2.0,
-        chip.y + 2.0,
-        1.0,
-        rgb(text_on(fill)),
-    );
+    let digits = octave(key).to_string();
+    let w = digits.chars().count() as f32 * GLYPH;
+    let name_top = rect.y + rect.h - LABEL_MARGIN_Y / 2.0 - GLYPH * scale;
+    let y = name_top - GLYPH - 2.0;
+    if w + LABEL_MARGIN_X > rect.w || y < rect.y + LABEL_MARGIN_Y / 2.0 {
+        return;
+    }
+    let color = rgb(crate::color::octave_ink(key, fill));
+    texts.push(&digits, rect.x + (rect.w - w) / 2.0, y, 1.0, color);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn an_octave_chip_sits_inside_its_key_above_the_name() {
-        let key = FRect::new(100.0, 10.0, 44.0, 50.0);
-        let chip = octave_chip(60, "C", key).expect("room on a wide key");
-        let name = label_box("C", key).unwrap();
-        assert!(chip.x >= key.x && chip.x + chip.w <= key.x + key.w);
-        assert!(
-            chip.y >= key.y && chip.y + chip.h <= name.y,
-            "{chip:?} above {name:?}"
-        );
-        assert_eq!(
-            octave_chip(60, "C", FRect::new(0.0, 0.0, 8.0, 50.0)),
-            None,
-            "no room"
-        );
-        assert_eq!(
-            octave_chip(0, "C", key).unwrap().w,
-            2.0 * GLYPH + 4.0,
-            "-1 is two digits"
-        );
-    }
 
     #[test]
     fn each_pass_paints_its_own_keys_and_the_white_pass_comes_first() {
