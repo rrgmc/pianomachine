@@ -970,6 +970,14 @@ renamed or deleted with a finger, and the keys sheet opens with H or ? and nothi
 so plainly is better than naming a key that is not there, but the gap is real, and the gestures
 that would close it (a long press on a row, for a rename and a delete) are not drawn yet.
 
+## Esc never ends the app on a tablet or a phone
+
+**On the song list with no search, Esc quits the app on a computer and does nothing on an iPad, an
+iPhone or Android, in both the full app and Pocket** (2026-12-06). An iOS or Android app is never
+ended by itself: the system closes apps, and one that exits looks to the person like a crash. With
+a hardware keyboard on a tablet or a phone, Esc on the song list closed the app, found trying Pocket
+in the iPhone simulator. Esc still clears a search and closes lists, panels and dialogs there.
+
 ## The keys for the practice aids
 
 > The status line these entries name went with [the layout](#one-layout-for-the-mouse-and-for-touch)
