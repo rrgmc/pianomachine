@@ -591,20 +591,10 @@ impl PartsLayout {
             t
         };
         let rotate = words.msg("parts-rotate").into_owned();
-        let mut buttons = vec![
+        let buttons = [
             (reset, Glyph::Restart, view.reset_armed, PartsHit::Reset),
             (rotate, Glyph::Rotate, false, PartsHit::Rotate),
         ];
-        // The slim panel opens or closes every part's controls at once, first in the line: the
-        // picture says what a click does.
-        if view.slim {
-            let glyph = if all_opened(view) {
-                Glyph::Collapse
-            } else {
-                Glyph::Expand
-            };
-            buttons.insert(0, (String::new(), glyph, false, PartsHit::OpenEvery));
-        }
         let gaps = (buttons.len() - 1) as f32 * s.gap();
         let each = (w - gaps) / buttons.len() as f32;
         for (i, (label, glyph, on, hit)) in buttons.iter().enumerate() {
@@ -665,8 +655,10 @@ impl PartsLayout {
         let mut chrome = Layer::new(s);
         let title = words.msg("frame-parts");
         let header = panel.header;
-        // Every button of the header is a picture: the timelines, the pin, the width and Close.
-        let buttons_w = 4.0f32.mul_add(t, 4.0 * s.gap());
+        // Every button of the header is a picture: the timelines, open every (slim only), the pin,
+        // the width and Close.
+        let count = if view.slim { 5.0f32 } else { 4.0 };
+        let buttons_w = count.mul_add(t, count * s.gap());
         let title_w = (text.width(&title) + s.gap()).min((header.w - buttons_w).max(0.0));
         panel.lay_out(&mut chrome, &title, title_w);
         let right = header.x + header.w - t;
@@ -702,8 +694,29 @@ impl PartsLayout {
             !over,
             PartsHit::Pin,
         );
+        // The slim panel opens or closes every part's controls at once, beside the pin as on the
+        // Lanes panel: the picture says what a click does, lit while all are open.
+        let mut next_x = pin_x - s.gap() - t;
+        if view.slim {
+            let all_open = all_opened(view);
+            chrome.button(
+                FRect::new(next_x, header.y, t, t),
+                (
+                    "",
+                    Some(if all_open {
+                        Glyph::Collapse
+                    } else {
+                        Glyph::Expand
+                    }),
+                ),
+                Style::Plain,
+                all_open,
+                PartsHit::OpenEvery,
+            );
+            next_x -= s.gap() + t;
+        }
         // The timelines, for a touch screen with no G key; lit while they are shown.
-        let timelines = FRect::new(pin_x - s.gap() - t, header.y, t, t);
+        let timelines = FRect::new(next_x, header.y, t, t);
         chrome.button(
             timelines,
             ("", Some(Glyph::Timelines)),
@@ -2913,7 +2926,7 @@ mod tests {
     }
 
     #[test]
-    fn the_slim_panel_opens_every_part_at_once_on_the_buttons_line() {
+    fn the_slim_panel_opens_every_part_at_once_from_the_header() {
         let list = parts(3);
         let glyph_of = |opened: &[usize], slim: bool| {
             let shown = PartsView {
@@ -2929,32 +2942,34 @@ mod tests {
                 true,
                 0.0,
             );
-            let every = layout
+            let in_chrome = |hit| {
+                layout
+                    .chrome
+                    .widgets
+                    .iter()
+                    .find(|w| w.hit == Some(hit))
+                    .map(|w| (w.rect, w.kind.clone()))
+            };
+            let every = in_chrome(PartsHit::OpenEvery);
+            let pin = in_chrome(PartsHit::Pin).map(|(rect, _)| rect);
+            let in_rows = layout
                 .rows
                 .widgets
                 .iter()
-                .find(|w| w.hit == Some(PartsHit::OpenEvery))
-                .map(|w| (w.rect, w.kind.clone()));
-            let reset = layout
-                .rows
-                .widgets
-                .iter()
-                .find(|w| w.hit == Some(PartsHit::Reset))
-                .map(|w| w.rect);
-            (every, reset)
+                .any(|w| w.hit == Some(PartsHit::OpenEvery));
+            (every, pin, in_rows)
         };
-        let (every, reset) = glyph_of(&[0, 2], true);
+        let (every, pin, in_rows) = glyph_of(&[0, 2], true);
         let (rect, kind) = every.expect("the slim panel has the button");
-        assert_eq!(
-            rect.y,
-            reset.expect("reset").y,
-            "on the line of the other buttons"
-        );
+        assert!(!in_rows, "not under the rows");
+        let pin = pin.expect("pin");
+        assert_eq!(rect.y, pin.y, "in the header, as on the Lanes panel");
+        assert!(rect.x < pin.x, "before the pin");
         assert!(
             format!("{kind:?}").contains("Expand"),
             "opens while one is closed"
         );
-        let (every, _) = glyph_of(&[2, 0, 1], true);
+        let (every, _, _) = glyph_of(&[2, 0, 1], true);
         let (_, kind) = every.expect("still there");
         assert!(
             format!("{kind:?}").contains("Collapse"),

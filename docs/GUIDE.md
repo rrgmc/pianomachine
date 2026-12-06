@@ -261,7 +261,8 @@ drums last.
 The **Parts** panel opens at the right of the falling notes, beside them. **Tab**, or the
 **Parts** button, opens and closes it. A song opens with it open. The double arrow beside its
 close button makes it **slim**, and back: a narrower panel with the grid, each part's
-name after a chevron (**>**, which opens the part's controls under it, as a lane's does on the Lanes panel), the header's buttons, and Open every part, Reset and Rotate as pictures. On a tablet or a
+name after a chevron (**>**, which opens the part's controls under it, as a lane's does on the Lanes panel), the header's buttons, with one more that opens or closes every part's controls at once (as the
+Lanes panel's header does for every lane), and Reset and Rotate as pictures. On a tablet or a
 phone the slim panel is what a song opens with, since the whole one takes a third of the screen.
 A part's row ends in a button drawn as its **role**, with its **lane** chip at its left; a part
 soloed is marked with a small pair of headphones beside its light. Click that button to open a
