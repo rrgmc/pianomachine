@@ -73,6 +73,7 @@ pub mod lanes;
 pub mod menu;
 pub mod parts;
 pub mod player;
+mod register;
 pub mod remembered;
 
 use all::{All, Look};
@@ -124,6 +125,7 @@ const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-fold
                      practice aids, for a run or a screenshot: [--speed PERCENT] [--transpose N] [--loop A,B] \
                      [--metronome] [--no-count-in] [--click-volume PERCENT]\n       \
                      MIDI, built with it: [--midi-out NAME] [--midi-in NAME] [--midi-thru]\n       \
+                     pianomachine-pocket --register | --unregister   (its menu entry, on Linux)\n       \
                      window, for a run or a screenshot: ";
 
 /// A panel open over All or the lanes: the Parts dialog, or one of the menu's panels.
@@ -326,6 +328,15 @@ fn parse_args(
             "--song-folder-list" => args.song_folder_list = true,
             "--language-list" => args.language_list = true,
             "--table" => args.table = true,
+            // Done at once, like --help: nothing else on the line matters, and no window opens.
+            "--register" => {
+                register::register()?;
+                std::process::exit(0);
+            }
+            "--unregister" => {
+                register::unregister()?;
+                std::process::exit(0);
+            }
             "-h" | "--help" => {
                 println!("{USAGE}{}", pm_machine_core::form::USAGE);
                 std::process::exit(0);
