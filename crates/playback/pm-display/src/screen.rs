@@ -266,6 +266,9 @@ pub struct Shown<'a> {
     /// Whether a note is drawn dark once it starts sounding, to the end of its fall, so the notes
     /// still to play are the brightest on the stage; the key it lights keeps its full color.
     pub dim_sounding: bool,
+    /// Whether a lane of chords lights its chords' keys in the notes' colors, as
+    /// [`Shown::scheme`] colors them, rather than all in one blue.
+    pub chord_note_colors: bool,
     /// Which chords the lanes show: none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
@@ -2575,18 +2578,33 @@ impl Screen {
             };
             let on = parts.get(lane).map_or(&[][..], Vec::as_slice);
             let silent = !on.is_empty() && on.iter().all(|&p| silent(Some(p), shown));
+            // Blue, or with the notes' colors as the notes are colored: by part, the lane's
+            // first part's.
+            let coloring = Coloring {
+                scheme: shown.scheme,
+                soft: shown.soft_colors,
+                part_color: on.first().and_then(|&p| self.part_colors.get(p).copied()),
+            };
+            let note_colors = shown.chord_note_colors;
+            let key_color = move |key: u8| {
+                if note_colors {
+                    coloring.of(key)
+                } else {
+                    CHORD_KEY
+                }
+            };
             if !silent
                 && let Some(chord) = voicing.between(frame.now_us, frame.now_us).next()
                 && chord.start_us <= frame.now_us
             {
                 for &key in &chord.keys {
-                    lits[lane][usize::from(key)] = Some(CHORD_KEY);
+                    lits[lane][usize::from(key)] = Some(key_color(key));
                 }
             }
             // A card slides in at the top and falls on into the keys, gone behind them once its
             // top edge has passed, as a note falls; its lower edge reaches the line as the chord
-            // starts. Over it an outline as tall as the chord lasts falls with it, as a note's
-            // box does, so it is in view while any of the chord is still to come.
+            // starts. Over it a bar up from each of its keys, as tall as the chord lasts, falls
+            // with it as a note's box does, so it is in view while any of the chord is to come.
             let until = frame.now_us + frame.lookahead_us;
             let shown_cards: Vec<&chord_lane::Voiced> = voicing
                 .between(frame.now_us, until)
@@ -2610,7 +2628,8 @@ impl Screen {
                 draw_chord_length(
                     canvas,
                     frame,
-                    chord_lane::card_keys(&chord.keys),
+                    &key_color,
+                    &chord.keys,
                     (frame.y_unclamped(chord.end_us), top),
                     dim,
                 )?;
@@ -2622,7 +2641,7 @@ impl Screen {
                     frame.keyboard,
                     (top, h),
                     (frame.top, frame.hit_y),
-                    &chord.keys,
+                    (&chord.keys, &key_color),
                     (dim, frame.names),
                 )?;
                 if top - name_h >= frame.top && top <= frame.hit_y {
@@ -3810,7 +3829,7 @@ const CHORD_KEY: Rgb = (80, 170, 235);
 
 /// Draws a chord's card on `keyboard`'s keys from `top`, `h` tall: a black and white strip of
 /// [the keys around the chord](chord_lane::card_keys), each over its key on the keyboard, the
-/// black keys over the white as on a keyboard, those of `keys` lit in [`CHORD_KEY`]; the whole
+/// black keys over the white as on a keyboard, those of `keys` lit in `key_color`; the whole
 /// card darker when `dim`; only what lies between `ceiling` and `floor`, so it slides in at the
 /// top of the falling area and out at the keys; with `names`, each pressed key carries its
 /// note's letter, as a falling note does. Where the strip starts, from the left, for the chord's
@@ -3820,7 +3839,7 @@ fn draw_chord_card(
     keyboard: &Keyboard,
     (top, h): (f32, f32),
     (ceiling, floor): (f32, f32),
-    keys: &[u8],
+    (keys, key_color): (&[u8], &dyn Fn(u8) -> Rgb),
     (dim, names): (bool, bool),
 ) -> Result<f32, sdl3::Error> {
     let shown = keyboard.range();
@@ -3852,7 +3871,7 @@ fn draw_chord_card(
             }
             let rect = FRect::new(rect.x, y0, rect.w, y1 - y0);
             let pressed = keys.contains(&key);
-            let fill = tone(if pressed { CHORD_KEY } else { base });
+            let fill = tone(if pressed { key_color(key) } else { base });
             pen.framed(rect, fill, tone((60, 60, 66)), 1.0);
             if names && pressed {
                 // A white key's letter sits low, below the black keys, which never cover it.
@@ -3865,40 +3884,40 @@ fn draw_chord_card(
     Ok(left)
 }
 
-/// How long a chord lasts, on a lane of chords: an outline in [`CHORD_KEY`] over the card's keys
-/// `first..=last`, from `end_y`, where the chord ends, down to `top`, the card's top edge, cut to
-/// the falling area; open at the bottom, where the card closes it, and at the top while the end
-/// is still above the lane. Darker when `dim`.
+/// The room left between a chord's bars and the next chord, in pixels.
+const CHORD_GAP: f32 = 4.0;
+
+/// How long a chord lasts, on a lane of chords: a thin bar in its `key_color` up from each of
+/// its `keys`, from `top`, the card's top edge, to `end_y`, where the chord ends, cut to the
+/// falling area: the diagram is the foot of a held note per key. Darker when `dim`.
 fn draw_chord_length(
     canvas: &mut WindowCanvas,
     frame: &Frame,
-    (first, last): (u8, u8),
+    key_color: &dyn Fn(u8) -> Rgb,
+    keys: &[u8],
     (end_y, top): (f32, f32),
     dim: bool,
 ) -> Result<(), sdl3::Error> {
-    let shown = frame.keyboard.range();
-    let (Some(lo), Some(hi)) = (
-        frame.keyboard.span(first.max(shown.first)),
-        frame.keyboard.span(last.min(shown.last)),
-    ) else {
-        return Ok(());
-    };
-    let (y0, y1) = (end_y.max(frame.top), top.min(frame.hit_y));
+    // A gap under the next chord, so one chord's bars do not run into the next one's card.
+    let (y0, y1) = ((end_y + CHORD_GAP).max(frame.top), top.min(frame.hit_y));
     if y1 - y0 < 1.0 {
         return Ok(());
     }
-    let (left, right) = (lo.x, hi.x + hi.w);
-    let color = if dim {
-        shade(CHORD_KEY, 0.5)
-    } else {
-        CHORD_KEY
-    };
     let mut pen = Shapes::default();
-    let line = 2.0;
-    pen.rect(FRect::new(left, y0, line, y1 - y0), color);
-    pen.rect(FRect::new(right - line, y0, line, y1 - y0), color);
-    if end_y >= frame.top {
-        pen.rect(FRect::new(left, y0, right - left, line), color);
+    for &key in keys {
+        let Some(span) = frame.keyboard.span(key) else {
+            continue;
+        };
+        let color = if dim {
+            shade(key_color(key), 0.5)
+        } else {
+            key_color(key)
+        };
+        let w = (span.w * 0.45).max(2.0);
+        pen.rect(
+            FRect::new(span.x + (span.w - w) / 2.0, y0, w, y1 - y0),
+            color,
+        );
     }
     pen.draw(canvas)
 }
@@ -5039,6 +5058,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            chord_note_colors: false,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5101,6 +5121,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            chord_note_colors: false,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5260,6 +5281,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            chord_note_colors: false,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5438,6 +5460,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            chord_note_colors: false,
             held: 0,
             held_drums: 0,
             input_keys: None,
@@ -5583,6 +5606,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            chord_note_colors: false,
             held: 0,
             held_drums: 0,
             input_keys: None,

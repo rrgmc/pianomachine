@@ -297,6 +297,9 @@ pub struct DisplaySettings {
     /// Whether a falling note goes dark once it starts sounding, so the notes still to play
     /// stand out (the View panel). Off at first.
     pub dim_sounding: bool,
+    /// Whether a lane of chords lights its keys in the notes' colors rather than in blue (the
+    /// View panel). Off at first.
+    pub chord_note_colors: bool,
     /// Whether the song list shows the songs as a table rather than a grid.
     pub song_table: bool,
     /// Whether the General MIDI instrument names that name a part are said in the app's language
@@ -380,6 +383,7 @@ impl Default for DisplaySettings {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            chord_note_colors: false,
             translate_instruments: true,
             song_table: false,
             chords: false,

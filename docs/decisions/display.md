@@ -1353,10 +1353,17 @@ the keyboard its keys light, in the same color, until the next chord** (2026-12-
   never under 14 pixels. It **falls on into the keys** as a note does, its lower edge reaching
   them as the chord starts and the rest sliding behind them (changed the same day; a card first
   stopped on the keys and vanished, which jumped where a note glides). With note names on, each lit
-  key carries its letter, as a falling note does. **How long a chord lasts** shows as an outline in
-  the keys' blue, as wide as its card, rising from the card's top to where the chord ends, so it
-  falls into the keys as a note's box does (added the same day: a card alone said when a chord
-  starts, never how long to hold it).
+  key carries its letter, as a falling note does. **How long a chord lasts** shows as a thin bar
+  up from each lit key, from the card's top to just under the next chord, so the card is the foot
+  of a held note per key and falls into the keys as a note's box does (added the same day: a card
+  alone said when a chord starts, never how long to hold it; an outline as wide as the card was
+  tried first and was not easy to read, and a card stretched to the chord's length, a tinted band
+  and a bar at its side were weighed against these bars).
+- **The View panel's Chord keys in note colors, or `--chord-note-colors on|off`, lights a lane of
+  chords' keys in the notes' colors** (by pitch, part or octave, as the notes are; by part, the
+  lane's first part's) instead of the one blue; off at first, remembered as the other switches
+  are. The blue keeps a chord one shape; the notes' colors tie each key to the same key's notes on
+  the other lanes, which a player who reads the colors may want more.
 - **Held, not restruck**: a chord is one card however long it lasts, the same chord twice in a row
   as one, and the keys stay lit until the next; the player keeps their own rhythm (or the
   keyboard's style keeps it).
