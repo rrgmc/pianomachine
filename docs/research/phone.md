@@ -2,6 +2,11 @@
 
 > A research note: findings, not commitments. See [`README.md`](README.md).
 
+> **Decided otherwise** (2026-12-06): a phone gets [PianoMachine
+> Pocket](../decisions/foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along), a
+> second and simpler app, rather than the compact layout of the full app proposed below. The
+> measurements of the screen still hold, and [Pocket's plan](../plans/pocket.md) uses them.
+
 Whether PianoMachine makes sense on a phone, now that the
 [layout redesign](../decisions/interface.md#one-layout-for-the-mouse-and-for-touch) has put the
 whole app on an iPad, and whether a phone could only show one lane or two because editing would be

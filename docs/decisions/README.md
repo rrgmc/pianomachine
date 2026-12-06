@@ -20,6 +20,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Desktop first](foundations.md#desktop-first)
 - [The iPad is the first device, Android after it](foundations.md#the-ipad-is-the-first-device-android-after-it)
 - [The iPad port runs the whole app, and starts now](foundations.md#the-ipad-port-runs-the-whole-app-and-starts-now)
+- [PianoMachine Pocket is a second app, for playing along](foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along)
 - [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
 - [Every program has its own icon](foundations.md#every-program-has-its-own-icon)
@@ -45,7 +46,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Only the parts being played are drawn](display.md#only-the-parts-being-played-are-drawn)
 - [A part is no longer hidden](display.md#a-part-is-no-longer-hidden)
 - [With no part played, nothing falls](display.md#with-no-part-played-nothing-falls)
-- [Every part alone can be a grid, a box per kind of instrument](display.md#every-part-alone-can-be-a-grid-a-box-per-kind-of-instrument)
+- [Every part can be a grid, a box per kind of instrument](display.md#every-part-can-be-a-grid-a-box-per-kind-of-instrument)
 - [One part on the screen, the rest on a timeline](display.md#one-part-on-the-screen-the-rest-on-a-timeline)
 - [Each part's kind of instrument is drawn before its name](display.md#each-parts-kind-of-instrument-is-drawn-before-its-name)
 - [The part playing the sung line is marked in the parts list](display.md#the-part-playing-the-sung-line-is-marked-in-the-parts-list)
@@ -137,6 +138,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The click that brings the window to the front also acts](interface.md#the-click-that-brings-the-window-to-the-front-also-acts)
 - [A lane's settings are inside it, unfolded](interface.md#a-lanes-settings-are-inside-it-unfolded)
 - [All parts is always in part colors, and Colors is only for the lanes played](interface.md#all-parts-is-always-in-part-colors-and-colors-is-only-for-the-lanes-played)
+- [Pocket's screens: the song list, All and the lanes](interface.md#pockets-screens-the-song-list-all-and-the-lanes)
 
 ## [Failures](failures.md)
 

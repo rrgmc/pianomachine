@@ -1,0 +1,91 @@
+# PianoMachine Pocket
+
+A second, simpler app for playing along: the song list, the whole song in one lane, and one or two
+lanes of chosen parts, on phones and on the desktops, the iPhone first
+([the decision](../decisions/foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along),
+[its screens](../decisions/interface.md#pockets-screens-the-song-list-all-and-the-lanes)). What a
+phone's screen holds was worked out in [the phone research](../research/phone.md). The names of
+crates and executables below are working names, settled in milestone 1.
+
+Each milestone is built and checked on the desktop first, in a phone-sized window in both
+orientations; the iPhone comes once the screens work there.
+
+## 1. A shared machine, and Pocket's first window
+
+- **Split what both apps need out of `crates/machine/pianomachine`.** Its `lib.rs` (about 11,000
+  lines) holds the loop as well as what Pocket shares: settings, the bank and its download, audio,
+  MIDI, opening packages and loose files, Recent and Favorites, the language, the mobile run loop.
+  Move those into a crate both apps use, and leave the full app's screens where they are. The full
+  app must behave the same after the split: `task check`, and the screenshots drawn again with no
+  change.
+- **Pocket's crate and executable** (working names `crates/machine/pm-pocket`,
+  `pianomachine-pocket`), with its own icon (`task icon`) and window title, and two executables on
+  Windows as [every program with a window](../decisions/foundations.md#two-executables-on-windows).
+- **The song list**, `pm-display`'s browser as it is, laid out for a phone's width: one column in
+  portrait, more where they fit.
+- **Phone-sized windows on the desktop**: a window size and the touch sizes chosen at run time
+  rather than only by `ON_SCREEN_KEYBOARD`, for `--screenshot` too (the research note's first
+  step), so every later screen is checked in a picture at an iPhone's size in both orientations.
+
+Done when Pocket opens on the song list on the desktop, in a phone-sized window, and the full app
+is unchanged.
+
+## 2. All
+
+- **A song opens in All**: one lane with every pitched part, part colors, auto-fit's keys, the
+  whole song heard. It is `pm-display`'s every lane (Show every part) with the grid off, so it is
+  reused rather than drawn anew.
+- **Under it**: the bar (play, the time, the seek bar), a small lyrics strip of one line, the drums'
+  row of pads.
+- **The folding menu** at the left, with Songs and All to begin with; folded, it leaves the screen
+  to the notes.
+- **Portrait and landscape**, the layout taken from the window's shape; the safe area kept clear
+  (no code reads it today: `SDL_GetWindowSafeArea`), tried with a fake inset on the desktop.
+- **Measure, then decide**: the range All needs over the corpus (white keys per section with
+  auto-fit), to check the 12-point estimate for portrait; how a dense arrangement reads in about 200
+  points of height, and whether the lookahead should follow the stage's height.
+
+Done when songs from the corpus open in All and play in both orientations, with screenshots of
+each.
+
+## 3. The lanes
+
+- **The lanes screen**: one empty lane at first; one or two lanes, side by side in landscape and
+  stacked in portrait; the small lyrics strip when wanted.
+- **The Parts dialog**: each part goes in lane 1, lane 2 or no lane; a part in a lane has the switch
+  that mutes it for the player to play; a part in no lane can be turned off.
+- **Each song's lanes remembered on the device**, and opened with next time. Where it is kept, and
+  what happens when a package's parts change, is decided here.
+- **The rest of the menu**: Parts, Speed and loop, Transpose, Metronome and count-in, MIDI and
+  sound, as the full app's panels' controls, sized for a phone.
+
+Done when a part can be played from the lanes screen with a MIDI keyboard on the desktop, in both
+orientations.
+
+## 4. The iPhone
+
+- **A second iOS target** beside the iPad app: its own bundle identifier, name and icon, the iPhone
+  (`TARGETED_DEVICE_FAMILY` `"1"`), portrait and landscape, built from Pocket's crate with
+  `ports/machine/ios`'s shell, and `task build:ios` and `task install:ios` for it.
+- **Open file and Folder**: try SDL's file dialog on iOS; if it does nothing, songs come in through
+  the Files app and Open in, as on the iPad.
+- **On an iPhone**: the safe area around the Dynamic Island and the home indicator, sound, a
+  keyboard over USB MIDI and Bluetooth MIDI, the screen kept on while playing, the on-screen
+  keyboard over the search, and the bank's download.
+
+Done when Pocket is installed on an iPhone and a song is played along with in both orientations.
+
+## 5. Releases
+
+- **The desktops**: Pocket in every carrier as one more program
+  ([one carrier holds every program](../decisions/distribution.md#one-carrier-holds-every-program)),
+  a component of its own in the Windows and macOS installers, and in the `.deb`.
+- **The iPhone**: an unsigned `.ipa` beside the iPad's, as
+  [the iPad app](../decisions/distribution.md#the-ipad-app-is-released-as-an-unsigned-ipa).
+- **CI**: Pocket's crate in the `changes` path rules, and the release workflow's `ios` job building
+  both apps.
+- **The README and the guide**: Pocket in the README's summary and install table, its screens
+  in `docs/GUIDE.md`, and a screenshot drawn by `task screenshots`.
+
+Done when a release carries Pocket on every platform; then this plan is deleted, and what it found
+moves to the architecture notes and the decisions.

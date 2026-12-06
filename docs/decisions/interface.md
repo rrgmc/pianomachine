@@ -1297,3 +1297,43 @@ in pitch or octave colors to read the notes by. The two sides now each keep the 
 for: All parts tells the parts apart, which only part colors can do with every part falling, and
 the player's lanes keep the colors chosen for them. Nothing is switched, so nothing has to be put
 back when All parts ends, and Ctrl+Tab no longer has colors to restore.
+
+## Pocket's screens: the song list, All and the lanes
+
+**[PianoMachine Pocket](foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along) has
+three screens: the full app's song list, All, and the lanes; a song opens in All**
+(2026-12-06).
+
+- **It opens on the full app's song list, with nothing left out**: the search, the filters, the
+  language chip, Open file and Folder, as [the one list](#the-song-list-is-one-list-searched-as-you-type)
+  has them. It is the same code, laid out for a phone's width. On a phone, Open file and Folder
+  need the system's own picker; whether SDL's file dialog gives one there is to be tried, and if
+  not, files come in through the Files app and Open in, as on the iPad. Recent and Favorites are
+  [kept on each device](#recent-and-favorites-are-kept-on-each-device), as in the full app.
+- **A song opens in All: every pitched part in one lane, on the whole screen**, in part colors,
+  with auto-fit's keys and the whole song heard. Under the lane are the bar (play, the time, the
+  seek bar), a small lyrics strip and the drums' row of pads. It is the quick look: the whole song,
+  seen and heard from the first tap on play, and any line of it played along. It is the full app's
+  every lane ([Show every part](display.md#with-no-part-played-nothing-falls)) without its
+  [grid](display.md#every-part-can-be-a-grid-a-box-per-kind-of-instrument). The grid was made
+  because one lane stacks every part on keys too narrow for any of them, and that holds on a phone
+  too; but a box per kind of instrument, each with its keys and its name, does not fit a phone's
+  height, and one lane does. Two parts on the same note at once draw one over the other, as in any
+  lane of several parts.
+- **The lanes are for playing a part yourself: one lane or two, side by side in landscape and
+  stacked in portrait, and the small lyrics strip if wanted.** They start as one empty lane,
+  as the full app's do with [no part played](display.md#with-no-part-played-nothing-falls). The
+  Parts dialog puts parts into the first lane or the second.
+- **A part in a lane stays heard, and a switch mutes it for the player to play; a part in no lane
+  stays heard, and can be turned off.** These are the full app's four roles (*Shown*, *I play*,
+  *Heard*, *Off*), reached through the lanes rather than picked: a phone's parts dialog has room
+  for a lane and a switch per part, and starting heard keeps the song whole until the player takes
+  a part.
+- **Each song's lanes are remembered on the device**, and its lanes screen opens with them the
+  next time. They are not [song views](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player):
+  nothing is named, exported or moved between devices.
+- **A folding menu at the left, on All and on the lanes, holds everything else**: Songs, All,
+  Parts, Speed and loop, Transpose, Metronome and count-in, and MIDI and sound. Folded, it leaves
+  the screen to the notes; unfolded, it lies over them.
+- **Every screen turns, portrait and landscape.** All in portrait has narrow keys (about 12 points
+  a white key over a whole song's range, worked out, not drawn); the player can turn the phone.
