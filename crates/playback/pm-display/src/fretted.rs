@@ -13,7 +13,7 @@
 
 use pm_song::{Chord, ChordKind};
 
-/// What a lane of chords is drawn as: keys, or a fretted instrument's strings.
+/// What a lane of chords is drawn as: keys, a fretted instrument's strings, or a musical staff.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum LaneInstrument {
     /// Keys: each chord a strip of keys falling onto the lane's keyboard.
@@ -23,14 +23,17 @@ pub enum LaneInstrument {
     Guitar,
     /// A ukulele in standard tuning (G C E A, the G high).
     Ukulele,
+    /// A musical staff: each chord a falling mini-staff onto a stationary staff at the foot.
+    Staff,
 }
 
 impl LaneInstrument {
     /// Every instrument, in the order the Lanes panel offers them.
-    pub const ALL: [LaneInstrument; 3] = [
+    pub const ALL: [LaneInstrument; 4] = [
         LaneInstrument::Keys,
         LaneInstrument::Guitar,
         LaneInstrument::Ukulele,
+        LaneInstrument::Staff,
     ];
 
     /// The instrument's name in the song's views and for `--lane-instrument`.
@@ -39,6 +42,7 @@ impl LaneInstrument {
             LaneInstrument::Keys => "keys",
             LaneInstrument::Guitar => "guitar",
             LaneInstrument::Ukulele => "ukulele",
+            LaneInstrument::Staff => "staff",
         }
     }
 
@@ -48,10 +52,10 @@ impl LaneInstrument {
     }
 
     /// Its strings' open notes, as the chart reads them left to right (the guitar's low E
-    /// first); `None` for keys.
+    /// first); `None` for keys and staff.
     pub fn tuning(self) -> Option<&'static Tuning> {
         match self {
-            LaneInstrument::Keys => None,
+            LaneInstrument::Keys | LaneInstrument::Staff => None,
             LaneInstrument::Guitar => Some(&GUITAR),
             LaneInstrument::Ukulele => Some(&UKULELE),
         }

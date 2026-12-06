@@ -380,6 +380,7 @@ mod tests {
                     lane_types: Vec::new(),
                     lane_bass: Vec::new(),
                     lane_instruments: Vec::new(),
+                    lane_clefs: Vec::new(),
                     parts: Vec::new(),
                     lyrics_lane: 0,
                     lyrics_place: LyricsPlaceSetting::default(),

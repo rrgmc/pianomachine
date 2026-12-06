@@ -1101,9 +1101,22 @@ fn view(rows: &mut Rows, state: &PanelState) {
             ),
         );
         rows.row(
+            &w("panel-staff-note-colors"),
+            Some(&w("panel-staff-note-colors-hint")),
+            Control::Switch(
+                c.staff_note_colors,
+                SideHit::Control(ControlHit::StaffNoteColors),
+            ),
+        );
+        rows.row(
             &w("panel-neck-names"),
             Some(&w("panel-neck-names-hint")),
             Control::Switch(c.neck_names, SideHit::Control(ControlHit::NeckNames)),
+        );
+        rows.row(
+            &w("panel-staff-names"),
+            Some(&w("panel-staff-names-hint")),
+            Control::Switch(c.staff_names, SideHit::Control(ControlHit::StaffNames)),
         );
         rows.row(
             &w("panel-chord-bass"),

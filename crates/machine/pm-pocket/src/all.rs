@@ -25,6 +25,7 @@ use std::sync::Arc;
 use pm_display::chord_lane::{LaneBass, LaneType};
 use pm_display::color::Scheme;
 use pm_display::fretted::LaneInstrument;
+use pm_display::staff_lane::LaneClef;
 use pm_display::ui::{Layer, Scale, theme};
 use pm_display::view::DrumTrack;
 use pm_display::{
@@ -288,6 +289,7 @@ impl All {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            staff_note_colors: false,
             chord_bass: false,
             roll_chords: RollChords::Off,
             beat_lines: false,
@@ -309,11 +311,13 @@ impl All {
             lane_types: &[LaneType::Notes],
             lane_bass: &[LaneBass::Auto],
             lane_instruments: &[LaneInstrument::Keys],
+            lane_clefs: &[LaneClef::Auto],
             lane_own: &[],
             every: true,
             note_names: false,
             repeated_names: false,
             neck_names: false,
+            staff_names: false,
             muted: &self.off,
             solo: &self.off,
             loop_marks: look.loop_marks,

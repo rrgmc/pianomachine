@@ -20,6 +20,7 @@ use std::sync::Arc;
 use pm_display::chord_lane::{LaneBass, LaneType};
 use pm_display::color::Scheme;
 use pm_display::fretted::LaneInstrument;
+use pm_display::staff_lane::LaneClef;
 use pm_display::ui::Scale;
 use pm_display::view::DrumTrack;
 use pm_display::{Grid, PartLine, Role, RollChords, Screen, Shown, Text};
@@ -220,6 +221,7 @@ impl Lanes {
         const LANE_BASS: [LaneBass; LANES as usize] = [LaneBass::Auto; LANES as usize];
         const LANE_INSTRUMENTS: [LaneInstrument; LANES as usize] =
             [LaneInstrument::Keys; LANES as usize];
+        const LANE_CLEFS: [LaneClef; LANES as usize] = [LaneClef::Auto; LANES as usize];
         let lanes = self.setup.lanes();
         Shown {
             spotlight: None,
@@ -230,6 +232,7 @@ impl Lanes {
             note_strength: false,
             dim_sounding: false,
             chord_note_colors: false,
+            staff_note_colors: false,
             chord_bass: false,
             roll_chords: RollChords::Off,
             beat_lines: false,
@@ -250,11 +253,13 @@ impl Lanes {
             lane_types: &LANE_TYPES,
             lane_bass: &LANE_BASS,
             lane_instruments: &LANE_INSTRUMENTS,
+            lane_clefs: &LANE_CLEFS,
             lane_own: &[],
             every: false,
             note_names: false,
             repeated_names: false,
             neck_names: false,
+            staff_names: false,
             muted: &self.setup.muted,
             solo: &[],
             loop_marks: look.loop_marks,

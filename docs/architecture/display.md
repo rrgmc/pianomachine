@@ -242,6 +242,23 @@ bass apart (`Voiced::bass`) and `Voiced::played` adds it or not, as `Screen::lan
 lane's `LaneBass` (`Shown::lane_bass`) over the View panel's `Shown::chord_bass`.
 A lane's settings are read by its own number (`lane` less one while the every lane shows).
 
+**A lane of chords on a musical staff**: `LaneInstrument::Staff` draws each chord as a falling
+mini-staff card (`Screen::draw_staff_cards`) onto a stationary foot staff (`draw_staff_foot`,
+carried back as `ChordFoot::Staff` alongside `ChordFoot::Neck`). The staff primitives live in
+`pm-staff`, a separate library crate over `pm-ui` with no dependency on `pm-song` or `pm-display`,
+so the same pitch model (`Clef`, `SpelledPitch`), pure-math layout (`StaffMetrics`,
+`ClusterLayout` with second-interval offsets, accidental staggering and ledger lines), and vector
+rendering (`draw_staff_lines`, `draw_clef`, `draw_cluster`, `draw_cluster_labels`) can serve other
+staff views later. `pm-display`'s `staff_lane.rs` bridges `pm-song` to `pm-staff`: `LaneClef`
+(`Auto`, `Treble`, `Bass`; `Auto` picks bass when the lane's melodic parts' median pitch is below
+middle C, else treble), octave shifting (`+12` semitones for treble so chords voiced around `C3`
+sit inside the treble staff, and `-12` on bass when a chord's top note exceeds middle C so it stays
+inside the five bass lines), and scale-degree chord spelling (`spell_chord_keys`) so triads and
+sevenths stack cleanly in thirds. `Shown::staff_note_colors` (`--staff-note-colors`) colors staff
+noteheads in the notes' colors independently of `chord_note_colors`, and `Shown::staff_names`
+(`--staff-names`) adds note letters beside the noteheads independently of `note_names` and
+`neck_names`.
+
 **A lane of chords on strings**: `Shown::lane_instruments` gives each lane a `LaneInstrument`
 (`fretted.rs`: keys, guitar, ukulele, each but keys with a `Tuning`). On a fretted one
 `Screen::draw_chord_lanes` hands the lane to `Screen::draw_fret_cards` and lights no keys: the
