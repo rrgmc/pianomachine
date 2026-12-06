@@ -197,7 +197,6 @@ use pm_display::icon::Program;
 #[cfg(feature = "midi")]
 use pm_machine_core::args::held_keys;
 use pm_machine_core::args::{lane_parts, part_numbers};
-use pm_machine_core::bank::{choose_soundfont, colombo_path};
 use pm_machine_core::clock::{Clock, FrameMeter};
 use pm_machine_core::form::Form;
 #[cfg(feature = "midi")]
@@ -7330,31 +7329,17 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         folder_pick: None,
     };
 
-    // A bank set that did not load is a problem, shown on both screens; with none set, the notice
-    // stays on the browser, where it is read before a song opens. Chosen before a screenshot too,
-    // so the browser's shows the notice as the app would.
-    let colombo = colombo_path();
-    let chosen = pm_machine_core::bank::chosen_path(
+    // The bank, chosen as Pocket chooses it (Colombo downloading when none is set). Chosen before
+    // a screenshot too, so the browser's shows the notice as the app would.
+    let start = pm_machine_core::bank::start(
         args.soundfont.clone(),
         app.settings.soundfont.as_deref(),
+        args.download,
+        args.screenshot.is_some(),
     );
-    let (soundfont, notice, problem) = choose_soundfont(chosen.as_deref());
-    app.soundfont = soundfont;
-    app.banks = pm_machine_core::bank::Banks::starting(chosen.as_deref(), notice.is_empty());
-    if problem {
-        app.problems.extend(notice);
-    } else {
-        app.banks.notice = notice;
-    }
-    // With no bank set and no Colombo yet, it downloads while the bundled bank plays; not for a
-    // screenshot, which exits at once. A tablet or a phone downloads it too, as a computer does.
-    let wants_colombo = chosen.is_none() && args.download && args.screenshot.is_none();
-    if wants_colombo
-        && let Some(dir) = colombo.as_deref().and_then(Path::parent)
-        && let Err(e) = app.banks.download_into(dir.to_owned())
-    {
-        tracing::warn!("could not start downloading Colombo: {e}");
-    }
+    app.soundfont = start.soundfont;
+    app.banks = start.banks;
+    app.problems.extend(start.problems);
 
     if let Some(out) = &args.screenshot {
         return screenshot(&mut canvas, &mut app, &args, out);
