@@ -27,5 +27,5 @@ pub use crate::shapes::Shapes;
 pub use crate::text::{FontProblem, Text};
 pub use crate::widget::{
     Align, Kind, Layer, Scale, SidePanel, Size, Style, Widget, button_width,
-    draw_debug_text_scaled, draw_label, fit, glyph_side, inside, stepper_width, theme,
+    draw_debug_text_scaled, draw_label, fit, glyph_side, inside, stepper_width, theme, wrap,
 };
