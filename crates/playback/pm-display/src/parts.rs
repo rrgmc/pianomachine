@@ -86,8 +86,9 @@ impl Role {
         }
     }
 
-    /// The key of its name.
-    fn key(self) -> &'static str {
+    /// The key of its name in this crate's catalog.
+    #[must_use]
+    pub fn key(self) -> &'static str {
         match self {
             Self::Play => "parts-role-play",
             Self::Shown => "parts-role-shown",
@@ -274,8 +275,9 @@ impl LyricsPlace {
     /// Every place, in the order the line shows them.
     pub const ALL: [Self; 3] = [Self::Lane, Self::Default, Self::Off];
 
-    /// The key of its name.
-    fn key(self) -> &'static str {
+    /// The key of its name in this crate's catalog.
+    #[must_use]
+    pub fn key(self) -> &'static str {
         match self {
             Self::Lane => "parts-role-shown",
             Self::Default => "parts-lyrics-default",

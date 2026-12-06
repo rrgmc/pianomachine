@@ -1125,6 +1125,18 @@ pub fn browser_choice_hit(
     ChoiceLayout::new(text, area, list, scale).hit(list, x, y)
 }
 
+/// Draws `list` as the browser does, over a frame `size` (width, height) at `scale`: what a
+/// screen that is not the browser opens over itself, finding clicks with [`browser_choice_hit`].
+pub fn draw_choice_list(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    (size, scale): ((f32, f32), crate::ui::Scale),
+    list: &ChoiceList,
+) -> Result<(), sdl3::Error> {
+    let area = FRect::new(0.0, 0.0, size.0, size.1);
+    ChoiceLayout::new(text, area, list, scale).draw(canvas, text, list)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
