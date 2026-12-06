@@ -238,6 +238,25 @@ draws a bar up from each of its keys, from the card's top to `CHORD_GAP` under i
 `Shown::chord_note_colors` the lane's `Coloring::of` each key. A `Voiced` keeps a slash chord's
 bass apart (`Voiced::bass`) and `Voiced::played` adds it or not, as `Screen::lane_bass` reads the
 lane's `LaneBass` (`Shown::lane_bass`) over the View panel's `Shown::chord_bass`.
+A lane's settings are read by its own number (`lane` less one while the every lane shows).
+
+**A lane of chords on strings**: `Shown::lane_instruments` gives each lane a `LaneInstrument`
+(`fretted.rs`: keys, guitar, ukulele, each but keys with a `Tuning`). On a fretted one
+`Screen::draw_chord_lanes` hands the lane to `Screen::draw_fret_cards` and lights no keys: the
+strings are `string_xs` across the lane (at most `STRING_GAP_MOST` apart, around its middle),
+each chord a dark row (`FRET_CARD`) of its strings' frets, sized and placed as the key cards
+are (`chord_lane::card_heights`), with a bar up each string sounded, in `key_color` of the
+note it sounds. It gives back a `Neck` per lane (the chord sounding's name, shape and string
+colors), which `draw_neck` draws where `draw_keyboard` would: `NECK_FRETS` frets from
+`Fingering::first_fret`, dots, `x` and rings over the nut. `Voiced::chord` keeps the chord
+itself; `Screen::fingering` finds its shape once per chord and instrument (`Fingerings`).
+`fretted::finger` finds a shape with no table: it tries every fret within `REACH` of each
+base fret up to `TOP_FRET` on each string (open, left out, or a chord tone), and keeps the
+lowest `cost`: fingers (a barre across the lowest fret counts as one, never over an open
+string), height on the neck, stretch, strings left out (only at the edges, more at the
+high end), a missing fifth, and a held bass with an open string after it; an open string
+only with no fret past `OPEN_REACH`; on a guitar (`Tuning::bass_first`) the lowest note is
+the chord's bass. Its tests hold it to the shapes chord charts print.
 `Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
 lane's, the chart's or, from `Screen::parts_voicing`, the chords of its parts' notes together
 (`Detector::ARRANGEMENT` for two parts or more, `Detector::PART` for one), detected and voiced
@@ -415,8 +434,10 @@ the grid picker; under them, Reset ("Sure?" while armed) and Rotate (`Glyph::Rot
 Views button is on the Lanes panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its picture
 (`Glyph::Views`) alone; a lane's card there has Show, Mute and Solo on its header and, unfolded,
 `lay_out_lane_settings`' line over its parts: `LanesHit::Type(lane, LaneType)` and
-`LanesHit::Bass(lane, LaneBass)` carrying the value the button steps to (`next_type`,
-`next_bass`; the Bass button's words in `Size::Tiny`, `Text::tiny`), and `LanesHit::Rename`), and at the foot the By channel switch. The header has the
+`LanesHit::Bass(lane, LaneBass)` and `LanesHit::Instrument(lane, LaneInstrument)` carrying the
+value the button steps to (`next_type`, `next_bass`, `next_instrument`; the Bass and
+instrument buttons' words in `Size::Tiny`, `Text::tiny`, laid out by `lay_out_tiny_step`; Bass
+only on keys), and `LanesHit::Rename`), and at the foot the By channel switch. The header has the
 title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.

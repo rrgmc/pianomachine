@@ -195,6 +195,11 @@ pub struct View {
     /// View panel.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_bass: Vec<String>,
+    /// What each lane of chords is drawn as, by lane from the first, as
+    /// `pm_display::LaneInstrument` names it (`keys`, `guitar`, `ukulele`); empty while every
+    /// lane is drawn on keys.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lane_instruments: Vec<String>,
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
@@ -623,6 +628,7 @@ mod tests {
             lane_hidden: Vec::new(),
             lane_types: Vec::new(),
             lane_bass: Vec::new(),
+            lane_instruments: Vec::new(),
             parts: vec![setting("Piano", &[0])],
             lyrics_lane: 0,
             lyrics_place: LyricsPlaceSetting::Default,

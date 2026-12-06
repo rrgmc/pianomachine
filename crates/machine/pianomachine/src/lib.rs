@@ -138,7 +138,8 @@
 //! light its keys in the notes' colors rather than in blue. The View panel's Chord bass key, or
 //! `--chord-bass on|off`, has a lane of chords show a slash chord's bass under the chord (on at
 //! first); a lane's Bass button in the Lanes panel, or `--lane-bass C:auto|on|off`, overrides it
-//! for that lane.
+//! for that lane. A lane of chords' instrument button, or `--lane-instrument C:keys|guitar|ukulele`,
+//! draws its chords on a guitar's or a ukulele's strings in place of keys.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -220,10 +221,10 @@ use pm_display::{
     Screen, Shown, SongFilter, Text, draw_browser,
 };
 use pm_display::{
-    ChoiceHit, ColorOpen, Every, FrameHit, FrameView, LaneBass, LaneLine, LaneOf, LaneType,
-    LanesHit, LanesLayout, LanesView, LyricsLine, LyricsPlace, Notice, PanelId, PanelState,
-    PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit, SidePanelLayout,
-    SongFrame, Transport,
+    ChoiceHit, ColorOpen, Every, FrameHit, FrameView, LaneBass, LaneInstrument, LaneLine, LaneOf,
+    LaneType, LanesHit, LanesLayout, LanesView, LyricsLine, LyricsPlace, Notice, PanelId,
+    PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords, ScreenOn, SideHit,
+    SidePanelLayout, SongFrame, Transport,
 };
 use pm_display::{GRID_SIDE, Grid as LaneGrid};
 use pm_pkg::{Catalog, Grouping, SongEntry};
@@ -408,14 +409,14 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--lanes N] [--lane C:N,N]... [--lyrics-lane C] \
-                     [--lane-name C:NAME]... [--lane-type C:notes|chart|parts]... [--lane-bass C:auto|on|off]... [--speed PERCENT] \
+                     [--lane-name C:NAME]... [--lane-type C:notes|chart|parts]... [--lane-bass C:auto|on|off]... [--lane-instrument C:keys|guitar|ukulele]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--lanes-per-row N|all] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] [--lanes N] \
-                     [--lanes-per-row N|all] [--lane C:N,N]... [--lane-name C:NAME]... [--lane-type C:TYPE]... [--lane-bass C:auto|on|off]... \
+                     [--lanes-per-row N|all] [--lane C:N,N]... [--lane-name C:NAME]... [--lane-type C:TYPE]... [--lane-bass C:auto|on|off]... [--lane-instrument C:INSTRUMENT]... \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
@@ -455,6 +456,9 @@ struct Args {
     /// Whether lanes of chords show a slash chord's bass at the start (`--lane-bass`), as
     /// (lane, setting), the lane numbered from 0.
     lane_bass: Vec<(u8, LaneBass)>,
+    /// What lanes of chords are drawn as at the start (`--lane-instrument`), as
+    /// (lane, instrument), the lane numbered from 0.
+    lane_instruments: Vec<(u8, LaneInstrument)>,
     /// The lane the Lyrics line is on at the start (`--lyrics-lane`), from 0.
     lyrics_lane: Option<u8>,
     /// Whether the Parts panel shows the parts' timelines under their names (`--timelines`,
@@ -779,6 +783,28 @@ fn lane_bass(given: Option<std::ffi::OsString>) -> Result<(u8, LaneBass)> {
     Ok((lane - 1, bass))
 }
 
+/// A lane and what it is drawn as, showing chords, from `--lane-instrument`, such as
+/// `2:guitar`, the lane numbered from 0.
+fn lane_instrument(given: Option<std::ffi::OsString>) -> Result<(u8, LaneInstrument)> {
+    let wrong = "--lane-instrument needs a lane and keys, guitar or ukulele, such as 2:guitar";
+    let given = given.context(wrong)?;
+    let given = given.to_string_lossy();
+    let (lane, instrument) = given.split_once(':').context(wrong)?;
+    let lane: u8 = lane
+        .trim()
+        .parse()
+        .ok()
+        .filter(|r| (1..=Screen::MAX_LANES).contains(r))
+        .with_context(|| {
+            format!(
+                "--lane-instrument: {lane} is not a lane from 1 to {}",
+                Screen::MAX_LANES
+            )
+        })?;
+    let instrument = LaneInstrument::from_name(instrument.trim()).context(wrong)?;
+    Ok((lane - 1, instrument))
+}
+
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
 fn part_numbers(option: &str, list: Option<std::ffi::OsString>) -> Result<Vec<usize>> {
     let list = list.with_context(|| format!("{option} needs part numbers"))?;
@@ -823,6 +849,7 @@ fn parse_args(
         lane_names: Vec::new(),
         lane_types: Vec::new(),
         lane_bass: Vec::new(),
+        lane_instruments: Vec::new(),
         lyrics_lane: None,
         timelines: settings.display.part_timelines_under_names,
         translate_instruments: settings.display.translate_instruments,
@@ -969,6 +996,7 @@ fn parse_args(
             Some("--lane-name") => args.lane_names.push(lane_name(it.next())?),
             Some("--lane-type") => args.lane_types.push(lane_type(it.next())?),
             Some("--lane-bass") => args.lane_bass.push(lane_bass(it.next())?),
+            Some("--lane-instrument") => args.lane_instruments.push(lane_instrument(it.next())?),
             Some("--timelines") => args.timelines = true,
             Some("--no-timelines") => args.timelines = false,
             Some("--drums") => args.drums = true,
@@ -1653,6 +1681,8 @@ struct Loaded {
     lane_types: Vec<LaneType>,
     /// Whether each lane of chords shows a slash chord's bass, by lane from 0.
     lane_bass: Vec<LaneBass>,
+    /// What each lane of chords is drawn as, by lane from 0.
+    lane_instruments: Vec<LaneInstrument>,
     /// The part the parts list's cursor is on, once it has been moved.
     cursor: Option<usize>,
     /// Whether the cursor is on the Lyrics line rather than on a part: its row is lit and the
@@ -1722,6 +1752,7 @@ impl Loaded {
             lane_hidden: vec![false],
             lane_types: vec![LaneType::Notes],
             lane_bass: vec![LaneBass::Auto],
+            lane_instruments: vec![LaneInstrument::Keys],
             cursor: None,
             lyrics_cursor: false,
             busiest,
@@ -1751,6 +1782,7 @@ impl Loaded {
         self.lane_hidden = vec![false];
         self.lane_types = vec![LaneType::Notes];
         self.lane_bass = vec![LaneBass::Auto];
+        self.lane_instruments = vec![LaneInstrument::Keys];
         self.drum_muted = [false; DrumTrack::ALL.len()];
         self.drum_solo = [false; DrumTrack::ALL.len()];
     }
@@ -1925,6 +1957,12 @@ impl Loaded {
             types.rotate_right(1);
             bass.rotate_right(1);
         }
+        let instruments = &mut self.lane_instruments[..usize::from(lanes)];
+        if back {
+            instruments.rotate_left(1);
+        } else {
+            instruments.rotate_right(1);
+        }
         Ok(())
     }
 
@@ -1947,6 +1985,7 @@ impl Loaded {
         self.pad_lane_types();
         self.lane_types[usize::from(self.lanes) - 1] = LaneType::Notes;
         self.lane_bass[usize::from(self.lanes) - 1] = LaneBass::Auto;
+        self.lane_instruments[usize::from(self.lanes) - 1] = LaneInstrument::Keys;
         Ok(())
     }
 
@@ -2008,8 +2047,9 @@ impl Loaded {
             .collect()
     }
 
-    /// Makes [`Loaded::lane_types`] and [`Loaded::lane_bass`] at least as long as the lanes,
-    /// showing notes, and the bass as the View panel says, by default.
+    /// Makes [`Loaded::lane_types`], [`Loaded::lane_bass`] and [`Loaded::lane_instruments`] at
+    /// least as long as the lanes, showing notes, the bass as the View panel says and on keys, by
+    /// default.
     fn pad_lane_types(&mut self) {
         let lanes = usize::from(self.lanes);
         if self.lane_types.len() < lanes {
@@ -2017,6 +2057,9 @@ impl Loaded {
         }
         if self.lane_bass.len() < lanes {
             self.lane_bass.resize(lanes, LaneBass::Auto);
+        }
+        if self.lane_instruments.len() < lanes {
+            self.lane_instruments.resize(lanes, LaneInstrument::Keys);
         }
     }
 
@@ -2043,6 +2086,34 @@ impl Loaded {
         if lane < self.lanes {
             self.pad_lane_types();
             self.lane_bass[usize::from(lane)] = bass;
+        }
+    }
+
+    /// What lane `lane` (from 0), showing chords, is drawn as.
+    fn lane_instrument(&self, lane: u8) -> LaneInstrument {
+        if lane < self.lanes {
+            self.lane_instruments
+                .get(usize::from(lane))
+                .copied()
+                .unwrap_or_default()
+        } else {
+            LaneInstrument::Keys
+        }
+    }
+
+    /// What each lane, showing chords, is drawn as, one per lane.
+    fn current_lane_instruments(&self) -> Vec<LaneInstrument> {
+        (0..self.lanes)
+            .map(|lane| self.lane_instrument(lane))
+            .collect()
+    }
+
+    /// Sets what lane `lane` (from 0), showing chords, is drawn as; a lane past the lanes there
+    /// are is left alone.
+    fn set_lane_instrument(&mut self, lane: u8, instrument: LaneInstrument) {
+        if lane < self.lanes {
+            self.pad_lane_types();
+            self.lane_instruments[usize::from(lane)] = instrument;
         }
     }
 
@@ -2176,6 +2247,9 @@ impl Loaded {
         if usize::from(gone) < self.lane_bass.len() {
             self.lane_bass.remove(usize::from(gone));
         }
+        if usize::from(gone) < self.lane_instruments.len() {
+            self.lane_instruments.remove(usize::from(gone));
+        }
         self.pad_lane_types();
         Ok(())
     }
@@ -2196,6 +2270,7 @@ impl Loaded {
         self.lane_hidden = vec![false; usize::from(self.lanes)];
         self.lane_types = vec![LaneType::Notes; usize::from(self.lanes)];
         self.lane_bass = vec![LaneBass::Auto; usize::from(self.lanes)];
+        self.lane_instruments = vec![LaneInstrument::Keys; usize::from(self.lanes)];
         for &(part, r) in lane {
             if let Some(slot) = self.lane.get_mut(part) {
                 *slot = r.min(self.lanes - 1);
@@ -2445,6 +2520,7 @@ impl Loaded {
             lane_hidden: &self.lane_hidden,
             lane_types: &self.lane_types,
             lane_bass: &self.lane_bass,
+            lane_instruments: &self.lane_instruments,
             lane_own: &[],
             every: self.play_all,
             note_names,
@@ -2607,6 +2683,18 @@ impl Loaded {
                     .map(|b| b.name().to_owned())
                     .collect()
             },
+            lane_instruments: if self
+                .current_lane_instruments()
+                .iter()
+                .all(|&i| i == LaneInstrument::Keys)
+            {
+                Vec::new()
+            } else {
+                self.current_lane_instruments()
+                    .iter()
+                    .map(|i| i.name().to_owned())
+                    .collect()
+            },
             parts: self
                 .parts
                 .parts
@@ -2644,6 +2732,7 @@ impl Loaded {
             lane_hidden: self.current_lane_hidden(),
             lane_types: self.current_lane_types(),
             lane_bass: self.current_lane_bass(),
+            lane_instruments: self.current_lane_instruments(),
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         }
@@ -2686,6 +2775,14 @@ impl Loaded {
                     view.lane_bass
                         .get(r)
                         .and_then(|name| LaneBass::from_name(name))
+                        .unwrap_or_default()
+                })
+                .collect(),
+            lane_instruments: (0..usize::from(lanes))
+                .map(|r| {
+                    view.lane_instruments
+                        .get(r)
+                        .and_then(|name| LaneInstrument::from_name(name))
                         .unwrap_or_default()
                 })
                 .collect(),
@@ -2737,6 +2834,7 @@ impl Loaded {
             lane_hidden: self.lane_hidden,
             lane_types: self.lane_types,
             lane_bass: self.lane_bass,
+            lane_instruments: self.lane_instruments,
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
         } = switches;
@@ -2787,6 +2885,8 @@ struct Switches {
     lane_types: Vec<LaneType>,
     /// One a lane.
     lane_bass: Vec<LaneBass>,
+    /// One a lane.
+    lane_instruments: Vec<LaneInstrument>,
     drum_muted: [bool; DrumTrack::ALL.len()],
     drum_solo: [bool; DrumTrack::ALL.len()],
 }
@@ -5026,6 +5126,7 @@ impl App {
                 solo: loaded.lane_solo(col),
                 kind: loaded.lane_type(col),
                 bass: loaded.lane_bass(col),
+                instrument: loaded.lane_instrument(col),
                 parts: loaded.lane_parts(col),
             })
             .collect();
@@ -5108,6 +5209,11 @@ impl App {
             LanesHit::Bass(col, bass) => {
                 if let Some(loaded) = &mut self.loaded {
                     loaded.set_lane_bass(col, bass);
+                }
+            }
+            LanesHit::Instrument(col, instrument) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.set_lane_instrument(col, instrument);
                 }
             }
             LanesHit::PartRole(part, role @ (Role::Play | Role::Shown))
@@ -8444,6 +8550,9 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             for &(lane, bass) in &args.lane_bass {
                 loaded.set_lane_bass(lane, bass);
             }
+            for &(lane, instrument) in &args.lane_instruments {
+                loaded.set_lane_instrument(lane, instrument);
+            }
             app.screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
                 .with_lyrics(app.lyrics_font(), app.chords_shown, app.lyrics_two_lines);
             // A package's first song by its title and artist, a loose file by its name.
@@ -9022,6 +9131,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             }
             for &(lane, bass) in &args.lane_bass {
                 loaded.set_lane_bass(lane, bass);
+            }
+            for &(lane, instrument) in &args.lane_instruments {
+                loaded.set_lane_instrument(lane, instrument);
             }
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
@@ -9999,6 +10111,7 @@ mod tests {
             lane_hidden: Vec::new(),
             lane_types: Vec::new(),
             lane_bass: Vec::new(),
+            lane_instruments: Vec::new(),
             parts: Vec::new(),
             lyrics_lane: 0,
             lyrics_place: views::LyricsPlaceSetting::Default,

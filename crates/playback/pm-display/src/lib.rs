@@ -13,6 +13,7 @@
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
 //! * [`roll_chords`] draws a song's chords across the lanes.
 //! * [`chord_lane`] voices a song's chords for a lane that shows chords in place of notes.
+//! * [`fretted`] finds how a guitar or a ukulele holds a chord, for a lane of chords drawn on strings.
 //! * [`browser`] draws the song list.
 //! * [`battery`] draws the device's battery at the bottom right, on a device.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
@@ -25,6 +26,7 @@ pub mod chord_lane;
 pub mod color;
 pub mod controls;
 pub mod frame;
+pub mod fretted;
 pub mod grid;
 pub mod help;
 pub mod icon;
@@ -53,6 +55,7 @@ pub use crate::chord_lane::{LaneBass, LaneType};
 pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::frame::{Every, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
+pub use crate::fretted::LaneInstrument;
 pub use crate::grid::{GRID_SIDE, Grid};
 pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::set_window_icon;

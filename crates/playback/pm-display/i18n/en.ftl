@@ -234,3 +234,6 @@ lanes-type-parts = Chords
 lanes-bass-auto = Bass: auto
 lanes-bass-on = Bass: on
 lanes-bass-off = Bass: off
+lanes-instrument-keys = Keys
+lanes-instrument-guitar = Guitar
+lanes-instrument-ukulele = Ukulele

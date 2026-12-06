@@ -226,3 +226,6 @@ lanes-type-parts = Acordes
 lanes-bass-auto = Baixo: auto
 lanes-bass-on = Baixo: sim
 lanes-bass-off = Baixo: não
+lanes-instrument-keys = Teclado
+lanes-instrument-guitar = Violão
+lanes-instrument-ukulele = Ukulele
