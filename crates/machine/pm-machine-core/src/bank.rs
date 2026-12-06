@@ -105,6 +105,15 @@ fn read_on_thread(path: Option<PathBuf>) -> Receiver<Result<Arc<SoundFont>, Stri
     answered
 }
 
+/// The bank to read: `given` for the run (`--soundfont`, `PM_SOUNDFONT`), else the file chosen in
+/// Settings (`setting`), else Colombo once it is in the data folder; `None` plays the bundled one.
+#[must_use]
+pub fn chosen_path(given: Option<PathBuf>, setting: Option<&str>) -> Option<PathBuf> {
+    given
+        .or_else(|| setting.map(PathBuf::from))
+        .or_else(|| colombo_path().filter(|path| path.is_file()))
+}
+
 /// Reads the SoundFont at `path`.
 pub fn load_soundfont(path: &Path) -> Result<Arc<SoundFont>> {
     let mut file = std::fs::File::open(path)?;

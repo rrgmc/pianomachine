@@ -19,7 +19,6 @@ use pm_display::LyricsPlace;
 use pm_display::color::Rgb;
 use pm_song::Part;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 /// The environment variable naming the folder this run's views live in.
 pub const ENV: &str = "PM_VIEWS";
@@ -119,14 +118,6 @@ impl From<LyricsPlaceSetting> for LyricsPlace {
             LyricsPlaceSetting::Off => Self::Off,
         }
     }
-}
-
-/// The song id of a MIDI file's bytes: the hex SHA-256, as the Package Builder's.
-pub fn song_hash(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
 }
 
 /// Whether `name` is a song id: 64 lowercase hex digits.
@@ -651,11 +642,8 @@ mod tests {
     const C: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
 
     #[test]
-    fn a_song_hash_is_the_hex_sha256_of_its_bytes() {
-        assert_eq!(
-            song_hash(b""),
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-        );
+    fn a_song_hash_is_a_song_id() {
+        use pm_machine_core::prepared::song_hash;
         assert!(is_hash(&song_hash(b"MThd")));
         assert!(!is_hash("not a hash"));
     }

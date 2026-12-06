@@ -10,8 +10,9 @@
 //! - **The sound** ([`audio`], [`practice`], [`clock`]): the device lost and found again, the
 //!   practice aids as orders to the player, and the song's time for the screen.
 //! - **MIDI** (`midi`, with the `midi` feature): the ports, thru and what the keys hold.
-//! - **Opening songs** ([`opened`], [`pick`], [`song_folder`]): packages added from outside, a file
-//!   picked and scored, the folders of loose MIDI and KAR files.
+//! - **Opening songs** ([`opened`], [`pick`], [`song_folder`], [`prepared`]): packages added from
+//!   outside, a file picked and scored, the folders of loose MIDI and KAR files, and a song read
+//!   and grouped into parts, ready to play.
 //! - **The song list's state** ([`browser`], [`favorites_menu`], [`backup`], [`song_language`]):
 //!   Recent, Favorites and their folders, and the songs' languages; and [`song_list`], the song
 //!   list itself, which both apps show: what a click, a key or a dialog's answer does there.
@@ -41,6 +42,7 @@ pub mod pacing;
 pub mod phone;
 pub mod pick;
 pub mod practice;
+pub mod prepared;
 pub mod settings;
 pub mod song_folder;
 pub mod song_language;

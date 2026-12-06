@@ -52,8 +52,6 @@ pm-api = { workspace = true }
 directories = { workspace = true }
 sdl3 = { workspace = true }
 rustysynth = { workspace = true }
-# A song's views are kept by the SHA-256 of its file.
-sha2 = { workspace = true }
 # `--register`: .pmpkg packages open with the app.
 pm-register = { workspace = true }
 # `settings.json`.
