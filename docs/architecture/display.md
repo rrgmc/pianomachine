@@ -500,7 +500,9 @@ sets `Shown::every` while it is on, and passes no part played while it is alone,
 part on it (labeled 0, *Every part*, and framed in `EVERY_COLOR` by `draw_lane_frame` while
 other lanes show), the parts' own lanes after it as played. `Place` keeps a
 part's own lane (`own`) apart from where it falls on the screen (`lane`, one more with the
-every lane); `sort_notes` gives the every lane a list of its own; its drums are in it only where the every
+every lane); `sort_notes` gives the every lane a list of its own, which `draw_notes` paints in
+`Scheme::Part` whatever `Shown::scheme` says (as `cell_shown` does for each box of the grid), so
+the scheme chosen colors only the parts' own lanes; its drums are in it only where the every
 lane is itself a lane of drums, since a lane of keys has no tracks for them. With no part played the every lane is alone on the screen, the
 parts' own lanes being all empty (`lanes_kept`), so it takes the whole width.
 

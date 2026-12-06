@@ -119,13 +119,13 @@
 //! part (All parts, in the title row) adds a lane of its own, numbered 0, left of the others, on
 //! which every part falls; the other lanes show the roles as usual, which can be changed
 //! meanwhile, and a second click takes the lane away. A right-click, or a long press on a touch
-//! screen, shows that lane alone, the whole width. Starting it
-//! also colors the notes by part until it ends, then puts the colors back. It can be a grid
+//! screen, shows that lane alone, the whole width. Its notes are always colored by part,
+//! whatever the color scheme chosen for the lanes played. It can be a grid
 //! instead (Shift+A, the View panel, `--every-grid on|off`): a box per kind of instrument, each
 //! with its own keys, alone or in its place beside the others, where one lane is framed in its own
 //! color.
-//! **F1**, **F2** and **F4**, or the View panel's Colors, choose the color scheme: by pitch
-//! class, by part, or by octave (a hue per octave, lighter from C to B); `--colors
+//! **F1**, **F2** and **F4**, or the View panel's Colors, choose the color scheme of the lanes
+//! played: by pitch class, by part, or by octave (a hue per octave, lighter from C to B); `--colors
 //! pitch|part|octave` at the start. **F3**, or the View panel's Softer colors, draws
 //! every note color at 45% of its brightness, for a screen that glares less;
 //! `--soft-colors on|off` at the start. The View panel's Note strength, or
@@ -2945,7 +2945,6 @@ fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
 struct ClearedStage {
     panel: Option<PanelId>,
     every: Every,
-    every_colors: bool,
 }
 
 /// The outcome of Ctrl+Tab: clear what is open and save it, restore what the previous Ctrl+Tab
@@ -2958,20 +2957,11 @@ enum StageToggle {
 }
 
 impl ClearedStage {
-    /// Decides what Ctrl+Tab does given the current panel, All parts state, whether All parts
-    /// changed the note colors, and what the previous Ctrl+Tab saved.
-    fn step(
-        saved: &mut Option<Self>,
-        panel: Option<PanelId>,
-        every: Every,
-        every_colors: bool,
-    ) -> StageToggle {
+    /// Decides what Ctrl+Tab does given the current panel, All parts state, and what the
+    /// previous Ctrl+Tab saved.
+    fn step(saved: &mut Option<Self>, panel: Option<PanelId>, every: Every) -> StageToggle {
         if panel.is_some() || every != Every::Off {
-            *saved = Some(Self {
-                panel,
-                every,
-                every_colors,
-            });
+            *saved = Some(Self { panel, every });
             StageToggle::Clear
         } else if let Some(prev) = saved.take() {
             StageToggle::Restore(prev)
@@ -3138,10 +3128,6 @@ struct App {
     /// Whether a lane of chords shows a slash chord's bass where the lane does not say (the
     /// View panel).
     chord_bass: bool,
-    /// The scheme to go back to when the Play all mode ends, if a left-click on the Play all
-    /// button began it and turned the colors to by part; `None` if it is off or a right-click
-    /// began it.
-    scheme_before_play_all: Option<Scheme>,
     /// When Reset (its button, or **R**) was asked for once, waiting [`RESET_CONFIRM_FOR`] for the
     /// second that confirms it.
     reset_asked: Option<Instant>,
@@ -3398,8 +3384,6 @@ impl App {
         self.parts_grid_open = false;
         self.parts_lane_open = None;
         self.parts_color_open = None;
-        self.restore_scheme();
-        self.every_colors();
         self.reset_asked = None;
         self.title = title;
         self.artist = artist;
@@ -3624,20 +3608,11 @@ impl App {
         }
     }
 
-    /// Starts or ends the Play all mode. A start with `part_colors` (a left-click) also colors the
-    /// notes by part, until the mode ends; a right-click leaves the colors. Ending it puts back the
-    /// colors a left-click changed, whatever was chosen meanwhile.
-    fn set_every(&mut self, every: Every, part_colors: bool) {
-        let Some(loaded) = &mut self.loaded else {
-            return;
-        };
-        let was = loaded.play_all;
-        loaded.set_every(every);
-        if !loaded.play_all {
-            self.restore_scheme();
-        } else if part_colors && !was {
-            self.scheme_before_play_all = Some(self.scheme);
-            self.scheme = Scheme::Part;
+    /// Starts or ends the Play all mode. Its notes are always colored by part, whatever the Colors
+    /// chosen for the lanes played, so that choice is left as it is.
+    fn set_every(&mut self, every: Every) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.set_every(every);
         }
     }
 
@@ -3652,7 +3627,7 @@ impl App {
         } else {
             Every::Off
         };
-        self.set_every(next, true);
+        self.set_every(next);
     }
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
@@ -3749,27 +3724,7 @@ impl App {
         } else {
             Every::Alone
         };
-        self.set_every(next, true);
-    }
-
-    /// Puts back the colors a left-click on the Play all button changed, as its mode ends, and
-    /// remembers them again, in case a choice made meanwhile was remembered.
-    /// Colors the notes by part while every part falls, as a click that starts it does, the
-    /// colors before kept for its end: a song opens, or its parts are reset, with every part
-    /// falling.
-    fn every_colors(&mut self) {
-        if self.loaded.as_ref().is_some_and(|l| l.play_all) && self.scheme_before_play_all.is_none()
-        {
-            self.scheme_before_play_all = Some(self.scheme);
-            self.scheme = Scheme::Part;
-        }
-    }
-
-    fn restore_scheme(&mut self) {
-        if let Some(scheme) = self.scheme_before_play_all.take() {
-            self.scheme = scheme;
-            self.remember(|s| s.display.set_scheme(scheme));
-        }
+        self.set_every(next);
     }
 
     /// Plays only the part in focus: `0`.
@@ -3958,8 +3913,6 @@ impl App {
         self.cleared_stage = None;
         self.sync_part_colors();
         self.refresh_lyrics();
-        self.restore_scheme();
-        self.every_colors();
         self.sync_mutes();
         self.notify(say("parts-reset"));
     }
@@ -4757,8 +4710,7 @@ impl App {
     /// previous Ctrl+Tab closed; if none, opens the Parts panel, as Tab does.
     fn clear_stage(&mut self) {
         let every = self.loaded.as_ref().map_or(Every::Off, Loaded::every);
-        let every_colors = self.scheme_before_play_all.is_some();
-        match ClearedStage::step(&mut self.cleared_stage, self.panel, every, every_colors) {
+        match ClearedStage::step(&mut self.cleared_stage, self.panel, every) {
             StageToggle::Clear => {
                 self.panel = None;
                 self.panel_scroll = 0.0;
@@ -4767,7 +4719,7 @@ impl App {
                 self.parts_color_open = None;
                 self.lanes_part_picker = None;
                 if every != Every::Off {
-                    self.set_every(Every::Off, false);
+                    self.set_every(Every::Off);
                 }
             }
             StageToggle::Restore(prev) => {
@@ -4775,7 +4727,7 @@ impl App {
                     self.toggle_panel(id);
                 }
                 if prev.every != Every::Off {
-                    self.set_every(prev.every, prev.every_colors);
+                    self.set_every(prev.every);
                 }
             }
             StageToggle::OpenParts => self.toggle_panel(PanelId::Parts),
@@ -8327,7 +8279,6 @@ impl App {
         self.set_lanes_grid(view_grid(&view));
         self.sync_part_colors();
         self.refresh_lyrics();
-        self.restore_scheme();
         self.sync_mutes();
         self.applied_view = Some(index);
         self.views_menu = None;
@@ -9215,7 +9166,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         chord_note_colors: args.chord_note_colors,
         neck_names: args.neck_names,
         chord_bass: args.chord_bass,
-        scheme_before_play_all: None,
         reset_asked: None,
         settings,
         #[cfg(feature = "midi")]
@@ -10888,14 +10838,14 @@ mod tests {
 
         // With nothing open and nothing saved, Ctrl+Tab falls back to Tab (opens Parts).
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Off, false),
+            ClearedStage::step(&mut saved, None, Every::Off),
             StageToggle::OpenParts
         );
         assert_eq!(saved, None);
 
         // With Parts and All parts open, Ctrl+Tab clears both and saves them.
         assert_eq!(
-            ClearedStage::step(&mut saved, Some(PanelId::Parts), Every::Beside, true),
+            ClearedStage::step(&mut saved, Some(PanelId::Parts), Every::Beside),
             StageToggle::Clear
         );
         assert_eq!(
@@ -10903,45 +10853,41 @@ mod tests {
             Some(ClearedStage {
                 panel: Some(PanelId::Parts),
                 every: Every::Beside,
-                every_colors: true,
             })
         );
 
         // Pressing Ctrl+Tab again with nothing open restores what was closed.
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Off, false),
+            ClearedStage::step(&mut saved, None, Every::Off),
             StageToggle::Restore(ClearedStage {
                 panel: Some(PanelId::Parts),
                 every: Every::Beside,
-                every_colors: true,
             })
         );
         assert_eq!(saved, None);
 
         // Works for any right panel (e.g. Settings) or All parts alone.
         assert_eq!(
-            ClearedStage::step(&mut saved, Some(PanelId::Settings), Every::Off, false),
+            ClearedStage::step(&mut saved, Some(PanelId::Settings), Every::Off),
             StageToggle::Clear
         );
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Off, false),
+            ClearedStage::step(&mut saved, None, Every::Off),
             StageToggle::Restore(ClearedStage {
                 panel: Some(PanelId::Settings),
                 every: Every::Off,
-                every_colors: false,
             })
         );
 
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Alone, true),
+            ClearedStage::step(&mut saved, None, Every::Alone),
             StageToggle::Clear
         );
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Off, false),
+            ClearedStage::step(&mut saved, None, Every::Off),
             StageToggle::Restore(ClearedStage {
                 panel: None,
                 every: Every::Alone,
-                every_colors: true,
             })
         );
     }
