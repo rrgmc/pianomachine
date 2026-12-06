@@ -5524,7 +5524,7 @@ impl App {
     }
 
     /// Puts the cursor on `part`, opening the Parts panel and scrolling it to keep the part in
-    /// view: Page Up and Page Down, and a click on one of the part's notes.
+    /// view: Page Up and Page Down, and a part picked on the stage ([`Self::pick_from_stage`]).
     fn show_part(&mut self, cursor: usize) {
         let Some(loaded) = &mut self.loaded else {
             return;
@@ -5541,6 +5541,28 @@ impl App {
         let frame = self.song_frame();
         if let Some(parts) = self.parts_panel(&frame) {
             self.panel_scroll = parts.scroll_to(cursor, self.panel_scroll);
+        }
+    }
+
+    /// Puts the cursor on `part`, picked on the stage (one of its notes, its picture in a lane's
+    /// label, or a click in its lane): with the Lanes panel open the part is selected there, its
+    /// lane unfolded to show it, and the panel stays; otherwise the Parts panel opens on it. The
+    /// cursor is the one both panels share, so Parts shows it when the person switches to it.
+    fn pick_from_stage(&mut self, part: usize) {
+        if self.panel != Some(PanelId::Lanes) {
+            self.show_part(part);
+            return;
+        }
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        if part >= loaded.played.len() {
+            return;
+        }
+        loaded.pick(part);
+        let lane = loaded.own_lane(part);
+        if !self.lanes_opened.contains(&lane) {
+            self.lanes_opened.push(lane);
         }
     }
 
@@ -6673,7 +6695,7 @@ impl App {
         // A part's picture in a lane's label picks the part, as its notes do; the rest of the
         // label names the lane.
         if let Some(part) = self.screen.icon_hit(x, y) {
-            self.show_part(part);
+            self.pick_from_stage(part);
             return;
         }
         if let Some(lane) = self.screen.lane_label_hit(x, y) {
@@ -6690,7 +6712,7 @@ impl App {
             .filter(|&(at, _)| at == (x, y))
             .map(|(_, part)| part);
         if let Some(part) = pressed.or_else(|| self.screen.lane_note_hit(x, y)) {
-            self.show_part(part);
+            self.pick_from_stage(part);
             return;
         }
         // Off a note, in a box of the grid or anywhere in a lane, each click picks the next
@@ -6702,7 +6724,7 @@ impl App {
         {
             let focus = self.loaded.as_ref().map(Loaded::focus);
             if let Some(part) = next_in_box(&parts, focus) {
-                self.show_part(part);
+                self.pick_from_stage(part);
             }
         }
     }

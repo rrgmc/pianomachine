@@ -640,6 +640,14 @@ rather than as a rule; one rule for both is what a player can learn. A click on 
 part's picture in the lane's label, or on the label itself (which names the lane) is unchanged
 and still wins.
 
+**A part picked on the screen is selected in the Lanes panel while that panel is open**
+(2026-12-06; amends the entries above). A click on a note, on a part's picture in a lane's label,
+or in a lane or a box of the grid opened the Parts panel on the part's row, whatever panel was
+open, so picking a part while arranging lanes threw the Lanes panel away. Now, with Lanes open,
+the part is selected there and its lane unfolded so its row shows; with any other panel or none,
+Parts opens on it as before. Both panels share the one selection, so switching to Parts finds the
+part already selected.
+
 **A middle-click on a part's Roll box moves it to the next lane and plays it** (2026-12-01; gone
 2026-12-02 with the Roll box, Shift+click on a played part's Play box doing it in one click). With
 only parts played falling, moving a part aside to see it is two clicks, Lane then Play; this is
