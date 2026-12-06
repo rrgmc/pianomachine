@@ -247,8 +247,8 @@ clock and OpenGL ES (2026-12-02): sixty frames a second while a song plays, Colo
 **Pocket in the iPhone 17 simulator, iOS 27, debug build (2026-12-06)**: it builds and links with
 no change, starts full screen, and keeps the safe area in portrait and both landscapes. Install,
 the Files app and Open in (a package and a MIDI file) work; Colombo downloads on the first start
-and from the panel; the
-search keyboard leaves the search in view once the orientation is held while typing. Xcode 27 has
+and from the panel; the search keyboard leaves the search in view once the orientation is held
+while typing. Xcode 27 has
 no Simulator app: Device Hub shows the simulator and turns it (Controls, Rotate Left and Right),
 and AXe (`brew install cameroncooke/axe/axe`) taps and types into it without the Mac's mouse.
 **The iPad app in the iPad Air 11-inch (M4) simulator** the same day still lists, opens and plays
