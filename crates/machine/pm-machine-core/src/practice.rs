@@ -174,6 +174,68 @@ impl Practice {
     }
 }
 
+impl Practice {
+    /// Reads `option`, a practice aid's switch on the command line, taking its value from
+    /// `value`: `--speed`, `--transpose`, `--loop`, `--metronome`, `--no-count-in` and
+    /// `--click-volume`, as both apps read them. Returns whether it was one.
+    pub fn option(
+        &mut self,
+        option: &str,
+        value: impl FnOnce() -> Option<std::ffi::OsString>,
+    ) -> anyhow::Result<bool> {
+        use anyhow::Context;
+        match option {
+            "--metronome" => self.metronome = true,
+            "--no-count-in" => self.count_in = false,
+            "--click-volume" => {
+                self.click_volume = value()
+                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
+                    .filter(|p| pm_audio::CLICK_VOLUME_RANGE.contains(p))
+                    .with_context(|| {
+                        format!(
+                            "--click-volume needs a percent from {} to {}",
+                            pm_audio::CLICK_VOLUME_RANGE.start(),
+                            pm_audio::CLICK_VOLUME_RANGE.end()
+                        )
+                    })?;
+            }
+            "--loop" => {
+                let (a, b) = value()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(parse_loop)
+                    .context("--loop needs A,B in seconds, B at least a quarter second after A")?;
+                self.loop_a = Some(a);
+                self.loop_b = Some(b);
+            }
+            "--transpose" => {
+                self.transpose = value()
+                    .and_then(|s| s.to_str()?.trim_start_matches('+').parse().ok())
+                    .filter(|t: &i8| t.abs() <= TRANSPOSE_MAX)
+                    .with_context(|| {
+                        format!(
+                            "--transpose needs semitones from -{TRANSPOSE_MAX} to {TRANSPOSE_MAX}"
+                        )
+                    })?;
+            }
+            "--speed" => {
+                self.speed = value()
+                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
+                    .filter(|p| pm_audio::SPEED_RANGE.contains(p))
+                    .with_context(|| {
+                        format!(
+                            "--speed needs a percent from {} to {}",
+                            pm_audio::SPEED_RANGE.start(),
+                            pm_audio::SPEED_RANGE.end()
+                        )
+                    })?;
+            }
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+}
+
 /// A loop given as `A,B` in seconds (`--loop 10,20.5`), in microseconds; `None` unless B is at
 /// least [`MIN_LOOP_US`] after A, as the B key requires.
 pub fn parse_loop(text: &str) -> Option<(u64, u64)> {

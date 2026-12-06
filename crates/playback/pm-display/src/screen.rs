@@ -553,7 +553,8 @@ impl Screen {
     /// The color of lane `lane`, from 0, out of `lanes`: the first lane's own color even
     /// when it is the only one, so a part's chip reads the same whether or not the song has more
     /// lanes. A lane past the last is the last, as its parts fall there.
-    pub(crate) fn lane_color(lane: u8, lanes: u8) -> Rgb {
+    #[must_use]
+    pub fn lane_color(lane: u8, lanes: u8) -> Rgb {
         let last = lanes.clamp(1, Self::MAX_LANES) - 1;
         Self::LANE_COLORS[usize::from(lane.min(last))]
     }

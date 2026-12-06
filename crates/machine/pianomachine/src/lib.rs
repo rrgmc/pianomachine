@@ -194,6 +194,9 @@ mod views_menu;
 // What Pocket shares, in `pm-machine-core`: named here so the modules read as they did when they
 // were this crate's own.
 use pm_display::icon::Program;
+#[cfg(feature = "midi")]
+use pm_machine_core::args::held_keys;
+use pm_machine_core::args::{lane_parts, part_numbers};
 use pm_machine_core::bank::{choose_soundfont, colombo_path};
 use pm_machine_core::clock::{Clock, FrameMeter};
 use pm_machine_core::form::Form;
@@ -680,47 +683,6 @@ fn key_range_of(pair: &str) -> Option<(u8, u8)> {
     (low < high).then_some((low, high))
 }
 
-/// Keys from a `--held` list such as `60,64,67`, one bit per key.
-#[cfg(feature = "midi")]
-fn held_keys(option: &str, list: Option<std::ffi::OsString>) -> Result<u128> {
-    let list = list.with_context(|| format!("{option} needs key numbers"))?;
-    list.to_string_lossy()
-        .split(',')
-        .filter(|k| !k.is_empty())
-        .try_fold(0u128, |held, key| {
-            let key: u8 = key
-                .trim()
-                .parse()
-                .ok()
-                .filter(|k| *k < 128)
-                .with_context(|| format!("{option}: {key} is not a key from 0 to 127"))?;
-            Ok(held | (1u128 << key))
-        })
-}
-
-/// The parts a `--lane` puts on a lane, `C:N,N` such as `2:3,4` (parts 3 and 4 on lane 2), as
-/// (part, lane), both numbered from 0.
-fn lane_parts(given: Option<std::ffi::OsString>) -> Result<Vec<(usize, u8)>> {
-    let given = given.context("--lane needs a lane and part numbers, such as 2:3,4")?;
-    let given = given.to_string_lossy();
-    let (lane, parts) = given
-        .split_once(':')
-        .context("--lane needs a lane and part numbers, such as 2:3,4")?;
-    let lane: u8 = lane
-        .trim()
-        .parse()
-        .ok()
-        .filter(|r| (1..=Screen::MAX_LANES).contains(r))
-        .with_context(|| {
-            format!(
-                "--lane: {lane} is not a lane from 1 to {}",
-                Screen::MAX_LANES
-            )
-        })?;
-    let parts = part_numbers("--lane", Some(parts.into()))?;
-    Ok(parts.into_iter().map(|part| (part, lane - 1)).collect())
-}
-
 /// A lane and its name from `--lane-name`, such as `2:Left hand`, the lane numbered from 0.
 fn lane_name(given: Option<std::ffi::OsString>) -> Result<(u8, String)> {
     let given = given.context("--lane-name needs a lane and a name, such as 2:Left hand")?;
@@ -805,23 +767,6 @@ fn lane_instrument(given: Option<std::ffi::OsString>) -> Result<(u8, LaneInstrum
         })?;
     let instrument = LaneInstrument::from_name(instrument.trim()).context(wrong)?;
     Ok((lane - 1, instrument))
-}
-
-/// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
-fn part_numbers(option: &str, list: Option<std::ffi::OsString>) -> Result<Vec<usize>> {
-    let list = list.with_context(|| format!("{option} needs part numbers"))?;
-    list.to_string_lossy()
-        .split(',')
-        .filter(|n| !n.is_empty())
-        .map(|n| {
-            n.trim()
-                .parse::<usize>()
-                .ok()
-                .filter(|n| *n >= 1)
-                .map(|n| n - 1)
-                .with_context(|| format!("{option}: {n} is not a part number"))
-        })
-        .collect()
 }
 
 /// The command line `arguments` (without the program's name), its switches starting from
@@ -931,7 +876,8 @@ fn parse_args(
     let mut it = arguments.into_iter();
     while let Some(arg) = it.next() {
         if let Some(option) = arg.to_str()
-            && args.form.option(option, || it.next())?
+            && (args.form.option(option, || it.next())?
+                || args.practice.option(option, || it.next())?)
         {
             continue;
         }
@@ -994,7 +940,7 @@ fn parse_args(
                         format!("--lanes needs a number from 1 to {}", Screen::MAX_LANES)
                     })?;
             }
-            Some("--lane") => args.lane.extend(lane_parts(it.next())?),
+            Some("--lane") => args.lane.extend(lane_parts(it.next(), Screen::MAX_LANES)?),
             Some("--lyrics-lane") => {
                 let lane: u8 = it
                     .next()
@@ -1048,7 +994,6 @@ fn parse_args(
                 args.api_port = Some(port);
                 args.api = Some(true);
             }
-            Some("--metronome") => args.practice.metronome = true,
             Some("--colors" | "--colours") => {
                 args.scheme = it
                     .next()
@@ -1249,7 +1194,6 @@ fn parse_args(
                     _ => bail!("--auto-fit needs on or off"),
                 };
             }
-            Some("--no-count-in") => args.practice.count_in = false,
             Some("--note-timing") => {
                 let (first, last) = settings::NOTE_TIMING_RANGE.into_inner();
                 args.note_timing_ms = it
@@ -1258,54 +1202,6 @@ fn parse_args(
                     .filter(|ms| settings::NOTE_TIMING_RANGE.contains(ms))
                     .with_context(|| {
                         format!("--note-timing needs milliseconds from {first} to {last}")
-                    })?;
-            }
-            Some("--click-volume") => {
-                args.practice.click_volume = it
-                    .next()
-                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
-                    .filter(|p| pm_audio::CLICK_VOLUME_RANGE.contains(p))
-                    .with_context(|| {
-                        format!(
-                            "--click-volume needs a percent from {} to {}",
-                            pm_audio::CLICK_VOLUME_RANGE.start(),
-                            pm_audio::CLICK_VOLUME_RANGE.end()
-                        )
-                    })?;
-            }
-            Some("--loop") => {
-                let (a, b) = it
-                    .next()
-                    .as_ref()
-                    .and_then(|s| s.to_str())
-                    .and_then(practice::parse_loop)
-                    .context("--loop needs A,B in seconds, B at least a quarter second after A")?;
-                args.practice.loop_a = Some(a);
-                args.practice.loop_b = Some(b);
-            }
-            Some("--transpose") => {
-                args.practice.transpose = it
-                    .next()
-                    .and_then(|s| s.to_str()?.trim_start_matches('+').parse().ok())
-                    .filter(|t: &i8| t.abs() <= practice::TRANSPOSE_MAX)
-                    .with_context(|| {
-                        format!(
-                            "--transpose needs semitones from -{0} to {0}",
-                            practice::TRANSPOSE_MAX
-                        )
-                    })?;
-            }
-            Some("--speed") => {
-                args.practice.speed = it
-                    .next()
-                    .and_then(|s| s.to_str()?.trim_end_matches('%').parse().ok())
-                    .filter(|p| pm_audio::SPEED_RANGE.contains(p))
-                    .with_context(|| {
-                        format!(
-                            "--speed needs a percent from {} to {}",
-                            pm_audio::SPEED_RANGE.start(),
-                            pm_audio::SPEED_RANGE.end()
-                        )
                     })?;
             }
             #[cfg(feature = "midi")]
@@ -2351,10 +2247,9 @@ impl Loaded {
     }
 
     /// Whether `part` sounds as switched: not muted, and soloed if any part is.
+    #[cfg(test)]
     fn audible(&self, part: usize) -> bool {
-        let soloing = self.solo.contains(&true);
-        !self.muted.get(part).copied().unwrap_or(false)
-            && (!soloing || self.solo.get(part).copied().unwrap_or(false))
+        pm_machine_core::audio::part_audible(&self.muted, &self.solo, part)
     }
 
     /// The parts as they are set now, as a view called `name`, standing in the shape `grid`
@@ -2609,14 +2504,9 @@ struct Switches {
 
 /// Sets `mutes` to the parts of `loaded` that are silent as switched, and the notes in no part.
 fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
-    for part in 0..loaded.muted.len() {
-        // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
-        mutes.set(part as u8, !loaded.audible(part));
-    }
-    mutes.set(NO_PART, !loaded.audible(usize::from(NO_PART)));
-    for key in 0..128 {
-        mutes.set_drum_key(key, !loaded.drum_audible(DrumTrack::of_key(key)));
-    }
+    pm_machine_core::audio::set_mutes(mutes, (&loaded.muted, &loaded.solo), |track| {
+        loaded.drum_audible(track)
+    });
 }
 
 /// What Ctrl+Tab closed (a side panel and/or All parts) so the next Ctrl+Tab restores it.
@@ -2713,9 +2603,10 @@ struct App {
     drums_always: bool,
     /// Problems with sound, shown on both screens until they are fixed.
     problems: Vec<String>,
-    /// That the bundled bank plays because none is set: shown on the browser only, so the song's
-    /// screen keeps its own hints.
-    bank_notice: Vec<String>,
+    /// The bank playing and the changes to it under way: its name, what the browser says of it
+    /// (shown there only, so the song's screen keeps its own hints), Colombo's download, the
+    /// file dialog and the bank being read.
+    banks: pm_machine_core::bank::Banks,
     /// Why the last song did not open; cleared when one does.
     song_problem: Option<String>,
     /// Whether the browser is shown rather than the song.
@@ -2853,8 +2744,6 @@ struct App {
     api: Option<pm_api::Server>,
     /// The port the API listens on when it is turned on.
     api_port: u16,
-    /// Colombo downloading, while the bundled bank plays.
-    fetch: Option<fetch::Downloader>,
     /// The window's size in pixels as last seen, to tell whether another lane has room.
     frame_size: (f32, f32),
     /// Where the song views are kept.
@@ -2873,18 +2762,10 @@ struct App {
     panel_scroll: f32,
     /// Whether the finger on the screen pressed on the side panel, so a drag scrolls it.
     drag_on_panel: bool,
-    /// The sound bank playing, by name.
-    bank_name: String,
     /// A folder to ask for, which the main loop does with the system's dialog.
     folder_wanted: Option<FolderFor>,
     /// The folder dialog open, and what its answer is for.
     folder_pick: Option<(FolderFor, Receiver<Option<PathBuf>>)>,
-    /// Whether a bank file is to be asked for, which the main loop does with the system's dialog.
-    bank_wanted: bool,
-    /// The bank file dialog open.
-    bank_pick: Option<Receiver<Option<PathBuf>>>,
-    /// A bank being read, which plays once read.
-    bank_load: Option<pm_machine_core::bank::Loading>,
     /// The song list: the catalog, the search and filters, and the lists and dialogs opened
     /// from it.
     songs: SongList,
@@ -2904,57 +2785,6 @@ impl App {
         {
             self.battery = (Battery::read(), Some(now));
         }
-    }
-
-    /// Shows how Colombo's download is going, and changes to it once it has loaded.
-    fn poll_fetch(&mut self) {
-        let Some(downloader) = &self.fetch else {
-            return;
-        };
-        if let Some(soundfont) = downloader.take() {
-            self.fetch = None;
-            if self.settings.soundfont.is_some() {
-                // A bank file was chosen while it downloaded: that one stays, and Default plays
-                // the one downloaded.
-                return;
-            }
-            if let Some(audio) = &mut self.audio
-                && let Err(e) = audio.set_soundfont(&soundfont)
-            {
-                tracing::error!("Colombo refused: {e}");
-                self.bank_notice = vec![say_with(
-                    "bank-download-refused",
-                    &[
-                        ("bank", fetch::COLOMBO.title.into()),
-                        ("error", e.to_string().into()),
-                    ],
-                )];
-                return;
-            }
-            // An output opened later builds its synthesizer from this one.
-            self.soundfont = Some(soundfont);
-            fetch::COLOMBO.title.clone_into(&mut self.bank_name);
-            self.bank_notice.clear();
-            self.notify(say_with(
-                "bank-now-playing",
-                &[("bank", fetch::COLOMBO.title.into())],
-            ));
-            return;
-        }
-        let status = downloader.status();
-        let mut notice = vec![say_with(
-            "bank-bundled-for-now",
-            &[("bank", pm_bank::NAME.into())],
-        )];
-        notice.extend(status.line(&fetch::COLOMBO));
-        if matches!(status, fetch::Fetching::Failed(_)) {
-            notice.push(say_with(
-                "bank-next-start",
-                &[("bank", fetch::COLOMBO.title.into())],
-            ));
-            self.fetch = None;
-        }
-        self.bank_notice = notice;
     }
 
     /// Shows `loaded`, titled `title` by `artist`, and hands it to the audio thread, paused at the
@@ -4009,7 +3839,7 @@ impl App {
     /// Every problem to show: sound, packages, the last song that did not open.
     fn messages(&self) -> Vec<String> {
         let mut messages = self.problems.clone();
-        messages.extend(self.bank_notice.iter().cloned());
+        messages.extend(self.banks.notice.iter().cloned());
         messages.extend(self.device.problem());
         messages.extend(self.song_problem.clone());
         messages
@@ -4332,12 +4162,9 @@ impl App {
             played_chord: self.played_chord_setting(),
             input_keyboard: self.input_keyboard_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
-            bank: self.bank_name.clone(),
+            bank: self.banks.name.clone(),
             note_timing_ms: self.note_timing_ms,
-            bank_status: self
-                .fetch
-                .as_ref()
-                .and_then(|d| d.status().line(&fetch::COLOMBO)),
+            bank_status: self.banks.status(),
             bank_choices: self.bank_choices(),
             midi,
             language: words::locale().endonym().to_owned(),
@@ -7420,7 +7247,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         },
         drums_always: args.drums,
         problems,
-        bank_notice: Vec::new(),
+        banks: pm_machine_core::bank::Banks::default(),
         song_problem: None,
         songs,
         browsing: true,
@@ -7488,7 +7315,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         orders: None,
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
-        fetch: None,
         frame_size: (1280.0, 720.0),
         views,
         song_views: views::SongViews::default(),
@@ -7500,12 +7326,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         fling: None,
         pressed_note: None,
         song_key: None,
-        bank_name: String::new(),
         folder_wanted: None,
         folder_pick: None,
-        bank_wanted: false,
-        bank_pick: None,
-        bank_load: None,
     };
 
     // A bank set that did not load is a problem, shown on both screens; with none set, the notice
@@ -7517,31 +7339,21 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.settings.soundfont.as_deref(),
     );
     let (soundfont, notice, problem) = choose_soundfont(chosen.as_deref());
-    app.bank_name = match chosen.as_deref() {
-        Some(path) if notice.is_empty() && colombo.as_deref() == Some(path) => {
-            fetch::COLOMBO.title.to_owned()
-        }
-        Some(path) if notice.is_empty() => path
-            .file_stem()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default(),
-        _ => pm_bank::NAME.to_owned(),
-    };
     app.soundfont = soundfont;
+    app.banks = pm_machine_core::bank::Banks::starting(chosen.as_deref(), notice.is_empty());
     if problem {
         app.problems.extend(notice);
     } else {
-        app.bank_notice = notice;
+        app.banks.notice = notice;
     }
     // With no bank set and no Colombo yet, it downloads while the bundled bank plays; not for a
     // screenshot, which exits at once. A tablet or a phone downloads it too, as a computer does.
     let wants_colombo = chosen.is_none() && args.download && args.screenshot.is_none();
-    if wants_colombo && let Some(dir) = colombo.as_deref().and_then(Path::parent) {
-        let downloader = fetch::Downloader::default();
-        match downloader.start(fetch::COLOMBO, dir.to_owned()) {
-            Ok(()) => app.fetch = Some(downloader),
-            Err(e) => tracing::warn!("could not start downloading Colombo: {e}"),
-        }
+    if wants_colombo
+        && let Some(dir) = colombo.as_deref().and_then(Path::parent)
+        && let Err(e) = app.banks.download_into(dir.to_owned())
+    {
+        tracing::warn!("could not start downloading Colombo: {e}");
     }
 
     if let Some(out) = &args.screenshot {

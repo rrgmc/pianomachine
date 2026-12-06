@@ -24,6 +24,7 @@
 //! Nothing here draws a screen of its own but the song list, through `pm-display`'s pictures; the
 //! other screens, and which screen shows when, are each app's.
 
+pub mod args;
 pub mod audio;
 pub mod backup;
 pub mod bank;

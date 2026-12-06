@@ -1634,6 +1634,9 @@ all-range`; the numbers are in [the app's notes](../architecture/app.md#all-meas
   full 3 seconds to one in portrait (about 650 points of stage). Less than 1.5 seconds would leave
   too little warning of what comes. Auto-fit hardly changes with it (35 white keys at the median
   either way), so the keys do not grow busier.
+- **On the lanes, each lane's own height** (2026-12-06): two lanes stacked in portrait each have
+  half the stage, so each shows what half the stage asks, about 2.3 seconds, rather than the
+  stage's 3; side by side they have its full height.
 - **Only Pocket**: the full app's stages are an iPad's or a desktop's, 560 points or more, where the
   rule gives 3 seconds anyway; a desktop window made small could use it too, but nothing there has
   asked for it.

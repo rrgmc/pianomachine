@@ -1,17 +1,16 @@
-//! The folding menu at the left of All (and of the lanes, to come): everything that is not the
-//! notes.
+//! The folding menu at the left of All and of the lanes: everything that is not the notes.
 //!
 //! **Folded, it is one button** at the left end of the bar, and the screen is the notes'.
 //! **Unfolded, it lies over the notes** from the left edge, the song's title at its top and an item
 //! a row, the screen showing lit; a tap beside it, or Esc, folds it again.
 //!
-//! Its items are [`Item::ALL`], in order: Songs and All now. The rest of the menu (Parts, Speed and
-//! loop, Transpose, Metronome and count-in, MIDI and sound) is added as items there, each with its
-//! picture and its words; the menu lays out whatever the list holds, and scrolls nothing yet, as
-//! seven rows of a finger's size fit a phone in landscape under its title.
+//! Its items are [`Item::ALL`], in order: the three screens (Songs, All, Lanes), then the Parts
+//! dialog and the panels that open over the notes, one at a time (Speed and loop, Transpose,
+//! Metronome and count-in, MIDI and sound). Where its rows do not fit under the title, as on a
+//! phone in landscape, they stand in two columns, so nothing needs scrolling.
 
-use pm_display::Text;
 use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
+use pm_display::{Sheet, Text};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
@@ -24,17 +23,39 @@ pub enum Item {
     Songs,
     /// The whole song in one lane.
     All,
+    /// The lanes of the parts the player chose.
+    Lanes,
+    /// The Parts dialog.
+    Parts,
+    /// A panel over the notes.
+    Sheet(Sheet),
 }
 
 impl Item {
     /// Every item, in the menu's order.
-    pub const ALL: [Self; 2] = [Self::Songs, Self::All];
+    pub const ALL: [Self; 8] = [
+        Self::Songs,
+        Self::All,
+        Self::Lanes,
+        Self::Parts,
+        Self::Sheet(Sheet::SpeedLoop),
+        Self::Sheet(Sheet::Transpose),
+        Self::Sheet(Sheet::Metronome),
+        Self::Sheet(Sheet::Sound),
+    ];
 
     /// Its words.
-    fn words(self) -> String {
+    #[must_use]
+    pub fn words(self) -> String {
         say(match self {
             Self::Songs => "pocket-menu-songs",
             Self::All => "pocket-menu-all",
+            Self::Lanes => "pocket-menu-lanes",
+            Self::Parts => "pocket-menu-parts",
+            Self::Sheet(Sheet::SpeedLoop) => "pocket-menu-speed",
+            Self::Sheet(Sheet::Transpose) => "pocket-menu-transpose",
+            Self::Sheet(Sheet::Metronome) => "pocket-menu-metronome",
+            Self::Sheet(Sheet::Sound) => "pocket-menu-sound",
         })
     }
 
@@ -43,6 +64,12 @@ impl Item {
         match self {
             Self::Songs => Glyph::Back,
             Self::All => Glyph::Every,
+            Self::Lanes => Glyph::Lanes,
+            Self::Parts => Glyph::Parts,
+            Self::Sheet(Sheet::SpeedLoop) => Glyph::Loop,
+            Self::Sheet(Sheet::Transpose) => Glyph::Expand,
+            Self::Sheet(Sheet::Metronome) => Glyph::Practice,
+            Self::Sheet(Sheet::Sound) => Glyph::Settings,
         }
     }
 }
@@ -64,8 +91,8 @@ pub enum MenuHit {
 pub struct MenuView<'a> {
     /// Whether it is unfolded.
     pub open: bool,
-    /// The item of the screen showing, lit.
-    pub current: Item,
+    /// The items lit: the screen showing, and the dialog or panel open over it.
+    pub current: [Option<Item>; 2],
     /// The song's title, at the top of the unfolded menu.
     pub title: &'a str,
     /// Its artist, under the title.
@@ -81,7 +108,7 @@ pub struct MenuView<'a> {
     pub scale: Scale,
 }
 
-/// The widest the unfolded menu gets, in points.
+/// The widest the unfolded menu gets, in points, a column of it.
 const MENU_MOST_PT: f32 = 300.0;
 /// The share of the window's width the unfolded menu takes at most.
 const MENU_MOST_SHARE: f32 = 0.82;
@@ -108,7 +135,20 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     }
     let (w, h) = view.window;
     let (left, top, bottom) = view.safe;
-    let width = (left + s.pt(MENU_MOST_PT)).min(w * MENU_MOST_SHARE);
+    let pad = s.pt(12.0);
+    let t = s.target();
+    let large = font.line_height();
+    let small = font.small().line_height();
+    let head = pad + large + view.artist.map_or(0.0, |_| small) + 2.0 * pad + s.pt(1.0);
+    let step = t + s.pt(4.0);
+    // Two columns where one does not fit over the button at the foot.
+    let room = h - bottom - view.button.h - s.pt(8.0) - top - head;
+    let columns: usize = if room < step * Item::ALL.len() as f32 {
+        2
+    } else {
+        1
+    };
+    let width = (left + s.pt(MENU_MOST_PT) * columns as f32).min(w * MENU_MOST_SHARE);
     // The notes beside it, under the veil [`draw`] lays: a tap there folds it.
     layer.push(
         FRect::new(width, 0.0, (w - width).max(0.0), h),
@@ -133,13 +173,10 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
         theme::LINE,
         0.0,
     );
-    let pad = s.pt(12.0);
-    let t = s.target();
     let x = left + pad;
     let inner = (width - x - pad).max(1.0);
     // The title, where the song's name is read, under the room kept clear at the top.
     let mut y = top + pad;
-    let large = font.line_height();
     layer.label(
         FRect::new(x, y, inner, large),
         view.title,
@@ -149,7 +186,6 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     );
     y += large;
     if let Some(artist) = view.artist {
-        let small = font.small().line_height();
         layer.label(
             FRect::new(x, y, inner, small),
             artist,
@@ -162,9 +198,15 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     y += pad;
     layer.fill(FRect::new(x, y, inner, s.pt(1.0)), theme::LINE, 0.0);
     y += pad;
-    for item in Item::ALL {
+    let first = y;
+    let per_column = Item::ALL.len().div_ceil(columns);
+    let column_w = (inner - pad * (columns - 1) as f32) / columns as f32;
+    for (n, item) in Item::ALL.into_iter().enumerate() {
+        let x = x + (n / per_column) as f32 * (column_w + pad);
+        let y = first + (n % per_column) as f32 * step;
+        let inner = column_w;
         let row = FRect::new(x - s.pt(6.0), y, inner + s.pt(12.0), t);
-        let on = item == view.current;
+        let on = view.current.contains(&Some(item));
         layer.push(
             row,
             Kind::Fill {
@@ -191,7 +233,6 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
             ink,
             Align::Left,
         );
-        y += t + s.pt(4.0);
     }
     // The button that folds it again stays where it unfolded, over the menu.
     let button = FRect::new(

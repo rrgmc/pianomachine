@@ -16,6 +16,9 @@
 //! **How far ahead the lane shows follows its height** ([`lookahead_for`]): three seconds on a tall
 //! stage, as the full app, down to a second and a half on a short one, so a phone in landscape
 //! keeps its notes tall enough to read.
+//!
+//! The layout under the notes ([`lay_out`]) and its drawing ([`draw_under`]) are the lanes' too
+//! ([`crate::lanes`]), which have the lyrics' strip only when it is wanted.
 
 use std::sync::Arc;
 
@@ -59,13 +62,30 @@ pub struct All {
     pub title: String,
     /// Its artist, when known.
     pub artist: Option<String>,
-    /// The falling notes' screen, fitted to the song.
+    /// The song's id, which its lanes are remembered by ([`crate::remembered`]); `None` when
+    /// its bytes are not known.
+    pub hash: Option<Arc<str>>,
+    /// The falling notes' screen, fitted to the song as transposed.
     screen: Screen,
+    /// The transpose the screen is fitted to.
+    transpose: i8,
     /// Each part's lane (all the first) and switches (none on), as the screen reads them.
     lane: Vec<u8>,
     off: Vec<bool>,
     /// Each part's line, for the pictures over the lane.
     lines: Vec<PartLine>,
+}
+
+/// What the player chose for how a song's lane looks, and the keys held on the MIDI input: the
+/// same for All and the lanes.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Look {
+    /// Semitones the player transposes by.
+    pub transpose: i8,
+    /// The keys held on the input, one bit per key: outside the drum channel, and on it.
+    pub held: (u128, u128),
+    /// The loop's start and end, drawn across the notes.
+    pub loop_marks: [Option<u64>; 2],
 }
 
 /// All laid out in a window.
@@ -82,6 +102,83 @@ pub struct Layout {
     pub seek: Bar,
     /// The menu's button, at the bar's left end.
     pub menu_button: FRect,
+}
+
+/// Lays a song's screen out in a window `size` pixels, keeping `insets` (in pixels) clear, its text
+/// in `text`, at `transport`: the stage, the bar at the foot with the menu's button at its left
+/// end, and, with `lyrics`, a strip of them over the bar, or beside it in landscape.
+#[must_use]
+pub fn lay_out(
+    text: &Text,
+    (size, scale): ((f32, f32), Scale),
+    insets: Insets,
+    transport: Transport,
+    lyrics: bool,
+) -> Layout {
+    let (w, h) = size;
+    let area = FRect::new(
+        insets.left,
+        insets.top,
+        (w - insets.left - insets.right).max(1.0),
+        (h - insets.top - insets.bottom).max(1.0),
+    );
+    let bar_h = pm_display::SongFrame::bar_h(scale);
+    let lyrics_h = if lyrics {
+        pm_display::lyrics::row_height(text, false, false)
+    } else {
+        0.0
+    };
+    let pad = scale.pt(8.0);
+    let bar_y = area.y + area.h - bar_h;
+    // In landscape the lyrics stand beside the bar, the height being what runs short.
+    let beside = area.w > area.h && lyrics_h > 0.0;
+    let bar_w = if beside {
+        (area.w * 0.45).max(scale.pt(320.0)).min(area.w)
+    } else {
+        area.w
+    };
+    let (stage_h, lyrics) = if beside {
+        let strip = FRect::new(
+            area.x + bar_w,
+            bar_y + (bar_h - lyrics_h) / 2.0,
+            (area.w - bar_w).max(1.0),
+            lyrics_h,
+        );
+        (area.h - bar_h, Some(strip))
+    } else if lyrics_h > 0.0 {
+        let strip = FRect::new(area.x, bar_y - lyrics_h, area.w, lyrics_h);
+        (area.h - bar_h - lyrics_h, Some(strip))
+    } else {
+        (area.h - bar_h, None)
+    };
+    let stage = FRect::new(area.x, area.y, area.w, stage_h.max(1.0));
+    let mut bar = Layer::new(scale);
+    let t = scale.target();
+    let menu_button = FRect::new(area.x + pad, bar_y + (bar_h - t) / 2.0, t, t);
+    let words = pm_display::words::messages(words::locale());
+    let start = menu_button.x + t + scale.gap() * 1.5;
+    let view = BarView {
+        transport,
+        restart: false,
+        practice: false,
+        battery: None,
+        seek_timeline: None,
+    };
+    let seek = Bar::lay_out(
+        &mut bar,
+        text,
+        words,
+        &view,
+        FRect::new(start, bar_y, (area.x + bar_w - pad - start).max(1.0), bar_h),
+    );
+    Layout {
+        stage,
+        lyrics,
+        bar_back: FRect::new(0.0, bar_y, w, h - bar_y),
+        bar,
+        seek,
+        menu_button,
+    }
 }
 
 impl All {
@@ -123,7 +220,9 @@ impl All {
             parts: Arc::new(prepared.parts),
             title,
             artist,
+            hash: prepared.hash,
             screen,
+            transpose: 0,
             lane: vec![0; count],
             off: vec![false; count],
             lines,
@@ -131,84 +230,22 @@ impl All {
     }
 
     /// Whether the lyrics have a strip: the song has some.
-    fn has_lyrics(&self) -> bool {
+    #[must_use]
+    pub fn has_lyrics(&self) -> bool {
         !self.song.lyrics.is_empty()
     }
 
     /// Lays All out in a window `size` pixels, keeping `insets` (in pixels) clear, its text in
-    /// `text`, at `transport`.
+    /// `text`, at `transport`: the lyrics' strip whenever the song has lyrics.
     #[must_use]
     pub fn layout(
         &self,
         text: &Text,
-        (size, scale): ((f32, f32), Scale),
+        form: ((f32, f32), Scale),
         insets: Insets,
         transport: Transport,
     ) -> Layout {
-        let (w, h) = size;
-        let area = FRect::new(
-            insets.left,
-            insets.top,
-            (w - insets.left - insets.right).max(1.0),
-            (h - insets.top - insets.bottom).max(1.0),
-        );
-        let bar_h = pm_display::SongFrame::bar_h(scale);
-        let lyrics_h = if self.has_lyrics() {
-            pm_display::lyrics::row_height(text, false, false)
-        } else {
-            0.0
-        };
-        let pad = scale.pt(8.0);
-        let bar_y = area.y + area.h - bar_h;
-        // In landscape the lyrics stand beside the bar, the height being what runs short.
-        let beside = area.w > area.h && lyrics_h > 0.0;
-        let bar_w = if beside {
-            (area.w * 0.45).max(scale.pt(320.0)).min(area.w)
-        } else {
-            area.w
-        };
-        let (stage_h, lyrics) = if beside {
-            let strip = FRect::new(
-                area.x + bar_w,
-                bar_y + (bar_h - lyrics_h) / 2.0,
-                (area.w - bar_w).max(1.0),
-                lyrics_h,
-            );
-            (area.h - bar_h, Some(strip))
-        } else if lyrics_h > 0.0 {
-            let strip = FRect::new(area.x, bar_y - lyrics_h, area.w, lyrics_h);
-            (area.h - bar_h - lyrics_h, Some(strip))
-        } else {
-            (area.h - bar_h, None)
-        };
-        let stage = FRect::new(area.x, area.y, area.w, stage_h.max(1.0));
-        let mut bar = Layer::new(scale);
-        let t = scale.target();
-        let menu_button = FRect::new(area.x + pad, bar_y + (bar_h - t) / 2.0, t, t);
-        let words = pm_display::words::messages(words::locale());
-        let start = menu_button.x + t + scale.gap() * 1.5;
-        let view = BarView {
-            transport,
-            restart: false,
-            practice: false,
-            battery: None,
-            seek_timeline: None,
-        };
-        let seek = Bar::lay_out(
-            &mut bar,
-            text,
-            words,
-            &view,
-            FRect::new(start, bar_y, (area.x + bar_w - pad - start).max(1.0), bar_h),
-        );
-        Layout {
-            stage,
-            lyrics,
-            bar_back: FRect::new(0.0, bar_y, w, h - bar_y),
-            bar,
-            seek,
-            menu_button,
-        }
+        lay_out(text, form, insets, transport, self.has_lyrics())
     }
 
     /// Fits how far ahead the lane shows to a stage `stage_h` pixels tall at `px` pixels a point,
@@ -224,8 +261,24 @@ impl All {
         self.screen.lookahead_us()
     }
 
-    /// The song as the lane shows it.
-    fn shown(&self) -> Shown<'_> {
+    /// Fits the keys to the song transposed by `transpose`, when it changed.
+    pub fn refit(&mut self, transpose: i8) {
+        if transpose != self.transpose {
+            let lookahead = self.screen.lookahead_us();
+            self.screen = Screen::for_song(&self.song, &self.parts, transpose);
+            self.screen.set_lookahead(lookahead);
+            self.transpose = transpose;
+        }
+    }
+
+    /// Each part's line, for the pictures over a lane, in its part color.
+    #[must_use]
+    pub fn lines(&self) -> &[PartLine] {
+        &self.lines
+    }
+
+    /// The song as the lane shows it, looking as `look` says.
+    fn shown(&self, look: Look) -> Shown<'_> {
         Shown {
             spotlight: None,
             lyrics: None,
@@ -263,10 +316,10 @@ impl All {
             neck_names: false,
             muted: &self.off,
             solo: &self.off,
-            loop_marks: [None, None],
-            transpose: 0,
-            held: 0,
-            held_drums: 0,
+            loop_marks: look.loop_marks,
+            transpose: look.transpose,
+            held: look.held.0,
+            held_drums: look.held.1,
             drums_always: true,
             auto_fit: true,
             muted_tracks: [false; DrumTrack::ALL.len()],
@@ -274,50 +327,70 @@ impl All {
         }
     }
 
-    /// Draws All at `now_us` as `layout` lays it out; `pointer` lights the button under it.
+    /// Draws All at `now_us` as `layout` lays it out, looking as `look` says; `pointer` lights
+    /// the button under it.
     pub fn draw(
         &self,
         canvas: &mut WindowCanvas,
         text: &Text,
-        (layout, scale): (&Layout, Scale),
+        (layout, scale, look): (&Layout, Scale, Look),
         now_us: u64,
         pointer: Option<(f32, f32)>,
     ) -> Result<(), sdl3::Error> {
         let (r, g, b) = pm_display::ui::theme::STAGE;
         canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
         canvas.clear();
-        let overlay = Overlay {
-            help: None,
-            parts: self.lines.clone(),
-            parts_cursor: None,
-            lyrics_cursor: false,
-            choices: None,
-            locale: words::locale(),
-            lane_names: Vec::new(),
-            lane_naming: None,
-            scale,
-        };
+        let overlay = overlay(self.lines.clone(), scale);
         self.screen.draw(
             canvas,
             text,
-            Some(self.shown()),
+            Some(self.shown(look)),
             now_us,
             &overlay,
             layout.stage,
         )?;
-        let (r, g, b) = theme::PANEL;
-        canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
-        canvas.fill_rect(layout.bar_back)?;
-        if let Some(strip) = layout.lyrics {
-            let view = LyricsView {
-                font: text,
-                chords: false,
-                two_lines: false,
-            };
-            pm_display::lyrics::draw_lyrics(canvas, view, &self.song, now_us, strip)?;
-        }
-        layout.bar.draw(canvas, text, pointer)
+        draw_under(canvas, text, layout, &self.song, now_us, pointer)
     }
+}
+
+/// What a lane draws over itself: the parts' `lines`, for the pictures over it, and nothing else.
+#[must_use]
+pub fn overlay(lines: Vec<PartLine>, scale: Scale) -> Overlay {
+    Overlay {
+        help: None,
+        parts: lines,
+        parts_cursor: None,
+        lyrics_cursor: false,
+        choices: None,
+        locale: words::locale(),
+        lane_names: Vec::new(),
+        lane_naming: None,
+        scale,
+    }
+}
+
+/// Draws what `layout` lays out under the notes of `song` at `now_us`: the bar, and the lyrics'
+/// strip if it has one; `pointer` lights the button under it.
+pub fn draw_under(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    layout: &Layout,
+    song: &Song,
+    now_us: u64,
+    pointer: Option<(f32, f32)>,
+) -> Result<(), sdl3::Error> {
+    let (r, g, b) = theme::PANEL;
+    canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
+    canvas.fill_rect(layout.bar_back)?;
+    if let Some(strip) = layout.lyrics {
+        let view = LyricsView {
+            font: text,
+            chords: false,
+            two_lines: false,
+        };
+        pm_display::lyrics::draw_lyrics(canvas, view, song, now_us, strip)?;
+    }
+    layout.bar.draw(canvas, text, pointer)
 }
 
 #[cfg(test)]

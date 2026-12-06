@@ -65,7 +65,7 @@ pub(crate) fn note(canvas: &mut WindowCanvas, rect: FRect, ink: Rgb) -> Result<(
 
 /// The picture of a part's `kind` in `rect`'s largest centered square, in `ink`: a few bold
 /// strokes each, to read at the size of a line of small text.
-pub(crate) fn kind(
+pub fn kind(
     canvas: &mut WindowCanvas,
     rect: FRect,
     kind: PartKind,

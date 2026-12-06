@@ -48,7 +48,7 @@ pub mod words;
 
 pub use crate::browser::{
     BrowserFrame, BrowserHit, BrowserLayout, BrowserRow, BrowserView, SongFilter,
-    browser_choice_hit, draw_browser,
+    browser_choice_hit, draw_browser, draw_choice_list,
 };
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::chord_lane::{LaneBass, LaneType};
@@ -65,13 +65,14 @@ pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
 pub use crate::lyrics::LyricsView;
 pub use crate::panels::{
-    BankChoices, MidiSettings, PanelSection, PanelState, ScreenOn, SideHit, SidePanelLayout,
+    BankChoices, MidiSettings, PanelSection, PanelState, ScreenOn, Sheet, SideHit, SidePanelLayout,
     signed_ms,
 };
 pub use crate::parts::{
     ColorOpen, Density, LaneOf, LyricsLine, LyricsPlace, PartsHit, PartsLayout, PartsView, Picker,
     Role,
 };
+pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown};
 pub use crate::text::{FontProblem, Text};

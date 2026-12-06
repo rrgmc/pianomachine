@@ -10,7 +10,8 @@
 use std::sync::Arc;
 
 use pm_audio::Command;
-use pm_song::{Parts, Song};
+use pm_display::DrumTrack;
+use pm_song::{NO_PART, Parts, Song};
 
 use crate::practice::Practice;
 
@@ -149,6 +150,32 @@ pub fn carry_on_commands(practice: &Practice, position_us: u64, playing: bool) -
         commands.push(Command::Play);
     }
     commands
+}
+
+/// Whether `part` sounds as its switches say: not `muted`, and `solo`ed if any part is. The notes
+/// in no part ([`NO_PART`]) are muted by nothing, and fall silent while a part is soloed.
+#[must_use]
+pub fn part_audible(muted: &[bool], solo: &[bool], part: usize) -> bool {
+    let soloing = solo.contains(&true);
+    !muted.get(part).copied().unwrap_or(false)
+        && (!soloing || solo.get(part).copied().unwrap_or(false))
+}
+
+/// Sets `mutes`, which the audio thread reads, to the parts silent as `muted` and `solo` say, the
+/// notes in no part, and the drum keys of the tracks not `drum_audible`.
+pub fn set_mutes(
+    mutes: &pm_audio::Mutes,
+    (muted, solo): (&[bool], &[bool]),
+    drum_audible: impl Fn(DrumTrack) -> bool,
+) {
+    for part in 0..muted.len() {
+        // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
+        mutes.set(part as u8, !part_audible(muted, solo, part));
+    }
+    mutes.set(NO_PART, !part_audible(muted, solo, usize::from(NO_PART)));
+    for key in 0..128 {
+        mutes.set_drum_key(key, !drum_audible(DrumTrack::of_key(key)));
+    }
 }
 
 #[cfg(test)]

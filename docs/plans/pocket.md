@@ -83,6 +83,18 @@ stage's height on Pocket (about 2.3 s in landscape, 3 s in portrait), and portra
 Done when a part can be played from the lanes screen with a MIDI keyboard on the desktop, in both
 orientations.
 
+**Done** (2026-12-06). The lanes are `pm_pocket::lanes` over `pm-display`'s screen, the Parts
+dialog `pm_pocket::parts`, and the menu's four panels `pm_display::Sheet`, the full app's own rows
+laid out one panel at a time with a finger's targets
+([the decision](../decisions/interface.md#pockets-lanes-the-parts-dialog-a-panel-at-a-time-each-songs-lanes-kept-on-the-device)).
+Each song's lanes are kept in `pocket-lanes/<song id>.json` beside Pocket's settings, matched to
+the parts by name and program. What Pocket needed of the full app moved into the shared crates
+rather than being copied: the bank's changes (`pm_machine_core::bank::Banks`), which parts sound
+(`audio::set_mutes`), the practice options and the parts' switches on the command line
+(`Practice::option`, `pm_machine_core::args`), and the panels' pieces in `pm-display`. Checked
+with `--features midi` built, held keys (`--held`) lighting the lanes in screenshots, and live runs
+on the built-in sound; not yet with a keyboard plugged in, nor by touch on a device.
+
 ## 4. The iPhone
 
 - **A second iOS target** beside the iPad app: its own bundle identifier, name and icon, the iPhone

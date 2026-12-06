@@ -56,7 +56,7 @@ Never commit a path to a bank.
 | `task screenshot SONG=… AT=30` | draws the screen 30 seconds into the song, into `screenshot.bmp` (`OUT=shot.png` for a PNG) |
 | `task screenshots` | draws the README's pictures in `docs/images` again |
 | `task run:pocket [-- --phone portrait]` | PianoMachine Pocket, release build, on the song list; `--phone portrait` or `landscape` opens it at an iPhone 15's size with the touch sizes |
-| `task screenshot:pocket [PHONE=landscape] OUT=…` | draws Pocket's song list at an iPhone 15's size, portrait unless `PHONE=landscape`, into `screenshot.bmp` (`OUT=shot.png` for a PNG) |
+| `task screenshot:pocket [PHONE=landscape] OUT=…` | draws Pocket's song list at an iPhone 15's size, portrait unless `PHONE=landscape`, into `screenshot.bmp` (`OUT=shot.png` for a PNG); with `SONG=` All or, `SCREEN=lanes` `LANE=` `LANE2=` `PANEL=`, the lanes and a panel |
 | `task builder DIR=… -- --init` | the PM Package Builder, starting to curate a folder; `task builder` alone opens the folder opened last (`-- --pick` to choose) |
 | `task pack -- spec songs.json a.kar b.mid` | `pm-pack`, the command line over specs (also `score`, `build`, `describe`) |
 
@@ -75,8 +75,9 @@ task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
 Pocket (`crates/machine/pm-pocket`) is the second, simpler app; it is built with the workspace and
 is not yet in the release carriers. `cargo run --release -p pm-pocket` (`task run:pocket`) runs it;
 on Windows `pianomachine-pocket-console` is its twin with a console, for `--help` and the log. It
-keeps its own settings, `pocket-settings.json` beside the app's `settings.json`, and reads the
-app's data folder.
+keeps its own settings, `pocket-settings.json` beside the app's `settings.json`, each song's lanes
+in `pocket-lanes/` beside it, and reads the app's data folder. Built with `--features midi` it
+plays to and from MIDI ports, as the app's `midi` feature.
 
 **Phone-sized windows on the desktop**: both apps take `--window WxH` (points), `--touch on|off`
 (a finger's sizes or the mouse's) and `--phone portrait|landscape` (an iPhone 15's 393×852 or
@@ -84,17 +85,30 @@ app's data folder.
 checked at a phone's size before a phone runs it. `--safe-area L,T,R,B` fakes a phone's safe area
 in points (`--phone` keeps an iPhone 15's: 59 at the top and 34 at the bottom in portrait, 59 at
 either side and 21 at the bottom in landscape; `--safe-area 0,0,0,0` after it takes it away). Only
-Pocket's All keeps it clear so far.
+Pocket's screens keep it clear so far.
 
 Pocket opens a song given on its command line in All (`--play` plays it at once:
 `task run:pocket SONG=song.kar -- --phone landscape`). A screenshot with a song draws All at
 `--at` seconds, `--menu` with the menu unfolded, `--lookahead S` showing that far ahead rather
-than what the lane's height asks, to compare:
+than what the lane's height asks, to compare.
+
+The lanes are set up from the command line too, for a run or a screenshot: `--screen lanes` opens
+them, `--lane L:N,N` puts parts N (from 1, as the Parts dialog lists them) in lane L (1 or 2) and
+shows the lanes, `--mute N,N` mutes parts (in a lane for you to play, in none off), `--lyrics
+on|off` shows the lyrics' strip under them for the run, and `--panel parts|speed|transpose|
+metronome|sound` opens the Parts dialog or a panel of the menu's. `--held 60,64,67` and
+`--held-drums` draw keys as held, as a MIDI keyboard lights them. The practice aids are the full
+app's options: `--speed`, `--transpose`, `--loop A,B`, `--metronome`, `--no-count-in`,
+`--click-volume`; with the `midi` feature, `--midi-out`, `--midi-in` and `--midi-thru`. Parts set
+up for a run are kept for the song, as the Parts dialog's are; a screenshot keeps nothing.
 
 ```sh
 task screenshot:pocket PHONE=portrait OUT=pocket.png -- --search bach
 task screenshot:pocket PHONE=landscape SONG=song.kar AT=40 MENU=1 OUT=all.png
 task screenshot:pocket SONG=song.kar AT=40 SAFE=0,0,0,0 OUT=all-no-inset.png
+task screenshot:pocket SONG=song.kar AT=40 LANE=1:1 LANE2=2:2 OUT=two-lanes.png -- --mute 2
+task screenshot:pocket SONG=song.kar SCREEN=lanes PANEL=parts OUT=parts.png
+task screenshot:pocket FEATURES=midi SONG=song.kar LANE=1:1 PANEL=sound OUT=sound.png
 task screenshot SONG=song.kar OUT=phone.png -- --phone landscape
 ```
 
