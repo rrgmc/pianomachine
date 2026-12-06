@@ -1995,16 +1995,10 @@ impl Screen {
             // loses its letter.
             let until = now_us + self.lookahead();
             let mut marks = self.roll_chord_marks(shown, plain.len(), (now_us, until));
-            for (lane, (marks, kind)) in marks.iter_mut().zip(kinds).enumerate() {
+            for (marks, kind) in marks.iter_mut().zip(kinds) {
                 match kind {
                     LaneKind::Keys => {}
-                    // A lane of chords names its own, whatever the setting says.
-                    LaneKind::Chords => {
-                        *marks = self
-                            .lane_voicing(shown, lane)
-                            .map(|v| v.marks(now_us, until))
-                            .unwrap_or_default();
-                    }
+                    // A lane of chords names each chord on its card.
                     _ => marks.clear(),
                 }
             }
@@ -2041,7 +2035,7 @@ impl Screen {
             // The chords' lines under the notes, their names over them.
             draw_roll_chords(canvas, (text, Layer::Lines), &frames, &marks, shown)?;
             self.draw_notes(canvas, &frames, shown, kinds, &mut lits)?;
-            self.draw_chord_lanes(canvas, &frames, shown, kinds, &mut lits)?;
+            self.draw_chord_lanes(canvas, text, &frames, shown, kinds, &mut lits)?;
             draw_roll_chords(canvas, (text, Layer::Names), &frames, &marks, shown)?;
             if let Some(fit) = fit {
                 for ((frame, change), kind) in frames.iter().zip(&fit.coming).zip(kinds) {
@@ -2555,19 +2549,23 @@ impl Screen {
         voicing
     }
 
-    /// Draws the chords of each lane of chords of `frames` (of `kinds`) as notes falling onto its
-    /// keys, lighting them as each chord sounds, in the color of the part they come from: a block
-    /// of keys from each chord's start to its end. They are silent, lighting nothing, when every
-    /// part on the lane is.
+    /// Draws the chords of each lane of chords of `frames` (of `kinds`) as cards falling onto its
+    /// keys: each chord a black and white strip of keys lined up with the lane's own, the chord's
+    /// keys lit in [`CHORD_KEY`] and its name over it, its lower edge at the moment the chord
+    /// starts. The keys light alike as each chord sounds, until the next, unless every part on
+    /// the lane is silent.
     fn draw_chord_lanes(
         &self,
         canvas: &mut WindowCanvas,
+        text: &Text,
         frames: &[Frame],
         shown: Shown,
         kinds: &[LaneKind],
         lits: &mut [Lit],
     ) -> Result<(), sdl3::Error> {
         let parts = self.lane_parts(shown.played, Place::of(&shown));
+        let small = text.small();
+        let name_h = small.line_height() + 2.0;
         for (lane, frame) in frames.iter().enumerate() {
             if kinds.get(lane) != Some(&LaneKind::Chords) {
                 continue;
@@ -2576,50 +2574,58 @@ impl Screen {
                 continue;
             };
             let on = parts.get(lane).map_or(&[][..], Vec::as_slice);
-            // In the part's color when one part makes them; in the scheme's otherwise.
-            let source = match on {
-                [part] => Some(*part),
-                _ => None,
-            };
+            let silent = !on.is_empty() && on.iter().all(|&p| silent(Some(p), shown));
+            if !silent
+                && let Some(chord) = voicing.between(frame.now_us, frame.now_us).next()
+                && chord.start_us <= frame.now_us
+            {
+                for &key in &chord.keys {
+                    lits[lane][usize::from(key)] = Some(CHORD_KEY);
+                }
+            }
+            // A card shows from when it comes into view until its lower edge reaches the keys.
             let from = frame.now_us.saturating_sub(frame.past_us());
             let until = frame.now_us + frame.lookahead_us;
-            let notes: Vec<Note> = voicing
+            let shown_cards: Vec<&chord_lane::Voiced> = voicing
                 .between(from, until)
-                .flat_map(|chord| {
-                    chord.keys.iter().map(|&key| Note {
-                        start_us: chord.start_us,
-                        end_us: chord.end_us,
-                        key,
-                        velocity: 100,
-                        channel: 0,
-                        track: 0,
-                        drums: false,
-                    })
-                })
+                .filter(|c| c.start_us >= from && c.start_us <= until)
                 .collect();
-            if notes.is_empty() {
-                continue;
+            let bottoms: Vec<f32> = shown_cards.iter().map(|c| frame.y_of(c.start_us)).collect();
+            let want = ((frame.hit_y - frame.top) * chord_lane::CARD_SHARE)
+                .clamp(chord_lane::CARD_LEAST, chord_lane::CARD_MOST);
+            let heights =
+                chord_lane::card_heights(&bottoms, want, chord_lane::CARD_LEAST, name_h + 2.0);
+            let (left, right) = frame.keyboard.edges();
+            let mut names = Vec::new();
+            for ((chord, &bottom), &h) in shown_cards.iter().zip(&bottoms).zip(&heights) {
+                let top = (bottom - h).max(frame.top);
+                if bottom - top < 3.0 {
+                    continue;
+                }
+                let started = chord.start_us <= frame.now_us;
+                // Once it has started it goes dark, as a note does, so the next card stands out.
+                let dim = started && shown.dim_sounding;
+                draw_chord_card(
+                    canvas,
+                    frame.keyboard,
+                    (top, bottom - top),
+                    &chord.keys,
+                    dim,
+                )?;
+                if top - name_h >= frame.top {
+                    names.push((top - name_h, chord.name.as_str()));
+                }
             }
-            let starts = vec![true; notes.len()];
-            let silent = !on.is_empty() && on.iter().all(|&p| silent(Some(p), shown));
-            for keys in Keys::PASSES {
-                let paint = Paint {
-                    look: crate::view::FALLING,
-                    silent,
-                    coloring: Coloring {
-                        scheme: shown.scheme,
-                        soft: shown.soft_colors,
-                        part_color: source.and_then(|p| self.part_colors.get(p).copied()),
-                    },
-                    keys,
-                    strength: false,
-                    dim_sounding: shown.dim_sounding,
-                    faded: match (shown.spotlight, source) {
-                        (Some((picked, strength)), _) if !on.contains(&picked) => strength,
-                        _ => 0.0,
-                    },
-                };
-                PianoRoll.draw(canvas, frame, &notes, &starts, paint, &mut lits[lane])?;
+            // The names over every card, so a card never covers the name of the one below it.
+            canvas.set_blend_mode(BlendMode::Blend);
+            for &(y, name) in &names {
+                let w = small.width(name) + 6.0;
+                canvas.set_draw_color(Color::RGBA(12, 14, 22, 190));
+                canvas.fill_rect(FRect::new(left, y, w.min(right - left), name_h))?;
+            }
+            canvas.set_blend_mode(BlendMode::None);
+            for &(y, name) in &names {
+                small.draw(canvas, name, left + 3.0, y + 1.0, Color::RGB(150, 205, 245))?;
             }
         }
         Ok(())
@@ -3783,6 +3789,43 @@ fn too_narrow_boards<'a>(
         .filter(|(board, kind)| kind.keyed() && too_narrow(board))
         .map(|(board, _)| board)
         .collect()
+}
+
+/// The color a chord's keys are lit in, on its card and on the keys: one color for every key,
+/// as a chord diagram marks them, apart from the notes' colors.
+const CHORD_KEY: Rgb = (80, 170, 235);
+
+/// Draws a chord's card on `keyboard`'s keys from `top`, `h` tall: a black and white strip of
+/// the keyboard, the black keys over the white as on a keyboard, those of `keys` lit in
+/// [`CHORD_KEY`]; the whole card darker when `dim`.
+fn draw_chord_card(
+    canvas: &mut WindowCanvas,
+    keyboard: &Keyboard,
+    (top, h): (f32, f32),
+    keys: &[u8],
+    dim: bool,
+) -> Result<(), sdl3::Error> {
+    let range = keyboard.range();
+    let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
+    let mut pen = Shapes::default();
+    for black_pass in [false, true] {
+        for key in range.first..=range.last {
+            let Some(span) = keyboard.span(key) else {
+                continue;
+            };
+            if span.black != black_pass {
+                continue;
+            }
+            let (rect, base) = if span.black {
+                (FRect::new(span.x, top, span.w, h * 0.6), (20, 20, 24))
+            } else {
+                (FRect::new(span.x, top, span.w, h), (235, 235, 230))
+            };
+            let fill = if keys.contains(&key) { CHORD_KEY } else { base };
+            pen.framed(rect, tone(fill), tone((60, 60, 66)), 1.0);
+        }
+    }
+    pen.draw(canvas)
 }
 
 /// What a lane of chords with no chords to show says, longest first.

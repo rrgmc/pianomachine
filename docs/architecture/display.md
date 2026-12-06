@@ -225,16 +225,19 @@ plates to that lane's `Frame::chord_labels`, and `PianoRoll` leaves a note's let
 
 **A lane of chords** (`LaneKind::Chords`, for a lane whose `Shown::lane_types` entry is
 `LaneType::Chart` or `LaneType::Parts`; `Shown::lane_own` maps a kept lane back to its own number)
-is drawn by `Screen::draw_chord_lanes`: the `chord_lane` module voices a list of `ChordSpan`s once
-per song (`chord_lane::voice`, nearest inversion from the octave at C3, a slash chord's bass under
-it, a chord repeated straight after held as one) into a `Voicing`, whose chords become `Note`s that
-`PianoRoll` draws and lights as any part's. `Screen::for_song` voices the chart
-(`chord_lane::chart_spans`); `Screen::lane_voicing` picks a lane's, the chart's or, from
-`Screen::parts_voicing`, the chords of its parts' notes together (`Detector::ARRANGEMENT` for two
-parts or more, `Detector::PART` for one), detected and voiced once per set of parts and kept in
-`Screen::lane_voicings`. A lane of chords with none draws `draw_lane_notice` with `NO_CHORDS`.
-`Screen::stage` gives the lane the voicing's keys whatever its parts or auto-fit say. `sort_notes` drops the notes of parts on a lane
-of chords, and the lane's marks are its voicing's names whatever `Shown::roll_chords` says.
+is drawn by `Screen::draw_chord_lanes`. The `chord_lane` module voices a list of `ChordSpan`s
+(`chord_lane::voice`: nearest inversion from the octave at C3, a slash chord's bass under it, a
+chord repeated straight after held as one) into a `Voicing`. Each chord in view is a card,
+`draw_chord_card`: the lane's `Keyboard` drawn again in a strip, the chord's keys in `CHORD_KEY`,
+its lower edge at `Frame::y_of` the chord's start and its height from `chord_lane::card_heights`
+(no SDL), with the name over it; the chord sounding lights its keys in `CHORD_KEY`.
+`Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
+lane's, the chart's or, from `Screen::parts_voicing`, the chords of its parts' notes together
+(`Detector::ARRANGEMENT` for two parts or more, `Detector::PART` for one), detected and voiced
+once per set of parts and kept in `Screen::lane_voicings`. A lane of chords with none draws
+`draw_lane_notice` with `NO_CHORDS`. `Screen::stage` gives the lane the voicing's keys whatever
+its parts or auto-fit say. `sort_notes` drops the notes of parts on a lane of chords, and the lane
+draws no chord lines whatever `Shown::roll_chords` says.
 
 The marks each lane shows come from `Screen::roll_chord_marks`, once per frame drawn, narrowed
 to the view; `draw_roll_chords` then draws a layer of them over each lane, and a lane whose

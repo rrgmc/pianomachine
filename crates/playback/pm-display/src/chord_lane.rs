@@ -1,10 +1,11 @@
 //! A lane of chords: a lane's own setting that shows, in place of its parts' notes, the song's
-//! chords as a pianist's left hand would play them, each a block of keys falling for as long as
-//! the chord lasts and lighting those keys as it sounds, its name on the line where it starts.
+//! chords as a pianist's left hand would play them, each a chord diagram falling onto the keys (a
+//! strip of them with the chord's keys lit, its name over it; see [`card_heights`]) and lighting
+//! those keys as it sounds, until the next.
 //!
 //! The chords come from one of two sources ([`LaneType`]): the song's own chart
-//! ([`pm_song::read_chart`]), or those detected from the notes of the part on the lane that names
-//! chords longest ([`pm_song::detect_parts`]). Either way they are transposed with the song, since
+//! ([`pm_song::read_chart`]), or those detected from the notes of the lane's parts together
+//! (`Screen::parts_voicing`). Either way they are transposed with the song, since
 //! the keys pressed are the keys that sound, and named in English from what was read
 //! (`Am7`, `C/E`).
 //!
@@ -78,6 +79,31 @@ const CENTER: f32 = 57.0;
 /// semitone: a little, so it only breaks ties.
 const PULL: f32 = 0.25;
 
+/// A chord's card's height against the falling area's: a strip of keys, short enough that
+/// several chords to come show at once.
+pub(crate) const CARD_SHARE: f32 = 0.09;
+/// The shortest a card is drawn, in pixels, however quick the changes: still a strip of keys.
+pub(crate) const CARD_LEAST: f32 = 14.0;
+/// The tallest a card is drawn, in pixels.
+pub(crate) const CARD_MOST: f32 = 56.0;
+
+/// The height of each card whose lower edge is at `bottoms` (by time, so each above the one
+/// before), `want` tall where it has room: shorter where the next card comes sooner, so a card
+/// and the `above` kept over it for its name end where the next card starts, but never shorter
+/// than `least`.
+pub(crate) fn card_heights(bottoms: &[f32], want: f32, least: f32, above: f32) -> Vec<f32> {
+    bottoms
+        .iter()
+        .enumerate()
+        .map(|(i, &bottom)| {
+            let room = bottoms
+                .get(i + 1)
+                .map_or(want, |&next| bottom - next - above);
+            room.min(want).max(least)
+        })
+        .collect()
+}
+
 /// One chord as a lane of chords plays it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Voiced {
@@ -107,17 +133,6 @@ impl Voicing {
         self.chords[first..]
             .iter()
             .take_while(move |c| c.start_us <= until_us)
-    }
-
-    /// The chords as the lanes name them: `(start, end, name)`, the one before `from_us`
-    /// included, as [`crate::roll_chords::in_view`] gives them.
-    pub fn marks(&self, from_us: u64, until_us: u64) -> Vec<(u64, u64, String)> {
-        let first = self.chords.partition_point(|c| c.start_us < from_us);
-        self.chords[first.saturating_sub(1)..]
-            .iter()
-            .take_while(|c| c.start_us <= until_us)
-            .map(|c| (c.start_us, c.end_us, c.name.clone()))
-            .collect()
     }
 }
 
@@ -341,7 +356,7 @@ mod tests {
     }
 
     #[test]
-    fn marks_and_chords_in_view() {
+    fn chords_in_view() {
         let voiced = voice(&[
             span(0, 1_000, chord(0, ChordKind::Maj)),
             span(1_000, 2_000, chord(7, ChordKind::Maj)),
@@ -353,9 +368,13 @@ mod tests {
             .map(|c| c.name.as_str())
             .collect();
         assert_eq!(names, ["G", "Am"]);
-        let marks = voiced.marks(1_500, 2_500);
-        assert_eq!(marks.len(), 2, "the chord sounding, and the next");
-        assert_eq!(marks[0].2, "G");
+    }
+
+    #[test]
+    fn a_card_gives_way_to_the_next_but_stays_a_strip_of_keys() {
+        // Far apart, close, very close: the last has the room above it.
+        let heights = card_heights(&[500.0, 300.0, 260.0, 255.0], 40.0, 14.0, 10.0);
+        assert_eq!(heights, [40.0, 30.0, 14.0, 40.0]);
     }
 
     #[test]

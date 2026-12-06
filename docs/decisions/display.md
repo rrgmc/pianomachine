@@ -1309,8 +1309,9 @@ start** (2026-12-03).
 
 **Each lane has a type, set on its card in the Lanes panel: its parts' notes (the default), the
 song's chart, or the chords detected from its parts. A lane of chords drops its parts' notes and
-lets each chord fall as one block of keys, held from its start to the next chord, lighting those
-keys as it sounds, its name on the line where it starts** (2026-12-05).
+lets each chord fall as a chord diagram: a black and white strip of the lane's keys with the
+chord's keys lit, its name over it, its lower edge at the moment the chord starts. As it reaches
+the keyboard its keys light, in the same color, until the next chord** (2026-12-05).
 
 - **Why**: a player who accompanies (a left hand of chords, a keyboard whose style follows the
   chord played) reads the harmony, not the arrangement's notes. The names on the lanes say what
@@ -1330,7 +1331,7 @@ keys as it sounds, its name on the line where it starts** (2026-12-05).
   read as a part, so a tune alone is not guessed into chords. A lane with no chords to show says
   so across its top rather than standing empty. The button steps notes, chart (only when the song
   has a chart), parts' chords, and round. Whatever the chords-on-the-lanes setting says, a lane of
-  chords names its own.
+  chords names its own chords, on their cards, and draws no chord lines.
 - **Transposed with the song, and named in English** (`Am7`, `C/E`), the chart's too: the keys
   pressed are the keys that sound, so the name has to say those keys, not the written ones.
 - **Voiced in the inversion nearest the chord before**, as a player moves with the least travel,
@@ -1338,8 +1339,18 @@ keys as it sounds, its name on the line where it starts** (2026-12-05).
   in root position. **A slash chord's bass is one key more, under the chord**, as a pianist's
   left hand plays `C/E`. Root position every time was weighed and turned down: it makes the hand
   jump where the music does not.
-- **Held, not restruck**: a chord falls as one block for as long as it lasts, the same chord twice
-  in a row as one, so the player keeps their own rhythm (or the keyboard's style keeps it).
+- **A diagram per chord, not bars of notes** (changed the same day; each chord first fell as a
+  block of note boxes, one per key, as long as the chord lasted, in the notes' colors). Tried, it
+  read as more notes to play rather than a chord: the eye had to gather the boxes into a shape.
+  A chord diagram is the shape already, the way chord charts and apps draw a chord on a keyboard,
+  so each card is a strip of the keyboard lined up key for key with the lane's own keys, white and
+  black, the chord's keys lit in **one color** (a light blue apart from every note color), the
+  keys below lit in the same color while it sounds. A card is a ninth of the falling area tall at
+  most, shorter where the next chord comes soon, so it and its name end where the next begins, but
+  never under 14 pixels.
+- **Held, not restruck**: a chord is one card however long it lasts, the same chord twice in a row
+  as one, and the keys stay lit until the next; the player keeps their own rhythm (or the
+  keyboard's style keeps it).
 - **The keys fit every chord of the song at once**, C to C, and stay still: auto-fit leaves a lane
   of chords alone.
 - **Silent with its parts**: the chords light the keys unless every part on the lane is muted or
