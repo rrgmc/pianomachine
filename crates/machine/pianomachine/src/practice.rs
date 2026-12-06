@@ -5,6 +5,8 @@ use pm_audio::Command;
 
 /// The speed's step, and its slowest and fastest, in percent.
 pub const SPEED_STEP: u16 = 5;
+/// The speed's larger step, in percent, on a right-click in the Practice panel.
+pub const SPEED_BIG_STEP: u16 = 10;
 /// The slowest speed the keys reach, in percent.
 pub const SPEED_MIN: u16 = 25;
 /// The fastest speed the keys reach, in percent.
@@ -155,10 +157,15 @@ impl Practice {
 
     /// One step faster (`up`) or slower; the command to send, if the speed changed.
     pub fn step_speed(&mut self, up: bool) -> Option<Command> {
+        self.step_speed_by(up, SPEED_STEP)
+    }
+
+    /// Faster (`up`) or slower by `step` percent; the command to send, if the speed changed.
+    pub fn step_speed_by(&mut self, up: bool, step: u16) -> Option<Command> {
         let speed = if up {
-            (self.speed + SPEED_STEP).min(SPEED_MAX)
+            (self.speed + step).min(SPEED_MAX)
         } else {
-            self.speed.saturating_sub(SPEED_STEP).max(SPEED_MIN)
+            self.speed.saturating_sub(step).max(SPEED_MIN)
         };
         (speed != self.speed).then(|| {
             self.speed = speed;
@@ -208,6 +215,35 @@ mod tests {
             practice.step_speed(true);
         }
         assert_eq!(practice.speed, SPEED_MAX);
+    }
+
+    #[test]
+    fn speed_big_steps_go_by_ten_and_stop_at_the_ends() {
+        let mut practice = Practice::default();
+        assert!(matches!(
+            practice.step_speed_by(false, SPEED_BIG_STEP),
+            Some(Command::Speed(90))
+        ));
+        assert!(matches!(
+            practice.step_speed_by(false, SPEED_BIG_STEP),
+            Some(Command::Speed(80))
+        ));
+        practice.speed = 30;
+        assert!(matches!(
+            practice.step_speed_by(false, SPEED_BIG_STEP),
+            Some(Command::Speed(SPEED_MIN))
+        ));
+        assert!(practice.step_speed_by(false, SPEED_BIG_STEP).is_none());
+        assert!(matches!(
+            practice.step_speed_by(true, SPEED_BIG_STEP),
+            Some(Command::Speed(35))
+        ));
+        practice.speed = 145;
+        assert!(matches!(
+            practice.step_speed_by(true, SPEED_BIG_STEP),
+            Some(Command::Speed(SPEED_MAX))
+        ));
+        assert!(practice.step_speed_by(true, SPEED_BIG_STEP).is_none());
     }
 
     #[test]
