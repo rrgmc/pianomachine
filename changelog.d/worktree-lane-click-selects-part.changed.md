@@ -1,0 +1,1 @@
+- Lanes panel: a part picked on the screen (a note, its picture in a lane's label, or a click in a lane) is selected in the Lanes panel, its lane unfolded, instead of switching to the Parts panel.
