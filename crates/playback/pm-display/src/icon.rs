@@ -23,17 +23,21 @@ pub enum Program {
     App,
     /// `pm-pack`, the command line over specs: a parcel.
     Pack,
+    /// PianoMachine Pocket, `pianomachine-pocket`: the app's falling note and lit key, on a teal
+    /// plate with four bigger keys, so it reads apart from the app at 16 px.
+    Pocket,
 }
 
 impl Program {
     /// Every program drawn here.
-    pub const ALL: [Program; 2] = [Program::App, Program::Pack];
+    pub const ALL: [Program; 3] = [Program::App, Program::Pack, Program::Pocket];
 
     /// The executable's name, which names its icon files too.
     pub fn name(self) -> &'static str {
         match self {
             Program::App => "pianomachine",
             Program::Pack => "pm-pack",
+            Program::Pocket => "pianomachine-pocket",
         }
     }
 
@@ -41,6 +45,7 @@ impl Program {
         match self {
             Program::App => APP,
             Program::Pack => PACK,
+            Program::Pocket => POCKET,
         }
     }
 }
@@ -129,6 +134,59 @@ const APP: &[Shape] = &[
     black(4),
 ];
 
+/// Pocket's four white keys, wider than the app's six.
+const POCKET_KEY_LEFT: f32 = 0.14;
+const POCKET_KEY_GAP: f32 = 0.02;
+const POCKET_KEY_WIDTH: f32 = (0.72 - 3.0 * POCKET_KEY_GAP) / 4.0;
+
+const fn pocket_key_x(i: usize) -> f32 {
+    POCKET_KEY_LEFT + i as f32 * (POCKET_KEY_WIDTH + POCKET_KEY_GAP)
+}
+
+const fn pocket_key(i: usize, rgb: [u8; 3]) -> Shape {
+    shape(
+        pocket_key_x(i),
+        KEYS_TOP,
+        pocket_key_x(i) + POCKET_KEY_WIDTH,
+        KEYS_BOTTOM,
+        0.025,
+        rgb,
+    )
+}
+
+/// A black key between Pocket's white keys `i` and `i + 1`.
+const fn pocket_black(i: usize) -> Shape {
+    let edge = pocket_key_x(i + 1) - POCKET_KEY_GAP / 2.0;
+    shape(
+        edge - 0.05,
+        KEYS_TOP - 0.01,
+        edge + 0.05,
+        0.75,
+        0.015,
+        EBONY,
+    )
+}
+
+/// Pocket: the app's note and lit key on a teal plate, four keys (C to F) instead of six. Back to
+/// front.
+const POCKET: &[Shape] = &[
+    shape(0.02, 0.02, 0.98, 0.98, 0.2, [0x0f, 0x5e, 0x5c]),
+    shape(
+        pocket_key_x(1) + 0.02,
+        0.12,
+        pocket_key_x(1) + POCKET_KEY_WIDTH - 0.02,
+        0.50,
+        0.045,
+        AMBER,
+    ),
+    pocket_key(0, WHITE),
+    pocket_key(1, AMBER),
+    pocket_key(2, WHITE),
+    pocket_key(3, WHITE),
+    pocket_black(0),
+    pocket_black(1),
+];
+
 /// `pm-pack`: a parcel, taped, with a label. Back to front.
 const PACK: &[Shape] = &[
     shape(0.02, 0.02, 0.98, 0.98, 0.2, [0x24, 0x2a, 0x3a]),
@@ -197,13 +255,18 @@ pub fn rgba(program: Program, size: u32) -> Vec<u8> {
 /// taskbar.
 const WINDOW_ICON_SIZE: u32 = 64;
 
-/// Gives the app's window its icon.
+/// Gives the app's window its icon: [`set_program_window_icon`] with [`Program::App`].
+pub fn set_window_icon(window: &mut Window) {
+    set_program_window_icon(window, Program::App);
+}
+
+/// Gives a window `program`'s icon, as Pocket's window takes [`Program::Pocket`].
 ///
 /// Reported rather than fatal, as KaraokeMachine's `set_window_icon` is: an app with the default
 /// icon is a blemish, and an app that refuses to open a window over one is a bug.
-pub fn set_window_icon(window: &mut Window) {
+pub fn set_program_window_icon(window: &mut Window, program: Program) {
     let size = WINDOW_ICON_SIZE;
-    let mut pixels = rgba(Program::App, size);
+    let mut pixels = rgba(program, size);
     // `RGBA32` is the format whose *memory* order is R, G, B, A whatever the machine's endianness,
     // which is what `rgba` produces.
     let format = match PixelFormat::try_from(sdl3::sys::pixels::SDL_PIXELFORMAT_RGBA32) {
@@ -254,8 +317,29 @@ mod tests {
     }
 
     #[test]
-    fn the_two_programs_have_different_icons() {
-        assert_ne!(rgba(Program::App, 32), rgba(Program::Pack, 32));
-        assert_eq!(rgba(Program::Pack, 16).len(), 16 * 16 * 4);
+    fn every_program_has_a_different_icon() {
+        for (i, a) in Program::ALL.iter().enumerate() {
+            assert_eq!(rgba(*a, 16).len(), 16 * 16 * 4);
+            for b in &Program::ALL[i + 1..] {
+                assert_ne!(rgba(*a, 32), rgba(*b, 32), "{a:?} and {b:?}");
+                assert_ne!(a.name(), b.name());
+            }
+        }
+    }
+
+    #[test]
+    fn the_pocket_icon_has_the_apps_lit_key_on_a_teal_plate() {
+        let size = 64;
+        let image = rgba(Program::Pocket, size);
+        assert_eq!(
+            at(&image, size, 0, 0)[3],
+            0,
+            "the rounded corner is transparent"
+        );
+        let lit_x = ((pocket_key_x(1) + POCKET_KEY_WIDTH / 2.0) * size as f32) as u32;
+        assert_eq!(at(&image, size, lit_x, 53), [0xff, 0xb0, 0x3c, 255]);
+        assert_eq!(at(&image, size, lit_x, 20), [0xff, 0xb0, 0x3c, 255]);
+        // The plate, between the edge and the keys.
+        assert_eq!(at(&image, size, 4, 32), [0x0f, 0x5e, 0x5c, 255]);
     }
 }

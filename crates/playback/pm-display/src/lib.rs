@@ -58,7 +58,7 @@ pub use crate::frame::{Every, FrameHit, FrameView, Notice, PanelId, SongFrame, T
 pub use crate::fretted::LaneInstrument;
 pub use crate::grid::{GRID_SIDE, Grid, SHARE_STEP};
 pub use crate::help::{HelpSection, HelpSheet};
-pub use crate::icon::set_window_icon;
+pub use crate::icon::{set_program_window_icon, set_window_icon};
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
 pub use crate::lyrics::LyricsView;
