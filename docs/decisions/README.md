@@ -77,6 +77,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A combined timeline of the parts on the lanes can be drawn under the seek bar](display.md#a-combined-timeline-of-the-parts-on-the-lanes-can-be-drawn-under-the-seek-bar)
 - [The widgets are a crate of their own, kept apart as a library](display.md#the-widgets-are-a-crate-of-their-own-kept-apart-as-a-library)
 - [Pocket's All keeps its notes tall, and its keys narrow in portrait](display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait)
+- [Pocket's lanes stretch to fill their width](display.md#pockets-lanes-stretch-to-fill-their-width)
 
 ## [Playback](playback.md)
 

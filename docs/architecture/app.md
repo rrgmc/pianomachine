@@ -464,7 +464,10 @@ as the full app's.
   `played`, `muted` and `lane`, the full app's switches; `Setup::put`, `step` and `toggle_mute`
   keep the roles' rules, and `Setup::lanes` is 2 while a part is in lane 2). `Lanes::shown` makes
   the screen draw them with `Grid::of(lanes, 1)` stacked when the stage is taller than wide and
-  `Grid::of(lanes, 0)` side by side otherwise, `every` off and `drums_always` off. The lookahead
+  `Grid::of(lanes, 0)` side by side otherwise, `every` off and `drums_always` off. Its screen is `Screen::stretched`, as All's is
+  ([the decision](../decisions/display.md#pockets-lanes-stretch-to-fill-their-width)): the lanes of
+  a row take even shares of it and fill them (`lay_out_stretched`), a white key held only at 1.05
+  of the keys' height rather than the full app's 0.35. The lookahead
   follows a lane's own height (`fit_lookahead`, `all::lookahead_for` over the stage's height
   divided by the rows). They are laid out by `all::lay_out` as All is, with the lyrics strip only
   while it is switched on and the song has lyrics.
