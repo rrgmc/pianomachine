@@ -990,6 +990,39 @@ pub fn wrap(font: &Text, words: &str, width: f32) -> Vec<String> {
     lines
 }
 
+/// `hints`, a row of separate hints such as "Enter play  Esc quit" set apart by two spaces or
+/// more, broken into lines that each fit `width` in `font`: between two hints, never inside one,
+/// so a key is never parted from what it does. Hints on one line keep the gap they had. A hint
+/// wider than a line on its own is cut short with an ellipsis ([`fit`]). One line, whole, when
+/// they fit; none when there are no hints.
+#[must_use]
+pub fn wrap_hints(font: &Text, hints: &str, width: f32) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut line = String::new();
+    let mut rest = hints.trim();
+    while !rest.is_empty() {
+        // The next hint ends at the next gap of two spaces or more, or at the end.
+        let end = rest.find("  ").unwrap_or(rest.len());
+        let hint = &rest[..end];
+        let after = &rest[end..];
+        let next = after.trim_start();
+        let gap = &after[..after.len() - next.len()];
+        let joined = format!("{line}{hint}");
+        if line.is_empty() || font.width(&joined) <= width {
+            line = joined;
+        } else {
+            lines.push(fit(font, line.trim_end(), width));
+            line = hint.to_owned();
+        }
+        line.push_str(gap);
+        rest = next;
+    }
+    if !line.is_empty() {
+        lines.push(fit(font, line.trim_end(), width));
+    }
+    lines
+}
+
 /// Draws `text` in SDL's debug font `scale` times its size, its top left at `(x, y)` in the
 /// current viewport's pixels, in the draw color already set.
 ///
@@ -1370,6 +1403,38 @@ mod tests {
         // Words that fit stay one line, as they were; no words, no line.
         assert_eq!(wrap(&font, "No songs yet", 1000.0), vec!["No songs yet"]);
         assert!(wrap(&font, "  ", 1000.0).is_empty());
+    }
+
+    #[test]
+    fn hints_wrap_between_two_hints_never_inside_one() {
+        let font = Text::debug();
+        let hints = "18 songs    Enter play  Ctrl+Shift+O a folder  Esc quit  Ctrl+L language";
+        let width = font.width("18 songs    Enter play  Ctrl+Shift");
+        let lines = wrap_hints(&font, hints, width);
+        assert_eq!(
+            lines,
+            [
+                "18 songs    Enter play",
+                "Ctrl+Shift+O a folder  Esc quit",
+                "Ctrl+L language"
+            ]
+        );
+        assert!(lines.iter().all(|l| font.width(l) <= width), "{lines:?}");
+        // Hints that fit stay one line, gaps and all; no hints, no line.
+        assert_eq!(wrap_hints(&font, hints, 10_000.0), [hints]);
+        assert!(wrap_hints(&font, "   ", 1000.0).is_empty());
+        // A hint wider than a line on its own is cut short, on a line of its own.
+        let cut = wrap_hints(
+            &font,
+            "Enter play  Ctrl+Shift+O a folder",
+            font.width("Enter play"),
+        );
+        assert_eq!(cut.len(), 2, "{cut:?}");
+        assert_eq!(cut[0], "Enter play");
+        assert!(
+            cut[1].starts_with("Ctrl") && cut[1].ends_with("..."),
+            "{cut:?}"
+        );
     }
 
     #[test]
