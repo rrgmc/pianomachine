@@ -1,1 +1,0 @@
-- View panel: removed the per-lane Rename rows, now that each lane has its own Rename button in the Lanes panel.

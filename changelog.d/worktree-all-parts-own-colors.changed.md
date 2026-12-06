@@ -1,1 +1,0 @@
-- **All parts** always colors its notes by part, while the **Colors** you choose now color only your own lanes; turning All parts on or off no longer changes your colors.

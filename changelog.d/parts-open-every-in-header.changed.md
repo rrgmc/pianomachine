@@ -1,1 +1,0 @@
-- Parts panel: the slim panel's button that opens or closes every part's controls is now in the header, as on the Lanes panel.
