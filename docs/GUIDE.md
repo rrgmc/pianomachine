@@ -1067,7 +1067,8 @@ the switches below) are kept apart from PianoMachine's, so both can be open at o
   song, and the whole song heard. Under it are the drums' row of pads, a line of the lyrics and the
   bar: play and pause, the time and the seek bar. Play starts at once, with no count-in.
 - **The lanes** are for playing a part yourself: one lane, or two while a part is in lane 2,
-  stacked when the window is taller than wide and side by side otherwise. They start empty; the
+  stacked when the window is taller than wide and side by side otherwise, each filling the whole
+  width it has (half of it, side by side), its keys widened to the part's range. They start empty; the
   Parts dialog fills them. Each song's lanes are remembered and opened again the next time.
 
 ### The Parts dialog

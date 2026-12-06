@@ -185,7 +185,7 @@ impl All {
     /// All for `prepared`, titled `title` by `artist`.
     #[must_use]
     pub fn new(prepared: Prepared, title: String, artist: Option<String>) -> Self {
-        let screen = Screen::for_song(&prepared.song, &prepared.parts, 0);
+        let screen = Screen::for_song(&prepared.song, &prepared.parts, 0).stretched();
         let count = prepared.parts.parts.len();
         let sings = singing_parts(&prepared.song, &prepared.parts);
         let colors = pm_display::color::part_colors(
@@ -265,7 +265,7 @@ impl All {
     pub fn refit(&mut self, transpose: i8) {
         if transpose != self.transpose {
             let lookahead = self.screen.lookahead_us();
-            self.screen = Screen::for_song(&self.song, &self.parts, transpose);
+            self.screen = Screen::for_song(&self.song, &self.parts, transpose).stretched();
             self.screen.set_lookahead(lookahead);
             self.transpose = transpose;
         }
