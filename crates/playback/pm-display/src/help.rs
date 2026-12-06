@@ -6,11 +6,15 @@
 //! arrows. A section starts a column rather than leave its heading alone at the bottom of one,
 //! and a section carried on into the next column has its heading there again, marked as more.
 //! The panel keeps one size on every page, so it does not jump as the pages turn.
+//!
+//! A narrow window keeps every word: what a key does wraps onto the rows under it when the column
+//! is too narrow for it, and the footer's hints wrap between hints, as the song list's do
+//! ([`crate::ui::wrap_hints`]).
 
 use sdl3::render::{FRect, WindowCanvas};
 
 use crate::text::Text;
-use crate::ui::theme;
+use crate::ui::{self, theme};
 use crate::view::rgb;
 
 /// The keys sheet, as the app fills it.
@@ -52,6 +56,8 @@ pub(crate) struct Placed {
     pub column: usize,
     /// The row in the column, from 0.
     pub row: usize,
+    /// The rows it takes: more than one for a key whose words wrap.
+    pub rows: usize,
 }
 
 /// Where the sheet lies, in pixels, and what is on each page.
@@ -62,6 +68,10 @@ pub(crate) struct HelpLayout {
     /// Width of a column, and of its keys before the words.
     pub column_w: f32,
     pub keys_w: f32,
+    /// The room for what a key does, right of the keys: wider words wrap.
+    pub words_w: f32,
+    /// The room for the footer's lines: as wide as the sheet can be.
+    footer_room: f32,
     /// The lines of each page; at least one page.
     pub pages: Vec<Vec<Placed>>,
 }
@@ -101,12 +111,34 @@ impl HelpLayout {
             .fold(0.0, f32::max);
         let max_w = (area.w * SHARE - 2.0 * PAD).max(1.0);
         let column_w = (keys_w + KEYS_GAP + words_w).min(max_w);
+        let words_room = (column_w - keys_w - KEYS_GAP).max(1.0);
         let columns = (((max_w + COLUMN_GAP) / (column_w + COLUMN_GAP)).floor() as usize)
             .clamp(1, MAX_COLUMNS);
-        // The heading over the columns, and the footer under them.
-        let chrome = 2.0 * line_h + 3.0 * PAD;
-        let room = (((area.h * SHARE - chrome) / line_h).floor() as usize).max(2);
-        let pages = flow(sheet, columns, room);
+        let key_rows = |s: usize, k: usize| {
+            ui::wrap(text, &sheet.sections[s].keys[k].1, words_room)
+                .len()
+                .max(1)
+        };
+        // The heading over the columns, and the footer under them: its hints wrapped to the
+        // widest the sheet can be, for as many pages as there are, which takes a second look
+        // when the first, made for several pages, finds there is one.
+        let small = text.small();
+        let words = crate::words::messages(sheet.locale);
+        let footer_lines = |pages: usize| {
+            footer(words, pages, pages.saturating_sub(1))
+                .map_or(0, |f| ui::wrap_hints(small, &f, max_w).len())
+        };
+        let flowed = |footer_lines: usize| {
+            let chrome = 2.0 * line_h
+                + 3.0 * PAD
+                + footer_lines.saturating_sub(1) as f32 * small.line_height();
+            let room = (((area.h * SHARE - chrome) / line_h).floor() as usize).max(2);
+            (chrome, flow(sheet, columns, room, key_rows))
+        };
+        let (mut chrome, mut pages) = flowed(footer_lines(2));
+        if pages.len() == 1 {
+            (chrome, pages) = flowed(footer_lines(1));
+        }
 
         let used_columns = pages
             .iter()
@@ -114,9 +146,18 @@ impl HelpLayout {
             .map(|p| p.column + 1)
             .max()
             .unwrap_or(1);
-        let used_rows = pages.iter().flatten().map(|p| p.row + 1).max().unwrap_or(1);
-        let words = crate::words::messages(sheet.locale);
-        let footer_w = footer(words, pages.len(), 0).map_or(0.0, |f| text.small().width(&f));
+        let used_rows = pages
+            .iter()
+            .flatten()
+            .map(|p| p.row + p.rows)
+            .max()
+            .unwrap_or(1);
+        let footer_w = footer(words, pages.len(), pages.len() - 1).map_or(0.0, |f| {
+            ui::wrap_hints(small, &f, max_w)
+                .iter()
+                .map(|l| small.width(l))
+                .fold(0.0, f32::max)
+        });
         let w = (used_columns as f32 * column_w + (used_columns - 1) as f32 * COLUMN_GAP)
             .max(text.width(&sheet.title))
             .max(footer_w)
@@ -133,6 +174,8 @@ impl HelpLayout {
             line_h,
             column_w,
             keys_w,
+            words_w: words_room,
+            footer_room: max_w,
             pages,
         }
     }
@@ -198,7 +241,11 @@ impl HelpLayout {
                     let (keys, words) = &sheet.sections[s].keys[k];
                     text.draw(canvas, keys, x, y_text, amber)?;
                     let words_x = x + self.keys_w + KEYS_GAP;
-                    text.draw(canvas, words, words_x, y_text, rgb(theme::INK))?;
+                    let lines = ui::wrap(text, words, self.words_w);
+                    for (n, line) in lines.iter().enumerate() {
+                        let y = y_text + n as f32 * self.line_h;
+                        text.draw(canvas, line, words_x, y, rgb(theme::INK))?;
+                    }
                 }
             }
         }
@@ -206,8 +253,12 @@ impl HelpLayout {
         let words = crate::words::messages(sheet.locale);
         if let Some(footer) = footer(words, self.pages.len(), page) {
             let small = text.small();
-            let y = r.y + r.h - PAD - small.line_height();
-            small.draw(canvas, &footer, r.x + PAD, y, rgb(theme::DIM))?;
+            let lines = ui::wrap_hints(small, &footer, self.footer_room);
+            let mut y = r.y + r.h - PAD - lines.len() as f32 * small.line_height();
+            for line in &lines {
+                small.draw(canvas, line, r.x + PAD, y, rgb(theme::DIM))?;
+                y += small.line_height();
+            }
         }
         canvas.set_clip_rect(previous);
         Ok(())
@@ -233,8 +284,14 @@ const MIN_KEYS: usize = 3;
 
 /// Flows `sheet`'s lines down `columns` columns of `rows` rows a page, into pages: a blank row
 /// before each section but a column's first, and a section started at the bottom of a column
-/// only with [`MIN_KEYS`] of its keys under its heading (or all, when it has fewer).
-fn flow(sheet: &HelpSheet, columns: usize, rows: usize) -> Vec<Vec<Placed>> {
+/// only with [`MIN_KEYS`] of its keys under its heading (or all, when it has fewer). Key `k` of
+/// section `s` takes `key_rows(s, k)` rows, kept together in one column.
+fn flow(
+    sheet: &HelpSheet,
+    columns: usize,
+    rows: usize,
+    key_rows: impl Fn(usize, usize) -> usize,
+) -> Vec<Vec<Placed>> {
     let mut pages = vec![Vec::new()];
     let (mut column, mut row) = (0, 0);
     let next_column = |column: &mut usize, row: &mut usize, pages: &mut Vec<Vec<Placed>>| {
@@ -262,6 +319,11 @@ fn flow(sheet: &HelpSheet, columns: usize, rows: usize) -> Vec<Vec<Placed>> {
         // The section's keys in this column so far.
         let mut here = 0;
         for line in lines {
+            // A key's rows, no more than a column holds less its heading.
+            let span = match line {
+                HelpLine::Key(s, k) => key_rows(s, k).clamp(1, rows.saturating_sub(1).max(1)),
+                HelpLine::Heading(..) => 1,
+            };
             // A key never carries on alone: with two left and room for one, both go on.
             let widow = match line {
                 HelpLine::Key(_, k) => {
@@ -269,21 +331,25 @@ fn flow(sheet: &HelpSheet, columns: usize, rows: usize) -> Vec<Vec<Placed>> {
                 }
                 HelpLine::Heading(..) => false,
             };
-            if row == rows || widow {
+            if row + span > rows || widow {
                 next_column(&mut column, &mut row, &mut pages);
                 here = 0;
                 let line = HelpLine::Heading(s, true);
-                pages
-                    .last_mut()
-                    .expect("a page")
-                    .push(Placed { line, column, row });
+                pages.last_mut().expect("a page").push(Placed {
+                    line,
+                    column,
+                    row,
+                    rows: 1,
+                });
                 row += 1;
             }
-            pages
-                .last_mut()
-                .expect("a page")
-                .push(Placed { line, column, row });
-            row += 1;
+            pages.last_mut().expect("a page").push(Placed {
+                line,
+                column,
+                row,
+                rows: span,
+            });
+            row += span;
             here += usize::from(matches!(line, HelpLine::Key(..)));
         }
     }
@@ -314,7 +380,7 @@ mod tests {
 
     #[test]
     fn sections_flow_down_columns_with_a_row_between_them() {
-        let pages = flow(&sheet(&[2, 2]), 2, 10);
+        let pages = flow(&sheet(&[2, 2]), 2, 10, |_, _| 1);
         assert_eq!(pages.len(), 1);
         let rows: Vec<(usize, usize)> = pages[0].iter().map(|p| (p.column, p.row)).collect();
         assert_eq!(rows, [(0, 0), (0, 1), (0, 2), (0, 4), (0, 5), (0, 6)]);
@@ -323,7 +389,7 @@ mod tests {
     #[test]
     fn a_heading_is_never_last_in_a_column() {
         // Section 1 would start on row 4 of 5: its heading moves to the next column.
-        let pages = flow(&sheet(&[2, 2]), 2, 5);
+        let pages = flow(&sheet(&[2, 2]), 2, 5, |_, _| 1);
         let heading = pages[0]
             .iter()
             .find(|p| p.line == HelpLine::Heading(1, false))
@@ -334,7 +400,7 @@ mod tests {
     #[test]
     fn a_key_never_carries_on_alone() {
         // Seven keys and a heading in columns of seven rows: six would fit, leaving one over.
-        let pages = flow(&sheet(&[7]), 2, 7);
+        let pages = flow(&sheet(&[7]), 2, 7, |_, _| 1);
         let second: Vec<HelpLine> = pages[0]
             .iter()
             .filter(|p| p.column == 1)
@@ -352,7 +418,7 @@ mod tests {
 
     #[test]
     fn what_does_not_fit_goes_on_another_page() {
-        let pages = flow(&sheet(&[9, 9, 9]), 2, 6);
+        let pages = flow(&sheet(&[9, 9, 9]), 2, 6, |_, _| 1);
         assert!(pages.len() > 1, "{}", pages.len());
         let keys = pages
             .iter()
@@ -372,6 +438,73 @@ mod tests {
             .flatten()
             .filter(|p| p.line == HelpLine::Heading(0, true));
         assert_eq!(more.count(), 1, "section 0 carries on into a second column");
+    }
+
+    #[test]
+    fn a_key_too_wide_for_its_column_wraps_onto_the_rows_under_it() {
+        let text = Text::debug();
+        let mut sheet = sheet(&[3, 2]);
+        sheet.sections[0].keys[1].1 = "the names of the instruments, translated or original".into();
+        let area = FRect::new(0.0, 0.0, 300.0, 600.0);
+        let layout = HelpLayout::new(&text, area, &sheet);
+        let placed = |line| {
+            layout.pages[0]
+                .iter()
+                .find(|p| p.line == line)
+                .copied()
+                .expect("placed")
+        };
+        let long = placed(HelpLine::Key(0, 1));
+        assert!(long.rows > 1, "{long:?}");
+        let lines = ui::wrap(&text, &sheet.sections[0].keys[1].1, layout.words_w);
+        assert_eq!(lines.len(), long.rows);
+        assert!(
+            lines.iter().all(|l| text.width(l) <= layout.words_w),
+            "{lines:?}"
+        );
+        // The next key starts under the last of its rows.
+        assert_eq!(placed(HelpLine::Key(0, 2)).row, long.row + long.rows);
+        assert!(layout.rect.x >= area.x && layout.rect.x + layout.rect.w <= area.x + area.w);
+        assert!(
+            layout.rect.y + layout.rect.h <= area.y + area.h,
+            "{:?}",
+            layout.rect
+        );
+    }
+
+    #[test]
+    fn the_footer_wraps_between_its_hints_in_a_narrow_sheet() {
+        let text = Text::debug();
+        let sheet = sheet(&[9, 9, 9]);
+        let area = FRect::new(0.0, 0.0, 260.0, 400.0);
+        let layout = HelpLayout::new(&text, area, &sheet);
+        assert!(layout.pages.len() > 1);
+        let words = crate::words::messages(sheet.locale);
+        let footer = footer(words, layout.pages.len(), 0).expect("a footer");
+        let lines = ui::wrap_hints(text.small(), &footer, layout.footer_room);
+        assert!(lines.len() > 1, "{lines:?}");
+        assert!(
+            layout.rect.x + layout.rect.w <= area.x + area.w,
+            "{:?}",
+            layout.rect
+        );
+        // Each page's lines stop above the footer.
+        let rows = layout
+            .pages
+            .iter()
+            .flatten()
+            .map(|p| p.row + p.rows)
+            .max()
+            .expect("rows");
+        let (_, top) = layout.at(&Placed {
+            line: HelpLine::Heading(0, false),
+            column: 0,
+            row: rows,
+            rows: 1,
+        });
+        let footer_top =
+            layout.rect.y + layout.rect.h - PAD - lines.len() as f32 * text.small().line_height();
+        assert!(top <= footer_top + 0.01, "{top} {footer_top}");
     }
 
     #[test]
