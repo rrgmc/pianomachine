@@ -97,7 +97,7 @@ browser-score-play = Tocar { $play }
 browser-score-sing = Cantar { $sing }
 browser-score-both = Tocar { $play } · Cantar { $sing }
 browser-parts = { $count ->
-    [one] 1 parte
+    [one] { $count } parte
    *[other] { $count } partes
 }
 

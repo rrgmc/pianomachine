@@ -305,52 +305,52 @@ said-playing-on-app = Tocando { $title } no PianoMachine em { $url }
 
 confirm-language = Definir a língua de { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  }?
 confirm-language-clear = Limpar a língua de { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  }?
 confirm-tag = Etiquetar { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  } com { $tag }?
 confirm-untag = Tirar a etiqueta { $tag } de { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  }?
 confirm-delete = Jogar fora { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  }?
 confirm-undelete = Trazer de volta { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  }?
 confirm-file = Pôr { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  } em { $favorite }?
 confirm-unfile = Tirar { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  } de { $favorite }?
 confirm-add-to-package = Pôr { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  } no pacote?
 confirm-package-from-filter = Fazer { $name } com { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  }?
 said-tick-some = Marque algumas músicas primeiro.
@@ -358,42 +358,42 @@ said-choose-favorite = Escolha uma lista.
 said-favorite-gone = Essa lista não existe mais.
 said-language-set = Língua definida para { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  }.
 said-tagged = { $count ->
     [0] { $count } músicas etiquetadas
-    [one] 1 música etiquetada
+    [one] { $count } música etiquetada
    *[other] { $count } músicas etiquetadas
  }.
 said-untagged = { $count ->
     [0] { $count } músicas sem a etiqueta
-    [one] 1 música sem a etiqueta
+    [one] { $count } música sem a etiqueta
    *[other] { $count } músicas sem a etiqueta
  }.
 said-deleted = { $count ->
     [0] { $count } músicas jogadas fora
-    [one] 1 música jogada fora
+    [one] { $count } música jogada fora
    *[other] { $count } músicas jogadas fora
  }.
 said-undeleted = { $count ->
     [0] { $count } músicas trazidas de volta
-    [one] 1 música trazida de volta
+    [one] { $count } música trazida de volta
    *[other] { $count } músicas trazidas de volta
  }.
 said-filed-into = { $count ->
     [0] { $count } músicas postas
-    [one] 1 música posta
+    [one] { $count } música posta
    *[other] { $count } músicas postas
  } em { $favorite }.
 said-took-out = { $count ->
     [0] { $count } músicas tiradas
-    [one] 1 música tirada
+    [one] { $count } música tirada
    *[other] { $count } músicas tiradas
  } de { $favorite }.
 said-filed = { $count ->
     [0] { $count } músicas guardadas
-    [one] 1 música guardada
+    [one] { $count } música guardada
    *[other] { $count } músicas guardadas
  }.
 
@@ -409,13 +409,13 @@ song-length = Duração
 song-note-count = Notas
 song-notes-on-channels = { $notes } em { $channels ->
     [0] { $channels } canais
-    [one] 1 canal
+    [one] { $channels } canal
    *[other] { $channels } canais
  }
 song-words = Letra
 song-lines = { $count ->
     [0] { $count } linhas
-    [one] 1 linha
+    [one] { $count } linha
    *[other] { $count } linhas
  }
 song-none = nenhuma
@@ -686,7 +686,7 @@ package-build-note = Cada música entra com as partes e as correções sugeridas
 package-empty = Nenhuma música ainda.
 package-count = { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  }
 package-number = Nº
@@ -695,12 +695,12 @@ package-numbering-note = O número é seu: tirar uma música deixa um buraco, qu
 said-choose-package = Escolha um pacote.
 said-added = { $count ->
     [0] { $count } músicas postas
-    [one] 1 música posta
+    [one] { $count } música posta
    *[other] { $count } músicas postas
  }.
 said-added-some = { $count ->
     [0] { $count } músicas postas
-    [one] 1 música posta
+    [one] { $count } música posta
    *[other] { $count } músicas postas
  } (as outras já estavam nele).
 said-nothing-new = Nada de novo: toda música guardada ali já está no pacote.
@@ -714,7 +714,7 @@ said-source-removed = Não vem mais de { $name }. As músicas que ela pôs ficam
 said-say-where = Diga onde gravar o pacote.
 said-built = { $name } montado com { $count ->
     [0] { $count } músicas
-    [one] 1 música
+    [one] { $count } música
    *[other] { $count } músicas
  } em { $path }.
 
@@ -733,11 +733,11 @@ duplicates-heading = Músicas quase idênticas
 duplicates-none = Não há duas músicas que toquem as mesmas notas. Uma leitura as agrupa conforme lê.
 duplicates-found = { $groups ->
     [0] { $groups } grupos
-    [one] 1 grupo
+    [one] { $groups } grupo
    *[other] { $groups } grupos
  } de músicas que tocam as mesmas notas; { $hidden ->
     [0] { $hidden } versões estão
-    [one] 1 versão está
+    [one] { $hidden } versão está
    *[other] { $hidden } versões estão
  } de lado, atrás da melhor de cada grupo (a de maior adequação, depois a de mais cópias no disco).
 duplicates-nothing-to-judge = Nada aqui pede julgamento: a página Músicas lista a melhor versão de cada grupo, e a caixa Todas as versões lista todas, para ouvir as duas.
@@ -747,13 +747,13 @@ duplicates-look-again-note = Do zero, sobre todas as músicas como estão agora.
 duplicates-identical-heading = Arquivos idênticos
 duplicates-identical = Arquivos com os mesmos bytes já são uma música só: { $count ->
     [0] { $count } músicas têm
-    [one] 1 música tem
+    [one] { $count } música tem
    *[other] { $count } músicas têm
  } mais de uma cópia no disco.
 duplicates-more-than-one-copy = Músicas com mais de uma cópia →
 said-grouped = Agrupadas de novo: { $groups ->
     [0] { $groups } grupos
-    [one] 1 grupo
+    [one] { $groups } grupo
    *[other] { $groups } grupos
  }, { $hidden } de lado.
 said-scan-groups = Uma leitura está em andamento: ela agrupa quando terminar.
@@ -781,7 +781,7 @@ scan-none-yet = Nenhuma leitura desde que a pasta foi aberta.
 scan-finished = Terminada
 scan-tally = { $found ->
     [0] { $found } arquivos de música
-    [one] 1 arquivo de música
+    [one] { $found } arquivo de música
    *[other] { $found } arquivos de música
  } encontrados · { $read } de { $total } novos ou alterados lidos
 scan-failed = { $count } não puderam ser lidos
@@ -806,7 +806,7 @@ failures-set-aside-title = Deixá-los de lado: eles deixam de contar como ilegí
 failures-restore = Trazer de volta
 failures-dismissed = { $count ->
     [0] { $count } arquivos de lado
-    [one] 1 arquivo de lado
+    [one] { $count } arquivo de lado
    *[other] { $count } arquivos de lado
  }
 failures-still-here = Eles continuam no disco, e continuam sendo lidos a cada leitura.
