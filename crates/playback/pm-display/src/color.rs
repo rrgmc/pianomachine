@@ -65,6 +65,24 @@ pub fn octave(key: u8) -> Rgb {
     oklch_to_rgb(lightness, OCTAVE_CHROMA, hue)
 }
 
+/// The lightness (OKLab L) of [`octave_ink`]'s two shades of an octave's hue: the dark one for
+/// text on a light fill, the light one for text on a dark fill.
+const OCTAVE_INK_LIGHTNESS: (f32, f32) = (0.44, 0.88);
+
+/// The color to write `key`'s octave in on a fill `on`: the octave's hue (as [`octave`] paints
+/// it), dark or light, whichever stands further from `on`, so it reads on a key lit in any color.
+pub fn octave_ink(key: u8, on: Rgb) -> Rgb {
+    let octave = f32::from(key / 12) - 5.0;
+    let hue = (OCTAVE_HUE_C4 + OCTAVE_HUE_STEP * octave).rem_euclid(360.0);
+    let (dark, light) = OCTAVE_INK_LIGHTNESS;
+    let [dark, light] = [dark, light].map(|l| oklch_to_rgb(l, OCTAVE_CHROMA, hue));
+    if contrast(dark, on) >= contrast(light, on) {
+        dark
+    } else {
+        light
+    }
+}
+
 /// OKLCH to sRGB, lowering the chroma until the color fits in sRGB, so its lightness and hue
 /// stay what was asked.
 fn oklch_to_rgb(lightness: f32, chroma: f32, hue: f32) -> Rgb {
@@ -499,6 +517,25 @@ mod tests {
         assert_eq!(pitch_class(65), (55, 125, 245));
         let (r, g, b) = pitch_class(61);
         assert!(r < 60 && g < 195 && b < 80);
+    }
+
+    #[test]
+    fn an_octave_number_reads_on_any_key_in_its_octave_hue() {
+        for c in (0..128u8).step_by(12) {
+            let unlit = octave_ink(c, (235, 235, 230));
+            let apart = (rgb_to_hsv(unlit).0 - rgb_to_hsv(octave(c)).0).abs();
+            assert!(apart.min(360.0 - apart) < 20.0, "{c}: hues {apart}° apart");
+            for on in [
+                (235, 235, 230),
+                octave(c),
+                octave(c + 11),
+                pitch_class(c),
+                (20, 20, 24),
+            ] {
+                let ink = octave_ink(c, on);
+                assert!(contrast(ink, on) >= 2.5, "{c}: {ink:?} on {on:?}");
+            }
+        }
     }
 
     #[test]

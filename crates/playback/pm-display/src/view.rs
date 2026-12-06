@@ -1025,9 +1025,11 @@ pub(crate) fn octave(key: u8) -> i8 {
     (key / 12) as i8 - 1
 }
 
-/// Adds `key`'s octave to `texts`, in small digits just above where [`queue_label`] puts `name` in `rect`, so
-/// the name itself is drawn exactly as on every other key; nothing where there is no room.
-pub(crate) fn queue_octave(texts: &mut DebugTexts, key: u8, name: &str, rect: FRect, color: Color) {
+/// Adds `key`'s octave to `texts`, in small digits just above where [`queue_label`] puts `name`
+/// in `rect`, so the name itself is drawn exactly as on every other key; written in the octave's
+/// hue, dark or light against `fill`, the key's color ([`crate::color::octave_ink`]); nothing
+/// where there is no room.
+pub(crate) fn queue_octave(texts: &mut DebugTexts, key: u8, name: &str, rect: FRect, fill: Rgb) {
     let Some(LabelFit {
         scale,
         stacked: false,
@@ -1042,6 +1044,7 @@ pub(crate) fn queue_octave(texts: &mut DebugTexts, key: u8, name: &str, rect: FR
     if w + LABEL_MARGIN_X > rect.w || y < rect.y + LABEL_MARGIN_Y / 2.0 {
         return;
     }
+    let color = rgb(crate::color::octave_ink(key, fill));
     texts.push(&digits, rect.x + (rect.w - w) / 2.0, y, 1.0, color);
 }
 
