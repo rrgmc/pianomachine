@@ -87,6 +87,8 @@ pub enum SideHit {
     EveryGrid,
     /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead.
     GridSpeed,
+    /// Combined timeline of the parts on the lanes under the seek bar, on or off.
+    SeekTimeline,
     /// The chord played on a MIDI instrument named or not.
     PlayedChord,
     /// The split that says which keys are the left hand, up (`true`) or down a semitone.
@@ -195,6 +197,8 @@ pub struct PanelState {
     pub every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage.
     pub grid_speed: bool,
+    /// Whether the combined timeline of the parts on the lanes is shown under the seek bar.
+    pub seek_timeline: bool,
     /// Whether the chord held on a MIDI instrument is named above the keys, and the split that
     /// says which keys are the left hand, by its name (`C4`). `None` for a build without MIDI,
     /// which has no instrument to hold a chord on.
@@ -786,6 +790,12 @@ fn view(rows: &mut Rows, state: &PanelState) {
         &speed,
         Some(&speed_hint),
         Control::Switch(state.grid_speed, SideHit::GridSpeed),
+    );
+    let (seek_tl, seek_tl_hint) = (w("panel-seek-timeline"), w("panel-seek-timeline-hint"));
+    rows.row(
+        &seek_tl,
+        Some(&seek_tl_hint),
+        Control::Switch(state.seek_timeline, SideHit::SeekTimeline),
     );
     // Only where there is a MIDI instrument to play the chord on.
     if let Some((on, split)) = &state.played_chord {

@@ -128,6 +128,11 @@ of a solo, lights no keys.
   until it has fallen out of sight. The notes still to play are then the brightest on the
   screen, so the next one is easy to find, even while a long note is held. The dark note still
   shows how long to hold it, and the key it lights keeps the full color. Off at first; start with `--dim-sounding on` to have it on.
+- **Timeline under seek bar** in the View panel draws a combined activity chart of all parts on the
+  lanes directly under the seek slider in the bottom bar, aligned with the playhead and loop
+  markers, so you can see where your parts play even with the Parts panel closed. Clicking or
+  dragging on the chart seeks the song. Off at first; start with `--seek-timeline on` to have it
+  on.
 
 ### One part at a time
 
