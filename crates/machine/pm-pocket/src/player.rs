@@ -72,7 +72,9 @@ impl Player {
         Self {
             soundfont,
             audio: None,
-            device: Device::never_opened(String::new()),
+            // Taken as open until the start tries it, as the full app does: a screenshot never
+            // opens it, and shows no problem for it.
+            device: Device::Open,
             clock: Clock::default(),
             practice,
             note_timing_ms: 0,
