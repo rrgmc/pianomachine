@@ -178,6 +178,11 @@ pub struct View {
     /// saying the width of it; left out when the lanes stand on one row.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub grid: Vec<u8>,
+    /// How tall each [row of the grid](Self::grid) is drawn, in percent of the height from the
+    /// top; left out while the rows share it evenly, and read as even where it does not say one
+    /// share a row.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub row_heights: Vec<u8>,
     /// Each lane's name, by lane from the first; empty for a lane with none, and left out
     /// when no lane has one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -624,6 +629,7 @@ mod tests {
             lanes: 1,
             row_lanes: 0,
             grid: Vec::new(),
+            row_heights: Vec::new(),
             lane_names: Vec::new(),
             lane_hidden: Vec::new(),
             lane_types: Vec::new(),

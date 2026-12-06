@@ -1336,6 +1336,13 @@ impl Screen {
         })
     }
 
+    /// How many [rows of lanes](Shown::grid) the last frame drew: 0 while the lanes stand on
+    /// one row, so there is no room between rows to look for.
+    #[must_use]
+    pub fn rows_drawn(&self) -> usize {
+        self.row_spots.borrow().len()
+    }
+
     /// Where `y`, in the stage's pixels, lies down the two [rows of lanes](Shown::grid) either
     /// side of the room under row `divider`, as the last frame drew them, for
     /// [`Grid::with_divider`]: 0 at the top of the upper, 1 at the foot of the lower, the room
@@ -6648,7 +6655,10 @@ mod tests {
         // Rows given shares of the height are drawn that tall, and still reach the keys.
         let tall = wrapped.grid.with_shares(&[75, 25]);
         let rects = screen.row_rects(&tall, rows.len(), size);
-        assert!((rects[0].h - 3.0 * rects[1].h).abs() < 1.0, "three times the height");
+        assert!(
+            (rects[0].h - 3.0 * rects[1].h).abs() < 1.0,
+            "three times the height"
+        );
         assert!((rects[1].y + rects[1].h - size.1).abs() < 1.0);
         // The room between them is where they are dragged apart, and dragging it to a place
         // gives the two rows the shares that put the room there.
@@ -6658,7 +6668,11 @@ mod tests {
         assert_eq!(screen.row_divider_hit(10.0, rects[0].y + 20.0, 2.0), None);
         let at = screen.row_divider_at(0, room).expect("a room under row 0");
         assert!((at - 0.75).abs() < 0.01, "where the shares put it: {at}");
-        assert_eq!(screen.row_divider_at(1, room), None, "no room under the last row");
+        assert_eq!(
+            screen.row_divider_at(1, room),
+            None,
+            "no room under the last row"
+        );
         // The last row plays only its own part, and its lane keeps its own number, so its chip
         // and color are the ones it has on one row.
         let (played_row, lane_row) = Screen::row_parts(&wrapped, &rows[1]);
