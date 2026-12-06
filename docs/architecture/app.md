@@ -26,7 +26,7 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 |---|---|
 | `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`) |
 | `folders.rs` | the data folder, `packages`, `soundfonts`, `package_dirs`, the song folder open |
-| `bank.rs`, `fetch.rs` | the bank to read (`chosen_path`: given, set in Settings, or Colombo), reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
+| `bank.rs`, `fetch.rs` | the bank to start with, the same in both programs (`start`: `chosen_path`, given, set in Settings, or Colombo; the bundled bank's notice or problem; Colombo's download), reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
 | `audio.rs`, `practice.rs`, `clock.rs` | the device lost and opened again, the practice aids as `Command`s, the song's time for the screen (`Clock`) and `FrameMeter` |
 | `midi.rs` (`midi`) | `MidiState`, the port lists and their tags |
 | `opened.rs`, `pick.rs`, `song_folder.rs` | a package added or a song opened from outside, the queue Install and iOS fill, a file picked and scored, the folders of loose files |
@@ -78,7 +78,8 @@ output without MIDI for now (`pm_pocket::player`).
    created when missing.
 4. Load the SoundFont, kept in `App::soundfont`: the one set (`--soundfont`, `PM_SOUNDFONT`),
    else the file chosen in Settings (`Settings::soundfont`), else Colombo when it is in the data
-   folder's `soundfonts` folder, else `pm_bank`'s (`choose_soundfont`). With none set and no
+   folder's `soundfonts` folder, else `pm_bank`'s (`choose_soundfont`), all in the core's
+   `bank::start`, which Pocket calls too. With none set and no
    Colombo (and no `--no-download` or `--screenshot`), `fetch::Downloader` downloads Colombo on a
    thread of its own, at once on every platform (Settings' Download starts it again, `bank.rs`);
    each frame `App::poll_fetch` puts its progress in `App::bank_notice`, and
@@ -426,9 +427,10 @@ as the full app's.
 - **Its start is the core's**: `pm_machine_core::window::start` opens the window (where it was
   left; the first time at an iPhone 15's 393×852 in portrait; or at `--window`/`--phone`'s size)
   turning to portrait and landscape on a device, and `SongList::open` reads the catalog, Recent,
-  the favorites and the language. The bank is the full app's choice (`bank::chosen_path`, then
-  `choose_soundfont`: `--soundfont` or `PM_SOUNDFONT`, Settings' file, Colombo once downloaded,
-  else the bundled bank), and the audio output is opened at the start, with MIDI when built with
+  the favorites and the language. The bank is the full app's choice, by the same function (`bank::start`:
+  `--soundfont` or `PM_SOUNDFONT`, Settings' file, Colombo once downloaded, else the bundled bank
+  while Colombo downloads, unless `--no-download`; a screenshot chooses it too and downloads
+  nothing), and the audio output is opened at the start, with MIDI when built with
   it (`open_with_midi`, `MidiState::start` with `--midi-out`, `--midi-in`, `--midi-thru`). The
   bank's changes are the core's `bank::Banks` (choose a file, the bundled bank, Colombo's
   download), which the full app's `bank.rs` now wraps too.

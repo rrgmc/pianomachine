@@ -120,7 +120,7 @@ Spec Editor is retired.
 
 | PianoMachine | KaraokeMachine | Copied | Changed |
 |---|---|---|---|
-| `pm-machine-core/src/fetch.rs` (2026-12-01) | `karaokemachine/src/fetch.rs`, `km-banks/src/digest.rs`, Colombo's row of `km-banks/data/soundfont-banks.conf` | The named thread with its status behind a mutex, the size sanity check, the zip member extracted and checked, the load before the rename, the sweep of `.part` files | One bank, pinned in code rather than read from a table, fetched from this repository's own copy of the `bank-colombogmgs2-17.11` release (2026-12-03); sha256 only; the thread loads the bank and hands it over, and the app changes to it. No request file, no installer tick box: it downloads whenever no bank is set |
+| `pm-machine-core/src/fetch.rs` (2026-12-01) | `karaokemachine/src/fetch.rs`, `km-banks/src/digest.rs`, Colombo's row of `km-banks/data/soundfont-banks.conf` | The named thread with its status behind a mutex, the size sanity check, the zip member extracted and checked, the load before the rename, the sweep of `.part` files | One bank, pinned in code rather than read from a table, fetched from this repository's own copy of the `bank-colombogmgs2-17.11` release (2026-12-03); sha256 only; the thread loads the bank and hands it over, and the app or Pocket changes to it. No request file, no installer tick box: it downloads whenever no bank is set, started for both programs by `pm-machine-core`'s `bank::start` (2026-12-06) |
 
 ### Settings (`pianomachine`)
 
