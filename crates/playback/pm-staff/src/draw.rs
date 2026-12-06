@@ -1,0 +1,403 @@
+//! Vector rendering for staves, clefs, noteheads, accidentals, ledger lines and note labels
+//! on top of [`pm_ui::Shapes`] and [`pm_ui::Font`].
+
+use std::f32::consts::TAU;
+
+use pm_ui::{Rgb, Shapes, Text};
+use sdl3::pixels::Color;
+use sdl3::render::{FPoint, FRect, WindowCanvas};
+
+use crate::layout::{ClusterLayout, StaffMetrics};
+use crate::pitch::{Accidental, Clef};
+
+/// Colors used to draw a staff and its symbols.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StaffStyle {
+    /// Color of the five horizontal staff lines.
+    pub line_color: Rgb,
+    /// Color of ledger lines above and below the staff.
+    pub ledger_color: Rgb,
+    /// Color of the clef symbol on the left.
+    pub clef_color: Rgb,
+    /// Fixed color for accidentals, or `None` to draw each accidental in its notehead's color.
+    pub accidental_color: Option<Rgb>,
+    /// Fixed color for stems, flags and augmentation dots, or `None` to use the chord's notehead
+    /// color.
+    pub stem_color: Option<Rgb>,
+}
+
+/// Draws the five horizontal staff lines from `x0` to `x1`.
+pub fn draw_staff_lines(pen: &mut Shapes, metrics: &StaffMetrics, x0: f32, x1: f32, color: Rgb) {
+    let w = (x1 - x0).max(0.0);
+    if w <= 0.0 {
+        return;
+    }
+    let h = metrics.line_w;
+    for line in 0..5 {
+        let y = metrics.y_for_step(line * 2) - h * 0.5;
+        pen.rect(FRect::new(x0, y, w, h), color);
+    }
+}
+
+/// Draws `clef` anchored at horizontal center `cx`, scaled to `metrics`.
+pub fn draw_clef(pen: &mut Shapes, metrics: &StaffMetrics, clef: Clef, cx: f32, color: Rgb) {
+    match clef {
+        Clef::Treble => draw_treble_clef(pen, metrics, cx, color),
+        Clef::Bass => draw_bass_clef(pen, metrics, cx, color),
+    }
+}
+
+/// Draws a vector G (treble) clef centered around the G4 line (`step = 2`).
+fn draw_treble_clef(pen: &mut Shapes, metrics: &StaffMetrics, cx: f32, color: Rgb) {
+    let g = metrics.line_gap;
+    let y = |step: f32| metrics.bottom_line_y - step * (g * 0.5);
+    let w = (g * 0.19).clamp(1.1, 3.8);
+
+    // Classic G-clef curve: spiral around G4 (step 2), down to E4 (step 0), up the left side
+    // to the teardrop apex above the top line (step 10.6), then down the spine to the bottom
+    // hook at step -2.2.
+    let spiral: [FPoint; 16] = [
+        FPoint::new(cx + g * 0.04, y(1.6)),
+        FPoint::new(cx - g * 0.22, y(2.2)),
+        FPoint::new(cx - g * 0.04, y(3.3)),
+        FPoint::new(cx + g * 0.36, y(3.0)),
+        FPoint::new(cx + g * 0.50, y(1.6)),
+        FPoint::new(cx + g * 0.30, y(0.2)),
+        FPoint::new(cx - g * 0.16, y(0.0)),
+        FPoint::new(cx - g * 0.52, y(1.2)),
+        FPoint::new(cx - g * 0.46, y(3.0)),
+        FPoint::new(cx - g * 0.06, y(4.8)),
+        FPoint::new(cx + g * 0.28, y(6.8)),
+        FPoint::new(cx + g * 0.32, y(8.8)),
+        FPoint::new(cx + g * 0.14, y(10.5)),
+        FPoint::new(cx - g * 0.06, y(9.8)),
+        FPoint::new(cx - g * 0.10, y(7.6)),
+        FPoint::new(cx + g * 0.04, y(-1.8)),
+    ];
+    pen.stroke(&spiral, false, w, color);
+
+    // Bottom curl and terminal dot.
+    let hook: [FPoint; 4] = [
+        FPoint::new(cx + g * 0.04, y(-1.8)),
+        FPoint::new(cx - g * 0.14, y(-2.4)),
+        FPoint::new(cx - g * 0.34, y(-2.0)),
+        FPoint::new(cx - g * 0.34, y(-1.2)),
+    ];
+    pen.stroke(&hook, false, w, color);
+    pen.circle((cx - g * 0.30, y(-1.2)), w * 0.85, color);
+}
+
+/// Draws a vector F (bass) clef anchored on the F3 line (`step = 6`).
+fn draw_bass_clef(pen: &mut Shapes, metrics: &StaffMetrics, cx: f32, color: Rgb) {
+    let g = metrics.line_gap;
+    let y = |step: f32| metrics.bottom_line_y - step * (g * 0.5);
+    let w = (g * 0.22).clamp(1.2, 4.2);
+
+    // Bulb on the F3 line (step 6).
+    let bulb_x = cx - g * 0.44;
+    pen.circle((bulb_x, y(6.0)), (g * 0.30).max(1.6), color);
+
+    // Arch up to A3 (step 8) and sweep down around to A2 (step 1).
+    let curve: [FPoint; 9] = [
+        FPoint::new(bulb_x, y(6.0)),
+        FPoint::new(cx - g * 0.42, y(7.4)),
+        FPoint::new(cx - g * 0.12, y(8.1)),
+        FPoint::new(cx + g * 0.24, y(7.6)),
+        FPoint::new(cx + g * 0.40, y(6.2)),
+        FPoint::new(cx + g * 0.34, y(4.4)),
+        FPoint::new(cx + g * 0.08, y(2.6)),
+        FPoint::new(cx - g * 0.24, y(1.3)),
+        FPoint::new(cx - g * 0.52, y(0.5)),
+    ];
+    pen.stroke(&curve, false, w, color);
+
+    // The two F-clef dots straddling the F3 line (spaces 7 and 5).
+    let dot_x = cx + g * 0.72;
+    let dot_r = (g * 0.19).clamp(1.2, 3.2);
+    pen.circle((dot_x, y(7.0)), dot_r, color);
+    pen.circle((dot_x, y(5.0)), dot_r, color);
+}
+
+/// Draws a tilted oval notehead centered at `(cx, cy)`.
+pub fn draw_notehead(
+    pen: &mut Shapes,
+    cx: f32,
+    cy: f32,
+    rx: f32,
+    ry: f32,
+    hollow: bool,
+    color: Rgb,
+) {
+    const N: usize = 20;
+    // Slight counterclockwise tilt (~-20 degrees), as engraved noteheads lean.
+    let angle = -0.35_f32;
+    let (sin_a, cos_a) = angle.sin_cos();
+    let points: [FPoint; N] = std::array::from_fn(|i| {
+        let t = i as f32 / N as f32 * TAU;
+        let ex = rx * t.cos();
+        let ey = ry * t.sin();
+        FPoint::new(cx + ex * cos_a - ey * sin_a, cy + ex * sin_a + ey * cos_a)
+    });
+    if hollow {
+        pen.stroke(&points, true, (ry * 0.45).clamp(1.2, 3.0), color);
+    } else {
+        pen.convex(&points, color);
+    }
+}
+
+/// Draws an accidental symbol centered at `(cx, cy)`, scaled to `metrics`.
+pub fn draw_accidental(
+    pen: &mut Shapes,
+    acc: Accidental,
+    cx: f32,
+    cy: f32,
+    metrics: &StaffMetrics,
+    color: Rgb,
+) {
+    let g = metrics.line_gap;
+    let thin = (g * 0.13).clamp(1.0, 2.4);
+    let thick = (g * 0.22).clamp(1.3, 3.6);
+    match acc {
+        Accidental::Natural => {
+            let dx = g * 0.20;
+            pen.stroke(
+                &[
+                    FPoint::new(cx - dx, cy - g * 0.95),
+                    FPoint::new(cx - dx, cy + g * 0.45),
+                ],
+                false,
+                thin,
+                color,
+            );
+            pen.stroke(
+                &[
+                    FPoint::new(cx + dx, cy - g * 0.45),
+                    FPoint::new(cx + dx, cy + g * 0.95),
+                ],
+                false,
+                thin,
+                color,
+            );
+            pen.stroke(
+                &[
+                    FPoint::new(cx - dx, cy - g * 0.25),
+                    FPoint::new(cx + dx, cy - g * 0.40),
+                ],
+                false,
+                thick,
+                color,
+            );
+            pen.stroke(
+                &[
+                    FPoint::new(cx - dx, cy + g * 0.40),
+                    FPoint::new(cx + dx, cy + g * 0.25),
+                ],
+                false,
+                thick,
+                color,
+            );
+        }
+        Accidental::Sharp => {
+            let dx = g * 0.20;
+            let bar_x = g * 0.42;
+            let slant = g * 0.10;
+            pen.stroke(
+                &[
+                    FPoint::new(cx - dx, cy - g * 0.85),
+                    FPoint::new(cx - dx, cy + g * 0.90),
+                ],
+                false,
+                thin,
+                color,
+            );
+            pen.stroke(
+                &[
+                    FPoint::new(cx + dx, cy - g * 0.90),
+                    FPoint::new(cx + dx, cy + g * 0.85),
+                ],
+                false,
+                thin,
+                color,
+            );
+            pen.stroke(
+                &[
+                    FPoint::new(cx - bar_x, cy - g * 0.22 + slant),
+                    FPoint::new(cx + bar_x, cy - g * 0.22 - slant),
+                ],
+                false,
+                thick,
+                color,
+            );
+            pen.stroke(
+                &[
+                    FPoint::new(cx - bar_x, cy + g * 0.28 + slant),
+                    FPoint::new(cx + bar_x, cy + g * 0.28 - slant),
+                ],
+                false,
+                thick,
+                color,
+            );
+        }
+        Accidental::Flat => {
+            draw_flat_at(pen, cx, cy, g, thin, color);
+        }
+        Accidental::DoubleFlat => {
+            draw_flat_at(pen, cx - g * 0.24, cy, g, thin, color);
+            draw_flat_at(pen, cx + g * 0.24, cy, g, thin, color);
+        }
+        Accidental::DoubleSharp => {
+            let r = g * 0.34;
+            pen.stroke(
+                &[FPoint::new(cx - r, cy - r), FPoint::new(cx + r, cy + r)],
+                false,
+                thick,
+                color,
+            );
+            pen.stroke(
+                &[FPoint::new(cx - r, cy + r), FPoint::new(cx + r, cy - r)],
+                false,
+                thick,
+                color,
+            );
+        }
+    }
+}
+
+fn draw_flat_at(pen: &mut Shapes, cx: f32, cy: f32, g: f32, thin: f32, color: Rgb) {
+    let sx = cx - g * 0.18;
+    // Vertical stem rising above the notehead.
+    pen.stroke(
+        &[
+            FPoint::new(sx, cy - g * 1.15),
+            FPoint::new(sx, cy + g * 0.42),
+        ],
+        false,
+        thin,
+        color,
+    );
+    // Rounded belly centered on `cy`.
+    let belly: [FPoint; 6] = [
+        FPoint::new(sx, cy - g * 0.10),
+        FPoint::new(sx + g * 0.26, cy - g * 0.32),
+        FPoint::new(sx + g * 0.46, cy - g * 0.14),
+        FPoint::new(sx + g * 0.42, cy + g * 0.12),
+        FPoint::new(sx + g * 0.20, cy + g * 0.34),
+        FPoint::new(sx, cy + g * 0.42),
+    ];
+    pen.stroke(&belly, false, (thin * 1.15).max(1.2), color);
+}
+
+/// Draws a laid-out [`ClusterLayout`]: ledger lines, stem/flag, noteheads, augmentation dots, and
+/// accidentals.
+pub fn draw_cluster(
+    pen: &mut Shapes,
+    metrics: &StaffMetrics,
+    layout: &ClusterLayout,
+    style: &StaffStyle,
+) {
+    let lh = metrics.line_w;
+    for ledger in &layout.ledgers {
+        pen.rect(
+            FRect::new(ledger.x0, ledger.y - lh * 0.5, ledger.x1 - ledger.x0, lh),
+            style.ledger_color,
+        );
+    }
+    let stem_color = style
+        .stem_color
+        .or_else(|| layout.notes.first().map(|n| n.color))
+        .unwrap_or(style.clef_color);
+    if let Some(stem) = layout.stem {
+        let sw = (metrics.line_gap * 0.14).clamp(1.2, 2.6);
+        pen.stroke(
+            &[
+                FPoint::new(stem.x, stem.base_y),
+                FPoint::new(stem.x, stem.tip_y),
+            ],
+            false,
+            sw,
+            stem_color,
+        );
+        if stem.flag {
+            let g = metrics.line_gap;
+            let dir = if stem.up { 1.0 } else { -1.0 };
+            let flag: [FPoint; 4] = [
+                FPoint::new(stem.x, stem.tip_y),
+                FPoint::new(stem.x + g * 0.55, stem.tip_y + dir * g * 0.55),
+                FPoint::new(stem.x + g * 0.72, stem.tip_y + dir * g * 1.15),
+                FPoint::new(stem.x + g * 0.42, stem.tip_y + dir * g * 1.65),
+            ];
+            pen.stroke(&flag, false, (sw * 1.15).max(1.5), stem_color);
+        }
+    }
+    for note in &layout.notes {
+        draw_notehead(
+            pen,
+            note.x,
+            note.y,
+            metrics.note_rx,
+            metrics.note_ry,
+            note.hollow,
+            note.color,
+        );
+        if let Some((acc, ax)) = note.accidental {
+            let color = style.accidental_color.unwrap_or(note.color);
+            draw_accidental(pen, acc, ax, note.y, metrics, color);
+        }
+    }
+    if !layout.dots.is_empty() {
+        let dot_r = (metrics.line_gap * 0.19).clamp(1.3, 3.0);
+        for &(dx, dy) in &layout.dots {
+            pen.circle((dx, dy), dot_r, stem_color);
+        }
+    }
+}
+
+/// Draws each labeled note's name to the right of `layout`, staggering close neighbors into
+/// columns so every chord tone stays readable without overlapping, and skipping any label that
+/// falls outside `bounds`.
+pub fn draw_cluster_labels(
+    canvas: &mut WindowCanvas,
+    font: &Text,
+    metrics: &StaffMetrics,
+    layout: &ClusterLayout,
+    bounds: FRect,
+) -> Result<(), sdl3::Error> {
+    let line_h = font.line_height();
+    let base_x = layout.max_x + metrics.line_gap * 0.45;
+    // Each column tracks `(right_edge_x, vec_of_drawn_ys)` so labels within `line_h * 0.85`
+    // vertically step into the next column right rather than vanishing.
+    let mut cols: Vec<(f32, Vec<f32>)> = Vec::new();
+    for note in &layout.notes {
+        let Some(label) = note.label.as_deref() else {
+            continue;
+        };
+        let w = font.width(label);
+        let y =
+            (note.y - line_h * 0.5).clamp(bounds.y, (bounds.y + bounds.h - line_h).max(bounds.y));
+        if y < bounds.y || y + line_h > bounds.y + bounds.h {
+            continue;
+        }
+        let col = cols
+            .iter()
+            .position(|(_, ys)| ys.iter().all(|&py| (py - y).abs() >= line_h * 0.85));
+        let (x, idx) = match col {
+            Some(i) => {
+                let x = if i == 0 { base_x } else { cols[i - 1].0 + 4.0 };
+                (x, i)
+            }
+            None => {
+                let x = cols.last().map_or(base_x, |(rx, _)| *rx + 4.0);
+                cols.push((x + w, Vec::new()));
+                (x, cols.len() - 1)
+            }
+        };
+        if x + w > bounds.x + bounds.w {
+            continue;
+        }
+        cols[idx].0 = cols[idx].0.max(x + w);
+        cols[idx].1.push(y);
+        let (r, g, b) = note.color;
+        font.draw(canvas, label, x, y, Color::RGB(r, g, b))?;
+    }
+    Ok(())
+}

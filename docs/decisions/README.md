@@ -72,6 +72,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The moment to play can be a line above the keys](display.md#the-moment-to-play-can-be-a-line-above-the-keys)
 - [A lane can show chords in place of its notes](display.md#a-lane-can-show-chords-in-place-of-its-notes)
 - [A lane of chords can be drawn as a guitar's or a ukulele's](display.md#a-lane-of-chords-can-be-drawn-as-a-guitars-or-a-ukuleles)
+- [A lane of chords can be drawn on a musical staff](display.md#a-lane-of-chords-can-be-drawn-on-a-musical-staff)
 - [The last chord can be named in the lanes' corner](display.md#the-last-chord-can-be-named-in-the-lanes-corner)
 - [The chord played on a MIDI instrument can be named above the keys](display.md#the-chord-played-on-a-midi-instrument-can-be-named-above-the-keys)
 - [A combined timeline of the parts on the lanes can be drawn under the seek bar](display.md#a-combined-timeline-of-the-parts-on-the-lanes-can-be-drawn-under-the-seek-bar)

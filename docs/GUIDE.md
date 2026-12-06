@@ -417,8 +417,8 @@ with its own keyboard, and put each part on the one you want.
   another to practice both hands, or play the chords into a keyboard's accompaniment style. The
   type is saved in the song's views; `--lane-type 2:chart` sets lane 2 at the start.
 
-  A lane of chords can be drawn for a **guitar** or a **ukulele** instead of keys: its
-  instrument button, beside the type (Keys, Guitar, Ukulele; `--lane-instrument 2:guitar`),
+  A lane of chords can be drawn for a **guitar**, a **ukulele**, or a **staff** instead of keys: its
+  instrument button, beside the type (Keys, Guitar, Ukulele, Staff; `--lane-instrument 2:guitar`),
   steps through them. The lane's keys give way to the instrument's strings: each chord falls
   as a row of fret numbers across them, as a line of tab writes it (`x 3 2 0 1 0` for C, `x`
   a string not played, `0` an open one), with a bar up each string it sounds for as long as it
@@ -434,6 +434,19 @@ with its own keyboard, and put each part on the one you want.
   charts print, and a barre past them (F as `133211`); on a guitar the lowest string
   played is the chord's bass, so `C/E` starts on its E, and the Bass button is not offered.
   The instrument is saved in the song's views with the type.
+
+  A lane of chords can also be drawn on a **musical staff** (step the instrument button to
+  **Staff**, or `--lane-instrument 2:staff`): each chord falls as a framed mini-staff card with
+  a clef and stacked noteheads whose shape (whole, dotted half, half, quarter, or eighth) reflects
+  its length in beats, with a subtle card-width hold band rising from its top to the next chord,
+  onto a stationary staff at the foot of the lane showing the chord sounding. A **Clef** button
+  on the lane (`Auto`, `Treble`, `Bass`; `--lane-clef 2:bass`) chooses the clef — `Auto` picks
+  bass when the lane's melodic parts sit below middle C and treble otherwise, and treble shifts
+  chords up an octave so they sit inside the treble staff. The **Bass** button stays available
+  for slash chords, **Staff notes in note colors** in the View panel (`--staff-note-colors on`;
+  off at first, separate from *Chord keys in note colors*) colors the noteheads, and **Note names
+  on the staff** in the View panel (`--staff-names on`; off at first) draws note letters beside
+  the noteheads. Both instrument and clef are saved in the song's views.
 
 - **Grid**, at the top of the Parts panel, is a chip that opens a picker three cells a side. The
   picker is the shape itself: a cell is a lane, the lit cells are the lanes you have, and you

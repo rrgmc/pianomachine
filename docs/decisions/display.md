@@ -1486,6 +1486,42 @@ chord sounding as a chord box does, its frets dotted** (2026-12-06).
   dot's size, a little smaller so the dots stay what the eye goes to, to hold its letter; a dot
   or ring too small for one, on a narrow lane or a short window, goes without.
 
+## A lane of chords can be drawn on a musical staff
+
+**`LaneInstrument::Staff` draws a lane of chords as falling mini-staff cards onto a stationary
+staff at the lane's foot, with a per-lane Clef button (`Auto`, `Treble`, `Bass`; `--lane-clef
+C:auto|treble|bass`) and a dedicated *Note names on the staff* switch (`--staff-names on|off`)**
+(2026-12-06).
+
+- **Why**: reading stacked chords on a staff (triads in thirds, inversions, ledger lines) teaches
+  staff reading without the MIDI-to-score transcription problems of full sheet music (quantization,
+  rests, ties, voice splitting; see [`staff-view.md`](../research/staff-view.md)). A chord lane
+  already reduces the song to discrete voiced chords.
+- **Clef and octave**: `chord_lane` voices chords in `C3..B3` for left-hand keys. On `Bass` clef,
+  chords whose top note stays at or below middle C sit right on the bass staff, while higher-rooted
+  chords shift down an octave so they stay inside the five bass lines (`G2..A3`) instead of
+  floating on ledger lines above; on `Treble` clef they shift up an octave to `C4..B4` so they sit
+  inside the treble staff. `Auto` picks `Bass` when the lane's melodic parts' median pitch is
+  below middle C, and `Treble` at or above (or with no melodic parts).
+- **Chord-aware spelling**: because each voiced chord carries its `Chord { root, kind, bass }`,
+  every tone is spelled by scale degree so triads and sevenths stack cleanly in thirds (`D` as
+  `D–F#–A`, `Eb` as `Eb–G–Bb`), with `#`/`b` accidentals drawn on each card (self-contained, no
+  key signature needed) and seconds offset side-by-side.
+- **Slash chord bass**: kept active on a staff lane (unlike guitar/ukulele), placing the bass
+  note under the chord when shown.
+- **Duration and colors**: each chord's length in beats from the tempo map sets its written note
+  value on the staff (whole, dotted half, half, dotted quarter, quarter, or eighth: hollow vs
+  filled noteheads, stem, dot, flag), while a subtle card-width hold band rises from each falling
+  card's top to the next chord so continuous duration and rests stay clear. Noteheads are blue by
+  default, with a dedicated *Staff notes in note colors* switch (`--staff-note-colors on|off`,
+  separate from *Chord keys in note colors*) to color them by pitch/part/octave, and *Note names
+  on the staff* letters them beside the noteheads as *Note names on the neck* does for fretted
+  lanes.
+- **A separate `pm-staff` library crate**: the pitch model, pure-math staff/cluster layout, and
+  vector rendering on `pm-ui::Shapes` live in `crates/playback/pm-staff` with no dependency on
+  `pm-song` or `pm-display`, so the same primitives can serve a live MIDI-input staff, a scrolling
+  proportional staff view, or a grand staff later.
+
 ## The last chord can be named in the lanes' corner
 
 **With chords on the lanes, the last chord to reach the keyboard can be named in each lane's
