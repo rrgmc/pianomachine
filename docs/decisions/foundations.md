@@ -130,6 +130,26 @@ what it is built in is [the plan](../plans/pocket.md).
 - **No song views and no Package Builder.** Pocket remembers each song's lanes on the device
   instead; a song's parts are still curated on a desktop.
 
+## Pocket on the iPhone is an app of its own, "PM Pocket"
+
+**On iOS, Pocket is a second app beside the iPad's: its own bundle identifier
+(`com.rrgmc.pianomachine.pocket`), for the iPhone only, turning to portrait and both landscapes,
+named "PM Pocket" under its icon** (2026-12-06).
+
+- **The iPhone only.** The iPad has the full app, which [does not
+  change](#pianomachine-pocket-is-a-second-app-for-playing-along); Pocket is laid out for a phone's
+  screen. The iPad app stays the iPad's alone, as before.
+- **"PM Pocket"**, as KaraokeMachine's phone remote is "KM Remote": a home screen cuts a name past
+  about twelve characters, so "PianoMachine Pocket" would read "PianoMachin…", and a bundle's short
+  name is capped at fifteen. The whole name stays where there is room: the release notes, the
+  Bluetooth prompt and the desktops' window title.
+- **One shell for both apps.** The two are targets of one Xcode project with one `main.m`; what
+  differs is the Rust library each links, its icon and its `Info.plist`.
+- **Songs come in as on the iPad**: SDL has no file dialog on iOS, so Open file and Folder are left
+  out, and songs arrive through Install (the system's document picker), the Files app (the app's
+  `Documents/packages`) and Open in. On the iPhone, Pocket's songs, settings and banks are in its own
+  container: it shares them with nothing, as there is no full app beside it there.
+
 ## A folder with everything in it
 
 **The first carrier is KaraokeMachine's one-folder one: `dist/bin/<platform>` holds every program,

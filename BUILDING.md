@@ -138,7 +138,7 @@ The PNGs are the same bytes for the same screen, so `git status` afterwards show
 pictures whose look changed: look at those, and commit them. `task screenshots -- OUT_DIR` draws
 somewhere else instead, to compare.
 
-## The iPad app
+## The iPad app, and Pocket on the iPhone
 
 On a Mac with Xcode (not only the Command Line Tools), once:
 
@@ -153,11 +153,16 @@ brew install xcodegen
 | `task build:ios` | the static library for the device and the simulator, the Xcode project and an unsigned device build (`RELEASE=1`, `NOAPP=1`) |
 | `task build:ios RELEASE=1 DEVICE=1 IPA=1` | the release's unsigned `.ipa`, in `dist/ipa/ios` |
 | `task install:ios IPAD=<id>` | builds it signed and installs and starts it on an iPad; the id is in `xcrun devicectl list devices` |
+| `task build:ios:pocket SIM=1` | PianoMachine Pocket for the iPhone simulator; the app is `PianoMachinePocket.app` beside the iPad's |
+| `task build:ios:pocket` | Pocket's static library, the project and an unsigned device build, as `build:ios` (`RELEASE=1`, `NOAPP=1`) |
+| `task build:ios:pocket RELEASE=1 DEVICE=1 IPA=1` | Pocket's unsigned `.ipa`, in `dist/ipa/ios` |
+| `task install:ios:pocket IPHONE=<id>` | builds Pocket signed and installs and starts it on an iPhone |
 
 `xcode-select` may stay on the Command Line Tools: the scripts set `DEVELOPER_DIR` themselves (`XCODE=`
-for an Xcode elsewhere). The iPad must be paired, in developer mode and unlocked. The project is
-generated from `ports/machine/ios/project.yml` on every build; edit that file, never the project in
-Xcode. Songs go into the app's folder in the Files app, under `packages`. How it is built is in
+for an Xcode elsewhere). The iPad or iPhone must be paired, in developer mode and unlocked. One
+project holds both apps, the `PianoMachine` and `PianoMachinePocket` targets; it is generated from
+`ports/machine/ios/project.yml` on every build; edit that file, never the project in Xcode. Songs go
+into the app's folder in the Files app, under `packages`, or come in with Install or Open in. How it is built is in
 [`docs/architecture/ios.md`](docs/architecture/ios.md).
 
 ## Every program in one folder
@@ -181,7 +186,8 @@ The release carriers are built from those folders, with the same scripts the rel
   portable copy; needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 - `task dist:linux`: the `.deb`, the tarball and the portable copy, built and checked in Docker.
 - `task dist:macos`: the `.pkg`, unsigned, for the Mac that built it.
-- `task build:ios RELEASE=1 DEVICE=1 IPA=1`: the iPad's unsigned `.ipa`.
+- `task build:ios RELEASE=1 DEVICE=1 IPA=1`: the iPad's unsigned `.ipa`, and
+  `task build:ios:pocket RELEASE=1 DEVICE=1 IPA=1` the iPhone's, Pocket.
 
 See [`docs/architecture/releases.md`](docs/architecture/releases.md).
 

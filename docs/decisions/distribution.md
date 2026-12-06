@@ -35,6 +35,11 @@ unsigned `.ipa` is what sideloading tools take, and they sign it for the person'
 release workflow's `ios` job builds it on a macOS runner with no secret; *unsigned* is in the name
 so nobody mistakes it for an app that installs as it is.
 
+**PianoMachine Pocket's iPhone app is released the same way, beside it**, as
+`pianomachine-pocket-<version>-ios-unsigned.ipa` (2026-12-06): [an app of its
+own](foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket), so a carrier of its own,
+built by the same `ios` job and signed the same way by the person installing it.
+
 ## One carrier holds every program
 
 **Each carrier holds every program (the app, the PM Package Builder and `pm-pack`); there is no
