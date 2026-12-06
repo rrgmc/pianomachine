@@ -12,7 +12,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_display::{RollChords, Scheme, ScreenOn};
+use pm_display::{PanelSection, RollChords, Scheme, ScreenOn};
 use serde::{Deserialize, Serialize};
 
 /// The environment variable naming the file this run's settings live in.
@@ -368,6 +368,11 @@ pub struct DisplaySettings {
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone only): `never`,
     /// `playing` (while a song plays) or `always`.
     pub screen_on: String,
+    /// The View and Settings panels' sections folded to their heading, by name
+    /// (`pm_display::PanelSection::name`); every other is open, as all are at first. A name this
+    /// build does not know is left out.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub folded_sections: Vec<String>,
 }
 
 /// Whether the Parts panel opens slim the first time: on a tablet or a phone it does, where the
@@ -420,6 +425,7 @@ impl Default for DisplaySettings {
             input_last: DEFAULT_INPUT_LAST,
             note_timing_ms: 0,
             screen_on: ScreenOn::default().name().to_owned(),
+            folded_sections: Vec::new(),
         }
     }
 }
@@ -458,6 +464,23 @@ impl DisplaySettings {
     /// When the screen is kept from sleeping; an unknown name is the default.
     pub fn screen_on(&self) -> ScreenOn {
         ScreenOn::from_name(&self.screen_on).unwrap_or_default()
+    }
+
+    /// The panels' sections folded; a name this build does not know is left out.
+    pub fn folded_sections(&self) -> Vec<PanelSection> {
+        self.folded_sections
+            .iter()
+            .filter_map(|name| PanelSection::from_name(name))
+            .collect()
+    }
+
+    /// Keeps `folded` as the panels' sections folded, in the order the panels show them.
+    pub fn set_folded_sections(&mut self, folded: &[PanelSection]) {
+        self.folded_sections = PanelSection::ALL
+            .into_iter()
+            .filter(|s| folded.contains(s))
+            .map(|s| s.name().to_owned())
+            .collect();
     }
 
     /// Names `scheme`.
@@ -593,11 +616,37 @@ mod tests {
         settings.display.parts_slim = true;
         settings.display.lanes_slim = true;
         settings.display.panels_pinned = false;
+        settings
+            .display
+            .set_folded_sections(&[PanelSection::MidiIn, PanelSection::Lyrics]);
         settings.display.set_scheme(Scheme::Part);
         settings.midi.level = 60;
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn every_section_is_open_until_one_is_folded() {
+        assert!(Settings::default().display.folded_sections().is_empty());
+        let read: Settings = serde_json::from_str(
+            r#"{"display": {"folded_sections": ["midi-in", "gone", "lyrics"]}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            read.display.folded_sections(),
+            [PanelSection::MidiIn, PanelSection::Lyrics],
+            "an unknown name is left out"
+        );
+        let mut display = DisplaySettings::default();
+        display.set_folded_sections(&[PanelSection::MidiIn, PanelSection::Lyrics]);
+        assert_eq!(
+            display.folded_sections,
+            ["lyrics", "midi-in"],
+            "panel order"
+        );
+        let written = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!written.contains("folded_sections"), "{written}");
     }
 
     #[test]
