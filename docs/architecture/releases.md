@@ -3,16 +3,16 @@
 The carriers each release holds, the scripts that build them and the workflow that runs those
 scripts. Why it is this way is in [`docs/decisions/distribution.md`](../decisions/distribution.md);
 everything here is copied in shape from KaraokeMachine's `tools/platform/`, `tools/dist/` and
-`release.yml`, cut down to PianoMachine's three programs.
+`release.yml`, cut down to PianoMachine's four programs.
 
 ## Staging, then carriers
 
 Every carrier starts from **`tools/dist/bin.sh`** (`task dist:bin`), which builds the release once and
-gathers the three programs into `dist/bin/<platform>` and `dist/bin-console/<platform>`. A program
+gathers the four programs (the app, PianoMachine Pocket, the Package Builder and `pm-pack`) into `dist/bin/<platform>` and `dist/bin-console/<platform>`. A program
 with a window has two forms on Windows and macOS: `bin` holds the one to double-click and
 `bin-console` the one to type. On Windows that is a GUI-subsystem executable and its `-console`
 twin; on macOS it is the `.app`, which `bin.sh` has `app-bundle.sh --no-build` make into
-`dist/macos`, and the bare executable it wraps. It decides how each is built: the app with the `midi` feature, the
+`dist/macos`, and the bare executable it wraps. It decides how each is built: the app and Pocket with the `midi` feature, the
 Package Builder with its `desktop` window on Windows and macOS (Linux has
 none: `wry` would link webkit2gtk). No carrier script builds anything else, and `--no-build` on each
 packages what is staged.
@@ -60,11 +60,12 @@ image's tag is a hash of its three inputs and its cargo volume is named after th
 `stage-in-container.sh` (`bin.sh`), then `deb-in-container.sh` or `tarball-in-container.sh` or
 `portable.sh --from dist/bin/linux`, all writing into the mounted checkout's `dist/`.
 
-The `.deb` is built with `dpkg-deb` from a staged tree rather than with cargo-deb (three programs, one
+The `.deb` is built with `dpkg-deb` from a staged tree rather than with cargo-deb (four programs, one
 package). Its Depends are what `dpkg-shlibdeps` reads from the binaries (glibc, libgcc, ALSA) plus
 what SDL opens with `dlopen` and shlibdeps cannot see (EGL, GL, DRM, udev) and the font the app looks
 for; the X11 and Wayland client libraries are Recommends. It installs the desktop entries and MIME
-definitions from `crates/machine/pianomachine/linux/` and `tools/cmd/pm-package-builder/linux/`,
+definitions from `crates/machine/pianomachine/linux/`, `crates/machine/pm-pocket/linux/` (Pocket's
+desktop entry, with no type) and `tools/cmd/pm-package-builder/linux/`,
 which are also what `--register` writes per user, and the
 256-pixel icons. Debian's triggers refresh the caches; there are no maintainer scripts.
 
@@ -77,7 +78,8 @@ same list the tarball's README prints) and does the same, plus `install.sh` and 
 
 ## macOS
 
-`app-bundle.sh` makes `PianoMachine.app` and `PM Package Builder.app` from the
+`app-bundle.sh` makes `PianoMachine.app`, `PianoMachine Pocket.app` (`Info.pocket.plist`, no
+document type) and `PM Package Builder.app` from the
 executables staged in `dist/bin-console/macos`, their `Info*.plist` and an `.icns` drawn from each 256-pixel PNG with `sips` and
 `iconutil`, and signs them: with `PM_SIGN_IDENTITY` (a Developer ID Application identity), with the
 hardened runtime and a timestamp, else ad hoc. `installer.sh` builds a component package per program
@@ -86,7 +88,7 @@ PianoMachine.command`), with postinstall scripts that put the commands in `/usr/
 distribution (`pkg/distribution.xml`) that shows them as choices. The docs' postinstall takes away
 the PM Spec Editor an earlier version installed (its bundle, its command and its receipt), and the
 Windows setup program's `[InstallDelete]` does the same there. It expands the result and checks
-each bundle's signature and document type. With `--notarize` it signs the package with the Developer
+each bundle's signature and the app's and the Builder's document types. With `--notarize` it signs the package with the Developer
 ID Installer identity, submits it with `notarytool` (profile `PM_NOTARY_PROFILE`, default
 `pianomachine`, in `PM_NOTARY_KEYCHAIN` when set) and staples it.
 

@@ -37,13 +37,16 @@ so nobody mistakes it for an app that installs as it is.
 
 ## One carrier holds every program
 
-**Each carrier holds every program (the app, the PM Package Builder and `pm-pack`); there is no
-product split** (2026-12-01). KaraokeMachine ships its machine and its tools apart so a television
+**Each carrier holds every program (the app, PianoMachine Pocket, the PM Package Builder and
+`pm-pack`); there is no product split** (2026-12-01; Pocket since 2026-12-06). KaraokeMachine ships its machine and its tools apart so a television
 box can leave the tools out; PianoMachine has no appliance, and its programs together are smaller
 than one of KaraokeMachine's. The PM Spec Editor was a fourth until it was
 [retired](curation.md#the-spec-editor-is-retired) (2026-12-01); an upgrade takes it away. The
 installers on Windows and macOS offer each program as a component that can be left out instead; the
-`.deb` is one package.
+`.deb` is one package. [Pocket](foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along)
+is a component of its own, ticked by default and left out of Windows' "Just PianoMachine": it is a
+second way to play the same songs, not a part of the app, and someone who wants only one of them
+says so.
 
 ## The Windows setup program installs per user
 

@@ -151,8 +151,8 @@ icon of its own. The bare executable stays in `bin-console` for `--help` and the
 `<program>-console.exe`, the same program with a console** (2026-12-01), as KaraokeMachine's
 `Two executables on Windows`. A console-subsystem program is given a console by Explorer before it
 runs, so a double-click opened a black window beside the app; only the subsystem stops that, and it
-also stops `--help` and the log printing to a terminal, which the twin restores. The app always has
-one; the Package Builder only with its `desktop` window. `pm-pack` has no
+also stops `--help` and the log printing to a terminal, which the twin restores. The app and Pocket always
+have one; the Package Builder only with its `desktop` window. `pm-pack` has no
 window and is one executable. Elsewhere there is no subsystem, and the twin is not staged.
 
 ## Every program has its own icon
