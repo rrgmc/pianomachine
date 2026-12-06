@@ -2867,8 +2867,8 @@ struct App {
     /// right.
     battery: (Option<Battery>, Option<Instant>),
     /// Where the mouse is in the window, in pixels, for the words shown over what it points at;
-    /// `None` once it leaves the window.
-    pointer: Option<(f32, f32)>,
+    /// nowhere once it leaves the window, or once a finger lifts (see [`touch::Hover`]).
+    pointer: touch::Hover,
     /// MIDI out and in, once the audio output is open.
     #[cfg(feature = "midi")]
     midi: Option<midi::MidiState>,
@@ -4965,16 +4965,16 @@ impl App {
         });
         self.screen
             .draw(canvas, &self.text, shown, now_us, &overlay, frame.stage)?;
-        frame.draw(canvas, &self.text, self.pointer)?;
-        frame.draw_notices(canvas, &self.text, self.pointer)?;
+        frame.draw(canvas, &self.text, self.pointer.at())?;
+        frame.draw_notices(canvas, &self.text, self.pointer.at())?;
         if let Some(side) = self.side_panel(&frame) {
-            side.draw(canvas, &self.text, self.pointer)?;
+            side.draw(canvas, &self.text, self.pointer.at())?;
         }
         if let Some(parts) = self.parts_panel(&frame) {
-            parts.draw(canvas, &self.text, self.pointer)?;
+            parts.draw(canvas, &self.text, self.pointer.at())?;
         }
         if let Some(lanes) = self.lanes_panel(&frame) {
-            lanes.draw(canvas, &self.text, self.pointer)?;
+            lanes.draw(canvas, &self.text, self.pointer.at())?;
         }
         self.screen
             .draw_over(canvas, &self.text, &overlay, frame.stage)
@@ -6574,7 +6574,7 @@ impl App {
             messages: self.messages(),
             notice,
             choices: self.choices(),
-            pointer: self.pointer,
+            pointer: self.pointer.at(),
             battery: self.battery.0,
         };
         self.songs.draw(canvas, &self.text, &layout, shown)
@@ -7349,9 +7349,6 @@ pub fn run_on_phone() -> std::ffi::c_int {
     })
 }
 
-/// The `which` of a mouse event SDL made from a touch.
-const TOUCH_MOUSE: u32 = u32::MAX;
-
 /// A left click, or a tap, at `at` in pixels of a frame `size`.
 fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
     if app.language_click(size, x, y) {
@@ -7474,7 +7471,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         frame_at: Instant::now(),
         battery: (None, None),
         spotlight: None,
-        pointer: None,
+        pointer: touch::Hover::default(),
         lyric_text,
         lyrics_shown: args.lyrics,
         lyrics_two_lines: args.lyrics_two_lines,
@@ -7739,7 +7736,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         && !app.list_open()
                         && app.browser_layout(&canvas).hit(0, at.0, at.1)
                             == Some(BrowserHit::Scrollbar);
-                    if which == TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at) {
+                    if which == touch::TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at) {
                         app.touch = Some(touch::Press::new(at, Instant::now()));
                     } else {
                         left_press(&mut app, &canvas, pixels, at);
@@ -7758,7 +7755,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 Event::MouseMotion { x, y, .. } => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
-                    app.pointer = Some((x * scale, y * scale));
+                    app.pointer.moved((x * scale, y * scale));
                     let line = app.drag_line(&app.browser_layout(&canvas));
                     let slop = touch::SLOP_POINTS * scale;
                     let lines = app
@@ -7799,7 +7796,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 Event::Window {
                     win_event: WindowEvent::MouseLeave,
                     ..
-                } => app.pointer = None,
+                } => app.pointer.left(),
                 // Pocket, open beside it, may have changed Recent or the favorites.
                 Event::Window {
                     win_event: WindowEvent::FocusGained,
@@ -7819,8 +7816,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 }
                 Event::MouseButtonUp {
                     mouse_btn: MouseButton::Left,
+                    which,
                     ..
                 } => {
+                    // A finger lifted leaves no button lit, as if a mouse rested there.
+                    app.pointer.lifted(which);
                     // A touch that did not become a drag is the click it waited to be.
                     if let Some(press) = app.touch.take() {
                         if press.held {

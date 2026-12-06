@@ -114,6 +114,12 @@ always); on iOS that is `idleTimerDisabled`.
   (`touch::Fling`): `Press` keeps the finger's speed, smoothed over its last moves, and the app
   steps the fling once a frame, scrolling what the finger scrolled until the speed falls under
   20 points a second; it keeps 13.5% of its speed a second, near iOS's own. A new press stops it.
+- **A finger lifted lights nothing** (`touch::Hover`, in the app and Pocket alike): SDL leaves the
+  mouse where the finger lifted, so the button last tapped stayed lit as if hovered, and a lit
+  Pin or Timelines no longer said whether it was on. The pointer is where the mouse last moved,
+  or where a finger is while it is down, so a press still lights what it is on; a left button
+  let go by `SDL_TOUCH_MOUSEID` takes it away, as the mouse leaving the window does. A mouse
+  plugged into an iPad has an id of its own, and still lights what it rests on.
 - **Install shows the system's document picker**, which SDL has none of on iOS: `main.m` hands
   `pm_show_package_picker` down through `pm_machine_set_package_picker`, and the song list offers
   Install only once it has (`ioscfg::has_package_picker`). It presents
