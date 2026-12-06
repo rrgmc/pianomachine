@@ -25,7 +25,7 @@ use sdl3::render::WindowCanvas;
 
 use crate::browser::{Browser, Grid};
 use crate::folders::{open_song_folder, package_dirs};
-use crate::settings::Settings;
+use crate::settings::{FavoriteFolder, Settings};
 use crate::song_folder::short_path;
 use crate::song_lists::{Edit, SongLists};
 use crate::words::{self, say, say_with};
@@ -254,7 +254,7 @@ impl SongList {
             .browser
             .folders
             .iter()
-            .map(|f| f.name.clone())
+            .map(FavoriteFolder::shown_name)
             .collect();
         // The chip only once a song has a language to choose by.
         let language = self
@@ -1146,9 +1146,12 @@ impl SongList {
         let Some(now_in) = self.browser.toggle_favorite(&self.catalog, index, folder) else {
             return;
         };
-        let name = self.browser.folders[folder].name.clone();
+        let (name, shown) = {
+            let folder = &self.browser.folders[folder];
+            (folder.name.clone(), folder.shown_name())
+        };
         self.edit_lists(&Edit::File {
-            folder: name.clone(),
+            folder: name,
             song: self.catalog.songs[index].key.clone(),
             put: now_in,
         });
@@ -1157,7 +1160,7 @@ impl SongList {
         } else {
             "favorites-removed"
         };
-        self.notify(say_with(key, &[("name", name.into())]));
+        self.notify(say_with(key, &[("name", shown.into())]));
     }
 
     /// Opens the favorites folders' list for song `index` of the catalog, on the first folder it
@@ -1217,7 +1220,7 @@ impl SongList {
             }
             Keycode::Escape => self.favorites_menu = None,
             Keycode::F2 if menu.selected < folders => {
-                let name = self.browser.folders[menu.selected].name.clone();
+                let name = self.browser.folders[menu.selected].shown_name();
                 menu.start_naming(Some(name));
             }
             Keycode::Delete if menu.selected < folders => {
@@ -1472,7 +1475,10 @@ impl SongList {
         self.edit_lists(&Edit::Delete {
             folder: gone.name.clone(),
         });
-        self.notify(say_with("favorites-deleted", &[("name", gone.name.into())]));
+        self.notify(say_with(
+            "favorites-deleted",
+            &[("name", gone.shown_name().into())],
+        ));
     }
 }
 
