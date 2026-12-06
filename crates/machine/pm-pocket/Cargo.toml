@@ -55,6 +55,10 @@ pm-register = { workspace = true }
 # The MIDI ports' names and levels, with `midi`.
 pm-midi = { workspace = true, optional = true }
 
+# On iOS, telling UIKit the orientations changed while the keyboard is up (`hold_orientation`).
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = { workspace = true }
+
 # `build.rs` puts the icon and version information in the Windows executable.
 [target.'cfg(windows)'.build-dependencies]
 winresource = { workspace = true }

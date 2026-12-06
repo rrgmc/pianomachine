@@ -580,7 +580,9 @@ impl SongList {
             Keycode::Escape if !self.browser.query.is_empty() => {
                 self.browser.set_query(&self.catalog, String::new());
             }
-            Keycode::Escape => return false,
+            // A desktop quits; an iOS or Android app never ends itself, so a hardware keyboard's
+            // Esc does nothing there.
+            Keycode::Escape => return ON_SCREEN_KEYBOARD,
             Keycode::Backspace => self.browser.backspace(&self.catalog),
             Keycode::Left if ctrl => self.browser.step_filter(&self.catalog, true),
             Keycode::Right if ctrl => self.browser.step_filter(&self.catalog, false),
