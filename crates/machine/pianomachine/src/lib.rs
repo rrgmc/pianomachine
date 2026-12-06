@@ -2351,10 +2351,9 @@ impl Loaded {
     }
 
     /// Whether `part` sounds as switched: not muted, and soloed if any part is.
+    #[cfg(test)]
     fn audible(&self, part: usize) -> bool {
-        let soloing = self.solo.contains(&true);
-        !self.muted.get(part).copied().unwrap_or(false)
-            && (!soloing || self.solo.get(part).copied().unwrap_or(false))
+        pm_machine_core::audio::part_audible(&self.muted, &self.solo, part)
     }
 
     /// The parts as they are set now, as a view called `name`, standing in the shape `grid`
@@ -2609,14 +2608,9 @@ struct Switches {
 
 /// Sets `mutes` to the parts of `loaded` that are silent as switched, and the notes in no part.
 fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
-    for part in 0..loaded.muted.len() {
-        // Part numbers fit in a byte: `Parts` holds at most `MAX_PARTS`.
-        mutes.set(part as u8, !loaded.audible(part));
-    }
-    mutes.set(NO_PART, !loaded.audible(usize::from(NO_PART)));
-    for key in 0..128 {
-        mutes.set_drum_key(key, !loaded.drum_audible(DrumTrack::of_key(key)));
-    }
+    pm_machine_core::audio::set_mutes(mutes, (&loaded.muted, &loaded.solo), |track| {
+        loaded.drum_audible(track)
+    });
 }
 
 /// What Ctrl+Tab closed (a side panel and/or All parts) so the next Ctrl+Tab restores it.
