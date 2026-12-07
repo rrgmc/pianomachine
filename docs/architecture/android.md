@@ -29,7 +29,8 @@ the Gradle project that packages them with the font into one APK per app.
 `task build:android:native` runs `build.sh` and `stage.sh` (`RELEASE=1` for a release build,
 `ARM64=1` for `arm64-v8a` alone); `task build:android` and `task build:android:pocket` go on to
 `apk.sh`, which runs `assets.sh` and Gradle; `task install:android:pocket DEVICE=<serial>` installs
-and starts Pocket. [`BUILDING.md`](../../BUILDING.md) says what they need.
+and starts Pocket, and `task build:android:machine` and `task install:android:machine` do the same
+for the full app. [`BUILDING.md`](../../BUILDING.md) says what they need.
 
 ## The two libraries
 
@@ -423,6 +424,29 @@ before `SDL_Init`, which they do not need, and once.
 
 The desktop is unchanged: there `device_dirs` is iOS's `ioscfg::dirs`, which nothing publishes.
 
+## The full app's window
+
+**The full app hides the system's bars; Pocket keeps them.** From `targetSdk` 35 Android draws every
+window edge to edge, under the status and navigation bars, and SDL's borderless window does not hide
+them as it hides iOS's status bar. The song list kept clear of them through the safe area, but the
+song screen is laid out for a window with nothing over it, as on an iPad: its title row lay under
+the status bar and its transport under the navigation bar. So the full app makes its window full
+screen on Android (`HIDES_SYSTEM_BARS`), which SDL turns into immersive mode
+(`SYSTEM_UI_FLAG_IMMERSIVE_STICKY`): the bars hidden, a swipe in from an edge showing them for a
+moment. That is what [the battery decision](../decisions/interface.md#a-tablet-or-a-phone-shows-its-battery-at-the-bottom-right)
+already assumed: the app shows the battery because the system's is hidden. Android says once, the
+first time, how to bring the bars back ("Viewing full screen"). Pocket lays every screen out in the
+safe area and keeps the phone's status bar, with its battery.
+
+**SDL's safe area on Android includes the system's gesture zones**, not only the bars and the
+cutout (`SDLSurface.onApplyWindowInsets`: `systemBars`, `systemGestures`,
+`mandatorySystemGestures`, `tappableElement`, `displayCutout`). With the bars hidden it still leaves
+the edges where a swipe is the system's, about 30 dp at the sides and the height of the bars at the
+top and bottom on a tablet with gesture navigation, so the song list keeps those margins in
+immersive mode. That is deliberate on SDL's part, and the list reads well with them; the song
+screen fills the window, where a tap on an edge control still reaches it and only a swipe from
+the edge is the system's (from the left or right edge: BACK).
+
 ## Checked
 
 **Built (2026-12-07)**: `task build:android:native` builds both apps' libraries with MIDI for
@@ -516,6 +540,25 @@ from 0:39 to 0:47 across the dialog, and the dialog opened again listed the adap
 The shell's unit tests and lint pass for both flavors. **Not yet seen**: a keyboard plugged in over
 USB (the phone saw no USB device).
 
+**The full app on a tablet (2026-12-07)**, an emulator's Pixel Tablet (x86_64, API 36.1,
+2560×1600 at 320 dpi, so 1,280×800 dp, the 16:10 shape the research found most Android tablets
+have), a release build installed with `task install:android:machine`: it starts full screen in
+landscape, with the font unpacked, OpenGL ES chosen and AAudio open; Colombo downloads; a package
+pushed into the external `packages` folder is read, and the song list's three columns of cards fit.
+A song opens and plays, audio focus is held while it plays; the song screen's grid of lanes, the
+parts panel and Settings fit the 16:10 window with no change to the shared layout. Settings shows
+iOS's rows, from the same gates: Bluetooth MIDI with **Pair…**, the bank with no **Choose…**, Keep
+the screen on, and no views folder or Package Builder control. BACK closes Settings, then the song,
+and on the song list moves the app to the back; started again it is the same process, with the bars
+still hidden. Before `HIDES_SYSTEM_BARS` the song screen's title and transport lay under the bars.
+
+**The full app on the phone in landscape (2026-12-07)**, the same Galaxy S23, a release-signed APK,
+as a smoke test: 780×360 dp is far smaller than any tablet. It starts with the bars hidden, reads
+five packages (1,406 songs, CJK and Thai titles drawn), and a song opens and plays. **The song list
+does not fit that height**: its filters wrap to three rows, and the first row of cards lies under the
+footer and the bank's notice. The song screen fits, but fills the window, so the camera hole lies
+over the left lane's edge in one landscape. Neither matters on a tablet; both are left as they are.
+
 ## Sound on a phone
 
 **cpal asks AAudio for low latency only with its `realtime` feature**, which `pm-audio` turns on for
@@ -529,5 +572,4 @@ stream's timestamps, either way.
 
 **Not yet seen**: the sound heard and its latency against the notes, a call or another app's music
 pausing a song, the landscapes and the cutout through the turns, touch as it feels, and a MIDI
-keyboard over USB or Bluetooth; milestones 3 and 5 of [the plan](../plans/android.md). The full app's APK builds but has
-not been run.
+keyboard over USB or Bluetooth; milestones 3 and 5 of [the plan](../plans/android.md).
