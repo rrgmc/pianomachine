@@ -1,0 +1,1 @@
+- In the Parts panel, a part you neither play nor view now has a blank lane chip. Choosing a lane from it puts the part on that lane and turns its View on.

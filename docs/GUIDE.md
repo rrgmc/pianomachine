@@ -297,9 +297,10 @@ right, or on the last lane if no other part is played there, and play it. The ro
 View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. **Right-click**
 (or **long-press** on a touch screen) a part's Solo button to solo or unsolo every part of the same
-kind of instrument at once. With more than one
-[lane](#more-lanes), a small chip before them shows the number of the lane the part
-falls on, in the lane's color; click it to open a picker of the lanes and choose one.
+kind of instrument at once. A small chip
+before them shows the number of the [lane](#more-lanes) the part falls on, in the lane's color;
+click it to open a picker of the lanes and choose one. A part you neither play nor view has a
+blank chip, the gray of the roles bar: choosing a lane from it also turns the part's **View** on.
 
 Click a part's **number** to find its notes on the screen: for two seconds every other part's
 notes fade back into the background, on every lane, while this part's are left exactly as they
@@ -476,8 +477,9 @@ with its own keyboard, and put each part on the one you want.
   Taking one away removes an empty lane if there is one; otherwise the last lane's parts move to
   the one before it.
 - Each part's lane chip in the Parts panel shows which lane it falls on, in the lane's
-  color. Every part you play has one, even where the song has a single lane, so a part's lane
-  always reads the same way.
+  color. Every part has one, even where the song has a single lane, so a part's lane
+  always reads the same way; a part you neither play nor view has a blank one, and choosing a
+  lane from it also turns that part's **View** on.
   Click it to open a picker under it: the lanes there are, laid out as the grid stands them,
   each cell in its lane's color with its number on it, the lane the part is on now ringed.
   Click a cell to move the part straight there; a click anywhere else closes the picker and moves
