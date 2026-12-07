@@ -114,6 +114,13 @@ always); on iOS that is `idleTimerDisabled`.
   (`touch::Fling`): `Press` keeps the finger's speed, smoothed over its last moves, and the app
   steps the fling once a frame, scrolling what the finger scrolled until the speed falls under
   20 points a second; it keeps 13.5% of its speed a second, near iOS's own. A new press stops it.
+- **Only the finger moves its own press** (`Press::moved` takes the motion's `which`): SDL also
+  reports other pointers while a finger is down, with ids of their own: a mouse resting on the
+  window (Windows sends its place, with `which` 0, in the middle of a touch), a trackpad's hover on
+  an iPad (`SDL_GLOBAL_MOUSE_ID`), a pencil's (`SDL_PEN_MOUSEID`). Taken for the finger, a pointer
+  ten points away made the tap a drag, which clicks nothing, so the tap was lost. Reproduced on
+  Windows by injecting touches with the cursor resting elsewhere on the window (2026-12-06); the
+  likely cause of a tap on Parts lost once in the iPad simulator, not confirmed there.
 - **A finger lifted lights nothing** (`touch::Hover`, in the app and Pocket alike): SDL leaves the
   mouse where the finger lifted, so the button last tapped stayed lit as if hovered, and a lit
   Pin or Timelines no longer said whether it was on. The pointer is where the mouse last moved,

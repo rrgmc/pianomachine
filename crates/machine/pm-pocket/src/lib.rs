@@ -2362,7 +2362,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         pocket.left_press(at);
                     }
                 }
-                Event::MouseMotion { x, y, .. } => {
+                Event::MouseMotion { which, x, y, .. } => {
                     pocket.pointer.moved((x * px, y * px));
                     if pocket.screen.of_song() {
                         pocket.drag_seek(x * px);
@@ -2372,7 +2372,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let lines = pocket
                         .touch
                         .as_mut()
-                        .map_or(0, |p| p.moved(y * px, Instant::now(), line, slop));
+                        .map_or(0, |p| p.moved(which, y * px, Instant::now(), line, slop));
                     if lines != 0 {
                         pocket.drag_scroll(lines);
                     }
