@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The USB devices whose attaching brings the app to the front: any with a MIDI Streaming interface
+  (class 1, Audio; subclass 3, MIDI Streaming), which is every class-compliant USB MIDI keyboard.
+  Android matches the device's own class and each of its interfaces', and a keyboard declares MIDI
+  on an interface.
+-->
+<resources>
+    <usb-device class="1" subclass="3" />
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bluetooth_midi_title">MIDI por Bluetooth</string>
+    <string name="bluetooth_midi_looking">Procurando teclados MIDI por Bluetooth… Ligue o MIDI por Bluetooth do teclado.</string>
+    <string name="bluetooth_midi_location">O Android também precisa da Localização ligada para encontrá-los.</string>
+    <string name="bluetooth_midi_hint">Toque num teclado para conectá-lo; ele então aparece na saída e na entrada MIDI.</string>
+    <string name="bluetooth_midi_scan_failed">O Bluetooth não conseguiu procurar teclados (erro %1$d).</string>
+    <string name="bluetooth_midi_scan_full">O Android não tem mais buscas Bluetooth para dar: outros apps estão ocupando todas. Desligue e ligue o Bluetooth, depois toque em Parear… de novo.</string>
+    <string name="bluetooth_midi_found">Toque para conectar</string>
+    <string name="bluetooth_midi_connecting">Conectando…</string>
+    <string name="bluetooth_midi_connected">Conectado: toque para desconectar</string>
+    <string name="bluetooth_midi_failed">Não conectou: toque para tentar de novo</string>
+    <string name="bluetooth_midi_done">Pronto</string>
+    <string name="bluetooth_midi_close">Fechar</string>
+    <string name="bluetooth_midi_off">O Bluetooth está desligado.</string>
+    <string name="bluetooth_midi_turn_on">Ligar</string>
+    <string name="bluetooth_midi_permission">Para encontrar teclados MIDI por Bluetooth, permita Dispositivos próximos para este app.</string>
+    <string name="bluetooth_midi_permission_location">Para encontrar teclados MIDI por Bluetooth, permita Localização para este app.</string>
+    <string name="bluetooth_midi_settings">Configurações</string>
+</resources>

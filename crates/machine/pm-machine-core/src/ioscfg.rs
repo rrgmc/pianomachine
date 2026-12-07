@@ -55,9 +55,12 @@ pub fn dirs() -> Option<&'static Dirs> {
 static BLUETOOTH_PAIRING: OnceLock<extern "C" fn()> = OnceLock::new();
 
 /// Records how the shell shows the system's Bluetooth MIDI pairing: on iOS,
-/// `CABTMIDICentralViewController`. A paired device then shows in the MIDI ports as any other.
+/// `CABTMIDICentralViewController`; on Android, the shell's own dialog
+/// ([`crate::androidctx::pair_bluetooth`]), since Android has none. A paired device then shows in
+/// the MIDI ports as any other.
 ///
-/// Called by `pm_machine_set_bluetooth_pairing` before SDL starts; a second call keeps the first.
+/// Called by `pm_machine_set_bluetooth_pairing` before SDL starts, and on Android at the start of
+/// the device run where the device has Bluetooth LE and MIDI; a second call keeps the first.
 pub fn publish_bluetooth_pairing(show: extern "C" fn()) {
     if BLUETOOTH_PAIRING.set(show).is_err() {
         tracing::warn!("the Bluetooth pairing was handed down twice; keeping the first");

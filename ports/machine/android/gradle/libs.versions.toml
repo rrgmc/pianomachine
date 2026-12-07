@@ -1,8 +1,13 @@
 # Every version the Android shell builds with, pinned on purpose: raise them as a change of its own,
 # never as a side effect of other work. The shell has no library dependencies: SDL's Java needs only
-# the platform, and AGP 9's built-in Kotlin brings the Kotlin compiler with it.
+# the platform, and AGP 9's built-in Kotlin brings the Kotlin compiler with it. JUnit is the unit
+# tests' alone, and goes in no APK.
 [versions]
 agp = "9.4.1"
+junit = "4.13.2"
+
+[libraries]
+junit = { module = "junit:junit", version.ref = "junit" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

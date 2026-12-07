@@ -29,6 +29,7 @@
 #   task build:android:pocket              # PianoMachine Pocket's APK alone, the same way
 #   task install:android:pocket DEVICE=<serial>  # Pocket, built, installed and started over adb
 #   task build:android:native              # both apps' Android libraries and SDL, staged for Gradle (RELEASE=1 ARM64=1)
+#   task check:android                     # the Android shell's unit tests and lint (JAVA_HOME)
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
 #   task dist:windows                      # Windows: the setup program and the portable copy
@@ -265,6 +266,12 @@ tasks:
       - task: _java-home
       - task: build:android:native
       - '"{{.SH}}" tools/port/machine/android/apk.sh --pocket {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
+
+  check:android:
+    desc: 'The Android shell''s own checks: its unit tests and lint, warnings as errors, for both apps (no native build); needs JAVA_HOME at a JDK 17 or 21'
+    cmds:
+      - task: _java-home
+      - '"{{.SH}}" tools/port/machine/android/apk.sh --check {{.CLI_ARGS}}'
 
   install:android:pocket:
     desc: 'PianoMachine Pocket, built (build:android:pocket) and installed and started on DEVICE, an adb serial from `adb devices` (RELEASE=1, ARM64=1)'

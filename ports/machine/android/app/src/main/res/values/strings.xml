@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The shell's own words: only the Bluetooth MIDI dialog (BluetoothMidi.kt), since everything else
+  is drawn by the app from its catalogs. Like iOS's pairing screen, it follows the system's
+  language, not the app's. Every translation (values-pt-rBR) in step with this one.
+-->
+<resources>
+    <string name="bluetooth_midi_title">Bluetooth MIDI</string>
+    <string name="bluetooth_midi_looking">Looking for Bluetooth MIDI keyboards… Turn the keyboard\'s Bluetooth MIDI on.</string>
+    <string name="bluetooth_midi_location">Android also needs Location on to find them.</string>
+    <string name="bluetooth_midi_hint">Tap a keyboard to connect it; it then shows under MIDI out and in.</string>
+    <string name="bluetooth_midi_scan_failed">Bluetooth could not look for keyboards (error %1$d).</string>
+    <string name="bluetooth_midi_scan_full">Android has no Bluetooth search left to give: other apps are holding them all. Turn Bluetooth off and on again, then tap Pair… once more.</string>
+    <string name="bluetooth_midi_found">Tap to connect</string>
+    <string name="bluetooth_midi_connecting">Connecting…</string>
+    <string name="bluetooth_midi_connected">Connected: tap to disconnect</string>
+    <string name="bluetooth_midi_failed">Could not connect: tap to try again</string>
+    <string name="bluetooth_midi_done">Done</string>
+    <string name="bluetooth_midi_close">Close</string>
+    <string name="bluetooth_midi_off">Bluetooth is off.</string>
+    <string name="bluetooth_midi_turn_on">Turn on</string>
+    <string name="bluetooth_midi_permission">To find Bluetooth MIDI keyboards, allow Nearby devices for this app.</string>
+    <string name="bluetooth_midi_permission_location">To find Bluetooth MIDI keyboards, allow Location for this app.</string>
+    <string name="bluetooth_midi_settings">Settings</string>
+</resources>

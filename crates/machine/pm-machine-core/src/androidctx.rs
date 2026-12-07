@@ -104,6 +104,28 @@ pub extern "C" fn choose_package() {
     }
 }
 
+/// Shows the shell's Bluetooth MIDI dialog (`MainActivity.pairBluetooth`), which finds keyboards
+/// advertising BLE MIDI and keeps the chosen one connected, so it shows among midir's ports: what
+/// the Sound panel's Bluetooth MIDI row does on Android, handed to
+/// [`crate::ioscfg::publish_bluetooth_pairing`] as the iOS shell hands its pairing screen.
+#[cfg(target_os = "android")]
+pub extern "C" fn pair_bluetooth() {
+    if let Err(error) = call_activity(jni::jni_str!("pairBluetooth")) {
+        tracing::warn!(%error, "could not show the Bluetooth MIDI dialog");
+    }
+}
+
+/// Whether the device can connect a Bluetooth MIDI keyboard (`MainActivity.canPairBluetooth`:
+/// Bluetooth LE and Android's MIDI), so [`pair_bluetooth`] is worth offering. `false` when the shell
+/// cannot be asked.
+#[cfg(target_os = "android")]
+pub fn can_pair_bluetooth() -> bool {
+    call_activity(jni::jni_str!("canPairBluetooth")).unwrap_or_else(|error| {
+        tracing::warn!(%error, "could not ask whether Bluetooth MIDI can be paired");
+        false
+    })
+}
+
 /// A file the shell staged, handed down by `MainActivity.nativeOpen` (a `native` method): queued
 /// in [`crate::opened::hand`] for the app's main loop. Called on the shell's staging thread, which
 /// the JVM attached; any thread, and before `SDL_Init` too, which is why this is not SDL's drop.

@@ -142,10 +142,11 @@ in the manifest is only what the activity starts in: SDL sets its own from the `
 hint each app gives when it makes the window, with the same lists.
 
 **`MainActivity`**, in Kotlin, is SDL's `SDLActivity` with `getLibraries()` naming `SDL3`,
-`SDL3_ttf` and the flavor's library, from a `BuildConfig` field the flavor sets, and three methods
+`SDL3_ttf` and the flavor's library, from a `BuildConfig` field the flavor sets, and the methods
 Rust calls (see [Rust calling the activity](#rust-calling-the-activity)): `requestAudioFocus`,
-`abandonAudioFocus`, `sendToBack` and `choosePackage`. It also opens documents, which
-[Songs onto the phone](#songs-onto-the-phone) describes.
+`abandonAudioFocus`, `sendToBack`, `choosePackage`, `canPairBluetooth` and `pairBluetooth`. It also
+opens documents, which [Songs onto the phone](#songs-onto-the-phone) describes, and connects
+Bluetooth MIDI keyboards, which [MIDI](#midi) does.
 
 **SDL's Java is vendored verbatim** from the SDL the build compiles, `sdl3-src` 3.4.22 in
 `Cargo.lock` (SDL 3.4.22), into `src/main/java/org/libsdl/app`, with its `proguard-rules.pro`; never
@@ -154,9 +155,11 @@ edited, so an SDL upgrade copies the folder again from the new `sdl3-src`'s
 name. Lint ignores it (`app/lint.xml`); everything else is linted with warnings as errors.
 
 **The manifest** is SDL's template's activity (`singleInstance`, its `configChanges`), with
-`INTERNET` for the Colombo download, `VIEW` filters for packages and songs, and
-`android.software.midi` and `android.hardware.touchscreen` declared but not required. Nothing is required that would quietly filter devices off a listing,
-which `aapt2 dump badging` shows as `uses-implied-feature`; it shows none.
+`INTERNET` for the Colombo download, `VIEW` filters for packages and songs, a `USB_DEVICE_ATTACHED`
+filter for MIDI keyboards, Bluetooth's permissions, and `android.software.midi`,
+`android.hardware.touchscreen`, `usb.host`, `bluetooth`, `bluetooth_le` and `location` declared but
+not required. Nothing is required that would quietly filter devices off a listing, which
+`aapt2 dump badging` shows as `uses-implied-feature`; it shows none.
 
 **`minSdk` 29**, as `ndk.sh`'s `ANDROID_PLATFORM`. **`targetSdk` 35, `compileSdk` 36**: from
 `targetSdk` 36 Android ignores a fixed orientation on large screens, and the full app is landscape
@@ -343,6 +346,54 @@ is staged in milliseconds, before the app has started. `stage.sh` checks the exp
 **The song list's empty state** says to tap Install or open a package from Downloads
 (`songs-none-install`) rather than iOS's Files-app folder, which Android does not show.
 
+## MIDI
+
+**midir's Android backend is the whole of USB MIDI**: it lists `MidiManager.getDevices()` and opens
+a device through AMidi, and the MIDI thread looks at the lists every second, as on the desktop, so a
+keyboard plugged in shows without the app doing anything. Android's MIDI service owns a USB MIDI
+device itself, so the app asks for no USB permission. Both apps are built with the `midi` feature.
+
+**A USB MIDI keyboard plugged in offers the app**: a `USB_DEVICE_ATTACHED` filter, with
+`res/xml/usb_midi.xml` naming any device with a MIDI Streaming interface (class 1, subclass 3);
+Android matches each interface as well as the device's own class, and a keyboard declares MIDI on
+an interface. Nothing is read from the intent, and `MainActivity` opens only `VIEW` ones. The filter
+is KaraokeMachine's, which offers its app for a game controller.
+
+**Bluetooth MIDI needs the shell, because midir does not scan and Android lists a Bluetooth MIDI
+device only while something holds it open.** iOS has a system screen for it
+(`CABTMIDICentralViewController`); Android has none, so `BluetoothMidi.kt` is one:
+
+- **Rust asks once whether the device can**: `run_on_phone` calls `canPairBluetooth` (Bluetooth LE,
+  `FEATURE_MIDI` and an adapter) and, if so, publishes `androidctx::pair_bluetooth` with
+  `ioscfg::publish_bluetooth_pairing`, as the iOS shell hands down its own. The Sound panel's
+  Bluetooth MIDI row then shows in both apps, from the same `has_bluetooth_pairing` as on iOS, and
+  **Pair…** calls `pairBluetooth`.
+- **The permission first**: Nearby devices (`BLUETOOTH_SCAN`, flagged `neverForLocation`, and
+  `BLUETOOTH_CONNECT`) from Android 12, Location before it, asked for only when **Pair…** is
+  tapped, under request code `0x504E`; a refusal says why it is needed and offers the app's settings.
+  Then Bluetooth turned on, through the system's request (`0x504F`).
+- **A scan for the BLE MIDI service** (`03B80E5A-…`) while the dialog is up, stopped when it closes
+  and while the app is off the screen. Each device found is a row; a tap opens it with
+  `MidiManager.openBluetoothDevice`, and **the `MidiDevice` is kept open** until a second tap, the
+  device going away (`onDeviceRemoved`), or the activity ending. While it is open, `getDevices` lists
+  it to every client, midir among them, and it shows under MIDI out and in like a USB one; the
+  shell hands Rust nothing.
+- **Android has 32 LE scanners for every app together**, and an app that registers them and never
+  gives them back fills the table: the scan then fails with
+  `SCAN_FAILED_APPLICATION_REGISTRATION_FAILED` (`max client reached:32` in the log) for every app,
+  until Bluetooth is turned off and on. The dialog says so in those words rather than show the
+  error's number; `dumpsys bluetooth_manager` lists who holds them.
+- **A connected device stays listed**, since a BLE MIDI device stops advertising once connected.
+  The list's rules (`PairingList.kt`: what a tap does, the order) have no Android in them and are
+  the shell's unit tests (`src/test`, JUnit 4, the shell's only library, and in no APK).
+- **A platform `AlertDialog` in the activity's own window**, not a second activity, which would
+  pause the activity and the song with it. A dialog only takes the window's focus, and SDL pauses
+  on that only without multi-window (`SDLActivity.mHasMultiWindow`, every Android from 7), so the
+  song plays on under it. Not Compose, which the plan named: SDL's activity is a plain `Activity`,
+  without the lifecycle owners a `ComposeView` needs, and one list was not worth the shell's first
+  library dependencies. Its words are the shell's `strings.xml`, in English and Brazilian
+  Portuguese, so it follows the system's language, as iOS's pairing screen does, not the app's.
+
 ## The log
 
 **Android points a process's standard error at nothing**, so on Android `install_logging_as` writes
@@ -442,6 +493,29 @@ sends (`audio/midi` for a `.mid`, `application/octet-stream` for a `.pmpkg` and 
   `application/octet-stream`. Opening from Samsung's My Files and a browser's download notification
   by hand is left for a person with the phone.
 
+**MIDI (2026-12-07)**, the same phone, a release-signed Pocket: `aapt2 dump badging` lists the
+Bluetooth permissions (`BLUETOOTH_SCAN` with `neverForLocation`, the three older ones up to API 30)
+and every new feature as not required, with nothing implied. The Sound panel shows the Bluetooth
+MIDI row; **Pair…** asks for Nearby devices, and refusing brings the shell's dialog, in the phone's
+language, offering the app's settings. Allowed, the dialog opened over the song and its scan was
+refused: another app on the phone held 29 of the 32 scanners, so the dialog now says to turn
+Bluetooth off and on rather than give the error's number. With Bluetooth turned off and on, the
+scan ran: `dumpsys bluetooth_manager` listed Pocket's scanner with its one filter, the BLE MIDI
+service, and the dialog said it was looking.
+
+**A keyboard over Bluetooth (2026-12-07)**, through Yamaha's MD-BT01 (its MIDI IN and OUT to the
+keyboard's MIDI sockets): it advertised only once the computer it was connected to let it go, as a
+BLE MIDI device does. The dialog then listed it by its name; a tap opened it (`openBluetoothDevice`
+answered within a second, with no system pairing prompt), and `dumpsys midi` showed it to every
+client as a Bluetooth device with one port each way. **midir listed it with no help from the
+shell**, as `MD-BT01 –  (#0)`, under MIDI out with the "… and light the keys played on it" line;
+picked, both the output and the input opened, the keyboard's Active Sensing arrived on the input,
+the song played on the keyboard's own sound, and keys played on it lit on the phone, as the person
+at the keyboard saw. **The song plays on under the dialog**: opened mid-song, its clock went
+from 0:39 to 0:47 across the dialog, and the dialog opened again listed the adapter as connected. The name is midir's Android label, `device – port (#n)`, with the MD-BT01's port unnamed.
+The shell's unit tests and lint pass for both flavors. **Not yet seen**: a keyboard plugged in over
+USB (the phone saw no USB device).
+
 ## Sound on a phone
 
 **cpal asks AAudio for low latency only with its `realtime` feature**, which `pm-audio` turns on for
@@ -454,6 +528,6 @@ The falling notes do not depend on it: they are timed to when the sound is heard
 stream's timestamps, either way.
 
 **Not yet seen**: the sound heard and its latency against the notes, a call or another app's music
-pausing a song, the landscapes and the cutout through the turns, touch as it feels, and MIDI
-devices; milestones 3 and 5 of [the plan](../plans/android.md). The full app's APK builds but has
+pausing a song, the landscapes and the cutout through the turns, touch as it feels, and a MIDI
+keyboard over USB or Bluetooth; milestones 3 and 5 of [the plan](../plans/android.md). The full app's APK builds but has
 not been run.
