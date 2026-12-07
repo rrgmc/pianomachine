@@ -1,0 +1,1 @@
+- On a phone, or anywhere many packages or favorites folders would wrap the filters onto several lines, they no longer push the songs off the screen: the filters keep to two lines, the packages (and then the favorites folders) becoming one chip that opens a list to pick from.

@@ -868,6 +868,10 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   [folder](#playing-from-a-folder-of-files) you opened, or, last after a thin line, the songs of
   one **favorites folder** (the chips with a star). **Ctrl+Left** and **Ctrl+Right** step
   through them.
+- When the chips would take more than two lines, as on a phone with several packages, the
+  packages share one **Packages** chip, and if that is still too many, the favorites folders one
+  **Favorites** chip. Tap or click it to pick the package or folder from a list; the chip then
+  shows its name, lit. **Ctrl+Left** and **Ctrl+Right** still step through every one.
 - Each song shows its two **scores**, 0 to 10: **Play**, how well it suits playing along, and
   **Sing**, how well its words serve singing along. They are the same scores
   [Open a file](#opening-a-midi-or-kar-file) shows. A packaged song shows what its curator scored

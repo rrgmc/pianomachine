@@ -20,6 +20,7 @@ const PREFIXES: &[&str] = &[
     "language-",
     "song-language-",
     "song-folder-",
+    "song-packages-",
     "list-",
     "audio-",
     "bank-",
@@ -54,6 +55,7 @@ fn asked() -> Vec<&'static str> {
         include_str!("../../pm-machine-core/src/prepared.rs"),
         include_str!("../../pm-machine-core/src/song_folder.rs"),
         include_str!("../../pm-machine-core/src/song_language.rs"),
+        include_str!("../../pm-machine-core/src/song_filter.rs"),
         include_str!("../../pm-machine-core/src/song_list.rs"),
         include_str!("../../pm-machine-core/src/song_lists.rs"),
         // Pocket's, which speaks from the same catalog.
