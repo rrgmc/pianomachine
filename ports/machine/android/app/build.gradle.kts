@@ -151,6 +151,11 @@ kotlin {
     }
 }
 
+dependencies {
+    // The unit tests' (src/test): what the shell decides with no Android in it, such as PairingList.
+    testImplementation(libs.junit)
+}
+
 // **Fail early and readably** rather than package an APK with no native library in it, whose only
 // symptom is an `UnsatisfiedLinkError` at launch, or with no font, which draws no text.
 for ((flavor, library) in appLibraries) {

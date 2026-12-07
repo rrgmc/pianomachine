@@ -30,6 +30,12 @@ pub fn run_on_phone(
     // document picker; before `run` builds the song list, which asks whether there is one.
     #[cfg(target_os = "android")]
     crate::ioscfg::publish_package_picker(crate::androidctx::choose_package);
+    // The Sound panel's Bluetooth MIDI row shows the shell's dialog, as on iOS the system's pairing
+    // screen; only where the device has Bluetooth LE and MIDI. Before `run` builds the panel.
+    #[cfg(target_os = "android")]
+    if crate::androidctx::can_pair_bluetooth() {
+        crate::ioscfg::publish_bluetooth_pairing(crate::androidctx::pair_bluetooth);
+    }
     // Before `run` opens the window and its text, which looks for the bundled font where this
     // puts it. Nothing off Android.
     crate::androidassets::unpack();

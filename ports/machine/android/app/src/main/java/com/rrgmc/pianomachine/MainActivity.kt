@@ -1,6 +1,7 @@
 package com.rrgmc.pianomachine
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -14,8 +15,8 @@ import java.io.IOException
  * The activity Android launches, for both apps.
  *
  * Everything PianoMachine does is Rust; this tells SDL which libraries to load, turns a document
- * somebody opened into a file the app can read, and offers Rust the few things only the activity
- * can do. [SDLActivity] loads the libraries and calls `SDL_main`, which the app's library exports.
+ * somebody opened into a file the app can read, connects Bluetooth MIDI keyboards
+ * ([BluetoothMidi]), and offers Rust the few things only the activity can do. [SDLActivity] loads the libraries and calls `SDL_main`, which the app's library exports.
  * Rust calls the public `Boolean` methods below by name, on the activity, from its own thread
  * (`androidctx::call_activity`): keep their names and signatures.
  *
@@ -27,6 +28,9 @@ import java.io.IOException
 class MainActivity : SDLActivity() {
     /** Audio focus, made once the libraries are loaded, which its listener calls into. */
     private var focus: AudioFocus? = null
+
+    /** Bluetooth MIDI keyboards, found and kept connected; made with the activity. */
+    private var bluetooth: BluetoothMidi? = null
 
     /**
      * Takes the launch intent away from SDL before handing over, and opens its document here.
@@ -41,6 +45,7 @@ class MainActivity : SDLActivity() {
         intent = Intent(Intent.ACTION_MAIN)
         super.onCreate(savedInstanceState)
         focus = AudioFocus(this)
+        bluetooth = BluetoothMidi(this)
         // After `super.onCreate`, which loads the library `nativeOpen` lives in.
         open(opened)
     }
@@ -81,6 +86,46 @@ class MainActivity : SDLActivity() {
     }
 
     /**
+     * Whether this device can connect a Bluetooth MIDI keyboard, so the Sound panel shows its
+     * Bluetooth MIDI row. Called from Rust once, at the start, from its own thread.
+     */
+    fun canPairBluetooth(): Boolean = BluetoothMidi.canPair(this)
+
+    /**
+     * Shows the Bluetooth MIDI dialog, which finds keyboards and connects them ([BluetoothMidi]):
+     * the Sound panel's Bluetooth MIDI row. Called from Rust; the dialog is the main thread's.
+     */
+    fun pairBluetooth(): Boolean {
+        runOnUiThread { bluetooth?.show() }
+        return true
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        if (requestCode != BluetoothMidi.REQUEST_PERMISSIONS) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+            return
+        }
+        val granted = grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+        bluetooth?.onPermissions(granted)
+    }
+
+    override fun onPause() {
+        bluetooth?.pause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        bluetooth?.resume()
+    }
+
+    override fun onDestroy() {
+        bluetooth?.close()
+        bluetooth = null
+        super.onDestroy()
+    }
+
+    /**
      * Shows the system's file browser to choose packages (or songs): Install in the song list.
      * Called from Rust.
      *
@@ -110,6 +155,10 @@ class MainActivity : SDLActivity() {
      */
     @Deprecated("SDLActivity overrides it; the Activity Result API needs a ComponentActivity")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == BluetoothMidi.REQUEST_ENABLE) {
+            bluetooth?.onEnabled(resultCode == RESULT_OK)
+            return
+        }
         if (requestCode != PICK_PACKAGE) {
             @Suppress("DEPRECATION")
             super.onActivityResult(requestCode, resultCode, data)
