@@ -572,6 +572,10 @@ the release key staged both APKs, and `release.sh --list --platforms android` re
 key on both; a copy re-signed with the debug key was refused by name. Each installed with
 `adb install -r` over the release-signed app already on the phone (the same version, so the same
 key is all that was checked), kept its `packages`, and started.
+Then the first release, v1.9.0, the same day: its two APKs, downloaded from the release and
+matched against `SHA256SUMS.txt`, installed with `adb install -r` over those 1.8.0 builds (a newer
+version code under the same key), kept every file under `files/` and the settings (the full app
+stayed in Portuguese), and started with their five packages.
 
 ## Sound on a phone
 
