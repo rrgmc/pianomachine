@@ -14,8 +14,8 @@
 //! **The first folder, never renamed, is marked [`FolderDoc::first`]**, and named in the language
 //! of the export for a person reading the file (and for a build before the mark, which goes by
 //! the name). Imported, it goes into this device's first folder, whatever language either is in.
-//! A file of format 1 has no mark: its first folder with the first folder's name in any language
-//! is taken for it ([`crate::settings::named_first`]).
+//! A file of format 1 has no mark: its folders with the first folder's name in any language are
+//! taken for it ([`crate::settings::is_first_name`]).
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -171,12 +171,10 @@ pub fn read(text: &str) -> Result<Document, ReadError> {
 pub fn merge(folders: &mut Vec<FavoriteFolder>, document: &Document) -> Merged {
     let mut merged = Merged::default();
     // Before the mark, the first folder is known by its name in some language.
-    let named_first = (document.format < 2 && !document.folders.iter().any(|f| f.first))
-        .then(|| crate::settings::named_first(document.folders.iter().map(|f| f.name.as_str())))
-        .flatten();
-    for (i, theirs) in document.folders.iter().enumerate() {
+    let by_name = document.format < 2 && !document.folders.iter().any(|f| f.first);
+    for theirs in &document.folders {
         let name = theirs.name.trim();
-        let first = theirs.first || named_first == Some(i);
+        let first = theirs.first || (by_name && crate::settings::is_first_name(name));
         if name.is_empty() && !first {
             continue;
         }
@@ -427,7 +425,7 @@ mod tests {
     #[test]
     fn a_file_before_the_mark_has_its_first_folder_known_by_its_name() {
         let mut mine = vec![FavoriteFolder::first(Vec::new()), folder("Jazz", &[])];
-        // Format 1, from Portuguese: "Favoritas" was the first folder, "Favorites" the person's.
+        // Format 1: "Favoritas" made in Portuguese, "Favorites" in English, each the first folder.
         let theirs = doc(
             1,
             &[
@@ -437,7 +435,7 @@ mod tests {
             ],
         );
         merge(&mut mine, &theirs);
-        // "Favorites" is the first folder's name as shown here, in English: its songs go there too.
+        // Both go into the first folder here.
         assert_eq!(
             mine,
             [

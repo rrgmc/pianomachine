@@ -24,9 +24,11 @@
 //!
 //! **The first favorites folder is kept unnamed** until the person renames it, and said in the
 //! app's language whenever it is shown ([`FavoriteFolder::shown_name`]), so it follows a change
-//! of language. Files of shape 1 named it in the language it was made in; reading one takes the
-//! first folder with such a name for the unnamed one ([`settings::adopt_first`]), and the next
-//! write is shape 2. See the song list in `docs/architecture/app.md`.
+//! of language. Files of shape 1 named it in the language it was made in, and two apps in two
+//! languages left one of each ("Favoritas" and "Favorites"), which shape 2 kept as a named folder
+//! beside the unnamed one, showing the same name twice. Reading a file before shape 3 makes every
+//! folder with such a name the one unnamed folder, its songs united ([`settings::adopt_first`]),
+//! and the next write is shape 3. See the song list in `docs/architecture/app.md`.
 
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -44,8 +46,9 @@ pub const FIRST_FOLDER: &str = "favorites-first-folder";
 /// The file's name, in the settings folder.
 pub const FILE_NAME: &str = "song-lists.json";
 
-/// The file shape this build writes.
-pub const CURRENT_SONG_LISTS_VERSION: u32 = 2;
+/// The file shape this build writes: 2 keeps the first folder unnamed, 3 has no other folder
+/// named as the first folder is in a language.
+pub const CURRENT_SONG_LISTS_VERSION: u32 = 3;
 
 fn current_song_lists_version() -> u32 {
     CURRENT_SONG_LISTS_VERSION
@@ -377,8 +380,9 @@ impl SongLists {
         };
         match serde_json::from_str::<Stored>(&text) {
             Ok(mut stored) => {
-                // Shape 1 named the first folder in the language it was made in.
-                if stored.song_lists_version < 2 {
+                // Shape 1 named the first folder in the language it was made in, and shape 2 kept
+                // a second such folder named beside the unnamed one ([`settings::adopt_first`]).
+                if stored.song_lists_version < 3 {
                     settings::adopt_first(&mut stored.favorite_folders);
                 }
                 Read::Lists(
@@ -844,30 +848,42 @@ mod tests {
     }
 
     #[test]
-    fn a_file_of_shape_1_has_its_first_folder_said_in_the_language() {
+    fn an_older_file_has_one_first_folder_said_in_the_language() {
         let dir = folder("shape-1");
         let file = dir.join(FILE_NAME);
+        // Made in Portuguese by one app, in English by the other.
         let old = r#"{"song_lists_version": 1, "recent": [],
-            "favorite_folders": [{"name": "Favorites", "songs": ["a"]},
-                                 {"name": "Favoritas", "songs": ["b"]}]}"#;
+            "favorite_folders": [{"name": "Favoritas", "songs": ["a"]},
+                                 {"name": "Favorites", "songs": ["b"]},
+                                 {"name": "Bach", "songs": ["c"]}]}"#;
         std::fs::write(&file, old).unwrap();
         let mut lists = open(&file);
         assert_eq!(
             lists.folders(),
-            [first(&["a"]), named("Favoritas", &["b"])],
-            "the first only"
+            [first(&["a", "b"]), named("Bach", &["c"])],
+            "one first folder"
         );
         assert_eq!(
             std::fs::read_to_string(&file).unwrap(),
             old,
             "nothing to write yet"
         );
-        lists.apply(&put("", "c"));
+        lists.apply(&put("", "d"));
         let written = stored(&file);
         assert_eq!(written.song_lists_version, CURRENT_SONG_LISTS_VERSION);
-        assert_eq!(written.favorite_folders[0], first(&["a", "c"]));
-        // Shape 2 is taken as it is: a person's "Favorites" stays theirs.
-        let new = r#"{"song_lists_version": 2, "recent": [],
+        assert_eq!(
+            written.favorite_folders,
+            [first(&["a", "b", "d"]), named("Bach", &["c"])]
+        );
+        // Shape 2 kept the second beside the unnamed one: it is taken in too.
+        let two = r#"{"song_lists_version": 2, "recent": [],
+            "favorite_folders": [{"name": "", "songs": ["a"]},
+                                 {"name": "Favorites", "songs": ["b"]}]}"#;
+        std::fs::write(&file, two).unwrap();
+        assert!(lists.reload());
+        assert_eq!(lists.folders(), [first(&["a", "b"])]);
+        // Shape 3 is taken as it is: a person's "Favorites" stays theirs.
+        let new = r#"{"song_lists_version": 3, "recent": [],
             "favorite_folders": [{"name": "Favorites", "songs": ["a"]}]}"#;
         std::fs::write(&file, new).unwrap();
         assert!(lists.reload());
