@@ -501,10 +501,19 @@ language, offering the app's settings. Allowed, the dialog opened over the song 
 refused: another app on the phone held 29 of the 32 scanners, so the dialog now says to turn
 Bluetooth off and on rather than give the error's number. With Bluetooth turned off and on, the
 scan ran: `dumpsys bluetooth_manager` listed Pocket's scanner with its one filter, the BLE MIDI
-service, and the dialog said it was looking. The shell's unit tests and lint pass for both flavors.
-**Not yet seen**: a device found and connected over Bluetooth (no BLE MIDI device was near), a
-keyboard plugged in over USB (the phone saw no USB device), and the song playing on under the
-dialog.
+service, and the dialog said it was looking.
+
+**A keyboard over Bluetooth (2026-12-07)**, through Yamaha's MD-BT01 (its MIDI IN and OUT to the
+keyboard's MIDI sockets): it advertised only once the computer it was connected to let it go, as a
+BLE MIDI device does. The dialog then listed it by its name; a tap opened it (`openBluetoothDevice`
+answered within a second, with no system pairing prompt), and `dumpsys midi` showed it to every
+client as a Bluetooth device with one port each way. **midir listed it with no help from the
+shell**, as `MD-BT01 –  (#0)`, under MIDI out with the "… and light the keys played on it" line;
+picked, both the output and the input opened, the keyboard's Active Sensing arrived on the input,
+and the song played to it. **The song plays on under the dialog**: opened mid-song, its clock went
+from 0:39 to 0:47 across the dialog, and the dialog opened again listed the adapter as connected. The name is midir's Android label, `device – port (#n)`, with the MD-BT01's port unnamed.
+The shell's unit tests and lint pass for both flavors. **Not yet seen**: a keyboard plugged in over
+USB (the phone saw no USB device).
 
 ## Sound on a phone
 
