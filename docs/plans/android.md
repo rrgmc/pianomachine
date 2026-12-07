@@ -192,8 +192,8 @@ refuses for want of scanners (another app had taken them all) says to turn Bluet
 after that the scan runs, filtered to the BLE MIDI service. Two departures: the
 dialog is the platform's `AlertDialog`, not Compose, and a device the shell opens is listed to
 midir by Android itself, so the shell hands nothing down. **A keyboard over Bluetooth** (Yamaha's
-MD-BT01 adapter) was found, connected, listed under MIDI out and in, and played to, with its
-input heard. **Left for a person with the phone**: a USB MIDI keyboard plugged in (the app offered,
+MD-BT01 adapter) was found, connected and listed under MIDI out and in; the song played on the
+keyboard's sound and the keys played on it lit. **Left for a person with the phone**: a USB MIDI keyboard plugged in (the app offered,
 ports listed, the lanes lit, the song on its sound), which needs a USB-B to USB-C cable to the
 keyboard's USB TO HOST.
 

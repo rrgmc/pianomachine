@@ -510,7 +510,8 @@ answered within a second, with no system pairing prompt), and `dumpsys midi` sho
 client as a Bluetooth device with one port each way. **midir listed it with no help from the
 shell**, as `MD-BT01 –  (#0)`, under MIDI out with the "… and light the keys played on it" line;
 picked, both the output and the input opened, the keyboard's Active Sensing arrived on the input,
-and the song played to it. **The song plays on under the dialog**: opened mid-song, its clock went
+the song played on the keyboard's own sound, and keys played on it lit on the phone, as the person
+at the keyboard saw. **The song plays on under the dialog**: opened mid-song, its clock went
 from 0:39 to 0:47 across the dialog, and the dialog opened again listed the adapter as connected. The name is midir's Android label, `device – port (#n)`, with the MD-BT01's port unnamed.
 The shell's unit tests and lint pass for both flavors. **Not yet seen**: a keyboard plugged in over
 USB (the phone saw no USB device).
