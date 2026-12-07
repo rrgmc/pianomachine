@@ -152,7 +152,10 @@ always); on iOS that is `idleTimerDisabled`.
   (`src/power/uikit/SDL_syspower.m:65` in SDL 3.4.22) and, three seconds later from the frame's
   swap, asserts it is still on before turning it off (`:40`); in a debug build that raised a modal
   "Assertion Failed" alert some seconds after launch, and again after each 30-second read once
-  dismissed with Ignore, which swallowed every touch while up.
+  dismissed with Ignore, which swallowed every touch while up. SDL removed both assertions in that
+  file on `main` and `release-3.4.x` on 2026-12-07 (libsdl-org/SDL#16913), after 3.4.22, the
+  newest release then. Once SDL is raised past it the alert can no longer come; the simulator can
+  keep skipping the read, since it has no battery to show either way.
 - **The renderer is OpenGL ES, not Metal** (`SDL_RENDER_DRIVER`, set in `run` on iOS). Profiled
   on the iPad with Instruments, about 70% of the main thread was in SDL's Metal renderer, which
   makes a new buffer (a call into the kernel) each time a frame goes from shapes to text or back:
