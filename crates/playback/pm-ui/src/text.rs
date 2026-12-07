@@ -1,7 +1,8 @@
 //! Text in a real font, so titles with accents and non-Latin letters show as written.
 //!
 //! The font is a system one, as KaraokeMachine does: [`Text::system`] tries the app's own choice
-//! (PianoMachine's `PM_FONT`), then the usual sans-serif of each platform. With none found, text falls back to SDL's built-in 8×8 debug
+//! (PianoMachine's `PM_FONT`), then the usual sans-serif of each platform, or on iOS and Android the
+//! DejaVu Sans the app carries. With none found, text falls back to SDL's built-in 8×8 debug
 //! font (ASCII only), and the caller is told why.
 //!
 //! Each [`Text`] carries a smaller size of the same font, [`Text::small`], for the control strip
@@ -45,8 +46,8 @@ const SMALL: f32 = 0.7;
 /// The tiny size against the main one: for a word that has to fit a small button.
 const TINY: f32 = 0.55;
 
-/// Fonts tried in order, after `preferred`: the platform's usual sans-serif, or on iOS the one in
-/// the app's bundle.
+/// Fonts tried in order, after `preferred`: the platform's usual sans-serif, or on iOS and Android
+/// the one the app carries.
 fn candidates(preferred: Option<PathBuf>) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = preferred.into_iter().collect();
     if cfg!(windows) {
@@ -55,13 +56,12 @@ fn candidates(preferred: Option<PathBuf>) -> Vec<PathBuf> {
         for name in ["segoeui.ttf", "arial.ttf", "tahoma.ttf"] {
             paths.push(windows.join("Fonts").join(name));
         }
-    } else if cfg!(target_os = "ios") {
-        // The face the iOS bundle carries, beside the executable at the bundle's root: iOS keeps
-        // its own fonts at paths it does not document. DejaVu Sans, as KaraokeMachine's iOS app.
-        if let Ok(exe) = std::env::current_exe()
-            && let Some(dir) = exe.parent()
-        {
-            paths.push(dir.join("assets").join("fonts").join("DejaVuSans.ttf"));
+    } else if cfg!(any(target_os = "ios", target_os = "android")) {
+        // The face the app carries, DejaVu Sans, as KaraokeMachine's mobile apps: iOS keeps its
+        // own fonts at paths it does not document, and Android's differ from phone to phone. The
+        // system's CJK and Thai faces stand behind it as fallbacks.
+        if let Some(root) = bundled_root() {
+            paths.push(root.join("assets").join("fonts").join("DejaVuSans.ttf"));
         }
     } else if cfg!(target_os = "macos") {
         for path in [
@@ -85,6 +85,38 @@ fn candidates(preferred: Option<PathBuf>) -> Vec<PathBuf> {
         }
     }
     paths
+}
+
+/// The folder holding the app's own `assets`: on iOS the bundle's root, beside the executable.
+#[cfg(not(target_os = "android"))]
+fn bundled_root() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()?
+        .parent()
+        .map(Path::to_path_buf)
+}
+
+/// The folder holding the app's own `assets`: on Android the app's internal folder
+/// (`SDL_GetAndroidInternalStoragePath`), where `pm-machine-core`'s `androidassets` unpacks the
+/// APK's assets at the start of a run, since the APK's own are not files and SDL_ttf opens a path.
+///
+/// Asked of SDL here rather than handed down: it is the answer `pm-machine-core`'s
+/// `folders::device_dirs` gets too, and `pm-ui` knows nothing of the app.
+#[cfg(target_os = "android")]
+#[expect(
+    unsafe_code,
+    reason = "calling SDL's C function and reading the string it owns; null is checked first"
+)]
+fn bundled_root() -> Option<PathBuf> {
+    // SAFETY: no arguments; SDL owns the returned string for the process, and null means it could
+    // not tell.
+    let raw = unsafe { sdl3::sys::system::SDL_GetAndroidInternalStoragePath() };
+    if raw.is_null() {
+        return None;
+    }
+    // SAFETY: non-null and NUL-terminated, by SDL's contract, and alive for the process.
+    let text = unsafe { std::ffi::CStr::from_ptr(raw) };
+    text.to_str().ok().map(PathBuf::from)
 }
 
 /// Which scripts a fallback file draws, as a bitmask.
@@ -168,12 +200,20 @@ const FALLBACK_CANDIDATES: &[(Scripts, &str)] = &[
     ),
     (TH, "/usr/share/fonts/google-noto/NotoSansThai-Regular.ttf"),
     (TH, "/usr/share/fonts/truetype/tlwg/Loma.ttf"),
+    // Android 10 and up: Noto Sans CJK, all four scripts in face 0 (whose forms are Japanese, as
+    // wanted above), then the serif one, for a build that left the sans out; Noto Sans Thai, then
+    // its UI cut and the serif. AOSP's names, not yet checked on a phone or the emulator.
+    (CJK, "/system/fonts/NotoSansCJK-Regular.ttc"),
+    (CJK, "/system/fonts/NotoSerifCJK-Regular.ttc"),
+    (TH, "/system/fonts/NotoSansThai-Regular.ttf"),
+    (TH, "/system/fonts/NotoSansThaiUI-Regular.ttf"),
+    (TH, "/system/fonts/NotoSerifThai-Regular.ttf"),
 ];
 
 /// The most fallback files put behind a font.
 ///
 /// Each is another face per size, from a file of 8 to 20 MB; four covers Japanese, Korean, one
-/// Chinese and Thai on Windows (macOS takes three, Linux two), and [`pick_fallbacks`] spends them on scripts, not on list order.
+/// Chinese and Thai on Windows (macOS takes three, Linux and Android two), and [`pick_fallbacks`] spends them on scripts, not on list order.
 const MAX_FALLBACKS: usize = 4;
 
 /// The fallback files on this system, from [`FALLBACK_CANDIDATES`].
@@ -805,6 +845,15 @@ mod tests {
                 .filter(|(scripts, entry)| scripts & TH != 0 && entry.starts_with('/') == unix)
                 .count();
             assert!(thai > 0, "no Thai face listed (unix: {unix})");
+        }
+        // Android's own folder has a CJK and a Thai face.
+        for scripts in [CJK, TH] {
+            assert!(
+                FALLBACK_CANDIDATES
+                    .iter()
+                    .any(|&(s, entry)| s == scripts && entry.starts_with("/system/fonts/")),
+                "no Android face listed for {scripts:#b}"
+            );
         }
         // Behind Noto Sans CJK, the first Thai face present takes the second slot.
         let linux = [

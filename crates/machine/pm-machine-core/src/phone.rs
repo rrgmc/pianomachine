@@ -4,14 +4,15 @@
 //! `SDL_RunApp` the `SDL_main` that the app's iOS crate exports, and on Android `SDLActivity` will
 //! calls the one the app's Android crate exports. The folders on iOS are handed down before this, by
 //! the shell; on Android the context cpal and midir read is published here ([`crate::androidctx`]),
-//! and the folders are asked of SDL when first wanted ([`crate::folders`]). Compiled everywhere, so a
+//! the APK's bundled font unpacked ([`crate::androidassets`]), and the folders are asked of SDL when
+//! first wanted ([`crate::folders`]). Compiled everywhere, so a
 //! desktop build checks it, and called only on a device.
 
 use crate::settings::Settings;
 
 /// Runs an app's `run` on a device, with the log (tagged `log_tag` in Android's log, see
-/// [`crate::install_logging_as`]) and the panic logger installed, Android's context published and
-/// the settings read, and returns the exit code (which nothing reads: on a device any return ends
+/// [`crate::install_logging_as`]) and the panic logger installed, Android's context published, the
+/// APK's assets unpacked and the settings read, and returns the exit code (which nothing reads: on a device any return ends
 /// the app).
 ///
 /// A panic is written to the log with a backtrace, since nothing else on a device would say it, and
@@ -25,6 +26,9 @@ pub fn run_on_phone(
     // Before `run`, whose audio thread and MIDI ports are the first to ask for it. SDL's Activity
     // exists by now: `SDLActivity` calls `SDL_main` once it is up.
     crate::androidctx::publish();
+    // Before `run` opens the window and its text, which looks for the bundled font where this
+    // puts it. Nothing off Android.
+    crate::androidassets::unpack();
     match run(Settings::load()) {
         Ok(()) => {
             tracing::info!("the app stopped normally");

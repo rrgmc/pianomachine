@@ -19,13 +19,14 @@
 //!   list itself, which both apps show: what a click, a key or a dialog's answer does there.
 //! - **The words** ([`words`], [`language`]): the catalogs, the language spoken and its list.
 //! - **The window and the device** ([`window`], [`form`], [`touch`], [`pacing`], [`ioscfg`],
-//!   [`androidctx`], [`phone`]): the window opened and remembered, its size and touch sizes chosen
-//!   at run time, touch gestures, when to draw, the iOS container's folders, Android's context for
-//!   cpal and midir, and the run on a device.
+//!   [`androidctx`], [`androidassets`], [`phone`]): the window opened and remembered, its size and
+//!   touch sizes chosen at run time, touch gestures, when to draw, the iOS container's folders,
+//!   Android's context for cpal and midir and the APK's bundled font, and the run on a device.
 //!
 //! Nothing here draws a screen of its own but the song list, through `pm-display`'s pictures; the
 //! other screens, and which screen shows when, are each app's.
 
+pub mod androidassets;
 pub mod androidctx;
 pub mod args;
 pub mod audio;

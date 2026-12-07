@@ -17,7 +17,7 @@ is no Gradle project yet, so nothing has run on a device or an emulator.
 
 | Where | What |
 |---|---|
-| `crates/machine/pm-machine-core` | what both apps and both mobile platforms share: `phone::run_on_phone`, `install_logging_as`, `androidctx`, `folders::device_dirs` |
+| `crates/machine/pm-machine-core` | what both apps and both mobile platforms share: `phone::run_on_phone`, `install_logging_as`, `androidctx`, `androidassets`, `folders::device_dirs` |
 | `crates/machine/pm-machine-android` | a `cdylib`, `libpm_machine_android.so`: `JNI_OnLoad` and `SDL_main` over the full app, and nothing that thinks |
 | `crates/machine/pm-pocket-android` | the same for Pocket, `libpm_pocket_android.so`, over `pm-pocket` |
 | `crates/platform/pm-androidlog` | `tracing` to logcat |
@@ -57,6 +57,8 @@ are asked of SDL, and the Java VM arrives through `JNI_OnLoad`.
    `pm_machine_core::phone::run_on_phone`:
    - the log to logcat, with the app's tag, and the panic logger;
    - **`androidctx::publish`**, before anything opens sound or MIDI;
+   - **`androidassets::unpack`**, the APK's font into the internal folder, before anything opens
+     the window or its text;
    - the settings, read from the internal folder;
    - the app's own `run`, with no command line.
 
@@ -173,9 +175,52 @@ before `SDL_Init`, which they do not need, and once.
 
 The desktop is unchanged: there `device_dirs` is iOS's `ioscfg::dirs`, which nothing publishes.
 
+## The bundled assets and the font
+
+**Android's assets are not files**: they are inside the APK, and only the asset API reads them,
+while SDL_ttf opens a font by path. So **`androidassets`** (in `pm-machine-core`, copied from
+KaraokeMachine) unpacks them once into `assets` in the internal folder
+(`device_dirs`' `support`), from `phone::run_on_phone`, after `androidctx::publish` and before the
+app's `run` opens the window:
+
+- **The APK carries a `MANIFEST`** at its asset root, written last by `assets.sh`: a sorted
+  `size<TAB>path` line per asset (relative, forward slashes), itself not listed. Today it lists
+  `fonts/DejaVuSans.ttf` and `fonts/DejaVuSans-LICENSE.txt`.
+- **SDL reads the APK**: `SDL_IOFromFile` with a relative path tries the internal folder's root and
+  then the APK's assets, and the `sdl3` crate's `IOStream` is a `Read`, so an asset is an
+  `io::copy`. No JNI, no `unsafe`. The unpacked copies are under `assets`, so the first try never
+  finds one of them in place of the APK's.
+- **The installed copy of the manifest is the mark of a finished unpack**, written last: when it
+  equals the APK's nothing happens; a size that does not match, or any asset that fails, leaves it
+  unwritten, so the next start tries again.
+- **Files that left the manifest are removed**, the ones the previous manifest listed and this one
+  does not, since the private folder survives an upgrade; nothing else in the folder is touched.
+- **A path that would leave the folder is refused** (`..`, a leading separator, an absolute path),
+  in both manifests. That, the parse and the departed files have no SDL in them and are tested on
+  the desktop.
+- **A failure is logged, not fatal**: without the bundled font the text falls back to the system's
+  fonts.
+
+**`pm-ui`'s `text.rs` finds the font itself**, as on iOS it finds the bundle's beside the
+executable: on Android it asks SDL for the internal folder (`SDL_GetAndroidInternalStoragePath`,
+the answer `device_dirs` gets) and tries `assets/fonts/DejaVuSans.ttf` there. `pm-ui` knows nothing
+of the app, so the folder is asked rather than handed down; the two sides agree on `assets` under
+the internal folder.
+
+**Behind DejaVu Sans stand the system's CJK and Thai faces**, from `/system/fonts`, in the same
+fallback chain as the desktops: `NotoSansCJK-Regular.ttc` (all four CJK scripts, Japanese forms
+in face 0), then `NotoSerifCJK-Regular.ttc`; `NotoSansThai-Regular.ttf`, then
+`NotoSansThaiUI-Regular.ttf` and `NotoSerifThai-Regular.ttf`. These are AOSP's names; a missing file
+is skipped, and which are on a real phone is milestone 3's to check.
+
 ## Checked
 
 **Built, not run (2026-12-07)**: `task build:android:native` builds both apps' libraries with MIDI
 for `arm64-v8a` and `x86_64` on Windows, and `stage.sh`'s checks pass for all four; `ndk-context`
 is one version on Android. The context, the log and the folders have not been seen on a device or
 an emulator: that needs the shell, milestone 2 of [the plan](../plans/android.md).
+
+**The bundled assets, built, not run (2026-12-07)**: `androidassets` and the Android branch of
+`text.rs` cross-compile in `task build:android:native`, with `stage.sh`'s checks passing; the
+manifest's parse, the departed files and the path check are tested on the desktop. Nothing has been
+unpacked on a device or an emulator, and the `/system/fonts` names are not yet checked on one.
