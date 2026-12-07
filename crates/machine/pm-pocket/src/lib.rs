@@ -432,7 +432,7 @@ struct Pocket {
     faked_safe_area: Option<pm_machine_core::form::Insets>,
     /// How far ahead a lane shows in place of what its height asks, for a screenshot's comparison.
     lookahead_us: Option<u64>,
-    /// The window's safe area as last read, in points.
+    /// The window's safe area as last read, in pixels.
     safe_area: pm_machine_core::form::Insets,
     /// The song list.
     songs: SongList,
@@ -641,27 +641,14 @@ impl Pocket {
 
     /// The window less its safe area, in pixels.
     fn safe_rect(&self) -> FRect {
-        let insets = self.safe_area.scaled(self.scale.px);
-        FRect::new(
-            insets.left,
-            insets.top,
-            (self.size.0 - insets.left - insets.right).max(1.0),
-            (self.size.1 - insets.top - insets.bottom).max(1.0),
-        )
+        self.safe_area.inside(self.size)
     }
 
     /// The song list's room: the safe area, in whole pixels, as SDL's viewport takes it. On a
     /// phone that keeps the list clear of the Dynamic Island or the notch and of the home
     /// indicator, as All is; on a computer it is the whole window.
     fn songs_rect(&self) -> FRect {
-        let safe = self.safe_rect();
-        let (x, y) = (safe.x.round(), safe.y.round());
-        FRect::new(
-            x,
-            y,
-            (safe.x + safe.w).round() - x,
-            (safe.y + safe.h).round() - y,
-        )
+        self.safe_area.room(self.size)
     }
 
     /// A point in the window, in pixels, as the song list's layout reads it: from its room's top
@@ -704,7 +691,7 @@ impl Pocket {
     /// song.
     fn song_layout(&self, transport: Transport) -> Option<all::Layout> {
         let all = self.all.as_ref()?;
-        let insets = self.safe_area.scaled(self.scale.px);
+        let insets = self.safe_area;
         let form = (self.size, self.scale);
         let d = &self.settings.display;
         let lyrics = (self.lyrics_strip && all.has_lyrics()).then(|| LyricsStrip {
@@ -761,7 +748,7 @@ impl Pocket {
     /// The menu laid out over `layout`.
     fn menu_layer(&self, layout: &all::Layout) -> Option<Layer<MenuHit>> {
         let all = self.all.as_ref()?;
-        let insets = self.safe_area.scaled(self.scale.px);
+        let insets = self.safe_area;
         let view = MenuView {
             open: self.menu_open,
             current: [Some(self.screen.item()), self.panel.map(Panel::item)],
@@ -1912,18 +1899,11 @@ impl Pocket {
             pointer: self.pointer.at().map(|at| self.in_songs(at)),
             battery: None,
         };
-        // Drawn in its room, which SDL's viewport offsets and clips; the clear still fills the
-        // whole window, so the safe area's edges are the list's background.
-        let room = self.songs_rect();
-        canvas.set_viewport(sdl3::rect::Rect::new(
-            room.x as i32,
-            room.y as i32,
-            room.w.max(1.0) as u32,
-            room.h.max(1.0) as u32,
-        ));
-        let drawn = self.songs.draw(canvas, &self.text, &layout, shown);
-        canvas.set_viewport(None);
-        drawn
+        // Drawn in its room; the clear still fills the whole window, so the safe area's edges are
+        // the list's background.
+        pm_machine_core::window::draw_in(canvas, self.songs_rect(), |canvas| {
+            self.songs.draw(canvas, &self.text, &layout, shown)
+        })
     }
 
     /// The notice showing now, if one is.
@@ -2239,7 +2219,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         screenshot_held: (0, 0),
         dragging: None,
         faked_safe_area,
-        safe_area: pm_machine_core::window::safe_area(canvas.window(), faked_safe_area),
+        safe_area: pm_machine_core::window::safe_area_pixels(&canvas, faked_safe_area),
         lookahead_us: None,
         songs,
         settings,
@@ -2427,7 +2407,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             }
         }
         pocket.safe_area =
-            pm_machine_core::window::safe_area(canvas.window(), pocket.faked_safe_area);
+            pm_machine_core::window::safe_area_pixels(&canvas, pocket.faked_safe_area);
         for notice in pocket.player.tend() {
             pocket.notify(notice);
         }

@@ -182,6 +182,40 @@ pub fn safe_area(window: &sdl3::video::Window, faked: Option<Insets>) -> Insets 
     }
 }
 
+/// [`safe_area`] in the pixels `canvas` draws in, which the screens lay out in. Scaled by the
+/// canvas's pixels a window point rather than by the display's scale: the two agree on a Mac and an
+/// iPhone, but on Android a window point is a pixel while the display's scale is the screen's
+/// density, and the system's safe area is in window points.
+#[must_use]
+pub fn safe_area_pixels(canvas: &WindowCanvas, faked: Option<Insets>) -> Insets {
+    let window = canvas.window();
+    let points_w = window.size().0.max(1);
+    let px = canvas
+        .output_size()
+        .map_or(1.0, |(w, _)| w as f32 / points_w as f32);
+    safe_area(window, faked).scaled(px)
+}
+
+/// Draws with `draw` in `room` of `canvas`, in whole pixels ([`Insets::room`]): SDL's viewport
+/// moves what is drawn there and clips it, so a screen drawn from its own top left needs no other
+/// change. A clear still fills the whole window, so the edges outside the room are the
+/// background's.
+pub fn draw_in<R>(
+    canvas: &mut WindowCanvas,
+    room: sdl3::render::FRect,
+    draw: impl FnOnce(&mut WindowCanvas) -> R,
+) -> R {
+    canvas.set_viewport(sdl3::rect::Rect::new(
+        room.x as i32,
+        room.y as i32,
+        room.w.max(1.0) as u32,
+        room.h.max(1.0) as u32,
+    ));
+    let drawn = draw(canvas);
+    canvas.set_viewport(None);
+    drawn
+}
+
 /// The part of `window` the system leaves clear of its notch and its bars, in points.
 #[expect(
     unsafe_code,
