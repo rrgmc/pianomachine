@@ -8,6 +8,7 @@
     * INTERNET, because the Colombo bank downloads into the app's own folder;
     * MIDI, as a feature that is not required: a keyboard over USB or Bluetooth is how a song is
       played along, and a phone without MIDI still plays songs;
+    * VIEW filters, so a package or a song opened elsewhere opens in the app;
     * no game controllers, no USB_DEVICE_ATTACHED filter and no VIBRATE: nothing here uses them.
 
   Nothing may be required that silently filters devices off a store listing (KaraokeMachine's
@@ -57,6 +58,36 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- A package or a song opened from a file manager, Downloads or a browser's download
+                 notification opens in the app, as KaraokeMachine's. It is the way in for a phone
+                 with no cable: Android 11 hides /Android/data/<id>/files/, the packages folder, from
+                 file managers, so only adb push reaches it.
+
+                 MIDI and KAR files are audio/midi to Android (x-midi from some providers). Android
+                 has no MIME type for .pmpkg and no way for an app to add one, so what providers send
+                 for a package is application/octet-stream, the third filter; the cost is that the
+                 app is offered every unknown binary, which MainActivity refuses by name before it
+                 reads a byte. No file: filter on pathPattern: it cannot say "ends in .pmpkg" for a
+                 name with another dot in it, and a file: URI is not what one app may hand another. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/x-pm-package" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="audio/midi" />
+                <data android:scheme="content" android:mimeType="audio/x-midi" />
+            </intent-filter>
+            <!-- Its own element, not a third data above: within one filter the schemes and types
+                 merge into sets that match in any combination, so a broad type beside a narrow one
+                 widens the narrow one. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/octet-stream" />
             </intent-filter>
         </activity>
     </application>

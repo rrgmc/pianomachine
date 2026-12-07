@@ -26,6 +26,10 @@ pub fn run_on_phone(
     // Before `run`, whose audio thread and MIDI ports are the first to ask for it. SDL's Activity
     // exists by now: `SDLActivity` calls `SDL_main` once it is up.
     crate::androidctx::publish();
+    // Install in the song list shows the system's file browser, as iOS's shell hands down its
+    // document picker; before `run` builds the song list, which asks whether there is one.
+    #[cfg(target_os = "android")]
+    crate::ioscfg::publish_package_picker(crate::androidctx::choose_package);
     // Before `run` opens the window and its text, which looks for the bundled font where this
     // puts it. Nothing off Android.
     crate::androidassets::unpack();

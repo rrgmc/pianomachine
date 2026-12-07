@@ -1,10 +1,11 @@
-//! The exported surface: three functions, and nothing that thinks.
+//! The exported surface: four functions, and nothing that thinks.
 //!
 //! | Symbol | Who calls it | What it does |
 //! |---|---|---|
 //! | `JNI_OnLoad(vm, reserved)` | Android's loader, on `System.loadLibrary` | keeps the `JavaVM` for `androidctx`, returns the JNI version |
 //! | `SDL_main(argc, argv)` | SDL, from `SDLActivity` | runs the app, and does not return until it stops |
 //! | `Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange` | `AudioFocus`'s listener, on Android's main thread | keeps the change for the app's next frame |
+//! | `Java_com_rrgmc_pianomachine_MainActivity_nativeOpen` | `MainActivity`, on its staging thread | queues a staged document for the app to open |
 //!
 //! `Java_org_libsdl_app_*` are not here, and that is correct: they are `libSDL3.so`'s, which
 //! registers them from its own `JNI_OnLoad`.
@@ -80,4 +81,25 @@ pub extern "system" fn Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange
     change: Jint,
 ) {
     pm_machine_core::audiofocus::report(change);
+}
+
+/// A document the shell staged (`MainActivity.nativeOpen`, a `native` method): opened in the app
+/// from a file manager or chosen with Install, copied into the app's own folder, and queued here
+/// for the app to open as a dropped file ([`pm_machine_core::androidctx::handed`]).
+///
+/// **Here for `SDL_main`'s reason**, and found by its name as `onAudioFocusChange` is. Not SDL's
+/// drop event, which is lost when sent before `SDL_Init`, as a small file opened from a file
+/// manager can be.
+#[expect(
+    unsafe_code,
+    reason = "exporting the C symbol the JVM looks up by name, with the raw arguments it passes"
+)]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_rrgmc_pianomachine_MainActivity_nativeOpen(
+    env: *mut c_void,
+    _this: *mut c_void,
+    path: *mut c_void,
+) {
+    // SAFETY: the environment and the `String` argument the JVM passed this native method.
+    unsafe { pm_machine_core::androidctx::handed(env, path) };
 }

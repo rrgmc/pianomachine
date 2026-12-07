@@ -93,6 +93,50 @@ pub fn call_activity(method: &jni::strings::JNIStr) -> Result<bool, String> {
     .map_err(|error: jni::errors::Error| error.to_string())
 }
 
+/// Shows the system's file browser on documents to install (`MainActivity.choosePackage`, an
+/// `ACTION_OPEN_DOCUMENT`): what Install in the song list does on Android, handed to
+/// [`crate::ioscfg::publish_package_picker`] as the iOS shell hands its document picker. Each
+/// document chosen comes back staged, through [`handed`].
+#[cfg(target_os = "android")]
+pub extern "C" fn choose_package() {
+    if let Err(error) = call_activity(jni::jni_str!("choosePackage")) {
+        tracing::warn!(%error, "could not show the file browser");
+    }
+}
+
+/// A file the shell staged, handed down by `MainActivity.nativeOpen` (a `native` method): queued
+/// in [`crate::opened::hand`] for the app's main loop. Called on the shell's staging thread, which
+/// the JVM attached; any thread, and before `SDL_Init` too, which is why this is not SDL's drop.
+///
+/// Called from `pm-machine-android`'s and `pm-pocket-android`'s export of that name, with the raw
+/// arguments the JVM passed it. Never panics across the JNI boundary: `with_env` catches.
+///
+/// # Safety
+///
+/// `env` must be the `JNIEnv*` the JVM passed the native method, and `path` the `jstring`
+/// argument it passed with it, both valid for the call.
+#[cfg(target_os = "android")]
+#[expect(
+    unsafe_code,
+    reason = "rebuilding the JNIEnv and the jstring the JVM passed a native method"
+)]
+pub unsafe fn handed(env: *mut c_void, path: *mut c_void) {
+    // SAFETY: the JVM's own environment pointer for this call, as the caller promises.
+    let mut unowned = unsafe { jni::EnvUnowned::from_raw(env.cast()) };
+    let read = unowned
+        .with_env(|env| -> Result<String, jni::errors::Error> {
+            // SAFETY: the `jstring` argument of this native call, as the caller promises.
+            let path = unsafe { jni::objects::JString::from_raw(env, path.cast()) };
+            path.try_to_string(env)
+        })
+        .into_outcome();
+    match read {
+        jni::Outcome::Ok(path) => crate::opened::hand(path),
+        jni::Outcome::Err(error) => tracing::warn!(%error, "could not read a handed file's path"),
+        jni::Outcome::Panic(_) => tracing::error!("reading a handed file's path panicked"),
+    }
+}
+
 /// The fallible part of [`publish`], on Android.
 #[cfg(target_os = "android")]
 mod android {

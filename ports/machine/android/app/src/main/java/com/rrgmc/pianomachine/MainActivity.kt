@@ -1,23 +1,57 @@
 package com.rrgmc.pianomachine
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.OpenableColumns
+import android.util.Log
 import org.libsdl.app.SDLActivity
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
 
 /**
  * The activity Android launches, for both apps.
  *
- * Everything PianoMachine does is Rust; this tells SDL which libraries to load, and offers Rust the
- * few things only the activity can do. [SDLActivity] loads the libraries and calls `SDL_main`,
- * which the app's library exports. Rust calls the public `Boolean` methods below by name, on the
- * activity, from its own thread (`androidctx::call_activity`): keep their names and signatures.
+ * Everything PianoMachine does is Rust; this tells SDL which libraries to load, turns a document
+ * somebody opened into a file the app can read, and offers Rust the few things only the activity
+ * can do. [SDLActivity] loads the libraries and calls `SDL_main`, which the app's library exports.
+ * Rust calls the public `Boolean` methods below by name, on the activity, from its own thread
+ * (`androidctx::call_activity`): keep their names and signatures.
+ *
+ * Opening documents is KaraokeMachine's `MainActivity.java`, in Kotlin, with two differences: a
+ * MIDI or KAR file is staged as well as a package, since the app plays one; and the staged path
+ * reaches Rust through [nativeOpen], not SDL's drop event, which is lost when sent before SDL has
+ * started, as a small file opened from a file manager is.
  */
 class MainActivity : SDLActivity() {
     /** Audio focus, made once the libraries are loaded, which its listener calls into. */
     private var focus: AudioFocus? = null
 
+    /**
+     * Takes the launch intent away from SDL before handing over, and opens its document here.
+     *
+     * `SDLActivity.onCreate` reads `getIntent().getData().getPath()` and sends it as a drop. That
+     * is right for a `file:` URI and wrong for the `content:` URI every file manager sends, whose
+     * path is a provider id such as `/document/primary:Download/songs.pmpkg` that names nothing on
+     * disk. A bare `MAIN` stops that and keeps SDL's vendored Java unedited.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
+        val opened = intent
+        intent = Intent(Intent.ACTION_MAIN)
         super.onCreate(savedInstanceState)
         focus = AudioFocus(this)
+        // After `super.onCreate`, which loads the library `nativeOpen` lives in.
+        open(opened)
+    }
+
+    /**
+     * A document opened while the app runs: the activity is `singleInstance`, so it arrives here
+     * rather than at a new [onCreate], and SDL overrides nothing here.
+     */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        open(intent)
     }
 
     /**
@@ -44,5 +78,191 @@ class MainActivity : SDLActivity() {
     fun sendToBack(): Boolean {
         runOnUiThread { moveTaskToBack(true) }
         return true
+    }
+
+    /**
+     * Shows the system's file browser to choose packages (or songs): Install in the song list.
+     * Called from Rust.
+     *
+     * Every type, because Android has no MIME type for `.pmpkg`; [stage] refuses other names. The
+     * browser is an activity of its own, so the app leaves the screen and pauses its song while it
+     * is open, as for every trip away.
+     */
+    fun choosePackage(): Boolean {
+        runOnUiThread {
+            val pick = Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            try {
+                @Suppress("DEPRECATION")
+                startActivityForResult(pick, PICK_PACKAGE)
+            } catch (error: RuntimeException) {
+                Log.e(TAG, "no file browser answers on this device", error)
+            }
+        }
+        return true
+    }
+
+    /**
+     * The documents chosen in the file browser, staged as an opened one is. Several arrive as clip
+     * data, and one as either. SDL's own file dialog answers here too, under codes from zero.
+     */
+    @Deprecated("SDLActivity overrides it; the Activity Result API needs a ComponentActivity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != PICK_PACKAGE) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+            return
+        }
+        if (resultCode != RESULT_OK || data == null) return
+        val uris = buildList {
+            val clip = data.clipData
+            if (clip != null) {
+                for (i in 0 until clip.itemCount) clip.getItemAt(i).uri?.let(::add)
+            } else {
+                data.data?.let(::add)
+            }
+        }
+        if (uris.isNotEmpty()) stageInBackground(uris)
+    }
+
+    /** Stages the document an intent names, if it names one. */
+    private fun open(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        stageInBackground(listOf(uri))
+    }
+
+    /** Copies on a thread of its own: a package is seconds to minutes, and this one draws. */
+    private fun stageInBackground(uris: List<Uri>) {
+        Thread({ stage(uris) }, "pm-stage").start()
+    }
+
+    /**
+     * Copies opened documents where the app can read them, then hands each over ([nativeOpen]),
+     * which the app opens as a dropped file: a package is added, a song played.
+     *
+     * The folder is swept once for the whole choice, before it: a sweep before each file would
+     * delete the copy before it, which the app may not have reached yet.
+     */
+    private fun stage(uris: List<Uri>) {
+        val dir = getExternalFilesDir(STAGING_DIR)
+        if (dir == null) {
+            Log.e(TAG, "no external files folder; a document cannot be staged")
+            return
+        }
+        sweep(dir)
+        uris.forEach { stageOne(dir, it) }
+    }
+
+    /** Copies one document into the swept staging folder and hands it over. */
+    private fun stageOne(dir: File, uri: Uri) {
+        val name = displayName(uri)
+        var staged = File(dir, name)
+        // Two chosen files can share a name in two folders; the second takes a numbered name.
+        var n = 2
+        while (staged.exists()) {
+            staged = File(dir, "$n-$name")
+            n++
+        }
+        // Refused on its name, before a byte is read: the filter that offers the app every
+        // unknown binary makes this the ordinary case. The path handed over does not exist and
+        // needs not; the app refuses it by name too, and says so.
+        if (OPENED_EXTENSIONS.none { name.lowercase().endsWith(it) }) {
+            nativeOpen(staged.absolutePath)
+            return
+        }
+        val part = File(dir, staged.name + PART_SUFFIX)
+        try {
+            val input = contentResolver.openInputStream(uri)
+            if (input == null) {
+                Log.e(TAG, "the provider gave nothing to read for $uri")
+                return
+            }
+            input.use { from -> FileOutputStream(part).use { to -> from.copyTo(to, 64 * 1024) } }
+        } catch (error: IOException) {
+            Log.e(TAG, "a document could not be read out of $uri", error)
+            part.delete()
+            return
+        } catch (error: SecurityException) {
+            Log.e(TAG, "a document could not be read out of $uri", error)
+            part.delete()
+            return
+        } catch (error: IllegalArgumentException) {
+            Log.e(TAG, "a document could not be read out of $uri", error)
+            part.delete()
+            return
+        }
+        if (!part.renameTo(staged)) {
+            Log.e(TAG, "a staged document could not be named $staged")
+            part.delete()
+            return
+        }
+        nativeOpen(staged.absolutePath)
+    }
+
+    /**
+     * Empties the staging folder. The side that makes a copy removes it: the app never deletes a
+     * file handed to it. Before each stage rather than after, so what an install that did not
+     * finish left goes at the next one; a song played from here is read whole when it opens.
+     */
+    private fun sweep(dir: File) {
+        dir.listFiles()?.forEach { leftover ->
+            if (leftover.isFile && !leftover.delete()) {
+                Log.w(TAG, "a staged file could not be removed: $leftover")
+            }
+        }
+    }
+
+    /**
+     * What the document is called, as its provider says, else the URI's last segment. The name
+     * decides whether it is opened at all, and the app shows it. Separators are taken out, so a
+     * provider's name cannot put the copy somewhere this did not choose.
+     */
+    private fun displayName(uri: Uri): String {
+        val said = try {
+            contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (cursor.moveToFirst() && column >= 0 && !cursor.isNull(column)) {
+                    cursor.getString(column)
+                } else {
+                    null
+                }
+            }
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "the provider would not say what $uri is called", error)
+            null
+        }
+        val name = said ?: uri.lastPathSegment
+        if (name.isNullOrEmpty()) return "document"
+        return name.replace('/', '_').replace('\\', '_')
+    }
+
+    /**
+     * Hands a staged file to the app, which opens it as a dropped one on its next frame
+     * (`pm-machine-core`'s `androidctx::handed`): any thread, and before SDL has started.
+     */
+    private external fun nativeOpen(path: String)
+
+    private companion object {
+        const val TAG = "PianoMachine"
+
+        /**
+         * Where an opened document is copied, in the app's external files folder: a sibling of
+         * `packages`, so a half-written copy is never in a folder the catalog reads, on the same
+         * volume, so the app's own copy into `packages` does not cross one, and not the cache,
+         * which the system may reclaim during a long copy.
+         */
+        const val STAGING_DIR = "incoming"
+
+        /** The name a copy carries until it is whole, as the app's own copies do. */
+        const val PART_SUFFIX = ".part"
+
+        /** The names the app opens: a package, or a MIDI or KAR file. Matched ignoring case. */
+        val OPENED_EXTENSIONS = listOf(".pmpkg", ".mid", ".midi", ".kar")
+
+        /** The file browser's request code, far above the ones SDL's own dialog numbers from 0. */
+        const val PICK_PACKAGE = 0x504D
     }
 }

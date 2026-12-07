@@ -81,10 +81,12 @@ static PACKAGE_PICKER: OnceLock<extern "C" fn()> = OnceLock::new();
 
 /// Records how the shell shows the system's document picker on `.pmpkg` files: on iOS,
 /// `UIDocumentPickerViewController`, which reaches every file provider the device has (iCloud
-/// Drive, Google Drive, Dropbox, OneDrive…). Each file chosen comes back through
-/// [`open_package`].
+/// Drive, Google Drive, Dropbox, OneDrive…), each file chosen coming back through
+/// [`open_package`]; on Android, `ACTION_OPEN_DOCUMENT` ([`crate::androidctx::choose_package`]),
+/// each document staged by the shell and coming back through [`crate::opened::hand`].
 ///
-/// Called by `pm_machine_set_package_picker` before SDL starts; a second call keeps the first.
+/// Called by `pm_machine_set_package_picker` before SDL starts, and on Android at the start of the
+/// device run; a second call keeps the first.
 pub fn publish_package_picker(show: extern "C" fn()) {
     if PACKAGE_PICKER.set(show).is_err() {
         tracing::warn!("the package picker was handed down twice; keeping the first");

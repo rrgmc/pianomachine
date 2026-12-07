@@ -21,8 +21,9 @@
 # **The checks, with the NDK's `llvm-readelf`** (not a readelf on PATH, which on Windows is often a
 # MinGW one that does not read an ARM object), fail the staging:
 #
-#   - `JNI_OnLoad` and `SDL_main` defined in each app library's `.dynsym`: Android's loader and SDL
-#     look them up by name, and a missing one is an `UnsatisfiedLinkError` or a black screen;
+#   - `JNI_OnLoad`, `SDL_main` and the shell's two natives (`AudioFocus.onAudioFocusChange`,
+#     `MainActivity.nativeOpen`) defined in each app library's `.dynsym`: Android's loader, SDL and
+#     the JVM look them up by name, and a missing one is an `UnsatisfiedLinkError` or a black screen;
 #   - `libc.so` in its `DT_NEEDED`: without it the library linked a static bionic, which crashes at
 #     `dlopen` (see the `-L` note in build.sh);
 #   - `libSDL3.so` in its `DT_NEEDED`: without it SDL was linked statically after all (see the split
@@ -119,6 +120,8 @@ for abi in "${ABIS[@]}"; do
     # -- the checks --
     check_exported "$dest/$lib" JNI_OnLoad
     check_exported "$dest/$lib" SDL_main
+    check_exported "$dest/$lib" Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange
+    check_exported "$dest/$lib" Java_com_rrgmc_pianomachine_MainActivity_nativeOpen
     app_needed="$(needed "$dest/$lib")"
     for want in libc.so libSDL3.so; do
       grep -qx "$want" <<<"$app_needed" || fail "$lib does not need $want (DT_NEEDED: $(echo $app_needed))"
@@ -145,7 +148,7 @@ for abi in "${ABIS[@]}"; do
       dist_detail "$(printf '%-26s %s' "$(basename "$staged")" "$(size "$staged")")"
     done
     dist_detail "needs: $(echo $app_needed)"
-    dist_detail "exports JNI_OnLoad, SDL_main"
+    dist_detail "exports JNI_OnLoad, SDL_main and the shell's natives"
   done
 done
 
