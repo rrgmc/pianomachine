@@ -278,6 +278,8 @@ impl SongFrame {
         // a picture alone: where a narrow window has no room for the words, the panel buttons are
         // pictures alone, as on a touch screen, and narrower still ‹ Songs loses its word too, so
         // nothing on the row lies over anything else.
+        // The rule between Show every part and the panel buttons: it is a switch, not a panel.
+        let separator_w = gap * 2.0 + s.pt(1.0);
         let names: Vec<String> = PanelId::ALL.iter().map(|id| id.name(words)).collect();
         let right_w = |worded: bool| {
             let panels: f32 = PanelId::ALL
@@ -288,7 +290,7 @@ impl SongFrame {
                     ui::button_width(text, s, label, Some(id.glyph())) + s.pt(4.0)
                 })
                 .sum();
-            panels + ui::button_width(text, s, "", Some(Glyph::Every)) + s.pt(4.0)
+            panels + separator_w + ui::button_width(text, s, "", Some(Glyph::Every)) + s.pt(4.0)
         };
         let left_w = |back_label: &str| {
             pad + ui::button_width(text, s, back_label, Some(Glyph::Back)) + gap * 2.0 + favorite_w
@@ -322,6 +324,15 @@ impl SongFrame {
             );
             right -= s.pt(4.0);
         }
+        // A rule left of Parts: Show every part switches the lanes in place, where the buttons right
+        // of the rule open panels.
+        right -= gap + s.pt(1.0);
+        layer.fill(
+            FRect::new(right, y + t * 0.25, s.pt(1.0), t * 0.5),
+            theme::DIM,
+            0.0,
+        );
+        right -= gap;
         // Show every part, left of Parts, its three states in its look: with its words, as the panel
         // buttons, while the title keeps its room; a picture alone on a touch screen or when not.
         let every_words = words.msg("frame-every");

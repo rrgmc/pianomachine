@@ -1,0 +1,1 @@
+- A thin rule in the title row now sets **All parts** apart from **Parts**, **Lanes** and the other buttons that open panels.
