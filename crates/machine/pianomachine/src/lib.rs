@@ -285,6 +285,14 @@ const SHOWS_BATTERY: bool = cfg!(any(
 /// How often the battery is read again: its level moves slowly, and iOS gives it in 5% steps.
 const BATTERY_EVERY: Duration = Duration::from_secs(30);
 
+/// Whether the window is made full screen to hide the system's bars, as the app hides the status
+/// bar on a tablet. On Android a window lies under the status and navigation bars (drawn edge to
+/// edge from API 35) unless it is full screen, which SDL makes immersive: the bars hidden, a swipe
+/// in from an edge showing them for a moment. The song screen is laid out for a window with nothing
+/// over it; iOS's borderless window already hides its status bar. Not Pocket, which keeps the
+/// phone's status bar and lays out in the safe area.
+const HIDES_SYSTEM_BARS: bool = cfg!(target_os = "android");
+
 /// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
 /// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
 const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
@@ -7459,6 +7467,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     )?;
     let video = started.video;
     let mut canvas = started.canvas;
+    if HIDES_SYSTEM_BARS && let Err(error) = canvas.window_mut().set_fullscreen(true) {
+        tracing::warn!(%error, "the window would not go full screen; the system's bars stay");
+    }
     let mut events = started.events;
     let scale = started.scale;
     // The rect the window opened at, and the one written down at close; kept up to date as the

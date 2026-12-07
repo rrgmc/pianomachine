@@ -213,6 +213,17 @@ keyboard's USB TO HOST.
 The `machine` flavor, which needs the same shell and little else. **Done when** it starts, plays a
 song and takes MIDI on the emulator's tablet and on the phone in landscape.
 
+**The tablet done, the phone left (2026-12-07)**; what it found is in
+[the Android notes](../architecture/android.md#the-full-apps-window). On an emulator's Pixel Tablet
+(1,280×800 dp) it starts, plays a song, and its song list, song screen, parts panel and Settings fit
+with no layout change; Settings' rows are iOS's. One departure: the song screen lay under the
+status and navigation bars, which the song list's safe area had not shown, so the full app hides
+them on Android (immersive full screen), as the battery decision already assumed. On the phone in
+landscape it starts and plays a song, but the song list does not fit 360 dp of height (the filters
+wrap and the cards lie under the footer), and the song screen lies under the camera hole; both are
+left, since the full app is for tablets. **Left**: MIDI over Bluetooth on the phone (the emulator
+lists no MIDI ports).
+
 - Its library, `task build:android:machine` and `task install:android:machine`.
 - **The safe area on the song list**, which the iPad never needed: done in milestone 2; to be seen on
   the tablet.
