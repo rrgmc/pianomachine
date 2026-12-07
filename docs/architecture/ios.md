@@ -228,8 +228,9 @@ shell over another archive:
   Pocket as a drop event, a package installed and a MIDI file played (`Pocket::open`).
 - **The song list keeps the safe area clear**: it is laid out in the window less the safe area and
   drawn there through SDL's viewport (`Pocket::songs_rect`), its presses taken back into that room
-  (`Pocket::in_songs`), as All and the lanes already were. The full app's song list does not, which
-  an iPad without a notch has not needed.
+  (`Pocket::in_songs`), as All and the lanes already were. The full app's song list does the same
+  (`App::songs_rect`), for Android's edge-to-edge window; its song screen does not, which an iPad
+  without a notch has not needed.
 - **The on-screen keyboard leaves the search in view**: Pocket gives SDL the search field as the text
   input area (`SDL_SetTextInputArea`) before the keyboard rises, and SDL's UIKit view controller moves
   the view up when the keyboard would cover it (`updateKeyboard`).

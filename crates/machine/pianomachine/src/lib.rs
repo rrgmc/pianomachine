@@ -198,7 +198,7 @@ use pm_display::icon::Program;
 use pm_machine_core::args::held_keys;
 use pm_machine_core::args::{lane_parts, part_numbers};
 use pm_machine_core::clock::{Clock, FrameMeter};
-use pm_machine_core::form::Form;
+use pm_machine_core::form::{Form, Insets};
 #[cfg(feature = "midi")]
 use pm_machine_core::midi;
 use pm_machine_core::prepared::{Curation, Prepared, busiest_part, singing_parts};
@@ -2875,6 +2875,9 @@ struct App {
     /// Where the mouse is in the window, in pixels, for the words shown over what it points at;
     /// nowhere once it leaves the window, or once a finger lifts (see [`touch::Hover`]).
     pointer: touch::Hover,
+    /// The safe area faked for this run (`--phone`, `--safe-area`), in points; `None` reads the
+    /// window's. The song list keeps inside it ([`App::songs_rect`]).
+    faked_safe_area: Option<Insets>,
     /// MIDI out and in, once the audio output is open.
     #[cfg(feature = "midi")]
     midi: Option<midi::MidiState>,
@@ -3931,15 +3934,17 @@ impl App {
         }
     }
 
-    /// A left click while the language list is open, at `(x, y)` in a frame `size`: a line
-    /// chooses, outside closes it. Returns whether the list was open to take it.
-    fn language_click(&mut self, size: (f32, f32), x: f32, y: f32) -> bool {
+    /// A left click while the language list is open, at `(x, y)` in the window's pixels, with
+    /// `room` the song list's ([`App::songs_rect`]): a line chooses, outside closes it. Returns
+    /// whether the list was open to take it.
+    fn language_click(&mut self, room: FRect, x: f32, y: f32) -> bool {
         let Some(list) = &self.language_list else {
             return false;
         };
         let view = list.view();
         let hit = if self.browsing {
-            pm_display::browser_choice_hit(&self.text, (size, self.scale), &view, x, y)
+            let size = ((room.w, room.h), self.scale);
+            pm_display::browser_choice_hit(&self.text, size, &view, x - room.x, y - room.y)
         } else {
             let overlay = self.overlay();
             let stage = self.stage();
@@ -6542,12 +6547,31 @@ impl App {
         }
     }
 
-    /// The song list's layout in a frame of `canvas`.
-    fn browser_layout(&self, canvas: &WindowCanvas) -> BrowserLayout {
+    /// The song list's room in `canvas`, in pixels: the window's safe area, in whole pixels, as
+    /// SDL's viewport takes it. On a tablet or a phone drawn edge to edge (Android from API 35)
+    /// that keeps the list clear of the status and navigation bars and of a camera cutout, as
+    /// Pocket's is; on a computer it is the whole window. Read from the window each time, so a
+    /// turn of the device or a change of its bars lays the list out again at the next frame.
+    fn songs_rect(&self, canvas: &WindowCanvas) -> FRect {
         let (w, h) = canvas.output_size().unwrap_or((1280, 720));
+        pm_machine_core::window::safe_area_pixels(canvas, self.faked_safe_area)
+            .room((w as f32, h as f32))
+    }
+
+    /// A point in `canvas`'s pixels, as the song list's layout reads it: from its room's top left
+    /// ([`App::songs_rect`]).
+    fn in_songs(&self, canvas: &WindowCanvas, (x, y): (f32, f32)) -> (f32, f32) {
+        let room = self.songs_rect(canvas);
+        (x - room.x, y - room.y)
+    }
+
+    /// The song list's layout in its room of `canvas` ([`App::songs_rect`]), from the room's top
+    /// left.
+    fn browser_layout(&self, canvas: &WindowCanvas) -> BrowserLayout {
+        let room = self.songs_rect(canvas);
         self.songs.layout(
             &self.text,
-            (w as f32, h as f32),
+            (room.w, room.h),
             self.scale,
             self.settings.display.song_table,
             self.loaded.is_some(),
@@ -6582,10 +6606,15 @@ impl App {
             messages: self.messages(),
             notice,
             choices: self.choices(),
-            pointer: self.pointer.at(),
+            pointer: self.pointer.at().map(|at| self.in_songs(canvas, at)),
             battery: self.battery.0,
         };
-        self.songs.draw(canvas, &self.text, &layout, shown)
+        // Drawn in its room; the clear still fills the whole window, so the safe area's edges are
+        // the list's background.
+        let room = self.songs_rect(canvas);
+        pm_machine_core::window::draw_in(canvas, room, |canvas| {
+            self.songs.draw(canvas, &self.text, &layout, shown)
+        })
     }
 
     /// A click on the song list at `(x, y)`, laid out as `layout`.
@@ -6623,15 +6652,17 @@ impl App {
         taken
     }
 
-    /// A left click while the favorites folders' list is open, at `(x, y)` in a frame `size`: a
-    /// line picks, outside closes it. Returns whether the list was open to take it.
-    fn favorites_click(&mut self, size: (f32, f32), x: f32, y: f32) -> bool {
+    /// A left click while the favorites folders' list is open, at `(x, y)` in the window's
+    /// pixels, with `room` the song list's ([`App::songs_rect`]): a line picks, outside closes it.
+    /// Returns whether the list was open to take it.
+    fn favorites_click(&mut self, room: FRect, x: f32, y: f32) -> bool {
         let Some(menu) = &self.songs.favorites_menu else {
             return false;
         };
         let view = menu.view(&self.songs.browser.folders);
         let hit = if self.browsing {
-            pm_display::browser_choice_hit(&self.text, (size, self.scale), &view, x, y)
+            let size = ((room.w, room.h), self.scale);
+            pm_display::browser_choice_hit(&self.text, size, &view, x - room.x, y - room.y)
         } else {
             let frame = self.song_frame();
             let stage = frame.stage;
@@ -7359,13 +7390,14 @@ pub fn run_on_phone() -> std::ffi::c_int {
 
 /// A left click, or a tap, at `at` in pixels of a frame `size`.
 fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
-    if app.language_click(size, x, y) {
+    let room = app.songs_rect(canvas);
+    if app.language_click(room, x, y) {
         // The language list took it.
-    } else if app.favorites_click(size, x, y) {
+    } else if app.favorites_click(room, x, y) {
         // The favorites folders' list took it.
     } else if app.browsing {
         let layout = app.browser_layout(canvas);
-        app.browser_click(&layout, x, y);
+        app.browser_click(&layout, x - room.x, y - room.y);
     } else {
         app.song_click(size, x, y);
     }
@@ -7480,6 +7512,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         battery: (None, None),
         spotlight: None,
         pointer: touch::Hover::default(),
+        faked_safe_area: args.form.safe_area,
         lyric_text,
         lyrics_shown: args.lyrics,
         lyrics_two_lines: args.lyrics_two_lines,
@@ -7740,10 +7773,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         continue;
                     }
                     // A finger on the song list's scroll bar drags it, as the mouse does.
-                    let on_bar = app.browsing
-                        && !app.list_open()
-                        && app.browser_layout(&canvas).hit(0, at.0, at.1)
-                            == Some(BrowserHit::Scrollbar);
+                    let on_bar = app.browsing && !app.list_open() && {
+                        let (x, y) = app.in_songs(&canvas, at);
+                        app.browser_layout(&canvas).hit(0, x, y) == Some(BrowserHit::Scrollbar)
+                    };
                     if which == touch::TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at) {
                         app.touch = Some(touch::Press::new(at, Instant::now()));
                     } else {
@@ -7798,7 +7831,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                     if app.songs.scroll_grab.is_some() && app.browsing {
                         let layout = app.browser_layout(&canvas);
-                        app.songs.drag_scrollbar(&layout, y * scale);
+                        let (_, y) = app.in_songs(&canvas, (x * scale, y * scale));
+                        app.songs.drag_scrollbar(&layout, y);
                     }
                 }
                 Event::Window {
