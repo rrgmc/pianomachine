@@ -195,7 +195,9 @@ are not yet published. On Windows, macOS or Linux, once:
 |---|---|
 | `task build:android` | both apps' libraries, the font, and both APKs, in `ports/machine/android/app/build/outputs/apk/<flavor>/debug` (`RELEASE=1` for a release build, `ARM64=1` for phones only) |
 | `task build:android:pocket` | the same, packaging Pocket's APK alone (`app-pocket-debug.apk`) |
+| `task build:android:machine` | the same, packaging the full app's APK alone (`app-machine-debug.apk`) |
 | `task install:android:pocket DEVICE=<serial>` | builds Pocket, installs it over `adb` (`install -r`, which keeps its settings and songs) and starts it; the serial is in `adb devices` (an emulator's is `emulator-5554`) |
+| `task install:android:machine DEVICE=<serial>` | the same for the full app |
 | `task build:android:native` | both apps' libraries alone, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (phones) and `x86_64` (the emulator), checked and staged into `ports/machine/android/app/src/<flavor>/jniLibs` |
 | `task build:android:native RELEASE=1 ARM64=1` | the same as a release build, `arm64-v8a` only |
 | `task check:android` | the shell's unit tests and lint, for both apps; no native build needed |
@@ -220,7 +222,7 @@ git ignores, with the keys `storeFile` (an absolute path), `storePassword`, `key
 
 A keystore named but missing, or without its password or alias, stops the build. Android will not
 install an APK over one signed with another key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, which
-`install:android:pocket` explains): moving a device from the debug key to the release key means
+`install:android:pocket` and `install:android:machine` explain): moving a device from the debug key to the release key means
 uninstalling the app once, which deletes its settings and packages.
 
 The APKs' version is `Cargo.toml`'s, which `tools/port/machine/android/apk.sh` hands to Gradle as
