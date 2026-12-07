@@ -1,1 +1,0 @@
-- PianoMachine for Android tablets and PianoMachine Pocket for Android phones are in every release, as signed `.apk` files that install over the previous release.

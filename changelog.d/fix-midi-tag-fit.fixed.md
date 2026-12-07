@@ -1,1 +1,0 @@
-- On an iPad, choosing a MIDI device no longer hides "Out:" from the title row; where the MIDI instruments do not all fit, the output stays, its name cut short.

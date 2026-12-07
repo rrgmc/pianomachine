@@ -1,1 +1,0 @@
-- A file dropped on the window or opened with the app that is neither a `.pmpkg` package nor a MIDI or KAR file is refused by its name, with a line saying so, rather than read.
