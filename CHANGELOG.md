@@ -5,6 +5,69 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-07
+
+### Added
+
+- PianoMachine Pocket: `Ctrl+R` toggles portrait and landscape on desktop; clicking the stage (or `F`) on All cycles through part families; new Lane settings dialog (`C`) for show/hide, mute, solo, chord mode, guitar/ukulele/staff instruments, slash chord bass, and clef; full View settings panel (`V`) including top or bottom lyrics position (default top); Language panel for app language and instrument-name translation.
+- **PianoMachine Pocket**, a second, simpler app for picking a song and playing along at once: the
+  song list, All (the whole song in one lane, heard), and one or two lanes of the parts you choose
+  in its Parts dialog, with the speed and loop, transpose, metronome and MIDI in a folding menu.
+  It is made for a phone's screen and runs on the computer in a window of any size.
+- Every desktop release carries it: a component of its own in the Windows setup program and the
+  macOS package (`PianoMachine Pocket` in the Start menu and Applications), and
+  `pianomachine-pocket` in the `.deb`, the tarball and the portable copies, with its menu entry
+  on Linux (`pianomachine-pocket --register` for a portable copy). It reads the same songs and
+  banks as PianoMachine and keeps its own settings.
+- A lane of chords can now be drawn on a musical **Staff** (with per-lane `Auto` / `Treble` / `Bass` clef selection, falling mini-staff cards, a stationary foot staff, and optional note names on the staff), backed by a new generic `pm-staff` library crate.
+
+### Changed
+
+- PianoMachine and PianoMachine Pocket on the same computer now share Recent and the favorites
+  folders: a song starred or opened in one is starred, or first in Recent, in the other, even with
+  both open. Each app's own Recent and favorites are brought together the first time it starts.
+  On an iPhone or an iPad each app still keeps its own.
+
+### Fixed
+
+- A tap is no longer lost when another pointer moves while the finger is down, such as a mouse
+  resting on the window of a Windows touch screen, or a trackpad or pencil hovering on an iPad: the
+  tap was taken for a drag and did nothing, so a button (Parts in the title row, a song in the list)
+  needed a second tap. This is the same in PianoMachine and in PianoMachine Pocket.
+- The keys sheet names Space, Left / Right, Up / Down and "H or ?" in Portuguese too, and in a narrow sheet, such as beside an open panel, a long key name wraps instead of squeezing what it does to a letter a line.
+- `--keys PAGE` opens the keys sheet at that page over the song given, at the start and in a
+  screenshot; it was read but did nothing. In a narrow window, what a key does wraps onto the next
+  row of the keys sheet, and its footer wraps between hints, rather than being cut short.
+- In a narrow window the song screen's tabs show as pictures alone, and narrower still **‹ Songs**
+  as its arrow alone, so they no longer lie over **‹ Songs** (as at 600 pixels wide in Portuguese).
+- In a narrow window the keys along the bottom of the song list wrap onto more lines, between two
+  keys and never inside one, rather than being cut short, so every key shows. This is the same in
+  PianoMachine and in PianoMachine Pocket on a computer.
+- On a touch screen the slim Parts and Lanes panels show their names whole: on an iPad their five
+  header buttons left room for only "Pa…" and "La…". The buttons now sit closer together, each
+  still a finger's size.
+- The first favorites folder is called **Favoritas** in Portuguese, and follows a change of
+  language, until you rename it; it was **Favorites** wherever it had been made in English.
+  Exported favorites bring its songs into the first folder of a device in another language.
+- On a touch screen, the button last tapped no longer stays lit as if a mouse rested on it, so a
+  lit Pin or Timelines says again that it is on. It still lights while the finger is down, and a
+  mouse plugged into a tablet still lights what it points at. This is the same in PianoMachine
+  and in PianoMachine Pocket.
+- With every part shown as a grid and nothing played beside it, the grid stands in the middle of
+  the screen, its drum pads under it, rather than at the left with all the room left over beside
+  it (as on an iPad with the Parts or Lanes panel open).
+- PianoMachine Pocket downloads the recommended Colombo bank at the start when no other bank is
+  set, as PianoMachine does, and switches to it once it is ready, mid-song too; until now only
+  **Download** in its menu started it. `--no-download` turns it off.
+- On a phone or in a narrow window, what the empty song list says and how the recommended bank's
+  download is going wrap onto more lines rather than being cut short, so the download's progress
+  always shows. This is the same in PianoMachine and PianoMachine Pocket.
+- In Portuguese, a count of none no longer reads as one: the song list said "1 música em 1 pacote"
+  with no songs, and the Package Builder said the same of none of anything.
+- PianoMachine Pocket on the iPhone: typing in the search in landscape no longer shrinks the screen
+  to a narrow strip.
+- On an iPad or an iPhone with a hardware keyboard, Esc on the song list no longer closes the app.
+
 ## [1.7.0] - 2026-12-06
 
 ### Added

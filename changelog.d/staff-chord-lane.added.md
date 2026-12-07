@@ -1,1 +1,0 @@
-- A lane of chords can now be drawn on a musical **Staff** (with per-lane `Auto` / `Treble` / `Bass` clef selection, falling mini-staff cards, a stationary foot staff, and optional note names on the staff), backed by a new generic `pm-staff` library crate.
