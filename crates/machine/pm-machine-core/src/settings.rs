@@ -617,7 +617,7 @@ pub fn file() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
     }
-    if let Some(dirs) = crate::ioscfg::dirs() {
+    if let Some(dirs) = crate::folders::device_dirs() {
         return Some(dirs.support.join(file_name()));
     }
     let name = if cfg!(any(windows, target_os = "macos")) {

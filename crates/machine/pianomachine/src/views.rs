@@ -366,13 +366,14 @@ pub fn folder(chosen: Option<&str>) -> Option<PathBuf> {
 }
 
 /// The views folder when the person has not chosen one: `PianoMachine/Views` in their documents,
-/// which a cloud drive often syncs already; on iOS `Views` in the app's own documents, which the
-/// Files app shows; none where there is no documents folder.
+/// which a cloud drive often syncs already; on a device `Views` in the folder the person can reach
+/// ([`pm_machine_core::folders::device_dirs`]): the app's own documents on iOS, which the Files app
+/// shows, and its external files folder on Android; none where there is no documents folder.
 pub fn default_folder() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
     }
-    if let Some(dirs) = crate::ioscfg::dirs() {
+    if let Some(dirs) = pm_machine_core::folders::device_dirs() {
         return Some(dirs.documents.join("Views"));
     }
     directories::UserDirs::new()
