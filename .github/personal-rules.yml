@@ -23,3 +23,8 @@ components:
     language: ios
     path: tools/port/machine/ios ports/machine/ios
     release-only: true
+  - name: android
+    language: android
+    path: ports/machine/android
+    native: rust
+    release-only: true
