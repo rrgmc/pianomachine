@@ -377,13 +377,29 @@ impl SongFrame {
         if !view.midi.is_empty() {
             right -= gap;
             let dot = s.pt(8.0);
-            let tags: Vec<(f32, &(String, bool))> = view
+            let tag_pad = s.pt(16.0);
+            let room = right - (title_x + min_title) - dot - gap;
+            // Where they all do not fit, the last tags go first; the first, the output, which
+            // opens the list of ports, stays, cut short, while it keeps a few letters.
+            let mut tags: Vec<(f32, String, bool)> = view
                 .midi
                 .iter()
-                .map(|tag| (small.width(&tag.0) + s.pt(16.0), tag))
+                .map(|(tag, clickable)| (small.width(tag) + tag_pad, tag.clone(), *clickable))
                 .collect();
-            let total: f32 = tags.iter().map(|(w, _)| w).sum::<f32>() + dot + gap;
-            if right - total > title_x + min_title {
+            while tags.len() > 1 && tags.iter().map(|t| t.0).sum::<f32>() > room {
+                tags.pop();
+            }
+            if let Some(first) = tags.first_mut()
+                && first.0 > room
+            {
+                first.1 = ui::fit(small, &first.1, room - tag_pad);
+                first.0 = small.width(&first.1) + tag_pad;
+            }
+            let fits = tags
+                .first()
+                .is_some_and(|t| t.0 <= room && t.0 >= s.pt(56.0));
+            let total: f32 = tags.iter().map(|t| t.0).sum::<f32>() + dot + gap;
+            if fits {
                 let mut x = right - total;
                 let light = if view.midi_connected {
                     theme::CONNECTED
@@ -396,12 +412,12 @@ impl SongFrame {
                     None,
                 );
                 x += dot + gap / 2.0;
-                for (i, (w, (tag, clickable))) in tags.into_iter().enumerate() {
+                for (i, (w, tag, clickable)) in tags.into_iter().enumerate() {
                     let rect = FRect::new(x, y, w, t);
-                    if *clickable {
-                        layer.button(rect, (tag, None), Style::Plain, false, FrameHit::Midi(i));
+                    if clickable {
+                        layer.button(rect, (&tag, None), Style::Plain, false, FrameHit::Midi(i));
                     } else {
-                        layer.label(rect, tag, Size::Small, theme::DIM, Align::Center);
+                        layer.label(rect, &tag, Size::Small, theme::DIM, Align::Center);
                     }
                     x += w;
                 }
@@ -1122,5 +1138,43 @@ mod tests {
         assert_eq!(clock(0), "0:00");
         assert_eq!(clock(214_500_000), "3:34");
         assert_eq!(clock(3_725_000_000), "62:05");
+    }
+
+    #[test]
+    fn the_output_tag_stays_where_the_midi_tags_do_not_all_fit() {
+        let text = Text::debug();
+        let midi = [
+            ("Out: Yamaha P-125 Bluetooth MIDI".to_owned(), true),
+            ("In: Yamaha P-125 Bluetooth MIDI".to_owned(), true),
+            ("Thru".to_owned(), false),
+        ];
+        let tags = |size: (f32, f32)| {
+            let frame = SongFrame::new(
+                &text,
+                &FrameView {
+                    midi: &midi,
+                    ..view(true)
+                },
+                size,
+            );
+            let mut hits: Vec<FrameHit> = frame
+                .layer
+                .widgets
+                .iter()
+                .filter_map(|w| w.hit.filter(|hit| matches!(hit, FrameHit::Midi(_))))
+                .collect();
+            hits.dedup();
+            hits
+        };
+        assert_eq!(
+            tags((2560.0, 1600.0)),
+            [FrameHit::Midi(0), FrameHit::Midi(1)],
+            "all fit on a wide screen"
+        );
+        assert_eq!(
+            tags((1640.0, 2360.0)),
+            [FrameHit::Midi(0)],
+            "a tablet held upright keeps the output's"
+        );
     }
 }
