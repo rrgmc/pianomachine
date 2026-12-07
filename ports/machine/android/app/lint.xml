@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  SDL's Java is vendored verbatim and never edited (see src/main/java/org/libsdl/app), so lint does
+  not judge it: what it would ask for is a change to SDL, made upstream or not at all. Everything
+  else is checked, with warnings as errors (app/build.gradle.kts).
+-->
+<lint>
+    <issue id="all">
+        <ignore path="src/main/java/org/libsdl/**" />
+    </issue>
+</lint>

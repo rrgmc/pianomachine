@@ -18,3 +18,14 @@ CLAUDE.local.md
 /ports/machine/ios/build/
 # The Android apps' staged native libraries, one folder per flavor (tools/port/machine/android/stage.sh).
 /ports/machine/android/app/src/*/jniLibs/
+# ...the font and its MANIFEST (tools/port/machine/android/assets.sh), and Gradle's state and output.
+/ports/machine/android/app/src/main/assets/
+/ports/machine/android/.gradle/
+/ports/machine/android/.kotlin/
+/ports/machine/android/build/
+/ports/machine/android/app/build/
+/ports/machine/android/local.properties
+/ports/machine/android/.idea/
+/ports/machine/android/captures/
+/ports/machine/android/*.iml
+/ports/machine/android/app/*.iml
