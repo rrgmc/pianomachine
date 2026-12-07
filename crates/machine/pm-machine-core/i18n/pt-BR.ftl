@@ -100,6 +100,7 @@ songs-subtitle-both = { $songs ->
    *[other] { $packages } pacotes
  } e uma pasta
 songs-none-files = Nenhuma música ainda: copie pacotes .pmpkg para a pasta PianoMachine no app Arquivos
+songs-none-install = Nenhuma música ainda: toque em Instalar, ou abra um pacote .pmpkg de Downloads
 songs-no-match = Nenhuma música encontrada.
 songs-no-recent = As músicas que você abrir aparecem aqui.
 songs-no-favorites = Marque uma música com a estrela para achá-la aqui.
@@ -153,6 +154,7 @@ open-name-taken = Não foi possível adicionar { $name }: { $folder } já tem 32
 open-cannot-copy = Não foi possível adicionar { $name } a { $folder }: { $error }
 folder-cannot-open = Não foi possível abrir { $folder }: { $error }
 songs-cannot-play = Não foi possível tocar { $name }: { $error }
+open-not-song = Não foi possível abrir { $name }: não é um pacote nem uma música
 
 ## Um arquivo escolhido na lista de músicas, com as notas antes de abrir
 

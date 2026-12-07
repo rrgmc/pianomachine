@@ -40,8 +40,8 @@ pub const ON_SCREEN_KEYBOARD: bool = cfg!(any(target_os = "android", target_os =
 /// and Android a file is opened from the Files app or shared to the app instead.
 pub const SONG_FILE_DIALOG: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
-/// Whether the song list offers Install: SDL's file dialog on a computer, and on iOS the document
-/// picker the shell handed down, since SDL has no file dialog there.
+/// Whether the song list offers Install: SDL's file dialog on a computer, and on iOS and Android the
+/// document picker the shell handed down, since SDL has none there that answers with paths.
 pub fn install_offered() -> bool {
     SONG_FILE_DIALOG || ioscfg::has_package_picker()
 }
@@ -315,7 +315,11 @@ impl SongList {
     /// What the song list says when it shows no song.
     pub fn empty(&self) -> String {
         if self.catalog.songs.is_empty() {
-            return if ON_SCREEN_KEYBOARD {
+            // Android hides the app's packages folder from file managers, so the way in is Install
+            // or opening a package from Downloads; iOS shows it in the Files app.
+            return if cfg!(target_os = "android") {
+                say("songs-none-install")
+            } else if ON_SCREEN_KEYBOARD {
                 say("songs-none-files")
             } else {
                 match &self.packages_dir {
@@ -1080,9 +1084,9 @@ impl SongList {
         }
     }
 
-    /// Asks for packages to install: on iOS the shell's document picker shows at once, which
-    /// reaches iCloud Drive and every other file provider; elsewhere [`SongList::ask`] shows the
-    /// system's file dialog.
+    /// Asks for packages to install: on iOS and Android the shell's document picker shows at once,
+    /// which reaches iCloud Drive, Downloads and every other file provider; elsewhere
+    /// [`SongList::ask`] shows the system's file dialog.
     pub fn want_package_file(&mut self) {
         self.preview = None;
         if ioscfg::has_package_picker() {

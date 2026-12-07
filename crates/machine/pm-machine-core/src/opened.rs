@@ -10,6 +10,12 @@
 //! as KaraokeMachine's do: SDL's file dialog answers on a thread of its own on Windows, and iOS's
 //! document picker answers through `pm_machine_open_package`, and neither can reach the app. The
 //! main loop drains the queue once a frame into the same [`place_package`] a drop reaches.
+//!
+//! **Files the shell hands over wait in a second queue** ([`hand`], [`take_handed`]), for each app's
+//! main loop to open as it opens a drop: a package added, anything else played. Android's shell
+//! stages a document opened in the app (or chosen with Install) and hands its path down through a
+//! JNI call, not SDL's drop event, because a drop sent before `SDL_Init` is lost, and a small
+//! `.mid` opened from a file manager is staged before the app has started.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -74,10 +80,48 @@ pub fn take_opened() -> Vec<PathBuf> {
     std::mem::take(&mut *opened)
 }
 
+/// Files the shell handed over since the main loop last looked, oldest first.
+static HANDED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Queues a file the shell handed over, a package or a song, for the app's main loop to open as it
+/// opens a dropped one. Call it on any thread, before the app has started too.
+pub fn hand(path: impl AsRef<Path>) {
+    let path = path.as_ref().to_path_buf();
+    tracing::info!(path = %path.display(), "a file was handed to the app");
+    HANDED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .push(path);
+}
+
+/// The files handed over since the last call, oldest first: each app's main loop drains them once
+/// a frame into the same `open` a dropped file reaches.
+pub fn take_handed() -> Vec<PathBuf> {
+    let mut handed = HANDED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    std::mem::take(&mut *handed)
+}
+
 /// Whether `path` names a package rather than a song.
 pub fn is_package(path: &Path) -> bool {
     path.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case(pm_pkg::EXTENSION))
+}
+
+/// Why a file handed to the app is not opened, said before it is read: it is neither a package nor
+/// a MIDI or KAR file by its name. `None` when it is one of those. Android's shell hands such a file
+/// over without copying it, since a file manager offers the app every unknown binary, and the name
+/// is all this needs.
+pub fn refusal(path: &Path) -> Option<String> {
+    if is_package(path) || pm_pkg::is_song_file(path) {
+        return None;
+    }
+    let name = path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into(),
+    );
+    Some(say_with("open-not-song", &[("name", name.into())]))
 }
 
 /// What adding a package came to.
@@ -241,6 +285,32 @@ mod tests {
             ]
         );
         assert!(super::take_opened().is_empty());
+    }
+
+    #[test]
+    fn only_a_package_or_a_song_is_opened() {
+        assert_eq!(super::refusal(std::path::Path::new("a.PMPKG")), None);
+        assert_eq!(super::refusal(std::path::Path::new("b.mid")), None);
+        assert_eq!(super::refusal(std::path::Path::new("c.Kar")), None);
+        assert_eq!(super::refusal(std::path::Path::new("d.midi")), None);
+        assert!(super::refusal(std::path::Path::new("e.mp3")).is_some());
+        assert!(super::refusal(std::path::Path::new("f")).is_some());
+    }
+
+    #[test]
+    fn a_handed_file_is_taken_once_in_the_order_it_came() {
+        // One test owns the static, as above.
+        let _ = super::take_handed();
+        super::hand("song.mid");
+        super::hand("songs.pmpkg");
+        assert_eq!(
+            super::take_handed(),
+            [
+                std::path::PathBuf::from("song.mid"),
+                std::path::PathBuf::from("songs.pmpkg")
+            ]
+        );
+        assert!(super::take_handed().is_empty());
     }
 
     use super::*;
