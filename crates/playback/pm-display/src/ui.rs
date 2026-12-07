@@ -37,9 +37,6 @@ pub mod theme {
     pub const CONNECTED: Rgb = (62, 207, 110);
     /// A part shown: its notes fall as a guide. Apart from the accent, which is the part played.
     pub const SHOWN: Rgb = (74, 144, 240);
-    /// All parts alone on the screen: apart from the accent, which is All parts beside the
-    /// lanes, and from the roles' colors.
-    pub const ALONE: Rgb = (80, 200, 190);
     /// A part off: neither falling nor heard.
     pub const OFF: Rgb = (214, 84, 84);
 }

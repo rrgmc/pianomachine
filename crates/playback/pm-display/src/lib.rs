@@ -56,9 +56,7 @@ pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::chord_lane::{LaneBass, LaneType};
 pub use crate::color::Scheme;
 pub use crate::controls::{ControlHit, Controls};
-pub use crate::frame::{
-    Bar, BarView, Every, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport,
-};
+pub use crate::frame::{Bar, BarView, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
 pub use crate::fretted::LaneInstrument;
 pub use crate::grid::{GRID_SIDE, Grid, SHARE_STEP};
 pub use crate::help::{HelpSection, HelpSheet};

@@ -233,22 +233,20 @@ pub struct Shown<'a> {
     /// [kept](Screen::lanes_kept): how [`Shown::lane_types`] is read. Empty while every lane is
     /// its own.
     pub lane_own: &'a [u8],
-    /// Whether a lane of its own, left of [`Shown::lanes`], shows every part falling, whatever
-    /// is played (Show every part): the lanes after it show the parts played, as without it.
+    /// Whether All parts is shown instead of the selected lanes: every part of the song falls on
+    /// the whole stage (as one lane, or as [a grid](Shown::every_grid)), and the player's own
+    /// lanes and lyrics lane are not drawn alongside it.
     pub every: bool,
-    /// Whether [the every lane](Shown::every) is drawn as a grid instead: a box per kind of
-    /// instrument ([`PartKind`]), each with its own keys fitted to its parts, or its own drum
-    /// tracks; alone on the screen with no part played, else in the every lane's place, left of
-    /// the lanes played. A song with a single kind keeps the one lane.
+    /// Whether [All parts](Shown::every) is drawn as a grid instead: a box per kind of instrument
+    /// ([`PartKind`]), each with its own keys fitted to its parts. A song with a single kind keeps
+    /// the one lane.
     pub every_grid: bool,
     /// Whether, in [the grid](Shown::every_grid), notes fall as fast as on the whole stage: each
     /// box shows as much less of the song ahead as it is shorter. Off, every box shows the whole
     /// lookahead, and its notes fall slower the shorter it is.
     pub grid_speed: bool,
     /// The shape the lanes stand in: the lanes on each row, from the top, each row a stage of
-    /// its own with keys of its own. [The every lane](Shown::every), where it shows beside the
-    /// lanes played rather than as [a grid](Shown::every_grid), is the first of them, and takes
-    /// a cell of the first row as a lane does. The rows share the height evenly, so with
+    /// its own with keys of its own. The rows share the height evenly, so with
     /// [`Shown::grid_speed`] each shows as much less of the song ahead as it is shorter.
     pub grid: Grid,
     /// The lanes of [the row of lanes](Shown::grid) this stage is, by their own
@@ -500,17 +498,11 @@ impl Screen {
     /// The room between two [rows of lanes](Shown::grid), in pixels: a box's room,
     /// since the rows read as boxes too.
     const ROW_GAP: f32 = Self::GRID_GAP;
-    /// The room between [the grid](Shown::every_grid) and the lanes played right of it, in
-    /// pixels: wider than the room between two boxes, since the rule dividing the two halves of
-    /// the stage is drawn down its middle and reads as a rule only with dark on either side.
-    const GRID_SPLIT: f32 = 16.0;
     /// The color of that room: darker than the stage, so the boxes read as boxes.
     const GRID_GAP_COLOR: Rgb = (10, 10, 14);
     /// The width against the height a box of [the grid](Shown::every_grid) is laid out nearest
     /// to: wider than tall, as keys are.
     const GRID_SHAPE: f32 = 1.6;
-    /// The least share of the width [the grid](Shown::every_grid) takes beside the lanes played.
-    const GRID_BESIDE: f32 = 0.4;
     /// The least width a pad of [the grid's row of drum pads](Screen::pads_strip) needs for its
     /// drum to read: under it the row shows the six tracks rather than every drum sound.
     const PAD_W: f32 = 56.0;
@@ -913,10 +905,12 @@ impl Screen {
     }
 
     /// The parts' own lane, from 0, that the lyrics have to themselves for `shown`: the
-    /// Lyrics line's, while the song has lyrics and they are shown, and no part played falls on
-    /// it. It is theirs with no part played at all, [the every lane](Shown::every) included,
-    /// which then draws beside it rather than taking the whole width.
+    /// Lyrics line's, while the song has lyrics and they are shown, All parts is off, and no part
+    /// played falls on it.
     fn lyrics_alone(&self, shown: &Shown) -> Option<usize> {
+        if shown.every {
+            return None;
+        }
         let lane = shown.lyrics_lane?;
         if shown.lyrics.is_none() || !self.has_lyrics {
             return None;
@@ -1177,22 +1171,8 @@ impl Screen {
             s
         });
         let cells = stage_shown.and_then(|s| self.grid_cells(text, &s, (stage.w, stage.h)));
-        let drawn = if let (Some(s), Some(cells)) = (stage_shown, cells.as_ref()) {
-            let grid_w = self.grid_width(text, &s, (stage.w, stage.h));
-            // The lanes played start where the grid ends, taking the room it trimmed off its
-            // boxes as well as the share it was never given.
-            let beside = self.grid_room(&s, stage.w) < stage.w;
-            self.draw_beside_grid(canvas, text, s, now_us, overlay, (grid_w, beside, stage))
-                .and_then(|()| {
-                    self.draw_grid(
-                        canvas,
-                        text,
-                        stage_shown,
-                        now_us,
-                        overlay,
-                        (cells, stage, grid_w, beside),
-                    )
-                })
+        let drawn = if let Some(cells) = cells.as_ref() {
+            self.draw_grid(canvas, text, stage_shown, now_us, overlay, (cells, stage))
         } else {
             self.draw_lanes(canvas, text, stage_shown, now_us, overlay, stage)
         };
@@ -1251,45 +1231,6 @@ impl Screen {
             soft: shown.soft_colors,
         };
         draw_pads_band(canvas, text, overlay.words(), strip, row, pads)
-    }
-
-    /// Draws the lanes played right of [the grid](Shown::every_grid) `grid_w` wide in `stage`,
-    /// as they are drawn without the every lane, when a part is played: their lyrics row is left
-    /// for the grid to draw across the whole stage. Where they drew their notes, pictures and
-    /// labels is kept in the stage's pixels. `beside` says whether there are lanes there at
-    /// all: the grid alone keeps the stage even where it draws in less of it than it was given.
-    fn draw_beside_grid(
-        &self,
-        canvas: &mut WindowCanvas,
-        text: &Text,
-        shown: Shown,
-        now_us: u64,
-        overlay: &Overlay,
-        (grid_w, beside, stage): (f32, bool, FRect),
-    ) -> Result<(), sdl3::Error> {
-        if !beside || grid_w >= stage.w {
-            return Ok(());
-        }
-        let x0 = grid_w + Self::GRID_SPLIT;
-        let rest = FRect::new(stage.x + x0, stage.y, (stage.w - x0).max(1.0), stage.h);
-        let beside = Some(self.beside_shown(&shown));
-        let drawn = self.draw_lanes(canvas, text, beside, now_us, overlay, rest);
-        for (spot, _) in self.note_spots.borrow_mut().iter_mut() {
-            spot.x += x0;
-        }
-        for (spot, _) in self.icon_spots.borrow_mut().iter_mut() {
-            spot.x += x0;
-        }
-        for (spot, _) in self.lane_labels.borrow_mut().iter_mut() {
-            spot.x += x0;
-        }
-        for (spot, _) in self.lane_spots.borrow_mut().iter_mut() {
-            spot.x += x0;
-        }
-        for spot in self.row_spots.borrow_mut().iter_mut() {
-            spot.x += x0;
-        }
-        drawn
     }
 
     /// Draws `shown` into `area`, a rectangle of the canvas: as one stage, or, where [the
@@ -1410,9 +1351,6 @@ impl Screen {
         if rows.len() < 2 {
             return None;
         }
-        if shown.every {
-            rows[0].insert(0, None);
-        }
         Some(rows)
     }
 
@@ -1494,7 +1432,7 @@ impl Screen {
         Shown {
             played,
             lane,
-            every: row.contains(&None),
+            every: false,
             lyrics,
             // A row of equal boxes keeps the widest row's cells, so a short row's boxes are as
             // wide as a full row's.
@@ -1532,62 +1470,11 @@ impl Screen {
         (played, lane)
     }
 
-    /// `shown` as the lanes beside [the grid](Shown::every_grid) show it: without the every
-    /// lane, which the grid stands for, or the lyrics, which the grid draws across the stage,
-    /// unless they have a lane of their own among them.
-    fn beside_shown<'a>(&self, shown: &Shown<'a>) -> Shown<'a> {
-        let beside = Shown {
-            every: false,
-            every_grid: false,
-            ..*shown
-        };
-        let apart = self.lyrics_alone(&beside).is_some();
-        Shown {
-            lyrics: shown.lyrics.filter(|_| apart),
-            ..beside
-        }
-    }
-
     /// Whether the lyrics are drawn on a lane of their own for `shown`, rather than in the row
-    /// above the notes: beside [the grid](Shown::every_grid) when it shows, as the lanes
-    /// played are; otherwise among the lanes.
+    /// above the notes. Never while [All parts](Shown::every) is shown: All parts takes the whole
+    /// stage on its own.
     fn lyrics_have_lane(&self, shown: &Shown) -> bool {
-        if shown.every && shown.every_grid && self.grid_groups().len() >= 2 {
-            return self.beside_shown(shown).lyrics.is_some();
-        }
         self.lyrics_alone(shown).is_some()
-    }
-
-    /// Whether any visible lane of `shown` is a standalone song-chart chord lane.
-    fn has_visible_chart(&self, shown: &Shown) -> bool {
-        self.chart_voicing.is_some()
-            && (0..Place::of(shown).count).any(|l| {
-                !Self::is_lane_hidden(shown, l)
-                    && shown.lane_types.get(l).copied() == Some(LaneType::Chart)
-            })
-    }
-
-    /// The room [the grid](Shown::every_grid) of `shown` has in a stage `width` wide: all of it
-    /// with no part played, no chart lane and no lane for the lyrics; else the every lane's place,
-    /// left of the lanes played and of the lyrics', an even share with them but at least
-    /// [`Screen::GRID_BESIDE`] of the width, since it holds a box per kind. The grid draws in
-    /// [as much of that room as its boxes need](Screen::grid_width).
-    fn grid_room(&self, shown: &Shown, width: f32) -> f32 {
-        let beside = self.beside_shown(shown);
-        let place = Place::of(&beside);
-        let any_visible = shown
-            .played
-            .iter()
-            .enumerate()
-            .any(|(part, &played)| played && !Self::is_lane_hidden(shown, place.own(part)))
-            || self.has_visible_chart(&beside);
-        if !any_visible && beside.lyrics.is_none() {
-            return width;
-        }
-        let lanes = self.lanes_kept(&beside).1.len().max(1);
-        (width / (lanes + 1) as f32)
-            .max(width * Self::GRID_BESIDE)
-            .floor()
     }
 
     /// Whether [the grid](Shown::every_grid) is drawn for `shown`: it is on, and the song has
@@ -1616,13 +1503,10 @@ impl Screen {
     ///
     /// A box is no wider than its own keys need: the keys of a box are capped against their
     /// height ([`Screen::max_white`]), so a box given more width than that would only pad its
-    /// keyboard with dark on either side. The grid keeps the width its boxes use and leaves the
-    /// rest, which the lanes played beside it take; with no lane beside, the grid stands in the
-    /// middle of the stage, as a lane's keyboard stands in the middle of its lane, rather than
-    /// leaving all the rest on one side. That cap is what
-    /// [`grid_across`] weighs the arrangements by, since it is the box the player sees; with no
-    /// lane beside to take the width left over, an arrangement that fills the room is worth
-    /// boxes further off the shape.
+    /// keyboard with dark on either side. The grid stands in the middle of the stage, as a lane's
+    /// keyboard stands in the middle of its lane, rather than leaving all the rest on one side.
+    /// That cap is what [`grid_across`] weighs the arrangements by, since it is the box the player
+    /// sees; an arrangement that fills the room is worth boxes further off the shape.
     fn grid_layout(
         &self,
         text: &Text,
@@ -1633,8 +1517,7 @@ impl Screen {
             return None;
         }
         let groups = self.grid_groups();
-        let room = self.grid_room(shown, width);
-        let area = self.grid_area(text, shown, room, height);
+        let area = self.grid_area(text, shown, width, height);
         // How wide the boxes of a row are drawn in a box `h` pixels tall: their keys are capped
         // against their own height, so a taller row is a wider box.
         let widest = |h: f32| {
@@ -1644,7 +1527,7 @@ impl Screen {
                 .map(|(_, parts)| self.grid_box_width(parts, most))
                 .fold(0.0, f32::max)
         };
-        // The arrangement is chosen in the room the grid has, on the box as it is drawn there, so
+        // The arrangement is chosen in the whole stage, on the box as it is drawn there, so
         // trimming the width never moves a box to another row: it only takes the dark off the
         // boxes' sides.
         let across = grid_across(
@@ -1654,7 +1537,7 @@ impl Screen {
                 Self::GRID_GAP,
                 Self::GRID_SHAPE,
                 Self::grid_box_min_h(text),
-                room >= width,
+                true,
             ),
             widest,
         );
@@ -1662,12 +1545,8 @@ impl Screen {
         let box_h = grid_box_size(across, rows, area, Self::GRID_GAP).1;
         let box_w = widest(box_h);
         let gaps = Self::GRID_GAP * (across - 1) as f32;
-        let used = (box_w * across as f32 + gaps).min(room).max(1.0).ceil();
-        let left = if room >= width {
-            ((width - used) / 2.0).floor().max(0.0)
-        } else {
-            0.0
-        };
+        let used = (box_w * across as f32 + gaps).min(width).max(1.0).ceil();
+        let left = ((width - used) / 2.0).floor().max(0.0);
         Some(GridLayout {
             groups,
             across,
@@ -1688,11 +1567,12 @@ impl Screen {
         f32::from(keys.white_keys()) * most + 2.0 * ROW_LANE_FRAME_WIDTH
     }
 
-    /// How wide [the grid](Shown::every_grid) of `shown` draws in a stage `size`: [the room it
-    /// has](Screen::grid_room), trimmed to what its boxes need.
+    /// How wide [the grid](Shown::every_grid) of `shown` draws in a stage `size`, trimmed to what
+    /// its boxes need.
+    #[cfg(test)]
     fn grid_width(&self, text: &Text, shown: &Shown, size: (f32, f32)) -> f32 {
         self.grid_layout(text, shown, size)
-            .map_or_else(|| self.grid_room(shown, size.0), |grid| grid.width)
+            .map_or(size.0, |grid| grid.width)
     }
 
     /// The boxes of [the grid](Shown::every_grid) for `shown` in a stage `size`, under the lyrics
@@ -1952,25 +1832,11 @@ impl Screen {
         shown: Option<Shown>,
         now_us: u64,
         overlay: &Overlay,
-        (cells, stage, grid_w, beside): (&[GridCell], FRect, f32, bool),
+        (cells, stage): (&[GridCell], FRect),
     ) -> Result<(), sdl3::Error> {
         canvas.set_viewport(Some(stage_rect(stage)));
         canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
-        // The room between the boxes, and the trench beside them; with no lanes there, the rest
-        // of the stage is the grid's own backdrop too.
-        let gaps = if beside {
-            (grid_w + Self::GRID_SPLIT).min(stage.w)
-        } else {
-            stage.w
-        };
-        canvas.fill_rect(FRect::new(0.0, 0.0, gaps, stage.h))?;
-        // With lanes of the player's own beside it, a rule down the gap divides the grid from
-        // them, as one divides the every lane, drawn thicker since it splits the stage in two.
-        if beside && grid_w < stage.w {
-            canvas.set_draw_color(DIVIDER_COLOR);
-            let rule = grid_w + (Self::GRID_SPLIT - GRID_DIVIDER_W) / 2.0;
-            canvas.fill_rect(FRect::new(rule, 0.0, GRID_DIVIDER_W, stage.h))?;
-        }
+        canvas.fill_rect(FRect::new(0.0, 0.0, stage.w, stage.h))?;
         let Some(shown) = shown else {
             return Ok(());
         };
@@ -2593,14 +2459,6 @@ impl Screen {
         (x, y): (f32, f32),
     ) -> Option<DrumTrack> {
         if let Some(cells) = self.grid_cells(text, &shown, size) {
-            let grid_w = self.grid_width(text, &shown, size);
-            let beside = self.grid_room(&shown, size.0) < size.0;
-            if beside && grid_w < size.0 && x >= grid_w {
-                let x0 = grid_w + Self::GRID_SPLIT;
-                let rest = ((size.0 - x0).max(1.0), size.1);
-                let beside = self.beside_shown(&shown);
-                return self.pad_hit_in(text, rest, beside, now_us, (x - x0, y));
-            }
             // The drums are a row of pads across the foot of the grid.
             if let Some((strip, row)) = self.grid_pads_placed(text, &shown, size)
                 && y >= row.y
@@ -3387,6 +3245,10 @@ impl Screen {
     /// empty lane (`0`) when nothing is occupied. Returns each part's lane index among the kept
     /// lanes, and each kept lane's own cell number (`0..16`).
     fn lanes_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
+        // All parts takes the whole stage on its own: no player lane is drawn alongside it.
+        if shown.every {
+            return (vec![0; shown.lane.len()], Vec::new());
+        }
         let place = Place::of(shown);
         let mut occupied = vec![false; place.count];
         for part in 0..self.views.len() {
@@ -3413,11 +3275,6 @@ impl Screen {
             if Self::is_lane_hidden(shown, own) {
                 *slot = false;
             }
-        }
-        // With the every lane alone falling, it takes the whole width: no player lane has
-        // anything visible to show beside it.
-        if shown.every && !occupied.contains(&true) {
-            return (vec![0; shown.lane.len()], Vec::new());
         }
         let mut used: Vec<bool> = match shown.of_row {
             Some(row) => (0..place.count)
@@ -3874,12 +3731,10 @@ impl Screen {
             if on_every {
                 every.push(list, moved, starts);
             }
-            if !played || note.drums && !drum_lane(list) || chord_lane(list) {
+            if shown.every || !played || note.drums && !drum_lane(list) || chord_lane(list) {
                 continue;
             }
-            if !(on_every && note.drums) || drum_lane(list) {
-                by_part.push(list, moved, starts);
-            }
+            by_part.push(list, moved, starts);
         }
         [every, by_part]
     }
@@ -4036,13 +3891,14 @@ impl<'a> Place<'a> {
     fn of(shown: &Shown<'a>) -> Self {
         Self {
             lanes: shown.lane,
-            // Without the every lane there is always a lane: an empty one, with no part
-            // played on it.
-            count: usize::from(if shown.every {
-                shown.lanes
+            // All parts takes the whole stage on its own, with no player lane beside it.
+            // Without All parts there is always at least one lane (an empty one when no part is
+            // played).
+            count: if shown.every {
+                0
             } else {
-                shown.lanes.max(1)
-            }),
+                usize::from(shown.lanes.max(1))
+            },
             every: shown.every,
         }
     }
@@ -5321,12 +5177,6 @@ const DIVIDER_COLOR: Color = Color::RGB(140, 140, 160);
 /// How thick the drum strip's divider rule is, in pixels.
 const DIVIDER_W: f32 = 2.0;
 
-/// How thick the rule dividing [the grid](Shown::every_grid) of all parts from the lanes played
-/// is, in pixels: thicker than the rest, since it splits the stage in two and has to be seen at a
-/// glance. It fits inside the [`Screen::GRID_SPLIT`] trench it is drawn in, with room to spare
-/// on either side.
-const GRID_DIVIDER_W: f32 = 4.0;
-
 /// Whether `part` is silent as switched: muted, or not soloed while another part is. `None`, the
 /// notes in no part, is never muted and is silent during any solo, as the player has it.
 fn silent(part: Option<usize>, shown: Shown) -> bool {
@@ -6460,15 +6310,10 @@ mod tests {
             spotlight: None,
             lyrics_lane: None,
         };
-        // The every lane first, both parts' keys; then the parts' own lanes as played: the
-        // first holds the part not played, so it is empty, the second the bass.
+        // All parts takes the stage on its own, fitted to every melodic part's keys.
         assert_eq!(
             screen.lane_ranges(&played, Place::of(&shown), true),
-            [
-                KeyRange::fitting(36, 69),
-                Screen::EMPTY_LANE,
-                KeyRange::fitting(36, 48)
-            ]
+            [KeyRange::fitting(36, 69)]
         );
         let [every, by_part] = screen.sort_notes_of(shown, 0);
         let count = |f: &Falling| f.notes.iter().map(Vec::len).sum::<usize>();
@@ -6477,7 +6322,7 @@ mod tests {
             4,
             "every melodic note on the every lane; the drums have a row of pads"
         );
-        assert_eq!(count(&by_part), 2, "only the bass on its own lane");
+        assert_eq!(count(&by_part), 0, "no player lanes beside All parts");
         assert!(by_part.notes[drums].is_empty(), "the drums fall once");
         // The every lane stands for the whole song, so the drums have a row of pads.
         assert!(
@@ -6950,12 +6795,12 @@ mod tests {
         let [_, by_part] = screen.sort_notes(kept, &stage.kinds, 0, 0);
         let falling: usize = by_part.notes.iter().map(Vec::len).sum();
         assert_eq!(falling, 1);
-        // Moved off the lane, a lane's type moves with its number: the every lane shows notes.
+        // All parts takes the whole stage on its own: just keys, no chord lane beside it.
         let every = Shown {
             every: true,
             ..shown
         };
-        assert_eq!(stage_of(&screen, every, 1280.0).kinds[1..], [Keys, Chords]);
+        assert_eq!(stage_of(&screen, every, 1280.0).kinds, [Keys]);
         // On a guitar, the chord's own shape: A over its C#, the C# lowest.
         let shape = screen
             .fingering(slash.chord, LaneInstrument::Guitar)
@@ -7154,8 +6999,7 @@ mod tests {
         assert_eq!(lay_out(Screen::MAX_LANES, Some(0), true), [Keys]);
         // Hidden, they take no lane of their own.
         assert_eq!(lay_out(Screen::MAX_LANES, Some(1), false), [Keys]);
-        // Show every part with no part played: its lane comes first, and the lyrics keep
-        // theirs beside it rather than leaving it the whole screen.
+        // All parts takes the whole stage on its own: no lyrics lane beside it.
         let every = |lyrics: Option<u8>, shown: bool| {
             let none = [false, false];
             let mut s = kept_shown(&song, &parts, &none, &[0, 0], 2, true);
@@ -7163,11 +7007,7 @@ mod tests {
             s.lyrics_lane = lyrics;
             stage_of(&screen, s, 1280.0).kinds
         };
-        assert_eq!(
-            every(Some(1), true),
-            [Keys, Lyrics],
-            "the every lane, then theirs"
-        );
+        assert_eq!(every(Some(1), true), [Keys], "All parts alone");
         assert_eq!(every(None, true), [Keys], "no lane of their own: it alone");
         assert_eq!(every(Some(1), false), [Keys], "hidden: it alone");
     }
@@ -7199,17 +7039,13 @@ mod tests {
         let tracks = stage.drums(0).expect("tracks");
         assert!(tracks.detailed && (tracks.width() - 1280.0).abs() < 1e-3);
 
-        // Every part shown beside them: the every lane keeps its keys, and the drums' own
-        // lane shows their tracks.
+        // With All parts on, it takes the whole stage on its own (keys, with no drum lane beside).
         let every = shown(&only_drums, &[0, 0], 1, true);
         let stage = stage_of(&screen, every, 1280.0);
-        assert_eq!(stage.kinds, [Keys, Drums]);
-        let own = stage.drums(1).expect("the drums' own tracks");
-        assert!(own.detailed);
-        assert!(own.x > stage.boards[0].edges().1, "right of the every lane");
-        assert_eq!(stage.strips().count(), 1, "only the lane of drums");
-        // Their notes fall once, on their own lane: the every lane has keys and no tracks.
+        assert_eq!(stage.kinds, [Keys]);
+        assert_eq!(stage.strips().count(), 0);
         let (lane, numbers) = screen.lanes_kept(&every);
+        assert!(numbers.is_empty(), "no player lane beside All parts");
         let kept = Shown {
             lane: &lane,
             lanes: numbers.len() as u8,
@@ -7217,7 +7053,7 @@ mod tests {
         };
         let [on_every, by_part] = screen.sort_notes_of(kept, 0);
         assert!(on_every.notes[drums].is_empty(), "not on the every lane");
-        assert_eq!(by_part.notes[drums].len(), 1);
+        assert!(by_part.notes[drums].is_empty(), "no player lane drawn");
 
         // The melody beside the drums on one lane: keys, and the drums fall nowhere.
         let stage = stage_of(&screen, shown(&both, &[0, 0], 1, false), 1280.0);
@@ -7277,10 +7113,10 @@ mod tests {
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
         let lane = [0, 1];
-        // A part played on lane 2 only: only its occupied lane is drawn beside the every lane.
+        // With All parts on, no player lane is kept even when a part is played.
         let shown = kept_shown(&song, &parts, &[false, true], &lane, 2, true);
         let (_, numbers) = screen.lanes_kept(&shown);
-        assert_eq!(numbers, vec![1], "only the occupied lane is kept");
+        assert!(numbers.is_empty(), "All parts takes the stage on its own");
         // None played: only the every lane is left, over the whole width.
         let nothing = kept_shown(&song, &parts, &[false, false], &lane, 2, true);
         let (places, numbers) = screen.lanes_kept(&nothing);
@@ -7378,8 +7214,7 @@ mod tests {
         // Stages shaped like a window; on a far wider, shorter one no arrangement fills the
         // width, since a box is capped at what its own keys need.
         for size in [(1640.0f32, 1150.0f32), (1200.0, 700.0), (1920.0, 1080.0)] {
-            let room = screen.grid_room(&grid, size.0);
-            assert_eq!(room, size.0, "alone, the grid is given the whole stage");
+            let room = size.0;
             let layout = screen.grid_layout(&text, &grid, size).expect("a grid");
             // No further box would have fit in the width left over: with no lane beside to take
             // it, that width would only be dark.
@@ -7592,24 +7427,13 @@ mod tests {
             .box_lookahead(&fast, size, rects[0], Screen::keys_h_at(rects[0].h, 1.0))
             .expect("on");
         assert!(ahead < screen.lookahead_us);
-        // The every lane, where it shows beside multi-row player lanes, joins the first row
-        // rather than shifting player lanes onto lower rows.
+        // With All parts on, multi-row player lanes are not drawn alongside it.
         let every = Shown {
             every: true,
             grid: Grid::of(3, 1),
             ..wrapped
         };
-        let rows = screen.lane_rows(&every).expect("rows");
-        assert_eq!(
-            rows,
-            vec![vec![None, Some(0)], vec![Some(1)], vec![Some(2)]]
-        );
-        let (played_row, lane_row) = Screen::row_parts(&every, &rows[0]);
-        let row = screen.row_shown(&every, &rows[0], (&played_row, &lane_row));
-        assert!(
-            row.every,
-            "the every lane sits at the start of the first row"
-        );
+        assert!(screen.lane_rows(&every).is_none());
     }
 
     #[test]
@@ -7693,8 +7517,7 @@ mod tests {
             ..alone
         };
         let size = (2400.0, 900.0);
-        let room = screen.grid_room(&grid, size.0);
-        assert_eq!(room, size.0, "alone, the grid is given the whole stage");
+        let room = size.0;
         let width = screen.grid_width(&text, &grid, size);
         assert!(width < room, "it draws in less: {width} of {room}");
         let cells = screen.grid_cells(&text, &grid, size).expect("a grid");
@@ -7840,30 +7663,19 @@ mod tests {
         assert!(ahead < screen.lookahead_us);
         // Off, there is no grid.
         assert!(screen.grid_cells(&text, &alone, (1200.0, 700.0)).is_none());
-        // With a part played, the grid takes the every lane's place, left of the lanes played:
-        // half the width beside one lane.
+        // Even with a part played, All parts takes the whole stage on its own (never beside).
         let mut played = [false; 3];
         played[drums] = true;
-        let beside = Shown {
+        let with_played = Shown {
             played: &played,
             ..grid
         };
-        assert_eq!(screen.grid_room(&beside, 1200.0), 600.0);
-        assert_eq!(screen.grid_room(&grid, 1200.0), 1200.0, "alone: all of it");
-        // The grid draws in no more of its room than its boxes need.
-        for shown in [&beside, &grid] {
-            let room = screen.grid_room(shown, 1200.0);
-            assert!(screen.grid_width(&text, shown, (1200.0, 700.0)) <= room);
-        }
-        let left = screen
-            .grid_cells(&text, &beside, (1200.0, 700.0))
-            .expect("a grid");
-        assert_eq!(left.len(), 2);
-        for cell in &left {
-            assert!(cell.rect.x + cell.rect.w <= 600.0 + 0.5, "{:?}", cell.rect);
-        }
-        // Beside the lanes played the row of pads narrows with the grid, and the boxes still
-        // start at its left edge.
+        assert_eq!(
+            screen.grid_width(&text, &with_played, (1200.0, 700.0)),
+            screen.grid_width(&text, &grid, (1200.0, 700.0)),
+            "same width whether parts are played or not"
+        );
+        // Narrower width narrows the row of pads to the six tracks.
         let (narrow, row) = screen
             .grid_pads_row(&text, &grid, (600.0, 700.0))
             .expect("a row of pads");
@@ -7873,11 +7685,7 @@ mod tests {
             "across the grid, not the stage"
         );
         assert!(!narrow.detailed, "the six tracks in half the width");
-        assert_eq!(
-            left[0].rect.x, 0.0,
-            "the boxes start at the grid's left edge"
-        );
-        // Alone on a stage wider than its boxes need, the grid stands in the middle of it, and
+        // On a stage wider than its boxes need, the grid stands in the middle of it, and
         // its row of pads under it.
         let size = (2400.0, 700.0);
         let middle = screen.grid_cells(&text, &grid, size).expect("a grid");
@@ -7889,20 +7697,6 @@ mod tests {
         assert!((middle[0].rect.x * 2.0 + width - size.0).abs() <= 1.0);
         assert_eq!((row.x, row.w), (middle[0].rect.x, width), "under the grid");
         assert_eq!(strip.x, row.x);
-        // Beside the lanes played, it keeps to the left.
-        assert_eq!(
-            screen
-                .grid_pads_placed(&text, &beside, size)
-                .expect("a row of pads")
-                .1
-                .x,
-            0.0
-        );
-        let others = screen.beside_shown(&beside);
-        assert!(
-            !others.every,
-            "the lanes beside are drawn without the every lane"
-        );
         // A song of a single melodic kind keeps the one lane, drums or no drums: it shows the
         // same, the keys with the drum strip beside them.
         let pianos = Song {

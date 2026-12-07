@@ -73,31 +73,6 @@ impl PanelId {
     }
 }
 
-/// How Show every part stands: what its button in the title row shows.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Every {
-    /// Off: only the parts played fall.
-    #[default]
-    Off,
-    /// A lane of its own, numbered 0, left of the parts' own lanes, with every part on it.
-    Beside,
-    /// That lane alone, the whole width, the parts' own lanes hidden.
-    Alone,
-}
-
-impl Every {
-    /// How its button looks: plain while off, lit in the accent while beside the lanes, lit in
-    /// [`theme::ALONE`](crate::ui::theme::ALONE) while alone.
-    #[must_use]
-    pub fn style(self) -> (Style, bool) {
-        match self {
-            Self::Off => (Style::Plain, false),
-            Self::Beside => (Style::PlainAccent, true),
-            Self::Alone => (Style::PlainTint(crate::ui::theme::ALONE), true),
-        }
-    }
-}
-
 /// What a click on the frame hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrameHit {
@@ -105,8 +80,7 @@ pub enum FrameHit {
     Back,
     /// A panel's button: open it, or close it when open.
     Panel(PanelId),
-    /// Show every part, left of Parts: a click turns it on beside the lanes or off, a
-    /// right-click, or a long press on a touch screen, on alone or off.
+    /// All parts, left of Parts: toggles between All parts and the selected lanes.
     Every,
     /// One of the MIDI ports' tags in the title row, by its index.
     Midi(usize),
@@ -170,8 +144,8 @@ pub struct FrameView<'a> {
     pub midi_connected: bool,
     /// The panel open, its button lit.
     pub panel: Option<PanelId>,
-    /// How Show every part stands, its button lit while it is on.
-    pub every: Every,
+    /// Whether All parts is shown instead of the selected lanes, its button lit while it is on.
+    pub every: bool,
     /// Where the song is.
     pub transport: Transport,
     /// The notices, top first.
@@ -333,9 +307,9 @@ impl SongFrame {
             0.0,
         );
         right -= gap;
-        // Show every part, left of Parts, its three states in its look: with its words wherever the
-        // title keeps its room, even where the panel buttons are pictures alone (a touch screen, a
-        // narrow window); a picture alone where it does not.
+        // All parts, left of Parts: with its words wherever the title keeps its room, even where
+        // the panel buttons are pictures alone (a touch screen, a narrow window); a picture alone
+        // where it does not.
         let every_words = words.msg("frame-every");
         let title_left = pad + back_w + gap * 2.0 + favorite_w;
         let worded = ui::button_width(text, s, &every_words, Some(Glyph::Every));
@@ -346,12 +320,16 @@ impl SongFrame {
         };
         let w = ui::button_width(text, s, label, Some(Glyph::Every));
         right -= w;
-        let (style, on) = view.every.style();
+        let style = if view.every {
+            Style::PlainAccent
+        } else {
+            Style::Plain
+        };
         layer.button(
             FRect::new(right, y, w, t),
             (label, Some(Glyph::Every)),
             style,
-            on,
+            view.every,
             FrameHit::Every,
         );
         right -= s.pt(4.0);
@@ -807,7 +785,7 @@ mod tests {
             midi: &[],
             midi_connected: false,
             panel: Some(PanelId::Parts),
-            every: Every::Off,
+            every: false,
             transport: Transport {
                 playing: false,
                 now_us: 30_000_000,

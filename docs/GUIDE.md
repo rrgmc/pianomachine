@@ -172,24 +172,16 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click **All parts** in the title row, left of **Parts** past a thin rule (it turns on a lane, where
-the buttons right of the rule open panels), with four squares (the squares alone when the window is too narrow for its name): while it is on, a
-lane of its own, numbered **0** and called *Every part*, appears left of the others, and every
-part falls on it, whatever its role; the button is lit in yellow, with a yellow border. The
-other lanes, from 1, go on showing the parts as your roles say, so you can set up every lane,
-the first included, while you watch all of the song beside it; click the button again and lane 0
-goes away. With no part played at all, lane 0 takes the whole width, since the other lanes
-would be empty.
-
-To watch only the whole song, **right-click** **All parts**: lane 0 then takes the whole width
-and the other lanes are hidden, your roles kept for when they come back; the button is lit in
-teal, with a teal border, while it lasts. Beside the others, lane 0 is framed in light gray down to the keys, its
-notes fall on a lighter backdrop, and a rule divides it from lane 1, so it is told from your own
-lanes at a glance; each box of the grid is backed the same way, and the grid has the same rule
-down its right side. Right-click it again, or click it, to turn it off. On a touch screen a
-tap does what a click does, and a **long press** (half a second) what a right-click does. Lane 0, and every
-box of the grid below, always colors its notes by part, so you can tell the parts apart; the
-**Colors** you choose color only your own lanes, and All parts leaves that choice as it is.
+To see every part fall at once, click **All parts** in the title row, left of **Parts** past a
+thin rule (with four squares, or the squares alone when the window is too narrow for its name).
+**All parts** toggles between the whole-song view and your selected lanes: while it is on (lit in
+yellow), every part falls across the whole stage and your own lanes are hidden, with your roles
+kept for when you switch back. Click **All parts** again to return to your lanes. When a song opens
+with no part played and **All parts** on, assigning your first part to **I play** or **Shown**
+switches straight to your lanes; if you turn **All parts** back on later while parts are already
+played, changing roles stays on **All parts** until you toggle it off. All parts always colors its
+notes by part, so you can tell the parts apart; the **Colors** you choose color only your own
+lanes, and All parts leaves that choice as it is.
 
 All parts can be shown as a **grid** instead: turn on **All parts as a grid** in the
 View panel, or press **Shift+A**. Each kind of melodic instrument gets a box of its own (all the
@@ -200,11 +192,8 @@ shorter than the one under a lane of your own, and its falling notes narrower, s
 the box is the notes coming down; where a key or a note is too small for its letter, it is drawn
 without one. In a grid of many small boxes the keyboards shrink further, down to a thin strip, so
 that the notes keep the room. A box is only as wide as its own keys, and the grid only as wide as
-its boxes, so where you are playing lanes of your own they take the width the grid does not
-need, and with the whole screen to itself the grid stands in the middle of it. How many boxes
-stand across a row follows from that: with the whole screen to itself the
-grid stands them so that they fill it, and beside your lanes it stands them in the narrower
-share it has, never so tightly packed that a box loses the notes coming over its keys. The drums take no box
+its boxes, centered on the stage, arranged to fill the width without packing boxes so tightly that
+they lose the notes coming over their keys. The drums take no box
 and no tracks: they are a row of **drum pads** across the foot of the grid, a band one line of
 text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
 without giving it a quarter of the screen. Nothing falls into them. A pad carries its drum's name,
@@ -212,10 +201,8 @@ or the drum's picture where the name would not fit across it. Where the grid is 
 row has a pad for each of the thirteen drum sounds, as a lane of drums does; narrower, it has the
 six tracks. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is
 there whatever **Drum pads always** says, since it takes so little room; with that switch on the
-row is drawn once across the whole width instead, under the grid and your lanes alike. A song with a single kind of melodic
-instrument stays one
-lane, which shows the same. With parts of your own played, the grid
-takes the All parts lane's place, left of your lanes, in at least two fifths of the width. While the Parts panel is open, the box
+row is drawn once across the whole width instead. A song with a single kind of melodic
+instrument stays one lane, which shows the same. While the Parts panel is open, the box
 holding the selected part is framed in blue, as a lane is, and every box is framed in gray, keys
 and all, so the boxes read apart. With **Grid at full speed**
 (the View panel; on at first, or `--grid-speed off`), notes in a box, or in a
@@ -503,7 +490,7 @@ with its own keyboard, and put each part on the one you want.
   keyboard, and the rows share the height evenly at first; the lyrics stay one row across the top.
   With more than one row each lane is framed, keys and all, since a lane of one row meets a
   different one on the row under it. A lane keeps its cell number, its color and its name whichever
-  row it falls on, and with **All parts** beside your lanes it sits at the start of the top row.
+  row it falls on.
   A lane of drums takes a place in the rows like any other, its tracks falling in it. The rows are
   shorter than the whole screen, so with **Grid at full speed** (the View panel, on at first) each
   shows a little less of what is coming and the notes fall at the speed you are used to.
@@ -672,9 +659,8 @@ A lane chip is struck with a red cross while what it names is not drawn on that 
 lyrics on **View** whose lane a part you play has taken, and a part of drums alone played where
 a melody is, whose hits show on the drum pads instead.
 
-**All parts** shows the instruments and never the words, but it draws beside the lyrics' lane
-when they are on **View**, as it draws beside a part you play: with nothing played, the boxes take
-the left of the screen and the words are read large on their lane at the right.
+**All parts** shows the instruments across the whole stage on its own; the lyrics lane appears only
+on the selected lanes view (lyrics still show in the row above the stage when enabled).
 
 With **View** chosen, while no part you play falls on their lane, the lyrics have it to
 themselves and are drawn there as a karaoke screen shows them: two lines, one above the other,

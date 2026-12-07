@@ -39,6 +39,28 @@ with nothing left out.
   keys; the one lane that has notes gets the room instead. It is the quickest way to watch a
   whole song: Show every part, and no part played.
 
+## All parts toggles between the whole song and the selected lanes
+
+**All parts is a toggle between the whole-song view and the player's selected lanes, never drawn
+beside them** (2026-12-07; replaces [beside the lanes](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)
+and the three-state All parts button from 2026-12-03/04). Showing the All parts grid or lane beside
+the player's own lanes—often alongside a pinned panel—made the layout confusing and cramped on both
+desktop and tablet screens, and hid the whole-stage view behind a right-click or touch long press.
+Now **All parts** is a plain two-state toggle: on, it takes the whole stage (as the grid or one
+lane, with no player lanes and no lyrics lane beside it); off, the player's selected lanes take the
+whole stage.
+
+- **Assigning the first part switches straight to the selected lanes** (2026-12-07): a song opens
+  with no part played and All parts on; giving a first part *I play* or *Shown* (going from 0
+  played parts to 1+) turns All parts off immediately so the lane appears on stage. If the player
+  toggles All parts back on later while parts are already played, changing roles stays on All
+  parts until toggled off.
+- **Toggling All parts off with no part played shows empty lanes** (2026-12-07), matching
+  [with no part played, nothing falls](#with-no-part-played-nothing-falls).
+- **No lyrics lane beside All parts** (2026-12-07; amends the lyrics entry below): while All parts
+  is on, it takes the whole stage on its own, and the lyrics lane appears only on the lanes view
+  (lyrics still draw in the row above the stage when shown).
+
 ## A song opens on the whole song
 
 **A song opens with no part played, Show every part on beside the lanes, and so the grid**

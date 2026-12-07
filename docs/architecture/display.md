@@ -340,8 +340,8 @@ included; every lane there is, is drawn beside it, with the drums alone on the s
 It keeps the lyrics' own lane too, and `Screen::kept_shown` renumbers
 `lyrics_lane` among the lanes kept, as it does each part's lane. A lane of lyrics is drawn
 by `lyrics::draw_lyrics_lane` from its top to the foot of the stage, over where its keys would
-be. While the lyrics have a lane (`Screen::lyrics_have_lane`, beside the grid as among the
-lanes), `draw` sets `Screen::lyrics_apart`, so `Screen::top` gives the row above the notes back
+be. While the lyrics have a lane (`Screen::lyrics_have_lane`, false while `Shown::every` is on),
+`draw` sets `Screen::lyrics_apart`, so `Screen::top` gives the row above the notes back
 to them for that frame and its hit tests. A new kind is a new `LaneKind` arm, its test in `lane_kinds`, and its drawing
 where `draw` matches on the kind.
 
@@ -352,8 +352,7 @@ the whole stage, `Screen::pads_h` tall (a line of the small font plus `PADS_ROOM
 `draw` takes that band off the stage before anything else is laid out, draws the rest above it,
 and ends with `Screen::draw_band`; `pad_hit` answers the band first and then hits what is left.
 Where only the grid asks for pads, `Screen::grid_pads_row` puts them across the foot of the grid
-instead (`Screen::grid_pads_placed` moves them under it, by `GridLayout::left`: alone on the stage,
-the grid and its pads stand in the middle of it, beside the lanes played at its left edge), and returns `None` once `drums_always` asks for the screen's own, so the pads are drawn
+instead (`Screen::grid_pads_placed` centers them under it by `GridLayout::left`), and returns `None` once `drums_always` asks for the screen's own, so the pads are drawn
 once. `Screen::pads_lit` lights a pad from every drum note of the song sounding now, whatever
 part it is in and whether or not it is played; a silenced part's hits and a muted track's light
 nothing. The pads are `detailed` (a track per `DrumSound`, 13) where each would be at least
@@ -416,11 +415,9 @@ for a drag that leaves it. **The bar's widgets are `frame::Bar::lay_out`**, into
 `Layer<FrameHit>` across a rectangle, from a `BarView` (the `Transport`, whether it starts with
 Restart, whether Loop and the speed are at its end, the battery, the seek timeline); it returns a
 `Bar`, whose `seek_at` is the frame's. The frame's bar is one call of it, and Pocket's All lays out
-its own (no Restart, no Loop or speed) after its menu's button. Show every part (`FrameHit::Every`) is `Glyph::Every` left of Parts,
-looking as `Every::style` says for `FrameView::every`: plain while off, `Style::PlainAccent` lit
-(words, picture and border in the accent) for `Every::Beside`, and `Style::PlainTint(theme::ALONE)`
-for `Every::Alone`; with its words (*All parts*) while the title keeps 160 points and
-not on a touch screen. The stage is the room between the bars, less a panel docked beside it
+its own (no Restart, no Loop or speed) after its menu's button. All parts (`FrameHit::Every`) is `Glyph::Every` left of Parts,
+plain while `FrameView::every` is false and `Style::PlainAccent` lit (words, picture and border in the accent) while true,
+with its words (*All parts*) while the title keeps 160 points. The stage is the room between the bars, less a panel docked beside it
 (`FrameView::side`: its width, and whether it lies over the stage instead).
 
 `panels::SidePanelLayout` lays out Practice, View and Settings at the right of that room: 360
@@ -521,32 +518,18 @@ chip is not repeated there, since it is on the row itself. A right-click on that
 press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::Open`, and
 `App::long_press` asks the panel for its hit before the screen under it, so a press on any other
 row does nothing rather than reaching Show every part.
-`SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. Show every part is the app's `Loaded::play_all`, and `Loaded::every_alone` with it for
-`Every::Alone`; a click on its button turns it on beside the lanes or off, a right-click alone
-or off; on a touch screen a tap is the click and a long press (`touch::LONG_PRESS`, fired while
-the finger is down by `App::long_press`) the right-click. `Loaded::shown`
-sets `Shown::every` while it is on, and passes no part played while it is alone, and the screen draws a lane of its own, first, with every
-part on it (labeled 0, *Every part*, and framed in `EVERY_COLOR` by `draw_lane_frame` while
-other lanes show), the parts' own lanes after it as played. `Place` keeps a
-part's own lane (`own`) apart from where it falls on the screen (`lane`, one more with the
-every lane); `sort_notes` gives the every lane a list of its own, which `draw_notes` paints in
-`Scheme::Part` whatever `Shown::scheme` says (as `cell_shown` does for each box of the grid), so
-the scheme chosen colors only the parts' own lanes; its drums are in it only where the every
-lane is itself a lane of drums, since a lane of keys has no tracks for them. With no part played the every lane is alone on the screen, the
-parts' own lanes being all empty (`lanes_kept`), so it takes the whole width.
+`SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. All parts is the app's `Loaded::play_all`, a boolean toggle between the whole-song view and the selected lanes; assigning the first played part (from 0 played parts) turns `play_all` off automatically. `Loaded::shown`
+sets `Shown::every` and passes no played parts while `play_all` is on, and `Screen` draws All parts alone across the whole stage (never beside player lanes or the lyrics lane): `lanes_kept` returns no player lanes, `Place::of` sets `count = 0`, `sort_notes` puts every melodic part on the every lane, and `draw_notes` paints it in `Scheme::Part` whatever `Shown::scheme` says (as `cell_shown` does for each box of the grid), so the scheme chosen colors only the parts' own lanes.
 
-**The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the every lane, alone
-or beside the lanes played: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
+**The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the single every lane
+across the whole stage: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
 from each part's program, kept by `for_song`) in `GRID_ORDER`, and `grid_rects` lays the boxes out
-in whole pixels. `Screen::grid_layout` settles the shape in the room the grid has
-(`grid_room`: the whole stage alone, else the every lane's share, at least `GRID_BESIDE`) and
-then trims the width to what the boxes' keys need (`grid_box_width` against `max_white`), which
-`Screen::grid_width` gives; `grid_area` is the room left under the lyrics row and over the grid's
+in whole pixels. `Screen::grid_layout` settles the shape in the stage width and
+then trims the width to what the boxes' keys need (`grid_box_width` against `max_white`), centering
+the grid with `GridLayout::left`; `grid_area` is the room left under the lyrics row and over the grid's
 own row of pads. A box's keys are shorter than a stage's (`grid_keys_h`, held in `keys_h_set`
 while the box is drawn), and a white key is capped against them (`max_white`), so a short box
-keeps its notes falling. Beside, `draw_beside_grid` first draws the lanes played right of it as a
-stage of their own (`beside_shown`: no every lane, no lyrics), moving their spots to the stage's
-pixels, and `pad_hit` sends a click right of the grid there. `draw_grid` draws the lyrics row once, then each box as a stage of its own:
+keeps its notes falling. `draw_grid` draws the lyrics row once, then each box as a stage of its own:
 `draw_stage` in a viewport of the box with `cell_shown`, the box's parts played on one lane,
 with no lyrics or held chord, so a box gets its own keys and auto-fit from the same code as a
 lane. A box's label (`LaneLabel::chip`) is its kind's name
@@ -557,8 +540,8 @@ stage's, and `pad_hit` finds the box first; `box_spots` keeps each box's falling
 **Rows of lanes** (`Shown::grid`, the app's `App::lanes_grid`, read through `App::shape`) are
 the
 same trick as the boxes, over the lanes rather than the kinds. `Screen::draw_lanes` stands
-between `draw` (and `draw_beside_grid`) and `draw_stage`: `lane_rows` chunks the lanes kept,
-the every lane as `None` first where it shows, and returns `None` while they fit one row, which
+between `draw` and `draw_stage`: `lane_rows` chunks the lanes kept
+and returns `None` while they fit one row, which
 draws as before. Otherwise it fills the room between the rows in `GRID_GAP_COLOR`, draws the
 lyrics row once across the top, and draws each row in a viewport of its own with `row_shown`.
 `row_parts` plays only the parts on the row's lanes and moves every other part to the row's
