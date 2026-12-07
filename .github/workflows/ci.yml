@@ -49,8 +49,9 @@ env:
 jobs:
   # What moved: docs-only and version-only changes build nothing. `ignore` lists what no job here
   # reads (the release scripts, developer tools, the Taskfile, which CI does not use); `code-paths`
-  # takes back the one file in them that the linux job runs. The iOS shell and its scripts are a
-  # component that only release.yml builds, so changes there skip the main build too.
+  # takes back the one file in them that the linux job runs. The iOS and Android shells and their
+  # scripts are components no job here builds, so changes there skip the main build too; the
+  # Android libraries' crates are under crates/ and build as usual.
   changes:
     uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.5.1
     with:
@@ -59,6 +60,7 @@ jobs:
       code-paths: tools/platform/linux/apt-deps.sh
       components: |
         ios: ports/machine/ios tools/port/machine/ios
+        android: ports/machine/android tools/port/machine/android tools/port/ndk.sh
 
   # What reads the same files on every platform, once.
   guards:

@@ -16,3 +16,5 @@ CLAUDE.local.md
 /ports/machine/ios/Pocket/Assets.xcassets/AppIcon.appiconset/icon-1024.png
 /ports/machine/ios/Frameworks/
 /ports/machine/ios/build/
+# The Android apps' staged native libraries, one folder per flavor (tools/port/machine/android/stage.sh).
+/ports/machine/android/app/src/*/jniLibs/
