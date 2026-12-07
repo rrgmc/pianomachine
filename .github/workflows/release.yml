@@ -8,6 +8,7 @@ name: Release
 #
 # | Job         | Runs on                 | Carriers                                                  |
 # |-------------|-------------------------|-----------------------------------------------------------|
+# | ci          | ubuntu, windows, macos  | none: every CI job on the tag, before the draft is filled |
 # | windows     | windows                 | the setup program, the portable copy                      |
 # | linux       | ubuntu, Docker          | the .deb, the tarball, the portable copy (x86_64)         |
 # | linux-arm64 | ubuntu on arm64, Docker | the same three for arm64                                  |
@@ -97,6 +98,14 @@ jobs:
           fi
           echo "ref=$TAG" >> "$GITHUB_OUTPUT"
           echo "dry=false" >> "$GITHUB_OUTPUT"
+
+  # **The release gate**: ci.yml, every platform, on the tagged commit. Pull requests test on Linux
+  # only, so this is where a Windows or macOS fault that reached master stops a release. A dry run
+  # skips it; it builds carriers and publishes nothing.
+  ci:
+    needs: tag
+    if: needs.tag.outputs.dry == 'false'
+    uses: ./.github/workflows/ci.yml
 
   # The setup program round-trips itself (install per user into a scratch folder, start every
   # program, uninstall), which needs no elevation. Then the portable copy, from the same staging.
@@ -405,7 +414,7 @@ jobs:
   # puts each artifact back where its staging script left it, and lets release.sh do what it does on a
   # desk: refuse a missing carrier, write the notes and fill the draft.
   release:
-    needs: [tag, windows, linux, linux-arm64, macos, ios, android]
+    needs: [tag, ci, windows, linux, linux-arm64, macos, ios, android]
     if: needs.tag.outputs.dry == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
