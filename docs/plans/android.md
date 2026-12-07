@@ -122,6 +122,14 @@ plays it (the clock runs and AAudio opens; the emulator's sound is not judged).
 The same APK on the phone, and what only a device shows. **Done when** a song is played along with
 on the phone in both orientations, with sound, and the list below is checked.
 
+**Under way (2026-12-07)**, on a Galaxy S23; what it found is in
+[the Android notes](../architecture/android.md#checked). Built and checked over adb: audio focus,
+BACK, the keyboard's own BACK, leaving and coming back, the screen kept on, CJK and Thai names,
+taps and flings, frames and memory, and AAudio's low-latency path. **Left for a person with the
+phone**: the sound and its latency heard against the notes, a call and another app's music pausing
+the song, the two landscapes and the cutout through the turns (and the keyboard in landscape), and
+how touch feels.
+
 - **Sound** heard through AAudio, its latency felt against the falling notes, and **audio focus**
   (`audiofocus`, copied): a call or another app's music pauses the song.
 - **Leaving the screen pauses** (`SDL_EVENT_WILL_ENTER_BACKGROUND`, as on iOS), and coming back
