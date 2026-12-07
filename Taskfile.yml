@@ -20,11 +20,14 @@
 #   task chords DIR=path/to/songs LIMIT=5000  # score the chord detector against the files' own chord charts (CHORDS_PARTS=1: per part too)
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
-#   task icon                              # draw the app's, Pocket's and pm-pack's icons (icon/) again
+#   task icon                              # draw the app's, Pocket's and pm-pack's icons (icon/, and Android's) again
 #   task build:ios                         # the iPad app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios IPAD=<id>             # the iPad app, signed, installed and started on the iPad
 #   task build:ios:pocket                  # PianoMachine Pocket for the iPhone, the same way (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios:pocket IPHONE=<id>    # Pocket, signed, installed and started on the iPhone
+#   task build:android                     # both Android apps' APKs: libraries, font, Gradle (RELEASE=1 ARM64=1; JAVA_HOME)
+#   task build:android:pocket              # PianoMachine Pocket's APK alone, the same way
+#   task install:android:pocket DEVICE=<serial>  # Pocket, built, installed and started over adb
 #   task build:android:native              # both apps' Android libraries and SDL, staged for Gradle (RELEASE=1 ARM64=1)
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
@@ -202,9 +205,9 @@ tasks:
       - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
 
   icon:
-    desc: 'Draw the app''s, Pocket''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG'
+    desc: 'Draw the app''s, Pocket''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; and the Android apps'' launcher icons'
     cmds:
-      - cargo run -q -p pm-display --example icons -- icon
+      - cargo run -q -p pm-display --example icons -- icon ports/machine/android/app/src
 
   # -- the iPad and the iPhone ----------------------------------------------------------------------
   #
@@ -244,7 +247,37 @@ tasks:
   #
   # As KaraokeMachine's `build:android:native`: the scripts are in tools/port/machine/android and
   # need an Android NDK, `cargo-ndk`, Ninja, CMake and the two Android Rust targets (build.sh checks
-  # them all). The NDK cross-compiles from any host, so this is not gated on a platform.
+  # them all). The NDK cross-compiles from any host, so this is not gated on a platform. Gradle then
+  # packages what they staged (apk.sh), with Cargo.toml's version and a JDK 17 or 21 in JAVA_HOME,
+  # which is checked first: the native half is minutes, and learning after it that Gradle cannot run
+  # is minutes lost. `build:android` is both apps, and Pocket is the suffixed one, as on iOS.
+
+  build:android:
+    desc: 'Both Android apps: the native libraries, the font, and each app''s APK (RELEASE=1, ARM64=1 arm64-v8a only); needs JAVA_HOME at a JDK 17 or 21'
+    cmds:
+      - task: _java-home
+      - task: build:android:native
+      - '"{{.SH}}" tools/port/machine/android/apk.sh {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
+
+  build:android:pocket:
+    desc: 'PianoMachine Pocket''s Android APK, the same way (RELEASE=1, ARM64=1); needs JAVA_HOME at a JDK 17 or 21'
+    cmds:
+      - task: _java-home
+      - task: build:android:native
+      - '"{{.SH}}" tools/port/machine/android/apk.sh --pocket {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
+
+  install:android:pocket:
+    desc: 'PianoMachine Pocket, built (build:android:pocket) and installed and started on DEVICE, an adb serial from `adb devices` (RELEASE=1, ARM64=1)'
+    requires:
+      vars: [DEVICE]
+    cmds:
+      - task: build:android:pocket
+      - '"{{.SH}}" tools/port/machine/android/install.sh --pocket {{if .RELEASE}}--release{{end}} "{{.DEVICE}}"'
+
+  _java-home:
+    internal: true
+    cmds:
+      - '"{{.SH}}" -c ". tools/port/ndk.sh && java_require"'
 
   build:android:native:
     desc: 'Both apps'' Android libraries with SDL3 and SDL3_ttf, for arm64-v8a and x86_64, checked and staged into ports/machine/android''s jniLibs (RELEASE=1, ARM64=1 arm64-v8a only)'

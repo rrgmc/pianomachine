@@ -9,9 +9,9 @@ work still to do is in [the Android plan](../plans/android.md). It is KaraokeMac
 machine (its `docs/architecture/android.md`), copied and cut down as [the iOS port](ios.md) was: no
 video, no television, no web pages, no 32-bit build.
 
-**What stands today is the native side**: both apps' libraries and SDL, cross-compiled for
-`arm64-v8a` (phones) and `x86_64` (the emulator), checked and staged where Gradle will look. There
-is no Gradle project yet, so nothing has run on a device or an emulator.
+**What stands today is the native side and the shell**: both apps' libraries and SDL,
+cross-compiled for `arm64-v8a` (phones) and `x86_64` (the emulator), checked and staged per app, and
+the Gradle project that packages them with the font into one APK per app.
 
 ## The pieces
 
@@ -21,11 +21,15 @@ is no Gradle project yet, so nothing has run on a device or an emulator.
 | `crates/machine/pm-machine-android` | a `cdylib`, `libpm_machine_android.so`: `JNI_OnLoad` and `SDL_main` over the full app, and nothing that thinks |
 | `crates/machine/pm-pocket-android` | the same for Pocket, `libpm_pocket_android.so`, over `pm-pocket` |
 | `crates/platform/pm-androidlog` | `tracing` to logcat |
-| `tools/port/ndk.sh` | finding the NDK and the paths in it; shared by the two scripts below |
-| `tools/port/machine/android` | `build.sh` (both libraries, both ABIs, one cargo run) and `stage.sh` (SDL's libraries found, the `readelf` checks, the copy) |
+| `tools/port/ndk.sh` | finding the NDK, the SDK, adb and a JDK Gradle runs on; shared by the scripts below |
+| `tools/port/font.sh` | DejaVu Sans' pin, digests and cached fetch, shared with the iOS build |
+| `tools/port/machine/android` | `build.sh` (both libraries, both ABIs, one cargo run), `stage.sh` (SDL's libraries found, the `readelf` checks, the copy), `assets.sh` (the font and its `MANIFEST`), `apk.sh` (Gradle, with the version) and `install.sh` (adb) |
+| `ports/machine/android` | the Gradle project: one `app` module, a flavor per app, SDL's Java and `MainActivity` |
 
-`task build:android:native` runs both scripts (`RELEASE=1` for a release build, `ARM64=1` for
-`arm64-v8a` alone); [`BUILDING.md`](../../BUILDING.md) says what it needs.
+`task build:android:native` runs `build.sh` and `stage.sh` (`RELEASE=1` for a release build,
+`ARM64=1` for `arm64-v8a` alone); `task build:android` and `task build:android:pocket` go on to
+`apk.sh`, which runs `assets.sh` and Gradle; `task install:android:pocket DEVICE=<serial>` installs
+and starts Pocket. [`BUILDING.md`](../../BUILDING.md) says what they need.
 
 ## The two libraries
 
@@ -117,6 +121,114 @@ nothing does, as SDL's C++ runtime is inside `libSDL3.so`.
 A debug library is about 200 MB and SDL about 12 MB, per ABI; a release build is what goes on a
 device.
 
+## The shell
+
+`ports/machine/android` is KaraokeMachine's Android project in Kotlin DSL rather than Groovy, with
+a version catalog, AGP 9 and its built-in Kotlin, and no library dependencies
+([the decision](../decisions/repository.md#the-android-shell-is-kotlin-in-karaokemachines-layout)).
+Cargo builds the native side and Gradle only packages it: there is no `externalNativeBuild`.
+
+**One `app` module, a product flavor per app.** `src/main` is what both share: SDL's Java, the
+activity, the manifest and the font. Each flavor adds its name, its orientation, its launcher icon
+and its `jniLibs`:
+
+| Flavor | Application id | Name | Orientation | Library |
+|---|---|---|---|---|
+| `pocket` | `com.rrgmc.pianomachine.pocket` | PM Pocket | portrait and both landscapes (`fullUser`) | `libpm_pocket_android.so` |
+| `machine` | `com.rrgmc.pianomachine` | PianoMachine | landscape (`userLandscape`) | `libpm_machine_android.so` |
+
+The ids are the iOS bundle identifiers, the names the iOS apps' home-screen names. The orientation
+in the manifest is only what the activity starts in: SDL sets its own from the `SDL_ORIENTATIONS`
+hint each app gives when it makes the window, with the same lists.
+
+**`MainActivity`**, in Kotlin, is SDL's `SDLActivity` with `getLibraries()` naming `SDL3`,
+`SDL3_ttf` and the flavor's library, from a `BuildConfig` field the flavor sets. Nothing else: no
+intent handling, audio focus or package picker yet.
+
+**SDL's Java is vendored verbatim** from the SDL the build compiles, `sdl3-src` 3.4.22 in
+`Cargo.lock` (SDL 3.4.22), into `src/main/java/org/libsdl/app`, with its `proguard-rules.pro`; never
+edited, so an SDL upgrade copies the folder again from the new `sdl3-src`'s
+`SDL/android-project`. Its Java must match the `libSDL3.so` beside it, which registers natives by
+name. Lint ignores it (`app/lint.xml`); everything else is linted with warnings as errors.
+
+**The manifest** is SDL's template's activity (`singleInstance`, its `configChanges`), with
+`INTERNET` for the Colombo download, and `android.software.midi` and `android.hardware.touchscreen`
+declared but not required. Nothing is required that would quietly filter devices off a listing,
+which `aapt2 dump badging` shows as `uses-implied-feature`; it shows none.
+
+**`minSdk` 29**, as `ndk.sh`'s `ANDROID_PLATFORM`. **`targetSdk` 35, `compileSdk` 36**: from
+`targetSdk` 36 Android ignores a fixed orientation on large screens, and the full app is landscape
+only. From 35 every app is drawn edge to edge, under the status and navigation bars; the shell does
+not fight it, and the Rust side lays out in SDL's safe area.
+
+**The version is `Cargo.toml`'s**, passed as `-PappVersion` by `apk.sh` (as the iOS build hands
+`PM_VERSION` to xcodegen); `versionCode` is `major * 10000 + minor * 100 + patch`, so 1.8.0 is
+10800. Gradle stops with a message naming the fix when `appVersion` is missing or not a version,
+when a flavor's `jniLibs` lack its library or SDL's two for any ABI (`check<Flavor>NativeLibs`,
+before the libraries are merged), and when the assets' `MANIFEST` is missing (`checkAssets`).
+
+**AGP strips the libraries** with the pinned NDK as it packages them, so a debug library of about
+200 MB is about 55 MB in the APK, and a debug APK with both ABIs about 120 MB. Libraries are stored
+uncompressed and mapped from the APK, AGP's default from `minSdk` 23.
+
+**The release build** is optimized native code (`RELEASE=1` reaches `build.sh` and `stage.sh`) and
+not debuggable, signed with the debug key until milestone 7 brings a release key; an APK that names
+no key does not install.
+
+**The launcher icons** are the iOS apps' pictures (`pm-display`'s `icon.rs`), drawn by `task icon`
+at each density's size into each flavor's `res/mipmap-*`, rather than scaled from the 1024 px
+picture. They are legacy square icons with their own margin and corners; no adaptive icon yet.
+
+## The assets and the font
+
+**One asset, the font.** `pm-bank` compiles the General MIDI bank in, and Colombo downloads, so
+`assets.sh` stages only DejaVu Sans 2.37 and its license, the iOS build's (`tools/port/font.sh`: the
+same pin, checksums and cache), into `app/src/main/assets`, gitignored:
+
+```text
+fonts/DejaVuSans.ttf
+fonts/DejaVuSans-LICENSE.txt
+MANIFEST
+```
+
+**`MANIFEST` is written last**, in KaraokeMachine's format: a `size<TAB>path` line per file, the path
+relative with forward slashes, sorted, `MANIFEST` itself left out. SDL opens an asset by name but
+cannot list a folder, so the manifest says what there is, and the sizes make a changed file unpack
+again.
+
+**Android's assets are not files**: they are inside the APK, and only the asset API reads them,
+while SDL_ttf opens a font by path. So **`androidassets`** (in `pm-machine-core`, copied from
+KaraokeMachine) unpacks them once into `assets` in the internal folder
+(`device_dirs`' `support`), from `phone::run_on_phone`, after `androidctx::publish` and before the
+app's `run` opens the window:
+
+- **SDL reads the APK**: `SDL_IOFromFile` with a relative path tries the internal folder's root and
+  then the APK's assets, and the `sdl3` crate's `IOStream` is a `Read`, so an asset is an
+  `io::copy`. No JNI, no `unsafe`. The unpacked copies are under `assets`, so the first try never
+  finds one of them in place of the APK's.
+- **The installed copy of the manifest is the mark of a finished unpack**, written last: when it
+  equals the APK's nothing happens; a size that does not match, or any asset that fails, leaves it
+  unwritten, so the next start tries again.
+- **Files that left the manifest are removed**, the ones the previous manifest listed and this one
+  does not, since the private folder survives an upgrade; nothing else in the folder is touched.
+- **A path that would leave the folder is refused** (`..`, a leading separator, an absolute path),
+  in both manifests. That, the parse and the departed files have no SDL in them and are tested on
+  the desktop.
+- **A failure is logged, not fatal**: without the bundled font the text falls back to the system's
+  fonts.
+
+**`pm-ui`'s `text.rs` finds the font itself**, as on iOS it finds the bundle's beside the
+executable: on Android it asks SDL for the internal folder (`SDL_GetAndroidInternalStoragePath`,
+the answer `device_dirs` gets) and tries `assets/fonts/DejaVuSans.ttf` there. `pm-ui` knows nothing
+of the app, so the folder is asked rather than handed down; the two sides agree on `assets` under
+the internal folder.
+
+**Behind DejaVu Sans stand the system's CJK and Thai faces**, from `/system/fonts`, in the same
+fallback chain as the desktops: `NotoSansCJK-Regular.ttc` (all four CJK scripts, Japanese forms
+in face 0), then `NotoSerifCJK-Regular.ttc`; `NotoSansThai-Regular.ttf`, then
+`NotoSansThaiUI-Regular.ttf` and `NotoSerifThai-Regular.ttf`. These are AOSP's names; a missing file
+is skipped, and which are on a real phone is milestone 3's to check.
+
 ## The Android context
 
 cpal's AAudio backend and midir's AMidi backend both reach Java through
@@ -175,44 +287,6 @@ before `SDL_Init`, which they do not need, and once.
 
 The desktop is unchanged: there `device_dirs` is iOS's `ioscfg::dirs`, which nothing publishes.
 
-## The bundled assets and the font
-
-**Android's assets are not files**: they are inside the APK, and only the asset API reads them,
-while SDL_ttf opens a font by path. So **`androidassets`** (in `pm-machine-core`, copied from
-KaraokeMachine) unpacks them once into `assets` in the internal folder
-(`device_dirs`' `support`), from `phone::run_on_phone`, after `androidctx::publish` and before the
-app's `run` opens the window:
-
-- **The APK carries a `MANIFEST`** at its asset root, written last by `assets.sh`: a sorted
-  `size<TAB>path` line per asset (relative, forward slashes), itself not listed. Today it lists
-  `fonts/DejaVuSans.ttf` and `fonts/DejaVuSans-LICENSE.txt`.
-- **SDL reads the APK**: `SDL_IOFromFile` with a relative path tries the internal folder's root and
-  then the APK's assets, and the `sdl3` crate's `IOStream` is a `Read`, so an asset is an
-  `io::copy`. No JNI, no `unsafe`. The unpacked copies are under `assets`, so the first try never
-  finds one of them in place of the APK's.
-- **The installed copy of the manifest is the mark of a finished unpack**, written last: when it
-  equals the APK's nothing happens; a size that does not match, or any asset that fails, leaves it
-  unwritten, so the next start tries again.
-- **Files that left the manifest are removed**, the ones the previous manifest listed and this one
-  does not, since the private folder survives an upgrade; nothing else in the folder is touched.
-- **A path that would leave the folder is refused** (`..`, a leading separator, an absolute path),
-  in both manifests. That, the parse and the departed files have no SDL in them and are tested on
-  the desktop.
-- **A failure is logged, not fatal**: without the bundled font the text falls back to the system's
-  fonts.
-
-**`pm-ui`'s `text.rs` finds the font itself**, as on iOS it finds the bundle's beside the
-executable: on Android it asks SDL for the internal folder (`SDL_GetAndroidInternalStoragePath`,
-the answer `device_dirs` gets) and tries `assets/fonts/DejaVuSans.ttf` there. `pm-ui` knows nothing
-of the app, so the folder is asked rather than handed down; the two sides agree on `assets` under
-the internal folder.
-
-**Behind DejaVu Sans stand the system's CJK and Thai faces**, from `/system/fonts`, in the same
-fallback chain as the desktops: `NotoSansCJK-Regular.ttc` (all four CJK scripts, Japanese forms
-in face 0), then `NotoSerifCJK-Regular.ttc`; `NotoSansThai-Regular.ttf`, then
-`NotoSansThaiUI-Regular.ttf` and `NotoSerifThai-Regular.ttf`. These are AOSP's names; a missing file
-is skipped, and which are on a real phone is milestone 3's to check.
-
 ## Checked
 
 **Built, not run (2026-12-07)**: `task build:android:native` builds both apps' libraries with MIDI
@@ -224,3 +298,11 @@ an emulator: that needs the shell, milestone 2 of [the plan](../plans/android.md
 `text.rs` cross-compile in `task build:android:native`, with `stage.sh`'s checks passing; the
 manifest's parse, the departed files and the path check are tested on the desktop. Nothing has been
 unpacked on a device or an emulator, and the `/system/fonts` names are not yet checked on one.
+
+**The shell built, not run (2026-12-07)**: `task build:android` writes both debug APKs on Windows
+with JDK 21, Gradle 9.6 and AGP 9.4.1. Pocket's carries `lib/arm64-v8a` and `lib/x86_64` with
+`libSDL3.so`, `libSDL3_ttf.so` and `libpm_pocket_android.so` and not the full app's library, and
+`assets/MANIFEST` with the font; `aapt2 dump badging` shows its id, name, `minSdk` 29, `targetSdk`
+35, version 1.8.0 (10800) and no implied feature, and the merged manifest `fullUser` and
+`singleInstance` (the full app's, `userLandscape`). Gradle's three readable failures were each seen,
+and lint passes for both flavors.

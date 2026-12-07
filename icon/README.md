@@ -14,6 +14,9 @@ draws them from `crates/playback/pm-display/src/icon.rs`, as KaraokeMachine's `i
   `Program::Pocket`), and the 1024 px picture for its iPhone app.
 - `pm-pack.ico`, `pm-pack-256.png`: the command line over specs; the `.ico` is in its executable.
 
+The same run draws the Android apps' launcher icons, the iOS apps' pictures at each density's size,
+into `ports/machine/android/app/src/{machine,pocket}/res/mipmap-*/ic_launcher.png`.
+
 **Temporary drawings**, until the programs have designed icons. The Package Builder and the Spec
 Editor keep their own drawings and `.ico` files in their crates.
 
