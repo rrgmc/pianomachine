@@ -96,28 +96,12 @@ fn bundled_root() -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// The folder holding the app's own `assets`: on Android the app's internal folder
-/// (`SDL_GetAndroidInternalStoragePath`), where `pm-machine-core`'s `androidassets` unpacks the
-/// APK's assets at the start of a run, since the APK's own are not files and SDL_ttf opens a path.
-///
-/// Asked of SDL here rather than handed down: it is the answer `pm-machine-core`'s
-/// `folders::device_dirs` gets too, and `pm-ui` knows nothing of the app.
+// Android's answer is in a file of its own, `text/android.rs`, which only the Android build
+// compiles.
 #[cfg(target_os = "android")]
-#[expect(
-    unsafe_code,
-    reason = "calling SDL's C function and reading the string it owns; null is checked first"
-)]
-fn bundled_root() -> Option<PathBuf> {
-    // SAFETY: no arguments; SDL owns the returned string for the process, and null means it could
-    // not tell.
-    let raw = unsafe { sdl3::sys::system::SDL_GetAndroidInternalStoragePath() };
-    if raw.is_null() {
-        return None;
-    }
-    // SAFETY: non-null and NUL-terminated, by SDL's contract, and alive for the process.
-    let text = unsafe { std::ffi::CStr::from_ptr(raw) };
-    text.to_str().ok().map(PathBuf::from)
-}
+mod android;
+#[cfg(target_os = "android")]
+use android::bundled_root;
 
 /// Which scripts a fallback file draws, as a bitmask.
 ///

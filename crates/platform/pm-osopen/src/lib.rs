@@ -12,13 +12,10 @@ use std::ffi::{OsStr, OsString};
 use std::path::Path;
 use std::process::Command;
 
-/// Start a child process without giving it a console window of its own.
-///
-/// Spelled here rather than taken from `windows-sys`, which this crate does not depend on at all —
-/// it depends on nothing. Taking a whole crate and a process-creation feature for one `u32` would be
-/// a larger change than the number it defines, and would end this crate's only real property.
+// What only Windows compiles is a file of its own, so CI can tell a change to it (`platforms` in
+// .github/workflows/ci.yml).
 #[cfg(windows)]
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+mod windows;
 
 /// Hands a path to the platform's opener.
 ///
@@ -87,19 +84,9 @@ fn command_for(target: &OsStr) -> std::io::Result<Command> {
         let quoted = cmd_quoted(target)?;
         let mut command = Command::new("cmd");
         command.args(["/c", "start", ""]);
+        // Verbatim, and with no console window: see `windows.rs`.
         #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            // Verbatim, because `arg` would quote this again by MSVCRT's rules — backslashes
-            // doubled, quotes escaped as `\"` — and `cmd` understands neither.
-            command.raw_arg(&quoted);
-            // **`cmd` is a console program, and every caller here has a GUI-subsystem executable
-            // with no console at all**, so without this Windows makes one — a black window that
-            // flashes up on every Play click, every browser open and every `F12`, from applications
-            // whose whole point is that they do not do that. Nothing is lost by hiding it: `start`
-            // hands the target to the shell and says nothing.
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
+        windows::finish(&mut command, &quoted);
         // Never reached, this arm being `cfg!(windows)`. It is what lets the shape of the Windows
         // command be asserted from a Linux or macOS test run, which is where this crate's CI is.
         #[cfg(not(windows))]
@@ -162,7 +149,8 @@ mod tests {
     ///
     /// Kept in step with what the browse page actually emits, which is the only thing that makes it
     /// worth writing a real URL out rather than `a=1&b=2`.
-    const FILTERED: &str = "http://127.0.0.1:7371/songs?suitability=8-10&initial=Q&offset=200";
+    pub(crate) const FILTERED: &str =
+        "http://127.0.0.1:7371/songs?suitability=8-10&initial=Q&offset=200";
 
     /// **An opener that is not installed says which one**, because the caller prints this error and
     /// `No such file or directory (os error 2)` tells a reader nothing they can act on. The Linux
@@ -180,7 +168,7 @@ mod tests {
         );
     }
 
-    fn args_of(command: &Command) -> Vec<String> {
+    pub(crate) fn args_of(command: &Command) -> Vec<String> {
         command
             .get_args()
             .map(|arg| arg.to_string_lossy().into_owned())
@@ -232,29 +220,5 @@ mod tests {
         );
     }
 
-    #[cfg(target_os = "windows")]
-    #[test]
-    fn windows_gets_the_empty_title_argument_start_needs() {
-        let args = args_of(&command_for(OsStr::new("C:/x/song.kar")).unwrap());
-        assert_eq!(args[0], "/c");
-        assert_eq!(args[1], "start");
-        // Without this, `start` reads the target as the window title and opens nothing.
-        assert_eq!(args[2], "");
-    }
-
-    /// The regression, asserted where it actually happens: on the *command line* `cmd` will parse,
-    /// not on the `argv` Rust never gets to hand over. An assertion that the URL is merely *present*
-    /// among the arguments passes against the broken code.
-    #[cfg(target_os = "windows")]
-    #[test]
-    fn windows_quotes_the_target_so_cmd_cannot_split_it_on_an_ampersand() {
-        let args = args_of(&command_for(OsStr::new(FILTERED)).unwrap());
-        assert_eq!(args[3], format!("\"{FILTERED}\""));
-        assert!(
-            !args
-                .iter()
-                .any(|arg| arg.contains('&') && !arg.starts_with('"')),
-            "an ampersand outside quotes is a command separator to cmd: {args:?}"
-        );
-    }
+    // The Windows-only tests are in `windows.rs`.
 }
