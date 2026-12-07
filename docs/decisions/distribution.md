@@ -22,8 +22,8 @@ products installing the same way, and lets the scripts be compared and later sha
 [The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines) says.
 
 What is left out is what PianoMachine does not have: KaraokeMachine's Android and television
-carriers, its carol pack, its remote's own installers, and the video libraries. The iOS carrier was
-added later, below.
+carriers, its carol pack, its remote's own installers, and the video libraries. The iOS and Android
+carriers were added later, below.
 
 ## The iPad app is released as an unsigned .ipa
 
@@ -39,6 +39,24 @@ so nobody mistakes it for an app that installs as it is.
 `pianomachine-pocket-<version>-ios-unsigned.ipa` (2026-12-06): [an app of its
 own](foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket), so a carrier of its own,
 built by the same `ios` job and signed the same way by the person installing it.
+
+## The Android apps are signed with the project's key
+
+**Every release carries the full app and Pocket as `pianomachine-<version>-android.apk` and
+`pianomachine-pocket-<version>-android.apk`, signed with one release key the project holds**
+(2026-12-07), as KaraokeMachine's APKs are. Unlike an iPad, an Android phone installs an APK signed
+by anyone, so the project's own key is enough, and it is what makes each release install over the
+last: Android refuses an APK signed with another key over an installed one, and the only way past
+that is an uninstall, which takes the app's settings, song lists and packages with it.
+
+- **One key for both apps**: they share nothing that needs a signature apart, and a second key is
+  a second secret to keep.
+- **The key lives in the repository's secrets** (`ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`), which the person sets.
+  A build without them uses the debug key and says so, so anyone can build an APK; the release
+  refuses to publish a debug-signed one.
+- **v3 signatures**, so a later change of key is a rotation rather than an uninstall for everyone.
+- **Not on Google Play** for now: that is a decision of its own, with its review rules.
 
 ## One carrier holds every program
 

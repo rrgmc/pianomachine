@@ -87,6 +87,18 @@ first, spec-based builder was renamed `pm-spec-editor` and kept for editing a so
 original. Copies drift silently; the list is what tells which ones still track KaraokeMachine, and it
 is where a library shared by both products would start.
 
+## The Android shell is Kotlin, in KaraokeMachine's layout
+
+**The Android project takes KaraokeMachine's layout and names (`ports/machine/android`,
+`tools/port/machine/android`, `MainActivity` over SDL's activity, Cargo building the native side
+and Gradle only packaging it), and is written in Kotlin with the Kotlin DSL and a version catalog,
+where KaraokeMachine's is Java and Groovy** (2026-12-07). It departs from
+[the mirroring rule](#the-code-mirrors-karaokemachines) in the language only: the person's Android
+projects are Kotlin, built the same way everywhere (AGP 9, JDK 21, versions in
+`gradle/libs.versions.toml`, the version from the release), and the shell is small enough that the
+language costs little when it is compared with KaraokeMachine's. SDL's own Java is vendored as it
+is, as KaraokeMachine's is.
+
 ## Everything is written in US English
 
 **The app's text, the code's identifiers (types, functions, variables, modules, files, flags), its
