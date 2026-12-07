@@ -6,8 +6,8 @@
 //! played, heard: accompaniment) and *Off* (neither), each with a picture ([`Role::glyph`]). Solo
 //! is a button of its own, headphones, as it changes only what sounds. Every part has a lane
 //! chip, the lane's number in its color, which a click opens the lane picker on; it shows even
-//! where the song has a single lane. The chip of a part not played (Heard or Off) is faint, the
-//! lane View would put it on, and a cell picked from it also turns the part's View on. A chip is struck with a cross, and its color dimmed, while what it
+//! where the song has a single lane. The chip of a part not played (Heard or Off) is a plain patch
+//! in the roles bar's background, and a cell picked from it also turns the part's View on. A chip is struck with a cross, and its color dimmed, while what it
 //! stands for is not drawn on that lane: a drum part played beside a melody falls in the drum
 //! strip, and the lyrics on a lane a part played has go back to the row above the notes. A
 //! click on the Lyrics line's row puts the cursor on it, as a click on a part's row does, and the
@@ -1721,7 +1721,7 @@ impl RowLayout<'_> {
     }
 
     /// Lays out part `index`'s lane chip in `chip`, on every row: full while the part is
-    /// played (Play or View), and faint while it is not, so the place to click is still seen.
+    /// played (Play or View), and a plain patch while it is not, so the place to click is still seen.
     /// A click opens the lane picker either way; a cell picked for a part not played also
     /// turns its View on.
     fn part_chip(
@@ -1738,35 +1738,22 @@ impl RowLayout<'_> {
                 PartsHit::Lane(index),
             );
         } else {
-            self.faint_chip(layer, chip, part.lane, PartsHit::Lane(index));
+            self.faint_chip(layer, chip, PartsHit::Lane(index));
         }
     }
 
-    /// Lays out the chip of a part not played in `chip`: the lane's color, faint, with a thin
-    /// outline in it and the number of the lane View would put the part on, dimmed.
-    fn faint_chip(&self, layer: &mut Layer<PartsHit>, chip: FRect, lane: u8, hit: PartsHit) {
-        let s = self.scale;
-        let radius = s.pt(6.0);
-        let color = Screen::lane_color(lane, self.lanes);
-        let fill = mix(color, theme::STAGE, 0.85);
+    /// Lays out the chip of a part not played in `chip`: a plain patch in the roles bar's
+    /// background, with no color, number or outline, so it marks where to click without
+    /// reading as a lane in use.
+    fn faint_chip(&self, layer: &mut Layer<PartsHit>, chip: FRect, hit: PartsHit) {
         layer.push(
             chip,
             Kind::Fill {
-                color: fill,
-                radius,
+                color: theme::RAISED,
+                radius: self.scale.pt(6.0),
             },
             Some(hit),
         );
-        layer.push(
-            chip,
-            Kind::Outline {
-                color: mix(color, theme::STAGE, 0.55),
-                radius,
-            },
-            None,
-        );
-        let label = (u32::from(lane) + 1).to_string();
-        layer.label(chip, &label, Size::Small, theme::DIM, Align::Center);
     }
 
     /// Lays out a lane chip in `chip`: the lane's number, from 1, on the lane's color, or

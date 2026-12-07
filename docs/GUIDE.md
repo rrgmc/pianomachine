@@ -298,8 +298,7 @@ headphones after the roles are **Solo**: they make only the soloed parts heard. 
 kind of instrument at once. A small chip
 before them shows the number of the [lane](#more-lanes) the part falls on, in the lane's color;
 click it to open a picker of the lanes and choose one. A part you neither play nor view has a
-faint chip, naming the lane it would fall on: choosing a lane from it also turns the part's
-**View** on.
+blank chip, the gray of the roles bar: choosing a lane from it also turns the part's **View** on.
 
 Click a part's **number** to find its notes on the screen: for two seconds every other part's
 notes fade back into the background, on every lane, while this part's are left exactly as they
@@ -477,7 +476,7 @@ with its own keyboard, and put each part on the one you want.
   the one before it.
 - Each part's lane chip in the Parts panel shows which lane it falls on, in the lane's
   color. Every part has one, even where the song has a single lane, so a part's lane
-  always reads the same way; a part you neither play nor view has a faint one, and choosing a
+  always reads the same way; a part you neither play nor view has a blank one, and choosing a
   lane from it also turns that part's **View** on.
   Click it to open a picker under it: the lanes there are, laid out as the grid stands them,
   each cell in its lane's color with its number on it, the lane the part is on now ringed.
