@@ -400,6 +400,11 @@ practices for an hour wants to know before the device dies. It is always shown, 
 as the status bar does. It says the level in percent, is green with a bolt while plugged in, and red
 at 20% or less. A computer shows none: its own battery stays in view.
 
+**On an Android tablet the full app hides the navigation bar as well as the status bar**
+(2026-12-07): Android draws an app under both unless its window is full screen, and the song screen,
+laid out for a window with nothing over it as on an iPad, lost its title row and its bottom bar under
+them. A swipe in from an edge shows them for a moment, as in any full-screen Android app.
+
 ## Songs are picked in the app's own window
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**
