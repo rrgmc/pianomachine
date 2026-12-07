@@ -178,14 +178,18 @@ which `AGENTS.md` points every agent to.
 **What only one platform compiles lives in a file of its own, named for the platform:
 `windows.rs`, `macos.rs`, `linux.rs`, `android.rs` or `ios.rs`** (2026-12-07), beside or below the
 shared file that declares it (`#[cfg(windows)] mod windows;`, or `#[path = "platform/windows.rs"]`
-when the module has another name). A build script's Windows step is `build/windows.rs`. What every
-other platform does instead, when it is a line or two, stays in the shared file.
+when the module has another name). A build script's Windows step is `build/windows.rs`. **What
+every other platform does instead is `other.rs`**, beside it, even when it is a line: the shared
+file keeps only the `#[cfg]` declarations and calls into the module, never a `#[cfg]` item or
+statement of its own (2026-12-07). Code only the two phones compile is named for what it is
+(the apps' `phone.rs`) and listed in both components. A `cfg!(...)` expression stays where it is:
+every platform compiles all of its branches, so a Linux build checks them.
 
 CI reads the names: `platforms` in `ci.yml` runs the Windows or macOS job when a pull request
 changes a file of that platform, and the Android and iOS components take their files, so a change
 only they compile skips the Linux build. One pattern per platform (`*/windows.rs`) covers every
-crate, so a new platform file needs no new rule. A `#[cfg]` inside a shared file is not seen; such a
-change carries the label `ci:full`. Code two desktops share and nothing else compiles (the Package
+crate, so a new platform file needs no new rule. A change to how a shared file calls them carries
+the label `ci:full`. Code two desktops share and nothing else compiles (the Package
 Builder's window, `desktop.rs`) is named on both lines.
 
 This departs from [KaraokeMachine's layout](#the-code-mirrors-karaokemachines), which keeps platform

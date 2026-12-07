@@ -16,7 +16,12 @@
 
 pub mod app;
 mod browse;
+// The window is `desktop.rs`, which only Windows and macOS compile with the `desktop` feature;
+// `desktop/other.rs` is every other build's, where the browser shows the pages.
 #[cfg(all(feature = "desktop", any(windows, target_os = "macos")))]
+mod desktop;
+#[cfg(not(all(feature = "desktop", any(windows, target_os = "macos"))))]
+#[path = "desktop/other.rs"]
 mod desktop;
 mod handlers;
 pub mod icon;
@@ -180,14 +185,10 @@ pub fn run(cli: Cli) -> Result<()> {
     });
     println!("{APP_NAME} at {url}");
 
-    #[cfg(all(feature = "desktop", any(windows, target_os = "macos")))]
-    let (serving, runtime) = if cli.browser {
-        (serving, runtime)
-    } else {
-        // Returns only when no window could be made; the browser is then the fallback.
-        let desktop::NoWindow { serving, runtime } = desktop::run(&state, &url, serving, runtime);
-        (serving, runtime)
-    };
+    // The window, where there is one; it returns only when there is none, and the browser is then
+    // the fallback.
+    let desktop::NoWindow { serving, runtime } =
+        desktop::show(cli.browser, &state, &url, serving, runtime);
 
     if let Err(e) = pm_osopen::open_url(&url) {
         println!("Could not open a browser ({e}): open {url} yourself.");

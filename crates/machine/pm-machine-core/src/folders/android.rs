@@ -7,12 +7,30 @@
 use std::ffi::{CStr, c_char};
 use std::path::PathBuf;
 
+use crate::ioscfg::Dirs;
+
+/// The two folders, asked of SDL once.
+pub(super) fn device_dirs() -> Option<&'static Dirs> {
+    static DIRS: std::sync::OnceLock<Option<Dirs>> = std::sync::OnceLock::new();
+    DIRS.get_or_init(|| {
+        let support = internal_storage()?;
+        let documents = external_storage().unwrap_or_else(|| support.clone());
+        tracing::info!(
+            internal = %support.display(),
+            external = %documents.display(),
+            "the app's folders"
+        );
+        Some(Dirs { support, documents })
+    })
+    .as_ref()
+}
+
 /// The app's private folder (`Context.getFilesDir()`): settings, song lists and the bank.
 #[expect(
     unsafe_code,
     reason = "calling SDL's C function and reading the string it owns; null is checked first"
 )]
-pub(super) fn internal_storage() -> Option<PathBuf> {
+fn internal_storage() -> Option<PathBuf> {
     // SAFETY: no arguments; SDL owns the returned string for the process, and null means it
     // could not tell, which `path` checks.
     let raw = unsafe { sdl3::sys::system::SDL_GetAndroidInternalStoragePath() };
@@ -33,7 +51,7 @@ pub(super) fn internal_storage() -> Option<PathBuf> {
     unsafe_code,
     reason = "calling SDL's C functions and reading the string it owns; null is checked first"
 )]
-pub(super) fn external_storage() -> Option<PathBuf> {
+fn external_storage() -> Option<PathBuf> {
     // SAFETY: no arguments and no pointers; a bitmask.
     let state = unsafe { sdl3::sys::system::SDL_GetAndroidExternalStorageState() };
     if state & sdl3::sys::system::SDL_ANDROID_EXTERNAL_STORAGE_WRITE == 0 {

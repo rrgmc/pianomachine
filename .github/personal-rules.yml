@@ -23,10 +23,10 @@ ci-mode: tiered             # tiered: pull requests build on Linux, every platfo
 components:
   - name: ios
     language: ios
-    path: tools/port/machine/ios ports/machine/ios crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pm-pocket-ios/src/ffi.rs */ios.rs
+    path: tools/port/machine/ios ports/machine/ios crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pm-pocket-ios/src/ffi.rs crates/machine/pianomachine/src/phone.rs crates/machine/pm-pocket/src/phone.rs */ios.rs
     release-only: true
   - name: android
     language: android
-    path: ports/machine/android crates/machine/pm-machine-android/src/ffi.rs crates/machine/pm-pocket-android/src/ffi.rs */android.rs
+    path: ports/machine/android crates/machine/pm-machine-android/src/ffi.rs crates/machine/pm-pocket-android/src/ffi.rs crates/machine/pianomachine/src/phone.rs crates/machine/pm-pocket/src/phone.rs */android.rs
     native: rust
     release-only: true

@@ -103,18 +103,13 @@ impl Drop for LogcatWriter {
     }
 }
 
+// The logcat sink is `android.rs`; `other.rs` is every other platform's stand-in.
 #[cfg(target_os = "android")]
 #[path = "android.rs"]
 mod sink;
-
-/// Off Android there is no Android log to write to. The type still compiles so that `drain_lines`
-/// can be tested on the machine doing the building.
 #[cfg(not(target_os = "android"))]
-mod sink {
-    use std::ffi::CStr;
-
-    pub fn write_line(_tag: &CStr, _line: &[u8]) {}
-}
+#[path = "other.rs"]
+mod sink;
 
 use sink::write_line;
 

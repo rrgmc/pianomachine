@@ -10,7 +10,14 @@ use super::{Entry, MANIFEST, departed, entries};
 
 /// Unpacks every asset the APK's manifest lists into `dir`, unless the manifest there already
 /// says the same; removes what left the manifest; writes the manifest last.
-pub(super) fn unpack_into(dir: &Path) {
+pub(super) fn unpack() {
+    match super::dir() {
+        Some(dir) => unpack_into(&dir),
+        None => tracing::error!("no internal folder to unpack the bundled assets into"),
+    }
+}
+
+fn unpack_into(dir: &Path) {
     let Some(wanted) = read_asset_to_string(MANIFEST) else {
         // An APK built without `assets.sh`, as in native-only iteration: nothing to do.
         tracing::debug!("no asset manifest in the APK; nothing bundled to unpack");

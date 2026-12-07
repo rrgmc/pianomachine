@@ -24,23 +24,7 @@ use crate::words::{say, say_with};
 ///   which needs no permission and takes an `adb push`). With no external storage both are the
 ///   internal folder; with no internal one, `None`, and the desktop's rule answers.
 pub fn device_dirs() -> Option<&'static Dirs> {
-    #[cfg(target_os = "android")]
-    {
-        static DIRS: std::sync::OnceLock<Option<Dirs>> = std::sync::OnceLock::new();
-        DIRS.get_or_init(|| {
-            let support = android::internal_storage()?;
-            let documents = android::external_storage().unwrap_or_else(|| support.clone());
-            tracing::info!(
-                internal = %support.display(),
-                external = %documents.display(),
-                "the app's folders"
-            );
-            Some(Dirs { support, documents })
-        })
-        .as_ref()
-    }
-    #[cfg(not(target_os = "android"))]
-    crate::ioscfg::dirs()
+    platform::device_dirs()
 }
 
 /// The data folder: `%APPDATA%\PianoMachine` on Windows,
@@ -115,5 +99,10 @@ pub fn package_dirs(given: &[PathBuf]) -> (Vec<PathBuf>, Option<PathBuf>, Vec<St
     (dirs, default, problems)
 }
 
+// Android's answer is `folders/android.rs`, and every other platform's `folders/other.rs`.
 #[cfg(target_os = "android")]
-mod android;
+#[path = "folders/android.rs"]
+mod platform;
+#[cfg(not(target_os = "android"))]
+#[path = "folders/other.rs"]
+mod platform;

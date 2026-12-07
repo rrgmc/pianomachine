@@ -42,17 +42,16 @@ pub fn dir() -> Option<PathBuf> {
 /// window or a font. Reports rather than fails: without the bundled font the text falls back to the
 /// system's fonts, or SDL's debug font, which beats not starting.
 pub fn unpack() {
-    #[cfg(target_os = "android")]
-    {
-        match dir() {
-            Some(dir) => apk::unpack_into(&dir),
-            None => tracing::error!("no internal folder to unpack the bundled assets into"),
-        }
-    }
+    apk::unpack();
 }
 
+// The unpacking is `androidassets/android.rs`, which only Android compiles; `other.rs` is every
+// other platform's stand-in.
 #[cfg(target_os = "android")]
 #[path = "androidassets/android.rs"]
+mod apk;
+#[cfg(not(target_os = "android"))]
+#[path = "androidassets/other.rs"]
 mod apk;
 
 /// One line of the manifest: an asset's size in bytes and its path under the asset root.

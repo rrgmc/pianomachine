@@ -416,15 +416,8 @@ mod com;
 
 /// Nothing to join off Windows.
 #[cfg(not(target_os = "windows"))]
-mod com {
-    pub(super) struct Mta;
-
-    impl Mta {
-        pub(super) fn enter() -> Self {
-            Self
-        }
-    }
-}
+#[path = "output/other.rs"]
+mod com;
 
 #[cfg(test)]
 mod tests {

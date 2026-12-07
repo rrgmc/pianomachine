@@ -147,27 +147,15 @@ impl Focus {
     }
 }
 
-/// Everywhere but Android, where nothing arbitrates the sound.
-#[cfg(not(target_os = "android"))]
-mod platform {
-    use super::Change;
-
-    pub fn request() -> bool {
-        true
-    }
-
-    pub fn abandon() {}
-
-    pub fn take() -> Option<Change> {
-        None
-    }
-}
-
 #[cfg(target_os = "android")]
 pub use platform::report;
 
+// Android's half is `audiofocus/android.rs`, and every other platform's `audiofocus/other.rs`.
 #[cfg(target_os = "android")]
 #[path = "audiofocus/android.rs"]
+mod platform;
+#[cfg(not(target_os = "android"))]
+#[path = "audiofocus/other.rs"]
 mod platform;
 
 #[cfg(test)]
