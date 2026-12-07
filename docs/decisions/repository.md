@@ -185,3 +185,10 @@ Docs-only and version-only changes build nothing; the iOS app is built only by `
 
 Until then the repository merged locally and had no CI, which let a break on one platform reach
 `master` unseen until the next release built it.
+
+**While many pull requests wait to merge at once, they go through GitHub's merge queue**
+(2026-12-07). Several sessions opening pull requests together each had to update their branch and
+run CI again whenever another one merged first. The queue tests one group at a time, of up to five
+pull requests, and merges the group when its newest commit passes `CI ok`, so branches no longer
+need to be up to date. `merge-queue` in `.github/personal-rules.yml` records whether it is on;
+`/personal-rules:merge-queue off` turns it off once the pace settles.
