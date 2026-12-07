@@ -48,14 +48,15 @@ learn. With nothing played the every lane is alone on the screen, and drawn as t
 per kind of instrument; playing a part brings its lane in beside it. The notes are colored by
 part, as when Show every part is turned on by a click, and the colors before come back when it
 ends. The cursor still starts on the busiest part, so Enter and `0` act on it, and its box is
-framed while the Parts panel is open. Reset goes back to the same. A view put back keeps its own
-roles.
+framed while the Parts panel is open. Reset goes back to the same parts; it leaves the panels as
+they are. A view put back keeps its own roles.
 
 - **The grid and its full speed are on at first** (2026-12-04; both switches stay in the View
   panel and are remembered).
-- **Every new song opens with the Parts panel**, whatever panel was open over the one before
-  (2026-12-04): the parts are what is set up first, and Practice or Settings left open from the
-  last song hid them. The same song regrouped by channel keeps its panel.
+- **Every new song opens with no panel open**, whatever panel was open over the one before
+  (2026-12-07; replaces opening with the Parts panel, from 2026-12-04): All parts takes the whole
+  body, so the song is seen whole and at full size before anything is set up. Tab opens the Parts
+  panel when it is wanted. The same song regrouped by channel keeps its panel.
 
 ## Every part can be a grid, a box per kind of instrument
 
