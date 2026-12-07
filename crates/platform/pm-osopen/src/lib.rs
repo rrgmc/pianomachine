@@ -15,7 +15,11 @@ use std::process::Command;
 // What only Windows compiles is a file of its own, so CI can tell a change to it (`platforms` in
 // .github/workflows/ci.yml).
 #[cfg(windows)]
-mod windows;
+#[path = "windows.rs"]
+mod shell;
+#[cfg(not(windows))]
+#[path = "other.rs"]
+mod shell;
 
 /// Hands a path to the platform's opener.
 ///
@@ -84,13 +88,9 @@ fn command_for(target: &OsStr) -> std::io::Result<Command> {
         let quoted = cmd_quoted(target)?;
         let mut command = Command::new("cmd");
         command.args(["/c", "start", ""]);
-        // Verbatim, and with no console window: see `windows.rs`.
-        #[cfg(windows)]
-        windows::finish(&mut command, &quoted);
-        // Never reached, this arm being `cfg!(windows)`. It is what lets the shape of the Windows
-        // command be asserted from a Linux or macOS test run, which is where this crate's CI is.
-        #[cfg(not(windows))]
-        command.arg(&quoted);
+        // On Windows verbatim and with no console window (`windows.rs`); elsewhere, where only a
+        // test reaches this arm, an ordinary argument (`other.rs`).
+        shell::finish(&mut command, &quoted);
         Ok(command)
     } else if cfg!(target_os = "macos") {
         let mut command = Command::new("open");
@@ -210,15 +210,5 @@ mod tests {
         );
     }
 
-    #[cfg(not(target_os = "windows"))]
-    #[test]
-    fn a_url_is_handed_over_whole() {
-        let args = args_of(&command_for(OsStr::new("http://127.0.0.1:7371/")).unwrap());
-        assert!(
-            args.iter().any(|arg| arg == "http://127.0.0.1:7371/"),
-            "{args:?}"
-        );
-    }
-
-    // The Windows-only tests are in `windows.rs`.
+    // The tests of one platform's half are in `windows.rs` and `other.rs`.
 }

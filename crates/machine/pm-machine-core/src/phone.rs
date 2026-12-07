@@ -26,16 +26,9 @@ pub fn run_on_phone(
     // Before `run`, whose audio thread and MIDI ports are the first to ask for it. SDL's Activity
     // exists by now: `SDLActivity` calls `SDL_main` once it is up.
     crate::androidctx::publish();
-    // Install in the song list shows the system's file browser, as iOS's shell hands down its
-    // document picker; before `run` builds the song list, which asks whether there is one.
-    #[cfg(target_os = "android")]
-    crate::ioscfg::publish_package_picker(crate::androidctx::choose_package);
-    // The Sound panel's Bluetooth MIDI row shows the shell's dialog, as on iOS the system's pairing
-    // screen; only where the device has Bluetooth LE and MIDI. Before `run` builds the panel.
-    #[cfg(target_os = "android")]
-    if crate::androidctx::can_pair_bluetooth() {
-        crate::ioscfg::publish_bluetooth_pairing(crate::androidctx::pair_bluetooth);
-    }
+    // Android's file browser for Install and its Bluetooth MIDI dialog, before `run` builds the song
+    // list and the Sound panel, which ask whether there are any. Nothing off Android.
+    crate::androidctx::publish_shell();
     // Before `run` opens the window and its text, which looks for the bundled font where this
     // puts it. Nothing off Android.
     crate::androidassets::unpack();
@@ -81,10 +74,7 @@ pub fn back_as_escape(key: sdl3::keyboard::Keycode) -> sdl3::keyboard::Keycode {
 /// `docs/decisions/interface.md`), and a BACK that did nothing at all would feel broken. `moveTaskToBack` keeps the app alive,
 /// so coming back finds it where it was. Nothing off Android: iOS has no BACK, and a desktop quits.
 pub fn to_back() {
-    #[cfg(target_os = "android")]
-    if let Err(error) = crate::androidctx::call_activity(jni::jni_str!("sendToBack")) {
-        tracing::warn!(%error, "could not move the app to the back");
-    }
+    crate::androidctx::send_to_back();
 }
 
 #[cfg(test)]

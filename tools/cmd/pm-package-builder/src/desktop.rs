@@ -41,9 +41,24 @@ pub struct NoWindow {
     pub runtime: Runtime,
 }
 
+/// Shows the page at `url` in a window, unless `browser` (`--browser`) asks for the browser: see
+/// [`run`]. Returns the server when there is no window, and the browser is then the fallback.
+pub fn show(
+    browser: bool,
+    state: &Arc<State>,
+    url: &str,
+    serving: JoinHandle<()>,
+    runtime: Runtime,
+) -> NoWindow {
+    if browser {
+        return NoWindow { serving, runtime };
+    }
+    run(state, url, serving, runtime)
+}
+
 /// Shows the page at `url` in a window until it is closed or the server stops, then exits the
 /// process. Returns only if no window or webview can be made, with the reason printed.
-pub fn run(state: &Arc<State>, url: &str, serving: JoinHandle<()>, runtime: Runtime) -> NoWindow {
+fn run(state: &Arc<State>, url: &str, serving: JoinHandle<()>, runtime: Runtime) -> NoWindow {
     let event_loop: EventLoop<Wake> = EventLoopBuilder::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let (window, webview) = match open_window(&event_loop, url, &proxy) {
@@ -138,19 +153,15 @@ fn open_window(
     Ok((window, webview))
 }
 
-/// The window's icons on Windows: a file of its own, so CI can tell a change that only Windows
-/// compiles (`platforms` in .github/workflows/ci.yml).
+// The window's icons: `desktop/windows.rs` and `desktop/macos.rs`, files only that platform
+// compiles, so CI can tell a change to one (`platforms` in .github/workflows/ci.yml).
 #[cfg(windows)]
 #[path = "desktop/windows.rs"]
-mod windows_icons;
-#[cfg(windows)]
-use windows_icons::with_icons;
-
-/// On macOS the bundle's icon is the window's, so there is nothing to give it.
-#[cfg(not(windows))]
-fn with_icons(builder: WindowBuilder) -> WindowBuilder {
-    builder
-}
+mod icons;
+#[cfg(target_os = "macos")]
+#[path = "desktop/macos.rs"]
+mod icons;
+use icons::with_icons;
 
 /// Opens `url` in the default browser, off the event loop.
 fn open_outside(url: String) {

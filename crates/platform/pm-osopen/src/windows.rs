@@ -13,7 +13,7 @@ use std::process::Command;
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Adds the quoted target to `command`, and hides the console `cmd` would open.
-pub(crate) fn finish(command: &mut Command, quoted: &OsStr) {
+pub(super) fn finish(command: &mut Command, quoted: &OsStr) {
     // Verbatim, because `arg` would quote this again by MSVCRT's rules — backslashes
     // doubled, quotes escaped as `\"` — and `cmd` understands neither.
     command.raw_arg(quoted);

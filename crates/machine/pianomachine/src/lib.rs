@@ -188,6 +188,11 @@
 mod bank;
 mod machine;
 mod register;
+// The phones' entry point is `phone.rs`, which only Android and iOS compile.
+#[cfg(any(target_os = "android", target_os = "ios"))]
+mod phone;
+#[cfg(any(target_os = "android", target_os = "ios"))]
+pub use phone::run_on_phone;
 mod views;
 mod views_menu;
 
@@ -7364,23 +7369,6 @@ pub fn main() -> Result<()> {
 }
 
 // -- Android and iOS ----------------------------------------------------------------------------
-
-/// Runs the app on a tablet or a phone, and returns its exit code (which nothing reads: on a device
-/// any return ends the app). KaraokeMachine's `run_on_phone`; the steps every app takes on a
-/// device are [`pm_machine_core::phone::run_on_phone`]'s.
-///
-/// **There is no command line**, as SDL calls the entry point with an argument vector it made up,
-/// so every switch starts from the settings. **The API is off**: it serves a Package Builder on the
-/// same computer, and a tablet has none (`docs/research/mobile-port.md`, "How songs reach the
-/// tablet").
-#[cfg(any(target_os = "android", target_os = "ios"))]
-pub fn run_on_phone() -> std::ffi::c_int {
-    pm_machine_core::phone::run_on_phone(c"pianomachine", |settings| {
-        let mut args = parse_args(&settings, std::iter::empty())?;
-        args.api = Some(false);
-        run(settings, args)
-    })
-}
 
 /// A left click, or a tap, at `at` in pixels of a frame `size`.
 fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {

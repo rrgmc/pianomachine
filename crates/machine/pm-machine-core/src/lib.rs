@@ -76,21 +76,15 @@ pub fn install_logging_as(tag: &'static std::ffi::CStr) {
     ONCE.call_once(|| {
         let filter =
             tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
-        #[cfg(target_os = "android")]
-        tracing_subscriber::fmt()
-            .with_env_filter(filter)
-            .with_writer(pm_androidlog::Logcat::new(tag))
-            // Logcat stamps each line and shows no colors.
-            .with_ansi(false)
-            .without_time()
-            .init();
-        #[cfg(not(target_os = "android"))]
-        {
-            let _ = tag;
-            tracing_subscriber::fmt()
-                .with_env_filter(filter)
-                .with_writer(std::io::stderr)
-                .init();
-        }
+        logging::init(filter, tag);
     });
 }
+
+// Where the log goes: logcat on Android (`logging/android.rs`), standard error everywhere else
+// (`logging/other.rs`).
+#[cfg(target_os = "android")]
+#[path = "logging/android.rs"]
+mod logging;
+#[cfg(not(target_os = "android"))]
+#[path = "logging/other.rs"]
+mod logging;

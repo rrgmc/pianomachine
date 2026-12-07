@@ -87,21 +87,15 @@ fn candidates(preferred: Option<PathBuf>) -> Vec<PathBuf> {
     paths
 }
 
-/// The folder holding the app's own `assets`: on iOS the bundle's root, beside the executable.
+// Where the app's own `assets` are: Android's answer is `text/android.rs`, and every other
+// platform's `text/other.rs`.
+#[cfg(target_os = "android")]
+#[path = "text/android.rs"]
+mod platform;
 #[cfg(not(target_os = "android"))]
-fn bundled_root() -> Option<PathBuf> {
-    std::env::current_exe()
-        .ok()?
-        .parent()
-        .map(Path::to_path_buf)
-}
-
-// Android's answer is in a file of its own, `text/android.rs`, which only the Android build
-// compiles.
-#[cfg(target_os = "android")]
-mod android;
-#[cfg(target_os = "android")]
-use android::bundled_root;
+#[path = "text/other.rs"]
+mod platform;
+use platform::bundled_root;
 
 /// Which scripts a fallback file draws, as a bitmask.
 ///
