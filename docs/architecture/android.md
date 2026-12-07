@@ -378,6 +378,11 @@ device only while something holds it open.** iOS has a system screen for it
   device going away (`onDeviceRemoved`), or the activity ending. While it is open, `getDevices` lists
   it to every client, midir among them, and it shows under MIDI out and in like a USB one; the
   shell hands Rust nothing.
+- **Android has 32 LE scanners for every app together**, and an app that registers them and never
+  gives them back fills the table: the scan then fails with
+  `SCAN_FAILED_APPLICATION_REGISTRATION_FAILED` (`max client reached:32` in the log) for every app,
+  until Bluetooth is turned off and on. The dialog says so in those words rather than show the
+  error's number; `dumpsys bluetooth_manager` lists who holds them.
 - **A connected device stays listed**, since a BLE MIDI device stops advertising once connected.
   The list's rules (`PairingList.kt`: what a tap does, the order) have no Android in them and are
   the shell's unit tests (`src/test`, JUnit 4, the shell's only library, and in no APK).
@@ -492,9 +497,12 @@ sends (`audio/midi` for a `.mid`, `application/octet-stream` for a `.pmpkg` and 
 Bluetooth permissions (`BLUETOOTH_SCAN` with `neverForLocation`, the three older ones up to API 30)
 and every new feature as not required, with nothing implied. The Sound panel shows the Bluetooth
 MIDI row; **Pair…** asks for Nearby devices, and refusing brings the shell's dialog, in the phone's
-language, offering the app's settings. The shell's unit tests and lint pass for both flavors. **Not
-yet seen**: the list scanning, a keyboard connected over Bluetooth or plugged in over USB, and the
-song playing on under the dialog.
+language, offering the app's settings. Allowed, the dialog opened over the song and its scan was
+refused: another app on the phone held 29 of the 32 scanners, so the dialog now says to turn
+Bluetooth off and on rather than give the error's number, and the scan was not seen. The shell's
+unit tests and lint pass for both flavors. **Not yet seen**: the list scanning, a keyboard connected
+over Bluetooth (the person's keyboard has no Bluetooth MIDI) or plugged in over USB (the phone saw
+no USB device), and the song playing on under the dialog.
 
 ## Sound on a phone
 

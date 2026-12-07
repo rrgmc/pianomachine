@@ -291,6 +291,10 @@ class BluetoothMidi(private val activity: Activity) {
         adapter.clear()
         adapter.addAll(list.rows())
         val line = when {
+            // Android allows 32 scanners for all apps together, and an app that never gives its
+            // back fills them: no app can scan then, until Bluetooth is turned off and on again.
+            scanError == ScanCallback.SCAN_FAILED_APPLICATION_REGISTRATION_FAILED ->
+                activity.getString(R.string.bluetooth_midi_scan_full)
             scanError != 0 -> activity.getString(R.string.bluetooth_midi_scan_failed, scanError)
             list.rows().isNotEmpty() -> activity.getString(R.string.bluetooth_midi_hint)
             Build.VERSION.SDK_INT < Build.VERSION_CODES.S ->
