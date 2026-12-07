@@ -19,7 +19,7 @@ run-name: >-
 # | desktop   | windows, macos   | the same, and the Package Builder's window; on master and `full`   |
 # | changelog | ubuntu           | a fragment in changelog.d/, on pull requests                       |
 #
-# Pull requests build on Linux only; Windows and macOS run on every push to master and on changes
+# Pull requests and merge queue groups build on Linux only; Windows and macOS run on every push to master and on changes
 # that can break one platform and not another (workflows, the toolchain pin, the lockfile). The iOS
 # app is built by release.yml, from a tag.
 
@@ -29,6 +29,8 @@ on:
   # labeled/unlabeled: adding the no-changelog label re-runs the changelog check.
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
+  # The merge queue's runs, while the queue is on; they build like a pull request.
+  merge_group:
   workflow_dispatch:
 
 permissions:
