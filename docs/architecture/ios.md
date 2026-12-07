@@ -146,7 +146,13 @@ always); on iOS that is `idleTimerDisabled`.
   the status bar over the title.
 - **The battery is read from SDL** (`SDL_GetPowerInfo`, in `pm_display::battery`, which has no
   safe wrapper in `sdl3` 0.23), every 30 seconds (`BATTERY_EVERY`), on a device only
-  (`SHOWS_BATTERY`). iOS gives the level in 5% steps.
+  (`SHOWS_BATTERY`). iOS gives the level in 5% steps. **Never in the simulator**
+  (`target_env = "sim"`): it has no battery (the level is unknown, so nothing shows), and it
+  ignores `UIDevice.batteryMonitoringEnabled = YES`. SDL turns monitoring on at each read
+  (`src/power/uikit/SDL_syspower.m:65` in SDL 3.4.22) and, three seconds later from the frame's
+  swap, asserts it is still on before turning it off (`:40`); in a debug build that raised a modal
+  "Assertion Failed" alert some seconds after launch, and again after each 30-second read once
+  dismissed with Ignore, which swallowed every touch while up.
 - **The renderer is OpenGL ES, not Metal** (`SDL_RENDER_DRIVER`, set in `run` on iOS). Profiled
   on the iPad with Instruments, about 70% of the main thread was in SDL's Metal renderer, which
   makes a new buffer (a call into the kernel) each time a frame goes from shapes to text or back:
@@ -260,5 +266,5 @@ while typing (since SDL 3.4.22 it is not, which has not yet been run in the simu
 has no Simulator app: Device Hub shows the simulator and turns it (Controls, Rotate Left and Right),
 and AXe (`brew install cameroncooke/axe/axe`) taps and types into it without the Mac's mouse.
 **The iPad app in the iPad Air 11-inch (M4) simulator** the same day still lists, opens and plays
-a song; in a debug build SDL asserts once at the start in `SDL_UIKit_UpdateBatteryMonitoring`
-(the simulator does not turn battery monitoring on; ignored, debug only).
+a song; in a debug build SDL then asserted in `SDL_UIKit_UpdateBatteryMonitoring`, until the
+simulator stopped reading the battery (see the battery above).

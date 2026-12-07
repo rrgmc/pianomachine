@@ -270,8 +270,14 @@ const DRAG_SEEK_US: u64 = 50_000;
 const TEXT_PT: f32 = 20.0;
 
 /// Whether the battery shows at the bottom right, as on a tablet or a phone, where the app hides
-/// the system's status bar; a computer keeps its own.
-const SHOWS_BATTERY: bool = cfg!(any(target_os = "android", target_os = "ios"));
+/// the system's status bar; a computer keeps its own. Not in the iOS simulator: it has no battery
+/// (UIKit gives the level as unknown, so nothing would show), and it ignores turning battery
+/// monitoring on, which SDL asserts it did three seconds after each read
+/// (`SDL_UIKit_UpdateBatteryMonitoring`): a debug build's modal alert that stopped every touch.
+const SHOWS_BATTERY: bool = cfg!(any(
+    target_os = "android",
+    all(target_os = "ios", not(target_env = "sim"))
+));
 
 /// How often the battery is read again: its level moves slowly, and iOS gives it in 5% steps.
 const BATTERY_EVERY: Duration = Duration::from_secs(30);
