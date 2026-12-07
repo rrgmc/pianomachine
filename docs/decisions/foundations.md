@@ -64,7 +64,8 @@ when the port starts is a decision of its own.
 - **Android follows when phones or Android users become a goal**; it builds on Windows, and a phone
   is enough to try its shell, audio and USB MIDI on a real device.
 
-What a port involves is in [the mobile research](../research/mobile-port.md).
+What a port involves is in [the mobile research](../research/mobile-port.md). The Android port's
+order is [its own entry](#the-android-port-pocket-first-then-the-full-app) (2026-12-07).
 
 **Phones come as [PianoMachine Pocket](#pianomachine-pocket-is-a-second-app-for-playing-along), the
 iPhone first** (2026-12-06). The order above stays for the full app: the iPad, then Android
@@ -150,6 +151,28 @@ named "PM Pocket" under its icon** (2026-12-06).
   out, and songs arrive through Install (the system's document picker), the Files app (the app's
   `Documents/packages`) and Open in. On the iPhone, Pocket's songs, settings and banks are in its own
   container: it shares them with nothing, as there is no full app beside it there.
+
+## The Android port: Pocket first, then the full app
+
+**The Android port is planned, and it brings both apps: PianoMachine Pocket for Android phones
+first, then the full app for Android tablets, from one Gradle project and one shell** (2026-12-07).
+It is the step [the iPad entry](#the-ipad-is-the-first-device-android-after-it) put after the iPad,
+taken now that the iPad app and Pocket on the iPhone are built. The milestones are in
+[the Android plan](../plans/android.md).
+
+- **Pocket first, because the device is a phone.** There is an Android phone to try it on and no
+  Android tablet. A phone shows what an emulator cannot (sound, latency, USB MIDI, how touch
+  feels), and Pocket is the app made for a phone; the full app follows on the same shell, checked on
+  an emulator's tablet and on the phone in landscape.
+- **The same split as iOS**: Pocket for phones, the full app for tablets, each its own application
+  (`com.rrgmc.pianomachine.pocket` and `com.rrgmc.pianomachine`, the iOS identifiers), from two
+  flavors of one project, as [Pocket on the iPhone](#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket)
+  is a second target of one Xcode project. Pocket turns to portrait; the full app is landscape only.
+- **Android 10 and up, 64-bit ARM only** (with x86_64 for the emulator): Android 10 is where the
+  NDK's MIDI API starts, which midir uses, and MIDI is what the apps are for on a device. 32-bit
+  phones and tablets are few; KaraokeMachine builds 32-bit for televisions, which PianoMachine has
+  none of.
+- **MIDI is on, and the API is off**, as on iOS.
 
 ## A folder with everything in it
 

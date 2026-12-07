@@ -22,6 +22,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The iPad port runs the whole app, and starts now](foundations.md#the-ipad-port-runs-the-whole-app-and-starts-now)
 - [PianoMachine Pocket is a second app, for playing along](foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along)
 - [Pocket on the iPhone is an app of its own, "PM Pocket"](foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket)
+- [The Android port: Pocket first, then the full app](foundations.md#the-android-port-pocket-first-then-the-full-app)
 - [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
 - [Every program has its own icon](foundations.md#every-program-has-its-own-icon)
@@ -159,6 +160,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 ## [Distribution](distribution.md)
 
 - [A release carries KaraokeMachine's kinds of carriers](distribution.md#a-release-carries-karaokemachines-kinds-of-carriers)
+- [The Android apps are signed with the project's key](distribution.md#the-android-apps-are-signed-with-the-projects-key)
 - [One carrier holds every program](distribution.md#one-carrier-holds-every-program)
 - [The Windows setup program installs per user](distribution.md#the-windows-setup-program-installs-per-user)
 - [macOS packages are notarized or not published](distribution.md#macos-packages-are-notarized-or-not-published)
@@ -176,6 +178,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The song corpus is used, never copied](repository.md#the-song-corpus-is-used-never-copied)
 - [The code mirrors KaraokeMachine's](repository.md#the-code-mirrors-karaokemachines)
 - [What is copied from KaraokeMachine is listed](repository.md#what-is-copied-from-karaokemachine-is-listed)
+- [The Android shell is Kotlin, in KaraokeMachine's layout](repository.md#the-android-shell-is-kotlin-in-karaokemachines-layout)
 - [Everything is written in US English](repository.md#everything-is-written-in-us-english)
 - [PianoMachine never uses KaraokeMachine's ports](repository.md#pianomachine-never-uses-karaokemachines-ports)
 - [Trial runs keep off the person's own ports and data](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)
