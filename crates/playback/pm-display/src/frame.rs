@@ -278,6 +278,8 @@ impl SongFrame {
         // a picture alone: where a narrow window has no room for the words, the panel buttons are
         // pictures alone, as on a touch screen, and narrower still ‹ Songs loses its word too, so
         // nothing on the row lies over anything else.
+        // The rule between Show every part and the panel buttons: it is a switch, not a panel.
+        let separator_w = gap * 2.0 + s.pt(1.0);
         let names: Vec<String> = PanelId::ALL.iter().map(|id| id.name(words)).collect();
         let right_w = |worded: bool| {
             let panels: f32 = PanelId::ALL
@@ -288,7 +290,7 @@ impl SongFrame {
                     ui::button_width(text, s, label, Some(id.glyph())) + s.pt(4.0)
                 })
                 .sum();
-            panels + ui::button_width(text, s, "", Some(Glyph::Every)) + s.pt(4.0)
+            panels + separator_w + ui::button_width(text, s, "", Some(Glyph::Every)) + s.pt(4.0)
         };
         let left_w = |back_label: &str| {
             pad + ui::button_width(text, s, back_label, Some(Glyph::Back)) + gap * 2.0 + favorite_w
@@ -322,12 +324,22 @@ impl SongFrame {
             );
             right -= s.pt(4.0);
         }
-        // Show every part, left of Parts, its three states in its look: with its words, as the panel
-        // buttons, while the title keeps its room; a picture alone on a touch screen or when not.
+        // A rule left of Parts: Show every part switches the lanes in place, where the buttons right
+        // of the rule open panels.
+        right -= gap + s.pt(1.0);
+        layer.fill(
+            FRect::new(right, y + t * 0.25, s.pt(1.0), t * 0.5),
+            theme::DIM,
+            0.0,
+        );
+        right -= gap;
+        // Show every part, left of Parts, its three states in its look: with its words wherever the
+        // title keeps its room, even where the panel buttons are pictures alone (a touch screen, a
+        // narrow window); a picture alone where it does not.
         let every_words = words.msg("frame-every");
         let title_left = pad + back_w + gap * 2.0 + favorite_w;
         let worded = ui::button_width(text, s, &every_words, Some(Glyph::Every));
-        let label = if !s.touch && right - worded > title_left + s.pt(160.0) {
+        let label = if right - worded > title_left + s.pt(160.0) {
             every_words.as_ref()
         } else {
             ""
@@ -980,6 +992,39 @@ mod tests {
         assert_eq!(label(800.0, parts), "", "no room for the words");
         assert_eq!(label(800.0, FrameHit::Back), "Songs", "it keeps its own");
         assert_eq!(label(400.0, FrameHit::Back), "", "narrower still");
+    }
+
+    #[test]
+    fn all_parts_keeps_its_name_where_the_panel_buttons_lose_theirs_while_the_title_has_room() {
+        let text = Text::debug();
+        let label = |touch: bool, width: f32, hit: FrameHit| {
+            let frame = SongFrame::new(&text, &view(touch), (width, 1600.0));
+            frame
+                .layer
+                .widgets
+                .iter()
+                .find_map(|w| match (&w.kind, w.hit) {
+                    (Kind::Button { label, .. }, Some(h)) if h == hit => Some(label.clone()),
+                    _ => None,
+                })
+                .expect("the button")
+        };
+        let parts = FrameHit::Panel(PanelId::Parts);
+        assert_eq!(label(true, 2360.0, parts), "", "a touch screen");
+        assert_eq!(label(true, 2360.0, FrameHit::Every), "All parts");
+        // The widest window whose panel buttons are pictures alone still names All parts.
+        let narrow = (800..2560)
+            .rev()
+            .step_by(10)
+            .map(|w| w as f32)
+            .find(|w| label(false, *w, parts).is_empty())
+            .expect("a window too narrow for the panels' words");
+        assert_eq!(label(false, narrow, FrameHit::Every), "All parts");
+        assert_eq!(
+            label(false, 800.0, FrameHit::Every),
+            "",
+            "the title would be squeezed"
+        );
     }
 
     #[test]
