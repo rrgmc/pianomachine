@@ -2985,9 +2985,9 @@ impl App {
             .unwrap_or_default();
         if !same_song {
             self.applied_view = None;
-            // A new song opens with the Parts panel, whatever was open over the last one: its
-            // parts are what is set up first.
-            self.panel = Some(PanelId::Parts);
+            // A new song opens with no panel, whatever was open over the last one, so All parts
+            // takes the whole body.
+            self.panel = None;
             self.panel_scroll = 0.0;
             self.cleared_stage = None;
         }
@@ -7477,7 +7477,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         song_number: 0,
         title: String::new(),
         artist: None,
-        panel: Some(PanelId::Parts),
+        panel: None,
         cleared_stage: None,
         shown_position: (0, false),
         screen: Screen::default(),
