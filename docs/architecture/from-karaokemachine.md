@@ -164,9 +164,9 @@ Copied 2026-12-02 from KaraokeMachine at `5cb550c`. See [`ios.md`](ios.md).
 | `.github/workflows/release.yml` `ios` job (2026-12-02) | its `ios` job | A macOS runner building the unsigned `.ipa` with no secret | One `.ipa`, not two; no asset cache, as nothing is fetched but the font |
 | `tools/port/machine/ios/install.sh` | the deploy notes in KaraokeMachine's `ports/machine/ios` | The signed `xcodebuild` and `devicectl` install and launch | A script rather than notes |
 
-### The Android apps (`pm-machine-android`, `pm-pocket-android`, `tools/port/machine/android`)
+### The Android apps (`pm-machine-android`, `pm-pocket-android`, `pm-androidlog`, `tools/port/machine/android`)
 
-Copied 2026-12-07 from KaraokeMachine at `4874361`. The plan is
+Copied 2026-12-07 from KaraokeMachine at `4874361` (`pm-androidlog` at `45c5542`, `km-androidlog`'s last change). The plan is
 [`docs/plans/android.md`](../plans/android.md).
 
 | PianoMachine | KaraokeMachine | Copied | Changed |
@@ -177,6 +177,7 @@ Copied 2026-12-07 from KaraokeMachine at `4874361`. The plan is
 | `tools/port/machine/android/build.sh` | `tools/port/machine/android/build.sh` | `cargo ndk -P`, Ninja and the NDK's toolchain file, the checks first, the report of what was built | Both apps' crates in one cargo run, both ABIs at once; no ffmpeg, no armv7, no video flag; `--no-midi` in its place. The four build fixes and the static-bionic `-L` are comments, and a `-L` in `RUSTFLAGS` is refused |
 | `tools/port/machine/android/stage.sh` | `tools/port/machine/android/stage.sh` | SDL's two found in the build-script folders, the copy, the pruning of ABIs this run did not build | A folder per flavor (`app/src/<flavor>/jniLibs`), not `src/main`, so an APK carries one app; no ffmpeg or television warning; the NDK's `llvm-readelf` fails the staging unless `JNI_OnLoad` and `SDL_main` are exported, `libc.so` and `libSDL3.so` are needed, and every needed library is staged or the system's; `libc++_shared.so` staged only if needed |
 | `build:android:native` in `Taskfile.yml` | its `build:android:native` | `build.sh` then `stage.sh`, `RELEASE` and `ARM64` | No `NO_VIDEO` and no `assets.sh` yet |
+| `crates/platform/pm-androidlog` | `crates/platform/km-androidlog` | `Logcat` (a `MakeWriter` taking the logcat tag), `LogcatWriter`, `drain_lines` and its tests, the `__android_log_write` sink and its desktop stub | No `install_panic_logger`, so no `tracing` dependency: `pm-machine-core`'s `phone.rs` has the panic logger, shared with iOS, and it reports through `tracing` already. Docs name the app and Pocket as the two tags' owners |
 
 ## Layout and names only
 
