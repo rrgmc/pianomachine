@@ -227,8 +227,10 @@ border too, while beside, and the same in teal (`theme::ALONE`) while alone; the
 the four squares (2026-12-04; until then lit as an open panel's button while beside, and in the
 accent while alone). Beside is what a song opens in, so it is the state the accent marks, as it
 marks what is on elsewhere; alone is a second, rarer on, in a color no role uses. Its words, *All parts*, show
-beside the picture as the panel buttons' do, and give way to the picture alone where the title
-would be squeezed and on a touch screen.
+beside the picture wherever the title keeps its room, even where the panel buttons are pictures
+alone, as on a touch screen, and give way to the picture alone only where the title would be
+squeezed (2026-12-07; until then they also went on a touch screen). It is the one button on the
+row that is not a panel, so its words are worth the room the panels' are not.
 
 **Show every part is a picture in the Parts panel's header, left of the timelines button**
 (2026-12-03, replaced the same day, above; it was the first of the buttons under the rows, with

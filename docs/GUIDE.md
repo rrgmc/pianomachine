@@ -170,7 +170,7 @@ song has lyrics and the tune can be told apart from the rest (the same detection
 KaraokeMachine's). Songs where it cannot tell show no note.
 
 To see every part fall at once, click **All parts** in the title row, left of **Parts** past a thin rule (it turns on a lane, where
-the buttons right of the rule open panels), with four squares (the squares alone when the window is narrow): while it is on, a
+the buttons right of the rule open panels), with four squares (the squares alone when the window is too narrow for its name): while it is on, a
 lane of its own, numbered **0** and called *Every part*, appears left of the others, and every
 part falls on it, whatever its role; the button is lit in yellow, with a yellow border. The
 other lanes, from 1, go on showing the parts as your roles say, so you can set up every lane,
