@@ -34,6 +34,10 @@ members = [
     "crates/machine/pm-machine-ios",
     # Pocket as an iPhone application's static library, beside the iPad app's.
     "crates/machine/pm-pocket-ios",
+    # The app and Pocket as Android libraries, as KaraokeMachine's `km-remote-android`: a `cdylib`
+    # each, which the Android shell's two flavors load.
+    "crates/machine/pm-machine-android",
+    "crates/machine/pm-pocket-android",
     # Its HTTP control API, laid out as KaraokeMachine's `km-api`.
     "crates/machine/pm-api",
     # The first, spec-based builder, and the command line over its specs for scripts.

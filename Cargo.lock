@@ -2638,6 +2638,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pm-machine-android"
+version = "1.8.0"
+dependencies = [
+ "pianomachine",
+ "tracing",
+]
+
+[[package]]
 name = "pm-machine-core"
 version = "1.8.0"
 dependencies = [
@@ -2769,6 +2777,14 @@ dependencies = [
  "serde_json",
  "tracing",
  "winresource",
+]
+
+[[package]]
+name = "pm-pocket-android"
+version = "1.8.0"
+dependencies = [
+ "pm-pocket",
+ "tracing",
 ]
 
 [[package]]

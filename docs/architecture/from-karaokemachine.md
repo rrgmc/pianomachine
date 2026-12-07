@@ -172,6 +172,7 @@ Copied 2026-12-07 from KaraokeMachine at `4874361`. The plan is
 | PianoMachine | KaraokeMachine | Copied | Changed |
 |---|---|---|---|
 | The `sdl3` split in `pm-ui`, `pm-staff`, `pm-display`, `pm-machine-core`, `pianomachine` and `pm-pocket`'s `Cargo.toml` | `km-display`'s and `karaokemachine`'s `Cargo.toml` | The workspace's static SDL off Android, a shared `build-from-source` SDL on Android, declared in every crate naming `sdl3` | No Tizen arm, so the `cfg` is plain `not(target_os = "android")`; `sdl3-ttf-sys` stays one unconditional entry, as it only turns HarfBuzz and plutosvg off |
+| `crates/machine/pm-machine-android`, `crates/machine/pm-pocket-android` | `crates/remote/km-remote-android`'s shape; `JNI_OnLoad` from `karaokemachine/src/androidctx.rs` | A `cdylib` per app, everything behind `cfg(target_os = "android")`, an empty library on a desktop; `JNI_OnLoad` returning JNI 1.6 | Built on `pm-machine-ios`'s and `pm-pocket-ios`'s shims, not on a WebView server: `SDL_main` calling `run_on_phone` in a panic guard, a `midi` feature. `JNI_OnLoad` stores nothing yet and needs no `jni` crate |
 
 ## Layout and names only
 
