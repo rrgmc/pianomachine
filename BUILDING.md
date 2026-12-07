@@ -203,9 +203,8 @@ The first build downloads Gradle and the Android Gradle plugin, and the DejaVu S
 `~/.cache/pianomachine`). A debug APK is about 120 MB, with both ABIs and unoptimized code; a phone
 wants `RELEASE=1`.
 
-**A release APK is signed with the release key when `PM_ANDROID_KEYSTORE` names one**, and with the
-debug key otherwise; the build says which. Set these in the environment Gradle runs in (your own
-shell, or the system's user variables), never in a file in the repository:
+**A release APK is signed with the release key when one is named**, and with the debug key
+otherwise; the build says which. Name it in the environment Gradle runs in:
 
 | Variable | Is |
 |---|---|
@@ -213,6 +212,10 @@ shell, or the system's user variables), never in a file in the repository:
 | `PM_ANDROID_KEYSTORE_PASSWORD` | its password |
 | `PM_ANDROID_KEY_ALIAS` | the key's alias in it |
 | `PM_ANDROID_KEY_PASSWORD` | the key's password, when it is not the keystore's |
+
+or, when `PM_ANDROID_KEYSTORE` is unset, in `ports/machine/android/keystore.local.properties`, which
+git ignores, with the keys `storeFile` (an absolute path), `storePassword`, `keyAlias` and
+`keyPassword`. A worktree with none uses the main checkout's.
 
 A keystore named but missing, or without its password or alias, stops the build. Android will not
 install an APK over one signed with another key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, which

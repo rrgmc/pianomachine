@@ -1,3 +1,4 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // PianoMachine's Android shell: one module, two apps. Cargo builds the native side and this only
@@ -27,23 +28,41 @@ val appVersionCode: Int = Regex("""(\d+)\.(\d+)\.(\d+)(-.*)?""").matchEntire(app
     ?.coerceAtLeast(1)
     ?: throw GradleException("appVersion is \"$appVersion\", not a version such as 1.8.0.")
 
-// **The release key, from the environment**, as KaraokeMachine's `KM_ANDROID_KEYSTORE`:
-// `PM_ANDROID_KEYSTORE` names the keystore, `PM_ANDROID_KEYSTORE_PASSWORD` opens it,
-// `PM_ANDROID_KEY_ALIAS` names the key in it, and `PM_ANDROID_KEY_PASSWORD` opens the key (the
-// keystore's password when unset). Absent the keystore, the debug key signs the release build: a
-// fresh clone, another machine and a pull request's CI hold no key, and an unsigned APK does not
-// install. **Named but missing, or named without its password or alias, is an error**: a command
+// **The release key, from the environment or a local file**, as KaraokeMachine's
+// `KM_ANDROID_KEYSTORE`. The environment wins: `PM_ANDROID_KEYSTORE` names the keystore,
+// `PM_ANDROID_KEYSTORE_PASSWORD` opens it, `PM_ANDROID_KEY_ALIAS` names the key in it, and
+// `PM_ANDROID_KEY_PASSWORD` opens the key (the keystore's password when unset). Otherwise a
+// `keystore.local.properties` (git ignores `*.local.*`) with `storeFile`, `storePassword`, `keyAlias`
+// and `keyPassword`: `-PkeystoreProperties` names it (apk.sh finds the main checkout's from a
+// worktree), else the one beside settings.gradle.kts. Absent both, the debug key signs the release
+// build: a fresh clone, another machine and a pull request's CI hold no key, and an unsigned APK does
+// not install. **Named but missing, or without its password or alias, is an error**: a command
 // that asked for a signed APK and quietly made a debug-signed one would hand out an APK that
-// installs over nothing. The release workflow sets the same variables from its secrets.
-val releaseKeystore: String? = System.getenv("PM_ANDROID_KEYSTORE")?.takeIf { it.isNotBlank() }
-val releaseKey = releaseKeystore?.let { path ->
-    if (!file(path).isFile) {
-        throw GradleException("PM_ANDROID_KEYSTORE names a keystore that is not there: $path")
+// installs over nothing. The release workflow sets the variables from its secrets.
+data class ReleaseKey(val store: String, val storePassword: String, val alias: String, val keyPassword: String)
+
+val releaseKey: ReleaseKey? = run {
+    fun env(name: String) = System.getenv(name)?.trim()?.takeIf { it.isNotEmpty() }
+    val propertiesFile = providers.gradleProperty("keystoreProperties").orNull?.let(::File)
+        ?: rootProject.file("keystore.local.properties")
+    val (from, read) = when {
+        env("PM_ANDROID_KEYSTORE") != null -> "PM_ANDROID_KEYSTORE" to { name: String ->
+            env(mapOf("storeFile" to "PM_ANDROID_KEYSTORE", "storePassword" to "PM_ANDROID_KEYSTORE_PASSWORD",
+                "keyAlias" to "PM_ANDROID_KEY_ALIAS", "keyPassword" to "PM_ANDROID_KEY_PASSWORD").getValue(name))
+        }
+        propertiesFile.isFile -> {
+            val props = Properties().apply { propertiesFile.inputStream().use(::load) }
+            propertiesFile.path to { name: String -> props.getProperty(name)?.trim()?.takeIf { it.isNotEmpty() } }
+        }
+        else -> return@run null
     }
-    fun need(name: String) = System.getenv(name)?.takeIf { it.isNotEmpty() }
-        ?: throw GradleException("PM_ANDROID_KEYSTORE is set, so $name must be too.")
-    val storePassword = need("PM_ANDROID_KEYSTORE_PASSWORD")
-    listOf(path, storePassword, need("PM_ANDROID_KEY_ALIAS"), System.getenv("PM_ANDROID_KEY_PASSWORD")?.takeIf { it.isNotEmpty() } ?: storePassword)
+    fun need(name: String) = read(name) ?: throw GradleException("$from names a release key, but not its $name.")
+    val store = need("storeFile")
+    if (!file(store).isFile) {
+        throw GradleException("$from names a keystore that is not there: $store")
+    }
+    val storePassword = need("storePassword")
+    ReleaseKey(store, storePassword, need("keyAlias"), read("keyPassword") ?: storePassword)
 }
 
 // Each flavor's native library, as `MainActivity` loads it and stage.sh stages it.
@@ -88,12 +107,12 @@ android {
     signingConfigs {
         if (releaseKey != null) {
             create("release") {
-                val (path, storePass, alias, keyPass) = releaseKey
-                storeFile = file(path)
-                storePassword = storePass
-                keyAlias = alias
-                keyPassword = keyPass
-                // v2 for Android 7 to 8, v3 for key rotation later; v1 is for systems below minSdk.
+                storeFile = file(releaseKey.store)
+                storePassword = releaseKey.storePassword
+                keyAlias = releaseKey.alias
+                keyPassword = releaseKey.keyPassword
+                // v3 is what minSdk 29 reads (and allows a key rotation later); the packager drops v2
+                // and v1 as unneeded at that level, so asking for v2 costs nothing.
                 enableV2Signing = true
                 enableV3Signing = true
             }
@@ -104,7 +123,7 @@ android {
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // The release key when PM_ANDROID_KEYSTORE names one, else the debug key (see above).
+            // The release key when one is named, else the debug key (see above).
             // Release here means optimized native code and not debuggable.
             signingConfig = signingConfigs.getByName(if (releaseKey != null) "release" else "debug")
         }
@@ -163,8 +182,8 @@ for ((flavor, library) in appLibraries) {
 gradle.taskGraph.whenReady {
     if (allTasks.any { it.name.startsWith("assemble") && it.name.endsWith("Release") }) {
         logger.lifecycle(
-            if (releaseKey != null) "release APKs: signed with the release key in $releaseKeystore"
-            else "release APKs: signed with the DEBUG key (PM_ANDROID_KEYSTORE is not set)",
+            if (releaseKey != null) "release APKs: signed with the release key in ${releaseKey.store}"
+            else "release APKs: signed with the DEBUG key (no PM_ANDROID_KEYSTORE or keystore.local.properties)",
         )
     }
 }

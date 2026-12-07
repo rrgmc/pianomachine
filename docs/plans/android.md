@@ -206,8 +206,8 @@ and a signed APK installs over the previous release's on the phone.
 
 - **Signing in Gradle**: done early (2026-12-07), as KaraokeMachine's `KM_ANDROID_KEYSTORE`:
   `PM_ANDROID_KEYSTORE`, `PM_ANDROID_KEYSTORE_PASSWORD`, `PM_ANDROID_KEY_ALIAS` and
-  `PM_ANDROID_KEY_PASSWORD` sign the release build type; unset falls back to the debug key, every
-  build says which key signed it, v2 and v3 signatures ([`BUILDING.md`](../../BUILDING.md)).
+  `PM_ANDROID_KEY_PASSWORD`, or a `keystore.local.properties`, sign the release build type; neither falls back to the debug key, every
+  build says which key signed it, a v3 signature ([`BUILDING.md`](../../BUILDING.md)).
 - **An `android` job in `release.yml`** on Ubuntu: Temurin 21, the NDK version read from
   `app/build.gradle.kts`, `cargo-ndk`, the two apps built and signed (the secrets decoded into the `PM_ANDROID_*` variables), uploaded like the `ios` job's
   `.ipa` files. It fails when the secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
