@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-07
+
+### Fixed
+
+- On a phone or a tablet, a panel dragged with a finger (View, Sound, Parts and the others) follows it smoothly instead of jumping a step at a time behind it.
+- On a phone, or anywhere many packages or favorites folders would wrap the filters onto several lines, they no longer push the songs off the screen: the filters keep to two lines, the packages (and then the favorites folders) becoming one chip that opens a list to pick from.
+
 ## [1.9.0] - 2026-12-07
 
 ### Added
