@@ -164,6 +164,15 @@ Copied 2026-12-02 from KaraokeMachine at `5cb550c`. See [`ios.md`](ios.md).
 | `.github/workflows/release.yml` `ios` job (2026-12-02) | its `ios` job | A macOS runner building the unsigned `.ipa` with no secret | One `.ipa`, not two; no asset cache, as nothing is fetched but the font |
 | `tools/port/machine/ios/install.sh` | the deploy notes in KaraokeMachine's `ports/machine/ios` | The signed `xcodebuild` and `devicectl` install and launch | A script rather than notes |
 
+### The Android apps (`pm-machine-android`, `pm-pocket-android`, `tools/port/machine/android`)
+
+Copied 2026-12-07 from KaraokeMachine at `4874361`. The plan is
+[`docs/plans/android.md`](../plans/android.md).
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| The `sdl3` split in `pm-ui`, `pm-staff`, `pm-display`, `pm-machine-core`, `pianomachine` and `pm-pocket`'s `Cargo.toml` | `km-display`'s and `karaokemachine`'s `Cargo.toml` | The workspace's static SDL off Android, a shared `build-from-source` SDL on Android, declared in every crate naming `sdl3` | No Tizen arm, so the `cfg` is plain `not(target_os = "android")`; `sdl3-ttf-sys` stays one unconditional entry, as it only turns HarfBuzz and plutosvg off |
+
 ## Layout and names only
 
 These follow KaraokeMachine without copying code: the crate folders (`crates/song`, `playback`,

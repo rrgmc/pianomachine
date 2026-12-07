@@ -50,7 +50,6 @@ pm-suitability = { workspace = true }
 # The API a Package Builder on this computer sends songs to.
 pm-api = { workspace = true }
 directories = { workspace = true }
-sdl3 = { workspace = true }
 rustysynth = { workspace = true }
 # `--register`: .pmpkg packages open with the app.
 pm-register = { workspace = true }
@@ -63,3 +62,15 @@ tracing = { workspace = true }
 # `build.rs` puts the icon and version information in the Windows executable.
 [target.'cfg(windows)'.build-dependencies]
 winresource = { workspace = true }
+
+# SDL static everywhere but Android, and shared there; the reason, and why every crate naming
+# `sdl3` declares it, is beside the same split in `pm-ui`'s Cargo.toml.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+sdl3 = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+sdl3 = { version = "0.23.0", default-features = false, features = [
+    "build-from-source",
+    "ttf",
+    "unsafe_textures",
+] }
