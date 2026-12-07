@@ -86,6 +86,9 @@ libraries and `libSDL3.so`/`libSDL3_ttf.so` for both ABIs, and their symbol tabl
 
 ## 2. The shell, with Pocket in the emulator
 
+**Done 2026-12-07**; what it found is in [the Android notes](../architecture/android.md). The
+full app's song list keeps inside the safe area too, so milestone 6 need not.
+
 The Gradle project, building Pocket, run on an emulator phone. **Done when** `task build:android`
 writes Pocket's debug APK, and on the emulator it starts full screen, lists songs, opens one and
 plays it (the clock runs and AAudio opens; the emulator's sound is not judged).
@@ -184,7 +187,8 @@ The `machine` flavor, which needs the same shell and little else. **Done when** 
 song and takes MIDI on the emulator's tablet and on the phone in landscape.
 
 - Its library, `task build:android:machine` and `task install:android:machine`.
-- **The safe area on the song list**, which the iPad never needed (milestone 2).
+- **The safe area on the song list**, which the iPad never needed: done in milestone 2; to be seen on
+  the tablet.
 - **Checked on an emulator's 16:10 tablet** (1,280×800 dp), the shape the research said most
   Android tablets have, rather than the iPad's 4:3; anything that does not fit is a layout fix in the
   shared code, tried on the desktop in a window of that size first.

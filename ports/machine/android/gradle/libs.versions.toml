@@ -1,0 +1,8 @@
+# Every version the Android shell builds with, pinned on purpose: raise them as a change of its own,
+# never as a side effect of other work. The shell has no library dependencies: SDL's Java needs only
+# the platform, and AGP 9's built-in Kotlin brings the Kotlin compiler with it.
+[versions]
+agp = "9.4.1"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

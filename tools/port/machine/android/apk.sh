@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+#
+# Packages the Android apps' APKs with Gradle, from the libraries build.sh and stage.sh left in each
+# flavor's jniLibs. KaraokeMachine runs Gradle from its Taskfile (`build:android:gradle`); here it is a
+# script, because the version and the SDK have to be found first.
+#
+#   tools/port/machine/android/apk.sh              # both apps, debug
+#   tools/port/machine/android/apk.sh --pocket     # PianoMachine Pocket alone
+#   tools/port/machine/android/apk.sh --machine    # the full app alone
+#   tools/port/machine/android/apk.sh --release    # release: not debuggable, still the debug key
+#
+# Anything else goes to Gradle. It stages the font first (assets.sh), then runs
+# `gradlew assemble<Flavor><Type>` with:
+#
+#   - **`-PappVersion`, Cargo.toml's workspace version**, as the iOS build hands `PM_VERSION` to
+#     xcodegen: the APK's versionName and versionCode come from it and nowhere else;
+#   - **`ANDROID_HOME`** found as ndk.sh finds the NDK, so no `local.properties` is needed.
+#
+# The APKs are under ports/machine/android/app/build/outputs/apk/<flavor>/<type>/. Release signing
+# is milestone 7 of docs/plans/android.md: until then a release APK is signed with the debug key.
+
+set -euo pipefail
+
+cd "$(dirname "$0")/../../../.."
+
+. tools/dist/common.sh
+. tools/port/ndk.sh
+DIST_SCRIPT=apk
+
+FLAVORS=(pocket machine)
+TYPE=debug
+GRADLE_ARGS=()
+for arg in "$@"; do
+  case "$arg" in
+    --pocket) FLAVORS=(pocket) ;;
+    --machine) FLAVORS=(machine) ;;
+    --release) TYPE=release ;;
+    *) GRADLE_ARGS+=("$arg") ;;
+  esac
+done
+
+java_require || exit 1
+sdk_require || exit 1
+
+tools/port/machine/android/assets.sh
+
+version="$(dist_version)"
+capital() { printf '%s%s' "$(printf '%s' "${1:0:1}" | tr '[:lower:]' '[:upper:]')" "${1:1}"; }
+tasks=()
+for flavor in "${FLAVORS[@]}"; do tasks+=("assemble$(capital "$flavor")$(capital "$TYPE")"); done
+
+dist_step "packaging ${FLAVORS[*]} ($TYPE) $version"
+dist_detail "SDK: $ANDROID_HOME"
+# The POSIX gradlew through bash on every platform, as KaraokeMachine's Taskfile does: `gradlew.bat`
+# needs `cmd`, which does not take the directory `-p` names.
+bash ports/machine/android/gradlew -p ports/machine/android --console=plain \
+  "-PappVersion=$version" "${tasks[@]}" ${GRADLE_ARGS+"${GRADLE_ARGS[@]}"}
+
+echo
+dist_step "packaged"
+for flavor in "${FLAVORS[@]}"; do
+  apk="ports/machine/android/app/build/outputs/apk/$flavor/$TYPE/app-$flavor-$TYPE.apk"
+  [ -f "$apk" ] || { echo "$DIST_SCRIPT: Gradle wrote no $apk" >&2; exit 1; }
+  dist_detail "$(printf '%-8s %s  %s' "$flavor" "$apk" "$(du -h "$apk" | cut -f1)")"
+done

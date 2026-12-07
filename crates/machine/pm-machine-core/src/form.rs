@@ -11,12 +11,13 @@
 //! **The safe area can be faked** for a run: `--safe-area L,T,R,B` keeps that many points clear at
 //! each edge, as a phone's notch, Dynamic Island and home indicator do, and `--phone` keeps an
 //! iPhone 15's ([`IPHONE_15_PORTRAIT_INSETS`], [`IPHONE_15_LANDSCAPE_INSETS`]); `--safe-area 0,0,0,0`
-//! after it takes them away. Only a screen that reads the safe area keeps it clear: Pocket's All
-//! does, the full app does not yet.
+//! after it takes them away. Only a screen that reads the safe area keeps it clear: both apps'
+//! song lists and Pocket's All do; the full app's song screen does not yet.
 
 use std::ffi::OsString;
 
 use anyhow::{Context, Result, bail};
+use sdl3::render::FRect;
 
 use crate::song_list::ON_SCREEN_KEYBOARD;
 
@@ -68,6 +69,32 @@ impl Insets {
             right: self.right * px,
             bottom: self.bottom * px,
         }
+    }
+
+    /// What these insets leave of a window `(w, h)` wide and tall, in the same unit: never less
+    /// than one across, however much they take.
+    #[must_use]
+    pub fn inside(self, (w, h): (f32, f32)) -> FRect {
+        FRect::new(
+            self.left,
+            self.top,
+            (w - self.left - self.right).max(1.0),
+            (h - self.top - self.bottom).max(1.0),
+        )
+    }
+
+    /// [`Insets::inside`] in whole pixels, as SDL's viewport takes it: a screen laid out in this
+    /// room and drawn through [`crate::window::draw_in`] lands on the same pixels it reads.
+    #[must_use]
+    pub fn room(self, window: (f32, f32)) -> FRect {
+        let safe = self.inside(window);
+        let (x, y) = (safe.x.round(), safe.y.round());
+        FRect::new(
+            x,
+            y,
+            (safe.x + safe.w).round() - x,
+            (safe.y + safe.h).round() - y,
+        )
     }
 }
 
@@ -205,6 +232,37 @@ mod tests {
         assert!(read(&["--safe-area", "1,2,3"]).is_err());
         assert!(read(&["--safe-area", "1,2,3,x"]).is_err());
         assert!(read(&["--safe-area", "1,2,3,400"]).is_err());
+    }
+
+    #[test]
+    fn the_room_is_the_window_less_the_insets_in_whole_pixels() {
+        let rect = |r: FRect| (r.x, r.y, r.w, r.h);
+        // A computer's window: no insets, so the room is the whole window, as it always was.
+        let whole = Insets::default().room((1280.0, 720.0));
+        assert_eq!(rect(whole), (0.0, 0.0, 1280.0, 720.0));
+        // An iPhone 15 in landscape at 3 pixels a point: the island's sides and the indicator's
+        // band are left out.
+        let phone = IPHONE_15_LANDSCAPE_INSETS
+            .scaled(3.0)
+            .room((2556.0, 1179.0));
+        assert_eq!(rect(phone), (177.0, 0.0, 2202.0, 1116.0));
+        // An Android phone's cutout and bars, in fractions of a pixel, rounded at each edge.
+        let insets = Insets {
+            left: 0.4,
+            top: 80.6,
+            right: 10.5,
+            bottom: 63.2,
+        };
+        let android = insets.room((1080.0, 2400.0));
+        assert_eq!(rect(android), (0.0, 81.0, 1070.0, 2256.0));
+        assert_eq!(rect(insets.inside((1080.0, 2400.0))).0, 0.4);
+        // Insets wider than the window leave a pixel rather than nothing.
+        let squeezed = Insets {
+            left: 600.0,
+            right: 600.0,
+            ..Insets::default()
+        };
+        assert_eq!(squeezed.inside((1000.0, 500.0)).w, 1.0);
     }
 
     #[test]

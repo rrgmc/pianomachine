@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  PianoMachine Pocket, for phones: portrait and both landscapes, as on the iPhone. SDL sets the
+  same when it makes the window, from the SDL_ORIENTATIONS hint Pocket gives it; this is what the
+  activity starts in until then. The merger folds this into src/main/AndroidManifest.xml.
+
+  Lint warns that Android 16 ignores a fixed orientation on large screens; that applies from
+  targetSdk 36 (see the machine flavor's manifest).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <activity
+            android:name=".MainActivity"
+            android:screenOrientation="fullUser"
+            tools:ignore="DiscouragedApi" />
+    </application>
+
+</manifest>

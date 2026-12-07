@@ -169,13 +169,19 @@ into the app's folder in the Files app, under `packages`, or come in with Instal
 
 ## The Android apps
 
-The Android apps are under way ([the plan](docs/plans/android.md)): today the build makes both
-apps' native libraries; **the APK comes in a later milestone**, so there is nothing to install yet.
-On Windows, macOS or Linux, once:
+The Android apps are under way ([the plan](docs/plans/android.md)): the build makes a debug APK
+of each, PianoMachine Pocket for phones and the full app for tablets, to install over `adb`; they
+are not yet signed for release or published. On Windows, macOS or Linux, once:
 
-- **An Android NDK**, from Android Studio's SDK Manager (SDK Tools, NDK (Side by side)) or
+- **The Android SDK**, from Android Studio, with SDK Platform 36. It is found through
+  `ANDROID_HOME` or `ANDROID_SDK_ROOT`, else in Android Studio's default folder; no
+  `local.properties` is needed.
+- **An Android NDK**, the version `ndkVersion` in `ports/machine/android/app/build.gradle.kts`
+  pins, from Android Studio's SDK Manager (SDK Tools, NDK (Side by side)) or
   `sdkmanager "ndk;<version>"`. It is found through `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT`, else
-  in the SDK at `ANDROID_HOME`, `ANDROID_SDK_ROOT` or Android Studio's default folder.
+  in the SDK.
+- **A JDK 21** (or 17) in `JAVA_HOME`, for Gradle. The one Android Studio bundles is newer, and
+  Gradle refuses it; the build checks this before anything else.
 - **`cargo-ndk`** and the two Android targets:
 
   ```sh
@@ -187,8 +193,21 @@ On Windows, macOS or Linux, once:
 
 | Task | Does |
 |---|---|
-| `task build:android:native` | both apps' libraries, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (phones) and `x86_64` (the emulator), checked and staged into `ports/machine/android/app/src/<flavor>/jniLibs` |
+| `task build:android` | both apps' libraries, the font, and both APKs, in `ports/machine/android/app/build/outputs/apk/<flavor>/debug` (`RELEASE=1` for a release build, `ARM64=1` for phones only) |
+| `task build:android:pocket` | the same, packaging Pocket's APK alone (`app-pocket-debug.apk`) |
+| `task install:android:pocket DEVICE=<serial>` | builds Pocket, installs it over `adb` (`install -r`, which keeps its settings and songs) and starts it; the serial is in `adb devices` (an emulator's is `emulator-5554`) |
+| `task build:android:native` | both apps' libraries alone, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (phones) and `x86_64` (the emulator), checked and staged into `ports/machine/android/app/src/<flavor>/jniLibs` |
 | `task build:android:native RELEASE=1 ARM64=1` | the same as a release build, `arm64-v8a` only |
+
+The first build downloads Gradle and the Android Gradle plugin, and the DejaVu Sans font (once, into
+`~/.cache/pianomachine`). A debug APK is about 120 MB, with both ABIs and unoptimized code; a phone
+wants `RELEASE=1`. A release APK is signed with the debug key until release signing comes.
+
+The APKs' version is `Cargo.toml`'s, which `tools/port/machine/android/apk.sh` hands to Gradle as
+`-PappVersion`. To run Gradle yourself (Android Studio opens `ports/machine/android`), stage first
+with `task build:android:native` and `tools/port/machine/android/assets.sh`, and pass
+`-PappVersion=<version>`; without them Gradle stops and says which step is missing.
+`gradlew lintPocketDebug lintMachineDebug` checks the shell, SDL's vendored Java aside.
 
 The scripts are `bash`; on Windows the Taskfile runs them with Git for Windows' own. The build
 checks for everything above before compiling, and says what is missing. How it is built is in
