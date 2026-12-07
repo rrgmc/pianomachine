@@ -183,4 +183,5 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [PianoMachine never uses KaraokeMachine's ports](repository.md#pianomachine-never-uses-karaokemachines-ports)
 - [Trial runs keep off the person's own ports and data](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)
 - [Agent instructions live in AGENTS.md](repository.md#agent-instructions-live-in-agentsmd), which `CLAUDE.md` imports
+- [Code only one platform compiles is a file named for it](repository.md#code-only-one-platform-compiles-is-a-file-named-for-it), for CI's `platforms` rules
 - [Master is reached through pull requests that pass CI](repository.md#master-is-reached-through-pull-requests-that-pass-ci), the `CI ok` check

@@ -9,28 +9,14 @@
 
 fn main() {
     // Host and target are two questions: the `#[cfg]` keeps this compiling where `winresource` is
-    // not a build-dependency (a non-Windows host), and the check below keeps a resource compiler
-    // away from a non-Windows target.
+    // not a build-dependency (a non-Windows host), and the check in `build/windows.rs` keeps a
+    // resource compiler away from a non-Windows target.
     #[cfg(windows)]
-    attach_icon();
+    windows::attach_icon();
 }
 
+// Windows' half is a file of its own, so CI can tell a change that only Windows compiles
+// (`platforms` in .github/workflows/ci.yml).
 #[cfg(windows)]
-fn attach_icon() {
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
-        return;
-    }
-    println!("cargo:rerun-if-changed=icon/pm-package-builder.ico");
-
-    let mut resource = winresource::WindowsResource::new();
-    resource.set_icon("icon/pm-package-builder.ico");
-    resource.set("ProductName", "PianoMachine");
-    resource.set("FileDescription", "PM Package Builder");
-    if let Err(error) = resource.compile() {
-        println!("cargo:warning=could not attach the application icon: {error}");
-        println!(
-            "cargo:warning=pm-package-builder will build and run with Windows' default icon and no \
-             version information. This needs rc.exe from the Windows SDK."
-        );
-    }
-}
+#[path = "build/windows.rs"]
+mod windows;

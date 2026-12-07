@@ -173,6 +173,25 @@ is the name they read, and Claude Code reads `CLAUDE.md`, which imports it. One 
 rules never drift between agents. Machine-local notes stay in the gitignored `CLAUDE.local.md`,
 which `AGENTS.md` points every agent to.
 
+## Code only one platform compiles is a file named for it
+
+**What only one platform compiles lives in a file of its own, named for the platform:
+`windows.rs`, `macos.rs`, `linux.rs`, `android.rs` or `ios.rs`** (2026-12-07), beside or below the
+shared file that declares it (`#[cfg(windows)] mod windows;`, or `#[path = "platform/windows.rs"]`
+when the module has another name). A build script's Windows step is `build/windows.rs`. What every
+other platform does instead, when it is a line or two, stays in the shared file.
+
+CI reads the names: `platforms` in `ci.yml` runs the Windows or macOS job when a pull request
+changes a file of that platform, and the Android and iOS components take their files, so a change
+only they compile skips the Linux build. One pattern per platform (`*/windows.rs`) covers every
+crate, so a new platform file needs no new rule. A `#[cfg]` inside a shared file is not seen; such a
+change carries the label `ci:full`. Code two desktops share and nothing else compiles (the Package
+Builder's window, `desktop.rs`) is named on both lines.
+
+This departs from [KaraokeMachine's layout](#the-code-mirrors-karaokemachines), which keeps platform
+modules inline; each copy that moved says so in
+[`from-karaokemachine.md`](../architecture/from-karaokemachine.md).
+
 ## Master is reached through pull requests that pass CI
 
 **Every change reaches `master` through a pull request, merged with a merge commit once the `CI ok`
@@ -182,6 +201,13 @@ on the default branch enforces it, for everybody: no direct pushes, no force pus
 Windows and macOS run on every push to `master` and on changes to the workflows, the toolchain pin
 or the lockfile, since CI time is the main cost and those two catch little a Linux build misses.
 Docs-only and version-only changes build nothing; the iOS app is built only by `release.yml`.
+
+**Windows and macOS also run in the merge queue and on every release tag, and on a pull request
+that changes code only that platform compiles** (2026-12-07). The queue is the last run before a
+change reaches `master`, so a fault on one platform stops there rather than after the merge; and
+`release.yml` calls `ci.yml` on the tag and fills the draft only when it passes, so nothing is
+released that the full CI has not seen. The label `ci:full` runs every platform on one pull
+request.
 
 Until then the repository merged locally and had no CI, which let a break on one platform reach
 `master` unseen until the next release built it.

@@ -408,59 +408,20 @@ where
     )
 }
 
-/// Joining COM's multithreaded apartment, on Windows; nothing elsewhere.
+/// Joining COM's multithreaded apartment, on Windows: a file of its own, so CI can tell a change
+/// that only Windows compiles (`platforms` in .github/workflows/ci.yml).
+#[cfg(target_os = "windows")]
+#[path = "output/windows.rs"]
+mod com;
+
+/// Nothing to join off Windows.
+#[cfg(not(target_os = "windows"))]
 mod com {
-    /// Holds the calling thread in COM's multithreaded apartment while it lives. Mirrors
-    /// KaraokeMachine's `km-audio` `level::platform::Com`, held for the thread's life instead of
-    /// one call.
-    pub(super) struct Mta {
-        /// Whether this guard's own call joined, and so has to leave.
-        #[cfg(target_os = "windows")]
-        joined: bool,
-    }
+    pub(super) struct Mta;
 
     impl Mta {
-        /// Joins the calling thread to the multithreaded apartment. A thread already joined to
-        /// either apartment stays as it is, and this guard then leaves nothing on drop.
-        #[cfg(target_os = "windows")]
-        #[expect(
-            unsafe_code,
-            reason = "CoInitializeEx has no safe wrapper and must run on the calling thread"
-        )]
         pub(super) fn enter() -> Self {
-            use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
-            // SAFETY: takes no pointer this code owns. A thread already joined answers
-            // RPC_E_CHANGED_MODE or S_FALSE; the result decides whether to leave, so this pairs
-            // its own call and no other.
-            let result = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
-            if result.is_err() {
-                tracing::warn!("audio thread kept its COM apartment: {result:?}");
-            }
-            Self {
-                joined: result.is_ok(),
-            }
-        }
-
-        /// Nothing to join off Windows.
-        #[cfg(not(target_os = "windows"))]
-        pub(super) fn enter() -> Self {
-            Self {}
-        }
-    }
-
-    #[cfg(target_os = "windows")]
-    impl Drop for Mta {
-        #[expect(
-            unsafe_code,
-            reason = "CoUninitialize balances the CoInitializeEx above and has no safe wrapper"
-        )]
-        fn drop(&mut self) {
-            if self.joined {
-                // SAFETY: reached only when this guard's own `CoInitializeEx` succeeded, on the
-                // thread that made it (the guard is not `Send`: it lives on that thread's stack),
-                // after the stream and every COM object cpal made on it have been dropped.
-                unsafe { windows::Win32::System::Com::CoUninitialize() };
-            }
+            Self
         }
     }
 }

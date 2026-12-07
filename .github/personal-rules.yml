@@ -1,6 +1,6 @@
 # personal-rules: what this repository opted into. /personal-rules:check audits against it, and
 # the always-on rules read `stage` to decide how work reaches master.
-version: 0.5.1  # personal-rules version last applied
+version: 0.10.0 # personal-rules version last applied
 stage: established          # established: PR-only master, the ci-check required
 language: rust      # the main language, which holds the version: android | rust | go | cpp | none
 features: [ci, release, changelog, license]  # any of: ci, release, changelog, dependabot, license
@@ -10,6 +10,7 @@ release-environment: ''  # GitHub environment holding the signing secrets; '' = 
 custom: [ci, release]
 ci-check: CI ok             # the check branch protection requires, as KaraokeMachine's
 merge-queue: true           # pull requests merge through GitHub's merge queue (/personal-rules:merge-queue)
+ci-mode: tiered             # tiered: pull requests build on Linux, every platform on master, the queue and tags
 # Other parts of the repository, each in its own folder, built on the main code:
 # components:
 #   - name: android         # job and artifact name
@@ -22,10 +23,10 @@ merge-queue: true           # pull requests merge through GitHub's merge queue (
 components:
   - name: ios
     language: ios
-    path: tools/port/machine/ios ports/machine/ios
+    path: tools/port/machine/ios ports/machine/ios crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pm-pocket-ios/src/ffi.rs */ios.rs
     release-only: true
   - name: android
     language: android
-    path: ports/machine/android
+    path: ports/machine/android crates/machine/pm-machine-android/src/ffi.rs crates/machine/pm-pocket-android/src/ffi.rs */android.rs
     native: rust
     release-only: true

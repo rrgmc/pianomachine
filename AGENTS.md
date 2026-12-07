@@ -68,6 +68,9 @@ and never copy it into a tracked file.
   [`docs/architecture/from-karaokemachine.md`](docs/architecture/from-karaokemachine.md), with what
   changed, in the same change as the copy.
 - Nothing reached from the audio callback allocates, locks or does I/O; see `pm-audio`'s crate docs.
+- **Code only one platform compiles goes in a file named for it** (`windows.rs`, `macos.rs`,
+  `linux.rs`, `android.rs`, `ios.rs`), which CI's `platforms` rules find; see
+  [the decision](docs/decisions/repository.md#code-only-one-platform-compiles-is-a-file-named-for-it).
 - **Write US English everywhere**: text, identifiers, comments and docs (`color`, `center`, `-ize`); see
   [the decision](docs/decisions/repository.md#everything-is-written-in-us-english).
 
