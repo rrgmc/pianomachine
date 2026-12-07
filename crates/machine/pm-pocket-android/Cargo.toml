@@ -30,4 +30,6 @@ midi = ["pm-pocket/midi"]
 [dependencies]
 # Pocket itself, which links SDL3 and SDL3_ttf (shared, on Android: see `pm-ui`'s Cargo.toml).
 pm-pocket = { workspace = true }
+# What the app shares with the other: `androidctx`, which `JNI_OnLoad` hands the JavaVM.
+pm-machine-core = { workspace = true }
 tracing = { workspace = true }

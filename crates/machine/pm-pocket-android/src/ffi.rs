@@ -2,7 +2,7 @@
 //!
 //! | Symbol | Who calls it | What it does |
 //! |---|---|---|
-//! | `JNI_OnLoad(vm, reserved)` | Android's loader, on `System.loadLibrary` | returns the JNI version |
+//! | `JNI_OnLoad(vm, reserved)` | Android's loader, on `System.loadLibrary` | keeps the `JavaVM` for `androidctx`, returns the JNI version |
 //! | `SDL_main(argc, argv)` | SDL, from `SDLActivity` | runs the app, and does not return until it stops |
 //!
 //! `Java_org_libsdl_app_*` are not here, and that is correct: they are `libSDL3.so`'s, which
@@ -34,16 +34,17 @@ fn guard<T>(what: &str, fallback: T, body: impl FnOnce() -> T) -> T {
 
 /// Android's entry point for a freshly loaded native library, called before `SDL_main`.
 ///
-/// It does nothing else on purpose: the loader calls it with the Java side only half set up, so
-/// registering natives or touching the Activity here would be a worse kind of bug.
+/// It only keeps the `JavaVM*` ([`pm_machine_core::androidctx::on_load`]), which the device run
+/// publishes to `ndk-context` with SDL's Activity, for cpal and midir. Nothing else, on purpose: the
+/// loader calls it with the Java side only half set up, so registering natives or touching the
+/// Activity here would be a worse kind of bug.
 #[expect(
     unsafe_code,
-    reason = "exporting the C symbol Android's loader looks for; the body touches no raw pointer"
+    reason = "exporting the C symbol Android's loader looks for; the body only stores a pointer"
 )]
 #[unsafe(no_mangle)]
-pub extern "C" fn JNI_OnLoad(_vm: *mut c_void, _reserved: *mut c_void) -> Jint {
-    // ANDROIDCTX: keep `_vm` here (`androidctx::on_load(vm)`), for `ndk-context` to publish with
-    // the Activity once SDL has one; cpal and midir both read it.
+pub extern "C" fn JNI_OnLoad(vm: *mut c_void, _reserved: *mut c_void) -> Jint {
+    pm_machine_core::androidctx::on_load(vm);
     JNI_VERSION_1_6
 }
 

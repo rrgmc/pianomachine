@@ -50,3 +50,13 @@ sdl3 = { version = "0.23.0", default-features = false, features = [
     "ttf",
     "unsafe_textures",
 ] }
+# The log, to logcat: a device's standard error goes nowhere. See `install_logging`.
+pm-androidlog = { workspace = true }
+# Handing cpal and midir the JavaVM and Activity they expect somebody else to have published; see
+# `androidctx`. **Pinned with `=` to exactly what both resolve on Android** (cpal 0.18 and midir
+# 0.11's `jni-min-helper` ask for `ndk-context` 0.1 and `jni` 0.22.4), and that is the point rather
+# than caution: `ndk-context` keeps the context in a private static, so another version would be
+# another static, filled here and empty where they read it. Raise these with cpal and midir, and
+# check `cargo tree --target aarch64-linux-android -i ndk-context` still shows one.
+ndk-context = "=0.1.1"
+jni = "=0.22.4"

@@ -2138,7 +2138,7 @@ pub fn main() -> Result<()> {
 pub fn run_on_phone() -> std::ffi::c_int {
     // Before the settings are read, which `run_on_phone` does first.
     settings::use_file_name(SETTINGS_FILE);
-    pm_machine_core::phone::run_on_phone(|settings| {
+    pm_machine_core::phone::run_on_phone(c"pm-pocket", |settings| {
         let args = parse_args(&settings, std::iter::empty())?;
         run(settings, args)
     })

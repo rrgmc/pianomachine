@@ -2649,6 +2649,7 @@ name = "pm-machine-android"
 version = "1.8.0"
 dependencies = [
  "pianomachine",
+ "pm-machine-core",
  "tracing",
 ]
 
@@ -2658,6 +2659,9 @@ version = "1.8.0"
 dependencies = [
  "anyhow",
  "directories",
+ "jni 0.22.4",
+ "ndk-context",
+ "pm-androidlog",
  "pm-audio",
  "pm-bank",
  "pm-display",
@@ -2790,6 +2794,7 @@ dependencies = [
 name = "pm-pocket-android"
 version = "1.8.0"
 dependencies = [
+ "pm-machine-core",
  "pm-pocket",
  "tracing",
 ]
