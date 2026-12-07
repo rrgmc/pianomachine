@@ -72,9 +72,16 @@ impl Press {
         !self.dragged && !self.held && at.saturating_duration_since(self.down_at) >= LONG_PRESS
     }
 
-    /// The finger moved to `y` at `at`: how many whole lines of `line` pixels to scroll, positive
-    /// when it moved down, as a wheel turned up is. `slop` is [`SLOP_POINTS`] in pixels.
-    pub fn moved(&mut self, y: f32, at: Instant, line: f32, slop: f32) -> isize {
+    /// Mouse `which` moved to `y` at `at`: how many whole lines of `line` pixels to scroll,
+    /// positive when it moved down, as a wheel turned up is. `slop` is [`SLOP_POINTS`] in pixels.
+    ///
+    /// Only the finger's own mouse ([`TOUCH_MOUSE`]) moves the press. Another pointer moving
+    /// while the finger is down (a mouse resting on the window, a trackpad's or a pencil's hover)
+    /// is somewhere else, and taken for the finger it would make the tap a drag that clicks nothing.
+    pub fn moved(&mut self, which: u32, y: f32, at: Instant, line: f32, slop: f32) -> isize {
+        if which != TOUCH_MOUSE {
+            return 0;
+        }
         if !self.dragged {
             if (y - self.start.1).abs() < slop {
                 return 0;
@@ -204,15 +211,15 @@ mod tests {
         press.held = true;
         assert!(!press.long(t(900)), "it acts once");
         let mut dragged = Press::new((10.0, 10.0), t(0));
-        dragged.moved(60.0, t(100), 20.0, 10.0);
+        dragged.moved(TOUCH_MOUSE, 60.0, t(100), 20.0, 10.0);
         assert!(!dragged.long(t(900)), "a drag is no long press");
     }
 
     #[test]
     fn a_small_movement_is_still_a_tap() {
         let mut press = Press::new((100.0, 200.0), t(0));
-        assert_eq!(press.moved(205.0, t(10), 40.0, 20.0), 0);
-        assert_eq!(press.moved(195.0, t(20), 40.0, 20.0), 0);
+        assert_eq!(press.moved(TOUCH_MOUSE, 205.0, t(10), 40.0, 20.0), 0);
+        assert_eq!(press.moved(TOUCH_MOUSE, 195.0, t(20), 40.0, 20.0), 0);
         assert!(!press.dragged);
     }
 
@@ -220,19 +227,19 @@ mod tests {
     fn a_drag_scrolls_a_line_for_each_line_moved() {
         let mut press = Press::new((100.0, 200.0), t(0));
         // Past the slop, the movement counts from where the finger came down.
-        assert_eq!(press.moved(230.0, t(30), 40.0, 20.0), 0);
+        assert_eq!(press.moved(TOUCH_MOUSE, 230.0, t(30), 40.0, 20.0), 0);
         assert!(press.dragged);
-        assert_eq!(press.moved(245.0, t(40), 40.0, 20.0), 1);
-        assert_eq!(press.moved(330.0, t(50), 40.0, 20.0), 2);
+        assert_eq!(press.moved(TOUCH_MOUSE, 245.0, t(40), 40.0, 20.0), 1);
+        assert_eq!(press.moved(TOUCH_MOUSE, 330.0, t(50), 40.0, 20.0), 2);
         // Up is the other way, and what was left over carries.
-        assert_eq!(press.moved(240.0, t(60), 40.0, 20.0), -2);
+        assert_eq!(press.moved(TOUCH_MOUSE, 240.0, t(60), 40.0, 20.0), -2);
     }
 
     #[test]
     fn a_quick_drag_let_go_flings_and_slows_to_a_stop() {
         let mut press = Press::new((100.0, 200.0), t(0));
         for i in 1..=10 {
-            press.moved(200.0 + 30.0 * i as f32, t(i * 16), 40.0, 20.0);
+            press.moved(TOUCH_MOUSE, 200.0 + 30.0 * i as f32, t(i * 16), 40.0, 20.0);
         }
         let mut fling = press.fling(t(170), 40.0, 1.0).expect("a fling");
         let mut lines = 0;
@@ -252,12 +259,18 @@ mod tests {
     fn a_slow_drag_or_one_held_still_does_not_fling() {
         let mut press = Press::new((100.0, 200.0), t(0));
         for i in 1..=10 {
-            press.moved(200.0 + 2.0 * i as f32 + 20.0, t(i * 100), 40.0, 20.0);
+            press.moved(
+                TOUCH_MOUSE,
+                200.0 + 2.0 * i as f32 + 20.0,
+                t(i * 100),
+                40.0,
+                20.0,
+            );
         }
         assert_eq!(press.fling(t(1010), 40.0, 1.0), None, "too slow");
         let mut press = Press::new((100.0, 200.0), t(0));
-        press.moved(300.0, t(16), 40.0, 20.0);
-        press.moved(400.0, t(32), 40.0, 20.0);
+        press.moved(TOUCH_MOUSE, 300.0, t(16), 40.0, 20.0);
+        press.moved(TOUCH_MOUSE, 400.0, t(32), 40.0, 20.0);
         assert_eq!(press.fling(t(500), 40.0, 1.0), None, "held still first");
         assert_eq!(
             Press::new((0.0, 0.0), t(0)).fling(t(1), 40.0, 1.0),
@@ -283,5 +296,21 @@ mod tests {
         assert_eq!(hover.at(), Some((30.0, 40.0)), "any real mouse");
         hover.left();
         assert_eq!(hover.at(), None);
+    }
+
+    #[test]
+    fn another_pointer_moving_while_a_finger_is_down_leaves_the_tap_a_tap() {
+        // A finger down on a button at the top, while a mouse rests lower on the window: SDL
+        // reports the mouse's place too (the event order Windows gave, with `which` 0).
+        let mut press = Press::new((954.0, 30.0), t(0));
+        assert_eq!(press.moved(0, 225.0, t(1), 40.0, 10.0), 0);
+        assert_eq!(press.moved(TOUCH_MOUSE, 30.0, t(30), 40.0, 10.0), 0);
+        assert!(!press.dragged, "the tap still clicks when the finger lifts");
+        // Nor does a pencil's hover (SDL_PEN_MOUSEID) move it.
+        assert_eq!(press.moved(u32::MAX - 1, 600.0, t(40), 40.0, 10.0), 0);
+        assert!(!press.dragged);
+        // The finger itself still drags.
+        press.moved(TOUCH_MOUSE, 80.0, t(50), 40.0, 10.0);
+        assert!(press.dragged);
     }
 }

@@ -7754,7 +7754,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_right_click(pixels, x * scale, y * scale);
                 }
-                Event::MouseMotion { x, y, .. } => {
+                Event::MouseMotion { which, x, y, .. } => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.pointer.moved((x * scale, y * scale));
@@ -7763,7 +7763,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let lines = app
                         .touch
                         .as_mut()
-                        .map_or(0, |p| p.moved(y * scale, Instant::now(), line, slop));
+                        .map_or(0, |p| p.moved(which, y * scale, Instant::now(), line, slop));
                     if lines != 0 {
                         app.drag_scroll(pixels, grid, lines);
                     }
