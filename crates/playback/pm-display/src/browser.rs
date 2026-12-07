@@ -64,6 +64,11 @@ pub enum BrowserHit {
     Filter(SongFilter),
     /// The language chip, which opens the list of the songs' languages.
     Language,
+    /// The one chip the packages take when theirs would crowd the list: it opens a list of them.
+    Packages,
+    /// The one chip the favorites folders take when theirs would crowd the list: it opens a list
+    /// of them.
+    FavoriteFolders,
     /// A song, by its place among those in view.
     Song(usize),
     /// A song's star, by its place among those in view.
@@ -86,6 +91,10 @@ pub enum BrowserHit {
 /// buttons as pictures alone, and narrower margins.
 const NARROW_PT: f32 = 600.0;
 
+/// The most lines the filter chips take: past it the packages, and then the favorites folders,
+/// are one chip each that opens a list of them, so the songs keep the screen.
+const CHIP_LINES: usize = 2;
+
 /// What the list's layout depends on: the window, the scale, and the filters.
 #[derive(Debug, Clone, Copy)]
 pub struct BrowserFrame<'a> {
@@ -97,6 +106,8 @@ pub struct BrowserFrame<'a> {
     pub folders: &'a [String],
     /// The packages' names, a filter each.
     pub packages: &'a [String],
+    /// The filter chosen: a chip standing for several packages or folders names the one chosen.
+    pub filter: SongFilter,
     /// What the language chip says, after the filters; `None` leaves it out, as when no song
     /// has a language.
     pub language: Option<&'a str>,
@@ -159,6 +170,15 @@ pub struct BrowserView<'a> {
     pub pointer: Option<(f32, f32)>,
     /// The device's battery, at the footer's right end; `None` on a computer.
     pub battery: Option<Battery>,
+}
+
+/// A filter chip, as the layout places it.
+struct Chip {
+    label: String,
+    glyph: Option<Glyph>,
+    hit: BrowserHit,
+    /// Whether a thin rule goes before it: the first of the favorites folders.
+    rule: bool,
 }
 
 /// Where the song list's parts lie in a frame, in pixels.
@@ -326,78 +346,140 @@ impl BrowserLayout {
 
         // The chips, wrapping onto more lines when they do not fit on one: All, Recent, the
         // packages and the language, then a rule and the favorites folders, each with a star.
-        let mut chips: Vec<(String, Option<Glyph>, BrowserHit)> = vec![
-            (
-                words.msg("browser-all").into_owned(),
-                None,
-                BrowserHit::Filter(SongFilter::All),
-            ),
-            (
-                words.msg("browser-recent").into_owned(),
-                None,
-                BrowserHit::Filter(SongFilter::Recent),
-            ),
-        ];
-        chips.extend(frame.packages.iter().enumerate().map(|(i, name)| {
-            (
-                name.clone(),
-                None,
-                BrowserHit::Filter(SongFilter::Package(i)),
-            )
-        }));
-        chips.extend(frame.folder.map(|name| {
-            (
-                name.to_owned(),
-                Some(Glyph::Folder),
-                BrowserHit::Filter(SongFilter::Folder),
-            )
-        }));
-        chips.extend(
-            frame
-                .language
-                .map(|label| (label.to_owned(), None, BrowserHit::Language)),
-        );
-        chips.extend(frame.folders.iter().enumerate().map(|(i, name)| {
-            (
-                name.clone(),
-                Some(Glyph::StarFilled),
-                BrowserHit::Filter(SongFilter::Favorites(i)),
-            )
-        }));
-        let mut x = margin;
-        let mut y = modes_y;
-        for (label, glyph, hit) in &chips {
-            let w = ui::button_width(text, s, label, *glyph).min(inner_filters);
-            // The rule before the first folder, kept on the line of the chip after it.
-            let rule = *hit == BrowserHit::Filter(SongFilter::Favorites(0));
-            let rule_w = if rule { gap + s.pt(1.0).max(1.0) } else { 0.0 };
-            if x > margin && x + rule_w + w > margin + inner_filters {
-                x = margin;
-                y += t + gap;
+        // Past `CHIP_LINES` lines the packages, and then the folders, are one chip each that
+        // opens a list of them, so a phone with many packages or folders keeps room for songs.
+        let chips = |packages_one: bool, folders_one: bool| -> Vec<Chip> {
+            let chip = |label: String, glyph, hit| Chip {
+                label,
+                glyph,
+                hit,
+                rule: false,
+            };
+            let mut chips = vec![
+                chip(
+                    words.msg("browser-all").into_owned(),
+                    None,
+                    BrowserHit::Filter(SongFilter::All),
+                ),
+                chip(
+                    words.msg("browser-recent").into_owned(),
+                    None,
+                    BrowserHit::Filter(SongFilter::Recent),
+                ),
+            ];
+            if packages_one {
+                let label = match frame.filter {
+                    SongFilter::Package(i) if i < frame.packages.len() => frame.packages[i].clone(),
+                    _ => words.msg("browser-packages").into_owned(),
+                };
+                chips.push(chip(label, None, BrowserHit::Packages));
+            } else {
+                chips.extend(frame.packages.iter().enumerate().map(|(i, name)| {
+                    chip(
+                        name.clone(),
+                        None,
+                        BrowserHit::Filter(SongFilter::Package(i)),
+                    )
+                }));
             }
-            if rule && x > margin {
-                let line_w = s.pt(1.0).max(1.0);
+            chips.extend(frame.folder.map(|name| {
+                chip(
+                    name.to_owned(),
+                    Some(Glyph::Folder),
+                    BrowserHit::Filter(SongFilter::Folder),
+                )
+            }));
+            chips.extend(
+                frame
+                    .language
+                    .map(|label| chip(label.to_owned(), None, BrowserHit::Language)),
+            );
+            let first_folder = chips.len();
+            if folders_one {
+                let label = match frame.filter {
+                    SongFilter::Favorites(i) if i < frame.folders.len() => frame.folders[i].clone(),
+                    _ => words.msg("browser-favorites").into_owned(),
+                };
+                chips.push(chip(
+                    label,
+                    Some(Glyph::StarFilled),
+                    BrowserHit::FavoriteFolders,
+                ));
+            } else {
+                chips.extend(frame.folders.iter().enumerate().map(|(i, name)| {
+                    chip(
+                        name.clone(),
+                        Some(Glyph::StarFilled),
+                        BrowserHit::Filter(SongFilter::Favorites(i)),
+                    )
+                }));
+            }
+            if let Some(chip) = chips.get_mut(first_folder) {
+                chip.rule = true;
+            }
+            chips
+        };
+        // Where each chip lies, and the rule before it if it has one, on lines `inner_filters`
+        // wide beside the modes and `inner` wide under them; and how many lines they take.
+        let rule_w = s.pt(1.0).max(1.0);
+        let place = |chips: &[Chip]| -> (Vec<(FRect, Option<FRect>)>, usize) {
+            let mut placed = Vec::with_capacity(chips.len());
+            let (mut x, mut y, mut lines) = (margin, modes_y, 1);
+            for chip in chips {
+                let room = if lines == 1 { inner_filters } else { inner };
+                let w = ui::button_width(text, s, &chip.label, chip.glyph);
+                // The rule is kept on the line of the chip after it.
+                let before = if chip.rule { gap + rule_w } else { 0.0 };
+                if x > margin && x + before + w.min(room) > margin + room {
+                    x = margin;
+                    y += t + gap;
+                    lines += 1;
+                }
+                let room = if lines == 1 { inner_filters } else { inner };
+                let rule = (chip.rule && x > margin).then(|| {
+                    let rule = FRect::new(x, y + t * 0.2, rule_w, t * 0.6);
+                    x += rule_w + gap;
+                    rule
+                });
+                let w = w.min(room);
+                placed.push((FRect::new(x, y, w, t), rule));
+                x += w + gap;
+            }
+            (placed, lines)
+        };
+        let mut chosen = chips(false, false);
+        let mut placed = place(&chosen);
+        if placed.1 > CHIP_LINES && frame.packages.len() > 1 {
+            chosen = chips(true, false);
+            placed = place(&chosen);
+        }
+        if placed.1 > CHIP_LINES && frame.folders.len() > 1 {
+            chosen = chips(frame.packages.len() > 1, true);
+            placed = place(&chosen);
+        }
+        let mut y = modes_y;
+        for (chip, (rect, rule)) in chosen.into_iter().zip(placed.0) {
+            if let Some(rule) = rule {
                 chrome.push(
-                    FRect::new(x, y + t * 0.2, line_w, t * 0.6),
+                    rule,
                     Kind::Fill {
                         color: theme::LINE,
                         radius: 0.0,
                     },
                     None,
                 );
-                x += line_w + gap;
             }
             chrome.push(
-                FRect::new(x, y, w, t),
+                rect,
                 Kind::Button {
-                    label: label.clone(),
-                    glyph: *glyph,
+                    label: chip.label,
+                    glyph: chip.glyph,
                     style: Style::Chip,
                     on: false,
                 },
-                Some(*hit),
+                Some(chip.hit),
             );
-            x += w + gap;
+            y = rect.y;
         }
         let mut list_y = y + t + s.pt(14.0);
         let small = text.small().line_height();
@@ -1105,6 +1187,12 @@ pub fn draw_browser(
                 *on = filter == view.filter;
             }
             (Kind::Button { on, .. }, Some(BrowserHit::Language)) => *on = view.language,
+            (Kind::Button { on, .. }, Some(BrowserHit::Packages)) => {
+                *on = matches!(view.filter, SongFilter::Package(_));
+            }
+            (Kind::Button { on, .. }, Some(BrowserHit::FavoriteFolders)) => {
+                *on = matches!(view.filter, SongFilter::Favorites(_));
+            }
             _ => {}
         }
     }
@@ -1178,6 +1266,7 @@ mod tests {
             scale: Scale::new(1.0, touch),
             folders: &FOLDERS,
             packages,
+            filter: SongFilter::All,
             language: Some("Language: any"),
             locale: pm_locale::Locale::English,
             table: false,
@@ -1198,6 +1287,7 @@ mod tests {
             scale: Scale::new(1.0, false),
             folders: &FOLDERS,
             packages: &[],
+            filter: SongFilter::All,
             language: None,
             locale: pm_locale::Locale::English,
             table: false,
@@ -1218,6 +1308,7 @@ mod tests {
             scale: Scale::new(1.0, false),
             folders: &[],
             packages: &[],
+            filter: SongFilter::All,
             language: None,
             locale: pm_locale::Locale::English,
             table: true,
@@ -1519,9 +1610,137 @@ mod tests {
     #[test]
     fn filters_that_do_not_fit_wrap_and_push_the_list_down() {
         let one = layout((700.0, 800.0), false, &[]);
-        let many: Vec<String> = (0..12).map(|i| format!("Package number {i}")).collect();
-        let wrapped = layout((700.0, 800.0), false, &many);
+        let few: Vec<String> = (0..2).map(|i| format!("Package number {i}")).collect();
+        let wrapped = layout((700.0, 800.0), false, &few);
         assert!(wrapped.list.y > one.list.y);
+        assert_eq!(chip_lines(&wrapped), 2);
+        assert!(!has(&wrapped, BrowserHit::Packages), "two lines still fit");
+    }
+
+    /// The song list on a phone in portrait with `packages` and `folders`, `filter` chosen.
+    fn phone(packages: &[String], folders: &[String], filter: SongFilter) -> BrowserLayout {
+        let text = Text::debug();
+        let frame = BrowserFrame {
+            size: (393.0, 852.0),
+            scale: Scale::new(1.0, true),
+            folders,
+            packages,
+            filter,
+            language: Some("Language: any"),
+            locale: pm_locale::Locale::English,
+            table: true,
+            open_file: false,
+            open_folder: false,
+            install: true,
+            folder: None,
+            footer: "",
+        };
+        BrowserLayout::new(&text, &frame, false)
+    }
+
+    /// How many lines the filter chips take.
+    fn chip_lines(l: &BrowserLayout) -> usize {
+        let mut tops: Vec<i32> = l
+            .chrome
+            .widgets
+            .iter()
+            .filter(|w| {
+                matches!(
+                    w.hit,
+                    Some(
+                        BrowserHit::Filter(_)
+                            | BrowserHit::Language
+                            | BrowserHit::Packages
+                            | BrowserHit::FavoriteFolders
+                    )
+                )
+            })
+            .map(|w| w.rect.y.round() as i32)
+            .collect();
+        tops.dedup();
+        tops.len()
+    }
+
+    fn has(l: &BrowserLayout, hit: BrowserHit) -> bool {
+        l.chrome.widgets.iter().any(|w| w.hit == Some(hit))
+    }
+
+    fn label_of(l: &BrowserLayout, hit: BrowserHit) -> String {
+        l.chrome
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(hit))
+            .and_then(|w| match &w.kind {
+                Kind::Button { label, .. } => Some(label.clone()),
+                _ => None,
+            })
+            .expect("a chip")
+    }
+
+    #[test]
+    fn many_packages_and_folders_on_a_phone_take_a_chip_each_that_opens_a_list() {
+        // As the person's phone had them: five packages, the language, the favorites.
+        let packages: Vec<String> = [
+            "Demo: Classics",
+            "elander brasil beta1",
+            "elander intl beta1",
+            "long",
+            "Test: scripts",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        let folders: Vec<String> = ["Favorites", "To learn", "Bach", "Recital"]
+            .map(str::to_owned)
+            .to_vec();
+        let all = phone(&packages, &folders[..1], SongFilter::All);
+        assert!(has(&all, BrowserHit::Packages));
+        assert!(
+            !all.chrome
+                .widgets
+                .iter()
+                .any(|w| matches!(w.hit, Some(BrowserHit::Filter(SongFilter::Package(_))))),
+            "no chip a package"
+        );
+        assert!(
+            has(&all, BrowserHit::Filter(SongFilter::Favorites(0))),
+            "one folder is its own chip"
+        );
+        assert_eq!(label_of(&all, BrowserHit::Packages), "Packages");
+
+        let crowded = phone(&packages, &folders, SongFilter::All);
+        assert!(has(&crowded, BrowserHit::FavoriteFolders));
+        assert!(chip_lines(&crowded) <= CHIP_LINES, "{crowded:?}");
+        assert!(
+            crowded.rows >= 8,
+            "the songs keep the screen: {}",
+            crowded.rows
+        );
+        assert_eq!(label_of(&crowded, BrowserHit::FavoriteFolders), "Favorites");
+
+        // The chip names what is chosen through it.
+        let chosen = phone(&packages, &folders, SongFilter::Package(1));
+        assert_eq!(
+            label_of(&chosen, BrowserHit::Packages),
+            "elander brasil beta1"
+        );
+        let chosen = phone(&packages, &folders, SongFilter::Favorites(2));
+        assert_eq!(label_of(&chosen, BrowserHit::FavoriteFolders), "Bach");
+        let c = chosen
+            .chrome
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(BrowserHit::FavoriteFolders))
+            .expect("a chip")
+            .rect;
+        assert_eq!(
+            chosen.hit(0, c.x + c.w / 2.0, c.y + c.h / 2.0),
+            Some(BrowserHit::FavoriteFolders)
+        );
+
+        // A wide window has room for them all, a chip each.
+        let wide = layout((1600.0, 900.0), false, &packages);
+        assert!(!has(&wide, BrowserHit::Packages));
+        assert!(has(&wide, BrowserHit::Filter(SongFilter::Package(4))));
     }
 
     #[test]

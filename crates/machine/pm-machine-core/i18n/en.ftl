@@ -110,6 +110,10 @@ songs-no-match = No song matches.
 songs-no-recent = The songs you open show here.
 songs-no-favorites = Star a song to find it here.
 
+## The list the song list's Packages chip opens, when the packages are one chip
+
+song-packages-title = Show the songs of
+
 ## The song list's language chip and its list
 
 song-language-chip = Language: { $language }
