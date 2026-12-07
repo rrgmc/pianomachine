@@ -29,6 +29,9 @@
 #                 pianomachine-pocket-<v>-ios-unsigned.ipa (PianoMachine Pocket, the iPhone's),
 #                 unsigned on purpose: no signature this repository can make installs on a
 #                 stranger's device, so the person installing signs it with their own Apple ID
+#   android       pianomachine-<v>-android.apk (the full app, for tablets) and
+#                 pianomachine-pocket-<v>-android.apk (PianoMachine Pocket, the phone's), signed with
+#                 the project's release key; a debug-signed one is refused (see the end of the file)
 
 set -euo pipefail
 
@@ -93,6 +96,10 @@ carriers() { # <platform>
       patterns=("dist/ipa/ios/pianomachine-$VERSION-ios-unsigned.ipa"
         "dist/ipa/ios/pianomachine-pocket-$VERSION-ios-unsigned.ipa")
       ;;
+    android)
+      patterns=("dist/apk/android/pianomachine-$VERSION-android.apk"
+        "dist/apk/android/pianomachine-pocket-$VERSION-android.apk")
+      ;;
     *)
       echo "release: unknown platform $1" >&2
       return 1
@@ -134,6 +141,31 @@ collect() {
     echo "release: nothing uploaded; build the missing carriers first." >&2
     exit 1
   }
+  check_apks "${FILES[@]}"
+}
+
+# **A debug-signed APK is refused here and nowhere else**, as in KaraokeMachine's release.sh. The
+# build only reports which key it used, since anyone may build one; a release is a page people are
+# sent, and the debug key is per machine, so an APK signed with it installs over nothing and a later
+# release cannot install over it. **A machine with no apksigner says so rather than passing**: it
+# is in the Android SDK's build-tools, and silence would read as a check that ran.
+check_apks() { # <file...>
+  local file cn refused=0
+  for file in "$@"; do
+    case "$file" in *.apk) ;; *) continue ;; esac
+    if ! cn="$(bash tools/port/apk-signer.sh --cn "$file")"; then
+      echo "release: no apksigner, or none that named a certificate, so $(basename "$file")" >&2
+      echo "         cannot be checked for the debug key. Install the Android SDK's build-tools." >&2
+      refused=1
+    elif [ "$cn" = "Android Debug" ]; then
+      echo "release: $(basename "$file") is signed with the debug key. Build it with the release key" >&2
+      echo "         (PM_ANDROID_KEYSTORE, see BUILDING.md), or it installs over no release." >&2
+      refused=1
+    else
+      dist_detail "signed $(basename "$file") -- $cn"
+    fi
+  done
+  [ "$refused" -eq 0 ] || exit 1
 }
 
 # The release body, laid out as KaraokeMachine's: what PianoMachine is, a short table of the file
@@ -162,10 +194,12 @@ as your accompaniment.
 | [\`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\`]($dl/pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz) | Any other Linux |
 | [\`pianomachine-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-$VERSION-ios-unsigned.ipa) | iPad |
 | [\`pianomachine-pocket-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-pocket-$VERSION-ios-unsigned.ipa) | iPhone: PianoMachine Pocket |
+| [\`pianomachine-$VERSION-android.apk\`]($dl/pianomachine-$VERSION-android.apk) | Android tablet |
+| [\`pianomachine-pocket-$VERSION-android.apk\`]($dl/pianomachine-pocket-$VERSION-android.apk) | Android phone: PianoMachine Pocket |
 
 Each of these has PianoMachine, PianoMachine Pocket, the PM Package Builder and \`pm-pack\`; the
-iPad's has the app alone, and the iPhone's PianoMachine Pocket alone. **Every file** below describes
-them, and has the portable copies.
+iPad's and the Android tablet's have the app alone, and the iPhone's and the Android phone's
+PianoMachine Pocket alone. **Every file** below describes them, and has the portable copies.
 NOTES
   if [ -n "$section" ]; then
     printf '\n## What changed\n\n%s\n' "$section"
@@ -187,6 +221,8 @@ NOTES
 | \`pianomachine-portable-$VERSION-linux-aarch64.tar.gz\` | Any 64-bit Linux on ARM: **a portable copy**, the same as the one above. |
 | \`pianomachine-$VERSION-ios-unsigned.ipa\` | The app on an iPad. Sign it before installing it; see **Before you install** below. |
 | \`pianomachine-pocket-$VERSION-ios-unsigned.ipa\` | PianoMachine Pocket on an iPhone, the simpler app for playing along. Sign it as the iPad's. |
+| \`pianomachine-$VERSION-android.apk\` | The app on an Android tablet, Android 10 or later, 64-bit ARM. Open it on the tablet to install it; see **Before you install** below. |
+| \`pianomachine-pocket-$VERSION-android.apk\` | PianoMachine Pocket on an Android phone, Android 10 or later, 64-bit ARM, the same way. |
 
 \`SHA256SUMS.txt\` holds the checksum of each file. The portable copies and the tarballs register no
 file types: run \`pianomachine --register\` and \`pm-package-builder --register\` for that.
@@ -198,6 +234,9 @@ file types: run \`pianomachine --register\` and \`pm-package-builder --register\
 - **The iPad and iPhone \`.ipa\` files are unsigned, and you sign them yourself** with your own
   Apple ID, using a sideloading tool on a computer. An app signed with a free Apple ID stops opening after seven days
   and is signed again the same way.
+- **The Android \`.apk\` files** are not from Google Play, so Android asks once to allow installing
+  apps from the browser or file manager that opened them. Each release installs over the last and
+  keeps your settings and songs.
 NOTES
   case ",$ELSEWHERE," in
     *,macos,*)

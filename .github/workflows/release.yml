@@ -13,6 +13,7 @@ name: Release
 # | linux-arm64 | ubuntu on arm64, Docker | the same three for arm64                                  |
 # | macos       | macos                   | the notarized .pkg, or nothing without the secrets        |
 # | ios         | macos                   | the unsigned .ipa of the iPad app and of Pocket (iPhone)  |
+# | android     | ubuntu                  | the signed .apk of the full app and of Pocket             |
 #
 # **The macOS package is published notarized or not at all.** Notarizing takes two Developer ID
 # certificates and an Apple account, which reach the `macos` job as secrets. Without them that job
@@ -332,11 +333,79 @@ jobs:
           path: dist/ipa/ios/*.ipa
           if-no-files-found: error
 
+  # **Signed with the project's release key or not built at all**: the debug key would make an APK
+  # that installs over no release and that no later release installs over. See `The Android apps are
+  # signed with the project's key` in docs/decisions/distribution.md. The secrets are decoded into
+  # the PM_ANDROID_* variables app/build.gradle.kts reads, and the keystore into a file deleted with
+  # the runner. One native build serves both apps: build.sh compiles both libraries, and apk.sh
+  # packages both flavors and stages them under their release names in dist/apk/android/.
+  android:
+    needs: tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      PM_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      PM_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      PM_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+    steps:
+      - name: Release key
+        run: |
+          missing=""
+          for v in ANDROID_KEYSTORE_BASE64 PM_ANDROID_KEYSTORE_PASSWORD PM_ANDROID_KEY_ALIAS; do
+            [ -n "${!v}" ] || missing="$missing ${v/#PM_/}"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::The repository secrets$missing are not set, so no APK is built. ANDROID_KEYSTORE_BASE64 (the keystore in base64), ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS are needed; ANDROID_KEY_PASSWORD when the key's password differs."
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "PM_ANDROID_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.tag.outputs.ref }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # The NDK app/build.gradle.kts pins, which tools/port/ndk.sh then finds in the runner's SDK.
+      - name: NDK
+        run: |
+          ndk="$(sed -n 's/.*ndkVersion *= *"\([^"]*\)".*/\1/p' ports/machine/android/app/build.gradle.kts | head -1)"
+          [ -n "$ndk" ] || { echo "::error::no ndkVersion in app/build.gradle.kts"; exit 1; }
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null
+
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+          rustup toolchain install --no-self-update
+          rustup target add aarch64-linux-android x86_64-linux-android
+          cargo install cargo-ndk --locked
+
+      # arm64-v8a alone: every phone and tablet the APKs are for, at half the download. The library
+      # holds the instrument bank, about 40 MB per ABI, and x86_64 would only serve an emulator.
+      - run: bash tools/port/machine/android/build.sh --release --arm64-only
+      - run: bash tools/port/machine/android/stage.sh --release --arm64-only
+      - run: bash tools/port/machine/android/apk.sh --release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: dist/apk/android/*.apk
+          if-no-files-found: error
+
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
   # **The one job that writes to the repository**, and never in a dry run. It checks out the tag,
   # puts each artifact back where its staging script left it, and lets release.sh do what it does on a
   # desk: refuse a missing carrier, write the notes and fill the draft.
   release:
-    needs: [tag, windows, linux, linux-arm64, macos, ios]
+    needs: [tag, windows, linux, linux-arm64, macos, ios, android]
     if: needs.tag.outputs.dry == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -347,7 +416,8 @@ jobs:
         with:
           ref: ${{ needs.tag.outputs.ref }}
       # An artifact's paths start below the deepest folder its files share: dist/ for the Windows and
-      # Linux jobs, dist/setup/macos for the macOS one and dist/ipa/ios for the iOS one.
+      # Linux jobs, dist/setup/macos for the macOS one, dist/ipa/ios for the iOS one and
+      # dist/apk/android for the Android one.
       - uses: actions/download-artifact@v8
         with:
           name: windows
@@ -369,13 +439,17 @@ jobs:
         with:
           name: ios
           path: dist/ipa/ios
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+          path: dist/apk/android
       - name: Fill the draft
         env:
           GH_TOKEN: ${{ github.token }}
           MACOS: ${{ needs.macos.outputs.enabled }}
         run: |
           if [ "$MACOS" = "true" ]; then
-            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64,macos,ios
+            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64,macos,ios,android
           else
-            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64,ios --elsewhere macos
+            bash tools/dist/release.sh --upload --platforms windows,linux,linux-arm64,ios,android --elsewhere macos
           fi

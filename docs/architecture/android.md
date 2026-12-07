@@ -187,6 +187,14 @@ are left out. **A device holding the app signed with one key refuses the other's
 (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, which `install.sh` explains): moving a device from the debug
 key to the release key uninstalls the app once, with its settings and packages.
 
+**In a release** both APKs are `arm64-v8a` alone: each app's library holds the compiled-in
+GeneralUser GS bank, about 40 MB per ABI, so the two ABIs made an 85 MB APK and one makes 43 MB
+(Pocket) and 44 MB (the full app). `apk.sh --release` copies each to `dist/apk/android` under its
+release name and has `tools/port/apk-signer.sh` say who signed it; `tools/dist/release.sh` refuses
+one signed with the debug key, or one it finds no `apksigner` to read. The release workflow's
+`android` job builds them on Ubuntu from the four `ANDROID_*` secrets, and fails without them
+([releases](releases.md#the-workflow)).
+
 **The launcher icons** are the iOS apps' pictures (`pm-display`'s `icon.rs`), drawn by `task icon`
 at each density's size into each flavor's `res/mipmap-*`, rather than scaled from the 1024 px
 picture. They are legacy square icons with their own margin and corners; no adaptive icon yet.
@@ -558,6 +566,12 @@ five packages (1,406 songs, CJK and Thai titles drawn), and a song opens and pla
 does not fit that height**: its filters wrap to three rows, and the first row of cards lies under the
 footer and the bank's notice. The song screen fits, but fills the window, so the camera hole lies
 over the left lane's edge in one landscape. Neither matters on a tablet; both are left as they are.
+
+**The release carriers (2026-12-07)**, the same phone: `task build:android RELEASE=1 ARM64=1` with
+the release key staged both APKs, and `release.sh --list --platforms android` read the project's
+key on both; a copy re-signed with the debug key was refused by name. Each installed with
+`adb install -r` over the release-signed app already on the phone (the same version, so the same
+key is all that was checked), kept its `packages`, and started.
 
 ## Sound on a phone
 
