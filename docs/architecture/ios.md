@@ -108,9 +108,11 @@ always); on iOS that is `idleTimerDisabled`.
 - **A tap is a left click already**: SDL makes a mouse event from each touch, so the song list, the
   song frame, the side panels, the Parts panel and the seek bar work by touch unchanged.
 - **A drag scrolls** (`touch.rs`, in the shared crate): a press SDL made from a touch (`which` is
-  `SDL_TOUCH_MOUSEID`) waits, except on the seek bar. Moved ten points it scrolls the song list,
-  an open list or the open panel a line per line moved; lifted before that it is the click it
-  would have been. A mouse press still clicks at once. Let go while it still moves, a drag flings
+  `SDL_TOUCH_MOUSEID`) waits, except on the seek bar. Moved ten points it scrolls the song list
+  or an open list a line per line moved, and the open panel a pixel per pixel; lifted before that
+  it is the click it would have been. A panel once moved a wheel's step at a time too (24 points
+  in Pocket, a line of text in the app, 72 pixels and more on a phone), so a quick drag jumped
+  along behind the finger and read as lag, playing or not (2026-12-07). A mouse press still clicks at once. Let go while it still moves, a drag flings
   (`touch::Fling`): `Press` keeps the finger's speed, smoothed over its last moves, and the app
   steps the fling once a frame, scrolling what the finger scrolled until the speed falls under
   20 points a second; it keeps 13.5% of its speed a second, near iOS's own. A new press stops it.

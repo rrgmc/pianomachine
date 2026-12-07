@@ -1,0 +1,1 @@
+- On a phone or a tablet, a panel dragged with a finger (View, Sound, Parts and the others) follows it smoothly instead of jumping a step at a time behind it.

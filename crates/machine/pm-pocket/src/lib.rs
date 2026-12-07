@@ -1863,9 +1863,22 @@ impl Pocket {
         }
     }
 
-    /// The pixels a dragging finger moves for one line of what it scrolls.
+    /// Whether a finger's drag scrolls the open panel: one is open over the notes, and no list
+    /// over it takes the drag.
+    fn drag_moves_panel(&self) -> bool {
+        #[cfg(feature = "midi")]
+        if self.port_list.is_some() {
+            return false;
+        }
+        self.screen.of_song() && self.panel.is_some() && self.language_list.is_none()
+    }
+
+    /// The pixels a dragging finger moves for one line of what it scrolls. A panel's line is a
+    /// pixel, so it follows the finger rather than jumping a wheel's step at a time.
     fn drag_line(&self) -> f32 {
-        if self.screen.of_song() {
+        if self.drag_moves_panel() {
+            1.0
+        } else if self.screen.of_song() {
             self.scale.pt(PANEL_LINE_PT)
         } else if !self.list_open() {
             self.layout().row_height()
@@ -1874,10 +1887,14 @@ impl Pocket {
         }
     }
 
-    /// A finger dragged `lines` lines, down when positive: scrolls the open list, the panel or
-    /// the songs.
+    /// A finger dragged `lines` lines, down when positive: scrolls the open list, the panel (a
+    /// pixel a line, as [`Pocket::drag_line`] says) or the songs.
     fn drag_scroll(&mut self, lines: isize) {
-        self.wheel(lines);
+        if self.drag_moves_panel() {
+            self.scroll_panel(-(lines as f32));
+        } else {
+            self.wheel(lines);
+        }
     }
 
     // -- Drawing ---------------------------------------------------------------------------------
