@@ -7,7 +7,7 @@
 #   tools/port/machine/android/apk.sh              # both apps, debug
 #   tools/port/machine/android/apk.sh --pocket     # PianoMachine Pocket alone
 #   tools/port/machine/android/apk.sh --machine    # the full app alone
-#   tools/port/machine/android/apk.sh --release    # release: not debuggable, still the debug key
+#   tools/port/machine/android/apk.sh --release    # release: not debuggable, the release key if set
 #
 # Anything else goes to Gradle. It stages the font first (assets.sh), then runs
 # `gradlew assemble<Flavor><Type>` with:
@@ -16,8 +16,9 @@
 #     xcodegen: the APK's versionName and versionCode come from it and nowhere else;
 #   - **`ANDROID_HOME`** found as ndk.sh finds the NDK, so no `local.properties` is needed.
 #
-# The APKs are under ports/machine/android/app/build/outputs/apk/<flavor>/<type>/. Release signing
-# is milestone 7 of docs/plans/android.md: until then a release APK is signed with the debug key.
+# The APKs are under ports/machine/android/app/build/outputs/apk/<flavor>/<type>/. A release APK is
+# signed with the key `PM_ANDROID_KEYSTORE` names, else the debug key; app/build.gradle.kts says
+# which, and BUILDING.md how to set it.
 
 set -euo pipefail
 

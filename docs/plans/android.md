@@ -204,11 +204,12 @@ song and takes MIDI on the emulator's tablet and on the phone in landscape.
 ([the decision](../decisions/distribution.md#the-android-apps-are-signed-with-the-projects-key)),
 and a signed APK installs over the previous release's on the phone.
 
-- **Signing in Gradle** only when `SIGNING_STORE_FILE` is set (with `SIGNING_STORE_PASSWORD`,
-  `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`); unset falls back to the debug key, and every build
-  says which key signed it. v2 and v3 signatures.
+- **Signing in Gradle**: done early (2026-12-07), as KaraokeMachine's `KM_ANDROID_KEYSTORE`:
+  `PM_ANDROID_KEYSTORE`, `PM_ANDROID_KEYSTORE_PASSWORD`, `PM_ANDROID_KEY_ALIAS` and
+  `PM_ANDROID_KEY_PASSWORD` sign the release build type; unset falls back to the debug key, every
+  build says which key signed it, v2 and v3 signatures ([`BUILDING.md`](../../BUILDING.md)).
 - **An `android` job in `release.yml`** on Ubuntu: Temurin 21, the NDK version read from
-  `app/build.gradle.kts`, `cargo-ndk`, the two apps built and signed, uploaded like the `ios` job's
+  `app/build.gradle.kts`, `cargo-ndk`, the two apps built and signed (the secrets decoded into the `PM_ANDROID_*` variables), uploaded like the `ios` job's
   `.ipa` files. It fails when the secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
   `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are missing, which the person sets; and
   `tools/dist/release.sh` refuses a debug-signed APK by name.
