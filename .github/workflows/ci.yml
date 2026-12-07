@@ -53,7 +53,7 @@ jobs:
   # scripts are components no job here builds, so changes there skip the main build too; the
   # Android libraries' crates are under crates/ and build as usual.
   changes:
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.5.1
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.9.0
     with:
       version-files: Cargo.toml
       ignore: tools/dev/ tools/dist/ tools/platform/ Taskfile.yml
@@ -129,7 +129,7 @@ jobs:
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.5.1
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.9.0
     with:
       kind: ${{ needs.changes.outputs.kind }}
 
