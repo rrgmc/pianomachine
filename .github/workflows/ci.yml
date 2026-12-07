@@ -16,13 +16,14 @@ run-name: >-
 # |-----------|------------------|--------------------------------------------------------------------|
 # | guards    | ubuntu           | formatting                                                         |
 # | linux     | ubuntu           | `task check`: clippy and the tests, then the app with `midi`       |
-# | desktop   | windows, macos   | the same, and the Package Builder's window; on master and `full`   |
+# | desktop   | windows, macos   | the same, and the Package Builder's window; see below              |
 # | changelog | ubuntu           | a fragment in changelog.d/, on pull requests                       |
 #
 # Pull requests build on Linux only. Windows and macOS run in the merge queue, on every push to
 # master, on a release tag (release.yml calls this workflow before it fills the draft), with the
 # label `ci:full`, and on changes that can break one platform and not another (workflows, the
-# toolchain pin, the lockfile). The iOS and Android apps are built by release.yml, from a tag.
+# toolchain pin, the lockfile). A pull request that changes code only one of them compiles runs
+# that one too: see `platforms` below. The iOS and Android apps are built by release.yml, from a tag.
 
 on:
   push:
@@ -30,7 +31,7 @@ on:
   # labeled/unlabeled: adding the no-changelog label re-runs the changelog check.
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
-  # The merge queue's runs, while the queue is on; they build like a pull request.
+  # The merge queue's runs, while the queue is on; they build every platform.
   merge_group:
   # release.yml runs every job here on the tag before it fills the draft.
   workflow_call:
@@ -58,6 +59,14 @@ jobs:
   # scripts are components no job here builds, so changes there skip the main build too. The app
   # libraries' crates are under crates/ and build as usual, apart from their `ffi.rs`, which only
   # the iOS or Android target compiles.
+  #
+  # **Code only one platform compiles is a file named for it** (`windows.rs`, `macos.rs`,
+  # `linux.rs`, `android.rs`, `ios.rs`; see docs/decisions/repository.md), so one pattern a
+  # platform finds it in every crate. A pull request that changes a Windows or macOS file also runs
+  # that platform's `desktop` job; an Android or iOS one belongs to its component and skips the
+  # Linux build. The Package Builder's window is both desktops' and nobody else's. The patterns are
+  # globs, which the shell would expand against the checkout: keep no `windows.rs` (or the others)
+  # directly in a top-level folder.
   changes:
     uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.10.0
     with:
@@ -65,8 +74,12 @@ jobs:
       ignore: tools/dev/ tools/dist/ tools/platform/ Taskfile.yml
       code-paths: tools/platform/linux/apt-deps.sh
       components: |
-        ios: ports/machine/ios tools/port/machine/ios tools/port/font.sh crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pm-pocket-ios/src/ffi.rs
-        android: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/font.sh tools/port/apk-signer.sh crates/machine/pm-machine-android/src/ffi.rs crates/machine/pm-pocket-android/src/ffi.rs
+        ios: ports/machine/ios tools/port/machine/ios tools/port/font.sh crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pm-pocket-ios/src/ffi.rs */ios.rs
+        android: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/font.sh tools/port/apk-signer.sh crates/machine/pm-machine-android/src/ffi.rs crates/machine/pm-pocket-android/src/ffi.rs */android.rs
+      platforms: |
+        windows: */windows.rs tools/cmd/pm-package-builder/src/desktop.rs
+        macos: */macos.rs tools/cmd/pm-package-builder/src/desktop.rs
+        linux: */linux.rs
 
   # What reads the same files on every platform, once.
   guards:
@@ -103,14 +116,25 @@ jobs:
           cargo clippy -p pianomachine -p pm-pocket -p pm-machine-core --all-targets --locked --features midi -- -D warnings
           cargo test -p pianomachine -p pm-pocket -p pm-machine-core --locked --features midi
 
+  # Both on a full run; on a pull request, the one whose own files changed (`platforms`).
   desktop:
     needs: changes
-    if: needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true'
+    if: >-
+      needs.changes.outputs.main == 'true' && (needs.changes.outputs.full == 'true'
+      || contains(fromJSON(needs.changes.outputs.platforms), 'windows')
+      || contains(fromJSON(needs.changes.outputs.platforms), 'macos'))
     strategy:
       # Both answers, always: a Windows fault and a macOS fault are rarely the same fault.
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: >-
+          ${{ fromJSON(
+            (needs.changes.outputs.full == 'true'
+              || (contains(fromJSON(needs.changes.outputs.platforms), 'windows')
+                && contains(fromJSON(needs.changes.outputs.platforms), 'macos')))
+            && '["windows-latest", "macos-latest"]'
+            || (contains(fromJSON(needs.changes.outputs.platforms), 'windows')
+              && '["windows-latest"]' || '["macos-latest"]')) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     defaults:

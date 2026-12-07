@@ -115,6 +115,8 @@ current user. The app claims `.pmpkg` (`PianoMachine.Package`) and the Package B
 - **macOS**: `lsregister -f` on the bundle the executable is in; `--unregister` says to trash it.
 
 A console twin registers the windowed program beside it, which is the one a double-click must reach.
+Each platform's half is a file of its own under `src/platform/` (`windows.rs`, `linux.rs`,
+`macos.rs`, and `other.rs` for the phones), which CI's `platforms` rules read.
 
 ## The workflow
 
@@ -123,11 +125,13 @@ template does not replace it) runs on a pushed `v*` tag:
 
 1. `tag` checks the tag is `vX.Y.Z[-pre]`, is `v` + `Cargo.toml`'s version and is on the default
    branch.
+   `ci` then runs `ci.yml` on the tag, every job and every platform: the release gate, since pull
+   requests test on Linux only. A dry run skips it.
 2. `windows`, `linux` (ubuntu), `linux-arm64` (`ubuntu-24.04-arm`), `macos`, `ios` (macOS,
    no secrets: the iPad's and the iPhone's `.ipa` are unsigned, built one after the other) and
    `android` (ubuntu: Temurin 21, the NDK `build.gradle.kts` pins, `cargo-ndk`, one native build
    for both APKs) build and check their carriers in parallel and upload them as artifacts.
-3. `release` downloads them back under `dist/` and runs `release.sh --upload`, which refuses a
+3. `release` waits for `ci` and for every carrier, downloads the carriers back under `dist/` and runs `release.sh --upload`, which refuses a
    missing carrier, refuses an APK signed with the debug key (or one it has no `apksigner` to
    check), writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file and `SHA256SUMS.txt`.
 
