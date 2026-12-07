@@ -35,7 +35,7 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 | `browser.rs`, `favorites_menu.rs`, `backup.rs`, `song_language.rs` | the song list's state: the query and filters, Recent, Favorites and their folders, their backup, the songs' languages |
 | `song_list.rs` | the song list itself (`SongList`): the catalog, its check, the lists opened from it, the system's dialogs, what a click or a key does there, and its picture through `pm-display`; what only an app can do it tells as `Told` |
 | `words.rs`, `language.rs`, `i18n/` | the catalogs (the full app's too, for now), the language spoken and its list |
-| `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered, its safe area (`safe_area`, `SDL_GetWindowSafeArea` in the crate's second `unsafe` block); its size, touch sizes and a faked safe area chosen at run time (`Form`: `--window`, `--touch`, `--phone`, `--safe-area`, `Insets`); touch gestures, when to draw |
+| `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered, its safe area (`safe_area`, `SDL_GetWindowSafeArea` in the crate's second `unsafe` block; `safe_area_pixels`, and `draw_in` to draw in a room of it); its size, touch sizes and a faked safe area chosen at run time (`Form`: `--window`, `--touch`, `--phone`, `--safe-area`, `Insets`, whose `room` is what they leave of a window); touch gestures, when to draw |
 | `ioscfg.rs`, `phone.rs`, `lib.rs` | the iOS container's folders, the run on a device (`run_on_phone`, the panic logger), `install_logging` |
 
 **`pianomachine` keeps the full app**: `lib.rs` (the command line, `App`, `Loaded`, the event loop,
@@ -49,6 +49,18 @@ did. The file names below are the module's, in whichever crate holds it.
 after each call does what it told (`App::heed`: a notice, a problem, back to the song, a song to
 open). Pocket's loop does the same. The lists over every screen that are the app's own (the
 languages spoken, Views, the MIDI ports) stay in the app, drawn over the song list's.
+
+**Both apps' song lists keep inside the window's safe area** (2026-12-07). Each lays the list out
+in a room, the safe area in whole pixels (`Insets::room`, Pocket's `songs_rect`, the app's
+`App::songs_rect`), draws it there through SDL's viewport (`window::draw_in`), and takes its
+presses, pointer and scroll-bar drags back into that room (`in_songs`) before the song list reads
+them; the clear still fills the window, so the edges are the list's background. The safe area is
+read in the canvas's pixels (`window::safe_area_pixels`: the system's in window points, or
+`Form::safe_area` when faked, scaled by the canvas's pixels a point, which on Android is 1 whatever
+the display's scale). The app reads it from the window at each layout, Pocket at each frame, so a
+turn of the device or a change of its bars (Android draws apps edge to edge from API 35) lays the
+list out again; on a computer it is the whole window and nothing moves. **The full app's song
+screen does not keep the safe area yet**: its stage, bars and panels still fill the window.
 
 **A song is prepared once, for both apps** (2026-12-06): reading it from its package or its file
 and grouping its notes into parts is `prepared::Prepared`, and the full app's `Loaded` (the song
