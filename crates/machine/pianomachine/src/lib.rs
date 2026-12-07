@@ -275,6 +275,8 @@ const TEXT_PT: f32 = 20.0;
 /// (UIKit gives the level as unknown, so nothing would show), and it ignores turning battery
 /// monitoring on, which SDL asserts it did three seconds after each read
 /// (`SDL_UIKit_UpdateBatteryMonitoring`): a debug build's modal alert that stopped every touch.
+/// SDL dropped that assertion after 3.4.22 (libsdl-org/SDL#16913); with no battery to show, the
+/// simulator still skips the read.
 const SHOWS_BATTERY: bool = cfg!(any(
     target_os = "android",
     all(target_os = "ios", not(target_env = "sim"))
