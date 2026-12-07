@@ -190,3 +190,12 @@ whichever sorts first. A file of another package, or one that will not open, is 
 over: the copy steps to `-2`, `-3`. This replaces the earlier rule that refused a different file
 of the same name and asked the person to rename one, which made upgrading a package impossible
 without deleting the old one by hand.
+
+**On Android a package or a song comes in as a document** (2026-12-07): opened with the app from
+Downloads, a file manager or a browser's download notification, or chosen with Install, which shows
+the system's file browser. Android 11 hides an app's own files folder from file managers, so there
+is no folder to copy into by hand, as the Files app gives iOS; the empty song list says to tap
+Install or open a package from Downloads. Since Android has no type for `.pmpkg`, the app is
+offered every unknown file, and **a file that is neither a package nor a MIDI or KAR file is refused
+by its name**, before it is read, with a line saying so, on every platform. The way is
+KaraokeMachine's ([the Android notes](../architecture/android.md#songs-onto-the-phone)).

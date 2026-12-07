@@ -144,7 +144,8 @@ hint each app gives when it makes the window, with the same lists.
 **`MainActivity`**, in Kotlin, is SDL's `SDLActivity` with `getLibraries()` naming `SDL3`,
 `SDL3_ttf` and the flavor's library, from a `BuildConfig` field the flavor sets, and three methods
 Rust calls (see [Rust calling the activity](#rust-calling-the-activity)): `requestAudioFocus`,
-`abandonAudioFocus` and `sendToBack`. No intent handling or package picker yet.
+`abandonAudioFocus`, `sendToBack` and `choosePackage`. It also opens documents, which
+[Songs onto the phone](#songs-onto-the-phone) describes.
 
 **SDL's Java is vendored verbatim** from the SDL the build compiles, `sdl3-src` 3.4.22 in
 `Cargo.lock` (SDL 3.4.22), into `src/main/java/org/libsdl/app`, with its `proguard-rules.pro`; never
@@ -153,8 +154,8 @@ edited, so an SDL upgrade copies the folder again from the new `sdl3-src`'s
 name. Lint ignores it (`app/lint.xml`); everything else is linted with warnings as errors.
 
 **The manifest** is SDL's template's activity (`singleInstance`, its `configChanges`), with
-`INTERNET` for the Colombo download, and `android.software.midi` and `android.hardware.touchscreen`
-declared but not required. Nothing is required that would quietly filter devices off a listing,
+`INTERNET` for the Colombo download, `VIEW` filters for packages and songs, and
+`android.software.midi` and `android.hardware.touchscreen` declared but not required. Nothing is required that would quietly filter devices off a listing,
 which `aapt2 dump badging` shows as `uses-implied-feature`; it shows none.
 
 **`minSdk` 29**, as `ndk.sh`'s `ANDROID_PLATFORM`. **`targetSdk` 35, `compileSdk` 36**: from
@@ -295,6 +296,53 @@ keyboard up, BACK is the keyboard's: SDL's `SDLDummyEdit` hides it and stops SDL
 both apps take an unasked stop as the person leaving the search (`search_typing` cleared), or the
 next frame would raise the keyboard again.
 
+## Songs onto the phone
+
+**Android 11 hides the packages folder from file managers** (`Android/data/<package>/files`, and
+over MTP), so an `adb push` reaches it and nothing a person has to hand does. A package or a song
+therefore comes in as a document, KaraokeMachine's route: opened in the app from Downloads, a file
+manager or a browser's download notification, or chosen with **Install** in the song list.
+
+**Opened elsewhere**: three `VIEW` filters on `content:` URIs, each its own element, since one
+filter's types and schemes match in any combination: `application/x-pm-package`, which no provider
+sends today; `audio/midi` and `audio/x-midi`, what Android calls `.mid`, `.midi` and `.kar`; and
+`application/octet-stream`, the one that fires for a package, since Android has no MIME type for
+`.pmpkg` and no way for an app to add one. That last one offers the app every unknown binary, so
+`MainActivity` refuses a name that is not `.pmpkg`, `.mid`, `.midi` or `.kar` before reading a
+byte, and hands the app the un-staged path, which the app refuses by name too (`opened::refusal`,
+`open-not-song`) and says so.
+
+**The launch intent is replaced with a bare `MAIN` before `super.onCreate`**: `SDLActivity` sends
+`getIntent().getData().getPath()` as a drop itself, which for a `content:` URI is a provider id
+naming nothing on disk. `onNewIntent` takes a document opened while the app runs, which
+`singleInstance` sends there, and SDL overrides nothing there.
+
+**Install** is `choosePackage`, which Rust calls (`androidctx::choose_package`, published as the
+package picker by `run_on_phone`, as the iOS shell hands its own down): an `ACTION_OPEN_DOCUMENT`
+on every type, several at once, under request code `0x504D`, far from the ones SDL's own file dialog
+numbers from 0 and answers at the same `onActivityResult`. The picker is an activity of its own, so
+the app leaves the screen and the song pauses while it is open. SDL's own file dialog answers with
+`content:` URIs, which the app's paths do not take, so the song list's **Open a file** stays off on
+Android (`SONG_FILE_DIALOG`).
+
+**Each document is staged** on a thread of its own into `incoming`, beside `packages` in the external
+files folder: a `.part` copy renamed when whole, under the provider's display name (separators taken
+out, a numbered name for a second file of the same name). The folder is swept once before each
+choice, never after: the shell made the copy, so the shell removes it, and a song played from it was
+read whole when it opened. The app then copies a package into `packages` under its own name, as it
+does a dropped one.
+
+**The staged path reaches Rust through a JNI call, not SDL's drop event**:
+`MainActivity.nativeOpen`, exported from each app's `cdylib` as
+`Java_com_rrgmc_pianomachine_MainActivity_nativeOpen`, queues it in `opened::hand`, and each app's
+main loop drains `opened::take_handed` once a frame into the same `open` a dropped file reaches: a
+package added, a song played. KaraokeMachine sends a drop (`onNativeDropFile`); SDL drops an event
+pushed before `SDL_Init` (its queue is not active yet), and a small `.mid` opened from a file manager
+is staged in milliseconds, before the app has started. `stage.sh` checks the export is there.
+
+**The song list's empty state** says to tap Install or open a package from Downloads
+(`songs-none-install`) rather than iOS's Files-app folder, which Android does not show.
+
 ## The log
 
 **Android points a process's standard error at nothing**, so on Android `install_logging_as` writes
@@ -377,6 +425,22 @@ over adb on Wi-Fi, a debug APK with release-built libraries:
   sizes, so about 48 MB of text over a base of 11 to 15 MB, and **it levels off**: the first song
   played again, its strings evicted by then and made again, held at 57 MB from start to end, and
   the total (PSS) at 445 MB. No texture per frame leaks, as KaraokeMachine's once did.
+
+**Songs onto the phone (2026-12-07)**, the same phone, a release-signed APK, with test files in
+Downloads opened through their MediaStore `content:` URIs, which carry the types a file manager
+sends (`audio/midi` for a `.mid`, `application/octet-stream` for a `.pmpkg` and anything unknown):
+
+- **A `.mid` opened with Pocket stopped** played: the shell staged it before the app had started,
+  and the queue kept it (the case SDL's drop would have lost); Pocket opened on the song.
+- **A `.pmpkg` opened with Pocket running** reached `onNewIntent`, was staged, added under the
+  package's own name (replacing a file of the same package pushed earlier), and the notice said so;
+  the sweep had removed the `.mid` staged before it.
+- **An unknown file** was refused by name, never copied, with the line on the song list.
+- **Install** (the **+** in Pocket's song list) showed the system's file browser; the package chosen
+  there came back the same way.
+- `cmd package query-activities` lists Pocket for `VIEW` on `audio/midi`, `audio/x-midi` and
+  `application/octet-stream`. Opening from Samsung's My Files and a browser's download notification
+  by hand is left for a person with the phone.
 
 ## Sound on a phone
 

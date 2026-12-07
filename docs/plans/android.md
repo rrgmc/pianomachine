@@ -154,6 +154,12 @@ how touch feels.
 
 ## 4. Songs onto the phone
 
+**Done 2026-12-07**; what it found is in
+[the Android notes](../architecture/android.md#songs-onto-the-phone). Two departures from the list
+below: the staged path reaches Rust through `MainActivity.nativeOpen` into a queue, not SDL's drop
+event, which is lost before `SDL_Init`; and Install's documents come back the same way, not through
+`pm_machine_open_package`, so a MIDI file chosen there plays.
+
 How packages and MIDI files reach a device with no cable, which on Android is opening a document,
 the route KaraokeMachine built ([the mobile research](../research/mobile-port.md#how-songs-reach-the-tablet)). **Done when**
 a `.pmpkg` from the Downloads app installs, a `.mid` opened from a file manager plays, and Install
