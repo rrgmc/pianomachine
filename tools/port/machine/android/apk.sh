@@ -19,7 +19,10 @@
 #
 # The APKs are under ports/machine/android/app/build/outputs/apk/<flavor>/<type>/. A release APK is
 # signed with the release key when `PM_ANDROID_KEYSTORE` or a `keystore.local.properties` names one,
-# else the debug key; app/build.gradle.kts says which, and BUILDING.md how to set it.
+# else the debug key; app/build.gradle.kts says which, and BUILDING.md how to set it. A release APK
+# is also copied to dist/apk/android/ under the name a release gives it
+# (`pianomachine-<version>-android.apk`, `pianomachine-pocket-<version>-android.apk`), and
+# tools/port/apk-signer.sh says which key signed it.
 
 set -euo pipefail
 
@@ -90,4 +93,15 @@ for flavor in "${FLAVORS[@]}"; do
   apk="ports/machine/android/app/build/outputs/apk/$flavor/$TYPE/app-$flavor-$TYPE.apk"
   [ -f "$apk" ] || { echo "$DIST_SCRIPT: Gradle wrote no $apk" >&2; exit 1; }
   dist_detail "$(printf '%-8s %s  %s' "$flavor" "$apk" "$(du -h "$apk" | cut -f1)")"
+  [ "$TYPE" = release ] || continue
+  # **A release APK is staged under its release name**, in dist/apk/android/, as the iOS build leaves
+  # its .ipa in dist/ipa/ios/: tools/dist/release.sh takes it from there, and refuses it if the debug
+  # key signed it. Pocket is the suffixed one, as on iOS.
+  name=pianomachine
+  [ "$flavor" = pocket ] && name=pianomachine-pocket
+  staged="dist/apk/android/$name-$version-android.apk"
+  mkdir -p dist/apk/android
+  cp "$apk" "$staged"
+  dist_detail "staged   $staged"
+  bash tools/port/apk-signer.sh "$staged"
 done
