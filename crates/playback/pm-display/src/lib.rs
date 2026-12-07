@@ -71,8 +71,8 @@ pub use crate::panels::{
     SidePanelLayout, signed_ms,
 };
 pub use crate::parts::{
-    ColorOpen, Density, LaneOf, LyricsLine, LyricsPlace, PartsHit, PartsLayout, PartsView, Picker,
-    Role,
+    ChartLine, ColorOpen, Density, LaneOf, LyricsLine, LyricsPlace, PartsHit, PartsLayout,
+    PartsView, Picker, Role,
 };
 pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;

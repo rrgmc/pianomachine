@@ -37,7 +37,6 @@ keys-next-lane = parte para a próxima pista
 keys-new-lane = parte para uma pista nova
 keys-picked-next-lane = parte escolhida, próxima pista
 keys-picked-new-lane = parte escolhida, pista nova
-keys-fewer-more-lanes = menos / mais pistas
 keys-rotate-lanes = girar as pistas
 keys-all-first-lane = toda parte na pista 1
 keys-name-lane = dar nome à pista da parte escolhida
@@ -194,17 +193,10 @@ parts-curated = Partes curadas
 parts-by-channel = Partes por canal
 parts-cannot-switch = Não foi possível trocar as partes: { $error }
 parts-loose-by-channel = As partes de um arquivo solto já são por canal
-lanes-count = { $count ->
-    [one] Uma pista
-   *[other] { $count } pistas
- }
 lanes-no-part = Não há parte { $part }
 lanes-alone = A parte { $part } já está sozinha na pista
 lanes-nothing-to-rotate = Uma pista: nada para girar
 lanes-at-most = No máximo { $count } pistas
-lanes-grid-moved = As partes nas pistas retiradas foram movidas
-lanes-grid-in-use = { $count } pistas em uso; clique com o botão direito na célula para tirá-las
-lanes-at-least = Pelo menos uma pista
 lanes-rotated-left = Pistas giradas para a esquerda
 lanes-rotated-right = Pistas giradas para a direita
 lanes-all-first = Toda parte na pista 1

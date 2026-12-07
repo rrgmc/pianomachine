@@ -175,7 +175,7 @@ panel-beat-lines-hint = Uma linha a cada tempo e compasso
 panel-hit-line = Linha de toque
 panel-hit-line-hint = Toque quando a nota cruza a linha
 panel-every-grid = Todas as partes em grade
-panel-grid = Grade
+panel-layout = Disposição
 panel-grid-row = Linha { $row }
 panel-grid-even = Iguais
 panel-grid-equal = Quadros iguais
@@ -252,6 +252,7 @@ panel-screen-on-always = Sempre
 ## The Parts panel.
 parts-lyrics = Letra
 parts-lyrics-default = Padrão
+parts-chords = Cifra
 parts-role-play = Tocar
 parts-role-shown = Ver
 parts-role-heard = Ouvir
@@ -265,6 +266,7 @@ parts-color-default = Padrão
 
 ## The Lanes panel.
 lanes-empty = Nenhuma parte
+lanes-none = Nenhuma pista ativa
 # O que uma pista mostra, no botão do seu cartão: as notas das suas partes, ou acordes nas
 # suas teclas, da cifra da música ou detectados das suas partes.
 lanes-type-notes = Notas

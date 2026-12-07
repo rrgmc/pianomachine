@@ -75,7 +75,7 @@ output without MIDI for now (`pm_pocket::player`).
 
 ## Starting
 
-1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--lanes`, `--lane`,
+1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--lane`,
    `--drums`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--note-names`, `--colors`, `--screenshot`,
    `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
@@ -249,26 +249,24 @@ disk again.
 
 ## Parts' switches
 
-`Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`. The
-Parts panel shows the first two as one role (`pm_display::Role`); `App::set_role` sets both and
-picks the part. `Loaded::set_played` takes any part off the screen, the last played included, and
-the screen then shows no notes; a song opens with its busiest part played. Then the lanes, `lanes` (how many, 1 to
-`Screen::MAX_LANES`) and `lane` (each part's, from 0, always below `lanes`), given to `Shown`.
-`step_lane` cycles a part through the lanes there are (a click on the *I play* or *Shown* role
-the part already has; Alt with a number, Alt+Enter), and `put_on_lane` moves it straight to one
-(a cell of the lane picker the chip opens, `App::parts_lane_open` and `App::put_on_lane`,
-with `put_lyrics_on_lane` for the Lyrics line); `new_lane` puts it alone on a new one, or on the last when no other part is played there, and plays it (Alt+Shift, or a right-click on the chip or View);
-`add_lane` and `remove_lane` (Alt+`=`/`-`, the strip's Lanes stepper) change the count, the
-latter taking the rightmost empty lane or merging the last into the one before; `place_lanes`
-applies `--lanes` and `--lane`. Each refuses with a reason the app shows. `App::change_lanes`
-runs one and names the new count; the window's width never refuses a lane.
-`lane_names` holds each lane's name (`name_lane`, `lane_name`, `current_lane_names` for the lanes
-there are); past `lanes` it keeps the names of the lanes `remove_lane` took away, most recent
-first, which `add_lane` takes back. `rotate_lanes` rotates the names with the parts; `reset`,
-`place_lanes` and a view applied set them afresh. `App::lane_naming` is the lane whose name is
-being typed and the text so far (a click on `Screen::lane_label_hit`, or Alt+N): it takes every
-key and the text events until Enter or Esc, and a click elsewhere keeps it. The overlay carries
-`lane_names` and `lane_naming`; `--lane-name R:NAME` names a lane at the start.
+`Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`,
+plus `lane: Vec<u8>` (each part's 4 × 4 cell index `0..15`) and `lane_placed: Vec<bool>` (whether
+the part has been placed on a lane yet in this song, so first-time clicks on Play/View open the
+4 × 4 picker while subsequent clicks restore the remembered cell). The Parts panel shows play and
+mute as one role (`pm_display::Role`); `App::set_role` sets both and picks the part.
+Per-lane metadata (`lane_names`, `lane_hidden`, `lane_types`, `lane_bass`, `lane_instruments`,
+`lane_clefs`) are fixed 16-element arrays indexed by cell `0..15`. `active_lanes()` returns cells
+holding at least one played part, standalone Lyrics, or a Chart lane; `visible_lanes()` filters out
+hidden lanes and drives `LaneGrid::from_active`. `put_on_lane`, `put_lyrics_on_lane`, and
+`put_chart_on_lane` move items straight to any cell (via the 4 × 4 picker, `App::parts_lane_open`
+carrying an optional pending `Role`); `step_lane` cycles through active lanes and the first empty
+cell (Alt+number, Alt+Enter); `new_lane` / `lyrics_new_lane` / `chart_new_lane` place an item alone
+on the lowest empty cell (Alt+Shift or right-click); `rotate_lanes` rotates only the active cells
+and their metadata in place; `place_lanes` applies `--lane` and `--lyrics-lane`. `App::lane_naming`
+is the lane whose name is being typed and the text so far (a click on `Screen::lane_label_hit`, or
+Alt+N): it takes every key and the text events until Enter or Esc, and a click elsewhere keeps it.
+The overlay carries `lane_names`, `lane_naming`, and `chart_cursor`; `--lane-name R:NAME` names a
+cell at the start.
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
@@ -294,10 +292,11 @@ makes `Store::keeps` false and nothing is read or written. `App::show` loads the
 for a folder a cloud drive changes; they are written at once on every change, and a song left
 with none has no file.
 
-`Loaded::capture` gives the switches as a `views::View`: the grouping, each part's play, mute,
-solo and lane with its name and channels (`views::channels`), the lane count, the grid the
-lanes stand in (the app's own, passed in, since `Loaded` does not hold it) with its rows'
-heights (`Grid::saved_shares`, empty while even) and the drum pads.
+`Loaded::capture` gives the switches as a v2 `views::View`: the grouping, each part's play, mute,
+solo and 4 × 4 cell index with its name and channels (`views::channels`), trimmed per-lane metadata
+arrays, `row_heights` (`Grid::saved_shares`, empty while even), `equal_boxes`, and the drum pads.
+Legacy v1 views are migrated on read (`SongViews::migrate`), remapping 3 × 3 indices `(row, col)`
+to `row * 4 + col`.
 `Loaded::apply` finds each saved part with `views::match_parts` (name and channels, else channels,
 else name, each only when one part answers), turns the parts it does not find off, plays the
 busiest when the view plays none, and says how many saved parts were not found.

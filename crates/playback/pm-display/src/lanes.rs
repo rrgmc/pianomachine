@@ -12,8 +12,8 @@ use crate::chord_lane::{LaneBass, LaneType};
 use crate::color::{Rgb, mix, text_on};
 use crate::frame::PanelId;
 use crate::fretted::LaneInstrument;
-use crate::grid::{GRID_SIDE, Grid};
-use crate::parts::Role;
+use crate::grid::Grid;
+use crate::parts::{Role, lay_out_lane_grid, picker_pad};
 use crate::pictures;
 use crate::screen::{PartKind, PartLine, Screen};
 use crate::staff_lane::LaneClef;
@@ -37,7 +37,25 @@ pub enum LanesHit {
     OpenEvery,
     /// The song's views, the picture among the header's buttons.
     Views,
-    /// Fold or unfold a lane's parts list, by lane index from 0.
+    /// The Layout bar button under the header: opens or closes the Layout popup (Equal boxes and
+    /// row heights).
+    LayoutOpen,
+    /// Anywhere else while the Layout popup is open: closes it and does nothing more.
+    LayoutClose,
+    /// A row's height stepped in the Layout popup: its share of the height, by
+    /// [`SHARE_STEP`](crate::grid::SHARE_STEP) percent, taller where `taller`.
+    RowHeight {
+        /// Which active row, from 1.
+        row: u8,
+        /// Whether it grows rather than shrinks.
+        taller: bool,
+    },
+    /// The Layout popup's Even button: every active row as tall as the others.
+    RowsEven,
+    /// The Layout popup's Equal boxes switch: every lane a box of the same width, or as wide as
+    /// its keys ask ([`Grid::equal`]).
+    EqualBoxes,
+    /// Fold or unfold a lane's parts list, by cell index from 0.
     ToggleOpen(u8),
     /// Show or hide a lane on the stage without deleting it, by lane index from 0.
     ToggleHidden(u8),
@@ -81,9 +99,11 @@ pub enum LanesHit {
     PartSelect(usize),
 }
 
-/// One lane as the Lanes panel shows it.
+/// One active lane as the Lanes panel shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaneLine {
+    /// Its cell index in the 4 × 4 reference grid, from 0 (0..16).
+    pub lane: u8,
     /// The lane's custom name (or typed text while renaming); empty for unnamed.
     pub name: String,
     /// Whether this lane's name is currently being typed.
@@ -109,35 +129,39 @@ pub struct LaneLine {
 /// What the Lanes panel shows.
 #[derive(Debug, Clone, Copy)]
 pub struct LanesView<'a> {
-    /// One entry per lane, from 0.
+    /// One entry per active lane, in reading order.
     pub lanes: &'a [LaneLine],
     /// Every part of the song, indexed by part number.
     pub parts: &'a [PartLine],
     /// The part the cursor is on, if any.
     pub cursor: Option<usize>,
-    /// The shape the lanes stand in, for the part lane picker.
+    /// The compacted active grid shape, for the Layout popup's row heights and Equal boxes.
     pub grid: Grid,
-    /// Which lanes have their parts list unfolded, by lane index from 0.
+    /// Bitmask of occupied cells in the 4 × 4 grid (bit `i` is cell `i` in `0..16`).
+    pub occupied: u16,
+    /// Whether the Layout popup (row heights and Equal boxes) is open under the Layout bar.
+    pub layout_open: bool,
+    /// Which lanes have their parts list unfolded, by cell index from 0.
     pub opened: &'a [u8],
     /// The slim panel (the header's width button): narrower width, with each unfolded part's
     /// controls opening on a line under its name.
     pub slim: bool,
     /// The parts whose controls the slim panel shows on a line under them.
     pub parts_opened: &'a [usize],
-    /// The part whose lane picker is open under its lane chip, if any.
+    /// The part whose 4 × 4 lane picker is open under its lane chip, if any.
     pub lane_open: Option<usize>,
     /// Whether the song has a chart, for a lane to show its chords.
     pub has_chart: bool,
 }
 
-/// A lane picker open under a part's lane chip, over the rows.
+/// A popup open over the rows: the Layout popup or a part's 4 × 4 lane picker.
 #[derive(Debug, Clone)]
 pub struct LanesPicker {
     /// Where it lies.
     pub rect: FRect,
     /// What is on it.
     pub layer: Layer<LanesHit>,
-    /// What a click off it hits: closes the picker.
+    /// What a click off it hits: closes the popup.
     pub close: LanesHit,
 }
 
@@ -146,7 +170,9 @@ pub struct LanesPicker {
 pub struct LanesLayout {
     /// The panel's frame and header, drawn unclipped.
     pub chrome: Layer<LanesHit>,
-    /// The lane picker open under a part's lane chip, drawn over the rows.
+    /// The Layout bar under the header, drawn unclipped: stays put while the rows scroll.
+    pub head: Layer<LanesHit>,
+    /// The popup open over the rows (Layout popup or a part's lane picker).
     pub picker: Option<LanesPicker>,
     /// The lane cards and unfolded part rows, drawn clipped to [`LanesLayout::body`].
     pub rows: Layer<LanesHit>,
@@ -162,10 +188,15 @@ pub struct LanesLayout {
     notes: Vec<FRect>,
 }
 
-/// Whether every lane's parts list is unfolded in `view`, and there is at least one lane.
+/// Whether every active lane's parts list is unfolded in `view`, and there is at least one lane.
 #[must_use]
 pub fn all_lanes_opened(view: &LanesView) -> bool {
-    !view.lanes.is_empty() && (0..view.lanes.len() as u8).all(|c| view.opened.contains(&c))
+    !view.lanes.is_empty() && view.lanes.iter().all(|l| view.opened.contains(&l.lane))
+}
+
+/// How tall the Layout bar under the header is, with the room below it.
+fn layout_bar_h(scale: Scale) -> f32 {
+    scale.target() + 2.0 * scale.pt(6.0) + scale.pt(10.0)
 }
 
 /// Height of a lane header row.
@@ -264,45 +295,62 @@ impl LanesLayout {
         let words = crate::words::messages(locale);
         let width = Self::width(s, view.slim, area.w);
         let panel = SidePanel::at_right(area, width, s, over);
+        let mut head = Layer::new(s);
         let mut rows = Layer::new(s);
         let mut kinds = Vec::new();
         let mut notes = Vec::new();
         let (x, w) = (panel.body.x, panel.body.w);
 
+        let bar_h = layout_bar_h(s);
+        let layout_btn = layout_bar(&mut head, words, (x, panel.body.y, w), view);
+
         let card_gap = s.pt(6.0);
-        let total_h: f32 = view
-            .lanes
-            .iter()
-            .enumerate()
-            .map(|(i, col)| card_h(s, col, view.opened.contains(&(i as u8)), view) + card_gap)
-            .sum::<f32>()
-            .max(0.0);
-        let scroll = scroll.min((total_h - panel.body.h).max(0.0));
-        let top = panel.body.y - scroll;
+        let total_h: f32 = if view.lanes.is_empty() {
+            header_row_h(s)
+        } else {
+            view.lanes
+                .iter()
+                .map(|col| card_h(s, col, view.opened.contains(&col.lane), view) + card_gap)
+                .sum::<f32>()
+                .max(0.0)
+        };
+        let room = (panel.body.h - bar_h).max(0.0);
+        let scroll = scroll.min((total_h - room).max(0.0));
+        let top = panel.body.y + bar_h - scroll;
         let mut y = top;
-        let total_cols = view.lanes.len().max(1) as u8;
         let mut chip_spot: Option<FRect> = None;
 
-        for (idx, col) in view.lanes.iter().enumerate() {
-            let col_u8 = idx as u8;
-            let open = view.opened.contains(&col_u8);
-            let h = card_h(s, col, open, view);
-            let card = FRect::new(x, y, w, h);
-            lay_out_lane_card(
-                &mut rows,
-                text,
-                words,
-                (&mut kinds, &mut notes, &mut chip_spot),
-                card,
-                (col_u8, total_cols, col, open),
-                view,
+        if view.lanes.is_empty() {
+            let empty_h = header_row_h(s);
+            rows.label(
+                FRect::new(x + s.pt(8.0), y, (w - s.pt(16.0)).max(0.0), empty_h),
+                &words.msg("lanes-none"),
+                Size::Small,
+                theme::DIM,
+                Align::Left,
             );
-            y += h + card_gap;
+            y += empty_h;
+        } else {
+            for col in view.lanes {
+                let open = view.opened.contains(&col.lane);
+                let h = card_h(s, col, open, view);
+                let card = FRect::new(x, y, w, h);
+                lay_out_lane_card(
+                    &mut rows,
+                    text,
+                    words,
+                    (&mut kinds, &mut notes, &mut chip_spot),
+                    card,
+                    (col, open),
+                    view,
+                );
+                y += h + card_gap;
+            }
         }
 
-        // Over the notes, the panel ends under its rows.
+        // Over the notes, the panel ends under its rows, the Layout bar counted in.
         let content_h = (y - top).max(0.0);
-        let panel = panel.fit(content_h, s);
+        let panel = panel.fit(bar_h + content_h, s);
         let mut chrome = Layer::new(s);
         let title = PanelId::Lanes.name(words);
         let header = panel.header;
@@ -368,17 +416,34 @@ impl LanesLayout {
             LanesHit::Views,
         );
 
-        let picker = view.lane_open.zip(chip_spot).map(|(part, chip)| {
-            let chosen = view.parts.get(part).map_or(0, |p| p.lane);
-            lane_picker(s, area, chip, view.grid, part, chosen)
-        });
+        let body = FRect::new(
+            panel.body.x,
+            panel.body.y + bar_h,
+            panel.body.w,
+            (panel.body.h - bar_h).max(0.0),
+        );
+        let picker = if view.layout_open {
+            Some(layout_picker(
+                (text, words),
+                s,
+                layout_btn,
+                panel.rect,
+                view,
+            ))
+        } else {
+            view.lane_open.zip(chip_spot).map(|(part, chip)| {
+                let chosen = view.parts.get(part).filter(|p| p.played).map(|p| p.lane);
+                lane_picker(s, panel.rect, chip, view.occupied, part, chosen)
+            })
+        };
 
         Self {
             chrome,
+            head,
             picker,
             rows,
             panel,
-            body: panel.body,
+            body,
             content_h,
             kinds,
             notes,
@@ -401,14 +466,17 @@ impl LanesLayout {
                 Some(picker.close)
             };
         }
-        self.chrome.hit(x, y).or_else(|| {
-            ui::inside(self.body, x, y)
-                .then(|| self.rows.hit(x, y))
-                .flatten()
-        })
+        self.chrome
+            .hit(x, y)
+            .or_else(|| self.head.hit(x, y))
+            .or_else(|| {
+                ui::inside(self.body, x, y)
+                    .then(|| self.rows.hit(x, y))
+                    .flatten()
+            })
     }
 
-    /// Whether `(x, y)` is on the panel or on an open lane picker.
+    /// Whether `(x, y)` is on the panel or on an open popup.
     #[must_use]
     pub fn covers(&self, x: f32, y: f32) -> bool {
         ui::inside(self.panel.rect, x, y)
@@ -426,6 +494,7 @@ impl LanesLayout {
         pointer: Option<(f32, f32)>,
     ) -> Result<(), sdl3::Error> {
         self.chrome.draw(canvas, text, pointer)?;
+        self.head.draw(canvas, text, pointer)?;
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
             self.body.x as i32,
@@ -452,6 +521,144 @@ impl LanesLayout {
     }
 }
 
+/// Lays the Layout bar out at the top of the Lanes panel: its label at the left, and at the right
+/// a grid icon button opening [the Layout popup](layout_picker) (row heights and Equal boxes).
+fn layout_bar(
+    layer: &mut Layer<LanesHit>,
+    words: &Catalog,
+    (x, y, w): (f32, f32, f32),
+    view: &LanesView,
+) -> FRect {
+    let s = layer.scale;
+    let h = layout_bar_h(s) - s.pt(10.0);
+    layer.fill(FRect::new(x, y, w, h), theme::STAGE, s.pt(10.0));
+    let inner = FRect::new(
+        x + s.pt(12.0),
+        y + s.pt(6.0),
+        w - s.pt(24.0),
+        h - 2.0 * s.pt(6.0),
+    );
+    let t = s.target();
+    let btn = FRect::new(inner.x + inner.w - t, inner.y + (inner.h - t) / 2.0, t, t);
+    let active = view.layout_open || view.grid.equal() || !view.grid.even();
+    layer.button(
+        btn,
+        ("", Some(Glyph::Every)),
+        Style::Mini,
+        active,
+        LanesHit::LayoutOpen,
+    );
+    let line = FRect::new(
+        inner.x,
+        inner.y + (inner.h - t) / 2.0,
+        (btn.x - s.gap() - inner.x).max(0.0),
+        t,
+    );
+    layer.label(
+        line,
+        &words.msg("panel-layout"),
+        Size::Small,
+        theme::INK,
+        Align::Left,
+    );
+    btn
+}
+
+/// The width of [a switch](Layer::switch) at `scale`.
+fn layer_switch_w(scale: Scale) -> f32 {
+    Layer::<LanesHit>::new(scale).switch_size().0
+}
+
+/// Lays out the compact Layout popup under `button`, inside `panel`: row height steppers + Even
+/// when two or more rows are active, and the Equal boxes switch.
+fn layout_picker(
+    (text, words): (&Text, &Catalog),
+    scale: Scale,
+    button: FRect,
+    panel: FRect,
+    view: &LanesView,
+) -> LanesPicker {
+    let s = scale;
+    let pad = picker_pad(s);
+    let shares = view.grid.shares();
+    let heights = shares.len() >= 2;
+    let names: Vec<String> = (1..=shares.len())
+        .map(|row| {
+            words
+                .msg_with("panel-grid-row", &[("row", row.into())])
+                .into_owned()
+        })
+        .collect();
+    let even = words.msg("panel-grid-even");
+    let boxes = words.msg("panel-grid-equal");
+    let line_h = s.target();
+    let boxes_w = text.small().width(&boxes) + s.gap() + layer_switch_w(s);
+    let (inner_w, inner_h) = if heights {
+        let name_w = names
+            .iter()
+            .map(|name| text.small().width(name))
+            .fold(0.0, f32::max);
+        let lines = (shares.len() + 2) as f32;
+        (
+            (name_w + s.gap() + ui::stepper_width(s, text, "100%")).max(boxes_w),
+            lines * line_h,
+        )
+    } else {
+        (boxes_w, line_h)
+    };
+    let (box_w, box_h) = (inner_w + 2.0 * pad, inner_h + 2.0 * pad);
+    let right = panel.x + panel.w - box_w;
+    let x = (button.x + button.w - box_w).clamp((panel.x + s.pt(6.0)).min(right), right);
+    let y = button.y + button.h + s.pt(4.0);
+    let rect = FRect::new(x, y, box_w, box_h);
+    let mut layer = Layer::new(s);
+    let radius = s.pt(10.0);
+    layer.fill(rect, theme::RAISED, radius);
+    layer.push(
+        rect,
+        Kind::Outline {
+            color: theme::LINE,
+            radius,
+        },
+        None,
+    );
+    let mut top = rect.y + pad;
+    let x = rect.x + pad;
+    if heights {
+        for (row, (share, name)) in shares.iter().zip(&names).enumerate() {
+            let line = FRect::new(x, top, inner_w, line_h);
+            layer.label(line, name, Size::Small, theme::INK, Align::Left);
+            let row = row as u8 + 1;
+            layer.stepper(
+                text,
+                line,
+                &format!("{share}%"),
+                (
+                    LanesHit::RowHeight { row, taller: false },
+                    LanesHit::RowHeight { row, taller: true },
+                ),
+            );
+            top += line_h;
+        }
+        let button_h = (line_h - s.pt(6.0)).max(s.pt(16.0));
+        layer.button(
+            FRect::new(x, top + (line_h - button_h) / 2.0, inner_w, button_h),
+            (&even, None),
+            Style::Mini,
+            view.grid.even(),
+            LanesHit::RowsEven,
+        );
+    }
+    let line = FRect::new(x, rect.y + box_h - pad - line_h, inner_w, line_h);
+    layer.label(line, &boxes, Size::Small, theme::INK, Align::Left);
+    layer.switch(line, view.grid.equal(), LanesHit::EqualBoxes);
+    LanesPicker {
+        rect,
+        layer,
+        close: LanesHit::LayoutClose,
+    }
+}
+
 /// Lays out one lane card: its header row (chevron, number, name, type, Rename, Hide/Show, Mute,
 /// Solo) and, when `open`, its foldable list of parts with full controls.
 fn lay_out_lane_card(
@@ -464,9 +671,10 @@ fn lay_out_lane_card(
         &mut Option<FRect>,
     ),
     card: FRect,
-    (col_idx, total_cols, col, open): (u8, u8, &LaneLine, bool),
+    (col, open): (&LaneLine, bool),
     view: &LanesView,
 ) {
+    let col_idx = col.lane;
     let s = layer.scale;
     let radius = s.pt(10.0);
     let pad = s.pt(8.0);
@@ -583,7 +791,7 @@ fn lay_out_lane_card(
         badge_side,
         badge_side,
     );
-    let color = Screen::lane_color(col_idx, total_cols);
+    let color = Screen::lane_color(col_idx, Screen::MAX_LANES);
     let fill = if col.hidden {
         mix(color, theme::STAGE, 0.7)
     } else {
@@ -712,7 +920,7 @@ fn lay_out_lane_card(
             text,
             (kinds, notes, chip_spot),
             rect,
-            (part_idx, part, total_cols),
+            (part_idx, part),
             (
                 view.cursor == Some(part_idx),
                 view.lane_open == Some(part_idx),
@@ -942,7 +1150,7 @@ fn lay_out_part_row(
         &mut Option<FRect>,
     ),
     rect: FRect,
-    (index, part, total_cols): (usize, &PartLine, u8),
+    (index, part): (usize, &PartLine),
     (here, picker_open, slim, part_open): (bool, bool, bool, bool),
 ) {
     let s = layer.scale;
@@ -983,18 +1191,12 @@ fn lay_out_part_row(
             LanesHit::PartOpen(index),
         );
         right -= ch + s.pt(4.0);
-        // Lane chip's room is kept on every row so names line up.
-        let chip_w = ch * 0.8;
+        // Lane chip's room is kept on every row so names line up; square so 10–16 fit cleanly.
+        let chip_w = ch;
         right -= chip_w;
         if part.played {
             let chip = FRect::new(right, ctrl_y, chip_w, ch);
-            lay_out_part_chip(
-                layer,
-                chip,
-                (index, part, total_cols),
-                picker_open,
-                chip_spot,
-            );
+            lay_out_part_chip(layer, chip, (index, part), picker_open, chip_spot);
         }
         if part_open {
             // On their own line under the name: the four roles as pictures, and Solo at the right.
@@ -1030,17 +1232,11 @@ fn lay_out_part_row(
             LanesHit::PartSolo(index),
         );
 
-        let chip_w = ch * 0.8;
+        let chip_w = ch;
         right -= chip_w + s.pt(4.0);
         if part.played {
             let chip = FRect::new(right, ctrl_y, chip_w, ch);
-            lay_out_part_chip(
-                layer,
-                chip,
-                (index, part, total_cols),
-                picker_open,
-                chip_spot,
-            );
+            lay_out_part_chip(layer, chip, (index, part), picker_open, chip_spot);
         }
 
         let items: Vec<(&str, Option<Glyph>)> =
@@ -1160,12 +1356,12 @@ fn lay_out_part_row(
 fn lay_out_part_chip(
     layer: &mut Layer<LanesHit>,
     chip: FRect,
-    (index, part, total_cols): (usize, &PartLine, u8),
+    (index, part): (usize, &PartLine),
     picker_open: bool,
     chip_spot: &mut Option<FRect>,
 ) {
     let s = layer.scale;
-    let color = Screen::lane_color(part.lane, total_cols);
+    let color = Screen::lane_color(part.lane, Screen::MAX_LANES);
     let fill = if part.off_lane {
         mix(color, theme::STAGE, 0.7)
     } else {
@@ -1201,82 +1397,18 @@ fn lay_out_part_chip(
     }
 }
 
-/// The lane picker popup under a part's lane chip.
+/// The full 4 × 4 lane picker popup under a part's lane chip.
 fn lane_picker(
     scale: Scale,
-    area: FRect,
+    bounds: FRect,
     chip: FRect,
-    grid: Grid,
+    occupied: u16,
     part: usize,
-    chosen: u8,
+    chosen: Option<u8>,
 ) -> LanesPicker {
-    let s = scale;
-    let cell = if s.touch { s.pt(32.0) } else { s.pt(22.0) };
-    let gap = s.pt(if s.touch { 5.0 } else { 3.0 });
-    let pad = s.pt(10.0);
-    let cols = f32::from(grid.across().max(1));
-    let rows_n = grid.rows().len().max(1) as f32;
-    let pw = cols * cell + (cols - 1.0) * gap + 2.0 * pad;
-    let ph = rows_n * cell + (rows_n - 1.0) * gap + 2.0 * pad;
-    let mut px = chip.x + chip.w - pw;
-    let mut py = chip.y + chip.h + s.pt(4.0);
-    if px < area.x + s.pt(4.0) {
-        px = area.x + s.pt(4.0);
-    }
-    if py + ph > area.y + area.h - s.pt(4.0) {
-        py = (chip.y - ph - s.pt(4.0)).max(area.y + s.pt(4.0));
-    }
-    let rect = FRect::new(px, py, pw, ph);
-    let mut layer = Layer::new(s);
-    let radius = s.pt(10.0);
-    layer.fill(rect, theme::PANEL, radius);
-    layer.push(
-        rect,
-        Kind::Outline {
-            color: theme::LINE,
-            radius,
-        },
-        None,
-    );
-    let total = grid.lanes();
-    let mut num: u8 = 0;
-    for (r, &count) in grid.rows().iter().enumerate() {
-        for c in 0..count.min(GRID_SIDE) {
-            let at = FRect::new(
-                rect.x + pad + f32::from(c) * (cell + gap),
-                rect.y + pad + r as f32 * (cell + gap),
-                cell,
-                cell,
-            );
-            let color = Screen::lane_color(num, total);
-            layer.push(
-                at,
-                Kind::Fill {
-                    color,
-                    radius: s.pt(4.0),
-                },
-                Some(LanesHit::PartLanePick { part, lane: num }),
-            );
-            layer.label(
-                at,
-                &(u32::from(num) + 1).to_string(),
-                Size::Small,
-                text_on(color),
-                Align::Center,
-            );
-            if num == chosen {
-                layer.push(
-                    at,
-                    Kind::Outline {
-                        color: theme::INK,
-                        radius: s.pt(4.0),
-                    },
-                    None,
-                );
-            }
-            num += 1;
-        }
-    }
+    let (rect, layer) = lay_out_lane_grid(scale, chip, bounds, occupied, chosen, |lane| {
+        LanesHit::PartLanePick { part, lane }
+    });
     LanesPicker {
         rect,
         layer,
@@ -1336,6 +1468,8 @@ mod tests {
                     parts: &parts,
                     cursor: None,
                     grid: Grid::of(1, 0),
+                    occupied: 0,
+                    layout_open: false,
                     opened: &[],
                     slim: true,
                     parts_opened: &[],
@@ -1373,6 +1507,7 @@ mod tests {
             .chrome
             .widgets
             .iter()
+            .chain(&layout.head.widgets)
             .chain(&layout.rows.widgets)
             .chain(layout.picker.iter().flat_map(|p| &p.layer.widgets))
             .find(|w| w.hit == Some(hit))
@@ -1385,6 +1520,7 @@ mod tests {
         let parts = sample_parts();
         let lanes = vec![
             LaneLine {
+                lane: 0,
                 name: "Keys".into(),
                 naming: false,
                 hidden: false,
@@ -1397,6 +1533,7 @@ mod tests {
                 parts: vec![0],
             },
             LaneLine {
+                lane: 1,
                 name: String::new(),
                 naming: false,
                 hidden: true,
@@ -1421,6 +1558,8 @@ mod tests {
                 parts: &parts,
                 cursor: None,
                 grid: Grid::of(2, 0),
+                occupied: 0b11,
+                layout_open: false,
                 opened: &[],
                 slim: false,
                 parts_opened: &[],
@@ -1431,6 +1570,7 @@ mod tests {
             0.0,
         );
         for hit in [
+            LanesHit::LayoutOpen,
             LanesHit::ToggleOpen(0),
             LanesHit::ToggleHidden(0),
             LanesHit::Mute(0),
@@ -1469,6 +1609,8 @@ mod tests {
                 parts: &parts,
                 cursor: Some(0),
                 grid: Grid::of(2, 0),
+                occupied: 0b11,
+                layout_open: false,
                 opened: &[0],
                 slim: false,
                 parts_opened: &[],
@@ -1510,6 +1652,8 @@ mod tests {
                 parts: &parts,
                 cursor: None,
                 grid: Grid::of(2, 0),
+                occupied: 0b11,
+                layout_open: false,
                 opened: &[0],
                 slim: true,
                 parts_opened: &[],
@@ -1540,6 +1684,8 @@ mod tests {
                 parts: &parts,
                 cursor: None,
                 grid: Grid::of(2, 0),
+                occupied: 0b11,
+                layout_open: false,
                 opened: &[0],
                 slim: true,
                 parts_opened: &[],
@@ -1566,6 +1712,8 @@ mod tests {
                 parts: &parts,
                 cursor: None,
                 grid: Grid::of(2, 0),
+                occupied: 0b11,
+                layout_open: false,
                 opened: &[0],
                 slim: true,
                 parts_opened: &[],
@@ -1613,6 +1761,7 @@ mod tests {
         let parts = sample_parts();
         let lanes = vec![
             LaneLine {
+                lane: 0,
                 name: String::new(),
                 naming: false,
                 hidden: false,
@@ -1625,6 +1774,7 @@ mod tests {
                 parts: vec![0],
             },
             LaneLine {
+                lane: 8,
                 name: String::new(),
                 naming: false,
                 hidden: false,
@@ -1646,7 +1796,9 @@ mod tests {
                 lanes: &lanes,
                 parts: &parts,
                 cursor: None,
-                grid: Grid::of(2, 0),
+                grid: Grid::from_active(&[0, 8]),
+                occupied: (1 << 0) | (1 << 8),
+                layout_open: false,
                 opened: &[0],
                 slim: false,
                 parts_opened: &[],
@@ -1657,8 +1809,8 @@ mod tests {
             0.0,
         );
         assert!(layout.picker.is_some());
-        let target = LanesHit::PartLanePick { part: 0, lane: 1 };
-        let (x, y) = center_of(&layout, target).expect("lane picker cell");
+        let target = LanesHit::PartLanePick { part: 0, lane: 15 };
+        let (x, y) = center_of(&layout, target).expect("4x4 cell 16");
         assert_eq!(layout.hit(x, y), Some(target));
         assert_eq!(
             layout.hit(area.x + 5.0, area.y + 5.0),
@@ -1667,10 +1819,75 @@ mod tests {
     }
 
     #[test]
+    fn layout_popup_offers_row_heights_even_and_equal_boxes() {
+        let text = Text::debug();
+        let parts = sample_parts();
+        let area = FRect::new(0.0, 48.0, 1280.0, 620.0);
+        let lay = |grid: Grid| {
+            LanesLayout::new(
+                &text,
+                (Scale::default(), Locale::English),
+                area,
+                &LanesView {
+                    lanes: &[],
+                    parts: &parts,
+                    cursor: None,
+                    grid,
+                    occupied: 0,
+                    layout_open: true,
+                    opened: &[],
+                    slim: false,
+                    parts_opened: &[],
+                    lane_open: None,
+                    has_chart: false,
+                },
+                false,
+                0.0,
+            )
+        };
+        // One row: Equal boxes only, no row height steppers.
+        let one = lay(Grid::from_active(&[0, 3]));
+        assert!(center_of(&one, LanesHit::EqualBoxes).is_some());
+        assert!(center_of(&one, LanesHit::RowsEven).is_none());
+        // Two rows: row height steppers, Even, and Equal boxes.
+        let two = lay(Grid::from_active(&[0, 8])
+            .with_shares(&[70, 30])
+            .with_equal(true));
+        for hit in [
+            LanesHit::RowHeight {
+                row: 1,
+                taller: false,
+            },
+            LanesHit::RowHeight {
+                row: 1,
+                taller: true,
+            },
+            LanesHit::RowHeight {
+                row: 2,
+                taller: false,
+            },
+            LanesHit::RowHeight {
+                row: 2,
+                taller: true,
+            },
+            LanesHit::RowsEven,
+            LanesHit::EqualBoxes,
+        ] {
+            let (x, y) = center_of(&two, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
+            assert_eq!(two.hit(x, y), Some(hit));
+        }
+        assert_eq!(
+            two.hit(area.x + 5.0, area.y + 5.0),
+            Some(LanesHit::LayoutClose)
+        );
+    }
+
+    #[test]
     fn slim_mode_narrows_panel_and_opens_part_controls_below_name() {
         let text = Text::debug();
         let parts = sample_parts();
         let lanes = vec![LaneLine {
+            lane: 0,
             name: "Keys".into(),
             naming: false,
             hidden: false,
@@ -1693,6 +1910,8 @@ mod tests {
                 parts: &parts,
                 cursor: None,
                 grid: Grid::of(2, 0),
+                occupied: 0b01,
+                layout_open: false,
                 opened: &[0],
                 slim: false,
                 parts_opened: &[],
@@ -1711,6 +1930,8 @@ mod tests {
                 parts: &parts,
                 cursor: None,
                 grid: Grid::of(2, 0),
+                occupied: 0b01,
+                layout_open: false,
                 opened: &[0],
                 slim: true,
                 parts_opened: &[],
@@ -1743,6 +1964,8 @@ mod tests {
                 parts: &parts,
                 cursor: None,
                 grid: Grid::of(2, 0),
+                occupied: 0b01,
+                layout_open: false,
                 opened: &[0],
                 slim: true,
                 parts_opened: &[0],

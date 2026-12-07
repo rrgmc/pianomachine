@@ -445,35 +445,36 @@ feature), the language and the views folder, each already worded by the app. A c
 `SideHit`; a practice aid or switch is `SideHit::Control(ControlHit)`, what its key does.
 
 `parts::PartsLayout` lays out the Parts panel in the same place, from a `PartsView`: the parts
-(`PartLine`), the cursor, whether Show every part is on, whether Reset is armed, the view put
-back, whether the song is by channel (`None` for a song with no curation to switch from), how many lanes there are, and
-whether it is pinned (`None` with a mouse, where there is no Pin). A part's **role**
-(`parts::Role`) folds the app's two switches into one choice: I play (played and muted), Shown
-(played), Heard (neither) and Off (muted only); `Role::switches` turns it back. Each row has a
-number square in the part's color, its light, its kind picture, its name with the sung note, the
-roles as a segmented choice, Solo, and the lane chip in the lane's `Screen::LANE_COLORS` color.
-The chip shows only with several lanes, but its room is kept on every row so the lanes line
-up. A click on it opens the **lane picker** (`PartsView::lane_open`, a `LaneOf`): the
-lanes there are in the grid's shape, each cell filled with its `Screen::lane_color` and
-labelled with its number, the one it stands on ringed, hung from the chip's own rect in the
-scrolled `rows` layer and flipped above it where the foot of the panel leaves no room. It answers
-`PartsHit::LanePick`, and anything off it `PartsHit::LaneClose`; it shares `PartsLayout::picker`
-with the grid picker, each carrying its own `Picker::close`, so only one is ever open. Where the
-grid has more than one row, the grid picker adds a line a row under its cells, the row's share
-from `Grid::shares` with a stepper (`PartsHit::RowHeight`, `SHARE_STEP` a press), and *Even*
-(`PartsHit::RowsEven`); it grows to hold them and stays inside the panel as the lane picker does.
-Under everything, on every shape, is the *Equal boxes* switch (`PartsHit::EqualBoxes`).
+(`PartLine`), optional `LyricsLine` and `ChartLine` (when the song has lyrics or a chord chart),
+the cursor, whether Reset is armed, whether the song is by channel (`None` for a song with no
+curation to switch from), the 16-bit `occupied` cell mask, and whether it is pinned. A part's
+**role** (`parts::Role`) folds the app's two switches into one choice: I play (played and muted),
+Shown (played), Heard (neither) and Off (muted only); `Role::switches` turns it back. Each row has
+a number square in the part's color, its light, its kind picture, its name with the sung note, the
+roles as a segmented choice, Solo, and a square lane chip (`ch × ch`, wide enough for 2-digit
+cells `10–16`) in the lane's `Screen::LANE_COLORS` color (or faint when inactive). Clicking a lane
+chip—or clicking Play/View on an unplaced part or re-clicking its active Play/View—opens the
+**4 × 4 lane picker** (`PartsView::lane_open`, a `LaneOf::{Part, Lyrics, Chart}`): all 16 cells
+of the 4 × 4 reference grid (`parts::lay_out_lane_grid`, shared with `lanes.rs`), occupied cells
+bright in their `Screen::lane_color`, empty cells dimmed, the current cell ringed in white, hung
+from the chip's rect and flipped above it where the foot of the panel leaves no room. It answers
+`PartsHit::LanePick` and anything off it `PartsHit::LaneClose`.
+
+The Lanes panel (`lanes::LanesLayout`) lists only active lanes (`LaneLine` carries its cell index
+`lane: u8`), with a fixed **Layout** bar (`LanesHit::LayoutOpen`, `Glyph::Every`) under the header.
+Opening the Layout popup shows row-height steppers (`LanesHit::RowHeight`, `SHARE_STEP` a press)
+and *Even* (`LanesHit::RowsEven`) whenever two or more rows are visible, plus the *Equal boxes*
+switch (`LanesHit::EqualBoxes`).
 
 **Rows of lanes take shares of the height.** `Grid` holds a share a row in percent (all 0 while
 even, which is how it starts and what it is saved as), kept to `MIN_SHARE` and summing to 100;
 `Grid::step_share` moves one row and the others give or take in proportion, `Grid::with_divider`
-moves the room between two rows and only those two, and a shape that changes its row count is
-even again (`sharing_as`). `Screen::row_rects` lays the rows out by `Grid::fractions`, a row past
-the grid's (the every lane's own) taking the last share, and `draw_lanes` keeps the rects it drew
-in `Screen::row_spots`, so `Screen::row_divider_hit` finds the room between two of them and
-`Screen::row_divider_at` says where a pointer lies down the pair. The app holds the divider in
-`App::row_drag` while it is dragged, sets `lanes_grid` at every move and remembers it only when
-the button is let go; the pointer turns to `SystemCursor::SizeNS` over the room.
+moves the room between two rows and only those two. `Screen::row_rects` lays the rows out by
+`Grid::fractions`, and `draw_lanes` keeps the rects it drew in `Screen::row_spots`, so
+`Screen::row_divider_hit` finds the room between two of them and `Screen::row_divider_at` says
+where a pointer lies down the pair. The app holds the divider in `App::row_drag` while it is
+dragged, updates `App::row_heights` live and persists it on release; the pointer turns to
+`SystemCursor::SizeNS` over the room.
 
 **Equal boxes.** `Grid::equal` says every lane is a box of one width; it rides along every change
 of shape. `Screen::stage` then lays the lanes out with `lay_out_boxes` instead of
@@ -492,8 +493,9 @@ as a `Kind::Bars` widget, pushed before the name's label so the layer draws the 
 where the name starts to the left of the row's buttons, the part's color mixed toward
 `theme::STAGE`. `Compact`
 is wider (460 or 480 points), never more than 60% of the window, so the names keep their room.
-Past it the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Over the rows is
-the grid picker; under them, Reset ("Sure?" while armed) and Rotate (`Glyph::Rotate`, a disabled chip with one lane; the
+Past it the rows scroll (`max_scroll`, `scroll_to` to keep a part in view). Under the rows are
+Reset ("Sure?" while armed) and Rotate (`Glyph::Rotate`, a disabled chip with fewer than two active
+lanes; the
 Views button is on the Lanes panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its picture
 (`Glyph::Views`) alone; a lane's card there has Show, Mute and Solo on its header and, unfolded,
 `lay_out_lane_settings`' line over its parts: `LanesHit::Type(lane, LaneType)` and
@@ -505,8 +507,7 @@ title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (290 or 340 points, with room for the chevron, never `Full`; `SLIM_AT_FIRST` makes
-it the first run's panel on a tablet or a phone): the grid bar,
-rows of a chevron (`Glyph::ChevronRight`, or `ChevronDown` while opened, a `Kind::Picture` carrying
+it the first run's panel on a tablet or a phone): rows of a chevron (`Glyph::ChevronRight`, or `ChevronDown` while opened, a `Kind::Picture` carrying
 `PartsHit::Open(index)`, as the Lanes panel's cards have; the Lyrics line keeps its room empty), number, light, name, the lane chip and one button drawn as the part's role, in the
 role's color (`Style::SegmentTint`) and carrying `PartsHit::Open(index)`, with a `Glyph::Solo`
 picture beside the light while the part is soloed; the name is no button, so a click on it falls
@@ -587,35 +588,14 @@ it is while they scroll and `content_h` counts only the rows.
 `PartsView::grid_open` opens the picker: `picker` lays `GRID_SIDE` cells a side
 (`grid_cell`, `grid_gap`, `grid_side`; a cell is 32 points on a touch screen, where it is tapped,
 and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept inside the panel, into
-`PartsLayout::picker`, drawn last of all so it lies over the rows. Each cell is a `Style::Cell`
-button carrying `PartsHit::Grid { row, lane }`, from 1, which says where the cell lies rather
-than a shape, and is on where a lane stands on it (`Grid::on`, straight off `PartsView::grid`:
-the picker draws the shape it is given, with nothing to work out). While it is open
-`PartsLayout::hit` answers from it alone: a cell, or `PartsHit::GridClose` anywhere else, which the
-app turns into closing it and nothing more (`App::parts_grid_open`, kept across a cell's own click,
-cleared by every other click and by a song opening). `covers` takes in the
-picker's own rectangle. Nothing in the bar is measured against the panel's width, so
-`content_height` takes only the density and `density` and `width_for` take neither the text nor the
-locale.
-
-**The grid itself** is `pm_display::Grid` (`grid.rs`), the lanes on each row from the top, kept
-whole by `Grid::new`: no empty row, no row wider than `GRID_SIDE`, no more rows than that, and no
-more lanes than `Screen::MAX_LANES`. `Grid::toggle` is the whole of the picker's behavior, a
-cell lit or put out; `Grid::of(count, across)` builds one from a count and a width, which is what
-`--lanes-per-row` and a view or settings file written before the grid carry; `Grid::holding`
-makes a grid hold a given count, keeping its width. The app knows it as `LaneGrid`, since
-`Grid` there is the song browser's.
-
-`App::grid_cell` toggles the cell and hands the result to `App::set_grid`, where
-`Loaded::set_lanes` refuses a shape with no room for `Loaded::lanes_in_use` unless `force`
-(the right-click, `App::parts_right_click`), which takes the lanes away one at a time so
-`remove_lane` moves their parts; `Grid::holding` then settles the shape on the count the song
-ended up with. Nothing is said about the shape, which the picker, the chip and the screen all
-draw; `lanes-grid-moved` is said only where parts moved off a lane, and `App::close_grid` just
-closes the picker. `App::shape` keeps
-the stored grid holding the song's lanes after Alt+`-` and Alt+`=` (`App::change_lanes`),
-`view_grid` does the same for the shape a view carries. `Loaded::step_lane` and
-`Loaded::step_lyrics_lane` walk every lane there is, empty ones included.
+**The grid itself** is `pm_display::Grid` (`grid.rs`), with `GRID_SIDE = 4` (16 cells,
+`Screen::MAX_LANES = 16`). `Grid::from_active(&[u8])` (and `Grid::from_mask(u16)`) builds the
+compacted row counts directly from the active cell indices `0..15`, omitting empty rows so sparse
+cells behave identically to packed cells in the same rows (`[0, 3]` → `[2]`, `[0, 12]` → `[1, 1]`).
+`Grid::of(count, across)` stays for PianoMachine Pocket's 1–2 lane layout. `App::shape` computes
+`LaneGrid::from_active(&loaded.visible_lanes())` each frame and overlays `App::row_heights` (when
+its length matches the visible row count) and `App::equal_boxes`. The app knows `Grid` as
+`LaneGrid`, since `Grid` there is the song browser's.
 
 Each picture in a lane's label is an `Icon` (the part's number, its kind and ink);
 `draw_lane_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's

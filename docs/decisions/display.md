@@ -262,7 +262,29 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   - **`--lanes-per-row` is a width, not a shape** (2026-12-06): the flag and a settings file
     written before the grid was kept say how wide a row is, and the rows that width needs are
     found once a song is open. *all* is as wide as a row reaches, which is three.
-- **A lane is drawn because it is there, not because a part stands on it** (2026-12-04; a
+- **The lanes use a fixed 4 × 4 reference grid with no upfront grid configuration** (2026-12-07;
+  replaces the configurable 3 × 3 grid picker, `Alt+-`/`Alt+=`, `--lanes`, and `--lanes-per-row`).
+  Configuring grid dimensions before placing parts added friction and required managing empty lanes.
+  Instead, the lane picker always shows all 16 cells of a fixed 4 × 4 grid (rows 1–4, cells 1–16
+  in reading order; 16 distinct lane colors).
+  - **Only occupied lanes appear on the stage and in the Lanes panel**: empty cells and empty rows
+    close up automatically. Putting parts in cells 1 and 4 produces one row of 2 boxes (identical to
+    1 and 2); cells 1 and 9 produce two rows of 1 box (identical to 1 and 5). Hiding a lane from the
+    Lanes panel leaves it listed there while removing it from the stage compaction.
+  - **First-time placement opens the 4 × 4 picker; afterward Play/View remembers the lane**:
+    clicking **Play** or **View** on a part (or **View** on Lyrics or Chords) that has not been
+    placed on a lane yet in the current song opens the 4 × 4 picker so the player picks where it
+    lands. Once placed, toggling a part to **Hear**/**Off** remembers its cell so clicking **Play**
+    or **View** restores it in one click; switching **Play** ↔ **View** stays one click; clicking
+    the lane chip (or re-clicking the active **Play**/**View** button) opens the 4 × 4 picker to
+    move it. Occupied cells render bright in their lane color; empty cells render dimmed.
+  - **Equal boxes and row heights move to a compact Layout popup in the Lanes panel** (and direct
+    dragging of the divider between stage rows stays active).
+  - **A standalone Chords row sits in the Parts panel beside Lyrics** (when the song has a chord
+    chart), with **View / Off** and a 4 × 4 lane chip, so a chart chord lane can be placed without
+    first assigning a part to an empty cell.
+- **A lane is drawn because it is there, not because a part stands on it** (2026-12-04; superseded
+  2026-12-07 by [the fixed 4 × 4 reference grid](#the-lanes-use-a-fixed-4--4-reference-grid-with-no-upfront-grid-configuration); a
   lane with nothing on it was left out of the screen until then, though it was still counted).
   How many lanes there are is now the player's own, picked on the grid, so an empty lane is
   room they made and expect to see. Hidden, it made the picker lie twice over: picking a 2 × 2

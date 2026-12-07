@@ -1501,7 +1501,6 @@ mod tests {
         PanelState {
             controls: Controls {
                 speed: 100,
-                lanes: 2,
                 count_in: true,
                 names: true,
                 roll_chords: RollChords::Chart,
@@ -1749,12 +1748,10 @@ mod tests {
 
     #[test]
     fn the_band_of_the_players_own_keyboard_has_its_switch_and_its_size() {
-        let state = || {
-            let mut state = PanelState::default();
-            state.controls.lanes = 2;
-            state.played_chord = Some((true, "C4".into()));
-            state.input_keyboard = Some((true, "61 keys, C2 to C7".into()));
-            state
+        let state = || PanelState {
+            played_chord: Some((true, "C4".into())),
+            input_keyboard: Some((true, "61 keys, C2 to C7".into())),
+            ..PanelState::default()
         };
         let lay_out = |state: &PanelState| {
             SidePanelLayout::new(

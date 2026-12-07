@@ -355,6 +355,13 @@ impl Pen {
                 self.line(&[(0.08, 0.5), (0.92, 0.5)]);
                 self.line(&[(0.08, 0.74), (0.58, 0.74)]);
             }
+            PartKind::Chords => {
+                // Three stacked noteheads on one stem: a chord triad.
+                self.ellipse(0.4, 0.82, 0.2, 0.13, fill);
+                self.ellipse(0.4, 0.54, 0.2, 0.13, fill);
+                self.ellipse(0.4, 0.26, 0.2, 0.13, fill);
+                self.line(&[(0.58, 0.82), (0.58, 0.08)]);
+            }
         }
     }
 

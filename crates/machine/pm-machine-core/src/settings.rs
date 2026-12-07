@@ -431,20 +431,17 @@ pub struct DisplaySettings {
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar in the
     /// bottom bar (the View panel). Off at first.
     pub seek_timeline: bool,
-    /// How many lanes fall on a row, the rest wrapping onto rows under it; 0 is one row. Read
-    /// from a file written before [the shape itself was kept](Self::grid), and never written.
+    /// Legacy: how many lanes fell on a row before the 4 × 4 reference grid; never written.
     #[serde(skip_serializing)]
     pub row_lanes: u8,
-    /// The shape the lanes stand in (the Parts panel): the lanes on each row, from the top.
-    /// Empty, at first, is one row, and is what a file written before the shape was kept means,
-    /// which [`Self::row_lanes`] then says the width of.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Legacy: the configurable grid shape before the 4 × 4 reference grid; never written.
+    #[serde(default, skip_serializing)]
     pub grid: Vec<u8>,
-    /// How tall each row of [the grid](Self::grid) is drawn, in percent of the height from the
-    /// top; empty while the rows share it evenly.
+    /// How tall each active row of lanes is drawn, in percent of the height from the top; empty
+    /// while the rows share it evenly.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub row_heights: Vec<u8>,
-    /// Whether every lane is a box of the same width, its keys fitted inside (the grid picker's
+    /// Whether every lane is a box of the same width, its keys fitted inside (the Layout popup's
     /// Equal boxes). Off at first.
     #[serde(default)]
     pub equal_boxes: bool,

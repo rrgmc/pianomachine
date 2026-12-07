@@ -23,11 +23,12 @@ use serde::{Deserialize, Serialize};
 /// The environment variable naming the folder this run's views live in.
 pub const ENV: &str = "PM_VIEWS";
 
-/// The views shape this build writes.
-pub const CURRENT_VIEWS_VERSION: u32 = 1;
+/// The views shape this build writes (v2: fixed 4 × 4 reference grid, cell indices 0..16).
+pub const CURRENT_VIEWS_VERSION: u32 = 2;
 
-fn current_views_version() -> u32 {
-    CURRENT_VIEWS_VERSION
+/// Legacy version assumed when a views file predates the `views_version` key.
+fn legacy_views_version() -> u32 {
+    1
 }
 
 fn one() -> u8 {
@@ -129,7 +130,7 @@ fn is_hash(name: &str) -> bool {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SongViews {
     /// Which views shape this file was written in.
-    #[serde(default = "current_views_version")]
+    #[serde(default = "legacy_views_version")]
     pub views_version: u32,
     /// The song's title when last saved, for a person reading the folder; never matched.
     #[serde(default)]
@@ -149,7 +150,22 @@ impl Default for SongViews {
     }
 }
 
-/// One view: how the parts are grouped, each part's switches and lane, and the drum tracks.
+impl SongViews {
+    /// Migrates v1 views (sequential 3 × 3 lane indices + explicit `grid`/`row_lanes`) into v2
+    /// (direct 4 × 4 cell indices `0..16` with `row * 4 + col`). No-op on v2+.
+    pub fn migrate(mut self) -> Self {
+        if self.views_version >= CURRENT_VIEWS_VERSION {
+            return self;
+        }
+        for view in &mut self.views {
+            view.migrate_v1_to_v2();
+        }
+        self.views_version = CURRENT_VIEWS_VERSION;
+        self
+    }
+}
+
+/// One view: how the parts are grouped, each part's switches and 4 × 4 cell, and the drum tracks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct View {
     /// What the list calls it.
@@ -157,57 +173,53 @@ pub struct View {
     /// Whether a packaged song's parts are by channel rather than curated.
     #[serde(default)]
     pub by_channel: bool,
-    /// How many lanes there are.
-    #[serde(default = "one")]
+    /// Legacy (v1): how many lanes there were; read for migration and never written.
+    #[serde(default = "one", skip_serializing)]
     pub lanes: u8,
-    /// How many lanes stand on a row, the rest wrapping onto the rows under them; 0 is one row.
-    /// Read from a view saved before [the shape itself was saved](Self::grid), and never written.
+    /// Legacy (v1): how many lanes stood on a row; read for migration and never written.
     #[serde(default, skip_serializing)]
     pub row_lanes: u8,
-    /// The shape the lanes stand in: the lanes on each row, from the top, which together are
-    /// [`Self::lanes`]. Empty is a view saved before the shape was, [`Self::row_lanes`]
-    /// saying the width of it; left out when the lanes stand on one row.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// Legacy (v1): the 3 × 3 grid shape; read for migration and never written.
+    #[serde(default, skip_serializing)]
     pub grid: Vec<u8>,
-    /// How tall each [row of the grid](Self::grid) is drawn, in percent of the height from the
-    /// top; left out while the rows share it evenly, and read as even where it does not say one
-    /// share a row.
+    /// How tall each active row is drawn, in percent of the height from the top; left out while
+    /// the rows share it evenly, and read as even where it does not say one share a row.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub row_heights: Vec<u8>,
     /// Whether every lane is a box of the same width, its keys fitted inside, rather than as
     /// wide as its keys ask; left out while off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub equal_boxes: bool,
-    /// Each lane's name, by lane from the first; empty for a lane with none, and left out
-    /// when no lane has one.
+    /// Each lane's name, indexed by 4 × 4 cell (`0..16`), trimmed of trailing empty entries;
+    /// left out when no lane has one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_names: Vec<String>,
-    /// Whether each lane is hidden on the stage, by lane from the first; left out when every
-    /// lane is shown.
+    /// Whether each lane is hidden on the stage, indexed by 4 × 4 cell (`0..16`), trimmed of
+    /// trailing `false` entries; left out when every lane is shown.
     #[serde(default, skip_serializing_if = "all_false")]
     pub lane_hidden: Vec<bool>,
-    /// What each lane shows, by lane from the first, as `pm_display::LaneType` names it
+    /// What each lane shows, indexed by 4 × 4 cell (`0..16`), as `pm_display::LaneType` names it
     /// (`notes`, `chart`, `parts`); left out when every lane shows its parts' notes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_types: Vec<String>,
-    /// Whether each lane of chords shows a slash chord's bass, by lane from the first, as
-    /// `pm_display::LaneBass` names it (`auto`, `on`, `off`); empty while every lane follows the
-    /// View panel.
+    /// Whether each lane of chords shows a slash chord's bass, indexed by 4 × 4 cell (`0..16`),
+    /// as `pm_display::LaneBass` names it (`auto`, `on`, `off`); empty while every lane follows
+    /// the View panel.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_bass: Vec<String>,
-    /// What each lane of chords is drawn as, by lane from the first, as
+    /// What each lane of chords is drawn as, indexed by 4 × 4 cell (`0..16`), as
     /// `pm_display::LaneInstrument` names it (`keys`, `guitar`, `ukulele`, `staff`); empty while
     /// every lane is drawn on keys.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_instruments: Vec<String>,
-    /// Which clef each staff chord lane uses, by lane from the first, as `pm_display::LaneClef`
-    /// names it (`auto`, `treble`, `bass`); empty while every lane is auto.
+    /// Which clef each staff chord lane uses, indexed by 4 × 4 cell (`0..16`), as
+    /// `pm_display::LaneClef` names it (`auto`, `treble`, `bass`); empty while every lane is auto.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_clefs: Vec<String>,
     /// Each part's switches, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
-    /// The lane the Lyrics line is on, from 0; left out when the first.
+    /// The 4 × 4 cell the Lyrics line is on, from 0 (`0..16`); left out when the first.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub lyrics_lane: u8,
     /// Where the Lyrics line puts the lyrics; left out when the View panel's switch decides it.
@@ -219,6 +231,123 @@ pub struct View {
     /// Whether each drum track is soloed, in the tracks' order.
     #[serde(default)]
     pub drum_solo: Vec<bool>,
+}
+
+impl View {
+    /// Remaps legacy v1 sequential lane indices (on a 3 × 3 grid) into v2 4 × 4 cell indices
+    /// (`row * 4 + col`).
+    fn migrate_v1_to_v2(&mut self) {
+        const OLD_SIDE: u8 = 3;
+        const OLD_MAX: u8 = 9;
+        let lanes = self.lanes.clamp(1, OLD_MAX);
+        // Reconstruct the old 3 × 3 rows just as v1 `view_grid` did.
+        let mut rows: Vec<u8> = if self.grid.is_empty() {
+            let across = if self.row_lanes == 0
+                || self.row_lanes > OLD_SIDE
+                || lanes.div_ceil(self.row_lanes) > OLD_SIDE
+            {
+                lanes.div_ceil(lanes.div_ceil(OLD_SIDE))
+            } else {
+                self.row_lanes
+            };
+            let mut r = Vec::new();
+            let mut left = lanes;
+            while left > 0 {
+                let take = left.min(across);
+                r.push(take);
+                left -= take;
+            }
+            r
+        } else {
+            let mut r = Vec::new();
+            let mut left = OLD_MAX;
+            for &row in &self.grid {
+                let row = row.min(OLD_SIDE).min(left);
+                if row == 0 || r.len() >= usize::from(OLD_SIDE) {
+                    continue;
+                }
+                r.push(row);
+                left -= row;
+            }
+            if r.is_empty() {
+                r.push(1);
+            }
+            let mut have: u8 = r.iter().sum();
+            while have < lanes {
+                if let Some(slot) = r.iter_mut().rev().find(|w| **w < OLD_SIDE) {
+                    *slot += 1;
+                } else {
+                    r.push(1);
+                }
+                have += 1;
+            }
+            while have > lanes {
+                if let Some(last) = r.last_mut() {
+                    *last -= 1;
+                    if *last == 0 {
+                        r.pop();
+                    }
+                }
+                have -= 1;
+            }
+            r
+        };
+        if rows.is_empty() {
+            rows.push(1);
+        }
+        let mut map = Vec::with_capacity(usize::from(lanes));
+        for (r, &count) in rows.iter().enumerate() {
+            for c in 0..count {
+                map.push(r as u8 * pm_display::GRID_SIDE + c);
+            }
+        }
+        let remap_idx = |old: u8| -> u8 {
+            let idx = usize::from(old.min(lanes - 1));
+            map.get(idx).copied().unwrap_or(0)
+        };
+        for part in &mut self.parts {
+            part.lane = remap_idx(part.lane);
+        }
+        self.lyrics_lane = remap_idx(self.lyrics_lane);
+        fn remap_vec<T: Default>(
+            old: Vec<T>,
+            map: &[u8],
+            is_default: impl Fn(&T) -> bool,
+        ) -> Vec<T> {
+            if old.is_empty() {
+                return Vec::new();
+            }
+            let mut out: Vec<T> = (0..usize::from(pm_display::Screen::MAX_LANES))
+                .map(|_| T::default())
+                .collect();
+            for (i, val) in old.into_iter().enumerate() {
+                if let Some(&dst) = map.get(i) {
+                    out[usize::from(dst)] = val;
+                }
+            }
+            while out.last().is_some_and(&is_default) {
+                out.pop();
+            }
+            out
+        }
+        self.lane_names = remap_vec(std::mem::take(&mut self.lane_names), &map, String::is_empty);
+        self.lane_hidden = remap_vec(std::mem::take(&mut self.lane_hidden), &map, |&b| !b);
+        self.lane_types = remap_vec(std::mem::take(&mut self.lane_types), &map, |s| {
+            s.is_empty() || s == "notes"
+        });
+        self.lane_bass = remap_vec(std::mem::take(&mut self.lane_bass), &map, |s| {
+            s.is_empty() || s == "auto"
+        });
+        self.lane_instruments = remap_vec(std::mem::take(&mut self.lane_instruments), &map, |s| {
+            s.is_empty() || s == "keys"
+        });
+        self.lane_clefs = remap_vec(std::mem::take(&mut self.lane_clefs), &map, |s| {
+            s.is_empty() || s == "auto"
+        });
+        self.lanes = 1;
+        self.row_lanes = 0;
+        self.grid.clear();
+    }
 }
 
 /// A part's switches in a view, and what finds the part again.
@@ -382,15 +511,17 @@ pub fn default_folder() -> Option<PathBuf> {
 }
 
 /// The views in `file`; none when it is missing, and when it does not parse, which moves it aside
-/// as `.json.bad`.
+/// as `.json.bad`. Legacy v1 files are migrated to v2 in memory.
 fn read_file(file: &Path) -> SongViews {
     match std::fs::read_to_string(file) {
-        Ok(text) => serde_json::from_str(&text).unwrap_or_else(|error| {
-            let broken = file.with_extension("json.bad");
-            tracing::error!(%error, kept = %broken.display(), "a views file could not be read");
-            let _ = std::fs::rename(file, &broken);
-            SongViews::default()
-        }),
+        Ok(text) => serde_json::from_str::<SongViews>(&text)
+            .map(SongViews::migrate)
+            .unwrap_or_else(|error| {
+                let broken = file.with_extension("json.bad");
+                tracing::error!(%error, kept = %broken.display(), "a views file could not be read");
+                let _ = std::fs::rename(file, &broken);
+                SongViews::default()
+            }),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => SongViews::default(),
         Err(error) => {
             tracing::error!(%error, file = %file.display(), "a views file could not be opened");
@@ -522,7 +653,8 @@ impl Store {
             let hash = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
             let theirs = std::fs::read_to_string(&path)
                 .ok()
-                .and_then(|text| serde_json::from_str::<SongViews>(&text).ok());
+                .and_then(|text| serde_json::from_str::<SongViews>(&text).ok())
+                .map(SongViews::migrate);
             let (true, Some(theirs)) = (is_hash(hash), theirs) else {
                 plan.unreadable += 1;
                 continue;
@@ -755,8 +887,59 @@ mod tests {
         )
         .unwrap();
         let loaded = Store::at(dir.clone()).load(A);
-        assert_eq!(loaded.views[0].lanes, 1);
+        assert_eq!(loaded.views_version, CURRENT_VIEWS_VERSION);
         assert!(!loaded.views[0].parts[0].played);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn v1_views_migrate_3x3_grid_lanes_to_4x4_cells() {
+        let dir = folder("migrate-v1");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(format!("{A}.json")),
+            r#"{
+                "views_version": 1,
+                "title": "Demo",
+                "views": [{
+                    "name": "2x2",
+                    "lanes": 4,
+                    "grid": [2, 2],
+                    "row_heights": [60, 40],
+                    "equal_boxes": true,
+                    "lane_names": ["Top L", "Top R", "Bot L", "Bot R"],
+                    "lane_types": ["notes", "notes", "chart", "parts"],
+                    "lane_hidden": [false, false, false, true],
+                    "lyrics_lane": 2,
+                    "lyrics_place": "lane",
+                    "parts": [
+                        {"name": "Piano", "played": true, "lane": 0},
+                        {"name": "Synth", "played": true, "lane": 1},
+                        {"name": "Bass", "played": true, "lane": 2},
+                        {"name": "Guitar", "played": true, "lane": 3}
+                    ]
+                }]
+            }"#,
+        )
+        .unwrap();
+        let loaded = Store::at(dir.clone()).load(A);
+        assert_eq!(loaded.views_version, 2);
+        let v = &loaded.views[0];
+        // Old 2x2: (0,0)->0, (0,1)->1, (1,0)->4, (1,1)->5.
+        assert_eq!(v.parts[0].lane, 0);
+        assert_eq!(v.parts[1].lane, 1);
+        assert_eq!(v.parts[2].lane, 4);
+        assert_eq!(v.parts[3].lane, 5);
+        assert_eq!(v.lyrics_lane, 4);
+        assert_eq!(v.row_heights, [60, 40]);
+        assert!(v.equal_boxes);
+        assert_eq!(v.lane_names.first().map(String::as_str), Some("Top L"));
+        assert_eq!(v.lane_names.get(1).map(String::as_str), Some("Top R"));
+        assert_eq!(v.lane_names.get(4).map(String::as_str), Some("Bot L"));
+        assert_eq!(v.lane_names.get(5).map(String::as_str), Some("Bot R"));
+        assert_eq!(v.lane_types.get(4).map(String::as_str), Some("chart"));
+        assert_eq!(v.lane_types.get(5).map(String::as_str), Some("parts"));
+        assert_eq!(v.lane_hidden.get(5).copied(), Some(true));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -789,7 +972,7 @@ mod tests {
         let there_dir = folder("append-there");
         let there = Store::at(there_dir.clone());
         let mut other = view("Hands");
-        other.lanes = 2;
+        other.parts[0].lane = 4;
         here.save(B, &views(&[view("Hands"), view("Bass")]))
             .unwrap();
         there

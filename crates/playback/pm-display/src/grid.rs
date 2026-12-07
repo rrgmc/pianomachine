@@ -1,31 +1,21 @@
-//! The shape the lanes stand in: a grid of cells, each cell a lane.
+//! The shape the lanes stand in: rows of lanes derived from the 4 × 4 reference grid.
 //!
-//! The lanes used to be a count and a number of lanes a row, two numbers that could not say
-//! which of two shapes four lanes stood in: a row of three with one under it, and a 2 × 2, were
-//! both `lanes = 4`. The grid says it by holding it. A [`Grid`] is the lanes on each row,
-//! from the top, and that is what the picker draws, what the stage lays out, and what a view
-//! saves.
+//! Parts (and Lyrics or Chords) are placed in any of the 16 cells of a fixed 4 × 4 grid, numbered
+//! 1 to 16 in reading order (`row * 4 + col`). Only cells that hold something are shown, and empty
+//! cells and empty rows close up: cells 1 and 4 stand as one row of two boxes, identical to 1 and
+//! 2, and cells 1 and 9 stand as two rows of one box, identical to 1 and 5.
 //!
-//! A row is filled from the left, so there is no hole in a row and no empty row above a full one:
-//! the lanes are the cells in reading order, and a lane's number is its place among them.
-//! [`Grid::toggle`] keeps that true, which is what lets the picker be a plain toggle: a click
-//! lights a cell, a click on a lit cell puts it out.
-//!
-//! A grid also holds how tall each row is drawn: [its share](Grid::shares) of the height, in
-//! percent. Rows share it evenly until the player says otherwise, dragging the room between two
-//! rows or stepping a row's share in the picker, and a view saves the shares with the shape. A
-//! change to how many rows there are puts them back to even, since the shares were for rows that
-//! are no longer the same.
-//!
-//! And it holds whether its lanes are [equal boxes](Grid::equal): each as wide as a cell of the
-//! widest row, its keys fitted inside, rather than as wide as its keys ask, so no lane changes
-//! width as its keys do. A view saves that with the shape too.
+//! A [`Grid`] is that compacted shape—how many lanes stand on each active row, from the top—which
+//! is what the stage lays out. It also holds how tall each row is drawn ([its
+//! share](Grid::shares) of the height, in percent, defaulting to even) and whether its lanes are
+//! [equal boxes](Grid::equal): each as wide as a cell of the widest row, its keys fitted inside,
+//! rather than as wide as its keys ask, so no lane changes width as its keys do.
 
 use crate::screen::Screen;
 
-/// How many cells a side the grid has: three, so the lanes it holds are at most
-/// [`Screen::MAX_LANES`], and every shape it offers is one the stage can draw.
-pub const GRID_SIDE: u8 = 3;
+/// How many cells a side the reference grid has: four, so there are [`Screen::MAX_LANES`] (16)
+/// cells in all.
+pub const GRID_SIDE: u8 = 4;
 
 /// The least share of the height a row of lanes keeps, in percent: a row thinner than that has
 /// no room left for its notes to fall in.
@@ -57,7 +47,7 @@ impl Default for Grid {
     /// One lane, alone on one row.
     fn default() -> Self {
         Self {
-            rows: [1, 0, 0],
+            rows: [1, 0, 0, 0],
             used: 1,
             shares: [0; GRID_SIDE as usize],
             equal: false,
@@ -66,8 +56,40 @@ impl Default for Grid {
 }
 
 impl Grid {
+    /// The compacted grid for the active lanes in `active` (0-based cell indices in `0..16`):
+    /// cells are grouped by their row (`lane / 4`), empty cells and empty rows are skipped, and an
+    /// empty list yields [one lane](Grid::default).
+    #[must_use]
+    pub fn from_active(active: &[u8]) -> Self {
+        let mut mask: u16 = 0;
+        for &lane in active {
+            if lane < Screen::MAX_LANES {
+                mask |= 1u16 << lane;
+            }
+        }
+        Self::from_mask(mask)
+    }
+
+    /// The compacted grid for the bitmask `mask` of occupied cells in the 4 × 4 grid (bit `i` is
+    /// cell `i`, in reading order `row * 4 + col`). Empty rows are skipped; an empty mask yields
+    /// [one lane](Grid::default).
+    #[must_use]
+    pub fn from_mask(mask: u16) -> Self {
+        let mut rows = [0u8; GRID_SIDE as usize];
+        let mut used = 0usize;
+        let row_bits: u16 = (1u16 << GRID_SIDE) - 1;
+        for r in 0..GRID_SIDE {
+            let count = ((mask >> (r * GRID_SIDE)) & row_bits).count_ones() as u8;
+            if count > 0 {
+                rows[used] = count;
+                used += 1;
+            }
+        }
+        Self::new(&rows[..used])
+    }
+
     /// The grid of the rows `rows`, kept whole: empty rows are closed up, a row wider than
-    /// [`GRID_SIDE`] is cut to it, the rows past the third are dropped, and the lanes past
+    /// [`GRID_SIDE`] is cut to it, the rows past the fourth are dropped, and the lanes past
     /// [`Screen::MAX_LANES`] come off the last rows. An empty `rows` is [one
     /// lane](Grid::default).
     #[must_use]
@@ -139,37 +161,6 @@ impl Grid {
         self.rows()
             .get(usize::from(row))
             .is_some_and(|&row| col < row)
-    }
-
-    /// The grid with the cell at `row` and `col`, both from 0, turned the other way: a cell
-    /// with no lane on it lights, and a cell with one on it goes out.
-    ///
-    /// Lighting a cell fills its row out to it, since a row has no hole; a cell below the last
-    /// row lands on the first row with nothing on it, since there is no empty row either. Putting
-    /// a cell out takes the rest of its row with it, and the row itself where it was the first
-    /// cell on it. The last lane standing is never put out.
-    #[must_use]
-    pub fn toggle(&self, (row, col): (u8, u8)) -> Self {
-        let mut rows: Vec<u8> = self.rows().to_vec();
-        let col = col.min(GRID_SIDE - 1);
-        if self.on((row, col)) {
-            rows[usize::from(row)] = col;
-        } else {
-            // A row of its own for a cell below the last, and no further down than the next row:
-            // the lane lands on the first row with room, since an empty row is no shape.
-            let row = usize::from(row).min(rows.len());
-            if row == rows.len() {
-                rows.push(col + 1);
-            } else {
-                rows[row] = col + 1;
-            }
-        }
-        let grid = Self::new(&rows).sharing_as(self);
-        if grid.lanes() == 0 {
-            Self::default()
-        } else {
-            grid
-        }
     }
 
     /// The grid holding `lanes` lanes: the grid itself where it already holds them; where
@@ -417,16 +408,56 @@ mod tests {
             [2, 2],
             "an empty row closes up"
         );
-        assert_eq!(Grid::new(&[4, 1]).rows(), [3, 1], "a row holds three");
+        assert_eq!(Grid::new(&[5, 1]).rows(), [4, 1], "a row holds four");
         assert_eq!(
-            Grid::new(&[3, 3, 3, 3]).rows(),
-            [3, 3, 3],
-            "there is no fourth row"
+            Grid::new(&[4, 4, 4, 4, 4]).rows(),
+            [4, 4, 4, 4],
+            "there is no fifth row"
         );
         assert_eq!(
-            Grid::new(&[3, 3, 3]).lanes(),
+            Grid::new(&[4, 4, 4, 4]).lanes(),
             Screen::MAX_LANES,
-            "the grid is the nine lanes there can be"
+            "the grid is the sixteen lanes there can be"
+        );
+    }
+
+    #[test]
+    fn active_cells_compact_by_row_and_drop_empty_rows() {
+        assert_eq!(Grid::from_active(&[]).rows(), [1], "empty defaults to one");
+        assert_eq!(
+            Grid::from_active(&[0, 1]).rows(),
+            [2],
+            "cells 1 and 2 are one row of 2"
+        );
+        assert_eq!(
+            Grid::from_active(&[0, 3]).rows(),
+            [2],
+            "cells 1 and 4 behave identically to 1 and 2"
+        );
+        assert_eq!(
+            Grid::from_active(&[0, 4]).rows(),
+            [1, 1],
+            "cells 1 and 5 are two rows of 1"
+        );
+        assert_eq!(
+            Grid::from_active(&[0, 8]).rows(),
+            [1, 1],
+            "empty middle row is skipped"
+        );
+        assert_eq!(
+            Grid::from_active(&[0, 3, 12, 14, 15]).rows(),
+            [2, 3],
+            "sparse rows compact to their counts"
+        );
+        assert_eq!(
+            Grid::from_active(&[0, 4, 8, 12]).rows(),
+            [1, 1, 1, 1],
+            "all four rows occupied"
+        );
+        assert_eq!(
+            Grid::from_active(&[0, 4, 8, 12]).shares(),
+            [25, 25, 25, 25],
+            "four even rows split 100% evenly"
         );
     }
 
@@ -434,13 +465,13 @@ mod tests {
     fn the_count_and_the_lanes_a_row_become_a_grid() {
         assert_eq!(Grid::of(4, 2).rows(), [2, 2]);
         assert_eq!(Grid::of(5, 3).rows(), [3, 2], "a short last row");
-        assert_eq!(Grid::of(3, 0).rows(), [3], "0 is one row");
-        assert_eq!(Grid::of(4, 0).rows(), [2, 2], "as far as a row reaches");
-        assert_eq!(Grid::of(9, 0).rows(), [3, 3, 3]);
+        assert_eq!(Grid::of(4, 0).rows(), [4], "0 is one row up to four");
+        assert_eq!(Grid::of(5, 0).rows(), [3, 2], "as far as a row reaches");
+        assert_eq!(Grid::of(16, 0).rows(), [4, 4, 4, 4]);
         assert_eq!(
-            Grid::of(4, 1).rows(),
-            [2, 2],
-            "four rows of one are three rows at most"
+            Grid::of(5, 1).rows(),
+            [3, 2],
+            "five rows of one exceed four rows and rebalance evenly"
         );
         assert_eq!(Grid::of(0, 0).rows(), [1], "there is always a lane");
     }
@@ -452,7 +483,7 @@ mod tests {
             [2],
             "adding a lane goes horizontal first"
         );
-        assert_eq!(Grid::new(&[2]).holding(3).rows(), [3]);
+        assert_eq!(Grid::new(&[2]).holding(4).rows(), [4]);
         let grid = Grid::new(&[2, 2]);
         assert_eq!(grid.holding(4), grid, "the shape it already holds");
         assert_eq!(
@@ -461,74 +492,20 @@ mod tests {
             "a lane added goes horizontal on the last row with room"
         );
         assert_eq!(
-            Grid::new(&[1, 3]).holding(5).rows(),
-            [2, 3],
+            Grid::new(&[1, 4]).holding(6).rows(),
+            [2, 4],
             "when the last row is full, an earlier row with room takes it before starting a new row"
         );
         assert_eq!(grid.holding(3).rows(), [2, 1]);
         assert_eq!(
-            Grid::new(&[3]).holding(4).rows(),
-            [3, 1],
-            "a lane added to a full row of three stands under it"
+            Grid::new(&[4]).holding(5).rows(),
+            [4, 1],
+            "a lane added to a full row of four stands under it"
         );
         assert_eq!(
             Grid::new(&[1, 1, 1]).holding(4).rows(),
             [1, 1, 2],
             "adding to a vertical stack widens it horizontally"
-        );
-    }
-
-    #[test]
-    fn a_click_lights_a_cell_and_a_click_on_a_lit_one_puts_it_out() {
-        let two_by_two = Grid::new(&[2, 2]);
-        assert_eq!(
-            two_by_two.toggle((0, 2)).rows(),
-            [3, 2],
-            "the cell beside the first row joins it: five lanes, not a shape of its own"
-        );
-        assert_eq!(
-            two_by_two.toggle((1, 1)).rows(),
-            [2, 1],
-            "a lit cell goes out, and the four lanes are three"
-        );
-        assert_eq!(
-            Grid::new(&[2, 1]).toggle((1, 1)).rows(),
-            [2, 2],
-            "and lighting it again brings it back"
-        );
-        assert_eq!(
-            two_by_two.toggle((1, 0)).rows(),
-            [2],
-            "the first cell on a row takes the row with it"
-        );
-        assert_eq!(
-            two_by_two.toggle((2, 0)).rows(),
-            [2, 2, 1],
-            "a row of its own under the last"
-        );
-        assert_eq!(
-            Grid::new(&[2]).toggle((2, 1)).rows(),
-            [2, 2],
-            "a cell below the rows lands on the first row with room"
-        );
-        assert_eq!(
-            Grid::default().toggle((0, 0)).rows(),
-            [1],
-            "the last lane standing is never put out"
-        );
-    }
-
-    #[test]
-    fn putting_a_cell_out_leaves_no_hole_behind_it() {
-        assert_eq!(
-            Grid::new(&[3, 3, 3]).toggle((1, 1)).rows(),
-            [3, 1, 3],
-            "the rest of the row comes off with it, and the rows under it stay"
-        );
-        assert_eq!(
-            Grid::new(&[3, 3]).toggle((0, 0)).rows(),
-            [3],
-            "a first row put out is the row under it"
         );
     }
 
@@ -606,8 +583,8 @@ mod tests {
         assert!(grid.equal());
         assert!(!Grid::new(&[2, 2]).equal(), "off at first");
         assert_ne!(grid, Grid::new(&[2, 2]), "a view tells the two apart");
-        assert!(grid.holding(7).equal(), "a row more");
-        assert!(grid.toggle((1, 0)).equal(), "a row less");
+        assert!(grid.holding(9).equal(), "a row more");
+        assert!(grid.holding(2).equal(), "a row less");
         assert!(grid.with_shares(&[60, 40]).equal());
     }
 
@@ -619,8 +596,8 @@ mod tests {
             [70, 30],
             "a lane off the last row"
         );
-        assert_eq!(grid.toggle((0, 2)).saved_shares(), [70, 30]);
-        assert!(grid.holding(7).even(), "a row more is even again");
-        assert!(grid.toggle((1, 0)).even(), "and a row less");
+        assert_eq!(grid.holding(5).saved_shares(), [70, 30]);
+        assert!(grid.holding(9).even(), "a row more is even again");
+        assert!(grid.holding(2).even(), "and a row less");
     }
 }
