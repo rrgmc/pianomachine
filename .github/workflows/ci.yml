@@ -60,7 +60,7 @@ jobs:
       code-paths: tools/platform/linux/apt-deps.sh
       components: |
         ios: ports/machine/ios tools/port/machine/ios tools/port/font.sh
-        android: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/font.sh
+        android: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/font.sh tools/port/apk-signer.sh
 
   # What reads the same files on every platform, once.
   guards:

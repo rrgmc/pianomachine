@@ -213,6 +213,17 @@ keyboard's USB TO HOST.
 The `machine` flavor, which needs the same shell and little else. **Done when** it starts, plays a
 song and takes MIDI on the emulator's tablet and on the phone in landscape.
 
+**The tablet done, the phone left (2026-12-07)**; what it found is in
+[the Android notes](../architecture/android.md#the-full-apps-window). On an emulator's Pixel Tablet
+(1,280×800 dp) it starts, plays a song, and its song list, song screen, parts panel and Settings fit
+with no layout change; Settings' rows are iOS's. One departure: the song screen lay under the
+status and navigation bars, which the song list's safe area had not shown, so the full app hides
+them on Android (immersive full screen), as the battery decision already assumed. On the phone in
+landscape it starts and plays a song, but the song list does not fit 360 dp of height (the filters
+wrap and the cards lie under the footer), and the song screen lies under the camera hole; both are
+left, since the full app is for tablets. **Left**: MIDI over Bluetooth on the phone (the emulator
+lists no MIDI ports).
+
 - Its library, `task build:android:machine` and `task install:android:machine`.
 - **The safe area on the song list**, which the iPad never needed: done in milestone 2; to be seen on
   the tablet.
@@ -230,6 +241,17 @@ song and takes MIDI on the emulator's tablet and on the phone in landscape.
 `pianomachine-pocket-<version>-android.apk`, signed with the project's key
 ([the decision](../decisions/distribution.md#the-android-apps-are-signed-with-the-projects-key)),
 and a signed APK installs over the previous release's on the phone.
+
+**Built, and a dry run passed (2026-12-07)**; what it found is in
+[the Android notes](../architecture/android.md#checked) and [releases](../architecture/releases.md#the-workflow).
+The `android` job, `release.sh`'s `android` platform and debug-key refusal, `apk.sh` staging into
+`dist/apk/android`, the CI component, and the README, guide and notes are in. Both APKs were built
+release-signed here, the refusal tried on a debug-signed copy, and each installed over the
+release-signed app on the phone. One departure: **`arm64-v8a` only**, a decision entry, since the
+bank in each library made a two-ABI APK 85 MB. The person set the four `ANDROID_*` secrets, and a
+dry run of the release workflow built both APKs on Ubuntu, signed with the release key (43 MB and
+44 MB), with every other job green. **Left**: the first release's APK installed over by the next
+one's.
 
 - **Signing in Gradle**: done early (2026-12-07), as KaraokeMachine's `KM_ANDROID_KEYSTORE`:
   `PM_ANDROID_KEYSTORE`, `PM_ANDROID_KEYSTORE_PASSWORD`, `PM_ANDROID_KEY_ALIAS` and

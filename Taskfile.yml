@@ -27,7 +27,9 @@
 #   task install:ios:pocket IPHONE=<id>    # Pocket, signed, installed and started on the iPhone
 #   task build:android                     # both Android apps' APKs: libraries, font, Gradle (RELEASE=1 ARM64=1; JAVA_HOME)
 #   task build:android:pocket              # PianoMachine Pocket's APK alone, the same way
+#   task build:android:machine             # the full app's APK alone, the same way
 #   task install:android:pocket DEVICE=<serial>  # Pocket, built, installed and started over adb
+#   task install:android:machine DEVICE=<serial> # the full app, the same way
 #   task build:android:native              # both apps' Android libraries and SDL, staged for Gradle (RELEASE=1 ARM64=1)
 #   task check:android                     # the Android shell's unit tests and lint (JAVA_HOME)
 #   task dist                              # stage every program into dist/bin and dist/bin-console
@@ -267,6 +269,13 @@ tasks:
       - task: build:android:native
       - '"{{.SH}}" tools/port/machine/android/apk.sh --pocket {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
 
+  build:android:machine:
+    desc: 'The full app''s Android APK, the same way (RELEASE=1, ARM64=1); needs JAVA_HOME at a JDK 17 or 21'
+    cmds:
+      - task: _java-home
+      - task: build:android:native
+      - '"{{.SH}}" tools/port/machine/android/apk.sh --machine {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
+
   check:android:
     desc: 'The Android shell''s own checks: its unit tests and lint, warnings as errors, for both apps (no native build); needs JAVA_HOME at a JDK 17 or 21'
     cmds:
@@ -280,6 +289,14 @@ tasks:
     cmds:
       - task: build:android:pocket
       - '"{{.SH}}" tools/port/machine/android/install.sh --pocket {{if .RELEASE}}--release{{end}} "{{.DEVICE}}"'
+
+  install:android:machine:
+    desc: 'The full app, built (build:android:machine) and installed and started on DEVICE, an adb serial from `adb devices` (RELEASE=1, ARM64=1)'
+    requires:
+      vars: [DEVICE]
+    cmds:
+      - task: build:android:machine
+      - '"{{.SH}}" tools/port/machine/android/install.sh {{if .RELEASE}}--release{{end}} "{{.DEVICE}}"'
 
   _java-home:
     internal: true

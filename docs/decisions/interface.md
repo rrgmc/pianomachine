@@ -284,6 +284,15 @@ not worth naming; and the row changed shape the moment a second lane was added. 
 a part's lane is read, so it reads the same way always. The first lane keeps its own color,
 so the chip is a colored 1.
 
+**A part not played has a blank lane chip, and a lane picked from it turns its View on**
+(2026-12-07; amends the entry above). Before, a part with *Heard* or *Off* had only the chip's
+empty room, so putting it on a lane took two steps: View first, then the chip. The chip is now
+on every row, in the full, compact and dense layouts and in the slim panel. For a part not
+played it is a plain patch in the roles bar's background, with no color, number or outline: it
+marks a place to click, and nothing on it reads as a lane in use. Its picker is the
+same as any part's; picking a cell moves the part there and gives it *Shown*, since a lane
+means nothing for a part whose notes do not fall. A part already played keeps its role.
+
 **The song list shows each song as a row large enough to tap, with a search field and filters**
 (2026-12-02; amends [the song list](#the-song-list-is-one-list-searched-as-you-type)). Each row has
 the title, the artist, the length and the number of parts, in a grid that uses the window's width.
@@ -401,6 +410,11 @@ the title row, so the device's own battery is not seen while the app is open. A 
 practices for an hour wants to know before the device dies. It is always shown, not only when low,
 as the status bar does. It says the level in percent, is green with a bolt while plugged in, and red
 at 20% or less. A computer shows none: its own battery stays in view.
+
+**On an Android tablet the full app hides the navigation bar as well as the status bar**
+(2026-12-07): Android draws an app under both unless its window is full screen, and the song screen,
+laid out for a window with nothing over it as on an iPad, lost its title row and its bottom bar under
+them. A swipe in from an edge shows them for a moment, as in any full-screen Android app.
 
 ## Songs are picked in the app's own window
 

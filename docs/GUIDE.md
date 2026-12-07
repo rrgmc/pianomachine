@@ -61,16 +61,16 @@ many keyboards list their sounds, and again to translated; your choice is rememb
 PianoMachine plays out of the box with the General MIDI bank that comes with it, GeneralUser GS, and
 says so on the screen. When no other bank is set, it also downloads the recommended Colombo
 SoundFont (262 MB) into its data folder and switches to it once it is ready; later starts use it at
-once. This is the same on a computer and on an iPad. `--no-download` turns the download off. If
+once. This is the same on a computer, an iPad and an Android tablet. `--no-download` turns the download off. If
 the download fails, start it again with **Download** in the Settings panel.
 
 To use another General MIDI bank, pick its `.sf2` file with **Choose…** in the Settings panel;
 **Default** goes back to Colombo. For one run, give it with `--soundfont bank.sf2` or the
 `PM_SOUNDFONT` variable instead.
 
-The screen stays on while a song plays, and may sleep while it is paused. On an iPad, **Keep the
+The screen stays on while a song plays, and may sleep while it is paused. On a tablet, **Keep the
 screen on** in the Settings panel chooses instead: **Never**, **While a song plays** or **Always**.
-On an iPad the song also pauses when you leave the app.
+On a tablet the song also pauses when you leave the app.
 
 If the audio device changes (headphones plugged in or out), the sound moves to the new one. If no
 device opens, the song waits where it was; press **Space** to try again.
@@ -91,9 +91,11 @@ a touch screen, and narrower still **‹ Songs** shows only its arrow. The panel
 the Parts or Lanes panel's header (a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
 under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
-you click or drag along, **Loop**, and the speed, which opens Practice. On an iPad, the battery
+you click or drag along, **Loop**, and the speed, which opens Practice. On a tablet, the battery
 shows at the right end of the bottom bar, and at the bottom right of the song list: its level in
-percent, green with a bolt while plugged in, and red at 20% or less. Messages, such as a sound
+percent, green with a bolt while plugged in, and red at 20% or less, since the tablet's own status
+bar is hidden. On Android its navigation bar is hidden too: swipe in from the top or bottom edge to
+see both for a moment, and from the left or right edge for **Back**. Messages, such as a sound
 problem, show at the top of the notes, with a button when there is something to do about it.
 
 Each key and each falling note is labeled with its note name (C, D, E…). Where the name is too wide,
@@ -139,8 +141,9 @@ of a solo, lights no keys.
 ### One part at a time
 
 The screen shows the parts you play. A song opens with none played and **All parts** on (below),
-so you see the whole song first, as a grid of its instruments, and the Parts panel open, whatever
-panel was open over the last song; **Reset** goes back to that.
+so you see the whole song first, as a grid of its instruments across the whole window. No panel is
+open, whatever panel was open over the last song; **Tab** opens the Parts panel. **Reset** puts the
+parts back as the song opened.
 Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a lane's
 label (or a box's of the grid, below), selects it. Clicking anywhere else inside a lane, or
 inside a box of the grid, selects the parts falling there one after another, a part a click.
@@ -295,9 +298,10 @@ right, or on the last lane if no other part is played there, and play it. The ro
 View in blue and Off in red; Hear in gray. The
 headphones after the roles are **Solo**: they make only the soloed parts heard. **Right-click**
 (or **long-press** on a touch screen) a part's Solo button to solo or unsolo every part of the same
-kind of instrument at once. With more than one
-[lane](#more-lanes), a small chip before them shows the number of the lane the part
-falls on, in the lane's color; click it to open a picker of the lanes and choose one.
+kind of instrument at once. A small chip
+before them shows the number of the [lane](#more-lanes) the part falls on, in the lane's color;
+click it to open a picker of the lanes and choose one. A part you neither play nor view has a
+blank chip, the gray of the roles bar: choosing a lane from it also turns the part's **View** on.
 
 Click a part's **number** to find its notes on the screen: for two seconds every other part's
 notes fade back into the background, on every lane, while this part's are left exactly as they
@@ -474,8 +478,9 @@ with its own keyboard, and put each part on the one you want.
   Taking one away removes an empty lane if there is one; otherwise the last lane's parts move to
   the one before it.
 - Each part's lane chip in the Parts panel shows which lane it falls on, in the lane's
-  color. Every part you play has one, even where the song has a single lane, so a part's lane
-  always reads the same way.
+  color. Every part has one, even where the song has a single lane, so a part's lane
+  always reads the same way; a part you neither play nor view has a blank one, and choosing a
+  lane from it also turns that part's **View** on.
   Click it to open a picker under it: the lanes there are, laid out as the grid stands them,
   each cell in its lane's color with its number on it, the lane the part is on now ringed.
   Click a cell to move the part straight there; a click anywhere else closes the picker and moves
@@ -550,7 +555,7 @@ lane each part is on, and the drum tracks muted or soloed. Save as many as you l
   to** that view. Nothing asks you to save: pick another view or carry on as you like.
 - **F2** renames the view picked: type the name and press **Enter** (**Esc** keeps the old one).
 - **Delete**, or a right-click on a view, deletes it; press or click it again to confirm.
-- Renaming and deleting need a keyboard, so on an iPad the list says only what a tap does: a tap
+- Renaming and deleting need a keyboard, so on a tablet the list says only what a tap does: a tap
   applies a view, a tap away closes the list.
 - A view belongs to the song's file, wherever it is: the same file in another package, or opened
   on its own, has the same views. If the song's parts have changed since, the view puts back the
@@ -561,8 +566,8 @@ lane each part is on, and the drum tracks muted or soloed. Save as many as you l
   transpose and the loop are not part of a view.
 - Views are yours, never in the package: a file per song in your **views folder**,
   `PianoMachine\Views` in your Documents. The **Settings** list shows it; pick that line to
-  choose another. If the old folder has views, you are asked whether to bring them along. On an
-  iPad the views stay in the app's own folder, and Settings does not show the line.
+  choose another. If the old folder has views, you are asked whether to bring them along. On a
+  tablet the views stay in the app's own folder, and Settings does not show the line.
 
 **To share your views between computers**, keep the views folder in a folder your cloud drive
 syncs (OneDrive often syncs Documents already), and choose the same folder on each computer. A
@@ -656,7 +661,7 @@ The **Settings** panel has what you change least:
 | **MIDI out** | The device the song is sent to (**Change** opens the list), the volume sent, and fewer messages for a slow link |
 | **MIDI in** | The device you play on, the channels heard, MIDI thru, and Bluetooth MIDI pairing on a tablet or phone |
 | **Language** | The language, and the instrument names translated or in their original English |
-| **General** | Keep the screen on (on a tablet or phone), the views folder, and **Package Builder control**, which lets the PM Package Builder play songs here (off until you switch it on; neither row is on an iPad) |
+| **General** | Keep the screen on (on a tablet or phone), the views folder, and **Package Builder control**, which lets the PM Package Builder play songs here (off until you switch it on; neither row is on a tablet) |
 
 **Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel. The keys for each
 setting still work as before, and every change is remembered.
@@ -878,15 +883,15 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   song is in are marked, and picking one puts the song in it or takes it out. **New folder…** at
   the bottom makes a folder, named as you type, with the song in it. In the list, **F2** renames
   the folder selected and **Delete**, pressed twice, deletes it (its songs only leave it; the last
-  folder stays). Both need a keyboard; on an iPad the list only puts a song in a folder or
+  folder stays). Both need a keyboard; on a tablet the list only puts a song in a folder or
   takes it out, and makes folders. While the list shows one folder, the star puts a song in that folder or takes it
   out at once, and a song taken out stays in view until the list changes.
 - A song opened from the list has the same star after its name in the title row, filled while it
   is in any folder. Recent and the favorites are kept on each computer or tablet, beside your
   other settings, and on a computer PianoMachine and PianoMachine Pocket share them: a song you
   star or open in one is starred, or first in Recent, in the other, even with both open (it shows
-  when you go back to the song list or click into the window). On an iPhone or an iPad each app
-  keeps its own. There is always a first folder, **Favorites** (**Favoritas** in Portuguese),
+  when you go back to the song list or click into the window). On an iPhone, an iPad or Android each
+  app keeps its own. There is always a first folder, **Favorites** (**Favoritas** in Portuguese),
   named in the language PianoMachine speaks, even after you change it, until you rename it. The
   songs starred before folders came are in it.
 - **Export favorites to a file…** in the same list writes every folder and its songs into a file
@@ -914,7 +919,8 @@ for a `.mid`, `.midi` or `.kar` file. Before the song opens, PianoMachine shows 
 
 **Open it** plays the song, on its own, as a dropped file does; **Choose another file** shows the
 dialog again, and **Esc** or a click outside puts the scores away. The dialog starts in the folder
-of the file you chose last. On an iPad, open a file from the Files app instead.
+of the file you chose last. On an iPad, open a file from the Files app instead; on Android, open it
+with the app from Downloads or a file manager.
 
 ### Playing from a folder of files
 
@@ -1213,8 +1219,11 @@ on while a song plays, and the song pauses when you leave the app.
 
 ### Pocket on an Android phone
 
-On Android Pocket is **PM Pocket** in the app drawer. It is not in a release yet. It has no
-**Open a file** or **Folder**; songs come in two ways:
+On Android Pocket is **PM Pocket** in the app drawer, installed from its own `.apk` (see the
+README); the full app for an Android tablet is **PianoMachine**, from the other. Android asks once
+to allow installing apps from the browser or file manager that opened the file, and each release
+installs over the last, keeping your settings and songs. Pocket has no **Open a file** or
+**Folder**; songs come in two ways:
 
 - **Install**, at the top right of the song list, opens the system's file browser: choose `.pmpkg`
   packages from the phone's Downloads or any cloud drive whose app you have installed. A MIDI or KAR

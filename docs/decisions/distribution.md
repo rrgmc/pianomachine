@@ -56,6 +56,9 @@ that is an uninstall, which takes the app's settings, song lists and packages wi
   A build without them uses the debug key and says so, so anyone can build an APK; the release
   refuses to publish a debug-signed one.
 - **v3 signatures**, so a later change of key is a rotation rather than an uninstall for everyone.
+- **64-bit ARM only** (`arm64-v8a`, 2026-12-07): every phone and tablet the apps are for. Each app's
+  library carries the instrument bank, about 40 MB per ABI, so an `x86_64` library as well would
+  double the download for the emulator's sake; a build from source still makes both.
 - **Not on Google Play** for now: that is a decision of its own, with its review rules.
 
 ## One carrier holds every program

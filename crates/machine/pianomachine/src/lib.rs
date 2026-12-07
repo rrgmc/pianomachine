@@ -275,6 +275,8 @@ const TEXT_PT: f32 = 20.0;
 /// (UIKit gives the level as unknown, so nothing would show), and it ignores turning battery
 /// monitoring on, which SDL asserts it did three seconds after each read
 /// (`SDL_UIKit_UpdateBatteryMonitoring`): a debug build's modal alert that stopped every touch.
+/// SDL dropped that assertion after 3.4.22 (libsdl-org/SDL#16913); with no battery to show, the
+/// simulator still skips the read.
 const SHOWS_BATTERY: bool = cfg!(any(
     target_os = "android",
     all(target_os = "ios", not(target_env = "sim"))
@@ -282,6 +284,14 @@ const SHOWS_BATTERY: bool = cfg!(any(
 
 /// How often the battery is read again: its level moves slowly, and iOS gives it in 5% steps.
 const BATTERY_EVERY: Duration = Duration::from_secs(30);
+
+/// Whether the window is made full screen to hide the system's bars, as the app hides the status
+/// bar on a tablet. On Android a window lies under the status and navigation bars (drawn edge to
+/// edge from API 35) unless it is full screen, which SDL makes immersive: the bars hidden, a swipe
+/// in from an edge showing them for a moment. The song screen is laid out for a window with nothing
+/// over it; iOS's borderless window already hides its status bar. Not Pocket, which keeps the
+/// phone's status bar and lays out in the safe area.
+const HIDES_SYSTEM_BARS: bool = cfg!(target_os = "android");
 
 /// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
 /// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
@@ -2985,9 +2995,9 @@ impl App {
             .unwrap_or_default();
         if !same_song {
             self.applied_view = None;
-            // A new song opens with the Parts panel, whatever was open over the last one: its
-            // parts are what is set up first.
-            self.panel = Some(PanelId::Parts);
+            // A new song opens with no panel, whatever was open over the last one, so All parts
+            // takes the whole body.
+            self.panel = None;
             self.panel_scroll = 0.0;
             self.cleared_stage = None;
         }
@@ -4550,7 +4560,20 @@ impl App {
                 };
             }
             PartsHit::Lane(part) => self.open_lane_picker(LaneOf::Part(part), lane_was),
-            PartsHit::LanePick { of, lane } => self.put_on_lane(of, lane),
+            PartsHit::LanePick { of, lane } => {
+                self.put_on_lane(of, lane);
+                // A part not on the screen is put there too: its chip, faint while the part
+                // is neither played nor shown, is how a lane and View are given at once.
+                if let LaneOf::Part(part) = of
+                    && self
+                        .loaded
+                        .as_ref()
+                        .and_then(|l| l.role(part))
+                        .is_some_and(|r| !r.switches().0)
+                {
+                    self.set_role(part, Role::Shown);
+                }
+            }
             PartsHit::LaneClose => {}
             PartsHit::Number(part) => {
                 self.spotlight = Some((part, Instant::now()));
@@ -7444,6 +7467,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     )?;
     let video = started.video;
     let mut canvas = started.canvas;
+    if HIDES_SYSTEM_BARS && let Err(error) = canvas.window_mut().set_fullscreen(true) {
+        tracing::warn!(%error, "the window would not go full screen; the system's bars stay");
+    }
     let mut events = started.events;
     let scale = started.scale;
     // The rect the window opened at, and the one written down at close; kept up to date as the
@@ -7477,7 +7503,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         song_number: 0,
         title: String::new(),
         artist: None,
-        panel: Some(PanelId::Parts),
+        panel: None,
         cleared_stage: None,
         shown_position: (0, false),
         screen: Screen::default(),
