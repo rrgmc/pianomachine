@@ -117,15 +117,12 @@
 //! count-in, click volume, lyrics, names, repeats, auto-fit, colors) are remembered in
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
-//! The screen shows the parts played, with the parts on the other lanes beside them. Show every
-//! part (All parts, in the title row) adds a lane of its own, numbered 0, left of the others, on
-//! which every part falls; the other lanes show the roles as usual, which can be changed
-//! meanwhile, and a second click takes the lane away. A right-click, or a long press on a touch
-//! screen, shows that lane alone, the whole width. Its notes are always colored by part,
-//! whatever the color scheme chosen for the lanes played. It can be a grid
-//! instead (Shift+A, the View panel, `--every-grid on|off`): a box per kind of instrument, each
-//! with its own keys, alone or in its place beside the others, where one lane is framed in its own
-//! color.
+//! The screen shows the parts played, with the parts on the other lanes beside them. **All parts**
+//! (in the title row) toggles between showing every part of the song on the whole stage and
+//! showing your selected lanes; the roles are kept while All parts is on, and assigning a first
+//! part to play switches straight to your lanes. Its notes are always colored by part, whatever
+//! the color scheme chosen for the lanes played. It can be a grid instead (Shift+A, the View
+//! panel, `--every-grid on|off`): a box per kind of instrument, each with its own keys.
 //! **F1**, **F2** and **F4**, or the View panel's Colors, choose the color scheme of the lanes
 //! played: by pitch class, by part, or by octave (a hue per octave, lighter from C to B); `--colors
 //! pitch|part|octave` at the start. **F3**, or the View panel's Softer colors, draws
@@ -233,10 +230,10 @@ use pm_display::{
     LyricsView, Overlay, PartLine, PlayedChords, Scheme, Screen, Shown, Text,
 };
 use pm_display::{
-    ChartLine, ChoiceHit, ColorOpen, Every, FrameHit, FrameView, LaneBass, LaneClef,
-    LaneInstrument, LaneLine, LaneOf, LaneType, LanesHit, LanesLayout, LanesView, LyricsLine,
-    LyricsPlace, Notice, PanelId, PanelSection, PanelState, PartsHit, PartsLayout, PartsView, Role,
-    RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
+    ChartLine, ChoiceHit, ColorOpen, FrameHit, FrameView, LaneBass, LaneClef, LaneInstrument,
+    LaneLine, LaneOf, LaneType, LanesHit, LanesLayout, LanesView, LyricsLine, LyricsPlace, Notice,
+    PanelId, PanelSection, PanelState, PartsHit, PartsLayout, PartsView, Role, RollChords,
+    ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
 };
 use pm_display::{Grid as LaneGrid, SHARE_STEP};
 use pm_pkg::{Grouping, SongEntry};
@@ -440,7 +437,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
-                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every off|beside|alone] \
+                     [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane C:N,N]... [--lane-name C:NAME]... [--lane-type C:TYPE]... [--lane-bass C:auto|on|off]... [--lane-instrument C:INSTRUMENT]... [--lane-clef C:auto|treble|bass]... \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|slim|lanes|slim-lanes|practice|view|settings|none] [--panel-over] \
@@ -468,9 +465,9 @@ struct Args {
     part: Vec<usize>,
     /// Parts soloed at the start, numbered from 0.
     solo: Vec<usize>,
-    /// How Show every part stands in a screenshot (`--every off|beside|alone`); `None` leaves it
+    /// Whether All parts is shown in a screenshot (`--every on|off`); `None` leaves it
     /// as a song opens.
-    every: Option<Every>,
+    every: Option<bool>,
     /// Parts on a lane other than the first at the start (`--lane`), as (part, lane),
     /// both numbered from 0.
     lane: Vec<(usize, u8)>,
@@ -985,10 +982,9 @@ fn parse_args(
             Some("--solo") => args.solo = part_numbers("--solo", it.next())?,
             Some("--every") => {
                 args.every = Some(match it.next().as_ref().and_then(|s| s.to_str()) {
-                    Some("off") => Every::Off,
-                    Some("beside") => Every::Beside,
-                    Some("alone") => Every::Alone,
-                    _ => bail!("--every needs off, beside or alone"),
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--every needs on or off"),
                 });
             }
             Some("--lane") => args.lane.extend(lane_parts(it.next(), Screen::MAX_LANES)?),
@@ -1348,13 +1344,9 @@ struct Loaded {
     /// Whether the player plays each part, by part number: its notes are drawn. A song opens with
     /// none played, every part falling instead, and every part can be taken off the screen, which then shows no notes.
     played: Vec<bool>,
-    /// Whether every part falls for now (Show every part), whatever its role, on a lane of its
-    /// own left of the others: the roles keep their values, and can be changed, while it lasts,
-    /// and the other lanes show them as usual.
+    /// Whether All parts is shown instead of the selected lanes: the roles keep their values, and
+    /// can be changed while it is on.
     play_all: bool,
-    /// Whether, while [`Loaded::play_all`], the every lane is alone on the screen, the parts'
-    /// own lanes hidden: a right-click on Show every part, or a long press on a touch screen.
-    every_alone: bool,
     /// Whether each part is silent, by part number. The UI's copy; the audio thread reads
     /// [`pm_audio::Shared::mutes`].
     muted: Vec<bool>,
@@ -1470,7 +1462,6 @@ impl Loaded {
             // whole song first, then the parts the player picks.
             played: vec![false; count],
             play_all: true,
-            every_alone: false,
             muted: vec![false; count],
             solo: vec![false; count],
             lane: vec![0; count],
@@ -1498,11 +1489,11 @@ impl Loaded {
         }
     }
 
-    /// Every part back as the song opened: none played, every part falling beside the lanes,
+    /// Every part back as the song opened: none played, All parts shown,
     /// none muted or soloed, every lane reset, and every drum track sounding. The cursor and
     /// the scroll stay.
     fn reset(&mut self) {
-        self.set_every(Every::Beside);
+        self.set_every(true);
         self.played.fill(false);
         for switches in [&mut self.muted, &mut self.solo] {
             switches.fill(false);
@@ -1979,31 +1970,20 @@ impl Loaded {
         self.cursor.unwrap_or(self.busiest)
     }
 
-    /// Starts or ends Show every part, in which every part falls whatever its role, on a lane of
-    /// its own left of the others: the Show every part button. The roles are left as they are, and
-    /// change as usual meanwhile on the other lanes.
+    /// Toggles All parts on or off. The roles are left as they are.
     #[cfg(test)]
     fn toggle_play_all(&mut self) {
-        self.set_every(if self.play_all {
-            Every::Off
-        } else {
-            Every::Beside
-        });
+        self.set_every(!self.play_all);
     }
 
-    /// How Show every part stands.
-    fn every(&self) -> Every {
-        match (self.play_all, self.every_alone) {
-            (false, _) => Every::Off,
-            (true, false) => Every::Beside,
-            (true, true) => Every::Alone,
-        }
+    /// Whether All parts is shown.
+    fn every(&self) -> bool {
+        self.play_all
     }
 
-    /// Puts Show every part in `every`.
-    fn set_every(&mut self, every: Every) {
-        self.play_all = every != Every::Off;
-        self.every_alone = every == Every::Alone;
+    /// Turns All parts on or off.
+    fn set_every(&mut self, every: bool) {
+        self.play_all = every;
     }
 
     /// Solos or unsolos every part in the same instrument family as `part`: if all parts in that
@@ -2038,8 +2018,12 @@ impl Loaded {
     /// Plays `part` and no other.
     fn play_only(&mut self, part: usize) {
         if part < self.played.len() {
+            let was_empty = !self.played.contains(&true);
             for (i, slot) in self.played.iter_mut().enumerate() {
                 *slot = i == part;
+            }
+            if was_empty {
+                self.play_all = false;
             }
             self.lane_placed[part] = true;
         }
@@ -2051,12 +2035,16 @@ impl Loaded {
         if part >= self.played.len() {
             return;
         }
+        let was_empty = !self.played.contains(&true);
         let lane_of = |i: usize| self.own_lane(i);
         let lane = lane_of(part);
         let alone: Vec<bool> = (0..self.played.len())
             .map(|i| i == part || (self.played[i] && lane_of(i) != lane))
             .collect();
         self.played = alone;
+        if was_empty {
+            self.play_all = false;
+        }
         self.lane_placed[part] = true;
         self.cursor = Some(part);
         self.lyrics_cursor = false;
@@ -2109,8 +2097,12 @@ impl Loaded {
         if part >= self.played.len() {
             return false;
         }
+        let was_empty = !self.played.contains(&true);
         self.played[part] = played;
         if played {
+            if was_empty {
+                self.play_all = false;
+            }
             self.lane_placed[part] = true;
             self.cursor = Some(part);
             self.lyrics_cursor = false;
@@ -2191,12 +2183,7 @@ impl Loaded {
             input_keys: None,
             song: &self.song,
             parts: &self.parts,
-            // Alone, the every lane takes the whole width, as with no part played.
-            played: if self.every() == Every::Alone {
-                &[]
-            } else {
-                &self.played
-            },
+            played: if self.play_all { &[] } else { &self.played },
             lane: &self.lane,
             lanes: Screen::MAX_LANES,
             lane_hidden: &self.lane_hidden,
@@ -2482,7 +2469,7 @@ impl Loaded {
     /// Says how many of the view's parts the song no longer has. The grouping is the caller's.
     fn apply(&mut self, view: &views::View) -> usize {
         let (switches, missing) = self.switches_of(view);
-        self.set_every(Every::Off);
+        self.set_every(false);
         Switches {
             played: self.played,
             muted: self.muted,
@@ -2581,7 +2568,7 @@ fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct ClearedStage {
     panel: Option<PanelId>,
-    every: Every,
+    every: bool,
 }
 
 /// The outcome of Ctrl+Tab: clear what is open and save it, restore what the previous Ctrl+Tab
@@ -2596,8 +2583,8 @@ enum StageToggle {
 impl ClearedStage {
     /// Decides what Ctrl+Tab does given the current panel, All parts state, and what the
     /// previous Ctrl+Tab saved.
-    fn step(saved: &mut Option<Self>, panel: Option<PanelId>, every: Every) -> StageToggle {
-        if panel.is_some() || every != Every::Off {
+    fn step(saved: &mut Option<Self>, panel: Option<PanelId>, every: bool) -> StageToggle {
+        if panel.is_some() || every {
             *saved = Some(Self { panel, every });
             StageToggle::Clear
         } else if let Some(prev) = saved.take() {
@@ -3033,26 +3020,21 @@ impl App {
         }
     }
 
-    /// Starts or ends the Play all mode. Its notes are always colored by part, whatever the Colors
+    /// Turns All parts on or off. Its notes are always colored by part, whatever the Colors
     /// chosen for the lanes played, so that choice is left as it is.
-    fn set_every(&mut self, every: Every) {
+    fn set_every(&mut self, every: bool) {
         if let Some(loaded) = &mut self.loaded {
             loaded.set_every(every);
         }
     }
 
-    /// A click or a tap on Show every part in the title row: on beside the lanes, or off when it
-    /// is on.
+    /// A click or a tap on All parts in the title row: toggles between All parts and the selected
+    /// lanes.
     fn every_click(&mut self) {
         let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
             return;
         };
-        let next = if now == Every::Off {
-            Every::Beside
-        } else {
-            Every::Off
-        };
-        self.set_every(next);
+        self.set_every(!now);
     }
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
@@ -3124,10 +3106,6 @@ impl App {
             return side.hit(x, y).is_some_and(|hit| self.side_right_click(hit));
         }
         match frame.hit(x, y) {
-            Some(FrameHit::Every) => {
-                self.every_right_click();
-                true
-            }
             Some(FrameHit::Panel(PanelId::Parts)) => {
                 self.finish_lane_naming(true);
                 self.clear_stage();
@@ -3135,20 +3113,6 @@ impl App {
             }
             _ => false,
         }
-    }
-
-    /// A right-click, or a long press on a touch screen, on Show every part: the every lane
-    /// alone, or off when it is alone.
-    fn every_right_click(&mut self) {
-        let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
-            return;
-        };
-        let next = if now == Every::Alone {
-            Every::Off
-        } else {
-            Every::Alone
-        };
-        self.set_every(next);
     }
 
     /// Plays only the part in focus: `0`.
@@ -4015,7 +3979,7 @@ impl App {
             midi: &tags,
             midi_connected: connected,
             panel: self.panel,
-            every: self.loaded.as_ref().map_or(Every::Off, Loaded::every),
+            every: self.loaded.as_ref().is_some_and(Loaded::every),
             transport: Transport {
                 playing,
                 now_us,
@@ -4102,7 +4066,7 @@ impl App {
     /// what was closed so the next Ctrl+Tab restores it. When nothing is open, restores what the
     /// previous Ctrl+Tab closed; if none, opens the Parts panel, as Tab does.
     fn clear_stage(&mut self) {
-        let every = self.loaded.as_ref().map_or(Every::Off, Loaded::every);
+        let every = self.loaded.as_ref().is_some_and(Loaded::every);
         match ClearedStage::step(&mut self.cleared_stage, self.panel, every) {
             StageToggle::Clear => {
                 self.panel = None;
@@ -4111,16 +4075,16 @@ impl App {
                 self.parts_color_open = None;
                 self.lanes_part_picker = None;
                 self.lanes_layout_open = false;
-                if every != Every::Off {
-                    self.set_every(Every::Off);
+                if every {
+                    self.set_every(false);
                 }
             }
             StageToggle::Restore(prev) => {
                 if let Some(id) = prev.panel {
                     self.toggle_panel(id);
                 }
-                if prev.every != Every::Off {
-                    self.set_every(prev.every);
+                if prev.every {
+                    self.set_every(true);
                 }
             }
             StageToggle::OpenParts => self.toggle_panel(PanelId::Parts),
@@ -5531,9 +5495,6 @@ impl App {
             return;
         }
         if frame.covers(x, y) {
-            if frame.hit(x, y) == Some(FrameHit::Every) {
-                self.every_right_click();
-            }
             return;
         }
         if self.keys_page.is_none()
@@ -8280,9 +8241,8 @@ mod tests {
     }
 
     #[test]
-    fn show_every_part_alone_hides_the_parts_own_lanes_and_keeps_the_roles() {
+    fn all_parts_hides_the_parts_own_lanes_and_keeps_the_roles() {
         let mut loaded = two_parts();
-        let played = loaded.played.clone();
         let shown = |loaded: &Loaded| {
             let shown = loaded.shown(
                 &Practice::default(),
@@ -8294,18 +8254,23 @@ mod tests {
             );
             (shown.every, shown.played.to_vec())
         };
-        assert_eq!(
-            loaded.every(),
-            Every::Beside,
-            "a song opens with every part falling"
-        );
-        assert_eq!(shown(&loaded), (true, played.clone()), "beside the lanes");
-        loaded.set_every(Every::Alone);
-        assert_eq!(loaded.every(), Every::Alone);
-        assert_eq!(shown(&loaded), (true, Vec::new()), "the every lane alone");
-        assert_eq!(loaded.played, played, "the roles are kept");
+        assert!(loaded.every(), "a song opens with All parts on");
+        assert_eq!(shown(&loaded), (true, Vec::new()), "All parts alone");
+        // Assigning the first part switches straight to the selected lanes.
+        assert!(loaded.set_played(0, true));
+        assert!(!loaded.every(), "first played part turns All parts off");
+        assert_eq!(shown(&loaded), (false, vec![true, false]));
+        // Toggling All parts back on hides the lanes while keeping the roles.
+        loaded.set_every(true);
+        assert!(loaded.every());
+        assert_eq!(shown(&loaded), (true, Vec::new()), "All parts hides lanes");
+        assert_eq!(loaded.played, [true, false], "the roles are kept");
+        // Adding another part while already having one played stays on All parts.
+        assert!(loaded.set_played(1, true));
+        assert!(loaded.every(), "stays on All parts when already playing");
+        assert_eq!(loaded.played, [true, true]);
         loaded.reset();
-        assert_eq!(loaded.every(), Every::Beside, "a reset goes back to it");
+        assert!(loaded.every(), "a reset goes back to All parts");
     }
 
     #[test]
@@ -8329,7 +8294,7 @@ mod tests {
         assert!(!loaded.play_all);
         loaded.reset();
         assert!(loaded.play_all, "every part falls again");
-        assert_eq!(loaded.every(), Every::Beside);
+        assert!(loaded.every());
         assert_eq!(
             (
                 loaded.played,
@@ -8348,7 +8313,7 @@ mod tests {
     fn a_song_opens_with_no_part_played_and_every_part_falling() {
         let mut loaded = two_parts();
         assert_eq!(loaded.played, [false, false]);
-        assert_eq!(loaded.every(), Every::Beside);
+        assert!(loaded.every());
         loaded.busiest = 1;
         loaded.set_played(1, true);
         loaded.reset();
@@ -8370,10 +8335,10 @@ mod tests {
     }
 
     #[test]
-    fn show_every_part_adds_a_lane_and_keeps_the_roles() {
+    fn all_parts_toggles_between_whole_song_and_selected_lanes() {
         let mut loaded = two_parts();
         let practice = Practice::default();
-        // The parts played, and whether the every lane shows.
+        // The parts played on stage, and whether All parts shows.
         let shown = |l: &Loaded| {
             let shown = l.shown(
                 &practice,
@@ -8385,8 +8350,12 @@ mod tests {
             );
             (shown.played.to_vec(), shown.every, shown.lanes)
         };
-        // From the first part played, every part not falling.
-        loaded.set_every(Every::Off);
+        // Toggling All parts off with no part played shows empty lanes.
+        loaded.toggle_play_all();
+        assert_eq!(
+            shown(&loaded),
+            (vec![false, false], false, Screen::MAX_LANES)
+        );
         loaded.play_parts(&[0]);
         assert_eq!(
             shown(&loaded),
@@ -8395,13 +8364,13 @@ mod tests {
         loaded.toggle_play_all();
         assert_eq!(
             shown(&loaded),
-            (vec![true, false], true, Screen::MAX_LANES),
-            "a lane of its own, the roles shown on the others"
+            (Vec::new(), true, Screen::MAX_LANES),
+            "All parts takes the stage on its own"
         );
         // The roles change as usual meanwhile, and stay when it ends.
         assert!(loaded.set_played(1, true));
         assert!(loaded.set_played(0, false));
-        assert_eq!(shown(&loaded), (vec![false, true], true, Screen::MAX_LANES));
+        assert_eq!(shown(&loaded), (Vec::new(), true, Screen::MAX_LANES));
         loaded.toggle_play_all();
         assert_eq!(
             shown(&loaded),
@@ -8585,6 +8554,7 @@ mod tests {
     fn a_part_put_on_a_new_lane_in_show_every_part_is_played() {
         let mut loaded = two_parts();
         loaded.play_parts(&[0]);
+        loaded.set_every(true);
         assert!(loaded.play_all);
         assert_eq!(loaded.new_lane(1), Ok(()));
         loaded.toggle_play_all();
@@ -8815,56 +8785,56 @@ mod tests {
 
         // With nothing open and nothing saved, Ctrl+Tab falls back to Tab (opens Parts).
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Off),
+            ClearedStage::step(&mut saved, None, false),
             StageToggle::OpenParts
         );
         assert_eq!(saved, None);
 
         // With Parts and All parts open, Ctrl+Tab clears both and saves them.
         assert_eq!(
-            ClearedStage::step(&mut saved, Some(PanelId::Parts), Every::Beside),
+            ClearedStage::step(&mut saved, Some(PanelId::Parts), true),
             StageToggle::Clear
         );
         assert_eq!(
             saved,
             Some(ClearedStage {
                 panel: Some(PanelId::Parts),
-                every: Every::Beside,
+                every: true,
             })
         );
 
         // Pressing Ctrl+Tab again with nothing open restores what was closed.
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Off),
+            ClearedStage::step(&mut saved, None, false),
             StageToggle::Restore(ClearedStage {
                 panel: Some(PanelId::Parts),
-                every: Every::Beside,
+                every: true,
             })
         );
         assert_eq!(saved, None);
 
         // Works for any right panel (e.g. Settings) or All parts alone.
         assert_eq!(
-            ClearedStage::step(&mut saved, Some(PanelId::Settings), Every::Off),
+            ClearedStage::step(&mut saved, Some(PanelId::Settings), false),
             StageToggle::Clear
         );
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Off),
+            ClearedStage::step(&mut saved, None, false),
             StageToggle::Restore(ClearedStage {
                 panel: Some(PanelId::Settings),
-                every: Every::Off,
+                every: false,
             })
         );
 
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Alone),
+            ClearedStage::step(&mut saved, None, true),
             StageToggle::Clear
         );
         assert_eq!(
-            ClearedStage::step(&mut saved, None, Every::Off),
+            ClearedStage::step(&mut saved, None, false),
             StageToggle::Restore(ClearedStage {
                 panel: None,
-                every: Every::Alone,
+                every: true,
             })
         );
     }

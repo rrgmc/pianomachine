@@ -211,26 +211,17 @@ buttons beside it would otherwise change width as lanes come and go.
 many parts the person plays and on how many lanes). The lanes' count is on the line under it, and
 the parts played are lit in their rows, so the sum said nothing the panel did not show.
 
-**Show every part is a picture in the title row, left of Parts; a right-click on it, or a long
-press on a touch screen, shows the every lane alone** (2026-12-03; replaces its place in
-the Parts panel's header, below). It is turned on and off to see the whole song while a song is
-being set up and while it is played, with the panel closed as often as open, so it belongs with
-the buttons that are always there. Alone, the every lane takes the whole width and the parts'
-own lanes are hidden, the roles kept: the whole song as large as the screen allows, without
-taking every part off the screen to get it. A mouse has a right-click for it, the plain click
-keeping its two states; a touch screen has none, so a long press (half a second, acting while the
-finger is still down) stands for it, a tap keeping the click's two states (2026-12-04; until then
-one tap stepped through off, beside and alone, so turning it off from beside took two taps
-through alone, and alone, the rarer, was always passed through).
-The button's look says which of the three it is in: plain while off, lit in the accent, its
-border too, while beside, and the same in teal (`theme::ALONE`) while alone; the picture stays
-the four squares (2026-12-04; until then lit as an open panel's button while beside, and in the
-accent while alone). Beside is what a song opens in, so it is the state the accent marks, as it
-marks what is on elsewhere; alone is a second, rarer on, in a color no role uses. Its words, *All parts*, show
-beside the picture wherever the title keeps its room, even where the panel buttons are pictures
-alone, as on a touch screen, and give way to the picture alone only where the title would be
-squeezed (2026-12-07; until then they also went on a touch screen). It is the one button on the
-row that is not a panel, so its words are worth the room the panels' are not.
+**Show every part is a picture in the title row, left of Parts** (2026-12-03; amended 2026-12-07
+when [All parts became a two-state toggle](display.md#all-parts-toggles-between-the-whole-song-and-the-selected-lanes),
+removing the third *Alone* state, the teal tint, and the right-click / long-press gesture). It is
+turned on and off to see the whole song while a song is being set up and while it is played, with
+the panel closed as often as open, so it belongs with the buttons that are always there. The
+button is plain while off and lit in the accent (border too) while on, with the four-squares
+picture. Its words, *All parts*, show beside the picture wherever the title keeps its room, even
+where the panel buttons are pictures alone, as on a touch screen, and give way to the picture alone
+only where the title would be squeezed (2026-12-07; until then they also went on a touch screen).
+It is the one button on the row that is not a panel, so its words are worth the room the panels'
+are not.
 
 **Show every part is a picture in the Parts panel's header, left of the timelines button**
 (2026-12-03, replaced the same day, above; it was the first of the buttons under the rows, with
