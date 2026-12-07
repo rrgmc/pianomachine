@@ -59,8 +59,8 @@ jobs:
       ignore: tools/dev/ tools/dist/ tools/platform/ Taskfile.yml
       code-paths: tools/platform/linux/apt-deps.sh
       components: |
-        ios: ports/machine/ios tools/port/machine/ios
-        android: ports/machine/android tools/port/machine/android tools/port/ndk.sh
+        ios: ports/machine/ios tools/port/machine/ios tools/port/font.sh
+        android: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/font.sh
 
   # What reads the same files on every platform, once.
   guards:
