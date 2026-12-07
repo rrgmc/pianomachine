@@ -1216,8 +1216,11 @@ on while a song plays, and the song pauses when you leave the app.
 
 ### Pocket on an Android phone
 
-On Android Pocket is **PM Pocket** in the app drawer. It is not in a release yet. It has no
-**Open a file** or **Folder**; songs come in two ways:
+On Android Pocket is **PM Pocket** in the app drawer, installed from its own `.apk` (see the
+README); the full app for an Android tablet is **PianoMachine**, from the other. Android asks once
+to allow installing apps from the browser or file manager that opened the file, and each release
+installs over the last, keeping your settings and songs. Pocket has no **Open a file** or
+**Folder**; songs come in two ways:
 
 - **Install**, at the top right of the song list, opens the system's file browser: choose `.pmpkg`
   packages from the phone's Downloads or any cloud drive whose app you have installed. A MIDI or KAR

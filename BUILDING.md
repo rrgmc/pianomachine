@@ -260,6 +260,14 @@ The release carriers are built from those folders, with the same scripts the rel
 - `task dist:macos`: the `.pkg`, unsigned, for the Mac that built it.
 - `task build:ios RELEASE=1 DEVICE=1 IPA=1`: the iPad's unsigned `.ipa`, and
   `task build:ios:pocket RELEASE=1 DEVICE=1 IPA=1` the iPhone's, Pocket.
+- `task build:android RELEASE=1 ARM64=1` with the release key named (above): both apps' `.apk`,
+  `arm64-v8a` only as a release has them, copied to `dist/apk/android` under their release names. `tools/dist/release.sh` refuses one the debug key
+  signed, and says so when no `apksigner` is found in the SDK's build-tools to check with.
+
+The release workflow's `android` job reads the key from four repository secrets:
+`ANDROID_KEYSTORE_BASE64` (the keystore file in base64), `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` (when the key's password differs). Without them it
+fails, and so does the release.
 
 See [`docs/architecture/releases.md`](docs/architecture/releases.md).
 

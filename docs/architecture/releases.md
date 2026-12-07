@@ -28,6 +28,7 @@ packages what is staged.
 | `tools/platform/macos/installer.sh` | the `.pkg` (`--notarize` for a release) | `dist/setup/macos/pianomachine-setup-<v>-macos-<arch>.pkg` |
 | `tools/port/machine/ios/build.sh --release --device-only --ipa` | the iPad app, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-<v>-ios-unsigned.ipa` |
 | `tools/port/machine/ios/build.sh --pocket --release --device-only --ipa` | PianoMachine Pocket for the iPhone, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-pocket-<v>-ios-unsigned.ipa` |
+| `tools/port/machine/android/{build,stage}.sh --release --arm64-only`, then `apk.sh --release` | both Android apps, signed with the release key (`PM_ANDROID_KEYSTORE`) | `dist/apk/android/pianomachine-<v>-android.apk`, `dist/apk/android/pianomachine-pocket-<v>-android.apk` |
 | `tools/dist/release.sh` | fills the GitHub release from `dist/` | a draft release, with `SHA256SUMS.txt` |
 
 `tools/dist/common.sh` holds what they share: the version (read from `Cargo.toml`), the platform,
@@ -122,11 +123,13 @@ template does not replace it) runs on a pushed `v*` tag:
 
 1. `tag` checks the tag is `vX.Y.Z[-pre]`, is `v` + `Cargo.toml`'s version and is on the default
    branch.
-2. `windows`, `linux` (ubuntu), `linux-arm64` (`ubuntu-24.04-arm`), `macos` and `ios` (macOS,
-   no secrets: the iPad's and the iPhone's `.ipa` are unsigned, built one after the other) build and check their carriers in parallel and upload them
-   as artifacts.
+2. `windows`, `linux` (ubuntu), `linux-arm64` (`ubuntu-24.04-arm`), `macos`, `ios` (macOS,
+   no secrets: the iPad's and the iPhone's `.ipa` are unsigned, built one after the other) and
+   `android` (ubuntu: Temurin 21, the NDK `build.gradle.kts` pins, `cargo-ndk`, one native build
+   for both APKs) build and check their carriers in parallel and upload them as artifacts.
 3. `release` downloads them back under `dist/` and runs `release.sh --upload`, which refuses a
-   missing carrier, writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file and `SHA256SUMS.txt`.
+   missing carrier, refuses an APK signed with the debug key (or one it has no `apksigner` to
+   check), writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file and `SHA256SUMS.txt`.
 
 The notes are laid out as KaraokeMachine's: a line on what PianoMachine is, a **Download** table
 linking the one file each platform wants, the version's `CHANGELOG.md` section as **What changed**,
@@ -149,7 +152,18 @@ They are repository secrets, under the names the owner's other repositories use 
 The job checks that the `.p12` holds both identities, without printing their names, and fails if
 one is missing.
 
+The `android` job reads the release key from four more, and **fails without them** rather than
+building with the debug key ([the decision](../decisions/distribution.md#the-android-apps-are-signed-with-the-projects-key)),
+so a dry run fails there too until they are set:
+
+| Name | What |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | the keystore file in base64, decoded into the runner's temporary folder as `PM_ANDROID_KEYSTORE` |
+| `ANDROID_KEYSTORE_PASSWORD` | its password, as `PM_ANDROID_KEYSTORE_PASSWORD` |
+| `ANDROID_KEY_ALIAS` | the key's alias, as `PM_ANDROID_KEY_ALIAS` |
+| `ANDROID_KEY_PASSWORD` | optional: the key's password, when it is not the keystore's |
+
 **Run by hand with no tag it is a dry run**: `gh workflow run release.yml --ref <branch>` builds
 and checks every carrier from that branch, keeps them as the run's artifacts (`windows`, `linux`,
-`linux-arm64`, `ios`, and `macos` when the secrets are set) and skips `release`. With `-f tag=v<version>` it
+`linux-arm64`, `ios`, `android`, and `macos` when the secrets are set) and skips `release`. With `-f tag=v<version>` it
 builds that pushed tag again and refills its draft.
