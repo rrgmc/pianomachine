@@ -1906,10 +1906,7 @@ impl Pocket {
         }
         let layout = self.layout();
         let notice = self.notice_now();
-        let typing = self.wants_text() && self.language_list.is_none() && {
-            let s = &self.songs;
-            s.language_list.is_none() && s.folder_list.is_none() && s.preview.is_none()
-        };
+        let typing = self.wants_text() && self.language_list.is_none() && !self.songs.picking();
         let shown = song_list::Shown {
             product: PRODUCT,
             scale: self.scale,

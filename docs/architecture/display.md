@@ -729,7 +729,10 @@ debug C runtime and break the link. Complex-script shaping and SVG glyphs are no
   the filters (`SongFilter`: All, Recent, one per package, the folder of loose files when one is
   open (`BrowserFrame::folder` names it), then a thin rule and one per
   favorites folder with a star; `BrowserFrame::packages` and `folders` name them) as chips that wrap onto
-  more lines when they do not fit, the grid and table buttons (`BrowserHit::Table`, with
+  more lines when they do not fit. Past `CHIP_LINES` (2) lines the packages are one chip
+  (`BrowserHit::Packages`), and then the folders too (`BrowserHit::FavoriteFolders`), when there
+  is more than one of them; such a chip names what `BrowserFrame::filter` chose through it, and
+  `pm-machine-core`'s `song_filter::FilterList` is the list it opens. Then the grid and table buttons (`BrowserHit::Table`, with
   `BrowserFrame::table` saying which shows) at the right of the filters' first line, and the songs.
   The title row also carries "Open a file" and "Folder" (`BrowserHit::OpenFile` and `Folders`,
   each shown when `BrowserFrame::open_file` / `open_folder` says so).

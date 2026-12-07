@@ -1,6 +1,6 @@
 //! The song list as both apps show it: the catalog of songs, the search and filters over it, the
-//! lists opened from it (the songs' languages, the folders of loose files, the favorites folders, a
-//! file picked and scored), the system's dialogs it asks for, and what a click or a key does there.
+//! lists opened from it (the songs' languages, the folders of loose files, the favorites folders,
+//! the packages or folders to show when they are one chip each, a file picked and scored), the system's dialogs it asks for, and what a click or a key does there.
 //!
 //! **[`SongList`] is the whole of the song list but its screen's place in an app**: it draws with
 //! `pm-display`'s [`draw_browser`], takes the clicks, keys and dialogs' answers, and remembers what
@@ -29,7 +29,9 @@ use crate::settings::{FavoriteFolder, Settings};
 use crate::song_folder::short_path;
 use crate::song_lists::{Edit, SongLists};
 use crate::words::{self, say, say_with};
-use crate::{backup, favorites_menu, ioscfg, opened, pick, song_folder, song_language};
+use crate::{
+    backup, favorites_menu, ioscfg, opened, pick, song_filter, song_folder, song_language,
+};
 
 /// Whether text input brings up an on-screen keyboard, as it does on a tablet or a phone, so an app
 /// turns it on only while something waits for typing. It is the device's, not the window's: a
@@ -108,6 +110,9 @@ pub struct SongList {
     pub browser: Browser,
     /// The list of the songs' languages, opened from the language chip, if it is.
     pub language_list: Option<song_language::SongLanguageList>,
+    /// The packages' or the favorites folders' list, opened from the one chip they take when a
+    /// chip each would crowd the songs.
+    pub filter_list: Option<song_filter::FilterList>,
     /// The folders list, while it is open: where a folder of loose MIDI and KAR files is chosen,
     /// and the folders read before are offered again.
     pub folder_list: Option<song_folder::SongFolderList>,
@@ -186,6 +191,7 @@ impl SongList {
             added: None,
             browser,
             language_list: None,
+            filter_list: None,
             folder_list: None,
             folder_wanted: false,
             folder_pick: None,
@@ -237,25 +243,12 @@ impl SongList {
         table: bool,
         back: bool,
     ) -> BrowserLayout {
-        // The folder of loose files is always the last package and gets a chip of its own, so it
-        // is left out of the packages' chips.
-        let packages: Vec<String> = self
-            .catalog
-            .packages
-            .iter()
-            .filter(|p| !p.folder)
-            .map(|p| p.manifest.package.name.clone())
-            .collect();
+        let packages = self.package_names();
         let folder = self
             .catalog
             .folder()
             .map(|i| self.catalog.packages[i].manifest.package.name.clone());
-        let folders: Vec<String> = self
-            .browser
-            .folders
-            .iter()
-            .map(FavoriteFolder::shown_name)
-            .collect();
+        let folders = self.folder_names();
         // The chip only once a song has a language to choose by.
         let language = self
             .catalog
@@ -271,6 +264,7 @@ impl SongList {
                 scale,
                 folders: &folders,
                 packages: &packages,
+                filter: self.browser.filter,
                 language: language.as_deref(),
                 locale: words::locale(),
                 table,
@@ -282,6 +276,26 @@ impl SongList {
             },
             back,
         )
+    }
+
+    /// The packages' names, a filter each: the folder of loose files is always the last package and
+    /// gets a chip of its own, so it is left out.
+    fn package_names(&self) -> Vec<String> {
+        self.catalog
+            .packages
+            .iter()
+            .filter(|p| !p.folder)
+            .map(|p| p.manifest.package.name.clone())
+            .collect()
+    }
+
+    /// The favorites folders' names, as their chips say them.
+    fn folder_names(&self) -> Vec<String> {
+        self.browser
+            .folders
+            .iter()
+            .map(FavoriteFolder::shown_name)
+            .collect()
     }
 
     /// The line at the bottom of the song list: how many songs match, then the keys, unless the
@@ -404,10 +418,17 @@ impl SongList {
     // -- The lists over it ---------------------------------------------------------------------
 
     /// Whether one of the song list's own lists is open over it: the favorites folders, the songs'
-    /// languages, the folders of loose files, or a file picked.
+    /// languages, the packages or folders to show, the folders of loose files, or a file picked.
     pub fn list_open(&self) -> bool {
-        self.favorites_menu.is_some()
-            || self.language_list.is_some()
+        self.favorites_menu.is_some() || self.picking()
+    }
+
+    /// Whether a list to pick from is open over the song list, one that takes every key: all of
+    /// its own but the favorites menu, which may be naming a folder. Typing then goes to the list,
+    /// not to the search.
+    pub fn picking(&self) -> bool {
+        self.language_list.is_some()
+            || self.filter_list.is_some()
             || self.folder_list.is_some()
             || self.preview.is_some()
     }
@@ -418,6 +439,9 @@ impl SongList {
             return Some(menu.view(&self.browser.folders));
         }
         if let Some(list) = &self.language_list {
+            return Some(list.view());
+        }
+        if let Some(list) = &self.filter_list {
             return Some(list.view());
         }
         if let Some(list) = &self.folder_list {
@@ -441,6 +465,10 @@ impl SongList {
             return true;
         }
         if let Some(list) = &mut self.language_list {
+            list.move_by(by);
+            return true;
+        }
+        if let Some(list) = &mut self.filter_list {
             list.move_by(by);
             return true;
         }
@@ -482,6 +510,16 @@ impl SongList {
             match hit {
                 ChoiceHit::Item(line) => self.pick_language(line, settings),
                 ChoiceHit::Outside => self.language_list = None,
+                ChoiceHit::Inside => {}
+            }
+            return;
+        }
+        if let Some(list) = &self.filter_list {
+            let view = list.view();
+            let hit = pm_display::browser_choice_hit(text, (layout.size(), scale), &view, x, y);
+            match hit {
+                ChoiceHit::Item(line) => self.pick_filter(line),
+                ChoiceHit::Outside => self.filter_list = None,
                 ChoiceHit::Inside => {}
             }
             return;
@@ -528,11 +566,10 @@ impl SongList {
             Some(BrowserHit::Folders) => self.open_folder_list(settings),
             Some(BrowserHit::Install) => self.want_package_file(),
             Some(BrowserHit::Table(table)) => remember(settings, |s| s.display.song_table = table),
-            Some(BrowserHit::Language) => {
-                self.language_list = Some(song_language::SongLanguageList::new(
-                    self.catalog.languages(),
-                    self.browser.language.as_deref(),
-                ));
+            Some(BrowserHit::Language) => self.open_language_list(),
+            Some(BrowserHit::Packages) => self.open_filter_list(song_filter::Group::Packages),
+            Some(BrowserHit::FavoriteFolders) => {
+                self.open_filter_list(song_filter::Group::Favorites);
             }
         }
     }
@@ -583,6 +620,10 @@ impl SongList {
         let key = crate::phone::back_as_escape(key);
         if self.language_list.is_some() {
             self.language_key(key, settings);
+            return true;
+        }
+        if self.filter_list.is_some() {
+            self.filter_key(key);
             return true;
         }
         if self.folder_list.is_some() {
@@ -723,6 +764,50 @@ impl SongList {
                 self.pick_language(line, settings);
             }
             Keycode::Escape => self.language_list = None,
+            _ => {}
+        }
+    }
+
+    // -- The packages and the favorites folders, when they are one chip each ----------------------
+
+    /// Opens the list of the packages or of the favorites folders, on the one shown.
+    pub fn open_filter_list(&mut self, group: song_filter::Group) {
+        let names = match group {
+            song_filter::Group::Packages => self.package_names(),
+            song_filter::Group::Favorites => self.folder_names(),
+        };
+        self.filter_list = Some(song_filter::FilterList::new(
+            group,
+            names,
+            self.browser.filter,
+        ));
+    }
+
+    /// Shows the songs line `line` of the packages' or folders' list names, and closes it.
+    fn pick_filter(&mut self, line: usize) {
+        let Some(list) = self.filter_list.take() else {
+            return;
+        };
+        if let Some(filter) = list.choice(line) {
+            self.browser.set_filter(&self.catalog, filter);
+        }
+    }
+
+    /// A key pressed while the packages' or folders' list is open: it takes every key.
+    fn filter_key(&mut self, key: Keycode) {
+        let Some(list) = &mut self.filter_list else {
+            return;
+        };
+        match key {
+            Keycode::Up => list.move_by(-1),
+            Keycode::Down => list.move_by(1),
+            Keycode::PageUp | Keycode::Home => list.move_by(isize::MIN / 2),
+            Keycode::PageDown | Keycode::End => list.move_by(isize::MAX / 2),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = list.selected();
+                self.pick_filter(line);
+            }
+            Keycode::Escape => self.filter_list = None,
             _ => {}
         }
     }

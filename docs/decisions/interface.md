@@ -471,6 +471,20 @@ every time the app starts; a language no song is in any more reads as every lang
 package taken away cannot leave the list empty. A song with no language set shows only under
 *Every language*, and the chip is left out until some song has one.
 
+**Filter chips take at most two lines: past that the packages are one chip, then the favorites
+folders, each opening a list** (2026-12-07). On a phone in portrait a chip each for five packages,
+the language and the favorites wrapped onto six lines and left room for two songs, found in Pocket
+on an Android phone; a desktop with many packages had the same problem, only later. The song list
+is for the songs, so the chips get two lines, and what does not fit gives up its chips in this
+order: the packages first, as they grow with what is installed and are picked less often than a
+folder the person made, then the favorites folders. Each collapsed group is one chip (**Packages**,
+**Favorites** with its star) that opens a list to pick from, as the language chip does, and says
+the name of the one chosen, lit, so the filter on is still read at a glance. A group of one keeps
+its own chip, since collapsing it saves nothing. Ctrl+Left and Ctrl+Right still step through every
+filter, collapsed or not. A chip row that scrolls sideways was the other way: it keeps one line,
+but hides chips past the edge with nothing saying they are there, and needs a drag that the
+song list's other gestures would have to share.
+
 **Open a file in the song list's title row (Ctrl+O) picks a MIDI or KAR file with the system's
 dialog, and shows its two scores before it opens** (2026-12-04). Dropping a file needs a file
 manager open beside the app; the dialog does not. Picking a file is usually choosing among many in

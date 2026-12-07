@@ -105,6 +105,10 @@ songs-no-match = Nenhuma música encontrada.
 songs-no-recent = As músicas que você abrir aparecem aqui.
 songs-no-favorites = Marque uma música com a estrela para achá-la aqui.
 
+## A lista que o botão Pacotes da lista de músicas abre, quando os pacotes são um botão só
+
+song-packages-title = Mostrar as músicas de
+
 ## O botão de idioma da lista de músicas e sua lista
 
 song-language-chip = Idioma: { $language }

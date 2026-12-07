@@ -242,7 +242,7 @@ lists no MIDI ports).
 ([the decision](../decisions/distribution.md#the-android-apps-are-signed-with-the-projects-key)),
 and a signed APK installs over the previous release's on the phone.
 
-**Built, and a dry run passed (2026-12-07)**; what it found is in
+**Built, and in the first release, v1.9.0 (2026-12-07)**; what it found is in
 [the Android notes](../architecture/android.md#checked) and [releases](../architecture/releases.md#the-workflow).
 The `android` job, `release.sh`'s `android` platform and debug-key refusal, `apk.sh` staging into
 `dist/apk/android`, the CI component, and the README, guide and notes are in. Both APKs were built
@@ -250,8 +250,9 @@ release-signed here, the refusal tried on a debug-signed copy, and each installe
 release-signed app on the phone. One departure: **`arm64-v8a` only**, a decision entry, since the
 bank in each library made a two-ABI APK 85 MB. The person set the four `ANDROID_*` secrets, and a
 dry run of the release workflow built both APKs on Ubuntu, signed with the release key (43 MB and
-44 MB), with every other job green. **Left**: the first release's APK installed over by the next
-one's.
+44 MB), with every other job green. v1.9.0, the first release with the APKs, installed both over
+those builds on the phone (a newer version code, the same key), keeping packages and settings.
+**Left**: the next release's APKs installed over v1.9.0's, the first release over a release.
 
 - **Signing in Gradle**: done early (2026-12-07), as KaraokeMachine's `KM_ANDROID_KEYSTORE`:
   `PM_ANDROID_KEYSTORE`, `PM_ANDROID_KEYSTORE_PASSWORD`, `PM_ANDROID_KEY_ALIAS` and

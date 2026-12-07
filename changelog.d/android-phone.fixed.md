@@ -1,1 +1,0 @@
-- On an iPad or an iPhone, hiding the on-screen keyboard leaves the search; the keyboard no longer comes back on the next key.

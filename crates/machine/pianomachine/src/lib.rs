@@ -3779,17 +3779,8 @@ impl App {
         if let Some(list) = &self.language_list {
             return Some(list.view());
         }
-        if let Some(menu) = &self.songs.favorites_menu {
-            return Some(menu.view(&self.songs.browser.folders));
-        }
-        if let Some(list) = &self.songs.language_list {
-            return Some(list.view());
-        }
-        if let Some(list) = &self.songs.folder_list {
-            return Some(list.view());
-        }
-        if let Some(preview) = &self.songs.preview {
-            return Some(preview.view());
+        if let Some(list) = self.songs.choices() {
+            return Some(list);
         }
         if let Some(menu) = &self.views_menu {
             let changed = self.changed_view().is_some();
@@ -3812,22 +3803,7 @@ impl App {
             list.move_by(by);
             return true;
         }
-        if let Some(menu) = &mut self.songs.favorites_menu {
-            if menu.naming.is_none() {
-                menu.move_by(by, self.songs.browser.folders.len());
-            }
-            return true;
-        }
-        if let Some(list) = &mut self.songs.language_list {
-            list.move_by(by);
-            return true;
-        }
-        if let Some(list) = &mut self.songs.folder_list {
-            list.move_by(by);
-            return true;
-        }
-        if let Some(preview) = &mut self.songs.preview {
-            preview.move_by(by);
+        if self.songs.choices_wheel(steps) {
             return true;
         }
         if self.views_menu.is_some() {
@@ -5155,9 +5131,7 @@ impl App {
             || (self.browsing
                 && self.songs.search_typing
                 && self.language_list.is_none()
-                && self.songs.language_list.is_none()
-                && self.songs.folder_list.is_none()
-                && self.songs.preview.is_none())
+                && !self.songs.picking())
     }
 
     /// A key pressed with a song shown in a frame `size` (width, height). `scancode` is where
@@ -5772,12 +5746,7 @@ impl App {
         if self.port_list.is_some() {
             return true;
         }
-        self.language_list.is_some()
-            || self.songs.language_list.is_some()
-            || self.songs.folder_list.is_some()
-            || self.songs.preview.is_some()
-            || self.views_menu.is_some()
-            || self.songs.favorites_menu.is_some()
+        self.language_list.is_some() || self.songs.list_open() || self.views_menu.is_some()
     }
 
     /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
@@ -6627,11 +6596,7 @@ impl App {
             product: "PianoMachine",
             scale: self.scale,
             back: self.loaded.is_some(),
-            typing: self.wants_text()
-                && self.language_list.is_none()
-                && self.songs.language_list.is_none()
-                && self.songs.folder_list.is_none()
-                && self.songs.preview.is_none(),
+            typing: self.wants_text() && self.language_list.is_none() && !self.songs.picking(),
             messages: self.messages(),
             notice,
             choices: self.choices(),
@@ -7777,10 +7742,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     app.songs.type_folder_name(&text);
                 }
                 Event::TextInput { text, .. }
-                    if app.browsing
-                        && app.language_list.is_none()
-                        && app.songs.language_list.is_none()
-                        && app.songs.preview.is_none() =>
+                    if app.browsing && app.language_list.is_none() && !app.songs.picking() =>
                 {
                     app.songs.browser.type_text(&app.songs.catalog, &text);
                 }
