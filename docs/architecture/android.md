@@ -499,10 +499,12 @@ and every new feature as not required, with nothing implied. The Sound panel sho
 MIDI row; **Pair…** asks for Nearby devices, and refusing brings the shell's dialog, in the phone's
 language, offering the app's settings. Allowed, the dialog opened over the song and its scan was
 refused: another app on the phone held 29 of the 32 scanners, so the dialog now says to turn
-Bluetooth off and on rather than give the error's number, and the scan was not seen. The shell's
-unit tests and lint pass for both flavors. **Not yet seen**: the list scanning, a keyboard connected
-over Bluetooth (the person's keyboard has no Bluetooth MIDI) or plugged in over USB (the phone saw
-no USB device), and the song playing on under the dialog.
+Bluetooth off and on rather than give the error's number. With Bluetooth turned off and on, the
+scan ran: `dumpsys bluetooth_manager` listed Pocket's scanner with its one filter, the BLE MIDI
+service, and the dialog said it was looking. The shell's unit tests and lint pass for both flavors.
+**Not yet seen**: a device found and connected over Bluetooth (no BLE MIDI device was near), a
+keyboard plugged in over USB (the phone saw no USB device), and the song playing on under the
+dialog.
 
 ## Sound on a phone
 

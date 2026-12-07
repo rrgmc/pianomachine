@@ -187,10 +187,11 @@ MIDI lists.
 **Built (2026-12-07)**; what it found is in [the Android notes](../architecture/android.md#midi).
 The USB attach filter and the Bluetooth MIDI dialog are in both apps; on the phone, Pocket's
 Bluetooth MIDI row shows and asks for Nearby devices, a refusal says why, and a scan Android
-refuses for want of scanners (another app had taken them all) says to turn Bluetooth off and on. Two departures: the
+refuses for want of scanners (another app had taken them all) says to turn Bluetooth off and on;
+after that the scan runs, filtered to the BLE MIDI service. Two departures: the
 dialog is the platform's `AlertDialog`, not Compose, and a device the shell opens should be listed
 to midir by Android itself, so the shell hands nothing down. **Left for a person with the phone**:
-Nearby devices allowed and the list of keyboards seen scanning, with a song playing under it; a USB
+a song playing on under the dialog; a USB
 MIDI keyboard plugged in (the app offered, ports listed, the lanes lit, the song on its sound); and
 a Bluetooth MIDI one connected from the dialog and shown in the lists, which settles whether midir
 sees it; that needs a BLE MIDI device, such as a keyboard with Yamaha's UD-BT01 adapter, since a
