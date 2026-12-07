@@ -4,9 +4,10 @@
 //! switches named for what the person wants: *I play* (played and muted: the notes fall and the
 //! person plays them), *Shown* (played and heard: the notes fall as a guide), *Heard* (not
 //! played, heard: accompaniment) and *Off* (neither), each with a picture ([`Role::glyph`]). Solo
-//! is a button of its own, headphones, as it changes only what sounds. A part whose notes fall has
-//! a lane chip, the lane's number in its color, which a click opens the lane picker on; it
-//! shows even where the song has a single lane. A chip is struck with a cross, and its color dimmed, while what it
+//! is a button of its own, headphones, as it changes only what sounds. Every part has a lane
+//! chip, the lane's number in its color, which a click opens the lane picker on; it shows even
+//! where the song has a single lane. The chip of a part not played (Heard or Off) is faint, the
+//! lane View would put it on, and a cell picked from it also turns the part's View on. A chip is struck with a cross, and its color dimmed, while what it
 //! stands for is not drawn on that lane: a drum part played beside a melody falls in the drum
 //! strip, and the lyrics on a lane a part played has go back to the row above the notes. A
 //! click on the Lyrics line's row puts the cursor on it, as a click on a part's row does, and the
@@ -1501,14 +1502,11 @@ impl RowLayout<'_> {
             // line up whether or not a part is played.
             let chip_w = ch * 0.8;
             right -= chip_w;
-            if part.played {
-                self.lane_chip(
-                    layer,
-                    FRect::new(right, control_y, chip_w, ch),
-                    (part.lane, part.off_lane),
-                    PartsHit::Lane(index),
-                );
-            }
+            self.part_chip(
+                layer,
+                FRect::new(right, control_y, chip_w, ch),
+                (index, part),
+            );
             right -= s.pt(6.0);
         }
         if open {
@@ -1722,6 +1720,55 @@ impl RowLayout<'_> {
         }
     }
 
+    /// Lays out part `index`'s lane chip in `chip`, on every row: full while the part is
+    /// played (Play or View), and faint while it is not, so the place to click is still seen.
+    /// A click opens the lane picker either way; a cell picked for a part not played also
+    /// turns its View on.
+    fn part_chip(
+        &self,
+        layer: &mut Layer<PartsHit>,
+        chip: FRect,
+        (index, part): (usize, &PartLine),
+    ) {
+        if part.played {
+            self.lane_chip(
+                layer,
+                chip,
+                (part.lane, part.off_lane),
+                PartsHit::Lane(index),
+            );
+        } else {
+            self.faint_chip(layer, chip, part.lane, PartsHit::Lane(index));
+        }
+    }
+
+    /// Lays out the chip of a part not played in `chip`: the lane's color, faint, with a thin
+    /// outline in it and the number of the lane View would put the part on, dimmed.
+    fn faint_chip(&self, layer: &mut Layer<PartsHit>, chip: FRect, lane: u8, hit: PartsHit) {
+        let s = self.scale;
+        let radius = s.pt(6.0);
+        let color = Screen::lane_color(lane, self.lanes);
+        let fill = mix(color, theme::STAGE, 0.85);
+        layer.push(
+            chip,
+            Kind::Fill {
+                color: fill,
+                radius,
+            },
+            Some(hit),
+        );
+        layer.push(
+            chip,
+            Kind::Outline {
+                color: mix(color, theme::STAGE, 0.55),
+                radius,
+            },
+            None,
+        );
+        let label = (u32::from(lane) + 1).to_string();
+        layer.label(chip, &label, Size::Small, theme::DIM, Align::Center);
+    }
+
     /// Lays out a lane chip in `chip`: the lane's number, from 1, on the lane's color, or
     /// a plain button where the lanes have no colors of their own. `off` strikes it with a
     /// cross and dims its color: what the chip stands for is not drawn on that lane, as a drum
@@ -1783,15 +1830,11 @@ impl RowLayout<'_> {
         // lane at all.
         let chip_w = ch * 0.8;
         right -= chip_w + s.pt(4.0);
-        if part.played {
-            let chip = FRect::new(right, control_y, chip_w, ch);
-            self.lane_chip(
-                layer,
-                chip,
-                (part.lane, part.off_lane),
-                PartsHit::Lane(index),
-            );
-        }
+        self.part_chip(
+            layer,
+            FRect::new(right, control_y, chip_w, ch),
+            (index, part),
+        );
         if d == Density::Compact {
             let items: Vec<(&str, Option<Glyph>)> =
                 Role::ALL.iter().map(|r| ("", Some(r.glyph()))).collect();
@@ -2680,6 +2723,13 @@ mod tests {
                 Some(PartsHit::Lane(1)),
                 "{density:?}, slim {slim}: the chip opens the picker"
             );
+            // Part 0 is neither played nor shown: its chip is there all the same, faint.
+            let faint = rect_of(&shut, PartsHit::Lane(0));
+            assert_eq!(
+                shut.hit(faint.x + faint.w / 2.0, faint.y + faint.h / 2.0),
+                Some(PartsHit::Lane(0)),
+                "{density:?}, slim {slim}: a part not played has a chip too"
+            );
             let open = lay_out(Some(LaneOf::Part(1)));
             let cells = lane_cells(&open);
             assert_eq!(
@@ -2832,10 +2882,13 @@ mod tests {
             assert!(has(hit), "{hit:?} kept");
         }
         assert!(has(PartsHit::Lane(1)), "a played part's chip is on its row");
+        assert!(
+            has(PartsHit::Lane(0)),
+            "and a faint one on a part not played"
+        );
         for hit in [
             PartsHit::Solo(1),
             PartsHit::Role(0, Role::Play),
-            PartsHit::Lane(0),
             PartsHit::ByChannel,
         ] {
             assert!(!has(hit), "{hit:?} gone");
@@ -3083,12 +3136,12 @@ mod tests {
                 assert_eq!(click(&open, hit), Some(hit), "{count} parts: {hit:?}");
             }
             assert!(
-                !layout
+                layout
                     .rows
                     .widgets
                     .iter()
                     .any(|w| w.hit == Some(PartsHit::Lane(0))),
-                "a part not played has no lane chip"
+                "a part not played has a lane chip too, a faint one"
             );
         }
     }
@@ -3132,7 +3185,7 @@ mod tests {
     }
 
     #[test]
-    fn with_one_lane_every_part_played_still_has_its_lane_chip() {
+    fn with_one_lane_every_part_still_has_its_lane_chip() {
         let list = parts(6);
         let layout = PartsLayout::new(
             &Text::debug(),
@@ -3154,13 +3207,11 @@ mod tests {
                 _ => None,
             })
             .collect();
-        let played: Vec<usize> = list
-            .iter()
-            .enumerate()
-            .filter(|(_, part)| part.played)
-            .map(|(i, _)| i)
-            .collect();
-        assert_eq!(chips, played, "a chip on every part played, alone or not");
+        let every: Vec<usize> = (0..list.len()).collect();
+        assert_eq!(
+            chips, every,
+            "a chip on every part, played or not, alone or not"
+        );
     }
 
     #[test]
