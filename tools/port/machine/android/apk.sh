@@ -8,6 +8,7 @@
 #   tools/port/machine/android/apk.sh --pocket     # PianoMachine Pocket alone
 #   tools/port/machine/android/apk.sh --machine    # the full app alone
 #   tools/port/machine/android/apk.sh --release    # release: not debuggable, the release key if set
+#   tools/port/machine/android/apk.sh --check      # the shell's unit tests and lint, no APK
 #
 # Anything else goes to Gradle. It stages the font first (assets.sh), then runs
 # `gradlew assemble<Flavor><Type>` with:
@@ -30,12 +31,14 @@ DIST_SCRIPT=apk
 
 FLAVORS=(pocket machine)
 TYPE=debug
+CHECK=
 GRADLE_ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --pocket) FLAVORS=(pocket) ;;
     --machine) FLAVORS=(machine) ;;
     --release) TYPE=release ;;
+    --check) CHECK=1 ;;
     *) GRADLE_ARGS+=("$arg") ;;
   esac
 done
@@ -48,7 +51,15 @@ tools/port/machine/android/assets.sh
 version="$(dist_version)"
 capital() { printf '%s%s' "$(printf '%s' "${1:0:1}" | tr '[:lower:]' '[:upper:]')" "${1:1}"; }
 tasks=()
-for flavor in "${FLAVORS[@]}"; do tasks+=("assemble$(capital "$flavor")$(capital "$TYPE")"); done
+for flavor in "${FLAVORS[@]}"; do
+  if [ -n "$CHECK" ]; then
+    # **What the shell's own code is checked with**: its unit tests (src/test) and lint with
+    # warnings as errors. Neither needs the native libraries staged, so no cargo run comes first.
+    tasks+=("test$(capital "$flavor")DebugUnitTest" "lint$(capital "$flavor")Debug")
+  else
+    tasks+=("assemble$(capital "$flavor")$(capital "$TYPE")")
+  fi
+done
 
 # **The release key's local file, from the main checkout when this is a worktree**: it is ignored by
 # git, so a new worktree has none, and copying a password file into every one is worse than looking.
@@ -67,6 +78,11 @@ dist_detail "SDK: $ANDROID_HOME"
 # needs `cmd`, which does not take the directory `-p` names.
 bash ports/machine/android/gradlew -p ports/machine/android --console=plain \
   "-PappVersion=$version" "${tasks[@]}" ${GRADLE_ARGS+"${GRADLE_ARGS[@]}"}
+
+if [ -n "$CHECK" ]; then
+  dist_step "checked ${FLAVORS[*]}: unit tests and lint pass"
+  exit 0
+fi
 
 echo
 dist_step "packaged"

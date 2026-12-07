@@ -198,6 +198,7 @@ are not yet published. On Windows, macOS or Linux, once:
 | `task install:android:pocket DEVICE=<serial>` | builds Pocket, installs it over `adb` (`install -r`, which keeps its settings and songs) and starts it; the serial is in `adb devices` (an emulator's is `emulator-5554`) |
 | `task build:android:native` | both apps' libraries alone, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (phones) and `x86_64` (the emulator), checked and staged into `ports/machine/android/app/src/<flavor>/jniLibs` |
 | `task build:android:native RELEASE=1 ARM64=1` | the same as a release build, `arm64-v8a` only |
+| `task check:android` | the shell's unit tests and lint, for both apps; no native build needed |
 
 The first build downloads Gradle and the Android Gradle plugin, and the DejaVu Sans font (once, into
 `~/.cache/pianomachine`). A debug APK is about 120 MB, with both ABIs and unoptimized code; a phone
@@ -226,7 +227,9 @@ The APKs' version is `Cargo.toml`'s, which `tools/port/machine/android/apk.sh` h
 `-PappVersion`. To run Gradle yourself (Android Studio opens `ports/machine/android`), stage first
 with `task build:android:native` and `tools/port/machine/android/assets.sh`, and pass
 `-PappVersion=<version>`; without them Gradle stops and says which step is missing.
-`gradlew lintPocketDebug lintMachineDebug` checks the shell, SDL's vendored Java aside.
+`task check:android` checks the shell itself: its unit tests and lint with warnings as errors,
+SDL's vendored Java aside, for both apps; it needs no native build. `task check` does not run it,
+since CI builds no Android.
 
 The scripts are `bash`; on Windows the Taskfile runs them with Git for Windows' own. The build
 checks for everything above before compiling, and says what is missing. How it is built is in
