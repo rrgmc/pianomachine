@@ -4552,7 +4552,20 @@ impl App {
                 };
             }
             PartsHit::Lane(part) => self.open_lane_picker(LaneOf::Part(part), lane_was),
-            PartsHit::LanePick { of, lane } => self.put_on_lane(of, lane),
+            PartsHit::LanePick { of, lane } => {
+                self.put_on_lane(of, lane);
+                // A part not on the screen is put there too: its chip, faint while the part
+                // is neither played nor shown, is how a lane and View are given at once.
+                if let LaneOf::Part(part) = of
+                    && self
+                        .loaded
+                        .as_ref()
+                        .and_then(|l| l.role(part))
+                        .is_some_and(|r| !r.switches().0)
+                {
+                    self.set_role(part, Role::Shown);
+                }
+            }
             PartsHit::LaneClose => {}
             PartsHit::Number(part) => {
                 self.spotlight = Some((part, Instant::now()));
