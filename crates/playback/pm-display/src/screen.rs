@@ -66,6 +66,9 @@ pub struct Overlay {
     /// Whether the cursor is on the Parts panel's Lyrics line rather than on a part: the lane
     /// the lyrics have to themselves is framed instead of a part's.
     pub lyrics_cursor: bool,
+    /// When the cursor is on the Parts panel's Chords (Chart) line, the lane (from 0) it sits on:
+    /// that lane is framed instead of a part's.
+    pub chart_cursor: Option<u8>,
     /// A list to pick from, over the middle of the screen, if one is open.
     pub choices: Option<ChoiceList>,
     /// The language the screen's own words are drawn in. What the app words for itself (the
@@ -154,6 +157,8 @@ pub enum PartKind {
     Effects,
     /// The song's words: the Lyrics line heading the parts list, never a part's instrument.
     Lyrics,
+    /// The song's chord chart: the Chords line heading the parts list, never a part's instrument.
+    Chords,
 }
 
 impl PartKind {
@@ -541,8 +546,8 @@ impl Screen {
         PartKind::Effects,
         PartKind::Drums,
     ];
-    /// The most lanes there can be: a lane's number is one digit.
-    pub const MAX_LANES: u8 = 9;
+    /// The most lanes there can be: the 16 cells of the 4 × 4 reference grid.
+    pub const MAX_LANES: u8 = 16;
 
     /// How long a note falls below the hit line before it reaches the keys, in microseconds: a
     /// short way, so the line stays close to the keys, but long enough to see a note cross it.
@@ -550,9 +555,9 @@ impl Screen {
     /// How far ahead a screen shows unless told otherwise ([`Screen::set_lookahead`]), in
     /// microseconds.
     pub const LOOKAHEAD_US: u64 = 3_000_000;
-    /// Each lane's own color, by its number from 0, the same whichever song is shown: its number
-    /// chip over the lane and the Play box of every part played on it are filled with it, so a
-    /// part's lane is told at a glance. One for each of the [`Self::MAX_LANES`].
+    /// Each lane's own color, by its cell number from 0, the same whichever song is shown: its
+    /// number chip over the lane and the lane chip of every part on it are filled with it, so a
+    /// part's lane is told at a glance. One for each of the [`Self::MAX_LANES`] (16) cells.
     const LANE_COLORS: [Rgb; Self::MAX_LANES as usize] = [
         (130, 210, 140),
         (110, 170, 240),
@@ -563,6 +568,13 @@ impl Screen {
         (240, 120, 150),
         (175, 205, 95),
         (195, 165, 125),
+        (145, 145, 240),
+        (240, 120, 100),
+        (100, 215, 175),
+        (235, 140, 205),
+        (130, 195, 235),
+        (230, 185, 115),
+        (170, 175, 195),
     ];
 
     /// The color of [the every lane](Shown::every)'s number chip: a neutral one, as no part's
@@ -1368,21 +1380,10 @@ impl Screen {
     }
 
     /// The [rows of lanes](Shown::grid) `shown` is drawn on, each the lanes on it by their
-    /// own numbers, [the every lane](Shown::every) as `None` first where it shows; `None` when
-    /// they all fit one row, which is how a single row is drawn.
-    ///
-    /// The rows are the grid's, in its order. The every lane takes a cell as a lane does, so
-    /// a shape whose cells are all spoken for carries it onto a row of its own: past the grid's
-    /// rows the last row's width is kept, rather than crowding one row with what the grid says
-    /// belongs on two.
+    /// own numbers, [the every lane](Shown::every) as `None` prepended to the first row where it
+    /// shows; `None` when they all fit one row, which is how a single row is drawn.
     fn lane_rows(&self, shown: &Shown) -> Option<Vec<Vec<Option<u8>>>> {
         let (_, numbers) = self.lanes_kept(shown);
-        let items: Vec<Option<u8>> = shown
-            .every
-            .then_some(None)
-            .into_iter()
-            .chain(numbers.iter().copied().map(Some))
-            .collect();
         let mut sizes: Vec<usize> = shown
             .grid
             .rows()
@@ -1391,25 +1392,28 @@ impl Screen {
             .collect();
         let last = sizes.last().copied().unwrap_or(1).max(1);
         let mut held: usize = sizes.iter().sum();
-        while held < items.len() {
+        while held < numbers.len() {
             sizes.push(last);
             held += last;
         }
-        if sizes.len() < 2 {
-            return None;
-        }
         let mut rows = Vec::new();
-        let mut left = items.as_slice();
+        let mut left = numbers.as_slice();
         for size in sizes {
             let size = size.min(left.len());
             if size == 0 {
                 break;
             }
             let (row, rest) = left.split_at(size);
-            rows.push(row.to_vec());
+            rows.push(row.iter().copied().map(Some).collect::<Vec<_>>());
             left = rest;
         }
-        (rows.len() > 1).then_some(rows)
+        if rows.len() < 2 {
+            return None;
+        }
+        if shown.every {
+            rows[0].insert(0, None);
+        }
+        Some(rows)
     }
 
     /// Where each of `rows` [rows of lanes](Shown::grid) lies in a stage `size`, under
@@ -1554,9 +1558,18 @@ impl Screen {
         self.lyrics_alone(shown).is_some()
     }
 
+    /// Whether any visible lane of `shown` is a standalone song-chart chord lane.
+    fn has_visible_chart(&self, shown: &Shown) -> bool {
+        self.chart_voicing.is_some()
+            && (0..Place::of(shown).count).any(|l| {
+                !Self::is_lane_hidden(shown, l)
+                    && shown.lane_types.get(l).copied() == Some(LaneType::Chart)
+            })
+    }
+
     /// The room [the grid](Shown::every_grid) of `shown` has in a stage `width` wide: all of it
-    /// with no part played and no lane for the lyrics; else the every lane's place, left of
-    /// the lanes played and of the lyrics', an even share with them but at least
+    /// with no part played, no chart lane and no lane for the lyrics; else the every lane's place,
+    /// left of the lanes played and of the lyrics', an even share with them but at least
     /// [`Screen::GRID_BESIDE`] of the width, since it holds a box per kind. The grid draws in
     /// [as much of that room as its boxes need](Screen::grid_width).
     fn grid_room(&self, shown: &Shown, width: f32) -> f32 {
@@ -1566,7 +1579,8 @@ impl Screen {
             .played
             .iter()
             .enumerate()
-            .any(|(part, &played)| played && !Self::is_lane_hidden(shown, place.own(part)));
+            .any(|(part, &played)| played && !Self::is_lane_hidden(shown, place.own(part)))
+            || self.has_visible_chart(&beside);
         if !any_visible && beside.lyrics.is_none() {
             return width;
         }
@@ -2450,8 +2464,10 @@ impl Screen {
         let every_icons = self.every_icons(&overlay.parts);
         let every_name = overlay.words().msg("screen-every-lane");
         let side = Self::note_side(text);
-        // A lane the lyrics have to themselves shows their picture, which picks no part.
+        // A lane the lyrics have to themselves shows their picture, which picks no part; so does a
+        // standalone Chart chord lane with no parts on it.
         let lyrics_icon = [(LYRICS_ICON, PartKind::Lyrics, LYRICS_INK)];
+        let chart_icon = [(LYRICS_ICON, PartKind::Chords, LYRICS_INK)];
         // The every lane first, numbered 0 and never named; then the parts' own lanes.
         let numbers = every
             .then_some(None)
@@ -2473,23 +2489,28 @@ impl Screen {
                     icons: &every_icons,
                     side,
                 },
-                Some(number) => LaneLabel {
-                    chip: (u32::from(number) + 1).to_string(),
-                    name: overlay
-                        .lane_names
+                Some(number) => {
+                    let part_icons = icons
                         .get(usize::from(number))
-                        .map_or("", String::as_str),
-                    typing: overlay.lane_naming == Some(number),
-                    color: Self::LANE_COLORS[usize::from(number) % Self::LANE_COLORS.len()],
-                    icons: if *kind == LaneKind::Lyrics {
-                        &lyrics_icon
-                    } else {
-                        icons
+                        .map_or(&[][..], Vec::as_slice);
+                    LaneLabel {
+                        chip: (u32::from(number) + 1).to_string(),
+                        name: overlay
+                            .lane_names
                             .get(usize::from(number))
-                            .map_or(&[][..], Vec::as_slice)
-                    },
-                    side,
-                },
+                            .map_or("", String::as_str),
+                        typing: overlay.lane_naming == Some(number),
+                        color: Self::LANE_COLORS[usize::from(number) % Self::LANE_COLORS.len()],
+                        icons: if *kind == LaneKind::Lyrics {
+                            &lyrics_icon
+                        } else if *kind == LaneKind::Chords && part_icons.is_empty() {
+                            &chart_icon
+                        } else {
+                            part_icons
+                        },
+                        side,
+                    }
+                }
             };
             // Where the lane's notes fall, down to the line they reach: a click anywhere in it
             // picks the next of its parts, as a click in a box of the grid does.
@@ -2512,11 +2533,13 @@ impl Screen {
         }
         drop(labels);
         // The lane of the part under the parts list's cursor, framed where its notes fall, down
-        // to the line they reach: the keys stay unframed. With the cursor on the Lyrics line, the
-        // lane the lyrics have to themselves is framed instead.
+        // to the line they reach: the keys stay unframed. With the cursor on the Lyrics or Chords
+        // line, that lane is framed instead.
         let cursor_lane = shown.and_then(|s| {
             let lane = if overlay.lyrics_cursor {
                 self.lyrics_alone(&s)?
+            } else if let Some(chart_lane) = overlay.chart_cursor {
+                s.lane_own.iter().position(|&n| n == chart_lane)?
             } else {
                 self.cursor_lane(
                     overlay.parts_cursor,
@@ -3357,64 +3380,51 @@ impl Screen {
             .collect()
     }
 
-    /// The lanes of `shown` drawn: every visible lane there is, with or without a part on it,
-    /// or the lanes [a row](Shown::of_row) holds where the stage is one; none at all while [the
-    /// every lane](Shown::every) shows and no part is played on a visible lane, so it has the
-    /// whole width to itself. A lane of drums is drawn wherever it is, even where a row of the
-    /// grid is the stage and the drums are on another row, unless hidden. As each part's lane
-    /// among them, from 0 in their order, by part number; and each one's own lane, from 0.
+    /// The lanes of `shown` drawn: only the occupied, non-hidden lanes (holding at least one
+    /// played part, lyrics alone, or a song-chart chord lane), or the lanes [a row](Shown::of_row)
+    /// holds where the stage is one. None at all while [the every lane](Shown::every) shows and no
+    /// player lane has anything visible, so it takes the whole width; otherwise falls back to one
+    /// empty lane (`0`) when nothing is occupied. Returns each part's lane index among the kept
+    /// lanes, and each kept lane's own cell number (`0..16`).
     fn lanes_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
         let place = Place::of(shown);
-        let any_visible_played = shown
-            .played
-            .iter()
-            .enumerate()
-            .any(|(part, &played)| played && !Self::is_lane_hidden(shown, place.own(part)));
-        // With the every lane alone falling, it takes the whole width: the parts' own lanes
-        // would all be empty, but for one the lyrics have to themselves, which is kept beside it.
-        if shown.every && !any_visible_played {
-            let numbers = self
-                .lyrics_alone(shown)
-                .map(|own| vec![own as u8])
-                .unwrap_or_default();
-            return (vec![0; shown.lane.len()], numbers);
+        let mut occupied = vec![false; place.count];
+        for part in 0..self.views.len() {
+            if shown.played.get(part).copied().unwrap_or(false) {
+                let own = place.own(part);
+                if own < occupied.len() {
+                    occupied[own] = true;
+                }
+            }
         }
-        // A lane is drawn because it is there, not because something stands on it: how many
-        // there are is the player's own, picked on the grid, so an empty lane is room kept for
-        // a part rather than a lane that appears once a part lands on it. A row of lanes
-        // draws the ones it holds, empty ones included, the other rows' parts having been moved
-        // onto it.
+        if let Some(own) = self.lyrics_alone(shown)
+            && own < occupied.len()
+        {
+            occupied[own] = true;
+        }
+        if self.chart_voicing.is_some() {
+            for (own, slot) in occupied.iter_mut().enumerate() {
+                if shown.lane_types.get(own).copied() == Some(LaneType::Chart) {
+                    *slot = true;
+                }
+            }
+        }
+        for (own, slot) in occupied.iter_mut().enumerate() {
+            if Self::is_lane_hidden(shown, own) {
+                *slot = false;
+            }
+        }
+        // With the every lane alone falling, it takes the whole width: no player lane has
+        // anything visible to show beside it.
+        if shown.every && !occupied.contains(&true) {
+            return (vec![0; shown.lane.len()], Vec::new());
+        }
         let mut used: Vec<bool> = match shown.of_row {
             Some(row) => (0..place.count)
-                .map(|lane| row.contains(&Some(lane as u8)))
+                .map(|lane| row.contains(&Some(lane as u8)) && !Self::is_lane_hidden(shown, lane))
                 .collect(),
-            None => vec![true; place.count],
+            None => occupied,
         };
-        let (mut melody, mut drums) = (vec![false; place.count], vec![false; place.count]);
-        for part in 0..self.views.len() {
-            let own = place.own(part);
-            if shown.played.get(part).copied().unwrap_or(false) {
-                melody[own] |= self.part_keys[part].is_some();
-                drums[own] |= self.drum_parts.get(part).copied().unwrap_or(false);
-            }
-        }
-        // A lane of drums is drawn wherever it is, even where a row of the grid is the stage and
-        // the drums are on another row: their tracks have nowhere else to fall. The lanes beside
-        // them stay drawn, drums alone on the screen or not, so the grid keeps its shape and a
-        // drum part moved from one lane to the next is seen to move.
-        let drums_alone: Vec<bool> = drums.iter().zip(&melody).map(|(d, m)| *d && !m).collect();
-        for (used, alone) in used.iter_mut().zip(&drums_alone) {
-            *used |= alone;
-        }
-        // A lane the lyrics have to themselves is drawn, as one with a part on it.
-        if let Some(own) = self.lyrics_alone(shown) {
-            used[own] = true;
-        }
-        for (r, u) in used.iter_mut().enumerate() {
-            if Self::is_lane_hidden(shown, r) {
-                *u = false;
-            }
-        }
         if !used.contains(&true) && !used.is_empty() && !Self::is_lane_hidden(shown, 0) {
             used[0] = true;
         }
@@ -4290,8 +4300,9 @@ fn grid_name_id(kind: PartKind) -> &'static str {
         PartKind::Synth => "screen-grid-synth",
         PartKind::Drums => "screen-grid-drums",
         PartKind::Effects => "screen-grid-effects",
-        // No part is of it, so no box of the grid is either.
+        // No part is of these, so no box of the all-parts grid is either.
         PartKind::Lyrics => "parts-lyrics",
+        PartKind::Chords => "parts-chords",
     }
 }
 
@@ -6699,7 +6710,7 @@ mod tests {
     }
 
     #[test]
-    fn every_lane_is_drawn_even_with_no_part_on_it() {
+    fn only_occupied_lanes_are_drawn_keeping_their_cell_numbers() {
         // Two melodic parts and the drums.
         let song = Song {
             notes: vec![note(36, 0), note(64, 1), note(38, 9)],
@@ -6712,22 +6723,21 @@ mod tests {
             .find(|&i| screen.part_keys[i].is_none())
             .expect("a drum part");
         let melodic: Vec<usize> = (0..3).filter(|&i| i != drums).collect();
-        let kept = |lanes: u8, on: [u8; 2], drum_lane: u8| {
+        let kept = |played: [bool; 3], on: [u8; 2], drum_lane: u8| {
             let mut lane = vec![0; 3];
             lane[melodic[0]] = on[0];
             lane[melodic[1]] = on[1];
             lane[drums] = drum_lane;
-            let shown = kept_shown(&song, &parts, &[], &lane, lanes, false);
+            let shown = kept_shown(&song, &parts, &played, &lane, Screen::MAX_LANES, false);
             let (lane, numbers) = screen.lanes_kept(&shown);
             ([lane[melodic[0]], lane[melodic[1]], lane[drums]], numbers)
         };
-        // Three lanes, the middle one holding only the drums: all three are drawn, each on
-        // its own number.
-        assert_eq!(kept(3, [0, 2], 1), ([0, 2, 1], vec![0, 1, 2]));
-        // Nothing on the third: it is drawn empty, room kept for a part.
-        assert_eq!(kept(3, [1, 1], 0), ([1, 1, 0], vec![0, 1, 2]));
-        // Every lane holding a part: all drawn as they are.
-        assert_eq!(kept(2, [0, 1], 1), ([0, 1, 1], vec![0, 1]));
+        // Three sparse cells (1, 4, 9) all played: only those three are kept, in order.
+        assert_eq!(kept([true; 3], [0, 8], 3), ([0, 2, 1], vec![0, 3, 8]));
+        // Only melodic parts on cell 2 and drums on cell 1 (empty cells dropped).
+        assert_eq!(kept([true; 3], [1, 1], 0), ([1, 1, 0], vec![0, 1]));
+        // No parts played at all: falls back to one empty lane (cell 1).
+        assert_eq!(kept([false; 3], [0, 8], 3), ([0, 0, 0], vec![0]));
     }
 
     /// A `Shown` for [`Screen::lanes_kept`]: `played` the parts played, each part on its
@@ -6852,7 +6862,7 @@ mod tests {
 
     #[test]
     fn the_drums_alone_keep_their_place_among_every_lane_there_is() {
-        use LaneKind::{Drums, Keys};
+        use LaneKind::Drums;
         let song = Song {
             notes: vec![note(60, 0), note(36, DRUM_CHANNEL)],
             duration_us: 100_000,
@@ -6867,17 +6877,17 @@ mod tests {
         let mut lane = [0u8; 2];
         lane[melody] = 0;
 
-        // The drums alone on the second of three lanes: all three are drawn, and the tracks are
-        // on the second, so a part moved from one lane to the next is seen to move.
+        // The drums alone on cell 2 (or cell 16): only their occupied lane is drawn, keeping its
+        // own cell number.
         lane[drums] = 1;
-        let shown = kept_shown(&song, &parts, &only_drums, &lane, 3, false);
-        assert_eq!(screen.lanes_kept(&shown).1, [0, 1, 2]);
-        assert_eq!(stage_of(&screen, shown, 1280.0).kinds, [Keys, Drums, Keys]);
+        let shown = kept_shown(&song, &parts, &only_drums, &lane, Screen::MAX_LANES, false);
+        assert_eq!(screen.lanes_kept(&shown).1, [1]);
+        assert_eq!(stage_of(&screen, shown, 1280.0).kinds, [Drums]);
 
-        // And on the third.
-        lane[drums] = 2;
-        let shown = kept_shown(&song, &parts, &only_drums, &lane, 3, false);
-        assert_eq!(stage_of(&screen, shown, 1280.0).kinds, [Keys, Keys, Drums]);
+        lane[drums] = 15;
+        let shown = kept_shown(&song, &parts, &only_drums, &lane, Screen::MAX_LANES, false);
+        assert_eq!(screen.lanes_kept(&shown).1, [15]);
+        assert_eq!(stage_of(&screen, shown, 1280.0).kinds, [Drums]);
     }
 
     #[test]
@@ -7135,16 +7145,15 @@ mod tests {
             stage_of(&screen, s, 1280.0).kinds
         };
         // Beside the parts, on a lane of their own: it is drawn, with them on it.
-        assert_eq!(lay_out(2, Some(1), true), [Keys, Lyrics]);
-        // On the third, the second empty: every lane is drawn, and theirs is the third.
-        assert_eq!(lay_out(3, Some(2), true), [Keys, Keys, Lyrics]);
-        // Past the lanes there are, they are on the last.
+        assert_eq!(lay_out(Screen::MAX_LANES, Some(1), true), [Keys, Lyrics]);
+        // On cell 4, with cells 2 and 3 empty: empty cells are skipped, leaving two lanes.
+        assert_eq!(lay_out(Screen::MAX_LANES, Some(3), true), [Keys, Lyrics]);
+        // Past the lanes there are, they clamp to the last.
         assert_eq!(lay_out(2, Some(5), true), [Keys, Lyrics]);
-        // On the part's lane, they stay in the row above the notes; the second lane is
-        // drawn empty beside it.
-        assert_eq!(lay_out(2, Some(0), true), [Keys, Keys]);
+        // On the part's lane, they stay in the row above the notes; no empty second lane is drawn.
+        assert_eq!(lay_out(Screen::MAX_LANES, Some(0), true), [Keys]);
         // Hidden, they take no lane of their own.
-        assert_eq!(lay_out(2, Some(1), false), [Keys, Keys]);
+        assert_eq!(lay_out(Screen::MAX_LANES, Some(1), false), [Keys]);
         // Show every part with no part played: its lane comes first, and the lyrics keep
         // theirs beside it rather than leaving it the whole screen.
         let every = |lyrics: Option<u8>, shown: bool| {
@@ -7233,12 +7242,11 @@ mod tests {
         );
         assert_eq!(hit, Some(tracks.slot_track(6)));
 
-        // The drums on their own lane but not played: no tracks for them, and their lane is
-        // drawn all the same, with keys and nothing falling.
+        // The drums on their own lane but not played: their empty lane is omitted.
         let mut melody_only = [false; 2];
         melody_only[melody] = true;
         let stage = stage_of(&screen, shown(&melody_only, &apart, 2, false), 1280.0);
-        assert_eq!(stage.kinds, [Keys, Keys]);
+        assert_eq!(stage.kinds, [Keys]);
     }
 
     #[test]
@@ -7269,11 +7277,10 @@ mod tests {
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
         let lane = [0, 1];
-        // A part played: the every lane comes first and the parts' own lanes follow.
+        // A part played on lane 2 only: only its occupied lane is drawn beside the every lane.
         let shown = kept_shown(&song, &parts, &[false, true], &lane, 2, true);
         let (_, numbers) = screen.lanes_kept(&shown);
-        assert_eq!(numbers, vec![0, 1], "both lanes hold a part");
-        assert_eq!(Place::of(&shown).total(), 3);
+        assert_eq!(numbers, vec![1], "only the occupied lane is kept");
         // None played: only the every lane is left, over the whole width.
         let nothing = kept_shown(&song, &parts, &[false, false], &lane, 2, true);
         let (places, numbers) = screen.lanes_kept(&nothing);
@@ -7284,13 +7291,13 @@ mod tests {
             ..nothing
         };
         assert_eq!(Place::of(&drawn).total(), 1, "the every lane alone");
-        // Without the every lane, the lanes stay: they are drawn empty.
+        // Without the every lane, falls back to one empty lane (lane 1).
         let without = Shown {
             every: false,
             ..nothing
         };
         let (_, numbers) = screen.lanes_kept(&without);
-        assert_eq!(numbers, vec![0, 1]);
+        assert_eq!(numbers, vec![0]);
     }
 
     #[test]
@@ -7585,7 +7592,8 @@ mod tests {
             .box_lookahead(&fast, size, rects[0], Screen::keys_h_at(rects[0].h, 1.0))
             .expect("on");
         assert!(ahead < screen.lookahead_us);
-        // The every lane, where it shows beside the lanes played, is the first of them.
+        // The every lane, where it shows beside multi-row player lanes, joins the first row
+        // rather than shifting player lanes onto lower rows.
         let every = Shown {
             every: true,
             grid: Grid::of(3, 1),
@@ -7594,16 +7602,18 @@ mod tests {
         let rows = screen.lane_rows(&every).expect("rows");
         assert_eq!(
             rows,
-            vec![vec![None], vec![Some(0)], vec![Some(1)], vec![Some(2)]]
+            vec![vec![None, Some(0)], vec![Some(1)], vec![Some(2)]]
         );
         let (played_row, lane_row) = Screen::row_parts(&every, &rows[0]);
         let row = screen.row_shown(&every, &rows[0], (&played_row, &lane_row));
-        assert!(row.every, "the every lane has the first row to itself");
-        assert!(!played_row.contains(&true), "no part played on it");
+        assert!(
+            row.every,
+            "the every lane sits at the start of the first row"
+        );
     }
 
     #[test]
-    fn a_row_draws_its_own_lanes_even_where_one_is_empty() {
+    fn sparse_4x4_cells_compact_by_row_and_skip_empty_rows() {
         let song = Song {
             notes: vec![note(48, 0), note(60, 1), note(72, 2)],
             duration_us: 100_000,
@@ -7611,27 +7621,23 @@ mod tests {
         };
         let parts = Parts::automatic(&song);
         let screen = Screen::for_song(&song, &parts, 0);
-        // Three lanes with nothing on the second, two a row: the empty one keeps its place in
-        // the shape, and the row it falls on draws it.
-        let lane = [0, 2, 2];
+        // Parts in cells 1, 4, and 9 (indices 0, 3, 8): row 1 has [1, 4], row 2 is empty and
+        // skipped, row 3 has [9] -> two displayed rows of 2 and 1.
+        let lane = [0, 3, 8];
+        let grid = Grid::from_active(&lane);
+        assert_eq!(grid.rows(), [2, 1]);
         let shown = Shown {
-            grid: Grid::of(4, 2),
-            ..kept_shown(&song, &parts, &[true; 3], &lane, 3, false)
+            grid,
+            ..kept_shown(&song, &parts, &[true; 3], &lane, Screen::MAX_LANES, false)
         };
-        let rows = screen.lane_rows(&shown).expect("rows");
-        assert_eq!(rows, vec![vec![Some(0), Some(1)], vec![Some(2)]]);
+        let rows = screen.lane_rows(&shown).expect("two compacted rows");
+        assert_eq!(rows, vec![vec![Some(0), Some(3)], vec![Some(8)]]);
         let (played, on) = Screen::row_parts(&shown, &rows[0]);
         let first = screen.row_shown(&shown, &rows[0], (&played, &on));
-        let (_, numbers) = screen.lanes_kept(&first);
-        assert_eq!(
-            numbers,
-            vec![0, 1],
-            "the empty lane is drawn beside the first"
-        );
+        assert_eq!(screen.lanes_kept(&first).1, vec![0, 3]);
         let (played, on) = Screen::row_parts(&shown, &rows[1]);
         let last = screen.row_shown(&shown, &rows[1], (&played, &on));
-        let (_, numbers) = screen.lanes_kept(&last);
-        assert_eq!(numbers, vec![2], "and the other row draws only its own");
+        assert_eq!(screen.lanes_kept(&last).1, vec![8]);
     }
     #[test]
     fn a_lane_of_drums_takes_a_row_of_its_own_and_falls_in_it() {

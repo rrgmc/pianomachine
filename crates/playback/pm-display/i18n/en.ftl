@@ -183,7 +183,7 @@ panel-beat-lines-hint = A line at every beat, and every bar
 panel-hit-line = Hit line
 panel-hit-line-hint = Play as notes cross a line above the keys
 panel-every-grid = All parts as a grid
-panel-grid = Grid
+panel-layout = Layout
 panel-grid-row = Row { $row }
 panel-grid-even = Even
 panel-grid-equal = Equal boxes
@@ -260,6 +260,7 @@ panel-screen-on-always = Always
 ## The Parts panel.
 parts-lyrics = Lyrics
 parts-lyrics-default = Default
+parts-chords = Chords
 parts-role-play = Play
 parts-role-shown = View
 parts-role-heard = Hear
@@ -273,6 +274,7 @@ parts-color-default = Default
 
 ## The Lanes panel.
 lanes-empty = No parts
+lanes-none = No active lanes
 # What a lane shows, on its card's button: its parts' notes, or chords voiced on its keys,
 # from the song's chart or detected from its parts.
 lanes-type-notes = Notes

@@ -479,6 +479,7 @@ pub fn overlay(lines: Vec<PartLine>, scale: Scale) -> Overlay {
         parts: lines,
         parts_cursor: None,
         lyrics_cursor: false,
+        chart_cursor: None,
         choices: None,
         locale: words::locale(),
         lane_names: Vec::new(),

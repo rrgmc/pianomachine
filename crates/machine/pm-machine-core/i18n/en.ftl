@@ -45,7 +45,6 @@ keys-next-lane = part to the next lane
 keys-new-lane = part to a new lane
 keys-picked-next-lane = picked part, next lane
 keys-picked-new-lane = picked part, new lane
-keys-fewer-more-lanes = fewer / more lanes
 keys-rotate-lanes = rotate the lanes
 keys-all-first-lane = every part on lane 1
 keys-name-lane = name the picked part's lane
@@ -199,17 +198,10 @@ parts-curated = Curated parts
 parts-by-channel = Parts by channel
 parts-cannot-switch = Cannot switch the parts: { $error }
 parts-loose-by-channel = A loose file's parts are already by channel
-lanes-count = { $count ->
-    [one] One lane
-   *[other] { $count } lanes
- }
 lanes-no-part = There is no part { $part }
 lanes-alone = Part { $part } is alone on its lane already
 lanes-nothing-to-rotate = One lane: nothing to rotate
 lanes-at-most = { $count } lanes at most
-lanes-grid-moved = The parts on the lanes taken away moved
-lanes-grid-in-use = { $count } lanes are in use; right-click the cell to take them away
-lanes-at-least = One lane at least
 lanes-rotated-left = Lanes rotated left
 lanes-rotated-right = Lanes rotated right
 lanes-all-first = Every part on lane 1

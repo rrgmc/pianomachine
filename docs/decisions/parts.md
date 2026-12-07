@@ -162,6 +162,11 @@ and the player is the one who knows how they practice a song.
   the rows share the height evenly, and whether the lanes are equal boxes (`equal_boxes`, left
   out while off), so a view of a melody over its bass can give the melody the
   room; a view written before this, or one whose heights do not fit its rows, shares it evenly.
+  Since the fixed 4 × 4 reference grid (2026-12-07, views schema v2), each part's `lane`,
+  `lyrics_lane`, and per-lane arrays store 4 × 4 cell indices (`0..15`) directly, so the shape is
+  implied by which cells are occupied (`lanes`, `row_lanes`, and `grid` are no longer written).
+  Legacy v1 views are migrated on load by mapping each sequential 3 × 3 cell `(row, col)` to
+  `row * 4 + col`.
 - **The views are a list over the song, opened with V or the Views button that starts the control
   strip** (2026-12-02; the button is under the Parts panel's rows since [the layout](interface.md#one-layout-for-the-mouse-and-for-touch)), as the MIDI port list is: a view is put back with a click or its number
   (1–9) in the list. Shift, Ctrl and Alt with a number are already the parts' mute, solo and lane,

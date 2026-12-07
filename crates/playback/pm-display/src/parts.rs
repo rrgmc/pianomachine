@@ -5,33 +5,26 @@
 //! person plays them), *Shown* (played and heard: the notes fall as a guide), *Heard* (not
 //! played, heard: accompaniment) and *Off* (neither), each with a picture ([`Role::glyph`]). Solo
 //! is a button of its own, headphones, as it changes only what sounds. Every part has a lane
-//! chip, the lane's number in its color, which a click opens the lane picker on; it shows even
-//! where the song has a single lane. The chip of a part not played (Heard or Off) is a plain patch
-//! in the roles bar's background, and a cell picked from it also turns the part's View on. A chip is struck with a cross, and its color dimmed, while what it
-//! stands for is not drawn on that lane: a drum part played beside a melody falls in the drum
-//! strip, and the lyrics on a lane a part played has go back to the row above the notes. A
-//! click on the Lyrics line's row puts the cursor on it, as a click on a part's row does, and the
-//! screen frames the lane the lyrics have. A song with lyrics has a Lyrics line before its parts, with View,
-//! Default and Off ([`LyricsPlace`]) and a lane chip of its own: View puts the lyrics on a
-//! lane, where they are drawn while no part played falls on it, Default leaves them to the View
-//! panel's switch (**L**), which draws them in the row above the notes, and Off draws none.
-//! A click on a lane chip, a part's or the Lyrics line's, opens the lane picker under it
-//! ([`LaneOf`]): the lanes there are, laid out as the grid stands them, each cell in its
-//! lane's color with its number on it and the one it stands on now ringed. A cell moves it
-//! there, and a click anywhere else closes the picker and moves nothing.
-//! Above the parts, and staying put while they scroll, is the grid bar: a chip drawing the shape
-//! the lanes stand in, which opens the grid picker over the rows and stays open until the chip,
-//! or a click off it, closes it. Only one picker is open at a time.
-//! Under them Reset and
-//! Rotate, and at the foot By channel. The header holds Show every part, the timelines button, Pin
-//! and Close.
+//! chip, the lane's number (1–16) in its color, which a click opens the 4 × 4 lane picker on.
+//! The chip of a part not played (Heard or Off) is a plain patch in the roles bar's background,
+//! and a cell picked from it also turns the part's View on. A chip is struck with a cross, and
+//! its color dimmed, while what it stands for is not drawn on that lane: a drum part played
+//! beside a melody falls in the drum strip, and the lyrics on a lane a part played has go back
+//! to the row above the notes. A song with lyrics has a Lyrics line before its parts, with View,
+//! Default and Off ([`LyricsPlace`]) and a lane chip of its own; a song with a chord chart has a
+//! Chords line after Lyrics, with View and Off and a lane chip of its own.
+//! A click on any lane chip opens the full 4 × 4 lane picker under it ([`LaneOf`]): all 16 cells
+//! in reading order, occupied cells bright in their lane colors, empty cells dimmed, and the cell
+//! it currently stands on ringed. Picking a cell moves it there (and turns View on if inactive);
+//! a click anywhere else closes the picker and moves nothing.
+//! Under the parts are Reset and Rotate, and at the foot By channel. The header holds the
+//! timelines button, Open every (slim), Pin, Slim and Close.
 //!
-//! **The panel fits its parts on the screen, down to a limit.** It takes the roomiest of three
-//! layouts ([`Density`]) whose rows all fit: full (the name on one line, the roles under it),
-//! compact (one line a part, the roles inline as pictures) and dense (a color strip, the name,
-//! and one role picture that steps to the next). It widens a little in the denser two so the names
-//! stay readable; past dense it scrolls. On a touch screen a row is never lower than the touch
-//! target.
+//! **The panel fits its parts on the screen, down to a limit.** It takes the roomiest of two
+//! layouts ([`Density`]) whose rows all fit: full (the name on one line, the roles under it) and
+//! compact (one line a part, the roles inline as pictures). It widens a little in compact so the
+//! names stay readable; past compact it scrolls. On a touch screen a row is never lower than the
+//! touch target.
 //!
 //! [`PartsLayout::new`] lays it out with no drawing, so a click is found from the layout that
 //! draws it.
@@ -41,7 +34,6 @@ use sdl3::render::{FRect, WindowCanvas};
 
 use crate::color::{Rgb, behind_text, mix, text_on};
 pub use crate::grid::GRID_SIDE;
-use crate::grid::Grid;
 use crate::pictures;
 use crate::screen::{PartKind, PartLine, Screen, TIMELINE_BINS};
 use crate::text::Text;
@@ -142,6 +134,14 @@ pub enum PartsHit {
     LyricsLane,
     /// Anywhere else on the Lyrics line: the cursor to it, framing its lane on the screen.
     SelectLyrics,
+    /// The Chords (chart) line's View (`true`) or Off (`false`); View again while shown steps its
+    /// lane.
+    Chart(bool),
+    /// The Chords (chart) line's lane chip: [the lane picker](LaneOf) opened under it, or closed
+    /// again.
+    ChartLane,
+    /// Anywhere else on the Chords (chart) line: the cursor to it, framing its lane on the screen.
+    SelectChart,
     /// A part's Solo.
     Solo(usize),
     /// A part's controls opened on a line under it in the slim panel, or closed. A right-click
@@ -152,42 +152,15 @@ pub enum PartsHit {
     OpenEvery,
     /// A part's lane chip: [the lane picker](LaneOf) opened under it, or closed again.
     Lane(usize),
-    /// A cell of the lane picker: what the chip stands for, moved to that lane, from 0.
+    /// A cell of the 4 × 4 lane picker: what the chip stands for, moved to that cell, from 0.
     LanePick {
         /// Whose chip the picker is open under.
         of: LaneOf,
-        /// The lane the cell stands for, from 0.
+        /// The cell the picker chose, from 0 (0..16).
         lane: u8,
     },
     /// Anywhere else while the lane picker is open: the picker closed, and nothing else done.
     LaneClose,
-    /// The grid chip, over the parts: the picker opened under it, or closed again.
-    GridOpen,
-    /// Anywhere else while the picker is open: the picker closed, and nothing else done.
-    GridClose,
-    /// A cell of the grid picker, by where it lies rather than by a shape: the app fills the
-    /// shape through a cell with no lane on it, and ends it just before one with a lane on
-    /// it (`App::grid_cell`).
-    Grid {
-        /// Which row it is on, from 1.
-        row: u8,
-        /// Which cell of that row it is on, from 1.
-        col: u8,
-    },
-    /// A row's height stepped in the grid picker: its share of the height, by
-    /// [`SHARE_STEP`](crate::grid::SHARE_STEP)
-    /// percent, taller where `taller`.
-    RowHeight {
-        /// Which row, from 1.
-        row: u8,
-        /// Whether it grows rather than shrinks.
-        taller: bool,
-    },
-    /// The grid picker's Even: every row as tall as the others.
-    RowsEven,
-    /// The grid picker's Equal boxes switch: every lane a box of the same width, or as wide as
-    /// its keys ask ([`Grid::equal`]).
-    EqualBoxes,
     /// A part's number: it is picked out on every lane, and the cursor goes to it. A right-click
     /// or long press opens [the part color picker](ColorOpen) under it.
     Number(usize),
@@ -216,14 +189,16 @@ pub enum PartsHit {
     Rotate,
 }
 
-/// Whose lane chip the lane picker is open under: the grid of the lanes there are, each
-/// cell in its lane's color, opened by a click on a chip and closed by picking a cell.
+/// Whose lane chip the 4 × 4 lane picker is open under, opened by a click on a chip and closed by
+/// picking a cell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LaneOf {
     /// A part, by its number.
     Part(usize),
     /// The Lyrics line.
     Lyrics,
+    /// The Chords (chart) line.
+    Chart,
 }
 
 /// The part whose color picker is open under its number: an HSV saturation–value field, a rainbow
@@ -338,6 +313,18 @@ pub struct LyricsLine {
     pub sounding: Option<bool>,
 }
 
+/// The Chords (chart) line before the parts, for a song with a chord chart.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChartLine {
+    /// Whether the song's chord chart is shown on its own lane.
+    pub shown: bool,
+    /// Whether the cursor is on the line rather than on a part: its row is lit, and the screen
+    /// frames its lane while shown.
+    pub cursor: bool,
+    /// The lane it is on, from 0 (0..16).
+    pub lane: u8,
+}
+
 /// What the Parts panel shows.
 #[derive(Debug, Clone, Copy)]
 pub struct PartsView<'a> {
@@ -345,35 +332,33 @@ pub struct PartsView<'a> {
     pub parts: &'a [PartLine],
     /// The Lyrics line before them; `None` for a song without lyrics.
     pub lyrics: Option<LyricsLine>,
+    /// The Chords (chart) line after Lyrics; `None` for a song without a chord chart.
+    pub chart: Option<ChartLine>,
     /// The part the cursor is on.
     pub cursor: Option<usize>,
     /// Whether Reset waits for a second click.
     pub reset_armed: bool,
     /// Whether the parts are by channel; `None` for a loose file, which has no curated parts.
     pub by_channel: Option<bool>,
-    /// How many lanes there are.
-    pub lanes: u8,
-    /// The shape the lanes stand in: the lanes on each row, from the top. Drawn on the grid
-    /// chip, and picked on [the grid picker](PartsHit::Grid).
-    pub grid: Grid,
-    /// Whether the grid picker is open under its chip, over the rows.
-    pub grid_open: bool,
-    /// Whose lane chip has the lane picker open under it, over the rows; `None` with none
-    /// open. Only one picker is ever open: the grid's wins, then the lane's, then the color's.
+    /// Bitmask of occupied cells in the 4 × 4 grid (bit `i` is cell `i` in `0..16`): bright in
+    /// the lane picker and decides whether Rotate is enabled (`count_ones() >= 2`).
+    pub occupied: u16,
+    /// Whose lane chip has the 4 × 4 lane picker open under it, over the rows; `None` with none
+    /// open. Only one picker is ever open: the lane's wins over the color's.
     pub lane_open: Option<LaneOf>,
     /// The part whose color picker is open under its number, over the rows; `None` with none open.
     pub color_open: Option<ColorOpen>,
     /// Each part's timeline, by part number, and how far into the song the mark across them
     /// is, from 0 to 1: drawn in each part's color under its name (G). `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
-    /// The slim panel (the header's width button): the lanes, each part's name with a button that
-    /// opens its controls on a line under it, and the buttons under them as pictures.
+    /// The slim panel (the header's width button): each part's name with its lane chip and a
+    /// button that opens its controls on a line under it, and the buttons under them as pictures.
     pub slim: bool,
     /// The parts whose controls the slim panel shows on a line under them.
     pub opened: &'a [usize],
 }
 
-/// A picker open under its chip, over the rows: the grid's, or a lane chip's.
+/// A picker open under its chip, over the rows: a lane chip's or a part number's color picker.
 #[derive(Debug, Clone)]
 pub struct Picker {
     /// Where it lies.
@@ -389,9 +374,7 @@ pub struct Picker {
 pub struct PartsLayout {
     /// The panel's frame and header, drawn unclipped.
     pub chrome: Layer<PartsHit>,
-    /// The grid bar under the header, drawn unclipped: it stays put while the rows scroll.
-    pub head: Layer<PartsHit>,
-    /// The picker open under its chip, the grid's or a lane chip's, drawn over the rows.
+    /// The picker open under its chip, drawn over the rows.
     pub picker: Option<Picker>,
     /// The rows and the buttons under them, drawn clipped to [`PartsLayout::body`].
     pub rows: Layer<PartsHit>,
@@ -492,7 +475,9 @@ impl PartsLayout {
 
     /// How tall everything under the header is in `density`.
     fn content_height(scale: Scale, density: Density, view: &PartsView) -> f32 {
-        let count = (view.parts.len() + usize::from(view.lyrics.is_some())) as f32;
+        let count = (view.parts.len()
+            + usize::from(view.lyrics.is_some())
+            + usize::from(view.chart.is_some())) as f32;
         let rows = count * (row_h(scale, density) + row_gap(scale, density))
             + (0..view.parts.len())
                 .filter(|&i| view.slim && view.opened.contains(&i))
@@ -503,7 +488,7 @@ impl PartsLayout {
         } else {
             0.0
         };
-        lanes_h(scale) + rows + scale.pt(8.0) + scale.target() + by_channel
+        rows + scale.pt(8.0) + scale.target() + by_channel
     }
 
     /// Lays out the panel at the right of `area`, `over` the stage or beside it, scrolled down by
@@ -524,49 +509,38 @@ impl PartsLayout {
         let panel = SidePanel::at_right(area, width, s, over);
         let t = s.target();
         let mut rows = Layer::new(s);
-        let mut head = Layer::new(s);
         let mut kinds = Vec::new();
         let mut notes = Vec::new();
         let (x, w) = (panel.body.x, panel.body.w);
-        // The grid bar is laid out apart from the rows, under the header: it stays where it is
-        // while they scroll, so the shape the lanes stand in is always one click away.
-        let bar_h = lanes_h(s);
-        let chip = grid_bar(&mut head, words, (x, panel.body.y, w), view);
         // A scroll kept from when the rows were longer is let go.
-        let content_h = (Self::content_height(s, density, view) - bar_h).max(0.0);
-        let room = (panel.body.h - bar_h).max(0.0);
+        let content_h = Self::content_height(s, density, view).max(0.0);
+        let room = panel.body.h.max(0.0);
         let scroll = scroll.min((content_h - room).max(0.0));
-        let top = panel.body.y + bar_h - scroll;
+        let top = panel.body.y - scroll;
         let mut y = top;
+        let lay = RowLayout {
+            text,
+            words,
+            scale: s,
+            density,
+            timelines: view.timelines,
+            slim: view.slim,
+            opened: view.opened,
+        };
         if let Some(lyrics) = view.lyrics {
             let rect = FRect::new(x, y, w, row_h(s, density));
-            let lay = RowLayout {
-                text,
-                words,
-                scale: s,
-                density,
-                lanes: view.lanes,
-                timelines: view.timelines,
-                slim: view.slim,
-                opened: view.opened,
-            };
             lay.lyrics_row(&mut rows, &mut kinds, rect, lyrics);
+            y += rect.h + row_gap(s, density);
+        }
+        if let Some(chart) = view.chart {
+            let rect = FRect::new(x, y, w, row_h(s, density));
+            lay.chart_row(&mut rows, &mut kinds, rect, chart);
             y += rect.h + row_gap(s, density);
         }
         for (index, part) in view.parts.iter().enumerate() {
             let open = view.slim && view.opened.contains(&index);
             let extra = if open { opened_h(s) } else { 0.0 };
             let rect = FRect::new(x, y, w, row_h(s, density) + extra);
-            let lay = RowLayout {
-                text,
-                words,
-                scale: s,
-                density,
-                lanes: view.lanes,
-                timelines: view.timelines,
-                slim: view.slim,
-                opened: view.opened,
-            };
             lay.row(
                 &mut rows,
                 (&mut kinds, &mut notes),
@@ -576,9 +550,8 @@ impl PartsLayout {
             );
             y += rect.h + row_gap(s, density);
         }
-        // Under the rows: Reset and Rotate (disabled with one lane); the views are on the Lanes
-        // panel. Show every part is in the header, where it is reached in one click however far
-        // the rows are scrolled.
+        // Under the rows: Reset and Rotate (disabled with fewer than two active lanes); the views
+        // and layout controls are on the Lanes panel.
         y += s.pt(8.0) - row_gap(s, density);
         let reset = words
             .msg(if view.reset_armed {
@@ -600,6 +573,7 @@ impl PartsLayout {
         ];
         let gaps = (buttons.len() - 1) as f32 * s.gap();
         let each = (w - gaps) / buttons.len() as f32;
+        let can_rotate = view.occupied.count_ones() >= 2;
         for (i, (label, glyph, on, hit)) in buttons.iter().enumerate() {
             let bx = x + i as f32 * (each + s.gap());
             let face = if view.slim {
@@ -608,7 +582,7 @@ impl PartsLayout {
                 (label.as_str(), None)
             };
             let rect = FRect::new(bx, y, each, button_h);
-            if *hit == PartsHit::Rotate && view.lanes < 2 {
+            if *hit == PartsHit::Rotate && !can_rotate {
                 // Nothing to rotate, but kept, so the line does not change as lanes come and go.
                 rows.push(
                     rect,
@@ -653,8 +627,8 @@ impl PartsLayout {
             );
             y += h;
         }
-        // Over the notes, the panel ends under its rows, the bar above them counted in.
-        let panel = panel.fit(bar_h + (y - top), s);
+        // Over the notes, the panel ends under its rows.
+        let panel = panel.fit(y - top, s);
         let mut chrome = Layer::new(s);
         let title = words.msg("frame-parts");
         let header = panel.header;
@@ -728,19 +702,10 @@ impl PartsLayout {
             view.timelines.is_some(),
             PartsHit::Timelines,
         );
-        // The rows show under the bar, and are clipped to what is left of the body.
-        let body = FRect::new(
-            panel.body.x,
-            panel.body.y + bar_h,
-            panel.body.w,
-            (panel.body.h - bar_h).max(0.0),
-        );
+        let body = panel.body;
         Self {
             chrome,
-            head,
-            picker: if view.grid_open {
-                Some(picker((text, words), s, chip, panel.rect, view))
-            } else if let Some(of) = view.lane_open {
+            picker: if let Some(of) = view.lane_open {
                 lane_picker(s, &rows, panel.rect, view, of)
             } else {
                 view.color_open
@@ -799,14 +764,11 @@ impl PartsLayout {
                 Some(picker.close)
             };
         }
-        self.chrome
-            .hit(x, y)
-            .or_else(|| self.head.hit(x, y))
-            .or_else(|| {
-                ui::inside(self.body, x, y)
-                    .then(|| self.rows.hit(x, y))
-                    .flatten()
-            })
+        self.chrome.hit(x, y).or_else(|| {
+            ui::inside(self.body, x, y)
+                .then(|| self.rows.hit(x, y))
+                .flatten()
+        })
     }
 
     /// Whether `(x, y)` is on the panel, or on the picker open over the notes beside it.
@@ -861,7 +823,6 @@ impl PartsLayout {
         pointer: Option<(f32, f32)>,
     ) -> Result<(), sdl3::Error> {
         self.chrome.draw(canvas, text, pointer)?;
-        self.head.draw(canvas, text, pointer)?;
         let previous = canvas.clip_rect();
         canvas.set_clip_rect(sdl3::rect::Rect::new(
             self.body.x as i32,
@@ -895,175 +856,47 @@ pub fn all_opened(view: &PartsView) -> bool {
     !view.parts.is_empty() && (0..view.parts.len()).all(|i| view.opened.contains(&i))
 }
 
-/// How tall the grid bar at the top is, with the room under it: a line, whatever shape the
-/// lanes stand in, since the picker itself opens over the rows rather than in the bar.
-fn lanes_h(scale: Scale) -> f32 {
-    scale.target() + 2.0 * scale.pt(6.0) + scale.pt(10.0)
-}
-
-/// The side of the chip's own little grid, in pixels: the shape the lanes stand in, drawn small
-/// enough to sit on a line.
-fn chip_cell(scale: Scale) -> f32 {
-    scale.pt(if scale.touch { 7.0 } else { 5.0 })
-}
-
-/// The gap between two of the chip's cells, in pixels.
-fn chip_gap(scale: Scale) -> f32 {
-    scale.pt(2.0)
-}
-
-/// The side of the chip's little grid, in pixels.
-fn chip_side(scale: Scale) -> f32 {
-    let cells = f32::from(GRID_SIDE);
-    cells * chip_cell(scale) + (cells - 1.0) * chip_gap(scale)
-}
-
 /// The room around the picker's cells inside the popup, in pixels.
-fn picker_pad(scale: Scale) -> f32 {
+pub(crate) fn picker_pad(scale: Scale) -> f32 {
     scale.pt(10.0)
-}
-
-/// The side of one of the picker's cells, in pixels: a bigger one on a touch screen, where a cell
-/// is tapped rather than clicked. Not the whole [touch target](Scale::target), which would make
-/// the picker 138 points a side and take the room of a part's row from the list; a tap short of a
-/// cell lands in [the gap](grid_gap) and does nothing, which is the miss to have.
-fn grid_cell(scale: Scale) -> f32 {
-    if scale.touch {
-        scale.pt(32.0)
-    } else {
-        scale.pt(16.0)
-    }
 }
 
 /// The gap between two of the picker's cells, in pixels: a wider one on a touch screen, so a tap
 /// between two cells picks neither rather than the wrong one.
-fn grid_gap(scale: Scale) -> f32 {
+pub(crate) fn grid_gap(scale: Scale) -> f32 {
     scale.pt(if scale.touch { 5.0 } else { 3.0 })
 }
 
-/// The picker's own side, in pixels: [`GRID_SIDE`] cells with the gaps between them.
-fn grid_side(scale: Scale) -> f32 {
-    let cells = f32::from(GRID_SIDE);
-    cells * grid_cell(scale) + (cells - 1.0) * grid_gap(scale)
+/// The side of one of the 4 × 4 lane picker's cells, in pixels: big enough for two-digit numbers
+/// (`10`–`16`) and comfortable tapping on touch screens.
+pub(crate) fn lane_cell(scale: Scale) -> f32 {
+    scale.pt(if scale.touch { 36.0 } else { 24.0 })
 }
 
-/// Lays the grid bar out at the top of the panel, at `y` across `x` to `x + w`: its label at the
-/// left, and at the right the chip, the shape the lanes stand in drawn small. The chip opens
-/// [the picker](picker) under it. Returns the chip, to hang the picker from.
-fn grid_bar(
-    layer: &mut Layer<PartsHit>,
-    words: &Catalog,
-    (x, y, w): (f32, f32, f32),
-    view: &PartsView,
-) -> FRect {
-    let s = layer.scale;
-    let h = lanes_h(s) - s.pt(10.0);
-    layer.fill(FRect::new(x, y, w, h), theme::STAGE, s.pt(10.0));
-    let inner = FRect::new(
-        x + s.pt(12.0),
-        y + s.pt(6.0),
-        w - s.pt(24.0),
-        h - 2.0 * s.pt(6.0),
-    );
-    let t = s.target();
-    let chip = FRect::new(inner.x + inner.w - t, inner.y + (inner.h - t) / 2.0, t, t);
-    // Outlined at rest, as the parts' own small buttons are, so it reads as something to press.
-    layer.button(chip, ("", None), Style::Mini, false, PartsHit::GridOpen);
-    // The shape itself, drawn on the chip: the cells a lane stands on lit, the rest the line's
-    // color, so the bar says at a glance how the lanes stand without taking the picker's room.
-    let (cell, gap, side) = (chip_cell(s), chip_gap(s), chip_side(s));
-    let (left, top) = (
-        chip.x + (chip.w - side) / 2.0,
-        chip.y + (chip.h - side) / 2.0,
-    );
-    for row in 0..GRID_SIDE {
-        for col in 0..GRID_SIDE {
-            let rect = FRect::new(
-                left + f32::from(col) * (cell + gap),
-                top + f32::from(row) * (cell + gap),
-                cell,
-                cell,
-            );
-            let color = if view.grid.on((row, col)) {
-                theme::ACCENT
-            } else {
-                theme::LINE
-            };
-            layer.fill(rect, color, s.pt(1.0));
-        }
-    }
-    let line = FRect::new(
-        inner.x,
-        inner.y + (inner.h - t) / 2.0,
-        (chip.x - s.gap() - inner.x).max(0.0),
-        t,
-    );
-    layer.label(
-        line,
-        &words.msg("panel-grid"),
-        Size::Small,
-        theme::INK,
-        Align::Left,
-    );
-    chip
-}
-
-/// The width of [a switch](Layer::switch), as a layer not yet made would draw it at `scale`.
-fn layer_switch_w(scale: Scale) -> f32 {
-    Layer::<PartsHit>::new(scale).switch_size().0
-}
-
-/// Lays the grid picker out under `chip`, inside `panel`: a cell a lane, the whole of it over
-/// the rows, so the bar itself stays a line however small the panel is. Under the cells, where
-/// the lanes stand on more than one row, each row's height in percent with a stepper, and Even.
-/// Returns where it lies and what is on it; a click on a cell or a stepper edits the shape and
-/// leaves the picker open, and the chip, or a click anywhere off it, closes it.
-fn picker(
-    (text, words): (&Text, &Catalog),
+/// Lays out the full 4 × 4 reference lane picker popup under `chip`, clamped inside `bounds`:
+/// cells `0..16` numbered `1..16`, occupied cells bright in their lane color, empty cells dimmed
+/// toward the stage, and `chosen` (when active) outlined in white. Shared by Parts and Lanes.
+pub(crate) fn lay_out_lane_grid<H: Copy>(
     scale: Scale,
     chip: FRect,
-    panel: FRect,
-    view: &PartsView,
-) -> Picker {
+    bounds: FRect,
+    occupied: u16,
+    chosen: Option<u8>,
+    make_hit: impl Fn(u8) -> H,
+) -> (FRect, Layer<H>) {
     let s = scale;
-    let (cell, gap, side) = (grid_cell(s), grid_gap(s), grid_side(s));
-    let pad = picker_pad(s);
-    // The rows' heights, one line a row and Even under them, only where there are rows to share.
-    let shares = view.grid.shares();
-    let heights = shares.len() >= 2;
-    let names: Vec<String> = (1..=shares.len())
-        .map(|row| {
-            words
-                .msg_with("panel-grid-row", &[("row", row.into())])
-                .into_owned()
-        })
-        .collect();
-    let even = words.msg("panel-grid-even");
-    let boxes = words.msg("panel-grid-equal");
-    let line_h = s.target();
-    // The Equal boxes switch is always there, on a line of its own under everything else.
-    let boxes_w = text.small().width(&boxes) + s.gap() + layer_switch_w(s);
-    let (inner_w, inner_h) = if heights {
-        let name_w = names
-            .iter()
-            .map(|name| text.small().width(name))
-            .fold(0.0, f32::max);
-        let lines = (shares.len() + 2) as f32;
-        (
-            side.max(name_w + s.gap() + ui::stepper_width(s, text, "100%"))
-                .max(boxes_w),
-            side + pad + lines * line_h,
-        )
+    let (cell, gap, pad) = (lane_cell(s), grid_gap(s), picker_pad(s));
+    let n = f32::from(GRID_SIDE);
+    let side = n * cell + (n - 1.0) * gap + 2.0 * pad;
+    let right = bounds.x + bounds.w - side;
+    let x = (chip.x + chip.w - side).clamp((bounds.x + s.pt(6.0)).min(right), right);
+    let under = chip.y + chip.h + s.pt(4.0);
+    let y = if under + side <= bounds.y + bounds.h - s.pt(6.0) {
+        under
     } else {
-        (side.max(boxes_w), side + pad + line_h)
+        (chip.y - s.pt(4.0) - side).max(bounds.y + s.pt(6.0))
     };
-    let (box_w, box_h) = (inner_w + 2.0 * pad, inner_h + 2.0 * pad);
-    // Hung from the chip's right edge, and kept inside the panel: it opens downward, over the
-    // rows, which is where the room is. Wider than the panel, it stands at the panel's right.
-    let right = panel.x + panel.w - box_w;
-    let x = (chip.x + chip.w - box_w).clamp((panel.x + s.pt(6.0)).min(right), right);
-    let y = chip.y + chip.h + s.pt(4.0);
-    let rect = FRect::new(x, y, box_w, box_h);
+    let rect = FRect::new(x, y, side, side);
     let mut layer = Layer::new(s);
     let radius = s.pt(10.0);
     layer.fill(rect, theme::RAISED, radius);
@@ -1075,74 +908,60 @@ fn picker(
         },
         None,
     );
+    let cell_radius = s.pt(6.0);
     for row in 0..GRID_SIDE {
         for col in 0..GRID_SIDE {
+            let lane = row * GRID_SIDE + col;
             let at = FRect::new(
                 rect.x + pad + f32::from(col) * (cell + gap),
                 rect.y + pad + f32::from(row) * (cell + gap),
                 cell,
                 cell,
             );
-            layer.button(
+            let base = Screen::lane_color(lane, Screen::MAX_LANES);
+            let is_occupied = (occupied & (1u16 << lane)) != 0;
+            let fill = if is_occupied {
+                base
+            } else {
+                mix(base, theme::STAGE, 0.72)
+            };
+            let ink = if is_occupied {
+                text_on(fill)
+            } else {
+                theme::DIM
+            };
+            layer.push(
                 at,
-                ("", None),
-                Style::Cell,
-                view.grid.on((row, col)),
-                PartsHit::Grid {
-                    row: row + 1,
-                    col: col + 1,
+                Kind::Fill {
+                    color: fill,
+                    radius: cell_radius,
                 },
+                Some(make_hit(lane)),
             );
+            layer.label(
+                at,
+                &(u32::from(lane) + 1).to_string(),
+                Size::Small,
+                ink,
+                Align::Center,
+            );
+            if chosen == Some(lane) {
+                layer.push(
+                    at,
+                    Kind::Outline {
+                        color: theme::INK,
+                        radius: cell_radius,
+                    },
+                    None,
+                );
+            }
         }
     }
-    if heights {
-        let mut top = rect.y + pad + side + pad;
-        let x = rect.x + pad;
-        for (row, (share, name)) in shares.iter().zip(&names).enumerate() {
-            let line = FRect::new(x, top, inner_w, line_h);
-            layer.label(line, name, Size::Small, theme::INK, Align::Left);
-            let row = row as u8 + 1;
-            layer.stepper(
-                text,
-                line,
-                &format!("{share}%"),
-                (
-                    PartsHit::RowHeight { row, taller: false },
-                    PartsHit::RowHeight { row, taller: true },
-                ),
-            );
-            top += line_h;
-        }
-        let button_h = (line_h - s.pt(6.0)).max(s.pt(16.0));
-        layer.button(
-            FRect::new(x, top + (line_h - button_h) / 2.0, inner_w, button_h),
-            (&even, None),
-            Style::Mini,
-            view.grid.even(),
-            PartsHit::RowsEven,
-        );
-    }
-    let line = FRect::new(rect.x + pad, rect.y + box_h - pad - line_h, inner_w, line_h);
-    layer.label(line, &boxes, Size::Small, theme::INK, Align::Left);
-    layer.switch(line, view.grid.equal(), PartsHit::EqualBoxes);
-    Picker {
-        rect,
-        layer,
-        close: PartsHit::GridClose,
-    }
+    (rect, layer)
 }
 
-/// The side of one of the lane picker's cells, in pixels: roomier than [a cell of the grid
-/// picker](grid_cell), which carries no number.
-fn lane_cell(scale: Scale) -> f32 {
-    scale.pt(if scale.touch { 36.0 } else { 24.0 })
-}
-
-/// Lays the lane picker out under the chip of `of`, inside `panel`: the lanes there are, as
-/// the grid stands them, each cell in its lane's color with its number on it and the lane it
-/// is on now outlined. `None` while the chip is scrolled out of the rows, which is where it is
-/// hung from; a click on a cell moves what the chip stands for to that lane and closes the
-/// picker, as does a click anywhere off it.
+/// Lays the full 4 × 4 lane picker out under the chip of `of`, inside `panel`: `None` while the
+/// chip is scrolled out of the rows.
 fn lane_picker(
     scale: Scale,
     rows: &Layer<PartsHit>,
@@ -1150,90 +969,31 @@ fn lane_picker(
     view: &PartsView,
     of: LaneOf,
 ) -> Option<Picker> {
-    let s = scale;
-    let (open, now) = match of {
-        LaneOf::Part(part) => (PartsHit::Lane(part), view.parts.get(part)?.lane),
-        LaneOf::Lyrics => (PartsHit::LyricsLane, view.lyrics?.lane),
+    let (open, chosen) = match of {
+        LaneOf::Part(part) => {
+            let line = view.parts.get(part)?;
+            (PartsHit::Lane(part), line.played.then_some(line.lane))
+        }
+        LaneOf::Lyrics => {
+            let lyrics = view.lyrics?;
+            (
+                PartsHit::LyricsLane,
+                (lyrics.place == LyricsPlace::Lane).then_some(lyrics.lane),
+            )
+        }
+        LaneOf::Chart => {
+            let chart = view.chart?;
+            (PartsHit::ChartLane, chart.shown.then_some(chart.lane))
+        }
     };
-    // Hung from the chip itself, which scrolls with its row: the picker is laid out where the
-    // chip came to lie, so the two never drift apart.
     let chip = rows
         .widgets
         .iter()
         .find(|w| w.hit == Some(open))
         .map(|w| w.rect)?;
-    let (cell, gap, pad) = (lane_cell(s), grid_gap(s), picker_pad(s));
-    // The shape the lanes stand in, made to hold the ones there are: the picker is a cell a
-    // lane, so it cannot be short of one or draw a cell for a lane there is not.
-    let grid = view.grid.holding(view.lanes);
-    let down = grid.rows().len() as u8;
-    let side = |cells: u8| f32::from(cells) * cell + f32::from(cells - 1) * gap + 2.0 * pad;
-    let (w, h) = (side(grid.across()), side(down));
-    // Kept inside the panel, and opened upward where the chip is too far down for it: a row near
-    // the foot of the list is as pickable as one at the head. Wider than the panel itself, which
-    // the slim panel can be, it stands at the panel's right and reaches out over the notes, as
-    // the grid picker does.
-    let right = panel.x + panel.w - w;
-    let x = (chip.x + chip.w - w).clamp((panel.x + s.pt(6.0)).min(right), right);
-    let under = chip.y + chip.h + s.pt(4.0);
-    let y = if under + h <= panel.y + panel.h - s.pt(6.0) {
-        under
-    } else {
-        (chip.y - s.pt(4.0) - h).max(panel.y + s.pt(6.0))
-    };
-    let rect = FRect::new(x, y, w, h);
-    let mut layer = Layer::new(s);
-    let radius = s.pt(10.0);
-    layer.fill(rect, theme::RAISED, radius);
-    layer.push(
-        rect,
-        Kind::Outline {
-            color: theme::LINE,
-            radius,
-        },
-        None,
-    );
-    // Each lane where the grid stands it: a row of its own width, filled from the left, so the
-    // picker is the shape the player picked rather than a rectangle of its own.
-    let cells = grid
-        .rows()
-        .iter()
-        .enumerate()
-        .flat_map(|(row, &wide)| (0..wide).map(move |place| (row as u8, place)));
-    for (lane, (row, place)) in (0..view.lanes).zip(cells) {
-        let at = FRect::new(
-            rect.x + pad + f32::from(place) * (cell + gap),
-            rect.y + pad + f32::from(row) * (cell + gap),
-            cell,
-            cell,
-        );
-        let color = Screen::lane_color(lane, view.lanes);
-        let radius = s.pt(6.0);
-        layer.push(
-            at,
-            Kind::Fill { color, radius },
-            Some(PartsHit::LanePick { of, lane }),
-        );
-        layer.label(
-            at,
-            &(u32::from(lane) + 1).to_string(),
-            Size::Small,
-            text_on(color),
-            Align::Center,
-        );
-        // The lane it stands on now is ringed rather than filled differently: the colors are
-        // the cells' own, and are what the player reads them by.
-        if lane == now {
-            layer.push(
-                at,
-                Kind::Outline {
-                    color: theme::INK,
-                    radius,
-                },
-                None,
-            );
-        }
-    }
+    let (rect, layer) = lay_out_lane_grid(scale, chip, panel, view.occupied, chosen, |lane| {
+        PartsHit::LanePick { of, lane }
+    });
     Some(Picker {
         rect,
         layer,
@@ -1424,7 +1184,6 @@ struct RowLayout<'a> {
     words: &'a Catalog,
     scale: Scale,
     density: Density,
-    lanes: u8,
     /// Each part's timeline, by part number, and the mark across them, drawn under the names.
     timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
     /// The slim panel: the lane chip on every row, and the roles and Solo only on the parts
@@ -1499,8 +1258,8 @@ impl RowLayout<'_> {
             );
             right -= ch + s.pt(4.0);
             // The chip's room is kept on every row, as it is in the whole panel, so the names
-            // line up whether or not a part is played.
-            let chip_w = ch * 0.8;
+            // line up whether or not a part is played. Square so two-digit cells (10–16) fit.
+            let chip_w = ch;
             right -= chip_w;
             self.part_chip(
                 layer,
@@ -1631,16 +1390,18 @@ impl RowLayout<'_> {
             // Where a part's Solo is, so the lane chips line up.
             right -= ch;
         }
-        let chip_w = ch * 0.8;
+        let chip_w = ch;
         right -= chip_w + s.pt(4.0);
+        let chip = FRect::new(right, control_y, chip_w, ch);
         if lyrics.place == LyricsPlace::Lane {
-            let chip = FRect::new(right, control_y, chip_w, ch);
             self.lane_chip(
                 layer,
                 chip,
                 (lyrics.lane, lyrics.off_lane),
                 PartsHit::LyricsLane,
             );
+        } else {
+            self.faint_chip(layer, chip, PartsHit::LyricsLane);
         }
         if !self.slim && d == Density::Compact {
             let items: Vec<(&str, Option<Glyph>)> =
@@ -1720,6 +1481,164 @@ impl RowLayout<'_> {
         }
     }
 
+    /// Lays out the Chords (chart) line in `rect`: mirrors [`RowLayout::lyrics_row`] with View
+    /// and Off choices and a lane chip (faint when Off, colored with its cell number when View).
+    fn chart_row(
+        &self,
+        layer: &mut Layer<PartsHit>,
+        kinds: &mut Vec<(FRect, PartKind)>,
+        rect: FRect,
+        chart: ChartLine,
+    ) {
+        let s = self.scale;
+        let d = self.density;
+        let radius = s.pt(10.0);
+        layer.push(
+            rect,
+            Kind::Fill {
+                color: if chart.cursor {
+                    theme::CHOSEN
+                } else {
+                    theme::STAGE
+                },
+                radius,
+            },
+            Some(PartsHit::SelectChart),
+        );
+        if chart.cursor {
+            layer.push(
+                rect,
+                Kind::Outline {
+                    color: theme::ACCENT,
+                    radius,
+                },
+                None,
+            );
+        }
+        let pad = s.pt(if d == Density::Full { 10.0 } else { 8.0 });
+        let ch = control_h(s, d);
+        let line_h = if d == Density::Full {
+            s.pt(28.0).max(ch)
+        } else {
+            row_h(s, d)
+        };
+        let line = FRect::new(
+            rect.x + pad,
+            rect.y + if d == Density::Full { pad } else { 0.0 },
+            rect.w - 2.0 * pad,
+            line_h,
+        );
+        let control_y = line.y + (line.h - ch) / 2.0;
+        let mut right = line.x + line.w;
+        let choices = [true, false];
+        let chosen = Some(usize::from(!chart.shown));
+        let tint = |on: bool| {
+            if on {
+                Some(theme::SHOWN)
+            } else {
+                Some(theme::OFF)
+            }
+        };
+        let glyph = |on: bool| if on { Glyph::View } else { Glyph::Off };
+        let key = |on: bool| {
+            if on {
+                "parts-role-shown"
+            } else {
+                "parts-role-off"
+            }
+        };
+        let segments =
+            |layer: &mut Layer<PartsHit>, rect: FRect, items: &[(&str, Option<Glyph>)]| {
+                layer.segments(
+                    self.text,
+                    rect,
+                    (items, chosen),
+                    |i| tint(choices[i]),
+                    |i| PartsHit::Chart(choices[i]),
+                );
+            };
+        if self.slim {
+            layer.button(
+                FRect::new(right - ch, control_y, ch, ch),
+                ("", Some(glyph(chart.shown))),
+                if chart.shown {
+                    Style::SegmentTint(theme::SHOWN)
+                } else {
+                    Style::SegmentTint(theme::OFF)
+                },
+                true,
+                PartsHit::Chart(!chart.shown),
+            );
+            right -= ch + s.pt(6.0);
+        } else {
+            // Where a part's Solo is, so the lane chips line up.
+            right -= ch;
+        }
+        let chip_w = ch;
+        right -= chip_w + s.pt(4.0);
+        let chip = FRect::new(right, control_y, chip_w, ch);
+        if chart.shown {
+            self.lane_chip(layer, chip, (chart.lane, false), PartsHit::ChartLane);
+        } else {
+            self.faint_chip(layer, chip, PartsHit::ChartLane);
+        }
+        if !self.slim && d == Density::Compact {
+            let items: Vec<(&str, Option<Glyph>)> =
+                choices.iter().map(|&on| ("", Some(glyph(on)))).collect();
+            let w = layer.segments_width(self.text, &items);
+            right -= w + s.pt(6.0);
+            segments(layer, FRect::new(right, control_y, w, ch), &items);
+        }
+        let side = s.pt(if d == Density::Full { 28.0 } else { 22.0 });
+        let start = if self.slim {
+            line.x + s.pt(14.0).min(line.h) + s.pt(6.0)
+        } else {
+            line.x
+        };
+        let square = FRect::new(start, line.y + (line.h - side) / 2.0, side, side);
+        layer.push(
+            square,
+            Kind::Fill {
+                color: theme::RAISED,
+                radius: s.pt(6.0),
+            },
+            None,
+        );
+        let mut left = square.x + side + s.pt(8.0);
+        if !self.slim && !s.touch {
+            let small_line = self.text.small().line_height();
+            let side = (small_line * 0.9).max(s.pt(12.0)).min(line.h);
+            kinds.push((
+                FRect::new(left, line.y + (line.h - side) / 2.0, side, side),
+                PartKind::Chords,
+            ));
+            left += side + s.pt(6.0);
+        }
+        let name_w = (right - s.pt(6.0) - left).max(0.0);
+        let ink = if chart.shown { theme::INK } else { theme::DIM };
+        let name = ui::fit(self.text.small(), &self.words.msg("parts-chords"), name_w);
+        layer.label(
+            FRect::new(left, line.y, name_w, line.h),
+            &name,
+            Size::Small,
+            ink,
+            Align::Left,
+        );
+        if !self.slim && d == Density::Full {
+            let names: Vec<String> = choices
+                .iter()
+                .map(|&on| self.words.msg(key(on)).into_owned())
+                .collect();
+            let items: Vec<(&str, Option<Glyph>)> = choices
+                .iter()
+                .zip(&names)
+                .map(|(&on, name)| (name.as_str(), Some(glyph(on))))
+                .collect();
+            let roles_y = rect.y + rect.h - pad - ch;
+            segments(layer, FRect::new(line.x, roles_y, line.w * 0.5, ch), &items);
+        }
+    }
+
     /// Lays out part `index`'s lane chip in `chip`, on every row: full while the part is
     /// played (Play or View), and a plain patch while it is not, so the place to click is still seen.
     /// A click opens the lane picker either way; a cell picked for a part not played also
@@ -1770,7 +1689,7 @@ impl RowLayout<'_> {
     ) {
         let s = self.scale;
         let label = (u32::from(lane) + 1).to_string();
-        let color = Screen::lane_color(lane, self.lanes);
+        let color = Screen::lane_color(lane, Screen::MAX_LANES);
         // Struck, the color is darkened well past the cross's red, so the number under it
         // still reads: the two never share an ink.
         let fill = if off {
@@ -1811,11 +1730,9 @@ impl RowLayout<'_> {
         let d = self.density;
         let ch = control_h(s, d);
         let role = Role::of(part.played, part.muted);
-        // The lane chip's room is kept on every row, so the names line up. It shows the
-        // lane's number on the lane's color, even where the song has a single lane: the
-        // chip is how a part's lane is read, and a part that shows none reads as having no
-        // lane at all.
-        let chip_w = ch * 0.8;
+        // The lane chip's room is kept on every row, so the names line up. Square so two-digit
+        // cell numbers (10–16) fit cleanly.
+        let chip_w = ch;
         right -= chip_w + s.pt(4.0);
         self.part_chip(
             layer,
@@ -2068,12 +1985,11 @@ mod tests {
         PartsView {
             parts,
             lyrics: None,
+            chart: None,
             cursor: Some(0),
             reset_armed: false,
             by_channel: Some(false),
-            lanes: 2,
-            grid: Grid::of(2, 0),
-            grid_open: false,
+            occupied: 0b11,
             lane_open: None,
             color_open: None,
             timelines: None,
@@ -2138,14 +2054,13 @@ mod tests {
         }
     }
 
-    /// Every widget of the panel, the bar and the picker open on it.
+    /// Every widget of the panel and the picker open on it.
     fn widgets(layout: &PartsLayout) -> Vec<&ui::Widget<PartsHit>> {
         layout
             .rows
             .widgets
             .iter()
             .chain(&layout.chrome.widgets)
-            .chain(&layout.head.widgets)
             .chain(layout.picker.iter().flat_map(|p| &p.layer.widgets))
             .collect()
     }
@@ -2162,69 +2077,6 @@ mod tests {
     fn click(layout: &PartsLayout, hit: PartsHit) -> Option<PartsHit> {
         let r = rect_of(layout, hit);
         layout.hit(r.x + r.w / 2.0, r.y + r.h / 2.0)
-    }
-
-    /// The picker's cells, in the order they are laid out; none while it is closed.
-    fn cells(layout: &PartsLayout) -> Vec<&ui::Widget<PartsHit>> {
-        layout
-            .picker
-            .iter()
-            .flat_map(|p| &p.layer.widgets)
-            .filter(|w| matches!(w.hit, Some(PartsHit::Grid { .. })))
-            .collect()
-    }
-
-    /// The picker's cells that are on, as (row, col) from 1, in the order they are laid out.
-    fn cells_on(layout: &PartsLayout) -> Vec<(u8, u8)> {
-        cells(layout)
-            .into_iter()
-            .filter_map(|w| match (w.hit, &w.kind) {
-                (Some(PartsHit::Grid { row, col }), Kind::Button { on: true, .. }) => {
-                    Some((row, col))
-                }
-                _ => None,
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_grid_pickers_cells_are_tapped_on_a_touch_screen() {
-        let lines = parts(6);
-        for slim in [false, true] {
-            let scale = Scale::new(1.0, true);
-            let layout = PartsLayout::new(
-                &Text::debug(),
-                (scale, Locale::English),
-                FRect::new(0.0, 0.0, 820.0, 1180.0),
-                &PartsView {
-                    lanes: 4,
-                    grid: Grid::of(4, 2),
-                    slim,
-                    grid_open: true,
-                    ..view(&lines)
-                },
-                false,
-                0.0,
-            );
-            let cells: Vec<FRect> = cells(&layout).into_iter().map(|w| w.rect).collect();
-            assert_eq!(
-                cells.len(),
-                usize::from(GRID_SIDE * GRID_SIDE),
-                "slim {slim}"
-            );
-            for cell in &cells {
-                let least = scale.pt(Scale::MOUSE_TARGET);
-                assert!(
-                    cell.w >= least && cell.h >= least,
-                    "slim {slim}: a cell is tapped, so it stays big enough to hit"
-                );
-                assert!(
-                    cell.x >= layout.body.x
-                        && cell.x + cell.w <= layout.body.x + layout.body.w + 0.5,
-                    "slim {slim}: the picker stays in the panel's body"
-                );
-            }
-        }
     }
 
     #[test]
@@ -2355,204 +2207,6 @@ mod tests {
         assert!(roles.x + roles.w <= solo.x, "Solo ends the line");
     }
 
-    #[test]
-    fn the_grid_bar_stays_above_the_rows_while_they_scroll() {
-        let list = parts(40);
-        let still = lay_out(&list, false, 720.0, 0.0);
-        let scrolled = lay_out(&list, false, 720.0, 200.0);
-        assert!(scrolled.max_scroll() > 0.0, "the rows scroll");
-        let (a, b) = (
-            rect_of(&still, PartsHit::GridOpen),
-            rect_of(&scrolled, PartsHit::GridOpen),
-        );
-        assert_eq!(a, b, "the chip stays where it is while the rows scroll");
-        assert!(
-            a.y + a.h <= still.body.y + 0.5,
-            "the bar is above the rows, which are clipped to the body"
-        );
-        assert_eq!(
-            click(&scrolled, PartsHit::GridOpen),
-            Some(PartsHit::GridOpen),
-            "and is in reach however far they are scrolled"
-        );
-    }
-
-    #[test]
-    fn the_grid_picker_opens_from_the_chip_and_a_click_off_it_closes_it() {
-        let list = parts(6);
-        let shut = lay_out(&list, false, 720.0, 0.0);
-        assert!(cells(&shut).is_empty(), "closed, the picker takes no room");
-        let open = PartsLayout::new(
-            &Text::debug(),
-            (Scale::new(1.0, false), Locale::English),
-            FRect::new(0.0, 0.0, 1280.0, 720.0),
-            &PartsView {
-                grid_open: true,
-                ..view(&list)
-            },
-            false,
-            0.0,
-        );
-        assert_eq!(cells(&open).len(), usize::from(GRID_SIDE * GRID_SIDE));
-        let rect = &open.picker.as_ref().expect("open").rect;
-        let chip = rect_of(&open, PartsHit::GridOpen);
-        assert!(rect.y >= chip.y + chip.h, "it hangs under the chip");
-        assert!(
-            rect.x >= open.panel.rect.x && rect.x + rect.w <= open.panel.rect.x + open.panel.rect.w,
-            "and stays in the panel"
-        );
-        let row = rect_of(&open, PartsHit::Select(0));
-        assert_eq!(
-            open.hit(row.x + row.w / 2.0, row.y + row.h / 2.0),
-            Some(PartsHit::GridClose),
-            "a click off it closes it rather than reaching the rows under it"
-        );
-        assert_eq!(
-            click(&open, PartsHit::GridOpen),
-            Some(PartsHit::GridClose),
-            "the chip under it is covered by the picker, which the click closes"
-        );
-    }
-
-    #[test]
-    fn the_grid_picker_lights_a_cell_a_lane() {
-        let lines = parts(4);
-        let lay_out = |lanes: u8, grid: Grid| {
-            PartsLayout::new(
-                &Text::debug(),
-                (Scale::new(1.0, false), Locale::English),
-                FRect::new(0.0, 0.0, 1280.0, 720.0),
-                &PartsView {
-                    lanes,
-                    grid,
-                    grid_open: true,
-                    ..view(&lines)
-                },
-                false,
-                0.0,
-            )
-        };
-        let four = lay_out(4, Grid::of(4, 2));
-        assert_eq!(
-            cells(&four).len(),
-            usize::from(GRID_SIDE * GRID_SIDE),
-            "every cell is there to pick, whatever the shape"
-        );
-        assert_eq!(cells_on(&four), [(1, 1), (1, 2), (2, 1), (2, 2)]);
-        let cell = PartsHit::Grid { row: 2, col: 3 };
-        assert_eq!(
-            click(&four, cell),
-            Some(cell),
-            "a cell answers where it lies"
-        );
-        assert_eq!(
-            cells_on(&lay_out(5, Grid::of(5, 3))),
-            [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2)],
-            "a short last row leaves its own cells off"
-        );
-        assert_eq!(
-            cells_on(&lay_out(3, Grid::of(3, 0))),
-            [(1, 1), (1, 2), (1, 3)],
-            "every lane on one row"
-        );
-        assert_eq!(
-            cells_on(&lay_out(1, Grid::default())),
-            [(1, 1)],
-            "one lane, one cell"
-        );
-    }
-
-    #[test]
-    fn the_grid_picker_steps_each_rows_height_where_there_are_rows() {
-        let lines = parts(4);
-        let lay_out = |lanes: u8, grid: Grid| {
-            PartsLayout::new(
-                &Text::debug(),
-                (Scale::new(1.0, false), Locale::English),
-                FRect::new(0.0, 0.0, 1280.0, 720.0),
-                &PartsView {
-                    lanes,
-                    grid,
-                    grid_open: true,
-                    ..view(&lines)
-                },
-                false,
-                0.0,
-            )
-        };
-        let heights = |layout: &PartsLayout| -> Vec<PartsHit> {
-            layout
-                .picker
-                .iter()
-                .flat_map(|p| &p.layer.widgets)
-                .filter_map(|w| w.hit)
-                .filter(|hit| matches!(hit, PartsHit::RowHeight { .. } | PartsHit::RowsEven))
-                .collect()
-        };
-        assert!(
-            heights(&lay_out(3, Grid::of(3, 0))).is_empty(),
-            "one row is the whole height"
-        );
-        let switch = |layout: &PartsLayout| {
-            layout
-                .picker
-                .iter()
-                .flat_map(|p| &p.layer.widgets)
-                .find(|w| w.hit == Some(PartsHit::EqualBoxes))
-                .map(|w| matches!(w.kind, Kind::Switch { on: true }))
-        };
-        assert_eq!(
-            switch(&lay_out(3, Grid::of(3, 0))),
-            Some(false),
-            "Equal boxes is offered on one row too, off at first"
-        );
-        assert_eq!(
-            switch(&lay_out(4, Grid::of(4, 2).with_equal(true))),
-            Some(true)
-        );
-        let two = lay_out(4, Grid::of(4, 2).with_shares(&[70, 30]));
-        assert_eq!(
-            heights(&two),
-            [
-                PartsHit::RowHeight {
-                    row: 1,
-                    taller: false
-                },
-                PartsHit::RowHeight {
-                    row: 1,
-                    taller: true
-                },
-                PartsHit::RowHeight {
-                    row: 2,
-                    taller: false
-                },
-                PartsHit::RowHeight {
-                    row: 2,
-                    taller: true
-                },
-                PartsHit::RowsEven,
-            ]
-        );
-        let said: Vec<String> = two
-            .picker
-            .iter()
-            .flat_map(|p| &p.layer.widgets)
-            .filter_map(|w| match &w.kind {
-                Kind::Label { text, .. } if text.ends_with('%') => Some(text.clone()),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(said, ["70%", "30%"], "each row says its share");
-        for hit in heights(&two) {
-            assert_eq!(click(&two, hit), Some(hit), "{hit:?} answers where it lies");
-        }
-        let rect = two.picker.as_ref().expect("open").rect;
-        assert!(
-            rect.x + rect.w <= two.panel.rect.x + two.panel.rect.w,
-            "it stays in the panel"
-        );
-    }
-
     /// The lane picker's cells, as (what they move, the lane they stand for, where they lie,
     /// how they are drawn), in the order they are laid out.
     fn lane_cells(layout: &PartsLayout) -> Vec<(LaneOf, u8, FRect, Kind)> {
@@ -2568,15 +2222,15 @@ mod tests {
     }
 
     #[test]
-    fn the_lane_picker_stands_the_lanes_as_the_grid_does_each_in_its_own_color() {
+    fn the_lane_picker_always_shows_the_full_4x4_grid_with_occupied_cells_bright() {
         let lines = parts(4);
+        let occupied = (1u16 << 0) | (1u16 << 5);
         let layout = PartsLayout::new(
             &Text::debug(),
             (Scale::new(1.0, false), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
-                lanes: 5,
-                grid: Grid::of(9, 3),
+                occupied,
                 lane_open: Some(LaneOf::Part(1)),
                 ..view(&lines)
             },
@@ -2586,8 +2240,8 @@ mod tests {
         let cells = lane_cells(&layout);
         assert_eq!(
             cells.len(),
-            5,
-            "a cell a lane, and none for a lane there is not"
+            usize::from(GRID_SIDE * GRID_SIDE),
+            "all 16 cells of the 4 × 4 reference grid"
         );
         for (of, lane, _, kind) in &cells {
             assert_eq!(
@@ -2595,23 +2249,28 @@ mod tests {
                 LaneOf::Part(1),
                 "every cell moves what the open chip stands for"
             );
+            let base = Screen::lane_color(*lane, Screen::MAX_LANES);
+            let expected = if (occupied & (1u16 << *lane)) != 0 {
+                base
+            } else {
+                mix(base, theme::STAGE, 0.72)
+            };
             assert!(
-                matches!(kind, Kind::Fill { color, .. } if *color == Screen::lane_color(*lane, 5)),
-                "lane {} is drawn in its own color, as it is on the stage",
+                matches!(kind, Kind::Fill { color, .. } if *color == expected),
+                "cell {} color mismatch",
                 lane + 1
             );
         }
-        // Three to a row, as the grid stands them: the fourth cell begins the second row under
-        // the first.
+        // Four to a row: the fifth cell begins the second row under the first.
         assert!(
-            cells[3].2.y > cells[0].2.y,
-            "the fourth lane wraps onto a row of its own"
+            cells[4].2.y > cells[0].2.y,
+            "cell 5 wraps onto the second row"
         );
         assert!(
-            (cells[3].2.x - cells[0].2.x).abs() < 0.5,
-            "and stands under the first"
+            (cells[4].2.x - cells[0].2.x).abs() < 0.5,
+            "and stands under cell 1"
         );
-        // The part is on lane 1, which is ringed rather than filled differently.
+        // The part is played on cell 1, which is ringed.
         let ringed = layout
             .picker
             .iter()
@@ -2621,7 +2280,7 @@ mod tests {
                     && (w.rect.x - cells[0].2.x).abs() < 0.5
                     && (w.rect.y - cells[0].2.y).abs() < 0.5
             });
-        assert!(ringed, "the lane it is on now is ringed");
+        assert!(ringed, "the cell it stands on now is ringed");
     }
 
     #[test]
@@ -2632,7 +2291,6 @@ mod tests {
             (Scale::new(1.0, false), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
-                lanes: 3,
                 lane_open: Some(LaneOf::Part(1)),
                 ..view(&lines)
             },
@@ -2641,12 +2299,12 @@ mod tests {
         );
         let cell = PartsHit::LanePick {
             of: LaneOf::Part(1),
-            lane: 2,
+            lane: 15,
         };
         assert_eq!(
             click(&layout, cell),
             Some(cell),
-            "a cell answers where it lies"
+            "cell 16 answers where it lies"
         );
         let chip = rect_of(&layout, PartsHit::Lane(1));
         assert_eq!(
@@ -2658,10 +2316,7 @@ mod tests {
             &Text::debug(),
             (Scale::new(1.0, false), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
-            &PartsView {
-                lanes: 3,
-                ..view(&lines)
-            },
+            &view(&lines),
             false,
             0.0,
         );
@@ -2678,8 +2333,6 @@ mod tests {
 
     #[test]
     fn every_layout_opens_the_lane_picker_from_its_chip() {
-        // Enough parts for the compact rows, and the slim panel beside them: the chip is on
-        // every row in every layout, so the picker opens from every one.
         for (lines, slim, touch) in [
             (parts(4), false, false),
             (parts(30), false, false),
@@ -2692,8 +2345,6 @@ mod tests {
                     (Scale::new(1.0, touch), Locale::English),
                     FRect::new(0.0, 0.0, 1280.0, 900.0),
                     &PartsView {
-                        lanes: 9,
-                        grid: Grid::of(9, 3),
                         slim,
                         lane_open: open,
                         ..view(&lines)
@@ -2721,8 +2372,8 @@ mod tests {
             let cells = lane_cells(&open);
             assert_eq!(
                 cells.len(),
-                9,
-                "{density:?}, slim {slim}: every lane is there to pick"
+                16,
+                "{density:?}, slim {slim}: all 16 cells are there to pick"
             );
             let rect = open.picker.as_ref().expect("open").rect;
             let panel = open.panel.rect;
@@ -2732,14 +2383,14 @@ mod tests {
             );
             assert_eq!(
                 open.hit(
-                    cells[8].2.x + cells[8].2.w / 2.0,
-                    cells[8].2.y + cells[8].2.h / 2.0
+                    cells[15].2.x + cells[15].2.w / 2.0,
+                    cells[15].2.y + cells[15].2.h / 2.0
                 ),
                 Some(PartsHit::LanePick {
                     of: LaneOf::Part(1),
-                    lane: 8,
+                    lane: 15,
                 }),
-                "{density:?}, slim {slim}: and its cells answer"
+                "{density:?}, slim {slim}: and cell 16 answers"
             );
         }
     }
@@ -2753,8 +2404,6 @@ mod tests {
                 (Scale::new(1.0, touch), Locale::English),
                 FRect::new(0.0, 0.0, 1280.0, height),
                 &PartsView {
-                    lanes: 9,
-                    grid: Grid::of(9, 3),
                     lane_open: Some(LaneOf::Part(part)),
                     ..view(&lines)
                 },
@@ -2769,7 +2418,6 @@ mod tests {
             rect.y >= chip.y + chip.h,
             "a chip near the head opens the picker under it"
         );
-        // Scrolled to the foot, the last part's row is the lowest in the body.
         let foot = lay_out(9, 10_000.0, 440.0, true);
         let chip = rect_of(&foot, PartsHit::Lane(9));
         let rect = foot.picker.as_ref().expect("open").rect;
@@ -2857,7 +2505,6 @@ mod tests {
             PartsHit::Solo(2),
             PartsHit::Role(2, Role::Off),
             PartsHit::Solo(4),
-            PartsHit::GridOpen,
             PartsHit::Select(0),
             PartsHit::Reset,
             PartsHit::Rotate,
@@ -2986,31 +2633,70 @@ mod tests {
             lane: 1,
             sounding: None,
         };
-        // Full and compact: the three places, and the lane chip with View chosen.
+        // Full and compact: the three places and the lane chip (colored when View, faint otherwise).
         for count in [3, 16] {
-            assert_eq!(hits(on, false, count), [Some(true); 5], "{count} parts");
-            for line in [by_default, off] {
-                assert_eq!(
-                    hits(line, false, count),
-                    [Some(true), Some(true), Some(true), None, Some(true)],
-                    "{count} parts, no lane chip but with View"
-                );
+            for line in [on, by_default, off] {
+                assert_eq!(hits(line, false, count), [Some(true); 5], "{count} parts");
             }
         }
-        // Slim: one button, stepping to the next place, and the lane chip with View chosen;
-        // the row itself always puts the cursor on the line.
+        // Slim: one button stepping to the next place, and the lane chip always present.
         assert_eq!(
             hits(on, true, 3),
             [None, Some(true), None, Some(true), Some(true)]
         );
         assert_eq!(
             hits(by_default, true, 3),
-            [None, None, Some(true), None, Some(true)]
+            [None, None, Some(true), Some(true), Some(true)]
         );
         assert_eq!(
             hits(off, true, 3),
-            [Some(true), None, None, None, Some(true)]
+            [Some(true), None, None, Some(true), Some(true)]
         );
+    }
+
+    #[test]
+    fn the_chords_line_sits_before_the_parts_with_view_off_and_lane_chip() {
+        let list = parts(4);
+        for (shown, slim) in [(true, false), (false, false), (true, true), (false, true)] {
+            let layout = PartsLayout::new(
+                &Text::debug(),
+                (Scale::new(1.0, false), Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, 720.0),
+                &PartsView {
+                    chart: Some(ChartLine {
+                        shown,
+                        cursor: false,
+                        lane: 5,
+                    }),
+                    slim,
+                    ..view(&list)
+                },
+                false,
+                0.0,
+            );
+            let first_part = rect_of(&layout, PartsHit::Select(0));
+            let row = rect_of(&layout, PartsHit::SelectChart);
+            assert!(row.y < first_part.y, "Chords row sits before parts");
+            assert_eq!(
+                click(&layout, PartsHit::ChartLane),
+                Some(PartsHit::ChartLane)
+            );
+            if slim {
+                assert_eq!(
+                    click(&layout, PartsHit::Chart(!shown)),
+                    Some(PartsHit::Chart(!shown))
+                );
+            } else {
+                assert_eq!(
+                    click(&layout, PartsHit::Chart(true)),
+                    Some(PartsHit::Chart(true))
+                );
+                assert_eq!(
+                    click(&layout, PartsHit::Chart(false)),
+                    Some(PartsHit::Chart(false))
+                );
+            }
+        }
     }
 
     #[test]
@@ -3079,7 +2765,6 @@ mod tests {
                 PartsHit::Pin,
                 PartsHit::Slim,
                 PartsHit::Timelines,
-                PartsHit::GridOpen,
             ];
             hits.extend([PartsHit::Role(0, Role::Play), PartsHit::Role(1, Role::Off)]);
             for hit in hits {
@@ -3104,24 +2789,6 @@ mod tests {
                 (pin.rect.w - pin.rect.h).abs() < 0.01,
                 "pin button is square"
             );
-            // The picker's own cells, open under the chip.
-            let open = PartsLayout::new(
-                &Text::debug(),
-                (Scale::new(1.0, false), Locale::English),
-                FRect::new(0.0, 0.0, 1280.0, 720.0),
-                &PartsView {
-                    grid_open: true,
-                    ..view(&list)
-                },
-                false,
-                0.0,
-            );
-            for hit in [
-                PartsHit::Grid { row: 1, col: 1 },
-                PartsHit::Grid { row: 3, col: 3 },
-            ] {
-                assert_eq!(click(&open, hit), Some(hit), "{count} parts: {hit:?}");
-            }
             assert!(
                 layout
                     .rows
@@ -3136,27 +2803,27 @@ mod tests {
     #[test]
     fn rotate_sits_beside_reset_and_does_nothing_with_one_lane() {
         let list = parts(6);
-        let lay = |lanes| {
+        let lay = |occupied| {
             PartsLayout::new(
                 &Text::debug(),
                 (Scale::new(1.0, false), Locale::English),
                 FRect::new(0.0, 0.0, 1280.0, 720.0),
                 &PartsView {
-                    lanes,
+                    occupied,
                     ..view(&list)
                 },
                 false,
                 0.0,
             )
         };
-        let two = lay(2);
+        let two = lay(0b11);
         let (reset, rotate) = (
             rect_of(&two, PartsHit::Reset),
             rect_of(&two, PartsHit::Rotate),
         );
         assert!(reset.y == rotate.y, "on one line");
         assert!(reset.x < rotate.x);
-        let one = lay(1);
+        let one = lay(0b01);
         assert!(
             !one.rows
                 .widgets
@@ -3179,7 +2846,7 @@ mod tests {
             (Scale::new(1.0, false), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
-                lanes: 1,
+                occupied: 0b01,
                 ..view(&list)
             },
             false,
@@ -3202,14 +2869,13 @@ mod tests {
     }
 
     #[test]
-    fn the_lanes_lead_the_panel_and_by_channel_ends_it() {
+    fn the_parts_lead_the_panel_and_by_channel_ends_it() {
         let list = parts(6);
         let layout = lay_out(&list, false, 720.0, 0.0);
-        let lanes = rect_of(&layout, PartsHit::GridOpen);
         let first = rect_of(&layout, PartsHit::Select(0));
         let reset = rect_of(&layout, PartsHit::Reset);
         let by_channel = rect_of(&layout, PartsHit::ByChannel);
-        assert!(lanes.y < first.y, "the lanes are above the parts");
+        assert!(first.y < reset.y, "the parts sit above the buttons");
         assert!(by_channel.y > reset.y, "by channel is under the buttons");
         assert_eq!(
             click(&layout, PartsHit::ByChannel),

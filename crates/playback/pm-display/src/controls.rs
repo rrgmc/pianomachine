@@ -52,8 +52,6 @@ pub struct Controls {
     /// Whether a packaged song's parts are grouped by channel rather than curated, its button
     /// lit; `None` for a loose file, whose parts are already by channel, which has no button.
     pub by_channel: Option<bool>,
-    /// How many lanes there are.
-    pub lanes: u8,
     /// Whether the song is playing: the transport button shows Pause, else Play.
     pub playing: bool,
     /// Whether the chords a song marks are drawn over its lyrics.
@@ -127,10 +125,6 @@ pub enum ControlHit {
     Seek(u64),
     /// A packaged song's parts by channel or curated, as `C`.
     ByChannel,
-    /// One lane fewer, as Alt+`-`.
-    FewerLanes,
-    /// One lane more, as Alt+`=`.
-    MoreLanes,
     /// Every part to the next lane, the last lane's to the first, as Alt+`]`.
     RotateLanes,
     /// The song's views, as `V`.
