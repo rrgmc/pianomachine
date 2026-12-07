@@ -617,6 +617,15 @@ already shared. The other settings stay each app's own.
 - **Export and import are unchanged**: they still move the favorites between devices, and an
   import adds to the shared file.
 
+**There is one first folder, whichever languages made it** (2026-12-07). Builds before the unnamed first
+folder named it in the language of the day, so the app in English and Pocket in Portuguese each
+made one, and merging them kept both: *Favoritas* became the first folder, said "Favorites" in
+English, beside a folder named *Favorites*, two chips of one name. Every folder named as the first
+folder is in any language, in lists written before this, is now that one folder, its songs the
+union of theirs. A person who named a folder *Favorites* on purpose beside the first one loses the
+second chip but no song, which is better than every person upgrading seeing the name twice; a
+folder they name so from now on stays theirs.
+
 ## The keys for parts
 
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a

@@ -142,29 +142,50 @@ impl FavoriteFolder {
     }
 }
 
-/// Which of `names` was the first favorites folder, named in a language when it was made, as
-/// builds before the unnamed first folder did: the first that is the first folder's name in any
-/// language ("Favorites", "Favoritas"). A person who named a folder that themselves gets it said
-/// in the language too, which is the same word.
-pub fn named_first<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<usize> {
-    let said: Vec<_> = pm_locale::Locale::ALL
+/// Whether `name` is the first folder's name in some language ("Favorites", "Favoritas"): what
+/// builds before the unnamed first folder named it, in the language of the day.
+pub fn is_first_name(name: &str) -> bool {
+    pm_locale::Locale::ALL
         .iter()
-        .map(|&locale| crate::words::messages(locale).msg(crate::song_lists::FIRST_FOLDER))
-        .collect();
-    names
-        .into_iter()
-        .position(|name| said.iter().any(|s| s == name))
+        .any(|&locale| crate::words::messages(locale).msg(crate::song_lists::FIRST_FOLDER) == name)
 }
 
-/// Takes a first folder named in a language by an older build ([`named_first`]) for the unnamed
-/// one, so it is said in the language now; unless a folder is already the first.
-pub fn adopt_first(folders: &mut [FavoriteFolder]) {
-    if folders.iter().any(FavoriteFolder::is_first) {
+/// Makes every folder an older build named as the first folder is in some language
+/// ([`is_first_name`]) one unnamed first folder, said in the language now: the one unnamed
+/// already, else the first so named, keeps its place, and the others' songs go into it after its
+/// own, none twice. Two apps, or two languages, each made a first folder of their own
+/// ("Favoritas" and "Favorites"), which would otherwise show as the same name twice.
+pub fn adopt_first(folders: &mut Vec<FavoriteFolder>) {
+    let first_like = |f: &FavoriteFolder| f.is_first() || is_first_name(&f.name);
+    let Some(at) = folders
+        .iter()
+        .position(FavoriteFolder::is_first)
+        .or_else(|| folders.iter().position(first_like))
+    else {
         return;
+    };
+    let mut first = FavoriteFolder::first(Vec::new());
+    let mut place = 0;
+    let mut kept = Vec::with_capacity(folders.len());
+    let mut others = Vec::new();
+    for (i, folder) in std::mem::take(folders).into_iter().enumerate() {
+        if i == at {
+            place = kept.len();
+            first.songs = folder.songs;
+            kept.push(FavoriteFolder::default());
+        } else if first_like(&folder) {
+            others.push(folder);
+        } else {
+            kept.push(folder);
+        }
     }
-    if let Some(i) = named_first(folders.iter().map(|f| f.name.as_str())) {
-        folders[i].name.clear();
+    for song in others.into_iter().flat_map(|folder| folder.songs) {
+        if !first.songs.contains(&song) {
+            first.songs.push(song);
+        }
     }
+    kept[place] = first;
+    *folders = kept;
 }
 
 /// A window's place on the desktop.
@@ -796,17 +817,46 @@ mod tests {
         };
         // Older builds named it in the language of the day: in either, it is the first folder.
         for named in ["Favorites", "Favoritas"] {
-            let mut folders = vec![folder("Bach"), folder(named), folder("Favorites")];
+            let mut folders = vec![folder("Bach"), folder(named)];
             adopt_first(&mut folders);
             assert!(folders[1].is_first(), "{named}");
             assert_eq!(folders[1].songs, ["a"], "its songs kept");
             assert_eq!(folders[0].name, "Bach", "a person's name is kept");
-            assert_eq!(folders[2].name, "Favorites", "only one is the first");
         }
-        // One already unnamed stays the first; a name another way is the person's own.
-        let mut folders = vec![FavoriteFolder::first(Vec::new()), folder("Favorites")];
+        // One made in each language is one first folder, where the first of them was: shown in
+        // English, the second would read "Favorites" beside it.
+        let songs = |name: &str, songs: &[&str]| FavoriteFolder {
+            name: name.into(),
+            songs: songs.iter().map(|&s| s.into()).collect(),
+        };
+        let mut folders = vec![
+            songs("Favoritas", &["a", "b"]),
+            songs("Bach", &["c"]),
+            songs("Favorites", &["b", "d"]),
+        ];
         adopt_first(&mut folders);
-        assert_eq!(folders[1].name, "Favorites");
+        assert_eq!(
+            folders,
+            [
+                FavoriteFolder::first(vec!["a".into(), "b".into(), "d".into()]),
+                songs("Bach", &["c"]),
+            ]
+        );
+        // One already unnamed is the first, and takes in one named as the first in a language.
+        let mut folders = vec![
+            songs("Bach", &[]),
+            songs("Favorites", &["b"]),
+            FavoriteFolder::first(vec!["a".into()]),
+        ];
+        adopt_first(&mut folders);
+        assert_eq!(
+            folders,
+            [
+                songs("Bach", &[]),
+                FavoriteFolder::first(vec!["a".into(), "b".into()])
+            ]
+        );
+        // A name another way is the person's own.
         let mut folders = vec![folder("favorites"), folder("Favorites to learn")];
         adopt_first(&mut folders);
         assert!(!folders.iter().any(FavoriteFolder::is_first));
