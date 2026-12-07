@@ -5751,24 +5751,27 @@ impl App {
 
     /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
     /// list's.
+    /// A panel's line is a pixel, so it follows the finger rather than jumping a line at a time.
     fn drag_line(&self, layout: &BrowserLayout) -> f32 {
         if self.browsing && !self.list_open() {
             layout.row_height()
+        } else if !self.browsing && !self.list_open() && self.drag_on_panel {
+            1.0
         } else {
             self.text.line_height() + 8.0
         }
     }
 
     /// A finger dragged `lines` lines, down when positive: scrolls the open list, the song list
-    /// (`rows` in view) or the panel open at the side, when the finger pressed on it.
+    /// (`rows` in view) or the panel open at the side, when the finger pressed on it, a pixel a
+    /// line.
     fn drag_scroll(&mut self, _window: (f32, f32), grid: Grid, lines: isize) {
         if self.choices_wheel(lines) {
             // An open list took it.
         } else if self.browsing {
             self.songs.browser.scroll_by(-lines, grid);
         } else if self.drag_on_panel {
-            let line = self.text.line_height() + 8.0;
-            self.scroll_panel(-(lines as f32) * line);
+            self.scroll_panel(-(lines as f32));
         }
     }
 

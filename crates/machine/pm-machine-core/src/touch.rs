@@ -3,8 +3,8 @@
 //! SDL turns a touch into mouse events, so a tap is a left click already. A drag is not a wheel,
 //! though, and a list under a finger would take the touch as a click on the row it started on. So
 //! a touch press over something that scrolls waits ([`Press`]): moved past [`SLOP_POINTS`] it scrolls
-//! that thing a line for every line the finger moves, and lifted before that it is the click it
-//! would have been. A mouse press is a click at once, as before. A drag let go while the finger
+//! that thing a line for every line the finger moves (a panel's line is a pixel, so it follows the
+//! finger), and lifted before that it is the click it would have been. A mouse press is a click at once, as before. A drag let go while the finger
 //! still moves flings ([`Fling`]): what it scrolled keeps scrolling, slowing to a stop. For every
 //! mobile platform.
 //!
