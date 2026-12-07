@@ -289,20 +289,30 @@ The desktop is unchanged: there `device_dirs` is iOS's `ioscfg::dirs`, which not
 
 ## Checked
 
-**Built, not run (2026-12-07)**: `task build:android:native` builds both apps' libraries with MIDI
-for `arm64-v8a` and `x86_64` on Windows, and `stage.sh`'s checks pass for all four; `ndk-context`
-is one version on Android. The context, the log and the folders have not been seen on a device or
-an emulator: that needs the shell, milestone 2 of [the plan](../plans/android.md).
+**Built (2026-12-07)**: `task build:android:native` builds both apps' libraries with MIDI for
+`arm64-v8a` and `x86_64` on Windows, and `stage.sh`'s checks pass for all four; `ndk-context` is one
+version on Android. `task build:android` writes both debug APKs with JDK 21, Gradle 9.6 and AGP
+9.4.1. Pocket's carries `lib/arm64-v8a` and `lib/x86_64` with `libSDL3.so`, `libSDL3_ttf.so` and
+`libpm_pocket_android.so` and not the full app's library, and `assets/MANIFEST` with the font;
+`aapt2 dump badging` shows its id, name, `minSdk` 29, `targetSdk` 35, version 1.8.0 (10800) and no
+implied feature, and the merged manifest `fullUser` and `singleInstance` (the full app's,
+`userLandscape`). Gradle's three readable failures were each seen, and lint passes for both
+flavors. The manifest's parse, the departed files and the path check are tested on the desktop.
 
-**The bundled assets, built, not run (2026-12-07)**: `androidassets` and the Android branch of
-`text.rs` cross-compile in `task build:android:native`, with `stage.sh`'s checks passing; the
-manifest's parse, the departed files and the path check are tested on the desktop. Nothing has been
-unpacked on a device or an emulator, and the `/system/fonts` names are not yet checked on one.
+**Pocket run on an emulator (2026-12-07)**, an x86_64 phone on Android 16 (API 36), installed with
+`task install:android:pocket`:
 
-**The shell built, not run (2026-12-07)**: `task build:android` writes both debug APKs on Windows
-with JDK 21, Gradle 9.6 and AGP 9.4.1. Pocket's carries `lib/arm64-v8a` and `lib/x86_64` with
-`libSDL3.so`, `libSDL3_ttf.so` and `libpm_pocket_android.so` and not the full app's library, and
-`assets/MANIFEST` with the font; `aapt2 dump badging` shows its id, name, `minSdk` 29, `targetSdk`
-35, version 1.8.0 (10800) and no implied feature, and the merged manifest `fullUser` and
-`singleInstance` (the full app's, `userLandscape`). Gradle's three readable failures were each seen,
-and lint passes for both flavors.
+- it starts full screen; logcat shows the folders SDL names (`files` and
+  `Android/data/<package>/files`), the font unpacked into `files/assets` on the first start and
+  skipped on the next, and DejaVu Sans loaded with `NotoSansCJK-Regular.ttc` and
+  `NotoSansThai-Regular.ttf` found as fallbacks;
+- with a package pushed into the external `packages` folder (`adb push`), the song list reads it
+  and lays out inside the safe area, clear of the status and navigation bars, in portrait and in
+  landscape;
+- a song opens and plays: AAudio opens (48 kHz, stereo, `f32`), the clock runs and the notes fall
+  to the keys; Esc goes back to the list; the Colombo bank downloads, so `INTERNET` works;
+- `androidctx` held: cpal and midir both found the context (midir lists no ports on the emulator).
+
+**Not yet seen**: sound heard, latency, touch as it feels, MIDI devices, and anything on a real
+phone; that is milestone 3 of [the plan](../plans/android.md). The full app's APK builds but has not
+been run.
