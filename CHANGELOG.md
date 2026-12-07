@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-07
+
+### Added
+
+- PianoMachine for Android tablets and PianoMachine Pocket for Android phones are in every release, as signed `.apk` files that install over the previous release.
+
+### Changed
+
+- A file dropped on the window or opened with the app that is neither a `.pmpkg` package nor a MIDI or KAR file is refused by its name, with a line saying so, rather than read.
+- A thin rule in the title row now sets **All parts** apart from **Parts**, **Lanes** and the other buttons that open panels.
+- **All parts** keeps its name wherever the title row has room for it, also on a touch screen and when the panel buttons show their pictures alone.
+- A song now opens with no panel, so All parts fills the whole window; Tab opens the Parts panel.
+- In the Parts panel, a part you neither play nor view now has a blank lane chip. Choosing a lane from it puts the part on that lane and turns its View on.
+
+### Fixed
+
+- On an iPad or an iPhone, hiding the on-screen keyboard leaves the search; the keyboard no longer comes back on the next key.
+- On an iPad, choosing a MIDI device no longer hides "Out:" from the title row; where the MIDI instruments do not all fit, the output stays, its name cut short.
+
 ## [1.8.0] - 2026-12-07
 
 ### Added

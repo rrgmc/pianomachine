@@ -1,2 +1,0 @@
-- A thin rule in the title row now sets **All parts** apart from **Parts**, **Lanes** and the other buttons that open panels.
-- **All parts** keeps its name wherever the title row has room for it, also on a touch screen and when the panel buttons show their pictures alone.

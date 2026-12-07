@@ -2546,7 +2546,7 @@ dependencies = [
 
 [[package]]
 name = "pianomachine"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -2584,14 +2584,14 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "pm-androidlog"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "tracing-subscriber",
 ]
 
 [[package]]
 name = "pm-api"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "axum",
  "pm-api",
@@ -2606,7 +2606,7 @@ dependencies = [
 
 [[package]]
 name = "pm-audio"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "cpal",
  "pm-song",
@@ -2619,14 +2619,14 @@ dependencies = [
 
 [[package]]
 name = "pm-bank"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "rustysynth",
 ]
 
 [[package]]
 name = "pm-curation"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "directories",
  "midly",
@@ -2644,7 +2644,7 @@ dependencies = [
 
 [[package]]
 name = "pm-display"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "crc32fast",
@@ -2660,7 +2660,7 @@ dependencies = [
 
 [[package]]
 name = "pm-locale"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "askama",
  "fluent-bundle",
@@ -2670,7 +2670,7 @@ dependencies = [
 
 [[package]]
 name = "pm-machine-android"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "pianomachine",
  "pm-machine-core",
@@ -2679,7 +2679,7 @@ dependencies = [
 
 [[package]]
 name = "pm-machine-core"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -2707,7 +2707,7 @@ dependencies = [
 
 [[package]]
 name = "pm-machine-ios"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "pianomachine",
  "pm-machine-core",
@@ -2716,7 +2716,7 @@ dependencies = [
 
 [[package]]
 name = "pm-midi"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "midir",
@@ -2729,11 +2729,11 @@ dependencies = [
 
 [[package]]
 name = "pm-osopen"
-version = "1.8.0"
+version = "1.9.0"
 
 [[package]]
 name = "pm-pack"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "pm-pkg",
@@ -2743,7 +2743,7 @@ dependencies = [
 
 [[package]]
 name = "pm-package-builder"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "askama",
@@ -2779,7 +2779,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pkg"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -2795,7 +2795,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pocket"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "pm-audio",
@@ -2816,7 +2816,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pocket-android"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "pm-machine-core",
  "pm-pocket",
@@ -2825,7 +2825,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pocket-ios"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "pm-machine-core",
  "pm-pocket",
@@ -2834,7 +2834,7 @@ dependencies = [
 
 [[package]]
 name = "pm-register"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "anyhow",
  "tracing",
@@ -2843,7 +2843,7 @@ dependencies = [
 
 [[package]]
 name = "pm-song"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -2853,7 +2853,7 @@ dependencies = [
 
 [[package]]
 name = "pm-staff"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "pm-ui",
  "sdl3",
@@ -2861,7 +2861,7 @@ dependencies = [
 
 [[package]]
 name = "pm-suitability"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "pm-song",
  "serde",
@@ -2870,7 +2870,7 @@ dependencies = [
 
 [[package]]
 name = "pm-ui"
-version = "1.8.0"
+version = "1.9.0"
 dependencies = [
  "sdl3",
  "sdl3-ttf-sys",
