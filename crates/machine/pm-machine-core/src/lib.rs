@@ -30,6 +30,7 @@ pub mod androidassets;
 pub mod androidctx;
 pub mod args;
 pub mod audio;
+pub mod audiofocus;
 pub mod backup;
 pub mod bank;
 pub mod browser;

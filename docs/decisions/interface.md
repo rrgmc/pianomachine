@@ -979,6 +979,12 @@ ended by itself: the system closes apps, and one that exits looks to the person 
 a hardware keyboard on a tablet or a phone, Esc on the song list closed the app, found trying Pocket
 in the iPhone simulator. Esc still clears a search and closes lists, panels and dialogs there.
 
+**On Android, BACK is Esc, and on the song list with nothing to close it moves the app behind the
+others, as home does** (2026-12-07). BACK is how every Android app is left, so one that did nothing
+there would feel broken; `moveTaskToBack` leaves the app alive where it was, so the rule above
+holds: nothing ends it. Esc from a hardware keyboard does the same on Android, and still nothing on
+iOS, which has no BACK. Everywhere else BACK closes what Esc closes.
+
 ## The keys for the practice aids
 
 > The status line these entries name went with [the layout](#one-layout-for-the-mouse-and-for-touch)
