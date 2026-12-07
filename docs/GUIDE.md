@@ -141,8 +141,9 @@ of a solo, lights no keys.
 ### One part at a time
 
 The screen shows the parts you play. A song opens with none played and **All parts** on (below),
-so you see the whole song first, as a grid of its instruments, and the Parts panel open, whatever
-panel was open over the last song; **Reset** goes back to that.
+so you see the whole song first, as a grid of its instruments across the whole window. No panel is
+open, whatever panel was open over the last song; **Tab** opens the Parts panel. **Reset** puts the
+parts back as the song opened.
 Clicking a part's row in the Parts panel, one of its falling notes, or its picture in a lane's
 label (or a box's of the grid, below), selects it. Clicking anywhere else inside a lane, or
 inside a box of the grid, selects the parts falling there one after another, a part a click.
