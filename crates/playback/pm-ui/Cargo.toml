@@ -12,6 +12,27 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-sdl3 = { workspace = true }
 sdl3-ttf-sys = { workspace = true }
 tracing = { workspace = true }
+
+# **SDL is static everywhere but Android, and shared there**, as KaraokeMachine's `km-display`.
+#
+# On a desktop (and iOS) one executable with SDL inside is what is wanted. On Android, SDL's Java
+# (`SDLActivity`) calls into SDL's C code, so a real `libSDL3.so` in the APK, loaded first, is the
+# arrangement SDL documents; linked statically into the app's `cdylib` its natives may not survive
+# `--gc-sections`, and that fails only at run time on a device.
+#
+# **Every crate that names `sdl3` declares this split** (`pm-ui`, `pm-staff`, `pm-display`,
+# `pm-machine-core`, `pianomachine`, `pm-pocket`): Cargo features add up, so one crate asking for the
+# workspace's `build-from-source-static` on Android puts a static SDL in every library. The Android
+# entry repeats the workspace's version and features, `build-from-source` for the static one; keep
+# them in step. `tools/port/machine/android/stage.sh` checks `libSDL3.so` in `DT_NEEDED`.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+sdl3 = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+sdl3 = { version = "0.23.0", default-features = false, features = [
+    "build-from-source",
+    "ttf",
+    "unsafe_textures",
+] }

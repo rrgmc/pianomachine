@@ -1,0 +1,106 @@
+# shellcheck shell=bash
+#
+# Finding the Android NDK, and the paths inside it the Android scripts need. Copied from
+# KaraokeMachine's tools/port/ndk.sh, without its GNU make (which only its ffmpeg build wanted).
+#
+#   . tools/port/ndk.sh          # from the repository root, which every caller cd's to first
+#   ndk_require                  # then this, which exports the variables below
+#
+# Sourced, never executed: no shebang and no `set -euo pipefail`, since a sourced file that sets
+# shell options changes the caller's shell. Shared because `build.sh` needs the NDK to compile and
+# `stage.sh` needs its `llvm-readelf` to check what it staged.
+#
+# What it sets, on success:
+#
+#   ANDROID_NDK_HOME   the NDK root (also exported as ANDROID_NDK_ROOT; some tooling reads only one)
+#   NDK_HOST           the prebuilt host tag: `windows-x86_64`, `linux-x86_64`, `darwin-x86_64`
+#   NDK_BIN            the LLVM toolchain's bin directory: clang, llvm-ar, llvm-readelf
+#   NDK_SYSROOT        the sysroot every Android target compiles against
+#   NDK_TOOLCHAIN      build/cmake/android.toolchain.cmake, which the SDL `-sys` crates want
+
+# **The API level, 29 (Android 10), and both apps share it.** midir's Android backend uses AMidi,
+# which starts at 29; cpal's AAudio needs 26. cargo-ndk's default, 21, fails at the link with
+# `unable to find library -laaudio`. The Gradle project's `minSdk` must be the same.
+ANDROID_PLATFORM="${ANDROID_PLATFORM:-29}"
+
+# The Gradle file whose `ndkVersion` pins the NDK, once the shell exists.
+NDK_PIN_FILE="ports/machine/android/app/build.gradle.kts"
+
+# Locates the NDK and everything inside it, or explains what to install and returns 1.
+#
+# **Never a path in the repository**: `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT` if set, otherwise the
+# SDK at `ANDROID_HOME`, `ANDROID_SDK_ROOT` or the platform's default location (Android Studio's).
+ndk_require() {
+  pin=""
+  if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -n "${ANDROID_NDK_ROOT:-}" ]; then
+    ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
+  fi
+  if [ -z "${ANDROID_NDK_HOME:-}" ]; then
+    sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+    if [ -z "$sdk" ]; then
+      case "$(uname -s)" in
+        Darwin) sdk="$HOME/Library/Android/sdk" ;;
+        Linux) sdk="$HOME/Android/Sdk" ;;
+        *) sdk="${LOCALAPPDATA:-$HOME}/Android/Sdk" ;;
+      esac
+    fi
+    command -v cygpath >/dev/null 2>&1 && sdk="$(cygpath -u "$sdk")"
+    # **The version Gradle pins comes first**: Gradle packages with that NDK, so the Rust half
+    # should compile with the same one, and an SDK can hold several side by side.
+    pin="$(sed -n 's/.*ndkVersion *= *"\([^"]*\)".*/\1/p' "$NDK_PIN_FILE" 2>/dev/null | head -1)"
+    if [ -n "$pin" ] && [ -d "$sdk/ndk/$pin" ]; then
+      ANDROID_NDK_HOME="$sdk/ndk/$pin"
+    elif [ -d "$sdk/ndk" ] && [ -n "$(ls -1 "$sdk/ndk")" ]; then
+      # The newest installed version stands in, and the warning names what Gradle will ask for.
+      ANDROID_NDK_HOME="$sdk/ndk/$(ls -1 "$sdk/ndk" | sort -V | tail -1)"
+      if [ -n "$pin" ]; then
+        echo "warning: NDK $pin is not installed, so this build uses $ANDROID_NDK_HOME." >&2
+        echo "         Gradle uses the pinned one. Install it:  sdkmanager \"ndk;$pin\"" >&2
+      fi
+    fi
+  fi
+  if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then
+    echo "error: no Android NDK found. Install one with sdkmanager \"ndk;${pin:-<version>}\" or" >&2
+    echo "       Android Studio's SDK Manager, or set ANDROID_NDK_HOME (or ANDROID_HOME)." >&2
+    return 1
+  fi
+
+  # **A POSIX path before anything is built from it**: on Windows the fallback comes from
+  # $LOCALAPPDATA, which is `C:\Users\...`, and a backslash path concatenated into another breaks
+  # in ways that name neither the NDK nor the backslash.
+  if command -v cygpath >/dev/null 2>&1; then
+    ANDROID_NDK_HOME="$(cygpath -u "$ANDROID_NDK_HOME")"
+  fi
+
+  export ANDROID_NDK_HOME
+  # The CMake toolchain file reads this one; some tooling only sets the other.
+  export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+
+  NDK_TOOLCHAIN="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+  if [ ! -f "$NDK_TOOLCHAIN" ]; then
+    echo "error: $NDK_TOOLCHAIN is missing; is ANDROID_NDK_HOME really an NDK?" >&2
+    return 1
+  fi
+
+  # Listed rather than derived from `uname`: the NDK's spelling (`windows-x86_64`) is not what
+  # `uname -s` says anywhere, and the directory is the authority on which prebuilt is installed.
+  NDK_HOST="$(ls -1 "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" 2>/dev/null | head -1)"
+  if [ -z "$NDK_HOST" ]; then
+    echo "error: no LLVM prebuilt under $ANDROID_NDK_HOME/toolchains/llvm/prebuilt" >&2
+    return 1
+  fi
+
+  NDK_BIN="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$NDK_HOST/bin"
+  NDK_SYSROOT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$NDK_HOST/sysroot"
+
+  export NDK_HOST NDK_BIN NDK_SYSROOT NDK_TOOLCHAIN
+}
+
+# The Rust target triple for an ABI, which is also the sysroot's library folder for it.
+ndk_triple() {
+  case "$1" in
+    arm64-v8a) echo "aarch64-linux-android" ;;
+    x86_64) echo "x86_64-linux-android" ;;
+    *) return 1 ;;
+  esac
+}

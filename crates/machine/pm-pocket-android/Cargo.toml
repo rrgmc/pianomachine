@@ -1,0 +1,35 @@
+[package]
+name = "pm-pocket-android"
+description = "PianoMachine Pocket as an Android application: SDL over Pocket's own library, in the APK."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# **A `cdylib`, as `pm-machine-android`** is for the full app: the APK's `pocket` flavor loads it
+# with `System.loadLibrary`, after `libSDL3.so` and `libSDL3_ttf.so`. Its exports are
+# `pm-machine-android`'s, symbol for symbol, so one shell starts either app; each flavor stages
+# one of the two libraries.
+#
+# On a desktop this compiles to an empty library: everything in it is behind
+# `cfg(target_os = "android")`.
+[lib]
+name = "pm_pocket_android"
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[features]
+# MIDI out and in, passed through to Pocket; `tools/port/machine/android/build.sh` turns it on, as
+# the iOS build does, since a keyboard over MIDI is what playing along is for.
+midi = ["pm-pocket/midi"]
+
+[dependencies]
+# Pocket itself, which links SDL3 and SDL3_ttf (shared, on Android: see `pm-ui`'s Cargo.toml).
+pm-pocket = { workspace = true }
+# What the app shares with the other: `androidctx`, which `JNI_OnLoad` hands the JavaVM.
+pm-machine-core = { workspace = true }
+tracing = { workspace = true }

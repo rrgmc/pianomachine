@@ -167,6 +167,33 @@ project holds both apps, the `PianoMachine` and `PianoMachinePocket` targets; it
 into the app's folder in the Files app, under `packages`, or come in with Install or Open in. How it is built is in
 [`docs/architecture/ios.md`](docs/architecture/ios.md).
 
+## The Android apps
+
+The Android apps are under way ([the plan](docs/plans/android.md)): today the build makes both
+apps' native libraries; **the APK comes in a later milestone**, so there is nothing to install yet.
+On Windows, macOS or Linux, once:
+
+- **An Android NDK**, from Android Studio's SDK Manager (SDK Tools, NDK (Side by side)) or
+  `sdkmanager "ndk;<version>"`. It is found through `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT`, else
+  in the SDK at `ANDROID_HOME`, `ANDROID_SDK_ROOT` or Android Studio's default folder.
+- **`cargo-ndk`** and the two Android targets:
+
+  ```sh
+  cargo install cargo-ndk
+  rustup target add aarch64-linux-android x86_64-linux-android
+  ```
+
+- **Ninja and CMake** on `PATH` (the SDK Manager's CMake package carries both).
+
+| Task | Does |
+|---|---|
+| `task build:android:native` | both apps' libraries, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (phones) and `x86_64` (the emulator), checked and staged into `ports/machine/android/app/src/<flavor>/jniLibs` |
+| `task build:android:native RELEASE=1 ARM64=1` | the same as a release build, `arm64-v8a` only |
+
+The scripts are `bash`; on Windows the Taskfile runs them with Git for Windows' own. The build
+checks for everything above before compiling, and says what is missing. How it is built is in
+[`docs/architecture/android.md`](docs/architecture/android.md).
+
 ## Every program in one folder
 
 ```sh

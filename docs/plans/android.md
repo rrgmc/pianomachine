@@ -27,15 +27,16 @@ moves to `docs/architecture/android.md` and the decisions.
 
 - **Mirror KaraokeMachine's names and layout** ([the decision](../decisions/repository.md#the-code-mirrors-karaokemachines)):
   `ports/machine/android` for the Gradle project, `tools/port/machine/android/{build,stage,assets}.sh`
-  for the scripts, `MainActivity` over SDL's `SDLActivity`, `androidctx`, `androidassets` and
+  for the scripts and `tools/port/ndk.sh` for finding the NDK, which they share, `MainActivity` over SDL's `SDLActivity`, `androidctx`, `androidassets` and
   `audiofocus` for the Rust modules, `pm-androidlog` for `km-androidlog`. Every copy goes in
   [`from-karaokemachine.md`](../architecture/from-karaokemachine.md) in the same change.
 - **The shell is Kotlin**, with `build.gradle.kts` and `gradle/libs.versions.toml`, AGP 9, JDK 21
   ([the decision](../decisions/repository.md#the-android-shell-is-kotlin-in-karaokemachines-layout));
   SDL's own Java is vendored verbatim and never edited.
 - **Cargo builds the native side and Gradle only packages it**: no `externalNativeBuild`. Staged
-  libraries go to `app/src/main/jniLibs/<abi>/`, gitignored; the Gradle build fails with a readable
-  message when they are missing.
+  libraries go to each flavor's `app/src/<flavor>/jniLibs/<abi>/` (`machine`, `pocket`), gitignored,
+  so an APK carries only its own app; the Gradle build fails with a readable message when they are
+  missing.
 - **What both mobile platforms need goes in `pm-machine-core` or the app crates**, never the shell;
   what only Android needs sits behind `cfg(target_os = "android")` and compiles (as a stub) on every
   desktop, so `task check` covers it.
@@ -45,6 +46,8 @@ moves to `docs/architecture/android.md` and the decisions.
   `CLAUDE.local.md`.
 
 ## 1. The native libraries
+
+**Done 2026-12-07**; what it found is in [the Android notes](../architecture/android.md).
 
 Every crate the two apps link, cross-compiled with `cargo-ndk` for `arm64-v8a` (the phone) and
 `x86_64` (the emulator), on Windows. **Done when** `task build:android:native` writes both apps'
@@ -75,7 +78,8 @@ libraries and `libSDL3.so`/`libSDL3_ttf.so` for both ABIs, and their symbol tabl
   bank; `SDL_GetAndroidExternalStoragePath` for `packages` and `Views`, as KaraokeMachine's
   `Paths` does. Where `ioscfg` publishes the folders `main.m` hands down, Android asks SDL, so it
   needs no export.
-- **`task build:android:native`** (`build.sh`, `stage.sh`), with `RELEASE=1` and `ARM64=1`, and
+- **`task build:android:native`** (`build.sh`, `stage.sh`, and `tools/port/ndk.sh` finding the NDK
+  for both), with `RELEASE=1` and `ARM64=1`, staging into each flavor's `jniLibs`, and
   **`readelf` checks in `stage.sh`**: `JNI_OnLoad` and `SDL_main` in `.dynsym`, `libc.so` and
   `libSDL3.so` in `DT_NEEDED`. (`Java_org_libsdl_app_*` not exported is correct: SDL registers its
   natives from `JNI_OnLoad`.)

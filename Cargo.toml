@@ -13,6 +13,8 @@ members = [
     "crates/platform/pm-register",
     # Handing a file or a URL to the system's opener: KaraokeMachine's `km-osopen`.
     "crates/platform/pm-osopen",
+    # `tracing` to logcat, for the Android apps: KaraokeMachine's `km-androidlog`.
+    "crates/platform/pm-androidlog",
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
@@ -34,6 +36,10 @@ members = [
     "crates/machine/pm-machine-ios",
     # Pocket as an iPhone application's static library, beside the iPad app's.
     "crates/machine/pm-pocket-ios",
+    # The app and Pocket as Android libraries, as KaraokeMachine's `km-remote-android`: a `cdylib`
+    # each, which the Android shell's two flavors load.
+    "crates/machine/pm-machine-android",
+    "crates/machine/pm-pocket-android",
     # Its HTTP control API, laid out as KaraokeMachine's `km-api`.
     "crates/machine/pm-api",
     # The first, spec-based builder, and the command line over its specs for scripts.
@@ -65,6 +71,7 @@ pm-curation = { path = "crates/song/pm-curation" }
 pm-locale = { path = "crates/platform/pm-locale" }
 pm-register = { path = "crates/platform/pm-register" }
 pm-osopen = { path = "crates/platform/pm-osopen" }
+pm-androidlog = { path = "crates/platform/pm-androidlog" }
 pm-api = { path = "crates/machine/pm-api" }
 pm-machine-core = { path = "crates/machine/pm-machine-core" }
 pianomachine = { path = "crates/machine/pianomachine" }
@@ -81,6 +88,11 @@ rtrb = "0.4.1"
 midir = "0.11.1"
 # `unsafe_textures` lets a texture outlive the creator's borrow, which is what lets `pm-display`'s
 # `Text` keep rendered strings from frame to frame, as KaraokeMachine's `TextCache` does.
+#
+# **Static here, and only off Android**: every crate naming `sdl3` takes this entry under
+# `cfg(not(target_os = "android"))` and a shared `build-from-source` one on Android, where SDL's
+# Java needs a real `libSDL3.so`. The reason is beside the split in `pm-ui`'s Cargo.toml; a version
+# raised here is raised there too.
 sdl3 = { version = "0.23.0", features = ["build-from-source-static", "ttf", "unsafe_textures"] }
 # Named only to turn features off on the dependency `ttf` brings, as KaraokeMachine does: SDL3_ttf's
 # vendored HarfBuzz and plutosvg compile against the debug CRT on MSVC and break the link. Complex

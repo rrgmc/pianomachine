@@ -2559,6 +2559,13 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "pm-androidlog"
+version = "1.8.0"
+dependencies = [
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "pm-api"
 version = "1.8.0"
 dependencies = [
@@ -2638,11 +2645,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "pm-machine-android"
+version = "1.8.0"
+dependencies = [
+ "pianomachine",
+ "pm-machine-core",
+ "tracing",
+]
+
+[[package]]
 name = "pm-machine-core"
 version = "1.8.0"
 dependencies = [
  "anyhow",
  "directories",
+ "jni 0.22.4",
+ "ndk-context",
+ "pm-androidlog",
  "pm-audio",
  "pm-bank",
  "pm-display",
@@ -2769,6 +2788,15 @@ dependencies = [
  "serde_json",
  "tracing",
  "winresource",
+]
+
+[[package]]
+name = "pm-pocket-android"
+version = "1.8.0"
+dependencies = [
+ "pm-machine-core",
+ "pm-pocket",
+ "tracing",
 ]
 
 [[package]]
@@ -3182,6 +3210,7 @@ dependencies = [
  "libc",
  "sdl3-image-sys",
  "sdl3-mixer-sys",
+ "sdl3-net-sys",
  "sdl3-sys",
  "sdl3-ttf-sys",
 ]
@@ -3224,6 +3253,24 @@ dependencies = [
  "sdl3-mixer-src",
  "sdl3-sys",
  "vcpkg",
+]
+
+[[package]]
+name = "sdl3-net-src"
+version = "3.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f0461903a7545a85fc0ae64bdd642ca86fc58c7e0a9422aa7ab108aba25dc1b9"
+
+[[package]]
+name = "sdl3-net-sys"
+version = "0.7.0+SDL-net-3.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2db35fcc4c810d47fbac59147c1157618d84d7b52aa8644c997e995eef43c5c3"
+dependencies = [
+ "cmake",
+ "rpkg-config",
+ "sdl3-net-src",
+ "sdl3-sys",
 ]
 
 [[package]]

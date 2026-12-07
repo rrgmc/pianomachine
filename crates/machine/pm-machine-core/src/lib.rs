@@ -19,12 +19,14 @@
 //!   list itself, which both apps show: what a click, a key or a dialog's answer does there.
 //! - **The words** ([`words`], [`language`]): the catalogs, the language spoken and its list.
 //! - **The window and the device** ([`window`], [`form`], [`touch`], [`pacing`], [`ioscfg`],
-//!   [`phone`]): the window opened and remembered, its size and touch sizes chosen at run time,
-//!   touch gestures, when to draw, the iOS container's folders and the run on a device.
+//!   [`androidctx`], [`phone`]): the window opened and remembered, its size and touch sizes chosen
+//!   at run time, touch gestures, when to draw, the iOS container's folders, Android's context for
+//!   cpal and midir, and the run on a device.
 //!
 //! Nothing here draws a screen of its own but the song list, through `pm-display`'s pictures; the
 //! other screens, and which screen shows when, are each app's.
 
+pub mod androidctx;
 pub mod args;
 pub mod audio;
 pub mod backup;
@@ -54,19 +56,38 @@ pub mod touch;
 pub mod window;
 pub mod words;
 
-/// Sends the log to standard error, once: the desktop's `main` and a device's
-/// [`phone::run_on_phone`] call it, and so may the iOS shell before either
-/// (`pm_machine_configure`), and a second subscriber would be a panic. Xcode's console shows an
-/// iOS app's standard error; Android, which points it at nothing, will need a logcat writer here.
+/// Sends the log to standard error, once: the desktop's `main` calls it, and so may the iOS shell
+/// before a device run (`pm_machine_configure`); a second subscriber would be a panic. Xcode's
+/// console shows an iOS app's standard error. On Android it is [`install_logging_as`] with the full
+/// app's tag.
 pub fn install_logging() {
+    install_logging_as(c"pianomachine");
+}
+
+/// [`install_logging`], with the tag the lines carry in Android's log: `pianomachine` for the full
+/// app and `pm-pocket` for Pocket, so `adb logcat -s pm-pocket` shows one app. Android points
+/// standard error at nothing, so there the log goes to logcat (`pm-androidlog`), and with it the
+/// panic logger [`phone::run_on_phone`] installs; elsewhere the tag is unused.
+pub fn install_logging_as(tag: &'static std::ffi::CStr) {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
+        let filter =
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
+        #[cfg(target_os = "android")]
         tracing_subscriber::fmt()
-            .with_env_filter(
-                tracing_subscriber::EnvFilter::try_from_default_env()
-                    .unwrap_or_else(|_| "info".into()),
-            )
-            .with_writer(std::io::stderr)
+            .with_env_filter(filter)
+            .with_writer(pm_androidlog::Logcat::new(tag))
+            // Logcat stamps each line and shows no colors.
+            .with_ansi(false)
+            .without_time()
             .init();
+        #[cfg(not(target_os = "android"))]
+        {
+            let _ = tag;
+            tracing_subscriber::fmt()
+                .with_env_filter(filter)
+                .with_writer(std::io::stderr)
+                .init();
+        }
     });
 }

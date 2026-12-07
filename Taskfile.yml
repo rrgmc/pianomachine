@@ -25,6 +25,7 @@
 #   task install:ios IPAD=<id>             # the iPad app, signed, installed and started on the iPad
 #   task build:ios:pocket                  # PianoMachine Pocket for the iPhone, the same way (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios:pocket IPHONE=<id>    # Pocket, signed, installed and started on the iPhone
+#   task build:android:native              # both apps' Android libraries and SDL, staged for Gradle (RELEASE=1 ARM64=1)
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
 #   task dist:windows                      # Windows: the setup program and the portable copy
@@ -238,6 +239,18 @@ tasks:
       vars: [IPHONE]
     cmds:
       - '"{{.SH}}" tools/port/machine/ios/install.sh --pocket "{{.IPHONE}}" {{.CLI_ARGS}}'
+
+  # -- Android ------------------------------------------------------------------------------------
+  #
+  # As KaraokeMachine's `build:android:native`: the scripts are in tools/port/machine/android and
+  # need an Android NDK, `cargo-ndk`, Ninja, CMake and the two Android Rust targets (build.sh checks
+  # them all). The NDK cross-compiles from any host, so this is not gated on a platform.
+
+  build:android:native:
+    desc: 'Both apps'' Android libraries with SDL3 and SDL3_ttf, for arm64-v8a and x86_64, checked and staged into ports/machine/android''s jniLibs (RELEASE=1, ARM64=1 arm64-v8a only)'
+    cmds:
+      - '"{{.SH}}" tools/port/machine/android/build.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}} {{.CLI_ARGS}}'
+      - '"{{.SH}}" tools/port/machine/android/stage.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}}'
 
   # -- staging ------------------------------------------------------------------------------------
   #

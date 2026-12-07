@@ -7350,7 +7350,7 @@ pub fn main() -> Result<()> {
 /// tablet").
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub fn run_on_phone() -> std::ffi::c_int {
-    pm_machine_core::phone::run_on_phone(|settings| {
+    pm_machine_core::phone::run_on_phone(c"pianomachine", |settings| {
         let mut args = parse_args(&settings, std::iter::empty())?;
         args.api = Some(false);
         run(settings, args)
