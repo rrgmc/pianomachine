@@ -13,6 +13,8 @@ members = [
     "crates/platform/pm-register",
     # Handing a file or a URL to the system's opener: KaraokeMachine's `km-osopen`.
     "crates/platform/pm-osopen",
+    # `tracing` to logcat, for the Android apps: KaraokeMachine's `km-androidlog`.
+    "crates/platform/pm-androidlog",
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
@@ -65,6 +67,7 @@ pm-curation = { path = "crates/song/pm-curation" }
 pm-locale = { path = "crates/platform/pm-locale" }
 pm-register = { path = "crates/platform/pm-register" }
 pm-osopen = { path = "crates/platform/pm-osopen" }
+pm-androidlog = { path = "crates/platform/pm-androidlog" }
 pm-api = { path = "crates/machine/pm-api" }
 pm-machine-core = { path = "crates/machine/pm-machine-core" }
 pianomachine = { path = "crates/machine/pianomachine" }

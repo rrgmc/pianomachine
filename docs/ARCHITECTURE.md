@@ -37,6 +37,7 @@ crates/song/pm-curation         the Builder's database, scan, words      -> pm-p
 crates/platform/pm-locale       locales, Fluent catalogs, askama |t
 crates/platform/pm-register     per-user file associations (--register)
 crates/platform/pm-osopen       a file or URL handed to the system's opener (km-osopen)
+crates/platform/pm-androidlog   tracing to logcat, for the Android apps (km-androidlog)
 crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
 crates/playback/pm-ui           widgets, pictures, text, with SDL3
 crates/playback/pm-staff        musical staves, clefs, note clusters     -> pm-ui
