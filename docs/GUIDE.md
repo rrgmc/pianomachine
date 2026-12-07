@@ -654,7 +654,7 @@ The **Settings** panel has what you change least:
 |---|---|
 | **Sound** | The sound bank playing (**Choose…** another, and how its download is going), and the **Note timing** of the falling notes against the sound |
 | **MIDI out** | The device the song is sent to (**Change** opens the list), the volume sent, and fewer messages for a slow link |
-| **MIDI in** | The device you play on, the channels heard, MIDI thru, and Bluetooth pairing on an iPad |
+| **MIDI in** | The device you play on, the channels heard, MIDI thru, and Bluetooth MIDI pairing on a tablet or phone |
 | **Language** | The language, and the instrument names translated or in their original English |
 | **General** | Keep the screen on (on a tablet or phone), the views folder, and **Package Builder control**, which lets the PM Package Builder play songs here (off until you switch it on; neither row is on an iPad) |
 
@@ -833,6 +833,13 @@ input and output are the same keyboard, it already sounds its own keys, so thru 
 **Slow links.** Over Bluetooth MIDI, busy songs can fall behind. **W**, or **Fewer messages** in the Settings
 panel, leaves out repeated controller values and pitch bends that change nothing audible, so the
 song keeps time.
+
+**On a tablet or phone.** A keyboard plugged in over USB (through a USB-C adapter on a phone) shows
+in the lists like any other; on Android, plugging one in also offers to open the app. A **Bluetooth
+MIDI** keyboard is connected from **Pair…** under MIDI in, in the Settings panel. On an iPad or an
+iPhone that opens the system's Bluetooth MIDI screen. On Android it opens a list of the Bluetooth
+MIDI keyboards nearby (the first time, allow **Nearby devices** when asked): tap one to connect it,
+tap it again to disconnect. It stays connected while the app runs, and shows under MIDI out and in.
 
 **Unplugging.** If the output is unplugged, or is a keyboard that sends Active Sensing and is
 switched off, the song carries on with the built-in synthesizer and switches back when the device
@@ -1226,6 +1233,9 @@ keeps that folder from file managers, so it cannot be copied into by hand.
 - The song **pauses when you leave the app**, when another app starts playing, and for a phone
   call, after which it plays on by itself. A notification's chime only lowers it for a moment.
 - The screen stays on while a song plays.
+- **A MIDI keyboard** plugged in over USB, or connected over Bluetooth from **Pair…** in the
+  Settings panel, lights the keys you play and can play the song
+  ([Playing over MIDI](#playing-over-midi)).
 
 ### Pocket's console twin
 
