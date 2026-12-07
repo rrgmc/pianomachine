@@ -24,6 +24,7 @@ Two neighbors worth knowing before you start:
 | [`api.md`](architecture/api.md) | `pm-api`: the app's loopback HTTP API, KaraokeMachine's `km-api` in shape; how the app and the Builder use it |
 | [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages, song editing and translations |
 | [`ios.md`](architecture/ios.md) | The iPad app and Pocket on the iPhone: `pm-machine-ios`, `pm-pocket-ios`, the Xcode shell, the container's folders, the bundled font, the build and what the screen needed |
+| [`android.md`](architecture/android.md) | The Android apps' native side: `pm-machine-android`, `pm-pocket-android`, SDL shared, the NDK build and its `readelf` checks, `androidctx` and the `ndk-context` pin, logcat, the folders SDL names |
 | [`from-karaokemachine.md`](architecture/from-karaokemachine.md) | What was copied from KaraokeMachine, what changed since, and what could be shared |
 | [`releases.md`](architecture/releases.md) | The release carriers (setup programs, `.pkg`, `.deb`, tarball, portable copies), their scripts and `release.yml`; `pm-register`, the file associations |
 
@@ -53,6 +54,8 @@ crates/machine/pm-pocket        PianoMachine Pocket                      -> pm-m
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
 crates/machine/pm-machine-ios   the iOS app's static library            -> pianomachine, pm-machine-core
 crates/machine/pm-pocket-ios    Pocket's iPhone static library          -> pm-pocket, pm-machine-core
+crates/machine/pm-machine-android  the Android app's library (cdylib)    -> pianomachine, pm-machine-core
+crates/machine/pm-pocket-android   Pocket's Android library (cdylib)      -> pm-pocket, pm-machine-core
 tools/cmd/pm-package-builder    the Package Builder                      -> pm-curation, pm-audio, pm-bank, pm-api
 ```
 
