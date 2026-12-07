@@ -105,6 +105,7 @@ songs-subtitle-both = { $songs ->
    *[other] { $packages } packages
  } and a folder
 songs-none-files = No songs yet: copy .pmpkg packages into the PianoMachine folder in the Files app
+songs-none-install = No songs yet: tap Install, or open a .pmpkg package from Downloads
 songs-no-match = No song matches.
 songs-no-recent = The songs you open show here.
 songs-no-favorites = Star a song to find it here.
@@ -158,6 +159,7 @@ open-name-taken = Cannot add { $name }: { $folder } already holds 32 files of ot
 open-cannot-copy = Cannot add { $name } to { $folder }: { $error }
 folder-cannot-open = Cannot open { $folder }: { $error }
 songs-cannot-play = Cannot play { $name }: { $error }
+open-not-song = Cannot open { $name }: not a package or a song
 
 ## A file picked from the song list, scored before it is opened
 

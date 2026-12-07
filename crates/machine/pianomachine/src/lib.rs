@@ -3014,7 +3014,9 @@ impl App {
     /// Opens a file handed to the app from outside: a package is added to the catalog, anything
     /// else played as a loose song. See [`opened`].
     fn open(&mut self, path: &Path) {
-        if opened::is_package(path) {
+        if let Some(why) = opened::refusal(path) {
+            self.song_problem = Some(why);
+        } else if opened::is_package(path) {
             self.add_package(path);
         } else {
             self.load(path);
@@ -7907,6 +7909,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 }
                 _ => {}
             }
+        }
+        // A file the shell handed over, as a dropped one: on Android a document opened in the app
+        // or chosen with Install, staged by the shell. Nothing elsewhere.
+        for path in opened::take_handed() {
+            app.open(&path);
         }
 
         if let Some(purpose) = app.folder_wanted.take() {

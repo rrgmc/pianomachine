@@ -595,7 +595,9 @@ impl Pocket {
     /// Opens a file handed to Pocket from outside: a package is added to the list, anything else
     /// opened as a loose song.
     fn open(&mut self, path: &Path) {
-        if opened::is_package(path) {
+        if let Some(why) = opened::refusal(path) {
+            self.song_problem = Some(why);
+        } else if opened::is_package(path) {
             self.songs.add_package(path, &self.settings);
             self.heed();
         } else {
@@ -2423,6 +2425,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 }
                 _ => {}
             }
+        }
+        // A file the shell handed over, as a dropped one: on Android a document opened in the app
+        // or chosen with Install, staged by the shell. Nothing elsewhere.
+        for path in opened::take_handed() {
+            pocket.open(&path);
         }
         pocket.safe_area =
             pm_machine_core::window::safe_area_pixels(&canvas, pocket.faked_safe_area);

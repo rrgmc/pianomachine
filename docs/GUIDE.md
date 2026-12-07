@@ -945,11 +945,13 @@ Packages are read from:
 **Install** at the top right of the song list, or **Ctrl+I**, adds packages: choose one or more
 `.pmpkg` files in your system's file dialog, which starts in your downloads folder. On an iPad it
 shows the system's file browser instead, where you can choose packages from the iPad itself, iCloud
-Drive, or any cloud drive whose app you have installed, such as Google Drive, Dropbox or OneDrive.
+Drive, or any cloud drive whose app you have installed, such as Google Drive, Dropbox or OneDrive;
+on Android, the same from the device's Downloads.
 
-A package you install, double-click, drop on the window or open from the Files app is copied into
-the `packages` folder, named after the package. Adding a newer version of a package you already
-have replaces the older one.
+A package you install, double-click, drop on the window or open from the Files app (or, on
+Android, open with the app) is copied into the `packages` folder, named after the package. Adding a
+newer version of a package you already have replaces the older one. A file that is neither a
+package nor a MIDI or KAR file is refused by its name.
 
 ## Making packages
 
@@ -1204,8 +1206,19 @@ on while a song plays, and the song pauses when you leave the app.
 
 ### Pocket on an Android phone
 
-On Android Pocket is **PM Pocket** in the app drawer. It is not in a release yet, and songs reach
-it only from a computer for now.
+On Android Pocket is **PM Pocket** in the app drawer. It is not in a release yet. It has no
+**Open a file** or **Folder**; songs come in two ways:
+
+- **Install**, at the top right of the song list, opens the system's file browser: choose `.pmpkg`
+  packages from the phone's Downloads or any cloud drive whose app you have installed. A MIDI or KAR
+  file chosen there is played.
+- **Open with**: open a package or a MIDI or KAR file from Downloads, a file manager or the
+  browser's download notification, and choose PM Pocket. Android has no type for `.pmpkg`, so Pocket
+  is offered for any file it does not know; anything but a package or a MIDI or KAR file is refused
+  with a line saying so.
+
+A package added either way is copied into Pocket's `packages` folder, as on a computer; Android
+keeps that folder from file managers, so it cannot be copied into by hand.
 
 - **Back** closes what is open, as **Esc** does: the keyboard, a search, a list or panel, then the
   song, back to the song list. On the song list with nothing open, it puts Pocket in the
