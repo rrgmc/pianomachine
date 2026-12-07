@@ -142,8 +142,9 @@ in the manifest is only what the activity starts in: SDL sets its own from the `
 hint each app gives when it makes the window, with the same lists.
 
 **`MainActivity`**, in Kotlin, is SDL's `SDLActivity` with `getLibraries()` naming `SDL3`,
-`SDL3_ttf` and the flavor's library, from a `BuildConfig` field the flavor sets. Nothing else: no
-intent handling, audio focus or package picker yet.
+`SDL3_ttf` and the flavor's library, from a `BuildConfig` field the flavor sets, and three methods
+Rust calls (see [Rust calling the activity](#rust-calling-the-activity)): `requestAudioFocus`,
+`abandonAudioFocus` and `sendToBack`. No intent handling or package picker yet.
 
 **SDL's Java is vendored verbatim** from the SDL the build compiles, `sdl3-src` 3.4.22 in
 `Cargo.lock` (SDL 3.4.22), into `src/main/java/org/libsdl/app`, with its `proguard-rules.pro`; never
@@ -172,8 +173,14 @@ before the libraries are merged), and when the assets' `MANIFEST` is missing (`c
 uncompressed and mapped from the APK, AGP's default from `minSdk` 23.
 
 **The release build** is optimized native code (`RELEASE=1` reaches `build.sh` and `stage.sh`) and
-not debuggable, signed with the debug key until milestone 7 brings a release key; an APK that names
-no key does not install.
+not debuggable, **signed with the release key when one is named** (KaraokeMachine's
+`KM_ANDROID_KEYSTORE` as `PM_ANDROID_KEYSTORE` and its three companions, or TickTapDrum's local
+properties file as `keystore.local.properties`, which `apk.sh` finds in the main checkout from a
+worktree), else with the debug key, since an APK that names no key does not install. The build says
+which key signed it. The packager writes a v3 signature only: `minSdk` 29 reads it, so v1 and v2
+are left out. **A device holding the app signed with one key refuses the other's**
+(`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, which `install.sh` explains): moving a device from the debug
+key to the release key uninstalls the app once, with its settings and packages.
 
 **The launcher icons** are the iOS apps' pictures (`pm-display`'s `icon.rs`), drawn by `task icon`
 at each density's size into each flavor's `res/mipmap-*`, rather than scaled from the 1024 px
@@ -258,6 +265,36 @@ the Android graph.)
 `androidctx` compiles everywhere, so `task check` covers it: off Android `on_load` keeps a pointer
 nothing reads and `publish` does nothing.
 
+## Rust calling the activity
+
+**Rust reaches Java by calling a method on the Activity**, not by finding a class:
+`androidctx::call_activity` attaches the calling thread, takes the VM and the Activity that
+`publish` gave `ndk-context`, and calls a no-argument `boolean` method by name. `FindClass` on a
+thread the JVM did not start searches the system class loader, which knows none of the app's
+classes; a method on an object asks its own class. The methods are `MainActivity`'s, so their names
+and signatures are part of the contract with Rust.
+
+**Audio focus** (`pm-machine-core`'s `audiofocus`, `AudioFocus.kt`, copied from KaraokeMachine) is
+asked for while a song plays and given back when it is paused, and on leaving the screen. Each app
+keeps a `Focus` and settles it once a frame, with whether the song plays: it asks
+(`requestAudioFocus`), gives back (`abandonAudioFocus`), and says what Android's last change means
+for the song. Another player taking the sound pauses the song for good; a call pauses it and plays
+it again when the call ends (the song is *owed*), unless the person played it in between; a chime
+ducks it, Android lowering the volume itself (`setWillPauseWhenDucked(false)`). The listener runs on
+the main thread, so it only stores the change in an atomic (`audiofocus::report`), through
+`Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange`, exported from each app's `cdylib` for
+`SDL_main`'s reason. Holding focus only while playing keeps Android's cached-app freezer working
+for an app left paused in the background.
+
+**BACK** arrives from SDL as the `AC Back` key, and both apps read it as Esc
+(`phone::back_as_escape`), so it closes what Esc closes: a list, a panel, the song back to the
+song list, a search. On the song list with nothing left to close, Esc (and so BACK) calls
+`sendToBack`, which `moveTaskToBack`s the app, alive, as home does: the app never ends itself
+([the decision](../decisions/interface.md#esc-never-ends-the-app-on-a-tablet-or-a-phone)). With the
+keyboard up, BACK is the keyboard's: SDL's `SDLDummyEdit` hides it and stops SDL's text input, and
+both apps take an unasked stop as the person leaving the search (`search_typing` cleared), or the
+next frame would raise the keyboard again.
+
 ## The log
 
 **Android points a process's standard error at nothing**, so on Android `install_logging_as` writes
@@ -313,6 +350,46 @@ flavors. The manifest's parse, the departed files and the path check are tested 
   to the keys; Esc goes back to the list; the Colombo bank downloads, so `INTERNET` works;
 - `androidctx` held: cpal and midir both found the context (midir lists no ports on the emulator).
 
-**Not yet seen**: sound heard, latency, touch as it feels, MIDI devices, and anything on a real
-phone; that is milestone 3 of [the plan](../plans/android.md). The full app's APK builds but has not
-been run.
+**Pocket on a phone (2026-12-07)**, a Galaxy S23 (arm64, Android 17, 1080×2340, a 120 Hz screen)
+over adb on Wi-Fi, a debug APK with release-built libraries:
+
+- **It starts and lays out** inside the safe area in portrait, under a system status bar that stays
+  shown, so Android's own battery is in view and Pocket draws none. Packages pushed into the
+  external `packages` folder are read; **CJK and Thai** titles draw from `/system/fonts`' Noto
+  faces. A tap opens a song once; a drag scrolls and a fling coasts to the end of the list.
+- **SDL chose OpenGL ES** (`opengles2`) with no hint, the renderer iOS is set to; Vulkan was not
+  tried. **Frames**: SurfaceFlinger's present times for Pocket's surface, while a song played, were
+  8.3 ms apart every one, 120 a second with none missed.
+- **Sound** ([below](#sound-on-a-phone)): AAudio's low-latency MMAP path, no underruns over two
+  long songs.
+- **Audio focus**: Android's focus stack lists Pocket (`USAGE_MEDIA`) while a song plays; its log
+  shows the request on play and the abandon on pause, and nothing held after home.
+- **BACK** goes from a song to the list, and on the list moves Pocket to the back; started again,
+  it is the same process. With the keyboard up the first BACK hides it, the next clears the
+  search. **The keyboard** leaves the search in view in portrait.
+- **The screen** is held on (`mHoldScreenWindow` is Pocket's window) while a song plays, and not
+  when it is paused. Leaving for home while playing pauses the song.
+- **Memory**: the native heap holds about 355 MB with Colombo loaded (most of it the two banks), and
+  stays there; the kernel swaps much of it to zram while it is idle. **The graphics memory grows
+  while a song plays** (`GL mtrack` in `dumpsys meminfo`), about 11 MB to 57 MB over two songs and
+  six minutes, slowing as it goes and still when paused: the text caches filling with each new
+  string (the clock each second, every lyric line). They are bounded, 4 megapixels a size and three
+  sizes, so about 48 MB of text over a base of 11 to 15 MB, and **it levels off**: the first song
+  played again, its strings evicted by then and made again, held at 57 MB from start to end, and
+  the total (PSS) at 445 MB. No texture per frame leaks, as KaraokeMachine's once did.
+
+## Sound on a phone
+
+**cpal asks AAudio for low latency only with its `realtime` feature**, which `pm-audio` turns on for
+Android alone. Without it the S23 put the stream on the normal mixer (`AAudioStreamBuilder` said
+`Legacy, perf = NO, burst = 1600`), with 4,800-frame buffers: `dumpsys media.audio_flinger`
+reported the track's latency as about 167 ms, which a key played through the phone's sound would lag
+by. With it the stream is an exclusive MMAP one (`perf = LL, burst = 96`), on 48-frame hardware
+bursts with 3 ms of hardware offset, and played two long songs with Colombo without an underrun.
+The falling notes do not depend on it: they are timed to when the sound is heard, from the
+stream's timestamps, either way.
+
+**Not yet seen**: the sound heard and its latency against the notes, a call or another app's music
+pausing a song, the landscapes and the cutout through the turns, touch as it feels, and MIDI
+devices; milestones 3 and 5 of [the plan](../plans/android.md). The full app's APK builds but has
+not been run.

@@ -197,6 +197,7 @@ use pm_display::icon::Program;
 #[cfg(feature = "midi")]
 use pm_machine_core::args::held_keys;
 use pm_machine_core::args::{lane_parts, part_numbers};
+use pm_machine_core::audiofocus;
 use pm_machine_core::clock::{Clock, FrameMeter};
 use pm_machine_core::form::{Form, Insets};
 #[cfg(feature = "midi")]
@@ -7671,15 +7672,26 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     // SDL keeps the screen on from the start; the app keeps it on as Settings chooses, by default
     // only while a song plays.
     let mut screen_kept_on = !video.is_screen_saver_enabled();
+    // Android's audio focus, held while a song plays; nothing elsewhere.
+    let mut audio_focus = audiofocus::Focus::default();
     let mut pacing = pacing::Pacing::default();
     // The pointer over the room between two rows of lanes, which drags up and down, and
     // elsewhere; `None` where the system has no such pointer.
     let resize_cursor = Cursor::from_system(SystemCursor::SizeNS).ok();
     let arrow_cursor = Cursor::from_system(SystemCursor::Arrow).ok();
     let mut pointer_resizes = false;
+    // Whether the app last started text input, to tell the system closing the keyboard from the
+    // app closing it.
+    let mut text_on = false;
     'running: loop {
         let frame_start = Instant::now();
         app.frame_at = frame_start;
+        // The system closed the keyboard (Android's BACK, iOS's hide key), which stops SDL's text
+        // input: the person left the search, so it is not opened again on the next frame.
+        if text_on && !text_input.is_active(canvas.window()) {
+            app.songs.search_typing = false;
+            text_on = false;
+        }
         if !app.browsing {
             app.songs.search_typing = false;
         }
@@ -7691,6 +7703,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             } else {
                 text_input.stop(canvas.window());
             }
+            text_on = wants_text;
         }
         let mut had_events = false;
         for event in events.poll_iter() {
@@ -7703,13 +7716,18 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 Event::Quit { .. } => break 'running,
                 // A device's app leaving the screen (another app, the home screen, the lock)
                 // pauses the song, which would otherwise play on unseen.
-                Event::AppWillEnterBackground { .. } => app.pause(),
+                Event::AppWillEnterBackground { .. } => {
+                    app.pause();
+                    audio_focus.leave();
+                }
                 Event::KeyDown {
                     keycode: Some(key),
                     scancode,
                     keymod,
                     ..
                 } => {
+                    // Android's BACK closes what Esc closes, wherever it is pressed.
+                    let key = pm_machine_core::phone::back_as_escape(key);
                     if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
                     } else if app.favorites_key(key) {
@@ -7915,6 +7933,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             press.held = true;
         }
         let (position_us, playing) = app.position();
+        match audio_focus.settle(playing) {
+            Some(audiofocus::Command::Pause) => app.pause(),
+            Some(audiofocus::Command::Play) => app.control(ControlHit::PlayPause),
+            None => {}
+        }
         let keep_on = app.screen_on.keeps_on(playing);
         if keep_on != screen_kept_on {
             let kept = if keep_on {

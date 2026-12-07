@@ -849,7 +849,8 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
 
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
-  search; with no search, **Esc** quits on a computer and does nothing on a tablet or a phone.
+  search; with no search, **Esc** quits on a computer, does nothing on an iPad or an iPhone, and on
+  Android puts the app in the background, as **Back** does.
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
   last, most recent first), the songs of one package, the songs of the
   [folder](#playing-from-a-folder-of-files) you opened, or, last after a thin line, the songs of
@@ -1200,6 +1201,18 @@ README). It has no **Open a file** or **Folder** there; songs come in three ways
 
 A package added any of these ways is copied into `packages`, as on a computer. The screen stays
 on while a song plays, and the song pauses when you leave the app.
+
+### Pocket on an Android phone
+
+On Android Pocket is **PM Pocket** in the app drawer. It is not in a release yet, and songs reach
+it only from a computer for now.
+
+- **Back** closes what is open, as **Esc** does: the keyboard, a search, a list or panel, then the
+  song, back to the song list. On the song list with nothing open, it puts Pocket in the
+  background, where it waits as you left it.
+- The song **pauses when you leave the app**, when another app starts playing, and for a phone
+  call, after which it plays on by itself. A notification's chime only lowers it for a moment.
+- The screen stays on while a song plays.
 
 ### Pocket's console twin
 

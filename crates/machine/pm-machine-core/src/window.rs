@@ -150,6 +150,8 @@ pub fn start(
     pm_display::set_program_window_icon(&mut window, program);
     let scale = window.display_scale().max(1.0);
     let canvas = window.into_canvas();
+    // Which renderer SDL chose, for comparing them on a device (`SDL_RENDER_DRIVER` overrides).
+    tracing::info!(renderer = %canvas.renderer_name, "the window's renderer");
     let events = sdl.event_pump().context("SDL events")?;
     Ok(Started {
         sdl,

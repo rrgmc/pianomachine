@@ -53,7 +53,24 @@ if [ ! -f "$apk" ]; then
 fi
 
 dist_step "installing $apk on $DEVICE"
-"$ADB" -s "$DEVICE" install -r "$apk"
+# **A key change refuses to install over the app**, and Android's answer names no fix: the APK on the
+# device was signed with another key (the debug key, and now the release key, or the reverse). Only
+# uninstalling clears it, which deletes the app's settings and packages, so that is the person's
+# call and is said rather than done.
+if ! out="$("$ADB" -s "$DEVICE" install -r "$apk" 2>&1)"; then
+  printf '%s
+' "$out" >&2
+  case "$out" in
+    *INSTALL_FAILED_UPDATE_INCOMPATIBLE*)
+      echo "$DIST_SCRIPT: $PACKAGE on $DEVICE was signed with another key (debug or release)." >&2
+      echo "       Uninstalling it deletes its settings and packages; if that is fine:" >&2
+      echo "       adb -s $DEVICE uninstall $PACKAGE   and install again." >&2
+      ;;
+  esac
+  exit 1
+fi
+printf '%s
+' "$out"
 dist_step "starting $PACKAGE"
 "$ADB" -s "$DEVICE" shell am start -n "$PACKAGE/$ACTIVITY"
 echo "its log:  adb -s $DEVICE logcat -s $( [ "$FLAVOR" = pocket ] && echo pm-pocket || echo pianomachine ) SDL"

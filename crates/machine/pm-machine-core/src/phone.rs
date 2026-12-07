@@ -54,3 +54,40 @@ fn install_panic_logger() {
         previous(info);
     }));
 }
+
+/// Reads Android's BACK as Esc: SDL hands it over as `AC Back`, and everything an app closes with
+/// Esc (a search, a list, a panel, a song) is what BACK closes. Every other key is itself.
+pub fn back_as_escape(key: sdl3::keyboard::Keycode) -> sdl3::keyboard::Keycode {
+    use sdl3::keyboard::Keycode;
+    if key == Keycode::AcBack {
+        Keycode::Escape
+    } else {
+        key
+    }
+}
+
+/// Moves the app behind the others, as Android's home does, when BACK (or Esc) is pressed with
+/// nothing left to close: Esc never ends the app on a phone (the decision of that name, in
+/// `docs/decisions/interface.md`), and a BACK that did nothing at all would feel broken. `moveTaskToBack` keeps the app alive,
+/// so coming back finds it where it was. Nothing off Android: iOS has no BACK, and a desktop quits.
+pub fn to_back() {
+    #[cfg(target_os = "android")]
+    if let Err(error) = crate::androidctx::call_activity(jni::jni_str!("sendToBack")) {
+        tracing::warn!(%error, "could not move the app to the back");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sdl3::keyboard::Keycode;
+
+    #[test]
+    fn back_is_escape_and_nothing_else_changes() {
+        assert_eq!(super::back_as_escape(Keycode::AcBack), Keycode::Escape);
+        assert_eq!(super::back_as_escape(Keycode::Escape), Keycode::Escape);
+        assert_eq!(
+            super::back_as_escape(Keycode::Backspace),
+            Keycode::Backspace
+        );
+    }
+}

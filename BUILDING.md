@@ -171,7 +171,7 @@ into the app's folder in the Files app, under `packages`, or come in with Instal
 
 The Android apps are under way ([the plan](docs/plans/android.md)): the build makes a debug APK
 of each, PianoMachine Pocket for phones and the full app for tablets, to install over `adb`; they
-are not yet signed for release or published. On Windows, macOS or Linux, once:
+are not yet published. On Windows, macOS or Linux, once:
 
 - **The Android SDK**, from Android Studio, with SDK Platform 36. It is found through
   `ANDROID_HOME` or `ANDROID_SDK_ROOT`, else in Android Studio's default folder; no
@@ -201,7 +201,26 @@ are not yet signed for release or published. On Windows, macOS or Linux, once:
 
 The first build downloads Gradle and the Android Gradle plugin, and the DejaVu Sans font (once, into
 `~/.cache/pianomachine`). A debug APK is about 120 MB, with both ABIs and unoptimized code; a phone
-wants `RELEASE=1`. A release APK is signed with the debug key until release signing comes.
+wants `RELEASE=1`.
+
+**A release APK is signed with the release key when one is named**, and with the debug key
+otherwise; the build says which. Name it in the environment Gradle runs in:
+
+| Variable | Is |
+|---|---|
+| `PM_ANDROID_KEYSTORE` | the keystore's path |
+| `PM_ANDROID_KEYSTORE_PASSWORD` | its password |
+| `PM_ANDROID_KEY_ALIAS` | the key's alias in it |
+| `PM_ANDROID_KEY_PASSWORD` | the key's password, when it is not the keystore's |
+
+or, when `PM_ANDROID_KEYSTORE` is unset, in `ports/machine/android/keystore.local.properties`, which
+git ignores, with the keys `storeFile` (an absolute path), `storePassword`, `keyAlias` and
+`keyPassword`. A worktree with none uses the main checkout's.
+
+A keystore named but missing, or without its password or alias, stops the build. Android will not
+install an APK over one signed with another key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, which
+`install:android:pocket` explains): moving a device from the debug key to the release key means
+uninstalling the app once, which deletes its settings and packages.
 
 The APKs' version is `Cargo.toml`'s, which `tools/port/machine/android/apk.sh` hands to Gradle as
 `-PappVersion`. To run Gradle yourself (Android Studio opens `ports/machine/android`), stage first

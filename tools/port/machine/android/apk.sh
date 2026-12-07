@@ -7,7 +7,7 @@
 #   tools/port/machine/android/apk.sh              # both apps, debug
 #   tools/port/machine/android/apk.sh --pocket     # PianoMachine Pocket alone
 #   tools/port/machine/android/apk.sh --machine    # the full app alone
-#   tools/port/machine/android/apk.sh --release    # release: not debuggable, still the debug key
+#   tools/port/machine/android/apk.sh --release    # release: not debuggable, the release key if set
 #
 # Anything else goes to Gradle. It stages the font first (assets.sh), then runs
 # `gradlew assemble<Flavor><Type>` with:
@@ -16,8 +16,9 @@
 #     xcodegen: the APK's versionName and versionCode come from it and nowhere else;
 #   - **`ANDROID_HOME`** found as ndk.sh finds the NDK, so no `local.properties` is needed.
 #
-# The APKs are under ports/machine/android/app/build/outputs/apk/<flavor>/<type>/. Release signing
-# is milestone 7 of docs/plans/android.md: until then a release APK is signed with the debug key.
+# The APKs are under ports/machine/android/app/build/outputs/apk/<flavor>/<type>/. A release APK is
+# signed with the release key when `PM_ANDROID_KEYSTORE` or a `keystore.local.properties` names one,
+# else the debug key; app/build.gradle.kts says which, and BUILDING.md how to set it.
 
 set -euo pipefail
 
@@ -48,6 +49,17 @@ version="$(dist_version)"
 capital() { printf '%s%s' "$(printf '%s' "${1:0:1}" | tr '[:lower:]' '[:upper:]')" "${1:1}"; }
 tasks=()
 for flavor in "${FLAVORS[@]}"; do tasks+=("assemble$(capital "$flavor")$(capital "$TYPE")"); done
+
+# **The release key's local file, from the main checkout when this is a worktree**: it is ignored by
+# git, so a new worktree has none, and copying a password file into every one is worse than looking.
+# Gradle reads this checkout's own first; the environment's PM_ANDROID_KEYSTORE wins over both.
+KEY_PROPERTIES=ports/machine/android/keystore.local.properties
+if [ ! -f "$KEY_PROPERTIES" ]; then
+  main="$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')"
+  if [ -n "$main" ] && [ -f "$main/$KEY_PROPERTIES" ]; then
+    GRADLE_ARGS+=("-PkeystoreProperties=$main/$KEY_PROPERTIES")
+  fi
+fi
 
 dist_step "packaging ${FLAVORS[*]} ($TYPE) $version"
 dist_detail "SDK: $ANDROID_HOME"

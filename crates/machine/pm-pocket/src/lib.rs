@@ -64,6 +64,7 @@ use pm_display::{
     BrowserHit, BrowserLayout, ChoiceHit, ChoiceList, ControlHit, Controls, LyricsPosition,
     PanelSection, PanelState, RollChords, Sheet, SideHit, SidePanelLayout, Text,
 };
+use pm_machine_core::audiofocus;
 use pm_machine_core::bank::Banks;
 use pm_machine_core::browser::Grid;
 use pm_machine_core::form::Form;
@@ -1725,6 +1726,8 @@ impl Pocket {
 
     /// A key pressed, with `keymod` held. Returns `false` to quit.
     fn key(&mut self, key: Keycode, keymod: Mod, scancode: Option<Scancode>) -> bool {
+        // Android's BACK closes what Esc closes, wherever it is pressed.
+        let key = pm_machine_core::phone::back_as_escape(key);
         if self.language_key(key, keymod) {
             return true;
         }
@@ -2259,8 +2262,19 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     // SDL keeps the screen on from the start; Pocket keeps it on as its settings say, by default
     // only while a song plays (`idleTimerDisabled` on iOS).
     let mut screen_kept_on = !video.is_screen_saver_enabled();
+    // Android's audio focus, held while a song plays; nothing elsewhere.
+    let mut audio_focus = audiofocus::Focus::default();
     let mut pacing = pacing::Pacing::default();
+    // Whether the app last started text input, to tell the system closing the keyboard from the
+    // app closing it.
+    let mut text_on = false;
     'running: loop {
+        // The system closed the keyboard (Android's BACK, iOS's hide key), which stops SDL's text
+        // input: the person left the search, so it is not opened again on the next frame.
+        if text_on && !text_input.is_active(canvas.window()) {
+            pocket.songs.search_typing = false;
+            text_on = false;
+        }
         let wants_text = pocket.wants_text();
         // The search field, told to SDL before the keyboard rises: on iOS SDL moves the screen up
         // when the keyboard would cover it, as it would on a phone in landscape.
@@ -2277,6 +2291,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             } else {
                 text_input.stop(canvas.window());
             }
+            text_on = wants_text;
         }
         let mut had_events = false;
         for event in events.poll_iter() {
@@ -2291,7 +2306,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 Event::Quit { .. } => break 'running,
                 // A device's app leaving the screen (another app, the home screen, the lock)
                 // pauses the song, which would otherwise play on unseen.
-                Event::AppWillEnterBackground { .. } => pocket.player.pause(),
+                Event::AppWillEnterBackground { .. } => {
+                    pocket.player.pause();
+                    audio_focus.leave();
+                }
                 Event::KeyDown {
                     keycode: Some(key),
                     keymod,
@@ -2424,6 +2442,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         let busy = had_events || pocket.fling.is_some() || pocket.touch.is_some();
         let (position_us, playing) = pocket.player.position(Instant::now());
+        match audio_focus.settle(playing) {
+            Some(audiofocus::Command::Pause) => pocket.player.pause(),
+            Some(audiofocus::Command::Play) => pocket.player.play_pause(),
+            None => {}
+        }
         let keep_on = pocket.settings.display.screen_on().keeps_on(playing);
         if keep_on != screen_kept_on {
             let kept = if keep_on {

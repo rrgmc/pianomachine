@@ -576,6 +576,7 @@ impl SongList {
         let shift = keymod.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         let line = grid.cols.max(1) as isize;
         let page = line * grid.rows.max(1) as isize;
+        let key = crate::phone::back_as_escape(key);
         if self.language_list.is_some() {
             self.language_key(key, settings);
             return true;
@@ -592,9 +593,11 @@ impl SongList {
             Keycode::Escape if !self.browser.query.is_empty() => {
                 self.browser.set_query(&self.catalog, String::new());
             }
-            // A desktop quits; an iOS or Android app never ends itself, so a hardware keyboard's
-            // Esc does nothing there.
-            Keycode::Escape => return ON_SCREEN_KEYBOARD,
+            // A desktop quits; an iOS or Android app never ends itself. With nothing left to close,
+            // Android's BACK (which arrives as Esc) moves the app behind the others, as home does;
+            // on iOS a hardware keyboard's Esc does nothing.
+            Keycode::Escape if ON_SCREEN_KEYBOARD => crate::phone::to_back(),
+            Keycode::Escape => return false,
             Keycode::Backspace => self.browser.backspace(&self.catalog),
             Keycode::Left if ctrl => self.browser.step_filter(&self.catalog, true),
             Keycode::Right if ctrl => self.browser.step_filter(&self.catalog, false),

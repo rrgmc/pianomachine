@@ -1,9 +1,10 @@
-//! The exported surface: two functions, and nothing that thinks.
+//! The exported surface: three functions, and nothing that thinks.
 //!
 //! | Symbol | Who calls it | What it does |
 //! |---|---|---|
 //! | `JNI_OnLoad(vm, reserved)` | Android's loader, on `System.loadLibrary` | keeps the `JavaVM` for `androidctx`, returns the JNI version |
 //! | `SDL_main(argc, argv)` | SDL, from `SDLActivity` | runs the app, and does not return until it stops |
+//! | `Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange` | `AudioFocus`'s listener, on Android's main thread | keeps the change for the app's next frame |
 //!
 //! `Java_org_libsdl_app_*` are not here, and that is correct: they are `libSDL3.so`'s, which
 //! registers them from its own `JNI_OnLoad`.
@@ -59,4 +60,24 @@ pub extern "C" fn JNI_OnLoad(vm: *mut c_void, _reserved: *mut c_void) -> Jint {
 #[unsafe(no_mangle)]
 pub extern "C" fn SDL_main(_argc: c_int, _argv: *mut *mut c_char) -> c_int {
     guard("SDL_main", 1, pianomachine::run_on_phone)
+}
+
+/// Android's audio focus listener (`AudioFocus.onAudioFocusChange`, a `native` method), on the
+/// main thread: keeps the change for the app's next frame
+/// ([`pm_machine_core::audiofocus::report`]).
+///
+/// **Here for `SDL_main`'s reason**, and found by its name: the JVM resolves a `native` method by
+/// `Java_<class>_<method>` the first time it is called. One atomic store, with nothing in it that
+/// can panic; this is the thread an ANR is measured on.
+#[expect(
+    unsafe_code,
+    reason = "exporting the C symbol the JVM looks up by name; the body stores one integer"
+)]
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange(
+    _env: *mut c_void,
+    _this: *mut c_void,
+    change: Jint,
+) {
+    pm_machine_core::audiofocus::report(change);
 }

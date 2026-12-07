@@ -62,6 +62,37 @@ pub fn publish() {
     }
 }
 
+/// Calls the no-argument `boolean` method `method` on the Activity (`MainActivity`, SDL's), from
+/// any thread, and returns its answer: how Rust reaches the shell for audio focus and for leaving
+/// the screen.
+///
+/// **On the Activity rather than a class**, which is what makes it work from a thread the JVM did
+/// not start: `FindClass` there searches the system class loader, which knows none of the app's
+/// classes, while a method on an object asks its own class. Both handles come from `ndk-context`,
+/// which [`publish`] filled in. Copied from KaraokeMachine's `audiofocus::call`.
+#[cfg(target_os = "android")]
+#[expect(
+    unsafe_code,
+    reason = "rebuilding jni handles from the raw pointers publish stored; both are null-checked"
+)]
+pub fn call_activity(method: &jni::strings::JNIStr) -> Result<bool, String> {
+    let context = ndk_context::android_context();
+    let raw_vm = context.vm();
+    let raw_activity = context.context();
+    if raw_vm.is_null() || raw_activity.is_null() {
+        return Err("the Android context was never published".to_owned());
+    }
+    // SAFETY: the loader's VM pointer, which outlives the process's use of it.
+    let vm = unsafe { jni::JavaVM::from_raw(raw_vm.cast()) };
+    vm.attach_current_thread(|env: &mut jni::Env<'_>| {
+        // SAFETY: the global reference `publish` made and never releases.
+        let activity = unsafe { jni::objects::JObject::from_raw(env, raw_activity.cast()) };
+        env.call_method(&activity, method, jni::jni_sig!("()Z"), &[])?
+            .z()
+    })
+    .map_err(|error: jni::errors::Error| error.to_string())
+}
+
 /// The fallible part of [`publish`], on Android.
 #[cfg(target_os = "android")]
 mod android {
