@@ -428,6 +428,9 @@ pub struct DisplaySettings {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing as much less of the
     /// song ahead as it is shorter (the View panel). On at first.
     pub grid_speed: bool,
+    /// Whether setting the first part to view or play turns All parts off automatically (the View
+    /// panel). On at first.
+    pub every_auto_close: bool,
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar in the
     /// bottom bar (the View panel). Off at first.
     pub seek_timeline: bool,
@@ -516,6 +519,7 @@ impl Default for DisplaySettings {
             hit_line: false,
             every_grid: true,
             grid_speed: true,
+            every_auto_close: true,
             seek_timeline: false,
             row_lanes: 0,
             grid: Vec::new(),
@@ -742,6 +746,7 @@ mod tests {
         settings.display.screen_on = ScreenOn::Always.name().to_owned();
         settings.display.part_timelines_under_names = false;
         settings.display.seek_timeline = true;
+        settings.display.every_auto_close = false;
         settings.display.parts_slim = true;
         settings.display.lanes_slim = true;
         settings.display.panels_pinned = false;

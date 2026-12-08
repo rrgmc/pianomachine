@@ -232,6 +232,8 @@ pub enum SideHit {
     EveryGrid,
     /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead.
     GridSpeed,
+    /// Whether setting the first part to view turns All parts off automatically.
+    EveryAutoClose,
     /// Combined timeline of the parts on the lanes under the seek bar, on or off.
     SeekTimeline,
     /// The chord played on a MIDI instrument named or not.
@@ -344,6 +346,9 @@ pub struct PanelState {
     pub every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage.
     pub grid_speed: bool,
+    /// Whether setting the first part to view turns All parts off automatically; `None` where All
+    /// parts is a separate screen (Pocket).
+    pub every_auto_close: Option<bool>,
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar.
     pub seek_timeline: bool,
     /// Whether the chord held on a MIDI instrument is named above the keys, and the split that
@@ -1282,6 +1287,13 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-grid-speed-hint")),
             Control::Switch(state.grid_speed, SideHit::GridSpeed),
         );
+        if let Some(on) = state.every_auto_close {
+            rows.row(
+                &w("panel-every-auto-close"),
+                Some(&w("panel-every-auto-close-hint")),
+                Control::Switch(on, SideHit::EveryAutoClose),
+            );
+        }
         rows.row(
             &w("panel-drum-tracks"),
             Some(&w("panel-drum-tracks-hint")),
@@ -1520,6 +1532,7 @@ mod tests {
             }),
             played_chord: Some((true, "C4".into())),
             input_keyboard: Some((true, "61 keys, C2 to C7".into())),
+            every_auto_close: Some(true),
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),
@@ -1751,6 +1764,7 @@ mod tests {
         let state = || PanelState {
             played_chord: Some((true, "C4".into())),
             input_keyboard: Some((true, "61 keys, C2 to C7".into())),
+            every_auto_close: Some(true),
             ..PanelState::default()
         };
         let lay_out = |state: &PanelState| {
@@ -1789,7 +1803,7 @@ mod tests {
 
     #[test]
     fn a_panel_taller_than_the_window_scrolls_and_hides_what_scrolled_away() {
-        let tall = lay_out(PanelId::View, true, 4000.0, 0.0);
+        let tall = lay_out(PanelId::View, true, 5000.0, 0.0);
         let short = lay_out(PanelId::View, true, 1000.0, 0.0);
         assert!((tall.content_h - short.content_h).abs() < 0.01);
         assert!(short.max_scroll() > 0.0);
