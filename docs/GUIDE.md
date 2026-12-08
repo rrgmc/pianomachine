@@ -178,7 +178,9 @@ thin rule (with four squares, or the squares alone when the window is too narrow
 yellow), every part falls across the whole stage and your own lanes are hidden, with your roles
 kept for when you switch back. Click **All parts** again to return to your lanes. When a song opens
 with no part played and **All parts** on, assigning your first part to **I play** or **Shown**
-switches straight to your lanes; if you turn **All parts** back on later while parts are already
+switches straight to your lanes; turn off **Auto-close All parts** in the View panel (remembered;
+`--every-auto-close off` for one run) to keep **All parts** open while you pick parts, and toggle
+**All parts** off when you are ready. If you turn **All parts** back on later while parts are already
 played, changing roles stays on **All parts** until you toggle it off. All parts always colors its
 notes by part, so you can tell the parts apart; the **Colors** you choose color only your own
 lanes, and All parts leaves that choice as it is.
