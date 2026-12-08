@@ -1,1 +1,0 @@
-- **Auto-close All parts** setting in the View panel (on at first, remembered, `--every-auto-close on|off`) to control whether assigning the first part to view automatically turns **All parts** off.
