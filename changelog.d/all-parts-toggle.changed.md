@@ -1,1 +1,0 @@
-- **All parts** is now a two-state toggle between the whole-song view and your selected lanes, rather than showing side-by-side with your lanes. Assigning the first part to play switches straight to your lanes, and toggling **All parts** back on keeps your roles while showing the whole song across the full stage.

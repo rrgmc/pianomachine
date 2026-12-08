@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.0] - 2026-12-08
+
+### Changed
+
+- **All parts** is now a two-state toggle between the whole-song view and your selected lanes, rather than showing side-by-side with your lanes. Assigning the first part to play switches straight to your lanes, and toggling **All parts** back on keeps your roles while showing the whole song across the full stage.
+- Replaced the configurable 3 × 3 lane grid with a fixed 4 × 4 reference grid (cells 1–16):
+  - Every lane picker now shows all 16 cells with occupied cells bright and empty cells dimmed; only occupied lanes appear on the stage and in the Lanes panel, with empty cells and empty rows compacting automatically.
+  - Clicking **Play** or **View** on a part not yet placed on a lane opens the 4 × 4 picker; once placed, toggling it off remembers its cell for one-click restore.
+  - Moved **Equal boxes** and row-height controls to a **Layout** popup at the top of the **Lanes** panel, and added a standalone **Chords** row in the **Parts** panel for songs with a chord chart.
+  - Existing saved views are automatically migrated from the old 3 × 3 layout to matching 4 × 4 cells.
+
+### Fixed
+
+- The song list no longer shows two **Favorites** folders when the app and Pocket first made their favorites in different languages: the two become one folder holding the songs of both.
+
 ## [1.9.1] - 2026-12-07
 
 ### Fixed

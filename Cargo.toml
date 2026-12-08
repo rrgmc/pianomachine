@@ -49,7 +49,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.9.1"
+version = "1.10.0"
 edition = "2024"
 # Equal to the pin in `rust-toolchain.toml`; raise the two together.
 rust-version = "1.98.1"
