@@ -521,6 +521,18 @@ share-scan-hint = Scan it with the other device's camera, then open it in PianoM
 share-damaged = That QR code could not be read whole: nothing was added
 share-no-views = PianoMachine Pocket keeps no song views: open that QR code in PianoMachine
 
+# Reading a code off the computer's camera, from the favorites list and the Views list.
+scan-open = Scan a QR code with the camera…
+scan-title = Scan a QR code
+scan-cancel = Cancel
+scan-hint = Hold the other device's code up to the camera
+scan-hint-waiting = Waiting for permission to use the camera
+scan-hint-not-ours = That code is not a PianoMachine code
+scan-hint-unreadable = That code does not read whole: from a later PianoMachine?
+scan-no-camera = No camera was found
+scan-camera-failed = The camera cannot be opened: { $error }
+scan-refused = PianoMachine may not use the camera: allow it in the system's privacy settings
+
 ## PianoMachine Pocket
 
 # The folding menu's items.

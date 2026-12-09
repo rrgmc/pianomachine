@@ -128,6 +128,11 @@ pub struct SongList {
     pub lists: SongLists,
     /// The favorites folders' list, opened by a song's star, while it is open.
     pub favorites_menu: Option<favorites_menu::Menu>,
+    /// Whether the favorites list offers to read a code off the camera: the app's on a computer
+    /// (see `scan`), never Pocket's.
+    pub scans: bool,
+    /// Whether the favorites list's Scan was chosen, for the app to open the camera.
+    scan_wanted: bool,
     /// A favorites file to ask for, which [`SongList::ask`] does with the system's dialog: `true`
     /// to export into, `false` to import from.
     favorites_file_wanted: Option<bool>,
@@ -232,6 +237,8 @@ impl SongList {
             song_folder: folder,
             lists,
             favorites_menu: None,
+            scans: false,
+            scan_wanted: false,
             favorites_file_wanted: None,
             favorites_file_pick: None,
             song_file_wanted: false,
@@ -1299,6 +1306,7 @@ impl SongList {
             return;
         };
         let mut menu = favorites_menu::Menu::new(key);
+        menu.scans = self.scans;
         menu.selected = self
             .browser
             .folders
@@ -1407,8 +1415,17 @@ impl SongList {
             Some(favorites_menu::Line::Share) => menu.start_share(),
             Some(favorites_menu::Line::ShareFolder(folder)) => self.share_folder(folder),
             Some(favorites_menu::Line::Done) => self.favorites_menu = None,
+            Some(favorites_menu::Line::Scan) => {
+                self.favorites_menu = None;
+                self.scan_wanted = true;
+            }
             None => {}
         }
+    }
+
+    /// Whether the favorites list's Scan was chosen since the last call: the app opens the camera.
+    pub fn take_scan_wanted(&mut self) -> bool {
+        std::mem::take(&mut self.scan_wanted)
     }
 
     /// Shows favorites folder `folder` as a QR code in place of the list, or says why it cannot.

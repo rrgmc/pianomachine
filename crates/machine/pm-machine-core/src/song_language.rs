@@ -58,6 +58,7 @@ impl SongLanguageList {
         let any = say("song-language-any");
         ChoiceList {
             qr: None,
+            picture: None,
             headings: Vec::new(),
             marked: Vec::new(),
             title: say("song-language-title"),
