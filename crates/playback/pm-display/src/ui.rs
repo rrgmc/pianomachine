@@ -57,6 +57,8 @@ pub enum Glyph {
     Parts,
     /// Two vertical bars side by side: the lanes.
     Lanes,
+    /// A box with a row of keys across its foot: the Stage, the lanes played over their keys.
+    Stage,
     /// A stopwatch: practice.
     Practice,
     /// An eye: what is shown.
@@ -168,7 +170,12 @@ impl Glyph {
             Self::ChevronRight => G::ChevronRight,
             Self::ChevronDown => G::ChevronDown,
             Self::Bolt => G::Bolt,
-            Self::Parts | Self::Lanes | Self::Timelines | Self::Above | Self::Menu => return None,
+            Self::Parts
+            | Self::Lanes
+            | Self::Stage
+            | Self::Timelines
+            | Self::Above
+            | Self::Menu => return None,
         })
     }
 }
@@ -245,6 +252,19 @@ impl Picture for Glyph {
                     );
                 }
             }
+            Self::Stage => {
+                // Where the notes fall, over a row of keys.
+                pen.stroke(
+                    &[p(3.0, 4.0), p(21.0, 4.0), p(21.0, 20.0), p(3.0, 20.0)],
+                    true,
+                    w,
+                    color,
+                );
+                pen.stroke(&[p(3.0, 14.0), p(21.0, 14.0)], false, w, color);
+                for x in [7.5, 12.0, 16.5] {
+                    pen.stroke(&[p(x, 14.0), p(x, 20.0)], false, w, color);
+                }
+            }
             Self::Timelines => {
                 // A chart of when each part plays: bars starting and ending at different times.
                 for (x0, x1, y) in [(3.0, 13.0, 4.5), (8.0, 21.0, 10.5), (5.0, 16.0, 16.5)] {
@@ -273,10 +293,11 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 38] = [
+    const ALL: [Glyph; 39] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
+        Glyph::Stage,
         Glyph::Practice,
         Glyph::View,
         Glyph::Settings,

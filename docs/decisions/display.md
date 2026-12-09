@@ -63,6 +63,37 @@ whole stage.
   is on, it takes the whole stage on its own, and the lyrics lane appears only on the lanes view
   (lyrics still draw in the row above the stage when shown).
 
+## The two views are All parts and the Stage, and All parts looks warm
+
+**The view of the player's own lanes is named the Stage, and the title row switches between All
+parts and the Stage with a two-sided switch, *All parts | Stage*; All parts is drawn on a warm
+background edged in the accent, the Stage on the cool dark it always had** (2026-12-09; amends
+[All parts toggles](#all-parts-toggles-between-the-whole-song-and-the-selected-lanes) and its
+lit button in [the title row](interface.md#show-every-part-is-a-picture-in-the-title-row-left-of-parts)).
+Both views fill the same room with lanes of falling notes over keys, and the only difference was
+the All parts button lit in yellow, far from where the eyes are: it was often hard to tell which
+view was showing. Naming both sides of the switch says where one is and where a click goes, and
+the color of the whole area says it without reading anything.
+
+- **Stage**: where the player performs; it pairs with *All parts* and is short enough for the
+  title row. Where the words mean the area between the bars in both views, they call it *the
+  screen* (2026-12-09).
+- **All parts first, then Stage**, in the order of their keys, F1 and F2, with Parts' F3 after
+  them ([the F keys](interface.md#f1-to-f7-are-the-title-rows-buttons-and-shift-with-f1-to-f4-colors-the-notes)).
+- **All parts' side is filled in the accent, the Stage's in the chosen gray**: the accent is
+  All parts' color across the switch, the edge and the background, so the three read as one.
+- **A warm background, not a bright one**: the stage behind All parts and the room between its
+  boxes are the Stage's darks warmed toward the accent (`EVERY_STAGE`, `EVERY_GAP`), and the
+  back behind its notes (`EVERY_BACK`) as light as it was but warm rather than blue-gray, so the
+  notes, always in part colors, look the same on it. A 2-point edge in the accent runs around the
+  whole screen while All parts shows.
+- **Narrow windows keep both sides as long as they can**: words with pictures, then words alone,
+  then pictures alone (the four squares; the Stage a box over a row of keys); only where even the
+  two pictures would crowd the title does the switch fall back to the one All parts picture, lit
+  while it shows.
+- **Pocket's All is warm too**: it is drawn by the same screen as All parts, so its All and its
+  lanes read apart the same way; Pocket has no switch or edge, as its menu says which screen is up.
+
 ## A song opens on the whole song
 
 **A song opens with no part played, Show every part on beside the lanes, and so the grid**
@@ -1080,7 +1111,7 @@ The colors follow the keys notes sound on, so a transposed song is colored as it
 
 ## Every note color can be drawn softer
 
-**A setting draws every note color at 45% of its brightness: F3, the View panel's Softer colors,
+**A setting draws every note color at 45% of its brightness: Shift+F3 (F3 until 2026-12-09), the View panel's Softer colors,
 or `--soft-colors on|off` at the start; off by default and remembered** (2026-12-03).
 
 - **Why**: the pitch colors and the part palette are bright by design, so a wall of

@@ -111,13 +111,13 @@ of a solo, lights no keys.
 - **Shift+K** (or **Name repeated notes** in the View panel) names only the first note of a run of the same note in a
   part; after a rest of a second or more, the note is named again. Start with
   `--repeated-names off` for this.
-- **F1**, **F2** and **F4** (or **Colors** in the View panel) color the notes by pitch, by part
+- **Shift+F1**, **Shift+F2** and **Shift+F4** (or **Colors** in the View panel) color the notes by pitch, by part
   or by octave. By pitch, each white key has its own color, the same in every octave: C green,
   D red, E yellow, F blue, G orange, A magenta, B teal; a sharp is a darker shade of the note
   below it. By octave, each octave has its own color (middle C's is green), and its notes get
   lighter going up, from a dark C to a pale B, so you see at a glance where on the keyboard a
   note is. Start with `--colors part` or `--colors octave` to begin in one of those.
-- **F3** (or **Softer colors** in the View panel) draws every note color at 45% of its brightness,
+- **Shift+F3** (or **Softer colors** in the View panel) draws every note color at 45% of its brightness,
   for a screen that glares less in a dark room. It softens whichever scheme you use, the drum
   tracks and their pads, the keys the notes light and the colors in the Parts panel, so everything
   still matches.
@@ -160,7 +160,7 @@ back further down the list. Within a kind, parts keep the order they first play 
 the order its curator gave them). So every song's list reads the same way.
 
 You can take every part off the screen: the lanes then stand empty, with their keyboards and no
-notes. To watch the whole song instead, turn on **Show every part** (below), which then has the
+notes. To watch the whole song instead, switch to **All parts** (below), which then has the
 screen to itself.
 
 A small picture before each part's name says what kind of instrument it is: keys, mallets,
@@ -172,16 +172,21 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-To see every part fall at once, click **All parts** in the title row, left of **Parts** past a
-thin rule (with four squares, or the squares alone when the window is too narrow for its name).
-**All parts** toggles between the whole-song view and your selected lanes: while it is on (lit in
-yellow), every part falls across the whole stage and your own lanes are hidden, with your roles
-kept for when you switch back. Click **All parts** again to return to your lanes. When a song opens
-with no part played and **All parts** on, assigning your first part to **I play** or **Shown**
-switches straight to your lanes; turn off **Auto-close All parts** in the View panel (remembered;
-`--every-auto-close off` for one run) to keep **All parts** open while you pick parts, and toggle
-**All parts** off when you are ready. If you turn **All parts** back on later while parts are already
-played, changing roles stays on **All parts** until you toggle it off. All parts always colors its
+The screen has two views, switched in the title row with **All parts | Stage**, left of **Parts**
+past a thin rule, or with **F1** and **F2**. **All parts** shows every part of the song falling at
+once; the **Stage** shows your own lanes, the parts you play and show. The side showing is lit:
+All parts in yellow, and while it shows the whole screen is edged in yellow on a warm brown
+background, where the Stage is a cool dark blue-gray, so you can tell them apart at a glance.
+Where the window is narrow the switch drops its pictures (four squares for All parts, a box over a
+row of keys for the Stage), then its words, and in the narrowest window it is the four squares
+alone, lit while All parts shows.
+
+While All parts shows, your own lanes are hidden, with your roles kept for when you switch back.
+When a song opens with no part played and **All parts** on, assigning your first part to
+**I play** or **Shown** switches straight to the Stage; turn off **Auto-close All parts** in the View panel (remembered;
+`--every-auto-close off` for one run) to keep **All parts** open while you pick parts, and switch
+to the **Stage** when you are ready. If you go back to **All parts** later while parts are already
+played, changing roles stays on **All parts** until you switch to the Stage. All parts always colors its
 notes by part, so you can tell the parts apart; the **Colors** you choose color only your own
 lanes, and All parts leaves that choice as it is.
 
@@ -338,8 +343,8 @@ For every part at once:
 | **Alt+N** | [Name the lane](#more-lanes) of the part picked: type, then **Enter** |
 | **Alt+]** / **Alt+[** | [Rotate the lanes](#more-lanes) right / left |
 | **R**, or **Reset** in the Parts panel | Put everything back as the song opened: nothing played, muted or soloed, one lane, every drum sounding. Press or click it twice: the first asks "Sure?" |
-| **Tab** | Open or close the Parts panel |
-| **Ctrl+Tab**, or **long-press Parts** on a touch screen | Hide any open panel and All parts so only your lanes remain, or restore what the previous one closed (opens the Parts panel if none) |
+| **Tab** (or **F3**) | Open or close the Parts panel |
+| **Ctrl+Tab**, or **long-press Parts** on a touch screen | Hide any open panel and All parts so only the Stage remains, or restore what the previous one closed (opens the Parts panel if none) |
 
 ### Curated parts or parts by channel
 
@@ -1241,6 +1246,8 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
+| **F1** / **F2** | All parts, Stage |
+| **F3**–**F7** | Open or close the Parts, Lanes, Practice, View, Settings panel |
 | **Tab** | Open or close the Parts panel |
 | **Ctrl+Tab** | Hide or restore open panels and All parts, leaving only your lanes |
 | **G** | The parts' timelines under their names, or none |
@@ -1254,8 +1261,8 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **K** / **Shift+K** | Note names, repeated names |
 | **Shift+A** | All parts as a grid |
 | **Z** | Auto-fit the keyboard |
-| **F1** / **F2** / **F4** | Color by pitch, by part, by octave |
-| **F3** | Softer note colors |
+| **Shift+F1** / **Shift+F2** / **Shift+F4** | Color by pitch, by part, by octave |
+| **Shift+F3** | Softer note colors |
 | **O** / **I** | Next MIDI output, input |
 | **Shift+O** / **Shift+I** | List of MIDI outputs, inputs |
 | **T** | MIDI thru |
