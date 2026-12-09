@@ -178,10 +178,11 @@ impl Browser {
         self.set_query(catalog, query);
     }
 
-    /// Takes the last character off the search.
-    pub fn backspace(&mut self, catalog: &Catalog) {
+    /// Takes the last character off the search, or with `all` the whole search
+    /// ([`crate::typing`]).
+    pub fn backspace(&mut self, catalog: &Catalog, all: bool) {
         let mut query = self.query.clone();
-        query.pop();
+        crate::typing::backspace(&mut query, all);
         self.set_query(catalog, query);
     }
 

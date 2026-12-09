@@ -211,14 +211,15 @@ impl Menu {
         }
     }
 
-    /// Takes the last letter off the name being typed.
-    pub fn backspace(&mut self) {
+    /// Takes the last letter off the name being typed, or with `all` the whole name
+    /// ([`pm_machine_core::typing`]).
+    pub fn backspace(&mut self, all: bool) {
         if let Self::List {
             renaming: Some(name),
             ..
         } = self
         {
-            name.pop();
+            pm_machine_core::typing::backspace(name, all);
         }
     }
 

@@ -17,7 +17,9 @@
 # **Then it installs what it built, runs it, and uninstalls it**, into a scratch folder, per user and
 # with every task off: no PATH entry, no association, no desktop shortcut. What it does write outside
 # the scratch folder is a Start menu group and the uninstall registration, and the uninstaller takes
-# both back out (`inno_cleanup_scratch` makes sure of it, even when a check fails).
+# both back out (`inno_cleanup_scratch` makes sure of it, even when a check fails). When PianoMachine
+# is installed on this account already, those two are its own, so they are kept aside first and put
+# back after (`inno_keep_install`, `inno_put_back_install`).
 #
 # Prerequisite: Inno Setup 6. `winget install JRSoftware.InnoSetup`.
 
@@ -173,7 +175,11 @@ fi
 echo
 dist_step "round trip"
 scratch_root="$(mktemp -d)"
-trap 'inno_cleanup_scratch "$scratch_root"' EXIT
+# An install of PianoMachine already on this account shares the AppId, so its registration and
+# Start menu group are kept aside and put back once the scratch installs are gone (inno.sh says why).
+keep_root="$(mktemp -d)"
+trap 'inno_cleanup_scratch "$scratch_root"; inno_put_back_install "$keep_root" && rm -rf "$keep_root"' EXIT
+inno_keep_install "$ISS" "$keep_root" || exit 1
 fail() {
   echo "installer: $*" >&2
   exit 1

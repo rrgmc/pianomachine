@@ -431,9 +431,6 @@ pub struct DisplaySettings {
     /// Whether the drums are a box of their own in the grid, their hits falling in tracks
     /// (the View panel), rather than only a row of pads across its foot. On at first.
     pub grid_drums: bool,
-    /// Whether setting the first part to view or play turns All parts off automatically (the View
-    /// panel). On at first.
-    pub every_auto_close: bool,
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar in the
     /// bottom bar (the View panel). Off at first.
     pub seek_timeline: bool,
@@ -523,7 +520,6 @@ impl Default for DisplaySettings {
             every_grid: true,
             grid_speed: true,
             grid_drums: true,
-            every_auto_close: true,
             seek_timeline: false,
             row_lanes: 0,
             grid: Vec::new(),
@@ -750,7 +746,6 @@ mod tests {
         settings.display.screen_on = ScreenOn::Always.name().to_owned();
         settings.display.part_timelines_under_names = false;
         settings.display.seek_timeline = true;
-        settings.display.every_auto_close = false;
         settings.display.grid_drums = false;
         settings.display.parts_slim = true;
         settings.display.lanes_slim = true;

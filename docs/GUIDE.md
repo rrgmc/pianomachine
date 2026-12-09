@@ -33,7 +33,8 @@ pianomachine song.kar
 | **Space** | Play or pause |
 | **Left** / **Right** | Move five seconds back or forward |
 | **Home** | Go back to the start (or to the loop's start) |
-| **Esc** | Go back to the song list (or click or tap the song's name, behind the **‹**) |
+| **Shift+Esc** | Go back to the song list (or click or tap the song's name, behind the **‹**) |
+| **Esc** | Close the panel open at the right; it never leaves the song |
 
 **H** (or **?**) opens a sheet of
 every key over the song, grouped by what they are for; **H** or **Esc** closes it. When the window
@@ -182,11 +183,8 @@ row of keys for the Stage), then its words, and in the narrowest window it is th
 alone, lit while All parts shows.
 
 While All parts shows, your own lanes are hidden, with your roles kept for when you switch back.
-When a song opens with no part played and **All parts** on, assigning your first part to
-**I play** or **Shown** switches straight to the Stage; turn off **Auto-close All parts** in the View panel (remembered;
-`--every-auto-close off` for one run) to keep **All parts** open while you pick parts, and switch
-to the **Stage** when you are ready. If you go back to **All parts** later while parts are already
-played, changing roles stays on **All parts** until you switch to the Stage. All parts always colors its
+A song opens on **All parts**, and giving parts **I play** or **Shown** never closes it: pick as many
+as you like, then switch to the **Stage** (F2) when you are ready. All parts always colors its
 notes by part, so you can tell the parts apart; the **Colors** you choose color only your own
 lanes, and All parts leaves that choice as it is.
 
@@ -203,7 +201,9 @@ its boxes, centered on the stage, arranged to fill the width without packing box
 they lose the notes coming over their keys. The drums are a box of their own, last in the grid:
 the hits fall down thirteen tracks, one per drum sound, as on [a lane of drums](#drums), onto a row
 of pads at the foot of the box, so a drummer can read the groove coming as a pianist reads the
-keys. A pad shows its drum's name, or the drum's picture where the name would not fit. With
+keys. A pad shows its drum's name, or the drum's picture where the name would not fit. While the
+drums have their box, there is no other row of drum pads under the grid, even with **Drum pads
+always** on. With
 **Drums in the grid** off (the View panel, **Shift+D**, or `--grid-drums off`), the drums take no
 box and no tracks: they are a row of **drum pads** across the foot of the grid, a band one line of
 text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
@@ -573,10 +573,12 @@ lights up while that drum is being hit, so you can see what the kit is doing wit
 quarter of the screen. Nothing falls into the pads.
 
 - In the [all-parts grid](#one-part-at-a-time) the drums are a box of their own, their hits
-  falling as on a lane of drums; with **Drums in the grid** off (**Shift+D**), they are the row
-  of pads under the grid instead, because it costs the boxes almost no room. **D** (or `--drums`) keeps it shown whenever the song has drums, whatever else is
-  on the screen, with the drums of parts you are not playing lighting it, to keep time by. With the
-  grid and **Drum pads always** both on, the row is drawn once across the whole width, never twice.
+  falling as on a lane of drums, and no row of pads shows under it; with **Drums in the grid** off
+  (**Shift+D**), they are the row of pads under the grid instead, because it costs the boxes
+  almost no room. **D** (or `--drums`) keeps the row shown whenever the song has drums and no
+  drums' box shows them already, with the drums of parts you are not playing lighting it, to keep
+  time by. With the grid and **Drum pads always** both on, the row is drawn once across the whole
+  width, never twice.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
   it has the six tracks: hi-hat, snare, kick, toms, cymbals and other drums.
 - **To watch the hits coming**, give the drums a lane of their own. That lane shows no keys:
@@ -648,7 +650,8 @@ The **Settings** panel has what you change least:
 | **Language** | The language, and the instrument names translated or in their original English |
 | **General** | Keep the screen on (on a tablet or phone), the views folder, and **Package Builder control**, which lets the PM Package Builder play songs here (off until you switch it on; neither row is on a tablet) |
 
-**Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel. The keys for each
+**Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel, and does nothing
+more: **Shift+Esc** is the key back to the song list. The keys for each
 setting still work as before, and every change is remembered.
 
 ## Lyrics
@@ -846,7 +849,9 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
   search; with no search, **Esc** quits on a computer, does nothing on an iPad or an iPhone, and on
-  Android puts the app in the background, as **Back** does.
+  Android puts the app in the background, as **Back** does. **Backspace** takes the last letter
+  off; **Ctrl+Backspace** or **Alt+Backspace** (**Cmd+Backspace** on a Mac) takes the whole
+  search, and the same keys clear a name being typed: a favorites folder's, a lane's, a view's.
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
   last, most recent first), the songs of one package, the songs of the
   [folder](#playing-from-a-folder-of-files) you opened, or, last after a thin line, the songs of
@@ -1251,7 +1256,8 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **Space** | Play or pause |
 | **Left** / **Right** | Back or forward five seconds |
 | **Home** | Go to the start, or to the loop's start |
-| **Esc** | Back to the song list |
+| **Shift+Esc** | Back to the song list (Esc alone does, on a tablet or a phone, with no panel open) |
+| **Esc** | Close the panel at the right |
 | **Ctrl+L** | Choose the language (on the song list too) |
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
 | **Ctrl+,** | Settings |
@@ -1285,3 +1291,4 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **T** | MIDI thru |
 | **W** | Thin the MIDI stream |
 | **Shift+[** / **Shift+]** | The song quieter, louder on the MIDI device |
+| **Ctrl+Backspace** / **Alt+Backspace** | While typing a search or a name, clear it all |
