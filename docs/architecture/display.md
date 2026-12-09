@@ -348,7 +348,9 @@ where `draw` matches on the kind.
 **The row of drum pads** (`DrumStrip`, from `Screen::pads_strip`) is the drums' place on every
 screen but a lane of drums. `Screen::pads_band` gives the screen's own band: across the foot of
 the whole stage, `Screen::pads_h` tall (a line of the small font plus `PADS_ROOM`), with
-`Shown::drums_always`, or with the every lane where no grid is drawn (`Screen::grid_shows`).
+`Shown::drums_always`, or with the every lane where no grid is drawn (`Screen::grid_shows`); never
+while the grid shows with the drums in a box of their own (`Screen::grid_drums_boxed`), whose pads
+already show them.
 `draw` takes that band off the stage before anything else is laid out, draws the rest above it,
 and ends with `Screen::draw_band`; `pad_hit` answers the band first and then hits what is left.
 Where only the grid asks for pads, `Screen::grid_pads_row` puts them across the foot of the grid

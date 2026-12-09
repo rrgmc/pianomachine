@@ -13,7 +13,8 @@
 //! grid](Shown::every_grid) with [`Shown::grid_drums`]. Everywhere else the drums are a row of
 //! pads across the foot of the screen, a pad per drum, each lighting as its drum is hit: the row
 //! is there under the grid where the drums have no box, and with [`Shown::drums_always`] whenever
-//! the song has drums. With both, it is one row across the whole width rather than two.
+//! the song has drums, except under a grid whose drums have a box: the box shows them already.
+//! With both, it is one row across the whole width rather than two.
 //!
 //! **There can be several lanes side by side** ([`Shown::lanes`]), and each part falls on
 //! one of them ([`Shown::lane`]), so a part with many notes does not bury the rest. With more
@@ -1676,7 +1677,9 @@ impl Screen {
     /// no grid shows, since the every lane stands for the whole song and the drums are part of
     /// it. Where only the grid asks for pads, they are [the grid's own row](Screen::grid_pads_row)
     /// across the foot of the grid instead, which leaves the lanes played their full height.
-    /// `None` where the song has no drum note.
+    /// `None` where the song has no drum note, and where the grid shows with [the drums in a box
+    /// of their own](Shown::grid_drums): the box already shows the drums, even with
+    /// [`Shown::drums_always`], so a band would show them twice.
     fn pads_band(
         &self,
         text: &Text,
@@ -1684,7 +1687,7 @@ impl Screen {
         (width, height): (f32, f32),
         grid: bool,
     ) -> Option<(DrumStrip, FRect)> {
-        if !(shown.drums_always || shown.every && !grid) {
+        if !(shown.drums_always || shown.every && !grid) || grid && self.grid_drums_boxed(shown) {
             return None;
         }
         let strip = self.pads_strip(width)?;
@@ -7851,6 +7854,12 @@ mod tests {
         // screen none either.
         assert_eq!(screen.grid_pads_row(&text, &boxed, size), None);
         assert_eq!(screen.pads_band(&text, &boxed, size, true), None);
+        // Nor when the drums are asked for always: the box shows them already.
+        let asked = Shown {
+            drums_always: true,
+            ..boxed
+        };
+        assert_eq!(screen.pads_band(&text, &asked, size, true), None);
         // A pad of the box mutes its drum as any pad does: the kick's, at the box's foot.
         let rect = cells[2].rect;
         let foot = rect.y + rect.h - Screen::grid_keys_h(rect.h) / 2.0;

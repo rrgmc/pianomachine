@@ -203,7 +203,9 @@ its boxes, centered on the stage, arranged to fill the width without packing box
 they lose the notes coming over their keys. The drums are a box of their own, last in the grid:
 the hits fall down thirteen tracks, one per drum sound, as on [a lane of drums](#drums), onto a row
 of pads at the foot of the box, so a drummer can read the groove coming as a pianist reads the
-keys. A pad shows its drum's name, or the drum's picture where the name would not fit. With
+keys. A pad shows its drum's name, or the drum's picture where the name would not fit. While the
+drums have their box, there is no other row of drum pads under the grid, even with **Drum pads
+always** on. With
 **Drums in the grid** off (the View panel, **Shift+D**, or `--grid-drums off`), the drums take no
 box and no tracks: they are a row of **drum pads** across the foot of the grid, a band one line of
 text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
@@ -567,10 +569,12 @@ lights up while that drum is being hit, so you can see what the kit is doing wit
 quarter of the screen. Nothing falls into the pads.
 
 - In the [all-parts grid](#one-part-at-a-time) the drums are a box of their own, their hits
-  falling as on a lane of drums; with **Drums in the grid** off (**Shift+D**), they are the row
-  of pads under the grid instead, because it costs the boxes almost no room. **D** (or `--drums`) keeps it shown whenever the song has drums, whatever else is
-  on the screen, with the drums of parts you are not playing lighting it, to keep time by. With the
-  grid and **Drum pads always** both on, the row is drawn once across the whole width, never twice.
+  falling as on a lane of drums, and no row of pads shows under it; with **Drums in the grid** off
+  (**Shift+D**), they are the row of pads under the grid instead, because it costs the boxes
+  almost no room. **D** (or `--drums`) keeps the row shown whenever the song has drums and no
+  drums' box shows them already, with the drums of parts you are not playing lighting it, to keep
+  time by. With the grid and **Drum pads always** both on, the row is drawn once across the whole
+  width, never twice.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
   it has the six tracks: hi-hat, snare, kick, toms, cymbals and other drums.
 - **To watch the hits coming**, give the drums a lane of their own. That lane shows no keys:

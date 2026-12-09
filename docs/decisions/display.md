@@ -148,8 +148,12 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     its drum's name where it reads and its picture where it does not, rather than a tall pad's
     stripe, picture and name squeezed. They are a pad per drum sound, as the tracks over them are.
   - **The row of pads under the grid goes while the box shows**: the box has pads of its own, and
-    two rows of the same pads would say the same thing twice. *Drum pads always* still draws the
-    screen's own row, as it does beside a lane of drums.
+    two rows of the same pads would say the same thing twice.
+  - **So does the screen's own row, whatever *Drum pads always* says** (2026-12-09; until then
+    the switch still drew it under the grid): the grid shows the whole song, and the box already
+    shows its drums, so a row across the foot repeated the box's pads a hand's width below them
+    and took a line from every box. The switch still draws the row under the lanes and beside a
+    lane of drums, where nothing else shows the drums.
   - **The box is there with the drums played on a lane too**, as a melodic kind's box is with its
     part played: the grid is the whole song, whatever is played beside it.
   - **Not in Pocket**: Pocket's All keeps the drums' row under its lane
