@@ -196,8 +196,8 @@ Portuguese and French take 0 as `one` too.
   folders so named go there too, as above. A screenshot uses
   `SongLists::read_only`. A song taken out under its
   folder's filter stays in view until the filter or the search changes. The star and Ctrl+D call
-  `App::toggle_favorite`: under a folder's filter it toggles that folder, else it opens
-  `favorites_menu::Menu`, the folders' list, drawn as a `ChoiceList` (its `marked` lines are the
+  `App::toggle_favorite`, which always opens `favorites_menu::Menu`, the folders' list (on the
+  folder of the filter, under one), drawn as a `ChoiceList` (its `marked` lines are the
   folders the song is in) on either screen, taking keys, clicks and typed names before them, as
   the language list does. `backup.rs` writes and reads the favorites file (KaraokeMachine's
   shape) and `backup::merge` adds an imported one to the folders; the save and open dialogs are
