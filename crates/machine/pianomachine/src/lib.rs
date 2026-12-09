@@ -215,7 +215,7 @@ use pm_machine_core::song_lists::SongLists;
 use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::{
     audio, browser, fetch, language, opened, pacing, practice, settings, song_language, touch,
-    words,
+    typing, words,
 };
 use pm_machine_core::{install_logging, ioscfg};
 
@@ -336,7 +336,8 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("keys-key-space", "keys-play-pause"),
                 ("keys-key-left-right", "keys-seek"),
                 ("Home", "keys-home"),
-                ("Esc", "keys-back"),
+                ("Shift+Esc", "keys-back"),
+                ("Esc", "keys-close-panel"),
                 ("keys-key-h-or-question", "keys-sheet"),
                 ("Ctrl+L", "keys-language"),
                 ("Ctrl+,", "keys-settings"),
@@ -5024,14 +5025,14 @@ impl App {
         }
     }
 
-    /// A key pressed while a lane's name is typed: it takes every key.
-    fn lane_naming_key(&mut self, key: Keycode) {
+    /// A key pressed while a lane's name is typed, with `keymod` held: it takes every key.
+    fn lane_naming_key(&mut self, key: Keycode, keymod: Mod) {
         match key {
             Keycode::Return | Keycode::KpEnter => self.finish_lane_naming(true),
             Keycode::Escape => self.finish_lane_naming(false),
             Keycode::Backspace => {
                 if let Some((_, typed)) = &mut self.lane_naming {
-                    typed.pop();
+                    typing::backspace(typed, typing::erases_all(keymod));
                 }
             }
             _ => {}
@@ -5137,7 +5138,7 @@ impl App {
         let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
         let alt = keymod.intersects(Mod::LALTMOD | Mod::RALTMOD);
         if self.lane_naming.is_some() {
-            self.lane_naming_key(key);
+            self.lane_naming_key(key, keymod);
             return;
         }
         if self.keys_page.is_some() {
@@ -5145,7 +5146,7 @@ impl App {
             return;
         }
         if self.views_menu.is_some() {
-            self.views_key(key);
+            self.views_key(key, keymod);
             return;
         }
         if let Some(up) = click_volume_key(key, scancode) {
@@ -5167,15 +5168,13 @@ impl App {
         match key {
             Keycode::H | Keycode::Slash | Keycode::Question => self.keys_page = Some(0),
             Keycode::Comma if ctrl => self.toggle_panel(PanelId::Settings),
-            Keycode::Escape
-                if matches!(
-                    self.panel,
-                    Some(PanelId::Practice | PanelId::View | PanelId::Settings)
-                ) =>
-            {
-                self.panel = None;
-            }
-            Keycode::Escape => self.back_to_browser(),
+            // Shift+Esc leaves the song; Esc alone only closes the panel at the right, so a press
+            // meant for a panel never drops the song. A phone's or a tablet's BACK arrives as Esc,
+            // and with nothing open it still goes back, as there is no Shift to hold.
+            Keycode::Escape if shift => self.back_to_browser(),
+            Keycode::Escape if let Some(id) = self.panel => self.toggle_panel(id),
+            Keycode::Escape if ON_SCREEN_KEYBOARD => self.back_to_browser(),
+            Keycode::Escape => {}
             Keycode::Space => self.control(ControlHit::PlayPause),
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
@@ -6626,8 +6625,8 @@ impl App {
 
     /// A key pressed on either screen while the favorites folders' list may be open. Returns
     /// whether the key was taken: the open list takes every key.
-    fn favorites_key(&mut self, key: Keycode) -> bool {
-        let taken = self.songs.favorites_key(key);
+    fn favorites_key(&mut self, key: Keycode, keymod: Mod) -> bool {
+        let taken = self.songs.favorites_key(key, keymod);
         self.heed();
         taken
     }
@@ -6707,8 +6706,9 @@ impl App {
         self.views_menu = None;
     }
 
-    /// A key pressed while the Views list or the import question is open: it takes every key.
-    fn views_key(&mut self, key: Keycode) {
+    /// A key pressed while the Views list or the import question is open, with `keymod` held: it
+    /// takes every key.
+    fn views_key(&mut self, key: Keycode, keymod: Mod) {
         let list = self.view_lines().len();
         let count = self.song_views.views.len();
         let Some(menu) = &mut self.views_menu else {
@@ -6718,7 +6718,7 @@ impl App {
             match key {
                 Keycode::Return | Keycode::KpEnter => self.finish_rename(true),
                 Keycode::Escape => self.finish_rename(false),
-                Keycode::Backspace => menu.backspace(),
+                Keycode::Backspace => menu.backspace(typing::erases_all(keymod)),
                 _ => {}
             }
             return;
@@ -7696,7 +7696,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let key = pm_machine_core::phone::back_as_escape(key);
                     if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
-                    } else if app.favorites_key(key) {
+                    } else if app.favorites_key(key, keymod) {
                         // The favorites folders' list took it.
                     } else if key == Keycode::F10 && FILE_MANAGER {
                         app.open_packages_folder();

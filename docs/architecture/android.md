@@ -301,7 +301,7 @@ for an app left paused in the background.
 
 **BACK** arrives from SDL as the `AC Back` key, and both apps read it as Esc
 (`phone::back_as_escape`), so it closes what Esc closes: a list, a panel, the song back to the
-song list, a search. On the song list with nothing left to close, Esc (and so BACK) calls
+song list (Esc with no panel open goes back on a device, where a computer asks for Shift+Esc), a search. On the song list with nothing left to close, Esc (and so BACK) calls
 `sendToBack`, which `moveTaskToBack`s the app, alive, as home does: the app never ends itself
 ([the decision](../decisions/interface.md#esc-never-ends-the-app-on-a-tablet-or-a-phone)). With the
 keyboard up, BACK is the keyboard's: SDL's `SDLDummyEdit` hides it and stops SDL's text input, and

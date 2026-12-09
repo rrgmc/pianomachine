@@ -56,6 +56,7 @@ pub mod song_language;
 pub mod song_list;
 pub mod song_lists;
 pub mod touch;
+pub mod typing;
 pub mod window;
 pub mod words;
 

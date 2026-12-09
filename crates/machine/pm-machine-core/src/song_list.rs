@@ -643,7 +643,10 @@ impl SongList {
             // on iOS a hardware keyboard's Esc does nothing.
             Keycode::Escape if ON_SCREEN_KEYBOARD => crate::phone::to_back(),
             Keycode::Escape => return false,
-            Keycode::Backspace => self.browser.backspace(&self.catalog),
+            Keycode::Backspace => {
+                let all = crate::typing::erases_all(keymod);
+                self.browser.backspace(&self.catalog, all);
+            }
             Keycode::Left if ctrl => self.browser.step_filter(&self.catalog, true),
             Keycode::Right if ctrl => self.browser.step_filter(&self.catalog, false),
             Keycode::Up if ctrl => {
@@ -1286,8 +1289,8 @@ impl SongList {
     }
 
     /// A key pressed on any screen while the favorites folders' list may be open. Returns whether
-    /// the key was taken: the open list takes every key.
-    pub fn favorites_key(&mut self, key: Keycode) -> bool {
+    /// the key was taken: the open list takes every key. `keymod` is what is held with it.
+    pub fn favorites_key(&mut self, key: Keycode, keymod: Mod) -> bool {
         let folders = self.browser.folders.len();
         let Some(menu) = &mut self.favorites_menu else {
             return false;
@@ -1296,7 +1299,7 @@ impl SongList {
             match key {
                 Keycode::Return | Keycode::KpEnter => self.finish_folder_name(true),
                 Keycode::Escape => self.finish_folder_name(false),
-                Keycode::Backspace => menu.backspace(),
+                Keycode::Backspace => menu.backspace(crate::typing::erases_all(keymod)),
                 _ => {}
             }
             return true;

@@ -206,7 +206,8 @@ Portuguese and French take 0 as `one` too.
   click calls `open_selected`, which loads the song from its package, puts it first in Recent and
   keeps its key in `App::song_key` for the title row's star.
 - **The song**: key events and clicks on the Parts panel set the parts' roles, Space and the arrows
-  drive the transport, Esc pauses and goes back to the browser (Tab returns).
+  drive the transport, Esc closes the side panel and nothing more, and Shift+Esc pauses and goes
+  back to the browser (Tab returns); with `ON_SCREEN_KEYBOARD`, Esc with no panel open goes back too.
 
 Once the window is up and the catalog scanned, `App::check_songs` starts a thread running the catalog's `Checker`, which
 sends each song's `pm_pkg::Checked` down a channel; `collect_checks`, once a frame, records them in the
