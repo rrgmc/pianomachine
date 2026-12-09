@@ -566,8 +566,11 @@ have to filter its whole subtree, and the grouping is readable in the name at no
 - **The star asks which folder**: it opens a list of the folders, each marked when the song is in
   it, with *New folder* at the bottom; picking one puts the song in it or takes it out, and
   closes the list. Ctrl+D does the same for the song selected or open. **Under a folder's filter
-  the star toggles that folder at once**, so unstarring where a song is shown takes one click, and
-  the song still stays in view until the list changes.
+  the list opens on that folder**, so unstarring where a song is shown takes the star and one
+  pick, and the song still stays in view until the list changes. (Until 2026-12-09 the star
+  toggled that folder at once there, with no list; that hid the list's other lines, *New
+  folder*, the files and the QR code, behind the filter, and a person with one folder viewing it
+  found no way to reach them. One more click to unstar is the smaller cost.)
 - **The same list renames (F2) and deletes (Delete twice) a folder.** Deleting one takes its songs
   out of it, and nothing else. There is always one folder: the last cannot be deleted, and a
   device with none starts with *Favorites*, holding the songs starred before folders came.

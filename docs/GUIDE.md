@@ -884,8 +884,9 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   the bottom makes a folder, named as you type, with the song in it. In the list, **F2** renames
   the folder selected and **Delete**, pressed twice, deletes it (its songs only leave it; the last
   folder stays). Both need a keyboard; on a tablet the list only puts a song in a folder or
-  takes it out, and makes folders. While the list shows one folder, the star puts a song in that folder or takes it
-  out at once, and a song taken out stays in view until the list changes.
+  takes it out, and makes folders. While the list shows one folder, the star opens the list on
+  that folder, so picking it takes the song out, and a song taken out stays in view until the
+  list changes.
 - A song opened from the list has the same star after its name in the title row, filled while it
   is in any folder. Recent and the favorites are kept on each computer or tablet, beside your
   other settings, and on a computer PianoMachine and PianoMachine Pocket share them: a song you
