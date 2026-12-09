@@ -5,6 +5,44 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.0] - 2026-12-09
+
+### Added
+
+- **Ctrl+Backspace** or **Alt+Backspace** (**Cmd+Backspace** on a Mac) clears what is being
+  typed: the song search, or a favorites folder's, a lane's or a view's name.
+- The drums are a box of their own in the all-parts grid again, their hits falling in tracks onto
+  pads at its foot, so a drummer can read the groove coming. **Drums in the grid** in the View
+  panel (**Shift+D**, `--grid-drums off`) turns them back into the row of pads under the grid.
+- On a computer, **Scan a QR code with the camera…** at the end of a song's Views list reads a favorites folder or a song's views shown as a QR code by another device, with the computer's camera.
+- A favorites folder received from a QR code asks which folder its songs go into, with the folder of the same name chosen.
+- A favorites folder, or a song's views, can be shown as a QR code: point an iPad's or an iPhone's
+  camera at it and open the link in PianoMachine to add them there. Receiving only adds or replaces
+  views of the same name; nothing on the receiving device is taken away.
+
+### Changed
+
+- In a song, **Esc** only closes the panel open at the right (Parts, Lanes, Practice, View,
+  Settings); **Shift+Esc** goes back to the song list. On a tablet or a phone, Esc (and Android's
+  BACK) with no panel open still goes back.
+- Each favorites folder has a menu of its own: the ⋯ at the end of the chip of the folder shown, or a right-click (a long press on a tablet or a phone) on any folder's chip, opens it. It shows the folder as a QR code, scans a code into it with a computer's camera, exports it or imports a file into it, renames and deletes it, and exports or imports every folder at once.
+- A song's star now only puts the song in a folder, takes it out, or makes a new folder for it.
+- While the drums have their box in the all-parts grid, no second row of drum pads is drawn across
+  the foot of the screen, even with **Drum pads always** on.
+- The Lanes panel's **Layout** button is a small map of the lane grid: the lanes in use in their
+  colors and the other cells dark, only as far as the lanes in use reach.
+- The view of your own lanes is now called the **Stage**, and the title row switches between **All parts | Stage** with both named, the one showing lit.
+- **All parts** now looks different from the Stage: a warm background and a yellow edge around the whole screen, so you can always tell which view you are in. PianoMachine Pocket's All screen gets the same warm background.
+- **F1** shows All parts, **F2** the Stage, and **F3**–**F7** open and close the Parts, Lanes, Practice, View and Settings panels, in the order of the title row's buttons.
+- The note colors moved to **Shift+F1**, **Shift+F2** and **Shift+F4**, and Softer colors to **Shift+F3**.
+- A song's star always opens the list of favorites folders, even while the song list shows one
+  folder, where it opens on that folder. Before, it took the song in or out of that folder at once,
+  which left New folder, the files and the QR code out of reach there.
+
+### Removed
+
+- The **Auto-close All parts** setting and `--every-auto-close`: giving parts a role never closes **All parts** any more; switch to the **Stage** (F2) when you are ready.
+
 ## [1.10.1] - 2026-12-08
 
 ### Added
