@@ -452,6 +452,7 @@ impl PortList {
             Direction::In => ("midi-list-in", "midi-list-in-none"),
         };
         ChoiceList {
+            qr: None,
             headings: Vec::new(),
             marked: Vec::new(),
             title: say(title),

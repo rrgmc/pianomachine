@@ -1,13 +1,15 @@
 //! The favorites folders' list: which folders a song is in, to put it in one or take it out;
-//! making, renaming and deleting folders; and exporting and importing them as a file (see
-//! `backup`). Opened by a song's star.
+//! making, renaming and deleting folders; exporting and importing them as a file (see `backup`);
+//! and showing one as a QR code for another device's camera (see `share`). Opened by a song's
+//! star.
 //!
 //! Only what is shown and which line is chosen: the app does what a line asks (see
 //! `App::favorites_key`). Drawn as the screen's `ChoiceList`, as the Views list is.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use pm_display::ChoiceList;
+use pm_display::{ChoiceList, QrMatrix};
 
 use crate::settings::FavoriteFolder;
 use crate::words::{say, say_hint, say_with};
@@ -27,11 +29,36 @@ pub enum Line {
     Export,
     /// Adds the folders of a file asked for now.
     Import,
+    /// Asks which folder to show as a QR code.
+    Share,
+    /// Shows the folder, by its index, as a QR code: the list asking which.
+    ShareFolder(usize),
+    /// Closes the code shown.
+    Done,
 }
 
-/// How many lines the list has with `folders` folders: theirs, New folder, Export and Import.
+/// How many lines the list has with `folders` folders: theirs, New folder, Export, Import and
+/// Share.
 pub fn len(folders: usize) -> usize {
-    folders + 3
+    folders + 4
+}
+
+/// A folder shown as a QR code, or the question which.
+#[derive(Debug, Clone)]
+pub enum Share {
+    /// Which folder to show: the list holds only the folders.
+    Picking,
+    /// A folder's code, shown.
+    Showing {
+        /// The folder's name as the list shows it.
+        name: String,
+        /// How many of its songs the code carries.
+        songs: usize,
+        /// How many it leaves out, having no hash to be found by on another device.
+        left_out: usize,
+        /// The code.
+        qr: Arc<QrMatrix>,
+    },
 }
 
 /// What is being typed.
@@ -54,6 +81,8 @@ pub struct Menu {
     pub naming: Option<Naming>,
     /// The folder a first Delete asked to delete, and when.
     delete_asked: Option<(usize, Instant)>,
+    /// A folder shown as a QR code, or the question which, in place of the list.
+    pub share: Option<Share>,
 }
 
 impl Menu {
@@ -64,6 +93,16 @@ impl Menu {
             selected: 0,
             naming: None,
             delete_asked: None,
+            share: None,
+        }
+    }
+
+    /// How many lines the list shows now, with `folders` folders.
+    fn lines(&self, folders: usize) -> usize {
+        match self.share {
+            None => len(folders),
+            Some(Share::Picking) => folders,
+            Some(Share::Showing { .. }) => 1,
         }
     }
 
@@ -72,8 +111,31 @@ impl Menu {
         self.selected = self
             .selected
             .saturating_add_signed(delta)
-            .min(len(folders) - 1);
+            .min(self.lines(folders).saturating_sub(1));
         self.delete_asked = None;
+    }
+
+    /// What line `line` does now, with `folders` folders.
+    pub fn line(&self, line: usize, folders: usize) -> Option<Line> {
+        match self.share {
+            None => self::line(line, folders),
+            Some(Share::Picking) => (line < folders).then_some(Line::ShareFolder(line)),
+            Some(Share::Showing { .. }) => (line == 0).then_some(Line::Done),
+        }
+    }
+
+    /// Asks which folder to show as a QR code, on the first.
+    pub fn start_share(&mut self) {
+        self.share = Some(Share::Picking);
+        self.selected = 0;
+        self.naming = None;
+        self.delete_asked = None;
+    }
+
+    /// Back from the question or the code to the list, on the Share line, with `folders` folders.
+    pub fn end_share(&mut self, folders: usize) {
+        self.share = None;
+        self.selected = len(folders) - 1;
     }
 
     /// Starts typing a name: a new folder's, or `rename`, the selected folder's name now.
@@ -118,6 +180,39 @@ impl Menu {
 
     /// The list as the screen draws it, over `folders`: each folder the song is in marked.
     pub fn view(&self, folders: &[FavoriteFolder]) -> ChoiceList {
+        match &self.share {
+            None => {}
+            Some(Share::Picking) => {
+                return ChoiceList {
+                    title: say("favorites-share-title"),
+                    items: folders.iter().map(FavoriteFolder::shown_name).collect(),
+                    selected: self.selected,
+                    hint: say_hint("favorites-share-hint", "favorites-share-hint-touch"),
+                    ..ChoiceList::default()
+                };
+            }
+            Some(Share::Showing {
+                name,
+                songs,
+                left_out,
+                qr,
+            }) => {
+                let hint = match left_out {
+                    0 => say("share-scan-hint"),
+                    n => say_with("favorites-share-left-out", &[("count", (*n).into())]),
+                };
+                return ChoiceList {
+                    title: say_with(
+                        "favorites-share-showing",
+                        &[("name", name.as_str().into()), ("songs", (*songs).into())],
+                    ),
+                    items: vec![say("share-done")],
+                    hint,
+                    qr: Some(Arc::clone(qr)),
+                    ..ChoiceList::default()
+                };
+            }
+        }
         let mut items: Vec<String> = folders
             .iter()
             .enumerate()
@@ -132,6 +227,7 @@ impl Menu {
         });
         items.push(say("favorites-export"));
         items.push(say("favorites-import"));
+        items.push(say("favorites-share"));
         let marked = folders
             .iter()
             .enumerate()
@@ -150,6 +246,7 @@ impl Menu {
             say_hint("favorites-hint", "favorites-hint-touch")
         };
         ChoiceList {
+            qr: None,
             headings: Vec::new(),
             marked,
             title: say("favorites-title"),
@@ -169,6 +266,7 @@ pub fn line(line: usize, folders: usize) -> Option<Line> {
         l if l == folders => Some(Line::New),
         l if l == folders + 1 => Some(Line::Export),
         l if l == folders + 2 => Some(Line::Import),
+        l if l == folders + 3 => Some(Line::Share),
         _ => None,
     }
 }
@@ -210,6 +308,7 @@ mod tests {
                 "New folder\u{2026}",
                 "Export favorites to a file\u{2026}",
                 "Import favorites from a file\u{2026}",
+                "Show a folder as a QR code\u{2026}",
             ]
         );
         assert_eq!(list.marked, [0, 2]);
@@ -222,14 +321,48 @@ mod tests {
         assert_eq!(line(3, 3), Some(Line::New));
         assert_eq!(line(4, 3), Some(Line::Export));
         assert_eq!(line(5, 3), Some(Line::Import));
-        assert_eq!(line(6, 3), None);
+        assert_eq!(line(6, 3), Some(Line::Share));
+        assert_eq!(line(7, 3), None);
+    }
+
+    #[test]
+    fn sharing_asks_which_folder_then_shows_its_code_and_goes_back() {
+        let mut menu = Menu::new("k".into());
+        menu.start_share();
+        let list = menu.view(&folders());
+        assert_eq!(list.items, ["Favorites", "Bach", "To learn"]);
+        assert!(list.title.contains("QR code"), "{}", list.title);
+        assert_eq!(menu.line(1, 3), Some(Line::ShareFolder(1)));
+        assert_eq!(menu.line(3, 3), None);
+        menu.move_by(10, 3);
+        assert_eq!(menu.selected, 2, "only the folders");
+        menu.share = Some(Share::Showing {
+            name: "Bach".into(),
+            songs: 12,
+            left_out: 2,
+            qr: Arc::new(QrMatrix::encode("pianomachine://f/1").unwrap()),
+        });
+        menu.selected = 0;
+        let shown = menu.view(&folders());
+        assert!(shown.qr.is_some());
+        assert_eq!(shown.items.len(), 1);
+        assert!(
+            shown.title.contains("Bach") && shown.title.contains("12"),
+            "{}",
+            shown.title
+        );
+        assert!(shown.hint.contains('2'), "{}", shown.hint);
+        assert_eq!(menu.line(0, 3), Some(Line::Done));
+        menu.end_share(3);
+        assert!(menu.share.is_none());
+        assert_eq!(menu.line(menu.selected, 3), Some(Line::Share));
     }
 
     #[test]
     fn a_name_being_typed_shows_in_its_line() {
         let mut menu = Menu::new("k".into());
         menu.move_by(10, 3);
-        assert_eq!(menu.selected, 5, "the last line");
+        assert_eq!(menu.selected, 6, "the last line");
         menu.selected = 3;
         menu.start_naming(None);
         menu.type_text("Cho");

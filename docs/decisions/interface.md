@@ -621,6 +621,36 @@ union of theirs. A person who named a folder *Favorites* on purpose beside the f
 second chip but no song, which is better than every person upgrading seeing the name twice; a
 folder they name so from now on stays theirs.
 
+## A favorites folder or a song's views go to another device by QR code
+
+**The favorites list shows a folder as a QR code, and a song's Views list shows its views as one;
+the other device's camera reads it and opens it in PianoMachine, which only adds**
+(2026-12-09; amends "no QR code" in [the favorites](#recent-and-favorites-are-kept-on-each-device-and-shared-by-the-app-and-pocket)).
+Moving a few songs' favorites or one song's views from a computer to an iPad by file took a cloud
+drive or a cable for something seen on one screen and wanted on the other. A QR code needs neither
+a network nor a pairing, as KaraokeMachine's favorites show.
+
+- **The code holds a link, `pianomachine://f/…` or `pianomachine://v/…`, of digits.** The system's
+  camera offers to open a link, so the iPad needs no scanner of its own; the app is opened with it
+  as with a file. Digits are QR's densest text (10 bits for 3), so the bytes are written as digits,
+  with a check of two.
+- **A folder carries the first 8 bytes of each song's content hash**, not the whole hash: a hash
+  does not compress, and 8 bytes still tell apart far more songs than a person has. A code holds
+  about 350 songs; a bigger folder says so rather than send part of it. Songs that are not in a
+  package (no hash) are left out, and the code says how many.
+- **A song's views are compressed** (deflate of their JSON), which makes them three to six times
+  smaller, with the song's whole hash.
+- **Receiving only adds or replaces, and never asks.** A folder goes into the folder of its name,
+  case aside (the first folder into the first folder), and gains the songs it lacks, as an
+  imported file does; songs not on this device are counted, not kept. A song's views replace the
+  views here of the same name, the others are added, and views only here stay. Nothing on the
+  receiving device is taken away, so scanning a code twice, or an old one, loses nothing; asking
+  would be a step too many for a code scanned to send one thing.
+- **The app on an iPhone or an iPad receives them; Pocket shows a folder's code but does not
+  receive**: only the app claims the link, so the camera has one app to offer, and Pocket shares
+  the app's favorites on a computer anyway. Android does not receive them yet (its shell would
+  need an intent filter).
+
 ## The keys for parts
 
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a

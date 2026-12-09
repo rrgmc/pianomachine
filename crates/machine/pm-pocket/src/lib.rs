@@ -2422,9 +2422,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         windowed = rect;
                     }
                 }
-                Event::DropFile { filename, .. } => {
-                    pocket.open(&opened::dropped_path(&filename));
-                }
+                // A link a QR code holds (see `share`) arrives as a dropped file too.
+                Event::DropFile { filename, .. } => match pocket.songs.take_link(&filename) {
+                    None => pocket.open(&opened::dropped_path(&filename)),
+                    Some(Some(_views)) => pocket.notify(say("share-no-views")),
+                    Some(None) => {}
+                },
                 _ => {}
             }
         }

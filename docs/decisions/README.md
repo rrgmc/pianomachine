@@ -127,6 +127,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [There is no phone remote](interface.md#there-is-no-phone-remote)
 - [The song list is one list, searched as you type](interface.md#the-song-list-is-one-list-searched-as-you-type)
 - [Recent and Favorites are kept on each device, and shared by the app and Pocket](interface.md#recent-and-favorites-are-kept-on-each-device-and-shared-by-the-app-and-pocket)
+- [A favorites folder or a song's views go to another device by QR code](interface.md#a-favorites-folder-or-a-songs-views-go-to-another-device-by-qr-code)
 - [The screen stays on while a song plays](interface.md#the-screen-stays-on-while-a-song-plays)
 - [The keys for parts](interface.md#the-keys-for-parts)
 - [Text is drawn in a system font](interface.md#text-is-drawn-in-a-system-font)

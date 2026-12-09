@@ -213,8 +213,8 @@ use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
 use pm_machine_core::song_lists::SongLists;
 use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::{
-    audio, browser, fetch, language, opened, pacing, practice, settings, song_language, touch,
-    typing, words,
+    audio, browser, fetch, language, opened, pacing, practice, settings, share, song_language,
+    touch, typing, words,
 };
 use pm_machine_core::{install_logging, ioscfg};
 
@@ -231,7 +231,7 @@ use pm_audio::{AudioOutput, Command};
 use pm_display::battery::Battery;
 use pm_display::{
     BrowserHit, BrowserLayout, ControlHit, Controls, DrumTrack, DrumTracks, HelpSection, HelpSheet,
-    LyricsView, Overlay, PartLine, PlayedChords, Scheme, Screen, Shown, Text,
+    LyricsView, Overlay, PartLine, PlayedChords, QrMatrix, Scheme, Screen, Shown, Text,
 };
 use pm_display::{
     ChartLine, ChoiceHit, ColorOpen, FrameHit, FrameView, LaneBass, LaneClef, LaneInstrument,
@@ -5534,6 +5534,7 @@ impl App {
             if let Some(ChoiceHit::Item(line)) =
                 self.screen.choice_hit(&self.text, size, &overlay, x, y)
                 && line < self.song_views.views.len()
+                && matches!(self.views_menu, Some(Menu::List { .. }))
             {
                 self.delete_view(line);
             }
@@ -6688,6 +6689,7 @@ impl App {
             Keycode::Escape | Keycode::V if matches!(menu, Menu::Import { .. }) => {
                 self.answer_import(Answer::Cancel);
             }
+            Keycode::Escape if matches!(menu, Menu::Share { .. }) => self.close_shared_views(),
             Keycode::Escape | Keycode::V => self.views_menu = None,
             Keycode::F2 if menu.selected() < count => {
                 let name = self.song_views.views[menu.selected()].name.clone();
@@ -6711,6 +6713,7 @@ impl App {
     fn views_click(&mut self, line: usize) {
         match &self.views_menu {
             Some(Menu::Import { .. }) => self.answer_import(views_menu::answer(line)),
+            Some(Menu::Share { .. }) => self.close_shared_views(),
             Some(Menu::List { .. }) => {
                 if self.views_menu.as_ref().is_some_and(Menu::renaming) {
                     self.finish_rename(true);
@@ -6721,11 +6724,86 @@ impl App {
                     Some(Line::Save) => self.save_new_view(),
                     Some(Line::SaveTo) => self.want_folder(FolderFor::Export),
                     Some(Line::LoadFrom) => self.want_folder(FolderFor::Import),
+                    Some(Line::Share) => self.share_views(),
                     None => {}
                 }
             }
             None => {}
         }
+    }
+
+    /// Shows the song's views as a QR code in place of the Views list, or says why it cannot.
+    fn share_views(&mut self) {
+        let Some(hash) = self.loaded.as_ref().and_then(|l| l.hash.clone()) else {
+            return self.notify(say("views-no-hash"));
+        };
+        let shared = views::SongViews {
+            views_version: views::CURRENT_VIEWS_VERSION,
+            title: self.title.clone(),
+            views: self.song_views.views.clone(),
+        };
+        let qr = serde_json::to_string(&shared)
+            .ok()
+            .and_then(|json| share::views_link(&hash, &json).ok())
+            .and_then(|link| QrMatrix::encode(&link));
+        match qr {
+            Some(qr) => {
+                self.views_menu = Some(Menu::Share {
+                    title: self.title.clone(),
+                    count: shared.views.len(),
+                    qr: Arc::new(qr),
+                });
+            }
+            None => self.notify(say("views-share-too-large")),
+        }
+    }
+
+    /// Back from the views' QR code to the Views list, on the line that showed it.
+    fn close_shared_views(&mut self) {
+        let line = self.view_lines().iter().position(|l| *l == Line::Share);
+        self.views_menu = Some(Menu::list_at(line.unwrap_or(0)));
+    }
+
+    /// Takes a song's views read off a QR code (see `share`): each replaces the view of its name
+    /// here or is added, and none here is taken away; then says what changed.
+    fn receive_views(&mut self, code: &share::ViewsCode) {
+        let Some(theirs) = serde_json::from_str::<views::SongViews>(&code.json)
+            .ok()
+            .map(views::SongViews::migrate)
+        else {
+            return self.notify(say("share-damaged"));
+        };
+        if !self.views.keeps() {
+            return self.notify(say("views-none-kept"));
+        }
+        let done = match self.views.receive(&code.song, &theirs) {
+            Ok(done) => done,
+            Err(e) => {
+                tracing::warn!(song = &*code.song, "cannot keep the views received: {e}");
+                return self.notify(say_with(
+                    "views-cannot-save",
+                    &[("error", e.to_string().into())],
+                ));
+            }
+        };
+        let open = self.loaded.as_ref().and_then(|l| l.hash.as_deref()) == Some(&code.song);
+        if open && done.changed() {
+            self.song_views = self.views.load(&code.song);
+        }
+        let listed = (self.songs.catalog.songs.iter())
+            .find(|s| share::key_hash(&s.key) == Some(code.song.as_str()));
+        let title = listed.map_or_else(|| theirs.title.clone(), |s| s.title.clone());
+        let count = done.added + done.replaced;
+        self.notify(if !done.changed() {
+            say_with("views-received-same", &[("title", title.into())])
+        } else if listed.is_none() && !open {
+            say_with("views-received-kept", &[("count", count.into())])
+        } else {
+            say_with(
+                "views-received",
+                &[("count", count.into()), ("title", title.into())],
+            )
+        });
     }
 
     /// Text typed while a view is renamed.
@@ -7817,9 +7895,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 // A file dropped on the window, and on macOS a double-clicked one: SDL's Cocoa
                 // backend delivers LaunchServices' open-document event as a drop. On iOS a file
                 // opened in the app arrives the same way, as a URL.
-                Event::DropFile { filename, .. } => {
-                    app.open(&opened::dropped_path(&filename));
-                }
+                // The link a QR code holds (see `share`), opened on iOS, arrives the same way.
+                Event::DropFile { filename, .. } => match app.songs.take_link(&filename) {
+                    None => app.open(&opened::dropped_path(&filename)),
+                    Some(Some(views)) => app.receive_views(&views),
+                    Some(None) => {}
+                },
                 _ => {}
             }
         }
