@@ -163,6 +163,11 @@ tasks:
     cmds:
       - cargo run --release -q -p pm-audio --example latency -- {{.SECONDS}}
 
+  qr-camera:
+    desc: 'A spike: read share QR codes with the first camera, printing what each carries and how long it took; `-- --write DIR` writes test codes as PNGs, `-- --camera N --size WxH` picks a camera and frame size'
+    cmds:
+      - cargo run --release -q -p pm-machine-core --example qr_camera -- {{.CLI_ARGS}}
+
   midi-ports:
     desc: 'List the MIDI outputs and inputs, as `--midi-out` and `--midi-in` match them'
     cmds:
