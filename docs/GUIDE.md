@@ -900,8 +900,10 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   replaced. The first folder's songs go into your first folder, whichever language either was
   in. A song whose package is not on this device is kept, and shows once you add it.
 - **Show a folder as a QR code…**, in the same list, asks which folder and shows it as a code.
-  Point an iPad's or an iPhone's camera at it and open the link in PianoMachine: the songs go into
-  the folder of the same name there (made if there is none), as an import does, adding only. Songs
+  Point an iPad's or an iPhone's camera at it and open the link in PianoMachine: it asks which
+  folder to put the songs in, with the folder of the same name chosen, or a new folder of that name
+  first if there is none. Pick another folder to put them there instead, or press **Esc** to add
+  none. Only songs the folder lacks are added, and nothing is removed. Songs
   must be in a package on both devices; songs from a folder of files are left out, and you are told
   how many. A code holds about 350 songs.
 - **Scan a QR code with the camera…**, the list's last line on a computer, reads a code shown by

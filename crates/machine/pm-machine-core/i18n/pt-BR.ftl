@@ -499,6 +499,13 @@ favorites-share-left-out = Leia-o com a câmera do outro aparelho. { $count ->
  }
 favorites-share-empty = “{ $name }” não tem música que outro aparelho encontre
 favorites-share-too-large = “{ $name }” tem músicas demais para um código QR: cabem cerca de 350
+favorites-receive-title = Pôr { $songs ->
+    [one] a { $songs } música
+   *[other] as { $songs } músicas
+} de “{ $name }” em qual pasta?
+favorites-receive-new = Uma pasta nova, “{ $name }”
+favorites-receive-hint = Enter ou clique as põe ali   Esc não põe nada
+favorites-receive-hint-touch = Toque as põe ali   Toque fora não põe nada
 favorites-received = { $songs ->
     [one] { $songs } música posta
    *[other] { $songs } músicas postas

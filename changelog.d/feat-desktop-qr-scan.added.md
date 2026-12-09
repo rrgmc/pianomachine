@@ -1,1 +1,2 @@
 - On a computer, **Scan a QR code with the camera…** at the end of the favorites list and the Views list reads a favorites folder or a song's views shown as a QR code by another device, with the computer's camera.
+- A favorites folder received from a QR code asks which folder its songs go into, with the folder of the same name chosen.

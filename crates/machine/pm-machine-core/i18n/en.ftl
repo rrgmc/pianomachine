@@ -506,6 +506,13 @@ favorites-share-left-out = Scan it with the other device's camera. { $count ->
  }
 favorites-share-empty = “{ $name }” has no song another device could find
 favorites-share-too-large = “{ $name }” has too many songs for one QR code: about 350 fit
+favorites-receive-title = Add the { $songs ->
+    [one] { $songs } song
+   *[other] { $songs } songs
+} of “{ $name }” to which folder?
+favorites-receive-new = A new folder, “{ $name }”
+favorites-receive-hint = Enter or click adds them there   Esc adds nothing
+favorites-receive-hint-touch = Tap adds them there   Tap away adds nothing
 favorites-received = Added { $songs ->
     [one] { $songs } song
    *[other] { $songs } songs

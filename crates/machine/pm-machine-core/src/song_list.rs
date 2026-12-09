@@ -160,13 +160,13 @@ pub struct SongList {
 
 /// A favorites folder read off a QR code, with `songs` (its songs as this catalog keys them), as
 /// a favorites file's document, for [`backup::merge`] to add, as it adds a file's.
-fn received_document(folder: &share::FolderCode, songs: Vec<String>) -> backup::Document {
+fn received_document(name: String, first: bool, songs: Vec<String>) -> backup::Document {
     backup::Document {
         format: backup::FORMAT,
         kind: backup::KIND.to_owned(),
         folders: vec![backup::FolderDoc {
-            name: folder.name.clone(),
-            first: folder.first,
+            name,
+            first,
             songs: songs
                 .into_iter()
                 .map(|key| backup::SongDoc {
@@ -179,17 +179,20 @@ fn received_document(folder: &share::FolderCode, songs: Vec<String>) -> backup::
     }
 }
 
-/// The name of the folder of `folders` that a received `folder`'s songs went to, found as
-/// [`backup::merge`] finds it: the first folder, or the folder of that name, case aside.
-fn received_into(folders: &[FavoriteFolder], folder: &share::FolderCode) -> String {
-    let wanted = folder.name.trim().to_lowercase();
-    folders
-        .iter()
-        .find(|f| match folder.first {
-            true => f.is_first(),
-            false => f.shown_name().to_lowercase() == wanted,
-        })
-        .map_or_else(|| folder.name.clone(), FavoriteFolder::shown_name)
+/// The folder of `folders` that `target` names for a received folder's songs, as the document
+/// [`backup::merge`] takes names it: its shown name, and whether it is the first folder. A new
+/// folder takes `name`, the received folder's. `None` for a folder no longer there.
+fn received_into(
+    folders: &[FavoriteFolder],
+    name: &str,
+    target: favorites_menu::Target,
+) -> Option<(String, bool)> {
+    match target {
+        favorites_menu::Target::Folder(i) => folders
+            .get(i)
+            .map(|folder| (folder.shown_name(), folder.is_first())),
+        favorites_menu::Target::New => Some((name.to_owned(), false)),
+    }
 }
 
 /// Remembers a switch the person changed: `change` sets it in `settings`, which are written.
@@ -1357,11 +1360,15 @@ impl SongList {
             }
             Keycode::Escape if menu.share.is_some() => menu.end_share(folders),
             Keycode::Escape => self.favorites_menu = None,
-            Keycode::F2 if menu.selected < folders && menu.share.is_none() => {
+            Keycode::F2
+                if menu.selected < folders && menu.share.is_none() && menu.receive.is_none() =>
+            {
                 let name = self.browser.folders[menu.selected].shown_name();
                 menu.start_naming(Some(name));
             }
-            Keycode::Delete if menu.selected < folders && menu.share.is_none() => {
+            Keycode::Delete
+                if menu.selected < folders && menu.share.is_none() && menu.receive.is_none() =>
+            {
                 let line = menu.selected;
                 self.delete_folder(line);
             }
@@ -1418,6 +1425,13 @@ impl SongList {
             Some(favorites_menu::Line::Scan) => {
                 self.favorites_menu = None;
                 self.scan_wanted = true;
+            }
+            Some(favorites_menu::Line::ReceiveInto(target)) => {
+                let receive = menu.receive.take();
+                self.favorites_menu = None;
+                if let Some(receive) = receive {
+                    self.file_received(receive, target);
+                }
             }
             None => {}
         }
@@ -1483,18 +1497,37 @@ impl SongList {
         })
     }
 
-    /// Adds the songs of a favorites folder read off a QR code to the folder of its name (the
-    /// first folder, for the first folder there), taking nothing away, and says what it added.
+    /// A favorites folder read off a QR code: the favorites list asks which folder its songs go
+    /// into, in place of any list open (see [`favorites_menu::Menu::receiving`]).
     fn receive_folder(&mut self, folder: &share::FolderCode) {
         let (songs, missing) = share::find_songs(folder, &self.catalog);
         if songs.is_empty() {
             return self.notify(say("favorites-received-none-here"));
         }
-        let document = received_document(folder, songs);
+        // Listed as the other app may have left them.
+        self.reload_lists();
+        let menu = favorites_menu::Menu::receiving(
+            folder.name.clone(),
+            folder.first,
+            songs,
+            missing,
+            &self.browser.folders,
+        );
+        self.favorites_menu = Some(menu);
+    }
+
+    /// Adds the songs of a folder received to `target`, the folder chosen for them, taking
+    /// nothing away, and says what it added.
+    fn file_received(&mut self, receive: favorites_menu::Receive, target: favorites_menu::Target) {
+        let Some((name, first)) = received_into(&self.browser.folders, &receive.name, target)
+        else {
+            return;
+        };
+        let document = received_document(name.clone(), first, receive.songs);
+        let missing = receive.missing;
         // Counted against the folders as the other app may have left them.
         self.reload_lists();
         let merged = backup::merge(&mut self.browser.folders, &document);
-        let name = received_into(&self.browser.folders, folder);
         let mut said = if merged.songs == 0 {
             say_with("favorites-received-nothing", &[("name", name.into())])
         } else {
@@ -1763,16 +1796,73 @@ mod tests {
         }
     }
 
-    /// Receives `code` into `folders` as the app does: the songs `here` has, merged. Gives the
-    /// songs added, those missing here, and the folder they went to.
+    /// Receives `code` into `folders` as the app does: the songs `here` has, merged into the
+    /// folder on line `line` of the list asking which, or the one it comes on. Gives the songs
+    /// added, those missing here, and the folder they went to.
+    fn receive_on(
+        folders: &mut Vec<FavoriteFolder>,
+        code: &share::FolderCode,
+        here: &Catalog,
+        line: Option<usize>,
+    ) -> (usize, usize, String) {
+        let (songs, missing) = share::find_songs(code, here);
+        let menu =
+            favorites_menu::Menu::receiving(code.name.clone(), code.first, songs, missing, folders);
+        let line = line.unwrap_or(menu.selected);
+        let Some(favorites_menu::Line::ReceiveInto(target)) = menu.line(line, folders.len()) else {
+            panic!("line {line} receives nowhere");
+        };
+        let receive = menu.receive.unwrap();
+        let (name, first) = received_into(folders, &receive.name, target).unwrap();
+        let document = received_document(name.clone(), first, receive.songs);
+        let merged = backup::merge(folders, &document);
+        (merged.songs, missing, name)
+    }
+
+    /// [`receive_on`] the line the list comes on.
     fn receive(
         folders: &mut Vec<FavoriteFolder>,
         code: &share::FolderCode,
         here: &Catalog,
     ) -> (usize, usize, String) {
-        let (songs, missing) = share::find_songs(code, here);
-        let merged = backup::merge(folders, &received_document(code, songs));
-        (merged.songs, missing, received_into(folders, code))
+        receive_on(folders, code, here, None)
+    }
+
+    #[test]
+    fn a_received_folder_goes_into_the_folder_chosen() {
+        let here = catalog(&[1, 2, 3]);
+        let mut folders = vec![folder("", &[1]), folder("Bach", &[]), folder("Mix", &[])];
+        let code = scanned("Chopin", false, &[2, 3]);
+        let menu = favorites_menu::Menu::receiving(
+            code.name.clone(),
+            code.first,
+            vec![key(2), key(3)],
+            0,
+            &folders,
+        );
+        assert_eq!(menu.selected, 0, "on the new folder of its name");
+        let list = menu.view(&folders);
+        assert_eq!(list.items.len(), 4);
+        assert!(list.items[0].contains("Chopin"));
+        assert_eq!(list.items[3], "Mix");
+        // Line 3 is "Mix": the new folder's line comes first.
+        let (added, _, into) = receive_on(&mut folders, &code, &here, Some(3));
+        assert_eq!((added, into.as_str()), (2, "Mix"));
+        assert_eq!(folders.len(), 3, "no Chopin made");
+        assert_eq!(folders[2], folder("Mix", &[2, 3]));
+    }
+
+    #[test]
+    fn a_folder_of_its_name_comes_chosen_and_no_new_one_is_offered() {
+        let folders = vec![folder("", &[1]), folder("Bach", &[])];
+        let menu = favorites_menu::Menu::receiving("bach".into(), false, vec![key(1)], 0, &folders);
+        assert_eq!(menu.selected, 1);
+        assert_eq!(menu.view(&folders).items, ["Favorites", "Bach"]);
+        let first = favorites_menu::Menu::receiving("Favoritos".into(), true, vec![], 0, &folders);
+        assert_eq!(
+            first.selected, 0,
+            "the first folder, whatever its name there"
+        );
     }
 
     #[test]
