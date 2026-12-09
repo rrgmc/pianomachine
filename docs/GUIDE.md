@@ -569,8 +569,8 @@ packaged song on both.
 **To receive views on a computer**, pick **Scan a QR code with the camera…** at the end of the
 list. The camera's picture shows in its place, as in a mirror: hold the other device's code up to
 it, about a hand's width away, until the picture closes and says what was added. **Esc** or
-**Cancel** stops. Any PianoMachine code reads here, a favorites folder's too, and it is received
-as above. On a Mac the system asks once whether PianoMachine may use the camera.
+**Cancel** stops. Any PianoMachine code reads here, a favorites folder's too (which asks which
+folder its songs go into), and it is received as above. On a Mac the system asks once whether PianoMachine may use the camera.
 
 ## Drums
 
@@ -907,9 +907,10 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   none. Only songs the folder lacks are added, and nothing is removed. Songs
   must be in a package on both devices; songs from a folder of files are left out, and you are told
   how many. A code holds about 350 songs.
-- **Scan a QR code with the camera…**, the list's last line on a computer, reads a code shown by
-  another device with this computer's camera, and adds what it carries as the iPad does. A code of
-  a hundred songs reads off a phone's screen; a much larger one may need a larger screen.
+- To receive a folder on a computer, pick **Scan a QR code with the camera…** at the end of a
+  song's **Views** list (see [Views](#views)) and hold the other device's code up to the camera;
+  it asks which folder, as the iPad does. A code of a hundred songs reads off a phone's screen; a
+  much larger one may need a larger screen.
 - The **arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list. On a
   tablet, drag it; let go while it moves and it keeps scrolling for a moment, as every list does.
 - To go far at once, drag the **scroll bar** at the right of the list, or click it where you

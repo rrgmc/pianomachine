@@ -659,13 +659,16 @@ a network nor a pairing, as KaraokeMachine's favorites show.
   the app's favorites on a computer anyway. Android does not receive them yet (its shell would
   need an intent filter).
 - **On a computer the app reads them with its own camera** (2026-12-09): **Scan a QR code with the
-  camera…** ends the favorites list and the Views list, and shows the camera's picture, mirrored,
+  camera…** ends the Views list, and shows the camera's picture, mirrored,
   until a code of the app's reads whole; it is received as an opened link is. A computer has no
   camera app that opens links, and claiming the link instead meant an installer's registry entry
   and a second copy of the app handing its link to the running one, judged too complicated
   ([the research](../research/desktop-share-links.md)). **ZXing's decoder (`rxing`) reads the
   frames**, as `rqrr` missed most codes a webcam sees; a webcam reads codes of a hundred songs off
-  a phone at once. Pocket does not scan, as it does not receive.
+  a phone at once. Pocket does not scan, as it does not receive. **The favorites list (a song's
+  star) does not offer it**: folder actions under a song's star are not where people look for
+  them, and the favorites folders are to get a menu of their own on their chips; until then a
+  folder's code is scanned from the Views list too.
 
 ## The keys for parts
 

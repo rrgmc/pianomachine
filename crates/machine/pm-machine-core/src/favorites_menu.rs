@@ -1,8 +1,7 @@
 //! The favorites folders' list: which folders a song is in, to put it in one or take it out;
 //! making, renaming and deleting folders; exporting and importing them as a file (see `backup`);
-//! showing one as a QR code for another device's camera (see `share`); where the app scans,
-//! reading one off this computer's camera (see `scan`); and asking which folder a folder read off
-//! a code goes into. Opened by a song's star, or by a folder's code received.
+//! showing one as a QR code for another device's camera (see `share`); and asking which folder a
+//! folder read off a code goes into. Opened by a song's star, or by a folder's code received.
 //!
 //! Only what is shown and which line is chosen: the app does what a line asks (see
 //! `App::favorites_key`). Drawn as the screen's `ChoiceList`, as the Views list is.
@@ -36,8 +35,6 @@ pub enum Line {
     ShareFolder(usize),
     /// Closes the code shown.
     Done,
-    /// Reads a code off the camera: only where the app scans (see `crate::scan`).
-    Scan,
     /// Adds the songs of a folder received to the folder chosen: the list asking which.
     ReceiveInto(Target),
 }
@@ -65,10 +62,10 @@ pub struct Receive {
     pub new: bool,
 }
 
-/// How many lines the list has with `folders` folders: theirs, New folder, Export, Import, Share
-/// and, with `scans`, Scan.
-pub fn len(folders: usize, scans: bool) -> usize {
-    folders + 4 + usize::from(scans)
+/// How many lines the list has with `folders` folders: theirs, New folder, Export, Import and
+/// Share.
+pub fn len(folders: usize) -> usize {
+    folders + 4
 }
 
 /// A folder shown as a QR code, or the question which.
@@ -111,8 +108,6 @@ pub struct Menu {
     delete_asked: Option<(usize, Instant)>,
     /// A folder shown as a QR code, or the question which, in place of the list.
     pub share: Option<Share>,
-    /// Whether the list offers to read a code off the camera.
-    pub scans: bool,
     /// A folder received, the list asking which folder its songs go into, in place of the list.
     pub receive: Option<Receive>,
 }
@@ -126,7 +121,6 @@ impl Menu {
             naming: None,
             delete_asked: None,
             share: None,
-            scans: false,
             receive: None,
         }
     }
@@ -163,7 +157,7 @@ impl Menu {
             return folders + usize::from(receive.new);
         }
         match self.share {
-            None => len(folders, self.scans),
+            None => len(folders),
             Some(Share::Picking) => folders,
             Some(Share::Showing { .. }) => 1,
         }
@@ -192,7 +186,7 @@ impl Menu {
             };
         }
         match self.share {
-            None => self::line(line, folders, self.scans),
+            None => self::line(line, folders),
             Some(Share::Picking) => (line < folders).then_some(Line::ShareFolder(line)),
             Some(Share::Showing { .. }) => (line == 0).then_some(Line::Done),
         }
@@ -305,9 +299,6 @@ impl Menu {
         items.push(say("favorites-export"));
         items.push(say("favorites-import"));
         items.push(say("favorites-share"));
-        if self.scans {
-            items.push(say("scan-open"));
-        }
         let marked = folders
             .iter()
             .enumerate()
@@ -370,15 +361,14 @@ fn receive_view(receive: &Receive, selected: usize, folders: &[FavoriteFolder]) 
     }
 }
 
-/// What line `line` of the list does, with `folders` folders, and Scan with `scans`.
-pub fn line(line: usize, folders: usize, scans: bool) -> Option<Line> {
+/// What line `line` of the list does, with `folders` folders.
+pub fn line(line: usize, folders: usize) -> Option<Line> {
     match line {
         l if l < folders => Some(Line::Folder(l)),
         l if l == folders => Some(Line::New),
         l if l == folders + 1 => Some(Line::Export),
         l if l == folders + 2 => Some(Line::Import),
         l if l == folders + 3 => Some(Line::Share),
-        l if l == folders + 4 && scans => Some(Line::Scan),
         _ => None,
     }
 }
@@ -429,28 +419,12 @@ mod tests {
             [3, 4],
             "rules above New folder and the files"
         );
-        assert_eq!(line(1, 3, false), Some(Line::Folder(1)));
-        assert_eq!(line(3, 3, false), Some(Line::New));
-        assert_eq!(line(4, 3, false), Some(Line::Export));
-        assert_eq!(line(5, 3, false), Some(Line::Import));
-        assert_eq!(line(6, 3, false), Some(Line::Share));
-        assert_eq!(line(7, 3, false), None);
-    }
-
-    #[test]
-    fn where_the_app_scans_the_list_ends_with_scan() {
-        let mut menu = Menu::new("k".into());
-        menu.scans = true;
-        let list = menu.view(&folders());
-        assert_eq!(list.items.len(), 8);
-        assert_eq!(list.items[7], "Scan a QR code with the camera\u{2026}");
-        assert_eq!(menu.line(7, 3), Some(Line::Scan));
-        assert_eq!(line(7, 3, true), Some(Line::Scan));
-        menu.move_by(10, 3);
-        assert_eq!(menu.selected, 7, "the last line is Scan");
-        menu.start_share();
-        menu.end_share(3);
-        assert_eq!(menu.line(menu.selected, 3), Some(Line::Share));
+        assert_eq!(line(1, 3), Some(Line::Folder(1)));
+        assert_eq!(line(3, 3), Some(Line::New));
+        assert_eq!(line(4, 3), Some(Line::Export));
+        assert_eq!(line(5, 3), Some(Line::Import));
+        assert_eq!(line(6, 3), Some(Line::Share));
+        assert_eq!(line(7, 3), None);
     }
 
     #[test]

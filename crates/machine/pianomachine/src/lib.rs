@@ -2808,8 +2808,8 @@ struct App {
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
     /// any other list.
     language_list: Option<language::LanguageList>,
-    /// The camera open looking for a share code (see `scan`), from the favorites or Views list:
-    /// over either screen, and over any other list.
+    /// The camera open looking for a share code (see `scan`), from the Views list: over the
+    /// song's screen, and over any other list.
     scanner: Option<scan::Scanner>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
@@ -3709,9 +3709,6 @@ impl App {
     /// Once a frame while the camera is open: a link read is received as an opened one is (see
     /// `share`), and the camera closed.
     fn poll_scanner(&mut self) {
-        if self.songs.take_scan_wanted() {
-            self.open_scanner();
-        }
         let Some(scanner) = &mut self.scanner else {
             return;
         };
@@ -7558,9 +7555,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));
     let views = views::Store::open(settings.views_folder.as_deref());
-    let mut songs = songs;
-    // The favorites list offers to read a code off the camera where the app scans.
-    songs.scans = scan::AVAILABLE;
     let mut app = App {
         audio: None,
         device: Device::Open,
