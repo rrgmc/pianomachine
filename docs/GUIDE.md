@@ -183,11 +183,8 @@ row of keys for the Stage), then its words, and in the narrowest window it is th
 alone, lit while All parts shows.
 
 While All parts shows, your own lanes are hidden, with your roles kept for when you switch back.
-When a song opens with no part played and **All parts** on, assigning your first part to
-**I play** or **Shown** switches straight to the Stage; turn off **Auto-close All parts** in the View panel (remembered;
-`--every-auto-close off` for one run) to keep **All parts** open while you pick parts, and switch
-to the **Stage** when you are ready. If you go back to **All parts** later while parts are already
-played, changing roles stays on **All parts** until you switch to the Stage. All parts always colors its
+A song opens on **All parts**, and giving parts **I play** or **Shown** never closes it: pick as many
+as you like, then switch to the **Stage** (F2) when you are ready. All parts always colors its
 notes by part, so you can tell the parts apart; the **Colors** you choose color only your own
 lanes, and All parts leaves that choice as it is.
 

@@ -120,10 +120,9 @@
 //! The screen shows the parts played, with the parts on the other lanes beside them: the
 //! **Stage**. The title row's view switch, **All parts | Stage** (F1, F2), changes between every
 //! part of the song on the whole screen, on a warmer background edged in the accent, and the
-//! Stage, your selected lanes; the roles are kept while All parts is on, and assigning a first
-//! part to play switches straight to the Stage unless **Auto-close All parts** is off (the View
-//! panel, `--every-auto-close on|off`). F3 to F7 open and close the panels, as their buttons
-//! right of the switch do. Its notes are always colored by part, whatever
+//! Stage, your selected lanes; the roles are kept while All parts is on, and assigning parts to
+//! play never closes it, so several can be picked before switching. F3 to F7 open and close the
+//! panels, as their buttons right of the switch do. Its notes are always colored by part, whatever
 //! the color scheme chosen for the lanes played. It can be a grid instead (Shift+A, the View
 //! panel, `--every-grid on|off`): a box per kind of instrument, each with its own keys, and the
 //! drums a box of their own tracks unless they are only a row of pads (Shift+D, the View panel,
@@ -443,7 +442,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--lane-name C:NAME]... [--lane-type C:notes|chart|parts]... [--lane-bass C:auto|on|off]... [--lane-instrument C:keys|guitar|ukulele|staff]... [--lane-clef C:auto|treble|bass]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--every-auto-close on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
@@ -528,9 +527,6 @@ struct Args {
     grid_speed: bool,
     /// Whether the drums are a box of their own in the grid at the start (`--grid-drums`).
     grid_drums: bool,
-    /// Whether setting the first part to view turns All parts off automatically at the start
-    /// (`--every-auto-close`).
-    every_auto_close: bool,
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar at the
     /// start (`--seek-timeline`).
     seek_timeline: bool,
@@ -893,7 +889,6 @@ fn parse_args(
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
         grid_drums: settings.display.grid_drums,
-        every_auto_close: settings.display.every_auto_close,
         seek_timeline: settings.display.seek_timeline,
         row_heights: settings.display.row_heights.clone(),
         equal_boxes: settings.display.equal_boxes,
@@ -1184,13 +1179,6 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--grid-drums needs on or off"),
-                };
-            }
-            Some("--every-auto-close") => {
-                args.every_auto_close = match it.next().as_ref().and_then(|s| s.to_str()) {
-                    Some("on") => true,
-                    Some("off") => false,
-                    _ => bail!("--every-auto-close needs on or off"),
                 };
             }
             Some("--seek-timeline") => {
@@ -1743,7 +1731,7 @@ impl Loaded {
     /// Puts `part` alone on the lowest empty cell and plays it: Alt+Shift with the part's number,
     /// or a right-click on its lane chip or View. Refused when all 16 cells are occupied or when
     /// the part is already alone on its lane and played.
-    fn new_lane(&mut self, part: usize, auto_close_every: bool) -> Result<(), String> {
+    fn new_lane(&mut self, part: usize) -> Result<(), String> {
         if part >= self.lane.len() {
             return Err(say_with("lanes-no-part", &[("part", (part + 1).into())]));
         }
@@ -1767,7 +1755,7 @@ impl Loaded {
         };
         self.lane[part] = target;
         self.lane_placed[part] = true;
-        self.set_played(part, true, auto_close_every);
+        self.set_played(part, true);
         Ok(())
     }
 
@@ -2046,14 +2034,10 @@ impl Loaded {
     }
 
     /// Plays `part` and no other.
-    fn play_only(&mut self, part: usize, auto_close_every: bool) {
+    fn play_only(&mut self, part: usize) {
         if part < self.played.len() {
-            let was_empty = !self.played.contains(&true);
             for (i, slot) in self.played.iter_mut().enumerate() {
                 *slot = i == part;
-            }
-            if was_empty && auto_close_every {
-                self.play_all = false;
             }
             self.lane_placed[part] = true;
         }
@@ -2061,20 +2045,16 @@ impl Loaded {
 
     /// Plays `part` and no other part on its lane, leaving the other lanes as they are: a
     /// right-click on its Play or Shown button. Brings it into focus.
-    fn play_alone_in_lane(&mut self, part: usize, auto_close_every: bool) {
+    fn play_alone_in_lane(&mut self, part: usize) {
         if part >= self.played.len() {
             return;
         }
-        let was_empty = !self.played.contains(&true);
         let lane_of = |i: usize| self.own_lane(i);
         let lane = lane_of(part);
         let alone: Vec<bool> = (0..self.played.len())
             .map(|i| i == part || (self.played[i] && lane_of(i) != lane))
             .collect();
         self.played = alone;
-        if was_empty && auto_close_every {
-            self.play_all = false;
-        }
         self.lane_placed[part] = true;
         self.cursor = Some(part);
         self.lyrics_cursor = false;
@@ -2087,9 +2067,9 @@ impl Loaded {
         let count = self.played.len();
         let mut given = parts.iter().filter(|&&part| part < count);
         if let Some(&first) = given.next() {
-            self.play_only(first, true);
+            self.play_only(first);
             for &part in given {
-                self.set_played(part, true, true);
+                self.set_played(part, true);
             }
         }
     }
@@ -2123,16 +2103,12 @@ impl Loaded {
     /// Plays `part` or stops; false for a part there is not. The last part played can be taken
     /// off the screen too, which then shows no notes. Playing a part brings it into focus and
     /// remembers its lane.
-    fn set_played(&mut self, part: usize, played: bool, auto_close_every: bool) -> bool {
+    fn set_played(&mut self, part: usize, played: bool) -> bool {
         if part >= self.played.len() {
             return false;
         }
-        let was_empty = !self.played.contains(&true);
         self.played[part] = played;
         if played {
-            if was_empty && auto_close_every {
-                self.play_all = false;
-            }
             self.lane_placed[part] = true;
             self.cursor = Some(part);
             self.lyrics_cursor = false;
@@ -2723,8 +2699,6 @@ struct App {
     /// Whether the drums are a box of their own in the grid, their hits falling, rather than a
     /// row of pads (the View panel, Shift+D).
     grid_drums: bool,
-    /// Whether setting the first part to view turns All parts off automatically (the View panel).
-    every_auto_close: bool,
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar (the
     /// View panel).
     seek_timeline: bool,
@@ -3035,10 +3009,9 @@ impl App {
     /// Whether the player plays `part`: its notes are drawn. It still sounds unless muted.
     /// Playing a part brings it into focus.
     fn set_played(&mut self, part: usize, played: bool) -> bool {
-        let auto_close = self.every_auto_close;
         self.loaded
             .as_mut()
-            .is_some_and(|loaded| loaded.set_played(part, played, auto_close))
+            .is_some_and(|loaded| loaded.set_played(part, played))
     }
 
     /// The part Enter acts on: the part in focus, which the cursor shows from the start.
@@ -3145,9 +3118,8 @@ impl App {
 
     /// Plays only the part in focus: `0`.
     fn play_focus_only(&mut self) {
-        let auto_close = self.every_auto_close;
         if let Some(loaded) = &mut self.loaded {
-            loaded.play_only(loaded.focus(), auto_close);
+            loaded.play_only(loaded.focus());
         }
     }
 
@@ -4208,7 +4180,6 @@ impl App {
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
             grid_drums: Some(self.grid_drums),
-            every_auto_close: Some(self.every_auto_close),
             seek_timeline: self.seek_timeline,
             played_chord: self.played_chord_setting(),
             input_keyboard: self.input_keyboard_setting(),
@@ -4569,10 +4540,9 @@ impl App {
         if self.loaded.is_none() {
             return;
         }
-        let auto_close = self.every_auto_close;
         let part = match hit {
             PartsHit::Lane(part) | PartsHit::Role(part, Role::Shown) => {
-                return self.change_lanes(|loaded| loaded.new_lane(part, auto_close));
+                return self.change_lanes(|loaded| loaded.new_lane(part));
             }
             PartsHit::LyricsLane => {
                 return self.change_lanes(Loaded::lyrics_new_lane);
@@ -4590,7 +4560,7 @@ impl App {
         };
         let (_, muted) = Role::Play.switches();
         if let Some(loaded) = &mut self.loaded {
-            loaded.play_alone_in_lane(part, auto_close);
+            loaded.play_alone_in_lane(part);
         }
         self.set_muted(part, muted);
     }
@@ -4791,17 +4761,16 @@ impl App {
         if self.loaded.is_none() {
             return;
         }
-        let auto_close = self.every_auto_close;
         match hit {
             LanesHit::PartLane(part) | LanesHit::PartRole(part, Role::Shown) => {
-                self.change_lanes(|loaded| loaded.new_lane(part, auto_close));
+                self.change_lanes(|loaded| loaded.new_lane(part));
             }
             LanesHit::PartSolo(part) => self.toggle_solo_family(part),
             LanesHit::PartOpen(part) => self.toggle_solo(part),
             LanesHit::PartRole(part, Role::Play) => {
                 let (_, muted) = Role::Play.switches();
                 if let Some(loaded) = &mut self.loaded {
-                    loaded.play_alone_in_lane(part, auto_close);
+                    loaded.play_alone_in_lane(part);
                 }
                 self.set_muted(part, muted);
             }
@@ -4840,7 +4809,6 @@ impl App {
             SideHit::EveryGrid => self.toggle_every_grid(),
             SideHit::GridSpeed => self.toggle_grid_speed(),
             SideHit::GridDrums => self.toggle_grid_drums(),
-            SideHit::EveryAutoClose => self.toggle_every_auto_close(),
             SideHit::SeekTimeline => self.toggle_seek_timeline(),
             SideHit::PlayedChord => self.toggle_played_chord(),
             SideHit::InputKeyboard => self.toggle_input_keyboard(),
@@ -5246,8 +5214,7 @@ impl App {
             Keycode::Return | Keycode::KpEnter => {
                 if let Some(part) = self.cursor_part() {
                     if alt && shift {
-                        let auto_close = self.every_auto_close;
-                        self.change_lanes(|loaded| loaded.new_lane(part, auto_close));
+                        self.change_lanes(|loaded| loaded.new_lane(part));
                     } else if alt {
                         self.step_lane(part, false);
                     } else if ctrl {
@@ -5275,8 +5242,7 @@ impl App {
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
             key => match part_key(key) {
                 Some(part) if alt && shift => {
-                    let auto_close = self.every_auto_close;
-                    self.change_lanes(|loaded| loaded.new_lane(part, auto_close));
+                    self.change_lanes(|loaded| loaded.new_lane(part));
                 }
                 Some(part) if alt => self.step_lane(part, false),
                 Some(part) if ctrl => self.toggle_solo(part),
@@ -6152,19 +6118,6 @@ impl App {
             "notice-every-grid-on"
         } else {
             "notice-every-grid-off"
-        }));
-    }
-
-    /// Whether setting the first part to view turns All parts off automatically (the View panel),
-    /// remembered.
-    fn toggle_every_auto_close(&mut self) {
-        self.every_auto_close = !self.every_auto_close;
-        let on = self.every_auto_close;
-        self.remember(|s| s.display.every_auto_close = on);
-        self.notify(say(if on {
-            "notice-every-auto-close-on"
-        } else {
-            "notice-every-auto-close-off"
         }));
     }
 
@@ -7489,7 +7442,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
         grid_drums: args.grid_drums,
-        every_auto_close: args.every_auto_close,
         seek_timeline: args.seek_timeline,
         row_heights: args.row_heights.clone(),
         equal_boxes: args.equal_boxes,
@@ -8333,60 +8285,49 @@ mod tests {
         };
         assert!(loaded.every(), "a song opens with All parts on");
         assert_eq!(shown(&loaded), (true, Vec::new()), "All parts alone");
-        // Assigning the first part switches straight to the selected lanes when auto-close is on.
-        assert!(loaded.set_played(0, true, true));
-        assert!(!loaded.every(), "first played part turns All parts off");
-        assert_eq!(shown(&loaded), (false, vec![true, false]));
-        // Toggling All parts back on hides the lanes while keeping the roles.
-        loaded.set_every(true);
-        assert!(loaded.every());
+        // Assigning a part keeps All parts open, hiding the lanes while keeping the roles.
+        assert!(loaded.set_played(0, true));
+        assert!(
+            loaded.every(),
+            "the first part played leaves All parts open"
+        );
         assert_eq!(shown(&loaded), (true, Vec::new()), "All parts hides lanes");
         assert_eq!(loaded.played, [true, false], "the roles are kept");
-        // Adding another part while already having one played stays on All parts.
-        assert!(loaded.set_played(1, true, true));
-        assert!(loaded.every(), "stays on All parts when already playing");
+        // Turning All parts off shows the selected lanes.
+        loaded.set_every(false);
+        assert_eq!(shown(&loaded), (false, vec![true, false]));
+        loaded.set_every(true);
+        assert!(loaded.set_played(1, true));
         assert_eq!(loaded.played, [true, true]);
         loaded.reset();
         assert!(loaded.every(), "a reset goes back to All parts");
     }
 
     #[test]
-    fn keeping_all_parts_open_on_first_part_when_auto_close_is_off() {
+    fn picking_the_first_part_never_closes_all_parts() {
         // set_played
         let mut loaded = two_parts();
         assert!(loaded.every());
-        assert!(loaded.set_played(0, true, false));
-        assert!(
-            loaded.every(),
-            "All parts stays open when auto-close is off"
-        );
+        assert!(loaded.set_played(0, true));
+        assert!(loaded.every(), "All parts stays open");
         assert_eq!(loaded.played, [true, false]);
 
         // play_only
         let mut loaded = two_parts();
-        loaded.play_only(1, false);
-        assert!(
-            loaded.every(),
-            "play_only keeps All parts open when auto-close is off"
-        );
+        loaded.play_only(1);
+        assert!(loaded.every(), "play_only keeps All parts open");
         assert_eq!(loaded.played, [false, true]);
 
         // play_alone_in_lane
         let mut loaded = two_parts();
-        loaded.play_alone_in_lane(0, false);
-        assert!(
-            loaded.every(),
-            "play_alone_in_lane keeps All parts open when auto-close is off"
-        );
+        loaded.play_alone_in_lane(0);
+        assert!(loaded.every(), "play_alone_in_lane keeps All parts open");
         assert_eq!(loaded.played, [true, false]);
 
         // new_lane
         let mut loaded = two_parts();
-        assert_eq!(loaded.new_lane(1, false), Ok(()));
-        assert!(
-            loaded.every(),
-            "new_lane keeps All parts open when auto-close is off"
-        );
+        assert_eq!(loaded.new_lane(1), Ok(()));
+        assert!(loaded.every(), "new_lane keeps All parts open");
         assert_eq!(loaded.played, [false, true]);
     }
 
@@ -8432,7 +8373,7 @@ mod tests {
         assert_eq!(loaded.played, [false, false]);
         assert!(loaded.every());
         loaded.busiest = 1;
-        loaded.set_played(1, true, true);
+        loaded.set_played(1, true);
         loaded.reset();
         assert_eq!(loaded.played, [false, false], "a reset plays none either");
         assert_eq!(loaded.focus(), 1, "the busiest still has the cursor");
@@ -8443,15 +8384,12 @@ mod tests {
         let mut loaded = two_parts();
         loaded.play_parts(&[0]);
         assert_eq!(loaded.played, [true, false]);
-        assert!(
-            loaded.set_played(0, false, true),
-            "the last part played too"
-        );
+        assert!(loaded.set_played(0, false), "the last part played too");
         assert_eq!(loaded.played, [false, false], "the screen shows nothing");
-        assert!(loaded.set_played(1, true, true));
-        assert!(loaded.set_played(0, false, true));
+        assert!(loaded.set_played(1, true));
+        assert!(loaded.set_played(0, false));
         assert_eq!(loaded.played, [false, true]);
-        assert!(!loaded.set_played(2, true, true), "no such part");
+        assert!(!loaded.set_played(2, true), "no such part");
     }
 
     #[test]
@@ -8488,8 +8426,8 @@ mod tests {
             "All parts takes the stage on its own"
         );
         // The roles change as usual meanwhile, and stay when it ends.
-        assert!(loaded.set_played(1, true, true));
-        assert!(loaded.set_played(0, false, true));
+        assert!(loaded.set_played(1, true));
+        assert!(loaded.set_played(0, false));
         assert_eq!(shown(&loaded), (Vec::new(), true, Screen::MAX_LANES));
         loaded.toggle_play_all();
         assert_eq!(
@@ -8510,7 +8448,7 @@ mod tests {
     #[test]
     fn a_click_on_a_name_only_moves_the_cursor() {
         let mut loaded = two_parts();
-        loaded.play_only(0, true);
+        loaded.play_only(0);
         loaded.pick(1);
         assert_eq!(loaded.cursor, Some(1), "the line is selected");
         assert_eq!(loaded.played, [true, false], "the play stays");
@@ -8538,7 +8476,7 @@ mod tests {
         loaded.pick(0);
         assert!(!loaded.lyrics_cursor, "a part takes the cursor back");
         loaded.pick_lyrics();
-        loaded.set_played(1, true, true);
+        loaded.set_played(1, true);
         assert!(!loaded.lyrics_cursor, "playing a part takes it back too");
         loaded.pick_lyrics();
         loaded.reset();
@@ -8571,7 +8509,7 @@ mod tests {
             [1, 1]
         );
         // Taking part 2 off the stage collapses back to one active lane, remembering its cell.
-        loaded.set_played(1, false, true);
+        loaded.set_played(1, false);
         assert_eq!(loaded.active_lanes(), vec![0]);
         assert_eq!(loaded.lane[1], 12);
         assert!(loaded.lane_placed[1], "remembered for 1-click restore");
@@ -8619,30 +8557,30 @@ mod tests {
     #[test]
     fn shift_right_click_puts_a_part_alone_on_the_lowest_empty_cell_and_plays_it() {
         let mut loaded = two_parts();
-        loaded.play_only(0, true);
-        assert_eq!(loaded.new_lane(1, true), Ok(()));
+        loaded.play_only(0);
+        assert_eq!(loaded.new_lane(1), Ok(()));
         assert_eq!(loaded.lane, [0, 1]);
         assert_eq!(loaded.played, [true, true], "only a part played falls");
-        loaded.set_played(1, false, true);
+        loaded.set_played(1, false);
         assert_eq!(
-            loaded.new_lane(1, true),
+            loaded.new_lane(1),
             Ok(()),
             "remembered cell 1 is empty, so re-playing puts it right back there"
         );
         assert_eq!((loaded.played[1], loaded.lane[1]), (true, 1));
         assert!(
-            loaded.new_lane(1, true).is_err(),
+            loaded.new_lane(1).is_err(),
             "already alone and played on its cell"
         );
-        assert!(loaded.new_lane(7, true).is_err(), "no such part");
+        assert!(loaded.new_lane(7).is_err(), "no such part");
     }
 
     #[test]
     fn a_part_played_alone_in_its_lane_leaves_the_other_lanes() {
         let mut loaded = two_parts();
-        loaded.set_played(0, true, true);
-        loaded.set_played(1, true, true);
-        loaded.play_alone_in_lane(1, true);
+        loaded.set_played(0, true);
+        loaded.set_played(1, true);
+        loaded.play_alone_in_lane(1);
         assert_eq!(
             loaded.played,
             [false, true],
@@ -8651,18 +8589,18 @@ mod tests {
         assert_eq!(loaded.cursor, Some(1));
         loaded.put_on_lane(0, 0);
         loaded.put_on_lane(1, 4);
-        loaded.set_played(0, true, true);
-        loaded.play_alone_in_lane(1, true);
+        loaded.set_played(0, true);
+        loaded.play_alone_in_lane(1);
         assert_eq!(loaded.played, [true, true], "a part on another lane stays");
         loaded.put_on_lane(0, 4);
-        loaded.set_played(1, false, true);
-        loaded.play_alone_in_lane(1, true);
+        loaded.set_played(1, false);
+        loaded.play_alone_in_lane(1);
         assert_eq!(
             loaded.played,
             [false, true],
             "not played: played, the other taken off"
         );
-        loaded.play_alone_in_lane(7, true);
+        loaded.play_alone_in_lane(7);
         assert_eq!(
             loaded.played,
             [false, true],
@@ -8676,7 +8614,7 @@ mod tests {
         loaded.play_parts(&[0]);
         loaded.set_every(true);
         assert!(loaded.play_all);
-        assert_eq!(loaded.new_lane(1, true), Ok(()));
+        assert_eq!(loaded.new_lane(1), Ok(()));
         loaded.toggle_play_all();
         assert_eq!(loaded.played, [true, true], "played after it ends too");
         assert_eq!(loaded.lane, [0, 1]);
@@ -8701,7 +8639,7 @@ mod tests {
         assert!(!loaded.singing(500_000));
         assert!(loaded.singing(1_200_000));
         assert!(!loaded.singing(2_000_000));
-        loaded.play_only(0, true);
+        loaded.play_only(0);
         // Lowest empty cell is 1.
         assert_eq!(loaded.lyrics_new_lane(), Ok(()));
         assert_eq!(loaded.lyrics_lane, 1);
