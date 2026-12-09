@@ -31,6 +31,8 @@ rustysynth = { workspace = true }
 # Downloading Colombo, the recommended bank: fetched, checked and taken out of its zip.
 ureq = { workspace = true }
 sha2 = { workspace = true }
+# `share`: a song's views deflated into a QR code.
+flate2 = { workspace = true }
 zip = { workspace = true }
 # `settings.json`.
 serde = { workspace = true }
