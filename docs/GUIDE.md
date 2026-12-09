@@ -560,6 +560,12 @@ no views here take the imported ones; where a song has other views here, you are
 whether to **append** the imported views (a name already used gets a number) or **overwrite**
 them.
 
+**To send one song's views to an iPad or an iPhone**, pick **Show these views as a QR code…** at
+the end of the list (it shows once the song has a view). Point the other device's camera at the
+code and open the link in PianoMachine: a view of the same name there is replaced by yours, your
+other views are added, and none of its own views are taken away. The song must be the same
+packaged song on both.
+
 ## Drums
 
 Drums show as a row of **drum pads** across the foot of the screen, a band one line of text tall.
@@ -887,6 +893,11 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   the same name gets the songs it lacks, any other is added, and nothing you have is removed or
   replaced. The first folder's songs go into your first folder, whichever language either was
   in. A song whose package is not on this device is kept, and shows once you add it.
+- **Show a folder as a QR code…**, in the same list, asks which folder and shows it as a code.
+  Point an iPad's or an iPhone's camera at it and open the link in PianoMachine: the songs go into
+  the folder of the same name there (made if there is none), as an import does, adding only. Songs
+  must be in a package on both devices; songs from a folder of files are left out, and you are told
+  how many. A code holds about 350 songs.
 - The **arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list. On a
   tablet, drag it; let go while it moves and it keeps scrolling for a moment, as every list does.
 - To go far at once, drag the **scroll bar** at the right of the list, or click it where you

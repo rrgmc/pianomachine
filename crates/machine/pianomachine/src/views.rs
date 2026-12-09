@@ -473,6 +473,24 @@ pub struct Imported {
     pub changed: usize,
 }
 
+/// What views read off a QR code did to a song's views here.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Received {
+    /// Views of names the song had none of here: added after its views.
+    pub added: usize,
+    /// Views of names it had, which differed: replaced where they stood.
+    pub replaced: usize,
+    /// Views it had already, the same.
+    pub same: usize,
+}
+
+impl Received {
+    /// Whether anything here changed.
+    pub fn changed(self) -> bool {
+        self.added + self.replaced > 0
+    }
+}
+
 /// The views folder, or none.
 #[derive(Debug, Clone, Default)]
 pub struct Store {
@@ -674,6 +692,35 @@ impl Store {
         plan.new.sort_by(|a, b| a.0.cmp(&b.0));
         plan.differ.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(plan)
+    }
+
+    /// Takes the views of song `hash` read off a QR code: each replaces the view of its name here,
+    /// or is added after the song's views when it has none of that name. **Nothing here is taken
+    /// away**, so a view made on this device only stays, and the same code read twice changes
+    /// nothing the second time.
+    pub fn receive(&self, hash: &str, theirs: &SongViews) -> std::io::Result<Received> {
+        let mut mine = self.load(hash);
+        let mut done = Received::default();
+        for view in &theirs.views {
+            match mine.views.iter_mut().find(|v| v.name == view.name) {
+                Some(here) if here == view => done.same += 1,
+                Some(here) => {
+                    *here = view.clone();
+                    done.replaced += 1;
+                }
+                None => {
+                    mine.views.push(view.clone());
+                    done.added += 1;
+                }
+            }
+        }
+        if mine.title.is_empty() {
+            mine.title.clone_from(&theirs.title);
+        }
+        if done.changed() {
+            self.save(hash, &mine)?;
+        }
+        Ok(done)
     }
 
     /// Writes what `plan` brought: the new songs as they are, and the songs that differ appended
@@ -940,6 +987,36 @@ mod tests {
         assert_eq!(v.lane_types.get(4).map(String::as_str), Some("chart"));
         assert_eq!(v.lane_types.get(5).map(String::as_str), Some("parts"));
         assert_eq!(v.lane_hidden.get(5).copied(), Some(true));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn views_received_replace_by_name_add_the_rest_and_take_nothing_away() {
+        let dir = folder("receive");
+        let here = Store::at(dir.clone());
+        let mut changed = view("Hands");
+        changed.parts[0].muted = true;
+        here.save(A, &views(&[view("Hands"), view("Mine"), view("Bass")]))
+            .unwrap();
+        let theirs = views(&[changed.clone(), view("Bass"), view("Drums")]);
+        let done = here.receive(A, &theirs).unwrap();
+        assert_eq!(
+            done,
+            Received {
+                added: 1,
+                replaced: 1,
+                same: 1
+            }
+        );
+        let names: Vec<String> = here.load(A).views.into_iter().map(|v| v.name).collect();
+        assert_eq!(names, ["Hands", "Mine", "Bass", "Drums"], "Mine stays");
+        assert_eq!(here.load(A).views[0], changed, "replaced where it stood");
+        assert!(
+            !here.receive(A, &theirs).unwrap().changed(),
+            "twice is once"
+        );
+        let fresh = here.receive(B, &theirs).unwrap();
+        assert_eq!(fresh.added, 3, "a song with none here takes them all");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

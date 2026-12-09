@@ -1,13 +1,15 @@
 //! The Views list: the song's views to pick from, and saving, renaming, deleting, exporting and
-//! importing them; and the question an import asks when this device's views differ. The views
-//! folder is chosen in the Settings list (see `settings_menu`).
+//! importing them; showing them as a QR code for another device's camera (see `share`); and the
+//! question an import asks when this device's views differ. The views folder is chosen in the
+//! Settings list (see `settings_menu`).
 //!
 //! Only what is shown and which line is chosen: the app does what a line asks (see
 //! `App::views_key`). Drawn as the screen's `ChoiceList`, as the MIDI port list is.
 
+use std::sync::Arc;
 use std::time::Instant;
 
-use pm_display::ChoiceList;
+use pm_display::{ChoiceList, QrMatrix};
 
 use crate::views::{ImportPlan, SongViews};
 use crate::words::{say, say_hint, say_with};
@@ -29,6 +31,8 @@ pub enum Line {
     SaveTo,
     /// Reads the views of a folder asked for now: Import views from.
     LoadFrom,
+    /// Shows the song's views as a QR code: only while it has some.
+    Share,
 }
 
 /// What a folder asked of the system is for.
@@ -78,6 +82,15 @@ pub enum Menu {
         /// Whether the views come from the old views folder.
         moving: bool,
     },
+    /// The song's views as a QR code, for another device's camera; any line or Esc goes back.
+    Share {
+        /// The song's title.
+        title: String,
+        /// How many views the code carries.
+        count: usize,
+        /// The code.
+        qr: Arc<QrMatrix>,
+    },
 }
 
 impl Menu {
@@ -123,6 +136,7 @@ impl Menu {
         match self {
             Self::List { .. } => list,
             Self::Import { .. } => ANSWERS.len(),
+            Self::Share { .. } => 1,
         }
     }
 
@@ -142,6 +156,7 @@ impl Menu {
             Self::Import { selected, .. } => {
                 *selected = selected.saturating_add_signed(delta).min(last)
             }
+            Self::Share { .. } => {}
         }
     }
 
@@ -149,6 +164,7 @@ impl Menu {
     pub fn selected(&self) -> usize {
         match self {
             Self::List { selected, .. } | Self::Import { selected, .. } => *selected,
+            Self::Share { .. } => 0,
         }
     }
 
@@ -180,7 +196,7 @@ impl Menu {
     pub fn end_rename(&mut self) -> Option<String> {
         match self {
             Self::List { renaming, .. } => renaming.take(),
-            Self::Import { .. } => None,
+            Self::Import { .. } | Self::Share { .. } => None,
         }
     }
 
@@ -265,6 +281,7 @@ impl Menu {
                         Line::Save => say("views-save"),
                         Line::LoadFrom => say("views-import"),
                         Line::SaveTo => say("views-export"),
+                        Line::Share => say("views-share"),
                     })
                     .collect();
                 // A rule above importing.
@@ -285,6 +302,7 @@ impl Menu {
                     say_hint("views-hint", "views-hint-touch")
                 };
                 ChoiceList {
+                    qr: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say("views-title"),
@@ -302,6 +320,7 @@ impl Menu {
             } => {
                 let songs = plan.new.len() + plan.differ.len();
                 ChoiceList {
+                    qr: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say_with("views-moving-title", &[("count", songs.into())]),
@@ -323,6 +342,7 @@ impl Menu {
             } => {
                 let songs = plan.differ.len();
                 ChoiceList {
+                    qr: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say_with("views-import-title", &[("count", songs.into())]),
@@ -340,17 +360,29 @@ impl Menu {
                     separators: Vec::new(),
                 }
             }
+            Self::Share { title, count, qr } => ChoiceList {
+                title: say_with(
+                    "views-share-showing",
+                    &[("title", title.as_str().into()), ("count", (*count).into())],
+                ),
+                items: vec![say("share-done")],
+                hint: say("share-scan-hint"),
+                qr: Some(Arc::clone(qr)),
+                ..ChoiceList::default()
+            },
         }
     }
 }
 
 /// The Views list's lines, with `views` saved for the song: the views, saving the changes to the
-/// view put back when `changed` names it, and saving a new one; importing and exporting.
+/// view put back when `changed` names it, and saving a new one; importing and exporting; and,
+/// with views to show, showing them as a QR code.
 pub fn lines(views: usize, changed: Option<usize>) -> Vec<Line> {
     (0..views)
         .map(Line::View)
         .chain(changed.map(Line::Update))
         .chain([Line::Save, Line::LoadFrom, Line::SaveTo])
+        .chain((views > 0).then_some(Line::Share))
         .collect()
 }
 
@@ -404,12 +436,18 @@ mod tests {
                 "Save as new view",
                 "Import views from\u{2026}",
                 "Export all views to\u{2026}",
+                "Show these views as a QR code\u{2026}",
             ]
         );
         assert_eq!(list.separators, [3], "a rule above importing");
         assert_eq!(list.current, Some(1));
         let none = Menu::list().view(&song(&[]), None, false);
         assert_eq!(none.separators, [1]);
+        assert_eq!(
+            lines(0, None),
+            [Line::Save, Line::LoadFrom, Line::SaveTo],
+            "no code of no views"
+        );
         assert_eq!(
             lines(2, None),
             [
@@ -418,8 +456,23 @@ mod tests {
                 Line::Save,
                 Line::LoadFrom,
                 Line::SaveTo,
+                Line::Share,
             ]
         );
+    }
+
+    #[test]
+    fn the_code_shows_with_one_line_to_close_it() {
+        let menu = Menu::Share {
+            title: "Hey Jude".into(),
+            count: 2,
+            qr: Arc::new(QrMatrix::encode("pianomachine://v/1").unwrap()),
+        };
+        let list = menu.view(&song(&["Hands", "Bass"]), None, false);
+        assert!(list.qr.is_some());
+        assert_eq!(list.items, ["Done"]);
+        assert!(list.title.contains("Hey Jude") && list.title.contains('2'));
+        assert_eq!(menu.selected(), 0);
     }
 
     #[test]

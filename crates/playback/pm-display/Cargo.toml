@@ -21,6 +21,8 @@ tracing = { workspace = true }
 # `png`: the app's `--screenshot` and the icons example write PNG files with them.
 flate2 = { workspace = true }
 crc32fast = { workspace = true }
+# `qr`: a QR code drawn in a list.
+qrcode = { workspace = true }
 
 [dev-dependencies]
 # `examples/icons.rs`.

@@ -39,6 +39,7 @@ pub mod parts;
 mod pictures;
 mod played;
 pub mod png;
+pub mod qr;
 pub mod roll_chords;
 pub mod screen;
 pub mod sections;
@@ -73,6 +74,7 @@ pub use crate::parts::{
     PartsView, Picker, Role,
 };
 pub use crate::pictures::kind as draw_part_kind;
+pub use crate::qr::QrMatrix;
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown};
 pub use crate::staff_lane::LaneClef;

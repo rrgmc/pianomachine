@@ -50,6 +50,7 @@ pub mod pick;
 pub mod practice;
 pub mod prepared;
 pub mod settings;
+pub mod share;
 pub mod song_filter;
 pub mod song_folder;
 pub mod song_language;

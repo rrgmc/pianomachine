@@ -146,6 +146,15 @@ targets:
             UTTypeTagSpecification:
               public.filename-extension:
                 - pmpkg
+        # **The `pianomachine://` links a QR code holds** (`pm-machine-core`'s `share`): a
+        # favorites folder or a song's views shown by the app on a computer. The Camera reads the
+        # code and offers to open the link here; SDL's scene delegate hands it over as a drop event
+        # carrying the link, at launch too, which `SongList::take_link` reads. Only this app: a
+        # scheme two apps claim opens whichever iOS picks, and Pocket keeps no song views.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.rrgmc.pianomachine.share
+            CFBundleURLSchemes:
+              - pianomachine
 
   # **PianoMachine Pocket, on the iPhone**: the iPad app's shell over `pm-pocket-ios`'s archive.
   # `tools/port/machine/ios/build.sh --pocket` builds it.

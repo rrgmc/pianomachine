@@ -106,6 +106,7 @@ impl Preview {
             Choice::Another => say("pick-another"),
         }));
         ChoiceList {
+            qr: None,
             title: self.name.clone(),
             items,
             selected: self.selected(),

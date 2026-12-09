@@ -31,6 +31,8 @@ rustysynth = { workspace = true }
 # Downloading Colombo, the recommended bank: fetched, checked and taken out of its zip.
 ureq = { workspace = true }
 sha2 = { workspace = true }
+# `share`: a song's views deflated into a QR code.
+flate2 = { workspace = true }
 zip = { workspace = true }
 # `settings.json`.
 serde = { workspace = true }
@@ -38,6 +40,10 @@ serde_json = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
+
+[dev-dependencies]
+# `share`'s links read back off their QR codes, as a camera would read them.
+rqrr = { workspace = true }
 
 # SDL static everywhere but Android, and shared there; the reason, and why every crate naming
 # `sdl3` declares it, is beside the same split in `pm-ui`'s Cargo.toml.

@@ -108,6 +108,7 @@ Spec Editor is retired.
 | `src/lyrics.rs` (eebb92c, 2026-11-30) | `km-display`'s lyrics | Alternating lines with a wipe, in KaraokeMachine's amber | The two rows became the two halves of one row (2026-12-01), above the falling notes rather than over them, at 1.6× text size | — |
 | `src/text.rs` (2f93edd, 03cd0b6; in `pm-ui` since 2026-12-05) | `km-display/src/text.rs` | The system font and the `FALLBACK_CANDIDATES` chain | Hangul moved up to second, Thai added; far smaller; a third, tiny size (`Text::tiny`) | 1,902 of 454 / 1,761 |
 | `src/text.rs` `Rendered` (2026-12-02; in `pm-ui` since 2026-12-05) | `km-display/src/text.rs` `TextCache` | Rendered strings kept as textures, bounded by area, least recently wanted dropped first, freed by hand under `unsafe_textures`, a reused lookup key | One per `Text`, so no font address in the key and no `clear`; no outline or ring; used counted per lookup rather than per frame; no CJK flag | — |
+| `src/qr.rs` `QrMatrix` (2026-12-09) | `km-display/src/connect.rs` `QrMatrix`, `draw.rs` `draw_qr` | The grid of modules from the `qrcode` crate, `dark_runs` drawn as one rectangle a run, `is_dark`, a quiet zone of two modules | Encoded at error correction L, not M, for the most a code holds; the drawing is a method, in whole pixels a module so every module is alike, with no cache by address (a list keeps its matrix in an `Arc`) | — |
 
 ### The audio output (`pm-audio`)
 

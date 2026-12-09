@@ -71,6 +71,7 @@ impl FilterList {
     /// The list as the screen draws it.
     pub fn view(&self) -> ChoiceList {
         ChoiceList {
+            qr: None,
             title: say(match self.group {
                 Group::Packages => "song-packages-title",
                 Group::Favorites => "favorites-title",

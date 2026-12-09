@@ -226,6 +226,9 @@ same file, and only when the same song's views change on both.
 - **A folder is picked with the system's folder dialog** (2026-12-02), the one dialog the app
   shows: drawing a folder browser in the window would be much more work for a step taken rarely,
   and on a phone the system's picker is the only way to reach a cloud drive's folders.
+- **A song's views also go to another device as a QR code, from the Views list** (2026-12-09).
+  Receiving them asks nothing: a view of the same name is replaced, the others added, and none
+  taken away; see [by QR code](interface.md#a-favorites-folder-or-a-songs-views-go-to-another-device-by-qr-code).
 - `PM_VIEWS` names another views folder for the run, over the one chosen; set and empty, the run
   reads and writes none (see
   [trial runs](repository.md#trial-runs-keep-off-the-persons-own-ports-and-data)).

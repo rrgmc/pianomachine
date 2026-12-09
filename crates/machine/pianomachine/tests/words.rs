@@ -31,6 +31,7 @@ const PREFIXES: &[&str] = &[
     "favorites-",
     "pick-",
     "pocket-",
+    "share-",
 ];
 
 /// The keys the sources ask for: every quoted piece that starts with one of [`PREFIXES`].

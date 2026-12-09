@@ -436,6 +436,21 @@ views-not-views = { $count ->
    *[other] , { $count } arquivos que não são de visões
  }
 views-cannot-bring = Não foi possível trazer as visões: { $error }
+views-share = Mostrar estas visões como código QR…
+views-share-showing = Visões de “{ $title }”: { $count ->
+    [one] { $count } visão
+   *[other] { $count } visões
+ }
+views-share-too-large = Estas visões são demais para um código QR
+views-received = { $count ->
+    [one] Recebida { $count } visão de “{ $title }”
+   *[other] Recebidas { $count } visões de “{ $title }”
+ }
+views-received-same = Este aparelho já tem estas visões de “{ $title }”
+views-received-kept = { $count ->
+    [one] Guardada { $count } visão de uma música que não está neste aparelho: ela aparece quando a música estiver aqui
+   *[other] Guardadas { $count } visões de uma música que não está neste aparelho: elas aparecem quando a música estiver aqui
+ }
 
 favorites-first-folder = Favoritas
 favorites-title = Pastas de favoritas
@@ -470,6 +485,34 @@ favorites-imported = Importadas { $folders ->
     [one] { $songs } música
    *[other] { $songs } músicas
  }, somadas às suas
+favorites-share = Mostrar uma pasta como código QR…
+favorites-share-title = Mostrar qual pasta como código QR?
+favorites-share-hint = Enter ou clique mostra o código   Esc volta
+favorites-share-hint-touch = Toque mostra o código   Toque fora fecha
+favorites-share-showing = “{ $name }”: { $songs ->
+    [one] { $songs } música
+   *[other] { $songs } músicas
+ }
+favorites-share-left-out = Leia-o com a câmera do outro aparelho. { $count ->
+    [one] { $count } música fica de fora: nenhum outro aparelho a encontraria
+   *[other] { $count } músicas ficam de fora: nenhum outro aparelho as encontraria
+ }
+favorites-share-empty = “{ $name }” não tem música que outro aparelho encontre
+favorites-share-too-large = “{ $name }” tem músicas demais para um código QR: cabem cerca de 350
+favorites-received = { $songs ->
+    [one] { $songs } música posta
+   *[other] { $songs } músicas postas
+ } em “{ $name }”
+favorites-received-nothing = “{ $name }” já tem todas as músicas desse código QR
+favorites-received-missing = { $count ->
+    [one] , e { $count } não está neste aparelho
+   *[other] , e { $count } não estão neste aparelho
+ }
+favorites-received-none-here = Nenhuma música desse código QR está neste aparelho
+share-done = Pronto
+share-scan-hint = Leia-o com a câmera do outro aparelho e abra-o no PianoMachine
+share-damaged = Esse código QR não pôde ser lido inteiro: nada foi somado
+share-no-views = O PianoMachine Pocket não guarda visões de músicas: abra esse código QR no PianoMachine
 
 ## PianoMachine Pocket
 

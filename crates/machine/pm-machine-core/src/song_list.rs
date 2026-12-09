@@ -16,8 +16,8 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use pm_display::battery::Battery;
 use pm_display::ui::Scale;
 use pm_display::{
-    BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ChoiceHit, ChoiceList, SongFilter, Text,
-    draw_browser,
+    BrowserFrame, BrowserHit, BrowserLayout, BrowserView, ChoiceHit, ChoiceList, QrMatrix,
+    SongFilter, Text, draw_browser,
 };
 use pm_pkg::Catalog;
 use sdl3::keyboard::{Keycode, Mod};
@@ -30,7 +30,7 @@ use crate::song_folder::short_path;
 use crate::song_lists::{Edit, SongLists};
 use crate::words::{self, say, say_with};
 use crate::{
-    backup, favorites_menu, ioscfg, opened, pick, song_filter, song_folder, song_language,
+    backup, favorites_menu, ioscfg, opened, pick, share, song_filter, song_folder, song_language,
 };
 
 /// Whether text input brings up an on-screen keyboard, as it does on a tablet or a phone, so an app
@@ -151,6 +151,40 @@ pub struct SongList {
     pub scroll_grab: Option<f32>,
     /// What to tell the app, until it takes it.
     told: Vec<Told>,
+}
+
+/// A favorites folder read off a QR code, with `songs` (its songs as this catalog keys them), as
+/// a favorites file's document, for [`backup::merge`] to add, as it adds a file's.
+fn received_document(folder: &share::FolderCode, songs: Vec<String>) -> backup::Document {
+    backup::Document {
+        format: backup::FORMAT,
+        kind: backup::KIND.to_owned(),
+        folders: vec![backup::FolderDoc {
+            name: folder.name.clone(),
+            first: folder.first,
+            songs: songs
+                .into_iter()
+                .map(|key| backup::SongDoc {
+                    key,
+                    ..backup::SongDoc::default()
+                })
+                .collect(),
+        }],
+        ..backup::Document::default()
+    }
+}
+
+/// The name of the folder of `folders` that a received `folder`'s songs went to, found as
+/// [`backup::merge`] finds it: the first folder, or the folder of that name, case aside.
+fn received_into(folders: &[FavoriteFolder], folder: &share::FolderCode) -> String {
+    let wanted = folder.name.trim().to_lowercase();
+    folders
+        .iter()
+        .find(|f| match folder.first {
+            true => f.is_first(),
+            false => f.shown_name().to_lowercase() == wanted,
+        })
+        .map_or_else(|| folder.name.clone(), FavoriteFolder::shown_name)
 }
 
 /// Remembers a switch the person changed: `change` sets it in `settings`, which are written.
@@ -1313,12 +1347,13 @@ impl SongList {
                 let line = menu.selected;
                 self.favorites_pick(line);
             }
+            Keycode::Escape if menu.share.is_some() => menu.end_share(folders),
             Keycode::Escape => self.favorites_menu = None,
-            Keycode::F2 if menu.selected < folders => {
+            Keycode::F2 if menu.selected < folders && menu.share.is_none() => {
                 let name = self.browser.folders[menu.selected].shown_name();
                 menu.start_naming(Some(name));
             }
-            Keycode::Delete if menu.selected < folders => {
+            Keycode::Delete if menu.selected < folders && menu.share.is_none() => {
                 let line = menu.selected;
                 self.delete_folder(line);
             }
@@ -1355,7 +1390,7 @@ impl SongList {
         let Some(menu) = &mut self.favorites_menu else {
             return;
         };
-        match favorites_menu::line(line, folders) {
+        match menu.line(line, folders) {
             Some(favorites_menu::Line::Folder(folder)) => {
                 let key = menu.key.clone();
                 self.favorites_menu = None;
@@ -1369,8 +1404,99 @@ impl SongList {
             }
             Some(favorites_menu::Line::Export) => self.want_favorites_file(true),
             Some(favorites_menu::Line::Import) => self.want_favorites_file(false),
+            Some(favorites_menu::Line::Share) => menu.start_share(),
+            Some(favorites_menu::Line::ShareFolder(folder)) => self.share_folder(folder),
+            Some(favorites_menu::Line::Done) => self.favorites_menu = None,
             None => {}
         }
+    }
+
+    /// Shows favorites folder `folder` as a QR code in place of the list, or says why it cannot.
+    fn share_folder(&mut self, folder: usize) {
+        let Some(shown) = self.browser.folders.get(folder) else {
+            return;
+        };
+        let name = shown.shown_name();
+        let made = share::folder_link(&name, shown.is_first(), &shown.songs);
+        let (link, left_out) = match made {
+            Ok(made) => made,
+            Err(share::ShareError::TooLarge) => {
+                return self.notify(say_with(
+                    "favorites-share-too-large",
+                    &[("name", name.into())],
+                ));
+            }
+            Err(_) => {
+                return self.notify(say_with("favorites-share-empty", &[("name", name.into())]));
+            }
+        };
+        let Some(qr) = QrMatrix::encode(&link) else {
+            return self.notify(say_with(
+                "favorites-share-too-large",
+                &[("name", name.into())],
+            ));
+        };
+        let songs = shown.songs.len() - left_out;
+        if let Some(menu) = &mut self.favorites_menu {
+            menu.share = Some(favorites_menu::Share::Showing {
+                name,
+                songs,
+                left_out,
+                qr: Arc::new(qr),
+            });
+            menu.selected = 0;
+        }
+    }
+
+    /// Takes `dropped`, a dropped file's name, when it is a link of the app's ([`share`]): the
+    /// link a QR code holds, which the system opened the app with. A favorites folder is received
+    /// here; a song's views are given back, for the app that keeps views to take. `None` when
+    /// `dropped` is no such link, but a file to open.
+    pub fn take_link(&mut self, dropped: &str) -> Option<Option<share::ViewsCode>> {
+        Some(match share::read_link(dropped)? {
+            Ok(share::Shared::Folder(folder)) => {
+                self.receive_folder(&folder);
+                None
+            }
+            Ok(share::Shared::Views(views)) => Some(views),
+            Err(_) => {
+                self.notify(say("share-damaged"));
+                None
+            }
+        })
+    }
+
+    /// Adds the songs of a favorites folder read off a QR code to the folder of its name (the
+    /// first folder, for the first folder there), taking nothing away, and says what it added.
+    fn receive_folder(&mut self, folder: &share::FolderCode) {
+        let (songs, missing) = share::find_songs(folder, &self.catalog);
+        if songs.is_empty() {
+            return self.notify(say("favorites-received-none-here"));
+        }
+        let document = received_document(folder, songs);
+        // Counted against the folders as the other app may have left them.
+        self.reload_lists();
+        let merged = backup::merge(&mut self.browser.folders, &document);
+        let name = received_into(&self.browser.folders, folder);
+        let mut said = if merged.songs == 0 {
+            say_with("favorites-received-nothing", &[("name", name.into())])
+        } else {
+            self.edit_lists(&Edit::Import(document));
+            // A folder showing may have gained songs.
+            let filter = self.browser.filter;
+            self.browser.set_filter(&self.catalog, filter);
+            say_with(
+                "favorites-received",
+                &[("songs", merged.songs.into()), ("name", name.into())],
+            )
+        };
+        if missing > 0 {
+            said.push_str(&say_with(
+                "favorites-received-missing",
+                &[("count", missing.into())],
+            ));
+        }
+        self.notify(said);
     }
 
     /// Ends the typing of a folder's name: with `keep`, a new folder is made and the song put in
@@ -1582,4 +1708,92 @@ fn documents() -> Option<PathBuf> {
     directories::UserDirs::new()
         .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
         .filter(|dir| dir.is_dir())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A packaged song's catalog key: `sha256:` and 64 hex digits, `n` repeated.
+    fn key(n: u8) -> String {
+        format!("sha256:{}", format!("{n:02x}").repeat(32))
+    }
+
+    fn folder(name: &str, songs: &[u8]) -> FavoriteFolder {
+        FavoriteFolder {
+            name: name.to_owned(),
+            songs: songs.iter().map(|&n| key(n)).collect(),
+        }
+    }
+
+    fn catalog(songs: &[u8]) -> Catalog {
+        let mut catalog = Catalog::default();
+        for (i, &n) in songs.iter().enumerate() {
+            let mut song = pm_pkg::CatalogSong::new(0, i as u32 + 1, &format!("Song {n}"), None);
+            song.key = key(n);
+            catalog.songs.push(song);
+        }
+        catalog
+    }
+
+    /// What a code of a folder on the other device gives this one, read back off its link.
+    fn scanned(name: &str, first: bool, songs: &[u8]) -> share::FolderCode {
+        let keys: Vec<String> = songs.iter().map(|&n| key(n)).collect();
+        let (link, _) = share::folder_link(name, first, &keys).unwrap();
+        match share::read_link(&link) {
+            Some(Ok(share::Shared::Folder(folder))) => folder,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// Receives `code` into `folders` as the app does: the songs `here` has, merged. Gives the
+    /// songs added, those missing here, and the folder they went to.
+    fn receive(
+        folders: &mut Vec<FavoriteFolder>,
+        code: &share::FolderCode,
+        here: &Catalog,
+    ) -> (usize, usize, String) {
+        let (songs, missing) = share::find_songs(code, here);
+        let merged = backup::merge(folders, &received_document(code, songs));
+        (merged.songs, missing, received_into(folders, code))
+    }
+
+    #[test]
+    fn a_received_folder_adds_to_the_folder_of_its_name_and_takes_nothing_away() {
+        let here = catalog(&[1, 2, 3, 4]);
+        let mut folders = vec![folder("", &[1]), folder("Bach", &[2, 9])];
+        // The other device's "bach" has 2 (here already), 3 (not yet) and 5 (no such song here).
+        let code = scanned("bach", false, &[2, 3, 5]);
+        let (added, missing, into) = receive(&mut folders, &code, &here);
+        assert_eq!((added, missing, into.as_str()), (1, 1, "Bach"));
+        assert_eq!(
+            folders[1],
+            folder("Bach", &[2, 9, 3]),
+            "9 stays, though the code lacks it"
+        );
+        assert_eq!(folders[0], folder("", &[1]));
+    }
+
+    #[test]
+    fn the_first_folder_goes_into_the_first_folder_and_a_new_name_makes_a_folder() {
+        let here = catalog(&[1, 2, 3]);
+        let mut folders = vec![folder("", &[1])];
+        let code = scanned("Favoritos", true, &[2]);
+        assert_eq!(receive(&mut folders, &code, &here).0, 1);
+        assert_eq!(folders, [folder("", &[1, 2])]);
+        let code = scanned("Chopin", false, &[3]);
+        let (added, _, into) = receive(&mut folders, &code, &here);
+        assert_eq!((added, into.as_str()), (1, "Chopin"));
+        assert_eq!(folders[1], folder("Chopin", &[3]));
+    }
+
+    #[test]
+    fn a_folder_received_twice_adds_nothing_the_second_time() {
+        let here = catalog(&[1, 2]);
+        let mut folders = vec![folder("", &[])];
+        let code = scanned("Mix", false, &[1, 2]);
+        assert_eq!(receive(&mut folders, &code, &here).0, 2);
+        assert_eq!(receive(&mut folders, &code, &here).0, 0);
+        assert_eq!(folders[1], folder("Mix", &[1, 2]));
+    }
 }
