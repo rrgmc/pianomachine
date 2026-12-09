@@ -261,9 +261,17 @@ fn read_views(bytes: &[u8]) -> Option<ViewsCode> {
     })
 }
 
-/// The first [`PREFIX`] bytes of the hash `key` is, or `None` when it is no hash.
+/// The hash a song's catalog key names it by, as 64 hex digits: a package's song is keyed
+/// `sha256:` and the hex (its manifest's `content_hash`), and a views file is named by the hex
+/// alone. `None` for a key that is no hash.
+pub fn key_hash(key: &str) -> Option<&str> {
+    let hex = key.strip_prefix("sha256:").unwrap_or(key);
+    hash_bytes(hex).map(|_| hex)
+}
+
+/// The first [`PREFIX`] bytes of the hash `key` names, or `None` when it is no hash.
 fn prefix_of(key: &str) -> Option<[u8; PREFIX]> {
-    let hash = hash_bytes(key)?;
+    let hash = hash_bytes(key_hash(key)?)?;
     Some(
         hash[..PREFIX]
             .try_into()
@@ -526,8 +534,10 @@ mod tests {
 
     #[test]
     fn the_songs_are_found_by_their_prefixes_and_the_rest_counted() {
+        // A package's songs are keyed `sha256:` and the hex, as its manifest's content hash.
+        let packaged = |n| format!("sha256:{}", hash(n));
         let mut catalog = Catalog::default();
-        for (i, key) in [hash(1), hash(2), "party#3".to_owned()]
+        for (i, key) in [packaged(1), packaged(2), "party#3".to_owned()]
             .into_iter()
             .enumerate()
         {
@@ -535,14 +545,27 @@ mod tests {
             song.key = key;
             catalog.songs.push(song);
         }
-        let (link, _) = folder_link("Mix", false, &[hash(1), hash(2), hash(9)]).unwrap();
+        let keys = [packaged(1), packaged(2), packaged(9), "party#3".to_owned()];
+        let (link, left_out) = folder_link("Mix", false, &keys).unwrap();
+        assert_eq!(left_out, 1, "only the key that is no hash");
         let Some(Ok(Shared::Folder(folder))) = read_link(&link) else {
             panic!();
         };
         let (found, missing) = find_songs(&folder, &catalog);
-        let mut wanted = [hash(1), hash(2)];
+        let mut wanted = [packaged(1), packaged(2)];
         wanted.sort();
-        assert_eq!(found, wanted);
+        assert_eq!(found, wanted, "the keys as this catalog has them");
         assert_eq!(missing, 1);
+    }
+
+    #[test]
+    fn a_keys_hash_is_the_hex_with_or_without_its_label() {
+        assert_eq!(
+            key_hash(&format!("sha256:{}", hash(4))),
+            Some(hash(4).as_str())
+        );
+        assert_eq!(key_hash(&hash(4)), Some(hash(4).as_str()));
+        assert_eq!(key_hash("party#3"), None);
+        assert_eq!(key_hash("sha256:abc"), None);
     }
 }
