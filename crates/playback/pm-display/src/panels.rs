@@ -234,8 +234,6 @@ pub enum SideHit {
     GridSpeed,
     /// The drums in the grid as a box of their own, their hits falling, or as a row of pads.
     GridDrums,
-    /// Whether setting the first part to view turns All parts off automatically.
-    EveryAutoClose,
     /// Combined timeline of the parts on the lanes under the seek bar, on or off.
     SeekTimeline,
     /// The chord played on a MIDI instrument named or not.
@@ -351,9 +349,6 @@ pub struct PanelState {
     /// Whether the drums are a box of their own in the grid, rather than a row of pads; `None`
     /// where the drums' row is always under the grid (Pocket).
     pub grid_drums: Option<bool>,
-    /// Whether setting the first part to view turns All parts off automatically; `None` where All
-    /// parts is a separate screen (Pocket).
-    pub every_auto_close: Option<bool>,
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar.
     pub seek_timeline: bool,
     /// Whether the chord held on a MIDI instrument is named above the keys, and the split that
@@ -1299,13 +1294,6 @@ fn view(rows: &mut Rows, state: &PanelState) {
                 Control::Switch(on, SideHit::GridDrums),
             );
         }
-        if let Some(on) = state.every_auto_close {
-            rows.row(
-                &w("panel-every-auto-close"),
-                Some(&w("panel-every-auto-close-hint")),
-                Control::Switch(on, SideHit::EveryAutoClose),
-            );
-        }
         rows.row(
             &w("panel-drum-tracks"),
             Some(&w("panel-drum-tracks-hint")),
@@ -1544,7 +1532,6 @@ mod tests {
             }),
             played_chord: Some((true, "C4".into())),
             input_keyboard: Some((true, "61 keys, C2 to C7".into())),
-            every_auto_close: Some(true),
             language: "English".into(),
             translate_instruments: true,
             views_folder: Some("~/Dropbox/PianoMachine".into()),
@@ -1776,7 +1763,6 @@ mod tests {
         let state = || PanelState {
             played_chord: Some((true, "C4".into())),
             input_keyboard: Some((true, "61 keys, C2 to C7".into())),
-            every_auto_close: Some(true),
             ..PanelState::default()
         };
         let lay_out = |state: &PanelState| {

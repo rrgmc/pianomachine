@@ -50,13 +50,13 @@ Now **All parts** is a plain two-state toggle: on, it takes the whole stage (as 
 lane, with no player lanes and no lyrics lane beside it); off, the player's selected lanes take the
 whole stage.
 
-- **Assigning the first part switches straight to the selected lanes, by default** (2026-12-07): a
-  song opens with no part played and All parts on; giving a first part *I play* or *Shown* (going
-  from 0 played parts to 1+) turns All parts off immediately so the lane appears on stage. If the
-  player toggles All parts back on later while parts are already played, changing roles stays on All
-  parts until toggled off. **Auto-close All parts** in the View panel (`every_auto_close`, on at
-  first, `--every-auto-close on|off`, remembered) lets players who want to pick several parts before
-  leaving All parts turn that off.
+- **Assigning parts never closes All parts** (2026-12-09; replaces the 2026-12-07 auto-close and
+  its **Auto-close All parts** setting from 2026-12-08): a song opens with no part played and All
+  parts on, and giving parts *I play* or *Shown*, the first included, leaves All parts on; the
+  player switches to the Stage themselves (F2, the title row's switch). Closing it on the first
+  part pulled the player off the whole-song view in the middle of picking several parts, and a
+  setting to stop that only moved the annoyance; one rule with no setting is simpler. A setting
+  still in `settings.json` is ignored.
 - **Toggling All parts off with no part played shows empty lanes** (2026-12-07), matching
   [with no part played, nothing falls](#with-no-part-played-nothing-falls).
 - **No lyrics lane beside All parts** (2026-12-07; amends the lyrics entry below): while All parts

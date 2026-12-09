@@ -1,0 +1,1 @@
+- The **Auto-close All parts** setting and `--every-auto-close`: giving parts a role never closes **All parts** any more; switch to the **Stage** (F2) when you are ready.
