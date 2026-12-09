@@ -124,6 +124,9 @@ pub enum Style {
     PlainTint(Rgb),
     /// A rounded pill with a border, lit in the accent while on.
     Chip,
+    /// As [`Style::Chip`], with [`chip_more_width`] kept free at its right end for a picture
+    /// laid over it as a widget of its own, hit apart: a chip with a menu.
+    ChipMore,
     /// As [`Style::Chip`], dimmed: a button that does nothing now, kept in its place so the
     /// buttons beside it do not move.
     ChipDisabled,
@@ -304,6 +307,13 @@ pub fn button_width(text: &Text, scale: Scale, label: &str, has_glyph: bool) -> 
         return scale.target();
     }
     pad * 2.0 + glyph_w + between + label_w
+}
+
+/// The width a [`Style::ChipMore`] keeps at its right end for its menu's picture, in pixels:
+/// what [`button_width`] gives it more than a chip of its words.
+#[must_use]
+pub fn chip_more_width(scale: Scale) -> f32 {
+    glyph_side(scale) + scale.pt(6.0)
 }
 
 /// The side of a picture on a button, in pixels.
@@ -803,7 +813,7 @@ fn button_shapes<'a, P: Picture>(
 ) -> Option<Words<'a>> {
     let radius = match style {
         Style::Round | Style::Primary => r.h.min(r.w) / 2.0,
-        Style::Chip | Style::ChipDisabled => r.h / 2.0,
+        Style::Chip | Style::ChipMore | Style::ChipDisabled => r.h / 2.0,
         Style::Mini | Style::Segment | Style::SegmentTint(_) => scale.pt(7.0),
         Style::Cell => scale.pt(3.0),
         Style::Plain | Style::PlainAccent | Style::PlainTint(_) => scale.pt(8.0),
@@ -824,12 +834,14 @@ fn button_shapes<'a, P: Picture>(
             if hover { theme::INK } else { theme::DIM },
             None,
         ),
-        (Style::Chip, true) => (
+        (Style::Chip | Style::ChipMore, true) => (
             Some(lift(theme::RAISED)),
             theme::ACCENT,
             Some(theme::ACCENT),
         ),
-        (Style::Chip, false) => (Some(lift(theme::RAISED)), theme::INK, Some(theme::LINE)),
+        (Style::Chip | Style::ChipMore, false) => {
+            (Some(lift(theme::RAISED)), theme::INK, Some(theme::LINE))
+        }
         (Style::ChipDisabled, _) => (None, theme::LINE, Some(theme::LINE)),
         (Style::Mini | Style::Cell, true) => (Some(theme::INK), theme::ON_ACCENT, Some(theme::INK)),
         (Style::Mini | Style::Cell, false) => (
@@ -873,7 +885,12 @@ fn button_shapes<'a, P: Picture>(
     // is always centered: the room it wants is most of a small square button, and holding it off
     // the left edge pushed it over the right one, cutting it.
     let pad = scale.pt(6.0);
-    let mut x = content_x(r, content, pad, label.is_empty());
+    // The room at the right a menu's picture takes, kept out of the face's.
+    let face = match style {
+        Style::ChipMore => FRect::new(r.x, r.y, (r.w - chip_more_width(scale)).max(0.0), r.h),
+        _ => r,
+    };
+    let mut x = content_x(face, content, pad, label.is_empty());
     if let Some(glyph) = glyph {
         glyph.draw(
             pen,
@@ -885,7 +902,7 @@ fn button_shapes<'a, P: Picture>(
     (!label.is_empty()).then(|| Words {
         font: small,
         words: label,
-        room: FRect::new(x, r.y, (r.x + r.w - pad - x).max(0.0), r.h),
+        room: FRect::new(x, r.y, (face.x + face.w - pad - x).max(0.0), r.h),
         color: ink,
         align: Align::Left,
     })

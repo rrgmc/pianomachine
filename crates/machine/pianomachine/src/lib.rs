@@ -2808,9 +2808,12 @@ struct App {
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
     /// any other list.
     language_list: Option<language::LanguageList>,
-    /// The camera open looking for a share code (see `scan`), from the Views list: over the
-    /// song's screen, and over any other list.
+    /// The camera open looking for a share code (see `scan`), from the Views list or a favorites
+    /// folder's: over either screen, and over any other list.
     scanner: Option<scan::Scanner>,
+    /// The favorites folder, as it is kept, that the camera open reads a folder's code into: its
+    /// own list opened the camera. `None` asks which folder, as an opened link does.
+    scan_into: Option<String>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
     /// The API serving, while it is on; dropping it stops listening.
@@ -3694,9 +3697,11 @@ impl App {
     }
 
     /// Opens the camera to read a share code, in place of the list that asked: or says why not.
-    fn open_scanner(&mut self) {
+    /// A folder's code it reads goes into the favorites folder kept as `into`, if one is named.
+    fn open_scanner(&mut self, into: Option<String>) {
         self.views_menu = None;
         self.songs.favorites_menu = None;
+        self.scan_into = into;
         match scan::Scanner::open() {
             Ok(scanner) => self.scanner = Some(scanner),
             Err(e) => {
@@ -3720,7 +3725,8 @@ impl App {
             }
             Some(scan::Ended::Read(link)) => {
                 self.scanner = None;
-                if let Some(Some(views)) = self.songs.take_link(&link) {
+                let into = self.scan_into.take();
+                if let Some(Some(views)) = self.songs.take_link_into(&link, into.as_deref()) {
                     self.receive_views(&views);
                 }
                 self.heed();
@@ -6569,6 +6575,7 @@ impl App {
                 Told::Back => self.browsing = false,
                 Told::Open => self.open_selected(),
                 Told::Load(path) => self.load(&path),
+                Told::Scan(folder) => self.open_scanner(Some(folder)),
             }
         }
     }
@@ -6589,6 +6596,16 @@ impl App {
     fn in_songs(&self, canvas: &WindowCanvas, (x, y): (f32, f32)) -> (f32, f32) {
         let room = self.songs_rect(canvas);
         (x - room.x, y - room.y)
+    }
+
+    /// A right-click, or a long press, at `at` in `canvas`'s pixels on the song list: a
+    /// favorites folder's chip opens the folder's list. Whether it acted.
+    fn browser_right_click(&mut self, canvas: &WindowCanvas, at: (f32, f32)) -> bool {
+        let layout = self.browser_layout(canvas);
+        let at = self.in_songs(canvas, at);
+        let acted = self.songs.right_click(&layout, at);
+        self.heed();
+        acted
     }
 
     /// The song list's layout in its room of `canvas` ([`App::songs_rect`]), from the room's top
@@ -6814,7 +6831,7 @@ impl App {
                     Some(Line::SaveTo) => self.want_folder(FolderFor::Export),
                     Some(Line::LoadFrom) => self.want_folder(FolderFor::Import),
                     Some(Line::Share) => self.share_views(),
-                    Some(Line::Scan) => self.open_scanner(),
+                    Some(Line::Scan) => self.open_scanner(None),
                     None => {}
                 }
             }
@@ -7545,12 +7562,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     } else {
         SongLists::open(&mut settings)
     };
-    let (songs, mut problems) = SongList::open(
+    let (mut songs, mut problems) = SongList::open(
         &mut settings,
         lists,
         &args.packages,
         args.song_folder.clone(),
     );
+    // A favorites folder's list offers the camera where there is one to read with.
+    songs.scan_offered = scan::AVAILABLE;
     problems.extend(font_problem.map(|problem| {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));
@@ -7655,6 +7674,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         keys_page: None,
         language_list: None,
         scanner: None,
+        scan_into: None,
         orders: None,
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
@@ -7900,6 +7920,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_right_click(pixels, x * scale, y * scale);
                 }
+                Event::MouseButtonDown {
+                    mouse_btn: MouseButton::Right,
+                    x,
+                    y,
+                    ..
+                } if app.browsing && !app.list_open() => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    app.browser_right_click(&canvas, (x * scale, y * scale));
+                }
                 Event::MouseMotion { which, x, y, .. } => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
@@ -8025,7 +8055,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             .touch
             .filter(|press| press.long(Instant::now()))
             .map(|press| press.start)
-            && app.long_press(start)
+            && match app.browsing && !app.list_open() {
+                true => app.browser_right_click(&canvas, start),
+                false => app.long_press(start),
+            }
             && let Some(press) = &mut app.touch
         {
             press.held = true;

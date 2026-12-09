@@ -462,17 +462,15 @@ views-received-kept = { $count ->
 favorites-first-folder = Favorites
 favorites-title = Favorites folders
 favorites-new-folder = New folder…
-favorites-hint = Enter or click puts the song in or takes it out   F2 renames   Delete deletes   Esc closes
+favorites-hint = Enter or click puts the song in or takes it out   Esc closes
 favorites-hint-touch = Tap puts the song in or takes it out   Tap away closes
 favorites-hint-naming = Type the name   Enter keeps it   Esc cancels
 favorites-hint-naming-touch = Type the name   Return or a tap away keeps it
-favorites-hint-delete = Press Delete again to delete “{ $name }”: its songs only leave it
+favorites-hint-delete = Delete once more to delete “{ $name }”: its songs only leave it
 favorites-added = Put in “{ $name }”
 favorites-removed = Taken out of “{ $name }”
 favorites-deleted = Deleted the folder “{ $name }”
 favorites-last-folder = The last folder cannot be deleted
-favorites-export = Export favorites to a file…
-favorites-import = Import favorites from a file…
 favorites-exported = { $folders ->
     [one] { $folders } folder
    *[other] { $folders } folders
@@ -492,10 +490,6 @@ favorites-imported = Imported { $folders ->
     [one] { $songs } song
    *[other] { $songs } songs
  }, adding to yours
-favorites-share = Show a folder as a QR code…
-favorites-share-title = Show which folder as a QR code?
-favorites-share-hint = Enter or click shows its code   Esc goes back
-favorites-share-hint-touch = Tap shows its code   Tap away closes
 favorites-share-showing = “{ $name }”: { $songs ->
     [one] { $songs } song
    *[other] { $songs } songs
@@ -518,6 +512,18 @@ favorites-received = Added { $songs ->
    *[other] { $songs } songs
  } to “{ $name }”
 favorites-received-nothing = “{ $name }” already has every song of that QR code
+favorites-imported-nothing-into = “{ $name }” already has every song of that file
+folder-title = Folder “{ $name }”
+folder-share = Show as a QR code
+folder-scan = Scan a QR code into this folder…
+folder-export = Export this folder to a file…
+folder-import = Import a file into this folder…
+folder-rename = Rename
+folder-delete = Delete
+folder-export-all = Export all folders to a file…
+folder-import-all = Import folders from a file…
+folder-hint = Enter or click chooses   F2 renames   Delete deletes   Esc closes
+folder-hint-touch = Tap chooses   Tap away closes
 favorites-received-missing = { $count ->
     [one] , and { $count } is not on this device
    *[other] , and { $count } are not on this device

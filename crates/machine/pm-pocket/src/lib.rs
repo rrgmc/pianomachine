@@ -486,6 +486,8 @@ impl Pocket {
                 Told::Back => {}
                 Told::Open => self.open_selected(),
                 Told::Load(path) => self.load(&path),
+                // Pocket opens no camera: its folders' lists offer none.
+                Told::Scan(_) => {}
             }
         }
     }
@@ -657,6 +659,18 @@ impl Pocket {
     /// indicator, as All is; on a computer it is the whole window.
     fn songs_rect(&self) -> FRect {
         self.safe_area.room(self.size)
+    }
+
+    /// A right-click, or a long press, at `at` in the window's pixels: on the song list, a
+    /// favorites folder's chip opens the folder's list. Whether it acted.
+    fn right_press(&mut self, at: (f32, f32)) -> bool {
+        if self.screen != Screen::Songs || self.list_open() {
+            return false;
+        }
+        let layout = self.layout();
+        let acted = self.songs.right_click(&layout, self.in_songs(at));
+        self.heed();
+        acted
     }
 
     /// A point in the window, in pixels, as the song list's layout reads it: from its room's top
@@ -2393,7 +2407,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     pocket.pointer.lifted(which);
                     // A touch that did not become a drag is the tap it waited to be.
                     if let Some(press) = pocket.touch.take() {
-                        if press.dragged {
+                        if press.held {
+                            // A long press already acted.
+                        } else if press.dragged {
                             let line = pocket.drag_line();
                             pocket.fling = press.fling(Instant::now(), line, pocket.scale.pt(1.0));
                         } else {
@@ -2402,6 +2418,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                     pocket.songs.scroll_grab = None;
                     pocket.dragging = None;
+                }
+                Event::MouseButtonDown {
+                    mouse_btn: MouseButton::Right,
+                    x,
+                    y,
+                    ..
+                } => {
+                    pocket.right_press((x * px, y * px));
                 }
                 Event::Window {
                     win_event: WindowEvent::MouseLeave,
@@ -2445,6 +2469,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         pocket.songs.ask(canvas.window(), &mut pocket.settings);
         pocket.heed();
         pocket.songs.collect_checks();
+        // A finger held still long enough on the song list is a long press: its right-click.
+        if let Some(start) = pocket
+            .touch
+            .filter(|press| press.long(Instant::now()))
+            .map(|press| press.start)
+            && pocket.right_press(start)
+            && let Some(press) = &mut pocket.touch
+        {
+            press.held = true;
+        }
         if let Some(fling) = &mut pocket.fling {
             match fling.step(Instant::now()) {
                 Some(0) => {}

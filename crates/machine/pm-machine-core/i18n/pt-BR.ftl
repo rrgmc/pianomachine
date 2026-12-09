@@ -455,17 +455,15 @@ views-received-kept = { $count ->
 favorites-first-folder = Favoritas
 favorites-title = Pastas de favoritas
 favorites-new-folder = Nova pasta…
-favorites-hint = Enter ou clique põe a música ou a tira   F2 renomeia   Delete apaga   Esc fecha
+favorites-hint = Enter ou clique põe a música ou a tira   Esc fecha
 favorites-hint-touch = Toque põe a música ou a tira   Toque fora fecha
 favorites-hint-naming = Digite o nome   Enter confirma   Esc cancela
 favorites-hint-naming-touch = Digite o nome   Return ou um toque fora confirma
-favorites-hint-delete = Pressione Delete de novo para apagar “{ $name }”: as músicas só saem dela
+favorites-hint-delete = Apagar mais uma vez apaga “{ $name }”: as músicas só saem dela
 favorites-added = Posta em “{ $name }”
 favorites-removed = Tirada de “{ $name }”
 favorites-deleted = Pasta “{ $name }” apagada
 favorites-last-folder = A última pasta não pode ser apagada
-favorites-export = Exportar favoritas para um arquivo…
-favorites-import = Importar favoritas de um arquivo…
 favorites-exported = { $folders ->
     [one] { $folders } pasta
    *[other] { $folders } pastas
@@ -485,10 +483,6 @@ favorites-imported = Importadas { $folders ->
     [one] { $songs } música
    *[other] { $songs } músicas
  }, somadas às suas
-favorites-share = Mostrar uma pasta como código QR…
-favorites-share-title = Mostrar qual pasta como código QR?
-favorites-share-hint = Enter ou clique mostra o código   Esc volta
-favorites-share-hint-touch = Toque mostra o código   Toque fora fecha
 favorites-share-showing = “{ $name }”: { $songs ->
     [one] { $songs } música
    *[other] { $songs } músicas
@@ -511,6 +505,18 @@ favorites-received = { $songs ->
    *[other] { $songs } músicas postas
  } em “{ $name }”
 favorites-received-nothing = “{ $name }” já tem todas as músicas desse código QR
+favorites-imported-nothing-into = “{ $name }” já tem todas as músicas desse arquivo
+folder-title = Pasta “{ $name }”
+folder-share = Mostrar como código QR
+folder-scan = Ler um código QR para esta pasta…
+folder-export = Exportar esta pasta para um arquivo…
+folder-import = Importar um arquivo para esta pasta…
+folder-rename = Renomear
+folder-delete = Apagar
+folder-export-all = Exportar todas as pastas para um arquivo…
+folder-import-all = Importar pastas de um arquivo…
+folder-hint = Enter ou clique escolhe   F2 renomeia   Delete apaga   Esc fecha
+folder-hint-touch = Toque escolhe   Toque fora fecha
 favorites-received-missing = { $count ->
     [one] , e { $count } não está neste aparelho
    *[other] , e { $count } não estão neste aparelho
