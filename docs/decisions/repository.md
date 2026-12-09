@@ -42,6 +42,16 @@ song can be changed or added and the package made again; they are a few kilobyte
 `--screenshot` writes a PNG itself, the same bytes for the same screen, so a redraw that changes
 nothing leaves the tree clean.
 
+**Feature pull requests leave the README's pictures alone; a pull request of its own redraws
+them** (2026-12-09). A PNG cannot be merged, and nearly every change to the screen redraws the
+same pictures, so two such pull requests open at once always conflicted on them, and the merge
+queue cannot settle a conflict: one had to be merged by hand and checked again. The pictures were
+already falling behind master meanwhile, as most changes did not redraw them. Now a feature
+changes no file in `docs/images` and not the README text that describes them (their alt text and
+captions); every so often, or before a release, one pull request runs `task screenshots` and
+commits every picture that changed, with that text. A new picture or song for them is that kind of
+pull request too.
+
 ## The order things are built in
 
 **Something playable first, packages once parts are proven** (2026-11-30). The milestones are in

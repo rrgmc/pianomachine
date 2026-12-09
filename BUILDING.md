@@ -138,7 +138,12 @@ lanes, the panel) are in the script.
 
 The PNGs are the same bytes for the same screen, so `git status` afterwards shows only the
 pictures whose look changed: look at those, and commit them. `task screenshots -- OUT_DIR` draws
-somewhere else instead, to compare.
+somewhere else instead, to compare, which is how a feature checks its look without touching
+`docs/images`.
+
+Redraw them in a pull request of their own, never in a feature's: a PNG cannot be merged, so two
+features that each redrew a picture would conflict on it
+([the decision](docs/decisions/repository.md#the-readme-is-for-the-people-who-use-it)).
 
 ## The iPad app, and Pocket on the iPhone
 
