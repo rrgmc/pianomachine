@@ -428,6 +428,9 @@ pub struct DisplaySettings {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing as much less of the
     /// song ahead as it is shorter (the View panel). On at first.
     pub grid_speed: bool,
+    /// Whether the drums are a box of their own in the grid, their hits falling in tracks
+    /// (the View panel), rather than only a row of pads across its foot. On at first.
+    pub grid_drums: bool,
     /// Whether setting the first part to view or play turns All parts off automatically (the View
     /// panel). On at first.
     pub every_auto_close: bool,
@@ -519,6 +522,7 @@ impl Default for DisplaySettings {
             hit_line: false,
             every_grid: true,
             grid_speed: true,
+            grid_drums: true,
             every_auto_close: true,
             seek_timeline: false,
             row_lanes: 0,
@@ -747,6 +751,7 @@ mod tests {
         settings.display.part_timelines_under_names = false;
         settings.display.seek_timeline = true;
         settings.display.every_auto_close = false;
+        settings.display.grid_drums = false;
         settings.display.parts_slim = true;
         settings.display.lanes_slim = true;
         settings.display.panels_pinned = false;
@@ -758,6 +763,16 @@ mod tests {
         settings.write(&file).unwrap();
         assert_eq!(Settings::read(&file), settings);
         let _ = std::fs::remove_dir_all(file.parent().unwrap());
+    }
+
+    #[test]
+    fn the_drums_have_a_box_in_the_grid_until_turned_off() {
+        assert!(Settings::default().display.grid_drums);
+        let read: Settings = serde_json::from_str(r#"{"display": {"every_grid": true}}"#).unwrap();
+        assert!(
+            read.display.grid_drums,
+            "settings written before the switch get the box"
+        );
     }
 
     #[test]

@@ -352,8 +352,9 @@ the whole stage, `Screen::pads_h` tall (a line of the small font plus `PADS_ROOM
 `draw` takes that band off the stage before anything else is laid out, draws the rest above it,
 and ends with `Screen::draw_band`; `pad_hit` answers the band first and then hits what is left.
 Where only the grid asks for pads, `Screen::grid_pads_row` puts them across the foot of the grid
-instead (`Screen::grid_pads_placed` centers them under it by `GridLayout::left`), and returns `None` once `drums_always` asks for the screen's own, so the pads are drawn
-once. `Screen::pads_lit` lights a pad from every drum note of the song sounding now, whatever
+instead (`Screen::grid_pads_placed` centers them under it by `GridLayout::left`), and returns `None` once `drums_always` asks for the screen's own, or
+once the drums have a box of the grid with pads of its own (`Screen::grid_drums_boxed`), so the
+pads are drawn once. `Screen::pads_lit` lights a pad from every drum note of the song sounding now, whatever
 part it is in and whether or not it is played; a silenced part's hits and a muted track's light
 nothing. The pads are `detailed` (a track per `DrumSound`, 13) where each would be at least
 `PAD_W` wide, else one per `DrumTrack` (6). `draw_pads_band` draws them: a dark shade of each
@@ -541,6 +542,20 @@ lane. A box's label (`LaneLabel::chip`) is its kind's name
 (`screen-grid-*`) and is not named by a click; `note_spots` are moved from the box's pixels to the
 stage's, and `pad_hit` finds the box first; `box_spots` keeps each box's falling area and parts for `grid_box_hit`. The box holding `Overlay::parts_cursor` is framed by
 `draw_inner_frame`.
+
+**The drums' box** (`Shown::grid_drums`, the app's `App::grid_drums`, `DisplaySettings::grid_drums`):
+`grid_groups` takes the `Shown` and, with it on, puts the parts with drum notes and no melodic note
+in the `PartKind::Drums` group, last in `GRID_ORDER`, whatever kind they are named. Nothing else
+is special: `cell_shown` plays only those parts, so `lane_kinds` makes the box a `LaneKind::Drums`
+and `draw_stage` draws its thirteen tracks as on a lane of drums, and `pad_hit` reaches its pads
+through the box like any other hit. Its width is the grid's `box_w`, as `grid_box_width` gives a
+group with no melodic keys the empty lane's octave. Two things change inside a box, for any lane of
+drums: its pads are drawn by `draw_pads_band` (name or picture, no stripe) rather than
+`draw_pads`, as they are as short as a box's keys; and, in a box or a row of lanes, a lane of drums
+is framed inside its edges after its pads (`draw_inner_frame`), as its tracks take the whole width
+and a frame outside them fell off the box. `grid_shows` counts the drums' box, so a melody of one
+kind and drums is a grid of two. Pocket passes `false`: its All keeps the pads under the lane, and
+its View panel has no switch (`PanelState::grid_drums` is `None`).
 
 **Rows of lanes** (`Shown::grid`, the app's `App::lanes_grid`, read through `App::shape`) are
 the

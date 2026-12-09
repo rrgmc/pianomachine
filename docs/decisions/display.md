@@ -125,10 +125,39 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   mallets, guitars, bass, strings, voices, brass, winds, synths, effects), so all the pianos
   share a box and all the basses another; a 16-channel song would otherwise be sixteen boxes too
   small to read. A kind with no melodic note in the song has no box. A song of a single kind of
-  melodic instrument keeps the one lane, which shows the same.
-- **The drums are a row of pads across the foot of the grid, with nothing falling into them**
-  (2026-12-04; a strip of tracks down the left of the boxes since 2026-12-05, a box of their own
-  since 2026-12-04). The grid is where a player looks for the part to play, and the drums are the
+  melodic instrument keeps the one lane, which shows the same, unless it has drums and they have
+  a box (below): then it is a grid of two.
+- **The drums are a box of their own, last in the grid, their hits
+  falling in tracks onto pads at its foot, as on a lane of drums; a remembered switch, on at
+  first, turns them back into the row of pads below** (the View panel's *Drums in the grid*,
+  Shift+D, `--grid-drums`; 2026-12-09, amending the row of pads of 2026-12-04). The row was
+  chosen for the players who are not looking at the drums, but PianoMachine is for any
+  instrument, and drummers use it too. The grid is what a song opens on, and in it every kind
+  showed its notes coming except the drums, which only flashed: a drummer could not read the
+  groove ahead, and the tracks that do show it needed the drum part played on a lane of its own
+  first, which is a setup made before anything has been seen. So the box is there at first, and a
+  pianist who would rather have the room turns it off once.
+  - **A box like the others, not the width of the grid**: the box of 2026-12-04 was dropped
+    because a short last row gave it the whole width of the grid. Boxes now take the width their
+    keys use, no more ([below](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)), so the
+    drums' box is as wide as any other and stands where the arrangement puts it.
+  - **The parts with drum notes and no melodic note are the box**, whatever kind their program
+    names: the box is a lane of drums only while no melody falls in it. A part with both keeps
+    its melodic box, and its hits light the pads as before.
+  - **Its pads are drawn as the row's are**: a box's pads are as short as its keys, so each shows
+    its drum's name where it reads and its picture where it does not, rather than a tall pad's
+    stripe, picture and name squeezed. They are a pad per drum sound, as the tracks over them are.
+  - **The row of pads under the grid goes while the box shows**: the box has pads of its own, and
+    two rows of the same pads would say the same thing twice. *Drum pads always* still draws the
+    screen's own row, as it does beside a lane of drums.
+  - **The box is there with the drums played on a lane too**, as a melodic kind's box is with its
+    part played: the grid is the whole song, whatever is played beside it.
+  - **Not in Pocket**: Pocket's All keeps the drums' row under its lane
+    ([Pocket's All](interface.md#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end)),
+    where a phone's height is what runs short, and its View panel has no switch.
+- **With *Drums in the grid* off, the drums are a row of pads across the foot of the grid, with
+  nothing falling into them** (2026-12-04, the only way until 2026-12-09; a strip of tracks down
+  the left of the boxes since 2026-12-05, a box of their own since 2026-12-04). The grid is where a player looks for the part to play, and the drums are the
   one kind most of them are not looking for: as a box they filled a short last row the width of
   the whole grid, and as a strip they took a third of its width the whole height of it. Neither
   earned the room. A pad lights while its drum is being hit, which is all the grid needs to say
@@ -204,6 +233,8 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   does not carry it. It is independent of *All parts as a grid*: where the every lane shows
   beside the lanes played, it is the first of them and wraps with them; where it is a grid, the
   grid keeps its place and the lanes played wrap in the room left.
+- **In a row of lanes and in a box, a lane of drums is framed inside its edges** (2026-12-09):
+  its tracks take the whole width, so a frame just outside them fell off the edge of a box.
 - **A lane of drums takes a row like any other** (2026-12-04): the rows shared one strip of
   drum tracks down their left for a day, so that each row would not draw tracks of its own and show
   the drums once a row. With [no strip](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-lane-of-their-own)
@@ -837,7 +868,9 @@ keyboard is gone. It was there whenever drums were drawn, and it took a third of
 the keys the person is playing, for a part most people are not playing. The row of pads the
 all-parts grid had been given since 2026-12-04 said what the kit was doing in the height of one
 label, and read better than the strip did in far less room. So the pads are now how the drums are
-shown everywhere, and tracks are what a person asks for by giving the drums a lane.
+shown everywhere, and tracks are what a person asks for by giving the drums a lane, or, since
+2026-12-09, what [the all-parts grid's drums' box](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)
+shows.
 
 Drum keys are still sounds, not pitches: drawn on the piano keys they are numbered as, a kick
 would land on a B and a snare on a D, which tells the player nothing. So drum notes fall on no

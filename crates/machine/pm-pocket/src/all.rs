@@ -390,6 +390,8 @@ impl All {
             hit_line: display.hit_line,
             every_grid: !single_family && display.every_grid,
             grid_speed: !single_family && display.grid_speed,
+            // The drums' row is always under the lane here, so they take no box of the grid.
+            grid_drums: false,
             grid: Grid::of(1, 0),
             of_row: None,
             last_chord: display.last_chord,

@@ -232,6 +232,8 @@ pub enum SideHit {
     EveryGrid,
     /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead.
     GridSpeed,
+    /// The drums in the grid as a box of their own, their hits falling, or as a row of pads.
+    GridDrums,
     /// Whether setting the first part to view turns All parts off automatically.
     EveryAutoClose,
     /// Combined timeline of the parts on the lanes under the seek bar, on or off.
@@ -346,6 +348,9 @@ pub struct PanelState {
     pub every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage.
     pub grid_speed: bool,
+    /// Whether the drums are a box of their own in the grid, rather than a row of pads; `None`
+    /// where the drums' row is always under the grid (Pocket).
+    pub grid_drums: Option<bool>,
     /// Whether setting the first part to view turns All parts off automatically; `None` where All
     /// parts is a separate screen (Pocket).
     pub every_auto_close: Option<bool>,
@@ -1287,6 +1292,13 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-grid-speed-hint")),
             Control::Switch(state.grid_speed, SideHit::GridSpeed),
         );
+        if let Some(on) = state.grid_drums {
+            rows.row(
+                &w("panel-grid-drums"),
+                Some(&w("panel-grid-drums-hint")),
+                Control::Switch(on, SideHit::GridDrums),
+            );
+        }
         if let Some(on) = state.every_auto_close {
             rows.row(
                 &w("panel-every-auto-close"),

@@ -200,16 +200,20 @@ the box is the notes coming down; where a key or a note is too small for its let
 without one. In a grid of many small boxes the keyboards shrink further, down to a thin strip, so
 that the notes keep the room. A box is only as wide as its own keys, and the grid only as wide as
 its boxes, centered on the stage, arranged to fill the width without packing boxes so tightly that
-they lose the notes coming over their keys. The drums take no box
-and no tracks: they are a row of **drum pads** across the foot of the grid, a band one line of
+they lose the notes coming over their keys. The drums are a box of their own, last in the grid:
+the hits fall down thirteen tracks, one per drum sound, as on [a lane of drums](#drums), onto a row
+of pads at the foot of the box, so a drummer can read the groove coming as a pianist reads the
+keys. A pad shows its drum's name, or the drum's picture where the name would not fit. With
+**Drums in the grid** off (the View panel, **Shift+D**, or `--grid-drums off`), the drums take no
+box and no tracks: they are a row of **drum pads** across the foot of the grid, a band one line of
 text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
-without giving it a quarter of the screen. Nothing falls into them. A pad carries its drum's name,
-or the drum's picture where the name would not fit across it. Where the grid is wide enough, the
-row has a pad for each of the thirteen drum sounds, as a lane of drums does; narrower, it has the
-six tracks. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is
-there whatever **Drum pads always** says, since it takes so little room; with that switch on the
-row is drawn once across the whole width instead. A song with a single kind of melodic
-instrument stays one lane, which shows the same. While the Parts panel is open, the box
+without giving it a box. Nothing falls into them. Where the grid is wide enough, that row has a pad
+for each of the thirteen drum sounds; narrower, it has the six tracks. Either way, clicking a pad
+mutes that drum and right-clicking solos it, as anywhere else. The row is there whatever **Drum
+pads always** says, since it takes so little room; with that switch on the row is drawn once
+across the whole width instead. A song with a single kind of melodic instrument stays one lane,
+which shows the same, unless it has drums and they have their box: then the grid is that kind's
+box and the drums'. While the Parts panel is open, the box
 holding the selected part is framed in blue, as a lane is, and every box is framed in gray, keys
 and all, so the boxes read apart. With **Grid at full speed**
 (the View panel; on at first, or `--grid-speed off`), notes in a box, or in a
@@ -231,7 +235,7 @@ have it off for one run.
 ### Your switches are remembered
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
-auto-fit, always showing the drum pads, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
+auto-fit, always showing the drum pads, the drums' box in the grid, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
 speed, the transpose, the loop and the parts belong to the song, and start afresh with each one;
 to keep a setup of the parts, save it as a [view](#views).
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
@@ -562,8 +566,9 @@ Each pad carries its drum's name, or the drum's picture where the name would not
 lights up while that drum is being hit, so you can see what the kit is doing without giving it a
 quarter of the screen. Nothing falls into the pads.
 
-- The row is there under the [all-parts grid](#one-part-at-a-time), because it costs the boxes
-  almost no room. **D** (or `--drums`) keeps it shown whenever the song has drums, whatever else is
+- In the [all-parts grid](#one-part-at-a-time) the drums are a box of their own, their hits
+  falling as on a lane of drums; with **Drums in the grid** off (**Shift+D**), they are the row
+  of pads under the grid instead, because it costs the boxes almost no room. **D** (or `--drums`) keeps it shown whenever the song has drums, whatever else is
   on the screen, with the drums of parts you are not playing lighting it, to keep time by. With the
   grid and **Drum pads always** both on, the row is drawn once across the whole width, never twice.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
@@ -625,7 +630,7 @@ The **View** panel has what the screen shows:
 | **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, softer colors, note strength, darken struck notes |
 | **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
-| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drum pads always, the timeline under the seek bar |
+| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar |
 
 The **Settings** panel has what you change least:
 
@@ -1252,6 +1257,7 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **Ctrl+Tab** | Hide or restore open panels and All parts, leaving only your lanes |
 | **G** | The parts' timelines under their names, or none |
 | **D** | Always show the drum pads |
+| **Shift+D** | The drums in the all-parts grid as a box with their hits falling, or as a row of pads |
 | **-** / **=** | Slower, faster |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |
 | **Up** / **Down** | Transpose |
