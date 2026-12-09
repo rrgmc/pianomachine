@@ -1259,14 +1259,11 @@ impl SongList {
 
     // -- Favorites -----------------------------------------------------------------------------
 
-    /// A song's star, or Ctrl+D, for song `index` of the catalog: with the list filtered to a
-    /// favorites folder, puts the song in it or takes it out; else opens the folders' list to
-    /// choose, where folders are also made.
+    /// A song's star, or Ctrl+D, for song `index` of the catalog: opens the folders' list to
+    /// choose, where folders are also made, shared and exported. Always the list, even with the
+    /// song list filtered to a folder, so the folders' other lines are always one star away.
     pub fn toggle_favorite(&mut self, index: usize) {
-        match self.browser.folder_shown() {
-            Some(folder) => self.file_favorite(index, folder),
-            None => self.open_favorites(index),
-        }
+        self.open_favorites(index);
     }
 
     /// Puts song `index` of the catalog in favorites folder `folder`, or takes it out; remembers
@@ -1292,19 +1289,19 @@ impl SongList {
         self.notify(say_with(key, &[("name", shown.into())]));
     }
 
-    /// Opens the favorites folders' list for song `index` of the catalog, on the first folder it
-    /// is in.
+    /// Opens the favorites folders' list for song `index` of the catalog: on the folder the song
+    /// list is filtered to, so Enter there takes the song out of it, else on the first folder the
+    /// song is in.
     fn open_favorites(&mut self, index: usize) {
         let Some(key) = self.catalog.songs.get(index).map(|s| s.key.clone()) else {
             return;
         };
         let mut menu = favorites_menu::Menu::new(key);
-        menu.selected = self
-            .browser
-            .folders
-            .iter()
-            .position(|f| f.songs.contains(&menu.key))
-            .unwrap_or(0);
+        menu.selected = first_favorites_line(
+            self.browser.folder_shown(),
+            &self.browser.folders,
+            &menu.key,
+        );
         self.favorites_menu = Some(menu);
     }
 
@@ -1710,9 +1707,29 @@ fn documents() -> Option<PathBuf> {
         .filter(|dir| dir.is_dir())
 }
 
+/// The line the folders' list opens on for the song keyed `key`: the folder `shown` by the song
+/// list's filter, else the first of `folders` the song is in, else the first.
+fn first_favorites_line(shown: Option<usize>, folders: &[FavoriteFolder], key: &str) -> usize {
+    shown.unwrap_or_else(|| {
+        folders
+            .iter()
+            .position(|f| f.songs.iter().any(|k| k == key))
+            .unwrap_or(0)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_star_opens_the_list_on_the_folder_shown_else_on_one_the_song_is_in() {
+        let folders = [folder("", &[]), folder("Bach", &[1]), folder("Mix", &[1])];
+        assert_eq!(first_favorites_line(Some(2), &folders, &key(1)), 2);
+        assert_eq!(first_favorites_line(Some(0), &folders, &key(1)), 0);
+        assert_eq!(first_favorites_line(None, &folders, &key(1)), 1);
+        assert_eq!(first_favorites_line(None, &folders, &key(2)), 0);
+    }
 
     /// A packaged song's catalog key: `sha256:` and 64 hex digits, `n` repeated.
     fn key(n: u8) -> String {
