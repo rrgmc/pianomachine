@@ -133,6 +133,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [On a touch screen the hints name no keys](interface.md#on-a-touch-screen-the-hints-name-no-keys)
 - [Esc never ends the app on a tablet or a phone](interface.md#esc-never-ends-the-app-on-a-tablet-or-a-phone)
 - [Esc closes a panel, Shift+Esc leaves the song](interface.md#esc-closes-a-panel-shiftesc-leaves-the-song)
+- [Ctrl or Alt with Backspace clears what is typed](interface.md#ctrl-or-alt-with-backspace-clears-what-is-typed)
 - [The keys for the practice aids](interface.md#the-keys-for-the-practice-aids)
 - [The practice aids with the mouse](interface.md#the-practice-aids-with-the-mouse)
 - [The Settings list holds what is changed less often](interface.md#the-settings-list-holds-what-is-changed-less-often)

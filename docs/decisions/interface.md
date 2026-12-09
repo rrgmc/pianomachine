@@ -1033,6 +1033,15 @@ key, so the old habit is still the way out, with a hand on Shift.
   The title's ‹ goes back everywhere, as before.
 - **Pocket is unchanged**: it is a phone app, where Esc and BACK are one key.
 
+## Ctrl or Alt with Backspace clears what is typed
+
+**Backspace takes the last letter of a search or a name; with Ctrl, Alt or Command held it takes
+all of it** (2026-12-09), in the song list's search and in a favorites folder's, a lane's and a
+view's name, in the full app and Pocket alike (`pm_machine_core::typing`). Elsewhere those keys
+take a word or a line; a search or a name here is a few words at most, and what is wanted is to
+start over, which took a Backspace per letter. Backspace over a song, which clears the loop, is
+unchanged.
+
 ## The keys for the practice aids
 
 > The status line these entries name went with [the layout](#one-layout-for-the-mouse-and-for-touch)

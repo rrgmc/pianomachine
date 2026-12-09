@@ -846,7 +846,9 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
   search; with no search, **Esc** quits on a computer, does nothing on an iPad or an iPhone, and on
-  Android puts the app in the background, as **Back** does.
+  Android puts the app in the background, as **Back** does. **Backspace** takes the last letter
+  off; **Ctrl+Backspace** or **Alt+Backspace** (**Cmd+Backspace** on a Mac) takes the whole
+  search, and the same keys clear a name being typed: a favorites folder's, a lane's, a view's.
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened
   last, most recent first), the songs of one package, the songs of the
   [folder](#playing-from-a-folder-of-files) you opened, or, last after a thin line, the songs of
@@ -1281,3 +1283,4 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **T** | MIDI thru |
 | **W** | Thin the MIDI stream |
 | **Shift+[** / **Shift+]** | The song quieter, louder on the MIDI device |
+| **Ctrl+Backspace** / **Alt+Backspace** | While typing a search or a name, clear it all |

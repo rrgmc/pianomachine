@@ -1742,7 +1742,7 @@ impl Pocket {
             self.song_key(key, keymod, scancode);
             return true;
         }
-        let taken = self.songs.favorites_key(key);
+        let taken = self.songs.favorites_key(key, keymod);
         self.heed();
         if taken {
             return true;

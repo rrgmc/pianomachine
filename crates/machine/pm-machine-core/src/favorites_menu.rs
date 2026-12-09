@@ -92,10 +92,11 @@ impl Menu {
         }
     }
 
-    /// Takes the last letter off the name being typed.
-    pub fn backspace(&mut self) {
+    /// Takes the last letter off the name being typed, or with `all` the whole name
+    /// ([`crate::typing`]).
+    pub fn backspace(&mut self, all: bool) {
         if let Some(Naming::New(name) | Naming::Rename(name)) = &mut self.naming {
-            name.pop();
+            crate::typing::backspace(name, all);
         }
     }
 
@@ -233,7 +234,7 @@ mod tests {
         menu.start_naming(None);
         menu.type_text("Cho");
         menu.type_text("pinx");
-        menu.backspace();
+        menu.backspace(false);
         assert_eq!(menu.view(&folders()).items[3], "Chopin\u{258f}");
         menu.selected = 1;
         menu.start_naming(Some("Bach".into()));
