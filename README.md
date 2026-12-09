@@ -30,7 +30,7 @@ the whole song in one lane or your parts in one lane or two, made for a phone's 
 - **PianoMachine Pocket**, the simpler app: the song list, the whole song in one lane, and one or
   two lanes of the parts you choose, with the same practice aids and MIDI, in a phone-sized window.
 
-![All parts as a grid: keys, bass, strings and winds, each in its own box, over a row of drum pads](docs/images/all-parts-grid.png)
+![All parts as a grid: keys, bass, strings, winds and drums, each in its own box, the drums' hits falling onto their pads](docs/images/all-parts-grid.png)
 
 *Every part at once: a box per kind of instrument, each with its own keyboard.*
 

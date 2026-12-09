@@ -123,7 +123,9 @@
 //! part to play switches straight to your lanes unless **Auto-close All parts** is off (the View
 //! panel, `--every-auto-close on|off`). Its notes are always colored by part, whatever
 //! the color scheme chosen for the lanes played. It can be a grid instead (Shift+A, the View
-//! panel, `--every-grid on|off`): a box per kind of instrument, each with its own keys.
+//! panel, `--every-grid on|off`): a box per kind of instrument, each with its own keys, and the
+//! drums a box of their own tracks unless they are only a row of pads (Shift+D, the View panel,
+//! `--grid-drums on|off`).
 //! **F1**, **F2** and **F4**, or the View panel's Colors, choose the color scheme of the lanes
 //! played: by pitch class, by part, or by octave (a hue per octave, lighter from C to B); `--colors
 //! pitch|part|octave` at the start. **F3**, or the View panel's Softer colors, draws
@@ -393,6 +395,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("G", "keys-part-timelines"),
                 ("Shift+A", "keys-every-grid"),
                 ("D", "keys-drums-always"),
+                ("Shift+D", "keys-grid-drums"),
                 ("Ctrl+Shift+L", "keys-instrument-names"),
             ],
         ),
@@ -435,7 +438,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--lane-name C:NAME]... [--lane-type C:notes|chart|parts]... [--lane-bass C:auto|on|off]... [--lane-instrument C:keys|guitar|ukulele|staff]... [--lane-clef C:auto|treble|bass]... [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--every-auto-close on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--every-auto-close on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
@@ -518,6 +521,8 @@ struct Args {
     every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage at the start (`--grid-speed`).
     grid_speed: bool,
+    /// Whether the drums are a box of their own in the grid at the start (`--grid-drums`).
+    grid_drums: bool,
     /// Whether setting the first part to view turns All parts off automatically at the start
     /// (`--every-auto-close`).
     every_auto_close: bool,
@@ -882,6 +887,7 @@ fn parse_args(
         hit_line: settings.display.hit_line,
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
+        grid_drums: settings.display.grid_drums,
         every_auto_close: settings.display.every_auto_close,
         seek_timeline: settings.display.seek_timeline,
         row_heights: settings.display.row_heights.clone(),
@@ -1166,6 +1172,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--grid-speed needs on or off"),
+                };
+            }
+            Some("--grid-drums") => {
+                args.grid_drums = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--grid-drums needs on or off"),
                 };
             }
             Some("--every-auto-close") => {
@@ -2188,6 +2201,7 @@ impl Loaded {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            grid_drums: false,
             grid: LaneGrid::from_active(&self.visible_lanes()),
             of_row: None,
             last_chord: false,
@@ -2701,6 +2715,9 @@ struct App {
     /// Whether the grid's boxes fall as fast as the whole stage, each showing less ahead (the
     /// View panel).
     grid_speed: bool,
+    /// Whether the drums are a box of their own in the grid, their hits falling, rather than a
+    /// row of pads (the View panel, Shift+D).
+    grid_drums: bool,
     /// Whether setting the first part to view turns All parts off automatically (the View panel).
     every_auto_close: bool,
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar (the
@@ -4194,6 +4211,7 @@ impl App {
             hit_line: self.hit_line,
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
+            grid_drums: Some(self.grid_drums),
             every_auto_close: Some(self.every_auto_close),
             seek_timeline: self.seek_timeline,
             played_chord: self.played_chord_setting(),
@@ -4825,6 +4843,7 @@ impl App {
             SideHit::HitLine => self.toggle_hit_line(),
             SideHit::EveryGrid => self.toggle_every_grid(),
             SideHit::GridSpeed => self.toggle_grid_speed(),
+            SideHit::GridDrums => self.toggle_grid_drums(),
             SideHit::EveryAutoClose => self.toggle_every_auto_close(),
             SideHit::SeekTimeline => self.toggle_seek_timeline(),
             SideHit::PlayedChord => self.toggle_played_chord(),
@@ -4921,6 +4940,7 @@ impl App {
             hit_line: self.hit_line,
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
+            grid_drums: self.grid_drums,
             grid: self.shape(),
             last_chord: self.last_chord,
             played_chords: self.played_chord.then_some(PlayedChords {
@@ -5246,6 +5266,7 @@ impl App {
                 }
             }
             Keycode::G => self.toggle_timelines(),
+            Keycode::D if shift => self.toggle_grid_drums(),
             Keycode::D => self.toggle_drums_always(),
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
             Keycode::Equals | Keycode::Plus | Keycode::KpPlus => self.control(ControlHit::Faster),
@@ -6320,6 +6341,19 @@ impl App {
             "notice-grid-speed-on"
         } else {
             "notice-grid-speed-off"
+        }));
+    }
+
+    /// The drums in the grid as a box of their own, their hits falling, or as a row of pads (the
+    /// View panel, Shift+D), remembered.
+    fn toggle_grid_drums(&mut self) {
+        self.grid_drums = !self.grid_drums;
+        let on = self.grid_drums;
+        self.remember(|s| s.display.grid_drums = on);
+        self.notify(say(if on {
+            "notice-grid-drums-on"
+        } else {
+            "notice-grid-drums-off"
         }));
     }
 
@@ -7450,6 +7484,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         hit_line: args.hit_line,
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
+        grid_drums: args.grid_drums,
         every_auto_close: args.every_auto_close,
         seek_timeline: args.seek_timeline,
         row_heights: args.row_heights.clone(),

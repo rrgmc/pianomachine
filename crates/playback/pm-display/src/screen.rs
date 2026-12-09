@@ -9,10 +9,11 @@
 //!
 //! **Drum notes do not fall beside the keys.** Drum keys are sounds, not pitches, so they fall
 //! on no piano key: a part of drums falls in tracks of its own, a track per drum sound, only on a
-//! lane given to it ([`Shown::lane`]). Everywhere else the drums are a row of pads across the
-//! foot of the screen, a pad per drum, each lighting as its drum is hit: the row is there under
-//! [the all-parts grid](Shown::every_grid), and with [`Shown::drums_always`] whenever the song has
-//! drums. With both, it is one row across the whole width rather than two.
+//! lane given to it ([`Shown::lane`]), and in a box of its own in [the all-parts
+//! grid](Shown::every_grid) with [`Shown::grid_drums`]. Everywhere else the drums are a row of
+//! pads across the foot of the screen, a pad per drum, each lighting as its drum is hit: the row
+//! is there under the grid where the drums have no box, and with [`Shown::drums_always`] whenever
+//! the song has drums. With both, it is one row across the whole width rather than two.
 //!
 //! **There can be several lanes side by side** ([`Shown::lanes`]), and each part falls on
 //! one of them ([`Shown::lane`]), so a part with many notes does not bury the rest. With more
@@ -245,6 +246,10 @@ pub struct Shown<'a> {
     /// box shows as much less of the song ahead as it is shorter. Off, every box shows the whole
     /// lookahead, and its notes fall slower the shorter it is.
     pub grid_speed: bool,
+    /// Whether, in [the grid](Shown::every_grid), the drums are a box of their own, their hits
+    /// falling in tracks as on a lane of drums, with the box's pads at its foot. Off, they are a
+    /// row of pads across the foot of the grid, and nothing falls into them.
+    pub grid_drums: bool,
     /// The shape the lanes stand in: the lanes on each row, from the top, each row a stage of
     /// its own with keys of its own. The rows share the height evenly, so with
     /// [`Shown::grid_speed`] each shows as much less of the song ahead as it is shorter.
@@ -523,8 +528,8 @@ impl Screen {
     /// are what the screen is for.
     const INPUT_BAND_KEEP: f32 = 220.0;
     /// The order of the boxes of [the grid](Shown::every_grid): the melodic percussion last,
-    /// under the rest. The drums themselves have no box, but [a row of
-    /// pads](Screen::pads_strip).
+    /// under the rest, and the drums last of all where [they have a box](Shown::grid_drums);
+    /// otherwise they are [a row of pads](Screen::pads_strip).
     const GRID_ORDER: [PartKind; 11] = [
         PartKind::Keys,
         PartKind::Mallets,
@@ -1478,10 +1483,10 @@ impl Screen {
     }
 
     /// Whether [the grid](Shown::every_grid) is drawn for `shown`: it is on, and the song has
-    /// more than one kind of melodic instrument, so the every lane alone would not show as
-    /// much.
+    /// more than one box, so the every lane alone would not show as much. With
+    /// [`Shown::grid_drums`] the drums count as a box: a melody and drums are a grid of two.
     fn grid_shows(&self, shown: &Shown) -> bool {
-        shown.every && shown.every_grid && self.grid_groups().len() >= 2
+        shown.every && shown.every_grid && self.grid_groups(shown).len() >= 2
     }
 
     /// The area [the grid](Shown::every_grid)'s boxes are laid out over, `width` wide in a stage
@@ -1516,7 +1521,7 @@ impl Screen {
         if !self.grid_shows(shown) {
             return None;
         }
-        let groups = self.grid_groups();
+        let groups = self.grid_groups(shown);
         let area = self.grid_area(text, shown, width, height);
         // How wide the boxes of a row are drawn in a box `h` pixels tall: their keys are capped
         // against their own height, so a taller row is a wider box.
@@ -1659,14 +1664,15 @@ impl Screen {
     /// [The grid's own row of drum pads](Screen::pads_strip) and where it is drawn in a grid
     /// `width` by `height` pixels: across the foot of the grid, under the boxes and under the
     /// lyrics row, as tall as its labels and pictures need. `None` where [the screen's own
-    /// band](Screen::pads_band) shows instead, which spans the lanes played as well.
+    /// band](Screen::pads_band) shows instead, which spans the lanes played as well, and where
+    /// the drums [have a box of their own](Shown::grid_drums), with its own pads.
     fn grid_pads_row(
         &self,
         text: &Text,
         shown: &Shown,
         (width, height): (f32, f32),
     ) -> Option<(DrumStrip, FRect)> {
-        if shown.drums_always {
+        if shown.drums_always || self.grid_drums_boxed(shown) {
             return None;
         }
         let strip = self.pads_strip(width)?;
@@ -1779,20 +1785,41 @@ impl Screen {
 
     /// The parts of each kind of instrument with melodic notes in the song, in
     /// [`Screen::GRID_ORDER`]: each kind's parts by part number. A kind with no part with melodic
-    /// notes is left out, as a part's drum notes fall in [the strip](Screen::grid_strip) the boxes
-    /// share rather than in a box.
-    fn grid_groups(&self) -> Vec<(PartKind, Vec<bool>)> {
+    /// notes is left out. With [`Shown::grid_drums`], the parts with drum notes and no melodic
+    /// note are the box of [`PartKind::Drums`], last, whatever kind they are named: their box is
+    /// a lane of drums, as no melody falls in it. Without, they take no box, and the drums are
+    /// [the grid's row of pads](Screen::grid_pads_row).
+    fn grid_groups(&self, shown: &Shown) -> Vec<(PartKind, Vec<bool>)> {
         let parts = self.views.len().min(self.part_kinds.len());
         let notes = |part: usize| self.part_keys.get(part).is_some_and(Option::is_some);
+        let drums = |part: usize| {
+            shown.grid_drums && self.drum_parts.get(part).copied().unwrap_or(false) && !notes(part)
+        };
         Self::GRID_ORDER
             .iter()
             .filter_map(|&kind| {
                 let on: Vec<bool> = (0..parts)
-                    .map(|part| self.part_kinds[part] == kind && notes(part))
+                    .map(|part| {
+                        if kind == PartKind::Drums {
+                            drums(part)
+                        } else {
+                            self.part_kinds[part] == kind && notes(part)
+                        }
+                    })
                     .collect();
                 on.contains(&true).then_some((kind, on))
             })
             .collect()
+    }
+
+    /// Whether [the grid](Shown::every_grid) of `shown` holds a box of drums: see
+    /// [`Shown::grid_drums`].
+    fn grid_drums_boxed(&self, shown: &Shown) -> bool {
+        shown.grid_drums
+            && self
+                .grid_groups(shown)
+                .iter()
+                .any(|(kind, _)| *kind == PartKind::Drums)
     }
 
     /// `shown` as a box of [the grid](Shown::every_grid) shows it: its parts played on a single
@@ -1813,6 +1840,7 @@ impl Screen {
             every: false,
             every_grid: false,
             grid_speed: false,
+            grid_drums: false,
             grid: Grid::default(),
             lyrics: None,
             played_chords: None,
@@ -1845,10 +1873,10 @@ impl Screen {
             canvas.fill_rect(row)?;
             draw_lyrics(canvas, view, shown.song, now_us, row)?;
         }
-        // The drums have no box and no tracks of their own here: a row of pads across the foot of
-        // the grid lights as they are hit, so they take a band rather than a strip the whole
-        // height of it. With the screen's own band, drawn across the width under everything,
-        // the grid keeps no row of its own: the drums are shown once.
+        // Where the drums have no box of their own, a row of pads across the foot of the grid
+        // lights as they are hit, so they take a band rather than a strip the whole height of it.
+        // With the screen's own band, drawn across the width under everything, or a box of drums
+        // with pads of its own, the grid keeps no row of its own: the drums are shown once.
         if let Some((strip, row)) = self.grid_pads_placed(text, &shown, (stage.w, stage.h)) {
             self.draw_band(canvas, text, overlay, (&shown, strip, row), now_us)?;
         }
@@ -2258,9 +2286,15 @@ impl Screen {
         // On a row of lanes, and in a box of the grid, each lane is framed around everything
         // it holds, its keys included: the rows and the boxes break the one line of keys that told
         // the lanes apart across the whole screen, and a lane of one row meets a different one
-        // on the row under it.
-        if matches!(inside, Inside::Row | Inside::Box(_)) {
-            for board in boards {
+        // on the row under it. A lane of drums is framed inside its edges, after its pads, as its
+        // tracks take its whole width: outside them, the frame would fall off a box's edge.
+        let framed = matches!(inside, Inside::Row | Inside::Box(_));
+        if framed {
+            for (board, _) in boards
+                .iter()
+                .zip(kinds)
+                .filter(|(_, kind)| **kind != LaneKind::Drums)
+            {
                 draw_lane_frame(
                     canvas,
                     board,
@@ -2302,7 +2336,25 @@ impl Screen {
                 solo: solo_tracks,
                 soft: soft_colors,
             };
-            draw_pads(canvas, text, overlay.words(), strip, hit_y, keys_h, pads)?;
+            if matches!(inside, Inside::Box(_)) {
+                // A box's pads are as short as its keys: drawn as the grid's row of pads is, a
+                // drum's name where it reads and its picture where it does not.
+                let row = FRect::new(strip.x, hit_y, strip.width(), keys_h);
+                draw_pads_band(canvas, text, overlay.words(), strip, row, pads)?;
+            } else {
+                draw_pads(canvas, text, overlay.words(), strip, hit_y, keys_h, pads)?;
+            }
+        }
+        if framed {
+            for (board, _) in boards
+                .iter()
+                .zip(kinds)
+                .filter(|(_, kind)| **kind == LaneKind::Drums)
+            {
+                let (left, right) = board.edges();
+                let lane = FRect::new(left, top, right - left, height - top);
+                draw_inner_frame(canvas, lane, ROW_LANE_FRAME, ROW_LANE_FRAME_WIDTH)?;
+            }
         }
         Ok(())
     }
@@ -6052,6 +6104,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            grid_drums: false,
             grid: Grid::default(),
             of_row: None,
             last_chord: false,
@@ -6122,6 +6175,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            grid_drums: false,
             grid: Grid::default(),
             of_row: None,
             last_chord: false,
@@ -6289,6 +6343,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            grid_drums: false,
             grid: Grid::of(2, 0),
             of_row: None,
             last_chord: false,
@@ -6470,6 +6525,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            grid_drums: false,
             grid: Grid::default(),
             of_row: None,
             last_chord: false,
@@ -6622,6 +6678,7 @@ mod tests {
             hit_line: false,
             every_grid: false,
             grid_speed: false,
+            grid_drums: false,
             grid: Grid::of(lanes, 0),
             of_row: None,
             last_chord: false,
@@ -7421,6 +7478,7 @@ mod tests {
         );
         let fast = Shown {
             grid_speed: true,
+            grid_drums: false,
             ..wrapped
         };
         let ahead = screen
@@ -7648,6 +7706,7 @@ mod tests {
         );
         let fast = Shown {
             grid_speed: true,
+            grid_drums: false,
             ..grid
         };
         let ahead = screen
@@ -7712,6 +7771,95 @@ mod tests {
             ..one
         };
         assert!(screen.grid_cells(&text, &one, (1200.0, 700.0)).is_none());
+    }
+
+    #[test]
+    fn the_drums_can_be_a_box_of_the_grid_with_their_hits_falling() {
+        // A piano, a bass and the drums.
+        let song = Song {
+            notes: vec![note(36, 0), note(64, 1), note(38, 9)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let mut screen = Screen::for_song(&song, &parts, 0);
+        screen.part_kinds[1] = PartKind::Bass;
+        let text = Text::debug();
+        let lane = [0; 3];
+        let alone = kept_shown(&song, &parts, &[false; 3], &lane, 1, true);
+        let boxed = Shown {
+            every_grid: true,
+            grid_drums: true,
+            drums_always: false,
+            ..alone
+        };
+        let size = (1200.0, 700.0);
+        let cells = screen.grid_cells(&text, &boxed, size).expect("a grid");
+        let kinds: Vec<PartKind> = cells.iter().map(|c| c.kind).collect();
+        assert_eq!(
+            kinds,
+            vec![PartKind::Keys, PartKind::Bass, PartKind::Drums],
+            "the drums last"
+        );
+        let drums = (0..3).find(|&i| screen.drum_parts[i]).expect("a drum part");
+        assert_eq!(
+            cells[2].parts,
+            (0..3).map(|i| i == drums).collect::<Vec<_>>(),
+            "the drum box holds the drum part alone"
+        );
+        // Its box is a lane of drums, its hits falling in tracks, as on a lane given to them.
+        let zeros = [0; 3];
+        let shown = Screen::cell_shown(&boxed, &cells[2], &zeros);
+        assert_eq!(screen.lane_kinds(&shown), vec![LaneKind::Drums]);
+        // Its pads are the box's own, so the grid keeps no row of pads under the boxes, and the
+        // screen none either.
+        assert_eq!(screen.grid_pads_row(&text, &boxed, size), None);
+        assert_eq!(screen.pads_band(&text, &boxed, size, true), None);
+        // A pad of the box mutes its drum as any pad does: the kick's, at the box's foot.
+        let rect = cells[2].rect;
+        let foot = rect.y + rect.h - Screen::grid_keys_h(rect.h) / 2.0;
+        let kick = (view::DrumSound::ALL.iter())
+            .position(|sound| sound.track() == DrumTrack::Kick)
+            .expect("a kick");
+        let tracks = view::DrumSound::ALL.len() as f32;
+        let x = rect.x + rect.w * (kick as f32 + 0.5) / tracks;
+        assert_eq!(
+            screen.pad_hit(&text, size, boxed, 0, (x, foot)),
+            Some(DrumTrack::Kick)
+        );
+        // Off, the drums are the row of pads again, in no box.
+        let pads = Shown {
+            grid_drums: false,
+            ..boxed
+        };
+        let cells = screen.grid_cells(&text, &pads, size).expect("a grid");
+        assert!(cells.iter().all(|cell| cell.kind != PartKind::Drums));
+        assert!(screen.grid_pads_row(&text, &pads, size).is_some());
+        // A song of one melodic kind and drums is a grid of two with the box, and the one lane
+        // without it.
+        let pianos = Song {
+            notes: vec![note(36, 0), note(64, 1), note(38, 9)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&pianos);
+        let screen = Screen::for_song(&pianos, &parts, 0);
+        let one = kept_shown(&pianos, &parts, &[false; 3], &lane, 1, true);
+        let one = Shown {
+            every_grid: true,
+            grid_drums: true,
+            ..one
+        };
+        let kinds: Vec<PartKind> = (screen.grid_cells(&text, &one, size).expect("a grid"))
+            .iter()
+            .map(|c| c.kind)
+            .collect();
+        assert_eq!(kinds, vec![PartKind::Keys, PartKind::Drums]);
+        let off = Shown {
+            grid_drums: false,
+            ..one
+        };
+        assert!(screen.grid_cells(&text, &off, size).is_none());
     }
 
     #[test]

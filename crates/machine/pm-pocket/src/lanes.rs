@@ -353,6 +353,7 @@ impl Lanes {
             hit_line: display.hit_line,
             every_grid: false,
             grid_speed: false,
+            grid_drums: false,
             grid: Grid::of(lanes, if Self::stacked(stage) { 1 } else { 0 }),
             of_row: None,
             last_chord: display.last_chord,
