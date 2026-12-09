@@ -33,7 +33,8 @@ pianomachine song.kar
 | **Space** | Play or pause |
 | **Left** / **Right** | Move five seconds back or forward |
 | **Home** | Go back to the start (or to the loop's start) |
-| **Esc** | Go back to the song list (or click or tap the song's name, behind the **‹**) |
+| **Shift+Esc** | Go back to the song list (or click or tap the song's name, behind the **‹**) |
+| **Esc** | Close the panel open at the right; it never leaves the song |
 
 **H** (or **?**) opens a sheet of
 every key over the song, grouped by what they are for; **H** or **Esc** closes it. When the window
@@ -646,7 +647,8 @@ The **Settings** panel has what you change least:
 | **Language** | The language, and the instrument names translated or in their original English |
 | **General** | Keep the screen on (on a tablet or phone), the views folder, and **Package Builder control**, which lets the PM Package Builder play songs here (off until you switch it on; neither row is on a tablet) |
 
-**Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel. The keys for each
+**Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel, and does nothing
+more: **Shift+Esc** is the key back to the song list. The keys for each
 setting still work as before, and every change is remembered.
 
 ## Lyrics
@@ -1244,7 +1246,8 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **Space** | Play or pause |
 | **Left** / **Right** | Back or forward five seconds |
 | **Home** | Go to the start, or to the loop's start |
-| **Esc** | Back to the song list |
+| **Shift+Esc** | Back to the song list (Esc alone does, on a tablet or a phone, with no panel open) |
+| **Esc** | Close the panel at the right |
 | **Ctrl+L** | Choose the language (on the song list too) |
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
 | **Ctrl+,** | Settings |

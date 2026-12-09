@@ -336,7 +336,8 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("keys-key-space", "keys-play-pause"),
                 ("keys-key-left-right", "keys-seek"),
                 ("Home", "keys-home"),
-                ("Esc", "keys-back"),
+                ("Shift+Esc", "keys-back"),
+                ("Esc", "keys-close-panel"),
                 ("keys-key-h-or-question", "keys-sheet"),
                 ("Ctrl+L", "keys-language"),
                 ("Ctrl+,", "keys-settings"),
@@ -5167,15 +5168,13 @@ impl App {
         match key {
             Keycode::H | Keycode::Slash | Keycode::Question => self.keys_page = Some(0),
             Keycode::Comma if ctrl => self.toggle_panel(PanelId::Settings),
-            Keycode::Escape
-                if matches!(
-                    self.panel,
-                    Some(PanelId::Practice | PanelId::View | PanelId::Settings)
-                ) =>
-            {
-                self.panel = None;
-            }
-            Keycode::Escape => self.back_to_browser(),
+            // Shift+Esc leaves the song; Esc alone only closes the panel at the right, so a press
+            // meant for a panel never drops the song. A phone's or a tablet's BACK arrives as Esc,
+            // and with nothing open it still goes back, as there is no Shift to hold.
+            Keycode::Escape if shift => self.back_to_browser(),
+            Keycode::Escape if let Some(id) = self.panel => self.toggle_panel(id),
+            Keycode::Escape if ON_SCREEN_KEYBOARD => self.back_to_browser(),
+            Keycode::Escape => {}
             Keycode::Space => self.control(ControlHit::PlayPause),
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),

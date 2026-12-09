@@ -439,7 +439,8 @@ What follows from it:
 
 **The app opens on one list of every song, sorted by title; typing filters it by title or artist,
 ignoring case and accents** (2026-11-30). The arrows, Page Up/Down and the mouse wheel move;
-Enter or a click opens a song; Esc from a song goes back to the list, and Esc in the list clears the
+Enter or a click opens a song; Esc from a song goes back to the list ([Shift+Esc since
+2026-12-09](#esc-closes-a-panel-shiftesc-leaves-the-song)), and Esc in the list clears the
 search, then quits. It is the fastest way to a song by keyboard. A file dropped on the window still
 plays on its own.
 
@@ -1017,6 +1018,20 @@ others, as home does** (2026-12-07). BACK is how every Android app is left, so o
 there would feel broken; `moveTaskToBack` leaves the app alive where it was, so the rule above
 holds: nothing ends it. Esc from a hardware keyboard does the same on Android, and still nothing on
 iOS, which has no BACK. Everywhere else BACK closes what Esc closes.
+
+## Esc closes a panel, Shift+Esc leaves the song
+
+**In a song, Esc closes the panel open at the right (Parts, Lanes, Practice, View, Settings) and
+does nothing more; Shift+Esc goes back to the song list** (2026-12-09). Esc closed only some of the
+panels and otherwise left the song, so a press meant to close Parts or Lanes, or one pressed once
+too often, dropped the song and the place in it. Closing is what Esc is for everywhere else in the
+app; leaving a song is rarer and costs more, so it takes a second key. Shift+Esc rather than a new
+key, so the old habit is still the way out, with a hand on Shift.
+
+- **On a tablet or a phone, Esc with no panel open still goes back**: Android's BACK arrives as
+  Esc and has no Shift to hold, and a BACK that did nothing would strand the person in the song.
+  The title's ‹ goes back everywhere, as before.
+- **Pocket is unchanged**: it is a phone app, where Esc and BACK are one key.
 
 ## The keys for the practice aids
 

@@ -97,7 +97,8 @@ pianomachine song.kar
 | **-** / **=** | Slower, faster |
 | **A** / **B** | Loop start, loop end |
 | **H** | Every key, on the screen |
-| **Esc** | Back to the song list |
+| **Shift+Esc** | Back to the song list |
+| **Esc** | Close the panel at the right |
 
 `pianomachine --help` lists the command-line options. PianoMachine Pocket is
 `pianomachine-pocket`, or **PianoMachine Pocket** in your menus. **The [user guide](docs/GUIDE.md) covers

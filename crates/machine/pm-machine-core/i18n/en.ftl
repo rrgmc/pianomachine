@@ -25,6 +25,7 @@ keys-play-pause = play / pause
 keys-seek = back / ahead 5 s
 keys-home = to the start, or to A
 keys-back = back to the songs
+keys-close-panel = close the panel at the right
 keys-sheet = this sheet
 keys-language = language
 keys-settings = settings

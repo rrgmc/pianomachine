@@ -17,6 +17,7 @@ keys-play-pause = tocar / pausar
 keys-seek = voltar / avançar 5 s
 keys-home = ao início, ou ao A
 keys-back = voltar às músicas
+keys-close-panel = fechar o painel à direita
 keys-sheet = esta folha
 keys-language = idioma
 keys-settings = configurações
