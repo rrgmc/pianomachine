@@ -49,6 +49,15 @@ every task off, starts every program from there with a PATH holding Windows alon
 alone to check the component wiring, and uninstalls both; the uninstaller is what removes the Start
 menu group and the uninstall registration, and the cleanup trap runs it even when a check fails.
 
+**It shares its AppId with the developer's own install**, since the setup it tests is the one that
+ships, so to Inno the scratch install is an upgrade: it takes over the one registration key and
+writes over the Start menu group, and its uninstall deletes both, leaving a real install with no row
+in Installed apps and no Start menu entries. So when PianoMachine is installed on the account,
+`inno_keep_install` exports the key and copies the group first, and the trap puts both back after the
+scratch installs are gone (2026-12-09). Nothing else is shared: `/DIR=` keeps the files apart,
+`/TASKS=""` adds and removes no association or shortcut, and the PATH edit removes the scratch
+folder only.
+
 Inno Setup is found on PATH, in `%LOCALAPPDATA%\Programs` (where `winget install
 JRSoftware.InnoSetup` puts it without elevation) or in Program Files, where Chocolatey puts it on the
 runner.
