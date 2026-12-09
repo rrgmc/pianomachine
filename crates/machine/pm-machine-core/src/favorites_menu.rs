@@ -1,10 +1,15 @@
-//! The favorites folders' list: which folders a song is in, to put it in one or take it out;
-//! making, renaming and deleting folders; exporting and importing them as a file (see `backup`);
-//! showing one as a QR code for another device's camera (see `share`); and asking which folder a
-//! folder read off a code goes into. Opened by a song's star, or by a folder's code received.
+//! The favorites folders' lists, three of them drawn alike:
+//!
+//! - **A song's**, opened by its star: which folders the song is in, to put it in one or take it
+//!   out, and a new folder to make for it. Nothing else: what is done to a folder is in its own.
+//! - **A folder's**, opened from its filter chip: showing it as a QR code for another device's
+//!   camera (see `share`), scanning one into it with the computer's camera (see `scan`),
+//!   exporting it as a file or importing one into it (see `backup`), renaming and deleting it;
+//!   and, last, exporting and importing every folder at once, a backup.
+//! - **A folder received**, read off a QR code: which folder its songs go into.
 //!
 //! Only what is shown and which line is chosen: the app does what a line asks (see
-//! `App::favorites_key`). Drawn as the screen's `ChoiceList`, as the Views list is.
+//! `SongList::favorites_key`). Drawn as the screen's `ChoiceList`, as the Views list is.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -18,21 +23,29 @@ use crate::words::{say, say_hint, say_with};
 /// Views list.
 pub const DELETE_CONFIRM_FOR: Duration = Duration::from_millis(2500);
 
-/// What a line of the list does.
+/// What a line of a list does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Line {
-    /// Puts the song in the folder, by its index, or takes it out.
+    /// A song's list: puts the song in the folder, by its index, or takes it out.
     Folder(usize),
-    /// Makes a folder, named as typed, and puts the song in it.
+    /// A song's list: makes a folder, named as typed, and puts the song in it.
     New,
-    /// Writes every folder into a file asked for now.
-    Export,
-    /// Adds the folders of a file asked for now.
-    Import,
-    /// Asks which folder to show as a QR code.
+    /// A folder's list: shows it as a QR code.
     Share,
-    /// Shows the folder, by its index, as a QR code: the list asking which.
-    ShareFolder(usize),
+    /// A folder's list: opens the camera to read a folder's code into it.
+    Scan,
+    /// A folder's list: writes it alone into a file asked for now.
+    Export,
+    /// A folder's list: puts every song of a file asked for now into it.
+    Import,
+    /// A folder's list: types its new name.
+    Rename,
+    /// A folder's list: deletes it, on the second ask.
+    Delete,
+    /// A folder's list: writes every folder into a file asked for now.
+    ExportAll,
+    /// A folder's list: adds the folders of a file asked for now, as they are in it.
+    ImportAll,
     /// Closes the code shown.
     Done,
     /// Adds the songs of a folder received to the folder chosen: the list asking which.
@@ -62,66 +75,76 @@ pub struct Receive {
     pub new: bool,
 }
 
-/// How many lines the list has with `folders` folders: theirs, New folder, Export, Import and
-/// Share.
-pub fn len(folders: usize) -> usize {
-    folders + 4
+/// What a list is for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Of {
+    /// The song whose star opened it, by its catalog key.
+    Song(String),
+    /// The folder whose chip opened it, by its index.
+    Folder(usize),
+    /// A folder received, asking which folder its songs go into.
+    Receive(Receive),
 }
 
-/// A folder shown as a QR code, or the question which.
+/// A folder's code, shown in place of its list.
 #[derive(Debug, Clone)]
-pub enum Share {
-    /// Which folder to show: the list holds only the folders.
-    Picking,
-    /// A folder's code, shown.
-    Showing {
-        /// The folder's name as the list shows it.
-        name: String,
-        /// How many of its songs the code carries.
-        songs: usize,
-        /// How many it leaves out, having no hash to be found by on another device.
-        left_out: usize,
-        /// The code.
-        qr: Arc<QrMatrix>,
-    },
+pub struct Showing {
+    /// The folder's name as the list shows it.
+    pub name: String,
+    /// How many of its songs the code carries.
+    pub songs: usize,
+    /// How many it leaves out, having no hash to be found by on another device.
+    pub left_out: usize,
+    /// The code.
+    pub qr: Arc<QrMatrix>,
 }
 
 /// What is being typed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Naming {
-    /// A new folder's name.
+    /// A new folder's name, in a song's list.
     New(String),
-    /// The selected folder's new name.
+    /// The folder's new name, in its list.
     Rename(String),
 }
 
-/// The list open for a song.
+/// A list open.
 #[derive(Debug, Clone)]
 pub struct Menu {
-    /// The song whose star opened it, by its catalog key.
-    pub key: String,
+    /// What it is for.
+    pub of: Of,
     /// The line the arrows are on.
     pub selected: usize,
     /// A name being typed.
     pub naming: Option<Naming>,
-    /// The folder a first Delete asked to delete, and when.
-    delete_asked: Option<(usize, Instant)>,
-    /// A folder shown as a QR code, or the question which, in place of the list.
-    pub share: Option<Share>,
-    /// A folder received, the list asking which folder its songs go into, in place of the list.
-    pub receive: Option<Receive>,
+    /// When a first Delete asked to delete the folder.
+    delete_asked: Option<Instant>,
+    /// A folder's code, shown in place of its list.
+    pub share: Option<Showing>,
+    /// Whether a folder's list offers to scan a code into it: the app has a camera to read with.
+    scan: bool,
 }
 
 impl Menu {
     /// The list for the song keyed `key`, on the first folder.
-    pub fn new(key: String) -> Self {
+    pub fn song(key: String) -> Self {
+        Self::of(Of::Song(key), false)
+    }
+
+    /// The list for folder `folder`, on its first line; with `scan`, it offers to scan a code
+    /// into it.
+    pub fn folder(folder: usize, scan: bool) -> Self {
+        Self::of(Of::Folder(folder), scan)
+    }
+
+    fn of(of: Of, scan: bool) -> Self {
         Self {
-            key,
+            of,
             selected: 0,
             naming: None,
             delete_asked: None,
             share: None,
-            receive: None,
+            scan,
         }
     }
 
@@ -135,31 +158,61 @@ impl Menu {
         missing: usize,
         folders: &[FavoriteFolder],
     ) -> Self {
-        let wanted = name.trim().to_lowercase();
-        let found = folders.iter().position(|f| match first {
-            true => f.is_first(),
-            false => f.shown_name().to_lowercase() == wanted,
-        });
-        let mut menu = Self::new(String::new());
+        let found = find_folder(folders, &name, first);
+        let mut menu = Self::of(
+            Of::Receive(Receive {
+                name,
+                songs,
+                missing,
+                new: found.is_none(),
+            }),
+            false,
+        );
         menu.selected = found.unwrap_or(0);
-        menu.receive = Some(Receive {
-            name,
-            songs,
-            missing,
-            new: found.is_none(),
-        });
         menu
+    }
+
+    /// The song a song's list is for, by its catalog key.
+    pub fn song_key(&self) -> Option<&str> {
+        match &self.of {
+            Of::Song(key) => Some(key),
+            _ => None,
+        }
+    }
+
+    /// The folder a folder's list is for, by its index.
+    pub fn folder_index(&self) -> Option<usize> {
+        match self.of {
+            Of::Folder(folder) => Some(folder),
+            _ => None,
+        }
+    }
+
+    /// What a folder's list holds, in order: rules go before Rename and Export all.
+    fn folder_lines(&self) -> Vec<Line> {
+        [Line::Share]
+            .into_iter()
+            .chain(self.scan.then_some(Line::Scan))
+            .chain([
+                Line::Export,
+                Line::Import,
+                Line::Rename,
+                Line::Delete,
+                Line::ExportAll,
+                Line::ImportAll,
+            ])
+            .collect()
     }
 
     /// How many lines the list shows now, with `folders` folders.
     fn lines(&self, folders: usize) -> usize {
-        if let Some(receive) = &self.receive {
-            return folders + usize::from(receive.new);
+        if self.share.is_some() {
+            return 1;
         }
-        match self.share {
-            None => len(folders),
-            Some(Share::Picking) => folders,
-            Some(Share::Showing { .. }) => 1,
+        match &self.of {
+            Of::Song(_) => folders + 1,
+            Of::Folder(_) => self.folder_lines().len(),
+            Of::Receive(receive) => folders + usize::from(receive.new),
         }
     }
 
@@ -174,43 +227,62 @@ impl Menu {
 
     /// What line `line` does now, with `folders` folders.
     pub fn line(&self, line: usize, folders: usize) -> Option<Line> {
-        if let Some(receive) = &self.receive {
-            let target = match (receive.new, line) {
-                (true, 0) => Target::New,
-                (true, l) => Target::Folder(l - 1),
-                (false, l) => Target::Folder(l),
-            };
-            return match target {
-                Target::Folder(f) if f >= folders => None,
-                target => Some(Line::ReceiveInto(target)),
-            };
+        if self.share.is_some() {
+            return (line == 0).then_some(Line::Done);
         }
-        match self.share {
-            None => self::line(line, folders),
-            Some(Share::Picking) => (line < folders).then_some(Line::ShareFolder(line)),
-            Some(Share::Showing { .. }) => (line == 0).then_some(Line::Done),
+        match &self.of {
+            Of::Song(_) => match line {
+                l if l < folders => Some(Line::Folder(l)),
+                l if l == folders => Some(Line::New),
+                _ => None,
+            },
+            Of::Folder(_) => self.folder_lines().get(line).copied(),
+            Of::Receive(receive) => {
+                let target = match (receive.new, line) {
+                    (true, 0) => Target::New,
+                    (true, l) => Target::Folder(l - 1),
+                    (false, l) => Target::Folder(l),
+                };
+                match target {
+                    Target::Folder(f) if f >= folders => None,
+                    target => Some(Line::ReceiveInto(target)),
+                }
+            }
         }
     }
 
-    /// Asks which folder to show as a QR code, on the first.
-    pub fn start_share(&mut self) {
-        self.share = Some(Share::Picking);
+    /// The line of a folder's list that does `wanted`, if it has one.
+    fn line_of(&self, wanted: Line) -> Option<usize> {
+        self.folder_lines().iter().position(|&l| l == wanted)
+    }
+
+    /// Shows a folder's code in place of its list.
+    pub fn show_code(&mut self, showing: Showing) {
+        self.share = Some(showing);
         self.selected = 0;
         self.naming = None;
         self.delete_asked = None;
     }
 
-    /// Back from the question or the code to the list, on the Share line, with `folders` folders.
-    pub fn end_share(&mut self, folders: usize) {
+    /// Back from the code shown to the folder's list, on its Share line.
+    pub fn end_share(&mut self) {
         self.share = None;
-        self.selected = folders + 3;
+        self.selected = self.line_of(Line::Share).unwrap_or(0);
     }
 
-    /// Starts typing a name: a new folder's, or `rename`, the selected folder's name now.
-    pub fn start_naming(&mut self, rename: Option<String>) {
+    /// Starts typing a name: with `rename`, the folder's new name, starting from its name now,
+    /// on the Rename line; else a new folder's, on the New folder line of a song's list with
+    /// `folders` folders.
+    pub fn start_naming(&mut self, rename: Option<String>, folders: usize) {
         self.naming = Some(match rename {
-            Some(name) => Naming::Rename(name),
-            None => Naming::New(String::new()),
+            Some(name) => {
+                self.selected = self.line_of(Line::Rename).unwrap_or(0);
+                Naming::Rename(name)
+            }
+            None => {
+                self.selected = folders;
+                Naming::New(String::new())
+            }
         });
         self.delete_asked = None;
     }
@@ -230,104 +302,127 @@ impl Menu {
         }
     }
 
-    /// A first Delete for folder `folder`, selecting it: the second within
+    /// A first Delete in a folder's list, selecting its line: the second within
     /// [`DELETE_CONFIRM_FOR`] deletes it.
-    pub fn ask_delete(&mut self, folder: usize) {
-        self.selected = folder;
+    pub fn ask_delete(&mut self) {
+        self.selected = self.line_of(Line::Delete).unwrap_or(self.selected);
         self.naming = None;
-        self.delete_asked = Some((folder, Instant::now()));
+        self.delete_asked = Some(Instant::now());
     }
 
-    /// The folder a first Delete asked for, while it waits for the second.
-    pub fn delete_armed(&self) -> Option<usize> {
-        match self.delete_asked {
-            Some((folder, at)) if at.elapsed() < DELETE_CONFIRM_FOR => Some(folder),
-            _ => None,
-        }
+    /// Whether a first Delete waits for the second.
+    pub fn delete_armed(&self) -> bool {
+        self.delete_asked
+            .is_some_and(|at| at.elapsed() < DELETE_CONFIRM_FOR)
     }
 
-    /// The list as the screen draws it, over `folders`: each folder the song is in marked.
+    /// The list as the screen draws it, over `folders`.
     pub fn view(&self, folders: &[FavoriteFolder]) -> ChoiceList {
-        if let Some(receive) = &self.receive {
-            return receive_view(receive, self.selected, folders);
+        if let Some(showing) = &self.share {
+            return code_view(showing);
         }
-        match &self.share {
-            None => {}
-            Some(Share::Picking) => {
-                return ChoiceList {
-                    title: say("favorites-share-title"),
-                    items: folders.iter().map(FavoriteFolder::shown_name).collect(),
-                    selected: self.selected,
-                    hint: say_hint("favorites-share-hint", "favorites-share-hint-touch"),
-                    ..ChoiceList::default()
-                };
-            }
-            Some(Share::Showing {
-                name,
-                songs,
-                left_out,
-                qr,
-            }) => {
-                let hint = match left_out {
-                    0 => say("share-scan-hint"),
-                    n => say_with("favorites-share-left-out", &[("count", (*n).into())]),
-                };
-                return ChoiceList {
-                    title: say_with(
-                        "favorites-share-showing",
-                        &[("name", name.as_str().into()), ("songs", (*songs).into())],
-                    ),
-                    items: vec![say("share-done")],
-                    hint,
-                    qr: Some(Arc::clone(qr)),
-                    ..ChoiceList::default()
-                };
-            }
+        match &self.of {
+            Of::Song(key) => self.song_view(key, folders),
+            Of::Folder(folder) => self.folder_view(folders.get(*folder)),
+            Of::Receive(receive) => receive_view(receive, self.selected, folders),
         }
-        let mut items: Vec<String> = folders
-            .iter()
-            .enumerate()
-            .map(|(i, folder)| match &self.naming {
-                Some(Naming::Rename(name)) if self.selected == i => format!("{name}\u{258f}"),
-                _ => folder.shown_name(),
-            })
-            .collect();
+    }
+
+    /// A song's list: the folders, each the song keyed `key` is in marked, then New folder.
+    fn song_view(&self, key: &str, folders: &[FavoriteFolder]) -> ChoiceList {
+        let mut items: Vec<String> = folders.iter().map(FavoriteFolder::shown_name).collect();
         items.push(match &self.naming {
             Some(Naming::New(name)) => format!("{name}\u{258f}"),
             _ => say("favorites-new-folder"),
         });
-        items.push(say("favorites-export"));
-        items.push(say("favorites-import"));
-        items.push(say("favorites-share"));
         let marked = folders
             .iter()
             .enumerate()
-            .filter(|(_, f)| f.songs.contains(&self.key))
+            .filter(|(_, f)| f.songs.iter().any(|k| k == key))
             .map(|(i, _)| i)
             .collect();
         let hint = if self.naming.is_some() {
             say_hint("favorites-hint-naming", "favorites-hint-naming-touch")
-        } else if let Some(folder) = self.delete_armed() {
-            let name = folders.get(folder).map(FavoriteFolder::shown_name);
-            say_with(
-                "favorites-hint-delete",
-                &[("name", name.unwrap_or_default().into())],
-            )
         } else {
             say_hint("favorites-hint", "favorites-hint-touch")
         };
         ChoiceList {
-            qr: None,
-            picture: None,
-            headings: Vec::new(),
             marked,
             title: say("favorites-title"),
             items,
             selected: self.selected,
-            current: None,
             hint,
-            separators: vec![folders.len(), folders.len() + 1],
+            separators: vec![folders.len()],
+            ..ChoiceList::default()
         }
+    }
+
+    /// A folder's list, for `folder`.
+    fn folder_view(&self, folder: Option<&FavoriteFolder>) -> ChoiceList {
+        let name = folder.map(FavoriteFolder::shown_name).unwrap_or_default();
+        let lines = self.folder_lines();
+        let items = lines
+            .iter()
+            .map(|line| match (line, &self.naming) {
+                (Line::Rename, Some(Naming::Rename(typed))) => format!("{typed}\u{258f}"),
+                (Line::Share, _) => say("folder-share"),
+                (Line::Scan, _) => say("folder-scan"),
+                (Line::Export, _) => say("folder-export"),
+                (Line::Import, _) => say("folder-import"),
+                (Line::Rename, _) => say("folder-rename"),
+                (Line::Delete, _) => say("folder-delete"),
+                (Line::ExportAll, _) => say("folder-export-all"),
+                (Line::ImportAll, _) => say("folder-import-all"),
+                _ => String::new(),
+            })
+            .collect();
+        let hint = if self.naming.is_some() {
+            say_hint("favorites-hint-naming", "favorites-hint-naming-touch")
+        } else if self.delete_armed() {
+            say_with("favorites-hint-delete", &[("name", name.as_str().into())])
+        } else {
+            say_hint("folder-hint", "folder-hint-touch")
+        };
+        let rules = [Line::Rename, Line::ExportAll];
+        ChoiceList {
+            title: say_with("folder-title", &[("name", name.into())]),
+            items,
+            selected: self.selected,
+            hint,
+            separators: rules.iter().filter_map(|&l| self.line_of(l)).collect(),
+            ..ChoiceList::default()
+        }
+    }
+}
+
+/// The folder of `folders` that a folder named `name` from elsewhere is: the first folder when
+/// it was the other's `first`, else the one of its name, case aside.
+pub fn find_folder(folders: &[FavoriteFolder], name: &str, first: bool) -> Option<usize> {
+    let wanted = name.trim().to_lowercase();
+    folders.iter().position(|f| match first {
+        true => f.is_first(),
+        false => f.shown_name().to_lowercase() == wanted,
+    })
+}
+
+/// A folder's code, shown with Done.
+fn code_view(showing: &Showing) -> ChoiceList {
+    let hint = match showing.left_out {
+        0 => say("share-scan-hint"),
+        n => say_with("favorites-share-left-out", &[("count", n.into())]),
+    };
+    ChoiceList {
+        title: say_with(
+            "favorites-share-showing",
+            &[
+                ("name", showing.name.as_str().into()),
+                ("songs", showing.songs.into()),
+            ],
+        ),
+        items: vec![say("share-done")],
+        hint,
+        qr: Some(Arc::clone(&showing.qr)),
+        ..ChoiceList::default()
     }
 }
 
@@ -361,18 +456,6 @@ fn receive_view(receive: &Receive, selected: usize, folders: &[FavoriteFolder]) 
     }
 }
 
-/// What line `line` of the list does, with `folders` folders.
-pub fn line(line: usize, folders: usize) -> Option<Line> {
-    match line {
-        l if l < folders => Some(Line::Folder(l)),
-        l if l == folders => Some(Line::New),
-        l if l == folders + 1 => Some(Line::Export),
-        l if l == folders + 2 => Some(Line::Import),
-        l if l == folders + 3 => Some(Line::Share),
-        _ => None,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -392,59 +475,72 @@ mod tests {
     fn the_first_folder_is_listed_by_its_name_in_the_language() {
         let mut folders = folders();
         folders[0] = FavoriteFolder::first(vec!["k".into()]);
-        let list = Menu::new("k".into()).view(&folders);
+        let list = Menu::song("k".into()).view(&folders);
         assert_eq!(list.items[0], folders[0].shown_name());
         assert!(!list.items[0].is_empty());
         assert_eq!(list.marked, [0, 2]);
     }
 
     #[test]
-    fn the_list_marks_the_folders_the_song_is_in_and_ends_with_a_new_one() {
-        let list = Menu::new("k".into()).view(&folders());
+    fn a_songs_list_marks_the_folders_it_is_in_and_ends_with_a_new_one_and_nothing_else() {
+        let menu = Menu::song("k".into());
+        let list = menu.view(&folders());
         assert_eq!(
             list.items,
-            [
-                "Favorites",
-                "Bach",
-                "To learn",
-                "New folder\u{2026}",
-                "Export favorites to a file\u{2026}",
-                "Import favorites from a file\u{2026}",
-                "Show a folder as a QR code\u{2026}",
-            ]
+            ["Favorites", "Bach", "To learn", "New folder\u{2026}"]
         );
         assert_eq!(list.marked, [0, 2]);
-        assert_eq!(
-            list.separators,
-            [3, 4],
-            "rules above New folder and the files"
-        );
-        assert_eq!(line(1, 3), Some(Line::Folder(1)));
-        assert_eq!(line(3, 3), Some(Line::New));
-        assert_eq!(line(4, 3), Some(Line::Export));
-        assert_eq!(line(5, 3), Some(Line::Import));
-        assert_eq!(line(6, 3), Some(Line::Share));
-        assert_eq!(line(7, 3), None);
+        assert_eq!(list.separators, [3], "a rule above New folder");
+        assert_eq!(menu.line(1, 3), Some(Line::Folder(1)));
+        assert_eq!(menu.line(3, 3), Some(Line::New));
+        assert_eq!(menu.line(4, 3), None);
+        assert!(!list.hint.contains("F2"), "{}", list.hint);
     }
 
     #[test]
-    fn sharing_asks_which_folder_then_shows_its_code_and_goes_back() {
-        let mut menu = Menu::new("k".into());
-        menu.start_share();
+    fn a_folders_list_holds_what_is_done_to_it_then_every_folder_at_once() {
+        let menu = Menu::folder(1, true);
         let list = menu.view(&folders());
-        assert_eq!(list.items, ["Favorites", "Bach", "To learn"]);
-        assert!(list.title.contains("QR code"), "{}", list.title);
-        assert_eq!(menu.line(1, 3), Some(Line::ShareFolder(1)));
-        assert_eq!(menu.line(3, 3), None);
-        menu.move_by(10, 3);
-        assert_eq!(menu.selected, 2, "only the folders");
-        menu.share = Some(Share::Showing {
+        assert!(list.title.contains("Bach"), "{}", list.title);
+        assert_eq!(
+            list.items,
+            [
+                "Show as a QR code",
+                "Scan a QR code into this folder\u{2026}",
+                "Export this folder to a file\u{2026}",
+                "Import a file into this folder\u{2026}",
+                "Rename",
+                "Delete",
+                "Export all folders to a file\u{2026}",
+                "Import folders from a file\u{2026}",
+            ]
+        );
+        assert_eq!(list.separators, [4, 6], "rules above Rename and Export all");
+        assert!(list.marked.is_empty());
+        assert_eq!(menu.line(1, 3), Some(Line::Scan));
+        assert_eq!(menu.line(7, 3), Some(Line::ImportAll));
+        assert_eq!(menu.line(8, 3), None);
+        assert_eq!(menu.folder_index(), Some(1));
+        assert_eq!(menu.song_key(), None);
+    }
+
+    #[test]
+    fn without_a_camera_a_folders_list_offers_no_scan() {
+        let menu = Menu::folder(0, false);
+        assert_eq!(menu.line(1, 3), Some(Line::Export));
+        assert_eq!(menu.view(&folders()).separators, [3, 5]);
+    }
+
+    #[test]
+    fn a_folders_code_shows_in_place_of_its_list_and_goes_back_to_share() {
+        let mut menu = Menu::folder(1, true);
+        menu.move_by(3, 3);
+        menu.show_code(Showing {
             name: "Bach".into(),
             songs: 12,
             left_out: 2,
             qr: Arc::new(QrMatrix::encode("pianomachine://f/1").unwrap()),
         });
-        menu.selected = 0;
         let shown = menu.view(&folders());
         assert!(shown.qr.is_some());
         assert_eq!(shown.items.len(), 1);
@@ -455,37 +551,51 @@ mod tests {
         );
         assert!(shown.hint.contains('2'), "{}", shown.hint);
         assert_eq!(menu.line(0, 3), Some(Line::Done));
-        menu.end_share(3);
+        menu.move_by(5, 3);
+        assert_eq!(menu.selected, 0, "Done alone");
+        menu.end_share();
         assert!(menu.share.is_none());
         assert_eq!(menu.line(menu.selected, 3), Some(Line::Share));
     }
 
     #[test]
     fn a_name_being_typed_shows_in_its_line() {
-        let mut menu = Menu::new("k".into());
+        let mut menu = Menu::song("k".into());
         menu.move_by(10, 3);
-        assert_eq!(menu.selected, 6, "the last line");
-        menu.selected = 3;
-        menu.start_naming(None);
+        assert_eq!(menu.selected, 3, "the last line");
+        menu.start_naming(None, 3);
         menu.type_text("Cho");
         menu.type_text("pinx");
         menu.backspace(false);
         assert_eq!(menu.view(&folders()).items[3], "Chopin\u{258f}");
-        menu.selected = 1;
-        menu.start_naming(Some("Bach".into()));
+
+        let mut menu = Menu::folder(1, false);
+        menu.start_naming(Some("Bach".into()), 3);
         menu.type_text(" fugues");
         let list = menu.view(&folders());
-        assert_eq!(list.items[1], "Bach fugues\u{258f}");
+        assert_eq!(menu.line(menu.selected, 3), Some(Line::Rename));
+        assert_eq!(list.items[menu.selected], "Bach fugues\u{258f}");
         assert!(list.hint.contains("Enter keeps"), "{}", list.hint);
     }
 
     #[test]
     fn a_delete_waits_for_the_second_and_moving_forgets_it() {
-        let mut menu = Menu::new("k".into());
-        menu.ask_delete(2);
-        assert_eq!((menu.selected, menu.delete_armed()), (2, Some(2)));
+        let mut menu = Menu::folder(2, true);
+        menu.ask_delete();
+        assert!(menu.delete_armed());
+        assert_eq!(menu.line(menu.selected, 3), Some(Line::Delete));
         assert!(menu.view(&folders()).hint.contains("To learn"));
         menu.move_by(-1, 3);
-        assert_eq!(menu.delete_armed(), None);
+        assert!(!menu.delete_armed());
+    }
+
+    #[test]
+    fn a_folder_received_asks_which_folder_on_the_one_of_its_name() {
+        let menu = Menu::receiving("bach".into(), false, vec!["k".into()], 0, &folders());
+        assert_eq!(menu.selected, 1);
+        assert_eq!(menu.line(1, 3), Some(Line::ReceiveInto(Target::Folder(1))));
+        let menu = Menu::receiving("Chopin".into(), false, vec!["k".into()], 0, &folders());
+        assert_eq!(menu.line(0, 3), Some(Line::ReceiveInto(Target::New)));
+        assert_eq!(menu.view(&folders()).items.len(), 4);
     }
 }

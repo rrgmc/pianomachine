@@ -142,10 +142,40 @@ impl Document {
         self.folders.iter().map(|f| f.songs.len()).sum()
     }
 
-    /// `PianoMachine favorites 2026-12-03.json`: dated, as a file taken more than once.
-    pub fn filename(&self) -> String {
+    /// `PianoMachine favorites 2026-12-03.json`: dated, as a file taken more than once; with
+    /// `folder`, the one folder it holds, `PianoMachine favorites Bach 2026-12-03.json`, its name
+    /// rid of what a file's name may not hold.
+    pub fn filename(&self, folder: Option<&str>) -> String {
         let day = self.written_at.get(..10).unwrap_or("undated");
-        format!("PianoMachine favorites {day}.json")
+        let folder: String = folder
+            .unwrap_or_default()
+            .chars()
+            .map(|c| match c {
+                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => ' ',
+                c if c.is_control() => ' ',
+                c => c,
+            })
+            .collect();
+        match folder.split_whitespace().collect::<Vec<_>>().join(" ") {
+            folder if folder.is_empty() => format!("PianoMachine favorites {day}.json"),
+            folder => format!("PianoMachine favorites {folder} {day}.json"),
+        }
+    }
+
+    /// The document as one folder, `name` (the first folder with `first`), holding every song of
+    /// its folders once, in their order: what importing it into one folder adds.
+    #[must_use]
+    pub fn into_folder(self, name: String, first: bool) -> Self {
+        let mut songs: Vec<SongDoc> = Vec::new();
+        for song in self.folders.into_iter().flat_map(|f| f.songs) {
+            if !songs.iter().any(|s| s.key == song.key) {
+                songs.push(song);
+            }
+        }
+        Self {
+            folders: vec![FolderDoc { name, first, songs }],
+            ..self
+        }
     }
 }
 
@@ -273,7 +303,16 @@ mod tests {
         let read = read(&text).unwrap();
         assert_eq!(read, document);
         assert_eq!(read.folders[0].songs[1].title, None, "not on this device");
-        assert!(document.filename().starts_with("PianoMachine favorites 20"));
+        assert!(
+            document
+                .filename(None)
+                .starts_with("PianoMachine favorites 20")
+        );
+        let named = document.filename(Some("Bach: the <fugues>"));
+        assert!(
+            named.starts_with("PianoMachine favorites Bach the fugues 20"),
+            "{named}"
+        );
     }
 
     #[test]
@@ -455,5 +494,37 @@ mod tests {
         assert_eq!(at(0), "1970-01-01T00:00:00Z");
         assert_eq!(at(951_782_400), "2000-02-29T00:00:00Z");
         assert_eq!(at(1_796_299_199), "2026-12-03T11:59:59Z");
+    }
+
+    #[test]
+    fn a_file_imported_into_one_folder_puts_every_song_of_it_there_once() {
+        let catalog = Catalog::default();
+        let document = Document::of(
+            &[folder("", &["a", "b"]), folder("Bach", &["b", "c"])],
+            &catalog,
+        )
+        .into_folder("Mix".into(), false);
+        assert_eq!(document.folders.len(), 1);
+        let keys: Vec<&str> = document.folders[0]
+            .songs
+            .iter()
+            .map(|s| s.key.as_str())
+            .collect();
+        assert_eq!(keys, ["a", "b", "c"]);
+        let mut here = vec![folder("", &[]), folder("Mix", &["c"])];
+        let merged = merge(&mut here, &document);
+        assert_eq!(
+            merged,
+            Merged {
+                folders: 0,
+                songs: 2
+            }
+        );
+        assert_eq!(here[1], folder("Mix", &["c", "a", "b"]));
+        assert_eq!(
+            here[0],
+            folder("", &[]),
+            "the first folder's songs went into Mix"
+        );
     }
 }

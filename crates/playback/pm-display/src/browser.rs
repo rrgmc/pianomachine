@@ -69,6 +69,9 @@ pub enum BrowserHit {
     /// The one chip the favorites folders take when theirs would crowd the list: it opens a list
     /// of them.
     FavoriteFolders,
+    /// The "more" at the end of the chip of the favorites folder shown, by its index: opens the
+    /// folder's own list.
+    FolderMenu(usize),
     /// A song, by its place among those in view.
     Song(usize),
     /// A song's star, by its place among those in view.
@@ -179,6 +182,8 @@ struct Chip {
     hit: BrowserHit,
     /// Whether a thin rule goes before it: the first of the favorites folders.
     rule: bool,
+    /// The favorites folder whose list a "more" at its end opens: the folder shown's chip.
+    more: Option<usize>,
 }
 
 /// Where the song list's parts lie in a frame, in pixels.
@@ -354,6 +359,12 @@ impl BrowserLayout {
                 glyph,
                 hit,
                 rule: false,
+                more: None,
+            };
+            // The folder shown, whose chip ends in a "more" that opens its list.
+            let shown = match frame.filter {
+                SongFilter::Favorites(i) if i < frame.folders.len() => Some(i),
+                _ => None,
             };
             let mut chips = vec![
                 chip(
@@ -400,14 +411,14 @@ impl BrowserLayout {
                     SongFilter::Favorites(i) if i < frame.folders.len() => frame.folders[i].clone(),
                     _ => words.msg("browser-favorites").into_owned(),
                 };
-                chips.push(chip(
-                    label,
-                    Some(Glyph::StarFilled),
-                    BrowserHit::FavoriteFolders,
-                ));
+                chips.push(Chip {
+                    more: shown,
+                    ..chip(label, Some(Glyph::StarFilled), BrowserHit::FavoriteFolders)
+                });
             } else {
-                chips.extend(frame.folders.iter().enumerate().map(|(i, name)| {
-                    chip(
+                chips.extend(frame.folders.iter().enumerate().map(|(i, name)| Chip {
+                    more: (shown == Some(i)).then_some(i),
+                    ..chip(
                         name.clone(),
                         Some(Glyph::StarFilled),
                         BrowserHit::Filter(SongFilter::Favorites(i)),
@@ -422,12 +433,17 @@ impl BrowserLayout {
         // Where each chip lies, and the rule before it if it has one, on lines `inner_filters`
         // wide beside the modes and `inner` wide under them; and how many lines they take.
         let rule_w = s.pt(1.0).max(1.0);
-        let place = |chips: &[Chip]| -> (Vec<(FRect, Option<FRect>)>, usize) {
+        // `more_at`, the chip by its place, ends in a "more", which widens it.
+        let more_w = ui::chip_more_width(s);
+        let place = |chips: &[Chip],
+                     widths: &[f32],
+                     more_at: Option<usize>|
+         -> (Vec<(FRect, Option<FRect>)>, usize) {
             let mut placed = Vec::with_capacity(chips.len());
             let (mut x, mut y, mut lines) = (margin, modes_y, 1);
-            for chip in chips {
+            for (k, (chip, &w)) in chips.iter().zip(widths).enumerate() {
                 let room = if lines == 1 { inner_filters } else { inner };
-                let w = ui::button_width(text, s, &chip.label, chip.glyph);
+                let w = if more_at == Some(k) { w + more_w } else { w };
                 // The rule is kept on the line of the chip after it.
                 let before = if chip.rule { gap + rule_w } else { 0.0 };
                 if x > margin && x + before + w.min(room) > margin + room {
@@ -447,16 +463,42 @@ impl BrowserLayout {
             }
             (placed, lines)
         };
+        let widths = |chips: &[Chip]| -> Vec<f32> {
+            chips
+                .iter()
+                .map(|chip| ui::button_width(text, s, &chip.label, chip.glyph))
+                .collect()
+        };
+        // The most lines `chips` take whichever folder is shown, its chip ending in a "more": so
+        // choosing a folder never folds the folders, or the packages, into one chip.
+        let most_lines = |chips: &[Chip], widths: &[f32]| -> usize {
+            chips
+                .iter()
+                .enumerate()
+                .filter(|(_, chip)| {
+                    matches!(
+                        chip.hit,
+                        BrowserHit::Filter(SongFilter::Favorites(_)) | BrowserHit::FavoriteFolders
+                    )
+                })
+                .map(|(k, _)| Some(k))
+                .chain([None])
+                .map(|more_at| place(chips, widths, more_at).1)
+                .max()
+                .unwrap_or(1)
+        };
         let mut chosen = chips(false, false);
-        let mut placed = place(&chosen);
-        if placed.1 > CHIP_LINES && frame.packages.len() > 1 {
+        let mut chosen_w = widths(&chosen);
+        if most_lines(&chosen, &chosen_w) > CHIP_LINES && frame.packages.len() > 1 {
             chosen = chips(true, false);
-            placed = place(&chosen);
+            chosen_w = widths(&chosen);
         }
-        if placed.1 > CHIP_LINES && frame.folders.len() > 1 {
+        if most_lines(&chosen, &chosen_w) > CHIP_LINES && frame.folders.len() > 1 {
             chosen = chips(frame.packages.len() > 1, true);
-            placed = place(&chosen);
+            chosen_w = widths(&chosen);
         }
+        let more_at = chosen.iter().position(|chip| chip.more.is_some());
+        let placed = place(&chosen, &chosen_w, more_at);
         let mut y = modes_y;
         for (chip, (rect, rule)) in chosen.into_iter().zip(placed.0) {
             if let Some(rule) = rule {
@@ -474,11 +516,46 @@ impl BrowserLayout {
                 Kind::Button {
                     label: chip.label,
                     glyph: chip.glyph,
-                    style: Style::Chip,
+                    style: if chip.more.is_some() {
+                        Style::ChipMore
+                    } else {
+                        Style::Chip
+                    },
                     on: false,
                 },
                 Some(chip.hit),
             );
+            if let Some(folder) = chip.more {
+                // Over the chip's right end, the room it kept, hit apart; the chip shown is lit,
+                // so its picture is in the accent.
+                let more_w = ui::chip_more_width(s);
+                let side = ui::glyph_side(s).min(t * 0.6);
+                let at = FRect::new(rect.x + rect.w - more_w, rect.y, more_w, t);
+                chrome.push(
+                    FRect::new(
+                        at.x + (more_w - side) / 2.0 - s.pt(3.0),
+                        at.y + (t - side) / 2.0,
+                        side,
+                        side,
+                    ),
+                    Kind::Picture {
+                        glyph: Glyph::More,
+                        color: theme::ACCENT,
+                    },
+                    None,
+                );
+                // Nothing drawn: where a click opens the list.
+                chrome.push(
+                    at,
+                    Kind::Label {
+                        text: String::new(),
+                        size: Size::Small,
+                        color: theme::ACCENT,
+                        align: Align::Center,
+                    },
+                    Some(BrowserHit::FolderMenu(folder)),
+                );
+            }
             y = rect.y;
         }
         let mut list_y = y + t + s.pt(14.0);
@@ -1619,9 +1696,20 @@ mod tests {
 
     /// The song list on a phone in portrait with `packages` and `folders`, `filter` chosen.
     fn phone(packages: &[String], folders: &[String], filter: SongFilter) -> BrowserLayout {
+        touched((393.0, 852.0), packages, folders, filter)
+    }
+
+    /// The song list on a touch screen `size` pixels big with `packages` and `folders`, `filter`
+    /// chosen.
+    fn touched(
+        size: (f32, f32),
+        packages: &[String],
+        folders: &[String],
+        filter: SongFilter,
+    ) -> BrowserLayout {
         let text = Text::debug();
         let frame = BrowserFrame {
-            size: (393.0, 852.0),
+            size,
             scale: Scale::new(1.0, true),
             folders,
             packages,
@@ -1741,6 +1829,65 @@ mod tests {
         let wide = layout((1600.0, 900.0), false, &packages);
         assert!(!has(&wide, BrowserHit::Packages));
         assert!(has(&wide, BrowserHit::Filter(SongFilter::Package(4))));
+    }
+
+    #[test]
+    fn the_chip_of_the_folder_shown_ends_in_a_more_that_opens_its_list() {
+        let rect = |l: &BrowserLayout, hit| {
+            l.chrome
+                .widgets
+                .iter()
+                .find(|w| w.hit == Some(hit))
+                .expect("a chip")
+                .rect
+        };
+        let folders: Vec<String> = ["Favorites", "Bach"].map(str::to_owned).to_vec();
+        let tablet = |filter| touched((1024.0, 768.0), &[], &folders, filter);
+        let all = tablet(SongFilter::All);
+        assert!(
+            !all.chrome
+                .widgets
+                .iter()
+                .any(|w| matches!(w.hit, Some(BrowserHit::FolderMenu(_))))
+        );
+        let shown = tablet(SongFilter::Favorites(1));
+        let chip = rect(&shown, BrowserHit::Filter(SongFilter::Favorites(1)));
+        let more = rect(&shown, BrowserHit::FolderMenu(1));
+        assert!(
+            !has(&shown, BrowserHit::FolderMenu(0)),
+            "only the folder shown"
+        );
+        assert!(
+            chip.w > rect(&all, BrowserHit::Filter(SongFilter::Favorites(1))).w,
+            "the chip grows for it"
+        );
+        assert!(
+            (more.x + more.w - (chip.x + chip.w)).abs() < 0.5,
+            "at its right end"
+        );
+        let middle_y = chip.y + chip.h / 2.0;
+        assert_eq!(
+            shown.hit(0, more.x + more.w / 2.0, middle_y),
+            Some(BrowserHit::FolderMenu(1))
+        );
+        assert_eq!(
+            shown.hit(0, chip.x + 4.0, middle_y),
+            Some(BrowserHit::Filter(SongFilter::Favorites(1)))
+        );
+
+        // Folders that would not fit were one shown fold into one chip whichever is shown, so
+        // choosing one moves no chip.
+        let narrow = |filter| {
+            let l = phone(&[], &folders, filter);
+            (has(&l, BrowserHit::FavoriteFolders), chip_lines(&l))
+        };
+        assert_eq!(narrow(SongFilter::All), narrow(SongFilter::Favorites(1)));
+
+        // The one chip a crowd of folders takes has it too, while it names a folder.
+        let many: Vec<String> = (0..12).map(|i| format!("Folder number {i}")).collect();
+        let crowded = phone(&[], &many, SongFilter::Favorites(7));
+        assert!(has(&crowded, BrowserHit::FavoriteFolders));
+        assert!(has(&crowded, BrowserHit::FolderMenu(7)));
     }
 
     #[test]

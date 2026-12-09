@@ -570,7 +570,8 @@ packaged song on both.
 list. The camera's picture shows in its place, as in a mirror: hold the other device's code up to
 it, about a hand's width away, until the picture closes and says what was added. **Esc** or
 **Cancel** stops. Any PianoMachine code reads here, a favorites folder's too (which asks which
-folder its songs go into), and it is received as above. On a Mac the system asks once whether PianoMachine may use the camera.
+folder its songs go into; to scan one straight into a folder, use that folder's menu, see
+[Songs and packages](#songs-and-packages)), and it is received as above. On a Mac the system asks once whether PianoMachine may use the camera.
 
 ## Drums
 
@@ -881,12 +882,10 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
 - Favorites are kept in **folders**, one level deep, and a song can be in as many as you like.
   Click the **star** on a song, or press **Ctrl+D**, to open the list of folders: the folders the
   song is in are marked, and picking one puts the song in it or takes it out. **New folder…** at
-  the bottom makes a folder, named as you type, with the song in it. In the list, **F2** renames
-  the folder selected and **Delete**, pressed twice, deletes it (its songs only leave it; the last
-  folder stays). Both need a keyboard; on a tablet the list only puts a song in a folder or
-  takes it out, and makes folders. While the list shows one folder, the star opens the list on
-  that folder, so picking it takes the song out, and a song taken out stays in view until the
-  list changes.
+  the bottom makes a folder, named as you type, with the song in it. That is all the star does:
+  everything done to a folder is in the folder's own menu (below). While the list shows one
+  folder, the star opens the list on that folder, so picking it takes the song out, and a song
+  taken out stays in view until the list changes.
 - A song opened from the list has the same star after its name in the title row, filled while it
   is in any folder. Recent and the favorites are kept on each computer or tablet, beside your
   other settings, and on a computer PianoMachine and PianoMachine Pocket share them: a song you
@@ -895,22 +894,32 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   app keeps its own. There is always a first folder, **Favorites** (**Favoritas** in Portuguese),
   named in the language PianoMachine speaks, even after you change it, until you rename it. The
   songs starred before folders came are in it.
-- **Export favorites to a file…** in the same list writes every folder and its songs into a file
-  you choose, and **Import favorites from a file…** adds a file's folders to yours: a folder of
-  the same name gets the songs it lacks, any other is added, and nothing you have is removed or
-  replaced. The first folder's songs go into your first folder, whichever language either was
-  in. A song whose package is not on this device is kept, and shows once you add it.
-- **Show a folder as a QR code…**, in the same list, asks which folder and shows it as a code.
-  Point an iPad's or an iPhone's camera at it and open the link in PianoMachine: it asks which
-  folder to put the songs in, with the folder of the same name chosen, or a new folder of that name
-  first if there is none. Pick another folder to put them there instead, or press **Esc** to add
-  none. Only songs the folder lacks are added, and nothing is removed. Songs
-  must be in a package on both devices; songs from a folder of files are left out, and you are told
-  how many. A code holds about 350 songs.
-- To receive a folder on a computer, pick **Scan a QR code with the camera…** at the end of a
-  song's **Views** list (see [Views](#views)) and hold the other device's code up to the camera;
-  it asks which folder, as the iPad does. A code of a hundred songs reads off a phone's screen; a
-  much larger one may need a larger screen.
+- **Each folder has a menu of its own.** While a folder's songs are shown, its chip ends in a
+  **⋯**: click or tap the ⋯ to open the folder's menu. A right-click on any folder's chip opens
+  its menu too, as does a long press on a tablet or a phone, and the **menu key** or
+  **Shift+F10** opens the menu of the folder shown. In it:
+  - **Show as a QR code** shows the folder as a code. Point an iPad's or an iPhone's camera at it
+    and open the link in PianoMachine: it asks which folder to put the songs in, with the folder
+    of the same name chosen, or a new folder of that name first if there is none. Pick another
+    folder to put them there instead, or press **Esc** to add none. Only songs the folder lacks
+    are added, and nothing is removed. Songs must be in a package on both devices; songs from a
+    folder of files are left out, and you are told how many. A code holds about 350 songs.
+  - **Scan a QR code into this folder…** (on a computer) opens the camera: hold the other
+    device's code up to it, and the songs of the folder it shows go straight into this one. A
+    code of a hundred songs reads off a phone's screen; a much larger one may need a larger
+    screen. On a Mac the system asks once whether PianoMachine may use the camera.
+  - **Export this folder to a file…** writes the folder and its songs into a file you choose,
+    and **Import a file into this folder…** puts every song of a favorites file into this
+    folder, whichever folders it had them in, adding only those it lacks.
+  - **Rename** (**F2**) types a new name, and **Delete** (also the **Delete** key), chosen twice,
+    deletes the folder: its songs only leave it, and the last folder stays.
+  - Last, for a backup of them all: **Export all folders to a file…** writes every folder and its
+    songs into a file you choose, and **Import folders from a file…** adds a file's folders to
+    yours: a folder of the same name gets the songs it lacks, any other is added, and nothing you
+    have is removed or replaced. The first folder's songs go into your first folder, whichever
+    language either was in.
+
+  A song whose package is not on this device is kept, and shows once you add it.
 - The **arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list. On a
   tablet, drag it; let go while it moves and it keeps scrolling for a moment, as every list does.
 - To go far at once, drag the **scroll bar** at the right of the list, or click it where you
