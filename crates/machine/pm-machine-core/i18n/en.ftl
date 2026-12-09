@@ -444,6 +444,21 @@ views-not-views = { $count ->
    *[other] , { $count } files not views
  }
 views-cannot-bring = Cannot bring in the views: { $error }
+views-share = Show these views as a QR code…
+views-share-showing = Views of “{ $title }”: { $count ->
+    [one] { $count } view
+   *[other] { $count } views
+ }
+views-share-too-large = These views are too many for one QR code
+views-received = { $count ->
+    [one] Received { $count } view of “{ $title }”
+   *[other] Received { $count } views of “{ $title }”
+ }
+views-received-same = This device has these views of “{ $title }” already
+views-received-kept = { $count ->
+    [one] Kept { $count } view of a song not on this device: it shows once the song is here
+   *[other] Kept { $count } views of a song not on this device: they show once the song is here
+ }
 
 favorites-first-folder = Favorites
 favorites-title = Favorites folders
@@ -478,6 +493,34 @@ favorites-imported = Imported { $folders ->
     [one] { $songs } song
    *[other] { $songs } songs
  }, adding to yours
+favorites-share = Show a folder as a QR code…
+favorites-share-title = Show which folder as a QR code?
+favorites-share-hint = Enter or click shows its code   Esc goes back
+favorites-share-hint-touch = Tap shows its code   Tap away closes
+favorites-share-showing = “{ $name }”: { $songs ->
+    [one] { $songs } song
+   *[other] { $songs } songs
+ }
+favorites-share-left-out = Scan it with the other device's camera. { $count ->
+    [one] { $count } song is left out: no other device can find it
+   *[other] { $count } songs are left out: no other device can find them
+ }
+favorites-share-empty = “{ $name }” has no song another device could find
+favorites-share-too-large = “{ $name }” has too many songs for one QR code: about 350 fit
+favorites-received = Added { $songs ->
+    [one] { $songs } song
+   *[other] { $songs } songs
+ } to “{ $name }”
+favorites-received-nothing = “{ $name }” already has every song of that QR code
+favorites-received-missing = { $count ->
+    [one] , and { $count } is not on this device
+   *[other] , and { $count } are not on this device
+ }
+favorites-received-none-here = None of the songs of that QR code is on this device
+share-done = Done
+share-scan-hint = Scan it with the other device's camera, then open it in PianoMachine
+share-damaged = That QR code could not be read whole: nothing was added
+share-no-views = PianoMachine Pocket keeps no song views: open that QR code in PianoMachine
 
 ## PianoMachine Pocket
 
