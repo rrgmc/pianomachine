@@ -337,6 +337,9 @@ mod tests {
         assert!(w > 500.0, "{w}");
         assert!((h / w - 0.5625).abs() < 0.01, "{w}x{h}");
         assert!(layout.rect.h <= area.h, "{:?}", layout.rect);
-        assert!(layout.row_y(0) >= layout.figure_y() + h, "the line under the picture");
+        assert!(
+            layout.row_y(0) >= layout.figure_y() + h,
+            "the line under the picture"
+        );
     }
 }

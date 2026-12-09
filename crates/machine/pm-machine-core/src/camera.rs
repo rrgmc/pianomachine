@@ -147,7 +147,8 @@ impl Camera {
             }
         }
         // Only sizes over 1080p: the smallest of them.
-        let chosen = choose(&specs).or_else(|| specs.iter().min_by_key(|s| s.width * s.height).copied());
+        let chosen =
+            choose(&specs).or_else(|| specs.iter().min_by_key(|s| s.width * s.height).copied());
         let wanted = chosen.map(|spec| sys::SDL_CameraSpec {
             format: sdl3::pixels::PixelFormat::XRGB8888.into(),
             ..spec
@@ -155,7 +156,10 @@ impl Camera {
         // SAFETY: a camera id from SDL_GetCameras, and a spec that outlives the call or none (a
         // camera listing no size gives its own format, which `frame` turns away).
         let raw = unsafe {
-            sys::SDL_OpenCamera(id, wanted.as_ref().map_or(std::ptr::null(), std::ptr::from_ref))
+            sys::SDL_OpenCamera(
+                id,
+                wanted.as_ref().map_or(std::ptr::null(), std::ptr::from_ref),
+            )
         };
         if raw.is_null() {
             let error = sdl_error();
@@ -258,7 +262,10 @@ mod tests {
             spec(640, 480, 30),
         ];
         let chosen = choose(&specs).unwrap();
-        assert_eq!((chosen.width, chosen.height, fps(&chosen)), (1920, 1080, 30));
+        assert_eq!(
+            (chosen.width, chosen.height, fps(&chosen)),
+            (1920, 1080, 30)
+        );
         // A slow camera still gives its largest that fits.
         let slow = [spec(1280, 720, 10), spec(640, 480, 10)];
         assert_eq!(choose(&slow).unwrap().width, 1280);

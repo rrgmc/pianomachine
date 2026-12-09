@@ -91,7 +91,9 @@ impl std::fmt::Debug for Scanner {
 pub fn say_error(error: &CameraError) -> String {
     match error {
         CameraError::None => say("scan-no-camera"),
-        CameraError::Failed(why) => say_with("scan-camera-failed", &[("error", why.as_str().into())]),
+        CameraError::Failed(why) => {
+            say_with("scan-camera-failed", &[("error", why.as_str().into())])
+        }
     }
 }
 
@@ -193,9 +195,15 @@ fn read(frame: Frame) -> Seen {
     let (width, height, pitch) = (frame.width, frame.height, frame.pitch);
     let mut luma = Vec::with_capacity(width * height);
     for row in frame.pixels.chunks(pitch).take(height) {
-        luma.extend(row[..width * 4].as_chunks::<4>().0.iter().map(|&[b, g, r, _]| {
-            ((u32::from(r) * 77 + u32::from(g) * 150 + u32::from(b) * 29) >> 8) as u8
-        }));
+        luma.extend(
+            row[..width * 4]
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|&[b, g, r, _]| {
+                    ((u32::from(r) * 77 + u32::from(g) * 150 + u32::from(b) * 29) >> 8) as u8
+                }),
+        );
     }
     let picture = picture(&frame);
     let text = rxing::helpers::detect_in_luma(
