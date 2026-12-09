@@ -196,12 +196,20 @@ Portuguese and French take 0 as `one` too.
   folders so named go there too, as above. A screenshot uses
   `SongLists::read_only`. A song taken out under its
   folder's filter stays in view until the filter or the search changes. The star and Ctrl+D call
-  `App::toggle_favorite`, which always opens `favorites_menu::Menu`, the folders' list (on the
-  folder of the filter, under one), drawn as a `ChoiceList` (its `marked` lines are the
-  folders the song is in) on either screen, taking keys, clicks and typed names before them, as
-  the language list does. `backup.rs` writes and reads the favorites file (KaraokeMachine's
-  shape) and `backup::merge` adds an imported one to the folders; the save and open dialogs are
-  SDL's, asked for once a frame (`ask_favorites_file`, `poll_favorites_file`). Text arrives as SDL text-input events, started
+  `App::toggle_favorite`, which always opens `favorites_menu::Menu::song`, the song's list of
+  the folders (on the folder of the filter, under one), drawn as a `ChoiceList` (its `marked`
+  lines are the folders the song is in) on either screen, taking keys, clicks and typed names
+  before them, as the language list does. A folder's own list, `Menu::folder`, opens from the
+  `BrowserHit::FolderMenu` at the end of the shown folder's chip (a `Style::ChipMore` keeps
+  room for it, and the folders fold into one chip as if any of them were shown, so choosing one
+  moves nothing), from `SongList::right_click` on any folder chip (a long press on a touch
+  screen), or the menu key; its Scan line tells the app `Told::Scan` with the folder as kept,
+  and the app reads the code into it (`take_link_into`). The third mode, `Menu::receiving`,
+  asks where a folder received goes. `backup.rs` writes and reads the favorites file
+  (KaraokeMachine's shape) and `backup::merge` adds an imported one to the folders; a folder's
+  Import flattens the file into it first (`Document::into_folder`). The save and open dialogs are
+  SDL's, asked for once a frame (`ask_favorites_file`, `poll_favorites_file`), for a `FileJob`
+  that names its folder as kept, as the folders may change while the dialog is open. Text arrives as SDL text-input events, started
   once for the window, so typing follows the keyboard layout; key events drive the rest. Enter or a
   click calls `open_selected`, which loads the song from its package, puts it first in Recent and
   keeps its key in `App::song_key` for the title row's star.

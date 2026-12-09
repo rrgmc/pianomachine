@@ -571,19 +571,45 @@ have to filter its whole subtree, and the grouping is readable in the name at no
   toggled that folder at once there, with no list; that hid the list's other lines, *New
   folder*, the files and the QR code, behind the filter, and a person with one folder viewing it
   found no way to reach them. One more click to unstar is the smaller cost.)
-- **The same list renames (F2) and deletes (Delete twice) a folder.** Deleting one takes its songs
-  out of it, and nothing else. There is always one folder: the last cannot be deleted, and a
+- **A folder is renamed (F2) and deleted (Delete twice)** from its own list (from the star's
+  until 2026-12-09; see a folder's list, below).
+  Deleting one takes its songs out of it, and nothing else. There is always one folder: the last cannot be deleted, and a
   device with none starts with *Favorites*, holding the songs starred before folders came.
 - **A song is starred on its row and in the title row while it is in any folder.**
 
 **The favorites are exported to a file and imported from one, from the same list, and importing
-only adds** (2026-12-03). A device's favorites exist nowhere else, so they must be able to leave
+only adds** (2026-12-03; from a folder's own list since 2026-12-09, below). A device's favorites exist nowhere else, so they must be able to leave
 it, as KaraokeMachine's remote's do; a file is enough for now, with no sync and no QR code. The
 file is KaraokeMachine's shape (a JSON document naming its kind and format, each song by its
 content hash with its title and artist for a person reading it). **Importing never replaces**: a
 folder of the same name, case aside, gets the songs it lacks, any other folder is added, and
 nothing here is taken out or renamed, so importing a file twice, or one from another device,
 cannot lose a song. A song whose package is not on the device is kept, and shows once it is.
+
+**Each favorites folder has a list of its own, opened from its chip, and only there is anything
+done to a folder; a song's star is only about the song** (2026-12-09; amends the star's list
+above, which also held export, import, the QR code, renaming and deleting). Folder actions under
+a song's star were not where the person looked for them: exporting a folder is not something done
+to a song.
+
+- **The star's list holds the folders, to put the song in or take it out, and New folder**, and
+  nothing else. Its hint no longer offers F2 or Delete.
+- **A folder's list opens from its chip**: a **⋯** at the end of the chip of the folder shown,
+  inside it (the rest of the chip still picks the filter), a right-click on any folder chip, a
+  long press on a touch screen, and the menu key or Shift+F10 for the folder shown. The one
+  **Favorites** chip a crowded phone shows has the ⋯ too while it names a folder. The ⋯ widens
+  the chip, so **whether the folders fold into one chip is decided as if any of them were
+  shown**: choosing a folder never folds or unfolds the chips under the finger.
+- **Its lines**: *Show as a QR code*; *Scan a QR code into this folder…* (the app on a computer,
+  which has a camera to read with); *Export this folder to a file…* (a favorites file of it
+  alone, named for it); *Import a file into this folder…* (every song of the file goes into it,
+  whatever folders it had, only adding); then *Rename* and *Delete*; then, last, *Export all
+  folders to a file…* and *Import folders from a file…*, the backup, unchanged. The backup is in
+  every folder's list, so it is one right-click from any folder chip, and there is no other
+  place left for it.
+- **A code scanned from a folder's list goes into that folder without asking**: the person chose
+  it already. A code opened as a link on an iPad, or scanned from the Views list, still asks
+  which folder.
 
 **On a computer, Recent and the favorites folders are one set for both apps, kept in
 `song-lists.json` beside their settings files; on an iPhone or an iPad each app's container keeps
@@ -626,7 +652,7 @@ folder they name so from now on stays theirs.
 
 ## A favorites folder or a song's views go to another device by QR code
 
-**The favorites list shows a folder as a QR code, and a song's Views list shows its views as one;
+**A favorites folder's list shows it as a QR code, and a song's Views list shows its views as one;
 the other device's camera reads it and opens it in PianoMachine, which only adds**
 (2026-12-09; amends "no QR code" in [the favorites](#recent-and-favorites-are-kept-on-each-device-and-shared-by-the-app-and-pocket)).
 Moving a few songs' favorites or one song's views from a computer to an iPad by file took a cloud
@@ -665,10 +691,11 @@ a network nor a pairing, as KaraokeMachine's favorites show.
   and a second copy of the app handing its link to the running one, judged too complicated
   ([the research](../research/desktop-share-links.md)). **ZXing's decoder (`rxing`) reads the
   frames**, as `rqrr` missed most codes a webcam sees; a webcam reads codes of a hundred songs off
-  a phone at once. Pocket does not scan, as it does not receive. **The favorites list (a song's
-  star) does not offer it**: folder actions under a song's star are not where people look for
-  them, and the favorites folders are to get a menu of their own on their chips; until then a
-  folder's code is scanned from the Views list too.
+  a phone at once. Pocket does not scan, as it does not receive. **A song's star does not offer
+  it**: folder actions under a song's star are not where people look for them. **A folder's own
+  list does** (2026-12-09, [a folder's list](#recent-and-favorites-are-kept-on-each-device-and-shared-by-the-app-and-pocket)),
+  and its songs go straight into that folder; the Views list keeps its Scan, for a song's views,
+  and a folder's code read there asks which folder.
 
 ## The keys for parts
 
