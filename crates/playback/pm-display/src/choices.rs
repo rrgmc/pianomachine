@@ -1,11 +1,15 @@
 //! A small list to pick one thing from, drawn over the middle of the screen: the MIDI ports.
+//! It can show a QR code under its title, as large as the room allows, for a camera to read.
 //!
 //! Laid out by [`ChoiceLayout`], with no drawing, so a click is found from the same layout that
 //! draws it. A list longer than the room scrolls to keep the selected line in view; the app only
 //! keeps which line is selected.
 
+use std::sync::Arc;
+
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
+use crate::qr::QrMatrix;
 use crate::text::Text;
 use crate::ui::{Scale, Shapes, theme};
 use crate::view::rgb;
@@ -30,6 +34,8 @@ pub struct ChoiceList {
     /// The lines that title the group under them: drawn dim, never marked as selected. Whoever
     /// keeps the selection keeps it off them.
     pub headings: Vec<usize>,
+    /// A QR code shown between the title and the lines: encoded once by whoever opened the list.
+    pub qr: Option<Arc<QrMatrix>>,
 }
 
 /// What a click hit while a list is open.
@@ -52,6 +58,8 @@ pub(crate) struct ChoiceLayout {
     pub first: usize,
     /// How many lines are in view.
     pub rows: usize,
+    /// The side of the QR code drawn under the title; 0 with none.
+    pub qr_side: f32,
 }
 
 /// Room around the list's text.
@@ -87,16 +95,23 @@ impl ChoiceLayout {
         } else {
             SHARE
         };
-        let w = (widest + 2.0 * PAD).min(area.w * share);
         // Heading and hint around the lines.
         let chrome = line_h + small.line_height() + 3.0 * PAD;
-        let room = ((area.h - chrome) / line_h).floor().max(1.0) as usize;
+        // A list with a code keeps its few lines and gives the code the rest of the room.
+        let qr_side = list.qr.as_ref().map_or(0.0, |qr| {
+            let lines = list.items.len().max(1) as f32 * line_h;
+            let room = (area.h - chrome - lines - PAD).min(area.w * share - 2.0 * PAD);
+            qr.drawn_side(room.max(0.0))
+        });
+        let qr_block = if qr_side > 0.0 { qr_side + PAD } else { 0.0 };
+        let w = (widest.max(qr_side) + 2.0 * PAD).min(area.w * share);
+        let room = ((area.h - chrome - qr_block) / line_h).floor().max(1.0) as usize;
         let rows = list.items.len().min(room).max(1);
         let first = list
             .selected
             .saturating_sub(rows - 1)
             .min(list.items.len().saturating_sub(rows));
-        let h = chrome + rows as f32 * line_h;
+        let h = chrome + qr_block + rows as f32 * line_h;
         let rect = FRect::new(
             area.x + (area.w - w) / 2.0,
             area.y + ((area.h - h) / 2.0).max(0.0),
@@ -108,12 +123,23 @@ impl ChoiceLayout {
             line_h,
             first,
             rows,
+            qr_side,
         }
     }
 
-    /// Top of line `row` of the lines in view.
+    /// Top of the QR code, under the title.
+    fn qr_y(&self) -> f32 {
+        self.rect.y + PAD + self.line_h + PAD / 2.0
+    }
+
+    /// Top of line `row` of the lines in view, under the QR code when there is one.
     fn row_y(&self, row: usize) -> f32 {
-        self.rect.y + PAD + self.line_h + PAD / 2.0 + row as f32 * self.line_h
+        let qr = if self.qr_side > 0.0 {
+            self.qr_side + PAD
+        } else {
+            0.0
+        };
+        self.qr_y() + qr + row as f32 * self.line_h
     }
 
     /// What is at `(x, y)`.
@@ -154,6 +180,14 @@ impl ChoiceLayout {
             r.h as u32,
         ));
         text.draw(canvas, &list.title, r.x + PAD, r.y + PAD, rgb(theme::INK))?;
+        if let Some(qr) = list.qr.as_ref().filter(|_| self.qr_side > 0.0) {
+            qr.draw(
+                canvas,
+                r.x + (r.w - self.qr_side) / 2.0,
+                self.qr_y(),
+                self.qr_side,
+            )?;
+        }
         let bullet = text.width("\u{2022} ");
         // Each line's words centered in its height.
         let text_y = (self.line_h - text.line_height()) / 2.0;
@@ -212,6 +246,7 @@ mod tests {
             current: Some(0),
             hint: "Up/Down  Enter  Esc".into(),
             separators: vec![1],
+            qr: None,
         }
     }
 
@@ -253,5 +288,26 @@ mod tests {
         let x = layout.rect.x + 20.0;
         let last = layout.row_y(layout.rows - 1) + 2.0;
         assert_eq!(layout.hit(&long, x, last), ChoiceHit::Item(30));
+    }
+
+    #[test]
+    fn a_code_takes_the_room_the_lines_leave_and_the_lines_sit_under_it() {
+        let text = Text::debug();
+        let qr = QrMatrix::encode("pianomachine://f/0123456789").unwrap();
+        let shown = ChoiceList {
+            qr: Some(Arc::new(qr)),
+            ..list(1, 0)
+        };
+        let area = FRect::new(0.0, 80.0, 1280.0, 700.0);
+        let layout = ChoiceLayout::new(&text, area, &shown, Scale::default());
+        assert!(layout.qr_side > 300.0, "{}", layout.qr_side);
+        assert!(layout.rect.h <= area.h, "{:?}", layout.rect);
+        assert!(layout.rect.w >= layout.qr_side, "{:?}", layout.rect);
+        let x = layout.rect.x + 20.0;
+        let on_code = layout.qr_y() + layout.qr_side / 2.0;
+        assert_eq!(layout.hit(&shown, x, on_code), ChoiceHit::Inside);
+        let line = layout.row_y(0) + layout.line_h / 2.0;
+        assert!(line > on_code + layout.qr_side / 2.0);
+        assert_eq!(layout.hit(&shown, x, line), ChoiceHit::Item(0));
     }
 }

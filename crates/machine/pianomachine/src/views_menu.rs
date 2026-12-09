@@ -284,6 +284,7 @@ impl Menu {
                     say_hint("views-hint", "views-hint-touch")
                 };
                 ChoiceList {
+                    qr: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say("views-title"),
@@ -301,6 +302,7 @@ impl Menu {
             } => {
                 let songs = plan.new.len() + plan.differ.len();
                 ChoiceList {
+                    qr: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say_with("views-moving-title", &[("count", songs.into())]),
@@ -322,6 +324,7 @@ impl Menu {
             } => {
                 let songs = plan.differ.len();
                 ChoiceList {
+                    qr: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say_with("views-import-title", &[("count", songs.into())]),

@@ -149,6 +149,7 @@ impl Menu {
             say_hint("favorites-hint", "favorites-hint-touch")
         };
         ChoiceList {
+            qr: None,
             headings: Vec::new(),
             marked,
             title: say("favorites-title"),

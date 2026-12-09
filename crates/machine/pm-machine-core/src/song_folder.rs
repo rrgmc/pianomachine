@@ -86,6 +86,7 @@ impl SongFolderList {
             items.push(say("song-folder-close"));
         }
         ChoiceList {
+            qr: None,
             title: say("song-folder-title"),
             items,
             selected: self.selected,

@@ -41,6 +41,10 @@ anyhow = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 
+[dev-dependencies]
+# `share`'s links read back off their QR codes, as a camera would read them.
+rqrr = { workspace = true }
+
 # SDL static everywhere but Android, and shared there; the reason, and why every crate naming
 # `sdl3` declares it, is beside the same split in `pm-ui`'s Cargo.toml.
 [target.'cfg(not(target_os = "android"))'.dependencies]

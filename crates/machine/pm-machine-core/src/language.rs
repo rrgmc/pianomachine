@@ -63,6 +63,7 @@ impl LanguageList {
             &[("language", system_locale().endonym().into())],
         );
         ChoiceList {
+            qr: None,
             headings: Vec::new(),
             marked: Vec::new(),
             title: say("language-title"),

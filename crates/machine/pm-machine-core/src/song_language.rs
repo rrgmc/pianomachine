@@ -57,6 +57,7 @@ impl SongLanguageList {
     pub fn view(&self) -> ChoiceList {
         let any = say("song-language-any");
         ChoiceList {
+            qr: None,
             headings: Vec::new(),
             marked: Vec::new(),
             title: say("song-language-title"),

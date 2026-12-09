@@ -29,7 +29,8 @@
 //! **A song is named by the first 8 bytes of its hash**, not all 32: a hash is random, so it
 //! does not compress, and the whole one would hold a code to about 90 songs. Eight bytes find the
 //! song among a device's songs as surely (two of a million songs share 64 bits with odds of about
-//! one in 36 million), and keep a folder of 100 songs a comfortable code and about 280 the most.
+//! one in 36 million), and keep a folder of 100 songs a comfortable code and about 350 the most
+//! (`a_code_holds_about_three_hundred_and_fifty_songs`).
 //! The cost: a song the receiving device lacks cannot be kept by its prefix to show once its
 //! package arrives, as an imported file keeps it; it is counted and left out instead. A song
 //! named otherwise than by a hash (a package without hashes, a loose folder's file) has nothing
@@ -119,7 +120,11 @@ pub enum ShareError {
 
 /// A link carrying `folder`, the first folder when `first`, and how many of its songs were left
 /// out for having no hash to be named by.
-pub fn folder_link(name: &str, first: bool, keys: &[String]) -> Result<(String, usize), ShareError> {
+pub fn folder_link(
+    name: &str,
+    first: bool,
+    keys: &[String],
+) -> Result<(String, usize), ShareError> {
     let mut songs: Vec<[u8; PREFIX]> = keys.iter().filter_map(|key| prefix_of(key)).collect();
     let left_out = keys.len() - songs.len();
     songs.sort_unstable();
@@ -230,10 +235,7 @@ fn read_folder(bytes: &[u8]) -> Option<FolderCode> {
     if count == 0 || rest.len() != count * PREFIX {
         return None;
     }
-    let songs = rest
-        .chunks_exact(PREFIX)
-        .map(|chunk| chunk.try_into().expect("chunks of PREFIX bytes"))
-        .collect();
+    let songs = rest.as_chunks::<PREFIX>().0.to_vec();
     Some(FolderCode {
         // A name that is not UTF-8 is a label lost, not a folder lost: the songs are the point.
         name: String::from_utf8(name.to_vec()).unwrap_or_default(),
@@ -262,7 +264,11 @@ fn read_views(bytes: &[u8]) -> Option<ViewsCode> {
 /// The first [`PREFIX`] bytes of the hash `key` is, or `None` when it is no hash.
 fn prefix_of(key: &str) -> Option<[u8; PREFIX]> {
     let hash = hash_bytes(key)?;
-    Some(hash[..PREFIX].try_into().expect("a hash is longer than a prefix"))
+    Some(
+        hash[..PREFIX]
+            .try_into()
+            .expect("a hash is longer than a prefix"),
+    )
 }
 
 /// The 32 bytes of the hash `key`, 64 hex digits; `None` when it is anything else.
@@ -342,26 +348,38 @@ mod tests {
     use super::*;
 
     fn hash(n: u8) -> String {
-        (0..32).map(|i| format!("{:02x}", n.wrapping_mul(31).wrapping_add(i))).collect()
+        (0..32)
+            .map(|i| format!("{:02x}", n.wrapping_mul(31).wrapping_add(i)))
+            .collect()
     }
 
     #[test]
     fn bytes_go_to_digits_and_back_whatever_their_length() {
         for len in 0..40 {
-            let bytes: Vec<u8> = (0..len).map(|i| (i as u8).wrapping_mul(97) ^ 0xa5).collect();
+            let bytes: Vec<u8> = (0..len)
+                .map(|i| (i as u8).wrapping_mul(97) ^ 0xa5)
+                .collect();
             let digits = to_digits(&bytes);
             assert!(digits.bytes().all(|b| b.is_ascii_digit()));
             assert_eq!(from_digits(&digits), Some(bytes), "{len} bytes");
         }
         let all_ones = to_digits(&[0xff; 7]);
-        assert_eq!(&all_ones[..17], "72057594037927935", "the most seven bytes hold");
+        assert_eq!(
+            &all_ones[..17],
+            "72057594037927935",
+            "the most seven bytes hold"
+        );
     }
 
     #[test]
     fn a_digit_changed_or_lost_is_turned_away() {
         let digits = to_digits(b"a favorites folder");
         let mut changed = digits.clone().into_bytes();
-        changed[5] = if changed[5] == b'9' { b'0' } else { changed[5] + 1 };
+        changed[5] = if changed[5] == b'9' {
+            b'0'
+        } else {
+            changed[5] + 1
+        };
         assert_eq!(from_digits(std::str::from_utf8(&changed).unwrap()), None);
         assert_eq!(from_digits(&digits[..digits.len() - 1]), None);
         assert_eq!(from_digits(&digits[1..]), None);
@@ -380,7 +398,10 @@ mod tests {
         assert_eq!(folder.name, "Músicas de Bach");
         assert!(folder.first);
         assert_eq!(folder.songs.len(), 3, "each song once");
-        let mut wanted: Vec<_> = [hash(1), hash(2), hash(3)].iter().map(|k| prefix_of(k).unwrap()).collect();
+        let mut wanted: Vec<_> = [hash(1), hash(2), hash(3)]
+            .iter()
+            .map(|k| prefix_of(k).unwrap())
+            .collect();
         wanted.sort_unstable();
         assert_eq!(folder.songs, wanted);
     }
@@ -405,11 +426,68 @@ mod tests {
     }
 
     #[test]
-    fn a_hundred_songs_fit_in_a_little_over_two_thousand_digits() {
+    fn a_hundred_songs_fit_in_under_two_thousand_digits() {
         let keys: Vec<String> = (0..100).map(hash).collect();
         let (link, _) = folder_link("To learn", false, &keys).unwrap();
         let digits = link.len() - SCHEME.len() - FOLDER.len();
         assert!((1900..2000).contains(&digits), "{digits}");
+    }
+
+    /// What a camera reads off the QR code of `link`, drawn four pixels a module.
+    fn scanned(link: &str) -> String {
+        let qr = pm_display::QrMatrix::encode(link).expect("the link fits a QR code");
+        let (cell, quiet) = (4, 4);
+        let side = (qr.size + 2 * quiet) * cell;
+        let mut picture = rqrr::PreparedImage::prepare_from_greyscale(side, side, |x, y| {
+            let (column, row) = (
+                (x / cell).wrapping_sub(quiet),
+                (y / cell).wrapping_sub(quiet),
+            );
+            if qr.is_dark(column, row) { 0 } else { 255 }
+        });
+        let grids = picture.detect_grids();
+        assert_eq!(grids.len(), 1, "one code in the picture");
+        grids[0].decode().expect("the code reads").1
+    }
+
+    #[test]
+    fn a_folders_code_reads_back_off_the_screen() {
+        let keys: Vec<String> = (0..100).map(hash).collect();
+        let (link, _) = folder_link("Bach", false, &keys).unwrap();
+        assert_eq!(scanned(&link), link);
+    }
+
+    #[test]
+    fn a_songs_views_code_reads_back_off_the_screen() {
+        let view = r#"{"name":"View 1","by_channel":false,"parts":[{"name":"Acoustic Grand Piano","channels":[2],"played":true,"muted":false,"solo":false,"lane":0},{"name":"Acoustic Bass","channels":[0],"played":true,"muted":false,"solo":false,"lane":2},{"name":"Drums","channels":[9],"played":false,"muted":false,"solo":false,"lane":0}],"drum_muted":[false,false,false]}"#;
+        let json = format!(
+            r#"{{"views_version":2,"title":"Hey Jude","views":[{view},{}]}}"#,
+            view.replace("View 1", "Hands")
+        );
+        let link = views_link(&hash(5), &json).unwrap();
+        assert_eq!(scanned(&link), link);
+        let Some(Ok(Shared::Views(views))) = read_link(&scanned(&link)) else {
+            panic!();
+        };
+        assert_eq!(views.json, json);
+    }
+
+    #[test]
+    fn a_code_holds_about_three_hundred_and_fifty_songs() {
+        let link = |songs: u16| {
+            let keys: Vec<String> = (0..songs)
+                .map(|n| {
+                    format!(
+                        "{:016x}{}",
+                        u64::from(n).wrapping_mul(0x9e37_79b9_7f4a_7c15),
+                        "0".repeat(48)
+                    )
+                })
+                .collect();
+            folder_link("A long folder name", false, &keys).unwrap().0
+        };
+        assert!(pm_display::QrMatrix::encode(&link(350)).is_some());
+        assert!(pm_display::QrMatrix::encode(&link(370)).is_none());
     }
 
     #[test]
@@ -430,17 +508,29 @@ mod tests {
         assert_eq!(read_link("/songs/party.pmpkg"), None);
         assert_eq!(read_link("file:///var/mobile/party.pmpkg"), None);
         assert_eq!(read_link("https://example.test/f/123"), None);
-        assert_eq!(read_link("pianomachine://x/1234"), Some(Err(ShareError::Damaged)));
-        assert_eq!(read_link("pianomachine://f/1234"), Some(Err(ShareError::Damaged)));
+        assert_eq!(
+            read_link("pianomachine://x/1234"),
+            Some(Err(ShareError::Damaged))
+        );
+        assert_eq!(
+            read_link("pianomachine://f/1234"),
+            Some(Err(ShareError::Damaged))
+        );
         let (link, _) = folder_link("A", false, &[hash(1)]).unwrap();
         let shouted = link.replacen("pianomachine://", "PianoMachine://", 1);
-        assert!(matches!(read_link(&format!("{shouted}/")), Some(Ok(Shared::Folder(_)))));
+        assert!(matches!(
+            read_link(&format!("{shouted}/")),
+            Some(Ok(Shared::Folder(_)))
+        ));
     }
 
     #[test]
     fn the_songs_are_found_by_their_prefixes_and_the_rest_counted() {
         let mut catalog = Catalog::default();
-        for (i, key) in [hash(1), hash(2), "party#3".to_owned()].into_iter().enumerate() {
+        for (i, key) in [hash(1), hash(2), "party#3".to_owned()]
+            .into_iter()
+            .enumerate()
+        {
             let mut song = pm_pkg::CatalogSong::new(0, i as u32 + 1, &format!("Song {i}"), None);
             song.key = key;
             catalog.songs.push(song);
