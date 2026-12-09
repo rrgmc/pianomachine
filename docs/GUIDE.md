@@ -566,6 +566,12 @@ code and open the link in PianoMachine: a view of the same name there is replace
 other views are added, and none of its own views are taken away. The song must be the same
 packaged song on both.
 
+**To receive views on a computer**, pick **Scan a QR code with the camera…** at the end of the
+list. The camera's picture shows in its place, as in a mirror: hold the other device's code up to
+it, about a hand's width away, until the picture closes and says what was added. **Esc** or
+**Cancel** stops. Any PianoMachine code reads here, a favorites folder's too (which asks which
+folder its songs go into), and it is received as above. On a Mac the system asks once whether PianoMachine may use the camera.
+
 ## Drums
 
 Drums show as a row of **drum pads** across the foot of the screen, a band one line of text tall.
@@ -895,10 +901,16 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   replaced. The first folder's songs go into your first folder, whichever language either was
   in. A song whose package is not on this device is kept, and shows once you add it.
 - **Show a folder as a QR code…**, in the same list, asks which folder and shows it as a code.
-  Point an iPad's or an iPhone's camera at it and open the link in PianoMachine: the songs go into
-  the folder of the same name there (made if there is none), as an import does, adding only. Songs
+  Point an iPad's or an iPhone's camera at it and open the link in PianoMachine: it asks which
+  folder to put the songs in, with the folder of the same name chosen, or a new folder of that name
+  first if there is none. Pick another folder to put them there instead, or press **Esc** to add
+  none. Only songs the folder lacks are added, and nothing is removed. Songs
   must be in a package on both devices; songs from a folder of files are left out, and you are told
   how many. A code holds about 350 songs.
+- To receive a folder on a computer, pick **Scan a QR code with the camera…** at the end of a
+  song's **Views** list (see [Views](#views)) and hold the other device's code up to the camera;
+  it asks which folder, as the iPad does. A code of a hundred songs reads off a phone's screen; a
+  much larger one may need a larger screen.
 - The **arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list. On a
   tablet, drag it; let go while it moves and it keeps scrolling for a moment, as every list does.
 - To go far at once, drag the **scroll bar** at the right of the list, or click it where you

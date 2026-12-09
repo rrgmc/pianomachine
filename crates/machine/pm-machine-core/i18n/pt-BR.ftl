@@ -499,6 +499,13 @@ favorites-share-left-out = Leia-o com a câmera do outro aparelho. { $count ->
  }
 favorites-share-empty = “{ $name }” não tem música que outro aparelho encontre
 favorites-share-too-large = “{ $name }” tem músicas demais para um código QR: cabem cerca de 350
+favorites-receive-title = Pôr { $songs ->
+    [one] a { $songs } música
+   *[other] as { $songs } músicas
+} de “{ $name }” em qual pasta?
+favorites-receive-new = Uma pasta nova, “{ $name }”
+favorites-receive-hint = Enter ou clique as põe ali   Esc não põe nada
+favorites-receive-hint-touch = Toque as põe ali   Toque fora não põe nada
 favorites-received = { $songs ->
     [one] { $songs } música posta
    *[other] { $songs } músicas postas
@@ -513,6 +520,18 @@ share-done = Pronto
 share-scan-hint = Leia-o com a câmera do outro aparelho e abra-o no PianoMachine
 share-damaged = Esse código QR não pôde ser lido inteiro: nada foi somado
 share-no-views = O PianoMachine Pocket não guarda visões de músicas: abra esse código QR no PianoMachine
+
+# Reading a code off the computer's camera, from the favorites list and the Views list.
+scan-open = Ler um código QR com a câmera…
+scan-title = Ler um código QR
+scan-cancel = Cancelar
+scan-hint = Mostre à câmera o código do outro aparelho
+scan-hint-waiting = Esperando a permissão para usar a câmera
+scan-hint-not-ours = Esse código não é do PianoMachine
+scan-hint-unreadable = Esse código não pode ser lido inteiro: de um PianoMachine mais novo?
+scan-no-camera = Nenhuma câmera foi encontrada
+scan-camera-failed = A câmera não pode ser aberta: { $error }
+scan-refused = O PianoMachine não pode usar a câmera: permita nas configurações de privacidade do sistema
 
 ## PianoMachine Pocket
 

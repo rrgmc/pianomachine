@@ -33,6 +33,8 @@ ureq = { workspace = true }
 sha2 = { workspace = true }
 # `share`: a song's views deflated into a QR code.
 flate2 = { workspace = true }
+# `scan`: reading those codes off the camera. ZXing's decoder, as `rqrr` misses most a camera sees.
+rxing = { workspace = true }
 zip = { workspace = true }
 # `settings.json`.
 serde = { workspace = true }

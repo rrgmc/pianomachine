@@ -643,16 +643,32 @@ a network nor a pairing, as KaraokeMachine's favorites show.
   package (no hash) are left out, and the code says how many.
 - **A song's views are compressed** (deflate of their JSON), which makes them three to six times
   smaller, with the song's whole hash.
-- **Receiving only adds or replaces, and never asks.** A folder goes into the folder of its name,
-  case aside (the first folder into the first folder), and gains the songs it lacks, as an
-  imported file does; songs not on this device are counted, not kept. A song's views replace the
-  views here of the same name, the others are added, and views only here stay. Nothing on the
-  receiving device is taken away, so scanning a code twice, or an old one, loses nothing; asking
-  would be a step too many for a code scanned to send one thing.
+- **Receiving only adds or replaces.** A folder's songs go into the folder chosen and it gains
+  the songs it lacks, as an imported file does; songs not on this device are counted, not kept. A
+  song's views replace the views here of the same name, the others are added, and views only here
+  stay, without asking. Nothing on the receiving device is taken away, so scanning a code twice,
+  or an old one, loses nothing.
+- **A folder received asks which folder its songs go into** (2026-12-09; until then it went into
+  the folder of its name without asking): the favorites list asks, with the folder of its name
+  (case aside; the first folder for the first folder) chosen, or a new folder of its name first
+  when there is none, so Enter keeps the old rule. People name folders differently on each
+  device, and a phone's "Learning" may be a computer's "Practice". Esc adds nothing. The same on
+  every device that receives.
 - **The app on an iPhone or an iPad receives them; Pocket shows a folder's code but does not
   receive**: only the app claims the link, so the camera has one app to offer, and Pocket shares
   the app's favorites on a computer anyway. Android does not receive them yet (its shell would
   need an intent filter).
+- **On a computer the app reads them with its own camera** (2026-12-09): **Scan a QR code with the
+  camera…** ends the Views list, and shows the camera's picture, mirrored,
+  until a code of the app's reads whole; it is received as an opened link is. A computer has no
+  camera app that opens links, and claiming the link instead meant an installer's registry entry
+  and a second copy of the app handing its link to the running one, judged too complicated
+  ([the research](../research/desktop-share-links.md)). **ZXing's decoder (`rxing`) reads the
+  frames**, as `rqrr` missed most codes a webcam sees; a webcam reads codes of a hundred songs off
+  a phone at once. Pocket does not scan, as it does not receive. **The favorites list (a song's
+  star) does not offer it**: folder actions under a song's star are not where people look for
+  them, and the favorites folders are to get a menu of their own on their chips; until then a
+  folder's code is scanned from the Views list too.
 
 ## The keys for parts
 

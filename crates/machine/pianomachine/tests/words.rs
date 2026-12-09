@@ -32,6 +32,7 @@ const PREFIXES: &[&str] = &[
     "pick-",
     "pocket-",
     "share-",
+    "scan-",
 ];
 
 /// The keys the sources ask for: every quoted piece that starts with one of [`PREFIXES`].
@@ -54,6 +55,7 @@ fn asked() -> Vec<&'static str> {
         include_str!("../../pm-machine-core/src/pick.rs"),
         include_str!("../../pm-machine-core/src/practice.rs"),
         include_str!("../../pm-machine-core/src/prepared.rs"),
+        include_str!("../../pm-machine-core/src/scan.rs"),
         include_str!("../../pm-machine-core/src/song_folder.rs"),
         include_str!("../../pm-machine-core/src/song_language.rs"),
         include_str!("../../pm-machine-core/src/song_filter.rs"),

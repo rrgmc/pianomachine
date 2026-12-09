@@ -112,6 +112,9 @@ flate2 = "1.1.9"
 qrcode = { version = "0.14.1", default-features = false }
 # Reading those codes back in tests, to be sure a camera can.
 rqrr = "0.10"
+# Reading them off a camera (`pm-machine-core`'s `scan`): ZXing's decoder, which reads what
+# `rqrr` misses.
+rxing = { version = "0.9.4", default-features = false, features = ["qrcode", "decoders", "encoding_rs"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 sha2 = "0.11.0"

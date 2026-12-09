@@ -1,7 +1,7 @@
 //! The favorites folders' list: which folders a song is in, to put it in one or take it out;
 //! making, renaming and deleting folders; exporting and importing them as a file (see `backup`);
-//! and showing one as a QR code for another device's camera (see `share`). Opened by a song's
-//! star.
+//! showing one as a QR code for another device's camera (see `share`); and asking which folder a
+//! folder read off a code goes into. Opened by a song's star, or by a folder's code received.
 //!
 //! Only what is shown and which line is chosen: the app does what a line asks (see
 //! `App::favorites_key`). Drawn as the screen's `ChoiceList`, as the Views list is.
@@ -35,6 +35,31 @@ pub enum Line {
     ShareFolder(usize),
     /// Closes the code shown.
     Done,
+    /// Adds the songs of a folder received to the folder chosen: the list asking which.
+    ReceiveInto(Target),
+}
+
+/// The folder a received folder's songs go into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    /// A new folder, of the received folder's name.
+    New,
+    /// A folder here, by its index.
+    Folder(usize),
+}
+
+/// A favorites folder read off a QR code (see `share`), while the list asks which folder its
+/// songs go into.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Receive {
+    /// The folder's name on the device that showed it, as that device showed it.
+    pub name: String,
+    /// Its songs found here, by catalog key.
+    pub songs: Vec<String>,
+    /// How many of its songs are not here.
+    pub missing: usize,
+    /// Whether the list offers, first, a new folder of its name: none here has it.
+    pub new: bool,
 }
 
 /// How many lines the list has with `folders` folders: theirs, New folder, Export, Import and
@@ -83,6 +108,8 @@ pub struct Menu {
     delete_asked: Option<(usize, Instant)>,
     /// A folder shown as a QR code, or the question which, in place of the list.
     pub share: Option<Share>,
+    /// A folder received, the list asking which folder its songs go into, in place of the list.
+    pub receive: Option<Receive>,
 }
 
 impl Menu {
@@ -94,11 +121,41 @@ impl Menu {
             naming: None,
             delete_asked: None,
             share: None,
+            receive: None,
         }
+    }
+
+    /// The list asking which of `folders` the songs of a folder received go into: the folder of
+    /// its name (the first folder, when it was the other device's `first`), else a new folder of
+    /// its name, comes first chosen. `songs` are its songs found here, and `missing` how many are not.
+    pub fn receiving(
+        name: String,
+        first: bool,
+        songs: Vec<String>,
+        missing: usize,
+        folders: &[FavoriteFolder],
+    ) -> Self {
+        let wanted = name.trim().to_lowercase();
+        let found = folders.iter().position(|f| match first {
+            true => f.is_first(),
+            false => f.shown_name().to_lowercase() == wanted,
+        });
+        let mut menu = Self::new(String::new());
+        menu.selected = found.unwrap_or(0);
+        menu.receive = Some(Receive {
+            name,
+            songs,
+            missing,
+            new: found.is_none(),
+        });
+        menu
     }
 
     /// How many lines the list shows now, with `folders` folders.
     fn lines(&self, folders: usize) -> usize {
+        if let Some(receive) = &self.receive {
+            return folders + usize::from(receive.new);
+        }
         match self.share {
             None => len(folders),
             Some(Share::Picking) => folders,
@@ -117,6 +174,17 @@ impl Menu {
 
     /// What line `line` does now, with `folders` folders.
     pub fn line(&self, line: usize, folders: usize) -> Option<Line> {
+        if let Some(receive) = &self.receive {
+            let target = match (receive.new, line) {
+                (true, 0) => Target::New,
+                (true, l) => Target::Folder(l - 1),
+                (false, l) => Target::Folder(l),
+            };
+            return match target {
+                Target::Folder(f) if f >= folders => None,
+                target => Some(Line::ReceiveInto(target)),
+            };
+        }
         match self.share {
             None => self::line(line, folders),
             Some(Share::Picking) => (line < folders).then_some(Line::ShareFolder(line)),
@@ -135,7 +203,7 @@ impl Menu {
     /// Back from the question or the code to the list, on the Share line, with `folders` folders.
     pub fn end_share(&mut self, folders: usize) {
         self.share = None;
-        self.selected = len(folders) - 1;
+        self.selected = folders + 3;
     }
 
     /// Starts typing a name: a new folder's, or `rename`, the selected folder's name now.
@@ -180,6 +248,9 @@ impl Menu {
 
     /// The list as the screen draws it, over `folders`: each folder the song is in marked.
     pub fn view(&self, folders: &[FavoriteFolder]) -> ChoiceList {
+        if let Some(receive) = &self.receive {
+            return receive_view(receive, self.selected, folders);
+        }
         match &self.share {
             None => {}
             Some(Share::Picking) => {
@@ -247,6 +318,7 @@ impl Menu {
         };
         ChoiceList {
             qr: None,
+            picture: None,
             headings: Vec::new(),
             marked,
             title: say("favorites-title"),
@@ -256,6 +328,36 @@ impl Menu {
             hint,
             separators: vec![folders.len(), folders.len() + 1],
         }
+    }
+}
+
+/// The list asking which of `folders` the songs of `receive` go into, on line `selected`.
+fn receive_view(receive: &Receive, selected: usize, folders: &[FavoriteFolder]) -> ChoiceList {
+    let new = receive.new.then(|| {
+        say_with(
+            "favorites-receive-new",
+            &[("name", receive.name.as_str().into())],
+        )
+    });
+    let items: Vec<String> = new
+        .into_iter()
+        .chain(folders.iter().map(FavoriteFolder::shown_name))
+        .collect();
+    // How many songs are not here is said once they are added.
+    let hint = say_hint("favorites-receive-hint", "favorites-receive-hint-touch");
+    ChoiceList {
+        title: say_with(
+            "favorites-receive-title",
+            &[
+                ("name", receive.name.as_str().into()),
+                ("songs", receive.songs.len().into()),
+            ],
+        ),
+        items,
+        selected,
+        hint,
+        separators: if receive.new { vec![1] } else { Vec::new() },
+        ..ChoiceList::default()
     }
 }
 

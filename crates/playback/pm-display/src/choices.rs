@@ -1,5 +1,6 @@
 //! A small list to pick one thing from, drawn over the middle of the screen: the MIDI ports.
-//! It can show a QR code under its title, as large as the room allows, for a camera to read.
+//! It can show a QR code under its title, as large as the room allows, for a camera to read, or
+//! a camera's picture there while it looks for one.
 //!
 //! Laid out by [`ChoiceLayout`], with no drawing, so a click is found from the same layout that
 //! draws it. A list longer than the room scrolls to keep the selected line in view; the app only
@@ -9,6 +10,7 @@ use std::sync::Arc;
 
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
+use crate::camera_picture::CameraPicture;
 use crate::qr::QrMatrix;
 use crate::text::Text;
 use crate::ui::{Scale, Shapes, theme};
@@ -36,6 +38,8 @@ pub struct ChoiceList {
     pub headings: Vec<usize>,
     /// A QR code shown between the title and the lines: encoded once by whoever opened the list.
     pub qr: Option<Arc<QrMatrix>>,
+    /// A camera's picture shown there instead, as large as the room allows in its own shape.
+    pub picture: Option<Arc<CameraPicture>>,
 }
 
 /// What a click hit while a list is open.
@@ -58,8 +62,8 @@ pub(crate) struct ChoiceLayout {
     pub first: usize,
     /// How many lines are in view.
     pub rows: usize,
-    /// The side of the QR code drawn under the title; 0 with none.
-    pub qr_side: f32,
+    /// The width and height of the QR code or the picture drawn under the title; 0 with none.
+    pub figure: (f32, f32),
 }
 
 /// Room around the list's text.
@@ -97,21 +101,29 @@ impl ChoiceLayout {
         };
         // Heading and hint around the lines.
         let chrome = line_h + small.line_height() + 3.0 * PAD;
-        // A list with a code keeps its few lines and gives the code the rest of the room.
-        let qr_side = list.qr.as_ref().map_or(0.0, |qr| {
-            let lines = list.items.len().max(1) as f32 * line_h;
-            let room = (area.h - chrome - lines - PAD).min(area.w * share - 2.0 * PAD);
-            qr.drawn_side(room.max(0.0))
-        });
-        let qr_block = if qr_side > 0.0 { qr_side + PAD } else { 0.0 };
-        let w = (widest.max(qr_side) + 2.0 * PAD).min(area.w * share);
-        let room = ((area.h - chrome - qr_block) / line_h).floor().max(1.0) as usize;
+        // A list with a code or a picture keeps its few lines and gives it the rest of the room.
+        let lines = list.items.len().max(1) as f32 * line_h;
+        let room_h = (area.h - chrome - lines - PAD).max(0.0);
+        let room_w = (area.w * share - 2.0 * PAD).max(0.0);
+        let figure = if let Some(qr) = &list.qr {
+            let side = qr.drawn_side(room_h.min(room_w));
+            (side, side)
+        } else if let Some(picture) = &list.picture {
+            let aspect = picture.aspect();
+            let w = room_w.min(room_h / aspect);
+            (w.floor(), (w * aspect).floor())
+        } else {
+            (0.0, 0.0)
+        };
+        let figure_block = if figure.1 > 0.0 { figure.1 + PAD } else { 0.0 };
+        let w = (widest.max(figure.0) + 2.0 * PAD).min(area.w * share);
+        let room = ((area.h - chrome - figure_block) / line_h).floor().max(1.0) as usize;
         let rows = list.items.len().min(room).max(1);
         let first = list
             .selected
             .saturating_sub(rows - 1)
             .min(list.items.len().saturating_sub(rows));
-        let h = chrome + qr_block + rows as f32 * line_h;
+        let h = chrome + figure_block + rows as f32 * line_h;
         let rect = FRect::new(
             area.x + (area.w - w) / 2.0,
             area.y + ((area.h - h) / 2.0).max(0.0),
@@ -123,23 +135,23 @@ impl ChoiceLayout {
             line_h,
             first,
             rows,
-            qr_side,
+            figure,
         }
     }
 
-    /// Top of the QR code, under the title.
-    fn qr_y(&self) -> f32 {
+    /// Top of the QR code or the picture, under the title.
+    fn figure_y(&self) -> f32 {
         self.rect.y + PAD + self.line_h + PAD / 2.0
     }
 
-    /// Top of line `row` of the lines in view, under the QR code when there is one.
+    /// Top of line `row` of the lines in view, under the QR code or the picture when there is one.
     fn row_y(&self, row: usize) -> f32 {
-        let qr = if self.qr_side > 0.0 {
-            self.qr_side + PAD
+        let figure = if self.figure.1 > 0.0 {
+            self.figure.1 + PAD
         } else {
             0.0
         };
-        self.qr_y() + qr + row as f32 * self.line_h
+        self.figure_y() + figure + row as f32 * self.line_h
     }
 
     /// What is at `(x, y)`.
@@ -180,13 +192,13 @@ impl ChoiceLayout {
             r.h as u32,
         ));
         text.draw(canvas, &list.title, r.x + PAD, r.y + PAD, rgb(theme::INK))?;
-        if let Some(qr) = list.qr.as_ref().filter(|_| self.qr_side > 0.0) {
-            qr.draw(
-                canvas,
-                r.x + (r.w - self.qr_side) / 2.0,
-                self.qr_y(),
-                self.qr_side,
-            )?;
+        let (figure_w, figure_h) = self.figure;
+        let figure_x = r.x + (r.w - figure_w) / 2.0;
+        if let Some(qr) = list.qr.as_ref().filter(|_| figure_w > 0.0) {
+            qr.draw(canvas, figure_x, self.figure_y(), figure_w)?;
+        } else if let Some(picture) = list.picture.as_ref().filter(|_| figure_h > 0.0) {
+            let rect = FRect::new(figure_x, self.figure_y(), figure_w, figure_h);
+            picture.draw(canvas, rect)?;
         }
         let bullet = text.width("\u{2022} ");
         // Each line's words centered in its height.
@@ -247,6 +259,7 @@ mod tests {
             hint: "Up/Down  Enter  Esc".into(),
             separators: vec![1],
             qr: None,
+            picture: None,
         }
     }
 
@@ -300,14 +313,33 @@ mod tests {
         };
         let area = FRect::new(0.0, 80.0, 1280.0, 700.0);
         let layout = ChoiceLayout::new(&text, area, &shown, Scale::default());
-        assert!(layout.qr_side > 300.0, "{}", layout.qr_side);
+        assert!(layout.figure.0 > 300.0, "{}", layout.figure.0);
         assert!(layout.rect.h <= area.h, "{:?}", layout.rect);
-        assert!(layout.rect.w >= layout.qr_side, "{:?}", layout.rect);
+        assert!(layout.rect.w >= layout.figure.0, "{:?}", layout.rect);
         let x = layout.rect.x + 20.0;
-        let on_code = layout.qr_y() + layout.qr_side / 2.0;
+        let on_code = layout.figure_y() + layout.figure.0 / 2.0;
         assert_eq!(layout.hit(&shown, x, on_code), ChoiceHit::Inside);
         let line = layout.row_y(0) + layout.line_h / 2.0;
-        assert!(line > on_code + layout.qr_side / 2.0);
+        assert!(line > on_code + layout.figure.0 / 2.0);
         assert_eq!(layout.hit(&shown, x, line), ChoiceHit::Item(0));
+    }
+
+    #[test]
+    fn a_picture_keeps_its_shape_and_the_lines_sit_under_it() {
+        let text = Text::debug();
+        let shown = ChoiceList {
+            picture: Some(Arc::new(CameraPicture::waiting(640, 360))),
+            ..list(1, 0)
+        };
+        let area = FRect::new(0.0, 80.0, 1280.0, 700.0);
+        let layout = ChoiceLayout::new(&text, area, &shown, Scale::default());
+        let (w, h) = layout.figure;
+        assert!(w > 500.0, "{w}");
+        assert!((h / w - 0.5625).abs() < 0.01, "{w}x{h}");
+        assert!(layout.rect.h <= area.h, "{:?}", layout.rect);
+        assert!(
+            layout.row_y(0) >= layout.figure_y() + h,
+            "the line under the picture"
+        );
     }
 }

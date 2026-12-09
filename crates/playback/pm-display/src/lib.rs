@@ -22,6 +22,7 @@
 
 pub mod battery;
 pub mod browser;
+pub mod camera_picture;
 pub mod choices;
 pub mod chord_lane;
 pub mod color;
@@ -53,6 +54,7 @@ pub use crate::browser::{
     BrowserFrame, BrowserHit, BrowserLayout, BrowserRow, BrowserView, SongFilter,
     browser_choice_hit, draw_browser, draw_choice_list,
 };
+pub use crate::camera_picture::CameraPicture;
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::chord_lane::{LaneBass, LaneType};
 pub use crate::color::Scheme;

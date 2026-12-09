@@ -506,6 +506,13 @@ favorites-share-left-out = Scan it with the other device's camera. { $count ->
  }
 favorites-share-empty = “{ $name }” has no song another device could find
 favorites-share-too-large = “{ $name }” has too many songs for one QR code: about 350 fit
+favorites-receive-title = Add the { $songs ->
+    [one] { $songs } song
+   *[other] { $songs } songs
+} of “{ $name }” to which folder?
+favorites-receive-new = A new folder, “{ $name }”
+favorites-receive-hint = Enter or click adds them there   Esc adds nothing
+favorites-receive-hint-touch = Tap adds them there   Tap away adds nothing
 favorites-received = Added { $songs ->
     [one] { $songs } song
    *[other] { $songs } songs
@@ -520,6 +527,18 @@ share-done = Done
 share-scan-hint = Scan it with the other device's camera, then open it in PianoMachine
 share-damaged = That QR code could not be read whole: nothing was added
 share-no-views = PianoMachine Pocket keeps no song views: open that QR code in PianoMachine
+
+# Reading a code off the computer's camera, from the favorites list and the Views list.
+scan-open = Scan a QR code with the camera…
+scan-title = Scan a QR code
+scan-cancel = Cancel
+scan-hint = Hold the other device's code up to the camera
+scan-hint-waiting = Waiting for permission to use the camera
+scan-hint-not-ours = That code is not a PianoMachine code
+scan-hint-unreadable = That code does not read whole: from a later PianoMachine?
+scan-no-camera = No camera was found
+scan-camera-failed = The camera cannot be opened: { $error }
+scan-refused = PianoMachine may not use the camera: allow it in the system's privacy settings
 
 ## PianoMachine Pocket
 

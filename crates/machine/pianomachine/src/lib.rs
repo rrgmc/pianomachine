@@ -213,8 +213,8 @@ use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
 use pm_machine_core::song_lists::SongLists;
 use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::{
-    audio, browser, fetch, language, opened, pacing, practice, settings, share, song_language,
-    touch, typing, words,
+    audio, browser, fetch, language, opened, pacing, practice, scan, settings, share,
+    song_language, touch, typing, words,
 };
 use pm_machine_core::{install_logging, ioscfg};
 
@@ -2808,6 +2808,9 @@ struct App {
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
     /// any other list.
     language_list: Option<language::LanguageList>,
+    /// The camera open looking for a share code (see `scan`), from the Views list: over the
+    /// song's screen, and over any other list.
+    scanner: Option<scan::Scanner>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
     /// The API serving, while it is on; dropping it stops listening.
@@ -3637,6 +3640,9 @@ impl App {
 
     /// The list open to pick from, as the screen draws it: the languages over the MIDI ports.
     fn choices(&self) -> Option<pm_display::ChoiceList> {
+        if let Some(scanner) = &self.scanner {
+            return Some(scanner.view());
+        }
         if let Some(list) = &self.language_list {
             return Some(list.view());
         }
@@ -3659,6 +3665,9 @@ impl App {
     /// Down do. Returns whether a list was open to take it; a view being renamed takes it and
     /// stays put.
     fn choices_wheel(&mut self, steps: isize) -> bool {
+        if self.scanner.is_some() {
+            return true;
+        }
         let by = -steps;
         if let Some(list) = &mut self.language_list {
             list.move_by(by);
@@ -3682,6 +3691,83 @@ impl App {
             return true;
         }
         false
+    }
+
+    /// Opens the camera to read a share code, in place of the list that asked: or says why not.
+    fn open_scanner(&mut self) {
+        self.views_menu = None;
+        self.songs.favorites_menu = None;
+        match scan::Scanner::open() {
+            Ok(scanner) => self.scanner = Some(scanner),
+            Err(e) => {
+                tracing::warn!("no camera to scan with: {e:?}");
+                self.notify(scan::say_error(&e));
+            }
+        }
+    }
+
+    /// Once a frame while the camera is open: a link read is received as an opened one is (see
+    /// `share`), and the camera closed.
+    fn poll_scanner(&mut self) {
+        let Some(scanner) = &mut self.scanner else {
+            return;
+        };
+        match scanner.poll() {
+            None => {}
+            Some(scan::Ended::Refused) => {
+                self.scanner = None;
+                self.notify(say("scan-refused"));
+            }
+            Some(scan::Ended::Read(link)) => {
+                self.scanner = None;
+                if let Some(Some(views)) = self.songs.take_link(&link) {
+                    self.receive_views(&views);
+                }
+                self.heed();
+            }
+        }
+    }
+
+    /// A key pressed on either screen while the camera may be open: Esc, Enter or the scan's own
+    /// list closing it. Returns whether the key was taken: the open camera takes every key.
+    fn scanner_key(&mut self, key: Keycode) -> bool {
+        if self.scanner.is_none() {
+            return false;
+        }
+        if matches!(key, Keycode::Escape | Keycode::Return | Keycode::KpEnter) {
+            self.scanner = None;
+        }
+        true
+    }
+
+    /// A left click while the camera is open, at `(x, y)` in the window's pixels, with `room` the
+    /// song list's ([`App::songs_rect`]): Cancel, or outside, closes it. Returns whether the camera
+    /// was open to take it.
+    fn scanner_click(&mut self, room: FRect, x: f32, y: f32) -> bool {
+        let Some(scanner) = &self.scanner else {
+            return false;
+        };
+        let view = scanner.view();
+        let hit = if self.browsing {
+            let size = ((room.w, room.h), self.scale);
+            pm_display::browser_choice_hit(&self.text, size, &view, x - room.x, y - room.y)
+        } else {
+            let overlay = self.overlay();
+            let stage = self.stage();
+            self.screen
+                .choice_hit(
+                    &self.text,
+                    (stage.w, stage.h),
+                    &overlay,
+                    x - stage.x,
+                    y - stage.y,
+                )
+                .unwrap_or(ChoiceHit::Outside)
+        };
+        if matches!(hit, ChoiceHit::Item(_) | ChoiceHit::Outside) {
+            self.scanner = None;
+        }
+        true
     }
 
     /// A key pressed on either screen while the language list may be open, or Ctrl+L to open it.
@@ -5706,7 +5792,10 @@ impl App {
         if self.port_list.is_some() {
             return true;
         }
-        self.language_list.is_some() || self.songs.list_open() || self.views_menu.is_some()
+        self.scanner.is_some()
+            || self.language_list.is_some()
+            || self.songs.list_open()
+            || self.views_menu.is_some()
     }
 
     /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
@@ -6725,6 +6814,7 @@ impl App {
                     Some(Line::SaveTo) => self.want_folder(FolderFor::Export),
                     Some(Line::LoadFrom) => self.want_folder(FolderFor::Import),
                     Some(Line::Share) => self.share_views(),
+                    Some(Line::Scan) => self.open_scanner(),
                     None => {}
                 }
             }
@@ -7385,7 +7475,9 @@ pub fn main() -> Result<()> {
 /// A left click, or a tap, at `at` in pixels of a frame `size`.
 fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
     let room = app.songs_rect(canvas);
-    if app.language_click(room, x, y) {
+    if app.scanner_click(room, x, y) {
+        // The camera took it.
+    } else if app.language_click(room, x, y) {
         // The language list took it.
     } else if app.favorites_click(room, x, y) {
         // The favorites folders' list took it.
@@ -7562,6 +7654,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         screenshot_held: (0, 0),
         keys_page: None,
         language_list: None,
+        scanner: None,
         orders: None,
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
@@ -7724,7 +7817,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 } => {
                     // Android's BACK closes what Esc closes, wherever it is pressed.
                     let key = pm_machine_core::phone::back_as_escape(key);
-                    if app.language_key(key, keymod) {
+                    if app.scanner_key(key) {
+                        // The camera took it.
+                    } else if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
                     } else if app.favorites_key(key, keymod) {
                         // The favorites folders' list took it.
@@ -7738,6 +7833,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         app.song_key(key, scancode, keymod, pixels);
                     }
                 }
+                Event::TextInput { .. } if app.scanner.is_some() => {}
                 Event::TextInput { text, .. } if app.songs.naming_folder() => {
                     app.songs.type_folder_name(&text);
                 }
@@ -7909,6 +8005,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         for path in opened::take_handed() {
             app.open(&path);
         }
+        app.poll_scanner();
 
         if let Some(purpose) = app.folder_wanted.take() {
             let (answer, answered) = std::sync::mpsc::channel();
@@ -7984,8 +8081,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
 
         // Nothing new to show: rest instead of drawing the same picture again.
-        let busy =
-            had_events || app.fling.is_some() || app.touch.is_some() || app.spotlight.is_some();
+        // The camera's picture moves on its own.
+        let busy = had_events
+            || app.fling.is_some()
+            || app.touch.is_some()
+            || app.spotlight.is_some()
+            || app.scanner.is_some();
         let shown = pacing::Shown {
             position_us,
             playing,
