@@ -396,7 +396,8 @@ with its own keyboard, and put each part on the one you want.
 
 - **Lanes** in the title row opens the Lanes panel, with the **Views** button (a bookmark) among
   its header's buttons and a **Layout** bar directly beneath for row heights and **Equal boxes**.
-  It lists only active lanes (cells with at least one played part, standalone Lyrics, or a Chords
+  The Layout bar's button is a small map of the 4 × 4 grid, as far as the lanes in use reach: each
+  lane in use in its color, every other cell dark (lane 6 alone shows the first 2 × 2). It lists only active lanes (cells with at least one played part, standalone Lyrics, or a Chords
   chart), each with buttons to **Show/Hide** (hiding the lane on the stage without deleting it or
   its parts, saved in views), **Mute**, and **Solo** all parts on that lane. Click a lane row to
   unfold or fold it: unfolded, it shows a line of the lane's settings (a lane of chords' **Bass**,

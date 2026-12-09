@@ -12,7 +12,7 @@ use crate::chord_lane::{LaneBass, LaneType};
 use crate::color::{Rgb, mix, text_on};
 use crate::frame::PanelId;
 use crate::fretted::LaneInstrument;
-use crate::grid::Grid;
+use crate::grid::{GRID_SIDE, Grid};
 use crate::parts::{Role, lay_out_lane_grid, picker_pad};
 use crate::pictures;
 use crate::screen::{PartKind, PartLine, Screen};
@@ -539,15 +539,17 @@ fn layout_bar(
         h - 2.0 * s.pt(6.0),
     );
     let t = s.target();
-    let btn = FRect::new(inner.x + inner.w - t, inner.y + (inner.h - t) / 2.0, t, t);
-    let active = view.layout_open || view.grid.equal() || !view.grid.even();
-    layer.button(
-        btn,
-        ("", Some(Glyph::Every)),
-        Style::Mini,
-        active,
-        LanesHit::LayoutOpen,
+    let picture = BoxesPicture::new(s, view.occupied);
+    let btn_w = picture.w + 2.0 * BoxesPicture::pad(s);
+    let btn = FRect::new(
+        inner.x + inner.w - btn_w,
+        inner.y + (inner.h - t) / 2.0,
+        btn_w,
+        t,
     );
+    let active = view.layout_open || view.grid.equal() || !view.grid.even();
+    layer.button(btn, ("", None), Style::Mini, active, LanesHit::LayoutOpen);
+    picture.draw(layer, btn, view.occupied);
     let line = FRect::new(
         inner.x,
         inner.y + (inner.h - t) / 2.0,
@@ -562,6 +564,96 @@ fn layout_bar(
         Align::Left,
     );
     btn
+}
+
+/// The rows and columns of the 4 × 4 reference grid that the boxes in `occupied` reach, from the
+/// top left: `(rows, cols)`, each at least 1, so cell 6 alone is 2 × 2 and an empty grid 1 × 1.
+fn boxes_reach(occupied: u16) -> (u8, u8) {
+    (0..GRID_SIDE * GRID_SIDE)
+        .filter(|cell| occupied & (1u16 << cell) != 0)
+        .fold((1, 1), |(rows, cols), cell| {
+            (
+                rows.max(cell / GRID_SIDE + 1),
+                cols.max(cell % GRID_SIDE + 1),
+            )
+        })
+}
+
+/// The Layout button's picture: the cells of the 4 × 4 reference grid that the boxes reach
+/// ([`boxes_reach`]), each box in its lane's color and every other cell a flat dark square. The
+/// cells fill the button's height, as large as [`BoxesPicture::MAX_CELL`], and the button widens to
+/// a picture wider than it is tall.
+struct BoxesPicture {
+    /// The rows and columns it shows.
+    rows: u8,
+    cols: u8,
+    /// A cell's side, in pixels.
+    cell: f32,
+    /// How wide it is, in pixels.
+    w: f32,
+}
+
+impl BoxesPicture {
+    /// The most a cell's side is, in points: a picture of one or two rows stays a small one.
+    const MAX_CELL: f32 = 9.0;
+
+    /// The room between the picture and the button's edges, in pixels.
+    fn pad(scale: Scale) -> f32 {
+        scale.pt(4.0)
+    }
+
+    /// The gap between two cells, in pixels.
+    fn gap(scale: Scale) -> f32 {
+        scale.pt(1.5)
+    }
+
+    /// The picture of the boxes in `occupied` at `scale`, as tall as a button's target.
+    fn new(scale: Scale, occupied: u16) -> Self {
+        let (rows, cols) = boxes_reach(occupied);
+        let gap = Self::gap(scale);
+        let room = scale.target() - 2.0 * Self::pad(scale);
+        let cell = ((room - f32::from(rows - 1) * gap) / f32::from(rows))
+            .min(scale.pt(Self::MAX_CELL))
+            .max(1.0);
+        let w = (f32::from(cols) * cell + f32::from(cols - 1) * gap)
+            .max(scale.target() - 2.0 * Self::pad(scale));
+        Self {
+            rows,
+            cols,
+            cell,
+            w,
+        }
+    }
+
+    /// Draws the picture of `occupied` centered on `btn`.
+    fn draw(&self, layer: &mut Layer<LanesHit>, btn: FRect, occupied: u16) {
+        let s = layer.scale;
+        let (cell, gap) = (self.cell, Self::gap(s));
+        let w = f32::from(self.cols) * cell + f32::from(self.cols - 1) * gap;
+        let h = f32::from(self.rows) * cell + f32::from(self.rows - 1) * gap;
+        let (x, y) = (btn.x + (btn.w - w) / 2.0, btn.y + (btn.h - h) / 2.0);
+        let radius = s.pt(1.5);
+        for row in 0..self.rows {
+            for col in 0..self.cols {
+                let lane = row * GRID_SIDE + col;
+                let color = if occupied & (1u16 << lane) != 0 {
+                    Screen::lane_color(lane, Screen::MAX_LANES)
+                } else {
+                    theme::LINE
+                };
+                layer.push(
+                    FRect::new(
+                        x + f32::from(col) * (cell + gap),
+                        y + f32::from(row) * (cell + gap),
+                        cell,
+                        cell,
+                    ),
+                    Kind::Fill { color, radius },
+                    None,
+                );
+            }
+        }
+    }
 }
 
 /// The width of [a switch](Layer::switch) at `scale`.
@@ -1500,6 +1592,73 @@ mod tests {
             assert!(touch >= mouse - 0.01, "{locale:?}: {touch} < {mouse}");
             assert!(touch >= 80.0, "{locale:?}: {touch}");
         }
+    }
+
+    #[test]
+    fn the_layout_picture_reaches_only_as_far_as_the_boxes() {
+        assert_eq!(boxes_reach(0), (1, 1));
+        assert_eq!(boxes_reach(1 << 0), (1, 1));
+        // Cell 6 alone is the first 2 × 2.
+        assert_eq!(boxes_reach(1 << 5), (2, 2));
+        // Cells 3 and 8: two rows, four columns.
+        assert_eq!(boxes_reach(1 << 2 | 1 << 7), (2, 4));
+        assert_eq!(boxes_reach(1 << 12), (4, 1));
+        assert_eq!(boxes_reach(u16::MAX), (4, 4));
+    }
+
+    #[test]
+    fn the_layout_button_shows_the_boxes_in_their_colors() {
+        let parts = sample_parts();
+        let occupied = 1 << 2 | 1 << 7;
+        let layout = LanesLayout::new(
+            &Text::debug(),
+            (Scale::new(1.0, false), Locale::ALL[0]),
+            FRect::new(0.0, 0.0, 1180.0, 700.0),
+            &LanesView {
+                lanes: &[],
+                parts: &parts,
+                cursor: None,
+                grid: Grid::from_mask(occupied),
+                occupied,
+                layout_open: false,
+                opened: &[],
+                slim: false,
+                parts_opened: &[],
+                lane_open: None,
+                has_chart: false,
+            },
+            false,
+            0.0,
+        );
+        let btn = layout
+            .head
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(LanesHit::LayoutOpen))
+            .expect("the Layout button")
+            .rect;
+        let cells: Vec<Rgb> = layout
+            .head
+            .widgets
+            .iter()
+            .filter(|w| w.hit.is_none() && ui::inside(btn, w.rect.x, w.rect.y))
+            .filter_map(|w| match w.kind {
+                Kind::Fill { color, .. } => Some(color),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(cells.len(), 8, "two rows of four");
+        for (cell, color) in cells.iter().enumerate() {
+            // Four columns, as the grid has: the picture's cells are the grid's own numbers.
+            let lane = cell as u8;
+            if occupied & (1 << lane) == 0 {
+                assert_eq!(*color, theme::LINE, "cell {}", lane + 1);
+            } else {
+                assert_eq!(*color, Screen::lane_color(lane, Screen::MAX_LANES));
+            }
+        }
+        let (x, y) = (btn.x + btn.w / 2.0, btn.y + btn.h / 2.0);
+        assert_eq!(layout.hit(x, y), Some(LanesHit::LayoutOpen));
     }
 
     fn center_of(layout: &LanesLayout, hit: LanesHit) -> Option<(f32, f32)> {
