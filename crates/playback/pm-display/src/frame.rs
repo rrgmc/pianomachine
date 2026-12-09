@@ -80,8 +80,9 @@ pub enum FrameHit {
     Back,
     /// A panel's button: open it, or close it when open.
     Panel(PanelId),
-    /// All parts, left of Parts: toggles between All parts and the selected lanes.
-    Every,
+    /// The view switch, left of Parts: `true` its All parts side, the whole song (F1); `false`
+    /// its Stage side, the selected lanes (F2).
+    Every(bool),
     /// One of the MIDI ports' tags in the title row, by its index.
     Midi(usize),
     /// The star after Songs: star the song, or take its star away.
@@ -144,7 +145,8 @@ pub struct FrameView<'a> {
     pub midi_connected: bool,
     /// The panel open, its button lit.
     pub panel: Option<PanelId>,
-    /// Whether All parts is shown instead of the selected lanes, its button lit while it is on.
+    /// Whether All parts is shown instead of the Stage, the selected lanes: the switch's side lit,
+    /// and the stage edged in the accent while it is on.
     pub every: bool,
     /// Where the song is.
     pub transport: Transport,
@@ -248,14 +250,19 @@ impl SongFrame {
         let y = (title_h - t) / 2.0;
         let songs = words.msg("frame-songs");
         let favorite_w = view.favorite.map_or(0.0, |_| t);
-        // What the buttons on the right take, with or without the panels' words, Show every part
-        // a picture alone: where a narrow window has no room for the words, the panel buttons are
-        // pictures alone, as on a touch screen, and narrower still ‹ Songs loses its word too, so
-        // nothing on the row lies over anything else.
-        // The rule between Show every part and the panel buttons: it is a switch, not a panel.
+        // What the buttons on the right take, with or without the panels' words, the view switch
+        // its pictures alone: where a narrow window has no room for the words, the panel buttons
+        // are pictures alone, as on a touch screen, and narrower still ‹ Songs loses its word too,
+        // so nothing on the row lies over anything else.
+        // The rule between the view switch and the panel buttons: it is a switch, not a panel.
         let separator_w = gap * 2.0 + s.pt(1.0);
         let names: Vec<String> = PanelId::ALL.iter().map(|id| id.name(words)).collect();
-        let right_w = |worded: bool| {
+        let pictures = [("", Some(Glyph::Every)), ("", Some(Glyph::Stage))];
+        let pictures_w = layer.segments_width(text, &pictures);
+        // The narrowest window has no room for both sides even as pictures: there the switch is
+        // one picture of All parts, lit while it is shown, and a click turns it over.
+        let single_w = ui::button_width(text, s, "", Some(Glyph::Every));
+        let panels_w = |worded: bool| -> f32 {
             let panels: f32 = PanelId::ALL
                 .iter()
                 .zip(&names)
@@ -264,11 +271,14 @@ impl SongFrame {
                     ui::button_width(text, s, label, Some(id.glyph())) + s.pt(4.0)
                 })
                 .sum();
-            panels + separator_w + ui::button_width(text, s, "", Some(Glyph::Every)) + s.pt(4.0)
+            panels + separator_w + s.pt(4.0)
         };
         let left_w = |back_label: &str| {
             pad + ui::button_width(text, s, back_label, Some(Glyph::Back)) + gap * 2.0 + favorite_w
         };
+        let two_sided = width - pad - panels_w(false) - pictures_w >= left_w("");
+        let switch_w = if two_sided { pictures_w } else { single_w };
+        let right_w = |worded: bool| panels_w(worded) + switch_w;
         let panel_words = !s.touch && width - pad - right_w(true) >= left_w(&songs);
         let back_label = if panel_words || width - pad - right_w(false) >= left_w(&songs) {
             songs.as_ref()
@@ -298,7 +308,7 @@ impl SongFrame {
             );
             right -= s.pt(4.0);
         }
-        // A rule left of Parts: Show every part switches the lanes in place, where the buttons right
+        // A rule left of Parts: the view switch changes the lanes in place, where the buttons right
         // of the rule open panels.
         right -= gap + s.pt(1.0);
         layer.fill(
@@ -307,31 +317,46 @@ impl SongFrame {
             0.0,
         );
         right -= gap;
-        // All parts, left of Parts: with its words wherever the title keeps its room, even where
-        // the panel buttons are pictures alone (a touch screen, a narrow window); a picture alone
-        // where it does not.
+        // The view switch, left of Parts: All parts, the whole song, beside Stage, the selected
+        // lanes, the side shown lit (All parts in the accent), in the order of F1, F2, and Parts'
+        // F3 after them. With their words and pictures wherever the title keeps its room, even
+        // where the panel buttons are pictures alone (a touch screen, a narrow window); then their
+        // words alone; then their pictures alone.
+        let stage_words = words.msg("frame-stage");
         let every_words = words.msg("frame-every");
         let title_left = pad + back_w + gap * 2.0 + favorite_w;
-        let worded = ui::button_width(text, s, &every_words, Some(Glyph::Every));
-        let label = if right - worded > title_left + s.pt(160.0) {
-            every_words.as_ref()
+        let fits = |w: f32| right - w > title_left + s.pt(160.0);
+        let both = [
+            (every_words.as_ref(), Some(Glyph::Every)),
+            (stage_words.as_ref(), Some(Glyph::Stage)),
+        ];
+        let names_alone = [(every_words.as_ref(), None), (stage_words.as_ref(), None)];
+        let items = [both, names_alone]
+            .into_iter()
+            .find(|items| fits(layer.segments_width(text, items)))
+            .unwrap_or(pictures);
+        // A little taller than the buttons, so each side, inset in the track, is as tall as one.
+        let lift = s.pt(2.0);
+        if two_sided {
+            let w = layer.segments_width(text, &items);
+            right -= w;
+            layer.segments(
+                text,
+                FRect::new(right, y - lift, w, t + 2.0 * lift),
+                (&items, Some(usize::from(!view.every))),
+                |i| (i == 0).then_some(theme::ACCENT),
+                |i| FrameHit::Every(i == 0),
+            );
         } else {
-            ""
-        };
-        let w = ui::button_width(text, s, label, Some(Glyph::Every));
-        right -= w;
-        let style = if view.every {
-            Style::PlainAccent
-        } else {
-            Style::Plain
-        };
-        layer.button(
-            FRect::new(right, y, w, t),
-            (label, Some(Glyph::Every)),
-            style,
-            view.every,
-            FrameHit::Every,
-        );
+            right -= single_w;
+            layer.button(
+                FRect::new(right, y, single_w, t),
+                ("", Some(Glyph::Every)),
+                Style::PlainAccent,
+                view.every,
+                FrameHit::Every(!view.every),
+            );
+        }
         right -= s.pt(4.0);
         // The MIDI ports' tags, left of the panel buttons, as long as the title keeps some room.
         let small = text.small();
@@ -448,6 +473,19 @@ impl SongFrame {
             Some((w, false)) => FRect::new(body.x, body.y, (body.w - w).max(1.0), body.h),
             _ => body,
         };
+
+        // All parts edges the stage in the accent, so the whole song never passes for the Stage.
+        if view.every {
+            let edge = s.pt(2.0);
+            for rect in [
+                FRect::new(stage.x, stage.y, stage.w, edge),
+                FRect::new(stage.x, stage.y + stage.h - edge, stage.w, edge),
+                FRect::new(stage.x, stage.y, edge, stage.h),
+                FRect::new(stage.x + stage.w - edge, stage.y, edge, stage.h),
+            ] {
+                layer.fill(rect, theme::ACCENT, 0.0);
+            }
+        }
 
         // The notices, at the top of the stage, centered on it.
         let mut notices = Layer::new(s);
@@ -821,7 +859,8 @@ mod tests {
         for hit in [
             FrameHit::Back,
             FrameHit::Favorite,
-            FrameHit::Every,
+            FrameHit::Every(true),
+            FrameHit::Every(false),
             FrameHit::Panel(PanelId::Parts),
             FrameHit::Panel(PanelId::Settings),
             FrameHit::Restart,
@@ -1005,7 +1044,8 @@ mod tests {
         };
         let parts = FrameHit::Panel(PanelId::Parts);
         assert_eq!(label(true, 2360.0, parts), "", "a touch screen");
-        assert_eq!(label(true, 2360.0, FrameHit::Every), "All parts");
+        assert_eq!(label(true, 2360.0, FrameHit::Every(true)), "All parts");
+        assert_eq!(label(true, 2360.0, FrameHit::Every(false)), "Stage");
         // The widest window whose panel buttons are pictures alone still names All parts.
         let narrow = (800..2560)
             .rev()
@@ -1013,12 +1053,57 @@ mod tests {
             .map(|w| w as f32)
             .find(|w| label(false, *w, parts).is_empty())
             .expect("a window too narrow for the panels' words");
-        assert_eq!(label(false, narrow, FrameHit::Every), "All parts");
+        assert_eq!(label(false, narrow, FrameHit::Every(true)), "All parts");
+        assert_eq!(label(false, narrow, FrameHit::Every(false)), "Stage");
         assert_eq!(
-            label(false, 800.0, FrameHit::Every),
+            label(false, 800.0, FrameHit::Every(true)),
             "",
             "the title would be squeezed"
         );
+    }
+
+    #[test]
+    fn the_view_switch_lights_the_side_shown_and_all_parts_edges_the_stage() {
+        let text = Text::debug();
+        let size = (2560.0, 1600.0);
+        let lit = |frame: &SongFrame, hit: FrameHit| {
+            frame
+                .layer
+                .widgets
+                .iter()
+                .find_map(|w| match (&w.kind, w.hit) {
+                    (Kind::Button { on, .. }, Some(h)) if h == hit => Some(*on),
+                    _ => None,
+                })
+                .expect("the switch's side")
+        };
+        let edges = |frame: &SongFrame| {
+            frame
+                .layer
+                .widgets
+                .iter()
+                .filter(|w| {
+                    matches!(w.kind, Kind::Fill { color, .. } if color == theme::ACCENT)
+                        && w.rect.y >= frame.stage.y
+                })
+                .count()
+        };
+        let stage = SongFrame::new(&text, &view(false), size);
+        assert!(!lit(&stage, FrameHit::Every(true)) && lit(&stage, FrameHit::Every(false)));
+        assert_eq!(edges(&stage), 0, "the Stage has no edge");
+        let every = SongFrame::new(
+            &text,
+            &FrameView {
+                every: true,
+                ..view(false)
+            },
+            size,
+        );
+        assert!(lit(&every, FrameHit::Every(true)) && !lit(&every, FrameHit::Every(false)));
+        assert_eq!(edges(&every), 4, "All parts is edged on its four sides");
+        let (x, _) = center(&every, FrameHit::Every(true));
+        let (stage_x, _) = center(&every, FrameHit::Every(false));
+        assert!(x < stage_x, "All parts, F1, left of Stage, F2");
     }
 
     #[test]

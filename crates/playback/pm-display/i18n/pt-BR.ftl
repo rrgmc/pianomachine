@@ -6,6 +6,7 @@ frame-songs = Músicas
 frame-parts = Partes
 frame-lanes = Pistas
 frame-every = Todas as partes
+frame-stage = Palco
 frame-practice = Prática
 frame-view = Exibição
 frame-settings = Configurações

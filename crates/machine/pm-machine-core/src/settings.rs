@@ -380,9 +380,9 @@ pub struct DisplaySettings {
     pub x: Option<i32>,
     /// The top edge of the window. See [`Self::x`].
     pub y: Option<i32>,
-    /// How notes are colored (F1, F2), as `--colors` names it: `pitch` or `part`.
+    /// How notes are colored (Shift+F1, Shift+F2, Shift+F4), as `--colors` names it: `pitch` or `part`.
     pub colors: String,
-    /// Whether every note color is drawn softened, at 45% of its brightness (F3).
+    /// Whether every note color is drawn softened, at 45% of its brightness (Shift+F3).
     pub soft_colors: bool,
     /// Whether the falling notes say how hard they are struck (the View panel): a strong note
     /// marked by a white triangle, and, with the colors by pitch, a soft one lighter. Off at

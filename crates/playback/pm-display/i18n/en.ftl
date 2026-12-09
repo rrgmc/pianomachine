@@ -11,6 +11,7 @@ frame-songs = Songs
 frame-parts = Parts
 frame-lanes = Lanes
 frame-every = All parts
+frame-stage = Stage
 frame-practice = Practice
 frame-view = View
 frame-settings = Settings

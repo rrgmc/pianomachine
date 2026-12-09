@@ -213,7 +213,10 @@ the parts played are lit in their rows, so the sum said nothing the panel did no
 
 **Show every part is a picture in the title row, left of Parts** (2026-12-03; amended 2026-12-07
 when [All parts became a two-state toggle](display.md#all-parts-toggles-between-the-whole-song-and-the-selected-lanes),
-removing the third *Alone* state, the teal tint, and the right-click / long-press gesture). It is
+removing the third *Alone* state, the teal tint, and the right-click / long-press gesture; the
+button became the two-sided *All parts | Stage* switch on 2026-12-09, see
+[the two views](display.md#the-two-views-are-all-parts-and-the-stage-and-all-parts-looks-warm)).
+What follows about its place and its words holds for the switch. It is
 turned on and off to see the whole song while a song is being set up and while it is played, with
 the panel closed as often as open, so it belongs with the buttons that are always there. The
 button is plain while off and lit in the accent (border too) while on, with the four-squares
@@ -1061,13 +1064,31 @@ than 100%, and it carries from song to song. `--click-volume PERCENT` sets it at
 **`L` hides and shows the lyrics** (2026-11-30). `--lyrics on|off` sets them at the start
 (2026-12-01; `Shift+L` and `--lyrics top|middle` went with the lyrics over the notes).
 
-**F1, F2 and F4 each choose a color scheme**, naming it briefly on the screen: pitch class, part,
-octave (2026-12-05; F1 and F2 from 2026-12-01; F1 to F4 until the octave and hand schemes went,
-that day; until then `C` cycled them, 2026-11-30). The octave scheme takes F4 because F3 was
-already Softer colors, which players have learned. One key per scheme
-reaches any of them in one press, without stepping through the others or knowing which is next;
-the F keys were free, sit in a row in the schemes' order, and leave the letters for switches.
-`--colors pitch|part|octave` sets it at the start. The scheme carries from song to song.
+**Shift+F1, Shift+F2 and Shift+F4 each choose a color scheme**, naming it briefly on the screen:
+pitch class, part, octave (2026-12-09: Shift added when the F keys alone went to
+[the title row](#f1-to-f7-are-the-title-rows-buttons-and-shift-with-f1-to-f4-colors-the-notes);
+2026-12-05; F1 and F2 from 2026-12-01; F1 to F4 until the octave and hand schemes went, that day;
+until then `C` cycled them, 2026-11-30). The octave scheme takes F4 because F3 was already Softer
+colors, which players have learned. One key per scheme reaches any of them in one press, without
+stepping through the others or knowing which is next; the F keys sit in a row in the schemes'
+order, and leave the letters for switches. `--colors pitch|part|octave` sets it at the start. The
+scheme carries from song to song.
+
+## F1 to F7 are the title row's buttons, and Shift with F1 to F4 colors the notes
+
+**F1 shows All parts, F2 the Stage, and F3 to F7 open and close the Parts, Lanes, Practice, View
+and Settings panels, the title row's buttons from left to right** (2026-12-09; F1 to F4 chose the
+note colors and Softer colors until then, and now take Shift). The panels and the two views are
+what is reached most while a song is set up and played, and a row of keys in the order of the
+buttons on the screen is learned at a glance, where the colors are chosen once and kept. The
+colors keep their numbers, one modifier away, so a player who knew them has only Shift to add.
+
+- **F1 and F2 choose, not toggle**: each names a view, as the two sides of the switch do, so
+  pressing one twice leaves it there.
+- **F3 to F7 toggle their panel**, as a click on its button does; Tab still opens and closes
+  Parts, and Ctrl+, Settings.
+- **F2 still renames** in the views list and the favorites folders' list, which take the keys
+  while they are open.
 
 ## The practice aids with the mouse
 

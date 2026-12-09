@@ -117,16 +117,18 @@
 //! count-in, click volume, lyrics, names, repeats, auto-fit, colors) are remembered in
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
-//! The screen shows the parts played, with the parts on the other lanes beside them. **All parts**
-//! (in the title row) toggles between showing every part of the song on the whole stage and
-//! showing your selected lanes; the roles are kept while All parts is on, and assigning a first
-//! part to play switches straight to your lanes unless **Auto-close All parts** is off (the View
-//! panel, `--every-auto-close on|off`). Its notes are always colored by part, whatever
+//! The screen shows the parts played, with the parts on the other lanes beside them: the
+//! **Stage**. The title row's view switch, **All parts | Stage** (F1, F2), changes between every
+//! part of the song on the whole screen, on a warmer background edged in the accent, and the
+//! Stage, your selected lanes; the roles are kept while All parts is on, and assigning a first
+//! part to play switches straight to the Stage unless **Auto-close All parts** is off (the View
+//! panel, `--every-auto-close on|off`). F3 to F7 open and close the panels, as their buttons
+//! right of the switch do. Its notes are always colored by part, whatever
 //! the color scheme chosen for the lanes played. It can be a grid instead (Shift+A, the View
 //! panel, `--every-grid on|off`): a box per kind of instrument, each with its own keys.
-//! **F1**, **F2** and **F4**, or the View panel's Colors, choose the color scheme of the lanes
-//! played: by pitch class, by part, or by octave (a hue per octave, lighter from C to B); `--colors
-//! pitch|part|octave` at the start. **F3**, or the View panel's Softer colors, draws
+//! **Shift+F1**, **Shift+F2** and **Shift+F4**, or the View panel's Colors, choose the color scheme
+//! of the lanes played: by pitch class, by part, or by octave (a hue per octave, lighter from C to
+//! B); `--colors pitch|part|octave` at the start. **Shift+F3**, or the View panel's Softer colors, draws
 //! every note color at 45% of its brightness, for a screen that glares less;
 //! `--soft-colors on|off` at the start. The View panel's Note strength, or
 //! `--note-strength on|off`, has the falling notes say how hard they are struck, as the drum
@@ -382,14 +384,16 @@ fn keys_sheet(page: usize) -> HelpSheet {
         section(
             "keys-section-view",
             &[
+                ("F1 / F2", "keys-every-stage"),
+                ("F3-F7", "keys-panels"),
                 ("Tab", "keys-parts-panel"),
                 ("Ctrl+Tab", "keys-clear-stage"),
                 ("L", "keys-lyrics"),
                 ("K", "keys-note-names"),
                 ("Shift+K", "keys-repeated-names"),
                 ("Z", "keys-auto-fit"),
-                ("F1 / F2 / F4", "keys-colors"),
-                ("F3", "keys-soft-colors"),
+                ("Shift+F1 / F2 / F4", "keys-colors"),
+                ("Shift+F3", "keys-soft-colors"),
                 ("G", "keys-part-timelines"),
                 ("Shift+A", "keys-every-grid"),
                 ("D", "keys-drums-always"),
@@ -2739,7 +2743,7 @@ struct App {
     auto_fit: bool,
     /// How notes are colored.
     scheme: Scheme,
-    /// Whether the note colors are softened, in every scheme (F3).
+    /// Whether the note colors are softened, in every scheme (Shift+F3).
     soft_colors: bool,
     /// Whether the falling notes say how hard they are struck (the View panel).
     note_strength: bool,
@@ -3041,15 +3045,6 @@ impl App {
         if let Some(loaded) = &mut self.loaded {
             loaded.set_every(every);
         }
-    }
-
-    /// A click or a tap on All parts in the title row: toggles between All parts and the selected
-    /// lanes.
-    fn every_click(&mut self) {
-        let Some(now) = self.loaded.as_ref().map(Loaded::every) else {
-            return;
-        };
-        self.set_every(!now);
     }
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
@@ -4031,7 +4026,7 @@ impl App {
         match hit {
             FrameHit::Back => self.back_to_browser(),
             FrameHit::Panel(id) => self.toggle_panel(id),
-            FrameHit::Every => self.every_click(),
+            FrameHit::Every(on) => self.set_every(on),
             FrameHit::Midi(index) => self.midi_tag_click(index),
             FrameHit::Favorite => self.toggle_song_favorite(),
             FrameHit::Restart => self.control(ControlHit::Stop),
@@ -5196,10 +5191,19 @@ impl App {
                     self.notify(notice);
                 }
             }
-            Keycode::F1 => self.control(ControlHit::Scheme(Scheme::PitchClass)),
-            Keycode::F2 => self.control(ControlHit::Scheme(Scheme::Part)),
-            Keycode::F3 => self.control(ControlHit::SoftColors),
-            Keycode::F4 => self.control(ControlHit::Scheme(Scheme::Octave)),
+            // Shift and F1 to F4 color the notes; F1 to F7 alone are the title row's, left to
+            // right: All parts, Stage, then each panel.
+            Keycode::F1 if shift => self.control(ControlHit::Scheme(Scheme::PitchClass)),
+            Keycode::F2 if shift => self.control(ControlHit::Scheme(Scheme::Part)),
+            Keycode::F3 if shift => self.control(ControlHit::SoftColors),
+            Keycode::F4 if shift => self.control(ControlHit::Scheme(Scheme::Octave)),
+            Keycode::F1 => self.set_every(true),
+            Keycode::F2 => self.set_every(false),
+            Keycode::F3 => self.toggle_panel(PanelId::Parts),
+            Keycode::F4 => self.toggle_panel(PanelId::Lanes),
+            Keycode::F5 => self.toggle_panel(PanelId::Practice),
+            Keycode::F6 => self.toggle_panel(PanelId::View),
+            Keycode::F7 => self.toggle_panel(PanelId::Settings),
             Keycode::R => self.reset_parts(),
             Keycode::C => self.toggle_grouping(),
             Keycode::V => self.control(ControlHit::Views),
@@ -6005,7 +6009,7 @@ impl App {
         return None;
     }
 
-    /// The note colors softened, or at full brightness (F3, or the View panel's Softer colors),
+    /// The note colors softened, or at full brightness (Shift+F3, or the View panel's Softer colors),
     /// remembered. Every scheme is softened alike, and so are the drum tracks, the keys the notes
     /// light and the Parts panel's colors, so the screen stays of a piece.
     /// Turns the falling notes' strength on or off, and remembers it.
