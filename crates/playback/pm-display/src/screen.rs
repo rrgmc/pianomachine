@@ -432,6 +432,9 @@ pub struct Screen {
     /// The height the keys take in the stage being drawn, where it is not the one its own height
     /// asks for: [a box of the grid](Screen::grid_keys_h) has shorter keys than a stage.
     keys_h_set: Cell<Option<f32>>,
+    /// Whether the frame being drawn is All parts: its stage, and the room between its boxes, are
+    /// [tinted](Screen::EVERY_STAGE) so it never passes for the Stage.
+    every_tint: Cell<bool>,
     /// Whether the lanes [stretch](Screen::stretched) across their cells, every lane an even
     /// share of its row, rather than being only as wide as their keys allow.
     stretch: bool,
@@ -505,6 +508,12 @@ impl Screen {
     const ROW_GAP: f32 = Self::GRID_GAP;
     /// The color of that room: darker than the stage, so the boxes read as boxes.
     const GRID_GAP_COLOR: Rgb = (10, 10, 14);
+    /// The stage's color behind All parts: the stage's own warmed a little toward the accent,
+    /// which lights All parts' side of the view switch and edges its stage, so the whole song
+    /// reads apart from the Stage at a glance without changing how its notes look.
+    const EVERY_STAGE: Rgb = (29, 27, 22);
+    /// [`Screen::GRID_GAP_COLOR`] behind All parts, warmed as [`Screen::EVERY_STAGE`] is.
+    const EVERY_GAP: Rgb = (17, 15, 11);
     /// The width against the height a box of [the grid](Shown::every_grid) is laid out nearest
     /// to: wider than tall, as keys are.
     const GRID_SHAPE: f32 = 1.6;
@@ -726,6 +735,7 @@ impl Screen {
             lyrics_h: 0.0,
             lyrics_apart: Cell::new(false),
             keys_h_set: Cell::new(None),
+            every_tint: Cell::new(false),
             stretch: false,
             px: Cell::new(1.0),
             part_chords: Vec::new(),
@@ -1128,6 +1138,26 @@ impl Screen {
         self.keys_h_set.get().unwrap_or_else(|| self.keys_h(height))
     }
 
+    /// The color behind the notes in the frame being drawn: [tinted](Screen::EVERY_STAGE) on All
+    /// parts.
+    fn stage_color(&self) -> Rgb {
+        if self.every_tint.get() {
+            Self::EVERY_STAGE
+        } else {
+            crate::ui::theme::STAGE
+        }
+    }
+
+    /// The color of the room between boxes and rows in the frame being drawn: [tinted](Screen::EVERY_GAP)
+    /// on All parts.
+    fn gap_color(&self) -> Rgb {
+        if self.every_tint.get() {
+            Self::EVERY_GAP
+        } else {
+            Self::GRID_GAP_COLOR
+        }
+    }
+
     /// The side of the note marking the part that plays the sung line, and of a part's kind
     /// picture.
     fn note_side(text: &Text) -> f32 {
@@ -1155,6 +1185,7 @@ impl Screen {
         self.row_spots.borrow_mut().clear();
         self.lyrics_apart
             .set(shown.is_some_and(|s| self.lyrics_have_lane(&s)));
+        self.every_tint.set(shown.is_some_and(|s| s.every));
         let whole = stage;
         // The row of drum pads across the foot of the whole screen takes its band first: the rest
         // is drawn in what is left, so the band stands under the grid and the lanes alike.
@@ -1188,7 +1219,7 @@ impl Screen {
         {
             canvas.set_viewport(Some(stage_rect(whole)));
             // The room above the bands in the room's own color, as between the boxes of the grid.
-            canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
+            canvas.set_draw_color(rgb(self.gap_color()));
             canvas.fill_rect(FRect::new(
                 0.0,
                 stage.h,
@@ -1267,10 +1298,10 @@ impl Screen {
         };
         canvas.set_viewport(Some(stage_rect(area)));
         // The room between the rows, in the room's own color, as between the grid's boxes.
-        canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
+        canvas.set_draw_color(rgb(self.gap_color()));
         canvas.fill_rect(FRect::new(0.0, 0.0, area.w, area.h))?;
         if let (Some(view), Some(row)) = (whole.lyrics, self.lyrics_row(area.w)) {
-            canvas.set_draw_color(rgb(crate::ui::theme::STAGE));
+            canvas.set_draw_color(rgb(self.stage_color()));
             canvas.fill_rect(row)?;
             draw_lyrics(canvas, view, whole.song, now_us, row)?;
         }
@@ -1863,13 +1894,13 @@ impl Screen {
         (cells, stage): (&[GridCell], FRect),
     ) -> Result<(), sdl3::Error> {
         canvas.set_viewport(Some(stage_rect(stage)));
-        canvas.set_draw_color(rgb(Self::GRID_GAP_COLOR));
+        canvas.set_draw_color(rgb(self.gap_color()));
         canvas.fill_rect(FRect::new(0.0, 0.0, stage.w, stage.h))?;
         let Some(shown) = shown else {
             return Ok(());
         };
         if let (Some(view), Some(row)) = (shown.lyrics, self.lyrics_row(stage.w)) {
-            canvas.set_draw_color(rgb(crate::ui::theme::STAGE));
+            canvas.set_draw_color(rgb(self.stage_color()));
             canvas.fill_rect(row)?;
             draw_lyrics(canvas, view, shown.song, now_us, row)?;
         }
@@ -2032,7 +2063,7 @@ impl Screen {
         let hit_y = height - keys_h;
         let line_y = self.line_y(shown.is_some_and(|s| s.hit_line), inside, (top, hit_y));
 
-        canvas.set_draw_color(rgb(crate::ui::theme::STAGE));
+        canvas.set_draw_color(rgb(self.stage_color()));
         canvas.fill_rect(FRect::new(0.0, 0.0, width, height))?;
 
         // The notes and keys take the width left of the parts list.
@@ -2084,9 +2115,10 @@ impl Screen {
         let mut feet: Vec<Option<ChordFoot>> = Vec::new();
 
         if let Some(shown) = shown {
-            // The tracks of every lane of drums.
+            // The tracks of every lane of drums; a box of the grid keeps the wash it was given.
+            let fill = !matches!(inside, Inside::Box(_));
             for (strip, _) in stage.strips() {
-                draw_track_guides(canvas, strip, top, hit_y)?;
+                draw_track_guides(canvas, strip, (top, hit_y), fill)?;
             }
             for pair in boards.windows(2) {
                 draw_lane_gap(canvas, &pair[0], &pair[1], top, height)?;
@@ -5059,8 +5091,10 @@ const EVERY_FRAME: f32 = 2.0;
 
 /// Behind the notes of the area showing every part: [the every lane](Shown::every), and each
 /// box of [the grid](Shown::every_grid). A shade lighter than the stage, enough to read as its
-/// own area beside the lanes played without lifting the notes off it.
-const EVERY_BACK: Rgb = (31, 33, 43);
+/// own area without lifting the notes off it, and warmed toward the accent as
+/// [`Screen::EVERY_STAGE`] is, where the Stage's lanes are a cool dark: All parts never passes for
+/// the Stage.
+const EVERY_BACK: Rgb = (37, 34, 27);
 
 /// Frames `board`'s lane, from `top` down to `bottom`, the line its notes reach, just outside its
 /// edges, `thickness` pixels in `color`: the lane of the part under the parts list's cursor, or
@@ -5172,11 +5206,13 @@ fn held_mark_shapes(pen: &mut Shapes, key: FRect, fill: Rgb) {
 fn draw_track_guides(
     canvas: &mut WindowCanvas,
     strip: DrumStrip,
-    top: f32,
-    hit_y: f32,
+    (top, hit_y): (f32, f32),
+    fill: bool,
 ) -> Result<(), sdl3::Error> {
-    canvas.set_draw_color(Color::RGB(24, 24, 32));
-    canvas.fill_rect(FRect::new(strip.x, top, strip.width(), hit_y - top))?;
+    if fill {
+        canvas.set_draw_color(Color::RGB(24, 24, 32));
+        canvas.fill_rect(FRect::new(strip.x, top, strip.width(), hit_y - top))?;
+    }
     canvas.set_draw_color(Color::RGB(44, 44, 56));
     for slot in 1..strip.slots() {
         // Brighter between two drums than between two sounds of one.

@@ -405,7 +405,7 @@ frame still lights its pad; the lane skips notes that have ended.
 ## The song frame and the side panels
 
 `frame::SongFrame` lays out what is around the stage, with no drawing, from a `FrameView`: the
-title row (Songs, the title and artist, the MIDI ports' tags, Show every part, and the Parts,
+title row (Songs, the title and artist, the MIDI ports' tags, the All parts | Stage switch, and the Parts,
 Lanes, Practice, View and Settings tabs, the open one lit; where the window is too narrow for the
 tabs' words beside Songs, the tabs are pictures alone, as on a touch screen, and narrower still
 Songs is its arrow alone, so nothing on the row lies over anything else) and the bottom bar (Restart, Play or Pause, the time, the seek
@@ -416,9 +416,14 @@ for a drag that leaves it. **The bar's widgets are `frame::Bar::lay_out`**, into
 `Layer<FrameHit>` across a rectangle, from a `BarView` (the `Transport`, whether it starts with
 Restart, whether Loop and the speed are at its end, the battery, the seek timeline); it returns a
 `Bar`, whose `seek_at` is the frame's. The frame's bar is one call of it, and Pocket's All lays out
-its own (no Restart, no Loop or speed) after its menu's button. All parts (`FrameHit::Every`) is `Glyph::Every` left of Parts,
-plain while `FrameView::every` is false and `Style::PlainAccent` lit (words, picture and border in the accent) while true,
-with its words (*All parts*) while the title keeps 160 points. The stage is the room between the bars, less a panel docked beside it
+its own (no Restart, no Loop or speed) after its menu's button. The view switch, left of Parts, is
+`Layer::segments` of All parts (`Glyph::Every`, `FrameHit::Every(true)`, filled in the accent
+while `FrameView::every`) and Stage (`Glyph::Stage`, `FrameHit::Every(false)`, filled in
+`theme::CHOSEN` otherwise), 2 points taller than a button so each side is a whole target: with
+words and pictures, then words alone, then pictures alone, the first that leaves the title 160
+points; where even the pictures would crowd it, one `Glyph::Every` button in `Style::PlainAccent`
+whose click turns the view over. While `FrameView::every` is on, the frame's layer also edges the
+stage in the accent, 2 points on each side. The stage is the room between the bars, less a panel docked beside it
 (`FrameView::side`: its width, and whether it lies over the stage instead).
 
 `panels::SidePanelLayout` lays out Practice, View and Settings at the right of that room: 360
@@ -520,7 +525,7 @@ press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `Part
 `App::long_press` asks the panel for its hit before the screen under it, so a press on any other
 row does nothing rather than reaching Show every part.
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. All parts is the app's `Loaded::play_all`, a boolean toggle between the whole-song view and the selected lanes; assigning the first played part (from 0 played parts) turns `play_all` off automatically. `Loaded::shown`
-sets `Shown::every` and passes no played parts while `play_all` is on, and `Screen` draws All parts alone across the whole stage (never beside player lanes or the lyrics lane): `lanes_kept` returns no player lanes, `Place::of` sets `count = 0`, `sort_notes` puts every melodic part on the every lane, and `draw_notes` paints it in `Scheme::Part` whatever `Shown::scheme` says (as `cell_shown` does for each box of the grid), so the scheme chosen colors only the parts' own lanes.
+sets `Shown::every` and passes no played parts while `play_all` is on, and `Screen` draws All parts alone across the whole stage, on warm backgrounds (`Screen::draw` sets `every_tint`, read by `stage_color` and `gap_color` for `EVERY_STAGE` and `EVERY_GAP`, since a grid's boxes get `every: false` from `cell_shown`; `EVERY_BACK` behind its notes is warm too) (never beside player lanes or the lyrics lane): `lanes_kept` returns no player lanes, `Place::of` sets `count = 0`, `sort_notes` puts every melodic part on the every lane, and `draw_notes` paints it in `Scheme::Part` whatever `Shown::scheme` says (as `cell_shown` does for each box of the grid), so the scheme chosen colors only the parts' own lanes.
 
 **The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the single every lane
 across the whole stage: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
