@@ -196,6 +196,14 @@ always); on iOS that is `idleTimerDisabled`.
   since SDL overrules the list when it makes the window. Pocket turns to portrait as well.
 - **A file opened in the app arrives as a drop event carrying a `file://` URL**, percent-encoded;
   `opened::dropped_path` turns it into the path.
+- **A `pianomachine://` link arrives the same way**: the app's `Info.plist` claims the scheme
+  (`CFBundleURLTypes` in `project.yml`), and SDL's scene delegate sends any URL it is opened with,
+  at launch or later, as a drop event with the URL's text. The app tries `SongList::take_link`
+  before treating a drop as a file, so a QR code's link
+  ([`pm-machine-core::share`](../decisions/interface.md#a-favorites-folder-or-a-songs-views-go-to-another-device-by-qr-code))
+  is received and never opened as a path. Pocket does not claim the scheme. **Not yet run on an
+  iPad** (2026-12-09): the codes are read back by a real decoder (`rqrr`) in the tests, and the
+  drop path is SDL 3.4.22's as read in its source.
 
 ## Pocket on the iPhone
 
