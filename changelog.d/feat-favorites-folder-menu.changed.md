@@ -1,2 +1,0 @@
-- Each favorites folder has a menu of its own: the ⋯ at the end of the chip of the folder shown, or a right-click (a long press on a tablet or a phone) on any folder's chip, opens it. It shows the folder as a QR code, scans a code into it with a computer's camera, exports it or imports a file into it, renames and deletes it, and exports or imports every folder at once.
-- A song's star now only puts the song in a folder, takes it out, or makes a new folder for it.

@@ -1,4 +1,0 @@
-- The view of your own lanes is now called the **Stage**, and the title row switches between **All parts | Stage** with both named, the one showing lit.
-- **All parts** now looks different from the Stage: a warm background and a yellow edge around the whole screen, so you can always tell which view you are in. PianoMachine Pocket's All screen gets the same warm background.
-- **F1** shows All parts, **F2** the Stage, and **F3**–**F7** open and close the Parts, Lanes, Practice, View and Settings panels, in the order of the title row's buttons.
-- The note colors moved to **Shift+F1**, **Shift+F2** and **Shift+F4**, and Softer colors to **Shift+F3**.
