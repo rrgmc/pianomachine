@@ -134,6 +134,11 @@ through the spike `task qr-camera`), or **inferred**. Nothing here was tried on 
 
 ## Recommendation
 
+**Built** (2026-12-09): option 3, as below; see
+[the decision](../decisions/interface.md#a-favorites-folder-or-a-songs-views-go-to-another-device-by-qr-code).
+The spike `task qr-camera` the measurements came from was removed once the app scanned; commit 335c68a holds it,
+with its decoder bench.
+
 1. **Build the in-app scanner (option 3) with SDL's camera and `rxing`.** The first draft of this
    note put options 1 and 2 first; the person found the Windows half of option 2 too complicated
    and asked to try the camera instead. Measured on Windows,
