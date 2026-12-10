@@ -26,9 +26,8 @@ use crate::play::Player;
 use crate::song_parts;
 use crate::views::Chrome;
 
-const STYLE_CSS: &str = include_str!("../static/style.css");
-const UI_JS: &str = include_str!("../static/ui.js");
-const HTMX_JS: &str = include_str!("../static/htmx.min.js");
+const PARTS_CSS: &str = include_str!("../static/parts.css");
+const PARTS_JS: &str = include_str!("../static/parts.js");
 const ICON_PNG: &[u8] = include_bytes!("../icon/pm-package-builder-256.png");
 
 /// Shared by every request.
@@ -517,15 +516,23 @@ pub fn router(state: Arc<State>) -> Router {
         .route("/settings/kmbuild/lists", post(handlers::kmbuild_lists))
         .route(
             "/static/style.css",
-            get(|| embedded("text/css; charset=utf-8", STYLE_CSS)),
+            get(|| embedded("text/css; charset=utf-8", sm_web_static::STYLE_CSS)),
+        )
+        .route(
+            "/static/parts.css",
+            get(|| embedded("text/css; charset=utf-8", PARTS_CSS)),
         )
         .route(
             "/static/ui.js",
-            get(|| embedded("text/javascript; charset=utf-8", UI_JS)),
+            get(|| embedded("text/javascript; charset=utf-8", sm_web_static::UI_JS)),
+        )
+        .route(
+            "/static/parts.js",
+            get(|| embedded("text/javascript; charset=utf-8", PARTS_JS)),
         )
         .route(
             "/static/htmx.min.js",
-            get(|| embedded("text/javascript; charset=utf-8", HTMX_JS)),
+            get(|| embedded("text/javascript; charset=utf-8", sm_web_static::HTMX_JS)),
         )
         .route(
             "/static/icon.png",
@@ -539,7 +546,9 @@ pub fn router(state: Arc<State>) -> Router {
             Arc::clone(&state),
             speak,
         ))
-        .layer(axum::middleware::from_fn(guard))
+        .layer(axum::middleware::from_fn(
+            sm_web_guard::loopback_and_same_origin,
+        ))
         .with_state(state)
 }
 
@@ -551,58 +560,6 @@ async fn embedded(content_type: &'static str, body: &'static str) -> impl IntoRe
         ],
         body,
     )
-}
-
-/// Refuses a request whose `Host` is not the loopback address, and a write from another origin.
-async fn guard(request: Request, next: Next) -> Response {
-    let host = request
-        .headers()
-        .get(header::HOST)
-        .and_then(|h| h.to_str().ok())
-        .map(str::to_owned);
-    if let Some(host) = host {
-        let name = match host.rsplit_once(':') {
-            Some((name, port)) if port.chars().all(|c| c.is_ascii_digit()) => name,
-            _ => host.as_str(),
-        };
-        if !matches!(name, "127.0.0.1" | "localhost" | "[::1]") {
-            return Refusal::new(StatusCode::FORBIDDEN, format!("not served to {host}"))
-                .into_response();
-        }
-    }
-    if is_cross_site(&request) {
-        return Refusal::new(StatusCode::FORBIDDEN, "refused: asked from another site")
-            .into_response();
-    }
-    next.run(request).await
-}
-
-/// Whether a write comes from another origin. GET and HEAD are not gated: they change nothing.
-fn is_cross_site(request: &Request) -> bool {
-    if matches!(
-        *request.method(),
-        axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS
-    ) {
-        return false;
-    }
-    let headers = request.headers();
-    if let Some(site) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
-        return !matches!(site.trim(), "same-origin" | "none");
-    }
-    let Some(origin) = headers.get(header::ORIGIN) else {
-        return false;
-    };
-    let Ok(origin) = origin.to_str() else {
-        return true;
-    };
-    let host = headers
-        .get(header::HOST)
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default();
-    origin
-        .strip_prefix("http://")
-        .or_else(|| origin.strip_prefix("https://"))
-        != Some(host)
 }
 
 /// Sends a request that needs a folder to the Open page when none is open: `HX-Redirect` for an
