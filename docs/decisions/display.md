@@ -93,8 +93,10 @@ the color of the whole area says it without reading anything.
   then pictures alone (the four squares; the Stage a box over a row of keys); only where even the
   two pictures would crowd the title does the switch fall back to the one All parts picture, lit
   while it shows.
-- **Pocket's All is warm too**: it is drawn by the same screen as All parts, so its All and its
-  lanes read apart the same way; Pocket has no switch or edge, as its menu says which screen is up.
+- **Pocket's All parts is warm too**: it is drawn by the same screen as the full app's, so its
+  All parts and its Stage read apart the same way, and since 2026-12-10 they share the full app's
+  [names](interface.md#pockets-screens-take-the-full-apps-names-all-parts-stage-and-lanes); Pocket
+  has no switch or edge, as its menu says which screen is up.
 
 ## In All parts, a part on a lane has its lane's color in its picture's corner
 

@@ -587,10 +587,10 @@ scan-refused = O PianoMachine não pode usar a câmera: permita nas configuraç�
 
 # The folding menu's items.
 pocket-menu-songs = Músicas
-pocket-menu-all = Tudo
-pocket-menu-lanes = Pistas
+pocket-menu-all = Todas as partes
+pocket-menu-stage = Palco
 pocket-menu-parts = Partes
-pocket-menu-lane-config = Configurar pistas
+pocket-menu-lanes = Pistas
 pocket-menu-view = Visualização
 pocket-menu-speed = Velocidade e repetição
 pocket-menu-transpose = Transposição
@@ -603,7 +603,7 @@ pocket-menu-updates = Atualizações
 pocket-parts-no-lane = Nenhuma
 pocket-parts-lyrics = Mostrar a letra
 
-# The Lanes configuration dialog: each lane's mode, instrument, slash chord bass and clef.
+# The Lanes dialog: each lane's mode, instrument, slash chord bass and clef.
 pocket-lanes-mode = Modo
 pocket-lanes-instrument = Instrumento
 pocket-lanes-bass = Baixo do acorde

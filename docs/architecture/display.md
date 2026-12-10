@@ -417,7 +417,7 @@ a `FrameHit`; `SongFrame::seek_at(x)` gives the bar's position at any `x`, clamp
 for a drag that leaves it. **The bar's widgets are `frame::Bar::lay_out`**, into any
 `Layer<FrameHit>` across a rectangle, from a `BarView` (the `Transport`, whether it starts with
 Restart, whether Loop and the speed are at its end, the battery, the seek timeline); it returns a
-`Bar`, whose `seek_at` is the frame's. The frame's bar is one call of it, and Pocket's All lays out
+`Bar`, whose `seek_at` is the frame's. The frame's bar is one call of it, and Pocket's All parts lays out
 its own (no Restart, no Loop or speed) after its menu's button. The view switch, left of Parts, is
 `Layer::segments` of All parts (`Glyph::Every`, `FrameHit::Every(true)`, filled in the accent
 while `FrameView::every`) and Stage (`Glyph::Stage`, `FrameHit::Every(false)`, filled in
@@ -558,7 +558,7 @@ drums: its pads are drawn by `draw_pads_band` (name or picture, no stripe) rathe
 `draw_pads`, as they are as short as a box's keys; and, in a box or a row of lanes, a lane of drums
 is framed inside its edges after its pads (`draw_inner_frame`), as its tracks take the whole width
 and a frame outside them fell off the box. `grid_shows` counts the drums' box, so a melody of one
-kind and drums is a grid of two. Pocket passes `false`: its All keeps the pads under the lane, and
+kind and drums is a grid of two. Pocket passes `false`: its All parts keeps the pads under the lane, and
 its View panel has no switch (`PanelState::grid_drums` is `None`).
 
 **Rows of lanes** (`Shown::grid`, the app's `App::lanes_grid`, read through `App::shape`) are

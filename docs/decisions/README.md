@@ -149,6 +149,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A lane's settings are inside it, unfolded](interface.md#a-lanes-settings-are-inside-it-unfolded)
 - [All parts is always in part colors, and Colors is only for the lanes played](interface.md#all-parts-is-always-in-part-colors-and-colors-is-only-for-the-lanes-played)
 - [Pocket's screens: the song list, All and the lanes](interface.md#pockets-screens-the-song-list-all-and-the-lanes)
+- [Pocket's screens take the full app's names: All parts, Stage and Lanes](interface.md#pockets-screens-take-the-full-apps-names-all-parts-stage-and-lanes)
 - [Pocket's All: the lane over the pads, the lyrics and the bar, the menu at the bar's end](interface.md#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end)
 - [Pocket's lanes: the Parts dialog, a panel at a time, each song's lanes kept on the device](interface.md#pockets-lanes-the-parts-dialog-a-panel-at-a-time-each-songs-lanes-kept-on-the-device)
 - [Pocket keeps its own settings, and shares the songs, banks, Recent and Favorites](interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-banks-recent-and-favorites)

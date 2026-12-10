@@ -8,7 +8,7 @@
 //! pianomachine-pocket --screenshot OUT.png|OUT.bmp [--search TEXT] [--song-language TAG]
 //!                     [--song-language-list] [--song-folder-list] [--language-list] [--table] ...
 //! pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS]
-//!                     [--screen all|lanes] [--lane L:N,N] [--mute N,N] [--lyrics on|off]
+//!                     [--screen all|stage] [--lane L:N,N] [--mute N,N] [--lyrics on|off]
 //!                     [--panel parts|speed|transpose|metronome|sound] [--held KEYS]
 //!                     [--held-drums KEYS] SONG ...
 //! ```
@@ -16,13 +16,13 @@
 //! **It opens on the song list, the full app's own** ([`pm_machine_core::song_list`]): the search,
 //! the filters, the language chip, Open file and Folder, Recent and Favorites, laid out for the
 //! window's width, one column of songs on a phone in portrait. A song chosen opens in All
-//! ([`all`]): the whole song in one lane, heard, with the bar and a strip of lyrics under it and
+//! parts ([`all`]): the whole song in one lane, heard, with the bar and a strip of lyrics under it and
 //! the folding menu ([`menu`]) at the left.
 //!
 //! **Its screens are a [`Screen`] each**, the song list first: the loop hands each event to the
-//! screen showing, and draws it. The lanes ([`lanes`]) are the third: one or two lanes of the
+//! screen showing, and draws it. The Stage ([`lanes`]) is the third: one or two lanes of the
 //! parts the player put there in the Parts dialog ([`parts`]), remembered for each song on the
-//! device ([`remembered`]). Over All and the lanes, one at a time, lie the Parts dialog and the
+//! device ([`remembered`]). Over All parts and the Stage, one at a time, lie the Parts dialog and the
 //! menu's panels (`pm_display::Sheet`): the full app's Practice and Settings rows, sized for a
 //! phone.
 //!
@@ -30,7 +30,7 @@
 //! (the speed), Up and Down (the transpose), A, B and Backspace (the loop), M and Shift+M (the
 //! metronome and the count-in), `[` and `]` (the click), L (the lyrics' strip), a part's number
 //! (its place: no lane, lane 1, lane 2) and Shift with it (its mute), and with MIDI O, I, T and
-//! Shift+O, Shift+I. Pocket's own: Tab the menu, E between All and the lanes, P the Parts
+//! Shift+O, Shift+I. Pocket's own: Tab the menu, E between All parts and the Stage, P the Parts
 //! dialog, Esc back.
 //!
 //! **The bank is chosen as the full app chooses it** ([`pm_machine_core::bank::start`]): from
@@ -40,7 +40,7 @@
 //! it has, mid-song too (`--no-download` turns that off). When a bank set does not load, the
 //! bundled one plays, with a notice saying why.
 //!
-//! **The safe area is kept clear** on All: the window's own, or the one `--safe-area` or `--phone`
+//! **The safe area is kept clear** on All parts: the window's own, or the one `--safe-area` or `--phone`
 //! fakes ([`pm_machine_core::form`]).
 //!
 //! **Its settings are its own** (`pocket-settings.json`, beside the full app's `settings.json`):
@@ -133,21 +133,22 @@ const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-fold
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] \
                      [--song-language TAG] [--song-language-list] [--song-folder-list] [--language-list] [--table]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS] \
-                     [--screen all|lanes] [--lane L:N,N] [--mute N,N] [--lyrics on|off] \
-                     [--panel parts|lanes|view|speed|transpose|metronome|sound|language|updates] [--held KEYS] [--held-drums KEYS] SONG\n       \
+                     [--screen all|stage] [--lane L:N,N] [--mute N,N] [--lyrics on|off] \
+                     [--panel parts|lanes|view|speed|transpose|metronome|sound|language|updates] [--held KEYS] [--held-drums KEYS] SONG
+       \
                      practice aids, for a run or a screenshot: [--speed PERCENT] [--transpose N] [--loop A,B] \
                      [--metronome] [--no-count-in] [--click-volume PERCENT]\n       \
                      MIDI, built with it: [--midi-out NAME] [--midi-in NAME] [--midi-thru]\n       \
                      pianomachine-pocket --register | --unregister   (its menu entry, on Linux)\n       \
                      window, for a run or a screenshot: ";
 
-/// A panel open over All or the lanes: the Parts dialog, the Lanes configuration dialog, or one
+/// A panel open over All parts or the Stage: the Parts dialog, the Lanes dialog, or one
 /// of the menu's panels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Panel {
     /// The Parts dialog.
     Parts,
-    /// The Lanes configuration dialog.
+    /// The Lanes dialog: each lane's mode and instrument.
     LaneConfig,
     /// A panel of the menu's.
     Sheet(Sheet),
@@ -204,8 +205,8 @@ struct Args {
     /// How far ahead a screenshot's lane shows, in seconds, in place of what its height asks
     /// (`--lookahead`): to compare.
     lookahead: Option<f64>,
-    /// The screen the song given opens on (`--screen`): All unless the lanes.
-    lanes: bool,
+    /// The screen the song given opens on (`--screen`): All parts unless the Stage.
+    stage: bool,
     /// Parts put in a lane (`--lane L:N,N`), as (part, lane) from 0.
     lane: Vec<(usize, u8)>,
     /// Parts muted (`--mute N,N`), from 0: in a lane for the player to play, else off.
@@ -304,10 +305,10 @@ fn parse_args(
                 );
             }
             "--screen" => {
-                args.lanes = match value("all or lanes")?.as_str() {
+                args.stage = match value("all or stage")?.as_str() {
                     "all" => false,
-                    "lanes" => true,
-                    _ => bail!("--screen needs all or lanes"),
+                    "stage" => true,
+                    _ => bail!("--screen needs all or stage"),
                 };
             }
             "--lane" => {
@@ -388,8 +389,8 @@ enum Screen {
     Songs,
     /// The song chosen, every pitched part in one lane.
     All,
-    /// The song chosen, in one lane or two of the parts the player put there.
-    Lanes,
+    /// The Stage: the song chosen, in one lane or two of the parts the player put there.
+    Stage,
 }
 
 impl Screen {
@@ -398,7 +399,7 @@ impl Screen {
         match self {
             Self::Songs => Item::Songs,
             Self::All => Item::All,
-            Self::Lanes => Item::Lanes,
+            Self::Stage => Item::Stage,
         }
     }
 
@@ -582,7 +583,7 @@ impl Pocket {
     fn go(&mut self, screen: Screen) {
         self.screen = screen;
         match screen {
-            Screen::Lanes => {
+            Screen::Stage => {
                 if let Some(lanes) = &self.lanes {
                     self.player.hear(lanes.setup.heard());
                 }
@@ -727,7 +728,7 @@ impl Pocket {
         let seek_timeline = d.seek_timeline.then(|| {
             let bins = pm_display::SongFrame::seek_timeline_bins(self.size.0, self.scale);
             match self.screen {
-                Screen::Lanes => self
+                Screen::Stage => self
                     .lanes
                     .as_ref()
                     .map_or_else(|| all.timeline(bins), |lanes| lanes.timeline(bins)),
@@ -793,14 +794,14 @@ impl Pocket {
         match item {
             Item::Songs => self.back_to_songs(),
             Item::All => self.go(Screen::All),
-            Item::Lanes => self.go(Screen::Lanes),
+            Item::Stage => self.go(Screen::Stage),
             // The parts and lane settings apply to the lanes, so they open where the lanes are seen.
             Item::Parts => {
-                self.go(Screen::Lanes);
+                self.go(Screen::Stage);
                 self.open_panel(Panel::Parts);
             }
             Item::LaneConfig => {
-                self.go(Screen::Lanes);
+                self.go(Screen::Stage);
                 self.open_panel(Panel::LaneConfig);
             }
             Item::Sheet(sheet) => self.open_panel(Panel::Sheet(sheet)),
@@ -936,7 +937,7 @@ impl Pocket {
             return None;
         }
         let (all, lanes) = (self.all.as_ref()?, self.lanes.as_ref()?);
-        let title = say("pocket-menu-lane-config");
+        let title = say("pocket-menu-lanes");
         let mode_label = say("pocket-lanes-mode");
         let instrument_label = say("pocket-lanes-instrument");
         let bass_label = say("pocket-lanes-bass");
@@ -1048,7 +1049,7 @@ impl Pocket {
             return;
         }
         let heard = lanes.setup.heard();
-        if self.screen == Screen::Lanes {
+        if self.screen == Screen::Stage {
             self.player.hear(heard);
         }
         if let (Some(folder), Some(all)) = (&self.lanes_folder, &self.all)
@@ -1656,10 +1657,10 @@ impl Pocket {
             Keycode::M => self.control(ControlHit::Metronome),
             Keycode::L => self.toggle_lyrics(),
             Keycode::E => {
-                let to = if self.screen == Screen::Lanes {
+                let to = if self.screen == Screen::Stage {
                     Screen::All
                 } else {
-                    Screen::Lanes
+                    Screen::Stage
                 };
                 self.go(to);
             }
@@ -1693,7 +1694,7 @@ impl Pocket {
                         self.change_setup(|setup| setup.step(part));
                     }
                     if self.screen == Screen::All {
-                        self.go(Screen::Lanes);
+                        self.go(Screen::Stage);
                     }
                 }
             }
@@ -1998,7 +1999,7 @@ impl Pocket {
         let look = self.look();
         let form = (&layout, self.scale, look);
         match self.screen {
-            Screen::Lanes => {
+            Screen::Stage => {
                 let (Some(all), Some(lanes)) = (&self.all, &mut self.lanes) else {
                     return Ok(());
                 };
@@ -2104,7 +2105,7 @@ impl Pocket {
 
 impl Pocket {
     /// Puts the song given on the command line's parts where `--lane` and `--mute` say, kept as
-    /// any change is, and shows the lanes when they or `--screen lanes` ask.
+    /// any change is, and shows the Stage when they or `--screen stage` ask.
     fn set_up_given(&mut self, args: &Args) {
         if !args.lane.is_empty() || !args.mute.is_empty() {
             self.change_setup(|setup| {
@@ -2116,11 +2117,11 @@ impl Pocket {
                 }
             });
         }
-        if args.lanes
+        if args.stage
             || !args.lane.is_empty()
             || matches!(args.panel, Some(Panel::Parts | Panel::LaneConfig))
         {
-            self.go(Screen::Lanes);
+            self.go(Screen::Stage);
         }
         // The song's own aids, which a song opened clears, as given.
         let practice = &args.practice;
@@ -2643,7 +2644,7 @@ fn screenshot(
         pocket.lookahead_us = args.lookahead.map(|s| (s * 1_000_000.0) as u64);
         pocket.draw(canvas).context("drawing")?;
         let lookahead_us = match pocket.screen {
-            Screen::Lanes => pocket.lanes.as_ref().map(Lanes::lookahead_us),
+            Screen::Stage => pocket.lanes.as_ref().map(Lanes::lookahead_us),
             _ => pocket.all.as_ref().map(All::lookahead_us),
         };
         tracing::info!(?lookahead_us, screen = ?pocket.screen, "song drawn");
@@ -2729,7 +2730,7 @@ mod tests {
     fn the_command_line_reads_the_lanes_the_panels_and_the_practice_aids() {
         let a = args(&[
             "--screen",
-            "lanes",
+            "stage",
             "--lane",
             "1:2",
             "--lane",
@@ -2746,7 +2747,7 @@ mod tests {
             "off",
         ])
         .unwrap();
-        assert!(a.lanes);
+        assert!(a.stage);
         assert_eq!(a.lane, [(1, 0), (2, 1), (3, 1)]);
         assert_eq!(a.mute, [1]);
         assert_eq!(a.panel, Some(Panel::Sheet(Sheet::Metronome)));

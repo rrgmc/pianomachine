@@ -1,11 +1,11 @@
-//! The folding menu at the left of All and of the lanes: everything that is not the notes.
+//! The folding menu at the left of All parts and of the Stage: everything that is not the notes.
 //!
 //! **Folded, it is one button** at the left end of the bar, and the screen is the notes'.
 //! **Unfolded, it lies over the notes** from the left edge, the song's title at its top and an item
 //! a row, the screen showing lit; a tap beside it, or Esc, folds it again.
 //!
-//! Its items are [`Item::ALL`], in order: the three screens (Songs, All, Lanes), then the Parts
-//! dialog and the panels that open over the notes, one at a time (Speed and loop, Transpose,
+//! Its items are [`Item::ALL`], in order: the three screens (Songs, All parts, Stage), then the
+//! Parts dialog, the Lanes dialog and the panels that open over the notes, one at a time (Speed and loop, Transpose,
 //! Metronome and count-in, MIDI and sound). Where its rows do not fit under the title, as on a
 //! phone in landscape, they stand in two columns, so nothing needs scrolling.
 
@@ -23,11 +23,11 @@ pub enum Item {
     Songs,
     /// The whole song in one lane.
     All,
-    /// The lanes of the parts the player chose.
-    Lanes,
+    /// The Stage: the lanes of the parts the player chose.
+    Stage,
     /// The Parts dialog.
     Parts,
-    /// The Lanes configuration dialog (chord mode, guitar/ukulele/staff, bass, clef).
+    /// The Lanes dialog (chord mode, guitar/ukulele/staff, bass, clef).
     LaneConfig,
     /// A panel over the notes.
     Sheet(Sheet),
@@ -38,7 +38,7 @@ impl Item {
     pub const ALL: [Self; 12] = [
         Self::Songs,
         Self::All,
-        Self::Lanes,
+        Self::Stage,
         Self::Parts,
         Self::LaneConfig,
         Self::Sheet(Sheet::View),
@@ -56,9 +56,9 @@ impl Item {
         say(match self {
             Self::Songs => "pocket-menu-songs",
             Self::All => "pocket-menu-all",
-            Self::Lanes => "pocket-menu-lanes",
+            Self::Stage => "pocket-menu-stage",
             Self::Parts => "pocket-menu-parts",
-            Self::LaneConfig => "pocket-menu-lane-config",
+            Self::LaneConfig => "pocket-menu-lanes",
             Self::Sheet(Sheet::View) => "pocket-menu-view",
             Self::Sheet(Sheet::SpeedLoop) => "pocket-menu-speed",
             Self::Sheet(Sheet::Transpose) => "pocket-menu-transpose",
@@ -74,7 +74,7 @@ impl Item {
         match self {
             Self::Songs => Glyph::Back,
             Self::All => Glyph::Every,
-            Self::Lanes => Glyph::Lanes,
+            Self::Stage => Glyph::Stage,
             Self::Parts => Glyph::Parts,
             Self::LaneConfig => Glyph::Lanes,
             Self::Sheet(Sheet::View) => Glyph::View,
