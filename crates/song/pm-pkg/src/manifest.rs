@@ -38,80 +38,15 @@ pub struct PackageMeta {
     pub created: Option<String>,
 }
 
+pub use sm_pkg::{is_safe_name, name_slug};
+
 impl PackageMeta {
     /// What a file holding this package is called, without its extension: the name folded by
-    /// [`name_slug`], a dash and the id, as KaraokeMachine's `PackageMeta::file_stem`.
-    ///
-    /// The id is in it so two files of one package land on one name: a newer version added on top
-    /// of an older one replaces it, whatever either file was called. A name that folds to nothing
-    /// leaves the id alone.
+    /// [`name_slug`], a dash and the id.
     #[must_use]
     pub fn file_stem(&self) -> String {
-        let id = nameable_id(&self.id);
-        let Some(mut slug) = name_slug(&self.name) else {
-            return id;
-        };
-        // Cut before the trim, so a cut landing mid-run cannot leave a stem ending in a dash. Every
-        // character `name_slug` keeps is ASCII, so no index here can fall inside one.
-        slug.truncate(MAX_STEM_CHARS.saturating_sub(id.chars().count() + 1));
-        let slug = slug.trim_matches('-');
-        if slug.is_empty() {
-            return id;
-        }
-        format!("{slug}-{id}")
+        sm_pkg::file_stem(&self.id, &self.name)
     }
-}
-
-/// The id, as something that can be part of a file name: as it stands when it is a name, folded
-/// by [`name_slug`] when it is not (an id is a free string, and nothing refuses `a/b`).
-fn nameable_id(id: &str) -> String {
-    let usable = if is_safe_name(id) {
-        id.to_owned()
-    } else {
-        name_slug(id).unwrap_or_else(|| UNNAMED_ID.to_owned())
-    };
-    usable.chars().take(MAX_STEM_CHARS).collect()
-}
-
-/// What an id folds to when it holds nothing that could be part of a name.
-const UNNAMED_ID: &str = "package";
-
-/// The longest stem [`PackageMeta::file_stem`] builds, in characters: Windows keeps `MAX_PATH` at
-/// 260 for a path not prefixed `\\?\`, and the data folder has spent some of it.
-const MAX_STEM_CHARS: usize = 80;
-
-/// A name folded into something that survives as a file name on every platform: lower case, one
-/// dash for a run of spaces and dashes, and only ASCII letters, digits, dots, dashes and
-/// underscores kept. `None` when no letter or digit is left.
-#[must_use]
-pub fn name_slug(name: &str) -> Option<String> {
-    let mut slug = String::new();
-    for character in name.trim().to_lowercase().chars() {
-        match character {
-            'a'..='z' | '0'..='9' | '.' | '_' => slug.push(character),
-            ' ' | '-' if !slug.ends_with('-') => slug.push('-'),
-            _ => {}
-        }
-    }
-    let slug = slug.trim_matches('-').to_owned();
-    slug.chars()
-        .any(|character| character.is_ascii_alphanumeric())
-        .then_some(slug)
-}
-
-/// Whether `value` can be one component of a path as it stands: no separator, no drive colon, no
-/// control character, and something left once the dots and spaces Win32 strips are gone (so `..`
-/// is not a name).
-#[must_use]
-pub fn is_safe_name(value: &str) -> bool {
-    !value.is_empty()
-        && !value.contains(['/', '\\', ':'])
-        && !value.chars().any(char::is_control)
-        && value
-            .trim_matches(|c: char| c == '.' || c.is_whitespace())
-            .chars()
-            .next()
-            .is_some()
 }
 
 /// One song in a package.

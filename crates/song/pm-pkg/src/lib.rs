@@ -1,12 +1,11 @@
 //! `.pmpkg` packages: curated songs, each a MIDI file shipped unchanged plus its parts.
 //!
-//! A package is KaraokeMachine's container ([`container`]) holding `manifest.json` ([`Manifest`])
+//! A package is an `sm-pkg` container holding `manifest.json` ([`Manifest`])
 //! and one `midi/<number>.mid` per song. [`Package::open`] reads only the manifest; a song's MIDI
 //! is read when it is played, with [`Package::load`]. [`PackageBuilder`] writes one, and a
 //! [`spec::Spec`] is what a curator edits to build one.
 
 mod catalog;
-mod container;
 pub mod fixes;
 mod manifest;
 pub mod spec;
@@ -19,14 +18,21 @@ use pm_song::{LyricsHints, NO_PART, Part, Parts, Selector, Song, SongError};
 use sha2::{Digest, Sha256};
 
 pub use catalog::{Catalog, CatalogSong, Checked, Checker, Playable, fold, language_of};
-pub use container::ContainerError;
-use container::{Container, Method, Writer};
 pub use manifest::{
     FORMAT_VERSION, FORMAT_VERSIONS_READ, Manifest, PackageMeta, PartRecord, SelectorRecord,
     SongEntry, is_safe_name, name_slug,
 };
 /// A fix, as [`SongEntry::fixes`] holds it.
 pub use pm_song::Fix;
+pub use sm_pkg::ContainerError;
+use sm_pkg::{Container, Format, Method, Writer};
+
+/// Container magic bytes for `.pmpkg` files (version 1 bundled only, no linked entries).
+const CONTAINER_FORMAT: Format = Format {
+    magic: [b'P', b'M', b'P', b'K', b'G', 0x1a, 0x00, 0x00],
+    footer_magic: *b"PMPKGEND",
+    linked_flag: None,
+};
 
 /// The file extension of a package.
 pub const EXTENSION: &str = "pmpkg";
@@ -120,7 +126,7 @@ impl Package {
     pub fn open(path: &Path) -> Result<Self, PackageError> {
         let mut container = open_container(path)?;
         let bytes = container
-            .read(MANIFEST_PATH, MAX_MANIFEST_BYTES)
+            .read_verified(MANIFEST_PATH, MAX_MANIFEST_BYTES)
             .ok_or(PackageError::NoManifest)??;
         let manifest: Manifest = serde_json::from_slice(&bytes)?;
         let problems = manifest.problems();
@@ -207,7 +213,7 @@ impl Package {
         }
         let mut container = open_container(&self.path)?;
         let bytes = container
-            .read(&entry.file, MAX_SONG_BYTES)
+            .read_verified(&entry.file, MAX_SONG_BYTES)
             .ok_or_else(|| PackageError::MissingFile(entry.file.clone()))??;
         Ok((bytes, entry.clone()))
     }
@@ -386,7 +392,7 @@ fn open_container(path: &Path) -> Result<Container<BufReader<File>>, PackageErro
         path: path.to_owned(),
         source,
     })?;
-    Ok(Container::open(BufReader::new(file))?)
+    Ok(Container::open(BufReader::new(file), CONTAINER_FORMAT)?)
 }
 
 /// Notes two parts select, described for the curator; empty when the parts do not overlap. At most
@@ -563,7 +569,7 @@ impl PackageBuilder {
             source,
         };
         let file = std::io::BufWriter::new(File::create(path).map_err(io)?);
-        let mut writer = Writer::new(file)?;
+        let mut writer = Writer::new(file, CONTAINER_FORMAT)?;
         for (entry, midi) in &self.songs {
             writer.write_entry(&entry.file, Method::Deflate, midi)?;
         }

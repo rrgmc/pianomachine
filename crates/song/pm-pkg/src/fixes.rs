@@ -1,83 +1,17 @@
-//! The JSON form of a [`Fix`]: KaraokeMachine's `{"fix":"mute_channel","channel":3}`.
-//!
-//! A fix this build does not know is kept whole, as the JSON it was read from, so a manifest
-//! rewritten by an older build loses nothing. A known fix with a channel past 15 or a program past
-//! 127 is refused: the shape is understood and the argument is wrong, which is a corrupt manifest
-//! rather than a newer one. Keys of an unknown fix come back sorted.
+//! JSON helpers for [`Fix`], delegating to `sm-fixes`'s wire format.
 
-use pm_song::{CHANNELS, Fix};
+use pm_song::Fix;
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// The known shapes, from which the wire format is derived.
-#[derive(Serialize, Deserialize)]
-#[serde(tag = "fix", rename_all = "snake_case", deny_unknown_fields)]
-enum Known {
-    IgnoreBankSelect {
-        channel: u8,
-    },
-    MuteChannel {
-        channel: u8,
-    },
-    ForceProgram {
-        channel: u8,
-        program: u8,
-    },
-    // KaraokeMachine's wire name, in its UK spelling: packages are shared with it.
-    #[serde(rename = "recentre_bend")]
-    RecenterBend {
-        channel: u8,
-    },
-}
-
 /// A fix as JSON.
 pub fn to_json(fix: &Fix) -> serde_json::Value {
-    let known = match *fix {
-        Fix::IgnoreBankSelect { channel } => Known::IgnoreBankSelect { channel },
-        Fix::MuteChannel { channel } => Known::MuteChannel { channel },
-        Fix::ForceProgram { channel, program } => Known::ForceProgram { channel, program },
-        Fix::RecenterBend { channel } => Known::RecenterBend { channel },
-        Fix::Unknown(ref text) => {
-            return serde_json::from_str(text)
-                .unwrap_or_else(|_| serde_json::Value::String(text.clone()));
-        }
-    };
-    serde_json::to_value(known).expect("a known fix always serializes")
+    serde_json::to_value(fix).expect("a fix always serializes")
 }
 
 /// A fix from JSON: a known one checked, anything else kept as [`Fix::Unknown`].
 pub fn from_json(value: serde_json::Value) -> Result<Fix, String> {
-    let channel = |channel: u8| {
-        if usize::from(channel) < CHANNELS {
-            Ok(channel)
-        } else {
-            Err(format!("fix channel {channel} is not 0-15"))
-        }
-    };
-    Ok(match Known::deserialize(&value) {
-        Ok(Known::IgnoreBankSelect { channel: c }) => Fix::IgnoreBankSelect {
-            channel: channel(c)?,
-        },
-        Ok(Known::MuteChannel { channel: c }) => Fix::MuteChannel {
-            channel: channel(c)?,
-        },
-        Ok(Known::ForceProgram {
-            channel: c,
-            program,
-        }) => {
-            if program > 127 {
-                return Err(format!("fix program {program} is not 0-127"));
-            }
-            Fix::ForceProgram {
-                channel: channel(c)?,
-                program,
-            }
-        }
-        Ok(Known::RecenterBend { channel: c }) => Fix::RecenterBend {
-            channel: channel(c)?,
-        },
-        Err(_) => Fix::Unknown(value.to_string()),
-    })
+    serde_json::from_value(value).map_err(|e| e.to_string())
 }
 
 /// `#[serde(with)]` for a `Vec<Fix>`.

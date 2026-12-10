@@ -18,48 +18,21 @@ were kept.
 
 ## Copies
 
-### Lyrics (`pm-song`)
-
-PianoMachine's timeline is in **microseconds**. `km-song`'s is in **ticks** with a tempo map, and
-its `LyricLine` carries more (word ends, granularity, a preview). That difference is the main thing
-standing between the two copies and one shared crate.
-
-| PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
-|---|---|---|---|---|
-| `pm-song/src/lyrics.rs` (54231ea, 2026-11-30) | `km-song/src/{karaoke,timeline,encoding}.rs` | Reading words from Soft Karaoke, lyric meta events or a `Words` track, in that order; the `\` and `/` breaks | Much reduced. A page is just a line. Unmarked files are cut at 1.2 s pauses or about 40 characters. Banners are dropped at both ends (at most 8 lines each), where KaraokeMachine skips them only at the front of a preview. A line that was only contact details is dropped, where KaraokeMachine keeps it. Words written once for each singer are drawn once, as KaraokeMachine's `once_per_singer` (its branch `lyric-tracks-per-singer`) does, taken whole; there is no `Dialect::words_per_singer` flag, since nothing here shows it | — (a rewrite) |
-| `pm-song/src/lyrics/encoding.rs` | `km-song/src/encoding.rs` | `TextDecoder`: one encoding per file, `chardetng` | No text-file or UltraStar readers. Adds the package's `lyrics_encoding` (abaa65f) and the song's language as a hint (0bcff9d) | 584 of 535 / 378 |
-| `pm-song/src/lyrics/redact.rs` (23b2dfd, 2026-12-01) | `km-song/src/redact.rs` | Masking emails, web addresses and telephone numbers | Docs only: KaraokeMachine's paragraphs about its TV, song book and search are cut | 66 of 256 / 276 |
-| `pm-song/src/lyrics/spacing.rs` (23b2dfd) | `km-song/src/spacing.rs` and the word-end judgment in `timeline.rs` | `_` as a space, `SYLLABLE_DIVIDER` for files that space every syllable or none | The word-end judgment moved in from `timeline.rs` | 231 of 359 / 196 |
-| `pm-song/src/lyrics/annotations.rs` (23b2dfd) | `km-song/src/karaoke.rs` | Key signatures, `%` chord marks and harmonica tabs taken out of the words | Only that part of `karaoke.rs`, which is 2,796 lines | — (an extract) |
-| `pm-song/src/lyrics/notices.rs` (23b2dfd) | `km-song/src/karaoke.rs` and `text.rs`'s fold | Publisher's notices and banners | A cut-down `fold`. The banner test runs at both ends | — (an extract) |
-| `pm-song/src/lyrics/recase.rs` (e86f2d4) | `km-song/src/timeline.rs` `recase_shouted` | Words in capitals drawn in sentence case, taken whole | Runs after banners are dropped | — (an extract) |
-| `LyricLine::contact_redacted`, `Song::lyrics_divided` (15a89f2) | `km-song` `LyricLine::contact_redacted`, `LyricTimeline::word_ends` | What the lyrics suitability reads | A `bool` where KaraokeMachine keeps a `WordEnds` enum | — |
-
-### Fixes (`pm-song`, `pm-pkg`)
-
-| PianoMachine | KaraokeMachine | Copied | Changed |
-|---|---|---|---|
-| `pm-song/src/fixes.rs`, `automatic_fixes` (c74e350, 2026-11-30) | `km-fixes`, and its bank-select detector | `IgnoreBankSelect`, `MuteChannel`, `ForceProgram`, `RecenterBend` (KaraokeMachine's `RecentreBend`), unknown kinds kept whole | A stray bend is recentered after a fixed 0.5 s; KaraokeMachine waits one beat of the file. `automatic_fixes` also mutes a channel held at volume 0 under every note (`silent_channels`) |
-| `pm-pkg/src/fixes.rs` | KaraokeMachine's manifest JSON for fixes | `{"fix":"mute_channel","channel":3}` | The UK name `recentre_bend` is kept in the JSON so the two formats agree |
-
 ### Suitability (`pm-suitability`)
+
+Lyrics suitability (`lyrics.rs`), melody detection (`melody.rs`), and channel measurement (`channel.rs`) now come from `songmachine-lib`'s `sm-lyrics` and `sm-melody` (`v0.6.0`).
 
 | PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
 |---|---|---|---|---|
 | `lib.rs`, the `arrangement` component (cec06d9, 2026-11-30) | `km-suitability/src/suitability.rs`, its channels and arrangement components | KaraokeMachine's file-quality checks: enough channels, long enough, enough notes | Folded into one 0–2 component. Four part-separation components and the curator's rating are PianoMachine's own | — |
-| `lyrics.rs`, `assess_lyrics` (15a89f2, 2026-12-01) | `km-suitability/src/suitability.rs`, the lyrics and sync components | Both components, their warnings and wording, credit and chord-chart detection | Scored apart from the suitability and scaled to 10. Sync uses every melodic channel, as KaraokeMachine does when it finds no melody channel. No encoding warning. No "lyrics without notes" warning. A `no_melody` warning of its own | 1,353 of 630 / 1,398 (the rest of KaraokeMachine's file is its other components and tests) |
-| `thresholds.rs`, the lyrics section | `km-suitability/src/thresholds.rs` | The numbers | Constants rather than a `Thresholds` struct | — |
-| `melody.rs`, `detect_melody` and `rank_melody` (e153cb2, 2026-12-01) | `km-suitability/src/melody.rs` | Melody detection whole: its gates, signals, weights, margin, abstentions and ranking | Measured in the song's milliseconds rather than ticks through a tempo map. Thresholds are the constants below rather than a parameter. Its tests are rewritten on synthetic songs, since KaraokeMachine's fixtures are not copied | 606 of 976 / 758 (most of it the tests) |
-| `channel.rs`, `measure` (e153cb2, 2026-12-01) | `km-suitability/src/channel.rs` | The per-channel measurements melody detection reads | Measured from the song's paired notes rather than a pass over its events; no programs | 342 of 284 / 178 |
-| `thresholds.rs`, the melody section (e153cb2, 2026-12-01) | `km-suitability/src/thresholds.rs` | The melody and singing-range numbers, and `is_vocal_range` | Constants rather than a `Thresholds` struct | — |
 
 ### Packages (`pm-pkg`)
 
+The binary container (`container.rs`), fixes JSON (`fixes.rs`), and package naming (`file_stem`, `name_slug`, `is_safe_name`) now come from `songmachine-lib`'s `sm-pkg` and `sm-fixes` (`v0.6.0`).
+
 | PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
 |---|---|---|---|---|
-| `src/container.rs` (501313d, 2026-11-30) | `km-kmpkg/src/container.rs` | The container format | `.pmpkg` with its own magic number. No linked entries | 915 of 465 / 1,094 |
 | `src/manifest.rs` | `km-kmpkg`'s manifest | The shape: package metadata, then songs | PianoMachine's own schema, with parts | — |
-| `src/manifest.rs` `PackageMeta::file_stem`, `name_slug`, `is_safe_name` (2026-12-02, KM `e153cb2`) | `km-kmpkg/src/manifest.rs` | The name a package's file is installed under: its name folded, a dash, its id, at most 80 characters | Comments shortened; `is_safe_name` is not used to refuse an id, which PianoMachine's manifest leaves free | — |
 
 ### Translations
 
