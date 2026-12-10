@@ -1731,7 +1731,7 @@ impl Pocket {
             },
         }
         if let Some(soundfont) = self.banks.poll_fetch(setting.as_deref()) {
-            let colombo = pm_machine_core::fetch::COLOMBO.title;
+            let colombo = pm_machine_core::fetch::COLOMBO_TITLE;
             match self.player.set_soundfont(soundfont) {
                 Err(e) => self.banks.colombo_refused(&e),
                 Ok(()) => {

@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 pm-audio = { workspace = true }
 pm-song = { workspace = true }
+sm-midi-io = { workspace = true }
 midir = { workspace = true }
 rtrb = { workspace = true }
 tracing = { workspace = true }

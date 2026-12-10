@@ -22,20 +22,18 @@ pm-song = { workspace = true }
 pm-audio = { workspace = true }
 pm-bank = { workspace = true }
 pm-display = { workspace = true }
+sm-bank = { workspace = true }
 sm-locale = { workspace = true }
 pm-pkg = { workspace = true }
 # KaraokeMachine's melody detection, to mark the part that plays the sung line.
 pm-suitability = { workspace = true }
 directories = { workspace = true }
 rustysynth = { workspace = true }
-# Downloading Colombo, the recommended bank: fetched, checked and taken out of its zip.
-ureq = { workspace = true }
 sha2 = { workspace = true }
 # `share`: a song's views deflated into a QR code.
 flate2 = { workspace = true }
 # `scan`: reading those codes off the camera. ZXing's decoder, as `rqrr` misses most a camera sees.
 rxing = { workspace = true }
-zip = { workspace = true }
 # `settings.json`.
 serde = { workspace = true }
 serde_json = { workspace = true }

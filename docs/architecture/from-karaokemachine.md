@@ -105,19 +105,6 @@ Spec Editor is retired.
 |---|---|---|---|---|
 | `src/lyrics.rs` (eebb92c, 2026-11-30) | `km-display`'s lyrics | Alternating lines with a wipe, in KaraokeMachine's amber | The two rows became the two halves of one row (2026-12-01), above the falling notes rather than over them, at 1.6× text size | — |
 
-### The audio output (`pm-audio`)
-
-| PianoMachine | KaraokeMachine | Copied | Changed |
-|---|---|---|---|
-| `pm-audio/src/output.rs` (2026-12-01) | `km-audio/src/audio.rs` (`ends_the_stream`, `on_error`), `karaokemachine/src/engine.rs` (the audio thread) | Only `DeviceNotAvailable` and `StreamInvalidated` end a stream; other errors are logged and it carries on. The stream is opened, kept and dropped on a thread of its own | No commands over a channel, no idle release, no retries on a timer: the thread only holds the stream, and the app opens another at once when one ends |
-| `pm-audio/src/output.rs` `com::Mta` (2026-12-01) | `km-audio/src/level.rs` `platform::Com` | Joining COM's multithreaded apartment, and leaving only if this call joined | Held for the stream thread's whole life instead of one call; logs when the thread kept another apartment; in `output/windows.rs`, with an empty stand-in in `output/other.rs` (2026-12-07) |
-
-### The bank download (`pianomachine`)
-
-| PianoMachine | KaraokeMachine | Copied | Changed |
-|---|---|---|---|
-| `pm-machine-core/src/fetch.rs` (2026-12-01) | `karaokemachine/src/fetch.rs`, `km-banks/src/digest.rs`, Colombo's row of `km-banks/data/soundfont-banks.conf` | The named thread with its status behind a mutex, the size sanity check, the zip member extracted and checked, the load before the rename, the sweep of `.part` files | One bank, pinned in code rather than read from a table, fetched from this repository's own copy of the `bank-colombogmgs2-17.11` release (2026-12-03); sha256 only; the thread loads the bank and hands it over, and the app or Pocket changes to it. No request file, no installer tick box: it downloads whenever no bank is set, started for both programs by `pm-machine-core`'s `bank::start` (2026-12-06) |
-
 ### Settings (`pianomachine`)
 
 | PianoMachine | KaraokeMachine | Copied | Changed |
@@ -194,10 +181,9 @@ Copied 2026-12-07 from KaraokeMachine at `4874361`. The plan is
 These follow KaraokeMachine without copying code: the crate folders (`crates/song`, `playback`,
 `machine`, `platform`, `tools/cmd`), the `docs/` split into decisions, architecture, plans and
 research (edef875), and KaraokeMachine's names in general, with US spelling in place of its UK
-spelling except in data the two products both read (d8b9949). `pm-midi` comes from TickTapDrum's
-`dm-midi`, not from KaraokeMachine (d8e6e1c), and so does its Active Sensing watch,
-`pm-midi`'s `liveness`. Its output level (`pm-midi`'s `level`) is this app's own: neither product
-has one.
+spelling except in data the two products both read (d8b9949). `pm-midi` comes from TickTapDrum's `dm-midi`, not from KaraokeMachine (d8e6e1c); its `liveness`,
+`ports`, and `link` now come from `sm-midi-io`. Its output level (`pm-midi`'s `level`) is this
+app's own: neither product has one.
 
 ## Toward a shared library
 
