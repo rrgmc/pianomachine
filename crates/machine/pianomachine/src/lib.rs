@@ -2845,6 +2845,8 @@ struct App {
     /// The song list: the catalog, the search and filters, and the lists and dialogs opened
     /// from it.
     songs: SongList,
+    /// Looks for a newer release, which the song list then offers.
+    updates: pm_machine_core::updates::Checker,
 }
 
 impl App {
@@ -3921,6 +3923,17 @@ impl App {
         self.notify(say("language-chosen"));
     }
 
+    /// Takes what a look for a newer release found: the song list offers it, and Check now's
+    /// answer is a notice.
+    fn poll_updates(&mut self) {
+        let Some(found) = self.updates.poll(Instant::now(), &mut self.settings) else {
+            return;
+        };
+        if let Some(text) = pm_machine_core::updates::take(found, &mut self.songs, self.browsing) {
+            self.notify(text);
+        }
+    }
+
     /// Remembers a switch the person changed: `change` sets it in the settings, which are written.
     fn remember(&mut self, change: impl FnOnce(&mut Settings)) {
         change(&mut self.settings);
@@ -4286,6 +4299,10 @@ impl App {
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
             views_folder_choice: VIEWS_FOLDER_CHOICE,
             api: API_CHOICE.then(|| self.api.is_some()),
+            updates: Some(pm_display::UpdateRows {
+                auto: self.settings.updates.auto,
+                status: pm_machine_core::updates::status(&self.updates),
+            }),
             folded: self.settings.display.folded_sections(),
         }
     }
@@ -4950,6 +4967,8 @@ impl App {
             }
             SideHit::ViewsFolder => self.want_folder(FolderFor::Choose),
             SideHit::Api => self.toggle_api(),
+            SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
+            SideHit::CheckUpdates => self.updates.check_now(&self.settings),
             SideHit::Bluetooth => ioscfg::show_bluetooth_pairing(),
             SideHit::DownloadBank => self.start_download(),
             SideHit::ChooseBank => self.want_bank_file(),
@@ -7697,6 +7716,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         song_key: None,
         folder_wanted: None,
         folder_pick: None,
+        updates: pm_machine_core::updates::Checker::new("pianomachine", Instant::now()),
     };
 
     // The bank, chosen as Pocket chooses it (Colombo downloading when none is set). Chosen before
@@ -8107,6 +8127,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.poll_midi();
         app.songs.collect_checks();
         app.poll_fetch();
+        app.poll_updates();
         app.poll_battery();
         if app.take_orders() {
             // A curator pressed Play in the Builder: show them the song where it plays.

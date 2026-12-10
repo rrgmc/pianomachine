@@ -51,8 +51,14 @@ type Runner = Arc<dyn Fn(&Options, &State, Trigger) -> CheckResult + Send + Sync
 /// What a finished look has for the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Found {
-    /// A newer release: offer it ([`crate::song_list::SongList::offer_update`]).
-    Update(Update),
+    /// A newer release: offer it ([`crate::song_list::SongList::offer_update`]). `asked` when
+    /// Check now found it, which the app answers even while a song is open.
+    Update {
+        /// The release.
+        update: Update,
+        /// Whether Check now asked.
+        asked: bool,
+    },
     /// What Check now found when it is not a newer release, for a notice.
     Notice(String),
 }
@@ -178,7 +184,10 @@ impl Checker {
         match result.outcome {
             Outcome::UpdateAvailable(update) => {
                 tracing::info!(version = update.version, "a newer release is out");
-                Some(Found::Update(update))
+                Some(Found::Update {
+                    update,
+                    asked: trigger == Trigger::Manual,
+                })
             }
             Outcome::UpToDate if trigger == Trigger::Manual => Some(Found::Notice(say_with(
                 "update-latest",
@@ -309,6 +318,30 @@ impl Offer {
     }
 }
 
+/// Does what a look `found`, the same in both apps: a newer release is offered on `songs`, the
+/// song list, and the notice to say now is returned. Check now's find, made while a song is open
+/// (`browsing` false), says where the offer waits; an automatic one says nothing until the song
+/// list shows it.
+pub fn take(
+    found: Found,
+    songs: &mut crate::song_list::SongList,
+    browsing: bool,
+) -> Option<String> {
+    match found {
+        Found::Update { update, asked } => {
+            let notice = (asked && !browsing).then(|| {
+                say_with(
+                    "update-found-elsewhere",
+                    &[("version", update.version.clone().into())],
+                )
+            });
+            songs.offer_update(update, VERSION);
+            notice
+        }
+        Found::Notice(text) => Some(text),
+    }
+}
+
 /// What the Settings panel's Updates rows say under this build's version: whether Check now is
 /// running.
 pub fn status(checker: &Checker) -> String {
@@ -396,7 +429,13 @@ mod tests {
         assert_eq!(c.poll(start + Duration::from_secs(1), &mut s), None);
         assert!(c.job.is_none(), "nothing runs before the delay");
         let found = settle(&mut c, start + FIRST_DELAY, &mut s);
-        assert_eq!(found, Some(Found::Update(update("1.1.0", false))));
+        assert_eq!(
+            found,
+            Some(Found::Update {
+                update: update("1.1.0", false),
+                asked: false
+            })
+        );
         assert_eq!(*seen.lock().unwrap(), vec![(Trigger::Automatic, true)]);
         assert_eq!(s.updates.last_check, Some(1000), "what was read is kept");
         // The next automatic look waits for RECHECK.

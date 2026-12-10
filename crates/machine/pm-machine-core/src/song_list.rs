@@ -911,14 +911,21 @@ impl SongList {
     /// Answers the offer with line `line`, and closes it: the download or the release page opens
     /// in the system's browser, or the version is skipped.
     fn pick_update(&mut self, line: usize, settings: &mut Settings) {
-        let Some(answer) = self.update_offer.take().and_then(|offer| offer.choice(line)) else {
+        let Some(answer) = self
+            .update_offer
+            .take()
+            .and_then(|offer| offer.choice(line))
+        else {
             return;
         };
         match answer {
             updates::Answer::Open(address) => {
                 if let Err(e) = sdl3::url::open_url(&address) {
                     tracing::warn!(address, "cannot open the new release: {e}");
-                    self.fail(say_with("update-open-failed", &[("address", address.into())]));
+                    self.fail(say_with(
+                        "update-open-failed",
+                        &[("address", address.into())],
+                    ));
                 }
             }
             updates::Answer::Skip(version) => {

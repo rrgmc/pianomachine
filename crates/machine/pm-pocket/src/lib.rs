@@ -134,7 +134,7 @@ const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-fold
                      [--song-language TAG] [--song-language-list] [--song-folder-list] [--language-list] [--table]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS] \
                      [--screen all|lanes] [--lane L:N,N] [--mute N,N] [--lyrics on|off] \
-                     [--panel parts|lanes|view|speed|transpose|metronome|sound|language] [--held KEYS] [--held-drums KEYS] SONG\n       \
+                     [--panel parts|lanes|view|speed|transpose|metronome|sound|language|updates] [--held KEYS] [--held-drums KEYS] SONG\n       \
                      practice aids, for a run or a screenshot: [--speed PERCENT] [--transpose N] [--loop A,B] \
                      [--metronome] [--no-count-in] [--click-volume PERCENT]\n       \
                      MIDI, built with it: [--midi-out NAME] [--midi-in NAME] [--midi-thru]\n       \
@@ -165,6 +165,7 @@ impl Panel {
             "metronome" => Self::Sheet(Sheet::Metronome),
             "sound" => Self::Sheet(Sheet::Sound),
             "language" => Self::Sheet(Sheet::Language),
+            "updates" => Self::Sheet(Sheet::Updates),
             _ => return None,
         })
     }
@@ -467,6 +468,8 @@ struct Pocket {
     fling: Option<touch::Fling>,
     /// The window's size in pixels as last seen.
     size: (f32, f32),
+    /// Looks for a newer release, which the song list then offers.
+    updates: pm_machine_core::updates::Checker,
 }
 
 impl Pocket {
@@ -874,6 +877,10 @@ impl Pocket {
             midi,
             language: words::locale().endonym().to_owned(),
             translate_instruments: d.translate_instruments,
+            updates: Some(pm_display::UpdateRows {
+                auto: self.settings.updates.auto,
+                status: pm_machine_core::updates::status(&self.updates),
+            }),
             folded: d.folded_sections(),
             ..PanelState::default()
         }
@@ -1090,6 +1097,7 @@ impl Pocket {
                         PanelSection::Lanes,
                     ],
                     Some(Panel::Sheet(Sheet::Language)) => &[PanelSection::Language],
+                    Some(Panel::Sheet(Sheet::Updates)) => &[PanelSection::Updates],
                     _ => &[
                         PanelSection::Sound,
                         PanelSection::MidiOut,
@@ -1209,6 +1217,8 @@ impl Pocket {
                 self.language_list = Some(LanguageList::new(self.settings.locale.as_deref()));
             }
             SideHit::InstrumentNames(translated) => self.set_translate_instruments(translated),
+            SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
+            SideHit::CheckUpdates => self.updates.check_now(&self.settings),
             // The rest are the full app's panels' only.
             _ => {}
         }
@@ -1709,6 +1719,18 @@ impl Pocket {
     }
 
     // -- The bank ---------------------------------------------------------------------------------
+
+    /// Takes what a look for a newer release found: the song list offers it, and Check now's
+    /// answer is a notice.
+    fn tend_updates(&mut self) {
+        let Some(found) = self.updates.poll(Instant::now(), &mut self.settings) else {
+            return;
+        };
+        let browsing = self.screen == Screen::Songs;
+        if let Some(text) = pm_machine_core::updates::take(found, &mut self.songs, browsing) {
+            self.notify(text);
+        }
+    }
 
     /// Follows the bank's changes: the file dialog's answer, a bank read, Colombo downloaded.
     fn tend_bank(&mut self, window: &sdl3::video::Window) {
@@ -2259,6 +2281,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         touch: None,
         fling: None,
         size,
+        updates: pm_machine_core::updates::Checker::new("pianomachine-pocket", Instant::now()),
     };
 
     if let Some(out) = &args.screenshot {
@@ -2470,6 +2493,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             pocket.notify(notice);
         }
         pocket.tend_bank(canvas.window());
+        pocket.tend_updates();
         pocket.songs.ask(canvas.window(), &mut pocket.settings);
         pocket.heed();
         pocket.songs.collect_checks();

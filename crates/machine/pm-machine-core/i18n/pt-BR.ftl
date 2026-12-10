@@ -597,6 +597,7 @@ pocket-menu-transpose = Transposição
 pocket-menu-metronome = Metrônomo e contagem
 pocket-menu-sound = MIDI e som
 pocket-menu-language = Idioma
+pocket-menu-updates = Atualizações
 
 # The Parts dialog: each part in lane 1, lane 2 or none, and the lyrics switch.
 pocket-parts-no-lane = Nenhuma
