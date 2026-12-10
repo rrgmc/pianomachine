@@ -561,10 +561,10 @@ whether to **append** the imported views (a name already used gets a number) or 
 them.
 
 **To send one song's views to an iPad or an iPhone**, pick **Show these views as a QR code…** at
-the end of the list (it shows once the song has a view). Point the other device's camera at the
-code and open the link in PianoMachine: a view of the same name there is replaced by yours, your
-other views are added, and none of its own views are taken away. The song must be the same
-packaged song on both.
+the end of the list (it shows once the song has a view). Point the other device's **Camera app**
+at the code and tap the link it offers, which opens it in PianoMachine: a view of the same name
+there is replaced by yours, your other views are added, and none of its own views are taken
+away. The song must be the same packaged song on both.
 
 **To receive views on a computer**, pick **Scan a QR code with the camera…** at the end of the
 list. The camera's picture shows in its place, as in a mirror: hold the other device's code up to
@@ -898,10 +898,11 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   **⋯**: click or tap the ⋯ to open the folder's menu. A right-click on any folder's chip opens
   its menu too, as does a long press on a tablet or a phone, and the **menu key** or
   **Shift+F10** opens the menu of the folder shown. In it:
-  - **Show as a QR code** shows the folder as a code. Point an iPad's or an iPhone's camera at it
-    and open the link in PianoMachine: it asks which folder to put the songs in, with the folder
-    of the same name chosen, or a new folder of that name first if there is none. Pick another
-    folder to put them there instead, or press **Esc** to add none. Only songs the folder lacks
+  - **Show as a QR code** shows the folder as a code. Point an iPad's or an iPhone's **Camera
+    app** at it and tap the link it offers, which opens it in PianoMachine: it asks which folder
+    to put the songs in, with the folder of the same name chosen, or a new folder of that name
+    first if there is none. Pick another folder to put them there instead, or press **Esc** to
+    add none. Only songs the folder lacks
     are added, and nothing is removed. Songs must be in a package on both devices; songs from a
     folder of files are left out, and you are told how many. A code holds about 350 songs.
   - **Scan a QR code into this folder…** (on a computer) opens the camera: hold the other
