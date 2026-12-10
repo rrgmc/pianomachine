@@ -42,8 +42,8 @@ crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-a
 crates/playback/pm-bank         the bundled GM bank, GeneralUser GS
 crates/machine/pm-api           the app's HTTP API (axum)                 -> pm-pkg
 crates/machine/pm-machine-core  what the two apps share: settings, bank,  -> pm-audio, pm-display, pm-pkg,
-                                audio, MIDI, the song list, words, the      pm-bank, sm-locale, pm-midi
-                                window, the device run
+                                audio, MIDI, the song list, words, the      pm-bank, sm-locale, pm-midi,
+                                window, the device run, update checks       update-check
 crates/machine/pianomachine     the app                                  -> pm-machine-core, all of the above
 crates/machine/pm-pocket        PianoMachine Pocket                      -> pm-machine-core, pm-display
 crates/machine/pm-pack          the command line over specs              -> pm-pkg

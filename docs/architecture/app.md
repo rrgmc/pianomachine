@@ -463,6 +463,22 @@ drawn the loop sleeps about a frame (`REST`), so input is still taken at once. P
 iPad (6th generation), a paused song or the song list cost as much as a playing song, about 15%
 of a core with SDL presenting sixty frames a second; resting it is about 1% (2026-12-05).
 
+## A newer release
+
+`updates.rs` looks for one with personal-ai-shared's `update-check` (a git dependency at a tag, as
+TickTapDrum takes it), which fetches the `update.json` every release attaches
+([releases](releases.md)) with `ureq` and rustls, compares versions, and keeps the once-a-day
+throttle and the skipped version in the state it is handed. `Checker` runs `update_check::check`
+on a thread of its own; each app calls `Checker::poll` every time round its loop (`poll_updates`,
+`tend_updates`), which starts the automatic look 5 seconds after the start and every 6 hours, and
+takes a finished look's answer: the state into `Settings::updates` (written when it changed), a
+newer release to `updates::take`, which hands it to `SongList::offer_update` and says a notice only
+for Check now's find while a song is open. The offer is one more `ChoiceList` the song list owns
+(`updates::Offer`), after its own lists in the order they are drawn and take keys, so it never
+covers a list the person opened. Its first line opens the address with SDL's `open_url`, which works
+on the phones too. The app and Pocket each keep their own state, in their own settings file.
+`PM_UPDATE_URL` names another manifest for a trial run.
+
 ## Pocket: `pm-pocket`
 
 **PianoMachine Pocket is the crate `crates/machine/pm-pocket`, its library `pm_pocket` and its
