@@ -1,9 +1,9 @@
 # personal-rules: what this repository opted into. /personal-rules:check audits against it, and
 # the always-on rules read `stage` to decide how work reaches master.
-version: 0.10.0 # personal-rules version last applied
+version: 0.12.0 # personal-rules version last applied
 stage: established          # established: PR-only master, the ci-check required
 language: rust      # the main language, which holds the version: android | rust | go | cpp | none
-features: [ci, release, changelog, license]  # any of: ci, release, changelog, dependabot, license
+features: [ci, release, changelog, license, update-check]  # any of: ci, release, changelog, dependabot, license, update-check
 release-environment: ''  # GitHub environment holding the signing secrets; '' = repository secrets
 # Features whose workflow the repository writes itself (ci, release): check audits what the rules
 # rely on, and never replaces the file with the template.
@@ -23,10 +23,10 @@ ci-mode: tiered             # tiered: pull requests build on Linux, every platfo
 components:
   - name: ios
     language: ios
-    path: tools/port/machine/ios ports/machine/ios crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pm-pocket-ios/src/ffi.rs crates/machine/pianomachine/src/phone.rs crates/machine/pm-pocket/src/phone.rs */ios.rs
+    path: ports/machine/ios tools/port/machine/ios tools/port/font.sh crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pm-pocket-ios/src/ffi.rs crates/machine/pianomachine/src/phone.rs crates/machine/pm-pocket/src/phone.rs */ios.rs
     release-only: true
   - name: android
     language: android
-    path: ports/machine/android crates/machine/pm-machine-android/src/ffi.rs crates/machine/pm-pocket-android/src/ffi.rs crates/machine/pianomachine/src/phone.rs crates/machine/pm-pocket/src/phone.rs */android.rs
+    path: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/font.sh tools/port/apk-signer.sh crates/machine/pm-machine-android/src/ffi.rs crates/machine/pm-pocket-android/src/ffi.rs crates/machine/pianomachine/src/phone.rs crates/machine/pm-pocket/src/phone.rs */android.rs
     native: rust
     release-only: true
