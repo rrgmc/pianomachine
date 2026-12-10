@@ -300,6 +300,24 @@ language-chosen = PianoMachine is now in English
 list-hint = Up/Down choose   Enter or click pick   Esc close
 list-hint-touch = Tap to pick   Tap away to close
 
+## A newer release, offered over the song list, and Check now's answers
+
+update-title = PianoMachine { $version } is out (you have { $current })
+# The first line when the release has a download for this system.
+update-download = Download it
+# The first line when it has none: the release's page lists every download.
+update-open-page = Open the release page
+update-skip = Skip this version
+update-later = Later
+update-latest = PianoMachine { $version } is the latest version
+update-failed = Could not check for a newer version
+# Found by Check now while a song is open: the offer waits on the song list.
+update-found-elsewhere = PianoMachine { $version } is out: the song list offers it
+update-open-failed = Could not open { $address }
+# Under the Settings panel's Check now.
+update-version = This is version { $version }
+update-version-checking = This is version { $version }; checking…
+
 ## What the chords on the lanes are, in the notice that says it
 
 settings-off = off

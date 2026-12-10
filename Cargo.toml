@@ -77,6 +77,9 @@ sm-pkg = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
 sm-fixes = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
 sm-melody = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
 sm-lyrics = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+# Telling people a newer release is out, from the update.json each release attaches
+# (`pm-machine-core`'s `updates`): personal-ai-shared's module, as TickTapDrum takes it.
+update-check = { git = "https://github.com/RangelReale/personal-ai-shared", tag = "v0.2.0" }
 pm-api = { path = "crates/machine/pm-api" }
 pm-machine-core = { path = "crates/machine/pm-machine-core" }
 pianomachine = { path = "crates/machine/pianomachine" }

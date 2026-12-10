@@ -302,6 +302,20 @@ language-chosen = O PianoMachine agora está em português
 list-hint = Cima/Baixo escolher   Enter ou clique para pegar   Esc fechar
 list-hint-touch = Toque para pegar   Toque fora para fechar
 
+## Uma versão nova, oferecida sobre a lista de músicas, e as respostas de Procurar agora
+
+update-title = Saiu o PianoMachine { $version } (você tem o { $current })
+update-download = Baixar
+update-open-page = Abrir a página da versão
+update-skip = Pular esta versão
+update-later = Depois
+update-latest = O PianoMachine { $version } é a versão mais nova
+update-failed = Não foi possível procurar uma versão nova
+update-found-elsewhere = Saiu o PianoMachine { $version }: a lista de músicas oferece
+update-open-failed = Não foi possível abrir { $address }
+update-version = Esta é a versão { $version }
+update-version-checking = Esta é a versão { $version }; procurando…
+
 ## A lista de configurações: o que se muda menos, e a pasta das visões
 
 settings-off = desligado
