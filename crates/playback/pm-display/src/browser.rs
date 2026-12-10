@@ -226,7 +226,7 @@ impl BrowserLayout {
         let s = frame.scale;
         let words = crate::words::messages(frame.locale);
         let (width, height) = frame.size;
-        let mut chrome = Layer::new(s);
+        let mut chrome = Layer::new(s, crate::ui::THEME);
         let title_h = SongFrame::title_h(s);
         let pad = s.pt(12.0);
         let t = s.target();
@@ -294,7 +294,7 @@ impl BrowserLayout {
 
         let margin = if narrow {
             s.pt(14.0)
-        } else if s.touch {
+        } else if s.is_touch() {
             s.pt(28.0)
         } else {
             s.pt(24.0)
@@ -789,7 +789,7 @@ impl BrowserLayout {
     ) -> Layer<BrowserHit> {
         let s = self.scale;
         let words = crate::words::messages(locale);
-        let mut layer = Layer::new(s);
+        let mut layer = Layer::new(s, crate::ui::THEME);
         let small = text.small();
 
         // The search's words, the hint while it is empty, the caret while typing goes to it.
@@ -1340,7 +1340,11 @@ mod tests {
         let text = Text::debug();
         let frame = BrowserFrame {
             size,
-            scale: Scale::new(1.0, touch),
+            scale: if touch {
+                Scale::touch(1.0)
+            } else {
+                Scale::mouse(1.0)
+            },
             folders: &FOLDERS,
             packages,
             filter: SongFilter::All,
@@ -1361,7 +1365,7 @@ mod tests {
         let text = Text::debug();
         let frame = BrowserFrame {
             size,
-            scale: Scale::new(1.0, false),
+            scale: Scale::mouse(1.0),
             folders: &FOLDERS,
             packages: &[],
             filter: SongFilter::All,
@@ -1382,7 +1386,7 @@ mod tests {
         let text = Text::debug();
         let frame = BrowserFrame {
             size: (1280.0, 800.0),
-            scale: Scale::new(1.0, false),
+            scale: Scale::mouse(1.0),
             folders: &[],
             packages: &[],
             filter: SongFilter::All,
@@ -1710,7 +1714,7 @@ mod tests {
         let text = Text::debug();
         let frame = BrowserFrame {
             size,
-            scale: Scale::new(1.0, true),
+            scale: Scale::touch(1.0),
             folders,
             packages,
             filter,

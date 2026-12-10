@@ -609,7 +609,7 @@ impl Rows<'_> {
             }
             Control::Choice(options, chosen, hits) => {
                 let mut w = self.layer.choice_width(self.text, &options);
-                if s.touch {
+                if s.is_touch() {
                     let narrowest = options
                         .iter()
                         .map(|o| {
@@ -779,7 +779,7 @@ impl SidePanelLayout {
     #[must_use]
     pub fn width(scale: Scale, width: f32) -> f32 {
         scale
-            .pt(if scale.touch { 400.0 } else { 360.0 })
+            .pt(if scale.is_touch() { 400.0 } else { 360.0 })
             .min(width * 0.6)
     }
 
@@ -836,7 +836,7 @@ impl SidePanelLayout {
             scroll,
             |rows| sheet.lay_out(rows, state),
         );
-        if scale.touch {
+        if scale.is_touch() {
             pad_to_target(&mut layout.rows);
         }
         layout
@@ -852,7 +852,7 @@ impl SidePanelLayout {
         scroll: f32,
         fill: impl FnOnce(&mut Rows),
     ) -> Self {
-        let mut layer = Layer::new(scale);
+        let mut layer = Layer::new(scale, crate::ui::THEME);
         let top = panel.body.y - scroll;
         let mut rows = Rows {
             layer: &mut layer,
@@ -875,7 +875,7 @@ impl SidePanelLayout {
         let panel = panel.fit(content_h, scale);
         let held = scroll.min((content_h - panel.body.h).max(0.0));
         layer.shift(scroll - held);
-        let mut chrome = Layer::new(scale);
+        let mut chrome = Layer::new(scale, crate::ui::THEME);
         let t = scale.target();
         let close = panel.header.x + panel.header.w - t;
         let fold_x = close - scale.gap() - t;
@@ -1545,7 +1545,14 @@ mod tests {
     fn lay_out(id: PanelId, touch: bool, height: f32, scroll: f32) -> SidePanelLayout {
         SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, touch), sm_locale::Locale::English),
+            (
+                if touch {
+                    Scale::touch(2.0)
+                } else {
+                    Scale::mouse(2.0)
+                },
+                sm_locale::Locale::English,
+            ),
             FRect::new(0.0, 100.0, 2560.0, height),
             (id, true),
             &state(),
@@ -1591,7 +1598,7 @@ mod tests {
     #[test]
     fn each_sheet_is_its_panel_s_rows_for_it_with_a_finger_s_targets_on_a_phone() {
         // An iPhone 15 in portrait, at 3 pixels a point, touched.
-        let scale = Scale::new(3.0, true);
+        let scale = Scale::touch(3.0);
         let area = FRect::new(0.0, 177.0, 1179.0, 2379.0);
         let wanted = |sheet: Sheet| -> Vec<SideHit> {
             match sheet {
@@ -1676,7 +1683,7 @@ mod tests {
     fn the_bank_s_download_shows_whole_on_a_phone_its_progress_included() {
         // An iPhone 17 in portrait, touched, at a pixel a point: the debug font's line is
         // wider than the panel there, as the system font's is on the phone.
-        let scale = Scale::new(1.0, true);
+        let scale = Scale::touch(1.0);
         let area = FRect::new(0.0, 59.0, 402.0, 800.0);
         let text = Text::debug();
         let status = "Downloading Colombo GM GS2, the recommended bank: 25% of 200 MB";
@@ -1727,7 +1734,7 @@ mod tests {
         let lay_out = |state: &PanelState| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), sm_locale::Locale::English),
+                (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::View, true),
                 state,
@@ -1768,7 +1775,7 @@ mod tests {
         let lay_out = |state: &PanelState| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), sm_locale::Locale::English),
+                (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::View, true),
                 state,
@@ -1823,7 +1830,7 @@ mod tests {
         let layout = |state: &PanelState| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), sm_locale::Locale::English),
+                (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 3000.0),
                 (PanelId::Practice, true),
                 state,
@@ -1849,7 +1856,7 @@ mod tests {
     fn the_midi_settings_step_the_level() {
         let layout = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), sm_locale::Locale::English),
+            (Scale::mouse(1.0), sm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
             (PanelId::Settings, true),
             &state(),
@@ -1864,7 +1871,7 @@ mod tests {
     fn without_midi_the_settings_have_no_ports() {
         let layout = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), sm_locale::Locale::English),
+            (Scale::mouse(1.0), sm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
             (PanelId::Settings, true),
             &PanelState {
@@ -1899,7 +1906,7 @@ mod tests {
         assert!(!card.covers(r.x + 10.0, r.y + r.h + 10.0));
         let pinned = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), sm_locale::Locale::English),
+            (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::Practice, false),
             &state(),
@@ -1921,7 +1928,7 @@ mod tests {
         let has_choice = |screen_on| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, true), sm_locale::Locale::English),
+                (Scale::touch(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::Settings, true),
                 &PanelState {
@@ -1944,7 +1951,7 @@ mod tests {
         let has_folder = |views_folder_choice| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, true), sm_locale::Locale::English),
+                (Scale::touch(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::Settings, true),
                 &PanelState {
@@ -1994,7 +2001,7 @@ mod tests {
             assert!(has(&open, row), "{section:?} open");
             let folded = SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), sm_locale::Locale::English),
+                (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (id, true),
                 &PanelState {
@@ -2015,7 +2022,7 @@ mod tests {
         assert!(has(&open, SideHit::FoldAll(true)), "all open: fold them");
         let one = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), sm_locale::Locale::English),
+            (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::View, true),
             &PanelState {
@@ -2028,7 +2035,7 @@ mod tests {
         // A section of the other panel folded is not this one's.
         let other = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), sm_locale::Locale::English),
+            (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::View, true),
             &PanelState {
@@ -2054,7 +2061,7 @@ mod tests {
         off.controls.roll_chords = RollChords::Off;
         let layout = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), sm_locale::Locale::English),
+            (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::View, true),
             &off,

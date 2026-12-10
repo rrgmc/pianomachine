@@ -201,7 +201,7 @@ fn layout_bar_h(scale: Scale) -> f32 {
 
 /// Height of a lane header row.
 fn header_row_h(scale: Scale) -> f32 {
-    if scale.touch {
+    if scale.is_touch() {
         scale.target() + scale.pt(6.0)
     } else {
         scale.pt(38.0)
@@ -210,7 +210,7 @@ fn header_row_h(scale: Scale) -> f32 {
 
 /// Height of a compact part row inside an unfolded lane.
 fn part_row_h(scale: Scale) -> f32 {
-    if scale.touch {
+    if scale.is_touch() {
         scale.target()
     } else {
         scale.pt(34.0)
@@ -219,7 +219,7 @@ fn part_row_h(scale: Scale) -> f32 {
 
 /// Height of small inline controls (roles, Solo, Mute, Hide, Rename).
 fn control_h(scale: Scale) -> f32 {
-    if scale.touch {
+    if scale.is_touch() {
         scale.pt(34.0)
     } else {
         scale.pt(22.0)
@@ -271,7 +271,7 @@ impl LanesLayout {
     /// The panel's width, `slim` or not, in a window `width` pixels wide.
     #[must_use]
     pub fn width(scale: Scale, slim: bool, width: f32) -> f32 {
-        let points = match (slim, scale.touch) {
+        let points = match (slim, scale.is_touch()) {
             (true, true) => 340.0,
             (true, false) => 290.0,
             (false, true) => 480.0,
@@ -295,8 +295,8 @@ impl LanesLayout {
         let words = crate::words::messages(locale);
         let width = Self::width(s, view.slim, area.w);
         let panel = SidePanel::at_right(area, width, s, over);
-        let mut head = Layer::new(s);
-        let mut rows = Layer::new(s);
+        let mut head = Layer::new(s, crate::ui::THEME);
+        let mut rows = Layer::new(s, crate::ui::THEME);
         let mut kinds = Vec::new();
         let mut notes = Vec::new();
         let (x, w) = (panel.body.x, panel.body.w);
@@ -351,7 +351,7 @@ impl LanesLayout {
         // Over the notes, the panel ends under its rows, the Layout bar counted in.
         let content_h = (y - top).max(0.0);
         let panel = panel.fit(bar_h + content_h, s);
-        let mut chrome = Layer::new(s);
+        let mut chrome = Layer::new(s, crate::ui::THEME);
         let title = PanelId::Lanes.name(words);
         let header = panel.header;
         let t = s.target();
@@ -658,7 +658,9 @@ impl BoxesPicture {
 
 /// The width of [a switch](Layer::switch) at `scale`.
 fn layer_switch_w(scale: Scale) -> f32 {
-    Layer::<LanesHit>::new(scale).switch_size().0
+    Layer::<LanesHit>::new(scale, crate::ui::THEME)
+        .switch_size()
+        .0
 }
 
 /// Lays out the compact Layout popup under `button`, inside `panel`: row height steppers + Even
@@ -703,7 +705,7 @@ fn layout_picker(
     let x = (button.x + button.w - box_w).clamp((panel.x + s.pt(6.0)).min(right), right);
     let y = button.y + button.h + s.pt(4.0);
     let rect = FRect::new(x, y, box_w, box_h);
-    let mut layer = Layer::new(s);
+    let mut layer = Layer::new(s, crate::ui::THEME);
     let radius = s.pt(10.0);
     layer.fill(rect, theme::RAISED, radius);
     layer.push(
@@ -1399,7 +1401,7 @@ fn lay_out_part_row(
         left += solo_side + s.pt(4.0);
     }
 
-    if !slim && !s.touch {
+    if !slim && !s.is_touch() {
         let kind_side = (small_line * 0.9).max(s.pt(12.0)).min(line.h);
         kinds.push((
             FRect::new(
@@ -1553,7 +1555,14 @@ mod tests {
         let room = |touch: bool, locale: Locale| {
             let layout = LanesLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, touch), locale),
+                (
+                    if touch {
+                        Scale::touch(1.0)
+                    } else {
+                        Scale::mouse(1.0)
+                    },
+                    locale,
+                ),
                 FRect::new(0.0, 0.0, 1180.0, 700.0),
                 &LanesView {
                     lanes: &[],
@@ -1612,7 +1621,7 @@ mod tests {
         let occupied = 1 << 2 | 1 << 7;
         let layout = LanesLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), Locale::ALL[0]),
+            (Scale::mouse(1.0), Locale::ALL[0]),
             FRect::new(0.0, 0.0, 1180.0, 700.0),
             &LanesView {
                 lanes: &[],

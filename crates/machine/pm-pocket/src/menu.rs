@@ -129,7 +129,7 @@ const VEIL: Color = Color::RGBA(6, 7, 10, 170);
 #[must_use]
 pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     let s = view.scale;
-    let mut layer = Layer::new(s);
+    let mut layer = Layer::new(s, pm_display::ui::THEME);
     let toggle = |layer: &mut Layer<MenuHit>, rect: FRect, on: bool| {
         layer.button(
             rect,

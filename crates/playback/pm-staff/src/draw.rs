@@ -1,11 +1,11 @@
 //! Vector rendering for staves, clefs, noteheads, accidentals, ledger lines and note labels
-//! on top of [`pm_ui::Shapes`] and [`pm_ui::Font`].
+//! on top of [`sm_ui::Shapes`] and [`sm_ui::Text`].
 
 use std::f32::consts::TAU;
 
-use pm_ui::{Rgb, Shapes, Text};
 use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
+use sm_ui::{Rgb, Shapes, Text};
 
 use crate::layout::{ClusterLayout, StaffMetrics};
 use crate::pitch::{Accidental, Clef};

@@ -11,10 +11,10 @@ use std::sync::Arc;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
 use crate::camera_picture::CameraPicture;
-use crate::qr::QrMatrix;
 use crate::text::Text;
 use crate::ui::{Scale, Shapes, theme};
 use crate::view::rgb;
+use sm_qr::QrMatrix;
 
 /// A list to pick from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -81,7 +81,7 @@ impl ChoiceLayout {
     /// Lays `list` out over `area` (the falling area), its text in `text`, at `scale`: on a touch
     /// screen each line is at least the touch target high.
     pub fn new(text: &Text, area: FRect, list: &ChoiceList, scale: Scale) -> Self {
-        let line_h = if scale.touch {
+        let line_h = if scale.is_touch() {
             (text.line_height() + 6.0).max(scale.target())
         } else {
             text.line_height() + 6.0

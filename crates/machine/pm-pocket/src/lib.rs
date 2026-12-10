@@ -2046,7 +2046,7 @@ impl Pocket {
         let h = small.line_height() + 2.0 * s.pt(10.0);
         let w = text_w + 2.0 * pad;
         let card = FRect::new(stage.x + (stage.w - w) / 2.0, stage.y + s.pt(12.0), w, h);
-        let mut layer: Layer<()> = Layer::new(s);
+        let mut layer: Layer<()> = Layer::new(s, pm_display::ui::THEME);
         layer.fill(card, theme::NOTICE, s.pt(10.0));
         layer.push(
             card,
@@ -2246,7 +2246,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         settings,
         lyrics_strip,
         text,
-        scale: Scale::new(started.scale, args.form.touch()),
+        scale: if args.form.touch() {
+            Scale::touch(started.scale)
+        } else {
+            Scale::mouse(started.scale)
+        },
         problems,
         song_problem: None,
         notice: None,

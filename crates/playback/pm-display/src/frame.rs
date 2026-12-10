@@ -214,7 +214,7 @@ impl SongFrame {
 
     /// The side of the play button, in pixels.
     fn play_side(scale: Scale) -> f32 {
-        scale.pt(if scale.touch { 56.0 } else { 48.0 })
+        scale.pt(if scale.is_touch() { 56.0 } else { 48.0 })
     }
 
     /// How many timeline bars fit across the seek bar in a window `width` pixels wide at `scale`:
@@ -233,7 +233,7 @@ impl SongFrame {
         let s = view.scale;
         let words = crate::words::messages(view.locale);
         let (width, height) = size;
-        let mut layer = Layer::new(s);
+        let mut layer = Layer::new(s, crate::ui::THEME);
         let title_h = Self::title_h(s);
         let bar_h = Self::bar_h(s);
         let pad = s.pt(12.0);
@@ -279,7 +279,7 @@ impl SongFrame {
         let two_sided = width - pad - panels_w(false) - pictures_w >= left_w("");
         let switch_w = if two_sided { pictures_w } else { single_w };
         let right_w = |worded: bool| panels_w(worded) + switch_w;
-        let panel_words = !s.touch && width - pad - right_w(true) >= left_w(&songs);
+        let panel_words = !s.is_touch() && width - pad - right_w(true) >= left_w(&songs);
         let back_label = if panel_words || width - pad - right_w(false) >= left_w(&songs) {
             songs.as_ref()
         } else {
@@ -488,7 +488,7 @@ impl SongFrame {
         }
 
         // The notices, at the top of the stage, centered on it.
-        let mut notices = Layer::new(s);
+        let mut notices = Layer::new(s, crate::ui::THEME);
         let mut y = stage.y + s.pt(12.0);
         let line_h = small.line_height();
         for (n, notice) in view.notices.iter().enumerate() {
@@ -640,7 +640,7 @@ impl Bar {
         let small = text.small();
         let (bar_y, bar_h) = (rect.y, rect.h);
         let play = SongFrame::play_side(s);
-        let round = s.pt(if s.touch { 46.0 } else { 40.0 });
+        let round = s.pt(if s.is_touch() { 46.0 } else { 40.0 });
         let mid = bar_y + bar_h / 2.0;
         let mut x = rect.x;
         if view.restart {
@@ -834,7 +834,11 @@ mod tests {
             },
             notices: &[],
             locale: sm_locale::Locale::English,
-            scale: Scale::new(2.0, touch),
+            scale: if touch {
+                Scale::touch(2.0)
+            } else {
+                Scale::mouse(2.0)
+            },
             side: None,
             battery: None,
             seek_timeline: None,
@@ -878,7 +882,7 @@ mod tests {
         let text = Text::debug();
         let size = (2560.0, 1600.0);
         let alone = SongFrame::new(&text, &view(false), size);
-        let s = Scale::new(2.0, false);
+        let s = Scale::mouse(2.0);
         assert!((alone.stage.y - SongFrame::title_h(s)).abs() < 0.01);
         assert!((alone.stage.y + alone.stage.h - (1600.0 - SongFrame::bar_h(s))).abs() < 0.01);
         assert!((alone.stage.w - 2560.0).abs() < 0.01);
@@ -930,7 +934,7 @@ mod tests {
             },
             size,
         );
-        let s = Scale::new(2.0, true);
+        let s = Scale::touch(2.0);
         let room = battery::width(&text, s, battery);
         assert!(
             speed(&with) <= speed(&without) - room,
@@ -981,7 +985,11 @@ mod tests {
                     }
                     let view = FrameView {
                         locale,
-                        scale: Scale::new(1.0, touch),
+                        scale: if touch {
+                            Scale::touch(1.0)
+                        } else {
+                            Scale::mouse(1.0)
+                        },
                         ..view(touch)
                     };
                     let frame = SongFrame::new(&text, &view, (width, 800.0));
@@ -1110,7 +1118,7 @@ mod tests {
     fn a_touch_screen_shows_the_panel_buttons_as_pictures_as_big_as_a_fingertip() {
         let text = Text::debug();
         let touch = SongFrame::new(&text, &view(true), (2360.0, 1640.0));
-        let s = Scale::new(2.0, true);
+        let s = Scale::touch(2.0);
         for w in touch.layer.widgets.iter().filter(|w| w.hit.is_some()) {
             assert!(w.rect.h >= s.pt(Scale::TOUCH_TARGET) - 0.01, "{w:?}");
             if let (Some(FrameHit::Panel(_)), Kind::Button { label, .. }) = (w.hit, &w.kind) {

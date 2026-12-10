@@ -476,7 +476,9 @@ mod tests {
         let menu = Menu::Share {
             title: "Hey Jude".into(),
             count: 2,
-            qr: Arc::new(QrMatrix::encode("pianomachine://v/1").unwrap()),
+            qr: Arc::new(
+                QrMatrix::encode_with_level("pianomachine://v/1", pm_display::EcLevel::L).unwrap(),
+            ),
         };
         let list = menu.view(&song(&["Hands", "Bass"]), None, false);
         assert!(list.qr.is_some());
