@@ -141,7 +141,7 @@ impl Checker {
             state_of(&settings.updates),
         );
         let spawned = std::thread::Builder::new()
-            .name("update-check".into())
+            .name("updates".into())
             .spawn(move || {
                 let _ = tx.send(run(&options, &state, trigger));
             });
