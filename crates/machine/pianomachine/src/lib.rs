@@ -5817,11 +5817,12 @@ impl App {
         }
     }
 
-    /// A finger dragged `lines` lines, down when positive: scrolls the open list, the song list
-    /// (`rows` in view) or the panel open at the side, when the finger pressed on it, a pixel a
-    /// line.
+    /// A finger dragged `lines` lines, down when positive: moves the open list's line with the
+    /// finger, or scrolls the song list (`rows` in view) or the panel open at the side, when the
+    /// finger pressed on it, a pixel a line. A wheel turned up is a drag down, so a list's line,
+    /// which a wheel moves the other way from the finger, takes it turned the other way.
     fn drag_scroll(&mut self, _window: (f32, f32), grid: Grid, lines: isize) {
-        if self.choices_wheel(lines) {
+        if self.choices_wheel(-lines) {
             // An open list took it.
         } else if self.browsing {
             self.songs.browser.scroll_by(-lines, grid);

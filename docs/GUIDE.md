@@ -923,6 +923,8 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   A song whose package is not on this device is kept, and shows once you add it.
 - The **arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list. On a
   tablet, drag it; let go while it moves and it keeps scrolling for a moment, as every list does.
+  In a list that opens over the screen, such as a folder's menu, dragging moves the chosen line
+  along with your finger.
 - To go far at once, drag the **scroll bar** at the right of the list, or click it where you
   want to be; it shows only when the songs do not all fit.
 - **Enter**, or a click, opens a song. With a song open, **Back to the song** at the top right
