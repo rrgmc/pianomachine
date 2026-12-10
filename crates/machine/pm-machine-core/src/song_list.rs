@@ -31,6 +31,7 @@ use crate::song_lists::{Edit, SongLists};
 use crate::words::{self, say, say_with};
 use crate::{
     backup, favorites_menu, ioscfg, opened, pick, share, song_filter, song_folder, song_language,
+    updates,
 };
 
 /// Whether text input brings up an on-screen keyboard, as it does on a tablet or a phone, so an app
@@ -156,6 +157,9 @@ pub struct SongList {
     pub search_typing: bool,
     /// While the scroll bar is dragged, how far below the thumb's top it was taken, in pixels.
     pub scroll_grab: Option<f32>,
+    /// A newer release offered, until the person answers: shown over the song list once nothing
+    /// else is open there.
+    pub update_offer: Option<updates::Offer>,
     /// What to tell the app, until it takes it.
     told: Vec<Told>,
 }
@@ -266,6 +270,7 @@ impl SongList {
             preview: None,
             search_typing: false,
             scroll_grab: None,
+            update_offer: None,
             told: Vec::new(),
         };
         (list, problems)
@@ -490,6 +495,7 @@ impl SongList {
             || self.filter_list.is_some()
             || self.folder_list.is_some()
             || self.preview.is_some()
+            || self.update_offer.is_some()
     }
 
     /// The list of the song list's own open to pick from, as the screen draws it.
@@ -508,6 +514,9 @@ impl SongList {
         }
         if let Some(preview) = &self.preview {
             return Some(preview.view());
+        }
+        if let Some(offer) = &self.update_offer {
+            return Some(offer.view());
         }
         None
     }
@@ -537,6 +546,10 @@ impl SongList {
         }
         if let Some(preview) = &mut self.preview {
             preview.move_by(by);
+            return true;
+        }
+        if let Some(offer) = &mut self.update_offer {
+            offer.move_by(by);
             return true;
         }
         false
@@ -589,6 +602,16 @@ impl SongList {
             match hit {
                 ChoiceHit::Item(line) => self.pick_folder(line, settings),
                 ChoiceHit::Outside => self.folder_list = None,
+                ChoiceHit::Inside => {}
+            }
+            return;
+        }
+        if let Some(offer) = &self.update_offer {
+            let view = offer.view();
+            let hit = pm_display::browser_choice_hit(text, (layout.size(), scale), &view, x, y);
+            match hit {
+                ChoiceHit::Item(line) => self.pick_update(line, settings),
+                ChoiceHit::Outside => self.update_offer = None,
                 ChoiceHit::Inside => {}
             }
             return;
@@ -713,6 +736,10 @@ impl SongList {
         }
         if self.preview.is_some() {
             self.preview_key(key);
+            return true;
+        }
+        if self.update_offer.is_some() {
+            self.update_key(key, settings);
             return true;
         }
         match key {
@@ -851,6 +878,60 @@ impl SongList {
             }
             Keycode::Escape => self.language_list = None,
             _ => {}
+        }
+    }
+
+    // -- A newer release ----------------------------------------------------------------------
+
+    /// Offers `update`, newer than this build's `current` version, over the song list: in place
+    /// of an offer already open, which a later look found older.
+    pub fn offer_update(&mut self, update: update_check::Update, current: &str) {
+        self.update_offer = Some(updates::Offer::new(update, current));
+    }
+
+    /// A key while the offer is open: the arrows choose, Enter answers, Esc is Later.
+    fn update_key(&mut self, key: Keycode, settings: &mut Settings) {
+        let Some(offer) = &mut self.update_offer else {
+            return;
+        };
+        match key {
+            Keycode::Up => offer.move_by(-1),
+            Keycode::Down => offer.move_by(1),
+            Keycode::PageUp | Keycode::Home => offer.move_by(isize::MIN / 2),
+            Keycode::PageDown | Keycode::End => offer.move_by(isize::MAX / 2),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = offer.selected();
+                self.pick_update(line, settings);
+            }
+            Keycode::Escape => self.update_offer = None,
+            _ => {}
+        }
+    }
+
+    /// Answers the offer with line `line`, and closes it: the download or the release page opens
+    /// in the system's browser, or the version is skipped.
+    fn pick_update(&mut self, line: usize, settings: &mut Settings) {
+        let Some(answer) = self
+            .update_offer
+            .take()
+            .and_then(|offer| offer.choice(line))
+        else {
+            return;
+        };
+        match answer {
+            updates::Answer::Open(address) => {
+                if let Err(e) = sdl3::url::open_url(&address) {
+                    tracing::warn!(address, "cannot open the new release: {e}");
+                    self.fail(say_with(
+                        "update-open-failed",
+                        &[("address", address.into())],
+                    ));
+                }
+            }
+            updates::Answer::Skip(version) => {
+                remember(settings, |s| s.updates.skipped_version = Some(version));
+            }
+            updates::Answer::Later => {}
         }
     }
 

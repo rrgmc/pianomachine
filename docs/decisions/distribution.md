@@ -119,6 +119,30 @@ file further down** (2026-12-03), as KaraokeMachine's do. A release holds ten fi
 opens the page wants theirs without reading the changelog first, and the portable copies and the
 arm64 tarball need a word on what they are for.
 
+## The app says when a newer release is out
+
+**PianoMachine and PianoMachine Pocket, on every platform, look for a newer release and offer it;
+they never download or install it themselves** (2026-12-10). Every release attaches an
+`update.json`, the manifest of personal-ai-rules' update-manifest schema, and both apps read it
+with personal-ai-shared's `update-check`, the client the owner's other apps (TickTapDrum, favdir)
+share, rather than code of their own.
+
+- **On unless the person turns it off.** The look is one small download a day at most, carrying
+  the program's name and version and nothing else, and a person who installed a release from
+  GitHub has no other way of hearing of a fix. The Settings panel's **Updates** section (Pocket's
+  **Updates** panel) turns automatic looks off and has **Check now**, which looks at once and says
+  what it found.
+- **The offer waits for the song list**, as a list over it: download, skip this version, or later.
+  A song playing is never interrupted; Check now's find, made from a song, says where the offer
+  waits. A failed look is logged and never shown.
+- **The download is the one file everybody on a system takes, else the release page**: the setup
+  program on Windows and the package on macOS. Linux has three carriers, and the phones' and
+  tablets' releases two apps each, so there the release page lets the person pick. The browser
+  takes it from there, through the system's own checks, which is why notify-only needs no
+  signature of its own.
+- **App stores**: there are none yet. A store build would turn the look off, as the stores do
+  their own updates.
+
 ## Every carrier is built by CI, and a dry run builds them all
 
 **A pushed tag builds every carrier on GitHub's runners, with the same scripts a person runs by

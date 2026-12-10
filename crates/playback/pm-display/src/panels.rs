@@ -133,11 +133,13 @@ pub enum PanelSection {
     Language,
     /// What is left: the screen kept on, the views folder, the control API.
     General,
+    /// Looking for a newer release: on its own or now, and this build's version.
+    Updates,
 }
 
 impl PanelSection {
     /// Every section, in the order the panels show them.
-    pub const ALL: [PanelSection; 10] = [
+    pub const ALL: [PanelSection; 11] = [
         PanelSection::Lyrics,
         PanelSection::Notes,
         PanelSection::Chords,
@@ -148,6 +150,7 @@ impl PanelSection {
         PanelSection::MidiIn,
         PanelSection::Language,
         PanelSection::General,
+        PanelSection::Updates,
     ];
 
     /// The section's name in `settings.json`.
@@ -164,6 +167,7 @@ impl PanelSection {
             PanelSection::MidiIn => "midi-in",
             PanelSection::Language => "language",
             PanelSection::General => "general",
+            PanelSection::Updates => "updates",
         }
     }
 
@@ -186,7 +190,8 @@ impl PanelSection {
             | PanelSection::MidiOut
             | PanelSection::MidiIn
             | PanelSection::Language
-            | PanelSection::General => PanelId::Settings,
+            | PanelSection::General
+            | PanelSection::Updates => PanelId::Settings,
         }
     }
 
@@ -203,6 +208,7 @@ impl PanelSection {
             PanelSection::MidiIn => ("panel-section-midi-in", "panel-section-midi-in-hint"),
             PanelSection::Language => ("panel-section-language", "panel-section-language-hint"),
             PanelSection::General => ("panel-section-general", "panel-section-general-hint"),
+            PanelSection::Updates => ("panel-section-updates", "panel-section-updates-hint"),
         }
     }
 }
@@ -276,6 +282,10 @@ pub enum SideHit {
     ChooseBank,
     /// Forget the bank file chosen: the recommended bank, or the bundled one.
     DefaultBank,
+    /// Looking for a newer release on its own, on or off.
+    UpdatesAuto,
+    /// Look for a newer release now.
+    CheckUpdates,
 }
 
 /// What the Settings panel offers to do with the sound bank.
@@ -321,6 +331,15 @@ impl Default for MidiSettings {
             bluetooth: false,
         }
     }
+}
+
+/// The Updates rows, as the Settings panel shows them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpdateRows {
+    /// Whether the app looks for a newer release on its own.
+    pub auto: bool,
+    /// This build's version, and whether a look is running, worded: under Check now.
+    pub status: String,
 }
 
 /// The MIDI level that sends the song as it is, in percent (`pm_midi::LEVEL_FULL`, which this
@@ -383,6 +402,8 @@ pub struct PanelState {
     /// Whether the control API is listening; `None` where there is no choice of it (a tablet or a
     /// phone, which no Package Builder can reach).
     pub api: Option<bool>,
+    /// Looking for a newer release; `None` leaves its rows out.
+    pub updates: Option<UpdateRows>,
     /// The sections folded to their heading; every other is open.
     pub folded: Vec<PanelSection>,
 }
@@ -403,17 +424,20 @@ pub enum Sheet {
     Sound,
     /// The app's language and instrument names: the Settings panel's Language section.
     Language,
+    /// Looking for a newer release: the Settings panel's Updates section.
+    Updates,
 }
 
 impl Sheet {
     /// Every sheet, in the order Pocket's menu lists them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::SpeedLoop,
         Self::Transpose,
         Self::Metronome,
         Self::View,
         Self::Sound,
         Self::Language,
+        Self::Updates,
     ];
 
     /// The widest a sheet gets, in points: a phone's screen in portrait, and on a wider one room
@@ -447,6 +471,7 @@ impl Sheet {
                 midi_sections(rows, state);
             }
             Self::Language => language_section(rows, state),
+            Self::Updates => updates_section(rows, state),
         }
     }
 }
@@ -1451,14 +1476,41 @@ fn language_section(rows: &mut Rows, state: &PanelState) {
     });
 }
 
-fn settings(rows: &mut Rows, state: &PanelState) {
+/// The Updates section: the switch for looking on its own, and Check now under this build's
+/// version. Nothing when the app does not look ([`PanelState::updates`]).
+fn updates_section(rows: &mut Rows, state: &PanelState) {
+    let Some(updates) = &state.updates else {
+        return;
+    };
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
+    rows.section(PanelSection::Updates, |rows| {
+        rows.row(
+            &w("panel-updates-auto"),
+            Some(&w("panel-updates-auto-hint")),
+            Control::Switch(updates.auto, SideHit::UpdatesAuto),
+        );
+        rows.row(
+            &w("panel-updates-check"),
+            Some(&updates.status),
+            Control::Button(w("panel-updates-check-now"), SideHit::CheckUpdates),
+        );
+    });
+}
+
+fn settings(rows: &mut Rows, state: &PanelState) {
     sound_section(rows, state);
     midi_sections(rows, state);
     language_section(rows, state);
-    // What is left depends on the device: the screen on a tablet, files and the control API on a
-    // computer; with none of it, no section.
+    general_section(rows, state);
+    updates_section(rows, state);
+}
+
+/// What is left: it depends on the device, the screen on a tablet, files and the control API on a
+/// computer; with none of it, no section.
+fn general_section(rows: &mut Rows, state: &PanelState) {
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
     if state.screen_on.is_none() && !state.views_folder_choice && state.api.is_none() {
         return;
     }
@@ -1538,6 +1590,10 @@ mod tests {
             views_folder_choice: true,
             screen_on: Some(ScreenOn::Playing),
             api: Some(false),
+            updates: Some(UpdateRows {
+                auto: true,
+                status: "This is version 1.0.0".into(),
+            }),
             ..PanelState::default()
         }
     }
@@ -1634,6 +1690,7 @@ mod tests {
                     SideHit::InstrumentNames(true),
                     SideHit::InstrumentNames(false),
                 ],
+                Sheet::Updates => vec![SideHit::UpdatesAuto, SideHit::CheckUpdates],
             }
         };
         for sheet in Sheet::ALL {
@@ -1990,6 +2047,11 @@ mod tests {
             (PanelId::Settings, PanelSection::Sound, SideHit::ChooseBank),
             (PanelId::Settings, PanelSection::MidiIn, SideHit::MidiIn),
             (PanelId::Settings, PanelSection::General, SideHit::Api),
+            (
+                PanelId::Settings,
+                PanelSection::Updates,
+                SideHit::CheckUpdates,
+            ),
         ] {
             let open = lay_out(id, false, 4000.0, 0.0);
             let heading = find(&open, SideHit::Fold(section));

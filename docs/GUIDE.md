@@ -657,6 +657,15 @@ The **Settings** panel has what you change least:
 | **MIDI in** | The device you play on, the channels heard, MIDI thru, and Bluetooth MIDI pairing on a tablet or phone |
 | **Language** | The language, and the instrument names translated or in their original English |
 | **General** | Keep the screen on (on a tablet or phone), the views folder, and **Package Builder control**, which lets the PM Package Builder play songs here (off until you switch it on; neither row is on a tablet) |
+| **Updates** | **Look for new versions** on its own (on until you switch it off), and **Check now**, under the version you have |
+
+**A newer version** is offered over the song list, a few seconds after PianoMachine starts and at
+most once a day: **Download** (the setup program on Windows, the package on macOS), or **Open the
+release page** elsewhere, where you pick your file; **Skip this version**, which says no more of
+it; or **Later**. It opens in your browser, and you install it as you installed this one:
+PianoMachine downloads and installs nothing itself. While a song is open the offer waits for the
+song list. **Check now** looks at once, even with looking switched off or the version skipped, and
+says what it found.
 
 **Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel, and does nothing
 more: **Shift+Esc** is the key back to the song list. The keys for each
@@ -1159,7 +1168,7 @@ when the song has lyrics. A tap beside the dialog, or **Esc**, closes it.
 ### The menu
 
 The button at the left end of the bar (or **Tab**) unfolds the menu over the notes: the song's
-title, then **Songs**, **All**, **Lanes**, **Parts**, **Lane settings**, and five panels of
+title, then **Songs**, **All**, **Lanes**, **Parts**, **Lane settings**, and the panels of
 PianoMachine's own controls, one at a time at the right:
 
 - **Lane settings** (**C**): show/hide, mute, or solo each lane, and set its mode (Notes, Chart, or
@@ -1177,6 +1186,8 @@ PianoMachine's own controls, one at a time at the right:
   instrument bank (choose a file, the bundled bank, or download Colombo).
 - **Language**: the language Pocket speaks, and whether General MIDI instrument names are
   translated or kept in English.
+- **Updates**: looking for new versions on its own, and **Check now**. A newer version is offered
+  over the song list, as in PianoMachine; on a phone or tablet it opens the release page.
 
 The switches are remembered; the speed, the loop and the transpose belong to the song and start
 again with each song, as in PianoMachine.

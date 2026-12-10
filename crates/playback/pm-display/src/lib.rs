@@ -68,7 +68,7 @@ pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
 pub use crate::lyrics::LyricsView;
 pub use crate::panels::{
     BankChoices, LyricsPosition, MidiSettings, PanelSection, PanelState, ScreenOn, Sheet, SideHit,
-    SidePanelLayout, signed_ms,
+    SidePanelLayout, UpdateRows, signed_ms,
 };
 pub use crate::parts::{
     ChartLine, ColorOpen, Density, LaneOf, LyricsLine, LyricsPlace, PartsHit, PartsLayout,

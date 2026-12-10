@@ -7,9 +7,18 @@
 #   tools/dist/release.sh --check-tag                     # HEAD is tagged v<version>, or fail
 #   tools/dist/release.sh --list --platforms windows,linux  # the files a release would take
 #   tools/dist/release.sh --notes [--elsewhere macos]     # print the release notes
+#   tools/dist/release.sh --manifest --platforms windows,macos  # print the update.json it would hold
 #   tools/dist/release.sh --upload --platforms windows,linux,linux-arm64 [--elsewhere macos]
 #                                                         # create the draft and upload every carrier
 #   tools/dist/release.sh --add --platforms macos         # add carriers to the existing release
+#
+# **Every release holds an `update.json`**, which the app and Pocket read to tell their people a newer
+# version is out (`pm-machine-core`'s `updates`; the schema is personal-ai-rules' update-manifest,
+# read by personal-ai-shared's `update-check`). It names this version, the changelog section as its
+# notes, the release page, and one download per system that has one file for everybody: the setup
+# program on Windows and the package on macOS. Linux (a .deb, a tarball or a portable copy) and the
+# phones and tablets (two apps a release) have none, so they are sent to the release page. --add
+# adds the macOS package to the update.json already there. It needs `jq`.
 #
 # **A release is a draft until a person publishes it**: --upload creates it as one, and nothing here
 # publishes. `gh release edit v<version> --draft=false` does, from someone who has opened the page.
@@ -45,7 +54,7 @@ PLATFORMS=""
 ELSEWHERE=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --check-tag | --list | --notes | --upload | --add) MODE="${1#--}" ;;
+    --check-tag | --list | --notes | --manifest | --upload | --add) MODE="${1#--}" ;;
     --platforms)
       shift
       PLATFORMS="$1"
@@ -67,7 +76,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 [ -n "$MODE" ] || {
-  echo "release: say what to do: --check-tag, --list, --notes, --upload or --add" >&2
+  echo "release: say what to do: --check-tag, --list, --notes, --manifest, --upload or --add" >&2
   exit 2
 }
 
@@ -172,12 +181,18 @@ check_apks() { # <file...>
 # each platform wants (linked, so it downloads from the top of the page), this version's changelog,
 # every file with what it is for, and what each system asks on install.
 REPO_URL="https://github.com/rrgmc/pianomachine"
-notes() {
-  local section dl="$REPO_URL/releases/download/$TAG"
-  section="$(awk -v v="$VERSION" '
+
+# This version's section of CHANGELOG.md, without its heading; nothing when it has none.
+changelog_section() {
+  awk -v v="$VERSION" '
     /^## / { if (found) exit; if (index($0, "[" v "]")) { found = 1; next } }
     found { print }
-  ' CHANGELOG.md | sed -e '/./,$!d')"
+  ' CHANGELOG.md | sed -e '/./,$!d'
+}
+
+notes() {
+  local section dl="$REPO_URL/releases/download/$TAG"
+  section="$(changelog_section)"
   cat <<NOTES
 Learn to play songs from MIDI and KAR files, on any instrument. Notes fall toward an on-screen
 keyboard in time with the music. Pick the parts you play yourself; the rest of the song plays along
@@ -263,15 +278,63 @@ check_notes() { # <notes file> <file...>
   return "$missing"
 }
 
+sha_of() { # <file> -> its SHA-256, in hex
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$1" | cut -d' ' -f1
+  else
+    shasum -a 256 "$1" | cut -d' ' -f1
+  fi
+}
+
 sums() { # <file...> -> SHA256SUMS lines, by file name
   local file
   for file in "$@"; do
-    if command -v sha256sum >/dev/null 2>&1; then
-      printf '%s  %s\n' "$(sha256sum "$file" | cut -d' ' -f1)" "$(basename "$file")"
-    else
-      printf '%s  %s\n' "$(shasum -a 256 "$file" | cut -d' ' -f1)" "$(basename "$file")"
-    fi
+    printf '%s  %s\n' "$(sha_of "$file")" "$(basename "$file")"
   done
+}
+
+# The key update.json gives <file> under `assets` (`update-check` looks up `<os>-<arch>`, then
+# `<os>`), or nothing for a carrier it does not offer: only the one file a system's people all take.
+manifest_key() { # <file>
+  local name arch
+  name="$(basename "$1")"
+  case "$name" in
+    pianomachine-setup-*-windows-x86_64.exe) echo windows-x86_64 ;;
+    pianomachine-setup-*-macos-*.pkg)
+      arch="${name##*-macos-}"
+      echo "macos-${arch%.pkg}"
+      ;;
+  esac
+}
+
+# update.json for <file...>, printed: the assets of <base> (an update.json already uploaded, or an
+# empty path) with those of the files added over them.
+manifest() { # <base> <file...>
+  command -v jq >/dev/null 2>&1 || {
+    echo "release: update.json is written with jq, which is not installed." >&2
+    return 1
+  }
+  local base="$1" file key name assets='{}' prerelease=false
+  shift
+  if [ -s "$base" ]; then
+    assets="$(jq -c '.assets // {}' "$base")"
+  fi
+  for file in "$@"; do
+    key="$(manifest_key "$file")"
+    [ -n "$key" ] || continue
+    name="$(basename "$file")"
+    assets="$(jq -c --arg k "$key" --arg n "$name" \
+      --arg url "$REPO_URL/releases/download/$TAG/$name" --arg sha "$(sha_of "$file")" \
+      --argjson size "$(wc -c <"$file" | tr -d ' ')" \
+      '. + {($k): {name: $n, url: $url, sha256: $sha, size: $size}}' <<<"$assets")"
+  done
+  case "$VERSION" in *-*) prerelease=true ;; esac
+  changelog_section | jq -Rs --arg version "$VERSION" --arg tag "$TAG" \
+    --argjson prerelease "$prerelease" --arg url "$REPO_URL/releases/tag/$TAG" \
+    --argjson assets "$assets" \
+    '{schema: 1, version: $version, tag: $tag, prerelease: $prerelease,
+      notes: sub("\\s+$"; ""), url: $url,
+      assets: ($assets | to_entries | sort_by(.key) | from_entries)}'
 }
 
 case "$MODE" in
@@ -290,6 +353,10 @@ case "$MODE" in
   notes)
     notes
     ;;
+  manifest)
+    collect
+    manifest "" "${FILES[@]}"
+    ;;
   upload)
     collect
     work="$(mktemp -d)"
@@ -297,6 +364,7 @@ case "$MODE" in
     notes >"$work/notes.md"
     check_notes "$work/notes.md" "${FILES[@]}"
     sums "${FILES[@]}" >"$work/SHA256SUMS.txt"
+    manifest "" "${FILES[@]}" >"$work/update.json"
     if state="$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null)"; then
       if [ "$state" != true ]; then
         echo "release: $TAG is published already; a published release is changed by hand." >&2
@@ -304,14 +372,14 @@ case "$MODE" in
       fi
       dist_step "updating the draft $TAG"
       gh release edit "$TAG" --notes-file "$work/notes.md"
-      gh release upload "$TAG" "${FILES[@]}" "$work/SHA256SUMS.txt" --clobber
+      gh release upload "$TAG" "${FILES[@]}" "$work/SHA256SUMS.txt" "$work/update.json" --clobber
     else
       dist_step "creating the draft $TAG"
       args=(--draft --verify-tag --title "PianoMachine $VERSION" --notes-file "$work/notes.md")
       case "$VERSION" in *-*) args+=(--prerelease) ;; esac
-      gh release create "$TAG" "${args[@]}" "${FILES[@]}" "$work/SHA256SUMS.txt"
+      gh release create "$TAG" "${args[@]}" "${FILES[@]}" "$work/SHA256SUMS.txt" "$work/update.json"
     fi
-    printf '   %s\n' "${FILES[@]##*/}" SHA256SUMS.txt
+    printf '   %s\n' "${FILES[@]##*/}" SHA256SUMS.txt update.json
     echo "release: the draft is ready; publish it from its page, or: gh release edit $TAG --draft=false"
     ;;
   add)
@@ -328,8 +396,11 @@ case "$MODE" in
       mv "$work/kept" "$work/SHA256SUMS.txt"
     done
     sums "${FILES[@]}" >>"$work/SHA256SUMS.txt"
+    mkdir "$work/kept-manifest"
+    gh release download "$TAG" --pattern update.json --dir "$work/kept-manifest" 2>/dev/null || true
+    manifest "$work/kept-manifest/update.json" "${FILES[@]}" >"$work/update.json"
     dist_step "adding to $TAG"
-    gh release upload "$TAG" "${FILES[@]}" "$work/SHA256SUMS.txt" --clobber
-    printf '   %s\n' "${FILES[@]##*/}"
+    gh release upload "$TAG" "${FILES[@]}" "$work/SHA256SUMS.txt" "$work/update.json" --clobber
+    printf '   %s\n' "${FILES[@]##*/}" update.json
     ;;
 esac

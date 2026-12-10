@@ -124,7 +124,9 @@ Never try a change on the default ports (7370–7379) or with your own songs and
 [the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
 `PM_DATA=local/trial` keeps the app off your data folder (its packages and downloads), as
 `PM_SETTINGS=` and `PM_VIEWS=` keep it off your settings and views; Pocket reads the same
-variables.
+variables. `PM_UPDATE_URL` names the `update.json` the look for a newer release reads, so a
+`file://` copy with a higher version shows the offer without a release
+(`tools/dist/release.sh --manifest` prints one; the release script needs `jq`).
 
 ### The README's screenshots
 
