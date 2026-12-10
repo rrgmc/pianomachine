@@ -183,7 +183,11 @@ impl Checker {
         }
         match result.outcome {
             Outcome::UpdateAvailable(update) => {
-                tracing::info!(version = update.version, "a newer release is out");
+                tracing::info!(
+                    version = update.version,
+                    download = update.asset.as_ref().map(|a| a.key.as_str()),
+                    "a newer release is out"
+                );
                 Some(Found::Update {
                     update,
                     asked: trigger == Trigger::Manual,
