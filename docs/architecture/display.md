@@ -421,7 +421,7 @@ Restart, whether Loop and the speed are at its end, the battery, the seek timeli
 its own (no Restart, no Loop or speed) after its menu's button. The view switch, left of Parts, is
 `Layer::segments` of All parts (`Glyph::Every`, `FrameHit::Every(true)`, filled in the accent
 while `FrameView::every`) and Stage (`Glyph::Stage`, `FrameHit::Every(false)`, filled in
-`theme::CHOSEN` otherwise), 2 points taller than a button so each side is a whole target: with
+the accent otherwise too), 2 points taller than a button so each side is a whole target: with
 words and pictures, then words alone, then pictures alone, the first that leaves the title 160
 points; where even the pictures would crowd it, one `Glyph::Every` button in `Style::PlainAccent`
 whose click turns the view over. While `FrameView::every` is on, the frame's layer also edges the

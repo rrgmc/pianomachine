@@ -175,8 +175,8 @@ KaraokeMachine's). Songs where it cannot tell show no note.
 
 The screen has two views, switched in the title row with **All parts | Stage**, left of **Parts**
 past a thin rule, or with **F1** and **F2**. **All parts** shows every part of the song falling at
-once; the **Stage** shows your own lanes, the parts you play and show. The side showing is lit:
-All parts in yellow, and while it shows the whole screen is edged in yellow on a warm brown
+once; the **Stage** shows your own lanes, the parts you play and show. The side showing is lit
+in yellow, and while All parts shows the whole screen is edged in yellow on a warm brown
 background, where the Stage is a cool dark blue-gray, so you can tell them apart at a glance.
 Where the window is narrow the switch drops its pictures (four squares for All parts, a box over a
 row of keys for the Stage), then its words, and in the narrowest window it is the four squares

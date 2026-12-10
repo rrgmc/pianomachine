@@ -1,0 +1,1 @@
+- The **Stage** side of the view switch is lit in yellow while it shows, as **All parts** is.
