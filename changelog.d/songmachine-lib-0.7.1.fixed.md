@@ -1,1 +1,0 @@
-- Japanese songs whose lyrics or titles mix arrows, stars or other symbols with few kana and kanji, or have one stray byte, show their words in Japanese instead of garbled Latin letters.
