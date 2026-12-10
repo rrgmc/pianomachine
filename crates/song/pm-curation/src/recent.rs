@@ -58,15 +58,15 @@ pub fn forget(folder: &Path) {
 
 /// The language this person chose for the pages, if they chose one: kept beside the list, since
 /// it is theirs and not a curated folder's.
-pub fn locale() -> Option<pm_locale::Locale> {
+pub fn locale() -> Option<sm_locale::Locale> {
     let file = file()?.with_file_name("package-builder-locale.txt");
     std::fs::read_to_string(file)
         .ok()
-        .and_then(|tag| pm_locale::Locale::parse(tag.trim()))
+        .and_then(|tag| sm_locale::Locale::parse(tag.trim()))
 }
 
 /// Remembers the language chosen for the pages.
-pub fn set_locale(locale: pm_locale::Locale) {
+pub fn set_locale(locale: sm_locale::Locale) {
     if let Some(file) = file().map(|f| f.with_file_name("package-builder-locale.txt")) {
         if let Some(parent) = file.parent() {
             let _ = std::fs::create_dir_all(parent);

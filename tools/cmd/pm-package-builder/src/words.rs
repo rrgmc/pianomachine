@@ -7,7 +7,7 @@ mod tests {
     use std::collections::BTreeSet;
     use std::path::Path;
 
-    use pm_locale::Locale;
+    use sm_locale::Locale;
 
     /// Every quoted string in `source` that follows one of `openers`, up to its closing quote.
     fn quoted_after(source: &str, openers: &[&str]) -> BTreeSet<String> {

@@ -27,7 +27,7 @@ pub fn debug() -> Text {
 
 /// What the screen says of `problem`, in `words`' language.
 #[must_use]
-pub fn said(problem: &FontProblem, words: &pm_locale::Catalog) -> String {
+pub fn said(problem: &FontProblem, words: &sm_locale::Catalog) -> String {
     match problem {
         FontProblem::TtfFailed(error) => words
             .msg_with("font-ttf-failed", &[("error", error.as_str().into())])

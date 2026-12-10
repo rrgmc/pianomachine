@@ -105,7 +105,7 @@ impl DrumStrip {
     }
 
     /// The label of the track at `slot`, in `words`' language.
-    pub fn slot_name(&self, slot: usize, words: &pm_locale::Catalog) -> String {
+    pub fn slot_name(&self, slot: usize, words: &sm_locale::Catalog) -> String {
         let id = if self.detailed {
             DrumSound::ALL[slot].name_id()
         } else {
@@ -1236,7 +1236,7 @@ mod tests {
         assert_eq!(
             strip.slot_name(
                 strip.slot_of_key(46),
-                crate::words::messages(pm_locale::Locale::English)
+                crate::words::messages(sm_locale::Locale::English)
             ),
             "Open hat"
         );

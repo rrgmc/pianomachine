@@ -20,8 +20,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use pm_locale::FluentValue;
 use pm_pkg::Package;
+use sm_locale::FluentValue;
 
 use crate::words::say_with;
 

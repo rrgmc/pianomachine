@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 # The .deb installs this file as it is; `pianomachine --register` (the tarball's install.sh) writes it
-# per user with every `Exec=pianomachine` pointing at the executable's own path. See pm-register.
+# per user with every `Exec=pianomachine` pointing at the executable's own path. See sm-register.
 Name=PianoMachine
 GenericName=Music practice
 Comment=Learn to play songs from MIDI and KAR files, on any instrument

@@ -42,8 +42,8 @@ pm-song = { workspace = true }
 pm-audio = { workspace = true }
 pm-bank = { workspace = true }
 pm-display = { workspace = true }
-pm-osopen = { workspace = true }
-pm-locale = { workspace = true }
+sm-osopen = { workspace = true }
+sm-locale = { workspace = true }
 pm-pkg = { workspace = true }
 # KaraokeMachine's melody detection, to mark the part that plays the sung line.
 pm-suitability = { workspace = true }
@@ -52,7 +52,7 @@ pm-api = { workspace = true }
 directories = { workspace = true }
 rustysynth = { workspace = true }
 # `--register`: .pmpkg packages open with the app.
-pm-register = { workspace = true }
+sm-register = { workspace = true }
 # `settings.json`.
 serde = { workspace = true }
 serde_json = { workspace = true }

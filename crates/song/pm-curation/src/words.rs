@@ -6,7 +6,7 @@
 
 use std::fmt;
 
-use pm_locale::{Catalog, Catalogs, Locale};
+use sm_locale::{Catalog, Catalogs, Locale};
 
 static CATALOGS: Catalogs = Catalogs::new(
     "pm-package-builder",
@@ -55,13 +55,13 @@ impl Said {
     /// can choose by it.
     #[must_use]
     pub fn in_catalog(&self, catalog: &Catalog) -> String {
-        let args: Vec<(&str, pm_locale::FluentValue<'_>)> = self
+        let args: Vec<(&str, sm_locale::FluentValue<'_>)> = self
             .args
             .iter()
             .map(|(name, value)| {
                 let value = value
                     .parse::<i64>()
-                    .map_or_else(|_| value.as_str().into(), pm_locale::FluentValue::from);
+                    .map_or_else(|_| value.as_str().into(), sm_locale::FluentValue::from);
                 (*name, value)
             })
             .collect();
@@ -92,7 +92,7 @@ mod tests {
 
     #[test]
     fn every_catalog_holds_exactly_the_english_keys() {
-        if let Err(fault) = pm_locale::check_catalogs(messages) {
+        if let Err(fault) = sm_locale::check_catalogs(messages) {
             panic!("{fault}");
         }
     }

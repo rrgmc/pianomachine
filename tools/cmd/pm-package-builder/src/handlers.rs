@@ -308,7 +308,7 @@ pub async fn open_in_browser(Form(pairs): Form<Pairs>) -> Answer {
     if !ours {
         return Err(Refusal::bad(say("said-browser-ours")));
     }
-    pm_osopen::open_url(url)
+    sm_osopen::open_url(url)
         .map_err(|e| Refusal::bad(sentence(&Said::new("said-browser-none").with("reason", e))))?;
     said(say("said-browser"))
 }
@@ -1548,7 +1548,7 @@ pub async fn settings(AxumState(state): Shared) -> Response {
             on_app: playing.on_app,
             app_port: playing.app_port.clone(),
             app_default: crate::server::default_app_port().to_string(),
-            locales: pm_locale::Locale::ALL
+            locales: sm_locale::Locale::ALL
                 .iter()
                 .map(|l| Choice {
                     value: l.tag().to_owned(),
@@ -1715,7 +1715,7 @@ pub async fn save_playing(AxumState(state): Shared, Form(pairs): Form<Pairs>) ->
 
 /// `POST /settings/locale`: the language of these pages, remembered for this person.
 pub async fn save_locale(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Response {
-    let Some(chosen) = pm_locale::Locale::parse(value(&pairs, "locale")) else {
+    let Some(chosen) = sm_locale::Locale::parse(value(&pairs, "locale")) else {
         return StatusCode::NO_CONTENT.into_response();
     };
     state.set_locale(chosen);

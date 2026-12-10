@@ -22,7 +22,7 @@ pm-song = { workspace = true }
 pm-audio = { workspace = true }
 pm-bank = { workspace = true }
 pm-display = { workspace = true }
-pm-locale = { workspace = true }
+sm-locale = { workspace = true }
 pm-pkg = { workspace = true }
 # KaraokeMachine's melody detection, to mark the part that plays the sung line.
 pm-suitability = { workspace = true }
@@ -59,7 +59,7 @@ sdl3 = { version = "0.23.0", default-features = false, features = [
     "unsafe_textures",
 ] }
 # The log, to logcat: a device's standard error goes nowhere. See `install_logging`.
-pm-androidlog = { workspace = true }
+sm-androidlog = { workspace = true }
 # Handing cpal and midir the JavaVM and Activity they expect somebody else to have published; see
 # `androidctx`. **Pinned with `=` to exactly what both resolve on Android** (cpal 0.18 and midir
 # 0.11's `jni-min-helper` ask for `ndk-context` 0.1 and `jni` 0.22.4), and that is the point rather

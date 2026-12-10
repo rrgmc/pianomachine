@@ -73,7 +73,7 @@ pub fn install_logging() {
 
 /// [`install_logging`], with the tag the lines carry in Android's log: `pianomachine` for the full
 /// app and `pm-pocket` for Pocket, so `adb logcat -s pm-pocket` shows one app. Android points
-/// standard error at nothing, so there the log goes to logcat (`pm-androidlog`), and with it the
+/// standard error at nothing, so there the log goes to logcat (`sm-androidlog`), and with it the
 /// panic logger [`phone::run_on_phone`] installs; elsewhere the tag is unused.
 pub fn install_logging_as(tag: &'static std::ffi::CStr) {
     static ONCE: std::sync::Once = std::sync::Once::new();

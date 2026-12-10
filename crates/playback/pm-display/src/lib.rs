@@ -82,4 +82,4 @@ pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown
 pub use crate::staff_lane::LaneClef;
 pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumTrack, DrumTracks, PartView, PianoRoll};
-pub use pm_locale::Locale;
+pub use sm_locale::Locale;
