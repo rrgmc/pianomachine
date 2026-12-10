@@ -32,4 +32,5 @@ midi = ["pm-pocket/midi"]
 pm-pocket = { workspace = true }
 # What Pocket shares with the full app: the log and the container's folders the shell hands down.
 pm-machine-core = { workspace = true }
+sm-ios = { workspace = true }
 tracing = { workspace = true }

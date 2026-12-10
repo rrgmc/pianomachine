@@ -16,23 +16,11 @@
 
 use std::ffi::{c_char, c_int, c_void};
 
+use sm_android::context::JNI_VERSION_1_6;
+use sm_android::guard;
+
 /// JNI's `jint`.
 type Jint = i32;
-
-/// JNI 1.6, the version this library needs (not the one the device offers): it predates every
-/// Android release the app supports, and nothing here uses anything newer.
-const JNI_VERSION_1_6: Jint = 0x0001_0006;
-
-/// Runs `body`, returning `fallback` if it panics. The panic hook has already logged it.
-fn guard<T>(what: &str, fallback: T, body: impl FnOnce() -> T) -> T {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
-        Ok(value) => value,
-        Err(_) => {
-            tracing::error!("{what} panicked; see the panic report above");
-            fallback
-        }
-    }
-}
 
 /// Android's entry point for a freshly loaded native library, called before `SDL_main`.
 ///

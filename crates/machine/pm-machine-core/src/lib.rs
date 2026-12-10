@@ -30,7 +30,7 @@ pub mod androidassets;
 pub mod androidctx;
 pub mod args;
 pub mod audio;
-pub mod audiofocus;
+pub use sm_android::audiofocus;
 pub mod backup;
 pub mod bank;
 pub mod browser;
