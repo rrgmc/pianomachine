@@ -494,7 +494,7 @@ favorites-share-showing = “{ $name }”: { $songs ->
     [one] { $songs } song
    *[other] { $songs } songs
  }
-favorites-share-left-out = Scan it with the other device's camera. { $count ->
+favorites-share-left-out = Scan it with an iPad's or an iPhone's Camera app. { $count ->
     [one] { $count } song is left out: no other device can find it
    *[other] { $count } songs are left out: no other device can find them
  }
@@ -530,7 +530,7 @@ favorites-received-missing = { $count ->
  }
 favorites-received-none-here = None of the songs of that QR code is on this device
 share-done = Done
-share-scan-hint = Scan it with the other device's camera, then open it in PianoMachine
+share-scan-hint = On an iPad or an iPhone, scan it with the Camera app and tap its link
 share-damaged = That QR code could not be read whole: nothing was added
 share-no-views = PianoMachine Pocket keeps no song views: open that QR code in PianoMachine
 

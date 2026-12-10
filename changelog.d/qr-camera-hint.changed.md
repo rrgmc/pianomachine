@@ -1,0 +1,1 @@
+- The QR code's window says to scan it with an iPad's or an iPhone's Camera app.
