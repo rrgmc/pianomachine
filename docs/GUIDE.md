@@ -376,7 +376,8 @@ The part under the cursor is lit and outlined. The panel scrolls to keep the cur
 ### Activity lights and colors
 
 A light beside each part's name glows while that part has a note sounding, so you can see which
-parts are playing, in the full Parts panel and the slim one. The lights are always on. When notes
+parts are playing, in the full Parts panel and the slim one. In the Lanes panel each lane has a
+light too, after its number, lit while any part on it sounds. The lights are always on. When notes
 are colored by part, each name is drawn in its part's color.
 
 A part's color is its kind of instrument's, so a bass is the same red and a piano the same blue in

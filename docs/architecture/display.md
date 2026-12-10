@@ -469,7 +469,9 @@ The Lanes panel (`lanes::LanesLayout`) lists only active lanes (`LaneLine` carri
 `lane: u8`), with a fixed **Layout** bar (`LanesHit::LayoutOpen`, `Glyph::Every`) under the header.
 Opening the Layout popup shows row-height steppers (`LanesHit::RowHeight`, `SHARE_STEP` a press)
 and *Even* (`LanesHit::RowsEven`) whenever two or more rows are visible, plus the *Equal boxes*
-switch (`LanesHit::EqualBoxes`).
+switch (`LanesHit::EqualBoxes`). Each lane card's header has a light after its number square: the
+`sounding` of its `LaneLine::parts` in `LanesView::parts` combined (lit if any is `Some(true)`,
+none while the lights are off), so the lane needs no field of its own.
 
 **Rows of lanes take shares of the height.** `Grid` holds a share a row in percent (all 0 while
 even, which is how it starts and what it is saved as), kept to `MIN_SHARE` and summing to 100;

@@ -970,6 +970,10 @@ show in the slim Parts panel too.
 off: they cost a narrow column and tell what plays. A switch only gave a way to lose them unnoticed,
 as a touch in the View panel did on a tablet, where they had been always on since 2026-12-02.
 
+**Each lane in the Lanes panel has a light too, after its number, lit while any of its parts
+sounds** (2026-12-10). A folded lane hides its parts and their lights, so without it the panel
+could not tell which lanes are playing. It is dimmed while every part on it is quiet, as a part's is.
+
 **With the colors by part, each part's name sits on a chip drawn as its falling notes are**
 (2026-12-01; since 2026-12-02 each row of the Parts panel has a number square in its part's color
 instead, in every scheme), so the list is also the legend of the falling notes; the light, when lit, takes the
