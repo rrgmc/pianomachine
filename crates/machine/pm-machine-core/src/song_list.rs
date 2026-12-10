@@ -315,7 +315,7 @@ impl SongList {
             .iter()
             .any(|s| s.language.is_some())
             .then(|| song_language::chip_label(self.browser.language.as_deref()));
-        let footer = self.footer(scale.touch, back);
+        let footer = self.footer(scale.is_touch(), back);
         BrowserLayout::new(
             text,
             &BrowserFrame {
@@ -1531,7 +1531,7 @@ impl SongList {
                 return self.notify(say_with("favorites-share-empty", &[("name", name.into())]));
             }
         };
-        let Some(qr) = QrMatrix::encode(&link) else {
+        let Some(qr) = QrMatrix::encode_with_level(&link, pm_display::EcLevel::L) else {
             return self.notify(say_with(
                 "favorites-share-too-large",
                 &[("name", name.into())],

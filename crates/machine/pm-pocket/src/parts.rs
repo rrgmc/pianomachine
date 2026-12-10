@@ -79,7 +79,7 @@ impl PartsLayout {
         let s = view.scale;
         let width = s.pt(Sheet::MOST_PT).min(area.w);
         let panel = SidePanel::at_right(area, width, s, true);
-        let mut rows = Layer::new(s);
+        let mut rows = Layer::new(s, pm_display::ui::THEME);
         let mut kinds = Vec::new();
         let t = s.target();
         let pad = s.pt(12.0);
@@ -220,7 +220,7 @@ impl PartsLayout {
         for (rect, _, _) in &mut kinds {
             rect.y += scroll - held;
         }
-        let mut chrome = Layer::new(s);
+        let mut chrome = Layer::new(s, pm_display::ui::THEME);
         let close = panel.header.x + panel.header.w - t;
         panel.lay_out(&mut chrome, view.title, panel.header.w - t);
         chrome.button(
@@ -336,7 +336,7 @@ mod tests {
             lines: &lines,
             setup,
             words: pm_display::words::messages(sm_locale::Locale::English),
-            scale: Scale::new(3.0, true),
+            scale: Scale::touch(3.0),
         };
         PartsLayout::new(
             &Text::debug(),

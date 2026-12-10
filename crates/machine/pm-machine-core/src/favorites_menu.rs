@@ -539,7 +539,9 @@ mod tests {
             name: "Bach".into(),
             songs: 12,
             left_out: 2,
-            qr: Arc::new(QrMatrix::encode("pianomachine://f/1").unwrap()),
+            qr: Arc::new(
+                QrMatrix::encode_with_level("pianomachine://f/1", pm_display::EcLevel::L).unwrap(),
+            ),
         });
         let shown = menu.view(&folders());
         assert!(shown.qr.is_some());

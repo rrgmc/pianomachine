@@ -12,7 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-pm-ui = { workspace = true }
+sm-ui = { workspace = true }
 
 # SDL static everywhere but Android, and shared there; the reason, and why every crate naming
 # `sdl3` declares it, is beside the same split in `pm-ui`'s Cargo.toml.

@@ -276,7 +276,7 @@ mod tests {
     #[test]
     fn a_code_in_a_frame_is_read() {
         let link = "pianomachine://f/0123456789";
-        let qr = pm_display::QrMatrix::encode(link).unwrap();
+        let qr = pm_display::QrMatrix::encode_with_level(link, pm_display::EcLevel::L).unwrap();
         // Four pixels a module, a quiet zone of four, dark on light, in a 640x480 frame.
         let mut f = frame(640, 480);
         f.pixels.iter_mut().for_each(|b| *b = 220);

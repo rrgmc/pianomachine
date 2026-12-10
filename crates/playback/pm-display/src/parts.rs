@@ -398,7 +398,7 @@ const NOTE_INK: Rgb = (240, 150, 200);
 /// A row's height in `density`, in pixels.
 fn row_h(scale: Scale, density: Density) -> f32 {
     let s = scale;
-    match (density, s.touch) {
+    match (density, s.is_touch()) {
         (Density::Full, false) => s.pt(84.0),
         (Density::Full, true) => s.pt(106.0),
         (Density::Compact, false) => s.pt(34.0),
@@ -421,7 +421,7 @@ fn opened_h(scale: Scale) -> f32 {
 
 /// A small control's height: the roles, Solo and the lane chip.
 fn control_h(scale: Scale, density: Density) -> f32 {
-    match (density, scale.touch) {
+    match (density, scale.is_touch()) {
         (Density::Full, false) => scale.pt(28.0),
         (Density::Full, true) => scale.pt(40.0),
         (_, false) => scale.pt(22.0),
@@ -433,9 +433,9 @@ impl PartsLayout {
     /// The panel's width in `density`, `slim` or not, in a window `width` pixels wide.
     #[must_use]
     pub fn width(scale: Scale, (density, slim): (Density, bool), width: f32) -> f32 {
-        let points = match (density, scale.touch) {
+        let points = match (density, scale.is_touch()) {
             // The slim widths hold the chevron at the front of each row too (14 points and 6 after).
-            _ if slim && scale.touch => 340.0,
+            _ if slim && scale.is_touch() => 340.0,
             _ if slim => 290.0,
             (Density::Full, false) => 360.0,
             (Density::Full, true) => 400.0,
@@ -508,7 +508,7 @@ impl PartsLayout {
         let width = Self::width(s, (density, view.slim), area.w);
         let panel = SidePanel::at_right(area, width, s, over);
         let t = s.target();
-        let mut rows = Layer::new(s);
+        let mut rows = Layer::new(s, crate::ui::THEME);
         let mut kinds = Vec::new();
         let mut notes = Vec::new();
         let (x, w) = (panel.body.x, panel.body.w);
@@ -629,7 +629,7 @@ impl PartsLayout {
         }
         // Over the notes, the panel ends under its rows.
         let panel = panel.fit(y - top, s);
-        let mut chrome = Layer::new(s);
+        let mut chrome = Layer::new(s, crate::ui::THEME);
         let title = words.msg("frame-parts");
         let header = panel.header;
         // Every button of the header is a picture: the timelines, open every (slim only), the pin,
@@ -864,13 +864,13 @@ pub(crate) fn picker_pad(scale: Scale) -> f32 {
 /// The gap between two of the picker's cells, in pixels: a wider one on a touch screen, so a tap
 /// between two cells picks neither rather than the wrong one.
 pub(crate) fn grid_gap(scale: Scale) -> f32 {
-    scale.pt(if scale.touch { 5.0 } else { 3.0 })
+    scale.pt(if scale.is_touch() { 5.0 } else { 3.0 })
 }
 
 /// The side of one of the 4 × 4 lane picker's cells, in pixels: big enough for two-digit numbers
 /// (`10`–`16`) and comfortable tapping on touch screens.
 pub(crate) fn lane_cell(scale: Scale) -> f32 {
-    scale.pt(if scale.touch { 36.0 } else { 24.0 })
+    scale.pt(if scale.is_touch() { 36.0 } else { 24.0 })
 }
 
 /// Lays out the full 4 × 4 reference lane picker popup under `chip`, clamped inside `bounds`:
@@ -897,7 +897,7 @@ pub(crate) fn lay_out_lane_grid<H: Copy>(
         (chip.y - s.pt(4.0) - side).max(bounds.y + s.pt(6.0))
     };
     let rect = FRect::new(x, y, side, side);
-    let mut layer = Layer::new(s);
+    let mut layer = Layer::new(s, crate::ui::THEME);
     let radius = s.pt(10.0);
     layer.fill(rect, theme::RAISED, radius);
     layer.push(
@@ -1024,10 +1024,10 @@ fn color_picker(
         .map(|w| w.rect)?;
     let pad = picker_pad(s);
     let gap = s.pt(8.0);
-    let w = s.pt(if s.touch { 260.0 } else { 220.0 });
+    let w = s.pt(if s.is_touch() { 260.0 } else { 220.0 });
     let inner_w = w - 2.0 * pad;
-    let field_h = s.pt(if s.touch { 150.0 } else { 130.0 });
-    let hue_h = s.pt(if s.touch { 28.0 } else { 18.0 });
+    let field_h = s.pt(if s.is_touch() { 150.0 } else { 130.0 });
+    let hue_h = s.pt(if s.is_touch() { 28.0 } else { 18.0 });
     let palette = crate::color::PART_PALETTE;
     let swatch_gap = s.pt(4.0);
     let swatch_side = ((inner_w - (palette.len() - 1) as f32 * swatch_gap) / palette.len() as f32)
@@ -1046,7 +1046,7 @@ fn color_picker(
         (square.y - s.pt(4.0) - h).max(panel.y + s.pt(6.0))
     };
     let rect = FRect::new(x, y, w, h);
-    let mut layer = Layer::new(s);
+    let mut layer = Layer::new(s, crate::ui::THEME);
     let radius = s.pt(10.0);
     layer.fill(rect, theme::RAISED, radius);
     layer.push(
@@ -1442,7 +1442,7 @@ impl RowLayout<'_> {
             left += side + s.pt(6.0);
         }
         // The picture goes where a part's does, and is left out where a part's is.
-        if !self.slim && !s.touch {
+        if !self.slim && !s.is_touch() {
             let small_line = self.text.small().line_height();
             let side = (small_line * 0.9).max(s.pt(12.0)).min(line.h);
             kinds.push((
@@ -1605,7 +1605,7 @@ impl RowLayout<'_> {
             None,
         );
         let mut left = square.x + side + s.pt(8.0);
-        if !self.slim && !s.touch {
+        if !self.slim && !s.is_touch() {
             let small_line = self.text.small().line_height();
             let side = (small_line * 0.9).max(s.pt(12.0)).min(line.h);
             kinds.push((
@@ -1842,7 +1842,7 @@ impl RowLayout<'_> {
         // On the whole panel's layouts under a mouse: the picture tells the parts apart at a
         // glance, so the name gives up its room. On a touch screen, where the panel is narrower
         // than the room its bigger buttons take, and in the slim panel, the name keeps it.
-        if !self.slim && !s.touch {
+        if !self.slim && !s.is_touch() {
             let side = (small_line * 0.9).max(s.pt(12.0)).min(line.h);
             kinds.push((
                 FRect::new(left, line.y + (line.h - side) / 2.0, side, side),
@@ -2001,7 +2001,14 @@ mod tests {
     fn lay_out(parts: &[PartLine], touch: bool, height: f32, scroll: f32) -> PartsLayout {
         PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, touch), Locale::English),
+            (
+                if touch {
+                    Scale::touch(1.0)
+                } else {
+                    Scale::mouse(1.0)
+                },
+                Locale::English,
+            ),
             FRect::new(0.0, 0.0, 1280.0, height),
             &view(parts),
             touch,
@@ -2040,7 +2047,14 @@ mod tests {
             };
             title_room(&PartsLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, touch), locale),
+                (
+                    if touch {
+                        Scale::touch(1.0)
+                    } else {
+                        Scale::mouse(1.0)
+                    },
+                    locale,
+                ),
                 FRect::new(0.0, 0.0, 1180.0, 700.0),
                 &view,
                 false,
@@ -2103,7 +2117,7 @@ mod tests {
         };
         let shut = PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, true), Locale::English),
+            (Scale::touch(1.0), Locale::English),
             FRect::new(0.0, 0.0, 820.0, 1180.0),
             &slim,
             true,
@@ -2181,7 +2195,7 @@ mod tests {
         let list = parts(4);
         let layout = PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, true), Locale::English),
+            (Scale::touch(1.0), Locale::English),
             FRect::new(0.0, 0.0, 820.0, 1180.0),
             &PartsView {
                 slim: true,
@@ -2227,7 +2241,7 @@ mod tests {
         let occupied = (1u16 << 0) | (1u16 << 5);
         let layout = PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), Locale::English),
+            (Scale::mouse(1.0), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
                 occupied,
@@ -2288,7 +2302,7 @@ mod tests {
         let lines = parts(4);
         let layout = PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), Locale::English),
+            (Scale::mouse(1.0), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
                 lane_open: Some(LaneOf::Part(1)),
@@ -2314,7 +2328,7 @@ mod tests {
         );
         let shut = PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), Locale::English),
+            (Scale::mouse(1.0), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &view(&lines),
             false,
@@ -2342,7 +2356,14 @@ mod tests {
             let lay_out = |open: Option<LaneOf>| {
                 PartsLayout::new(
                     &Text::debug(),
-                    (Scale::new(1.0, touch), Locale::English),
+                    (
+                        if touch {
+                            Scale::touch(1.0)
+                        } else {
+                            Scale::mouse(1.0)
+                        },
+                        Locale::English,
+                    ),
                     FRect::new(0.0, 0.0, 1280.0, 900.0),
                     &PartsView {
                         slim,
@@ -2401,7 +2422,14 @@ mod tests {
         let lay_out = |part: usize, scroll: f32, height: f32, touch: bool| {
             PartsLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, touch), Locale::English),
+                (
+                    if touch {
+                        Scale::touch(1.0)
+                    } else {
+                        Scale::mouse(1.0)
+                    },
+                    Locale::English,
+                ),
                 FRect::new(0.0, 0.0, 1280.0, height),
                 &PartsView {
                     lane_open: Some(LaneOf::Part(part)),
@@ -2467,7 +2495,7 @@ mod tests {
         let crowd = parts(24);
         let layout = lay_out(&crowd, true, 760.0, 0.0);
         let row = rect_of(&layout, PartsHit::Select(3));
-        assert!(row.h >= Scale::new(1.0, true).target());
+        assert!(row.h >= Scale::touch(1.0).target());
     }
 
     #[test]
@@ -2492,7 +2520,7 @@ mod tests {
         };
         let layout = PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), Locale::English),
+            (Scale::mouse(1.0), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &slim,
             true,
@@ -2530,7 +2558,7 @@ mod tests {
         assert!(layout.kinds.is_empty(), "no kind pictures");
         let reset = rect_of(&layout, PartsHit::Reset);
         assert!(
-            reset.h < Scale::new(1.0, false).target(),
+            reset.h < Scale::mouse(1.0).target(),
             "the buttons under the rows are low"
         );
         let lights = layout
@@ -2547,7 +2575,14 @@ mod tests {
         for touch in [false, true] {
             let layout = PartsLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, touch), Locale::English),
+                (
+                    if touch {
+                        Scale::touch(1.0)
+                    } else {
+                        Scale::mouse(1.0)
+                    },
+                    Locale::English,
+                ),
                 FRect::new(0.0, 0.0, 1280.0, 720.0),
                 &slim,
                 true,
@@ -2584,7 +2619,7 @@ mod tests {
             };
             let layout = PartsLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, false), Locale::English),
+                (Scale::mouse(1.0), Locale::English),
                 FRect::new(0.0, 0.0, 1280.0, 720.0),
                 &shown,
                 true,
@@ -2660,7 +2695,7 @@ mod tests {
         for (shown, slim) in [(true, false), (false, false), (true, true), (false, true)] {
             let layout = PartsLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, false), Locale::English),
+                (Scale::mouse(1.0), Locale::English),
                 FRect::new(0.0, 0.0, 1280.0, 720.0),
                 &PartsView {
                     chart: Some(ChartLine {
@@ -2710,7 +2745,7 @@ mod tests {
             };
             let layout = PartsLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, false), Locale::English),
+                (Scale::mouse(1.0), Locale::English),
                 FRect::new(0.0, 0.0, 1280.0, 720.0),
                 &shown,
                 true,
@@ -2806,7 +2841,7 @@ mod tests {
         let lay = |occupied| {
             PartsLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, false), Locale::English),
+                (Scale::mouse(1.0), Locale::English),
                 FRect::new(0.0, 0.0, 1280.0, 720.0),
                 &PartsView {
                     occupied,
@@ -2843,7 +2878,7 @@ mod tests {
         let list = parts(6);
         let layout = PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), Locale::English),
+            (Scale::mouse(1.0), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
                 occupied: 0b01,
@@ -2896,7 +2931,7 @@ mod tests {
             let list = parts(count);
             let layout = PartsLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, false), Locale::English),
+                (Scale::mouse(1.0), Locale::English),
                 FRect::new(0.0, 0.0, 1280.0, 720.0),
                 &PartsView {
                     timelines: Some((&busy, 0.25)),
@@ -2977,7 +3012,7 @@ mod tests {
         let at = |over: bool, scroll: f32| {
             PartsLayout::new(
                 &Text::debug(),
-                (Scale::new(1.0, false), Locale::English),
+                (Scale::mouse(1.0), Locale::English),
                 FRect::new(0.0, 0.0, 1280.0, 2000.0),
                 &view(&few),
                 over,
@@ -3011,7 +3046,7 @@ mod tests {
         let (hue, sat, val) = crate::color::rgb_to_hsv(picked_color);
         let default_layout = PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), Locale::English),
+            (Scale::mouse(1.0), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
                 color_open: Some(ColorOpen {
@@ -3098,7 +3133,7 @@ mod tests {
         // With a custom color, the Default button is clickable.
         let custom_layout = PartsLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), Locale::English),
+            (Scale::mouse(1.0), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 720.0),
             &PartsView {
                 color_open: Some(ColorOpen {

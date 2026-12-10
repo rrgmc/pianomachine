@@ -5846,7 +5846,9 @@ impl App {
         }
         let stage = frame.stage;
         // A finger is less exact than a pointer, and the room is only a few pixels tall.
-        let slop = self.scale.pt(if self.scale.touch { 10.0 } else { 4.0 });
+        let slop = self
+            .scale
+            .pt(if self.scale.is_touch() { 10.0 } else { 4.0 });
         self.screen.row_divider_hit(x - stage.x, y - stage.y, slop)
     }
 
@@ -6852,7 +6854,7 @@ impl App {
         let qr = serde_json::to_string(&shared)
             .ok()
             .and_then(|json| share::views_link(&hash, &json).ok())
-            .and_then(|link| QrMatrix::encode(&link));
+            .and_then(|link| QrMatrix::encode_with_level(&link, pm_display::EcLevel::L));
         match qr {
             Some(qr) => {
                 self.views_menu = Some(Menu::Share {
@@ -7610,7 +7612,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         songs,
         browsing: true,
         text,
-        scale: pm_display::ui::Scale::new(scale, args.form.touch()),
+        scale: if args.form.touch() {
+            pm_display::ui::Scale::touch(scale)
+        } else {
+            pm_display::ui::Scale::mouse(scale)
+        },
         practice: args.practice.clone(),
         notice: None,
         dragging: None,

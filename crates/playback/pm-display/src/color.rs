@@ -2,7 +2,7 @@
 //! octave), by part, where a part's color is its kind of instrument's, or by octave (a hue per
 //! octave, lighter from C to B).
 
-pub use pm_ui::color::*;
+pub use sm_ui::color::*;
 
 use crate::screen::PartKind;
 

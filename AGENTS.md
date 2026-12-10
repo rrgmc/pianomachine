@@ -44,8 +44,7 @@ and never copy it into a tracked file.
   [the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
 - Crates: `crates/song/pm-song` (MIDI into a timeline), `crates/song/pm-pkg` (`.pmpkg` packages
   and the catalog), `crates/playback/pm-audio` (sequencer, player, cpal output),
-  `crates/playback/pm-display` (SDL3 screen and song browser), `crates/playback/pm-ui` (the
-  widgets, pictures and text, nothing of the app), `crates/playback/pm-midi` (MIDI
+  `crates/playback/pm-display` (SDL3 screen and song browser), `crates/playback/pm-midi` (MIDI
   out and in, for the app's `midi` feature), `crates/playback/pm-bank` (the bundled GM bank,
   GeneralUser GS), `crates/machine/pm-machine-core` (what the
   app and Pocket share: settings, bank, audio, MIDI, the song list, words, the window, the device run),
@@ -56,8 +55,8 @@ and never copy it into a tracked file.
   loopback HTTP API, `km-api`'s shape), `crates/machine/pm-pack` (the
   command line over specs), `crates/song/pm-curation` (the Package Builder's database, scan and words),
   `tools/cmd/pm-package-builder` (the
-  Package Builder). Platform crates (`sm-locale`, `sm-osopen`, `sm-androidlog`, `sm-register`) come
-  from `songmachine-lib`.
+  Package Builder). Platform (`sm-locale`, `sm-osopen`, `sm-androidlog`, `sm-register`) and screen
+  (`sm-qr`, `sm-text`, `sm-ui`) crates come from `songmachine-lib`.
 - **Every word the Package Builder shows is a catalog key** (`pm-curation/i18n/*.ftl`, every
   locale in step with `en.ftl`); its tests fail on a key said but not in the catalog.
 - **Mirror KaraokeMachine's layout and names** (crates, folders, modules, types, routes, pages;
