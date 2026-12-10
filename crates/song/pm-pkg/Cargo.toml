@@ -14,8 +14,7 @@ workspace = true
 [dependencies]
 pm-song = { workspace = true }
 pm-suitability = { workspace = true }
-crc32fast = { workspace = true }
-flate2 = { workspace = true }
+sm-pkg = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }

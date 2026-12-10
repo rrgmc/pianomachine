@@ -8290,6 +8290,7 @@ mod tests {
                 pm_song::LyricLine {
                     start_us: syllables[0].start_us,
                     end_us: syllables[7].end_us,
+                    page: 0,
                     syllables,
                     contact_redacted: false,
                 }
@@ -8686,6 +8687,7 @@ mod tests {
         song.lyrics = vec![pm_song::LyricLine {
             start_us: 0,
             end_us: 1_000_000,
+            page: 0,
             syllables: Vec::new(),
             contact_redacted: false,
         }];
@@ -8848,6 +8850,7 @@ mod tests {
         song.lyrics = vec![pm_song::LyricLine {
             start_us: 1_000_000,
             end_us: 3_000_000,
+            page: 0,
             syllables: vec![pm_song::Syllable {
                 text: "La".into(),
                 start_us: 1_000_000,

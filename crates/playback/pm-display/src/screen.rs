@@ -7065,6 +7065,7 @@ mod tests {
             lyrics: vec![pm_song::LyricLine {
                 start_us: 0,
                 end_us: 50_000,
+                page: 0,
                 syllables: Vec::new(),
                 contact_redacted: false,
             }],

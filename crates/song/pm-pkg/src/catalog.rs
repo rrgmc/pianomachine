@@ -559,10 +559,11 @@ mod tests {
 
     #[test]
     fn checking_finds_a_song_whose_midi_does_not_read() {
-        use crate::container::{Container, Method, Writer};
         use crate::{
-            MANIFEST_PATH, PackageBuilder, PackageMeta, PartRecord, SelectorRecord, SongEntry,
+            CONTAINER_FORMAT, MANIFEST_PATH, PackageBuilder, PackageMeta, PartRecord,
+            SelectorRecord, SongEntry,
         };
+        use sm_pkg::{Container, Method, Writer};
 
         let dir = std::env::temp_dir().join(format!("pm-check-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -603,11 +604,21 @@ mod tests {
         let built = dir.join("built.pmpkg");
         builder.write(&built).unwrap();
         // The same package with song 1's MIDI replaced by bytes that do not read.
-        let mut container = Container::open(std::fs::File::open(&built).unwrap()).unwrap();
-        let manifest = container.read(MANIFEST_PATH, 1 << 20).unwrap().unwrap();
-        let fine = container.read("midi/2.mid", 1 << 20).unwrap().unwrap();
-        let mut writer =
-            Writer::new(std::fs::File::create(dir.join("songs.pmpkg")).unwrap()).unwrap();
+        let mut container =
+            Container::open(std::fs::File::open(&built).unwrap(), CONTAINER_FORMAT).unwrap();
+        let manifest = container
+            .read_verified(MANIFEST_PATH, 1 << 20)
+            .unwrap()
+            .unwrap();
+        let fine = container
+            .read_verified("midi/2.mid", 1 << 20)
+            .unwrap()
+            .unwrap();
+        let mut writer = Writer::new(
+            std::fs::File::create(dir.join("songs.pmpkg")).unwrap(),
+            CONTAINER_FORMAT,
+        )
+        .unwrap();
         writer
             .write_entry("midi/1.mid", Method::Deflate, b"not MIDI")
             .unwrap();
