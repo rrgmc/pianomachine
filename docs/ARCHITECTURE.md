@@ -17,7 +17,7 @@ Two neighbors worth knowing before you start:
 | [`song.md`](architecture/song.md) | `pm-song`: a MIDI file into a timeline in microseconds, parts and how notes are assigned to them |
 | [`audio.md`](architecture/audio.md) | `pm-audio`: the sequencer, mutes, the player in the audio callback, the real-time rule; `pm-bank`, the bundled bank |
 | [`midi.md`](architecture/midi.md) | `pm-midi`: the optional MIDI out and in, their thread, ports coming and going, latency |
-| [`display.md`](architecture/display.md) | `pm-display`: the falling-notes screen, part views, the keyboard, colors and note names, the song frame and side panels, the Parts panel, the song list; `pm-ui`, the widgets and text they are built from; `pm-staff`, staves, clefs, note clusters and vector drawing |
+| [`display.md`](architecture/display.md) | `pm-display`: the falling-notes screen, part views, the keyboard, colors and note names, the song frame and side panels, the Parts panel, the song list; `pm-staff`, staves, clefs, note clusters and vector drawing (widgets, text and QR come from `songmachine-lib`'s `sm-ui`, `sm-text`, `sm-qr`) |
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line; `pm-machine-core`, what it shares with Pocket; `pm-pocket`, Pocket's screens and loop |
@@ -36,9 +36,8 @@ crates/song/pm-suitability      the suitability score                    -> pm-s
 crates/song/pm-pkg              .pmpkg packages, the catalog, specs      -> pm-song, pm-suitability
 crates/song/pm-curation         the Builder's database, scan, words      -> pm-pkg, sm-locale
 crates/playback/pm-audio        sequencer, player, cpal output           -> pm-song
-crates/playback/pm-ui           widgets, pictures, text, with SDL3
-crates/playback/pm-staff        musical staves, clefs, note clusters     -> pm-ui
-crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song, pm-staff, pm-ui
+crates/playback/pm-staff        musical staves, clefs, note clusters     -> sm-ui
+crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-song, pm-staff, sm-ui, sm-text, sm-qr
 crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-audio
 crates/playback/pm-bank         the bundled GM bank, GeneralUser GS
 crates/machine/pm-api           the app's HTTP API (axum)                 -> pm-pkg
