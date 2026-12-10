@@ -57,26 +57,26 @@ pm-staff = { path = "crates/playback/pm-staff" }
 pm-midi = { path = "crates/playback/pm-midi" }
 pm-bank = { path = "crates/playback/pm-bank" }
 pm-curation = { path = "crates/song/pm-curation" }
-sm-locale = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-register = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-osopen = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-androidlog = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-android = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-ios = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-audio-out = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-bank = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-midi-io = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-qr = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-text = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-web-guard = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-web-static = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-folders = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-webshell = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-pkg = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-fixes = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-melody = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
-sm-lyrics = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-locale = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-register = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-osopen = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-androidlog = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-android = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-ios = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-audio-out = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-bank = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-midi-io = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-qr = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-text = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-web-guard = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-web-static = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-folders = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-webshell = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-pkg = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-fixes = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-melody = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
+sm-lyrics = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.7.1" }
 # Telling people a newer release is out, from the update.json each release attaches
 # (`pm-machine-core`'s `updates`): personal-ai-shared's module, as TickTapDrum takes it.
 update-check = { git = "https://github.com/RangelReale/personal-ai-shared", tag = "v0.2.0" }
