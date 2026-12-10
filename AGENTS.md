@@ -55,8 +55,9 @@ and never copy it into a tracked file.
   loopback HTTP API, `km-api`'s shape), `crates/machine/pm-pack` (the
   command line over specs), `crates/song/pm-curation` (the Package Builder's database, scan and words),
   `tools/cmd/pm-package-builder` (the
-  Package Builder). Platform (`sm-locale`, `sm-osopen`, `sm-androidlog`, `sm-register`) and screen
-  (`sm-qr`, `sm-text`, `sm-ui`) crates come from `songmachine-lib`.
+  Package Builder). Platform (`sm-locale`, `sm-osopen`, `sm-androidlog`, `sm-register`), audio
+  (`sm-audio-out`, `sm-bank`, `sm-midi-io`), and screen (`sm-qr`, `sm-text`, `sm-ui`) crates come
+  from `songmachine-lib`.
 - **Every word the Package Builder shows is a catalog key** (`pm-curation/i18n/*.ftl`, every
   locale in step with `en.ftl`); its tests fail on a key said but not in the catalog.
 - **Mirror KaraokeMachine's layout and names** (crates, folders, modules, types, routes, pages;
