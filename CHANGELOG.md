@@ -5,6 +5,27 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.0] - 2026-12-10
+
+### Added
+
+- In **All parts**, each part on a lane has a small square in its lane's color in the corner of its picture.
+- Each lane in the **Lanes** panel has an activity light after its number, lit while any part on it is playing.
+- PianoMachine and PianoMachine Pocket tell you when a newer version is out, at most once a day,
+  and offer its download or its release page over the song list. Settings (Pocket's **Updates**
+  panel) switches the look off and has **Check now**. Nothing is downloaded or installed for you.
+
+### Changed
+
+- PianoMachine Pocket uses PianoMachine's names: its two song screens are now **All parts** and the **Stage**, and **Lane settings** is now **Lanes**, as in PianoMachine's title row.
+- The QR code's window says to scan it with an iPad's or an iPhone's Camera app.
+- The **Stage** side of the view switch is lit in yellow while it shows, as **All parts** is.
+
+### Fixed
+
+- On a tablet or a phone, dragging over a list that opens over the screen, such as the favorites menu, moves its chosen line with the finger instead of against it.
+- Japanese songs whose lyrics or titles mix arrows, stars or other symbols with few kana and kanji, or have one stray byte, show their words in Japanese instead of garbled Latin letters.
+
 ## [1.11.1] - 2026-12-10
 
 ### Changed
