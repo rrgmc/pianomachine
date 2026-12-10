@@ -83,10 +83,10 @@ impl App {
         }
         // An output opened later builds its synthesizer from this one.
         self.soundfont = Some(soundfont);
-        self.banks.playing(fetch::COLOMBO.title);
+        self.banks.playing(fetch::COLOMBO_TITLE);
         self.notify(say_with(
             "bank-now-playing",
-            &[("bank", fetch::COLOMBO.title.into())],
+            &[("bank", fetch::COLOMBO_TITLE.into())],
         ));
     }
 }

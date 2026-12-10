@@ -2,59 +2,21 @@
 //!
 //! With no SoundFont set, the app plays the bundled bank and fetches Colombo into the data folder's
 //! `soundfonts` folder; once it is there and plays, the app changes to it, and later starts load it
-//! from there. The bank comes from this repository's release of an unchanged copy, as
-//! KaraokeMachine's comes from its own, pinned by the digests KaraokeMachine's bank table gives, so
-//! a publisher's new version never breaks this one.
+//! from there. The catalog entry, download, verification, extraction and `.part` sweep come from
+//! `sm-bank`.
 //!
-//! The shape is KaraokeMachine's `fetch.rs`: a named thread, a status behind a mutex, and a caller
-//! that reads it every frame and never blocks on it. A failure is a sentence on the browser, never
-//! an app that will not run; the bundled bank keeps playing.
+//! The worker runs on a named thread, keeps its status behind a mutex, and lets the caller poll it
+//! every frame without blocking. A failure is a sentence on the browser, never an app that will
+//! not run; the bundled bank keeps playing.
 
-use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use rustysynth::SoundFont;
-use sha2::Digest as _;
+use sm_bank::CatalogBank;
 
-/// A bank published inside a zip, and the digests that check it.
-#[derive(Debug, Clone, Copy)]
-pub struct Bank {
-    /// What to call it on a screen.
-    pub title: &'static str,
-    /// The file's name in the `soundfonts` folder, and the member's in the archive.
-    pub name: &'static str,
-    /// Where the archive is.
-    pub url: &'static str,
-    /// The archive's sha256.
-    pub archive_digest: &'static str,
-    /// The bank's own sha256, checked as it comes out of the archive.
-    pub digest: &'static str,
-    /// The archive's size, for the progress before the server says one.
-    pub archive_bytes: u64,
-}
-
-/// Colombo GM GS2 (Vanilla), version 17.11, from this repository's `bank-colombogmgs2-17.11`
-/// release, the same archive as KaraokeMachine's release of that name; its row in KaraokeMachine's
-/// `soundfont-banks.conf` gives these digests.
-pub const COLOMBO: Bank = Bank {
-    title: "Colombo GM GS2",
-    name: "ColomboGMGS2_Vanilla.sf2",
-    url: "https://github.com/rrgmc/pianomachine/releases/download/bank-colombogmgs2-17.11/\
-          ColomboGMGS2_VANILLA.zip",
-    archive_digest: "5ed5ba3516bcc139d4c9e3854338c892510e8d6f34a40fb2a9b423692eff411a",
-    digest: "6a3197ad7d6d9528f204c683316aaed2b9b09db562833653bfe21a7ab1521dbb",
-    // The archive's own size is not in KaraokeMachine's table; the bank's is, and the archive is
-    // a little smaller. Used for the progress shown until the server gives a length.
-    archive_bytes: 274_474_922,
-};
-
-/// How much to read at a time.
-const CHUNK: usize = 64 * 1024;
-
-/// How far past the expected size a server may claim before the download is refused unread: it
-/// stops an error page being taken for the bank. The digest is the real check.
-const SIZE_SLACK: u64 = 2;
+/// What to call Colombo GM GS2 on a screen.
+pub const COLOMBO_TITLE: &str = "Colombo GM GS2";
 
 /// What the downloader is doing.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -79,7 +41,7 @@ pub enum Fetching {
 
 impl Fetching {
     /// The line to show on the browser while it is not done.
-    pub fn line(&self, bank: &Bank) -> Option<String> {
+    pub fn line(&self, title: &str) -> Option<String> {
         match self {
             Self::Idle | Self::Done => None,
             Self::Working { done, total } => {
@@ -87,7 +49,7 @@ impl Fetching {
                 Some(crate::words::say_with(
                     "fetch-downloading",
                     &[
-                        ("bank", bank.title.into()),
+                        ("bank", title.into()),
                         ("percent", percent.into()),
                         ("total", (total / 1_000_000).into()),
                     ],
@@ -95,11 +57,11 @@ impl Fetching {
             }
             Self::Loading => Some(crate::words::say_with(
                 "fetch-loading",
-                &[("bank", bank.title.into())],
+                &[("bank", title.into())],
             )),
             Self::Failed(why) => Some(crate::words::say_with(
                 "fetch-failed",
-                &[("bank", bank.title.into()), ("reason", why.as_str().into())],
+                &[("bank", title.into()), ("reason", why.as_str().into())],
             )),
         }
     }
@@ -124,17 +86,17 @@ impl Downloader {
     }
 
     /// Starts fetching `bank` into `dir` on a thread; returns at once.
-    pub fn start(&self, bank: Bank, dir: PathBuf) -> std::io::Result<()> {
+    pub fn start(&self, bank: &'static CatalogBank, dir: PathBuf) -> std::io::Result<()> {
         *lock(&self.state) = Fetching::Working {
             done: 0,
-            total: bank.archive_bytes,
+            total: bank.archive_bytes.unwrap_or(bank.bytes),
         };
         let state = Arc::clone(&self.state);
         let loaded = Arc::clone(&self.loaded);
         std::thread::Builder::new()
             .name("pm-soundfont-fetch".to_owned())
             .spawn(move || {
-                let outcome = run(&state, &dir, &bank);
+                let outcome = run(&state, &dir, bank);
                 match outcome {
                     Ok(soundfont) => {
                         tracing::info!(bank = bank.name, "fetched a SoundFont");
@@ -159,132 +121,21 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// The download, on the worker thread: the archive, the bank out of it, checked, loaded, then
 /// moved into place. Nothing but the finished bank is left in `dir`.
-fn run(state: &Mutex<Fetching>, dir: &Path, bank: &Bank) -> Result<Arc<SoundFont>, String> {
-    std::fs::create_dir_all(dir)
-        .map_err(|e| format!("{} cannot be written to: {e}", dir.display()))?;
-    sweep_parts(dir);
-    let archive = dir.join(".download.zip.part");
-    let extracted = dir.join(format!(".{}.part", bank.name));
-    let result = download(
-        state,
-        bank.url,
-        &archive,
-        bank.archive_digest,
-        bank.archive_bytes,
+fn run(state: &Mutex<Fetching>, dir: &Path, bank: &CatalogBank) -> Result<Arc<SoundFont>, String> {
+    sm_bank::fetch_catalog_bank(
+        dir,
+        bank,
+        None,
+        "PianoMachine",
+        |done, total| {
+            *lock(state) = Fetching::Working { done, total };
+        },
+        None,
+        |part, path| {
+            *lock(state) = Fetching::Loading;
+            finish(part, path)
+        },
     )
-    .and_then(|()| extract_member(&archive, bank.name, &extracted, bank.digest))
-    .and_then(|()| {
-        *lock(state) = Fetching::Loading;
-        finish(&extracted, &dir.join(bank.name))
-    });
-    let _ = std::fs::remove_file(&archive);
-    if result.is_err() {
-        let _ = std::fs::remove_file(&extracted);
-    }
-    result
-}
-
-/// Removes the `.part` files an earlier download left, when the app was closed during one.
-fn sweep_parts(dir: &Path) {
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for path in entries.flatten().map(|entry| entry.path()) {
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        if name.starts_with('.') && name.ends_with(".part") && path.is_file() {
-            let _ = std::fs::remove_file(&path);
-        }
-    }
-}
-
-/// Streams `url` to `part`, hashing as it goes and reporting progress.
-fn download(
-    state: &Mutex<Fetching>,
-    url: &str,
-    part: &Path,
-    digest: &str,
-    expected: u64,
-) -> Result<(), String> {
-    let response = ureq::get(url)
-        .call()
-        .map_err(|e| format!("could not reach {url}: {e}"))?;
-    let claimed: Option<u64> = response
-        .headers()
-        .get("content-length")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse().ok());
-    if let Some(claimed) = claimed {
-        if claimed > expected.saturating_mul(SIZE_SLACK) {
-            return Err(format!(
-                "the server offered {claimed} bytes where about {expected} were expected"
-            ));
-        }
-        if let Fetching::Working { total, .. } = &mut *lock(state) {
-            *total = claimed;
-        }
-    }
-
-    let file = std::fs::File::create(part)
-        .map_err(|e| format!("{} cannot be written: {e}", part.display()))?;
-    let mut writer = std::io::BufWriter::new(file);
-    let mut reader = response.into_body().into_reader();
-    let mut hasher = sha2::Sha256::new();
-    let mut buffer = vec![0u8; CHUNK];
-    let mut done: u64 = 0;
-    loop {
-        let read = reader
-            .read(&mut buffer)
-            .map_err(|e| format!("the download stopped: {e}"))?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-        writer
-            .write_all(&buffer[..read])
-            .map_err(|e| format!("could not write {}: {e}", part.display()))?;
-        done += read as u64;
-        if let Fetching::Working { done: at, .. } = &mut *lock(state) {
-            *at = done;
-        }
-    }
-    writer
-        .flush()
-        .map_err(|e| format!("could not write {}: {e}", part.display()))?;
-    check(&hex(&hasher.finalize()), digest)
-}
-
-/// Takes `member` out of the zip at `archive` into `out`, and checks its digest.
-fn extract_member(archive: &Path, member: &str, out: &Path, digest: &str) -> Result<(), String> {
-    let file = std::fs::File::open(archive)
-        .map_err(|e| format!("{} cannot be read: {e}", archive.display()))?;
-    let mut zip = zip::ZipArchive::new(std::io::BufReader::new(file))
-        .map_err(|e| format!("the download is not a zip: {e}"))?;
-    let mut entry = zip
-        .by_name(member)
-        .map_err(|e| format!("{member} is not in the archive: {e}"))?;
-    let written = std::fs::File::create(out)
-        .map_err(|e| format!("{} cannot be written: {e}", out.display()))?;
-    let mut writer = std::io::BufWriter::new(written);
-    let mut hasher = sha2::Sha256::new();
-    let mut buffer = vec![0u8; CHUNK];
-    loop {
-        let read = entry
-            .read(&mut buffer)
-            .map_err(|e| format!("could not read {member}: {e}"))?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-        writer
-            .write_all(&buffer[..read])
-            .map_err(|e| format!("could not write {}: {e}", out.display()))?;
-    }
-    writer
-        .flush()
-        .map_err(|e| format!("could not write {}: {e}", out.display()))?;
-    check(&hex(&hasher.finalize()), digest)
 }
 
 /// Loads the bank, so one the synthesizer refuses never takes the real name, then moves it there.
@@ -293,23 +144,6 @@ fn finish(part: &Path, path: &Path) -> Result<Arc<SoundFont>, String> {
         .map_err(|e| format!("it downloaded correctly but will not load: {e}"))?;
     std::fs::rename(part, path).map_err(|e| format!("could not put it in place: {e}"))?;
     Ok(soundfont)
-}
-
-/// Whether `got` is the pinned digest; the sentence when it is not.
-fn check(got: &str, pinned: &str) -> Result<(), String> {
-    if got.eq_ignore_ascii_case(pinned) {
-        Ok(())
-    } else {
-        Err(format!(
-            "the download is not the file this version expects (it arrived damaged, or was \
-             replaced); expected {pinned}, got {got}"
-        ))
-    }
-}
-
-/// Lowercase hex.
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 #[cfg(test)]
@@ -329,39 +163,18 @@ mod tests {
             done: 50_000_000,
             total: 200_000_000,
         }
-        .line(&COLOMBO)
+        .line(COLOMBO_TITLE)
         .expect("a line");
         assert_eq!(
             line,
             "Downloading Colombo GM GS2, the recommended bank: 25% of 200 MB"
         );
-        assert_eq!(Fetching::Done.line(&COLOMBO), None);
+        assert_eq!(Fetching::Done.line(COLOMBO_TITLE), None);
         assert!(
             Fetching::Failed("no network".into())
-                .line(&COLOMBO)
+                .line(COLOMBO_TITLE)
                 .is_some_and(|line| line.ends_with("no network"))
         );
-    }
-
-    #[test]
-    fn a_member_is_extracted_and_checked() {
-        let dir = scratch("extract");
-        let archive = dir.join("a.zip");
-        {
-            let mut zip = zip::ZipWriter::new(std::fs::File::create(&archive).expect("a zip"));
-            zip.start_file("bank.sf2", zip::write::SimpleFileOptions::default())
-                .expect("a member");
-            zip.write_all(b"").expect("its bytes");
-            zip.finish().expect("written");
-        }
-        let out = dir.join("out");
-        // The sha256 of nothing.
-        let empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
-        assert_eq!(extract_member(&archive, "bank.sf2", &out, empty), Ok(()));
-        let wrong = extract_member(&archive, "bank.sf2", &out, &"0".repeat(64));
-        assert!(wrong.is_err_and(|why| why.contains("not the file")));
-        assert!(extract_member(&archive, "other.sf2", &out, empty).is_err());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -372,7 +185,7 @@ mod tests {
         for file in [&leftover, &bank] {
             std::fs::write(file, b"x").expect("a file");
         }
-        sweep_parts(&dir);
+        sm_bank::digest::sweep_parts(&dir);
         assert!(!leftover.exists());
         assert!(bank.exists());
         let _ = std::fs::remove_dir_all(&dir);
@@ -381,15 +194,16 @@ mod tests {
     /// Downloads the real bank: a few hundred megabytes, so only by hand, with
     /// `cargo test -p pianomachine -- --ignored colombo`.
     #[test]
-    #[ignore = "downloads Colombo, about 260 MB"]
+    #[ignore = "downloads Colombo, about 238 MB"]
     fn colombo_is_fetched_and_matches_its_digests() {
         let dir = scratch("colombo");
         let downloader = Downloader::default();
         let state = Arc::clone(&downloader.state);
-        let outcome = run(&state, &dir, &COLOMBO);
-        let length = std::fs::metadata(dir.join(COLOMBO.name)).map(|file| file.len());
+        let bank = sm_bank::colombo();
+        let outcome = run(&state, &dir, bank);
+        let length = std::fs::metadata(dir.join(bank.name)).map(|file| file.len());
         let _ = std::fs::remove_dir_all(&dir);
         outcome.expect("Colombo downloads, checks and loads");
-        assert_eq!(length.expect("the bank is in the folder"), 274_474_922);
+        assert_eq!(length.expect("the bank is in the folder"), bank.bytes);
     }
 }

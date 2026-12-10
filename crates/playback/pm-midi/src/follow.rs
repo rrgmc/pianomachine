@@ -6,7 +6,7 @@
 //! it speaks, as KaraokeMachine's screen leaves the sentences it does not draw to its caller.
 
 use crate::Status;
-use crate::ports::short_name;
+use sm_midi_io::ports::short_name;
 
 /// The longest port name the status line shows.
 const TAG_NAME: usize = 24;

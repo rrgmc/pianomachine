@@ -57,13 +57,16 @@ pm-staff = { path = "crates/playback/pm-staff" }
 pm-midi = { path = "crates/playback/pm-midi" }
 pm-bank = { path = "crates/playback/pm-bank" }
 pm-curation = { path = "crates/song/pm-curation" }
-sm-locale = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.2.0" }
-sm-register = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.2.0" }
-sm-osopen = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.2.0" }
-sm-androidlog = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.2.0" }
-sm-qr = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.2.0" }
-sm-text = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.2.0" }
-sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.2.0" }
+sm-locale = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-register = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-osopen = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-androidlog = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-audio-out = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-bank = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-midi-io = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-qr = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-text = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
 pm-api = { path = "crates/machine/pm-api" }
 pm-machine-core = { path = "crates/machine/pm-machine-core" }
 pianomachine = { path = "crates/machine/pianomachine" }
@@ -110,10 +113,6 @@ rxing = { version = "0.9.4", default-features = false, features = ["qrcode", "de
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 sha2 = "0.11.0"
-# The app's download of the recommended bank, at KaraokeMachine's versions: a blocking HTTP client
-# (rustls) for a download on its own thread, and the zip the bank is published in.
-ureq = "3.4.0"
-zip = "9.0.5"
 anyhow = "1.0.104"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
@@ -137,9 +136,6 @@ tao = "0.37.0"
 # Build-time only, and Windows-only: puts the Builder's icon and version information in its
 # executable, at KaraokeMachine's version. See `tools/cmd/pm-package-builder/build.rs`.
 winresource = "0.1.31"
-# `pm-audio` joins its stream's thread to COM's multithreaded apartment before cpal touches it, at
-# cpal's and KaraokeMachine's version.
-windows = "0.62.2"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

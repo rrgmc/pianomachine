@@ -53,7 +53,7 @@ impl Loading {
     #[must_use]
     pub fn start(path: Option<PathBuf>, remember: Remember) -> Self {
         let name = match (&path, &remember) {
-            (Some(_), Remember::Default) => fetch::COLOMBO.title.to_owned(),
+            (Some(_), Remember::Default) => fetch::COLOMBO_TITLE.to_owned(),
             (Some(path), Remember::File(_)) => path
                 .file_stem()
                 .map(|n| n.to_string_lossy().into_owned())
@@ -115,7 +115,7 @@ impl Banks {
     pub fn starting(chosen: Option<&Path>, read: bool) -> Self {
         let name = match chosen {
             Some(path) if read && colombo_path().as_deref() == Some(path) => {
-                fetch::COLOMBO.title.to_owned()
+                fetch::COLOMBO_TITLE.to_owned()
             }
             Some(path) if read => path
                 .file_stem()
@@ -136,7 +136,7 @@ impl Banks {
         self.fetch.is_none()
             && setting.is_none()
             && colombo_path().is_some_and(|path| !path.is_file())
-            && !self.name.starts_with(fetch::COLOMBO.title)
+            && !self.name.starts_with(fetch::COLOMBO_TITLE)
     }
 
     /// What the Settings panel offers to do with the bank: a file can be chosen where `choose`.
@@ -147,7 +147,7 @@ impl Banks {
                 say_with(
                     "bank-offer-line",
                     &[
-                        ("bank", fetch::COLOMBO.title.into()),
+                        ("bank", fetch::COLOMBO_TITLE.into()),
                         ("size", colombo_mb().into()),
                     ],
                 )
@@ -162,7 +162,7 @@ impl Banks {
     pub fn status(&self) -> Option<String> {
         self.fetch
             .as_ref()
-            .and_then(|d| d.status().line(&fetch::COLOMBO))
+            .and_then(|d| d.status().line(fetch::COLOMBO_TITLE))
     }
 
     /// Starts downloading the recommended bank, when it can be (no file `setting`); says why
@@ -183,7 +183,7 @@ impl Banks {
             say_with(
                 "bank-download-refused",
                 &[
-                    ("bank", fetch::COLOMBO.title.into()),
+                    ("bank", fetch::COLOMBO_TITLE.into()),
                     ("error", e.to_string().into()),
                 ],
             )
@@ -193,7 +193,7 @@ impl Banks {
     /// Starts downloading Colombo into `dir`, as at the start when no bank is set.
     pub fn download_into(&mut self, dir: PathBuf) -> std::io::Result<()> {
         let downloader = fetch::Downloader::default();
-        downloader.start(fetch::COLOMBO, dir)?;
+        downloader.start(sm_bank::colombo(), dir)?;
         self.fetch = Some(downloader);
         Ok(())
     }
@@ -305,11 +305,11 @@ impl Banks {
             "bank-bundled-for-now",
             &[("bank", pm_bank::NAME.into())],
         )];
-        notice.extend(status.line(&fetch::COLOMBO));
+        notice.extend(status.line(fetch::COLOMBO_TITLE));
         if matches!(status, fetch::Fetching::Failed(_)) {
             notice.push(say_with(
                 "bank-next-start",
-                &[("bank", fetch::COLOMBO.title.into())],
+                &[("bank", fetch::COLOMBO_TITLE.into())],
             ));
             self.fetch = None;
         }
@@ -323,7 +323,7 @@ impl Banks {
         self.notice = vec![say_with(
             "bank-download-refused",
             &[
-                ("bank", fetch::COLOMBO.title.into()),
+                ("bank", fetch::COLOMBO_TITLE.into()),
                 ("error", error.into()),
             ],
         )];
@@ -383,13 +383,14 @@ pub fn start(
 /// Where the downloaded Colombo bank is, or would be.
 #[must_use]
 pub fn colombo_path() -> Option<PathBuf> {
-    soundfonts_dir().map(|dir| dir.join(fetch::COLOMBO.name))
+    soundfonts_dir().map(|dir| dir.join(sm_bank::colombo().name))
 }
 
 /// The recommended bank's download size, in megabytes.
 #[must_use]
 pub fn colombo_mb() -> u64 {
-    fetch::COLOMBO.archive_bytes / 1_000_000
+    let bank = sm_bank::colombo();
+    bank.archive_bytes.unwrap_or(bank.bytes) / 1_000_000
 }
 
 /// Reads the bank at `path`, or the bundled one for `None`, on a thread of its own.
