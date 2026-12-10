@@ -75,10 +75,7 @@ standing between the two copies and one shared crate.
 | PianoMachine | KaraokeMachine | Copied | Changed | Changed lines |
 |---|---|---|---|---|
 | `crates/song/pm-curation` (849d374, 2026-12-01) | `crates/song/km-curation` | The database split (`db/sql.rs`, `filter.rs`, `favorites.rs`, `packages.rs`, `dupes.rs`), the scan (a song is the SHA-256 of its bytes), `workspace.rs`, `recent.rs`, `words.rs` | No volume, held-number or video columns. Adds parts, fixes, the suitability's components and a fingerprint. KaraokeMachine's lyrics and sync columns came back as the lyrics suitability (schema 2). One `Filter` instead of `Filter` and `FilterQuery`. A package is one file | `schema.sql` 414 of 245 / 1,042; `db/filter.rs` 1,554 of 396 / 1,324 |
-| `tools/cmd/pm-package-builder` (3711359, 2026-12-01) | `tools/cmd/km-package-builder` | Server routes and their loopback, Host and Origin guards, handlers, views, templates (filter bar, A–Z, tabs, pages), `browse.rs`, `main.rs` | One open folder. No machine to reach, no video or CDG, no volumes. `browse.rs` cut down | — |
-| `pm-package-builder/static/style.css` | `km-package-builder/static/style.css` | Whole | Unchanged | 0 of 1,332 |
-| `pm-package-builder/static/ui.js` | `km-package-builder/static/ui.js` | Whole | One branch added (a bulk action asks for the rows again); US spelling in a comment | 5 of 437 / 434 |
-| `pm-package-builder/static/htmx.min.js` and its license | the same | Whole | Unchanged | 0 |
+| `tools/cmd/pm-package-builder` (3711359, 2026-12-01) | `tools/cmd/km-package-builder` | Server routes, handlers, views, templates (filter bar, A–Z, tabs, pages), `main.rs` (guards moved to `sm-web-guard`, shared static assets to `sm-web-static`, folder listing to `sm-folders`) | One open folder. No machine to reach, no video or CDG, no volumes | — |
 
 ### The app's API (`pm-api`, the app, the Builder)
 
@@ -96,8 +93,7 @@ Spec Editor is retired.
 | PianoMachine | KaraokeMachine | Copied | Changed |
 |---|---|---|---|
 | `build.rs` | `km-package-builder/build.rs` | The icon and version resource in the Windows executable; a missing `rc.exe` only warns | —; the resource step in `build/windows.rs`, a file only Windows compiles (2026-12-07) |
-| `src/desktop.rs` | `km-package-builder`'s window | The wry/tao window, and the finding that it needs both icon slots | No tray, menu bar or Apple Event documents; the icons in `desktop/windows.rs` and `desktop/macos.rs`, and `show` taking `--browser`'s branch out of `lib.rs`, with `desktop/other.rs` for a build without a window (2026-12-07) |
-| `Cargo.toml` features gating wry and tao | `crates/platform/km-webshell` | The pattern | No code |
+| `src/desktop.rs` | `km-package-builder`'s window | The wry/tao event loop (opening geometry and Windows two-slot icons moved to `sm-webshell`) | No tray or menu bar; `show` taking `--browser`'s branch out of `lib.rs`, with `desktop/other.rs` for a build without a window (2026-12-07) |
 
 ### The screen (`pm-display`)
 
@@ -185,9 +181,6 @@ app's own: neither product has one.
 
 What the list says about sharing, roughly from easiest to hardest:
 
-- **Could be shared almost as they are**: the Package Builder's
-  `style.css`, `ui.js` and htmx, and the window code (`build.rs`, `desktop.rs`), once
-  the two products agree on tray and menu bar.
 - **Could be shared once the lyric model is shared**: the lyric clean-ups (`redact`, `spacing`,
   `notices`, `recase`, `annotations`), the encoding decoder, and the lyrics suitability. They need
   one time base (ticks with a tempo map, or microseconds) and one `LyricLine`, and KaraokeMachine's
