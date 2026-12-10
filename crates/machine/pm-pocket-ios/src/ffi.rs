@@ -17,38 +17,9 @@
 //! first. **The inbound strings are copied first**, since `fileSystemRepresentation` lives only as
 //! long as its autorelease pool.
 
-use std::ffi::{CStr, c_char, c_int};
+use std::ffi::{c_char, c_int};
 
-/// Runs `body`, returning `fallback` if it panics. The panic hook has already logged it.
-fn guard<T>(what: &str, fallback: T, body: impl FnOnce() -> T) -> T {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(body)) {
-        Ok(value) => value,
-        Err(_) => {
-            tracing::error!("{what} panicked; see the panic report above");
-            fallback
-        }
-    }
-}
-
-/// Reads a C string, treating `NULL` and blank as "not given". The `String` is owned before this
-/// returns.
-///
-/// # Safety
-///
-/// `value` must be `NULL` or a valid NUL-terminated string alive for this call.
-#[expect(
-    unsafe_code,
-    reason = "reading the paths the shell passes; the only pointer dereference in this crate"
-)]
-unsafe fn read(value: *const c_char) -> Option<String> {
-    if value.is_null() {
-        return None;
-    }
-    let text = unsafe { CStr::from_ptr(value) }
-        .to_string_lossy()
-        .into_owned();
-    (!text.trim().is_empty()).then_some(text)
-}
+use sm_ios::{guard, read_c_str as read};
 
 /// Records the two folders the app's container gives it. Call it before `SDL_main`; both folders
 /// must exist.

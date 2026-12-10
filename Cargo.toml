@@ -57,16 +57,18 @@ pm-staff = { path = "crates/playback/pm-staff" }
 pm-midi = { path = "crates/playback/pm-midi" }
 pm-bank = { path = "crates/playback/pm-bank" }
 pm-curation = { path = "crates/song/pm-curation" }
-sm-locale = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
-sm-register = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
-sm-osopen = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
-sm-androidlog = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
-sm-audio-out = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
-sm-bank = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
-sm-midi-io = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
-sm-qr = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
-sm-text = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
-sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.3.0" }
+sm-locale = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-register = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-osopen = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-androidlog = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-android = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-ios = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-audio-out = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-bank = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-midi-io = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-qr = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-text = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
+sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.4.0" }
 pm-api = { path = "crates/machine/pm-api" }
 pm-machine-core = { path = "crates/machine/pm-machine-core" }
 pianomachine = { path = "crates/machine/pianomachine" }

@@ -32,4 +32,5 @@ midi = ["pm-pocket/midi"]
 pm-pocket = { workspace = true }
 # What the app shares with the other: `androidctx`, which `JNI_OnLoad` hands the JavaVM.
 pm-machine-core = { workspace = true }
+sm-android = { workspace = true }
 tracing = { workspace = true }
