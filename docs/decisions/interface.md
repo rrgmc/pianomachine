@@ -1493,6 +1493,25 @@ three screens: the full app's song list, All, and the lanes; a song opens in All
   a white key over a song's sections, [measured](display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait));
   the player can turn the phone.
 
+## Pocket's screens take the full app's names: All parts, Stage and Lanes
+
+**Pocket calls its two song screens *All parts* and the *Stage*, as the full app calls its two
+views, and its dialog of each lane's mode and instrument *Lanes*, as the full app's panel of the
+same settings** (2026-12-10; renames *All*, *the lanes* and *Lane settings* in
+[Pocket's screens](#pockets-screens-the-song-list-all-and-the-lanes) and the entries after it,
+whose words otherwise hold). The two screens are the full app's
+[two views](display.md#the-two-views-are-all-parts-and-the-stage-and-all-parts-looks-warm), drawn
+by the same code, and a person who uses both apps should meet one name for each.
+
+- **The menu reads Songs, All parts, Stage, Parts, Lanes**, then the panels. *Lanes* was the
+  menu's word for the Stage, and is now free for the dialog that sets up the lanes, which the
+  command line already opened with `--panel lanes`.
+- **`--screen all|stage`** names the screen a song opens on, replacing `--screen all|lanes`.
+- **The keys stay**: E still switches between All parts and the Stage. F1 and F2 do not choose
+  them as in the full app, where they are the title row's; Pocket has no title row.
+- **The code keeps its names** (`pm_pocket::all`, `pm_pocket::lanes`), as the full app's kept
+  `every` for All parts.
+
 ## Pocket's All: the lane over the pads, the lyrics and the bar, the menu at the bar's end
 
 **All is the every lane on the stage, and under it, in order, the drums' pads, a strip of the

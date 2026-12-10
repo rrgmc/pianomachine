@@ -11,8 +11,8 @@
 #   task screenshots                       # draw the README's pictures in docs/images again
 #   task run:pocket -- --phone portrait    # PianoMachine Pocket, in an iPhone 15-sized window, touched
 #   task screenshot:pocket PHONE=landscape OUT=pocket.png  # Pocket's song list at an iPhone 15's size
-#   task screenshot:pocket SONG=song.kar AT=40 MENU=1 OUT=all.png  # ...or All, AT seconds into SONG
-#   task screenshot:pocket SONG=song.kar LANE=1:1 LANE2=2:2 PANEL=parts OUT=lanes.png  # ...or its lanes, a panel open
+#   task screenshot:pocket SONG=song.kar AT=40 MENU=1 OUT=all.png  # ...or All parts, AT seconds into SONG
+#   task screenshot:pocket SONG=song.kar LANE=1:1 LANE2=2:2 PANEL=parts OUT=stage.png  # ...or the Stage, a panel open
 #   task all-range DIR=path/to/songs LIMIT=4000  # what Pocket's All needs over a sample of songs: keys, note heights
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
@@ -67,8 +67,8 @@ vars:
   MUTE: ''
   OUT: 'screenshot.bmp'
   # For `screenshot:pocket`: the iPhone 15's orientation, portrait or landscape; MENU=1 unfolds
-  # All's menu; SAFE=L,T,R,B keeps that safe area (in points) rather than the iPhone's. SCREEN=lanes
-  # shows the lanes, LANE=L:N,N puts parts N in lane L (LANE2 a second lane), PANEL=parts, speed,
+  # the menu; SAFE=L,T,R,B keeps that safe area (in points) rather than the iPhone's. SCREEN=stage
+  # shows the Stage, LANE=L:N,N puts parts N in lane L (LANE2 a second lane), PANEL=parts, speed,
   # transpose, metronome or sound opens that panel.
   PHONE: 'portrait'
   MENU: ''
@@ -188,7 +188,7 @@ tasks:
       - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- {{.CLI_ARGS}} {{if .SONG}}--play "{{.SONG}}"{{end}}
 
   screenshot:pocket:
-    desc: 'Draw Pocket at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, with its safe area (SAFE=L,T,R,B for another), into OUT (default screenshot.bmp): the song list, or with SONG All AT seconds in, MENU=1 with the menu unfolded, SCREEN=lanes the lanes, LANE=L:N,N (LANE2) parts in a lane, PANEL=parts|speed|transpose|metronome|sound a panel open; options after --, such as `--search TEXT` or `--window WxH --touch off`'
+    desc: 'Draw Pocket at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, with its safe area (SAFE=L,T,R,B for another), into OUT (default screenshot.bmp): the song list, or with SONG All parts AT seconds in, MENU=1 with the menu unfolded, SCREEN=stage the Stage, LANE=L:N,N (LANE2) parts in a lane, PANEL=parts|speed|transpose|metronome|sound a panel open; options after --, such as `--search TEXT` or `--window WxH --touch off`'
     cmds:
       - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --phone {{.PHONE}} {{if .SAFE}}--safe-area {{.SAFE}}{{end}} {{if .MENU}}--menu{{end}} {{if .SCREEN}}--screen {{.SCREEN}}{{end}} {{if .LANE}}--lane {{.LANE}}{{end}} {{if .LANE2}}--lane {{.LANE2}}{{end}} {{if .PANEL}}--panel {{.PANEL}}{{end}} {{.CLI_ARGS}} {{if .SONG}}--at {{.AT}} "{{.SONG}}"{{end}}
 

@@ -1087,7 +1087,8 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 ## PianoMachine Pocket
 
 PianoMachine Pocket is a second, simpler app for picking a song and playing along at once: the
-whole song in one lane, or one or two lanes of the parts you choose. It is made for a phone's
+whole song in one lane (**All parts**), or one or two lanes of the parts you choose (the
+**Stage**), as PianoMachine's two views. It is made for a phone's
 screen and runs on the computer too, in a window you can make as small as a phone. Every installer
 puts it beside PianoMachine (as **PianoMachine Pocket** in the Start menu, Applications or your
 desktop's menus; `pianomachine-pocket` to type).
@@ -1108,22 +1109,24 @@ again after a failure.
 ### Its screens
 
 - **The song list** is PianoMachine's own (search, filters, the song language, **Open a file** and
-  **Folder**, Recent and Favorites), laid out for the window's width. A song you pick opens in All.
-- **All** is the whole song in one lane, every pitched part in its color over keys fitted to the
-  song, and the whole song heard. Tap or click the stage (or press **F**) to cycle through the
+  **Folder**, Recent and Favorites), laid out for the window's width. A song you pick opens in All
+  parts.
+- **All parts** is the whole song in one lane, every pitched part in its color over keys fitted
+  to the song, and the whole song heard, on the same warm background as PianoMachine's All parts.
+  Tap or click the notes (or press **F**) to cycle through the
   song's part families (Keys, Guitars, Bass, Drums, and so on) and back to every part. The lyrics'
   strip sits at the top by default (configurable to top or bottom in **View**), and the bar (play
   and pause, the time and the seek bar) sits at the foot. Play starts at once, with no count-in.
-- **The lanes** are for playing a part yourself: one lane, or two while a part is in lane 2 (or
+- **The Stage** is for playing a part yourself: one lane, or two while a part is in lane 2 (or
   lane 2 shows the song's chord chart), stacked when the window is taller than wide and side by side
   otherwise, each filling the whole width it has (half of it, side by side), its keys widened to the
-  part's range. They start empty; the Parts dialog fills them, and **Lane settings** configures each
+  part's range. Its lanes start empty; the Parts dialog fills them, and **Lanes** configures each
   lane's mode (notes, chart chords, detected chords) and instrument (keys, guitar, ukulele, staff).
-  Each song's lanes and lane settings are remembered and opened again the next time.
+  Each song's lanes and their settings are remembered and opened again the next time.
 
 ### The Parts dialog
 
-**P**, or **Parts** in the menu, opens it over the lanes. Each part has three places, **1**, **2**
+**P**, or **Parts** in the menu, opens it over the Stage. Each part has three places, **1**, **2**
 and **None**, and a button with its role:
 
 - A part in a lane is shown and heard (**View**); its button mutes it (**Play**) for you to play.
@@ -1135,10 +1138,10 @@ when the song has lyrics. A tap beside the dialog, or **Esc**, closes it.
 ### The menu
 
 The button at the left end of the bar (or **Tab**) unfolds the menu over the notes: the song's
-title, then **Songs**, **All**, **Lanes**, **Parts**, **Lane settings**, and five panels of
+title, then **Songs**, **All parts**, **Stage**, **Parts**, **Lanes**, and five panels of
 PianoMachine's own controls, one at a time at the right:
 
-- **Lane settings** (**C**): show/hide, mute, or solo each lane, and set its mode (Notes, Chart, or
+- **Lanes** (**C**): show/hide, mute, or solo each lane, and set its mode (Notes, Chart, or
   Chords) and, for chord lanes, its instrument (Keys, Guitar, Ukulele, or Staff), slash chord bass,
   and staff clef.
 - **View** (**V**): lyrics (show, top or bottom position, two lines, chords over lyrics), falling
@@ -1148,7 +1151,7 @@ PianoMachine's own controls, one at a time at the right:
   grid, grid speed, drum pads always, seek bar timeline).
 - **Speed and loop**: slower and faster, the loop's start and end.
 - **Transpose**.
-- **Metronome and count-in**, and the click's volume. The count-in plays on the lanes only.
+- **Metronome and count-in**, and the click's volume. The count-in plays on the Stage only.
 - **MIDI and sound**: the MIDI output and input, thru, the volume sent and fewer messages, and the
   instrument bank (choose a file, the bundled bank, or download Colombo).
 - **Language**: the language Pocket speaks, and whether General MIDI instrument names are
@@ -1164,12 +1167,12 @@ again with each song, as in PianoMachine.
 | **Space** / **Enter** | Play or pause |
 | **Home** | Go to the start |
 | **Left** / **Right** | Back or forward five seconds |
-| **1**–**9** | Step a part through None, lane 1 and lane 2 (with **Shift**: mute it); from All, shows the lanes |
+| **1**–**9** | Step a part through None, lane 1 and lane 2 (with **Shift**: mute it); from All parts, shows the Stage |
 | **P** | The Parts dialog |
-| **C** | Lane settings (chord mode, guitar/ukulele/staff, bass, clef) |
+| **C** | Lanes (chord mode, guitar/ukulele/staff, bass, clef) |
 | **V** | View settings (colors, chords, lyrics position, note names, guides) |
-| **F** | Cycle part families on All (also a click or tap on the stage) |
-| **E** | Between All and the lanes |
+| **F** | Cycle part families on All parts (also a click or tap on the notes) |
+| **E** | Between All parts and the Stage |
 | **Tab** | Unfold or fold the menu |
 | **Ctrl+R** | Toggle portrait and landscape on desktop (on any screen) |
 | **-** / **=** | Slower, faster |
@@ -1187,17 +1190,17 @@ again with each song, as in PianoMachine.
 
 ```sh
 pianomachine-pocket                      # the song list
-pianomachine-pocket --play song.kar      # open a MIDI or KAR file in All and play it
+pianomachine-pocket --play song.kar      # open a MIDI or KAR file in All parts and play it
 pianomachine-pocket --phone portrait     # a window an iPhone's size, with a finger's sizes
 ```
 
-- `SONG`: a MIDI or KAR file (or a package, its first song) to open in All; `--play` plays it.
+- `SONG`: a MIDI or KAR file (or a package, its first song) to open in All parts; `--play` plays it.
 - `--packages DIR` (repeatable) and `--song-folder DIR`: other places to read songs from.
 - `--soundfont BANK.sf2`: an instrument bank for this run. `--locale pt-BR` (or `en`): a language.
 - `--window WxH`, `--touch on|off`, `--phone portrait|landscape`: the window's size and touch sizes.
 - `--speed PERCENT`, `--transpose N`, `--loop A,B`, `--metronome`, `--no-count-in`,
   `--click-volume PERCENT`: the practice aids for the run.
-- `--lane L:N,N` puts parts N in lane L and opens the lanes; `--mute N,N` mutes parts.
+- `--lane L:N,N` puts parts N in lane L and opens the Stage; `--mute N,N` mutes parts.
 - `--midi-out NAME`, `--midi-in NAME`, `--midi-thru`: the MIDI ports, by part of their names.
 - `--register` / `--unregister`: on Linux, puts Pocket in the menus (or takes it out) for a
   tarball or a portable copy. Pocket opens no file type of its own.

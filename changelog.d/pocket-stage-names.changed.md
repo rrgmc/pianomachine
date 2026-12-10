@@ -1,0 +1,1 @@
+- PianoMachine Pocket uses PianoMachine's names: its two song screens are now **All parts** and the **Stage**, and **Lane settings** is now **Lanes**, as in PianoMachine's title row.
