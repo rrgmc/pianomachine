@@ -35,7 +35,7 @@ pub enum Item {
 
 impl Item {
     /// Every item, in the menu's order.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Songs,
         Self::All,
         Self::Stage,
@@ -47,6 +47,7 @@ impl Item {
         Self::Sheet(Sheet::Metronome),
         Self::Sheet(Sheet::Sound),
         Self::Sheet(Sheet::Language),
+        Self::Sheet(Sheet::Updates),
     ];
 
     /// Its words.
@@ -64,6 +65,7 @@ impl Item {
             Self::Sheet(Sheet::Metronome) => "pocket-menu-metronome",
             Self::Sheet(Sheet::Sound) => "pocket-menu-sound",
             Self::Sheet(Sheet::Language) => "pocket-menu-language",
+            Self::Sheet(Sheet::Updates) => "pocket-menu-updates",
         })
     }
 
@@ -79,7 +81,7 @@ impl Item {
             Self::Sheet(Sheet::SpeedLoop) => Glyph::Loop,
             Self::Sheet(Sheet::Transpose) => Glyph::Expand,
             Self::Sheet(Sheet::Metronome) => Glyph::Practice,
-            Self::Sheet(Sheet::Sound | Sheet::Language) => Glyph::Settings,
+            Self::Sheet(Sheet::Sound | Sheet::Language | Sheet::Updates) => Glyph::Settings,
         }
     }
 }
@@ -129,7 +131,7 @@ const VEIL: Color = Color::RGBA(6, 7, 10, 170);
 #[must_use]
 pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     let s = view.scale;
-    let mut layer = Layer::new(s);
+    let mut layer = Layer::new(s, pm_display::ui::THEME);
     let toggle = |layer: &mut Layer<MenuHit>, rect: FRect, on: bool| {
         layer.button(
             rect,

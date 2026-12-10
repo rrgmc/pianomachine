@@ -88,7 +88,7 @@ impl DbError {
     /// What went wrong, in `catalog`'s language. SQLite's and the disk's own words stay as they
     /// are: they are read by whoever reports the fault, not acted on.
     #[must_use]
-    pub fn said(&self, catalog: &pm_locale::Catalog) -> String {
+    pub fn said(&self, catalog: &sm_locale::Catalog) -> String {
         use crate::words::Said;
         let said = match self {
             Self::NotIndexed(path) => Said::new("refused-not-indexed").with("path", path.display()),

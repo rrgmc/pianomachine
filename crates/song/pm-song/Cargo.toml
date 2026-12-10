@@ -13,6 +13,6 @@ workspace = true
 
 [dependencies]
 midly = { workspace = true }
-encoding_rs = { workspace = true }
-chardetng = { workspace = true }
+sm-fixes = { workspace = true }
+sm-lyrics = { workspace = true }
 thiserror = { workspace = true }

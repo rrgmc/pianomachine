@@ -37,15 +37,15 @@ required-features = ["desktop"]
 # Off by default, so a plain `cargo build --workspace` needs no webview; `task builder` turns it on.
 # Never wanted on Linux: `wry` links libwebkit2gtk at load time. See "The Package Builder is a local
 # web page" in docs/decisions/curation.md.
-desktop = ["dep:wry", "dep:tao"]
+desktop = ["dep:wry", "dep:tao", "dep:sm-webshell"]
 
 [dependencies]
 # The database, the scan and the package writer; the pages, the server and the binary are this
 # crate, as `km-curation` and `km-package-builder` split.
 pm-curation = { workspace = true }
 # The language the pages speak, and the `|t` filter they say it with: `km-locale`'s seam.
-pm-osopen = { workspace = true }
-pm-locale = { workspace = true, features = ["askama"] }
+sm-osopen = { workspace = true }
+sm-locale = { workspace = true, features = ["askama"] }
 pm-song = { workspace = true }
 pm-pkg = { workspace = true }
 pm-suitability = { workspace = true }
@@ -58,7 +58,10 @@ rustysynth = { workspace = true }
 pm-api = { workspace = true }
 reqwest = { workspace = true, features = ["multipart"] }
 # `--register`: a folder's .pmbuild opens with the Builder.
-pm-register = { workspace = true }
+sm-register = { workspace = true }
+sm-web-guard = { workspace = true }
+sm-web-static = { workspace = true }
+sm-folders = { workspace = true }
 thiserror = { workspace = true }
 askama = { workspace = true }
 axum = { workspace = true }
@@ -75,6 +78,7 @@ tracing-subscriber = { workspace = true }
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 wry = { workspace = true, optional = true }
 tao = { workspace = true, optional = true }
+sm-webshell = { workspace = true, optional = true }
 # Where the webview keeps its profile, so it is not beside the executable.
 directories = { workspace = true }
 

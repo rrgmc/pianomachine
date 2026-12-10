@@ -17,7 +17,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
-use pm_locale::{Catalog, Catalogs, FluentValue, Locale};
+use sm_locale::{Catalog, Catalogs, FluentValue, Locale};
 
 /// The app's own words, compiled in so a build cannot travel without them.
 static CATALOGS: Catalogs = Catalogs::new(
@@ -220,10 +220,10 @@ mod tests {
 
     #[test]
     fn every_catalog_holds_exactly_the_english_keys() {
-        if let Err(fault) = pm_locale::check_catalogs(messages) {
+        if let Err(fault) = sm_locale::check_catalogs(messages) {
             panic!("{fault}");
         }
-        if let Err(fault) = pm_locale::check_catalogs(instruments) {
+        if let Err(fault) = sm_locale::check_catalogs(instruments) {
             panic!("{fault}");
         }
     }

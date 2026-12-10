@@ -12,8 +12,8 @@ use pm_display::fretted::LaneInstrument;
 use pm_display::staff_lane::LaneClef;
 use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 use pm_display::{Screen, Sheet, Text};
-use pm_locale::Catalog;
 use sdl3::render::{FRect, WindowCanvas};
+use sm_locale::Catalog;
 
 use crate::lanes::{LANES, Setup};
 
@@ -84,7 +84,7 @@ impl LaneConfigLayout {
         let s = view.scale;
         let width = s.pt(Sheet::MOST_PT).min(area.w);
         let panel = SidePanel::at_right(area, width, s, true);
-        let mut rows = Layer::new(s);
+        let mut rows = Layer::new(s, pm_display::ui::THEME);
         let t = s.target();
         let pad = s.pt(12.0);
         let gap = s.gap();
@@ -297,7 +297,7 @@ impl LaneConfigLayout {
         let held = scroll.min((content_h - panel.body.h).max(0.0));
         rows.shift(scroll - held);
 
-        let mut chrome = Layer::new(s);
+        let mut chrome = Layer::new(s, pm_display::ui::THEME);
         let close = panel.header.x + panel.header.w - t;
         panel.lay_out(&mut chrome, view.title, panel.header.w - t);
         chrome.button(
@@ -452,8 +452,8 @@ mod tests {
             clef_label: "Clef",
             has_chart,
             setup,
-            words: pm_display::words::messages(pm_locale::Locale::English),
-            scale: Scale::new(3.0, true),
+            words: pm_display::words::messages(sm_locale::Locale::English),
+            scale: Scale::touch(3.0),
         };
         LaneConfigLayout::new(
             &Text::debug(),

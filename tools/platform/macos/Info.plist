@@ -31,6 +31,10 @@
     <string>public.app-category.music</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <!-- Why the app asks for the camera: Scan a QR code (pm-machine-core's `scan`). Without it
+         macOS ends the app when it opens the camera. -->
+    <key>NSCameraUsageDescription</key>
+    <string>PianoMachine reads the QR code another device shows, to add its favorites or song views.</string>
     <!--
       The document type. **Both halves are needed.** `CFBundleDocumentTypes` says this application
       opens files of a type; `UTExportedTypeDeclarations` defines the type: that `.pmpkg` is how it

@@ -190,7 +190,7 @@ pub fn run(cli: Cli) -> Result<()> {
     let desktop::NoWindow { serving, runtime } =
         desktop::show(cli.browser, &state, &url, serving, runtime);
 
-    if let Err(e) = pm_osopen::open_url(&url) {
+    if let Err(e) = sm_osopen::open_url(&url) {
         println!("Could not open a browser ({e}): open {url} yourself.");
     }
     println!("Press Ctrl+C to stop.");

@@ -1,12 +1,12 @@
 //! `--register` and `--unregister`: `.pmpkg` packages open with this app, per user. What is
-//! written where is `pm-register`'s; this is what the app claims.
+//! written where is `sm-register`'s; this is what the app claims.
 //!
 //! **Only `.pmpkg`.** MIDI and KAR files are left to the programs that already own them: the app
 //! still plays one given on its command line or dropped on its window. See `File associations` in
 //! docs/decisions/distribution.md.
 
 use anyhow::Result;
-use pm_register::{FileType, Program};
+use sm_register::{FileType, Icon, Program};
 
 /// The app, as the platform's file associations name it.
 const PROGRAM: Program = Program {
@@ -17,7 +17,10 @@ const PROGRAM: Program = Program {
         "pianomachine-package.xml",
         include_str!("../linux/pianomachine-package.xml"),
     )),
-    icon_png: include_bytes!("../../../../icon/pianomachine-256.png"),
+    icons: &[Icon {
+        name: "pianomachine",
+        pngs: &[(256, include_bytes!("../../../../icon/pianomachine-256.png"))],
+    }],
 };
 
 /// The one type the app claims.
@@ -29,14 +32,14 @@ const PACKAGE: FileType = FileType {
 
 /// Associates `.pmpkg` with this executable.
 pub fn register() -> Result<()> {
-    let exe = pm_register::register(&PROGRAM, &[PACKAGE])?;
+    let exe = sm_register::register(&PROGRAM, &[PACKAGE])?;
     println!("registered: .pmpkg opens with {}", exe.display());
     Ok(())
 }
 
 /// Takes the association back off.
 pub fn unregister() -> Result<()> {
-    pm_register::unregister(&PROGRAM, &[PACKAGE])?;
+    sm_register::unregister(&PROGRAM, &[PACKAGE])?;
     println!("unregistered: .pmpkg no longer opens with PianoMachine");
     Ok(())
 }

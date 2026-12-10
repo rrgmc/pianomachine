@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 # The package entry a song is sent with: its parts, fixes and transpose, as a package stores them.
 pm-pkg = { workspace = true }
+sm-web-guard = { workspace = true }
 # `multipart` for `POST /debug/play-upload`, whose body is the song file and its entry.
 axum = { workspace = true, features = ["multipart"] }
 tokio = { workspace = true }

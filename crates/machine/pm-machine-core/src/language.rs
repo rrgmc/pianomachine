@@ -2,7 +2,7 @@
 //! then each language with a catalog, by its own name.
 
 use pm_display::ChoiceList;
-use pm_locale::Locale;
+use sm_locale::Locale;
 
 use crate::words::{say, say_hint, say_with, system_locale};
 
@@ -64,6 +64,7 @@ impl LanguageList {
         );
         ChoiceList {
             qr: None,
+            picture: None,
             headings: Vec::new(),
             marked: Vec::new(),
             title: say("language-title"),

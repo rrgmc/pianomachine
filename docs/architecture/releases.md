@@ -29,7 +29,7 @@ packages what is staged.
 | `tools/port/machine/ios/build.sh --release --device-only --ipa` | the iPad app, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-<v>-ios-unsigned.ipa` |
 | `tools/port/machine/ios/build.sh --pocket --release --device-only --ipa` | PianoMachine Pocket for the iPhone, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-pocket-<v>-ios-unsigned.ipa` |
 | `tools/port/machine/android/{build,stage}.sh --release --arm64-only`, then `apk.sh --release` | both Android apps, signed with the release key (`PM_ANDROID_KEYSTORE`) | `dist/apk/android/pianomachine-<v>-android.apk`, `dist/apk/android/pianomachine-pocket-<v>-android.apk` |
-| `tools/dist/release.sh` | fills the GitHub release from `dist/` | a draft release, with `SHA256SUMS.txt` |
+| `tools/dist/release.sh` | fills the GitHub release from `dist/` | a draft release, with `SHA256SUMS.txt` and `update.json` |
 
 `tools/dist/common.sh` holds what they share: the version (read from `Cargo.toml`), the platform,
 the list of programs and their icons, and the quiet-unless-it-fails runner. The tasks are in
@@ -142,7 +142,17 @@ template does not replace it) runs on a pushed `v*` tag:
    for both APKs) build and check their carriers in parallel and upload them as artifacts.
 3. `release` waits for `ci` and for every carrier, downloads the carriers back under `dist/` and runs `release.sh --upload`, which refuses a
    missing carrier, refuses an APK signed with the debug key (or one it has no `apksigner` to
-   check), writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file and `SHA256SUMS.txt`.
+   check), writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file, `SHA256SUMS.txt` and `update.json`.
+
+**`update.json`** is what the app and Pocket read to learn of a newer release
+(`pm-machine-core`'s `updates`, with personal-ai-shared's `update-check`; the decision is
+[The app says when a newer release is out](../decisions/distribution.md#the-app-says-when-a-newer-release-is-out)).
+`release.sh` writes it with `jq`, in personal-ai-rules' update-manifest schema: the version and
+tag, the changelog section as `notes`, the release page as `url`, and `assets` keyed as
+`update-check` looks them up, `windows-x86_64` for the setup program and `macos-<arch>` for the
+package. `--add` downloads the one already on the release and adds to it, so the package a Mac adds
+later is offered too. `release.sh --manifest --platforms ...` prints it, and `PM_UPDATE_URL`
+(a `file://` URL) points a trial run at a copy with a higher version.
 
 The notes are laid out as KaraokeMachine's: a line on what PianoMachine is, a **Download** table
 linking the one file each platform wants, the version's `CHANGELOG.md` section as **What changed**,

@@ -46,6 +46,8 @@ pub struct Settings {
     pub midi: MidiSettings,
     /// The control API the Package Builder plays through, off until it is turned on.
     pub api: ApiSettings,
+    /// Whether the app looks for a newer release, and what it remembers of the last look.
+    pub updates: UpdateSettings,
     /// The language the app speaks, as a tag (`en`, `pt-BR`), chosen with Ctrl+L. Unset follows
     /// the system's; a tag this build has no catalog for reads as unset.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -97,6 +99,36 @@ pub struct ApiSettings {
     pub on: bool,
 }
 
+/// Looking for a newer release: the state `update-check` takes and gives back (`crate::updates`).
+///
+/// **On unless the person turns it off**: a look is one small download a day at most, and the
+/// person learns of fixes they would otherwise never hear of. See `The app says when a newer release
+/// is out` in `docs/decisions/distribution.md`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateSettings {
+    /// Whether the app looks on its own, as the Settings switch leaves it. Check now looks either
+    /// way.
+    pub auto: bool,
+    /// When a release's `update.json` was last read, in seconds since 1970 (UTC); `None` before
+    /// the first. An automatic look waits a day after it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_check: Option<u64>,
+    /// A version the person chose to skip: automatic looks say nothing of it, or of an older one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub skipped_version: Option<String>,
+}
+
+impl Default for UpdateSettings {
+    fn default() -> Self {
+        Self {
+            auto: true,
+            last_check: None,
+            skipped_version: None,
+        }
+    }
+}
+
 /// A favorites folder: a name and the songs in it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -131,7 +163,7 @@ impl FavoriteFolder {
     }
 
     /// What the folder is called in `locale`: its name, or the first folder's in that language.
-    pub fn name_in(&self, locale: pm_locale::Locale) -> String {
+    pub fn name_in(&self, locale: sm_locale::Locale) -> String {
         if self.is_first() {
             crate::words::messages(locale)
                 .msg(crate::song_lists::FIRST_FOLDER)
@@ -145,7 +177,7 @@ impl FavoriteFolder {
 /// Whether `name` is the first folder's name in some language ("Favorites", "Favoritas"): what
 /// builds before the unnamed first folder named it, in the language of the day.
 pub fn is_first_name(name: &str) -> bool {
-    pm_locale::Locale::ALL
+    sm_locale::Locale::ALL
         .iter()
         .any(|&locale| crate::words::messages(locale).msg(crate::song_lists::FIRST_FOLDER) == name)
 }
@@ -251,6 +283,7 @@ impl Default for Settings {
             display: DisplaySettings::default(),
             midi: MidiSettings::default(),
             api: ApiSettings::default(),
+            updates: UpdateSettings::default(),
             locale: None,
             views_folder: None,
             soundfont: None,
@@ -882,7 +915,7 @@ mod tests {
 
     #[test]
     fn the_first_folder_is_said_in_the_language_and_a_name_as_it_is() {
-        use pm_locale::Locale::{BrazilianPortuguese, English};
+        use sm_locale::Locale::{BrazilianPortuguese, English};
         let first = FavoriteFolder::first(Vec::new());
         let named = FavoriteFolder {
             name: "Bach".into(),

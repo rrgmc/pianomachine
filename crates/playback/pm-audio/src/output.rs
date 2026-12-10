@@ -1,24 +1,12 @@
 //! Opens the default output device and runs a [`Player`] on it.
 //!
 //! The stream is opened, kept and dropped on a thread of its own, never on the caller's, which
-//! settles where the stream lives whether or not `cpal::Stream` is `Send` on a platform, as
-//! KaraokeMachine's audio thread does.
+//! settles where the stream lives whether or not `cpal::Stream` is `Send` on a platform.
 //!
-//! On Windows that thread joins COM's multithreaded apartment before cpal touches it. Left alone,
-//! cpal joins it to the single-threaded one, which is only for threads that pump window messages;
-//! this one never does. Activating an audio client there worked at startup but failed with
-//! "cannot change thread mode" (`RPC_E_CHANGED_MODE`) when Bluetooth headphones went away and the
-//! output was opened again on the computer's own device. cpal takes a thread already in the
-//! multithreaded apartment as it is.
-//!
-//! On Windows the stream is opened on the default device found by its id, never on cpal's
-//! virtual default device. For that one, cpal 0.18 registers for device notifications, and its
-//! callbacks join Windows' own thread-pool threads to the single-threaded apartment; activating
-//! the virtual device later runs on those threads and fails with the same `RPC_E_CHANGED_MODE`
-//! for the rest of the process (RustAudio/cpal#1402). A device found by id is activated directly
-//! and registers nothing. What cpal's notifications did, noticing a new default device, the
-//! stream's thread does instead: it reads the default's id every [`DEFAULT_WATCH`] and ends the
-//! output when it changes, and the app opens the new one.
+//! Shared `cpal` output mechanics — COM MTA entry on Windows ([`Mta`]), opening the default device
+//! by id to avoid `RustAudio/cpal#1402` ([`default_output_device`]), retrying transient open
+//! failures ([`retry_open`]), watching for default-device switches ([`watch_until_stopped`]), and
+//! sample-format conversion ([`build_f32_stream`]) — come from `sm-audio-out`.
 
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
@@ -26,21 +14,16 @@ use std::sync::{Arc, OnceLock};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::traits::{DeviceTrait, StreamTrait};
 use rtrb::{Consumer, Producer, RingBuffer};
 use rustysynth::{SoundFont, Synthesizer, SynthesizerSettings};
+use sm_audio_out::{
+    ACTIVATION_TIMEOUT, Mta, OutputError, build_f32_stream, default_output_device, ends_the_stream,
+    retry_open, watch_until_stopped,
+};
 
 use crate::midi::MidiQueues;
 use crate::player::{Command, Player, Retired, Shared};
-
-/// How long a stream may take to start.
-const ACTIVATION_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// How often the stream's thread checks whether the default device changed.
-const DEFAULT_WATCH: Duration = Duration::from_millis(500);
-
-/// What an output ended by a new default device reports.
-const DEFAULT_CHANGED: &str = "the default output device changed";
 
 /// The longest output latency believed from the device's timestamps; past it they are ignored.
 const MAX_LATENCY: Duration = Duration::from_millis(500);
@@ -60,6 +43,16 @@ pub enum AudioError {
     /// The synthesizer refused the SoundFont.
     #[error("synthesizer: {0}")]
     Synth(String),
+}
+
+impl From<OutputError> for AudioError {
+    fn from(error: OutputError) -> Self {
+        match error {
+            OutputError::NoDevice => Self::NoDevice,
+            OutputError::Device(msg) | OutputError::Stream(msg) => Self::Device(msg),
+            OutputError::SampleFormat(fmt) => Self::SampleFormat(fmt),
+        }
+    }
 }
 
 /// A running output stream and the queues to its player.
@@ -97,19 +90,6 @@ struct Opened {
     device_id: Option<String>,
 }
 
-/// Whether a stream that reported an error of this kind can never play again.
-///
-/// `DeviceNotAvailable` is a device that has gone. `StreamInvalidated` is what Windows reports when
-/// the default device changes, as when Bluetooth headphones connect: the stream stays bound to an
-/// endpoint that will never ask for audio again, and cpal rebinds nothing itself. Every other kind
-/// is one the backend recovers from, an underrun the common case.
-fn ends_the_stream(kind: cpal::ErrorKind) -> bool {
-    matches!(
-        kind,
-        cpal::ErrorKind::DeviceNotAvailable | cpal::ErrorKind::StreamInvalidated
-    )
-}
-
 impl AudioOutput {
     /// Opens the default output device and starts a player on it, silent until it has a song.
     pub fn open() -> Result<Self, AudioError> {
@@ -132,13 +112,13 @@ impl AudioOutput {
             .name("pm-audio-output".into())
             .spawn(move || {
                 // First in, last out: COM stays joined until the stream is dropped below.
-                let _com = com::Mta::enter();
-                match build_retrying(midi) {
+                let _com = Mta::enter();
+                match retry_open(retried, || build(midi)) {
                     Ok((stream, opened)) => {
                         let device_id = opened.device_id.clone();
                         let failure = Arc::clone(&opened.failure);
                         if opened_tx.send(Ok(opened)).is_ok() {
-                            keep(&stopped, device_id.as_deref(), &failure);
+                            watch_until_stopped(&stopped, device_id.as_deref(), &failure);
                         }
                         drop(stream);
                     }
@@ -177,78 +157,6 @@ impl AudioOutput {
     }
 }
 
-/// Waits until the output is dropped (nothing is ever sent on `stopped`: it closes). Meanwhile,
-/// for a stream on `device_id`, ends the output with [`DEFAULT_CHANGED`] once the default device
-/// is another one; a moment with no default ends nothing, as the stream reports a device gone.
-fn keep(stopped: &mpsc::Receiver<()>, device_id: Option<&str>, failure: &OnceLock<String>) {
-    let Some(device_id) = device_id else {
-        let _ = stopped.recv();
-        return;
-    };
-    let host = cpal::default_host();
-    while let Err(mpsc::RecvTimeoutError::Timeout) = stopped.recv_timeout(DEFAULT_WATCH) {
-        if failure.get().is_some() {
-            continue;
-        }
-        let now = default_id(&host);
-        if default_moved(device_id, now.as_deref()) {
-            tracing::info!(from = device_id, to = ?now, "default output device changed");
-            let _ = failure.set(DEFAULT_CHANGED.to_owned());
-        }
-    }
-}
-
-/// The current default output device's id, if there is one.
-fn default_id(host: &cpal::Host) -> Option<String> {
-    let device = host.default_output_device()?;
-    device.id().ok().map(|id| id.to_string())
-}
-
-/// Whether the default device is now one other than the stream's.
-fn default_moved(stream_device: &str, default_now: Option<&str>) -> bool {
-    default_now.is_some_and(|now| now != stream_device)
-}
-
-/// The device to open: on Windows the default one found by its id, with that id (see the module
-/// docs); elsewhere cpal's default device as it is, with no id to watch.
-fn output_device(host: &cpal::Host) -> Result<(cpal::Device, Option<String>), AudioError> {
-    let default = host.default_output_device().ok_or(AudioError::NoDevice)?;
-    if !cfg!(target_os = "windows") {
-        return Ok((default, None));
-    }
-    let id = default
-        .id()
-        .map_err(|e| AudioError::Device(e.to_string()))?;
-    let device = host
-        .output_devices()
-        .map_err(|e| AudioError::Device(e.to_string()))?
-        .find(|device| device.id().is_ok_and(|other| other == id))
-        .ok_or_else(|| AudioError::Device(format!("the default device {id} is not listed")))?;
-    Ok((device, Some(id.to_string())))
-}
-
-/// [`build`], tried again a few times while the device refuses: right after the default device
-/// changes, Windows may still be moving to the new one.
-fn build_retrying(midi: bool) -> Result<(cpal::Stream, Opened), AudioError> {
-    let mut tries = 1;
-    loop {
-        match build(midi) {
-            Err(e) if tries < OPEN_TRIES && retried(&e) => {
-                tracing::warn!(tries, "audio output did not open ({e}); trying again");
-                tries += 1;
-                std::thread::sleep(OPEN_RETRY_PAUSE);
-            }
-            result => return result,
-        }
-    }
-}
-
-/// How many times [`build_retrying`] tries.
-const OPEN_TRIES: u32 = 3;
-
-/// The pause between two tries.
-const OPEN_RETRY_PAUSE: Duration = Duration::from_millis(250);
-
 /// Whether opening again may succeed where this error failed: a device missing or refusing may be
 /// one in the middle of a change; a sample format or a SoundFont will not change.
 fn retried(error: &AudioError) -> bool {
@@ -258,7 +166,7 @@ fn retried(error: &AudioError) -> bool {
 /// Opens the default device and starts a stream on it, on the thread that will keep it.
 fn build(midi: bool) -> Result<(cpal::Stream, Opened), AudioError> {
     let host = cpal::default_host();
-    let (device, device_id) = output_device(&host)?;
+    let (device, device_id) = default_output_device(&host)?;
     let supported = device
         .default_output_config()
         .map_err(|e| AudioError::Device(e.to_string()))?;
@@ -292,23 +200,17 @@ fn build(midi: bool) -> Result<(cpal::Stream, Opened), AudioError> {
     };
 
     let timing = Arc::clone(&shared);
-    let stream = match sample_format {
-        cpal::SampleFormat::F32 => device.build_output_stream(
-            config,
-            move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
-                player.set_heard_at(heard_at(info, &timing));
-                player.render(data, channels);
-            },
-            on_error,
-            Some(ACTIVATION_TIMEOUT),
-        ),
-        cpal::SampleFormat::I16 => converting::<i16>(&device, config, player, timing, on_error),
-        cpal::SampleFormat::I32 => converting::<i32>(&device, config, player, timing, on_error),
-        cpal::SampleFormat::U16 => converting::<u16>(&device, config, player, timing, on_error),
-        cpal::SampleFormat::F64 => converting::<f64>(&device, config, player, timing, on_error),
-        other => return Err(AudioError::SampleFormat(other)),
-    }
-    .map_err(|e| AudioError::Device(e.to_string()))?;
+    let stream = build_f32_stream(
+        &device,
+        config,
+        sample_format,
+        move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
+            player.set_heard_at(heard_at(info, &timing));
+            player.render(data, channels);
+        },
+        on_error,
+        Some(ACTIVATION_TIMEOUT),
+    )?;
     stream
         .play()
         .map_err(|e| AudioError::Device(e.to_string()))?;
@@ -379,46 +281,6 @@ fn heard_at(info: &cpal::OutputCallbackInfo, shared: &Shared) -> Instant {
     Instant::now() + latency
 }
 
-/// An output stream in a sample format other than `f32`, converting each sample.
-fn converting<T>(
-    device: &cpal::Device,
-    config: cpal::StreamConfig,
-    mut player: Player,
-    timing: Arc<Shared>,
-    on_error: impl FnMut(cpal::Error) + Send + 'static,
-) -> Result<cpal::Stream, cpal::Error>
-where
-    T: cpal::SizedSample + cpal::FromSample<f32>,
-{
-    let channels = usize::from(config.channels);
-    let mut scratch: Vec<f32> = Vec::with_capacity(8192 * channels.max(1));
-    device.build_output_stream(
-        config,
-        move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
-            player.set_heard_at(heard_at(info, &timing));
-            // Grows only if the device hands a larger buffer than ever before.
-            scratch.resize(data.len(), 0.0);
-            player.render(&mut scratch, channels);
-            for (out, sample) in data.iter_mut().zip(scratch.iter()) {
-                *out = T::from_sample(sample.clamp(-1.0, 1.0 - f32::EPSILON));
-            }
-        },
-        on_error,
-        Some(ACTIVATION_TIMEOUT),
-    )
-}
-
-/// Joining COM's multithreaded apartment, on Windows: a file of its own, so CI can tell a change
-/// that only Windows compiles (`platforms` in .github/workflows/ci.yml).
-#[cfg(target_os = "windows")]
-#[path = "output/windows.rs"]
-mod com;
-
-/// Nothing to join off Windows.
-#[cfg(not(target_os = "windows"))]
-#[path = "output/other.rs"]
-mod com;
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -431,31 +293,5 @@ mod tests {
         )));
         assert!(!retried(&AudioError::SampleFormat(cpal::SampleFormat::U8)));
         assert!(!retried(&AudioError::Synth("bad bank".into())));
-    }
-
-    #[test]
-    fn only_another_default_device_moves_the_stream() {
-        assert!(!default_moved("speakers", Some("speakers")));
-        assert!(
-            default_moved("speakers", Some("headphones")),
-            "headphones connected"
-        );
-        assert!(
-            !default_moved("headphones", None),
-            "no default for a moment: the stream reports the device gone itself"
-        );
-    }
-
-    #[test]
-    fn only_a_device_gone_or_changed_ends_the_stream() {
-        assert!(ends_the_stream(cpal::ErrorKind::DeviceNotAvailable));
-        assert!(
-            ends_the_stream(cpal::ErrorKind::StreamInvalidated),
-            "a new default device, as headphones connecting make"
-        );
-        assert!(
-            !ends_the_stream(cpal::ErrorKind::Xrun),
-            "an underrun carries on"
-        );
     }
 }

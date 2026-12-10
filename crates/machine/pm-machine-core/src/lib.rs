@@ -18,6 +18,7 @@
 //!   Recent, Favorites and their folders, and the songs' languages; and [`song_list`], the song
 //!   list itself, which both apps show: what a click, a key or a dialog's answer does there.
 //! - **The words** ([`words`], [`language`]): the catalogs, the language spoken and its list.
+//! - **A newer release** ([`updates`]): looking for one, and offering it over the song list.
 //! - **The window and the device** ([`window`], [`form`], [`touch`], [`pacing`], [`ioscfg`],
 //!   [`androidctx`], [`androidassets`], [`phone`]): the window opened and remembered, its size and
 //!   touch sizes chosen at run time, touch gestures, when to draw, the iOS container's folders,
@@ -30,10 +31,11 @@ pub mod androidassets;
 pub mod androidctx;
 pub mod args;
 pub mod audio;
-pub mod audiofocus;
+pub use sm_android::audiofocus;
 pub mod backup;
 pub mod bank;
 pub mod browser;
+pub mod camera;
 pub mod clock;
 pub mod favorites_menu;
 pub mod fetch;
@@ -49,6 +51,7 @@ pub mod phone;
 pub mod pick;
 pub mod practice;
 pub mod prepared;
+pub mod scan;
 pub mod settings;
 pub mod share;
 pub mod song_filter;
@@ -58,6 +61,7 @@ pub mod song_list;
 pub mod song_lists;
 pub mod touch;
 pub mod typing;
+pub mod updates;
 pub mod window;
 pub mod words;
 
@@ -71,7 +75,7 @@ pub fn install_logging() {
 
 /// [`install_logging`], with the tag the lines carry in Android's log: `pianomachine` for the full
 /// app and `pm-pocket` for Pocket, so `adb logcat -s pm-pocket` shows one app. Android points
-/// standard error at nothing, so there the log goes to logcat (`pm-androidlog`), and with it the
+/// standard error at nothing, so there the log goes to logcat (`sm-androidlog`), and with it the
 /// panic logger [`phone::run_on_phone`] installs; elsewhere the tag is unused.
 pub fn install_logging_as(tag: &'static std::ffi::CStr) {
     static ONCE: std::sync::Once = std::sync::Once::new();

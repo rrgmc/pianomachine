@@ -52,20 +52,7 @@ pub async fn guard(request: Request, next: Next) -> Response {
     next.run(request).await
 }
 
-/// Whether a `Host` header names the loopback: `127.0.0.1`, `localhost` or `[::1]`, with any port.
-#[must_use]
-pub fn is_loopback_host(host: &str) -> bool {
-    let name = if let Some(rest) = host.strip_prefix('[') {
-        rest.split(']').next().unwrap_or_default()
-    } else {
-        host.rsplit_once(':').map_or(host, |(name, _)| name)
-    };
-    if name.eq_ignore_ascii_case("localhost") {
-        return true;
-    }
-    name.parse::<std::net::IpAddr>()
-        .is_ok_and(|ip| ip.is_loopback())
-}
+pub use sm_web_guard::is_loopback_host;
 
 /// The API, served on a thread of its own until dropped.
 pub struct Server {
@@ -156,7 +143,7 @@ mod tests {
         for host in [
             "evil.example",
             "evil.example:7370",
-            "192.168.1.2:7370",
+            "10.0.0.2:7370",
             "localhost.example.com",
             "127.0.0.1.nip.io",
             "[fe80::1]:7370",

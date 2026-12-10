@@ -8,10 +8,9 @@
 
 use std::sync::Arc;
 
-use tao::dpi::{LogicalPosition, LogicalSize};
 use tao::event::{Event, WindowEvent};
 use tao::event_loop::{ControlFlow, EventLoop, EventLoopBuilder, EventLoopProxy};
-use tao::window::{Window, WindowBuilder};
+use tao::window::{Icon, Window, WindowBuilder};
 use tokio::runtime::Runtime;
 use tokio::task::JoinHandle;
 use wry::{WebView, WebViewBuilder};
@@ -29,9 +28,6 @@ enum Wake {
 
 /// The size the window asks for, before it is fitted to the screen.
 const WANTED: (f64, f64) = (1500.0, 950.0);
-
-/// The share of the screen a window may take at most.
-const SCREEN_SHARE: f64 = 0.9;
 
 /// The server, handed back when no window could be made.
 pub struct NoWindow {
@@ -116,11 +112,17 @@ fn open_window(
     url: &str,
     proxy: &EventLoopProxy<Wake>,
 ) -> Result<(Window, WebView), String> {
-    let (size, position) = geometry(event_loop);
-    let mut builder = with_icons(
+    let (size, position) = sm_webshell::opening_geometry(event_loop, WANTED);
+    let mut builder = sm_webshell::with_icons_or(
         WindowBuilder::new()
             .with_title(crate::APP_NAME)
             .with_inner_size(size),
+        || {
+            const SIZE: u32 = 32;
+            Icon::from_rgba(crate::icon::rgba(SIZE), SIZE, SIZE)
+                .map_err(|e| tracing::debug!("cannot draw the icon: {e}"))
+                .ok()
+        },
     );
     if let Some(position) = position {
         builder = builder.with_position(position);
@@ -153,16 +155,6 @@ fn open_window(
     Ok((window, webview))
 }
 
-// The window's icons: `desktop/windows.rs` and `desktop/macos.rs`, files only that platform
-// compiles, so CI can tell a change to one (`platforms` in .github/workflows/ci.yml).
-#[cfg(windows)]
-#[path = "desktop/windows.rs"]
-mod icons;
-#[cfg(target_os = "macos")]
-#[path = "desktop/macos.rs"]
-mod icons;
-use icons::with_icons;
-
 /// Opens `url` in the default browser, off the event loop.
 fn open_outside(url: String) {
     if !(url.starts_with("http://") || url.starts_with("https://")) {
@@ -170,36 +162,10 @@ fn open_outside(url: String) {
         return;
     }
     std::thread::spawn(move || {
-        if let Err(e) = pm_osopen::open_url(&url) {
+        if let Err(e) = sm_osopen::open_url(&url) {
             tracing::warn!(%url, "could not open it: {e}");
         }
     });
-}
-
-/// The window's size, fitted to the primary screen, and its position, centered on it.
-fn geometry(event_loop: &EventLoop<Wake>) -> (LogicalSize<f64>, Option<LogicalPosition<f64>>) {
-    let Some(monitor) = event_loop.primary_monitor() else {
-        return (LogicalSize::new(WANTED.0, WANTED.1), None);
-    };
-    let scale = monitor.scale_factor();
-    let screen = monitor.size().to_logical::<f64>(scale);
-    let corner = monitor.position().to_logical::<f64>(scale);
-    let (width, height) = fit(WANTED, (screen.width, screen.height));
-    (
-        LogicalSize::new(width, height),
-        Some(LogicalPosition::new(
-            corner.x + ((screen.width - width) / 2.0).max(0.0),
-            corner.y + ((screen.height - height) / 2.0).max(0.0),
-        )),
-    )
-}
-
-/// `wanted`, no bigger than [`SCREEN_SHARE`] of `screen` on either axis.
-fn fit(wanted: (f64, f64), screen: (f64, f64)) -> (f64, f64) {
-    (
-        wanted.0.min(screen.0 * SCREEN_SHARE),
-        wanted.1.min(screen.1 * SCREEN_SHARE),
-    )
 }
 
 /// Where the webview keeps its profile: the user's cache folder, not beside the executable.
@@ -212,17 +178,5 @@ fn webview_data_dir() -> Option<std::path::PathBuf> {
             tracing::debug!(dir = %dir.display(), "no webview profile folder: {e}");
             None
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_window_never_opens_bigger_than_the_screen() {
-        let (w, h) = fit((1400.0, 900.0), (1280.0, 720.0));
-        assert!(w <= 1280.0 * SCREEN_SHARE && h <= 720.0 * SCREEN_SHARE);
-        assert_eq!(fit((1400.0, 900.0), (2560.0, 1440.0)), (1400.0, 900.0));
     }
 }

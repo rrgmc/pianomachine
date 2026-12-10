@@ -2,7 +2,7 @@
 //! look at them without the app: `cargo run -p pm-display --example widgets -- OUT.bmp [touch]`.
 
 use anyhow::{Context, Result};
-use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
+use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, THEME, theme};
 use sdl3::pixels::Color;
 use sdl3::render::FRect;
 
@@ -20,7 +20,11 @@ fn main() -> Result<()> {
         .high_pixel_density()
         .build()?;
     let px = window.display_scale().max(1.0);
-    let scale = Scale::new(px, touch);
+    let scale = if touch {
+        Scale::touch(px)
+    } else {
+        Scale::mouse(px)
+    };
     let (text, _) = pm_display::text::system(20.0 * px);
     let mut canvas = window.into_canvas();
     let (w, h) = canvas.output_size()?;
@@ -29,7 +33,7 @@ fn main() -> Result<()> {
     canvas.set_draw_color(Color::RGB(c.0, c.1, c.2));
     canvas.clear();
 
-    let mut layer: Layer<Hit> = Layer::new(scale);
+    let mut layer: Layer<Hit> = Layer::new(scale, THEME);
     let t = scale.target();
     let g = scale.gap();
     let mut y = scale.pt(20.0);
@@ -195,7 +199,7 @@ fn main() -> Result<()> {
         scale,
         touch,
     );
-    let mut over: Layer<Hit> = Layer::new(scale);
+    let mut over: Layer<Hit> = Layer::new(scale, THEME);
     panel.lay_out(&mut over, "Practice", panel.header.w / 2.0);
     over.button(
         FRect::new(panel.header.x + panel.header.w - t, panel.header.y, t, t),

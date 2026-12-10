@@ -436,6 +436,7 @@ mod tests {
         LyricLine {
             start_us: syllables[0].start_us,
             end_us: syllables[syllables.len() - 1].end_us,
+            page: 0,
             syllables,
             contact_redacted: false,
         }

@@ -1758,9 +1758,10 @@ variable. `pm-display` builds the screens on it. The UI stays PianoMachine's own
 and no widget library: egui, Dear ImGui and Slint were looked at, and each would either change the
 look or need restyling down to every widget, while a crate of our own keeps it exactly.
 
-- **One look, fixed**: the theme is constants in `pm-ui`, not a value passed in, since nothing else
-  uses the widgets. The colors of the app's own meanings (a part shown, alone or off, the MIDI
-  light) stay in `pm-display`, beside them.
+- **Theme passed as a value** (amended 2026-12-09): moved to `songmachine-lib`'s `sm-ui` (`v0.2.0`),
+  where the theme is a `Theme` value passed to `Layer::new` so other applications can pass their
+  own palettes. PianoMachine keeps its single fixed palette (`pm_display::ui::THEME = Theme::DARK`)
+  and the colors of its own meanings (a part shown, alone or off, the MIDI light) beside it.
 - **Pictures are split by what they show and what they mean**: `pm-ui` names its shapes for what
   they depict (a gear, headphones, a bookmark), the app names its buttons' pictures for what they
   stand for (Settings, Solo, Views) and maps each to a shape, drawing only the few that are its own

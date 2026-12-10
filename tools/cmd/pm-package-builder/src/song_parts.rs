@@ -18,10 +18,10 @@ use pm_curation::inspect::{Inspection, inspect};
 use pm_curation::model::SongDetail;
 use pm_curation::parts::{PartOp, apply, clock, key_name};
 use pm_curation::words::Said;
-#[allow(unused_imports, reason = "askama resolves `|t` through this name")]
-use pm_locale::filters;
 use pm_pkg::{PartRecord, SelectorRecord};
 use pm_song::{CHANNELS, Fix, GM_PROGRAMS, Song};
+#[allow(unused_imports, reason = "askama resolves `|t` through this name")]
+use sm_locale::filters;
 
 use crate::server::{Refusal, State};
 use crate::views::{Draw, RowContext, ScorePanel, said, say};

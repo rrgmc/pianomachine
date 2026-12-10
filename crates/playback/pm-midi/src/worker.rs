@@ -12,12 +12,13 @@ use pm_audio::midi::message_len;
 use pm_audio::{MidiEvent, MidiEvents, MidiMessage, Thru};
 use pm_song::{DrumPartChange, GM_DRUM_CHANNELS, drum_part_sysex, is_drums};
 
+use sm_midi_io::link::{Link, LinkAction as Action};
+use sm_midi_io::liveness::{ACTIVE_SENSING, Presence, Verdict, Watch};
+use sm_midi_io::ports::unique_names;
+
 use crate::channels::{effective, is_yamaha_sysex, passes};
 use crate::held::{HeldKeys, SharedKeys, ThruFilter};
 use crate::level::Level;
-use crate::link::{Action, Link};
-use crate::liveness::{Presence, Verdict, Watch};
-use crate::ports::unique_names;
 use crate::schedule::{Pending, Sounding, should_send};
 use crate::thin::{BEND_WINDOW, Thinner, is_bend};
 use crate::{Status, lock};
@@ -41,9 +42,6 @@ const GM_SYSTEM_ON: [u8; 6] = [0xF0, 0x7E, 0x7F, 0x09, 0x01, 0xF7];
 /// How long a device is given after GM System On before anything else: the General MIDI
 /// recommendation, since some devices drop what comes while they reset.
 const GM_SYSTEM_ON_PAUSE: Duration = Duration::from_millis(100);
-
-/// The status byte of Active Sensing.
-const ACTIVE_SENSING: u8 = 0xFE;
 
 /// A request from the app to the thread.
 pub(crate) enum Control {

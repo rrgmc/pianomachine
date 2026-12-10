@@ -562,6 +562,7 @@ parts-copy-note = Um arquivo quase idêntico da mesma música: as partes e corre
 parts-copy-from = Usar as partes dela
 parts-copy-confirm = Trocar as partes e correções desta música pelas daquela versão?
 parts-count = { $count ->
+    [0] { $count } partes
     [one] { $count } parte
    *[other] { $count } partes
 }
@@ -598,6 +599,7 @@ problem-no-channel = A parte “{ $name }” leva o canal { $channel }, onde o a
 problem-no-track = A parte “{ $name }” leva a trilha { $track }, onde o arquivo não toca nota.
 problem-overlap = As partes “{ $first }” e “{ $second }” levam as duas { $key } no canal { $channel } em { $at }.
 problem-overlap-more = { $count ->
+    [0] …e mais { $count } notas que duas partes levam.
     [one] …e mais uma nota que duas partes levam.
    *[other] …e mais { $count } notas que duas partes levam.
 }
@@ -874,6 +876,7 @@ said-kmbuild-songs = { $renamed ->
    *[other] ; { $missing } músicas de lá não estão nesta pasta.
 }
 said-kmbuild-languages-refused = { $count ->
+    [0] { $count } línguas não eram um código de língua, e ficaram de fora.
     [one] Uma língua não era um código de língua, e ficou de fora.
    *[other] { $count } línguas não eram um código de língua, e ficaram de fora.
 }
@@ -884,6 +887,7 @@ said-kmbuild-favorites = { $made } listas importadas, { $updated } atualizadas, 
 said-kmbuild-taken = Não importadas, porque uma lista feita aqui tem o nome: { $names }.
 said-kmbuild-gone = Não estão mais no KaraokeMachine, mantidas aqui até serem excluídas: { $names }.
 said-kmbuild-empty = { $count ->
+    [0] { $count } listas ficaram de fora: nenhuma das suas músicas está nesta pasta.
     [one] Uma lista ficou de fora: nenhuma das suas músicas está nesta pasta.
    *[other] { $count } listas ficaram de fora: nenhuma das suas músicas está nesta pasta.
 }

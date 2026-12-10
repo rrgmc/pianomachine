@@ -73,10 +73,12 @@ keys-midi-level = música mais baixa / mais alta no dispositivo
 
 songs-keys = Digite para buscar  Setas escolher  Enter tocar  Ctrl+O abrir um arquivo  Ctrl+Shift+O uma pasta  Ctrl+I instalar pacotes  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Ctrl+Cima/Baixo idioma das músicas  Esc sair  Ctrl+L idioma
 songs-count = { $shown } de { $total ->
+    [0] { $total } músicas
     [one] { $total } música
    *[other] { $total } músicas
  }
 songs-unplayable = ({ $count ->
+    [0] { $count } não tocam
     [one] { $count } não toca
    *[other] { $count } não tocam
  })
@@ -84,21 +86,26 @@ songs-back = Tab volta à música
 songs-none-in = Nenhuma música ainda: ponha pacotes .pmpkg em { $folder }, ou solte aqui um arquivo MIDI ou KAR
 songs-none = Nenhuma música ainda: solte aqui um arquivo MIDI ou KAR
 songs-subtitle = { $songs ->
+    [0] { $songs } músicas
     [one] { $songs } música
    *[other] { $songs } músicas
  } em { $packages ->
+    [0] { $packages } pacotes
     [one] { $packages } pacote
    *[other] { $packages } pacotes
  }
 # O mesmo, com os arquivos soltos de uma pasta entre elas.
 songs-subtitle-folder = { $songs ->
+    [0] { $songs } músicas
     [one] { $songs } música
    *[other] { $songs } músicas
  } em uma pasta
 songs-subtitle-both = { $songs ->
+    [0] { $songs } músicas
     [one] { $songs } música
    *[other] { $songs } músicas
  } em { $packages ->
+    [0] { $packages } pacotes
     [one] { $packages } pacote
    *[other] { $packages } pacotes
  } e uma pasta
@@ -147,6 +154,7 @@ song-language-zh = Chinês
 song-language-id = Indonésio
 song-language-la = Latim
 songs-added = { $package }: { $count ->
+    [0] { $count } músicas
     [one] { $count } música
    *[other] { $count } músicas
  } na lista
@@ -177,6 +185,7 @@ song-folder-title = Músicas de uma pasta
 song-folder-choose = Escolher uma pasta…
 song-folder-close = Fechar a pasta
 song-folder-opened = { $folder }: { $count ->
+    [0] { $count } músicas
     [one] { $count } música
    *[other] { $count } músicas
 }
@@ -293,6 +302,20 @@ language-chosen = O PianoMachine agora está em português
 list-hint = Cima/Baixo escolher   Enter ou clique para pegar   Esc fechar
 list-hint-touch = Toque para pegar   Toque fora para fechar
 
+## Uma versão nova, oferecida sobre a lista de músicas, e as respostas de Procurar agora
+
+update-title = Saiu o PianoMachine { $version } (você tem o { $current })
+update-download = Baixar
+update-open-page = Abrir a página da versão
+update-skip = Pular esta versão
+update-later = Depois
+update-latest = O PianoMachine { $version } é a versão mais nova
+update-failed = Não foi possível procurar uma versão nova
+update-found-elsewhere = Saiu o PianoMachine { $version }: a lista de músicas oferece
+update-open-failed = Não foi possível abrir { $address }
+update-version = Esta é a versão { $version }
+update-version-checking = Esta é a versão { $version }; procurando…
+
 ## A lista de configurações: o que se muda menos, e a pasta das visões
 
 settings-off = desligado
@@ -379,6 +402,7 @@ views-hint-empty-touch = Toque escolhe   Toque fora fecha
 views-hint = Enter ou clique aplica   1–9 aplicam   F2 renomeia   Delete ou botão direito apaga   Esc fecha
 views-hint-touch = Toque aplica a visão   Toque fora fecha
 views-moving-title = { $count ->
+    [0] A pasta antiga tem visões de { $count } músicas
     [one] A pasta antiga tem visões de { $count } música
    *[other] A pasta antiga tem visões de { $count } músicas
  }
@@ -386,10 +410,12 @@ views-moving-append = Trazê-las, mantendo as visões desta pasta e somando as a
 views-moving-overwrite = Trazê-las, substituindo as visões desta pasta onde forem diferentes
 views-moving-leave = Deixá-las na pasta antiga
 views-moving-hint = { $count ->
+    [0] { $count } delas diferem das desta pasta
     [one] { $count } delas difere das desta pasta
    *[other] { $count } delas diferem das desta pasta
  }
 views-import-title = { $count ->
+    [0] { $count } músicas têm outras visões aqui
     [one] { $count } música tem outras visões aqui
    *[other] { $count } músicas têm outras visões aqui
  }
@@ -397,6 +423,7 @@ views-import-append = Somar: manter as visões daqui e acrescentar as importadas
 views-import-overwrite = Substituir: trocar as visões daqui pelas importadas
 views-import-cancel = Cancelar: não importar nada
 views-import-hint = { $new ->
+    [0] { $new } músicas novas e { $same } iguais são importadas de qualquer forma
     [one] { $new } música nova e { $same } iguais são importadas de qualquer forma
    *[other] { $new } músicas novas e { $same } iguais são importadas de qualquer forma
  }
@@ -408,6 +435,7 @@ views-saved-new = “{ $name }” salva: F2 a renomeia
 views-saved-new-touch = “{ $name }” salva
 views-applied = Visão “{ $name }”
 views-applied-missing = { $count ->
+    [0] Visão “{ $name }”: { $count } das suas partes não estão nesta música
     [one] Visão “{ $name }”: uma das suas partes não está nesta música
    *[other] Visão “{ $name }”: { $count } das suas partes não estão nesta música
  }
@@ -415,6 +443,7 @@ views-delete-confirm = Pressione Delete de novo (ou clique com o botão direito)
 views-deleted = “{ $name }” apagada
 views-folder-now = Pasta das visões: { $folder }
 views-exported = { $count ->
+    [0] Visões de { $count } músicas exportadas para { $folder }
     [one] Visões de { $count } música exportadas para { $folder }
    *[other] Visões de { $count } músicas exportadas para { $folder }
  }
@@ -424,30 +453,36 @@ views-cannot-read = Não foi possível ler { $folder }: { $error }
 views-left-in-old = As visões da pasta antiga ficam onde estão
 views-nothing-imported = Nada importado
 views-imported-appended = { $new ->
+    [0] Visões: { $new } músicas novas, { $changed } somadas, { $same } iguais
     [one] Visões: { $new } música nova, { $changed } somadas, { $same } iguais
    *[other] Visões: { $new } músicas novas, { $changed } somadas, { $same } iguais
  }
 views-imported-overwritten = { $new ->
+    [0] Visões: { $new } músicas novas, { $changed } substituídas, { $same } iguais
     [one] Visões: { $new } música nova, { $changed } substituídas, { $same } iguais
    *[other] Visões: { $new } músicas novas, { $changed } substituídas, { $same } iguais
  }
 views-not-views = { $count ->
+    [0] , { $count } arquivos que não são de visões
     [one] , { $count } arquivo que não é de visões
    *[other] , { $count } arquivos que não são de visões
  }
 views-cannot-bring = Não foi possível trazer as visões: { $error }
 views-share = Mostrar estas visões como código QR…
 views-share-showing = Visões de “{ $title }”: { $count ->
+    [0] { $count } visões
     [one] { $count } visão
    *[other] { $count } visões
  }
 views-share-too-large = Estas visões são demais para um código QR
 views-received = { $count ->
+    [0] Recebidas { $count } visões de “{ $title }”
     [one] Recebida { $count } visão de “{ $title }”
    *[other] Recebidas { $count } visões de “{ $title }”
  }
 views-received-same = Este aparelho já tem estas visões de “{ $title }”
 views-received-kept = { $count ->
+    [0] Guardadas { $count } visões de uma música que não está neste aparelho: elas aparecem quando a música estiver aqui
     [one] Guardada { $count } visão de uma música que não está neste aparelho: ela aparece quando a música estiver aqui
    *[other] Guardadas { $count } visões de uma música que não está neste aparelho: elas aparecem quando a música estiver aqui
  }
@@ -455,21 +490,21 @@ views-received-kept = { $count ->
 favorites-first-folder = Favoritas
 favorites-title = Pastas de favoritas
 favorites-new-folder = Nova pasta…
-favorites-hint = Enter ou clique põe a música ou a tira   F2 renomeia   Delete apaga   Esc fecha
+favorites-hint = Enter ou clique põe a música ou a tira   Esc fecha
 favorites-hint-touch = Toque põe a música ou a tira   Toque fora fecha
 favorites-hint-naming = Digite o nome   Enter confirma   Esc cancela
 favorites-hint-naming-touch = Digite o nome   Return ou um toque fora confirma
-favorites-hint-delete = Pressione Delete de novo para apagar “{ $name }”: as músicas só saem dela
+favorites-hint-delete = Apagar mais uma vez apaga “{ $name }”: as músicas só saem dela
 favorites-added = Posta em “{ $name }”
 favorites-removed = Tirada de “{ $name }”
 favorites-deleted = Pasta “{ $name }” apagada
 favorites-last-folder = A última pasta não pode ser apagada
-favorites-export = Exportar favoritas para um arquivo…
-favorites-import = Importar favoritas de um arquivo…
 favorites-exported = { $folders ->
+    [0] { $folders } pastas
     [one] { $folders } pasta
    *[other] { $folders } pastas
  } ({ $songs ->
+    [0] { $songs } músicas
     [one] { $songs } música
    *[other] { $songs } músicas
  }) exportadas para { $file }
@@ -479,40 +514,74 @@ favorites-not-ours = { $file } não é um arquivo de favoritas do PianoMachine
 favorites-damaged = { $file } está danificado: nada foi importado
 favorites-nothing-imported = Nada novo para importar: todas as pastas e músicas já estão aqui
 favorites-imported = Importadas { $folders ->
+    [0] { $folders } pastas novas
     [one] { $folders } pasta nova
    *[other] { $folders } pastas novas
  } e { $songs ->
+    [0] { $songs } músicas
     [one] { $songs } música
    *[other] { $songs } músicas
  }, somadas às suas
-favorites-share = Mostrar uma pasta como código QR…
-favorites-share-title = Mostrar qual pasta como código QR?
-favorites-share-hint = Enter ou clique mostra o código   Esc volta
-favorites-share-hint-touch = Toque mostra o código   Toque fora fecha
 favorites-share-showing = “{ $name }”: { $songs ->
+    [0] { $songs } músicas
     [one] { $songs } música
    *[other] { $songs } músicas
  }
-favorites-share-left-out = Leia-o com a câmera do outro aparelho. { $count ->
+favorites-share-left-out = Leia-o com o app Câmera de um iPad ou de um iPhone. { $count ->
+    [0] { $count } músicas ficam de fora: nenhum outro aparelho as encontraria
     [one] { $count } música fica de fora: nenhum outro aparelho a encontraria
    *[other] { $count } músicas ficam de fora: nenhum outro aparelho as encontraria
  }
 favorites-share-empty = “{ $name }” não tem música que outro aparelho encontre
 favorites-share-too-large = “{ $name }” tem músicas demais para um código QR: cabem cerca de 350
+favorites-receive-title = Pôr { $songs ->
+    [0] as { $songs } músicas
+    [one] a { $songs } música
+   *[other] as { $songs } músicas
+} de “{ $name }” em qual pasta?
+favorites-receive-new = Uma pasta nova, “{ $name }”
+favorites-receive-hint = Enter ou clique as põe ali   Esc não põe nada
+favorites-receive-hint-touch = Toque as põe ali   Toque fora não põe nada
 favorites-received = { $songs ->
+    [0] { $songs } músicas postas
     [one] { $songs } música posta
    *[other] { $songs } músicas postas
  } em “{ $name }”
 favorites-received-nothing = “{ $name }” já tem todas as músicas desse código QR
+favorites-imported-nothing-into = “{ $name }” já tem todas as músicas desse arquivo
+folder-title = Pasta “{ $name }”
+folder-share = Mostrar como código QR
+folder-scan = Ler um código QR para esta pasta…
+folder-export = Exportar esta pasta para um arquivo…
+folder-import = Importar um arquivo para esta pasta…
+folder-rename = Renomear
+folder-delete = Apagar
+folder-export-all = Exportar todas as pastas para um arquivo…
+folder-import-all = Importar pastas de um arquivo…
+folder-hint = Enter ou clique escolhe   F2 renomeia   Delete apaga   Esc fecha
+folder-hint-touch = Toque escolhe   Toque fora fecha
 favorites-received-missing = { $count ->
+    [0] , e { $count } não estão neste aparelho
     [one] , e { $count } não está neste aparelho
    *[other] , e { $count } não estão neste aparelho
  }
 favorites-received-none-here = Nenhuma música desse código QR está neste aparelho
 share-done = Pronto
-share-scan-hint = Leia-o com a câmera do outro aparelho e abra-o no PianoMachine
+share-scan-hint = Num iPad ou num iPhone, leia-o com o app Câmera e toque no link
 share-damaged = Esse código QR não pôde ser lido inteiro: nada foi somado
 share-no-views = O PianoMachine Pocket não guarda visões de músicas: abra esse código QR no PianoMachine
+
+# Reading a code off the computer's camera, from the favorites list and the Views list.
+scan-open = Ler um código QR com a câmera…
+scan-title = Ler um código QR
+scan-cancel = Cancelar
+scan-hint = Mostre à câmera o código do outro aparelho
+scan-hint-waiting = Esperando a permissão para usar a câmera
+scan-hint-not-ours = Esse código não é do PianoMachine
+scan-hint-unreadable = Esse código não pode ser lido inteiro: de um PianoMachine mais novo?
+scan-no-camera = Nenhuma câmera foi encontrada
+scan-camera-failed = A câmera não pode ser aberta: { $error }
+scan-refused = O PianoMachine não pode usar a câmera: permita nas configurações de privacidade do sistema
 
 ## PianoMachine Pocket
 
@@ -528,6 +597,7 @@ pocket-menu-transpose = Transposição
 pocket-menu-metronome = Metrônomo e contagem
 pocket-menu-sound = MIDI e som
 pocket-menu-language = Idioma
+pocket-menu-updates = Atualizações
 
 # The Parts dialog: each part in lane 1, lane 2 or none, and the lyrics switch.
 pocket-parts-no-lane = Nenhuma

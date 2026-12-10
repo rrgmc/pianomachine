@@ -13,11 +13,11 @@
 //!   for the player.
 //! * **Ports come and go**: every second the thread looks at the port lists. A chosen port that
 //!   is listed is opened; an open one no longer listed, or one a send fails on, is closed and
-//!   looked for again ([`link`]). [`Midi::output_status`] and [`Midi::input_status`] say how it
-//!   goes; [`Follow`] turns that into the app's fallback to the built-in synthesizer and its
-//!   notices.
+//!   looked for again ([`sm_midi_io::Link`]). [`Midi::output_status`] and [`Midi::input_status`]
+//!   say how it goes; [`Follow`] turns that into the app's fallback to the built-in synthesizer
+//!   and its notices.
 //!
-//! Code taken from TickTapDrum's `dm-midi` is copied and renamed, not shared.
+//! Port matching, reconnection tracking and Active Sensing liveness come from `sm-midi-io`.
 
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{self, Sender};
@@ -30,9 +30,6 @@ mod channels;
 mod follow;
 mod held;
 mod level;
-mod link;
-mod liveness;
-mod ports;
 mod schedule;
 mod thin;
 mod worker;
@@ -41,10 +38,10 @@ pub use crate::channels::{ALL_CHANNELS, YAMAHA_HANDS, format_channels, parse_cha
 pub use crate::follow::{Direction, Follow, Notice, Tag, Update, status_tag};
 pub use crate::held::{HeldKeys, ThruFilter};
 pub use crate::level::{LEVEL_FULL, LEVEL_MIN, LEVEL_STEP, Level};
-pub use crate::ports::{
+pub use crate::worker::Lateness;
+pub use sm_midi_io::ports::{
     device_ports, find_port, is_software_port, next_choice, short_name, unique_names,
 };
-pub use crate::worker::Lateness;
 
 use crate::worker::{Control, Tap, Worker};
 

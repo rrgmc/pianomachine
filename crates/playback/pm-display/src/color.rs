@@ -2,7 +2,7 @@
 //! octave), by part, where a part's color is its kind of instrument's, or by octave (a hue per
 //! octave, lighter from C to B).
 
-pub use pm_ui::color::*;
+pub use sm_ui::color::*;
 
 use crate::screen::PartKind;
 
@@ -132,7 +132,7 @@ impl Scheme {
     pub const ALL: [Self; 3] = [Self::PitchClass, Self::Part, Self::Octave];
 
     /// Its button's label in the control strip, in `words`' language.
-    pub fn label(self, words: &pm_locale::Catalog) -> String {
+    pub fn label(self, words: &sm_locale::Catalog) -> String {
         words
             .msg(match self {
                 Self::PitchClass => "scheme-pitch-label",
@@ -143,7 +143,7 @@ impl Scheme {
     }
 
     /// Its name, as the screen shows it, in `words`' language.
-    pub fn name(self, words: &pm_locale::Catalog) -> String {
+    pub fn name(self, words: &sm_locale::Catalog) -> String {
         words
             .msg(match self {
                 Self::PitchClass => "scheme-pitch-name",

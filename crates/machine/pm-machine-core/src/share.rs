@@ -443,7 +443,8 @@ mod tests {
 
     /// What a camera reads off the QR code of `link`, drawn four pixels a module.
     fn scanned(link: &str) -> String {
-        let qr = pm_display::QrMatrix::encode(link).expect("the link fits a QR code");
+        let qr = pm_display::QrMatrix::encode_with_level(link, pm_display::EcLevel::L)
+            .expect("the link fits a QR code");
         let (cell, quiet) = (4, 4);
         let side = (qr.size + 2 * quiet) * cell;
         let mut picture = rqrr::PreparedImage::prepare_from_greyscale(side, side, |x, y| {
@@ -494,8 +495,12 @@ mod tests {
                 .collect();
             folder_link("A long folder name", false, &keys).unwrap().0
         };
-        assert!(pm_display::QrMatrix::encode(&link(350)).is_some());
-        assert!(pm_display::QrMatrix::encode(&link(370)).is_none());
+        assert!(
+            pm_display::QrMatrix::encode_with_level(&link(350), pm_display::EcLevel::L).is_some()
+        );
+        assert!(
+            pm_display::QrMatrix::encode_with_level(&link(370), pm_display::EcLevel::L).is_none()
+        );
     }
 
     #[test]

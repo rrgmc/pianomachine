@@ -22,7 +22,7 @@ pub fn run_on_phone(
     run: impl FnOnce(Settings) -> anyhow::Result<()>,
 ) -> std::ffi::c_int {
     crate::install_logging_as(log_tag);
-    install_panic_logger();
+    sm_ios::install_panic_logger();
     // Before `run`, whose audio thread and MIDI ports are the first to ask for it. SDL's Activity
     // exists by now: `SDLActivity` calls `SDL_main` once it is up.
     crate::androidctx::publish();
@@ -42,20 +42,6 @@ pub fn run_on_phone(
             1
         }
     }
-}
-
-/// Logs a panic through `tracing`, with a backtrace, then hands it to the hook that was there.
-/// `RUST_BACKTRACE` is set by nothing on a device, so the backtrace is forced.
-fn install_panic_logger() {
-    let previous = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
-        tracing::error!(
-            panic = %info,
-            backtrace = %std::backtrace::Backtrace::force_capture(),
-            "the app panicked"
-        );
-        previous(info);
-    }));
 }
 
 /// Reads Android's BACK as Esc: SDL hands it over as `AC Back`, and everything an app closes with

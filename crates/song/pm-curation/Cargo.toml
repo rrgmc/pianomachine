@@ -16,7 +16,7 @@ pm-song = { workspace = true }
 pm-pkg = { workspace = true }
 pm-suitability = { workspace = true }
 # The catalogs this crate's words are in, as `km-curation` takes `km-locale`.
-pm-locale = { workspace = true }
+sm-locale = { workspace = true }
 # The `.pmbuild` database, SQLite compiled in, at KaraokeMachine's version.
 rusqlite = { workspace = true }
 # Where the list of recently opened folders lives.

@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ "app-name"|t }}{% endblock %}</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/parts.css">
 <link rel="icon" href="/static/icon.png">
 <script src="/static/htmx.min.js" defer></script>
 <script src="/static/ui.js" defer></script>
+<script src="/static/parts.js" defer></script>
 {% block head %}{% endblock %}
 </head>
 {# Every sentence ui.js says is read off here, as KaraokeMachine hands them over: a static file

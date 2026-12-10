@@ -1,37 +1,64 @@
-//! The app's side of [`pm_ui`]: its pictures, named for what they mean here, and the colors of
-//! its own meanings beside the widgets' theme. The widgets themselves are `pm-ui`'s.
+//! The app's side of [`sm_ui`]: its pictures, named for what they mean here, and its [`THEME`]
+//! value plus the colors of its own meanings. The widgets themselves are `sm-ui`'s.
 //!
 //! [`Glyph`] names each button's picture by what it stands for in PianoMachine (the parts, the
-//! lanes, solo): most are one of `pm-ui`'s shapes ([`pm_ui::Glyph`]), and the few only this app
+//! lanes, solo): most are one of `sm-ui`'s shapes ([`sm_ui::Glyph`]), and the few only this app
 //! draws are drawn here, on the same 24-unit grid. [`Layer`], [`Kind`] and [`Widget`] are
-//! `pm-ui`'s with these pictures.
+//! `sm-ui`'s with these pictures.
 
 use sdl3::render::FRect;
 
-use pm_ui::{Grid, Picture};
+use sm_ui::{Grid, Picture};
 
-pub use pm_ui::Shapes;
-pub use pm_ui::shapes::{keep_vertices, kept_vertices};
-pub use pm_ui::widget::{
-    Align, DebugTexts, Scale, SidePanel, Size, Style, draw_debug_text_scaled, draw_label, fit,
+pub use sm_ui::shapes::{keep_vertices, kept_vertices};
+pub use sm_ui::widget::{
+    Align, Direction, Mode, Scale, SidePanel, Size, Style, Theme, chip_more_width, draw_label, fit,
     glyph_side, inside, outline_rect, stepper_width, wrap, wrap_hints,
 };
+pub use sm_ui::{DebugTexts, Shapes, draw_debug_text_scaled};
 
 use crate::color::Rgb;
 use crate::text::Text;
 
-/// Widgets laid out, with the app's pictures: `pm-ui`'s [`pm_ui::Layer`].
-pub type Layer<H> = pm_ui::Layer<H, Glyph>;
+/// Widgets laid out, with the app's pictures: `sm-ui`'s [`sm_ui::Layer`].
+pub type Layer<H> = sm_ui::Layer<H, Glyph>;
 /// What a widget shows, with the app's pictures.
-pub type Kind = pm_ui::Kind<Glyph>;
+pub type Kind = sm_ui::Kind<Glyph>;
 /// One widget, with the app's pictures.
-pub type Widget<H> = pm_ui::Widget<H, Glyph>;
+pub type Widget<H> = sm_ui::Widget<H, Glyph>;
+
+/// PianoMachine's widget theme, passed to [`Layer::new`].
+pub const THEME: Theme = Theme::DARK;
 
 /// The widgets' colors, and those of the app's own meanings.
 pub mod theme {
+    use super::THEME;
     use crate::color::Rgb;
 
-    pub use pm_ui::theme::*;
+    /// Behind everything.
+    pub const STAGE: Rgb = THEME.stage;
+    /// A panel, the title row and the bottom bar.
+    pub const PANEL: Rgb = THEME.panel;
+    /// A button on a panel, a chosen tab.
+    pub const RAISED: Rgb = THEME.raised;
+    /// Between things: borders, rules, an empty track.
+    pub const LINE: Rgb = THEME.line;
+    /// A choice chosen in a choice of several.
+    pub const CHOSEN: Rgb = THEME.chosen;
+    /// Writing.
+    pub const INK: Rgb = THEME.ink;
+    /// Writing that matters less: subtitles, buttons at rest.
+    pub const DIM: Rgb = THEME.dim;
+    /// The accent: what is on, what is played, the main button.
+    pub const ACCENT: Rgb = THEME.accent;
+    /// Writing on the accent.
+    pub const ON_ACCENT: Rgb = THEME.on_accent;
+    /// A notice's background, warm.
+    pub const NOTICE: Rgb = THEME.notice;
+    /// A notice's border.
+    pub const NOTICE_LINE: Rgb = THEME.notice_line;
+    /// Something that went wrong.
+    pub const PROBLEM: Rgb = THEME.problem;
 
     /// The MIDI port's light while connected.
     pub const CONNECTED: Rgb = (62, 207, 110);
@@ -45,7 +72,7 @@ pub mod theme {
 /// `text`'s small size.
 #[must_use]
 pub fn button_width(text: &Text, scale: Scale, label: &str, glyph: Option<Glyph>) -> f32 {
-    pm_ui::button_width(text, scale, label, glyph.is_some())
+    sm_ui::button_width(text, scale, label, glyph.is_some())
 }
 
 /// A picture on a button, by what it means in the app.
@@ -132,10 +159,10 @@ pub enum Glyph {
 }
 
 impl Glyph {
-    /// The `pm-ui` shape it is drawn as; `None` for a picture only this app draws.
+    /// The `sm-ui` shape it is drawn as; `None` for a picture only this app draws.
     #[must_use]
-    pub fn shape(self) -> Option<pm_ui::Glyph> {
-        use pm_ui::Glyph as G;
+    pub fn shape(self) -> Option<sm_ui::Glyph> {
+        use sm_ui::Glyph as G;
         Some(match self {
             Self::Back => G::ChevronLeft,
             Self::Practice => G::Stopwatch,
@@ -180,11 +207,11 @@ impl Glyph {
     }
 }
 
-impl From<pm_ui::Glyph> for Glyph {
-    /// The meaning `pm-ui`'s own widgets put a shape on a button for: the stepper's minus and plus,
+impl From<sm_ui::Glyph> for Glyph {
+    /// The meaning `sm-ui`'s own widgets put a shape on a button for: the stepper's minus and plus,
     /// the side panel's pin, and each other shape the one meaning the app gives it.
-    fn from(shape: pm_ui::Glyph) -> Self {
-        use pm_ui::Glyph as G;
+    fn from(shape: sm_ui::Glyph) -> Self {
+        use sm_ui::Glyph as G;
         match shape {
             G::ChevronLeft => Self::Back,
             G::ChevronRight => Self::ChevronRight,
@@ -284,7 +311,7 @@ impl Picture for Glyph {
                     color,
                 );
             }
-            _ => unreachable!("{self:?} is drawn as a pm-ui shape"),
+            _ => unreachable!("{self:?} is drawn as a sm-ui shape"),
         }
     }
 }

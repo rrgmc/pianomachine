@@ -134,7 +134,8 @@ const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-fold
                      [--song-language TAG] [--song-language-list] [--song-folder-list] [--language-list] [--table]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS] \
                      [--screen all|stage] [--lane L:N,N] [--mute N,N] [--lyrics on|off] \
-                     [--panel parts|lanes|view|speed|transpose|metronome|sound|language] [--held KEYS] [--held-drums KEYS] SONG\n       \
+                     [--panel parts|lanes|view|speed|transpose|metronome|sound|language|updates] [--held KEYS] [--held-drums KEYS] SONG
+       \
                      practice aids, for a run or a screenshot: [--speed PERCENT] [--transpose N] [--loop A,B] \
                      [--metronome] [--no-count-in] [--click-volume PERCENT]\n       \
                      MIDI, built with it: [--midi-out NAME] [--midi-in NAME] [--midi-thru]\n       \
@@ -165,6 +166,7 @@ impl Panel {
             "metronome" => Self::Sheet(Sheet::Metronome),
             "sound" => Self::Sheet(Sheet::Sound),
             "language" => Self::Sheet(Sheet::Language),
+            "updates" => Self::Sheet(Sheet::Updates),
             _ => return None,
         })
     }
@@ -467,6 +469,8 @@ struct Pocket {
     fling: Option<touch::Fling>,
     /// The window's size in pixels as last seen.
     size: (f32, f32),
+    /// Looks for a newer release, which the song list then offers.
+    updates: pm_machine_core::updates::Checker,
 }
 
 impl Pocket {
@@ -486,6 +490,8 @@ impl Pocket {
                 Told::Back => {}
                 Told::Open => self.open_selected(),
                 Told::Load(path) => self.load(&path),
+                // Pocket opens no camera: its folders' lists offer none.
+                Told::Scan(_) => {}
             }
         }
     }
@@ -657,6 +663,18 @@ impl Pocket {
     /// indicator, as All is; on a computer it is the whole window.
     fn songs_rect(&self) -> FRect {
         self.safe_area.room(self.size)
+    }
+
+    /// A right-click, or a long press, at `at` in the window's pixels: on the song list, a
+    /// favorites folder's chip opens the folder's list. Whether it acted.
+    fn right_press(&mut self, at: (f32, f32)) -> bool {
+        if self.screen != Screen::Songs || self.list_open() {
+            return false;
+        }
+        let layout = self.layout();
+        let acted = self.songs.right_click(&layout, self.in_songs(at));
+        self.heed();
+        acted
     }
 
     /// A point in the window, in pixels, as the song list's layout reads it: from its room's top
@@ -860,6 +878,10 @@ impl Pocket {
             midi,
             language: words::locale().endonym().to_owned(),
             translate_instruments: d.translate_instruments,
+            updates: Some(pm_display::UpdateRows {
+                auto: self.settings.updates.auto,
+                status: pm_machine_core::updates::status(&self.updates),
+            }),
             folded: d.folded_sections(),
             ..PanelState::default()
         }
@@ -1076,6 +1098,7 @@ impl Pocket {
                         PanelSection::Lanes,
                     ],
                     Some(Panel::Sheet(Sheet::Language)) => &[PanelSection::Language],
+                    Some(Panel::Sheet(Sheet::Updates)) => &[PanelSection::Updates],
                     _ => &[
                         PanelSection::Sound,
                         PanelSection::MidiOut,
@@ -1195,6 +1218,8 @@ impl Pocket {
                 self.language_list = Some(LanguageList::new(self.settings.locale.as_deref()));
             }
             SideHit::InstrumentNames(translated) => self.set_translate_instruments(translated),
+            SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
+            SideHit::CheckUpdates => self.updates.check_now(&self.settings),
             // The rest are the full app's panels' only.
             _ => {}
         }
@@ -1696,6 +1721,18 @@ impl Pocket {
 
     // -- The bank ---------------------------------------------------------------------------------
 
+    /// Takes what a look for a newer release found: the song list offers it, and Check now's
+    /// answer is a notice.
+    fn tend_updates(&mut self) {
+        let Some(found) = self.updates.poll(Instant::now(), &mut self.settings) else {
+            return;
+        };
+        let browsing = self.screen == Screen::Songs;
+        if let Some(text) = pm_machine_core::updates::take(found, &mut self.songs, browsing) {
+            self.notify(text);
+        }
+    }
+
     /// Follows the bank's changes: the file dialog's answer, a bank read, Colombo downloaded.
     fn tend_bank(&mut self, window: &sdl3::video::Window) {
         let setting = self.settings.soundfont.clone();
@@ -1717,7 +1754,7 @@ impl Pocket {
             },
         }
         if let Some(soundfont) = self.banks.poll_fetch(setting.as_deref()) {
-            let colombo = pm_machine_core::fetch::COLOMBO.title;
+            let colombo = pm_machine_core::fetch::COLOMBO_TITLE;
             match self.player.set_soundfont(soundfont) {
                 Err(e) => self.banks.colombo_refused(&e),
                 Ok(()) => {
@@ -1892,14 +1929,27 @@ impl Pocket {
         }
     }
 
-    /// A finger dragged `lines` lines, down when positive: scrolls the open list, the panel (a
-    /// pixel a line, as [`Pocket::drag_line`] says) or the songs.
+    /// A finger dragged `lines` lines, down when positive: moves the open list's line with the
+    /// finger, or scrolls the panel (a pixel a line, as [`Pocket::drag_line`] says) or the songs.
+    /// A wheel turned up is a drag down, so a list's line, which a wheel moves the other way from
+    /// the finger, takes it turned the other way.
     fn drag_scroll(&mut self, lines: isize) {
         if self.drag_moves_panel() {
             self.scroll_panel(-(lines as f32));
+        } else if self.drag_moves_list() {
+            self.wheel(-lines);
         } else {
             self.wheel(lines);
         }
+    }
+
+    /// Whether a finger's drag moves an open list's line: the one [`Pocket::wheel`] gives it to.
+    fn drag_moves_list(&self) -> bool {
+        #[cfg(feature = "midi")]
+        if self.port_list.is_some() {
+            return true;
+        }
+        self.language_list.is_some() || (!self.screen.of_song() && self.songs.list_open())
     }
 
     // -- Drawing ---------------------------------------------------------------------------------
@@ -2032,7 +2082,7 @@ impl Pocket {
         let h = small.line_height() + 2.0 * s.pt(10.0);
         let w = text_w + 2.0 * pad;
         let card = FRect::new(stage.x + (stage.w - w) / 2.0, stage.y + s.pt(12.0), w, h);
-        let mut layer: Layer<()> = Layer::new(s);
+        let mut layer: Layer<()> = Layer::new(s, pm_display::ui::THEME);
         layer.fill(card, theme::NOTICE, s.pt(10.0));
         layer.push(
             card,
@@ -2232,7 +2282,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         settings,
         lyrics_strip,
         text,
-        scale: Scale::new(started.scale, args.form.touch()),
+        scale: if args.form.touch() {
+            Scale::touch(started.scale)
+        } else {
+            Scale::mouse(started.scale)
+        },
         problems,
         song_problem: None,
         notice: None,
@@ -2241,6 +2295,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         touch: None,
         fling: None,
         size,
+        updates: pm_machine_core::updates::Checker::new("pianomachine-pocket", Instant::now()),
     };
 
     if let Some(out) = &args.screenshot {
@@ -2393,7 +2448,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     pocket.pointer.lifted(which);
                     // A touch that did not become a drag is the tap it waited to be.
                     if let Some(press) = pocket.touch.take() {
-                        if press.dragged {
+                        if press.held {
+                            // A long press already acted.
+                        } else if press.dragged {
                             let line = pocket.drag_line();
                             pocket.fling = press.fling(Instant::now(), line, pocket.scale.pt(1.0));
                         } else {
@@ -2402,6 +2459,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                     pocket.songs.scroll_grab = None;
                     pocket.dragging = None;
+                }
+                Event::MouseButtonDown {
+                    mouse_btn: MouseButton::Right,
+                    x,
+                    y,
+                    ..
+                } => {
+                    pocket.right_press((x * px, y * px));
                 }
                 Event::Window {
                     win_event: WindowEvent::MouseLeave,
@@ -2442,9 +2507,20 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             pocket.notify(notice);
         }
         pocket.tend_bank(canvas.window());
+        pocket.tend_updates();
         pocket.songs.ask(canvas.window(), &mut pocket.settings);
         pocket.heed();
         pocket.songs.collect_checks();
+        // A finger held still long enough on the song list is a long press: its right-click.
+        if let Some(start) = pocket
+            .touch
+            .filter(|press| press.long(Instant::now()))
+            .map(|press| press.start)
+            && pocket.right_press(start)
+            && let Some(press) = &mut pocket.touch
+        {
+            press.held = true;
+        }
         if let Some(fling) = &mut pocket.fling {
             match fling.step(Instant::now()) {
                 Some(0) => {}

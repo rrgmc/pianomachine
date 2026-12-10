@@ -170,6 +170,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The Windows setup program installs per user](distribution.md#the-windows-setup-program-installs-per-user)
 - [macOS packages are notarized or not published](distribution.md#macos-packages-are-notarized-or-not-published)
 - [A release is a draft until somebody publishes it](distribution.md#a-release-is-a-draft-until-somebody-publishes-it)
+- [The app says when a newer release is out](distribution.md#the-app-says-when-a-newer-release-is-out)
 - [Every carrier is built by CI, and a dry run builds them all](distribution.md#every-carrier-is-built-by-ci-and-a-dry-run-builds-them-all)
 - [The portable copy is the programs, not yet a portable mode](distribution.md#the-portable-copy-is-the-programs-not-yet-a-portable-mode)
 - [File associations](distribution.md#file-associations)

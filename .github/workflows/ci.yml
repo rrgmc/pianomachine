@@ -28,7 +28,7 @@ run-name: >-
 on:
   push:
     branches: [master]
-  # labeled/unlabeled: adding the no-changelog label re-runs the changelog check.
+  # labeled/unlabeled: the label ci:full runs every platform; adding or removing it re-runs CI.
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   # The merge queue's runs, while the queue is on; they build every platform.
@@ -70,7 +70,7 @@ jobs:
   # globs, which the shell would expand against the checkout: keep no `windows.rs` (or the others)
   # directly in a top-level folder.
   changes:
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.10.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.12.0
     with:
       version-files: Cargo.toml
       ignore: tools/dev/ tools/dist/ tools/platform/ Taskfile.yml
@@ -157,13 +157,13 @@ jobs:
           cargo clippy -p pianomachine -p pm-pocket -p pm-machine-core --all-targets --locked --features midi -- -D warnings
           cargo test -p pianomachine -p pm-pocket -p pm-machine-core --locked --features midi
 
-  # Fragments in changelog.d/: a change people would notice adds one, or carries `no-changelog`.
+  # Fragments in changelog.d/: each is named and filled right, and CHANGELOG.md changes only in a
+  # release. A missing fragment never fails it: adding one for a change people would notice is the
+  # author's rule.
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.10.0
-    with:
-      kind: ${{ needs.changes.outputs.kind }}
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.12.0
 
   # The one check branch protection requires. It fails when any job failed or was cancelled, and
   # passes when the rest passed or skipped. List every other job in needs.

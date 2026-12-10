@@ -7,19 +7,9 @@ members = [
     "crates/song/pm-suitability",
     # The Package Builder's database, scan and package writer.
     "crates/song/pm-curation",
-    # Which language a surface speaks, and its messages: KaraokeMachine's `km-locale`.
-    "crates/platform/pm-locale",
-    # Associating file types with the programs, per user (`--register`), as KaraokeMachine does.
-    "crates/platform/pm-register",
-    # Handing a file or a URL to the system's opener: KaraokeMachine's `km-osopen`.
-    "crates/platform/pm-osopen",
-    # `tracing` to logcat, for the Android apps: KaraokeMachine's `km-androidlog`.
-    "crates/platform/pm-androidlog",
     # Turning one into sound and picture.
     "crates/playback/pm-audio",
     "crates/playback/pm-display",
-    # The widgets, pictures and text the screens are built from, kept apart as a library.
-    "crates/playback/pm-ui",
     # Musical staves, clefs, notes and chord stacks, kept apart as a library.
     "crates/playback/pm-staff",
     # The General MIDI bank that comes with the apps.
@@ -49,7 +39,7 @@ members = [
 ]
 
 [workspace.package]
-version = "1.10.1"
+version = "1.11.1"
 edition = "2024"
 # Equal to the pin in `rust-toolchain.toml`; raise the two together.
 rust-version = "1.98.1"
@@ -63,15 +53,33 @@ pm-pkg = { path = "crates/song/pm-pkg" }
 pm-suitability = { path = "crates/song/pm-suitability" }
 pm-audio = { path = "crates/playback/pm-audio" }
 pm-display = { path = "crates/playback/pm-display" }
-pm-ui = { path = "crates/playback/pm-ui" }
 pm-staff = { path = "crates/playback/pm-staff" }
 pm-midi = { path = "crates/playback/pm-midi" }
 pm-bank = { path = "crates/playback/pm-bank" }
 pm-curation = { path = "crates/song/pm-curation" }
-pm-locale = { path = "crates/platform/pm-locale" }
-pm-register = { path = "crates/platform/pm-register" }
-pm-osopen = { path = "crates/platform/pm-osopen" }
-pm-androidlog = { path = "crates/platform/pm-androidlog" }
+sm-locale = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-register = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-osopen = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-androidlog = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-android = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-ios = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-audio-out = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-bank = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-midi-io = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-qr = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-text = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-web-guard = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-web-static = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-folders = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-webshell = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-pkg = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-fixes = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-melody = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+sm-lyrics = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.6.0" }
+# Telling people a newer release is out, from the update.json each release attaches
+# (`pm-machine-core`'s `updates`): personal-ai-shared's module, as TickTapDrum takes it.
+update-check = { git = "https://github.com/RangelReale/personal-ai-shared", tag = "v0.2.0" }
 pm-api = { path = "crates/machine/pm-api" }
 pm-machine-core = { path = "crates/machine/pm-machine-core" }
 pianomachine = { path = "crates/machine/pianomachine" }
@@ -112,13 +120,12 @@ flate2 = "1.1.9"
 qrcode = { version = "0.14.1", default-features = false }
 # Reading those codes back in tests, to be sure a camera can.
 rqrr = "0.10"
+# Reading them off a camera (`pm-machine-core`'s `scan`): ZXing's decoder, which reads what
+# `rqrr` misses.
+rxing = { version = "0.9.4", default-features = false, features = ["qrcode", "decoders", "encoding_rs"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 sha2 = "0.11.0"
-# The app's download of the recommended bank, at KaraokeMachine's versions: a blocking HTTP client
-# (rustls) for a download on its own thread, and the zip the bank is published in.
-ureq = "3.4.0"
-zip = "9.0.5"
 anyhow = "1.0.104"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
@@ -135,12 +142,6 @@ askama = "0.16.0"
 serde_urlencoded = "0.7.1"
 # The Package Builder's database, SQLite compiled in, at KaraokeMachine's version.
 rusqlite = { version = "0.41.1", features = ["bundled"] }
-# Translation, behind `pm-locale`, at KaraokeMachine's versions. Fluent because Portuguese needs a
-# plural chosen by the number beside it, which a table of format strings cannot say;
-# `fluent-syntax` is named only to list a catalog's keys for the parity tests.
-fluent-bundle = "0.16.0"
-fluent-syntax = "0.12.0"
-unic-langid = { version = "0.9.6", features = ["macros"] }
 # The Package Builder's window: `tao` owns it, `wry` puts the platform webview in it (WebView2 on
 # Windows, WKWebView on macOS). Only ever reached on those two; see `pm-package-builder`'s Cargo.toml.
 wry = "0.56.1"
@@ -148,11 +149,6 @@ tao = "0.37.0"
 # Build-time only, and Windows-only: puts the Builder's icon and version information in its
 # executable, at KaraokeMachine's version. See `tools/cmd/pm-package-builder/build.rs`.
 winresource = "0.1.31"
-# `--register` writes file associations under HKEY_CURRENT_USER, at KaraokeMachine's version.
-windows-registry = "0.6.1"
-# `pm-audio` joins its stream's thread to COM's multithreaded apartment before cpal touches it, at
-# cpal's and KaraokeMachine's version.
-windows = "0.62.2"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

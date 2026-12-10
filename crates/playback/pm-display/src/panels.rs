@@ -13,8 +13,8 @@
 //! that draws it. Every word is this crate's, but what the app knows (the bank, the ports, the
 //! language) arrives worded.
 
-use pm_locale::Catalog;
 use sdl3::render::{FRect, WindowCanvas};
+use sm_locale::Catalog;
 
 use crate::color::Scheme;
 use crate::controls::{ControlHit, Controls};
@@ -133,11 +133,13 @@ pub enum PanelSection {
     Language,
     /// What is left: the screen kept on, the views folder, the control API.
     General,
+    /// Looking for a newer release: on its own or now, and this build's version.
+    Updates,
 }
 
 impl PanelSection {
     /// Every section, in the order the panels show them.
-    pub const ALL: [PanelSection; 10] = [
+    pub const ALL: [PanelSection; 11] = [
         PanelSection::Lyrics,
         PanelSection::Notes,
         PanelSection::Chords,
@@ -148,6 +150,7 @@ impl PanelSection {
         PanelSection::MidiIn,
         PanelSection::Language,
         PanelSection::General,
+        PanelSection::Updates,
     ];
 
     /// The section's name in `settings.json`.
@@ -164,6 +167,7 @@ impl PanelSection {
             PanelSection::MidiIn => "midi-in",
             PanelSection::Language => "language",
             PanelSection::General => "general",
+            PanelSection::Updates => "updates",
         }
     }
 
@@ -186,7 +190,8 @@ impl PanelSection {
             | PanelSection::MidiOut
             | PanelSection::MidiIn
             | PanelSection::Language
-            | PanelSection::General => PanelId::Settings,
+            | PanelSection::General
+            | PanelSection::Updates => PanelId::Settings,
         }
     }
 
@@ -203,6 +208,7 @@ impl PanelSection {
             PanelSection::MidiIn => ("panel-section-midi-in", "panel-section-midi-in-hint"),
             PanelSection::Language => ("panel-section-language", "panel-section-language-hint"),
             PanelSection::General => ("panel-section-general", "panel-section-general-hint"),
+            PanelSection::Updates => ("panel-section-updates", "panel-section-updates-hint"),
         }
     }
 }
@@ -276,6 +282,10 @@ pub enum SideHit {
     ChooseBank,
     /// Forget the bank file chosen: the recommended bank, or the bundled one.
     DefaultBank,
+    /// Looking for a newer release on its own, on or off.
+    UpdatesAuto,
+    /// Look for a newer release now.
+    CheckUpdates,
 }
 
 /// What the Settings panel offers to do with the sound bank.
@@ -321,6 +331,15 @@ impl Default for MidiSettings {
             bluetooth: false,
         }
     }
+}
+
+/// The Updates rows, as the Settings panel shows them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UpdateRows {
+    /// Whether the app looks for a newer release on its own.
+    pub auto: bool,
+    /// This build's version, and whether a look is running, worded: under Check now.
+    pub status: String,
 }
 
 /// The MIDI level that sends the song as it is, in percent (`pm_midi::LEVEL_FULL`, which this
@@ -383,6 +402,8 @@ pub struct PanelState {
     /// Whether the control API is listening; `None` where there is no choice of it (a tablet or a
     /// phone, which no Package Builder can reach).
     pub api: Option<bool>,
+    /// Looking for a newer release; `None` leaves its rows out.
+    pub updates: Option<UpdateRows>,
     /// The sections folded to their heading; every other is open.
     pub folded: Vec<PanelSection>,
 }
@@ -403,17 +424,20 @@ pub enum Sheet {
     Sound,
     /// The app's language and instrument names: the Settings panel's Language section.
     Language,
+    /// Looking for a newer release: the Settings panel's Updates section.
+    Updates,
 }
 
 impl Sheet {
     /// Every sheet, in the order Pocket's menu lists them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::SpeedLoop,
         Self::Transpose,
         Self::Metronome,
         Self::View,
         Self::Sound,
         Self::Language,
+        Self::Updates,
     ];
 
     /// The widest a sheet gets, in points: a phone's screen in portrait, and on a wider one room
@@ -447,6 +471,7 @@ impl Sheet {
                 midi_sections(rows, state);
             }
             Self::Language => language_section(rows, state),
+            Self::Updates => updates_section(rows, state),
         }
     }
 }
@@ -609,7 +634,7 @@ impl Rows<'_> {
             }
             Control::Choice(options, chosen, hits) => {
                 let mut w = self.layer.choice_width(self.text, &options);
-                if s.touch {
+                if s.is_touch() {
                     let narrowest = options
                         .iter()
                         .map(|o| {
@@ -779,7 +804,7 @@ impl SidePanelLayout {
     #[must_use]
     pub fn width(scale: Scale, width: f32) -> f32 {
         scale
-            .pt(if scale.touch { 400.0 } else { 360.0 })
+            .pt(if scale.is_touch() { 400.0 } else { 360.0 })
             .min(width * 0.6)
     }
 
@@ -788,7 +813,7 @@ impl SidePanelLayout {
     #[must_use]
     pub fn new(
         text: &Text,
-        (scale, locale): (Scale, pm_locale::Locale),
+        (scale, locale): (Scale, sm_locale::Locale),
         area: FRect,
         (id, over): (PanelId, bool),
         state: &PanelState,
@@ -819,7 +844,7 @@ impl SidePanelLayout {
     #[must_use]
     pub fn sheet(
         text: &Text,
-        (scale, locale): (Scale, pm_locale::Locale),
+        (scale, locale): (Scale, sm_locale::Locale),
         area: FRect,
         (sheet, title): (Sheet, &str),
         state: &PanelState,
@@ -836,7 +861,7 @@ impl SidePanelLayout {
             scroll,
             |rows| sheet.lay_out(rows, state),
         );
-        if scale.touch {
+        if scale.is_touch() {
             pad_to_target(&mut layout.rows);
         }
         layout
@@ -852,7 +877,7 @@ impl SidePanelLayout {
         scroll: f32,
         fill: impl FnOnce(&mut Rows),
     ) -> Self {
-        let mut layer = Layer::new(scale);
+        let mut layer = Layer::new(scale, crate::ui::THEME);
         let top = panel.body.y - scroll;
         let mut rows = Rows {
             layer: &mut layer,
@@ -875,7 +900,7 @@ impl SidePanelLayout {
         let panel = panel.fit(content_h, scale);
         let held = scroll.min((content_h - panel.body.h).max(0.0));
         layer.shift(scroll - held);
-        let mut chrome = Layer::new(scale);
+        let mut chrome = Layer::new(scale, crate::ui::THEME);
         let t = scale.target();
         let close = panel.header.x + panel.header.w - t;
         let fold_x = close - scale.gap() - t;
@@ -1451,14 +1476,41 @@ fn language_section(rows: &mut Rows, state: &PanelState) {
     });
 }
 
-fn settings(rows: &mut Rows, state: &PanelState) {
+/// The Updates section: the switch for looking on its own, and Check now under this build's
+/// version. Nothing when the app does not look ([`PanelState::updates`]).
+fn updates_section(rows: &mut Rows, state: &PanelState) {
+    let Some(updates) = &state.updates else {
+        return;
+    };
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
+    rows.section(PanelSection::Updates, |rows| {
+        rows.row(
+            &w("panel-updates-auto"),
+            Some(&w("panel-updates-auto-hint")),
+            Control::Switch(updates.auto, SideHit::UpdatesAuto),
+        );
+        rows.row(
+            &w("panel-updates-check"),
+            Some(&updates.status),
+            Control::Button(w("panel-updates-check-now"), SideHit::CheckUpdates),
+        );
+    });
+}
+
+fn settings(rows: &mut Rows, state: &PanelState) {
     sound_section(rows, state);
     midi_sections(rows, state);
     language_section(rows, state);
-    // What is left depends on the device: the screen on a tablet, files and the control API on a
-    // computer; with none of it, no section.
+    general_section(rows, state);
+    updates_section(rows, state);
+}
+
+/// What is left: it depends on the device, the screen on a tablet, files and the control API on a
+/// computer; with none of it, no section.
+fn general_section(rows: &mut Rows, state: &PanelState) {
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
     if state.screen_on.is_none() && !state.views_folder_choice && state.api.is_none() {
         return;
     }
@@ -1538,6 +1590,10 @@ mod tests {
             views_folder_choice: true,
             screen_on: Some(ScreenOn::Playing),
             api: Some(false),
+            updates: Some(UpdateRows {
+                auto: true,
+                status: "This is version 1.0.0".into(),
+            }),
             ..PanelState::default()
         }
     }
@@ -1545,7 +1601,14 @@ mod tests {
     fn lay_out(id: PanelId, touch: bool, height: f32, scroll: f32) -> SidePanelLayout {
         SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, touch), pm_locale::Locale::English),
+            (
+                if touch {
+                    Scale::touch(2.0)
+                } else {
+                    Scale::mouse(2.0)
+                },
+                sm_locale::Locale::English,
+            ),
             FRect::new(0.0, 100.0, 2560.0, height),
             (id, true),
             &state(),
@@ -1591,7 +1654,7 @@ mod tests {
     #[test]
     fn each_sheet_is_its_panel_s_rows_for_it_with_a_finger_s_targets_on_a_phone() {
         // An iPhone 15 in portrait, at 3 pixels a point, touched.
-        let scale = Scale::new(3.0, true);
+        let scale = Scale::touch(3.0);
         let area = FRect::new(0.0, 177.0, 1179.0, 2379.0);
         let wanted = |sheet: Sheet| -> Vec<SideHit> {
             match sheet {
@@ -1627,12 +1690,13 @@ mod tests {
                     SideHit::InstrumentNames(true),
                     SideHit::InstrumentNames(false),
                 ],
+                Sheet::Updates => vec![SideHit::UpdatesAuto, SideHit::CheckUpdates],
             }
         };
         for sheet in Sheet::ALL {
             let layout = SidePanelLayout::sheet(
                 &Text::debug(),
-                (scale, pm_locale::Locale::English),
+                (scale, sm_locale::Locale::English),
                 area,
                 (sheet, "Sheet"),
                 &state(),
@@ -1676,7 +1740,7 @@ mod tests {
     fn the_bank_s_download_shows_whole_on_a_phone_its_progress_included() {
         // An iPhone 17 in portrait, touched, at a pixel a point: the debug font's line is
         // wider than the panel there, as the system font's is on the phone.
-        let scale = Scale::new(1.0, true);
+        let scale = Scale::touch(1.0);
         let area = FRect::new(0.0, 59.0, 402.0, 800.0);
         let text = Text::debug();
         let status = "Downloading Colombo GM GS2, the recommended bank: 25% of 200 MB";
@@ -1686,7 +1750,7 @@ mod tests {
         };
         let layout = SidePanelLayout::sheet(
             &text,
-            (scale, pm_locale::Locale::English),
+            (scale, sm_locale::Locale::English),
             area,
             (Sheet::Sound, "MIDI and sound"),
             &state,
@@ -1727,7 +1791,7 @@ mod tests {
         let lay_out = |state: &PanelState| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), pm_locale::Locale::English),
+                (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::View, true),
                 state,
@@ -1768,7 +1832,7 @@ mod tests {
         let lay_out = |state: &PanelState| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), pm_locale::Locale::English),
+                (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::View, true),
                 state,
@@ -1823,7 +1887,7 @@ mod tests {
         let layout = |state: &PanelState| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), pm_locale::Locale::English),
+                (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 3000.0),
                 (PanelId::Practice, true),
                 state,
@@ -1849,7 +1913,7 @@ mod tests {
     fn the_midi_settings_step_the_level() {
         let layout = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), pm_locale::Locale::English),
+            (Scale::mouse(1.0), sm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
             (PanelId::Settings, true),
             &state(),
@@ -1864,7 +1928,7 @@ mod tests {
     fn without_midi_the_settings_have_no_ports() {
         let layout = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), pm_locale::Locale::English),
+            (Scale::mouse(1.0), sm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
             (PanelId::Settings, true),
             &PanelState {
@@ -1899,7 +1963,7 @@ mod tests {
         assert!(!card.covers(r.x + 10.0, r.y + r.h + 10.0));
         let pinned = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), pm_locale::Locale::English),
+            (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::Practice, false),
             &state(),
@@ -1921,7 +1985,7 @@ mod tests {
         let has_choice = |screen_on| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, true), pm_locale::Locale::English),
+                (Scale::touch(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::Settings, true),
                 &PanelState {
@@ -1944,7 +2008,7 @@ mod tests {
         let has_folder = |views_folder_choice| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, true), pm_locale::Locale::English),
+                (Scale::touch(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::Settings, true),
                 &PanelState {
@@ -1983,6 +2047,11 @@ mod tests {
             (PanelId::Settings, PanelSection::Sound, SideHit::ChooseBank),
             (PanelId::Settings, PanelSection::MidiIn, SideHit::MidiIn),
             (PanelId::Settings, PanelSection::General, SideHit::Api),
+            (
+                PanelId::Settings,
+                PanelSection::Updates,
+                SideHit::CheckUpdates,
+            ),
         ] {
             let open = lay_out(id, false, 4000.0, 0.0);
             let heading = find(&open, SideHit::Fold(section));
@@ -1994,7 +2063,7 @@ mod tests {
             assert!(has(&open, row), "{section:?} open");
             let folded = SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), pm_locale::Locale::English),
+                (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (id, true),
                 &PanelState {
@@ -2015,7 +2084,7 @@ mod tests {
         assert!(has(&open, SideHit::FoldAll(true)), "all open: fold them");
         let one = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), pm_locale::Locale::English),
+            (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::View, true),
             &PanelState {
@@ -2028,7 +2097,7 @@ mod tests {
         // A section of the other panel folded is not this one's.
         let other = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), pm_locale::Locale::English),
+            (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::View, true),
             &PanelState {
@@ -2054,7 +2123,7 @@ mod tests {
         off.controls.roll_chords = RollChords::Off;
         let layout = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), pm_locale::Locale::English),
+            (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::View, true),
             &off,

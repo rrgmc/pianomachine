@@ -1,0 +1,1 @@
+- On a tablet or a phone, dragging over a list that opens over the screen, such as the favorites menu, moves its chosen line with the finger instead of against it.

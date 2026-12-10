@@ -100,6 +100,7 @@ browser-score-play = Tocar { $play }
 browser-score-sing = Cantar { $sing }
 browser-score-both = Tocar { $play } · Cantar { $sing }
 browser-parts = { $count ->
+    [0] { $count } partes
     [one] { $count } parte
    *[other] { $count } partes
 }
@@ -215,6 +216,8 @@ panel-section-language = Idioma
 panel-section-language-hint = As palavras que o app fala
 panel-section-general = Geral
 panel-section-general-hint = A tela, os arquivos e o Package Builder
+panel-section-updates = Atualizações
+panel-section-updates-hint = Saber de um PianoMachine mais novo
 panel-bank = Banco de sons
 panel-bluetooth = MIDI por Bluetooth
 panel-bluetooth-hint = Pareie um teclado; ele aparece na saída e na entrada
@@ -246,6 +249,10 @@ panel-names-original = Originais
 panel-views-folder = Pasta das vistas
 panel-api = Controle pelo Package Builder
 panel-api-hint = Deixa o Package Builder tocar aqui
+panel-updates-auto = Procurar versões novas
+panel-updates-auto-hint = No máximo uma vez por dia; nada é instalado
+panel-updates-check = Versão mais nova
+panel-updates-check-now = Procurar agora
 panel-views-folder-none = As vistas não são guardadas nesta execução
 panel-screen-on = Manter a tela ligada
 panel-screen-on-never = Nunca

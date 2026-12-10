@@ -13,14 +13,12 @@ workspace = true
 
 [dependencies]
 pm-song = { workspace = true }
+sm-audio-out = { workspace = true }
 rustysynth = { workspace = true }
 cpal = { workspace = true }
 rtrb = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-
-[target.'cfg(target_os = "windows")'.dependencies]
-windows = { workspace = true, features = ["Win32_System_Com"] }
 
 # **Low latency on Android**: cpal asks AAudio for `PERFORMANCE_MODE_LOW_LATENCY` only with its
 # `realtime` feature. Without it a phone's output goes through the normal mixer with 100 ms

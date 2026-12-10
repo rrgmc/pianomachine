@@ -30,11 +30,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use pm_locale::Catalog;
 use pm_song::{NO_PART, Note, Parts, Song};
 use pm_staff::{Clef, ClusterLayout, Duration, NoteHead, StaffMetrics, StaffStyle};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
+use sm_locale::Catalog;
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::chord_lane::{self, LaneBass, LaneType, Voicing};
@@ -75,7 +75,7 @@ pub struct Overlay {
     pub choices: Option<ChoiceList>,
     /// The language the screen's own words are drawn in. What the app words for itself (the
     /// the parts' names, the lists' lines) arrives already in it.
-    pub locale: pm_locale::Locale,
+    pub locale: sm_locale::Locale,
     /// Each lane's name, by lane number from 0, drawn at its top after its number; empty,
     /// or past the list, for a lane with none. A lane is labeled whenever one is named, even
     /// alone.
@@ -90,7 +90,7 @@ pub struct Overlay {
 impl Overlay {
     /// The screen's words, in [`Overlay::locale`].
     #[must_use]
-    pub fn words(&self) -> &'static pm_locale::Catalog {
+    pub fn words(&self) -> &'static sm_locale::Catalog {
         crate::words::messages(self.locale)
     }
 }
@@ -7065,6 +7065,7 @@ mod tests {
             lyrics: vec![pm_song::LyricLine {
                 start_us: 0,
                 end_us: 50_000,
+                page: 0,
                 syllables: Vec::new(),
                 contact_redacted: false,
             }],

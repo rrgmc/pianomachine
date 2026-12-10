@@ -213,8 +213,8 @@ use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
 use pm_machine_core::song_lists::SongLists;
 use pm_machine_core::window::{WINDOW_IS_FIXED, plain_window_rect};
 use pm_machine_core::{
-    audio, browser, fetch, language, opened, pacing, practice, settings, share, song_language,
-    touch, typing, words,
+    audio, browser, fetch, language, opened, pacing, practice, scan, settings, share,
+    song_language, touch, typing, words,
 };
 use pm_machine_core::{install_logging, ioscfg};
 
@@ -303,7 +303,7 @@ const BATTERY_EVERY: Duration = Duration::from_secs(30);
 const HIDES_SYSTEM_BARS: bool = cfg!(target_os = "android");
 
 /// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
-/// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
+/// nothing on iOS or Android takes a folder and shows it (`sm-osopen` would answer `NotFound`).
 const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for. A key
@@ -1048,7 +1048,7 @@ fn parse_args(
             }
             Some("--locale") => {
                 let tag = it.next().and_then(|s| s.into_string().ok());
-                let tag = tag.filter(|t| pm_locale::Locale::best_match(t).is_some());
+                let tag = tag.filter(|t| sm_locale::Locale::best_match(t).is_some());
                 args.locale = Some(tag.context("--locale needs en or pt-BR")?);
             }
             Some("--no-download") => args.download = false,
@@ -2808,6 +2808,12 @@ struct App {
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
     /// any other list.
     language_list: Option<language::LanguageList>,
+    /// The camera open looking for a share code (see `scan`), from the Views list or a favorites
+    /// folder's: over either screen, and over any other list.
+    scanner: Option<scan::Scanner>,
+    /// The favorites folder, as it is kept, that the camera open reads a folder's code into: its
+    /// own list opened the camera. `None` asks which folder, as an opened link does.
+    scan_into: Option<String>,
     /// What the API asks of the main loop, while it serves.
     orders: Option<Receiver<machine::Order>>,
     /// The API serving, while it is on; dropping it stops listening.
@@ -2839,6 +2845,8 @@ struct App {
     /// The song list: the catalog, the search and filters, and the lists and dialogs opened
     /// from it.
     songs: SongList,
+    /// Looks for a newer release, which the song list then offers.
+    updates: pm_machine_core::updates::Checker,
 }
 
 impl App {
@@ -3603,7 +3611,7 @@ impl App {
         let Some(dir) = self.songs.packages_dir.clone() else {
             return self.say_failure(say("folder-none"));
         };
-        let opened = std::fs::create_dir_all(&dir).and_then(|()| pm_osopen::open(&dir));
+        let opened = std::fs::create_dir_all(&dir).and_then(|()| sm_osopen::open(&dir));
         match opened {
             Ok(()) => tracing::debug!(folder = %dir.display(), "opened the packages folder"),
             Err(error) => {
@@ -3637,6 +3645,9 @@ impl App {
 
     /// The list open to pick from, as the screen draws it: the languages over the MIDI ports.
     fn choices(&self) -> Option<pm_display::ChoiceList> {
+        if let Some(scanner) = &self.scanner {
+            return Some(scanner.view());
+        }
         if let Some(list) = &self.language_list {
             return Some(list.view());
         }
@@ -3659,6 +3670,9 @@ impl App {
     /// Down do. Returns whether a list was open to take it; a view being renamed takes it and
     /// stays put.
     fn choices_wheel(&mut self, steps: isize) -> bool {
+        if self.scanner.is_some() {
+            return true;
+        }
         let by = -steps;
         if let Some(list) = &mut self.language_list {
             list.move_by(by);
@@ -3682,6 +3696,86 @@ impl App {
             return true;
         }
         false
+    }
+
+    /// Opens the camera to read a share code, in place of the list that asked: or says why not.
+    /// A folder's code it reads goes into the favorites folder kept as `into`, if one is named.
+    fn open_scanner(&mut self, into: Option<String>) {
+        self.views_menu = None;
+        self.songs.favorites_menu = None;
+        self.scan_into = into;
+        match scan::Scanner::open() {
+            Ok(scanner) => self.scanner = Some(scanner),
+            Err(e) => {
+                tracing::warn!("no camera to scan with: {e:?}");
+                self.notify(scan::say_error(&e));
+            }
+        }
+    }
+
+    /// Once a frame while the camera is open: a link read is received as an opened one is (see
+    /// `share`), and the camera closed.
+    fn poll_scanner(&mut self) {
+        let Some(scanner) = &mut self.scanner else {
+            return;
+        };
+        match scanner.poll() {
+            None => {}
+            Some(scan::Ended::Refused) => {
+                self.scanner = None;
+                self.notify(say("scan-refused"));
+            }
+            Some(scan::Ended::Read(link)) => {
+                self.scanner = None;
+                let into = self.scan_into.take();
+                if let Some(Some(views)) = self.songs.take_link_into(&link, into.as_deref()) {
+                    self.receive_views(&views);
+                }
+                self.heed();
+            }
+        }
+    }
+
+    /// A key pressed on either screen while the camera may be open: Esc, Enter or the scan's own
+    /// list closing it. Returns whether the key was taken: the open camera takes every key.
+    fn scanner_key(&mut self, key: Keycode) -> bool {
+        if self.scanner.is_none() {
+            return false;
+        }
+        if matches!(key, Keycode::Escape | Keycode::Return | Keycode::KpEnter) {
+            self.scanner = None;
+        }
+        true
+    }
+
+    /// A left click while the camera is open, at `(x, y)` in the window's pixels, with `room` the
+    /// song list's ([`App::songs_rect`]): Cancel, or outside, closes it. Returns whether the camera
+    /// was open to take it.
+    fn scanner_click(&mut self, room: FRect, x: f32, y: f32) -> bool {
+        let Some(scanner) = &self.scanner else {
+            return false;
+        };
+        let view = scanner.view();
+        let hit = if self.browsing {
+            let size = ((room.w, room.h), self.scale);
+            pm_display::browser_choice_hit(&self.text, size, &view, x - room.x, y - room.y)
+        } else {
+            let overlay = self.overlay();
+            let stage = self.stage();
+            self.screen
+                .choice_hit(
+                    &self.text,
+                    (stage.w, stage.h),
+                    &overlay,
+                    x - stage.x,
+                    y - stage.y,
+                )
+                .unwrap_or(ChoiceHit::Outside)
+        };
+        if matches!(hit, ChoiceHit::Item(_) | ChoiceHit::Outside) {
+            self.scanner = None;
+        }
+        true
     }
 
     /// A key pressed on either screen while the language list may be open, or Ctrl+L to open it.
@@ -3827,6 +3921,17 @@ impl App {
         words::set_locale(words::chosen_or_system(tag.as_deref()));
         self.remember(|s| s.locale = tag);
         self.notify(say("language-chosen"));
+    }
+
+    /// Takes what a look for a newer release found: the song list offers it, and Check now's
+    /// answer is a notice.
+    fn poll_updates(&mut self) {
+        let Some(found) = self.updates.poll(Instant::now(), &mut self.settings) else {
+            return;
+        };
+        if let Some(text) = pm_machine_core::updates::take(found, &mut self.songs, self.browsing) {
+            self.notify(text);
+        }
     }
 
     /// Remembers a switch the person changed: `change` sets it in the settings, which are written.
@@ -4194,6 +4299,10 @@ impl App {
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
             views_folder_choice: VIEWS_FOLDER_CHOICE,
             api: API_CHOICE.then(|| self.api.is_some()),
+            updates: Some(pm_display::UpdateRows {
+                auto: self.settings.updates.auto,
+                status: pm_machine_core::updates::status(&self.updates),
+            }),
             folded: self.settings.display.folded_sections(),
         }
     }
@@ -4858,6 +4967,8 @@ impl App {
             }
             SideHit::ViewsFolder => self.want_folder(FolderFor::Choose),
             SideHit::Api => self.toggle_api(),
+            SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
+            SideHit::CheckUpdates => self.updates.check_now(&self.settings),
             SideHit::Bluetooth => ioscfg::show_bluetooth_pairing(),
             SideHit::DownloadBank => self.start_download(),
             SideHit::ChooseBank => self.want_bank_file(),
@@ -5706,7 +5817,10 @@ impl App {
         if self.port_list.is_some() {
             return true;
         }
-        self.language_list.is_some() || self.songs.list_open() || self.views_menu.is_some()
+        self.scanner.is_some()
+            || self.language_list.is_some()
+            || self.songs.list_open()
+            || self.views_menu.is_some()
     }
 
     /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
@@ -5722,11 +5836,12 @@ impl App {
         }
     }
 
-    /// A finger dragged `lines` lines, down when positive: scrolls the open list, the song list
-    /// (`rows` in view) or the panel open at the side, when the finger pressed on it, a pixel a
-    /// line.
+    /// A finger dragged `lines` lines, down when positive: moves the open list's line with the
+    /// finger, or scrolls the song list (`rows` in view) or the panel open at the side, when the
+    /// finger pressed on it, a pixel a line. A wheel turned up is a drag down, so a list's line,
+    /// which a wheel moves the other way from the finger, takes it turned the other way.
     fn drag_scroll(&mut self, _window: (f32, f32), grid: Grid, lines: isize) {
-        if self.choices_wheel(lines) {
+        if self.choices_wheel(-lines) {
             // An open list took it.
         } else if self.browsing {
             self.songs.browser.scroll_by(-lines, grid);
@@ -5751,7 +5866,9 @@ impl App {
         }
         let stage = frame.stage;
         // A finger is less exact than a pointer, and the room is only a few pixels tall.
-        let slop = self.scale.pt(if self.scale.touch { 10.0 } else { 4.0 });
+        let slop = self
+            .scale
+            .pt(if self.scale.is_touch() { 10.0 } else { 4.0 });
         self.screen.row_divider_hit(x - stage.x, y - stage.y, slop)
     }
 
@@ -6480,6 +6597,7 @@ impl App {
                 Told::Back => self.browsing = false,
                 Told::Open => self.open_selected(),
                 Told::Load(path) => self.load(&path),
+                Told::Scan(folder) => self.open_scanner(Some(folder)),
             }
         }
     }
@@ -6500,6 +6618,16 @@ impl App {
     fn in_songs(&self, canvas: &WindowCanvas, (x, y): (f32, f32)) -> (f32, f32) {
         let room = self.songs_rect(canvas);
         (x - room.x, y - room.y)
+    }
+
+    /// A right-click, or a long press, at `at` in `canvas`'s pixels on the song list: a
+    /// favorites folder's chip opens the folder's list. Whether it acted.
+    fn browser_right_click(&mut self, canvas: &WindowCanvas, at: (f32, f32)) -> bool {
+        let layout = self.browser_layout(canvas);
+        let at = self.in_songs(canvas, at);
+        let acted = self.songs.right_click(&layout, at);
+        self.heed();
+        acted
     }
 
     /// The song list's layout in its room of `canvas` ([`App::songs_rect`]), from the room's top
@@ -6725,6 +6853,7 @@ impl App {
                     Some(Line::SaveTo) => self.want_folder(FolderFor::Export),
                     Some(Line::LoadFrom) => self.want_folder(FolderFor::Import),
                     Some(Line::Share) => self.share_views(),
+                    Some(Line::Scan) => self.open_scanner(None),
                     None => {}
                 }
             }
@@ -6745,7 +6874,7 @@ impl App {
         let qr = serde_json::to_string(&shared)
             .ok()
             .and_then(|json| share::views_link(&hash, &json).ok())
-            .and_then(|link| QrMatrix::encode(&link));
+            .and_then(|link| QrMatrix::encode_with_level(&link, pm_display::EcLevel::L));
         match qr {
             Some(qr) => {
                 self.views_menu = Some(Menu::Share {
@@ -7385,7 +7514,9 @@ pub fn main() -> Result<()> {
 /// A left click, or a tap, at `at` in pixels of a frame `size`.
 fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
     let room = app.songs_rect(canvas);
-    if app.language_click(room, x, y) {
+    if app.scanner_click(room, x, y) {
+        // The camera took it.
+    } else if app.language_click(room, x, y) {
         // The language list took it.
     } else if app.favorites_click(room, x, y) {
         // The favorites folders' list took it.
@@ -7453,12 +7584,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     } else {
         SongLists::open(&mut settings)
     };
-    let (songs, mut problems) = SongList::open(
+    let (mut songs, mut problems) = SongList::open(
         &mut settings,
         lists,
         &args.packages,
         args.song_folder.clone(),
     );
+    // A favorites folder's list offers the camera where there is one to read with.
+    songs.scan_offered = scan::AVAILABLE;
     problems.extend(font_problem.map(|problem| {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));
@@ -7499,7 +7632,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         songs,
         browsing: true,
         text,
-        scale: pm_display::ui::Scale::new(scale, args.form.touch()),
+        scale: if args.form.touch() {
+            pm_display::ui::Scale::touch(scale)
+        } else {
+            pm_display::ui::Scale::mouse(scale)
+        },
         practice: args.practice.clone(),
         notice: None,
         dragging: None,
@@ -7562,6 +7699,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         screenshot_held: (0, 0),
         keys_page: None,
         language_list: None,
+        scanner: None,
+        scan_into: None,
         orders: None,
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
@@ -7578,6 +7717,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         song_key: None,
         folder_wanted: None,
         folder_pick: None,
+        updates: pm_machine_core::updates::Checker::new("pianomachine", Instant::now()),
     };
 
     // The bank, chosen as Pocket chooses it (Colombo downloading when none is set). Chosen before
@@ -7724,7 +7864,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 } => {
                     // Android's BACK closes what Esc closes, wherever it is pressed.
                     let key = pm_machine_core::phone::back_as_escape(key);
-                    if app.language_key(key, keymod) {
+                    if app.scanner_key(key) {
+                        // The camera took it.
+                    } else if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
                     } else if app.favorites_key(key, keymod) {
                         // The favorites folders' list took it.
@@ -7738,6 +7880,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         app.song_key(key, scancode, keymod, pixels);
                     }
                 }
+                Event::TextInput { .. } if app.scanner.is_some() => {}
                 Event::TextInput { text, .. } if app.songs.naming_folder() => {
                     app.songs.type_folder_name(&text);
                 }
@@ -7803,6 +7946,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_right_click(pixels, x * scale, y * scale);
+                }
+                Event::MouseButtonDown {
+                    mouse_btn: MouseButton::Right,
+                    x,
+                    y,
+                    ..
+                } if app.browsing && !app.list_open() => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    app.browser_right_click(&canvas, (x * scale, y * scale));
                 }
                 Event::MouseMotion { which, x, y, .. } => {
                     let (points_w, _) = canvas.window().size();
@@ -7909,6 +8062,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         for path in opened::take_handed() {
             app.open(&path);
         }
+        app.poll_scanner();
 
         if let Some(purpose) = app.folder_wanted.take() {
             let (answer, answered) = std::sync::mpsc::channel();
@@ -7928,7 +8082,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             .touch
             .filter(|press| press.long(Instant::now()))
             .map(|press| press.start)
-            && app.long_press(start)
+            && match app.browsing && !app.list_open() {
+                true => app.browser_right_click(&canvas, start),
+                false => app.long_press(start),
+            }
             && let Some(press) = &mut app.touch
         {
             press.held = true;
@@ -7971,6 +8128,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.poll_midi();
         app.songs.collect_checks();
         app.poll_fetch();
+        app.poll_updates();
         app.poll_battery();
         if app.take_orders() {
             // A curator pressed Play in the Builder: show them the song where it plays.
@@ -7984,8 +8142,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
 
         // Nothing new to show: rest instead of drawing the same picture again.
-        let busy =
-            had_events || app.fling.is_some() || app.touch.is_some() || app.spotlight.is_some();
+        // The camera's picture moves on its own.
+        let busy = had_events
+            || app.fling.is_some()
+            || app.touch.is_some()
+            || app.spotlight.is_some()
+            || app.scanner.is_some();
         let shown = pacing::Shown {
             position_us,
             playing,
@@ -8150,6 +8312,7 @@ mod tests {
                 pm_song::LyricLine {
                     start_us: syllables[0].start_us,
                     end_us: syllables[7].end_us,
+                    page: 0,
                     syllables,
                     contact_redacted: false,
                 }
@@ -8546,6 +8709,7 @@ mod tests {
         song.lyrics = vec![pm_song::LyricLine {
             start_us: 0,
             end_us: 1_000_000,
+            page: 0,
             syllables: Vec::new(),
             contact_redacted: false,
         }];
@@ -8708,6 +8872,7 @@ mod tests {
         song.lyrics = vec![pm_song::LyricLine {
             start_us: 1_000_000,
             end_us: 3_000_000,
+            page: 0,
             syllables: vec![pm_song::Syllable {
                 text: "La".into(),
                 start_us: 1_000_000,

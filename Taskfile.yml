@@ -42,6 +42,7 @@
 #   task dist:deb / dist:tarball           # one Linux carrier; verify:deb / verify:tarball check them
 #   task release:macos                     # on a Mac at the release tag: the notarized .pkg, added to the draft
 #   task release:notes                     # the notes the release would carry
+#   task release:manifest PLATFORMS=windows  # the update.json it would carry, from what dist/ holds
 #   task dist:clean                        # remove dist/
 #
 # **Releases are built by .github/workflows/release.yml on a pushed tag**, running the same scripts
@@ -416,6 +417,13 @@ tasks:
     desc: 'Print the notes the release of this version would carry'
     cmds:
       - '"{{.SH}}" tools/dist/release.sh --notes'
+
+  release:manifest:
+    desc: 'Print the update.json the release would carry, for the carriers of PLATFORMS staged in dist/ (needs jq)'
+    requires:
+      vars: [PLATFORMS]
+    cmds:
+      - '"{{.SH}}" tools/dist/release.sh --manifest --platforms {{.PLATFORMS}}'
 
   dist:clean:
     desc: 'Remove dist/, everything the staging tasks wrote'

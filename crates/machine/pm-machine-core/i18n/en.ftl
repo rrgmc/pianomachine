@@ -300,6 +300,24 @@ language-chosen = PianoMachine is now in English
 list-hint = Up/Down choose   Enter or click pick   Esc close
 list-hint-touch = Tap to pick   Tap away to close
 
+## A newer release, offered over the song list, and Check now's answers
+
+update-title = PianoMachine { $version } is out (you have { $current })
+# The first line when the release has a download for this system.
+update-download = Download it
+# The first line when it has none: the release's page lists every download.
+update-open-page = Open the release page
+update-skip = Skip this version
+update-later = Later
+update-latest = PianoMachine { $version } is the latest version
+update-failed = Could not check for a newer version
+# Found by Check now while a song is open: the offer waits on the song list.
+update-found-elsewhere = PianoMachine { $version } is out: the song list offers it
+update-open-failed = Could not open { $address }
+# Under the Settings panel's Check now.
+update-version = This is version { $version }
+update-version-checking = This is version { $version }; checking…
+
 ## What the chords on the lanes are, in the notice that says it
 
 settings-off = off
@@ -462,17 +480,15 @@ views-received-kept = { $count ->
 favorites-first-folder = Favorites
 favorites-title = Favorites folders
 favorites-new-folder = New folder…
-favorites-hint = Enter or click puts the song in or takes it out   F2 renames   Delete deletes   Esc closes
+favorites-hint = Enter or click puts the song in or takes it out   Esc closes
 favorites-hint-touch = Tap puts the song in or takes it out   Tap away closes
 favorites-hint-naming = Type the name   Enter keeps it   Esc cancels
 favorites-hint-naming-touch = Type the name   Return or a tap away keeps it
-favorites-hint-delete = Press Delete again to delete “{ $name }”: its songs only leave it
+favorites-hint-delete = Delete once more to delete “{ $name }”: its songs only leave it
 favorites-added = Put in “{ $name }”
 favorites-removed = Taken out of “{ $name }”
 favorites-deleted = Deleted the folder “{ $name }”
 favorites-last-folder = The last folder cannot be deleted
-favorites-export = Export favorites to a file…
-favorites-import = Import favorites from a file…
 favorites-exported = { $folders ->
     [one] { $folders } folder
    *[other] { $folders } folders
@@ -492,34 +508,61 @@ favorites-imported = Imported { $folders ->
     [one] { $songs } song
    *[other] { $songs } songs
  }, adding to yours
-favorites-share = Show a folder as a QR code…
-favorites-share-title = Show which folder as a QR code?
-favorites-share-hint = Enter or click shows its code   Esc goes back
-favorites-share-hint-touch = Tap shows its code   Tap away closes
 favorites-share-showing = “{ $name }”: { $songs ->
     [one] { $songs } song
    *[other] { $songs } songs
  }
-favorites-share-left-out = Scan it with the other device's camera. { $count ->
+favorites-share-left-out = Scan it with an iPad's or an iPhone's Camera app. { $count ->
     [one] { $count } song is left out: no other device can find it
    *[other] { $count } songs are left out: no other device can find them
  }
 favorites-share-empty = “{ $name }” has no song another device could find
 favorites-share-too-large = “{ $name }” has too many songs for one QR code: about 350 fit
+favorites-receive-title = Add the { $songs ->
+    [one] { $songs } song
+   *[other] { $songs } songs
+} of “{ $name }” to which folder?
+favorites-receive-new = A new folder, “{ $name }”
+favorites-receive-hint = Enter or click adds them there   Esc adds nothing
+favorites-receive-hint-touch = Tap adds them there   Tap away adds nothing
 favorites-received = Added { $songs ->
     [one] { $songs } song
    *[other] { $songs } songs
  } to “{ $name }”
 favorites-received-nothing = “{ $name }” already has every song of that QR code
+favorites-imported-nothing-into = “{ $name }” already has every song of that file
+folder-title = Folder “{ $name }”
+folder-share = Show as a QR code
+folder-scan = Scan a QR code into this folder…
+folder-export = Export this folder to a file…
+folder-import = Import a file into this folder…
+folder-rename = Rename
+folder-delete = Delete
+folder-export-all = Export all folders to a file…
+folder-import-all = Import folders from a file…
+folder-hint = Enter or click chooses   F2 renames   Delete deletes   Esc closes
+folder-hint-touch = Tap chooses   Tap away closes
 favorites-received-missing = { $count ->
     [one] , and { $count } is not on this device
    *[other] , and { $count } are not on this device
  }
 favorites-received-none-here = None of the songs of that QR code is on this device
 share-done = Done
-share-scan-hint = Scan it with the other device's camera, then open it in PianoMachine
+share-scan-hint = On an iPad or an iPhone, scan it with the Camera app and tap its link
 share-damaged = That QR code could not be read whole: nothing was added
 share-no-views = PianoMachine Pocket keeps no song views: open that QR code in PianoMachine
+
+# Reading a code off the computer's camera, from the favorites list and the Views list.
+scan-open = Scan a QR code with the camera…
+scan-title = Scan a QR code
+scan-cancel = Cancel
+scan-hint = Hold the other device's code up to the camera
+scan-hint-waiting = Waiting for permission to use the camera
+scan-hint-not-ours = That code is not a PianoMachine code
+scan-hint-unreadable = That code does not read whole: from a later PianoMachine?
+scan-no-camera = No camera was found
+scan-camera-failed = The camera cannot be opened: { $error }
+scan-refused = PianoMachine may not use the camera: allow it in the system's privacy settings
 
 ## PianoMachine Pocket
 
@@ -535,6 +578,7 @@ pocket-menu-transpose = Transpose
 pocket-menu-metronome = Metronome and count-in
 pocket-menu-sound = MIDI and sound
 pocket-menu-language = Language
+pocket-menu-updates = Updates
 
 # The Parts dialog: each part in lane 1, lane 2 or none, and the lyrics switch.
 pocket-parts-no-lane = None

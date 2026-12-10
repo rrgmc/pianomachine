@@ -3,8 +3,8 @@
 //! are asked for in both crates' sources and this crate sees both; Pocket (`pm-pocket`) speaks from
 //! the same catalog, so its sources are read too.
 
-use pm_locale::Locale;
 use pm_machine_core::words::messages;
+use sm_locale::Locale;
 
 /// The prefixes every key of the catalog starts with.
 const PREFIXES: &[&str] = &[
@@ -32,6 +32,8 @@ const PREFIXES: &[&str] = &[
     "pick-",
     "pocket-",
     "share-",
+    "scan-",
+    "update-",
 ];
 
 /// The keys the sources ask for: every quoted piece that starts with one of [`PREFIXES`].
@@ -54,11 +56,13 @@ fn asked() -> Vec<&'static str> {
         include_str!("../../pm-machine-core/src/pick.rs"),
         include_str!("../../pm-machine-core/src/practice.rs"),
         include_str!("../../pm-machine-core/src/prepared.rs"),
+        include_str!("../../pm-machine-core/src/scan.rs"),
         include_str!("../../pm-machine-core/src/song_folder.rs"),
         include_str!("../../pm-machine-core/src/song_language.rs"),
         include_str!("../../pm-machine-core/src/song_filter.rs"),
         include_str!("../../pm-machine-core/src/song_list.rs"),
         include_str!("../../pm-machine-core/src/song_lists.rs"),
+        include_str!("../../pm-machine-core/src/updates.rs"),
         // Pocket's, which speaks from the same catalog.
         include_str!("../../pm-pocket/src/lib.rs"),
         include_str!("../../pm-pocket/src/all.rs"),

@@ -1,5 +1,6 @@
 //! The Views list: the song's views to pick from, and saving, renaming, deleting, exporting and
-//! importing them; showing them as a QR code for another device's camera (see `share`); and the
+//! importing them; showing them as a QR code for another device's camera (see `share`); reading
+//! one off this computer's camera, where the app scans (see `scan`); and the
 //! question an import asks when this device's views differ. The views folder is chosen in the
 //! Settings list (see `settings_menu`).
 //!
@@ -33,6 +34,8 @@ pub enum Line {
     LoadFrom,
     /// Shows the song's views as a QR code: only while it has some.
     Share,
+    /// Reads a code off the camera: only where the app scans (see `pm_machine_core::scan`).
+    Scan,
 }
 
 /// What a folder asked of the system is for.
@@ -282,6 +285,7 @@ impl Menu {
                         Line::LoadFrom => say("views-import"),
                         Line::SaveTo => say("views-export"),
                         Line::Share => say("views-share"),
+                        Line::Scan => say("scan-open"),
                     })
                     .collect();
                 // A rule above importing.
@@ -303,6 +307,7 @@ impl Menu {
                 };
                 ChoiceList {
                     qr: None,
+                    picture: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say("views-title"),
@@ -321,6 +326,7 @@ impl Menu {
                 let songs = plan.new.len() + plan.differ.len();
                 ChoiceList {
                     qr: None,
+                    picture: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say_with("views-moving-title", &[("count", songs.into())]),
@@ -343,6 +349,7 @@ impl Menu {
                 let songs = plan.differ.len();
                 ChoiceList {
                     qr: None,
+                    picture: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say_with("views-import-title", &[("count", songs.into())]),
@@ -375,14 +382,15 @@ impl Menu {
 }
 
 /// The Views list's lines, with `views` saved for the song: the views, saving the changes to the
-/// view put back when `changed` names it, and saving a new one; importing and exporting; and,
-/// with views to show, showing them as a QR code.
+/// view put back when `changed` names it, and saving a new one; importing and exporting; with
+/// views to show, showing them as a QR code; and, where the app scans, reading one off the camera.
 pub fn lines(views: usize, changed: Option<usize>) -> Vec<Line> {
     (0..views)
         .map(Line::View)
         .chain(changed.map(Line::Update))
         .chain([Line::Save, Line::LoadFrom, Line::SaveTo])
         .chain((views > 0).then_some(Line::Share))
+        .chain(pm_machine_core::scan::AVAILABLE.then_some(Line::Scan))
         .collect()
 }
 
@@ -437,6 +445,7 @@ mod tests {
                 "Import views from\u{2026}",
                 "Export all views to\u{2026}",
                 "Show these views as a QR code\u{2026}",
+                "Scan a QR code with the camera\u{2026}",
             ]
         );
         assert_eq!(list.separators, [3], "a rule above importing");
@@ -445,7 +454,7 @@ mod tests {
         assert_eq!(none.separators, [1]);
         assert_eq!(
             lines(0, None),
-            [Line::Save, Line::LoadFrom, Line::SaveTo],
+            [Line::Save, Line::LoadFrom, Line::SaveTo, Line::Scan],
             "no code of no views"
         );
         assert_eq!(
@@ -457,6 +466,7 @@ mod tests {
                 Line::LoadFrom,
                 Line::SaveTo,
                 Line::Share,
+                Line::Scan,
             ]
         );
     }
@@ -466,7 +476,9 @@ mod tests {
         let menu = Menu::Share {
             title: "Hey Jude".into(),
             count: 2,
-            qr: Arc::new(QrMatrix::encode("pianomachine://v/1").unwrap()),
+            qr: Arc::new(
+                QrMatrix::encode_with_level("pianomachine://v/1", pm_display::EcLevel::L).unwrap(),
+            ),
         };
         let list = menu.view(&song(&["Hands", "Bass"]), None, false);
         assert!(list.qr.is_some());

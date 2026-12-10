@@ -194,7 +194,7 @@ pub fn lay_out(
             (false, false),
         ),
     };
-    let mut bar = Layer::new(scale);
+    let mut bar = Layer::new(scale, pm_display::ui::THEME);
     let t = scale.target();
     let menu_button = FRect::new(area.x + pad, bar_y + (bar_h - t) / 2.0, t, t);
     let words = pm_display::words::messages(words::locale());
@@ -529,7 +529,7 @@ mod tests {
     #[test]
     fn lyrics_sit_at_the_top_by_default_and_move_to_the_bottom_when_chosen() {
         let text = Text::debug();
-        let scale = Scale::new(1.0, false);
+        let scale = Scale::mouse(1.0);
         let top = lay_out(
             &text,
             ((400.0, 800.0), scale),

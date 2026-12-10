@@ -1,8 +1,8 @@
 //! Pure-math layout for five-line staves, note clusters, second-interval offsets, accidental
 //! staggering, and ledger lines. No SDL window is required, so layout is unit-tested directly.
 
-use pm_ui::Rgb;
 use sdl3::render::FRect;
+use sm_ui::Rgb;
 
 use crate::pitch::{Accidental, Clef, SpelledPitch};
 

@@ -26,7 +26,7 @@ pub struct Problem {
 impl Problem {
     /// The problem in `catalog`'s language.
     #[must_use]
-    pub fn said(&self, catalog: &pm_locale::Catalog) -> String {
+    pub fn said(&self, catalog: &sm_locale::Catalog) -> String {
         let why = self.why.in_catalog(catalog);
         match &self.song {
             Some(song) => format!("{song}: {why}"),

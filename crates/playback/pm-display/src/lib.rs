@@ -22,6 +22,7 @@
 
 pub mod battery;
 pub mod browser;
+pub mod camera_picture;
 pub mod choices;
 pub mod chord_lane;
 pub mod color;
@@ -39,7 +40,6 @@ pub mod parts;
 mod pictures;
 mod played;
 pub mod png;
-pub mod qr;
 pub mod roll_chords;
 pub mod screen;
 pub mod sections;
@@ -53,6 +53,7 @@ pub use crate::browser::{
     BrowserFrame, BrowserHit, BrowserLayout, BrowserRow, BrowserView, SongFilter,
     browser_choice_hit, draw_browser, draw_choice_list,
 };
+pub use crate::camera_picture::CameraPicture;
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::chord_lane::{LaneBass, LaneType};
 pub use crate::color::Scheme;
@@ -67,17 +68,17 @@ pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
 pub use crate::lyrics::LyricsView;
 pub use crate::panels::{
     BankChoices, LyricsPosition, MidiSettings, PanelSection, PanelState, ScreenOn, Sheet, SideHit,
-    SidePanelLayout, signed_ms,
+    SidePanelLayout, UpdateRows, signed_ms,
 };
 pub use crate::parts::{
     ChartLine, ColorOpen, Density, LaneOf, LyricsLine, LyricsPlace, PartsHit, PartsLayout,
     PartsView, Picker, Role,
 };
 pub use crate::pictures::kind as draw_part_kind;
-pub use crate::qr::QrMatrix;
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown};
 pub use crate::staff_lane::LaneClef;
 pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumTrack, DrumTracks, PartView, PianoRoll};
-pub use pm_locale::Locale;
+pub use sm_locale::Locale;
+pub use sm_qr::{EcLevel, QrMatrix};
