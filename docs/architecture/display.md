@@ -604,7 +604,9 @@ cells behave identically to packed cells in the same rows (`[0, 3]` → `[2]`, `
 its length matches the visible row count) and `App::equal_boxes`. The app knows `Grid` as
 `LaneGrid`, since `Grid` there is the song browser's.
 
-Each picture in a lane's label is an `Icon` (the part's number, its kind and ink);
+Each picture in a lane's label is an `Icon` (the part's number, its kind, its ink, and the
+color of its corner mark: `on_lane`, the lane's color for a part played, set only in All parts'
+boxes and `every_icons`);
 `draw_lane_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
 pixels for a box) for `Screen::icon_hit`, which the app checks before `lane_label_hit` and
 answers as a click on the part's notes (`App::show_part`). Auto-fit keeps the sections of up to `FITTED_KEPT`

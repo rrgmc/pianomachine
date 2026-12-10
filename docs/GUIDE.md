@@ -150,7 +150,9 @@ label (or a box's of the grid, below), selects it. Clicking anywhere else inside
 inside a box of the grid, selects the parts falling there one after another, a part a click.
 A part selected on the screen opens the Parts panel on its row; while the Lanes panel is open it
 is selected there instead, its lane unfolded to show it, and Parts shows it selected when you
-switch to it. **Right-click** a part's picture in a lane's label
+switch to it. In All parts, a part you play or show has a small square in its picture's corner,
+in the color of its lane, so you can see which parts are on the Stage and where.
+**Right-click** a part's picture in a lane's label
 to solo it, or unsolo it, as its Solo button does. To keep another
 part in view, play it on [another lane](#more-lanes), beside the one you learn. Every song
 lists its parts by kind of instrument: the keyboards first, then the tuned percussion, the

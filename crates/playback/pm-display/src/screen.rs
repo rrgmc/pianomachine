@@ -1929,7 +1929,7 @@ impl Screen {
                 .iter()
                 .enumerate()
                 .filter(|&(i, _)| cell.parts.get(i).copied().unwrap_or(false))
-                .map(|(i, part)| (i, part.kind, part.icon_color))
+                .map(|(i, part)| (i, part.kind, part.icon_color, on_lane(part, shown.lanes)))
                 .collect();
             let label = LaneLabel {
                 chip: overlay.words().msg(grid_name_id(cell.kind)).to_string(),
@@ -2414,13 +2414,13 @@ impl Screen {
         // clears them in `Screen::draw`.
         let mut labels = self.lane_labels.borrow_mut();
         let icons = self.lane_icons(&overlay.parts, usize::from(lanes_set));
-        let every_icons = self.every_icons(&overlay.parts);
+        let every_icons = self.every_icons(&overlay.parts, lanes_set);
         let every_name = overlay.words().msg("screen-every-lane");
         let side = Self::note_side(text);
         // A lane the lyrics have to themselves shows their picture, which picks no part; so does a
         // standalone Chart chord lane with no parts on it.
-        let lyrics_icon = [(LYRICS_ICON, PartKind::Lyrics, LYRICS_INK)];
-        let chart_icon = [(LYRICS_ICON, PartKind::Chords, LYRICS_INK)];
+        let lyrics_icon = [(LYRICS_ICON, PartKind::Lyrics, LYRICS_INK, None)];
+        let chart_icon = [(LYRICS_ICON, PartKind::Chords, LYRICS_INK, None)];
         // The every lane first, numbered 0 and never named; then the parts' own lanes.
         let numbers = every
             .then_some(None)
@@ -2469,7 +2469,7 @@ impl Screen {
             // picks the next of its parts, as a click in a box of the grid does.
             if *kind != LaneKind::Lyrics {
                 let (left, right) = board.edges();
-                let parts = label.icons.iter().map(|&(part, _, _)| part).collect();
+                let parts = label.icons.iter().map(|&(part, ..)| part).collect();
                 self.lane_spots.borrow_mut().push((
                     FRect::new(left, top, right - left, (hit_y - 2.0 - top).max(0.0)),
                     parts,
@@ -3465,13 +3465,17 @@ impl Screen {
     }
 
     /// The kind pictures over [the every lane](Shown::every): every melodic part of `parts`, in
-    /// the list's order, each in its own part color, whatever colors the notes.
-    fn every_icons(&self, parts: &[PartLine]) -> Vec<Icon> {
+    /// the list's order, each in its own part color, whatever colors the notes, and marked with
+    /// its lane's color when it is on one of `lanes` lanes.
+    fn every_icons(&self, parts: &[PartLine], lanes: u8) -> Vec<Icon> {
         parts
             .iter()
             .enumerate()
             .filter(|&(i, _)| self.part_keys.get(i).is_some_and(Option::is_some))
-            .map(|(i, part)| (i, part.kind, part.color.unwrap_or((200, 200, 212))))
+            .map(|(i, part)| {
+                let ink = part.color.unwrap_or((200, 200, 212));
+                (i, part.kind, ink, on_lane(part, lanes))
+            })
             .collect()
     }
 
@@ -3494,7 +3498,7 @@ impl Screen {
             .enumerate()
             .filter(|&(i, part)| melodic(i) && part.played)
         {
-            icons[at(part)].push((i, part.kind, ink(part)));
+            icons[at(part)].push((i, part.kind, ink(part), None));
         }
         // The lanes of drums, where no melodic part is played.
         let melody: Vec<bool> = icons.iter().map(|icons| !icons.is_empty()).collect();
@@ -3503,7 +3507,7 @@ impl Screen {
             .enumerate()
             .filter(|&(i, part)| drums(i) && part.played && !melody[at(part)])
         {
-            icons[at(part)].push((i, part.kind, ink(part)));
+            icons[at(part)].push((i, part.kind, ink(part), None));
         }
         icons
     }
@@ -4329,8 +4333,15 @@ fn grid_rects_across(count: usize, across: usize, area: FRect, gap: f32, most: f
     rects
 }
 
-/// A part's picture in a lane's label: the part's number, its kind and its ink.
-type Icon = (usize, PartKind, Rgb);
+/// A part's picture in a lane's label: the part's number, its kind, its ink, and the color of
+/// the mark in its corner, if any: in All parts, the color of the lane the part is on.
+type Icon = (usize, PartKind, Rgb, Option<Rgb>);
+
+/// The mark of a picture in All parts: the color of the lane `part` is on, out of `lanes`,
+/// while it is played; `None` for a part on no lane.
+fn on_lane(part: &PartLine, lanes: u8) -> Option<Rgb> {
+    part.played.then(|| Screen::lane_color(part.lane, lanes))
+}
 
 /// The number the lyrics' picture in a lane's label carries in place of a part's: no part's.
 const LYRICS_ICON: usize = usize::MAX;
@@ -4455,10 +4466,20 @@ fn draw_lane_number(
     }
     let y = chip.y + (chip.h - label.side) / 2.0;
     let mut spots = Vec::with_capacity(shown);
-    for (n, &(part, kind, ink)) in label.icons[..shown].iter().enumerate() {
+    for (n, &(part, kind, ink, mark)) in label.icons[..shown].iter().enumerate() {
         let x = band.x + name_w + pad + n as f32 * step;
         let spot = FRect::new(x, y, label.side, label.side);
         pictures::kind(canvas, spot, kind, ink)?;
+        // A part on a lane: a small square in the lane's color at the picture's lower right,
+        // edged in the band's dark so it reads over the picture.
+        if let Some(mark) = mark {
+            let m = (label.side * 0.45).round().max(4.0);
+            let at = FRect::new(spot.x + spot.w - m + 1.0, spot.y + spot.h - m + 1.0, m, m);
+            canvas.set_draw_color(Color::RGB(12, 12, 16));
+            canvas.fill_rect(at)?;
+            canvas.set_draw_color(rgb(mark));
+            canvas.fill_rect(FRect::new(at.x + 1.0, at.y + 1.0, at.w - 2.0, at.h - 2.0))?;
+        }
         // The whole height of the band, and half the room either side, so a click need not be
         // on the picture's few pixels.
         spots.push((
@@ -7988,7 +8009,7 @@ mod tests {
         assert!(icons[0].is_empty(), "{icons:?}");
         let expected: Vec<Icon> = (0..count)
             .filter(|&i| i != drums && i != 1)
-            .map(|i| (i, kinds[i], (200, 100, 50)))
+            .map(|i| (i, kinds[i], (200, 100, 50), None))
             .collect();
         assert_eq!(
             icons[1], expected,
@@ -8003,6 +8024,33 @@ mod tests {
             icons.iter().all(Vec::is_empty),
             "nothing played, no pictures: {icons:?}"
         );
+    }
+
+    #[test]
+    fn all_parts_marks_the_pictures_of_parts_on_a_lane_in_its_color() {
+        let song = Song {
+            notes: vec![note(36, 0), note(64, 1)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let mut lines = overlay(parts.parts.len()).parts;
+        // The first on lane 3, the last of three; the second on lane 5, past it; the second
+        // not played.
+        lines[0].played = true;
+        lines[0].lane = 2;
+        lines[1].played = false;
+        lines[1].lane = 4;
+        let marks: Vec<Option<Rgb>> = screen
+            .every_icons(&lines, 3)
+            .iter()
+            .map(|&(.., mark)| mark)
+            .collect();
+        assert_eq!(marks, [Some(Screen::lane_color(2, 3)), None]);
+        // Played past the last lane: it falls on the last, and takes its color.
+        lines[1].played = true;
+        assert_eq!(on_lane(&lines[1], 3), Some(Screen::lane_color(2, 3)));
     }
 
     #[test]

@@ -96,6 +96,16 @@ the color of the whole area says it without reading anything.
 - **Pocket's All is warm too**: it is drawn by the same screen as All parts, so its All and its
   lanes read apart the same way; Pocket has no switch or edge, as its menu says which screen is up.
 
+## In All parts, a part on a lane has its lane's color in its picture's corner
+
+**In All parts, each part's picture in a box's label, or over the every lane, has a small square
+in its lower right corner, in the color of the lane it is on, while it is played (Play or Shown);
+a part on no lane has none** (2026-12-10). All parts shows every part, so without it the screen
+could not tell which parts are already on the Stage, or where. The lane's color is the one its
+number box has in the Lanes panel, so the mark also says which lane. The Stage's own labels show
+only parts on their lane, so they carry no mark. Pocket's All is drawn by the same screen and has
+the marks too.
+
 ## A song opens on the whole song
 
 **A song opens with no part played, Show every part on beside the lanes, and so the grid**
