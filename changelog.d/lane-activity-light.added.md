@@ -1,0 +1,1 @@
+- Each lane in the **Lanes** panel has an activity light after its number, lit while any part on it is playing.

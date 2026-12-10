@@ -918,6 +918,29 @@ fn lay_out_lane_card(
     }
     left += badge_side + s.pt(8.0);
 
+    // The lane's light, after its number: lit while any of its parts sounds, as each part's own
+    // light is; none with the lights off (every part's `sounding` is `None`).
+    let lights = col
+        .parts
+        .iter()
+        .filter_map(|&i| view.parts.get(i)?.sounding);
+    if let Some(sounding) = lights.reduce(|a, b| a || b) {
+        let dot_side = s.pt(8.0);
+        let dot = FRect::new(
+            left,
+            inner.y + (inner.h - dot_side) / 2.0,
+            dot_side,
+            dot_side,
+        );
+        let dot_color = if sounding {
+            theme::CONNECTED
+        } else {
+            theme::LINE
+        };
+        layer.push(dot, Kind::Dot { color: dot_color }, None);
+        left += dot_side + s.pt(8.0);
+    }
+
     let name_w = (right - s.pt(6.0) - left).max(0.0);
     let (label_text, ink) = if col.naming {
         (format!("{}|", col.name), theme::ACCENT)
@@ -1899,6 +1922,65 @@ mod tests {
             let (x, y) = center_of(&on_staff, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
             assert_eq!(on_staff.hit(x, y), Some(hit));
         }
+    }
+
+    #[test]
+    fn a_lane_s_light_is_lit_while_any_of_its_parts_sounds() {
+        let text = Text::debug();
+        let lane = |lane: u8, parts: Vec<usize>| LaneLine {
+            lane,
+            name: String::new(),
+            naming: false,
+            hidden: false,
+            muted: false,
+            solo: false,
+            kind: LaneType::Notes,
+            bass: LaneBass::Auto,
+            instrument: LaneInstrument::Keys,
+            clef: LaneClef::Auto,
+            parts,
+        };
+        // Lane 1 holds the quiet Piano alone; lane 2 holds it with the sounding Bass.
+        let lanes = vec![lane(0, vec![0]), lane(1, vec![0, 1])];
+        let dots = |parts: &[PartLine]| -> Vec<Rgb> {
+            let layout = LanesLayout::new(
+                &text,
+                (Scale::default(), Locale::English),
+                FRect::new(0.0, 48.0, 1280.0, 620.0),
+                &LanesView {
+                    lanes: &lanes,
+                    parts,
+                    cursor: None,
+                    grid: Grid::of(2, 0),
+                    occupied: 0b11,
+                    layout_open: false,
+                    opened: &[],
+                    slim: false,
+                    parts_opened: &[],
+                    lane_open: None,
+                    has_chart: false,
+                },
+                false,
+                0.0,
+            );
+            let mut dots: Vec<(f32, Rgb)> = layout
+                .rows
+                .widgets
+                .iter()
+                .filter_map(|w| match w.kind {
+                    Kind::Dot { color } => Some((w.rect.y, color)),
+                    _ => None,
+                })
+                .collect();
+            dots.sort_by(|a, b| a.0.total_cmp(&b.0));
+            dots.into_iter().map(|(_, color)| color).collect()
+        };
+        let mut parts = sample_parts();
+        assert_eq!(dots(&parts), [theme::LINE, theme::CONNECTED]);
+        for part in &mut parts {
+            part.sounding = None;
+        }
+        assert!(dots(&parts).is_empty(), "no lights while they are off");
     }
 
     #[test]

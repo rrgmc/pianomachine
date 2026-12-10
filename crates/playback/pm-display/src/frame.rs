@@ -318,7 +318,7 @@ impl SongFrame {
         );
         right -= gap;
         // The view switch, left of Parts: All parts, the whole song, beside Stage, the selected
-        // lanes, the side shown lit (All parts in the accent), in the order of F1, F2, and Parts'
+        // lanes, the side shown lit in the accent, in the order of F1, F2, and Parts'
         // F3 after them. With their words and pictures wherever the title keeps its room, even
         // where the panel buttons are pictures alone (a touch screen, a narrow window); then their
         // words alone; then their pictures alone.
@@ -344,7 +344,7 @@ impl SongFrame {
                 text,
                 FRect::new(right, y - lift, w, t + 2.0 * lift),
                 (&items, Some(usize::from(!view.every))),
-                |i| (i == 0).then_some(theme::ACCENT),
+                |_| Some(theme::ACCENT),
                 |i| FrameHit::Every(i == 0),
             );
         } else {

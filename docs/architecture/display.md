@@ -421,7 +421,7 @@ Restart, whether Loop and the speed are at its end, the battery, the seek timeli
 its own (no Restart, no Loop or speed) after its menu's button. The view switch, left of Parts, is
 `Layer::segments` of All parts (`Glyph::Every`, `FrameHit::Every(true)`, filled in the accent
 while `FrameView::every`) and Stage (`Glyph::Stage`, `FrameHit::Every(false)`, filled in
-`theme::CHOSEN` otherwise), 2 points taller than a button so each side is a whole target: with
+the accent otherwise too), 2 points taller than a button so each side is a whole target: with
 words and pictures, then words alone, then pictures alone, the first that leaves the title 160
 points; where even the pictures would crowd it, one `Glyph::Every` button in `Style::PlainAccent`
 whose click turns the view over. While `FrameView::every` is on, the frame's layer also edges the
@@ -469,7 +469,9 @@ The Lanes panel (`lanes::LanesLayout`) lists only active lanes (`LaneLine` carri
 `lane: u8`), with a fixed **Layout** bar (`LanesHit::LayoutOpen`, `Glyph::Every`) under the header.
 Opening the Layout popup shows row-height steppers (`LanesHit::RowHeight`, `SHARE_STEP` a press)
 and *Even* (`LanesHit::RowsEven`) whenever two or more rows are visible, plus the *Equal boxes*
-switch (`LanesHit::EqualBoxes`).
+switch (`LanesHit::EqualBoxes`). Each lane card's header has a light after its number square: the
+`sounding` of its `LaneLine::parts` in `LanesView::parts` combined (lit if any is `Some(true)`,
+none while the lights are off), so the lane needs no field of its own.
 
 **Rows of lanes take shares of the height.** `Grid` holds a share a row in percent (all 0 while
 even, which is how it starts and what it is saved as), kept to `MIN_SHARE` and summing to 100;
@@ -602,7 +604,9 @@ cells behave identically to packed cells in the same rows (`[0, 3]` → `[2]`, `
 its length matches the visible row count) and `App::equal_boxes`. The app knows `Grid` as
 `LaneGrid`, since `Grid` there is the song browser's.
 
-Each picture in a lane's label is an `Icon` (the part's number, its kind and ink);
+Each picture in a lane's label is an `Icon` (the part's number, its kind, its ink, and the
+color of its corner mark: `on_lane`, the lane's color for a part played, set only in All parts'
+boxes and `every_icons`);
 `draw_lane_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
 pixels for a box) for `Screen::icon_hit`, which the app checks before `lane_label_hit` and
 answers as a click on the part's notes (`App::show_part`). Auto-fit keeps the sections of up to `FITTED_KEPT`

@@ -80,8 +80,10 @@ the color of the whole area says it without reading anything.
   screen* (2026-12-09).
 - **All parts first, then Stage**, in the order of their keys, F1 and F2, with Parts' F3 after
   them ([the F keys](interface.md#f1-to-f7-are-the-title-rows-buttons-and-shift-with-f1-to-f4-colors-the-notes)).
-- **All parts' side is filled in the accent, the Stage's in the chosen gray**: the accent is
-  All parts' color across the switch, the edge and the background, so the three read as one.
+- **The side showing is filled in the accent, Stage's as much as All parts'** (2026-12-10;
+  was the Stage's side in the chosen gray): the switch is one control, and a lit side that
+  changes color with the view read as two different kinds of lit. The edge and the warm
+  background still tell the views apart.
 - **A warm background, not a bright one**: the stage behind All parts and the room between its
   boxes are the Stage's darks warmed toward the accent (`EVERY_STAGE`, `EVERY_GAP`), and the
   back behind its notes (`EVERY_BACK`) as light as it was but warm rather than blue-gray, so the
@@ -93,6 +95,16 @@ the color of the whole area says it without reading anything.
   while it shows.
 - **Pocket's All is warm too**: it is drawn by the same screen as All parts, so its All and its
   lanes read apart the same way; Pocket has no switch or edge, as its menu says which screen is up.
+
+## In All parts, a part on a lane has its lane's color in its picture's corner
+
+**In All parts, each part's picture in a box's label, or over the every lane, has a small square
+in its lower right corner, in the color of the lane it is on, while it is played (Play or Shown);
+a part on no lane has none** (2026-12-10). All parts shows every part, so without it the screen
+could not tell which parts are already on the Stage, or where. The lane's color is the one its
+number box has in the Lanes panel, so the mark also says which lane. The Stage's own labels show
+only parts on their lane, so they carry no mark. Pocket's All is drawn by the same screen and has
+the marks too.
 
 ## A song opens on the whole song
 

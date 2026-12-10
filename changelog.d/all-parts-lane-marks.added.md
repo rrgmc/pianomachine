@@ -1,0 +1,1 @@
+- In **All parts**, each part on a lane has a small square in its lane's color in the corner of its picture.

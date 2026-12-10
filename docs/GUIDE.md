@@ -150,7 +150,9 @@ label (or a box's of the grid, below), selects it. Clicking anywhere else inside
 inside a box of the grid, selects the parts falling there one after another, a part a click.
 A part selected on the screen opens the Parts panel on its row; while the Lanes panel is open it
 is selected there instead, its lane unfolded to show it, and Parts shows it selected when you
-switch to it. **Right-click** a part's picture in a lane's label
+switch to it. In All parts, a part you play or show has a small square in its picture's corner,
+in the color of its lane, so you can see which parts are on the Stage and where.
+**Right-click** a part's picture in a lane's label
 to solo it, or unsolo it, as its Solo button does. To keep another
 part in view, play it on [another lane](#more-lanes), beside the one you learn. Every song
 lists its parts by kind of instrument: the keyboards first, then the tuned percussion, the
@@ -175,8 +177,8 @@ KaraokeMachine's). Songs where it cannot tell show no note.
 
 The screen has two views, switched in the title row with **All parts | Stage**, left of **Parts**
 past a thin rule, or with **F1** and **F2**. **All parts** shows every part of the song falling at
-once; the **Stage** shows your own lanes, the parts you play and show. The side showing is lit:
-All parts in yellow, and while it shows the whole screen is edged in yellow on a warm brown
+once; the **Stage** shows your own lanes, the parts you play and show. The side showing is lit
+in yellow, and while All parts shows the whole screen is edged in yellow on a warm brown
 background, where the Stage is a cool dark blue-gray, so you can tell them apart at a glance.
 Where the window is narrow the switch drops its pictures (four squares for All parts, a box over a
 row of keys for the Stage), then its words, and in the narrowest window it is the four squares
@@ -376,7 +378,8 @@ The part under the cursor is lit and outlined. The panel scrolls to keep the cur
 ### Activity lights and colors
 
 A light beside each part's name glows while that part has a note sounding, so you can see which
-parts are playing, in the full Parts panel and the slim one. The lights are always on. When notes
+parts are playing, in the full Parts panel and the slim one. In the Lanes panel each lane has a
+light too, after its number, lit while any part on it sounds. The lights are always on. When notes
 are colored by part, each name is drawn in its part's color.
 
 A part's color is its kind of instrument's, so a bass is the same red and a piano the same blue in
