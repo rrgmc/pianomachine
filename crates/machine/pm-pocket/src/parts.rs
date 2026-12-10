@@ -14,8 +14,8 @@
 
 use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 use pm_display::{PartKind, PartLine, Role, Screen, Sheet, Text};
-use pm_locale::Catalog;
 use sdl3::render::{FRect, WindowCanvas};
+use sm_locale::Catalog;
 
 use crate::lanes::{LANES, Setup};
 
@@ -335,7 +335,7 @@ mod tests {
             lyrics: Some(("Lyrics", true)),
             lines: &lines,
             setup,
-            words: pm_display::words::messages(pm_locale::Locale::English),
+            words: pm_display::words::messages(sm_locale::Locale::English),
             scale: Scale::new(3.0, true),
         };
         PartsLayout::new(

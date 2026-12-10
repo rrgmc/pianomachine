@@ -12,7 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-pm-locale = { workspace = true }
+sm-locale = { workspace = true }
 pm-song = { workspace = true }
 pm-staff = { workspace = true }
 pm-ui = { workspace = true }

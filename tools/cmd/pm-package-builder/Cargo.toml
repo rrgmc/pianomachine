@@ -44,8 +44,8 @@ desktop = ["dep:wry", "dep:tao"]
 # crate, as `km-curation` and `km-package-builder` split.
 pm-curation = { workspace = true }
 # The language the pages speak, and the `|t` filter they say it with: `km-locale`'s seam.
-pm-osopen = { workspace = true }
-pm-locale = { workspace = true, features = ["askama"] }
+sm-osopen = { workspace = true }
+sm-locale = { workspace = true, features = ["askama"] }
 pm-song = { workspace = true }
 pm-pkg = { workspace = true }
 pm-suitability = { workspace = true }
@@ -58,7 +58,7 @@ rustysynth = { workspace = true }
 pm-api = { workspace = true }
 reqwest = { workspace = true, features = ["multipart"] }
 # `--register`: a folder's .pmbuild opens with the Builder.
-pm-register = { workspace = true }
+sm-register = { workspace = true }
 thiserror = { workspace = true }
 askama = { workspace = true }
 axum = { workspace = true }

@@ -8,7 +8,7 @@
 //! The locale rides on each frame ([`crate::Overlay::locale`], [`crate::BrowserView::locale`],
 //! [`crate::HelpSheet::locale`]), so a language chosen in the app shows on the next frame.
 
-use pm_locale::{Catalog, Catalogs, Locale};
+use sm_locale::{Catalog, Catalogs, Locale};
 
 /// The screen's own words, compiled in so a build cannot travel without them.
 static CATALOGS: Catalogs = Catalogs::new(
@@ -64,7 +64,7 @@ mod tests {
 
     #[test]
     fn every_catalog_holds_exactly_the_english_keys() {
-        if let Err(fault) = pm_locale::check_catalogs(messages) {
+        if let Err(fault) = sm_locale::check_catalogs(messages) {
             panic!("{fault}");
         }
     }

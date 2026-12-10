@@ -18,7 +18,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use pm_curation::db::{Db, DbError};
 use pm_curation::scan::Progress;
-use pm_locale::{Catalog, Locale};
+use sm_locale::{Catalog, Locale};
 use tokio::sync::Notify;
 
 use crate::handlers;
@@ -74,7 +74,7 @@ pub fn words() -> &'static Catalog {
 /// Puts the request's language in reach of everything that answers it: the one chosen on the
 /// Settings page, else the browser's `Accept-Language`, else English.
 ///
-/// **A task-local rather than a parameter**, for the reason `pm_locale::filters` keeps the catalog
+/// **A task-local rather than a parameter**, for the reason `sm_locale::filters` keeps the catalog
 /// in askama's values store: every page, fragment and refusal speaks it, and threading it through
 /// each handler would be a lot of edits to say one thing.
 async fn speak(
@@ -88,7 +88,7 @@ async fn speak(
         .and_then(|v| v.to_str().ok());
     let locale = state
         .chosen_locale()
-        .or_else(|| header.and_then(pm_locale::negotiate))
+        .or_else(|| header.and_then(sm_locale::negotiate))
         .unwrap_or_default();
     LOCALE.scope(locale, next.run(request)).await
 }

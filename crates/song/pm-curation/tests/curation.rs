@@ -368,7 +368,7 @@ fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
 #[test]
 fn a_songs_parts_are_edited_kept_by_a_scan_and_packaged() {
     use pm_curation::parts::{PartOp, apply};
-    use pm_locale::Locale;
+    use sm_locale::Locale;
 
     let root = corpus("edit");
     let db = Db::open(&root, true).unwrap();

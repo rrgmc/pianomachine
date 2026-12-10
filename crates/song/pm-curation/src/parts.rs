@@ -10,10 +10,10 @@
 //! What they say is said in the page's language: the reasons an operation is refused, the problems
 //! of a set of parts, and the names a split gives the two halves, which are data once made.
 
-use pm_locale::Catalog;
 use pm_pkg::spec::suggested_parts;
 use pm_pkg::{PartRecord, SelectorRecord};
 use pm_song::{CHANNELS, GM_PROGRAMS, NO_PART, Part, Parts, Song};
+use sm_locale::Catalog;
 
 use crate::words::Said;
 

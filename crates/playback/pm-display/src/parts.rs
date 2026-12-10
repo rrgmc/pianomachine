@@ -29,8 +29,8 @@
 //! [`PartsLayout::new`] lays it out with no drawing, so a click is found from the layout that
 //! draws it.
 
-use pm_locale::{Catalog, Locale};
 use sdl3::render::{FRect, WindowCanvas};
+use sm_locale::{Catalog, Locale};
 
 use crate::color::{Rgb, behind_text, mix, text_on};
 pub use crate::grid::GRID_SIDE;

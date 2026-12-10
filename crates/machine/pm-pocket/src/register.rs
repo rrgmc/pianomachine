@@ -1,5 +1,5 @@
 //! `--register` and `--unregister`: Pocket in the desktop's menus, per user. What is written where
-//! is `pm-register`'s; this is what Pocket claims, which is no file type at all.
+//! is `sm-register`'s; this is what Pocket claims, which is no file type at all.
 //!
 //! **No type.** `.pmpkg` packages open with the full app, and MIDI and KAR files are left to the
 //! programs that already own them (`File associations` in docs/decisions/distribution.md), so the
@@ -9,7 +9,7 @@
 //! LaunchServices to read the bundle again.
 
 use anyhow::Result;
-use pm_register::Program;
+use sm_register::{Icon, Program};
 
 /// Pocket, as the platform's menus name it.
 const PROGRAM: Program = Program {
@@ -17,12 +17,18 @@ const PROGRAM: Program = Program {
     bundle: "PianoMachine Pocket",
     desktop_entry: include_str!("../linux/pianomachine-pocket.desktop"),
     mime_info: None,
-    icon_png: include_bytes!("../../../../icon/pianomachine-pocket-256.png"),
+    icons: &[Icon {
+        name: "pianomachine-pocket",
+        pngs: &[(
+            256,
+            include_bytes!("../../../../icon/pianomachine-pocket-256.png"),
+        )],
+    }],
 };
 
 /// Puts Pocket's entry, pointing at this executable, in the menus.
 pub fn register() -> Result<()> {
-    let exe = pm_register::register(&PROGRAM, &[])?;
+    let exe = sm_register::register(&PROGRAM, &[])?;
     println!(
         "registered: PianoMachine Pocket's menu entry runs {}",
         exe.display()
@@ -32,7 +38,7 @@ pub fn register() -> Result<()> {
 
 /// Takes the entry back off.
 pub fn unregister() -> Result<()> {
-    pm_register::unregister(&PROGRAM, &[])?;
+    sm_register::unregister(&PROGRAM, &[])?;
     println!("unregistered: PianoMachine Pocket's menu entry is gone");
     Ok(())
 }

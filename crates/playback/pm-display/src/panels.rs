@@ -13,8 +13,8 @@
 //! that draws it. Every word is this crate's, but what the app knows (the bank, the ports, the
 //! language) arrives worded.
 
-use pm_locale::Catalog;
 use sdl3::render::{FRect, WindowCanvas};
+use sm_locale::Catalog;
 
 use crate::color::Scheme;
 use crate::controls::{ControlHit, Controls};
@@ -788,7 +788,7 @@ impl SidePanelLayout {
     #[must_use]
     pub fn new(
         text: &Text,
-        (scale, locale): (Scale, pm_locale::Locale),
+        (scale, locale): (Scale, sm_locale::Locale),
         area: FRect,
         (id, over): (PanelId, bool),
         state: &PanelState,
@@ -819,7 +819,7 @@ impl SidePanelLayout {
     #[must_use]
     pub fn sheet(
         text: &Text,
-        (scale, locale): (Scale, pm_locale::Locale),
+        (scale, locale): (Scale, sm_locale::Locale),
         area: FRect,
         (sheet, title): (Sheet, &str),
         state: &PanelState,
@@ -1545,7 +1545,7 @@ mod tests {
     fn lay_out(id: PanelId, touch: bool, height: f32, scroll: f32) -> SidePanelLayout {
         SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, touch), pm_locale::Locale::English),
+            (Scale::new(2.0, touch), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, height),
             (id, true),
             &state(),
@@ -1632,7 +1632,7 @@ mod tests {
         for sheet in Sheet::ALL {
             let layout = SidePanelLayout::sheet(
                 &Text::debug(),
-                (scale, pm_locale::Locale::English),
+                (scale, sm_locale::Locale::English),
                 area,
                 (sheet, "Sheet"),
                 &state(),
@@ -1686,7 +1686,7 @@ mod tests {
         };
         let layout = SidePanelLayout::sheet(
             &text,
-            (scale, pm_locale::Locale::English),
+            (scale, sm_locale::Locale::English),
             area,
             (Sheet::Sound, "MIDI and sound"),
             &state,
@@ -1727,7 +1727,7 @@ mod tests {
         let lay_out = |state: &PanelState| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), pm_locale::Locale::English),
+                (Scale::new(2.0, false), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::View, true),
                 state,
@@ -1768,7 +1768,7 @@ mod tests {
         let lay_out = |state: &PanelState| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), pm_locale::Locale::English),
+                (Scale::new(2.0, false), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::View, true),
                 state,
@@ -1823,7 +1823,7 @@ mod tests {
         let layout = |state: &PanelState| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), pm_locale::Locale::English),
+                (Scale::new(2.0, false), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 3000.0),
                 (PanelId::Practice, true),
                 state,
@@ -1849,7 +1849,7 @@ mod tests {
     fn the_midi_settings_step_the_level() {
         let layout = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), pm_locale::Locale::English),
+            (Scale::new(1.0, false), sm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
             (PanelId::Settings, true),
             &state(),
@@ -1864,7 +1864,7 @@ mod tests {
     fn without_midi_the_settings_have_no_ports() {
         let layout = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(1.0, false), pm_locale::Locale::English),
+            (Scale::new(1.0, false), sm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
             (PanelId::Settings, true),
             &PanelState {
@@ -1899,7 +1899,7 @@ mod tests {
         assert!(!card.covers(r.x + 10.0, r.y + r.h + 10.0));
         let pinned = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), pm_locale::Locale::English),
+            (Scale::new(2.0, false), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::Practice, false),
             &state(),
@@ -1921,7 +1921,7 @@ mod tests {
         let has_choice = |screen_on| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, true), pm_locale::Locale::English),
+                (Scale::new(2.0, true), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::Settings, true),
                 &PanelState {
@@ -1944,7 +1944,7 @@ mod tests {
         let has_folder = |views_folder_choice| {
             SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, true), pm_locale::Locale::English),
+                (Scale::new(2.0, true), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (PanelId::Settings, true),
                 &PanelState {
@@ -1994,7 +1994,7 @@ mod tests {
             assert!(has(&open, row), "{section:?} open");
             let folded = SidePanelLayout::new(
                 &Text::debug(),
-                (Scale::new(2.0, false), pm_locale::Locale::English),
+                (Scale::new(2.0, false), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
                 (id, true),
                 &PanelState {
@@ -2015,7 +2015,7 @@ mod tests {
         assert!(has(&open, SideHit::FoldAll(true)), "all open: fold them");
         let one = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), pm_locale::Locale::English),
+            (Scale::new(2.0, false), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::View, true),
             &PanelState {
@@ -2028,7 +2028,7 @@ mod tests {
         // A section of the other panel folded is not this one's.
         let other = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), pm_locale::Locale::English),
+            (Scale::new(2.0, false), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::View, true),
             &PanelState {
@@ -2054,7 +2054,7 @@ mod tests {
         off.controls.roll_chords = RollChords::Off;
         let layout = SidePanelLayout::new(
             &Text::debug(),
-            (Scale::new(2.0, false), pm_locale::Locale::English),
+            (Scale::new(2.0, false), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
             (PanelId::View, true),
             &off,

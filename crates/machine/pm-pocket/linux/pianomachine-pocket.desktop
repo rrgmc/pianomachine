@@ -2,7 +2,7 @@
 Type=Application
 # The .deb installs this file as it is; `pianomachine-pocket --register` (the tarball's install.sh)
 # writes it per user with `Exec=pianomachine-pocket` pointing at the executable's own path. See
-# pm-register.
+# sm-register.
 Name=PianoMachine Pocket
 GenericName=Music practice
 Comment=Pick a song and play along: the whole song in one lane, or one or two lanes of your parts

@@ -45,12 +45,12 @@ rustysynth = { workspace = true }
 anyhow = { workspace = true }
 tracing = { workspace = true }
 # The Parts dialog's words for the parts' roles, from pm-display's catalog.
-pm-locale = { workspace = true }
+sm-locale = { workspace = true }
 # Each song's lanes, kept on the device.
 serde = { workspace = true }
 serde_json = { workspace = true }
 # `--register`: Pocket's menu entry and icon on Linux.
-pm-register = { workspace = true }
+sm-register = { workspace = true }
 # The MIDI ports' names and levels, with `midi`.
 pm-midi = { workspace = true, optional = true }
 

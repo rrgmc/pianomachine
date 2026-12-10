@@ -11,7 +11,7 @@ use pm_curation::model::{
 };
 use pm_curation::words::Said;
 #[allow(unused_imports, reason = "askama resolves `|t` through this name")]
-use pm_locale::filters;
+use sm_locale::filters;
 
 /// What every page's header shows.
 #[derive(Debug, Clone, Default)]
@@ -61,7 +61,7 @@ pub trait Draw {
 
 impl<T: Template> Draw for T {
     fn draw(&self) -> askama::Result<String> {
-        self.render_with_values(&pm_locale::filters::values(crate::server::words()))
+        self.render_with_values(&sm_locale::filters::values(crate::server::words()))
     }
 }
 

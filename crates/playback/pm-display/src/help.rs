@@ -27,7 +27,7 @@ pub struct HelpSheet {
     /// The page shown, from 0; past the last, the last.
     pub page: usize,
     /// The language of the footer, which this crate words; the rest arrives already in it.
-    pub locale: pm_locale::Locale,
+    pub locale: sm_locale::Locale,
 }
 
 /// One section of the sheet: a heading and its keys.
@@ -279,7 +279,7 @@ impl HelpLayout {
 }
 
 /// What the footer says on page `page` of `pages`.
-fn footer(words: &pm_locale::Catalog, pages: usize, page: usize) -> Option<String> {
+fn footer(words: &sm_locale::Catalog, pages: usize, page: usize) -> Option<String> {
     Some(if pages > 1 {
         words
             .msg_with(
@@ -376,7 +376,7 @@ mod tests {
     fn sheet(sizes: &[usize]) -> HelpSheet {
         HelpSheet {
             title: "Keys".into(),
-            locale: pm_locale::Locale::English,
+            locale: sm_locale::Locale::English,
             sections: sizes
                 .iter()
                 .enumerate()

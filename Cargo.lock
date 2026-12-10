@@ -2779,18 +2779,18 @@ dependencies = [
  "pm-audio",
  "pm-bank",
  "pm-display",
- "pm-locale",
  "pm-machine-core",
  "pm-midi",
- "pm-osopen",
  "pm-pkg",
- "pm-register",
  "pm-song",
  "pm-suitability",
  "rustysynth",
  "sdl3",
  "serde",
  "serde_json",
+ "sm-locale",
+ "sm-osopen",
+ "sm-register",
  "tracing",
  "winresource",
 ]
@@ -2806,13 +2806,6 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
-
-[[package]]
-name = "pm-androidlog"
-version = "1.11.0"
-dependencies = [
- "tracing-subscriber",
-]
 
 [[package]]
 name = "pm-api"
@@ -2855,7 +2848,6 @@ version = "1.11.0"
 dependencies = [
  "directories",
  "midly",
- "pm-locale",
  "pm-pkg",
  "pm-song",
  "pm-suitability",
@@ -2863,6 +2855,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "sm-locale",
  "thiserror 2.0.21",
  "tracing",
 ]
@@ -2874,24 +2867,14 @@ dependencies = [
  "anyhow",
  "crc32fast",
  "flate2",
- "pm-locale",
  "pm-song",
  "pm-staff",
  "pm-ui",
  "qrcode",
  "sdl3",
  "sdl3-ttf-sys",
+ "sm-locale",
  "tracing",
-]
-
-[[package]]
-name = "pm-locale"
-version = "1.11.0"
-dependencies = [
- "askama",
- "fluent-bundle",
- "fluent-syntax",
- "unic-langid",
 ]
 
 [[package]]
@@ -2912,11 +2895,9 @@ dependencies = [
  "flate2",
  "jni 0.22.4",
  "ndk-context",
- "pm-androidlog",
  "pm-audio",
  "pm-bank",
  "pm-display",
- "pm-locale",
  "pm-midi",
  "pm-pkg",
  "pm-song",
@@ -2928,6 +2909,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "sm-androidlog",
+ "sm-locale",
  "tracing",
  "tracing-subscriber",
  "ureq",
@@ -2957,10 +2940,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-osopen"
-version = "1.11.0"
-
-[[package]]
 name = "pm-pack"
 version = "1.11.0"
 dependencies = [
@@ -2985,10 +2964,7 @@ dependencies = [
  "pm-audio",
  "pm-bank",
  "pm-curation",
- "pm-locale",
- "pm-osopen",
  "pm-pkg",
- "pm-register",
  "pm-song",
  "pm-suitability",
  "reqwest",
@@ -2996,6 +2972,9 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_urlencoded",
+ "sm-locale",
+ "sm-osopen",
+ "sm-register",
  "tao",
  "thiserror 2.0.21",
  "tokio",
@@ -3029,16 +3008,16 @@ dependencies = [
  "anyhow",
  "pm-audio",
  "pm-display",
- "pm-locale",
  "pm-machine-core",
  "pm-midi",
  "pm-pkg",
- "pm-register",
  "pm-song",
  "rustysynth",
  "sdl3",
  "serde",
  "serde_json",
+ "sm-locale",
+ "sm-register",
  "tracing",
  "winresource",
 ]
@@ -3059,15 +3038,6 @@ dependencies = [
  "pm-machine-core",
  "pm-pocket",
  "tracing",
-]
-
-[[package]]
-name = "pm-register"
-version = "1.11.0"
-dependencies = [
- "anyhow",
- "tracing",
- "windows-registry",
 ]
 
 [[package]]
@@ -3832,6 +3802,41 @@ name = "slab"
 version = "0.4.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
+
+[[package]]
+name = "sm-androidlog"
+version = "0.1.0"
+source = "git+https://github.com/rrgmc/songmachine-lib?tag=v0.1.0#5c017a4af2ae254bd068345105842f8828d59764"
+dependencies = [
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "sm-locale"
+version = "0.1.0"
+source = "git+https://github.com/rrgmc/songmachine-lib?tag=v0.1.0#5c017a4af2ae254bd068345105842f8828d59764"
+dependencies = [
+ "askama",
+ "fluent-bundle",
+ "fluent-syntax",
+ "unic-langid",
+]
+
+[[package]]
+name = "sm-osopen"
+version = "0.1.0"
+source = "git+https://github.com/rrgmc/songmachine-lib?tag=v0.1.0#5c017a4af2ae254bd068345105842f8828d59764"
+
+[[package]]
+name = "sm-register"
+version = "0.1.0"
+source = "git+https://github.com/rrgmc/songmachine-lib?tag=v0.1.0#5c017a4af2ae254bd068345105842f8828d59764"
+dependencies = [
+ "anyhow",
+ "tracing",
+ "windows-registry",
+]
 
 [[package]]
 name = "smallvec"

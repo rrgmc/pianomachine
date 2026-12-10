@@ -303,7 +303,7 @@ const BATTERY_EVERY: Duration = Duration::from_secs(30);
 const HIDES_SYSTEM_BARS: bool = cfg!(target_os = "android");
 
 /// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
-/// nothing on iOS or Android takes a folder and shows it (`pm-osopen` would answer `NotFound`).
+/// nothing on iOS or Android takes a folder and shows it (`sm-osopen` would answer `NotFound`).
 const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for. A key
@@ -1048,7 +1048,7 @@ fn parse_args(
             }
             Some("--locale") => {
                 let tag = it.next().and_then(|s| s.into_string().ok());
-                let tag = tag.filter(|t| pm_locale::Locale::best_match(t).is_some());
+                let tag = tag.filter(|t| sm_locale::Locale::best_match(t).is_some());
                 args.locale = Some(tag.context("--locale needs en or pt-BR")?);
             }
             Some("--no-download") => args.download = false,
@@ -3609,7 +3609,7 @@ impl App {
         let Some(dir) = self.songs.packages_dir.clone() else {
             return self.say_failure(say("folder-none"));
         };
-        let opened = std::fs::create_dir_all(&dir).and_then(|()| pm_osopen::open(&dir));
+        let opened = std::fs::create_dir_all(&dir).and_then(|()| sm_osopen::open(&dir));
         match opened {
             Ok(()) => tracing::debug!(folder = %dir.display(), "opened the packages folder"),
             Err(error) => {

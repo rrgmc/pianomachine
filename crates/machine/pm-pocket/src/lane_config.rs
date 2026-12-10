@@ -12,8 +12,8 @@ use pm_display::fretted::LaneInstrument;
 use pm_display::staff_lane::LaneClef;
 use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 use pm_display::{Screen, Sheet, Text};
-use pm_locale::Catalog;
 use sdl3::render::{FRect, WindowCanvas};
+use sm_locale::Catalog;
 
 use crate::lanes::{LANES, Setup};
 
@@ -452,7 +452,7 @@ mod tests {
             clef_label: "Clef",
             has_chart,
             setup,
-            words: pm_display::words::messages(pm_locale::Locale::English),
+            words: pm_display::words::messages(sm_locale::Locale::English),
             scale: Scale::new(3.0, true),
         };
         LaneConfigLayout::new(

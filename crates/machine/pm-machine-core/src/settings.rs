@@ -131,7 +131,7 @@ impl FavoriteFolder {
     }
 
     /// What the folder is called in `locale`: its name, or the first folder's in that language.
-    pub fn name_in(&self, locale: pm_locale::Locale) -> String {
+    pub fn name_in(&self, locale: sm_locale::Locale) -> String {
         if self.is_first() {
             crate::words::messages(locale)
                 .msg(crate::song_lists::FIRST_FOLDER)
@@ -145,7 +145,7 @@ impl FavoriteFolder {
 /// Whether `name` is the first folder's name in some language ("Favorites", "Favoritas"): what
 /// builds before the unnamed first folder named it, in the language of the day.
 pub fn is_first_name(name: &str) -> bool {
-    pm_locale::Locale::ALL
+    sm_locale::Locale::ALL
         .iter()
         .any(|&locale| crate::words::messages(locale).msg(crate::song_lists::FIRST_FOLDER) == name)
 }
@@ -882,7 +882,7 @@ mod tests {
 
     #[test]
     fn the_first_folder_is_said_in_the_language_and_a_name_as_it_is() {
-        use pm_locale::Locale::{BrazilianPortuguese, English};
+        use sm_locale::Locale::{BrazilianPortuguese, English};
         let first = FavoriteFolder::first(Vec::new());
         let named = FavoriteFolder {
             name: "Bach".into(),

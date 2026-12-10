@@ -170,7 +170,7 @@ fn open_outside(url: String) {
         return;
     }
     std::thread::spawn(move || {
-        if let Err(e) = pm_osopen::open_url(&url) {
+        if let Err(e) = sm_osopen::open_url(&url) {
             tracing::warn!(%url, "could not open it: {e}");
         }
     });

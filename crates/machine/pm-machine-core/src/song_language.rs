@@ -161,7 +161,7 @@ mod tests {
     #[test]
     fn a_language_is_named_or_shown_by_its_tag() {
         assert_eq!(
-            crate::words::messages(pm_locale::Locale::English).msg("song-language-pt"),
+            crate::words::messages(sm_locale::Locale::English).msg("song-language-pt"),
             "Portuguese"
         );
         assert_eq!(language_name("xq"), "XQ");

@@ -3,8 +3,8 @@
 //! are asked for in both crates' sources and this crate sees both; Pocket (`pm-pocket`) speaks from
 //! the same catalog, so its sources are read too.
 
-use pm_locale::Locale;
 use pm_machine_core::words::messages;
+use sm_locale::Locale;
 
 /// The prefixes every key of the catalog starts with.
 const PREFIXES: &[&str] = &[

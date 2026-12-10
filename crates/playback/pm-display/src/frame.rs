@@ -13,8 +13,8 @@
 //! [`SongFrame::new`] lays it all out with no drawing, so a click is found from the same layout
 //! that draws it ([`SongFrame::hit`]). The stage it leaves is where [`crate::Screen`] draws.
 
-use pm_locale::Catalog;
 use sdl3::render::{FRect, WindowCanvas};
+use sm_locale::Catalog;
 
 use crate::battery::{self, Battery};
 use crate::color::Rgb;
@@ -153,7 +153,7 @@ pub struct FrameView<'a> {
     /// The notices, top first.
     pub notices: &'a [Notice],
     /// The language of the frame's own words.
-    pub locale: pm_locale::Locale,
+    pub locale: sm_locale::Locale,
     /// Points to pixels, and whether the screen is touched.
     pub scale: Scale,
     /// The panel at the side, when one is open: its width in pixels, and whether it lies over the
@@ -833,7 +833,7 @@ mod tests {
                 speed: 100,
             },
             notices: &[],
-            locale: pm_locale::Locale::English,
+            locale: sm_locale::Locale::English,
             scale: Scale::new(2.0, touch),
             side: None,
             battery: None,
@@ -971,8 +971,8 @@ mod tests {
         // Down to 320 points with a mouse: the row's seven pictures alone need about that, and
         // their fingertip targets need 480, which a device's app, held landscape, always has.
         for locale in [
-            pm_locale::Locale::English,
-            pm_locale::Locale::BrazilianPortuguese,
+            sm_locale::Locale::English,
+            sm_locale::Locale::BrazilianPortuguese,
         ] {
             for touch in [false, true] {
                 for width in [320.0, 480.0, 600.0, 800.0, 1280.0, 2560.0] {

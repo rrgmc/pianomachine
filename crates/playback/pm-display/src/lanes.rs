@@ -5,8 +5,8 @@
 //! [`LanesLayout::new`] lays it out with no drawing, so a click is found from the layout that
 //! draws it.
 
-use pm_locale::{Catalog, Locale};
 use sdl3::render::{FRect, WindowCanvas};
+use sm_locale::{Catalog, Locale};
 
 use crate::chord_lane::{LaneBass, LaneType};
 use crate::color::{Rgb, mix, text_on};

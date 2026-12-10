@@ -115,7 +115,7 @@ pub struct BrowserFrame<'a> {
     /// has a language.
     pub language: Option<&'a str>,
     /// The language of what this crate words.
-    pub locale: pm_locale::Locale,
+    pub locale: sm_locale::Locale,
     /// Whether the songs are a table, a line each with a column for each thing known, rather
     /// than a grid.
     pub table: bool,
@@ -785,7 +785,7 @@ impl BrowserLayout {
         &self,
         text: &Text,
         view: &BrowserView,
-        locale: pm_locale::Locale,
+        locale: sm_locale::Locale,
     ) -> Layer<BrowserHit> {
         let s = self.scale;
         let words = crate::words::messages(locale);
@@ -1064,7 +1064,7 @@ impl BrowserLayout {
         layer: &mut Layer<BrowserHit>,
         text: &Text,
         view: &BrowserView,
-        locale: pm_locale::Locale,
+        locale: sm_locale::Locale,
     ) {
         let s = self.scale;
         let words = crate::words::messages(locale);
@@ -1205,7 +1205,7 @@ impl BrowserLayout {
 
 /// The scores line of a song, as the grid shows it: how well it suits playing along, and its words
 /// singing along. Empty while neither is known, so the line is left out rather than drawn blank.
-fn scores(words: &pm_locale::Catalog, row: &BrowserRow) -> Option<String> {
+fn scores(words: &sm_locale::Catalog, row: &BrowserRow) -> Option<String> {
     match (row.play, row.sing) {
         (Some(play), Some(sing)) => Some(
             words
@@ -1250,7 +1250,7 @@ fn cover_color(title: &str) -> Rgb {
 pub fn draw_browser(
     canvas: &mut WindowCanvas,
     text: &Text,
-    (layout, locale): (&BrowserLayout, pm_locale::Locale),
+    (layout, locale): (&BrowserLayout, sm_locale::Locale),
     view: &BrowserView,
 ) -> Result<(), sdl3::Error> {
     let (r, g, b) = theme::STAGE;
@@ -1345,7 +1345,7 @@ mod tests {
             packages,
             filter: SongFilter::All,
             language: Some("Language: any"),
-            locale: pm_locale::Locale::English,
+            locale: sm_locale::Locale::English,
             table: false,
             open_file: true,
             open_folder: true,
@@ -1366,7 +1366,7 @@ mod tests {
             packages: &[],
             filter: SongFilter::All,
             language: None,
-            locale: pm_locale::Locale::English,
+            locale: sm_locale::Locale::English,
             table: false,
             open_file: true,
             open_folder: true,
@@ -1387,7 +1387,7 @@ mod tests {
             packages: &[],
             filter: SongFilter::All,
             language: None,
-            locale: pm_locale::Locale::English,
+            locale: sm_locale::Locale::English,
             table: true,
             open_file: false,
             open_folder: false,
@@ -1446,7 +1446,7 @@ mod tests {
             pointer: None,
             battery: None,
         };
-        let content = l.content(&text, &view, pm_locale::Locale::English);
+        let content = l.content(&text, &view, sm_locale::Locale::English);
         let lines: Vec<(&str, FRect)> = content
             .widgets
             .iter()
@@ -1501,7 +1501,7 @@ mod tests {
             narrow.list.y + narrow.list.h <= narrow.footer.y,
             "the songs end above the footer"
         );
-        let content = narrow.content(&text, &view_of(&[]), pm_locale::Locale::English);
+        let content = narrow.content(&text, &view_of(&[]), sm_locale::Locale::English);
         let drawn: Vec<FRect> = content
             .widgets
             .iter()
@@ -1715,7 +1715,7 @@ mod tests {
             packages,
             filter,
             language: Some("Language: any"),
-            locale: pm_locale::Locale::English,
+            locale: sm_locale::Locale::English,
             table: true,
             open_file: false,
             open_folder: false,
