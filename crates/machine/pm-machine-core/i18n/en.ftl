@@ -25,7 +25,7 @@ keys-play-pause = play / pause
 keys-seek = back / ahead 5 s
 keys-home = to the start, or to A
 keys-back = back to the songs
-keys-close-panel = close the panel at the right
+keys-close-panel = end Arrange, or close the panel at the right
 keys-sheet = this sheet
 keys-color-guide = the color guide
 keys-language = language
@@ -205,6 +205,7 @@ parts-loose-by-channel = A loose file's parts are already by channel
 lanes-no-part = There is no part { $part }
 lanes-alone = Part { $part } is alone on its lane already
 lanes-at-most = { $count } lanes at most
+lanes-arrange-two = Arrange needs two lanes shown
 lanes-naming = Naming lane { $lane }: Enter keeps, Esc drops
 lanes-naming-touch = Naming lane { $lane }: Return or a tap away keeps it
 

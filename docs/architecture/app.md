@@ -266,9 +266,47 @@ lane index, the effective `muted` and `solo` (`Lanes::muted` and `Lanes::soloed`
 silences its parts, a lane's Solo solos them, besides the parts' own switches), the lanes `ByLetter`
 for the screen, which letters are on, and the lane of lyrics' index. `Loaded::shown` passes these:
 `lanes = Letter::COUNT`, `lanes_on`, `lane`, `played` (empty while All parts is on), the per-lane
-lists, `lyrics_lane`, `grid: Grid::default()`; the audio's mutes (`set_mutes`) are the same
-effective arrays. A song opens with no lane, on All parts with the Lanes panel open
-(`OPENING_PANEL`); making lanes never turns All parts off.
+lists, `lyrics_lane`, `grid: Grid::default()`, and `layout`, the lanes' own; the audio's mutes
+(`set_mutes`) are the same effective arrays. A song opens with no lane, on All parts with the Lanes
+panel open (`OPENING_PANEL`); making lanes never turns All parts off.
+
+**Where the lanes stand lives in `Lanes`** (`Lanes::layout`, a `pm_display::Layout`, see [the
+display](display.md)), so it is kept, reset and put back with the lanes. `App::lanes_changed` first
+calls `App::sync_layout`, `Lanes::sync_layout` with the stage's size: a lane with no box gets one,
+halving the largest, and a box goes once its lane is neither there nor the gone lane kept to come
+back; `Lanes::shown` (there and not hidden) is what the boxes close up by. Views keep the tree as
+text (`v3::View::layout`, `"layout"`), and `--layout` (`lane_args`, letters only, each a lane the
+other options made) sets it after the lanes are built.
+
+**The Stage drags its dividers.** A press on the stage, after the lists, the frame and the panels
+have passed on it, goes to `App::stage_press`, in the stage's own pixels: off All parts, a press
+within `Screen::DIVIDER_SLOP` points of a divider's gap (`Loaded::divider_at`, over
+`Screen::layout_area` with `Screen::BOX_GAP`, the nearest) starts `App::stage_drag` as
+`StageDrag::Divider(id)`; mouse motion while it lasts calls `App::drag_stage`, which is
+`Layout::drag` through `Loaded::drag_divider`, and the button's release ends it
+(`App::end_stage_drag`). A finger is the mouse here: `App::touch_waits` does not hold a press the
+stage grabs (`App::stage_grabs`), so the drag starts as the finger lands, as the seek bar's does.
+
+**Arrange** is `App::arrange`, a `pm_display::Arrange` while arranging, given to the screen as
+`Shown::arrange` and to the Lanes panel as `LanesView::arranging`. `LanesHit::Arrange` calls
+`App::toggle_arranging`: it needs two lanes shown (`Loaded::shown_letters`, else the
+`lanes-arrange-two` notice), turns All parts off, and closes the panel when it lies over the stage
+(`App::side_width`'s `over`). While arranging, `stage_press` takes every press on the stage through
+`Screen::arrange_hit`: *Done* calls `App::end_arranging`; *Shapes* opens the list of shapes
+(`App::shapes_open`); a lane's box starts `StageDrag::Lane`, and motion moves its badge and finds
+where it would land (`Loaded::drop_target`, `Layout::drop_at` off its own box), which the release
+docks or swaps (`Loaded::drop_lane`). The list is `App::shapes_list`, a `ListPopup<ShapesHit>`
+the app lays out itself under `Screen::arrange_button(ArrangeHit::Shapes)`, one item per
+`Loaded::shapes` (`Layout::shapes` of the lanes shown, the current one checked by `same_shape`
+against the layout with the hidden lanes taken out), each with `Lead::Shape` (`shape_picture`,
+the shape over a unit box of the stage's aspect); it is tried before the frame, a click off it
+closes it, the wheel and a finger scroll it (`App::scroll_shapes`, `App::list_scroll`), and a pick
+is `Loaded::set_shape` (`Lanes::set_layout`, then `Lanes::sync_layout` for the hidden lanes). Esc
+closes the lists over a panel, then the list of shapes, then ends arranging, before it closes a
+panel. `App::settle_arranging` ends arranging, after any change of the lanes, All parts, and each
+frame, once fewer than two lanes are shown or All parts is on; a song loaded ends it too. A view's
+check (`Loaded::shows`) compares the layout, so a divider dragged, a lane moved or a shape picked
+marks the view put back as changed.
 
 The keys act on `Lanes` through `App`: a number key, or Enter on the cursor, is `PartAction::of`
 its modifiers. Alone it is `Lanes::toggle` (off its lane, or back on the lane it was last on, else
@@ -421,9 +459,10 @@ A and B, which it draws as lines across the falling notes as they come.
 `ControlHit` its row in a panel gives, so a click and a key cannot differ; Space is
 `ControlHit::PlayPause`. The bottom bar's Restart is `ControlHit::Stop`, which pauses and seeks to
 `Practice::home`, as Home does; its Loop button sets A, then B, then clears (`App::loop_button`).
-A click on the song's screen tries a list open over it, then the frame (`SongFrame::hit`, handled
-by `App::frame_click`), then the side panel (`SidePanelLayout::hit`, handled by
-`App::side_click`), and only then the stage, in the stage's own pixels. One panel is open at a
+A click on the song's screen tries a list open over it (Arrange's list of shapes included), then
+the frame (`SongFrame::hit`, handled by `App::frame_click`), then the side panel
+(`SidePanelLayout::hit`, handled by `App::side_click`), and only then the stage, in the stage's
+own pixels, where Arrange and the dividers come first (`App::stage_press`). One panel is open at a
 time (`App::panel`); the side panel's scroll is `App::panel_scroll`, moved by the wheel over it
 and by a finger that pressed on it (`App::drag_on_panel`). A click on the seek bar seeks and
 starts a drag (`App::dragging`, the last position sought); mouse motion while it lasts seeks again

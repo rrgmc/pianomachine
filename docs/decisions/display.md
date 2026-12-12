@@ -139,7 +139,7 @@ they are. A view put back keeps its own roles.
 
 ## Every part can be a grid, a box per kind of instrument
 
-*The grid of All parts holds. What this entry says of the player's own lanes (rows of lanes, the fixed 4 × 4 grid and its cell numbers, the lane picker, the row heights and Equal boxes) is replaced by [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), [what a lane shows](#a-lane-shows-notes-chords-or-lyrics) and [a layout of boxes split in two](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); until that layout is built the lanes stand in one row, each as wide as its keys (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them).*
+*The grid of All parts holds. What this entry says of the player's own lanes (rows of lanes, the fixed 4 × 4 grid and its cell numbers, the lane picker, the row heights and Equal boxes) is replaced by [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), [what a lane shows](#a-lane-shows-notes-chords-or-lyrics) and [a layout of boxes split in two](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); until that layout was built the lanes stood in one row, each as wide as its keys (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them; the layout since phase 2).*
 
 **A switch draws Show every part as a grid: a box per kind of
 instrument, each with its own keys** (2026-12-04). On one lane every part shares one keyboard
@@ -2061,3 +2061,28 @@ the row heights, and lanes as wide as their keys).
 - **A clean break**: a view saved before puts back its parts, on lanes lettered in the order of
   its cells, in the default shape; the shape it stood in is not kept, and the command line's cell
   numbers are refused.
+- **A lane of drums in a box keeps today's rule** (settled 2026-12-12 while building phase 2):
+  drums fall in tracks only on a lane of their own, as [Drums are a row of
+  pads](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-lane-of-their-own) says; in a box
+  the tracks and pads stretch to fill its width as keys do, since a box is a lane like any other,
+  only fixed in size.
+- **No small map: Arrange works on the Stage** (settled 2026-12-12 while building phase 2). While
+  arranging, *Shapes* and *Done* stand in a bar across the top of the Stage, and a panel drawn
+  over the Stage (a narrow window, a tablet in portrait) closes, so Arrange needs nothing of the
+  panel. A small map of the boxes on the Lanes panel, for a tablet in portrait, was weighed: it
+  would be a second place to arrange from, smaller than the Stage it pictures, when closing the
+  panel uncovers the Stage itself.
+- **Shapes for five or six lanes are a short list** (settled 2026-12-12 while building phase 2):
+  one row, one column, two rows (the top row the larger half) and two columns; with six, also
+  three rows of two and three columns of two. Every shape is offered up to four lanes (2, 6 and
+  22); for five and six there are 90 and 394, too many to pick from, and the rest are reached by
+  dragging.
+- **Views and `--layout` keep the tree as its text form**, such as `A:40|(B/(C|D))` (settled
+  2026-12-12 while building phase 2): `|` side by side, `/` one over the other, a share as a
+  percent after a box's first side where it is not an even run's. The same text is read and
+  written in both places, and a person can type it.
+- **A lane gone keeps its place** (settled 2026-12-12 while building phase 2): the leaf of a lane
+  that went stays in the tree, closed up as a hidden lane's is, until its letter is taken by
+  another kind of lane, or Reset, or the song closes, so a lane made again comes back where it
+  stood, as [its name and settings
+  do](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter).
