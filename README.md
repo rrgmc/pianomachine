@@ -13,9 +13,9 @@ the whole song in one lane or your parts in one lane or two, made for a phone's 
 ## Features
 
 - **Falling notes**, each labeled with its name and colored by pitch, by part or by octave.
-- **Parts you take over**: give each instrument a role (play it yourself, watch it, hear it, or
-  turn it off), solo or mute it, and split parts over up to nine side-by-side lanes, such as a
-  right and a left hand. Save a setup as a view.
+- **Parts you take over**: put parts on up to six side-by-side lanes, lettered A to F, such as a
+  right and a left hand, and turn on I play on yours to carry it yourself while the rest sounds.
+  Solo or hide a lane, solo or mute any part, and save a setup as a view.
 - **Chords to play**: a lane can show the chords instead of the notes, from the song's chord chart
   or found in its parts, as little keyboard diagrams or as frets on a guitar's or ukulele's strings.
 - **All parts at once**, as a grid: a box per kind of instrument, each with its own keyboard.
