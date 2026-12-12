@@ -227,6 +227,45 @@ impl SongFrame {
         ((seek_w / bar_px).floor() as usize).clamp(96, 2048)
     }
 
+    /// The least room the title row needs, in pixels, at `scale`: ‹ Songs and
+    /// the star as pictures, a word or two of the title, both sides of the view switch as pictures,
+    /// the rule and the five panel buttons as pictures, as [`SongFrame::new`] lays them out. A
+    /// narrower window can only squeeze it, so the app lays itself out compact there
+    /// (`pm_machine_core::compact`).
+    #[must_use]
+    pub fn least_width(text: &Text, scale: Scale) -> f32 {
+        let s = scale;
+        let layer: Layer<FrameHit> = Layer::new(s, crate::ui::THEME);
+        let (pad, gap, t) = (s.pt(12.0), s.gap(), s.target());
+        let panels: f32 = PanelId::ALL
+            .iter()
+            .map(|id| ui::button_width(text, s, "", Some(id.glyph())) + s.pt(4.0))
+            .sum();
+        let separator_w = gap * 2.0 + s.pt(1.0);
+        let pictures = [("", Some(Glyph::Every)), ("", Some(Glyph::Stage))];
+        let switch_w = layer.segments_width(text, &pictures);
+        let back_w = ui::button_width(text, s, "", Some(Glyph::Back));
+        pad + back_w
+            + gap * 2.0
+            + t
+            + s.pt(Self::SQUEEZED_TITLE_PT)
+            + gap
+            + switch_w
+            + s.pt(4.0)
+            + separator_w
+            + s.pt(4.0)
+            + panels
+            + pad
+    }
+
+    /// The least room the song's title keeps on the title row, in points, before the view
+    /// switch gives up its words.
+    const LEAST_TITLE_PT: f32 = 160.0;
+
+    /// The room the song's title keeps in the narrowest title row, in points: a word or two of
+    /// it, cut short ([`SongFrame::least_width`]).
+    const SQUEEZED_TITLE_PT: f32 = 96.0;
+
     /// Lays out the frame of a window `size` (width, height) in pixels, its text in `text`.
     #[must_use]
     pub fn new(text: &Text, view: &FrameView, size: (f32, f32)) -> Self {
@@ -376,7 +415,7 @@ impl SongFrame {
             );
             title_x += t;
         }
-        let min_title = s.pt(160.0);
+        let min_title = s.pt(Self::LEAST_TITLE_PT);
         if !view.midi.is_empty() {
             right -= gap;
             let dot = s.pt(8.0);
@@ -1009,6 +1048,33 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn at_its_least_width_the_title_row_keeps_both_sides_of_the_switch_and_some_title() {
+        let text = Text::debug();
+        for touch in [false, true] {
+            let view = view(touch);
+            let least = SongFrame::least_width(&text, view.scale);
+            let frame = SongFrame::new(&text, &view, (least, 2000.0));
+            let has = |hit| frame.layer.widgets.iter().any(|w| w.hit == Some(hit));
+            assert!(
+                has(FrameHit::Every(true)) && has(FrameHit::Every(false)),
+                "{touch}"
+            );
+            let title = frame
+                .layer
+                .widgets
+                .iter()
+                .find(|w| matches!(&w.kind, Kind::Label { text, .. } if text == view.title))
+                .expect("the title");
+            // ‹ Songs takes its word where it has room, out of the title's.
+            assert!(
+                title.rect.w >= view.scale.pt(48.0),
+                "{touch}: {:?}",
+                title.rect
+            );
         }
     }
 

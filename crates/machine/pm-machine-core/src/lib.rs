@@ -37,6 +37,7 @@ pub mod bank;
 pub mod browser;
 pub mod camera;
 pub mod clock;
+pub mod compact;
 pub mod favorites_menu;
 pub mod fetch;
 pub mod folders;
