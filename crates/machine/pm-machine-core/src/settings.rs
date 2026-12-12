@@ -15,7 +15,7 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_display::{LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn};
+use pm_display::{LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn};
 use serde::{Deserialize, Serialize};
 
 /// The environment variable naming the file this run's settings live in.
@@ -444,8 +444,15 @@ pub struct DisplaySettings {
     /// Whether the General MIDI instrument names that name a part are said in the app's language
     /// (Ctrl+Shift+L), rather than in their original English.
     pub translate_instruments: bool,
-    /// Whether the chord symbols a song marks are drawn over its lyrics (the View panel).
+    /// Whether chords are drawn over a song's lyrics (the View panel).
     pub chords: bool,
+    /// Which chords [`Self::chords`] draws over the lyrics, as `--chords` names them: `chart`, the
+    /// symbols the song marks, or `part`, those found in its chord part. A new key: a file
+    /// without it keeps the chart, all there was before.
+    pub chords_source: String,
+    /// Whether a lane of chord names writes each in its root's pitch color rather than in blue
+    /// (the View panel). Off at first.
+    pub chord_name_colors: bool,
     /// Which chords the lanes show (the View panel), as `--roll-chords` names it:
     /// `off`, `chart`, `detected` or `struck`.
     pub roll_chords: String,
@@ -547,6 +554,8 @@ impl Default for DisplaySettings {
             translate_instruments: true,
             song_table: false,
             chords: false,
+            chords_source: LyricChords::Chart.name().to_owned(),
+            chord_name_colors: false,
             roll_chords: RollChords::Off.name().to_owned(),
             beat_lines: false,
             hit_line: false,
@@ -595,6 +604,27 @@ impl DisplaySettings {
     /// The color scheme named; the default for a name this build does not know.
     pub fn scheme(&self) -> Scheme {
         Scheme::from_name(&self.colors).unwrap_or_default()
+    }
+
+    /// Which chords are drawn over the lyrics: none while [`Self::chords`] is off, else those
+    /// [`Self::chords_source`] names, the chart for a name this build does not know.
+    pub fn lyric_chords(&self) -> LyricChords {
+        if !self.chords {
+            return LyricChords::Off;
+        }
+        match LyricChords::from_name(&self.chords_source) {
+            Some(LyricChords::Part) => LyricChords::Part,
+            _ => LyricChords::Chart,
+        }
+    }
+
+    /// Sets which chords are drawn over the lyrics: [`Self::chords`] off for none, and the source
+    /// kept while off, so turning them on again brings the same ones back.
+    pub fn set_lyric_chords(&mut self, chords: LyricChords) {
+        self.chords = chords != LyricChords::Off;
+        if chords != LyricChords::Off {
+            chords.name().clone_into(&mut self.chords_source);
+        }
     }
 
     /// Which chords the lanes show; none for a name this build does not know.

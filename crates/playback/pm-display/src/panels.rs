@@ -19,6 +19,7 @@ use sm_locale::Catalog;
 use crate::color::Scheme;
 use crate::controls::{ControlHit, Controls};
 use crate::frame::{PanelId, clock};
+use crate::lyrics::LyricChords;
 use crate::roll_chords::RollChords;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
@@ -256,6 +257,12 @@ pub enum SideHit {
     ScreenOn(ScreenOn),
     /// The chords the lanes show.
     RollChords(RollChords),
+    /// The chords drawn over the lyrics.
+    LyricChords(LyricChords),
+    /// The song's chord part, the next (`true`) or the one before, round through Auto.
+    ChordPart(bool),
+    /// The color guide, opened over the screen.
+    ColorGuide,
     /// The list of MIDI outputs.
     MidiOut,
     /// The list of MIDI inputs.
@@ -359,6 +366,11 @@ pub struct PanelState {
     pub lyrics_position: Option<LyricsPosition>,
     /// Whether the chord that last reached the keys is named.
     pub last_chord: bool,
+    /// The song's chord part, as its stepper says it (`Auto: Guitar`, or a part's name); `None`
+    /// where it cannot be chosen (Pocket).
+    pub chord_part: Option<String>,
+    /// Whether the View panel offers the color guide.
+    pub color_guide: bool,
     /// Whether notes are played as they cross a line above the keys.
     pub hit_line: bool,
     /// Whether All parts, alone, is a grid of a box per kind of instrument.
@@ -1140,10 +1152,19 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-lyrics-two-lines-hint")),
             Control::Switch(state.lyrics_two_lines, SideHit::LyricsTwoLines),
         );
+        // The chord part's chords only where a chord part can be chosen.
+        let offered: Vec<LyricChords> = LyricChords::ALL
+            .into_iter()
+            .filter(|&l| l != LyricChords::Part || state.chord_part.is_some())
+            .collect();
         rows.row(
             &w("panel-chords"),
             Some(&w("panel-chords-hint")),
-            Control::Switch(c.chords, SideHit::Control(ControlHit::Chords)),
+            Control::Choice(
+                offered.iter().map(|&l| w(lyric_chords_key(l))).collect(),
+                offered.iter().position(|&l| l == c.chords),
+                offered.iter().map(|&l| SideHit::LyricChords(l)).collect(),
+            ),
         );
     });
     rows.section(PanelSection::Notes, |rows| {
@@ -1188,8 +1209,27 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-dim-sounding-hint")),
             Control::Switch(c.dim_sounding, SideHit::Control(ControlHit::DimSounding)),
         );
+        if state.color_guide {
+            rows.row(
+                &w("panel-color-guide"),
+                Some(&w("panel-color-guide-hint")),
+                Control::Button(w("panel-color-guide-open"), SideHit::ColorGuide),
+            );
+        }
     });
     rows.section(PanelSection::Chords, |rows| {
+        // The part the song's chords are found in, for the lanes and the lyrics alike.
+        if let Some(part) = &state.chord_part {
+            rows.row(
+                &w("panel-chord-part"),
+                Some(&w("panel-chord-part-hint")),
+                Control::Stepper(
+                    part.clone(),
+                    SideHit::ChordPart(false),
+                    SideHit::ChordPart(true),
+                ),
+            );
+        }
         let sources: Vec<String> = RollChords::ALL
             .iter()
             .map(|&c| w(roll_chords_key(c)))
@@ -1244,6 +1284,14 @@ fn view(rows: &mut Rows, state: &PanelState) {
             &w("panel-chord-bass"),
             Some(&w("panel-chord-bass-hint")),
             Control::Switch(c.chord_bass, SideHit::Control(ControlHit::ChordBass)),
+        );
+        rows.row(
+            &w("panel-chord-name-colors"),
+            Some(&w("panel-chord-name-colors-hint")),
+            Control::Switch(
+                c.chord_name_colors,
+                SideHit::Control(ControlHit::ChordNameColors),
+            ),
         );
         // Only where there is a MIDI instrument to play the chord on.
         if let Some((on, split)) = &state.played_chord {
@@ -1332,11 +1380,21 @@ fn view(rows: &mut Rows, state: &PanelState) {
     });
 }
 
+/// The key of the words for the chords over the lyrics, `chords`.
+fn lyric_chords_key(chords: LyricChords) -> &'static str {
+    match chords {
+        LyricChords::Off => "panel-chords-off",
+        LyricChords::Chart => "panel-chords-chart",
+        LyricChords::Part => "panel-chords-part",
+    }
+}
+
 /// The key of the words for `chords`.
 fn roll_chords_key(chords: RollChords) -> &'static str {
     match chords {
         RollChords::Off => "panel-roll-chords-off",
         RollChords::Chart => "panel-roll-chords-chart",
+        RollChords::Part => "panel-roll-chords-part",
         RollChords::Detected => "panel-roll-chords-detected",
         RollChords::Struck => "panel-roll-chords-struck",
     }

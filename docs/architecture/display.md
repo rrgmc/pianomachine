@@ -168,9 +168,10 @@ keyboard and the text.
 - **Lyrics** (`Shown::lyrics`, a `LyricsView`: the font, and whether chords are drawn) are drawn
   by the `lyrics` module in a row of their own at the top of the stage, over the falling area. `Screen::with_lyrics(font, chords)` (and `set_lyrics`, when `L` or the chords setting
   toggles them) keeps the row, `lyrics::row_height` high, when the song has lyrics and a font is
-  given, with a line for chords on top when `chords` is asked and the song has `chord_marks`; `Screen::top` counts it, so the notes and every hit
+  given, with a line for chords on top when the app gives `Screen::set_lyrics` chords (it decides,
+  from the source chosen and whether it has any marks); `Screen::top` counts it, so the notes and every hit
   test move down with it.
-- **Chords on the lanes** (`Shown::roll_chords`, a `RollChords`: off, the chart, detected, struck) are
+- **Chords on the lanes** (`Shown::roll_chords`, a `RollChords`: off, the chart, the chord part, detected, struck) are
   drawn by `Screen::draw_roll_chords` once the frames are laid out and after `draw_notes`, so they
   lie over the notes; never on a lane of drums. See [Chords on the lanes](#chords-on-the-lanes).
   **Beat lines** (`Shown::beat_lines`) are drawn before `draw_notes`, under the notes, by
@@ -193,9 +194,13 @@ twice: in the pending color, then in amber clipped (`set_clip_rect`) to the widt
 measured in the font syllable by syllable so the wipe stays on the words. The font is a second
 `Text` the app loads at 1.6 times the size.
 
-With chords, `lyrics::chords_over(song, line, width)` places a line's `Song::chord_marks`, with no
-SDL: each mark from the line's start to its end over the syllable whose start it falls at or
-after, at the measured width of the syllables before it; the mark still sounding at the line's
+With chords, `lyrics::chords_over(song, marks, line, width)` places a line's marks, with no
+SDL. The marks are the `LyricsView::chords` the app passes (`LyricChords`: the song's
+`chord_marks`, or `Screen::part_chord_marks` of the chord part), so lyrics drawing never decides
+where chords come from. Each mark from the line's start to its end goes over the letter sung when
+it starts: inside its syllable, as far into the syllable's letters (leading spaces skipped) as its
+start is into the syllable's time, measured in the font; a mark in the gap after a syllable goes
+over the next; the mark still sounding at the line's
 start at 0, unless a mark falls on the first syllable; and each pushed past the one before, a
 space after. `draw_lyrics` draws them in the lyrics font's `small()` above the words, blue, dimmer
 over the line waiting.
@@ -207,6 +212,14 @@ drawn smaller with `Text::draw_scaled` (`lyrics::fit`, with no SDL), its wipe an
 with it.
 
 ## Chords on the lanes
+
+**The chord part** is one part whose detected chords stand for the song's where a lane's own do
+not: `Screen::chord_part(chosen)` gives the part chosen (`Shown::chord_part`, kept per song by the
+app and saved in its views as `PartSetting::chord_part`) or, with none, the part with the longest
+`part_chords_us`, the first on a tie; `Screen::chord_parts` lists those that name any. For each
+part `Screen::for_song` keeps its spans as `ChordMark`s (`part_chord_marks`), the shape the chart
+has, so the lyrics and `roll_chord_marks`' `RollChords::Part` take them as they take the chart's,
+and `LaneType::ChordPart` voices them with `parts_voicing` of the one part.
 
 `roll_chords::draw_beats` draws, over one lane's `Frame`, a line one pixel high at each of the
 `TempoMap::beats` between now and the lookahead (`beats_in_view`, with no SDL) that
@@ -259,8 +272,18 @@ noteheads in the notes' colors independently of `chord_note_colors`, and `Shown:
 (`--staff-names`) adds note letters beside the noteheads independently of `note_names` and
 `neck_names`.
 
+**A lane of chord names**: `LaneInstrument::Names` has no keys, strings or staff. The
+`names_lane` module lays the cards out with no SDL (`place`: each span's name box and hold bar from
+the lane's `y_of`, a name left out where it would overlap the one below; `name_scale`: up to 1.3 of
+the main size, less where the lane is narrow) and draws them (`draw_cards`: a faint line across the
+lane at the start, a bar `BAR_W` wide up its middle as long as the chord lasts, the name centered
+on it). The color is `CHORD_KEY`, or the root's pitch color softened when
+`Shown::chord_name_colors`. `Screen::draw_chord_lanes` gives back a `ChordFoot::Names`
+(`NameFoot`: the chord sounding and the next), which `names_lane::draw_foot` draws where the keys
+would be.
+
 **A lane of chords on strings**: `Shown::lane_instruments` gives each lane a `LaneInstrument`
-(`fretted.rs`: keys, guitar, ukulele, each but keys with a `Tuning`). On a fretted one
+(`fretted.rs`: keys, guitar, ukulele, staff, names; guitar and ukulele with a `Tuning`). On a fretted one
 `Screen::draw_chord_lanes` hands the lane to `Screen::draw_fret_cards` and lights no keys: the
 strings are `string_xs` across the lane (at most `STRING_GAP_MOST` apart, around its middle),
 each chord a dark row (`FRET_CARD`) of its strings' frets, sized and placed as the key cards
@@ -655,6 +678,19 @@ takes the most lanes and rows of any page, so it keeps its size as the pages tur
 sheet (`keys_sheet`), with
 the MIDI section only with the `midi` feature, and `--keys PAGE` opens it at that page over the
 song given, at the start and in a screenshot.
+
+## The color guide
+
+`Overlay::color_guide` (`ColorGuide`: the scheme in use, softer or not, and the language) is
+drawn over the screen in the keys sheet's area (`Screen::help_area`) by the `color_guide` module:
+`GuideLayout::new` sizes it from the text and the area with no drawing (twelve key swatches across,
+at most `SWATCH_MOST` each), and `draw` draws the sections, pitch, part and octave, each headed by
+its scheme's label and marked in the accent where it is the scheme in use, then the chords' blue
+(`CHORD_BLUE`, the one `CHORD_KEY` and the Parts panel's chord mark use). Its colors come from
+`color` as the notes' do, through `color::soften`, so it matches the screen. The app
+opens it (Shift+H, the View panel's button), closes it on Esc, H or a click, and swallows other keys
+while it is open; `--color-guide` opens it over the song given, at the start and in a screenshot.
+Pocket passes none.
 
 ## Text
 

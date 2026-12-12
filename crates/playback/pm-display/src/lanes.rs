@@ -1055,16 +1055,18 @@ fn type_key(kind: LaneType) -> &'static str {
         LaneType::Notes => "lanes-type-notes",
         LaneType::Chart => "lanes-type-chart",
         LaneType::Parts => "lanes-type-parts",
+        LaneType::ChordPart => "lanes-type-chord-part",
     }
 }
 
 /// What a lane's type button steps to from `kind`: notes, then the chart's chords when the song
-/// has a chart, then its parts' chords, and round.
+/// has a chart, then its parts' chords, then the chord part's, and round.
 fn next_type(kind: LaneType, has_chart: bool) -> LaneType {
     match kind {
         LaneType::Notes if has_chart => LaneType::Chart,
         LaneType::Notes | LaneType::Chart => LaneType::Parts,
-        LaneType::Parts => LaneType::Notes,
+        LaneType::Parts => LaneType::ChordPart,
+        LaneType::ChordPart => LaneType::Notes,
     }
 }
 
@@ -1078,13 +1080,14 @@ fn next_bass(bass: LaneBass) -> LaneBass {
 }
 
 /// What a lane of chords' instrument button steps to from `instrument`: keys, guitar, ukulele,
-/// and round.
+/// staff, names, and round.
 fn next_instrument(instrument: LaneInstrument) -> LaneInstrument {
     match instrument {
         LaneInstrument::Keys => LaneInstrument::Guitar,
         LaneInstrument::Guitar => LaneInstrument::Ukulele,
         LaneInstrument::Ukulele => LaneInstrument::Staff,
-        LaneInstrument::Staff => LaneInstrument::Keys,
+        LaneInstrument::Staff => LaneInstrument::Names,
+        LaneInstrument::Names => LaneInstrument::Keys,
     }
 }
 
@@ -1152,6 +1155,7 @@ fn lay_out_lane_settings(
         LaneInstrument::Guitar => "lanes-instrument-guitar",
         LaneInstrument::Ukulele => "lanes-instrument-ukulele",
         LaneInstrument::Staff => "lanes-instrument-staff",
+        LaneInstrument::Names => "lanes-instrument-names",
     });
     right = lay_out_tiny_step(
         layer,
@@ -1552,6 +1556,7 @@ mod tests {
                 sounding: Some(false),
                 kind: PartKind::Keys,
                 sings: false,
+                chords: false,
             },
             PartLine {
                 key: Some('2'),
@@ -1566,6 +1571,7 @@ mod tests {
                 sounding: Some(true),
                 kind: PartKind::Bass,
                 sings: false,
+                chords: false,
             },
         ]
     }
@@ -1915,7 +1921,7 @@ mod tests {
             0.0,
         );
         for hit in [
-            LanesHit::Instrument(0, LaneInstrument::Keys),
+            LanesHit::Instrument(0, LaneInstrument::Names),
             LanesHit::Clef(0, LaneClef::Treble),
             LanesHit::Bass(0, LaneBass::On),
         ] {
@@ -1987,7 +1993,8 @@ mod tests {
     fn lane_settings_step_round() {
         assert_eq!(next_type(LaneType::Notes, true), LaneType::Chart);
         assert_eq!(next_type(LaneType::Chart, true), LaneType::Parts);
-        assert_eq!(next_type(LaneType::Parts, true), LaneType::Notes);
+        assert_eq!(next_type(LaneType::Parts, true), LaneType::ChordPart);
+        assert_eq!(next_type(LaneType::ChordPart, true), LaneType::Notes);
         assert_eq!(next_type(LaneType::Notes, false), LaneType::Parts);
         assert_eq!(next_bass(LaneBass::Auto), LaneBass::On);
         assert_eq!(next_bass(LaneBass::On), LaneBass::Off);

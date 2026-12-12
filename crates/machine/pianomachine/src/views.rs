@@ -199,7 +199,7 @@ pub struct View {
     #[serde(default, skip_serializing_if = "all_false")]
     pub lane_hidden: Vec<bool>,
     /// What each lane shows, indexed by 4 × 4 cell (`0..16`), as `pm_display::LaneType` names it
-    /// (`notes`, `chart`, `parts`); left out when every lane shows its parts' notes.
+    /// (`notes`, `chart`, `parts`, `chord-part`); left out when every lane shows its parts' notes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_types: Vec<String>,
     /// Whether each lane of chords shows a slash chord's bass, indexed by 4 × 4 cell (`0..16`),
@@ -208,7 +208,7 @@ pub struct View {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_bass: Vec<String>,
     /// What each lane of chords is drawn as, indexed by 4 × 4 cell (`0..16`), as
-    /// `pm_display::LaneInstrument` names it (`keys`, `guitar`, `ukulele`, `staff`); empty while
+    /// `pm_display::LaneInstrument` names it (`keys`, `guitar`, `ukulele`, `staff`, `names`); empty while
     /// every lane is drawn on keys.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lane_instruments: Vec<String>,
@@ -378,6 +378,9 @@ pub struct PartSetting {
         with = "opt_hex_color"
     )]
     pub color: Option<Rgb>,
+    /// Whether it is the song's chord part, chosen by the player; left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub chord_part: bool,
 }
 
 /// The channels `part`'s selectors take notes from, sorted and once each.
@@ -788,6 +791,7 @@ mod tests {
             solo: false,
             lane: 0,
             color: None,
+            chord_part: false,
         }
     }
 
@@ -1104,6 +1108,7 @@ mod tests {
         custom.parts = vec![
             PartSetting {
                 color: Some((254, 111, 106)),
+                chord_part: false,
                 ..setting("Piano", &[0])
             },
             setting("Bass", &[1]),

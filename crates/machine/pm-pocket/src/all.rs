@@ -255,6 +255,7 @@ impl All {
                 icon_color: colors[i],
                 sounding: None,
                 sings: sings[i],
+                chords: false,
                 kind: PartKind::of_program(part.program),
             })
             .collect();
@@ -395,6 +396,8 @@ impl All {
             grid: Grid::of(1, 0),
             of_row: None,
             last_chord: display.last_chord,
+            chord_part: None,
+            chord_name_colors: display.chord_name_colors,
             played_chords: None,
             input_keys: None,
             song: &self.song,
@@ -487,6 +490,7 @@ pub fn overlay(lines: Vec<PartLine>, scale: Scale) -> Overlay {
         lane_names: Vec::new(),
         lane_naming: None,
         scale,
+        color_guide: None,
     }
 }
 
@@ -507,7 +511,7 @@ pub fn draw_under(
         let (chords, two_lines) = layout.lyrics_view;
         let view = LyricsView {
             font: text,
-            chords,
+            chords: chords.then_some(song.chord_marks.as_slice()),
             two_lines,
         };
         pm_display::lyrics::draw_lyrics(canvas, view, song, now_us, strip)?;

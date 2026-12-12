@@ -3,7 +3,7 @@
 //! ```text
 //! pianomachine [--soundfont BANK.sf2] [--packages DIR]... [--play] [--part N,N] [--mute N,N]
 //!              [--solo N,N] [--lane C:N,N]... [--lyrics-lane C] [--lane-name C:NAME]...
-//!              [--lane-type C:notes|chart|parts]...
+//!              [--lane-type C:notes|chart|parts|chord-part]...
 //!              [--timelines] [--no-timelines] [--drums] [SONG.mid]
 //! pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT]
 //!              [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N]
@@ -144,8 +144,13 @@
 //! first). The View panel's Chord bass key, or
 //! `--chord-bass on|off`, has a lane of chords show a slash chord's bass under the chord (on at
 //! first); a lane's Bass button in the Lanes panel, or `--lane-bass C:auto|on|off`, overrides it
-//! for that lane. A lane of chords' instrument button, or `--lane-instrument C:keys|guitar|ukulele`,
-//! draws its chords on a guitar's or a ukulele's strings in place of keys.
+//! for that lane. A lane of chords' instrument button, or
+//! `--lane-instrument C:keys|guitar|ukulele|staff|names`, draws its chords on a guitar's or a
+//! ukulele's strings, on a staff, or as their names alone, in place of keys; the View panel's
+//! Chord names in root colors, or `--chord-name-colors on|off`, writes those names in their
+//! root's pitch color. The song's chord part (the View panel's Chord part, or Shift+C on the
+//! part in focus) is where the lyrics' chords (`--chords off|chart|part`), the lanes' chord
+//! part choice and a lane of type `chord-part` take their chords.
 //!
 //! Built with the `midi` feature, the song can play through an external synthesizer and the keys
 //! pressed on a MIDI instrument light up: **O** cycles the output (the built-in synthesizer, then
@@ -230,8 +235,9 @@ use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::battery::Battery;
 use pm_display::{
-    BrowserHit, BrowserLayout, ControlHit, Controls, DrumTrack, DrumTracks, HelpSection, HelpSheet,
-    LyricsView, Overlay, PartLine, PlayedChords, QrMatrix, Scheme, Screen, Shown, Text,
+    BrowserHit, BrowserLayout, ColorGuide, ControlHit, Controls, DrumTrack, DrumTracks,
+    HelpSection, HelpSheet, LyricChords, LyricsView, Overlay, PartLine, PlayedChords, QrMatrix,
+    Scheme, Screen, Shown, Text,
 };
 use pm_display::{
     ChartLine, ChoiceHit, ColorOpen, FrameHit, FrameView, LaneBass, LaneClef, LaneInstrument,
@@ -338,6 +344,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Shift+Esc", "keys-back"),
                 ("Esc", "keys-close-panel"),
                 ("keys-key-h-or-question", "keys-sheet"),
+                ("Shift+H", "keys-color-guide"),
                 ("Ctrl+L", "keys-language"),
                 ("Ctrl+,", "keys-settings"),
             ],
@@ -356,6 +363,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Ctrl+0", "keys-unsolo-all"),
                 ("R R", "keys-reset-parts"),
                 ("C", "keys-grouping"),
+                ("Shift+C", "keys-chord-part"),
                 ("V", "keys-views"),
             ],
         ),
@@ -439,16 +447,16 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane C:N,N]... [--lyrics-lane C] \
-                     [--lane-name C:NAME]... [--lane-type C:notes|chart|parts]... [--lane-bass C:auto|on|off]... [--lane-instrument C:keys|guitar|ukulele|staff]... [--lane-clef C:auto|treble|bass]... [--speed PERCENT] \
+                     [--lane-name C:NAME]... [--lane-type C:notes|chart|parts|chord-part]... [--lane-bass C:auto|on|off]... [--lane-instrument C:keys|guitar|ukulele|staff|names]... [--lane-clef C:auto|treble|bass]... [--speed PERCENT] \
                      [--transpose N] \
-                     [--loop A,B] [--keys PAGE] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords on|off] [--roll-chords off|chart|detected|struck] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
+                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane C:N,N]... [--lane-name C:NAME]... [--lane-type C:TYPE]... [--lane-bass C:auto|on|off]... [--lane-instrument C:INSTRUMENT]... [--lane-clef C:auto|treble|bass]... \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--language-list] [--panel parts|slim|lanes|slim-lanes|practice|view|settings|none] [--panel-over] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel parts|slim|lanes|slim-lanes|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -512,8 +520,8 @@ struct Args {
     lyrics: bool,
     /// Whether the lyrics above the notes take two lines at the start (`--lyrics-lines`).
     lyrics_two_lines: bool,
-    /// Whether the chords a song marks are drawn over its lyrics at the start (`--chords`).
-    chords: bool,
+    /// Which chords are drawn over the lyrics at the start (`--chords`).
+    chords: LyricChords,
     /// Which chords the lanes show at the start (`--roll-chords`).
     roll_chords: RollChords,
     /// Whether a line falls across the lanes at every beat at the start (`--beat-lines`).
@@ -580,6 +588,12 @@ struct Args {
     staff_names: bool,
     /// Whether a lane of chords shows a slash chord's bass at the start (`--chord-bass`).
     chord_bass: bool,
+    /// Whether a lane of chord names writes each in its root's color at the start
+    /// (`--chord-name-colors`).
+    chord_name_colors: bool,
+    /// The song's chord part in a screenshot, by its number from 1 (`--chord-part`); `None`
+    /// leaves it to the song.
+    chord_part: Option<usize>,
     /// The port the API listens on, on the loopback address (`--api-port`); `None` takes
     /// [`pm_api::DEFAULT_PORT`].
     api_port: Option<u16>,
@@ -638,6 +652,9 @@ struct Args {
     /// The page of the keys sheet open over the song given, at the start and in a screenshot,
     /// from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
+    /// Whether the color guide is open over the song given, at the start and in a screenshot
+    /// (`--color-guide`).
+    color_guide: bool,
 }
 
 /// A port name given to `--midi-out` or `--midi-in`.
@@ -754,7 +771,7 @@ fn lane_name(given: Option<std::ffi::OsString>) -> Result<(u8, String)> {
 
 /// A lane and what it shows from `--lane-type`, such as `2:chart`, the lane numbered from 0.
 fn lane_type(given: Option<std::ffi::OsString>) -> Result<(u8, LaneType)> {
-    let wrong = "--lane-type needs a lane and notes, chart or parts, such as 2:chart";
+    let wrong = "--lane-type needs a lane and notes, chart, parts or chord-part, such as 2:chart";
     let given = given.context(wrong)?;
     let given = given.to_string_lossy();
     let (lane, kind) = given.split_once(':').context(wrong)?;
@@ -798,8 +815,7 @@ fn lane_bass(given: Option<std::ffi::OsString>) -> Result<(u8, LaneBass)> {
 /// A lane and what it is drawn as, showing chords, from `--lane-instrument`, such as
 /// `2:guitar`, the lane numbered from 0.
 fn lane_instrument(given: Option<std::ffi::OsString>) -> Result<(u8, LaneInstrument)> {
-    let wrong =
-        "--lane-instrument needs a lane and keys, guitar, ukulele or staff, such as 2:guitar";
+    let wrong = "--lane-instrument needs a lane and keys, guitar, ukulele, staff or names, such as 2:guitar";
     let given = given.context(wrong)?;
     let given = given.to_string_lossy();
     let (lane, instrument) = given.split_once(':').context(wrong)?;
@@ -882,7 +898,7 @@ fn parse_args(
         },
         lyrics: settings.display.lyrics,
         lyrics_two_lines: settings.display.lyrics_two_lines,
-        chords: settings.display.chords,
+        chords: settings.display.lyric_chords(),
         roll_chords: settings.display.roll_chords(),
         beat_lines: settings.display.beat_lines,
         hit_line: settings.display.hit_line,
@@ -911,6 +927,8 @@ fn parse_args(
         neck_names: settings.display.neck_names,
         staff_names: settings.display.staff_names,
         chord_bass: settings.display.chord_bass,
+        chord_name_colors: settings.display.chord_name_colors,
+        chord_part: None,
         api_port: None,
         api: None,
         locale: None,
@@ -940,6 +958,7 @@ fn parse_args(
         song_language_list: false,
         song_folder_list: false,
         keys_page: None,
+        color_guide: false,
     };
     let mut it = arguments.into_iter();
     while let Some(arg) = it.next() {
@@ -1151,7 +1170,7 @@ fn parse_args(
                     .as_ref()
                     .and_then(|s| s.to_str())
                     .and_then(RollChords::from_name)
-                    .context("--roll-chords needs off, chart, detected or struck")?;
+                    .context("--roll-chords needs off, chart, part, detected or struck")?;
             }
             Some("--hit-line") => {
                 args.hit_line = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1240,10 +1259,27 @@ fn parse_args(
             }
             Some("--chords") => {
                 args.chords = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => LyricChords::Chart,
+                    Some(name) if LyricChords::from_name(name).is_some() => {
+                        LyricChords::from_name(name).unwrap_or_default()
+                    }
+                    _ => bail!("--chords needs off, chart (or on) or part"),
+                };
+            }
+            Some("--chord-name-colors") => {
+                args.chord_name_colors = match it.next().as_ref().and_then(|s| s.to_str()) {
                     Some("on") => true,
                     Some("off") => false,
-                    _ => bail!("--chords needs on or off"),
+                    _ => bail!("--chord-name-colors needs on or off"),
                 };
+            }
+            Some("--chord-part") => {
+                let part = it
+                    .next()
+                    .and_then(|s| s.to_str()?.trim().parse::<usize>().ok())
+                    .filter(|&n| n >= 1)
+                    .context("--chord-part needs a part's number, from 1")?;
+                args.chord_part = Some(part - 1);
             }
             Some("--note-names") => {
                 args.note_names = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1321,6 +1357,7 @@ fn parse_args(
                     _ => bail!("--port-list needs out or in"),
                 };
             }
+            Some("--color-guide") => args.color_guide = true,
             Some("--keys") => {
                 let page = it.next().and_then(|s| s.to_str()?.parse::<usize>().ok());
                 match page {
@@ -1427,6 +1464,9 @@ struct Loaded {
     /// The song's id, the hash of its file's bytes, which its views are kept by; `None` when the
     /// bytes are not known.
     hash: Option<Arc<str>>,
+    /// The part the player chose as the song's chord part, whose chords the lanes and the lyrics
+    /// can show; `None` leaves it to [`Screen::chord_part`], the part that names chords longest.
+    chord_part: Option<usize>,
 }
 
 impl From<Prepared> for Loaded {
@@ -1504,6 +1544,7 @@ impl Loaded {
             drum_muted: [false; DrumTrack::ALL.len()],
             drum_solo: [false; DrumTrack::ALL.len()],
             hash: None,
+            chord_part: None,
         }
     }
 
@@ -1534,6 +1575,7 @@ impl Loaded {
         self.lane_clefs = [LaneClef::Auto; MAX_LANES];
         self.drum_muted = [false; DrumTrack::ALL.len()];
         self.drum_solo = [false; DrumTrack::ALL.len()];
+        self.chord_part = None;
     }
 
     /// The lane `part` falls on, from 0 to [`Screen::MAX_LANES`] - 1.
@@ -2186,6 +2228,8 @@ impl Loaded {
             grid: LaneGrid::from_active(&self.visible_lanes()),
             of_row: None,
             last_chord: false,
+            chord_part: self.chord_part,
+            chord_name_colors: false,
             played_chords: None,
             input_keys: None,
             song: &self.song,
@@ -2273,6 +2317,7 @@ impl Loaded {
                     icon_color: color,
                     sounding: Some(sounding[i]),
                     sings: self.sings[i],
+                    chords: false,
                     kind: pm_display::PartKind::of_program(part.program),
                 }
             })
@@ -2364,6 +2409,7 @@ impl Loaded {
                     solo: self.solo[i],
                     lane: self.own_lane(i),
                     color: self.part_color[i],
+                    chord_part: self.chord_part == Some(i),
                 })
                 .collect(),
             lyrics_lane: self.lyrics_lane,
@@ -2391,6 +2437,7 @@ impl Loaded {
             lane_clefs: self.lane_clefs,
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
+            chord_part: self.chord_part,
         }
     }
 
@@ -2441,9 +2488,13 @@ impl Loaded {
             }),
             drum_muted: [false; DrumTrack::ALL.len()],
             drum_solo: [false; DrumTrack::ALL.len()],
+            chord_part: None,
         };
         for (setting, part) in view.parts.iter().zip(&found) {
             if let Some(part) = *part {
+                if setting.chord_part {
+                    switches.chord_part = Some(part);
+                }
                 switches.played[part] = setting.played;
                 switches.muted[part] = setting.muted;
                 switches.solo[part] = setting.solo;
@@ -2493,6 +2544,7 @@ impl Loaded {
             lane_clefs: self.lane_clefs,
             drum_muted: self.drum_muted,
             drum_solo: self.drum_solo,
+            chord_part: self.chord_part,
         } = switches;
         self.lane_placed = self
             .played
@@ -2562,6 +2614,7 @@ struct Switches {
     lane_clefs: [LaneClef; MAX_LANES],
     drum_muted: [bool; DrumTrack::ALL.len()],
     drum_solo: [bool; DrumTrack::ALL.len()],
+    chord_part: Option<usize>,
 }
 
 /// Sets `mutes` to the parts of `loaded` that are silent as switched, and the notes in no part.
@@ -2569,6 +2622,16 @@ fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
     pm_machine_core::audio::set_mutes(mutes, (&loaded.muted, &loaded.solo), |track| {
         loaded.drum_audible(track)
     });
+}
+
+/// Closes the side panel `open`, keeping it in `hidden`; with none open, opens the one `hidden`
+/// keeps; with neither, does nothing: what a click on the view already showing does.
+fn toggle_hidden_panel(open: &mut Option<PanelId>, hidden: &mut Option<PanelId>) {
+    if let Some(panel) = open.take() {
+        *hidden = Some(panel);
+    } else if let Some(panel) = hidden.take() {
+        *open = Some(panel);
+    }
 }
 
 /// What Ctrl+Tab closed (a side panel and/or All parts) so the next Ctrl+Tab restores it.
@@ -2682,8 +2745,15 @@ struct App {
     lyrics_shown: bool,
     /// Whether the lyrics above the notes take two lines, one above the other (the View panel).
     lyrics_two_lines: bool,
-    /// Whether the chords a song marks are drawn over its lyrics (the View panel).
-    chords_shown: bool,
+    /// Which chords are drawn over the lyrics (the View panel): none, the song's chart, or its
+    /// chord part's.
+    lyric_chords: LyricChords,
+    /// Whether a lane of chord names writes each in its root's pitch color (the View panel).
+    chord_name_colors: bool,
+    /// Whether the color guide is open over the screen.
+    color_guide: bool,
+    /// The panel a click on the view already showing closed, to open again on the next.
+    hidden_panel: Option<PanelId>,
     /// Which chords the lanes show (the View panel).
     roll_chords: RollChords,
     /// Whether a line falls across the lanes at every beat (the View panel).
@@ -2879,11 +2949,7 @@ impl App {
         self.song_number += 1;
         self.song_key = None;
         self.practice.for_new_song();
-        self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0).with_lyrics(
-            self.lyrics_font(),
-            self.chords_shown,
-            self.lyrics_two_lines,
-        );
+        self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0);
         self.device.seek(0);
         if let Some(audio) = &mut self.audio {
             audio.shared().mutes.clear();
@@ -2910,6 +2976,7 @@ impl App {
             self.panel = None;
             self.panel_scroll = 0.0;
             self.cleared_stage = None;
+            self.hidden_panel = None;
         }
         self.views_menu = None;
         self.loaded = Some(loaded);
@@ -3547,21 +3614,30 @@ impl App {
 
     /// The row the screen keeps for the lyrics, after what draws them changed.
     fn refresh_lyrics(&mut self) {
+        let chords = self.lyric_chord_marks().is_some();
         let font = self.lyrics_on().then_some(&self.lyric_text);
-        self.screen
-            .set_lyrics(font, self.chords_shown, self.lyrics_two_lines);
+        self.screen.set_lyrics(font, chords, self.lyrics_two_lines);
     }
 
-    /// The lyrics' font while they are shown, for the row the screen keeps for them.
-    fn lyrics_font(&self) -> Option<&Text> {
-        self.lyrics_on().then_some(&self.lyric_text)
+    /// The chords drawn over the lyrics, by time: the song's chart, or the chords found in its
+    /// chord part, as the View panel says; `None` with none to draw.
+    fn lyric_chord_marks(&self) -> Option<&[pm_song::ChordMark]> {
+        let loaded = self.loaded.as_ref()?;
+        let marks = match self.lyric_chords {
+            LyricChords::Off => return None,
+            LyricChords::Chart => loaded.song.chord_marks.as_slice(),
+            LyricChords::Part => self
+                .screen
+                .part_chord_marks(self.screen.chord_part(loaded.chord_part)?),
+        };
+        (!marks.is_empty()).then_some(marks)
     }
 
     /// How lyrics are drawn, if they are.
     fn lyrics_view(&self) -> Option<LyricsView<'_>> {
         self.lyrics_on().then_some(LyricsView {
             font: &self.lyric_text,
-            chords: self.chords_shown,
+            chords: self.lyric_chord_marks(),
             two_lines: self.lyrics_two_lines,
         })
     }
@@ -3569,8 +3645,8 @@ impl App {
     /// Fits the screen's keyboard to the song as transposed now.
     fn refit_screen(&mut self) {
         if let Some(loaded) = &self.loaded {
-            self.screen = Screen::for_song(&loaded.song, &loaded.parts, self.practice.transpose)
-                .with_lyrics(self.lyrics_font(), self.chords_shown, self.lyrics_two_lines);
+            self.screen = Screen::for_song(&loaded.song, &loaded.parts, self.practice.transpose);
+            self.refresh_lyrics();
         }
     }
 
@@ -3980,6 +4056,11 @@ impl App {
             .map(Loaded::own_chart_lane);
         Overlay {
             help: self.keys_page.map(keys_sheet),
+            color_guide: self.color_guide.then_some(ColorGuide {
+                scheme: self.scheme,
+                soft: self.soft_colors,
+                locale: words::locale(),
+            }),
             parts,
             parts_cursor,
             lyrics_cursor: on_lyrics && self.panel == Some(PanelId::Parts),
@@ -4121,7 +4202,7 @@ impl App {
         match hit {
             FrameHit::Back => self.back_to_browser(),
             FrameHit::Panel(id) => self.toggle_panel(id),
-            FrameHit::Every(on) => self.set_every(on),
+            FrameHit::Every(on) => self.every_click(on),
             FrameHit::Midi(index) => self.midi_tag_click(index),
             FrameHit::Favorite => self.toggle_song_favorite(),
             FrameHit::Restart => self.control(ControlHit::Stop),
@@ -4240,8 +4321,9 @@ impl App {
         let controls = self
             .loaded
             .as_ref()
-            .map_or_else(Controls::default, |loaded| {
-                controls(
+            .map_or_else(Controls::default, |loaded| Controls {
+                chord_name_colors: self.chord_name_colors,
+                ..controls(
                     &self.practice,
                     (
                         self.lyrics_shown,
@@ -4251,7 +4333,7 @@ impl App {
                         self.staff_names,
                         self.auto_fit,
                     ),
-                    (self.chords_shown, self.roll_chords, self.beat_lines),
+                    (self.lyric_chords, self.roll_chords, self.beat_lines),
                     self.drums_always,
                     (
                         self.scheme,
@@ -4277,6 +4359,8 @@ impl App {
         let midi = None;
         PanelState {
             controls,
+            chord_part: self.chord_part_label(),
+            color_guide: true,
             click_volume: self.practice.click_volume,
             lyrics_two_lines: self.lyrics_two_lines,
             lyrics_position: None,
@@ -4356,7 +4440,26 @@ impl App {
         for (line, off) in lines.iter_mut().zip(off) {
             line.off_lane = off;
         }
+        if let Some(line) = self
+            .marked_chord_part()
+            .and_then(|part| lines.get_mut(part))
+        {
+            line.chords = true;
+        }
         lines
+    }
+
+    /// The chord part the Parts panel marks: while the lyrics, the lanes or a lane of chords take
+    /// its chords, or the player chose it; otherwise a mark would say nothing that is on the
+    /// screen.
+    fn marked_chord_part(&self) -> Option<usize> {
+        let loaded = self.loaded.as_ref()?;
+        let used = loaded.chord_part.is_some()
+            || self.lyric_chords == LyricChords::Part
+            || self.roll_chords == RollChords::Part
+            || loaded.lane_types.contains(&LaneType::ChordPart);
+        used.then(|| self.screen.chord_part(loaded.chord_part))
+            .flatten()
     }
 
     /// The Parts panel's view of `lines`.
@@ -4925,6 +5028,9 @@ impl App {
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
+            SideHit::LyricChords(chords) => self.choose_lyric_chords(chords),
+            SideHit::ChordPart(forward) => self.step_chord_part(forward),
+            SideHit::ColorGuide => self.color_guide = true,
             SideHit::RollChords(choice) => {
                 if choice != self.roll_chords {
                     // Stepped to from the one before, so it is remembered and said.
@@ -5018,6 +5124,7 @@ impl App {
             grid_drums: self.grid_drums,
             grid: self.shape(),
             last_chord: self.last_chord,
+            chord_name_colors: self.chord_name_colors,
             played_chords: self.played_chord.then_some(PlayedChords {
                 left: self.played_chord_names.0.as_deref(),
                 right: self.played_chord_names.1.as_deref(),
@@ -5224,6 +5331,13 @@ impl App {
             self.keys_sheet_key(key, size);
             return;
         }
+        // The color guide closes on Esc or H, as the keys sheet does, and takes no other key.
+        if self.color_guide {
+            if matches!(key, Keycode::Escape | Keycode::H) {
+                self.color_guide = false;
+            }
+            return;
+        }
         if self.views_menu.is_some() {
             self.views_key(key, keymod);
             return;
@@ -5245,6 +5359,7 @@ impl App {
         }
         let (now, _) = self.position();
         match key {
+            Keycode::H if shift => self.color_guide = true,
             Keycode::H | Keycode::Slash | Keycode::Question => self.keys_page = Some(0),
             Keycode::Comma if ctrl => self.toggle_panel(PanelId::Settings),
             // Shift+Esc leaves the song; Esc alone only closes the panel at the right, so a press
@@ -5303,6 +5418,7 @@ impl App {
             Keycode::F6 => self.toggle_panel(PanelId::View),
             Keycode::F7 => self.toggle_panel(PanelId::Settings),
             Keycode::R => self.reset_parts(),
+            Keycode::C if shift => self.toggle_chord_part(),
             Keycode::C => self.toggle_grouping(),
             Keycode::V => self.control(ControlHit::Views),
             Keycode::L => self.control(ControlHit::Lyrics),
@@ -5402,6 +5518,7 @@ impl App {
             ControlHit::NeckNames => self.toggle_neck_names(),
             ControlHit::StaffNames => self.toggle_staff_names(),
             ControlHit::ChordBass => self.toggle_chord_bass(),
+            ControlHit::ChordNameColors => self.toggle_chord_name_colors(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
             ControlHit::DrumTracks => self.toggle_drums_always(),
             #[cfg(feature = "midi")]
@@ -5676,6 +5793,11 @@ impl App {
         let (wx, wy) = (x, y);
         let stage = frame.stage;
         let (size, x, y) = ((stage.w, stage.h), x - stage.x, y - stage.y);
+        // The color guide: a click anywhere closes it.
+        if self.color_guide {
+            self.color_guide = false;
+            return;
+        }
         let overlay = self.overlay();
         // The keys sheet: a click on it turns the page, anywhere else closes it.
         if let Some(inside) = self.screen.help_hit(&self.text, size, &overlay, x, y) {
@@ -6494,22 +6616,133 @@ impl App {
         }));
     }
 
-    /// The chords a song marks drawn over its lyrics, or not (the View panel),
-    /// remembered.
+    /// Chords over the lyrics on, from the source chosen last, or off (the Settings list's
+    /// line), remembered.
     fn toggle_chords(&mut self) {
-        self.chords_shown = !self.chords_shown;
-        let on = self.chords_shown;
-        self.remember(|s| s.display.chords = on);
+        let chords = if self.lyric_chords == LyricChords::Off {
+            match LyricChords::from_name(&self.settings.display.chords_source) {
+                Some(LyricChords::Part) => LyricChords::Part,
+                _ => LyricChords::Chart,
+            }
+        } else {
+            LyricChords::Off
+        };
+        self.choose_lyric_chords(chords);
+    }
+
+    /// Which chords are drawn over the lyrics (the View panel): none, the song's chart, or the
+    /// chords found in its chord part; remembered.
+    fn choose_lyric_chords(&mut self, chords: LyricChords) {
+        self.lyric_chords = chords;
+        self.remember(|s| s.display.set_lyric_chords(chords));
         self.refresh_lyrics();
-        let has_chords = self
-            .loaded
-            .as_ref()
-            .is_some_and(|l| !l.song.chord_marks.is_empty());
-        self.notify(say(match (on, has_chords || self.loaded.is_none()) {
-            (true, true) => "notice-chords-on",
-            (true, false) => "notice-no-chords",
-            (false, _) => "notice-chords-off",
+        let any = self.loaded.is_none() || self.lyric_chord_marks().is_some();
+        self.notify(say(match (chords, any) {
+            (LyricChords::Off, _) => "notice-chords-off",
+            (LyricChords::Chart, true) => "notice-chords-on",
+            (LyricChords::Chart, false) => "notice-no-chords",
+            (LyricChords::Part, true) => "notice-chords-part",
+            (LyricChords::Part, false) => "notice-no-chord-part",
         }));
+    }
+
+    /// The song's chord part as the View panel's stepper says it: the part's name, or Auto and
+    /// the part it finds; `None` for a song with no part that names chords and none chosen.
+    fn chord_part_label(&self) -> Option<String> {
+        let loaded = self.loaded.as_ref()?;
+        let name = |part: usize| {
+            loaded
+                .parts
+                .parts
+                .get(part)
+                .map(|p| format!("{} {}", part + 1, words::instrument_name(&p.name)))
+        };
+        Some(match loaded.chord_part {
+            Some(part) => name(part)?,
+            None => match self.screen.chord_part(None).and_then(name) {
+                Some(part) => say_with("settings-chord-part-auto", &[("part", part.into())]),
+                None => say("settings-chord-part-none"),
+            },
+        })
+    }
+
+    /// The song's chord part a step on (`forward`) or back, through Auto and then every part
+    /// that names chords, in the parts' order (the View panel's stepper).
+    fn step_chord_part(&mut self, forward: bool) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let mut choices: Vec<Option<usize>> = vec![None];
+        choices.extend(self.screen.chord_parts().into_iter().map(Some));
+        // A part chosen by Shift+C that names no chords is still a stop, so it is not skipped.
+        if let Some(chosen) = loaded.chord_part
+            && !choices.contains(&Some(chosen))
+        {
+            choices.push(Some(chosen));
+            choices[1..].sort_unstable();
+        }
+        let at = choices
+            .iter()
+            .position(|&c| c == loaded.chord_part)
+            .unwrap_or(0);
+        let n = choices.len();
+        let next = choices[if forward {
+            (at + 1) % n
+        } else {
+            (at + n - 1) % n
+        }];
+        self.set_chord_part(next);
+    }
+
+    /// The part the parts list's cursor is on as the song's chord part, or back to Auto when it
+    /// already is (Shift+C).
+    fn toggle_chord_part(&mut self) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        if loaded.lyrics_cursor || loaded.chart_cursor {
+            return;
+        }
+        let part = loaded.focus();
+        let next = (loaded.chord_part != Some(part)).then_some(part);
+        self.set_chord_part(next);
+    }
+
+    /// Makes `part` the song's chord part, or leaves it to the song with `None`: kept with the
+    /// song's switches, so a view saves it, and said.
+    fn set_chord_part(&mut self, part: Option<usize>) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        loaded.chord_part = part;
+        self.refresh_lyrics();
+        let label = self.chord_part_label().unwrap_or_default();
+        self.notify(say_with("notice-chord-part", &[("part", label.into())]));
+    }
+
+    /// A lane of chord names writing each in its root's pitch color, or in blue (the View
+    /// panel), remembered.
+    fn toggle_chord_name_colors(&mut self) {
+        self.chord_name_colors = !self.chord_name_colors;
+        let on = self.chord_name_colors;
+        self.remember(|s| s.display.chord_name_colors = on);
+        self.notify(say(if on {
+            "notice-chord-name-colors-on"
+        } else {
+            "notice-chord-name-colors-off"
+        }));
+    }
+
+    /// A click on the All parts | Stage switch: the other side shows that view; the side already
+    /// showing closes the side panel open, and opens it again on the next click, so the view can
+    /// be had whole and back without reaching for the panel's own button.
+    fn every_click(&mut self, every: bool) {
+        let showing = self.loaded.as_ref().map(|l| l.play_all);
+        if showing != Some(every) {
+            self.set_every(every);
+            return;
+        }
+        toggle_hidden_panel(&mut self.panel, &mut self.hidden_panel);
     }
 
     /// When the screen is kept from sleeping (Settings), remembered.
@@ -7282,7 +7515,7 @@ fn controls(
         bool,
         bool,
     ),
-    (chords, roll_chords, beat_lines): (bool, RollChords, bool),
+    (chords, roll_chords, beat_lines): (LyricChords, RollChords, bool),
     drums_always: bool,
     (
         scheme,
@@ -7297,6 +7530,7 @@ fn controls(
     loaded: &Loaded,
 ) -> Controls {
     Controls {
+        chord_name_colors: false,
         by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
         duration_us: loaded.song.duration_us,
         scheme,
@@ -7333,6 +7567,7 @@ fn roll_chords_key(choice: RollChords) -> &'static str {
     match choice {
         RollChords::Off => "settings-off",
         RollChords::Chart => "settings-roll-chords-chart",
+        RollChords::Part => "settings-roll-chords-part",
         RollChords::Detected => "settings-roll-chords-detected",
         RollChords::Struck => "settings-roll-chords-struck",
     }
@@ -7422,8 +7657,8 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             for &(lane, clef) in &args.lane_clefs {
                 loaded.set_lane_clef(lane, clef);
             }
-            app.screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose)
-                .with_lyrics(app.lyrics_font(), app.chords_shown, app.lyrics_two_lines);
+            loaded.chord_part = args.chord_part.filter(|&p| p < loaded.parts.parts.len());
+            app.screen = Screen::for_song(&loaded.song, &loaded.parts, args.practice.transpose);
             // A package's first song by its title and artist, a loose file by its name.
             let first = opened::is_package(path)
                 .then(|| pm_pkg::Package::open(path).ok())
@@ -7439,6 +7674,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                 ),
             };
             app.loaded = Some(loaded);
+            app.refresh_lyrics();
             app.browsing = false;
             app.practice = args.practice.clone();
             app.shown_position = (args.at_us, false);
@@ -7447,6 +7683,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.lanes_slim = args.lanes_slim.unwrap_or(app.lanes_slim);
             app.panels_pinned = !args.panel_over;
             app.keys_page = args.keys_page;
+            app.color_guide = args.color_guide;
             // The slim panel with the part in focus opened, so its controls are seen.
             app.parts_opened = app
                 .parts_slim
@@ -7650,7 +7887,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         lyric_text,
         lyrics_shown: args.lyrics,
         lyrics_two_lines: args.lyrics_two_lines,
-        chords_shown: args.chords,
+        lyric_chords: args.chords,
+        chord_name_colors: args.chord_name_colors,
+        color_guide: false,
+        hidden_panel: None,
         roll_chords: args.roll_chords,
         beat_lines: args.beat_lines,
         hit_line: args.hit_line,
@@ -7797,6 +8037,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         if app.loaded.is_some() {
             app.keys_page = args.keys_page;
+            app.color_guide = args.color_guide;
         }
     }
 
@@ -8366,6 +8607,34 @@ mod tests {
         assert!(singing_parts(&song, &parts).iter().all(|s| !s));
     }
 
+    #[test]
+    fn a_click_on_the_view_showing_closes_the_panel_and_the_next_opens_it_again() {
+        let (mut open, mut hidden) = (Some(PanelId::View), None);
+        toggle_hidden_panel(&mut open, &mut hidden);
+        assert_eq!((open, hidden), (None, Some(PanelId::View)));
+        toggle_hidden_panel(&mut open, &mut hidden);
+        assert_eq!((open, hidden), (Some(PanelId::View), None));
+        let (mut open, mut hidden) = (None, None);
+        toggle_hidden_panel(&mut open, &mut hidden);
+        assert_eq!((open, hidden), (None, None), "nothing to close or open");
+    }
+
+    #[test]
+    fn a_view_keeps_the_chord_part_and_reset_forgets_it() {
+        let mut loaded = two_parts();
+        // A view that plays nothing plays the busiest part, so play one to compare like for like.
+        loaded.played = vec![true, false];
+        loaded.chord_part = Some(1);
+        let view = loaded.capture("Chords".into(), LaneGrid::default());
+        assert!(view.parts[1].chord_part && !view.parts[0].chord_part);
+        assert!(loaded.shows(&view));
+        loaded.reset();
+        assert_eq!(loaded.chord_part, None);
+        assert!(!loaded.shows(&view), "the chord part is part of the view");
+        loaded.apply(&view);
+        assert_eq!(loaded.chord_part, Some(1));
+    }
+
     /// A song of two parts, one per channel: a half-second note on channel 1 from the start, then
     /// a 10 ms hit on channel 2 at half a second.
     fn two_parts() -> Loaded {
@@ -8487,6 +8756,7 @@ mod tests {
             solo: false,
             lane: 0,
             color: None,
+            chord_part: false,
         });
         loaded.reset();
         assert!(!loaded.shows(&view));

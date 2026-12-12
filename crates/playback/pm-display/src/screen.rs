@@ -30,7 +30,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use pm_song::{NO_PART, Note, Parts, Song};
+use pm_song::{ChordMark, NO_PART, Note, Parts, Song};
 use pm_staff::{Clef, ClusterLayout, Duration, NoteHead, StaffMetrics, StaffStyle};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
@@ -39,11 +39,13 @@ use sm_locale::Catalog;
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::chord_lane::{self, LaneBass, LaneType, Voicing};
 use crate::color::{Coloring, Rgb, Scheme, pitch_class, shade, soften, text_on, tint};
+use crate::color_guide::{ColorGuide, GuideLayout};
 use crate::fretted::{self, Fingering, LaneInstrument, Tuning};
 use crate::grid::Grid;
 use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lyrics::{self, LyricsView, draw_lyrics};
+use crate::names_lane;
 use crate::pictures;
 use crate::played;
 use crate::roll_chords::{self, Layer, RollChords};
@@ -61,6 +63,8 @@ use crate::view::{
 pub struct Overlay {
     /// The keys sheet, over the whole screen below the title, if it is open.
     pub help: Option<HelpSheet>,
+    /// The color guide, over the middle of the screen, if it is open.
+    pub color_guide: Option<ColorGuide>,
     /// The parts, for the pictures on each lane's label; the Parts panel lists them.
     pub parts: Vec<PartLine>,
     /// The part the cursor is on, highlighted, if the cursor has been moved.
@@ -126,6 +130,9 @@ pub struct PartLine {
     /// Whether it plays the sung line, KaraokeMachine's melody channel: a note is drawn after its
     /// name.
     pub sings: bool,
+    /// Whether it is the song's chord part, whose chords the lanes and the lyrics can show:
+    /// marked after its name in the Parts panel.
+    pub chords: bool,
     /// The broad kind of instrument it is, drawn as a small picture before its name.
     pub kind: PartKind,
 }
@@ -322,6 +329,13 @@ pub struct Shown<'a> {
     /// Whether, with [`Shown::roll_chords`], the chord that last reached the keyboard is named in
     /// each lane's top-right corner.
     pub last_chord: bool,
+    /// The part chosen as the song's chord part, whose detected chords [`RollChords::Part`] and
+    /// [a lane of the chord part's chords](LaneType::ChordPart) show; `None` leaves it to
+    /// [`Screen::chord_part`], the part that names chords longest.
+    pub chord_part: Option<usize>,
+    /// Whether a lane of chord names writes each name in its root's pitch color rather than in
+    /// the chords' blue.
+    pub chord_name_colors: bool,
     /// Keys held down on a MIDI instrument, outside its drum channel, one bit per key: drawn with
     /// an outline and a mark, over whatever color the key has. 0 with no MIDI input.
     pub held: u128,
@@ -423,8 +437,6 @@ pub struct Screen {
     unassigned: DrumTracks,
     /// Whether the song has lyrics, so the screen keeps a row for them.
     has_lyrics: bool,
-    /// Whether the song marks chords, so the lyrics row can keep a line for them.
-    has_chords: bool,
     /// Height of the lyrics row over the falling notes; 0 with no row.
     lyrics_h: f32,
     /// Whether the frame being drawn has the lyrics on a lane of their own, so the row above the
@@ -451,6 +463,9 @@ pub struct Screen {
     /// How long each part names a chord, in microseconds, by part number: a lane shows the
     /// chords of the part on it that names them longest.
     part_chords_us: Vec<u64>,
+    /// [`Screen::part_chords`] as chord marks, by part number, for the chords over the lyrics
+    /// taken from [the chord part](Shown::chord_part).
+    part_chord_marks: Vec<Vec<ChordMark>>,
     /// The song's chart voiced for [a lane of chords](LaneType::Chart), transposed; `None` with no
     /// chart.
     chart_voicing: Option<Rc<Voicing>>,
@@ -732,7 +747,6 @@ impl Screen {
             unassigned: DrumTracks,
             run_starts: Vec::new(),
             has_lyrics: false,
-            has_chords: false,
             lyrics_h: 0.0,
             lyrics_apart: Cell::new(false),
             keys_h_set: Cell::new(None),
@@ -742,6 +756,7 @@ impl Screen {
             part_chords: Vec::new(),
             part_chords_struck: Vec::new(),
             part_chords_us: Vec::new(),
+            part_chord_marks: Vec::new(),
             chart_voicing: None,
             lane_voicings: RefCell::new(Vec::new()),
             fingerings: RefCell::new(HashMap::new()),
@@ -762,8 +777,9 @@ impl Screen {
 
     /// Keeps a row above the falling notes for lyrics drawn in `font`, when the song has lyrics
     /// and `font` is given (the lyrics are shown); otherwise the notes take the room. With
-    /// `chords`, and a song that marks chords, the row keeps a line for them over the words; with
-    /// `two_lines`, the row is two stacked lines tall.
+    /// `chords`, chords to draw over the words (the song's chart, or its chord part's, not
+    /// empty), the row keeps a line for them; with `two_lines`, the row is two stacked lines
+    /// tall.
     pub fn with_lyrics(mut self, font: Option<&Text>, chords: bool, two_lines: bool) -> Self {
         self.set_lyrics(font, chords, two_lines);
         self
@@ -773,9 +789,7 @@ impl Screen {
     /// two-line setting change.
     pub fn set_lyrics(&mut self, font: Option<&Text>, chords: bool, two_lines: bool) {
         self.lyrics_h = match font {
-            Some(font) if self.has_lyrics => {
-                lyrics::row_height(font, chords && self.has_chords, two_lines)
-            }
+            Some(font) if self.has_lyrics => lyrics::row_height(font, chords, two_lines),
             _ => 0.0,
         };
     }
@@ -791,7 +805,6 @@ impl Screen {
             None => Self::default(),
         };
         screen.has_lyrics = !song.lyrics.is_empty();
-        screen.has_chords = !song.chord_marks.is_empty();
         screen.drum_parts = vec![false; parts.parts.len()];
         screen.part_kinds = parts
             .parts
@@ -837,6 +850,19 @@ impl Screen {
             screen.part_chords_struck,
             screen.part_chords_us,
         ) = roll_chords::part_marks(song, parts, transpose);
+        screen.part_chord_marks = screen
+            .part_chords
+            .iter()
+            .map(|marks| {
+                marks
+                    .iter()
+                    .map(|(time_us, _, name)| ChordMark {
+                        time_us: *time_us,
+                        symbol: name.clone(),
+                    })
+                    .collect()
+            })
+            .collect();
         screen.chart_voicing =
             chord_lane::voice(&chord_lane::chart_spans(song, transpose)).map(Rc::new);
         screen.note_part = parts.note_part.clone();
@@ -853,6 +879,38 @@ impl Screen {
             })
             .collect();
         screen
+    }
+
+    /// The song's chord part: `chosen`, when it is one of the song's parts, else the part that
+    /// names chords longest; `None` where no part names any.
+    #[must_use]
+    pub fn chord_part(&self, chosen: Option<usize>) -> Option<usize> {
+        if let Some(part) = chosen.filter(|&p| p < self.part_chords_us.len()) {
+            return Some(part);
+        }
+        self.part_chords_us
+            .iter()
+            .enumerate()
+            .filter(|&(_, &us)| us > 0)
+            // The first of two equal parts, as the parts list reads.
+            .max_by_key(|&(part, &us)| (us, std::cmp::Reverse(part)))
+            .map(|(part, _)| part)
+    }
+
+    /// The parts that name chords, by part number in order: those worth choosing as the chord
+    /// part.
+    #[must_use]
+    pub fn chord_parts(&self) -> Vec<usize> {
+        (0..self.part_chords_us.len())
+            .filter(|&p| self.part_chords_us[p] > 0)
+            .collect()
+    }
+
+    /// The chords detected for `part`, transposed, as chord marks: each change's time and its
+    /// name, in English. Empty for a part that names none.
+    #[must_use]
+    pub fn part_chord_marks(&self, part: usize) -> &[ChordMark] {
+        self.part_chord_marks.get(part).map_or(&[], Vec::as_slice)
     }
 
     /// How far ahead the screen shows, in microseconds: the time a note takes to fall. A new
@@ -1988,8 +2046,8 @@ impl Screen {
         Ok(())
     }
 
-    /// Draws what lies over everything in `stage`, after the frame: the list to pick from, and the
-    /// keys sheet.
+    /// Draws what lies over everything in `stage`, after the frame: the list to pick from, the
+    /// keys sheet and the color guide.
     pub fn draw_over(
         &self,
         canvas: &mut WindowCanvas,
@@ -2006,6 +2064,9 @@ impl Screen {
         }
         if let (Ok(()), Some(sheet)) = (&drawn, &overlay.help) {
             drawn = HelpLayout::new(text, self.help_area(size), sheet).draw(canvas, text, sheet);
+        }
+        if let (Ok(()), Some(guide)) = (&drawn, &overlay.color_guide) {
+            drawn = GuideLayout::new(text, self.help_area(size)).draw(canvas, text, guide);
         }
         canvas.set_viewport(None);
         drawn
@@ -2263,6 +2324,9 @@ impl Screen {
                 }
                 Some(ChordFoot::Staff(staff)) => {
                     draw_staff_foot(canvas, text, board, (hit_y, keys_h), staff)?;
+                }
+                Some(ChordFoot::Names(names)) => {
+                    names_lane::draw_foot(canvas, text, board.edges(), (hit_y, keys_h), names)?;
                 }
                 None if kind.keyed() => {
                     self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
@@ -2772,6 +2836,10 @@ impl Screen {
         match Self::lane_type(&shown, own) {
             LaneType::Notes => None,
             LaneType::Chart => self.chart_voicing.clone(),
+            LaneType::ChordPart => {
+                let part = self.chord_part(shown.chord_part)?;
+                self.parts_voicing(shown.song, vec![part])
+            }
             LaneType::Parts => {
                 let parts = self.lane_parts(shown.played, Place::of(&shown));
                 let parts: Vec<usize> = parts
@@ -2907,6 +2975,45 @@ impl Screen {
                     &key_color,
                     shown.dim_sounding,
                 )?;
+                if let Some(name) = corner {
+                    roll_chords::draw_last(canvas, text, frame, name)?;
+                }
+                continue;
+            }
+            if instrument == LaneInstrument::Names {
+                // Each name in the chords' blue, or in its root's pitch color.
+                let name_color = |chord: &chord_lane::Voiced| {
+                    if shown.chord_name_colors {
+                        crate::color::soften(
+                            crate::color::pitch_class(chord.chord.root),
+                            shown.soft_colors,
+                        )
+                    } else {
+                        CHORD_KEY
+                    }
+                };
+                let until = frame.now_us + frame.lookahead_us;
+                let cards: Vec<names_lane::Card> = voicing
+                    .between(frame.now_us, until)
+                    .map(|c| names_lane::Card {
+                        start_us: c.start_us,
+                        end_us: c.end_us,
+                        name: &c.name,
+                        color: name_color(c),
+                    })
+                    .collect();
+                names_lane::draw_cards(canvas, text, frame, &cards, shown.dim_sounding)?;
+                let mut coming = voicing.between(frame.now_us, u64::MAX);
+                let first = coming.next();
+                let (now, next) = match first {
+                    Some(c) if c.start_us <= frame.now_us => (Some(c), coming.next()),
+                    other => (None, other),
+                };
+                feet[lane] = Some(ChordFoot::Names(names_lane::NameFoot {
+                    now: now.map(|c| (c.name.clone(), name_color(c))),
+                    next: next.map(|c| (c.name.clone(), name_color(c))),
+                    sounding: now.is_some() && !silent,
+                }));
                 if let Some(name) = corner {
                     roll_chords::draw_last(canvas, text, frame, name)?;
                 }
@@ -3749,6 +3856,18 @@ impl Screen {
                     .collect();
                 vec![in_view; lanes]
             }
+            RollChords::Part => {
+                let in_view: Vec<(u64, u64, String)> = self
+                    .chord_part(shown.chord_part)
+                    .and_then(|part| self.part_chords.get(part))
+                    .map(|marks| {
+                        roll_chords::in_view(marks, from_us, until_us)
+                            .map(|(start, end, name)| (start, end, name.to_string()))
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                vec![in_view; lanes]
+            }
             RollChords::Detected | RollChords::Struck => {
                 let marks = if shown.roll_chords == RollChords::Struck {
                     &self.part_chords_struck
@@ -4548,7 +4667,7 @@ type Fingerings = HashMap<(pm_song::Chord, LaneInstrument), Option<Rc<Fingering>
 
 /// The color a chord's keys are lit in, on its card and on the keys: one color for every key,
 /// as a chord diagram marks them, apart from the notes' colors.
-const CHORD_KEY: Rgb = (80, 170, 235);
+const CHORD_KEY: Rgb = crate::color_guide::CHORD_BLUE;
 
 /// Draws a chord's card on `keyboard`'s keys from `top`, `h` tall: a black and white strip of
 /// [the keys around the chord](chord_lane::card_keys), each over its key on the keyboard, the
@@ -4664,6 +4783,8 @@ enum ChordFoot {
     Neck(Neck),
     /// A stationary musical staff showing the currently sounding chord.
     Staff(StaffFoot),
+    /// The chord sounding named large, and the next small beside it.
+    Names(names_lane::NameFoot),
 }
 
 /// What the stationary staff at the foot of a staff chord lane shows.
@@ -5859,6 +5980,7 @@ mod tests {
             icon_color: (200, 200, 212),
             sounding: None,
             sings: false,
+            chords: false,
             kind: PartKind::Keys,
         };
         // Both played on the first lane: the drums fall in the strip, not on the lane.
@@ -5965,6 +6087,7 @@ mod tests {
                     icon_color: (200, 200, 212),
                     sounding: None,
                     sings: false,
+                    chords: false,
                     kind: PartKind::Keys,
                 })
                 .collect(),
@@ -6168,6 +6291,8 @@ mod tests {
             grid: Grid::default(),
             of_row: None,
             last_chord: false,
+            chord_part: None,
+            chord_name_colors: false,
             played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
@@ -6239,6 +6364,8 @@ mod tests {
             grid: Grid::default(),
             of_row: None,
             last_chord: false,
+            chord_part: None,
+            chord_name_colors: false,
             played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
@@ -6407,6 +6534,8 @@ mod tests {
             grid: Grid::of(2, 0),
             of_row: None,
             last_chord: false,
+            chord_part: None,
+            chord_name_colors: false,
             played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
@@ -6589,6 +6718,8 @@ mod tests {
             grid: Grid::default(),
             of_row: None,
             last_chord: false,
+            chord_part: None,
+            chord_name_colors: false,
             played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
@@ -6742,6 +6873,8 @@ mod tests {
             grid: Grid::of(lanes, 0),
             of_row: None,
             last_chord: false,
+            chord_part: None,
+            chord_name_colors: false,
             played_chords: None,
             scheme: Scheme::default(),
             soft_colors: false,
@@ -7097,7 +7230,7 @@ mod tests {
         let font = Text::debug();
         let view = LyricsView {
             font: &font,
-            chords: false,
+            chords: None,
             two_lines: false,
         };
         let played = [true, false];

@@ -1178,6 +1178,19 @@ stepping through the others or knowing which is next; the F keys sit in a row in
 order, and leave the letters for switches. `--colors pitch|part|octave` sets it at the start. The
 scheme carries from song to song.
 
+## Shift+H shows the color guide, Shift+C picks the chord part
+
+**Shift+H opens [the color guide](display.md#the-note-colors-have-a-guide), and Shift+C makes the
+part under the parts cursor [the chord part](display.md#one-part-can-be-the-songs-chord-part), or,
+on the chord part already, gives the choice back to the song** (2026-12-12).
+
+- **Shift+H beside H**: H opens the keys sheet, the other sheet that says what the screen means,
+  and the guide closes as the sheet does, with H or Esc.
+- **Shift+C beside C**: C chooses where the parts come from (curated or by channel), and the
+  chord part is a choice among the parts too. It acts on the part under the cursor, as 1 to 9 and
+  Enter do, so it needs no list of its own; the View panel's Chord part steps through the parts
+  for the mouse. On the lyrics' or the chart's line it does nothing.
+
 ## F1 to F7 are the title row's buttons, and Shift with F1 to F4 colors the notes
 
 **F1 shows All parts, F2 the Stage, and F3 to F7 open and close the Parts, Lanes, Practice, View

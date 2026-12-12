@@ -321,6 +321,7 @@ mod tests {
             icon_color: (200, 100, 100),
             sounding: None,
             sings: false,
+            chords: false,
             kind: PartKind::Keys,
         }
     }
