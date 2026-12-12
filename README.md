@@ -114,6 +114,7 @@ and the Package Builder, PianoMachine Pocket, and every key.
 
 ## Documents
 
+- [The website](https://rrgmc.github.io/pianomachine/), in English and Brazilian Portuguese.
 - [`docs/GUIDE.md`](docs/GUIDE.md): the user guide.
 - [`BUILDING.md`](BUILDING.md): building, running from source, and packaging.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
