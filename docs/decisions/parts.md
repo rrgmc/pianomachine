@@ -23,7 +23,7 @@ note hanging.
 
 ## Playing a part and muting it are separate switches
 
-*The switches stay; the panels show them as [a lane, or none, and the lane's I play](#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it).*
+*The switches stay; the panels show them as [a lane, or none, and the lane's I play](#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it) (2026-12-12, as the lanes work built it).*
 
 **Each part has two switches: play (the player plays it, so its notes are drawn) and mute (it is
 silent).** They are independent (changed in milestone 2, 2026-11-30). A part being played can stay
@@ -131,7 +131,7 @@ file can be picked. It also shows what the curation changed.
 
 ## A song's parts can be saved as views, kept by the player
 
-*From 2026-12-12 a view keeps the lanes by letter, with their names, settings and switches, and the lane each part is on (views schema v3); a v1 or v2 view's cells become [lanes lettered in their order](display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), its roles [lanes that sound as they did](#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it), and nothing of its old shape is kept (as [the lanes plan](../plans/lanes.md) builds it).*
+*From 2026-12-12 a view keeps the lanes by letter, with their names, settings and switches, and the lane each part is on (views schema v3); a v1 or v2 view's cells become [lanes lettered in their order](display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), its roles [lanes that sound as they did](#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it), and nothing of its old shape is kept (as the lanes work built it).*
 
 **A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
 channel), each part's play, mute and solo switches, any custom part colors, how many lanes there are, the shape they
@@ -284,7 +284,7 @@ the family's shades.
 **A part's only setting while playing is its lane: one of the lanes, A to F, or none. Whether its
 notes are the player's to carry is the lane's, with *I play*; Solo and Mute stay on each part, on
 the Parts screen only, as tools for finding a sound rather than for practice** (2026-12-12;
-being built by [the lanes plan](../plans/lanes.md), phase 1). The engine's two switches,
+built in phase 1 of the lanes work). The engine's two switches,
 [play and mute](#playing-a-part-and-muting-it-are-separate-switches), are unchanged; what changes
 is what the panels show of them.
 

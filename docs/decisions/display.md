@@ -118,7 +118,7 @@ the marks too.
 
 ## A song opens on the whole song
 
-*It opens with no part on a lane, and with [the Lanes panel](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) open beside All parts rather than no panel (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it), and `0` no longer acts on the cursor's part but [takes every part off its lane](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it); the rest holds.*
+*It opens with no part on a lane, and with [the Lanes panel](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) open beside All parts rather than no panel (2026-12-12, as the lanes work built it), and `0` no longer acts on the cursor's part but [takes every part off its lane](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it); the rest holds.*
 
 **A song opens with no part played, Show every part on beside the lanes, and so the grid**
 (2026-12-04; replaces opening with the busiest part played, below). Opening a song is mostly
@@ -139,7 +139,7 @@ they are. A view put back keeps its own roles.
 
 ## Every part can be a grid, a box per kind of instrument
 
-*The grid of All parts holds. What this entry says of the player's own lanes (rows of lanes, the fixed 4 × 4 grid and its cell numbers, the lane picker, the row heights and Equal boxes) is replaced by [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), [what a lane shows](#a-lane-shows-notes-chords-or-lyrics) and [a layout of boxes split in two](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); until that layout was built the lanes stood in one row, each as wide as its keys (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them; the layout since phase 2).*
+*The grid of All parts holds. What this entry says of the player's own lanes (rows of lanes, the fixed 4 × 4 grid and its cell numbers, the lane picker, the row heights and Equal boxes) is replaced by [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), [what a lane shows](#a-lane-shows-notes-chords-or-lyrics) and [a layout of boxes split in two](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); until that layout was built the lanes stood in one row, each as wide as its keys (2026-12-12, as the lanes work built them; the layout since phase 2).*
 
 **A switch draws Show every part as a grid: a box per kind of
 instrument, each with its own keys** (2026-12-04). On one lane every part shares one keyboard
@@ -723,7 +723,7 @@ of the whole arrangement follow (see [the research note](../research/view-modes.
 
 ## Busy parts can fall on lanes of their own
 
-*Its numbered lanes, up to nine, become [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), and its widths [boxes of a layout](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); rotating the lanes goes, [since lanes keep their letters](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them).*
+*Its numbered lanes, up to nine, become [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), and its widths [boxes of a layout](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); rotating the lanes goes, [since lanes keep their letters](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) (2026-12-12, as the lanes work built them).*
 
 **There can be several lanes side by side, each with its own keyboard, and each part falls on
 one of them** (2026-12-01; a single second lane until then). Some parts have so many notes that,
@@ -1274,7 +1274,7 @@ the falling notes** (2026-11-30; the row 2026-12-01).
 
 ## The lyrics are a line of the parts list, and can have a lane of their own
 
-*The row in the parts list goes: lyrics get a lane by [a lane of lyrics](#a-lane-shows-notes-chords-or-lyrics) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it). The lyrics across the top are unchanged.*
+*The row in the parts list goes: lyrics get a lane by [a lane of lyrics](#a-lane-shows-notes-chords-or-lyrics) (2026-12-12, as the lanes work built it). The lyrics across the top are unchanged.*
 
 **A song with lyrics lists a Lyrics line first in the Parts panel, before its parts, with View,
 Default and Off and a lane chip** (2026-12-04). The words are a part of the song the player
@@ -1575,7 +1575,7 @@ start** (2026-12-03).
 
 ## A lane can show chords in place of its notes
 
-*Its type becomes [what a lane shows](#a-lane-shows-notes-chords-or-lyrics), picked from [a list](interface.md#a-choice-of-more-than-two-values-opens-a-list): a lane of chords holds no parts, and its detected chords come from the song's parts together rather than from the parts on it (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it). How the chords are drawn holds.*
+*Its type becomes [what a lane shows](#a-lane-shows-notes-chords-or-lyrics), picked from [a list](interface.md#a-choice-of-more-than-two-values-opens-a-list): a lane of chords holds no parts, and its detected chords come from the song's parts together rather than from the parts on it (2026-12-12, as the lanes work built it). How the chords are drawn holds.*
 
 **Each lane has a type, set in it in the Lanes panel: its parts' notes (the default), the
 song's chart, or the chords detected from its parts. A lane of chords drops its parts' notes and
@@ -1965,8 +1965,8 @@ reaches** (2026-12-06). The full app is unchanged: its lanes stay as wide as the
 
 **A lane is named by a letter, A to F, drawn always as a filled badge in the lane's own color; a
 lane keeps its letter, color, name and settings for as long as it exists, and the others never
-renumber when one goes** (2026-12-12; being built by [the lanes plan](../plans/lanes.md),
-phase 1; replaces the cell numbers 1–16 of [the fixed 4 × 4
+renumber when one goes** (2026-12-12; built in phase 1 of
+the lanes work; replaces the cell numbers 1–16 of [the fixed 4 × 4
 grid](#every-part-can-be-a-grid-a-box-per-kind-of-instrument) and the
 nine numbered lanes of [busy parts on lanes of their own](#busy-parts-can-fall-on-lanes-of-their-own)).
 
@@ -2003,7 +2003,7 @@ nine numbered lanes of [busy parts on lanes of their own](#busy-parts-can-fall-o
 **What a lane shows is chosen when it is made, and changed in its settings: *Notes* (its parts'),
 *Chords* (from the song's chart, from the notes of its parts, or from the chord part; drawn as
 keys, guitar, ukulele, staff or names) or *Lyrics*. The Lyrics and Chords rows leave the parts
-list** (2026-12-12; being built by [the lanes plan](../plans/lanes.md), phase 1; replaces the
+list** (2026-12-12; built in phase 1 of the lanes work; replaces the
 lyrics' and the chord chart's rows of [the lyrics as a line of the parts
 list](#the-lyrics-are-a-line-of-the-parts-list-and-can-have-a-lane-of-their-own) and of [the
 fixed 4 × 4 grid](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)).
@@ -2035,8 +2035,7 @@ The lyrics across the top of the screen stay a View setting.
 
 **Where the lanes stand is a layout of its own, set apart from which parts are on them: the stage
 is a box, split left/right or top/bottom, each half a lane or split again. Each lane fills its box,
-which keeps its size while the song plays** (2026-12-12; being built by [the lanes
-plan](../plans/lanes.md), phase 2; replaces [the fixed 4 × 4
+which keeps its size while the song plays** (2026-12-12; built in phase 2 of the lanes work; replaces [the fixed 4 × 4
 grid](#every-part-can-be-a-grid-a-box-per-kind-of-instrument), Equal boxes,
 the row heights, and lanes as wide as their keys).
 

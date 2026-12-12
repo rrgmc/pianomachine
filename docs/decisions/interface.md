@@ -1520,7 +1520,7 @@ harm with that a second click would not, so the click goes through.
 
 ## A lane's settings are inside it, unfolded
 
-*Replaced by [the Lanes panel as where a song is played](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) and [lists for choices](#a-choice-of-more-than-two-values-opens-a-list) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them).*
+*Replaced by [the Lanes panel as where a song is played](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) and [lists for choices](#a-choice-of-more-than-two-values-opens-a-list) (2026-12-12, as the lanes work built them).*
 
 **A lane's header in the Lanes panel keeps its number, its name and three pictures: Show/Hide,
 Mute and Solo. A lane of chords' bass key, what the lane shows and Rename are buttons on one
@@ -1797,8 +1797,8 @@ parts, as today). Each lane is a card (its letter badge, its name, a badge for w
 that opens its settings, I play, Solo and Hide, its parts inside it, and *Add a part*), then
 *New lane*, then the parts on no lane under *Not on a lane*, each with its lane chip. The Parts
 panel becomes the song's configuration** (Solo, Mute, color, timeline, lane chip, by channel, the
-chord part, the lyrics' tune) (2026-12-12; being built by [the lanes plan](../plans/lanes.md),
-phase 1; replaces [a lane's settings inside it, unfolded](#a-lanes-settings-are-inside-it-unfolded)).
+chord part, the lyrics' tune) (2026-12-12; built in phase 1 of
+the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settings-are-inside-it-unfolded)).
 
 - **Why**: while playing, the person reaches for lanes, not parts; and a part's place is set where
   its lane is. With the parts on no lane listed under the lanes, nothing needs the Parts panel
@@ -1843,7 +1843,7 @@ phase 1; replaces [a lane's settings inside it, unfolded](#a-lanes-settings-are-
 
 **Every setting that steps through three or more values on each click opens a list instead, under
 its button, the current value checked; a tap picks and closes it. On/off switches stay switches**
-(2026-12-12; being built by [the lanes plan](../plans/lanes.md), phase 1). A button that steps
+(2026-12-12; built in phase 1 of the lanes work). A button that steps
 hides what the other values are and how many clicks away the one wanted is, and was the main
 complaint about the lane's settings. A list for on/off too was weighed: it adds a tap to every
 switch for nothing a switch does not already show.
