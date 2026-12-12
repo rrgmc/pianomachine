@@ -129,7 +129,25 @@ file can be picked. It also shows what the curation changed.
   well as the panel's button.
 - **The choice is not remembered**: a song opens with its curated parts every time.
 
+## Every song opens as it was left, and views keep setups by name
+
+**A song opens with the setup it was left in: its lanes, where they stand, each part's lane and
+switches, the colors and the drum tracks, remembered without a name on the device. Views stay, for
+setups kept by name, put back with a click and shared** (2026-12-12, with [one app laid out for
+its screen](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode);
+amends [views](#a-songs-parts-can-be-saved-as-views-kept-by-the-player), where a song opened with
+its curated parts until a view was picked).
+
+- **Why**: Pocket remembered each song's lanes without asking, and the full app made the player
+  save a view to keep anything. One app keeps one way: what was left is what comes back, on a phone
+  and on a computer, and a name is for a setup worth keeping apart from the last one.
+- **Reset still starts over** from the song's curated parts, and the last setup follows.
+- **Kept by the song's hash, as views are**, on each device, never in the package; Pocket's
+  per-song files are read once into it.
+
 ## A song's parts can be saved as views, kept by the player
+
+*Amended 2026-12-12 by [every song opening as it was left](#every-song-opens-as-it-was-left-and-views-keep-setups-by-name): a song opens with its last setup rather than its curated parts; views keep setups by name.*
 
 *From 2026-12-12 a view keeps the lanes by letter, with their names, settings and switches, and the lane each part is on (views schema v3); a v1 or v2 view's cells become [lanes lettered in their order](display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), its roles [lanes that sound as they did](#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it), and nothing of its old shape is kept (as the lanes work built it).*
 

@@ -102,6 +102,8 @@ checked and released.
 
 ## PianoMachine Pocket is a second app, for playing along
 
+*Replaced by [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode) (2026-12-12): Pocket becomes the full app's compact mode, and goes as a program of its own once that mode does what it does. Its reasoning about what a phone is for holds, as the compact mode's.*
+
 **PianoMachine Pocket is a second, simpler app, for picking a song and playing along at once: the
 song list, the whole song in one lane, and one or two lanes of parts the player chooses. It runs on
 phones and on the desktops, the iPhone first** (2026-12-06). It answers what [the phone
@@ -134,6 +136,8 @@ what it is built in is [the plan](../plans/pocket.md).
 
 ## Pocket on the iPhone is an app of its own, "PM Pocket"
 
+*Replaced by [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode) (2026-12-12): one bundle, *PianoMachine*, on the iPhone and the iPad.*
+
 **On iOS, Pocket is a second app beside the iPad's: its own bundle identifier
 (`com.rrgmc.pianomachine.pocket`), for the iPhone only, turning to portrait and both landscapes,
 named "PM Pocket" under its icon** (2026-12-06).
@@ -154,6 +158,8 @@ named "PM Pocket" under its icon** (2026-12-06).
 
 ## The Android port: Pocket first, then the full app
 
+*Its two applications become one by [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode) (2026-12-12): *PianoMachine*, portrait on a phone, landscape on a tablet; the rest holds.*
+
 **The Android port is planned, and it brings both apps: PianoMachine Pocket for Android phones
 first, then the full app for Android tablets, from one Gradle project and one shell** (2026-12-07).
 It is the step [the iPad entry](#the-ipad-is-the-first-device-android-after-it) put after the iPad,
@@ -173,6 +179,38 @@ taken now that the iPad app and Pocket on the iPhone are built. The milestones a
   phones and tablets are few; KaraokeMachine builds 32-bit for televisions, which PianoMachine has
   none of.
 - **MIDI is on, and the API is off**, as on iOS.
+
+## One app, laid out for the screen it is on: Pocket becomes the full app's compact mode
+
+**PianoMachine is one app again. On a small screen (a phone, or a window as small as one) it lays
+itself out as Pocket does: a folding menu in place of the title row of panels, every panel a sheet
+over the notes, up to three lanes in a shape picked from a list, portrait as well as landscape.
+On a larger screen it is the whole app, as now. Pocket, as a program of its own, goes once the
+compact mode does what it does** (2026-12-12; replaces [Pocket as a second
+app](#pianomachine-pocket-is-a-second-app-for-playing-along), [Pocket on the iPhone as an app of
+its own](#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket) and the two apps of [the Android
+port](#the-android-port-pocket-first-then-the-full-app); weighed in [the research
+note](../research/pocket-or-one-app.md); built by [the plan](../plans/one-app.md)).
+
+- **Why**: once [Pocket's lanes followed the full
+  app's](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape),
+  every difference left between the two was a limit or a layout of the same pieces, and what two
+  apps cost was the input wired twice: every change to how the lanes are played had to be made in
+  both, and Pocket held the shared code back until it caught up. The reason for a second app was
+  one interface; Pocket had become a second layout of that interface anyway, in a second program.
+- **Chosen by the screen, not by the person**: there is no switch. What a phone shows is what fits
+  a phone; the same app on a tablet or a computer shows everything. The compact mode keeps
+  Pocket's limits for the same reasons: the height runs out, so three lanes and no dragging.
+- **What a beginner sees on a phone stays small**: the compact mode leaves out what does not fit,
+  as Pocket did, rather than shrinking every panel; what it holds is settled in the plan.
+- **One listing on each store**: *PianoMachine*, on phones and tablets alike, one bundle on iOS
+  (the iPhone and the iPad) and one application on Android (portrait on a phone). The *PM Pocket*
+  listings are retired.
+- **One settings file**: two existed because two programs could be open at once on one computer;
+  one program removes that reason.
+- **A song's setup is kept the same way everywhere**: [every song remembers its last
+  setup](parts.md#every-song-opens-as-it-was-left-and-views-keep-setups-by-name), and named views
+  stay for setups to keep or share.
 
 ## A folder with everything in it
 
