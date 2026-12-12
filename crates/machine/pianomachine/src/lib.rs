@@ -1739,10 +1739,16 @@ impl Loaded {
         missing
     }
 
-    /// Whether the parts are still as `view` put them: the same grouping, lanes and switches.
+    /// Whether the parts are still as `view` put them: the same grouping, lanes and switches, and
+    /// the same layout when the view keeps one.
     fn shows(&self, view: &views::View) -> bool {
         let by_channel = self.grouping().is_none_or(|g| g == Grouping::ByChannel);
-        by_channel == view.by_channel && self.switches() == self.switches_of(view).1
+        let (mut now, theirs) = (self.switches(), self.switches_of(view).1);
+        if theirs.layout.is_empty() {
+            // A view with no layout gave the lanes the default shape, whatever they stand in.
+            now.layout.clear();
+        }
+        by_channel == view.by_channel && now == theirs
     }
 }
 
@@ -1805,6 +1811,8 @@ struct Switches {
     part_color: Vec<Option<pm_display::color::Rgb>>,
     drums: ([bool; DrumTrack::ALL.len()], [bool; DrumTrack::ALL.len()]),
     chord_part: Option<usize>,
+    /// Where the lanes stand, as a view writes it ([`views::v3::layout_text`]); empty for none.
+    layout: String,
 }
 
 impl Switches {
@@ -1827,6 +1835,7 @@ impl Switches {
             part_color,
             drums,
             chord_part,
+            layout: views::v3::layout_text(lanes).unwrap_or_default(),
         }
     }
 }
@@ -2301,14 +2310,28 @@ impl App {
         Some(loaded.focus()).filter(|&part| part < loaded.parts.parts.len())
     }
 
-    /// After any change of the lanes or of a part's own Mute or Solo: what the screen draws and
-    /// the audio silences made again, and the row the screen keeps for the lyrics.
+    /// After any change of the lanes or of a part's own Mute or Solo: the layout in step with the
+    /// lanes ([`App::sync_layout`]), what the screen draws and the audio silences made again, and
+    /// the row the screen keeps for the lyrics.
     fn lanes_changed(&mut self) {
+        self.sync_layout();
         if let Some(loaded) = &mut self.loaded {
             loaded.lanes_changed();
         }
         self.sync_mutes();
         self.refresh_lyrics();
+    }
+
+    /// Gives every lane a box in the layout, a new one halving the largest box of the stage as it
+    /// is now, and takes out the boxes of lanes there are not ([`Lanes::sync_layout`]).
+    fn sync_layout(&mut self) {
+        if self.loaded.is_none() {
+            return;
+        }
+        let size = self.stage_size();
+        if let Some(loaded) = &mut self.loaded {
+            loaded.lanes.sync_layout(size);
+        }
     }
 
     /// Changes the lanes with `change`, then [`App::lanes_changed`]; `None` with no song.
@@ -6696,6 +6719,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             }
             let (w, h) = canvas.output_size().context("the window's size")?;
             app.frame_size = (w as f32, h as f32);
+            app.sync_layout();
             app.draw_song(canvas, args.at_us).context("drawing")?;
         }
         None => {
@@ -8181,6 +8205,24 @@ mod tests {
         loaded.reset();
         loaded.apply(&read);
         assert_eq!(loaded.switches(), before);
+    }
+
+    #[test]
+    fn a_view_keeps_where_the_lanes_stand() {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.lanes.put_on_new(0), Ok(Letter::A));
+        assert_eq!(loaded.lanes.put_on_new(1), Ok(B));
+        loaded.lanes.sync_layout((1200.0, 600.0));
+        let view = loaded.capture("Side by side".into());
+        assert_eq!(view.layout.as_deref(), Some("A|B"));
+        assert!(loaded.shows(&view));
+        loaded
+            .lanes
+            .set_layout(pm_display::Layout::parse("A/B").expect("layout"));
+        assert!(!loaded.shows(&view), "arranged since");
+        loaded.apply(&view);
+        assert_eq!(loaded.lanes.layout().to_text(), "A|B");
+        assert!(loaded.shows(&view));
     }
 
     #[test]

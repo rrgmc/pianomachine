@@ -411,7 +411,8 @@ impl View {
 
 /// The layout of `lanes` as a view writes it: only the lanes there are (a gone lane's box, kept for
 /// its comeback, is left out); `None` with no lane, or before the layout was synced.
-fn layout_text(lanes: &Lanes) -> Option<String> {
+#[must_use]
+pub fn layout_text(lanes: &Lanes) -> Option<String> {
     let mut layout = lanes.layout().clone();
     for letter in layout.letters() {
         if lanes.lane(letter).is_none() {
