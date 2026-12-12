@@ -594,6 +594,44 @@ covers a list the person opened. Its first line opens the address with SDL's `op
 on the phones too. The app and Pocket each keep their own state, in their own settings file.
 `PM_UPDATE_URL` names another manifest for a trial run.
 
+## The compact layout
+
+**The full app lays itself out as Pocket where its title row and three lanes stop fitting the
+window** ([the decision](../decisions/foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode);
+what each panel keeps, [settled here](../decisions/interface.md#the-compact-layout-keeps-pockets-menu-and-sheets)).
+
+- **The mode is `pm_machine_core::compact::Fit`**, `Whole` or `Compact`, from `Fit::of(text,
+  room, scale)`: compact where the room (the window less its safe area) is narrower than the
+  title row's least (`SongFrame::least_width`), or where three lanes, standing as three new lanes
+  stand (`Layout::add`), would leave one under `LEAST_LANE_PT` (231 × 220 points: three octaves of
+  white keys at Pocket's narrowest, and a second and a half of notes above keys a ninth of the
+  lane) on the stage between the title row and the bar. Measured, a phone is compact either way up
+  and a 7-inch tablet whole; a mouse's window turns compact below about 640 × 480 points.
+- **`App::set_frame`**, wherever the frame's size was read (each event, each frame drawn, a
+  screenshot), takes the size and the safe area (`window::safe_area_pixels`) from the canvas and
+  sets `App::fit`; a change runs `App::fit_changed`: the menu folds, lists close, arranging ends,
+  Parts becomes Lanes, the lanes take the new cap (`Lanes::set_max`: 3 compact, 6 whole, the lanes
+  past it kept) and the layout is synced. The song, the lanes and the time are untouched.
+- **The frame** is `FrameView::compact` (the room): no title row, Pocket's bar and the menu's
+  button. `App::menu_layer` lays out `pm_display::menu` over it, with the screen showing and the
+  panel open lit; it takes clicks first, `Tab` and `Esc` fold it.
+- **The panels are sheets** in `frame.body`: Practice, View and Settings as
+  `SidePanelLayout::sheet` of `App::shown_sheet` (the `Sheet` picked in the menu, `App::sheet`,
+  else the panel's first: Speed and loop, View, MIDI and sound; `sheet_panel` maps a sheet to its
+  panel, so `App::panel` stays the one state every key reads); Lanes as `LanesLayout::sheet`, its
+  cards unfolded (`App::unfold_compact_lanes`) and its *Shape* button (`LanesHit::Arrange`, so
+  `toggle_arranging`) hanging `App::compact_shapes_list`. Parts has no sheet: `toggle_panel` opens
+  Lanes for it. `--panel` takes Pocket's sheet names and `--menu` unfolds the menu, for
+  screenshots.
+- **The Stage** draws `compact_layout(lanes, stage)`: the first three lanes by letter
+  (`compact_letters`), the others left out of the drawn layout but kept, turned on a stage taller
+  than wide. `App::sync_layout` adds lanes in landscape terms there, so one layout serves both
+  ways up; `compact_shapes` are `Layout::shapes` of those three. Dividers do not drag, and All
+  parts is drawn without its grid. A song opens with no panel over it.
+- **Not shared yet**: Pocket's own input paths (`Pocket::lanes_hit`, `sheet_hit`, `control`) are
+  still Pocket's; the full app's compact layout runs on the full app's (`lanes_click`,
+  `side_click`, `control`), and only the menu moved.
+
 ## Pocket: `pm-pocket`
 
 **PianoMachine Pocket is the crate `crates/machine/pm-pocket`, its library `pm_pocket` and its
@@ -640,7 +678,7 @@ as the full app's.
   app's (`DRAG_SEEK_US`). Keys: Space or Enter plays and pauses, Home goes to the start, the arrows
   move 5 seconds, Tab folds and unfolds the menu, Esc or Backspace folds it or goes back to the
   songs, pausing.
-- **The menu** is `pm_pocket::menu`: `Item::ALL` (Songs, All parts, Stage, Lanes and the
+- **The menu** is `pm_display::menu` (re-exported as `pm_pocket::menu`): `Item::ALL` (Songs, All parts, Stage, Lanes and the
   `Item::Sheet`s) laid out as rows of a finger's size under the song's title, in two columns where
   one does not fit (a phone in landscape), in a `Layer<MenuHit>` over a veil that dims the notes;
   folded, only its button. The screen showing and the panel open are lit.

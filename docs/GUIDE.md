@@ -144,6 +144,31 @@ of a solo, lights no keys.
   dragging on the chart seeks the song. Off at first; start with `--seek-timeline on` to have it
   on.
 
+### On a phone or in a small window
+
+Where the title row's tabs and three lanes no longer fit (a phone, either way up, or a computer's
+window about as small as one), PianoMachine lays itself out as
+[PianoMachine Pocket](#pianomachine-pocket) does. You don't choose it: drag the window across that
+size and the layout changes, the song playing on where it was.
+
+- **No title row.** The bar at the foot has the menu button at its left end, then **Play**, the
+  time and the seek bar. The screen keeps clear of a phone's camera and its home indicator.
+- **The menu** (its button, or **Tab**) unfolds over the notes: the song's title, then
+  **Songs**, **All parts**, **Stage**, **Lanes**, **View**, **Speed and loop**, **Transpose**,
+  **Metronome and count-in**, **MIDI and sound**, **Language** and **Updates**. A tap beside it, or
+  **Esc**, folds it.
+- **Each panel is a sheet over the notes**, one at a time, as Pocket's are: Practice is split into
+  Speed and loop, Transpose, and Metronome and count-in; Settings into MIDI and sound, Language,
+  and Updates. There is no Parts panel: the Lanes sheet lists every part, on a lane or not, and the
+  Parts key opens it. What the sheets leave out (a part's color, Solo and timeline, parts by
+  channel, the chord part, the views folder, the control API, when the screen stays on) is in the
+  panels of a larger window.
+- **Up to three lanes**, **A** to **C**, stand in a **shape** picked from the list under
+  **Shape** in the Lanes sheet; there is no Arrange and nothing to drag. The shape turns with the
+  window: lanes side by side in landscape stand one over the other in portrait. A song set up with
+  more lanes in a larger window shows its first three and keeps the rest for the larger window.
+- **A song opens on the notes**, with no sheet over them; **All parts** is one lane, never the grid.
+
 ### One part at a time
 
 The Stage shows your [lanes](#lanes) and the parts on them. A song opened for the first time has
@@ -1253,6 +1278,10 @@ A song's `fixes` (the same as KaraokeMachine's: mute a channel, ignore its bank 
 program, recenter a stray pitch bend) and its `default_transpose` are applied when it plays.
 
 ## PianoMachine Pocket
+
+PianoMachine itself now lays itself out as Pocket in a phone-sized window ([On a phone or in a
+small window](#on-a-phone-or-in-a-small-window)); Pocket stays, as below, until that layout does
+everything it does.
 
 PianoMachine Pocket is a second, simpler app for picking a song and playing along at once: the
 whole song in one lane (**All parts**), or up to three lanes of the parts you choose (the

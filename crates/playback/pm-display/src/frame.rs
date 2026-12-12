@@ -163,6 +163,10 @@ pub struct FrameView<'a> {
     pub battery: Option<Battery>,
     /// Combined timeline of the parts on the lanes, drawn under the seek bar; `None` when hidden.
     pub seek_timeline: Option<&'a [f32]>,
+    /// On a compact screen, the room to lay out in, in pixels (the window less its safe area):
+    /// no title row, and Pocket's bar at the foot, the folding menu's button at its left end
+    /// ([`SongFrame::new`]). `None` lays out the whole frame.
+    pub compact: Option<FRect>,
 }
 
 /// The frame laid out.
@@ -176,6 +180,9 @@ pub struct SongFrame {
     pub stage: FRect,
     /// Between the bars, the whole width: a panel lies at its right.
     pub body: FRect,
+    /// The folding menu's button at the bar's left end, on a compact screen
+    /// ([`FrameView::compact`]); the menu ([`crate::menu`]) draws it and finds its clicks.
+    pub menu_button: Option<FRect>,
     /// The seek bar's track, for [`SongFrame::seek_at`].
     seek: FRect,
     /// The song's length, in microseconds.
@@ -227,9 +234,51 @@ impl SongFrame {
         ((seek_w / bar_px).floor() as usize).clamp(96, 2048)
     }
 
+    /// The least room the title row needs, in pixels, at `scale`: ‹ Songs and
+    /// the star as pictures, a word or two of the title, both sides of the view switch as pictures,
+    /// the rule and the five panel buttons as pictures, as [`SongFrame::new`] lays them out. A
+    /// narrower window can only squeeze it, so the app lays itself out compact there
+    /// (`pm_machine_core::compact`).
+    #[must_use]
+    pub fn least_width(text: &Text, scale: Scale) -> f32 {
+        let s = scale;
+        let layer: Layer<FrameHit> = Layer::new(s, crate::ui::THEME);
+        let (pad, gap, t) = (s.pt(12.0), s.gap(), s.target());
+        let panels: f32 = PanelId::ALL
+            .iter()
+            .map(|id| ui::button_width(text, s, "", Some(id.glyph())) + s.pt(4.0))
+            .sum();
+        let separator_w = gap * 2.0 + s.pt(1.0);
+        let pictures = [("", Some(Glyph::Every)), ("", Some(Glyph::Stage))];
+        let switch_w = layer.segments_width(text, &pictures);
+        let back_w = ui::button_width(text, s, "", Some(Glyph::Back));
+        pad + back_w
+            + gap * 2.0
+            + t
+            + s.pt(Self::SQUEEZED_TITLE_PT)
+            + gap
+            + switch_w
+            + s.pt(4.0)
+            + separator_w
+            + s.pt(4.0)
+            + panels
+            + pad
+    }
+
+    /// The least room the song's title keeps on the title row, in points, before the view
+    /// switch gives up its words.
+    const LEAST_TITLE_PT: f32 = 160.0;
+
+    /// The room the song's title keeps in the narrowest title row, in points: a word or two of
+    /// it, cut short ([`SongFrame::least_width`]).
+    const SQUEEZED_TITLE_PT: f32 = 96.0;
+
     /// Lays out the frame of a window `size` (width, height) in pixels, its text in `text`.
     #[must_use]
     pub fn new(text: &Text, view: &FrameView, size: (f32, f32)) -> Self {
+        if let Some(room) = view.compact {
+            return Self::compact(text, view, size, room);
+        }
         let s = view.scale;
         let words = crate::words::messages(view.locale);
         let (width, height) = size;
@@ -376,7 +425,7 @@ impl SongFrame {
             );
             title_x += t;
         }
-        let min_title = s.pt(160.0);
+        let min_title = s.pt(Self::LEAST_TITLE_PT);
         if !view.midi.is_empty() {
             right -= gap;
             let dot = s.pt(8.0);
@@ -474,6 +523,73 @@ impl SongFrame {
             _ => body,
         };
 
+        Self::finish(text, view, layer, (stage, body, None), seek.seek)
+    }
+
+    /// Lays out the frame of a compact screen, `size` pixels, in `room` ([`FrameView::compact`]):
+    /// no title row, as Pocket's All parts has none; the bar at the foot of the room, its
+    /// background to the window's edges, the folding menu's button at its left end, and play, the
+    /// time and the seek bar after it. Its stage is the room over the bar, with no panel beside
+    /// it: a compact screen's panels are sheets over the notes.
+    fn compact(text: &Text, view: &FrameView, size: (f32, f32), room: FRect) -> Self {
+        let s = view.scale;
+        let words = crate::words::messages(view.locale);
+        let (width, height) = size;
+        let mut layer = Layer::new(s, crate::ui::THEME);
+        let bar_h = Self::bar_h(s);
+        let pad = s.pt(8.0);
+        let t = s.target();
+        let bar_y = room.y + room.h - bar_h;
+        layer.fill(
+            FRect::new(0.0, bar_y, width, (height - bar_y).max(bar_h)),
+            theme::PANEL,
+            0.0,
+        );
+        layer.fill(FRect::new(0.0, bar_y, width, s.pt(1.0)), theme::LINE, 0.0);
+        let menu_button = FRect::new(room.x + pad, bar_y + (bar_h - t) / 2.0, t, t);
+        let start = menu_button.x + t + s.gap() * 1.5;
+        let bar = BarView {
+            transport: view.transport,
+            restart: false,
+            practice: false,
+            battery: view.battery,
+            seek_timeline: view.seek_timeline,
+        };
+        let seek = Bar::lay_out(
+            &mut layer,
+            text,
+            words,
+            &bar,
+            FRect::new(
+                start,
+                bar_y,
+                (room.x + room.w - pad - start).max(1.0),
+                bar_h,
+            ),
+        );
+        let body = FRect::new(room.x, room.y, room.w, (bar_y - room.y).max(1.0));
+        Self::finish(
+            text,
+            view,
+            layer,
+            (body, body, Some(menu_button)),
+            seek.seek,
+        )
+    }
+
+    /// The rest of the frame, the same whole or compact: All parts' edge round the stage, and the
+    /// notices at its top.
+    fn finish(
+        text: &Text,
+        view: &FrameView,
+        mut layer: Layer<FrameHit>,
+        (stage, body, menu_button): (FRect, FRect, Option<FRect>),
+        seek: FRect,
+    ) -> Self {
+        let s = view.scale;
+        let gap = s.gap();
+        let t = s.target();
+        let small = text.small();
         // All parts edges the stage in the accent, so the whole song never passes for the Stage.
         if view.every {
             let edge = s.pt(2.0);
@@ -549,7 +665,8 @@ impl SongFrame {
             notices,
             stage,
             body,
-            seek: seek.seek,
+            menu_button,
+            seek,
             duration_us: view.transport.duration_us,
         }
     }
@@ -842,6 +959,7 @@ mod tests {
             side: None,
             battery: None,
             seek_timeline: None,
+            compact: None,
         }
     }
 
@@ -1009,6 +1127,65 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_compact_frame_has_no_title_row_and_the_menus_button_at_the_bars_left_end() {
+        let text = Text::debug();
+        let room = FRect::new(0.0, 59.0, 393.0, 852.0 - 59.0 - 34.0);
+        let compact = FrameView {
+            compact: Some(room),
+            side: Some((300.0, false)),
+            ..view(true)
+        };
+        let frame = SongFrame::new(&text, &compact, (393.0, 852.0));
+        let has = |hit| frame.layer.widgets.iter().any(|w| w.hit == Some(hit));
+        assert!(!has(FrameHit::Back), "no title row");
+        assert!(!has(FrameHit::Panel(PanelId::Lanes)));
+        assert!(has(FrameHit::PlayPause) && has(FrameHit::Seek));
+        assert!(
+            !has(FrameHit::Restart) && !has(FrameHit::Speed),
+            "Pocket's bar"
+        );
+        // The stage is the room over the bar, a panel beside it or not: sheets lie over it.
+        assert_eq!(frame.stage, frame.body);
+        assert!((frame.stage.y - room.y).abs() < 0.01);
+        let bar_top = room.y + room.h - SongFrame::bar_h(compact.scale);
+        assert!((frame.stage.y + frame.stage.h - bar_top).abs() < 0.01);
+        let button = frame.menu_button.expect("the menu's button");
+        assert!(button.x < room.x + compact.scale.target() && button.y > bar_top);
+        assert!(
+            SongFrame::new(&text, &view(true), (393.0, 852.0))
+                .menu_button
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn at_its_least_width_the_title_row_keeps_both_sides_of_the_switch_and_some_title() {
+        let text = Text::debug();
+        for touch in [false, true] {
+            let view = view(touch);
+            let least = SongFrame::least_width(&text, view.scale);
+            let frame = SongFrame::new(&text, &view, (least, 2000.0));
+            let has = |hit| frame.layer.widgets.iter().any(|w| w.hit == Some(hit));
+            assert!(
+                has(FrameHit::Every(true)) && has(FrameHit::Every(false)),
+                "{touch}"
+            );
+            let title = frame
+                .layer
+                .widgets
+                .iter()
+                .find(|w| matches!(&w.kind, Kind::Label { text, .. } if text == view.title))
+                .expect("the title");
+            // ‹ Songs takes its word where it has room, out of the title's.
+            assert!(
+                title.rect.w >= view.scale.pt(48.0),
+                "{touch}: {:?}",
+                title.rect
+            );
         }
     }
 

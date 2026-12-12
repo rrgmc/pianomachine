@@ -347,3 +347,16 @@ lanes-instrument-guitar = Guitar
 lanes-instrument-ukulele = Ukulele
 lanes-instrument-staff = Staff
 lanes-instrument-names = Names
+
+# The folding menu of a compact screen.
+menu-songs = Songs
+menu-all = All parts
+menu-stage = Stage
+menu-lanes = Lanes
+menu-view = View
+menu-speed = Speed and loop
+menu-transpose = Transpose
+menu-metronome = Metronome and count-in
+menu-sound = MIDI and sound
+menu-language = Language
+menu-updates = Updates

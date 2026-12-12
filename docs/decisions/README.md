@@ -167,6 +167,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The Lanes panel is where a song is played; Parts is its configuration](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)
 - [A choice of more than two values opens a list](interface.md#a-choice-of-more-than-two-values-opens-a-list)
 - [Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape)
+- [The compact layout keeps Pocket's menu and sheets](interface.md#the-compact-layout-keeps-pockets-menu-and-sheets)
 
 ## [Failures](failures.md)
 

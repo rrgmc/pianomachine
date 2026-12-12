@@ -79,7 +79,7 @@ use pm_machine_core::{install_logging, opened, pacing, song_language, touch};
 
 pub mod all;
 pub mod lanes;
-pub mod menu;
+pub use pm_display::menu;
 pub mod player;
 mod register;
 // The phones' entry point is `phone.rs`, which only Android and iOS compile.
@@ -802,6 +802,7 @@ impl Pocket {
             window: self.size,
             safe: (insets.left, insets.top, insets.bottom),
             scale: self.scale,
+            locale: words::locale(),
         };
         Some(menu::lay_out(&self.text, &view))
     }
@@ -913,7 +914,7 @@ impl Pocket {
         let Some(Panel::Sheet(sheet)) = self.panel else {
             return None;
         };
-        let title = Item::Sheet(sheet).words();
+        let title = Item::Sheet(sheet).words(words::locale());
         Some(SidePanelLayout::sheet(
             &self.text,
             (self.scale, words::locale()),
