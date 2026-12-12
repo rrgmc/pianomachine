@@ -23,6 +23,8 @@ note hanging.
 
 ## Playing a part and muting it are separate switches
 
+*The switches stay; the panels show them as [a lane, or none, and the lane's I play](#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it).*
+
 **Each part has two switches: play (the player plays it, so its notes are drawn) and mute (it is
 silent).** They are independent (changed in milestone 2, 2026-11-30). A part being played can stay
 audible as a guide, or be muted so the player carries it alone; a part not being played can be muted
@@ -274,3 +276,27 @@ the family's shades.
   and mutes, so a view captures them (as `#rrggbb` in each part's entry, omitted when default),
   restores them when applied, and marks the view changed (`*`) when a color differs. Reset returns
   every part to its automatic color.
+
+## A part goes on a lane or on none, and the lane says who plays it
+
+**A part's only setting while playing is its lane: one of the lanes, A to F, or none. Whether its
+notes are the player's to carry is the lane's, with *I play*; Solo and Mute stay on each part, on
+the Parts screen only, as tools for finding a sound rather than for practice** (2026-12-12;
+being built by [the lanes plan](../plans/lanes.md), phase 1). The engine's two switches,
+[play and mute](#playing-a-part-and-muting-it-are-separate-switches), are unchanged; what changes
+is what the panels show of them.
+
+- **Why**: each part row carried three things at once, its role (four buttons), its lane and,
+  through the 4 × 4 cell, where that lane stood on the screen, so one click did two or three jobs.
+  The roles also overlapped the Lanes panel's own Mute and Solo, and *Play* was a part falling and
+  muted under another name. The person found the two panels confusing to use together, though
+  every feature they wanted was there.
+- **The roles map onto the new pair**: today's *Play* is a part on a lane with I play on; *View*, on
+  a lane with I play off; *Hear*, on no lane; *Off*, on no lane and muted on the Parts screen.
+- **I play is the lane's, not each part's**: the lane is what the player practices ("Right hand"),
+  so silencing the lane is saying *I play this*. A guide that should keep sounding beside the
+  player's part goes on a lane of its own. A switch on each part inside a lane was weighed and
+  turned down: one more button a row, for a case another lane already covers.
+- **A part on no lane is heard**, so a song is whole until the player takes a part, as in Pocket.
+- **Solo and Mute on a part** stay for finding which part makes a sound, or hearing one alone;
+  they are not where practice is set up, so they live on the Parts screen and not on the lanes.

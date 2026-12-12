@@ -14,3 +14,4 @@ only this file means nothing is being built to a plan. The convention is
 | [`ipad.md`](ipad.md) | The whole app on an iPad: the shell (done), the device, settings, Bluetooth MIDI |
 | [`android.md`](android.md) | The Android port: Pocket on phones first, then the full app on tablets, signed APKs in every release |
 | [`pocket.md`](pocket.md) | PianoMachine Pocket, built: what is left to check in the iOS simulator, on an iPhone and with a MIDI keyboard |
+| [`lanes.md`](lanes.md) | Lanes first: parts on lettered lanes, the Lanes panel to play from, lanes in a free layout, then Pocket |

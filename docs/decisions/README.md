@@ -42,6 +42,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A song's parts can be saved as views, kept by the player](parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player)
 - [Clicking a part's number picks it out on the screen](parts.md#clicking-a-parts-number-picks-it-out-on-the-screen)
 - [Right-clicking a part's number changes its color, saved in views](parts.md#right-clicking-a-parts-number-changes-its-color-saved-in-views)
+- [A part goes on a lane or on none, and the lane says who plays it](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it)
 
 ## [The screen](display.md)
 
@@ -84,6 +85,9 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The widgets are a crate of their own, kept apart as a library](display.md#the-widgets-are-a-crate-of-their-own-kept-apart-as-a-library)
 - [Pocket's All keeps its notes tall, and its keys narrow in portrait](display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait)
 - [Pocket's lanes stretch to fill their width](display.md#pockets-lanes-stretch-to-fill-their-width)
+- [The lanes are lettered A to F, and a lane keeps its letter](display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter)
+- [A lane shows notes, chords or lyrics](display.md#a-lane-shows-notes-chords-or-lyrics)
+- [The lanes stand in a layout of boxes split in two](display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two)
 
 ## [Playback](playback.md)
 
@@ -158,6 +162,9 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Pocket's lanes: the Parts dialog, a panel at a time, each song's lanes kept on the device](interface.md#pockets-lanes-the-parts-dialog-a-panel-at-a-time-each-songs-lanes-kept-on-the-device)
 - [Pocket keeps its own settings, and shares the songs, banks, Recent and Favorites](interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-banks-recent-and-favorites)
 - [A window's size and touch sizes can be chosen for a run](interface.md#a-windows-size-and-touch-sizes-can-be-chosen-for-a-run)
+- [The Lanes panel is where a song is played; Parts is its configuration](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)
+- [A choice of more than two values opens a list](interface.md#a-choice-of-more-than-two-values-opens-a-list)
+- [Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape)
 
 ## [Failures](failures.md)
 
