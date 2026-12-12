@@ -199,10 +199,6 @@ panel-beat-lines-hint = A line at every beat, and every bar
 panel-hit-line = Hit line
 panel-hit-line-hint = Play as notes cross a line above the keys
 panel-every-grid = All parts as a grid
-panel-layout = Layout
-panel-grid-row = Row { $row }
-panel-grid-even = Even
-panel-grid-equal = Equal boxes
 panel-grid-speed = Grid at full speed
 panel-grid-speed-hint = As fast as on one lane
 panel-grid-drums = Drums in the grid
@@ -300,10 +296,38 @@ parts-rotate = Rotate
 parts-color-default = Default
 
 ## The Lanes panel.
-lanes-empty = No parts
-lanes-none = No active lanes
-# What a lane shows, on its card's button: its parts' notes, or chords voiced on its keys,
-# from the song's chart or detected from its parts.
+lanes-none = No lanes yet. Put a part on a lane to play it.
+# A lane with no name of its own, dim beside its letter's badge.
+lanes-unnamed = Lane
+lanes-new = New lane
+lanes-add-part = Add a part
+lanes-not-on = Not on a lane
+lanes-no-lane = No lane
+# Which lane a part is on, after its name in a list; $letter is A to F.
+lanes-on-lane = Lane { $letter }
+lanes-rename = Rename
+lanes-remove = Remove lane
+# A lane's settings, each a row of its list, and the values they take.
+lanes-setting-shows = Shows
+lanes-setting-from = From
+lanes-setting-drawn = Drawn as
+lanes-setting-bass = Bass
+lanes-setting-clef = Clef
+lanes-shows-notes = Notes
+lanes-shows-chords = Chords
+lanes-shows-lyrics = Lyrics
+lanes-from-chart = Chart
+lanes-from-detected = Detected
+lanes-from-chord-part = Chord part
+lanes-value-auto = Auto
+lanes-value-on = On
+lanes-value-off = Off
+lanes-value-treble = Treble
+lanes-value-bass = Bass
+# The badge of a lane of chords: where they come from, and what they are drawn as.
+lanes-badge-chords = { $from } · { $drawn }
+# Pocket's lane settings, until its dialogs take lists: what a lane shows, its parts' notes or
+# chords voiced on its keys, from the song's chart or detected from its parts.
 lanes-type-notes = Notes
 lanes-type-chart = Chart
 lanes-type-parts = Chords
