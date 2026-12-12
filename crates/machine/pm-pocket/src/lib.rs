@@ -105,7 +105,7 @@ use sdl3::mouse::MouseButton;
 use sdl3::render::{FRect, WindowCanvas};
 
 /// Pocket's settings file, beside the full app's `settings.json`.
-pub const SETTINGS_FILE: &str = "pocket-settings.json";
+pub const SETTINGS_FILE: &str = settings::POCKET_FILE_NAME;
 
 /// The product's name, at the top left of the song list: not translated.
 const PRODUCT: &str = "PianoMachine Pocket";
