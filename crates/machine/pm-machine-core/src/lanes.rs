@@ -8,8 +8,16 @@
 //! [`Lanes::reset`]. Whether a lane's parts are the player's to carry is the lane's
 //! ([`Lane::i_play`]); a part's own Mute and Solo stay apart from it. See [the
 //! decisions](../../../docs/decisions/parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it).
+//!
+//! Where the lanes stand is their [`Layout`], kept here beside them: every lane has a box in it
+//! once [`Lanes::sync_layout`] has run, a new lane halving the largest box. A hidden lane keeps its
+//! box, closed up on the stage; so does a lane that went, until its letter is taken by another kind
+//! of lane or [`Lanes::reset`], so that when it comes back it stands where it stood. See [the
+//! decision](../../../docs/decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two).
 
-use pm_display::{ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, LaneType, Letter};
+use pm_display::{
+    ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, LaneType, Layout, Letter,
+};
 
 /// One lane: its name, what it shows and its switches. Its letter is where it is kept in
 /// [`Lanes`].
@@ -102,8 +110,8 @@ impl OldRole {
     }
 }
 
-/// A song's lanes, by letter, and the lane each part is on.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// A song's lanes, by letter, the lane each part is on, and where the lanes stand.
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Lanes {
     /// The lanes there are, by letter.
     lanes: [Option<Lane>; Letter::COUNT],
@@ -114,6 +122,9 @@ pub struct Lanes {
     part: Vec<Option<Letter>>,
     /// The lane each part was last on, by part number: where the number key puts it back.
     last: Vec<Option<Letter>>,
+    /// Where the lanes stand: a box for each lane once [`Lanes::sync_layout`] has run, and for
+    /// the lane that went on a letter, kept for its comeback.
+    layout: Layout,
 }
 
 impl Lanes {
@@ -127,7 +138,8 @@ impl Lanes {
         }
     }
 
-    /// Back as the song opened: no lanes, every part on none, and no lane remembered to come back.
+    /// Back as the song opened: no lanes, every part on none, no lane remembered to come back, and
+    /// an empty layout.
     pub fn reset(&mut self) {
         *self = Self::new(self.part.len());
     }
@@ -203,18 +215,25 @@ impl Lanes {
         }
         let letter = self.free()?;
         let lane = match self.gone[letter.index()].take() {
+            // It comes back, in its box where it stood.
             Some(lane) if lane.shows == shows => Lane {
                 hidden: false,
                 solo: false,
                 ..lane
             },
-            _ => Lane::new(shows),
+            // Another kind of lane: the box of the one that went goes, and the new lane is added
+            // afresh at the next sync.
+            _ => {
+                self.layout.remove(letter);
+                Lane::new(shows)
+            }
         };
         self.lanes[letter.index()] = Some(lane);
         Some(letter)
     }
 
-    /// Takes lane `letter` away: its parts go on no lane, and it is kept to come back.
+    /// Takes lane `letter` away: its parts go on no lane, and it is kept to come back, its box with
+    /// it.
     pub fn remove(&mut self, letter: Letter) {
         for part in self.parts_on(letter) {
             self.part[part] = None;
@@ -434,7 +453,8 @@ impl Lanes {
     /// becomes a lane the player plays, and a part on one with others it shares the lane with keeps
     /// its own Mute; a part not played goes on no lane, muted when it was Off. A cell that showed
     /// chords becomes a lane of chords, its parts going on no lane, where they sound as they did.
-    /// Gives each part's own Mute.
+    /// Gives each part's own Mute. The layout is left empty, for [`Lanes::sync_layout`] to give
+    /// the lanes the default shape: the old shape is not kept.
     pub fn from_old(cells: &[u8], roles: &[OldRole], lanes: &[(u8, Lane)]) -> (Self, Vec<bool>) {
         let count = roles.len();
         let mut out = Self::new(count);
@@ -497,7 +517,8 @@ impl Lanes {
 
     /// Puts lanes and parts back as saved: `lanes` by letter, and each part's lane. A part on a
     /// lane there is not, or one that holds no parts, goes on none, and a lane of notes with no
-    /// part is not made.
+    /// part is not made. The layout is left empty: [`Lanes::set_layout`] puts a saved one back,
+    /// and [`Lanes::sync_layout`] gives the lanes the default shape.
     pub fn restore(&mut self, lanes: Vec<(Letter, Lane)>, part: &[Option<Letter>]) {
         self.reset();
         for (letter, lane) in lanes {
@@ -513,6 +534,61 @@ impl Lanes {
         self.last.clone_from(&self.part);
         for letter in Letter::ALL {
             self.close_if_empty(letter);
+        }
+    }
+
+    /// Where the lanes stand.
+    #[must_use]
+    pub fn layout(&self) -> &Layout {
+        &self.layout
+    }
+
+    /// Where the lanes stand, to arrange them: a divider dragged, a lane docked or swapped, a shape
+    /// picked. A letter put in it that is not a lane's is taken out at the next
+    /// [`Lanes::sync_layout`].
+    pub fn layout_mut(&mut self) -> &mut Layout {
+        &mut self.layout
+    }
+
+    /// Whether lane `letter` stands on the stage: it exists and is not hidden. What
+    /// [`Layout::rects`] takes, so a hidden lane's box and a gone lane's close up.
+    #[must_use]
+    pub fn shown(&self, letter: Letter) -> bool {
+        self.lane(letter).is_some_and(|lane| !lane.hidden)
+    }
+
+    /// Whether the layout keeps a box for `letter`: a lane's, or the gone lane's kept for its
+    /// comeback.
+    fn keeps(&self, letter: Letter) -> bool {
+        self.lane(letter).is_some() || self.gone[letter.index()].is_some()
+    }
+
+    /// Puts the layout in step with the lanes, on a stage `size` wide and tall: every lane with no
+    /// box gets one, in letter order, halving the largest ([`Layout::add`]), and a box whose lane
+    /// is neither there nor kept to come back goes. After every change of the lanes, and when they
+    /// are put back.
+    pub fn sync_layout(&mut self, size: (f32, f32)) {
+        for letter in self.layout.letters() {
+            if !self.keeps(letter) {
+                self.layout.remove(letter);
+            }
+        }
+        for letter in Letter::ALL {
+            if self.lane(letter).is_some() {
+                self.layout.add(letter, size);
+            }
+        }
+    }
+
+    /// Puts the lanes in `layout`, as a view or the command line saved it: only the letters of the
+    /// lanes there are (and of those kept to come back) stay. The lanes it leaves out get their
+    /// boxes at the next [`Lanes::sync_layout`], which knows the stage's size.
+    pub fn set_layout(&mut self, layout: Layout) {
+        self.layout = layout;
+        for letter in self.layout.letters() {
+            if !self.keeps(letter) {
+                self.layout.remove(letter);
+            }
         }
     }
 
@@ -791,5 +867,111 @@ mod tests {
             "a lane of notes with no part"
         );
         assert!(lanes.lane(letter("D")).is_some());
+    }
+
+    /// The stage the layout tests sync on: wider than tall.
+    const STAGE: (f32, f32) = (1200.0, 600.0);
+
+    #[test]
+    fn sync_gives_every_lane_a_box_in_letter_order() {
+        let mut lanes = Lanes::new(3);
+        // Made out of order: C's chords first, then parts on A and B.
+        lanes.lanes[2] = Some(Lane::new(LaneShows::Chords));
+        lanes.put_on_new(0).unwrap();
+        lanes.put_on_new(1).unwrap();
+        assert!(lanes.layout().is_empty(), "nothing until it syncs");
+        lanes.sync_layout(STAGE);
+        // A is the stage, B halves it across, C halves A (the first of the two equal boxes, as
+        // wide as it is tall, so across too).
+        assert_eq!(lanes.layout().to_text(), "A|C:50|B");
+        // In step: a second sync changes nothing.
+        let before = lanes.layout().clone();
+        lanes.sync_layout(STAGE);
+        assert_eq!(lanes.layout(), &before);
+    }
+
+    #[test]
+    fn a_hidden_lane_keeps_its_box() {
+        let mut lanes = Lanes::new(2);
+        let a = lanes.put_on_new(0).unwrap();
+        let b = lanes.put_on_new(1).unwrap();
+        lanes.sync_layout(STAGE);
+        lanes.edit(a, |lane| lane.hidden = true);
+        lanes.sync_layout(STAGE);
+        assert_eq!(lanes.layout().letters(), [a, b]);
+        assert!(!lanes.shown(a) && lanes.shown(b));
+        assert!(!lanes.shown(letter("C")), "no lane C");
+    }
+
+    #[test]
+    fn a_lane_that_comes_back_stands_where_it_stood() {
+        let mut lanes = Lanes::new(3);
+        for part in 0..3 {
+            lanes.put_on_new(part).unwrap();
+        }
+        lanes.sync_layout(STAGE);
+        // Arranged: A full height on the left, B over C on the right.
+        lanes.set_layout(Layout::parse("A|(B/C)").unwrap());
+        lanes.put(0, None);
+        lanes.sync_layout(STAGE);
+        assert!(lanes.lane(letter("A")).is_none());
+        assert_eq!(
+            lanes.layout().to_text(),
+            "A|(B/C)",
+            "its box is kept, closed up"
+        );
+        assert!(!lanes.shown(letter("A")));
+        lanes.toggle(0);
+        lanes.sync_layout(STAGE);
+        assert_eq!(lanes.part_lane(0), Some(letter("A")));
+        assert_eq!(lanes.layout().to_text(), "A|(B/C)");
+    }
+
+    #[test]
+    fn another_kind_of_lane_on_the_letter_is_added_afresh() {
+        let mut lanes = Lanes::new(3);
+        for part in 0..3 {
+            lanes.put_on_new(part).unwrap();
+        }
+        lanes.set_layout(Layout::parse("A|(B/C)").unwrap());
+        lanes.put(0, None);
+        lanes.sync_layout(STAGE);
+        // A lane of chords takes A: the old box goes, and the new lane halves the largest box,
+        // B over C taking the whole stage once A's box is gone.
+        assert_eq!(lanes.add(LaneShows::Chords), Some(letter("A")));
+        assert!(!lanes.layout().contains(letter("A")));
+        lanes.sync_layout(STAGE);
+        assert_eq!(lanes.layout().to_text(), "(B|A)/C");
+    }
+
+    #[test]
+    fn reset_clears_the_layout_and_restore_leaves_it_empty() {
+        let mut lanes = Lanes::new(2);
+        lanes.put_on_new(0).unwrap();
+        lanes.sync_layout(STAGE);
+        assert!(!lanes.layout().is_empty());
+        lanes.reset();
+        assert!(lanes.layout().is_empty());
+        lanes.put_on_new(0).unwrap();
+        lanes.sync_layout(STAGE);
+        lanes.restore(
+            vec![(letter("B"), Lane::new(LaneShows::Notes))],
+            &[Some(letter("B")), None],
+        );
+        assert!(lanes.layout().is_empty());
+    }
+
+    #[test]
+    fn set_layout_keeps_only_the_lanes_there_are() {
+        let mut lanes = Lanes::new(2);
+        lanes.put_on_new(0).unwrap();
+        lanes.put_on_new(1).unwrap();
+        lanes.set_layout(Layout::parse("A:30|(C/B)").unwrap());
+        assert_eq!(lanes.layout().letters(), [letter("A"), letter("B")]);
+        assert_eq!(lanes.layout().to_text(), "A:30|B");
+        // Letters put in by hand that are no lane's go at the next sync.
+        lanes.layout_mut().add(letter("F"), STAGE);
+        lanes.sync_layout(STAGE);
+        assert!(!lanes.layout().contains(letter("F")));
     }
 }
