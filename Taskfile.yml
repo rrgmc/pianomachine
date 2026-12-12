@@ -9,6 +9,7 @@
 #   task screenshot SONG=... AT=30 PART=1  # draw the screen 30 s into a song, playing part 1, into OUT
 #   task screenshot SONG=... -- --speed 75 --colors hand  # with practice aids and display options
 #   task screenshots                       # draw the README's pictures in docs/images again
+#   task site                              # stage the website in dist/site and check it (-- --open to look)
 #   task run:pocket -- --phone portrait    # PianoMachine Pocket, in an iPhone 15-sized window, touched
 #   task screenshot:pocket PHONE=landscape OUT=pocket.png  # Pocket's song list at an iPhone 15's size
 #   task screenshot:pocket SONG=song.kar AT=40 MENU=1 OUT=all.png  # ...or All parts, AT seconds into SONG
@@ -197,6 +198,11 @@ tasks:
     desc: 'Draw the README''s pictures in docs/images again, from the demo songs in tools/dev/screenshots; `-- OUT_DIR` draws them elsewhere, to compare'
     cmds:
       - '"{{.SH}}" tools/dev/screenshots.sh {{.CLI_ARGS}}'
+
+  site:
+    desc: 'Stage the website from site/ into dist/site, with the screenshots and icons, and check it, as pages.yml does; `-- --open` opens it'
+    cmds:
+      - '"{{.SH}}" tools/dist/site.sh {{.CLI_ARGS}}'
 
   builder:
     desc: 'The PM Package Builder on DIR (a folder of MIDI and KAR files, or its .pmbuild), else the folder opened last, in a window on Windows and macOS; `-- --init` starts curating DIR, `-- --pick` asks which, `-- --browser` for a browser tab'

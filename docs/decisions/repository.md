@@ -52,6 +52,35 @@ captions); every so often, or before a release, one pull request runs `task scre
 commits every picture that changed, with that text. A new picture or song for them is that kind of
 pull request too.
 
+## The website is a page per language that sends readers to the release and the guide
+
+**PianoMachine has a website at <https://rrgmc.github.io/pianomachine/>: one hand-written page per
+language in [`site/`](../../site/README.md), English at the root and Brazilian Portuguese at
+`pt-BR/`, published by GitHub Actions** (2026-12-12), as KaraokeMachine's is. It is for the same
+reader as the README, someone deciding whether to install PianoMachine, who should not have to read
+a repository's front page to find out: what it is, the screenshots, what each platform gets, the
+keys to start, and two buttons, **Download** and **Read the guide**.
+
+- **The two languages are the app's.** Each page is whole and written in its own language, since
+  a page's sentences carry their own emphasis; each links the other by that language's own name.
+  `tools/dist/site.sh` refuses two pages that differ in their sections, pictures or links out.
+- **The guide is linked, not copied.** [`docs/GUIDE.md`](../GUIDE.md) stays the one user guide, read
+  on GitHub, so nothing on the site goes stale against it. KaraokeMachine renders its manual onto
+  its site with mdBook from chapter files; PianoMachine's guide is one file, and rendering it would
+  mean a pinned mdBook and splitting the guide for a gain of looks alone. The guide and the links out
+  are English, and the Portuguese page says so beside them.
+- **One download link, the release page**, because a file's name carries its version; the page's
+  table says what each platform gets, as the README's does, and links none of the files.
+- **The pictures are the README's**, staged from `docs/images` by the script and never committed a
+  second time, so `task screenshots` redraws both, and a redraw republishes the site.
+- **No request to another server** (no font, no CDN, no analytics) and **no absolute path**, since
+  the site is served one segment down; the script refuses both.
+- **The palette is the app's** (`sm_ui::Theme::DARK`, the icon, the note colors), so the screenshots
+  sit in the colors they were drawn in.
+
+A change a user would notice updates the site when it changes what the page says, as it updates the
+README's summary; most changes touch only the guide.
+
 ## The order things are built in
 
 **Something playable first, packages once parts are proven** (2026-11-30). The milestones are in

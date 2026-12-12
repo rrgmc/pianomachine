@@ -18,6 +18,7 @@ and never copy it into a tracked file.
 | [`README.md`](README.md) | the front page, for end users: what it is, screenshots, installing it |
 | [`docs/GUIDE.md`](docs/GUIDE.md) | the user guide: every feature, key and option |
 | [`BUILDING.md`](BUILDING.md) | building, running from source, testing and packaging |
+| [`site/README.md`](site/README.md) | the website, rrgmc.github.io/pianomachine: its rules, and `task site` |
 
 1. **A new product decision gets an entry in [`docs/decisions/`](docs/decisions/)**, in the file for
    its area, with its reasoning and date; so does a changed requirement. Never record one only in
