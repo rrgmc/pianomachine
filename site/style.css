@@ -1,0 +1,423 @@
+/*
+ * PianoMachine — the landing page.
+ *
+ * The palette is the app's own, so the page frames its screenshots in the colors they were drawn
+ * in. The surfaces and the writing are `sm_ui::Theme::DARK`, the theme `pm-display`'s `ui.rs` passes
+ * every widget; amber is that theme's `accent`, the part you play, and the icon's amber key. Teal is
+ * Pocket's icon plate, lifted so it reads as writing; blue is `theme::SHOWN`, a part whose notes fall
+ * as a guide, and here the Package Builder's. The seven note colors are `color.rs`'s `WHITE_NOTES`,
+ * C to B, which is how a note is colored by pitch on the screen.
+ *
+ * Dark is committed to rather than toggled: every screenshot is dark, and a light page would frame
+ * them all badly.
+ *
+ * No webfont, no script, no external request of any kind.
+ */
+
+:root {
+  color-scheme: dark;
+
+  --bg:      #101218;   /* Theme::DARK.stage   */
+  --ground:  #191C25;   /* Theme::DARK.panel   */
+  --raised:  #222632;   /* Theme::DARK.raised  */
+  --line:    #2C3140;   /* Theme::DARK.line    */
+  --chosen:  #3A4050;   /* Theme::DARK.chosen  */
+  --text:    #E8EAF0;   /* Theme::DARK.ink     */
+  --dim:     #8D93A3;   /* Theme::DARK.dim     */
+  --muted:   #BABFCC;   /* between ink and dim, page-only */
+  --plate:   #1D2238;   /* icon.rs PLATE, the app icon's ground */
+  --amber:   #F5B301;   /* Theme::DARK.accent  — the part you play, the app */
+  --on-amber:#111111;   /* Theme::DARK.on_accent */
+  --teal:    #2DB9AA;   /* WHITE_NOTES' B, the teal of Pocket's plate lifted to read — Pocket */
+  --blue:    #4A90F0;   /* theme::SHOWN        — the Package Builder */
+
+  /* WHITE_NOTES, C D E F G A B. */
+  --note-c:  #3CC350;
+  --note-d:  #E15F5A;
+  --note-e:  #F0DC32;
+  --note-f:  #377DF5;
+  --note-g:  #F59128;
+  --note-a:  #E155D7;
+  --note-b:  #2DB9AA;
+
+  --wrap: 68rem;
+  --radius: 10px;
+
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+          "Noto Sans", sans-serif;
+  --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.65;
+  overflow-x: hidden;
+}
+
+img { max-width: 100%; height: auto; display: block; }
+
+code, .mono { font-family: var(--mono); font-size: 0.92em; }
+
+code {
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+}
+
+a { color: var(--amber); text-decoration-color: rgba(245, 179, 1, 0.4); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--amber); }
+
+kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 0.05em 0.45em;
+  border: 1px solid var(--chosen);
+  border-bottom-width: 3px;
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.85em;
+  font-weight: 600;
+  text-align: center;
+}
+
+.wrap { max-width: var(--wrap); margin-inline: auto; padding-inline: 1.5rem; }
+
+.skip { position: absolute; left: -9999px; }
+.skip:focus {
+  left: 1rem; top: 1rem;
+  position: fixed; z-index: 10;
+  background: var(--amber); color: var(--on-amber);
+  padding: 0.6rem 1rem; border-radius: 6px;
+  text-decoration: none; font-weight: 600;
+}
+
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+/* -- hero ------------------------------------------------------------------------------------- */
+
+.hero {
+  padding-top: 4.5rem;
+  text-align: center;
+  /* An amber light behind the title, over the icon's indigo plate thrown wide: the stage the falling
+     notes come down onto. */
+  background:
+    radial-gradient(52rem 26rem at 50% -4rem, rgba(245, 179, 1, 0.10), transparent 68%),
+    radial-gradient(88rem 40rem at 35% -10rem, rgba(55, 70, 140, 0.45), transparent 72%),
+    var(--bg);
+}
+
+/* The other language, quiet at the right above a centered hero. */
+.lang { margin: 0 0 1.4rem; text-align: right; font-size: 0.85rem; }
+.lang a { color: var(--dim); text-decoration-color: rgba(141, 147, 163, 0.4); }
+.lang a:hover { color: var(--text); text-decoration-color: currentColor; }
+
+.eyebrow {
+  margin: 0 0 1.1rem;
+  color: var(--dim);
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.hero h1 {
+  margin: 0;
+  font-size: clamp(2.6rem, 8vw, 4.6rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+.hero h1 span { color: var(--amber); }
+.hero h1 .mark {
+  display: inline-block;
+  width: clamp(2.2rem, 6.5vw, 3.6rem);
+  vertical-align: -0.12em;
+  margin-right: 0.5rem;
+}
+
+/* The seven note colors, C to B, under the title: what a song looks like colored by pitch. */
+.notes {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+  margin: 1.2rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.notes li {
+  width: 2.1rem;
+  height: 0.45rem;
+  border-radius: 3px;
+}
+.notes li:nth-child(1) { background: var(--note-c); }
+.notes li:nth-child(2) { background: var(--note-d); }
+.notes li:nth-child(3) { background: var(--note-e); }
+.notes li:nth-child(4) { background: var(--note-f); }
+.notes li:nth-child(5) { background: var(--note-g); }
+.notes li:nth-child(6) { background: var(--note-a); }
+.notes li:nth-child(7) { background: var(--note-b); }
+
+.lede {
+  max-width: 46rem;
+  margin: 1.4rem auto 0;
+  font-size: clamp(1.02rem, 2.2vw, 1.2rem);
+  color: var(--muted);
+}
+.lede strong { color: var(--text); font-weight: 600; }
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+  margin: 2rem 0 0;
+}
+
+.btn {
+  display: inline-block;
+  padding: 0.7rem 1.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+}
+.btn:hover { transform: translateY(-1px); border-color: var(--dim); }
+
+.btn-primary {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--on-amber);
+}
+.btn-primary:hover { background: #FFC42E; border-color: #FFC42E; }
+
+.honesty {
+  margin: 1.6rem auto 0;
+  max-width: 40rem;
+  font-size: 0.9rem;
+  color: var(--dim);
+}
+
+/* -- screenshots ------------------------------------------------------------------------------ */
+
+.shot { margin: 0; }
+
+.shot img {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #000;
+}
+
+.shot figcaption {
+  margin-top: 0.7rem;
+  font-size: 0.87rem;
+  line-height: 1.5;
+  color: var(--dim);
+}
+.shot figcaption b { color: var(--muted); }
+
+.shot-hero {
+  max-width: 60rem;
+  margin: 3.2rem auto 0;
+  padding-inline: 1.5rem;
+}
+.shot-hero img {
+  border-radius: 12px 12px 0 0;
+  border-bottom: 0;
+  box-shadow: 0 -2px 60px rgba(55, 70, 140, 0.35);
+}
+
+/* The song list, between the keys and the line that sends a reader to the guide. */
+.shot-list { margin: 2.5rem 0 1.5rem; }
+
+.gallery { display: grid; gap: 1.8rem; margin-top: 1.5rem; }
+
+/* Two 16:9 shots a row, one on a phone. `min(22rem, 100%)` rather than a bare 22rem, so a phone
+   narrower than 22rem of content still gets one track that fits. */
+.gallery-2 { grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); }
+
+/* -- sections --------------------------------------------------------------------------------- */
+
+main section { padding: 4.5rem 0 1rem; }
+
+h2 {
+  margin: 0 0 1.6rem;
+  font-size: clamp(1.6rem, 4vw, 2.1rem);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* Full-bleed, so it takes an inner `<div class="wrap">`, as `.hero` and `footer` do. */
+.band {
+  margin-top: 3rem;
+  padding: 3rem 0 3.2rem;
+  background: var(--ground);
+  border-block: 1px solid var(--line);
+}
+.band p { max-width: 44rem; color: var(--muted); }
+.band b { color: var(--text); }
+
+.prose { max-width: 46rem; color: var(--muted); }
+.prose b { color: var(--text); }
+.dim { color: var(--dim); }
+
+/* Pocket: the words beside the phone-sized picture, which stacks under them on a narrow screen. */
+.split {
+  display: grid;
+  gap: 2.5rem;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.band-pocket h2 { color: var(--teal); }
+.shot-phone img { width: auto; max-height: 34rem; margin-inline: auto; }
+
+@media (max-width: 46rem) {
+  .split { grid-template-columns: 1fr; }
+  .shot-phone img { max-height: 28rem; }
+}
+
+/* -- feature cards ---------------------------------------------------------------------------- */
+
+/* Two by two: 22rem admits two tracks in the 65rem container and never three. */
+.cards {
+  display: grid;
+  gap: 1.4rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+}
+
+.card {
+  background: var(--ground);
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.6rem 1.7rem;
+}
+
+.card-amber { border-top-color: var(--amber); }
+.card-teal  { border-top-color: var(--teal); }
+.card-blue  { border-top-color: var(--blue); }
+
+.card h3 { margin: 0 0 0.9rem; font-size: 1.15rem; }
+.card-amber h3 { color: var(--amber); }
+.card-teal  h3 { color: var(--teal); }
+.card-blue  h3 { color: var(--blue); }
+
+.card ul { margin: 0; padding-left: 1.15rem; }
+.card li { margin-bottom: 0.75rem; color: var(--muted); font-size: 0.95rem; }
+.card li:last-child { margin-bottom: 0; }
+.card li b { color: var(--text); }
+
+/* -- keys ------------------------------------------------------------------------------------- */
+
+.keys {
+  display: grid;
+  gap: 0.6rem 2rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  margin: 0;
+  max-width: 52rem;
+}
+.keys div { display: flex; gap: 0.9rem; align-items: baseline; }
+.keys dt { flex: 0 0 7.5rem; text-align: right; white-space: nowrap; }
+.keys dd { margin: 0; color: var(--muted); }
+
+/* -- the carrier table ------------------------------------------------------------------------ */
+
+.table-scroll { overflow-x: auto; margin-top: 1.8rem; }
+
+.carriers {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.95rem;
+}
+
+.carriers th, .carriers td {
+  padding: 1rem 1.1rem;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+
+.carriers thead th {
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+  border-bottom-color: var(--dim);
+}
+
+.carriers tbody th {
+  color: var(--amber);
+  white-space: nowrap;
+  width: 12rem;
+}
+
+.carriers td { color: var(--muted); }
+.carriers td b { color: var(--text); }
+
+/* -- footer ----------------------------------------------------------------------------------- */
+
+footer {
+  margin-top: 4rem;
+  padding: 3rem 0 4rem;
+  border-top: 1px solid var(--line);
+  background: var(--ground);
+  font-size: 0.92rem;
+}
+
+.foot-grid {
+  display: grid;
+  gap: 2.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+}
+
+footer h3 { margin: 0 0 0.8rem; font-size: 1rem; color: var(--text); }
+footer ul { margin: 0; padding: 0; list-style: none; }
+footer li { margin-bottom: 0.5rem; color: var(--dim); }
+footer p { margin: 0 0 0.8rem; }
+
+/* -- narrow ------------------------------------------------------------------------------------ */
+
+@media (max-width: 40rem) {
+  body { font-size: 16px; }
+  .hero { padding-top: 3rem; }
+  main section { padding-top: 3.2rem; }
+  .shot-hero { padding-inline: 1rem; }
+  .card { padding: 1.3rem 1.3rem; }
+
+  /* `PianoMachine` is one word and cannot wrap; below this width the size follows the viewport. */
+  .hero h1 { font-size: clamp(2rem, 10.5vw, 2.6rem); }
+  .hero h1 .mark { width: clamp(1.7rem, 8.5vw, 2.2rem); margin-right: 0.35rem; }
+
+  .keys dt { flex-basis: 6rem; }
+
+  /* The carrier table stops being a table: two columns of prose in 390px is unreadable. */
+  .carriers, .carriers tbody, .carriers tr, .carriers td, .carriers th { display: block; }
+  .carriers thead { position: absolute; left: -9999px; }
+  .carriers tr {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    margin-bottom: 1rem;
+    padding: 0.4rem 0.9rem 0.9rem;
+    background: var(--ground);
+  }
+  .carriers tbody th { width: auto; border-bottom: 0; padding: 0.5rem 0 0.2rem; }
+  .carriers td { border-bottom: 0; padding: 0.2rem 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+  .btn:hover { transform: none; }
+}

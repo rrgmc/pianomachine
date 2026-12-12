@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PianoMachine — learn to play songs from MIDI and KAR files, on any instrument</title>
+<meta name="description" content="Notes fall toward an on-screen keyboard in time with the music. Pick the parts you play yourself, and the rest of the song plays along. Windows, macOS, Linux, iPad, iPhone and Android.">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+
+<!-- The same page in the other language, and the pair a search engine reads to decide which to
+     serve whom. A static host negotiates nothing, so `x-default` naming English says which is served
+     to a reader whose language is neither. -->
+<link rel="alternate" hreflang="en" href="./">
+<link rel="alternate" hreflang="pt-BR" href="pt-BR/">
+<link rel="alternate" hreflang="x-default" href="./">
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="PianoMachine">
+<meta property="og:description" content="Learn to play songs from MIDI and KAR files, on any instrument: notes fall toward a keyboard in time with the music, and the rest of the song plays along.">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="pt_BR">
+<!-- Absolute, and the only absolute URLs to our own files: a card scraper fetches these with no page
+     around them. Every src= and href= below stays relative, because the site is served one path
+     segment down; see the header of tools/dist/site.sh. -->
+<meta property="og:url" content="https://rrgmc.github.io/pianomachine/">
+<meta property="og:image" content="https://rrgmc.github.io/pianomachine/images/song.png">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+
+<a class="skip" href="#what-it-does">Skip to what it does</a>
+
+<header class="hero">
+  <div class="wrap">
+    <!-- The language names itself, because the one person who has to read this link is the one who
+         cannot read the page around it. -->
+    <p class="lang"><a href="pt-BR/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a></p>
+    <p class="eyebrow">MIDI · KAR · MIDI keyboards &nbsp;·&nbsp; Windows, macOS, Linux, iPad, iPhone, Android</p>
+    <!-- `alt=""`: the name is right beside it, and a description would say it twice. -->
+    <h1><img class="mark" src="icon.png" width="1024" height="1024" alt="">Piano<span>Machine</span></h1>
+    <ul class="notes" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li><li></li><li></li></ul>
+    <p class="lede">
+      Learn to play songs from MIDI and KAR files, on any instrument. <strong>Notes fall toward an
+      on-screen keyboard in time with the music.</strong> Pick the parts you play yourself, and the
+      rest of the song plays along as your accompaniment.
+    </p>
+    <p class="actions">
+      <a class="btn btn-primary" href="https://github.com/rrgmc/pianomachine/releases/latest">Download</a>
+      <a class="btn" href="https://github.com/rrgmc/pianomachine/blob/master/docs/GUIDE.md">Read the guide</a>
+      <a class="btn" href="https://github.com/rrgmc/pianomachine">See the source</a>
+    </p>
+    <p class="honesty">
+      Free software, MIT-licensed. It comes with a General MIDI sound bank, so it makes music the
+      moment it starts, and a better bank downloads on first start.
+    </p>
+  </div>
+
+  <figure class="shot shot-hero">
+    <img src="images/song.png" width="1280" height="720" fetchpriority="high"
+         alt="Twinkle, Twinkle, Little Star playing in two lanes, the right hand and the left hand,
+              each over its own keyboard: colored notes labeled with their names fall onto the keys,
+              the lyrics run along the top, and the Parts panel at the right lists the piano, bass,
+              strings, flute and drums with buttons to play, watch, hear or turn off each one">
+  </figure>
+</header>
+
+<main>
+
+<section class="wrap" id="what-it-looks-like">
+  <h2>What it looks like</h2>
+
+  <div class="gallery gallery-2">
+    <figure class="shot">
+      <img loading="lazy" src="images/all-parts-grid.png" width="1280" height="720"
+           alt="All parts as a grid: keys, bass, strings, winds and drums, each in its own box with
+                its own keyboard, the drums' hits falling onto their pads">
+      <figcaption><b>Every part at once</b>: a box per kind of instrument, each with its own
+        keyboard.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img loading="lazy" src="images/practice.png" width="1280" height="720"
+           alt="Practicing at 75% speed: the Practice panel with speed, transpose, metronome,
+                count-in and a loop from 0:05 to 0:15, the loop marked on the progress bar, and a row
+                of drum pads under the keyboard">
+      <figcaption><b>Practicing</b> at 75% speed, with a loop, the metronome and the drum
+        pads.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img loading="lazy" src="images/chords.png" width="1280" height="720"
+           alt="A lane of chords: each chord falls as a little keyboard of its keys, beside the
+                tune">
+      <figcaption><b>A lane of chords</b>: each chord falls as a little keyboard of its keys,
+        beside the tune.</figcaption>
+    </figure>
+    <figure class="shot">
+      <img loading="lazy" src="images/guitar.png" width="1280" height="720"
+           alt="The same chords on a guitar: frets on the strings, falling onto a chord box">
+      <figcaption><b>The same chords on a guitar</b>: frets on the strings, falling onto a chord
+        box.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="wrap" id="what-it-does">
+  <h2>What it does</h2>
+
+  <div class="cards">
+    <article class="card card-amber">
+      <h3>Parts you take over</h3>
+      <ul>
+        <li><b>Falling notes</b>, each labeled with its name and colored by pitch, by part or by
+          octave.</li>
+        <li><b>A role for each instrument</b>: play it yourself, watch it, hear it, or turn it off.
+          Solo or mute any part.</li>
+        <li><b>Up to nine lanes side by side</b>, such as a right and a left hand, and the setup
+          saved as a view.</li>
+        <li><b>Drums</b> in tracks of their own, with pads to mute or solo each drum.</li>
+      </ul>
+    </article>
+
+    <article class="card card-amber">
+      <h3>Practicing</h3>
+      <ul>
+        <li><b>Slow down or speed up</b>, loop a passage, transpose, with a metronome and a
+          count-in.</li>
+        <li><b>Chords to play</b>: from the song's chord chart or found in its parts, as little
+          keyboards or as frets on a guitar's or ukulele's strings.</li>
+        <li><b>Lyrics</b>, karaoke style, with the chords over them when the file has them.</li>
+        <li><b>MIDI out and in</b>: play through a synthesizer or a keyboard, and see the keys you
+          press.</li>
+      </ul>
+    </article>
+
+    <article class="card card-blue">
+      <h3>Songs and packages</h3>
+      <ul>
+        <li><b>Any MIDI or KAR file</b> plays: drop it on the window, open it, or point the app at a
+          folder of them.</li>
+        <li><b>Song packages</b> (<code>.pmpkg</code>), with the parts chosen by a curator.
+          Double-click one to add it.</li>
+        <li><b>The PM Package Builder</b> makes them: browse a folder of files, check how well each
+          suits, choose the parts and pack the songs.</li>
+        <li><b>A song list</b> to search, with favorites and the songs played last.</li>
+      </ul>
+    </article>
+
+    <article class="card card-teal">
+      <h3>Everywhere you play</h3>
+      <ul>
+        <li><b>Windows, macOS and Linux</b>, with an installer, a package or a portable copy.</li>
+        <li><b>iPad and Android tablets</b> run the whole app.</li>
+        <li><b>PianoMachine Pocket</b> on an iPhone or an Android phone, and on every computer.</li>
+        <li><b>In English and Brazilian Portuguese.</b></li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<section class="band band-pocket" id="pocket">
+  <div class="wrap split">
+    <div>
+      <h2>PianoMachine Pocket</h2>
+      <p>
+        <b>A simpler app for picking a song and playing along at once.</b> The whole song in one
+        lane, or the parts you choose in one lane or two, made for a phone's screen.
+      </p>
+      <p>
+        It keeps the song list, the practice aids and MIDI. It comes with PianoMachine on every
+        computer, and on its own for the iPhone and Android phones, as "PM Pocket".
+      </p>
+    </div>
+    <figure class="shot shot-phone">
+      <img loading="lazy" src="images/pocket.png" width="393" height="852"
+           alt="PianoMachine Pocket in a phone-sized window: the tune in one lane over the bass in
+                another">
+    </figure>
+  </div>
+</section>
+
+<section class="wrap" id="using-it">
+  <h2>Using it</h2>
+  <p class="prose">
+    Start PianoMachine and pick a song from the list, or drop a MIDI or KAR file on the window. Then
+    press <kbd>Space</kbd>.
+  </p>
+  <dl class="keys">
+    <div><dt><kbd>Space</kbd></dt><dd>Play or pause</dd></div>
+    <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Back or forward five seconds</dd></div>
+    <div><dt><kbd>Tab</kbd></dt><dd>The Parts panel</dd></div>
+    <div><dt><kbd>1</kbd>–<kbd>9</kbd></dt><dd>Play a part yourself</dd></div>
+    <div><dt><kbd>-</kbd> <kbd>=</kbd></dt><dd>Slower, faster</dd></div>
+    <div><dt><kbd>A</kbd> <kbd>B</kbd></dt><dd>Loop start, loop end</dd></div>
+    <div><dt><kbd>H</kbd></dt><dd>Every key, on the screen</dd></div>
+    <div><dt><kbd>Shift</kbd>+<kbd>Esc</kbd></dt><dd>Back to the song list</dd></div>
+  </dl>
+  <figure class="shot shot-list">
+    <img loading="lazy" src="images/song-list.png" width="1280" height="720"
+         alt="The song list: a search box, filters for all, recent, a package and favorites, and
+              eighteen songs in three columns, each with its title, composer, length and number of
+              parts">
+    <figcaption><b>The song list</b>, where it starts.</figcaption>
+  </figure>
+  <p class="prose">
+    <b><a href="https://github.com/rrgmc/pianomachine/blob/master/docs/GUIDE.md">The user guide</a>
+    covers everything</b>: parts, lanes and views, drums, practicing, lyrics and chords, MIDI,
+    packages and the Package Builder, PianoMachine Pocket, and every key.
+  </p>
+</section>
+
+<section class="wrap" id="getting-it">
+  <h2>Getting it</h2>
+  <p class="prose">
+    <b>Every file is on the
+    <a href="https://github.com/rrgmc/pianomachine/releases/latest">release page</a></b>, one per
+    platform. A computer's file has PianoMachine, PianoMachine Pocket, the PM Package Builder and
+    <code>pm-pack</code>; a tablet's has the app alone, and a phone's PianoMachine Pocket alone.
+  </p>
+
+  <div class="table-scroll">
+  <table class="carriers">
+    <thead>
+      <tr><th>Platform</th><th>What you get</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row">Windows</th>
+        <td>A setup program that installs <b>with no administrator needed</b>, or a <b>portable
+          copy</b> to unzip and run.</td>
+      </tr>
+      <tr>
+        <th scope="row">macOS</th>
+        <td>An installer package, notarized by Apple.</td>
+      </tr>
+      <tr>
+        <th scope="row">Debian, Ubuntu</th>
+        <td>A <code>.deb</code> for amd64 or arm64: <code>sudo apt install ./pianomachine_…_amd64.deb</code>.</td>
+      </tr>
+      <tr>
+        <th scope="row">Any Linux</th>
+        <td>A <code>.tar.gz</code> whose <code>./install.sh</code> puts the programs in your menus,
+          or a portable copy, for x86_64 or aarch64.</td>
+      </tr>
+      <tr>
+        <th scope="row">iPad</th>
+        <td>An <b>unsigned</b> <code>.ipa</code>. Sign it with your own Apple ID, using a sideloading
+          tool on a computer, to install it.</td>
+      </tr>
+      <tr>
+        <th scope="row">iPhone</th>
+        <td>PianoMachine Pocket ("PM Pocket"), an unsigned <code>.ipa</code> installed the same
+          way.</td>
+      </tr>
+      <tr>
+        <th scope="row">Android tablet</th>
+        <td>An APK, Android 10 or later. Open it on the tablet, and allow installing apps from the
+          browser or file manager when asked.</td>
+      </tr>
+      <tr>
+        <th scope="row">Android phone</th>
+        <td>PianoMachine Pocket ("PM Pocket"), an APK installed the same way.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h3>PianoMachine</h3>
+        <p class="dim">Written in Rust with SDL3. MIT-licensed.</p>
+        <p class="dim">The bundled sound bank is GeneralUser GS by S. Christian Collins, under its
+          own license. The screenshots show public-domain songs.</p>
+      </div>
+      <nav aria-label="Documentation">
+        <h3>Read more</h3>
+        <ul>
+          <li><a href="https://github.com/rrgmc/pianomachine/blob/master/docs/GUIDE.md">The user guide</a> — every feature, key and option</li>
+          <li><a href="https://github.com/rrgmc/pianomachine/blob/master/CHANGELOG.md">What changed</a> — in each release</li>
+          <li><a href="https://github.com/rrgmc/pianomachine">The repository</a> — the source, and building it</li>
+        </ul>
+      </nav>
+      <nav aria-label="Related apps">
+        <h3>Related apps</h3>
+        <ul>
+          <li><a href="https://github.com/rrgmc/karaokemachine">KaraokeMachine</a> — a karaoke machine for the television</li>
+          <li><a href="https://github.com/rrgmc/ticktapdrum">TickTapDrum</a> — drum beats by tapping boxes in a grid</li>
+        </ul>
+      </nav>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
