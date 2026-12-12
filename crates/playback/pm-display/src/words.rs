@@ -52,6 +52,9 @@ mod tests {
             include_str!("screen.rs"),
             include_str!("text.rs"),
             include_str!("view.rs"),
+            // Pocket's lane dialog, which speaks from this catalog until phase 3 of the lanes
+            // plan replaces it with lists.
+            include_str!("../../../machine/pm-pocket/src/lane_config.rs"),
         ];
         sources
             .iter()

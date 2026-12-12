@@ -3,6 +3,7 @@
 
 use anyhow::{Context, Result};
 use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, THEME, theme};
+use pm_display::{Lead, Letter, ListItem, ListPopup, badge};
 use sdl3::pixels::Color;
 use sdl3::render::FRect;
 
@@ -192,6 +193,52 @@ fn main() -> Result<()> {
         theme::DIM,
         Align::Left,
     );
+    y += t + g * 2.0;
+    // Lane badges, from a chip's size to a label's.
+    let mut x = x0;
+    for (letter, side) in Letter::ALL
+        .into_iter()
+        .zip([12.0, 16.0, 18.0, 22.0, 28.0, 34.0])
+    {
+        let side = scale.pt(side);
+        badge(&mut layer, FRect::new(x, y, side, side), letter);
+        x += side + g;
+    }
+    y += scale.pt(34.0) + g * 2.0;
+    // A list open under the chip that opened it.
+    let chip = FRect::new(x0, y, scale.pt(120.0), t);
+    layer.button(chip, ("Lane B", None), Style::Chip, true, Hit);
+    let letter = |i| Letter::from_index(i).unwrap_or(Letter::A);
+    let items = [
+        ListItem::heading("Lanes"),
+        ListItem::item("Right hand", Hit)
+            .lead(Lead::Badge(letter(0)))
+            .detail("Notes"),
+        ListItem::item("Left hand", Hit)
+            .lead(Lead::Badge(letter(1)))
+            .checked(true),
+        ListItem::item("Chords", Hit)
+            .lead(Lead::Badge(letter(2)))
+            .detail("Chart · Guitar")
+            .enabled(false),
+        ListItem::item("No lane", Hit),
+        ListItem::item("New lane", Hit).lead(Lead::Badge(letter(3))),
+        ListItem::heading("Parts"),
+        ListItem::item("Piano", Hit).lead(Lead::Number {
+            number: 1,
+            color: (80, 140, 220),
+        }),
+        ListItem::item("Drawn as", Hit).detail("Guitar").more(),
+    ];
+    let list = ListPopup::new(
+        &text,
+        scale,
+        chip,
+        FRect::new(0.0, 0.0, w * 0.6, h),
+        &items,
+        Hit,
+        0.0,
+    );
     // A panel at the side.
     let panel = SidePanel::at_right(
         FRect::new(0.0, 0.0, w, h),
@@ -214,7 +261,16 @@ fn main() -> Result<()> {
     over.stepper(&text, row, "+2", (Hit, Hit));
     layer.draw(&mut canvas, &text, None)?;
     over.draw(&mut canvas, &text, None)?;
+    let row = rows_of(&list);
+    list.draw(&mut canvas, &text, row)?;
     let surface = canvas.read_pixels(None)?;
     surface.save_bmp(&out)?;
     Ok(())
+}
+
+/// The middle of the list's first row that takes a click, as if the pointer were on it, to show a
+/// row lit.
+fn rows_of(list: &ListPopup<Hit>) -> Option<(f32, f32)> {
+    let row = list.layer.widgets.iter().find(|w| w.hit.is_some())?.rect;
+    Some((row.x + row.w / 2.0, row.y + row.h / 2.0))
 }

@@ -44,6 +44,7 @@ use crate::fretted::{self, Fingering, LaneInstrument, Tuning};
 use crate::grid::Grid;
 use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
+use crate::lane::Letter;
 use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::names_lane;
 use crate::pictures;
@@ -242,6 +243,14 @@ pub struct Shown<'a> {
     /// [kept](Screen::lanes_kept): how [`Shown::lane_types`] is read. Empty while every lane is
     /// its own.
     pub lane_own: &'a [u8],
+    /// Which lanes there are, by lane number from 0, which is then [a letter's
+    /// place](crate::Letter::index): the lanes are lettered A to F, each drawn while it exists
+    /// and is not [hidden](Shown::lane_hidden), a lane of chords or of [the
+    /// lyrics](Shown::lyrics_lane) with no part on it included, and each labeled with its
+    /// letter's badge. `None` leaves the screen to infer the lanes, numbered, from the parts
+    /// played, as Pocket's are: a lane is drawn while a part played falls on it, the lyrics have
+    /// it to themselves, or it shows the song's chart.
+    pub lanes_on: Option<&'a [bool]>,
     /// Whether All parts is shown instead of the selected lanes: every part of the song falls on
     /// the whole stage (as one lane, or as [a grid](Shown::every_grid)), and the player's own
     /// lanes and lyrics lane are not drawn alongside it.
@@ -260,7 +269,9 @@ pub struct Shown<'a> {
     pub grid_drums: bool,
     /// The shape the lanes stand in: the lanes on each row, from the top, each row a stage of
     /// its own with keys of its own. The rows share the height evenly, so with
-    /// [`Shown::grid_speed`] each shows as much less of the song ahead as it is shorter.
+    /// [`Shown::grid_speed`] each shows as much less of the song ahead as it is shorter. A grid
+    /// of one row, such as [`Grid::default`], stands every lane drawn on that row, however many;
+    /// lanes past a grid of more rows go on rows as long as its last.
     pub grid: Grid,
     /// The lanes of [the row of lanes](Shown::grid) this stage is, by their own
     /// numbers, [the every lane](Shown::every) as `None`: only these are drawn, the parts of
@@ -577,9 +588,11 @@ impl Screen {
     /// How far ahead a screen shows unless told otherwise ([`Screen::set_lookahead`]), in
     /// microseconds.
     pub const LOOKAHEAD_US: u64 = 3_000_000;
-    /// Each lane's own color, by its cell number from 0, the same whichever song is shown: its
-    /// number chip over the lane and the lane chip of every part on it are filled with it, so a
-    /// part's lane is told at a glance. One for each of the [`Self::MAX_LANES`] (16) cells.
+    /// Each numbered lane's own color, by its cell number from 0, the same whichever song is
+    /// shown: its number chip over the lane and the lane chip of every part on it are filled with
+    /// it, so a part's lane is told at a glance. One for each of the [`Self::MAX_LANES`] (16)
+    /// cells, the first six [the letters'](Letter::color), which [`Screen::lane_color`] gives
+    /// for them; the rest only Pocket's numbered lanes and the old cells still reach.
     const LANE_COLORS: [Rgb; Self::MAX_LANES as usize] = [
         (130, 210, 140),
         (110, 170, 240),
@@ -603,13 +616,15 @@ impl Screen {
     /// Play box is in it.
     const EVERY_COLOR: Rgb = (215, 215, 222);
 
-    /// The color of lane `lane`, from 0, out of `lanes`: the first lane's own color even
-    /// when it is the only one, so a part's chip reads the same whether or not the song has more
-    /// lanes. A lane past the last is the last, as its parts fall there.
+    /// The color of lane `lane`, from 0, out of `lanes`: for the six lettered lanes, [its
+    /// letter's](Letter::color); the first lane's own color even when it is the only one, so a
+    /// part's chip reads the same whether or not the song has more lanes. A lane past the last is
+    /// the last, as its parts fall there.
     #[must_use]
     pub fn lane_color(lane: u8, lanes: u8) -> Rgb {
         let last = lanes.clamp(1, Self::MAX_LANES) - 1;
-        Self::LANE_COLORS[usize::from(lane.min(last))]
+        let lane = usize::from(lane.min(last));
+        Letter::from_index(lane).map_or(Self::LANE_COLORS[lane], Letter::color)
     }
 
     /// Each part's timeline, by part number: how busily it plays in each of [`TIMELINE_BINS`]
@@ -1417,8 +1432,13 @@ impl Screen {
 
     /// The [rows of lanes](Shown::grid) `shown` is drawn on, each the lanes on it by their
     /// own numbers, [the every lane](Shown::every) as `None` prepended to the first row where it
-    /// shows; `None` when they all fit one row, which is how a single row is drawn.
+    /// shows; `None` when they all fit one row, which is how a single row is drawn. A grid of one
+    /// row is never wrapped: every lane drawn stands on it, as the lettered lanes do until they
+    /// stand in a layout of their own.
     fn lane_rows(&self, shown: &Shown) -> Option<Vec<Vec<Option<u8>>>> {
+        if shown.grid.rows().len() < 2 {
+            return None;
+        }
         let (_, numbers) = self.lanes_kept(shown);
         let mut sizes: Vec<usize> = shown
             .grid
@@ -1929,6 +1949,9 @@ impl Screen {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_own: &[],
+            // The box is a lane of its own: none of the player's lanes, hidden or lettered, is it.
+            lane_hidden: &[],
+            lanes_on: None,
             every: false,
             every_grid: false,
             grid_speed: false,
@@ -1987,10 +2010,13 @@ impl Screen {
                 .iter()
                 .enumerate()
                 .filter(|&(i, _)| cell.parts.get(i).copied().unwrap_or(false))
-                .map(|(i, part)| (i, part.kind, part.icon_color, on_lane(part, shown.lanes)))
+                .map(|(i, part)| {
+                    let corner = on_lane(part, shown.lanes, shown.lanes_on.is_some());
+                    (i, part.kind, part.icon_color, corner)
+                })
                 .collect();
             let label = LaneLabel {
-                chip: overlay.words().msg(grid_name_id(cell.kind)).to_string(),
+                chip: Chip::Words(overlay.words().msg(grid_name_id(cell.kind)).to_string()),
                 name: "",
                 typing: false,
                 color: Self::EVERY_COLOR,
@@ -2474,11 +2500,13 @@ impl Screen {
         // Every lane is labeled, even alone: its number and its parts' pictures say what it
         // holds, and its label is where a click names it.
         let every = shown.is_some_and(|s| s.every);
+        // The lanes there are, by letter, when they are lettered.
+        let lettered = shown.and_then(|s| s.lanes_on);
         // Kept, not cleared: a row of lanes adds to the rows drawn before it. Every frame
         // clears them in `Screen::draw`.
         let mut labels = self.lane_labels.borrow_mut();
         let icons = self.lane_icons(&overlay.parts, usize::from(lanes_set));
-        let every_icons = self.every_icons(&overlay.parts, lanes_set);
+        let every_icons = self.every_icons(&overlay.parts, lanes_set, lettered.is_some());
         let every_name = overlay.words().msg("screen-every-lane");
         let side = Self::note_side(text);
         // A lane the lyrics have to themselves shows their picture, which picks no part; so does a
@@ -2497,9 +2525,16 @@ impl Screen {
                 let frame = (rgb(Self::EVERY_COLOR), EVERY_FRAME);
                 draw_lane_frame(canvas, board, (top, hit_y - 2.0), frame)?;
             }
+            // A lettered lane that is not there, the one lane left standing while there is none,
+            // is no lane to label or name.
+            if let (Some(on), Some(number)) = (lettered, number)
+                && !on.get(usize::from(number)).copied().unwrap_or(false)
+            {
+                continue;
+            }
             let label = match number {
                 None => LaneLabel {
-                    chip: "0".to_owned(),
+                    chip: Chip::Words("0".to_owned()),
                     name: &every_name,
                     typing: false,
                     color: Self::EVERY_COLOR,
@@ -2511,13 +2546,13 @@ impl Screen {
                         .get(usize::from(number))
                         .map_or(&[][..], Vec::as_slice);
                     LaneLabel {
-                        chip: (u32::from(number) + 1).to_string(),
+                        chip: Chip::of_lane(number, lettered.is_some()),
                         name: overlay
                             .lane_names
                             .get(usize::from(number))
                             .map_or("", String::as_str),
                         typing: overlay.lane_naming == Some(number),
-                        color: Self::LANE_COLORS[usize::from(number) % Self::LANE_COLORS.len()],
+                        color: Self::lane_color(number, Self::MAX_LANES),
                         icons: if *kind == LaneKind::Lyrics {
                             &lyrics_icon
                         } else if *kind == LaneKind::Chords && part_icons.is_empty() {
@@ -2850,7 +2885,34 @@ impl Screen {
                     .collect();
                 self.parts_voicing(shown.song, parts)
             }
+            // Every part with a melodic note, together: the song's harmony as a whole.
+            LaneType::Detected => self.parts_voicing(shown.song, self.melodic_parts()),
         }
+    }
+
+    /// Every part of the song with a melodic note, by part number in order.
+    fn melodic_parts(&self) -> Vec<usize> {
+        (0..self.views.len())
+            .filter(|&p| self.part_keys.get(p).is_some_and(Option::is_some))
+            .collect()
+    }
+
+    /// The clef [`LaneClef::Auto`] picks for the staff lane of chords `own` of `shown`, read as
+    /// [`Screen::lane_type`] reads it, `on` the parts falling on it: from those parts' notes; on
+    /// a lane with none, from its chords' own source, the chord part's notes for
+    /// [`LaneType::ChordPart`] and every melodic part's for [`LaneType::Detected`]; treble for
+    /// the chart, or with no notes to go by.
+    fn auto_clef(&self, shown: &Shown, own: usize, on: &[usize]) -> Clef {
+        let from = if on.is_empty() {
+            match Self::lane_type(shown, own) {
+                LaneType::ChordPart => self.chord_part(shown.chord_part).into_iter().collect(),
+                LaneType::Detected => self.melodic_parts(),
+                LaneType::Notes | LaneType::Chart | LaneType::Parts => Vec::new(),
+            }
+        } else {
+            on.to_vec()
+        };
+        staff_lane::auto_clef(shown.song, shown.parts, &from, shown.transpose)
     }
 
     /// The chords of the notes of `parts` together, voiced, made once for each set of parts. Two
@@ -3020,7 +3082,7 @@ impl Screen {
                 continue;
             }
             if instrument == LaneInstrument::Staff {
-                let auto = staff_lane::auto_clef(shown.song, shown.parts, on, shown.transpose);
+                let auto = self.auto_clef(&shown, own, on);
                 let clef = Self::lane_clef(&shown, own).resolve(auto);
                 let now = voicing
                     .between(frame.now_us, frame.now_us)
@@ -3432,39 +3494,27 @@ impl Screen {
             .collect()
     }
 
-    /// The lanes of `shown` drawn: only the occupied, non-hidden lanes (holding at least one
-    /// played part, lyrics alone, or a song-chart chord lane), or the lanes [a row](Shown::of_row)
-    /// holds where the stage is one. None at all while [the every lane](Shown::every) shows and no
-    /// player lane has anything visible, so it takes the whole width; otherwise falls back to one
-    /// empty lane (`0`) when nothing is occupied. Returns each part's lane index among the kept
-    /// lanes, and each kept lane's own cell number (`0..16`).
+    /// The lanes of `shown` drawn, in order: those that [exist](Shown::lanes_on) and are not
+    /// hidden, or, while the screen infers them, the occupied, non-hidden lanes (holding at least
+    /// one played part, lyrics alone, or a song-chart chord lane); or the lanes [a
+    /// row](Shown::of_row) holds where the stage is one. None at all while [the every
+    /// lane](Shown::every) shows, so it takes the whole width; otherwise falls back to one empty
+    /// lane (`0`) when no lane is drawn. Returns each part's lane index among the kept lanes, and
+    /// each kept lane's own number (a letter's place, or a cell's, `0..16`).
     fn lanes_kept(&self, shown: &Shown) -> (Vec<u8>, Vec<u8>) {
         // All parts takes the whole stage on its own: no player lane is drawn alongside it.
         if shown.every {
             return (vec![0; shown.lane.len()], Vec::new());
         }
         let place = Place::of(shown);
-        let mut occupied = vec![false; place.count];
-        for part in 0..self.views.len() {
-            if shown.played.get(part).copied().unwrap_or(false) {
-                let own = place.own(part);
-                if own < occupied.len() {
-                    occupied[own] = true;
-                }
-            }
-        }
-        if let Some(own) = self.lyrics_alone(shown)
-            && own < occupied.len()
-        {
-            occupied[own] = true;
-        }
-        if self.chart_voicing.is_some() {
-            for (own, slot) in occupied.iter_mut().enumerate() {
-                if shown.lane_types.get(own).copied() == Some(LaneType::Chart) {
-                    *slot = true;
-                }
-            }
-        }
+        let mut occupied = match shown.lanes_on {
+            // The app says which lanes there are: a lane of chords or lyrics with no part on it
+            // among them.
+            Some(on) => (0..place.count)
+                .map(|own| on.get(own).copied().unwrap_or(false))
+                .collect(),
+            None => self.lanes_occupied(shown, place),
+        };
         for (own, slot) in occupied.iter_mut().enumerate() {
             if Self::is_lane_hidden(shown, own) {
                 *slot = false;
@@ -3494,9 +3544,38 @@ impl Screen {
         (lane, numbers)
     }
 
+    /// Which of the lanes `place` counts hold something to draw, while the screen infers the
+    /// lanes of `shown` ([`Shown::lanes_on`] is `None`): a part played, the lyrics alone, or the
+    /// song's chart.
+    fn lanes_occupied(&self, shown: &Shown, place: Place) -> Vec<bool> {
+        let mut occupied = vec![false; place.count];
+        for part in 0..self.views.len() {
+            if shown.played.get(part).copied().unwrap_or(false) {
+                let own = place.own(part);
+                if own < occupied.len() {
+                    occupied[own] = true;
+                }
+            }
+        }
+        if let Some(own) = self.lyrics_alone(shown)
+            && own < occupied.len()
+        {
+            occupied[own] = true;
+        }
+        if self.chart_voicing.is_some() {
+            for (own, slot) in occupied.iter_mut().enumerate() {
+                if shown.lane_types.get(own).copied() == Some(LaneType::Chart) {
+                    *slot = true;
+                }
+            }
+        }
+        occupied
+    }
+
     /// `shown` with only its lanes [kept](Screen::lanes_kept): `played` with hidden lanes'
     /// parts cleared, `lane` each part's among them, and `numbers` each one's own number; the
-    /// lyrics' lane too, when they have one to themselves.
+    /// lyrics' lane too, when they have one to themselves. [`Shown::lanes_on`] stays by own
+    /// number, as the per-lane settings are.
     fn kept_shown<'a>(
         &self,
         shown: Shown<'a>,
@@ -3573,15 +3652,16 @@ impl Screen {
 
     /// The kind pictures over [the every lane](Shown::every): every melodic part of `parts`, in
     /// the list's order, each in its own part color, whatever colors the notes, and marked with
-    /// its lane's color when it is on one of `lanes` lanes.
-    fn every_icons(&self, parts: &[PartLine], lanes: u8) -> Vec<Icon> {
+    /// its lane's color when it is on one of `lanes` lanes, and its letter where they are
+    /// `lettered`.
+    fn every_icons(&self, parts: &[PartLine], lanes: u8, lettered: bool) -> Vec<Icon> {
         parts
             .iter()
             .enumerate()
             .filter(|&(i, _)| self.part_keys.get(i).is_some_and(Option::is_some))
             .map(|(i, part)| {
                 let ink = part.color.unwrap_or((200, 200, 212));
-                (i, part.kind, ink, on_lane(part, lanes))
+                (i, part.kind, ink, on_lane(part, lanes, lettered))
             })
             .collect()
     }
@@ -4452,14 +4532,48 @@ fn grid_rects_across(count: usize, across: usize, area: FRect, gap: f32, most: f
     rects
 }
 
-/// A part's picture in a lane's label: the part's number, its kind, its ink, and the color of
-/// the mark in its corner, if any: in All parts, the color of the lane the part is on.
-type Icon = (usize, PartKind, Rgb, Option<Rgb>);
+/// A part's picture in a lane's label: the part's number, its kind, its ink, and the mark in its
+/// corner, if any: in All parts, the lane the part is on.
+type Icon = (usize, PartKind, Rgb, Option<Corner>);
 
-/// The mark of a picture in All parts: the color of the lane `part` is on, out of `lanes`,
-/// while it is played; `None` for a part on no lane.
-fn on_lane(part: &PartLine, lanes: u8) -> Option<Rgb> {
-    part.played.then(|| Screen::lane_color(part.lane, lanes))
+/// The mark in the corner of a part's picture in All parts: a small square in the color of the
+/// lane the part is on, and that lane's letter in it where the lanes are lettered and the square
+/// is [big enough](CORNER_LETTER_MIN).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Corner {
+    color: Rgb,
+    letter: Option<Letter>,
+}
+
+/// The mark of a picture in All parts: the lane `part` is on, out of `lanes`, while it is played,
+/// with its letter where the lanes are `lettered`; `None` for a part on no lane.
+fn on_lane(part: &PartLine, lanes: u8, lettered: bool) -> Option<Corner> {
+    part.played.then(|| {
+        let at = part.lane.min(lanes.max(1) - 1);
+        Corner {
+            color: Screen::lane_color(at, lanes),
+            letter: lettered
+                .then(|| Letter::from_index(usize::from(at)))
+                .flatten(),
+        }
+    })
+}
+
+/// The least side of [the corner square](Corner), in pixels, that its letter is drawn in: under
+/// it the letter would not read, and the color alone says the lane.
+const CORNER_LETTER_MIN: f32 = 9.0;
+
+/// Where the corner square of a part's picture at `spot` goes, at its lower right: a little under
+/// half the picture across, and never under 4 pixels.
+fn corner_square(spot: FRect) -> FRect {
+    let m = (spot.w * 0.45).round().max(4.0);
+    FRect::new(spot.x + spot.w - m + 1.0, spot.y + spot.h - m + 1.0, m, m)
+}
+
+/// The letter a corner square `at` carries for `corner`: its lane's, where it has one and the
+/// square is at least [`CORNER_LETTER_MIN`] across.
+fn corner_letter(corner: Corner, at: FRect) -> Option<Letter> {
+    corner.letter.filter(|_| at.w >= CORNER_LETTER_MIN)
 }
 
 /// The number the lyrics' picture in a lane's label carries in place of a part's: no part's.
@@ -4496,11 +4610,12 @@ fn hit_line_dashes(left: f32, right: f32) -> impl Iterator<Item = (f32, f32)> {
 
 const CURSOR_FRAME_COLOR: Color = Color::RGB(150, 150, 235);
 
-/// What labels a lane at its top left: its number, from 1, on a chip in its color, its name, and
-/// the kind pictures of the parts on it, `side` pixels square, after the chip.
+/// What labels a lane at its top left: its letter's badge, or its number, from 1, on a chip in
+/// its color; its name, in its color; and the kind pictures of the parts on it, `side` pixels
+/// square, after the chip.
 struct LaneLabel<'a> {
-    /// What its chip says: its number, or a box of the grid's kind.
-    chip: String,
+    /// What its chip says.
+    chip: Chip,
     /// The name the player gave it; empty for none.
     name: &'a str,
     /// Whether its name is being typed: drawn with a caret, even empty.
@@ -4508,6 +4623,66 @@ struct LaneLabel<'a> {
     color: Rgb,
     icons: &'a [Icon],
     side: f32,
+}
+
+/// What a [lane's label](LaneLabel) starts with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Chip {
+    /// Words on a chip in the lane's color: a numbered lane's number, the every lane's, or a box
+    /// of the grid's kind.
+    Words(String),
+    /// A lettered lane's letter, on its badge: never bare text, since A to F are also notes.
+    Letter(Letter),
+}
+
+impl Chip {
+    /// The chip of the player's lane `number`, from 0: its letter's badge where the lanes are
+    /// `lettered`, else its number from 1.
+    fn of_lane(number: u8, lettered: bool) -> Self {
+        match Letter::from_index(usize::from(number)).filter(|_| lettered) {
+            Some(letter) => Chip::Letter(letter),
+            None => Chip::Words((u32::from(number) + 1).to_string()),
+        }
+    }
+}
+
+/// Draws `letter`'s badge filling `rect`: a rounded square in [its color](Letter::color), the
+/// letter in [`Letter::INK`] in its middle, in `font`. The look of the panels' badges, drawn on
+/// the canvas.
+fn draw_badge(
+    canvas: &mut WindowCanvas,
+    font: &Text,
+    rect: FRect,
+    letter: Letter,
+) -> Result<(), sdl3::Error> {
+    let mut pen = Shapes::default();
+    pen.rounded(rect, (rect.h.min(rect.w) * 0.25).round(), letter.color());
+    pen.draw(canvas)?;
+    draw_centered(canvas, font, &letter.to_string(), rect, Letter::INK)
+}
+
+/// Draws `words` in `font` in the middle of `rect`, in `ink`, shrunk where `rect` is shorter
+/// than a line: a line of a loaded font stands taller than its capitals, so it may be a quarter
+/// taller than `rect` before it is shrunk; the debug font's capitals fill its line.
+fn draw_centered(
+    canvas: &mut WindowCanvas,
+    font: &Text,
+    words: &str,
+    rect: FRect,
+    ink: Rgb,
+) -> Result<(), sdl3::Error> {
+    let line = font.line_height().max(1.0);
+    let room = if font.turns() { 1.25 } else { 1.0 };
+    let scale = (rect.h * room / line).min(1.0);
+    let (w, h) = (font.width(words) * scale, line * scale);
+    font.draw_scaled(
+        canvas,
+        words,
+        rect.x + (rect.w - w) / 2.0,
+        rect.y + (rect.h - h) / 2.0,
+        rgb(ink),
+        scale,
+    )
 }
 
 /// Draws `label` at the top left of a lane's falling area (`top` down to `bottom`) over `board`;
@@ -4531,23 +4706,34 @@ fn draw_lane_number(
         canvas.set_blend_mode(BlendMode::None);
     }
     let small = text.small();
-    let number = &label.chip;
     let pad = 4.0;
-    let chip = FRect::new(
-        left + pad,
-        top + pad,
-        small.width(number) + 2.0 * pad,
-        small.line_height() + pad,
-    );
-    canvas.set_draw_color(rgb(label.color));
-    canvas.fill_rect(chip)?;
-    small.draw(
-        canvas,
-        number,
-        chip.x + pad,
-        chip.y + pad / 2.0,
-        Color::RGB(24, 22, 28),
-    )?;
+    let chip_h = small.line_height() + pad;
+    let chip = match &label.chip {
+        Chip::Words(words) => {
+            let chip = FRect::new(
+                left + pad,
+                top + pad,
+                small.width(words) + 2.0 * pad,
+                chip_h,
+            );
+            canvas.set_draw_color(rgb(label.color));
+            canvas.fill_rect(chip)?;
+            small.draw(
+                canvas,
+                words,
+                chip.x + pad,
+                chip.y + pad / 2.0,
+                Color::RGB(24, 22, 28),
+            )?;
+            chip
+        }
+        Chip::Letter(letter) => {
+            let side = chip_h.max(small.width(&letter.to_string()) + pad);
+            let badge = FRect::new(left + pad, top + pad, side, chip_h);
+            draw_badge(canvas, small, badge, *letter)?;
+            badge
+        }
+    };
     // The name, then the parts' pictures, on a dark band after the chip, as tall, so they read
     // over the notes.
     let room = right - pad - (chip.x + chip.w);
@@ -4590,14 +4776,18 @@ fn draw_lane_number(
         let spot = FRect::new(x, y, label.side, label.side);
         pictures::kind(canvas, spot, kind, ink)?;
         // A part on a lane: a small square in the lane's color at the picture's lower right,
-        // edged in the band's dark so it reads over the picture.
+        // edged in the band's dark so it reads over the picture, with the lane's letter in it
+        // where it fits.
         if let Some(mark) = mark {
-            let m = (label.side * 0.45).round().max(4.0);
-            let at = FRect::new(spot.x + spot.w - m + 1.0, spot.y + spot.h - m + 1.0, m, m);
+            let at = corner_square(spot);
             canvas.set_draw_color(Color::RGB(12, 12, 16));
             canvas.fill_rect(at)?;
-            canvas.set_draw_color(rgb(mark));
-            canvas.fill_rect(FRect::new(at.x + 1.0, at.y + 1.0, at.w - 2.0, at.h - 2.0))?;
+            let inner = FRect::new(at.x + 1.0, at.y + 1.0, at.w - 2.0, at.h - 2.0);
+            canvas.set_draw_color(rgb(mark.color));
+            canvas.fill_rect(inner)?;
+            if let Some(letter) = corner_letter(mark, at) {
+                draw_centered(canvas, text.tiny(), &letter.to_string(), inner, Letter::INK)?;
+            }
         }
         // The whole height of the band, and half the room either side, so a click need not be
         // on the picture's few pixels.
@@ -5849,7 +6039,7 @@ mod tests {
         assert_eq!(screen.line_y(true, Inside::Row, fall), 600.0);
         assert_eq!(screen.line_y(false, Inside::Stage, fall), 650.0);
         let label = LaneLabel {
-            chip: "Keys".to_string(),
+            chip: Chip::Words("Keys".to_string()),
             name: "",
             typing: false,
             color: Screen::EVERY_COLOR,
@@ -6190,7 +6380,7 @@ mod tests {
             "the all-parts lane skips the warning"
         );
         let label = LaneLabel {
-            chip: String::new(),
+            chip: Chip::Words(String::new()),
             name: "",
             typing: false,
             color: (0, 0, 0),
@@ -6273,6 +6463,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_own: &[],
+            lanes_on: None,
             note_names: true,
             repeated_names: true,
             neck_names: false,
@@ -6346,6 +6537,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_own: &[],
+            lanes_on: None,
             note_names: true,
             repeated_names: true,
             neck_names: false,
@@ -6515,6 +6707,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_own: &[],
+            lanes_on: None,
             every: true,
             note_names: false,
             repeated_names: true,
@@ -6700,6 +6893,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_own: &[],
+            lanes_on: None,
             note_names: true,
             repeated_names: true,
             neck_names: false,
@@ -6854,6 +7048,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_own: &[],
+            lanes_on: None,
             every,
             note_names: true,
             repeated_names: true,
@@ -8177,14 +8372,41 @@ mod tests {
         lines[1].played = false;
         lines[1].lane = 4;
         let marks: Vec<Option<Rgb>> = screen
-            .every_icons(&lines, 3)
+            .every_icons(&lines, 3, false)
             .iter()
-            .map(|&(.., mark)| mark)
+            .map(|&(.., mark)| mark.map(|m| m.color))
             .collect();
         assert_eq!(marks, [Some(Screen::lane_color(2, 3)), None]);
         // Played past the last lane: it falls on the last, and takes its color.
         lines[1].played = true;
-        assert_eq!(on_lane(&lines[1], 3), Some(Screen::lane_color(2, 3)));
+        let corner = on_lane(&lines[1], 3, false).expect("on a lane");
+        assert_eq!(corner.color, Screen::lane_color(2, 3));
+        assert_eq!(corner.letter, None, "numbered lanes have no letter");
+    }
+
+    #[test]
+    fn all_parts_writes_a_lettered_lanes_letter_in_the_corner_where_it_fits() {
+        let mut lines = overlay(2).parts;
+        lines[0].played = true;
+        lines[0].lane = 3;
+        let corner = on_lane(&lines[0], Letter::COUNT as u8, true).expect("on lane D");
+        let d = Letter::parse("D").unwrap();
+        assert_eq!(corner.color, d.color(), "the letter's color");
+        assert_eq!(corner.letter, Some(d));
+        // A picture the size of a big label's has room for the letter; a small one does not,
+        // and keeps the color alone.
+        let big = corner_square(FRect::new(0.0, 0.0, 24.0, 24.0));
+        assert!(big.w >= CORNER_LETTER_MIN, "{big:?}");
+        assert_eq!(corner_letter(corner, big), Some(d));
+        let small = corner_square(FRect::new(0.0, 0.0, 12.0, 12.0));
+        assert!(small.w < CORNER_LETTER_MIN, "{small:?}");
+        assert_eq!(corner_letter(corner, small), None);
+        // The square keeps to the picture's lower right, a pixel past it.
+        assert_eq!(big.x + big.w, 25.0);
+        assert_eq!(big.y + big.h, 25.0);
+        // A part on no lane has no mark.
+        lines[1].played = false;
+        assert_eq!(on_lane(&lines[1], Letter::COUNT as u8, true), None);
     }
 
     #[test]
@@ -8217,6 +8439,20 @@ mod tests {
                 !colors[i + 1..].contains(a),
                 "lane {} shares its color",
                 i + 1
+            );
+        }
+        // The six lettered lanes take their letters' colors, as do their chips and badges.
+        for letter in Letter::ALL {
+            let lane = letter.index() as u8;
+            assert_eq!(
+                Screen::lane_color(lane, Letter::COUNT as u8),
+                letter.color(),
+                "{letter}"
+            );
+            assert_eq!(
+                Screen::LANE_COLORS[letter.index()],
+                letter.color(),
+                "{letter}"
             );
         }
     }
@@ -8407,5 +8643,239 @@ mod tests {
         let kept_played = Screen::kept_played(&shown, &numbers);
         assert!(numbers.is_empty());
         assert_eq!(kept_played, vec![false, false]);
+    }
+
+    #[test]
+    fn lettered_lanes_are_drawn_while_they_exist_in_letter_order() {
+        use LaneKind::{Chords, Keys, Lyrics};
+        // A bass and a tune, and words; no chart.
+        let song = Song {
+            notes: vec![note(48, 0), note(72, 1)],
+            duration_us: 100_000,
+            lyrics: vec![pm_song::LyricLine {
+                start_us: 0,
+                end_us: 50_000,
+                page: 0,
+                syllables: Vec::new(),
+                contact_redacted: false,
+            }],
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let font = Text::debug();
+        let view = LyricsView {
+            font: &font,
+            chords: None,
+            two_lines: false,
+        };
+        // A: the bass. B: chords detected, no part on it. C: the tune, hidden. D: the lyrics.
+        // E: the chart's chords, though the song has none. F: no lane.
+        let on = [true, true, true, true, true, false];
+        let hidden = [false, false, true, false, false, false];
+        let types = [
+            LaneType::Notes,
+            LaneType::Detected,
+            LaneType::Notes,
+            LaneType::Notes,
+            LaneType::Chart,
+            LaneType::Notes,
+        ];
+        let (played, lane) = ([true, true], [0u8, 2]);
+        let shown = Shown {
+            lanes_on: Some(&on),
+            lane_hidden: &hidden,
+            lane_types: &types,
+            lyrics: Some(view),
+            lyrics_lane: Some(3),
+            ..kept_shown(&song, &parts, &played, &lane, Letter::COUNT as u8, false)
+        };
+        let (kept_lane, numbers) = screen.lanes_kept(&shown);
+        assert_eq!(
+            numbers,
+            [0, 1, 3, 4],
+            "A, B, D and E: C is hidden and F is none"
+        );
+        assert_eq!(
+            Screen::kept_played(&shown, &numbers),
+            [true, false],
+            "the tune on hidden C falls on no other lane"
+        );
+        assert_eq!(kept_lane[0], 0);
+        let stage = stage_of(&screen, shown, 1280.0);
+        assert_eq!(stage.kinds, [Keys, Chords, Lyrics, Chords]);
+        // The lane of the chart's chords, with no chart, has none to show: it says so.
+        let played_kept = Screen::kept_played(&shown, &numbers);
+        let kept = screen.kept_shown(shown, &played_kept, &kept_lane, &numbers);
+        assert!(screen.lane_voicing(kept, 3).is_none());
+        // Inferred from the parts, as Pocket's lanes are, the lanes of chords with no part go.
+        let inferred = Shown {
+            lanes_on: None,
+            ..shown
+        };
+        assert_eq!(screen.lanes_kept(&inferred).1, [0, 3]);
+        // With no lane at all, one lane stands empty, and is no lettered lane to label.
+        let none = [false; Letter::COUNT];
+        let bare = Shown {
+            lanes_on: Some(&none),
+            played: &[false, false],
+            ..shown
+        };
+        assert_eq!(screen.lanes_kept(&bare).1, [0]);
+    }
+
+    #[test]
+    fn six_lettered_lanes_stand_on_one_row() {
+        // Six tunes, each on a lane of its own, A to F.
+        let song = Song {
+            notes: (0..6).map(|c| note(48 + 5 * c, c)).collect(),
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        assert_eq!(parts.parts.len(), 6, "{parts:?}");
+        let screen = Screen::for_song(&song, &parts, 0);
+        let on = [true; Letter::COUNT];
+        let played = [true; 6];
+        // Note `n`'s part on lane `n`.
+        let mut lane = [0u8; 6];
+        for (n, &part) in parts.note_part.iter().enumerate() {
+            lane[usize::from(part)] = n as u8;
+        }
+        let shown = Shown {
+            lanes_on: Some(&on),
+            grid: Grid::default(),
+            ..kept_shown(&song, &parts, &played, &lane, Letter::COUNT as u8, false)
+        };
+        assert!(screen.lane_rows(&shown).is_none(), "one row, never wrapped");
+        let stage = stage_of(&screen, shown, 1920.0);
+        assert_eq!(stage.boards.len(), 6);
+        for pair in stage.boards.windows(2) {
+            assert!(
+                pair[0].edges().1 < pair[1].edges().0,
+                "left to right, side by side"
+            );
+        }
+        // A grid of more rows still wraps, and Pocket's grids stand as they did.
+        let two = Shown {
+            grid: Grid::of(6, 0),
+            ..shown
+        };
+        assert_eq!(screen.lane_rows(&two).map(|rows| rows.len()), Some(2));
+        let side_by_side = Shown {
+            grid: Grid::of(2, 0),
+            ..kept_shown(&song, &parts, &played, &[0, 1, 0, 1, 0, 1], 2, false)
+        };
+        assert!(screen.lane_rows(&side_by_side).is_none());
+        let stacked = Shown {
+            grid: Grid::of(2, 1),
+            ..side_by_side
+        };
+        assert_eq!(
+            screen.lane_rows(&stacked),
+            Some(vec![vec![Some(0)], vec![Some(1)]])
+        );
+    }
+
+    #[test]
+    fn a_lettered_lanes_label_is_its_letters_badge_in_its_color() {
+        let c = Letter::parse("C").unwrap();
+        assert_eq!(Chip::of_lane(2, true), Chip::Letter(c));
+        assert_eq!(Screen::lane_color(2, Letter::COUNT as u8), c.color());
+        // Numbered lanes, as Pocket's, keep their number from 1.
+        assert_eq!(Chip::of_lane(2, false), Chip::Words("3".into()));
+        // Past the letters there is no badge.
+        assert_eq!(Chip::of_lane(7, true), Chip::Words("8".into()));
+    }
+
+    #[test]
+    fn a_staff_lane_of_chords_with_no_part_takes_its_clef_from_its_chords_source() {
+        // A low part and a high one: together, low.
+        let song = Song {
+            notes: vec![note(40, 0), note(43, 0), note(76, 1)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let low = usize::from(parts.note_part[0]);
+        let high = usize::from(parts.note_part[2]);
+        let clef = |kind: LaneType, chord_part: Option<usize>, on: &[usize]| {
+            let types = [kind];
+            let shown = Shown {
+                lane_types: &types,
+                chord_part,
+                ..kept_shown(&song, &parts, &[false, false], &[0, 0], 1, false)
+            };
+            screen.auto_clef(&shown, 0, on)
+        };
+        assert_eq!(
+            clef(LaneType::Detected, None, &[]),
+            Clef::Bass,
+            "every part"
+        );
+        assert_eq!(clef(LaneType::ChordPart, Some(high), &[]), Clef::Treble);
+        assert_eq!(clef(LaneType::ChordPart, Some(low), &[]), Clef::Bass);
+        assert_eq!(clef(LaneType::Chart, None, &[]), Clef::Treble, "the chart");
+        // A part on the lane decides, as before.
+        assert_eq!(clef(LaneType::Detected, None, &[high]), Clef::Treble);
+    }
+
+    #[test]
+    fn a_lane_of_detected_chords_with_no_part_shows_the_songs_chords() {
+        // A bass holding C under a tune of E then G.
+        let timed = |key, channel, start_us, end_us| pm_song::Note {
+            start_us,
+            end_us,
+            ..note(key, channel)
+        };
+        let song = Song {
+            notes: vec![
+                timed(48, 0, 0, 2_000_000),
+                timed(64, 1, 0, 1_000_000),
+                timed(67, 1, 1_000_000, 2_000_000),
+            ],
+            duration_us: 2_000_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        // Only lane B, of chords detected, and no part played.
+        let on = [false, true, false, false, false, false];
+        let types = [LaneType::Notes, LaneType::Detected];
+        let shown = Shown {
+            lanes_on: Some(&on),
+            lane_types: &types,
+            ..kept_shown(&song, &parts, &[false, false], &[0, 0], 6, false)
+        };
+        let (lane, numbers) = screen.lanes_kept(&shown);
+        assert_eq!(numbers, [1]);
+        let played = Screen::kept_played(&shown, &numbers);
+        let kept = screen.kept_shown(shown, &played, &lane, &numbers);
+        let voicing = screen.lane_voicing(kept, 0).expect("the song's chords");
+        assert_eq!(voicing.chords[0].name, "C");
+        let stage = screen.stage(kept, (1280.0, 720.0), 0);
+        assert_eq!(stage.kinds, [LaneKind::Chords]);
+        assert_eq!(stage.boards[0].range(), voicing.range, "its chords' keys");
+        // A tune alone names no chord: the lane says it has none.
+        let tune = Song {
+            notes: vec![
+                timed(64, 0, 0, 1_000_000),
+                timed(67, 0, 1_000_000, 2_000_000),
+            ],
+            duration_us: 2_000_000,
+            ..Song::default()
+        };
+        let tune_parts = Parts::automatic(&tune);
+        let alone = Screen::for_song(&tune, &tune_parts, 0);
+        let shown = Shown {
+            lanes_on: Some(&on),
+            lane_types: &types,
+            ..kept_shown(&tune, &tune_parts, &[false], &[0], 6, false)
+        };
+        let (lane, numbers) = alone.lanes_kept(&shown);
+        let played = Screen::kept_played(&shown, &numbers);
+        let kept = alone.kept_shown(shown, &played, &lane, &numbers);
+        assert!(alone.lane_voicing(kept, 0).is_none());
     }
 }

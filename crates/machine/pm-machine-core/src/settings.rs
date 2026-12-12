@@ -480,14 +480,6 @@ pub struct DisplaySettings {
     /// Legacy: the configurable grid shape before the 4 × 4 reference grid; never written.
     #[serde(default, skip_serializing)]
     pub grid: Vec<u8>,
-    /// How tall each active row of lanes is drawn, in percent of the height from the top; empty
-    /// while the rows share it evenly.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub row_heights: Vec<u8>,
-    /// Whether every lane is a box of the same width, its keys fitted inside (the Layout popup's
-    /// Equal boxes). Off at first.
-    #[serde(default)]
-    pub equal_boxes: bool,
     /// Whether, with chords on the lanes, the chord that last reached the keyboard is named in
     /// each lane's top-right corner (the View panel).
     pub last_chord: bool,
@@ -565,8 +557,6 @@ impl Default for DisplaySettings {
             seek_timeline: false,
             row_lanes: 0,
             grid: Vec::new(),
-            row_heights: Vec::new(),
-            equal_boxes: false,
             last_chord: false,
             played_chord: false,
             chord_split: DEFAULT_CHORD_SPLIT,

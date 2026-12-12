@@ -106,6 +106,8 @@ the color of the whole area says it without reading anything.
 
 ## In All parts, a part on a lane has its lane's color in its picture's corner
 
+*The lane's color is its letter's, and the square carries the letter where it reads ([lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), 2026-12-12). A part is marked while it is on a lane, whatever its lane's I play.*
+
 **In All parts, each part's picture in a box's label, or over the every lane, has a small square
 in its lower right corner, in the color of the lane it is on, while it is played (Play or Shown);
 a part on no lane has none** (2026-12-10). All parts shows every part, so without it the screen
@@ -115,6 +117,8 @@ only parts on their lane, so they carry no mark. Pocket's All is drawn by the sa
 the marks too.
 
 ## A song opens on the whole song
+
+*It opens with no part on a lane, and with [the Lanes panel](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) open beside All parts rather than no panel (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it), and `0` no longer acts on the cursor's part but [takes every part off its lane](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it); the rest holds.*
 
 **A song opens with no part played, Show every part on beside the lanes, and so the grid**
 (2026-12-04; replaces opening with the busiest part played, below). Opening a song is mostly
@@ -134,6 +138,8 @@ they are. A view put back keeps its own roles.
   panel when it is wanted. The same song regrouped by channel keeps its panel.
 
 ## Every part can be a grid, a box per kind of instrument
+
+*The grid of All parts holds. What this entry says of the player's own lanes (rows of lanes, the fixed 4 × 4 grid and its cell numbers, the lane picker, the row heights and Equal boxes) is replaced by [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), [what a lane shows](#a-lane-shows-notes-chords-or-lyrics) and [a layout of boxes split in two](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); until that layout is built the lanes stand in one row, each as wide as its keys (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them).*
 
 **A switch draws Show every part as a grid: a box per kind of
 instrument, each with its own keys** (2026-12-04). On one lane every part shares one keyboard
@@ -717,7 +723,7 @@ of the whole arrangement follow (see [the research note](../research/view-modes.
 
 ## Busy parts can fall on lanes of their own
 
-*Its numbered lanes, up to nine, become [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), and its widths [boxes of a layout](#the-lanes-stand-in-a-layout-of-boxes-split-in-two) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them).*
+*Its numbered lanes, up to nine, become [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), and its widths [boxes of a layout](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); rotating the lanes goes, [since lanes keep their letters](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them).*
 
 **There can be several lanes side by side, each with its own keyboard, and each part falls on
 one of them** (2026-12-01; a single second lane until then). Some parts have so many notes that,
@@ -1569,6 +1575,8 @@ start** (2026-12-03).
 
 ## A lane can show chords in place of its notes
 
+*Its type becomes [what a lane shows](#a-lane-shows-notes-chords-or-lyrics), picked from [a list](interface.md#a-choice-of-more-than-two-values-opens-a-list): a lane of chords holds no parts, and its detected chords come from the song's parts together rather than from the parts on it (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it). How the chords are drawn holds.*
+
 **Each lane has a type, set in it in the Lanes panel: its parts' notes (the default), the
 song's chart, or the chords detected from its parts. A lane of chords drops its parts' notes and
 lets each chord fall as a chord diagram: a black and white strip of the lane's keys with the
@@ -1972,6 +1980,19 @@ nine numbered lanes of [busy parts on lanes of their own](#busy-parts-can-fall-o
   until Reset or the song closes. A lane kept as an empty box was weighed, and so was a letter
   never reused: the first leaves boxes nobody asked for, the second runs out of six letters.
 - **The color belongs to the letter**, so lane C is the same color in every song and every view.
+- **The six colors are the first six lanes' colors from before** (settled 2026-12-12), so lane A
+  keeps lane 1's green; all six are light, and the letter on the badge is near black, at a
+  contrast of 7 or more on each, so it reads in high contrast and for the color-blind, who read
+  the letter where the colors look alike. Six colors chosen apart from the part colors were weighed:
+  a lane's color and a part's sit side by side only in a chip and a corner square, where the
+  letter tells them apart.
+- **A lane comes back only as the same kind** (settled 2026-12-12): a letter taken again by a lane
+  of notes brings back the lane of notes that went there, with its name and settings, shown and
+  not soloed; a lane of chords made on that letter starts fresh rather than inheriting a name
+  like "Right hand".
+- **An old view's cells become letters in the order of their numbers** (settled 2026-12-12): the
+  cells in use (a part played on them, chords, or the lyrics' own) are lettered A, B, C… in cell
+  order, keeping their names and settings; past the sixth, their parts go on no lane.
 
 ## A lane shows notes, chords or lyrics
 
@@ -1989,6 +2010,22 @@ The lyrics across the top of the screen stay a View setting.
   lanes are made, and the parts list holds only parts.
 - **A lane of chords or lyrics makes no sound**, so it has Hide and none of I play or Solo; it
   lasts until removed, since no part leaving it can empty it.
+- **Detected chords come from the song's melodic parts together** (settled 2026-12-12): a lane of
+  chords holds no parts, so "the notes of its parts" is the song's. Detecting from one lane's
+  parts was weighed: it needs parts on a lane that draws none of their notes, which is what made
+  the old chord lanes confusing; the chord part covers hearing one part's chords.
+- **One lane of lyrics at most; lanes of chords, any number** (settled 2026-12-12): there is one set
+  of words, while the same chords drawn as keys and as a guitar beside each other is useful.
+- **Any lane can be removed from its settings** (settled 2026-12-12); a lane of notes removed lets
+  its parts go on no lane, where they are heard.
+- **A lane turned to chords in a song with no chart takes Detected** (settled 2026-12-12 while
+  building phase 1), as a new lane of chords does: *Chart* would draw nothing there, and is dimmed
+  in its list.
+- **The lyrics show while L is on, or while a lane of lyrics is shown and All parts is off**
+  (settled 2026-12-12 while building phase 1). A lane of lyrics is asked for to see the words, so
+  it shows them whatever **L** says, on the lane, and the line above the notes gives its room
+  back; hidden, or under All parts, which draws no lane of the player's, the words are on the line
+  above the notes while **L** is on, and nowhere while it is off.
 
 ## The lanes stand in a layout of boxes split in two
 

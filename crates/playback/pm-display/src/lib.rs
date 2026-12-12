@@ -9,6 +9,8 @@
 //!   bar.
 //! * `pictures` draws a picture of each drum track's drum on its pad.
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports, the languages.
+//! * [`list_popup`] lays out and draws a list under the button that opened it, and a lane's
+//!   letter [`badge`].
 //! * [`color_guide`] lays out and draws the color guide: what every note color means.
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
@@ -36,7 +38,9 @@ pub mod grid;
 pub mod help;
 pub mod icon;
 pub mod keyboard;
+pub mod lane;
 pub mod lanes;
+pub mod list_popup;
 pub mod lyrics;
 mod names_lane;
 pub mod panels;
@@ -69,15 +73,18 @@ pub use crate::grid::{GRID_SIDE, Grid, SHARE_STEP};
 pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::{set_program_window_icon, set_window_icon};
 pub use crate::keyboard::{KeyRange, Keyboard};
-pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
+pub use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
+pub use crate::lanes::{
+    LaneLine, LaneSetting, LanesHit, LanesLayout, LanesList, LanesView, NewLaneOf,
+};
+pub use crate::list_popup::{Lead, ListItem, ListPopup, badge};
 pub use crate::lyrics::{LyricChords, LyricsView};
 pub use crate::panels::{
     BankChoices, LyricsPosition, MidiSettings, PanelSection, PanelState, ScreenOn, Sheet, SideHit,
     SidePanelLayout, UpdateRows, signed_ms,
 };
 pub use crate::parts::{
-    ChartLine, ColorOpen, Density, LaneOf, LyricsLine, LyricsPlace, PartsHit, PartsLayout,
-    PartsView, Picker, Role,
+    ChordPartChoice, ColorOpen, Density, PartsHit, PartsLayout, PartsList, PartsView, Picker, Role,
 };
 pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;

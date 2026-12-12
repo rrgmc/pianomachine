@@ -258,33 +258,47 @@ disk again.
 
 ## Parts' switches
 
-`Loaded` holds the song, its parts and three `Vec<bool>`: `played` (drawn), `muted` and `solo`,
-plus `lane: Vec<u8>` (each part's 4 × 4 cell index `0..15`) and `lane_placed: Vec<bool>` (whether
-the part has been placed on a lane yet in this song, so first-time clicks on Play/View open the
-4 × 4 picker while subsequent clicks restore the remembered cell). The Parts panel shows play and
-mute as one role (`pm_display::Role`); `App::set_role` sets both and picks the part.
-Per-lane metadata (`lane_names`, `lane_hidden`, `lane_types`, `lane_bass`, `lane_instruments`,
-`lane_clefs`) are fixed 16-element arrays indexed by cell `0..15`. `active_lanes()` returns cells
-holding at least one played part, standalone Lyrics, or a Chart lane; `visible_lanes()` filters out
-hidden lanes and drives `LaneGrid::from_active`. `put_on_lane`, `put_lyrics_on_lane`, and
-`put_chart_on_lane` move items straight to any cell (via the 4 × 4 picker, `App::parts_lane_open`
-carrying an optional pending `Role`); `step_lane` cycles through active lanes and the first empty
-cell (Alt+number, Alt+Enter); `new_lane` / `lyrics_new_lane` / `chart_new_lane` place an item alone
-on the lowest empty cell (Alt+Shift or right-click); `rotate_lanes` rotates only the active cells
-and their metadata in place; `place_lanes` applies `--lane` and `--lyrics-lane`. `App::lane_naming`
-is the lane whose name is being typed and the text so far (a click on `Screen::lane_label_hit`, or
-Alt+N): it takes every key and the text events until Enter or Esc, and a click elsewhere keeps it.
-The overlay carries `lane_names`, `lane_naming`, and `chart_cursor`; `--lane-name R:NAME` names a
-cell at the start.
-`muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
-part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
-`NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
-an output opens again. `Loaded::sounding(now)` says which parts have a note sounding, or started
-within `DrumTracks::FLASH_US`, for the Parts panel's lights (`App::lights`, N). `App::drums_always` (D, `--drums`) goes to
-`Shown::drums_always`, keeping the row of drum pads shown across the foot of the screen. It also holds the
-Parts panel's cursor, so a new song starts with none: Page Up and Down call `move_part_cursor`,
-which opens the panel and scrolls it to keep the cursor in view (`App::show_part`,
-`PartsLayout::scroll_to`); Enter and Shift+Enter toggle the part under it.
+`Loaded` holds the song, its parts, its `lanes` (`pm_machine_core::lanes::Lanes`: lanes A to F, the
+lane each part is on, and the lane it was last on) and each part's own `muted` and `solo`. Anything
+that changes them calls `Loaded::lanes_changed` (`App::lanes_changed` adds `sync_mutes` and the
+lyrics' row), which makes `Loaded::derived` again: each part's `played` (on a lane that sounds) and
+lane index, the effective `muted` and `solo` (`Lanes::muted` and `Lanes::soloed`: a lane's I play
+silences its parts, a lane's Solo solos them, besides the parts' own switches), the lanes `ByLetter`
+for the screen, which letters are on, and the lane of lyrics' index. `Loaded::shown` passes these:
+`lanes = Letter::COUNT`, `lanes_on`, `lane`, `played` (empty while All parts is on), the per-lane
+lists, `lyrics_lane`, `grid: Grid::default()`; the audio's mutes (`set_mutes`) are the same
+effective arrays. A song opens with no lane, on All parts with the Lanes panel open
+(`OPENING_PANEL`); making lanes never turns All parts off.
+
+The keys act on `Lanes` through `App`: a number key, or Enter on the cursor, is `PartAction::of`
+its modifiers. Alone it is `Lanes::toggle` (off its lane, or back on the lane it was last on, else
+on a new one), Alt `Lanes::step`, Alt+Shift `Lanes::put_on_new` (refused as `lanes-at-most` or
+`lanes-alone`, `refusal`), Shift the part's own Mute and Ctrl its own Solo. `0` takes every part off
+its lane (`clear_lanes`), Shift+`0` unmutes and Ctrl+`0` unsolos every part (their own switches; a
+lane's stay). Alt+`[`, Alt+`]` and Alt+`0` do nothing now, and `ControlHit::RotateLanes` is ignored.
+`App::lane_naming` is the lane whose name is being typed and the text so far (a click on
+`Screen::lane_label_hit`, or Alt+N on the cursor's part's lane): it takes every key and the text
+events until Enter or Esc, and a click elsewhere keeps it.
+
+`lane_args` reads the lane options by letter, wired into `parse_args`: `LaneArgs::take` reads one of
+`lane_args::OPTIONS` (`--lane B:3,4`, `--lane-name`, `--lane-type` with `notes`, `chords`, `chart`,
+`detected`, `chord-part` or `lyrics`, `--lane-bass`, `--lane-instrument`, `--lane-clef`, `--i-play`,
+`--lane-solo`, `--lane-hide`), refusing a lane given as a number with the letter form,
+`--lane-type X:parts` with `detected`, and `--lyrics-lane` with `--lane-type D:lyrics`. `--part`
+fills `LaneArgs::played`. `Loaded::switch_from` runs `lane_args::apply`, which builds them on the
+song's `Lanes` through `Lanes::restore`, keeping the lanes no option changes: `--part`'s parts go on
+lane A unless `--lane` places them, `chords` is the chart when the song has one, else detected, and
+what cannot stand (parts on a lane of chords, a second lane of lyrics, a chart or lyrics the song
+lacks, a setting for a lane there is not, I play or Solo on a lane that does not sound) is refused,
+changing nothing (a screenshot fails, a run says so in a notice); `--mute` and `--solo` set the
+parts' own switches.
+
+`Loaded::sounding(now)` says which parts have a note sounding, or started within
+`DrumTracks::FLASH_US`, for the panels' lights. `App::drums_always` (D, `--drums`) goes to
+`Shown::drums_always`, keeping the row of drum pads shown across the foot of the screen. `Loaded`
+also holds the cursor, starting on the busiest part: Page Up and Down call `move_part_cursor`, and
+`App::show_part` unfolds the part's lane in the Lanes panel when it is open, else opens the Parts
+panel scrolled to it (`PartsLayout::scroll_to`); a part picked on the screen does the same.
 
 ## Song views
 
@@ -301,23 +315,43 @@ makes `Store::keeps` false and nothing is read or written. `App::show` loads the
 for a folder a cloud drive changes; they are written at once on every change, and a song left
 with none has no file.
 
-`Loaded::capture` gives the switches as a v2 `views::View`: the grouping, each part's play, mute,
-solo and 4 × 4 cell index with its name and channels (`views::channels`), trimmed per-lane metadata
-arrays, `row_heights` (`Grid::saved_shares`, empty while even), `equal_boxes`, and the drum pads.
-Legacy v1 views are migrated on read (`SongViews::migrate`), remapping 3 × 3 indices `(row, col)`
-to `row * 4 + col`.
-`Loaded::apply` finds each saved part with `views::match_parts` (name and channels, else channels,
-else name, each only when one part answers), turns the parts it does not find off, plays the
-busiest when the view plays none, and says how many saved parts were not found.
-`App::apply_view` switches the grouping first through `set_grouping` when it differs, which shows
-the song again where it was, then applies, puts the shape back from `view_grid` (which makes the
-saved grid hold the view's own lanes, and reads the lanes a row from a view saved before the
-grid was) and `sync_mutes`.
+The files are views schema v3 (`views::v3`, `"views_version": 3`): each view's `lanes` by letter
+(`ViewLane`: name, shows, from, drawn, bass, clef, I play, solo, hidden) and its `parts`
+(`v3::PartSetting`: name and channels, `lane` as `"A"` or `null`, its own `muted` and `solo`, color,
+chord part), and the drum pads; a setting at its default is left out, a name this build does not
+know reads as the default, and unknown fields are read past. `v3::View::capture` makes one from
+`Lanes` and each part's own switches (`v3::Capture`); `View::lanes` and `View::song_lanes` (each song
+part's lane, through what `match_parts` found) give what `Lanes::restore` takes, and `View::restore`
+calls it. `match_parts` takes any saved part (`views::Saved`), so it finds a v3 view's parts as it
+did an old one's.
+
+A v1 or v2 view (`views::View`: each part's play, mute, solo and 4 × 4 cell, per-cell arrays of
+names, hidden, types, bass, instruments and clefs, the lyrics' cell and place, row heights, equal
+boxes) is converted by `v3::View::from_old` through `Lanes::from_old`, in terms of the view's own
+part list, so `match_parts` maps the converted parts unchanged: a part's role is
+`OldRole::of(played, muted)` and its lane number its cell; each cell's settings become a `Lane`,
+a `chart` cell a lane of chords from the chart, a `parts` cell (chords from the lane's own parts)
+from every part (`detected`), a `chord-part` cell from the chord part; the lyrics on a lane become a
+lane of lyrics, on their own cell that cell's, on a cell parts were played on a lane of their own
+lettered right after it (cells are doubled for `from_old`, the lyrics taking the odd number). Row
+heights, equal boxes and the grid are dropped. A v1 view's 3 × 3 lanes are moved to 4 × 4 cells
+first (`View::migrate_v1_to_v2`, `row * 4 + col`). `views::read_view` reads a view of any version
+as v3.
+
+`SongViews` holds `v3::View`s: each view in a file is read through `views::read_view` with the
+file's `views_version`, and they are written as v3. `Loaded::capture` gives `v3::View::capture` the
+lanes and the parts' own switches. `Loaded::switches_of` finds each saved part with
+`views::match_parts` (name and channels, else channels, else name, each only when one part
+answers), puts the lanes back through `View::restore` (a part it does not find is on no lane), and
+when that leaves no lane at all (no part on a lane, no lane of chords or lyrics) puts the busiest
+part alone on lane A; it also says how many saved parts were not found. `Loaded::apply` sets them
+and turns All parts off. `App::apply_view` switches the grouping first through `set_grouping` when
+it differs, which shows the song again where it was, then applies and calls `lanes_changed`.
 
 `Loaded::switches_of` works out the switches a view gives the song without setting them;
 `Loaded::apply` sets them, and `Loaded::shows` compares them, with the grouping, against the
-switches now. `App::changed_view` is the view put back when `shows` says the parts have changed, or when the
-lanes a row are no longer the view's:
+switches now (`Switches`: the lanes by letter, each part's lane, the own switches, colors, drum
+pads and chord part). `App::changed_view` is the view put back when `shows` says they have changed:
 the overlay's `view` (drawn under the parts left of Play all) and its list line then carry ` *`,
 and the list has `Line::Update`, which `App::update_view` saves into it. A song shown again with
 the same hash, grouped the other way, keeps `App::applied_view`.
@@ -345,16 +379,30 @@ and asks (`Menu::moving`) whether to bring them.
 ## The panels' state
 
 `App::panel_state` fills `pm_display::PanelState` from the app's state each frame (the practice
-aids and switches through `controls`, the click volume, the lanes' names, the bank in
-`App::bank_name` and the download's line, `MidiState::panel_settings`, the language and the views
-folder), so a value changed by a key while a panel is open shows at once. `App::side_click` does
-what a row names through the same methods as the keys (`control` with a `ControlHit`,
-`toggle_instrument_names`, `step_click_volume`, `step_roll_chords`,
+aids and switches through `controls`, the click volume, the lanes' names, whether the song has a
+chord part, the bank in `App::bank_name` and the download's line, `MidiState::panel_settings`, the
+language and the views folder), so a value changed by a key while a panel is open shows at once.
+`App::side_click` does what a row names through the same methods as the keys (`control` with a
+`ControlHit`, `toggle_instrument_names`, `step_click_volume`, `step_roll_chords`,
 `toggle_last_chord`, `start_lane_naming`, `open_port_list`, `MidiState::toggle_thru` and
 `toggle_thin`), so a setting changed either way cannot differ. The language row opens
 `language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one
-in a screenshot (`--panel slim` the slim Parts panel, the part in focus opened; `--panel-over`
-lays it over the notes rather than pinned beside them).
+in a screenshot (`--panel slim` the slim Parts panel, `--panel slim-lanes` the slim Lanes panel, the
+part in focus opened; `--panel-over` lays it over the notes rather than pinned beside them).
+
+The panel buttons, Tab and F3 to F7 go Lanes, Parts, Practice, View, Settings (`PanelId::ALL`).
+The Lanes and Parts panels are built each frame from `Loaded`: `App::lane_lines` (a `LaneLine` a
+lane, its parts and settings), `lane_choices` (`LaneLine::choice`, the lanes a part's chip lists)
+and `chord_part_choice`, into `LanesView` and `PartsView`. The app keeps what they cannot know:
+`lanes_opened` (the cards unfolded), `lanes_slim`, `parts_opened`, `parts_slim`, the list open over
+either panel (`lanes_list`, `parts_list`) and its scroll (`list_scroll`, which the wheel over the
+list moves, clamped by `ListPopup::max_scroll`), and the part color picker. `lanes_click` and
+`parts_click` handle every `LanesHit` and `PartsHit` through `Lanes` (`edit_lanes`, `put_part`,
+`add_lane`, `Lanes::set_shows`), picking any list item closing the list; a new lane of chords takes
+them from the chart when the song has one, else detected (`Loaded::chords_from`), and a new lane
+unfolds. `PartsHit::Solo` and `Mute` are the part's own switches, `ChordPart` the song's chord part.
+A right-click (or long press) on a part's lane chip in either panel puts the part alone on a new
+lane.
 
 ## The practice aids
 

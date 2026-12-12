@@ -415,7 +415,7 @@ fn type_key(kind: LaneType) -> &'static str {
     match kind {
         LaneType::Notes => "lanes-type-notes",
         LaneType::Chart => "lanes-type-chart",
-        LaneType::Parts => "lanes-type-parts",
+        LaneType::Parts | LaneType::Detected => "lanes-type-parts",
         LaneType::ChordPart => "lanes-type-chord-part",
     }
 }

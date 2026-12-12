@@ -38,6 +38,12 @@ otherwise.
   built-in sound bank. Colombo sounds better (237 MB)." with *Download* and *Not now*, never an
   option or an environment variable.
 
+> The four roles, and what this decision says of them below (the role buttons and their clicks
+> and right-clicks, the slim panel's role button, the roles as pictures, a lane chip's number and
+> its blank patch, any part's role changed, and Rotate), are replaced 2026-12-12 by [a lane, or none, and the lane's I play](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it), on
+> [the Lanes panel](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration). The play and mute switches stay; Pocket's Parts dialog shows the
+> roles until its own lanes follow the full app's.
+
 **Each part has one of four roles, picked with one tap or click: *I play*, *Shown*, *Heard* and
 *Off*** (2026-12-02). The roles are the four combinations of the play and mute switches
 ([separate switches](parts.md#playing-a-part-and-muting-it-are-separate-switches)), named for what
@@ -161,6 +167,10 @@ A fourth picture leads them (2026-12-03): it opens every part's controls, or clo
 all are open, so setting up a song needs no click per part; it shares their line, so the panel
 grows no taller.
 
+> The role button is replaced 2026-12-12: the slim Parts panel's row ends in a button drawn as how
+> the part sounds (soloed, muted or heard), opening its Solo and Mute ([the Parts panel as the
+> configuration](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)).
+
 **The slim panel's row carries the lane chip and a button drawn as the part's role, which
 opens its controls** (2026-12-05, amended the same day; the button first stepped through the roles
 and the name opened the line). The row ends in one button wearing the role's own picture and
@@ -200,6 +210,8 @@ names stayed in the View panel until 2026-12-05, when the dedicated Lanes panel 
 own **Rename** button and the per-lane rename rows were removed from the View panel. By channel is
 seldom changed once a song is set up, so it moves under Reset and Views, out of the way of the
 parts.
+
+> Rotate goes 2026-12-12, with Alt+`]` and Alt+`[`: [lanes keep their letters](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration).
 
 **Rotate is a button under the parts, between Reset and Views, dimmed while there is one lane**
 (2026-12-03; it was a row of the View panel). Rotating moves every part, so it is done while
@@ -259,6 +271,10 @@ first take (2026-12-02) put the timeline in the roles' place, as wide as the com
 on the reasoning that a row had room for one or the other; the roles disappearing while it showed
 was the cost, and the narrow timeline was hard to read.
 
+> The roles here, and the lane chip's number and blank patch in the two entries after, are
+> replaced 2026-12-12: a part's lane chip is its lane's letter badge, or a dim dash on no lane,
+> and opens [a list](#a-choice-of-more-than-two-values-opens-a-list) of the lanes ([a lane, or none, and the lane's I play](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it)).
+
 **The roles and Solo are pictures, and the role chosen is lit in its own color**
 (2026-12-02; replaces the shortened role names *Me*, *Shown*, *Heard* and *Off*, and *S*). A row
 of four words beside every part was most of the panel's width and read as a wall of text. The
@@ -306,7 +322,9 @@ falls leaves a button that does nothing, and a notice to explain it. An empty sc
 player asked for, switch by switch, and one click puts a part back
 ([with no part played, nothing falls](display.md#with-no-part-played-nothing-falls)). A song still
 opens with its busiest part played, and Reset and `0` still play one part. Enter and the part keys
-take a part off the screen the same way.
+take a part off the screen the same way. (`0` replaced 2026-12-12 by [the keys
+follow](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it): it takes every
+part off its lane, as the song opens.)
 
 **The drum pads keep their clicks: a click mutes a drum, a right-click solos it**
 (2026-12-02). The pads are where the drums light, so the eye is already there; a drums row
@@ -699,6 +717,8 @@ a network nor a pairing, as KaraokeMachine's favorites show.
 
 ## The keys for parts
 
+*The keys follow [a lane, or none, and the lane's I play](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it) (2026-12-12): a part's number, or Enter on the cursor's part, puts it on a lane or takes it off; Shift and Ctrl with it are its own Mute and Solo; Alt moves it to the next lane of notes, and Alt+Shift puts it alone on a new lane; `0` takes every part off its lane, and Alt+`0` does nothing. The right-clicks on roles and lane chips go with [the roles](#one-layout-for-the-mouse-and-for-touch), and Alt+`]` and Alt+`[` with [Rotate](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration). Lanes get no keys of their own.*
+
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a
 click on its Mute box, toggles mute; `0` plays none and Shift+`0` unmutes all** (milestone 2,
 2026-11-30; the clicks replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch): a part's role buttons set play and mute, and a click on its row
@@ -859,7 +879,10 @@ and keeps the lanes** (2026-12-01; the stepper moved from the control strip to t
 already the lanes' modifier, and `-` and `=` already step the speed: the same keys with Alt step
 the lanes. They are kept beside the picker, which offers only rectangles, so every count from one
 to nine can still be asked for. `--lanes N` and `--lane R:N,N` (parts on lane R) set them at
-the start.
+the start. (Alt+`0` replaced 2026-12-12 by [the keys
+follow](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it): it does
+nothing, as there is no first lane to gather on; Alt+`-` and Alt+`=` went 2026-12-07 with [the
+fixed grid](display.md#every-part-can-be-a-grid-a-box-per-kind-of-instrument).)
 
 **The control strip starts with Play/Pause and Stop, drawn as icons** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch), whose
 bottom bar holds them). Playing is
@@ -940,6 +963,9 @@ confusing; a song with no part played then drew the part in focus, another rule 
 opens with its busiest part played, the only part played cannot be unchecked (a notice says why;
 check another first), `0` plays only the part under the cursor instead of none, and Reset plays the
 busiest part alone again. The name is only a label; the Play box is the switch.
+(`0` replaced 2026-12-12 by [the keys
+follow](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it): it takes every
+part off its lane.)
 
 **A click on a part's name selects its line, and moves the Play check when only one part is
 played** (2026-12-01; amends the entry above). A click on the name did nothing, which read as
@@ -1193,6 +1219,8 @@ on the chord part already, gives the choice back to the song** (2026-12-12).
 
 ## F1 to F7 are the title row's buttons, and Shift with F1 to F4 colors the notes
 
+*The title row's panels are Lanes, Parts, Practice, View and Settings since 2026-12-12, as [the Lanes panel comes first](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration): F3 opens Lanes and F4 Parts, and Tab opens Lanes. The rest holds.*
+
 **F1 shows All parts, F2 the Stage, and F3 to F7 open and close the Parts, Lanes, Practice, View
 and Settings panels, the title row's buttons from left to right** (2026-12-09; F1 to F4 chose the
 note colors and Softer colors until then, and now take Shift). The panels and the two views are
@@ -1237,7 +1265,10 @@ that changes with what is being done: picking parts needs the switches, playing 
 names and lights. One key stepping through the views keeps them a press apart without a key each.
 The number keys and the cursor still work the switches in every view. `--parts-view` picks the view at the start.
 
-**Ctrl+Tab hides the parts list and, pressed again, brings back the view it had** (2026-12-02).
+**Ctrl+Tab hides the parts list and, pressed again, brings back the view it had** (2026-12-02;
+replaced, with no parts list left, by [Ctrl+Tab clearing the
+Stage](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration): the panel open and
+All parts, recorded 2026-12-12).
 Getting the list out of the way to play, and back to change a switch, took up to three presses of
 Tab and lost the view picked; one key toggles it and keeps that view. Moving the parts cursor while
 the list is hidden also brings back that view, not always the full one.
@@ -1770,6 +1801,33 @@ phase 1; replaces [a lane's settings inside it, unfolded](#a-lanes-settings-are-
   and drawn as the Parts screen's rows are, so which parts are on which lane is plain.
 - **A part's lane chip opens the lanes by letter and name**, *No lane*, and *New lane* with the
   letter it would take; a lane of chords or lyrics is listed dimmed, since parts cannot go there.
+- **New lane opens a list** (settled 2026-12-12): the song's parts, then *Chords*, then *Lyrics*.
+  A lane of notes exists only while a part is on it, so it is made with its first part; it shows
+  the letter it would take, and is dimmed with six lanes.
+- **Rotate goes** (settled 2026-12-12), with Alt+`]` and Alt+`[`: it moved every lane's parts to the
+  next lane, which lettered lanes that keep their letters no longer allow; phase 2's *Arrange*
+  swaps two lanes' places instead.
+- **The chord part moves to the Parts screen** (settled 2026-12-12), as a list, from the View
+  panel's stepper: it is a setting of the song's parts.
+- **Page Up and Page Down stay where the player is** (settled 2026-12-12 while building phase 1):
+  with the Lanes panel open, the cursor's part is selected there and its lane's card unfolds, as
+  [a part picked on the screen](#the-keys-for-parts) already was; with any other panel or none,
+  the Parts panel opens on it. Opening Parts from the Lanes panel would throw away the panel the
+  song is played from for a part it already lists.
+- **A lane made or filled from the panel unfolds** (settled 2026-12-12 while building phase 1):
+  *New lane* with a part, a lane chip's choice and its right-click unfold the part's lane's card,
+  so the part is seen where it went.
+- **A right-click on a part's lane chip, or a long press on a touch screen, puts the part alone on
+  a new lane** (settled 2026-12-12 while building phase 1), on the Lanes and the Parts panel alike:
+  moving one part clear of the rest is the common case, as the chip's right-click was before the
+  letters.
+- **Ctrl+Tab, or a long press on the Lanes button, clears the Stage** (settled 2026-12-12 while
+  building phase 1; the long press was on Parts' button while Parts came first): it hides the
+  panel open and All parts, and the next one brings back what it hid; with nothing hidden, it opens
+  the Lanes panel, as Tab does.
+- **Alt+`[` and Alt+`]` do nothing** (settled 2026-12-12 while building phase 1): with Rotate gone
+  they are left inert rather than falling through to `[` and `]`, so a press from habit does not
+  change the click's volume.
 
 ## A choice of more than two values opens a list
 
@@ -1779,6 +1837,14 @@ its button, the current value checked; a tap picks and closes it. On/off switche
 hides what the other values are and how many clicks away the one wanted is, and was the main
 complaint about the lane's settings. A list for on/off too was weighed: it adds a tap to every
 switch for nothing a switch does not already show.
+
+**A list is for a choice among named values** (settled 2026-12-12). A number stepped up and down
+(the speed, the transpose, the click's volume, a size, a level, the timing) stays a stepper: its
+value is on the button and the next one is plain. A choice already drawn as segments, every value
+on the screen at once (the color scheme, the lyrics' position, when the screen stays on, the
+chords on the lanes), stays as it is. Lists replace what stepped through named values: a lane's
+settings, a part's lane, and the chord part. Pocket's dialogs take lists when phase 3 replaces
+them.
 
 ## Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape
 

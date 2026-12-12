@@ -259,8 +259,6 @@ pub enum SideHit {
     RollChords(RollChords),
     /// The chords drawn over the lyrics.
     LyricChords(LyricChords),
-    /// The song's chord part, the next (`true`) or the one before, round through Auto.
-    ChordPart(bool),
     /// The color guide, opened over the screen.
     ColorGuide,
     /// The list of MIDI outputs.
@@ -366,9 +364,9 @@ pub struct PanelState {
     pub lyrics_position: Option<LyricsPosition>,
     /// Whether the chord that last reached the keys is named.
     pub last_chord: bool,
-    /// The song's chord part, as its stepper says it (`Auto: Guitar`, or a part's name); `None`
-    /// where it cannot be chosen (Pocket).
-    pub chord_part: Option<String>,
+    /// Whether the song has a chord part, so the lyrics can show its chords; `false` where none
+    /// can be chosen (Pocket). The chord part itself is chosen on the Parts panel.
+    pub has_chord_part: bool,
     /// Whether the View panel offers the color guide.
     pub color_guide: bool,
     /// Whether notes are played as they cross a line above the keys.
@@ -1155,7 +1153,7 @@ fn view(rows: &mut Rows, state: &PanelState) {
         // The chord part's chords only where a chord part can be chosen.
         let offered: Vec<LyricChords> = LyricChords::ALL
             .into_iter()
-            .filter(|&l| l != LyricChords::Part || state.chord_part.is_some())
+            .filter(|&l| l != LyricChords::Part || state.has_chord_part)
             .collect();
         rows.row(
             &w("panel-chords"),
@@ -1218,18 +1216,6 @@ fn view(rows: &mut Rows, state: &PanelState) {
         }
     });
     rows.section(PanelSection::Chords, |rows| {
-        // The part the song's chords are found in, for the lanes and the lyrics alike.
-        if let Some(part) = &state.chord_part {
-            rows.row(
-                &w("panel-chord-part"),
-                Some(&w("panel-chord-part-hint")),
-                Control::Stepper(
-                    part.clone(),
-                    SideHit::ChordPart(false),
-                    SideHit::ChordPart(true),
-                ),
-            );
-        }
         let sources: Vec<String> = RollChords::ALL
             .iter()
             .map(|&c| w(roll_chords_key(c)))

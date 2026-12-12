@@ -192,10 +192,6 @@ panel-beat-lines-hint = Uma linha a cada tempo e compasso
 panel-hit-line = Linha de toque
 panel-hit-line-hint = Toque quando a nota cruza a linha
 panel-every-grid = Todas as partes em grade
-panel-layout = Disposição
-panel-grid-row = Linha { $row }
-panel-grid-even = Iguais
-panel-grid-equal = Quadros iguais
 panel-grid-speed = Grade na velocidade normal
 panel-grid-speed-hint = Tão rápido quanto numa pista
 panel-grid-drums = Bateria na grade
@@ -205,8 +201,6 @@ panel-seek-timeline-hint = As partes nas pistas, em gráfico
 panel-every-grid-hint = Um quadro por tipo de instrumento
 panel-roll-chords = Acordes nas pistas
 panel-roll-chords-hint = Da cifra da música, ou achados nas suas notas
-panel-chord-part = Parte dos acordes
-panel-chord-part-hint = A parte cujos acordes são os da música
 panel-roll-chords-off = Nenhum
 panel-roll-chords-chart = Cifra
 panel-roll-chords-part = Parte dos acordes
@@ -279,7 +273,6 @@ panel-screen-on-always = Sempre
 
 ## The Parts panel.
 parts-lyrics = Letra
-parts-lyrics-default = Padrão
 parts-chords = Cifra
 parts-role-play = Tocar
 parts-role-shown = Ver
@@ -289,14 +282,50 @@ parts-by-channel = Por canal
 parts-by-channel-hint = Uma parte por canal MIDI
 parts-reset = Recomeçar
 parts-reset-sure = Certeza?
-parts-rotate = Girar
 parts-color-default = Padrão
+# A part's own switches, and its lane chip's list: the lanes, then these two.
+parts-solo = Solo
+parts-mute = Mudo
+parts-no-lane = Sem pista
+parts-new-lane = Nova pista
+# The part whose chords are the song's, chosen from a list; Auto finds it.
+parts-chord-part = Parte dos acordes
+parts-chord-part-hint = A parte cujos acordes são os da música
+parts-chord-part-auto = Automática
 
 ## The Lanes panel.
-lanes-empty = Nenhuma parte
-lanes-none = Nenhuma pista ativa
-# O que uma pista mostra, no botão do seu cartão: as notas das suas partes, ou acordes nas
-# suas teclas, da cifra da música ou detectados das suas partes.
+lanes-none = Nenhuma pista ainda. Ponha uma parte numa pista para tocá-la.
+# Uma pista sem nome próprio, apagada ao lado do selo da sua letra.
+lanes-unnamed = Pista
+lanes-new = Nova pista
+lanes-add-part = Pôr uma parte
+lanes-not-on = Fora das pistas
+lanes-no-lane = Nenhuma pista
+# Em que pista uma parte está, depois do seu nome numa lista; $letter é de A a F.
+lanes-on-lane = Pista { $letter }
+lanes-rename = Renomear
+lanes-remove = Remover a pista
+# As configurações de uma pista, cada uma uma linha da sua lista, e os valores que tomam.
+lanes-setting-shows = Mostra
+lanes-setting-from = Fonte
+lanes-setting-drawn = Desenhada como
+lanes-setting-bass = Baixo
+lanes-setting-clef = Clave
+lanes-shows-notes = Notas
+lanes-shows-chords = Acordes
+lanes-shows-lyrics = Letra
+lanes-from-chart = Cifra
+lanes-from-detected = Detectados
+lanes-from-chord-part = Parte dos acordes
+lanes-value-auto = Auto
+lanes-value-on = Sim
+lanes-value-off = Não
+lanes-value-treble = Sol
+lanes-value-bass = Fá
+# O selo de uma pista de acordes: de onde vêm, e como são desenhados.
+lanes-badge-chords = { $from } · { $drawn }
+# As configurações de pista do Pocket, até seus diálogos ganharem listas: o que uma pista
+# mostra, as notas das suas partes ou acordes nas suas teclas, da cifra ou detectados.
 lanes-type-notes = Notas
 lanes-type-chart = Cifra
 lanes-type-parts = Acordes
