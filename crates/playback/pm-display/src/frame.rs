@@ -959,6 +959,7 @@ mod tests {
             side: None,
             battery: None,
             seek_timeline: None,
+            compact: None,
         }
     }
 
@@ -1127,6 +1128,38 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn a_compact_frame_has_no_title_row_and_the_menus_button_at_the_bars_left_end() {
+        let text = Text::debug();
+        let room = FRect::new(0.0, 59.0, 393.0, 852.0 - 59.0 - 34.0);
+        let compact = FrameView {
+            compact: Some(room),
+            side: Some((300.0, false)),
+            ..view(true)
+        };
+        let frame = SongFrame::new(&text, &compact, (393.0, 852.0));
+        let has = |hit| frame.layer.widgets.iter().any(|w| w.hit == Some(hit));
+        assert!(!has(FrameHit::Back), "no title row");
+        assert!(!has(FrameHit::Panel(PanelId::Lanes)));
+        assert!(has(FrameHit::PlayPause) && has(FrameHit::Seek));
+        assert!(
+            !has(FrameHit::Restart) && !has(FrameHit::Speed),
+            "Pocket's bar"
+        );
+        // The stage is the room over the bar, a panel beside it or not: sheets lie over it.
+        assert_eq!(frame.stage, frame.body);
+        assert!((frame.stage.y - room.y).abs() < 0.01);
+        let bar_top = room.y + room.h - SongFrame::bar_h(compact.scale);
+        assert!((frame.stage.y + frame.stage.h - bar_top).abs() < 0.01);
+        let button = frame.menu_button.expect("the menu's button");
+        assert!(button.x < room.x + compact.scale.target() && button.y > bar_top);
+        assert!(
+            SongFrame::new(&text, &view(true), (393.0, 852.0))
+                .menu_button
+                .is_none()
+        );
     }
 
     #[test]

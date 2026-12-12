@@ -293,6 +293,47 @@ fn sheet_panel(sheet: Sheet) -> PanelId {
     }
 }
 
+/// The lanes a compact screen shows: the first three there are, by letter.
+fn compact_letters(lanes: &Lanes) -> Vec<Letter> {
+    lanes
+        .iter()
+        .map(|(letter, _)| letter)
+        .take(COMPACT_LANES)
+        .collect()
+}
+
+/// The layout `lanes` stand in on a compact screen's `stage`: their own, less the lanes past the
+/// first three ([`compact_letters`]), which are kept but not shown, and turned on a stage taller
+/// than wide, as Pocket's Stage.
+fn compact_layout(lanes: &Lanes, stage: FRect) -> Layout {
+    let first = compact_letters(lanes);
+    let mut layout = lanes.layout().clone();
+    for letter in layout.letters() {
+        if !first.contains(&letter) {
+            layout.remove(letter);
+        }
+    }
+    if stage.h > stage.w {
+        layout.turned()
+    } else {
+        layout
+    }
+}
+
+/// The shapes the lanes a compact screen shows can stand in ([`Layout::shapes`]), in landscape
+/// terms, the lanes in the order their layout now has them.
+fn compact_shapes(lanes: &Lanes) -> Vec<Layout> {
+    let first = compact_letters(lanes);
+    let mut letters: Vec<Letter> = lanes.layout().letters();
+    letters.retain(|letter| first.contains(letter));
+    for letter in first {
+        if !letters.contains(&letter) {
+            letters.push(letter);
+        }
+    }
+    Layout::shapes(&letters)
+}
+
 /// The menu's panel `--panel` names, by Pocket's names for them.
 fn sheet_named(name: &str) -> Option<Sheet> {
     Some(match name {
@@ -2717,46 +2758,15 @@ impl App {
             return None;
         }
         let loaded = self.loaded.as_ref()?;
-        let first: Vec<Letter> = loaded
-            .lanes
-            .iter()
-            .map(|(letter, _)| letter)
-            .take(COMPACT_LANES)
-            .collect();
-        let mut layout = loaded.lanes.layout().clone();
-        for letter in layout.letters() {
-            if !first.contains(&letter) {
-                layout.remove(letter);
-            }
-        }
-        let stage = self.stage();
-        Some(if stage.h > stage.w {
-            layout.turned()
-        } else {
-            layout
-        })
+        Some(compact_layout(&loaded.lanes, self.stage()))
     }
 
     /// The shapes the lanes a compact screen shows can stand in ([`Layout::shapes`]), in
     /// landscape terms, the lanes in the order the shape now has them.
     fn compact_shapes(&self) -> Vec<Layout> {
-        let Some(loaded) = &self.loaded else {
-            return Vec::new();
-        };
-        let first: Vec<Letter> = loaded
-            .lanes
-            .iter()
-            .map(|(letter, _)| letter)
-            .take(COMPACT_LANES)
-            .collect();
-        let mut letters: Vec<Letter> = loaded.lanes.layout().letters();
-        letters.retain(|letter| first.contains(letter));
-        for letter in first {
-            if !letters.contains(&letter) {
-                letters.push(letter);
-            }
-        }
-        Layout::shapes(&letters)
+        self.loaded
+            .as_ref()
+            .map_or_else(Vec::new, |loaded| compact_shapes(&loaded.lanes))
     }
 
     /// Changes the lanes with `change`, then [`App::lanes_changed`]; `None` with no song.
@@ -5782,7 +5792,8 @@ impl App {
     /// lane, or on the last if no part is played there; in Practice, steps the speed by 10%.
     fn song_right_click(&mut self, _window: (f32, f32), x: f32, y: f32) {
         self.finish_lane_naming(true);
-        if self.songs.favorites_menu.is_some() {
+        // The unfolded menu covers the screen: nothing under it is pressed.
+        if self.songs.favorites_menu.is_some() || self.menu_open {
             return;
         }
         let frame = self.song_frame();
@@ -5998,6 +6009,9 @@ impl App {
     /// window's pixels: over a list open over a panel, it scrolls the list; over the panel open at
     /// the side, it scrolls the panel.
     fn song_wheel(&mut self, _window: (f32, f32), (x, y): (f32, f32), steps: isize) {
+        if self.menu_open {
+            return;
+        }
         let frame = self.song_frame();
         if self
             .shapes_list(&frame)
@@ -8945,6 +8959,51 @@ mod tests {
             ],
             "the title row and Tab put Lanes first"
         );
+    }
+
+    #[test]
+    fn a_compact_screen_shows_the_first_three_lanes_turned_in_portrait() {
+        let mut lanes = Lanes::new(4);
+        for part in 0..4 {
+            lanes.put_on_new(part).expect("a lane");
+        }
+        lanes.sync_layout((1200.0, 600.0));
+        let wide = FRect::new(0.0, 0.0, 800.0, 300.0);
+        let tall = FRect::new(0.0, 0.0, 300.0, 800.0);
+        let shown = compact_layout(&lanes, wide);
+        assert_eq!(shown.letters().len(), 3, "D kept, not shown");
+        assert!(!shown.contains(Letter::from_index(3).expect("D")));
+        assert!(compact_layout(&lanes, tall).same_shape(&shown.turned()));
+        assert_eq!(lanes.count(), 4, "the fourth lane stays");
+        // A compact screen makes no fourth lane, and puts none past the cap.
+        lanes.set_max(COMPACT_LANES);
+        assert_eq!(lanes.free(), None);
+        assert!(!compact_shapes(&lanes).is_empty());
+        assert!(
+            compact_shapes(&lanes)
+                .iter()
+                .all(|shape| shape.letters().len() == 3)
+        );
+    }
+
+    #[test]
+    fn the_command_line_names_a_compact_screens_sheets_and_its_menu() {
+        let args = args_of(&["--panel", "transpose", "--menu"]);
+        assert_eq!(args.panel, Some(PanelId::Practice));
+        assert_eq!(args.sheet, Some(Sheet::Transpose));
+        assert!(args.menu);
+        for (name, panel) in [
+            ("speed", PanelId::Practice),
+            ("metronome", PanelId::Practice),
+            ("sound", PanelId::Settings),
+            ("language", PanelId::Settings),
+            ("updates", PanelId::Settings),
+        ] {
+            let sheet = sheet_named(name).expect(name);
+            assert_eq!(sheet_panel(sheet), panel, "{name}");
+        }
+        assert_eq!(sheet_panel(Sheet::View), PanelId::View);
+        assert_eq!(sheet_named("parts"), None);
     }
 
     #[test]

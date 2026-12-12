@@ -466,6 +466,20 @@ whose click turns the view over. While `FrameView::every` is on, the frame's lay
 stage in the accent, 2 points on each side. The stage is the room between the bars, less a panel docked beside it
 (`FrameView::side`: its width, and whether it lies over the stage instead).
 
+**A compact screen's frame** (`FrameView::compact`, the room to lay out in: the window less its
+safe area) has no title row: `SongFrame::new` hands it to `SongFrame::compact`, which lays out
+Pocket's bar at the room's foot, its background to the window's edges, `Bar::lay_out` without
+Restart, Loop or speed after the folding menu's button (`SongFrame::menu_button`, which the menu
+draws and hits). Its stage is the room over the bar, whatever `side` says: a compact screen's
+panels are sheets over the notes. `SongFrame::least_width` is the title row's least room at a
+scale (‹ Songs and the star as pictures, 96 points of the title, both sides of the switch and the
+five tabs as pictures), which `pm_machine_core::compact` measures a window against.
+
+**The folding menu is `menu`** (moved from Pocket's `pm_pocket::menu`, 2026-12-12, for the full
+app's compact layout): `Item::ALL` (Songs, All parts, Stage, Lanes and the `Item::Sheet`s, each
+`menu-…` in this crate's catalog) laid out as rows of a finger's size under the song's title, in
+two columns where one does not fit, in a `Layer<MenuHit>` over a veil; folded, only its button.
+
 `panels::SidePanelLayout` lays out Practice, View and Settings at the right of that room: 360
 points wide docked beside the stage with a mouse, 400 over it on a touch screen, never more than
 60% of the window. Each is a header (its name and Close) over groups of rows on a darker fill: a

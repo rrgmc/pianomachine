@@ -1915,3 +1915,35 @@ Settled while building phase 3 (2026-12-12):
   naming the letter form, as the full app's `--lane` refuses one.
 - **How far ahead the Stage shows follows its shortest box**, as All's follows its height, so the
   notes stay tall enough to read in a box of three.
+
+## The compact layout keeps Pocket's menu and sheets
+
+**On a compact screen ([one app laid out for its
+screen](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode))
+the full app has Pocket's folding menu in place of the title row, with Pocket's items, and each
+item opens what Pocket's opened, as a sheet over the notes; what Pocket's menu did not hold is
+left out there, and stays in a larger window's panels** (2026-12-12; built in milestone 2 of
+[the one-app plan](../plans/one-app.md)).
+
+- **The threshold is measured**: compact where the window, less its safe area, is narrower than
+  the title row's least (every tab and both sides of the view switch as pictures, the star, ‹ Songs
+  as its arrow, 96 points of the title), or where three lanes in the app's own shape would leave
+  one under 231 × 220 points (three octaves at Pocket's narrowest playable key, 11 points; a
+  second and a half of notes falling at 130 points a second over the keys). Measured with a
+  finger's sizes, every phone is compact either way up and a 7-inch tablet (600 × 960) is whole
+  either way, which is where Android's own line for a tablet falls; with a mouse's, a window under
+  about 640 × 480.
+- **The menu reads Songs, All parts, Stage, Lanes, View, Speed and loop, Transpose, Metronome and
+  count-in, MIDI and sound, Language, Updates**, as Pocket's. The title row's keys still work: a
+  tab's key opens its sheet, Practice's on Speed and loop, Settings' on MIDI and sound.
+- **Practice is three sheets and Settings three**, as in Pocket: one control a sheet is what fits
+  a phone's height without scrolling past the bar.
+- **There is no Parts sheet**: the Lanes sheet lists every part, on a lane or not, with its lane
+  chip, which is what Pocket's phone needed; Parts' key opens Lanes. Left out on a compact screen:
+  a part's color, Solo, timeline and the by-channel switch, the chord part and the lyrics' tune
+  (Parts); the views folder, the control API and when the screen stays on (Settings); Views (the Lanes panel's bookmark); and Arrange, whose place on the
+  Lanes sheet is *Shape*.
+- **A song opens on the notes, with no sheet over it**, as in Pocket: on a phone the Lanes sheet
+  would hide most of them. In a larger window it opens with the Lanes panel, as before.
+- **Tab folds and unfolds the menu** there, as in Pocket, since there is no title row whose first
+  panel it would open; Esc folds the menu before it closes anything else.

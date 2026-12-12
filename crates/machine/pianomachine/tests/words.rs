@@ -66,7 +66,6 @@ fn asked() -> Vec<&'static str> {
         // Pocket's, which speaks from the same catalog.
         include_str!("../../pm-pocket/src/lib.rs"),
         include_str!("../../pm-pocket/src/all.rs"),
-        include_str!("../../pm-pocket/src/menu.rs"),
         include_str!("../../pm-pocket/src/player.rs"),
     ];
     sources
