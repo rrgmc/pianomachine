@@ -53,7 +53,8 @@ Each phase is a pull request of its own, after which the app is whole and releas
    the lyrics' tune. Every stepping button becomes a list (below). A song opens on All parts with
    the Lanes panel open. Until phase 2 the lanes stand as today's stage draws them: in one row,
    lettered in order, each as wide as its keys.
-2. **The layout.** The split tree, fixed boxes with keys stretched to fill them (capped, centered,
+2. ~~**The layout.**~~ Built (2026-12-12): the tree is `pm_display::Layout`, kept in `Lanes`; see
+   [the display](../architecture/display.md) and [the app](../architecture/app.md). The split tree, fixed boxes with keys stretched to fill them (capped, centered,
    as Pocket's are), dividers dragged and snapped at ¼, ⅓, ½, ⅔ and ¾; *Arrange* on the Lanes
    panel's header turns the Stage into a place to drag a lane by its label onto another's edge
    (docks it there) or middle (swaps the two), with *Shapes* listing the shapes for the lanes there
@@ -101,7 +102,10 @@ Each phase is a pull request of its own, after which the app is whole and releas
 - ~~The letter badge's look where it is small, and in high-contrast or color-blind use~~: settled
   in phase 1 (a near-black letter on the six light colors; the corner square drops the letter where
   it would not read). See [the decision](../decisions/display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter).
-- Whether a lane of drums keeps today's rule (tracks only on a lane of its own) unchanged in a box.
-- Whether *Arrange* also works from the Lanes panel without the Stage in view, as a small map,
-  for a tablet in portrait.
+- ~~Whether a lane of drums keeps today's rule (tracks only on a lane of its own) unchanged in a
+  box~~: settled in phase 2, it does, its tracks and pads stretched to the box. See [the
+  decision](../decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two).
+- ~~Whether *Arrange* also works from the Lanes panel without the Stage in view, as a small map,
+  for a tablet in portrait~~: settled in phase 2, it does not; a panel over the Stage closes when
+  Arrange starts. See the same decision.
 - ~~The six lane colors~~: today's first six, settled in phase 1 in the same decision.

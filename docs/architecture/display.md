@@ -538,8 +538,9 @@ picture under a mouse and outside the slim panel; name with the sung line's note
 lane; `LanesHit::PartLane`), then *Add a part* (`Glyph::Plus`; disabled with every part on it).
 *New lane* shows the badge of the letter it would take (`LanesView::free`), and is drawn disabled,
 taking no click, with six lanes. With no lane, a line says to put a part on one. The Layout bar,
-its row heights and Equal boxes, and the 4 × 4 picker are gone from the panel: the screen keeps
-the grid's shares and boxes until phase 2 of [the lanes plan](../plans/lanes.md) replaces them.
+its row heights and Equal boxes, and the 4 × 4 picker are gone from the panel. Its header has
+*Arrange* (`Glyph::Arrange`, `LanesHit::Arrange`), lit while `LanesView::arranging`, and dim,
+taking no click, with fewer than two lanes unless arranging, where it is how to stop.
 
 **Every choice of a named value is a `ListPopup<LanesHit>`** (`LanesView::list`, a `LanesList`),
 hung from the button that opened it (the rows record each such button's rect as they are laid
@@ -559,6 +560,37 @@ as `Lanes::put_on_new` refuses it), *Chords*, and *Lyrics* while the song has ly
 has them, each `LanesHit::NewLaneWith`; `PartLane` every lane (`Lead::Badge`, its name or what it
 shows, checked when the part is on it, a lane of chords or lyrics disabled), *No lane* and *New
 lane* with the free letter's badge (disabled with six lanes, or for a part alone on its lane).
+
+**The lettered lanes stand in a layout of boxes** ([the
+decision](../decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two)).
+`layout::Layout` (`layout.rs`, pure, no SDL) is a tree: a leaf is a lane's `Letter`, a split two
+nodes `Across` (`|`, side by side) or `Down` (`/`, one over the other) at a ratio. `add` halves the
+largest shown box along its longer side (ties to the first in reading order, the new lane
+second), `remove` lets the sibling take the parent's place, `rects` lays it out over an area with
+a box that shows no lane closed up (so a hidden lane, and a gone one the tree keeps, come back
+where they were), `dividers` gives each split that shows a lane on both sides (ids in preorder,
+stable while the tree keeps its shape), `drag` sets a ratio from the pointer snapped to `SNAPS`
+(¼ ⅓ ½ ⅔ ¾) and kept off the edges, `dock` and `swap` move a lane, `drop_at` finds the box under
+a pointer and its edge or middle (the inner 40%), `shapes` lists the shapes offered for some
+letters and `same_shape` compares two whatever their ratios, and `to_text`/`parse` are the text
+form views and `--layout` keep, `A:40|(B/(C|D))`. `Shown::layout` hands it to the screen: in
+lettered mode (`lanes_on`) off All parts, `Screen::lane_boxes` lays the lanes kept out with
+`rects` over `boxes_area` (the stage under the lyrics row, and under Arrange's bar),
+`Screen::BOX_GAP` apart, and `draw_boxes` draws each box as a row of that one lane
+(`box_shown`, a `row_shown` with no layout of its own), its keys stretched to fill the box
+(`box_stretch`, capped against their height and centered, as Pocket's), one lyrics row across the
+top. `Screen::layout_area` and `lane_boxes_drawn` keep what the last frame laid out, in the
+stage's own pixels, for the app's hit tests; `Screen::DIVIDER_SLOP` is how far either side of a
+divider's gap a press still grabs it, in points.
+
+**Arrange** is `Shown::arrange`, a `screen::Arrange` (the lane dragged and the pointer, the
+`layout::Drop` target): a bar across the top of the stage with a hint, *Shapes* and *Done*
+(`arrange_bar_layout`), each box dimmed with its lane's badge and name large in its middle
+(`draw_arrange`), the target's edge strip or whole box lit in the dragged lane's color, and the
+badge following the pointer (`draw_ghost`). `Screen::arrange_hit` answers a press (`ArrangeHit`:
+*Shapes*, *Done*, or a lane's box, the whole box being its handle) and `arrange_button` where one
+was drawn, to hang the list of shapes from. That list is a `ListPopup` whose items lead with
+`list_popup::Lead::Shape`, a small picture of the boxes in unit rects in their letters' colors.
 
 **Rows of lanes take shares of the height.** `Grid` holds a share a row in percent (all 0 while
 even, which is how it starts and what it is saved as), kept to `MIN_SHARE` and summing to 100;
@@ -679,8 +711,9 @@ and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept insi
 compacted row counts directly from the active cell indices `0..15`, omitting empty rows so sparse
 cells behave identically to packed cells in the same rows (`[0, 3]` → `[2]`, `[0, 12]` → `[1, 1]`).
 `Grid::of(count, across)` stays for PianoMachine Pocket's 1–2 lane layout. The app passes
-`Grid::default()` with `lanes = Letter::COUNT` and `lanes_on`, so the screen stands the lanes on
-side by side by letter; it no longer keeps row heights or Equal boxes (their settings fields are
+`Grid::default()` with `lanes = Letter::COUNT` and `lanes_on`, and its layout, so the screen
+stands the lanes in their boxes; with no layout (`None`) they would stand side by side on one
+row, each as wide as its keys. It no longer keeps row heights or Equal boxes (their settings fields are
 gone, and an old settings file that has them still loads). The app knows `Grid` as `LaneGrid`,
 since `Grid` there is the song browser's.
 
