@@ -94,23 +94,23 @@ Pocket opens a song given on its command line in All (`--play` plays it at once:
 `--at` seconds, `--menu` with the menu unfolded, `--lookahead S` showing that far ahead rather
 than what the lane's height asks, to compare.
 
-The lanes are set up from the command line too, for a run or a screenshot: `--screen lanes` opens
-them, `--lane L:N,N` puts parts N (from 1, as the Parts dialog lists them) in lane L (1 or 2) and
+The lanes are set up from the command line too, for a run or a screenshot: `--screen stage` opens
+them, `--lane L:N,N` puts parts N (from 1, as the Lanes dialog lists them) on lane L (A, B or C) and
 shows the lanes, `--mute N,N` mutes parts (in a lane for you to play, in none off), `--lyrics
-on|off` shows the lyrics' strip under them for the run, and `--panel parts|speed|transpose|
-metronome|sound` opens the Parts dialog or a panel of the menu's. `--held 60,64,67` and
+on|off` shows the lyrics' strip under them for the run, and `--panel lanes|view|speed|
+transpose|metronome|sound` opens the Lanes dialog or a panel of the menu's. `--held 60,64,67` and
 `--held-drums` draw keys as held, as a MIDI keyboard lights them. The practice aids are the full
 app's options: `--speed`, `--transpose`, `--loop A,B`, `--metronome`, `--no-count-in`,
 `--click-volume`; with the `midi` feature, `--midi-out`, `--midi-in` and `--midi-thru`. Parts set
-up for a run are kept for the song, as the Parts dialog's are; a screenshot keeps nothing.
+up for a run are kept for the song, as the Lanes dialog's are; a screenshot keeps nothing.
 
 ```sh
 task screenshot:pocket PHONE=portrait OUT=pocket.png -- --search bach
 task screenshot:pocket PHONE=landscape SONG=song.kar AT=40 MENU=1 OUT=all.png
 task screenshot:pocket SONG=song.kar AT=40 SAFE=0,0,0,0 OUT=all-no-inset.png
-task screenshot:pocket SONG=song.kar AT=40 LANE=1:1 LANE2=2:2 OUT=two-lanes.png -- --mute 2
-task screenshot:pocket SONG=song.kar SCREEN=lanes PANEL=parts OUT=parts.png
-task screenshot:pocket FEATURES=midi SONG=song.kar LANE=1:1 PANEL=sound OUT=sound.png
+task screenshot:pocket SONG=song.kar AT=40 LANE=A:1 LANE2=B:2 OUT=two-lanes.png -- --mute 2
+task screenshot:pocket SONG=song.kar SCREEN=stage PANEL=lanes OUT=lanes.png
+task screenshot:pocket FEATURES=midi SONG=song.kar LANE=A:1 PANEL=sound OUT=sound.png
 task screenshot SONG=song.kar OUT=phone.png -- --phone landscape
 ```
 
