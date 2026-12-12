@@ -305,7 +305,13 @@ is what the panels show of them.
 - **The keys follow** (settled 2026-12-12 while building phase 1): a part's number takes it off its
   lane, and puts it back on the lane it was last on, or on a new lane when that one has gone;
   Shift and Ctrl with the number are its own Mute and Solo; Alt with it moves it to the next lane
-  of notes, then a new one, and round; Alt+Shift with it puts it alone on a new lane. **Lanes get
+  of notes, then a new one, and round; Alt+Shift with it puts it alone on a new lane. **`0` takes
+  every part off its lane**, as the song opens, leaving the lanes of chords and lyrics; Shift+`0`
+  unmutes every part, Ctrl+`0` unsolos every part (a soloed lane stays soloed), and Alt+`0` does
+  nothing. This replaces `0` playing only the part under the cursor ([the keys for
+  parts](interface.md#the-keys-for-parts)) and Alt+`0` putting every part on the first lane:
+  with parts on no lane heard, nothing on a lane is the song whole, the same start a song opens
+  on, and a part is one number key away from its lane again. **Lanes get
   no keys of their own**: Alt+Shift with a letter would share Alt+Shift with the part keys and
   Alt+N, which names a lane, and a lane's switches are one click on its card.
 - **An old view's roles become lanes so the song sounds as it did** (settled 2026-12-12): a cell
