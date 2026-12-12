@@ -357,6 +357,8 @@ impl Lanes {
             grid: Grid::of(lanes, if Self::stacked(stage) { 1 } else { 0 }),
             of_row: None,
             last_chord: display.last_chord,
+            chord_part: None,
+            chord_name_colors: display.chord_name_colors,
             played_chords: None,
             input_keys: None,
             song: &self.song,

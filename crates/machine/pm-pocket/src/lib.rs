@@ -61,8 +61,8 @@ use anyhow::{Context, Result, bail};
 use pm_display::icon::Program;
 use pm_display::ui::{Align, Layer, Scale, Size, theme};
 use pm_display::{
-    BrowserHit, BrowserLayout, ChoiceHit, ChoiceList, ControlHit, Controls, LyricsPosition,
-    PanelSection, PanelState, RollChords, Sheet, SideHit, SidePanelLayout, Text,
+    BrowserHit, BrowserLayout, ChoiceHit, ChoiceList, ControlHit, Controls, LyricChords,
+    LyricsPosition, PanelSection, PanelState, RollChords, Sheet, SideHit, SidePanelLayout, Text,
 };
 use pm_machine_core::audiofocus;
 use pm_machine_core::bank::Banks;
@@ -843,7 +843,12 @@ impl Pocket {
                 metronome: practice.metronome,
                 count_in: practice.count_in,
                 lyrics: self.lyrics_strip,
-                chords: d.chords,
+                // Pocket draws the chart's chords over its lyrics, or none.
+                chords: if d.chords {
+                    LyricChords::Chart
+                } else {
+                    LyricChords::Off
+                },
                 names: d.note_names,
                 repeats: d.repeated_names,
                 auto_fit: d.auto_fit,
@@ -856,6 +861,7 @@ impl Pocket {
                 neck_names: d.neck_names,
                 staff_names: d.staff_names,
                 chord_bass: d.chord_bass,
+                chord_name_colors: d.chord_name_colors,
                 drums_always: d.drums_always,
                 roll_chords: d.roll_chords(),
                 beat_lines: d.beat_lines,
@@ -1174,11 +1180,13 @@ impl Pocket {
                     "notice-seek-timeline-off"
                 }));
             }
+            SideHit::LyricChords(chords) => self.set_chart_chords(chords != LyricChords::Off),
             SideHit::RollChords(choice) => {
                 self.remember(|s| choice.name().clone_into(&mut s.display.roll_chords));
                 let value = say(match choice {
                     RollChords::Off => "settings-off",
                     RollChords::Chart => "settings-roll-chords-chart",
+                    RollChords::Part => "settings-roll-chords-part",
                     RollChords::Detected => "settings-roll-chords-detected",
                     RollChords::Struck => "settings-roll-chords-struck",
                 });
@@ -1223,6 +1231,21 @@ impl Pocket {
             // The rest are the full app's panels' only.
             _ => {}
         }
+    }
+
+    /// The song's chart drawn over the lyrics, or no chords (the View panel), remembered: Pocket
+    /// has no chord part to choose, so it offers the chart alone.
+    fn set_chart_chords(&mut self, on: bool) {
+        self.remember(|s| s.display.chords = on);
+        let has = self
+            .all
+            .as_ref()
+            .is_some_and(|a| !a.song.chord_marks.is_empty());
+        self.notify(say(match (on, has) {
+            (true, false) => "notice-no-chords",
+            (true, true) => "notice-chords-on",
+            (false, _) => "notice-chords-off",
+        }));
     }
 
     /// Does `change` to MIDI and shows the notice it gives.
@@ -1333,17 +1356,14 @@ impl Pocket {
                 }));
             }
             ControlHit::Lyrics => self.toggle_lyrics(),
-            ControlHit::Chords => {
-                let on = !self.settings.display.chords;
-                self.remember(|s| s.display.chords = on);
-                let has = self
-                    .all
-                    .as_ref()
-                    .is_some_and(|a| !a.song.chord_marks.is_empty());
-                self.notify(say(match (on, has) {
-                    (true, false) => "notice-no-chords",
-                    (true, true) => "notice-chords-on",
-                    (false, _) => "notice-chords-off",
+            ControlHit::Chords => self.set_chart_chords(!self.settings.display.chords),
+            ControlHit::ChordNameColors => {
+                let on = !self.settings.display.chord_name_colors;
+                self.remember(|s| s.display.chord_name_colors = on);
+                self.notify(say(if on {
+                    "notice-chord-name-colors-on"
+                } else {
+                    "notice-chord-name-colors-off"
                 }));
             }
             ControlHit::Names => {

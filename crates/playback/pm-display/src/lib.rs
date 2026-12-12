@@ -9,11 +9,13 @@
 //!   bar.
 //! * `pictures` draws a picture of each drum track's drum on its pad.
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports, the languages.
+//! * [`color_guide`] lays out and draws the color guide: what every note color means.
 //! * [`help`] lays out and draws the keys sheet, opened over the screen with H.
 //! * [`lyrics`] draws a song's lyrics in a row above the falling notes.
 //! * [`roll_chords`] draws a song's chords across the lanes.
 //! * [`chord_lane`] voices a song's chords for a lane that shows chords in place of notes.
 //! * [`fretted`] finds how a guitar or a ukulele holds a chord, for a lane of chords drawn on strings.
+//! * `names_lane` draws a lane of chords as their names alone, falling onto the chord sounding.
 //! * [`staff_lane`] picks clefs and spells chords for a lane of chords drawn on a musical staff.
 //! * [`browser`] draws the song list.
 //! * [`battery`] draws the device's battery at the bottom right, on a device.
@@ -26,6 +28,7 @@ pub mod camera_picture;
 pub mod choices;
 pub mod chord_lane;
 pub mod color;
+pub mod color_guide;
 pub mod controls;
 pub mod frame;
 pub mod fretted;
@@ -35,6 +38,7 @@ pub mod icon;
 pub mod keyboard;
 pub mod lanes;
 pub mod lyrics;
+mod names_lane;
 pub mod panels;
 pub mod parts;
 mod pictures;
@@ -57,6 +61,7 @@ pub use crate::camera_picture::CameraPicture;
 pub use crate::choices::{ChoiceHit, ChoiceList};
 pub use crate::chord_lane::{LaneBass, LaneType};
 pub use crate::color::Scheme;
+pub use crate::color_guide::ColorGuide;
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::frame::{Bar, BarView, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
 pub use crate::fretted::LaneInstrument;
@@ -65,7 +70,7 @@ pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::{set_program_window_icon, set_window_icon};
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
-pub use crate::lyrics::LyricsView;
+pub use crate::lyrics::{LyricChords, LyricsView};
 pub use crate::panels::{
     BankChoices, LyricsPosition, MidiSettings, PanelSection, PanelState, ScreenOn, Sheet, SideHit,
     SidePanelLayout, UpdateRows, signed_ms,

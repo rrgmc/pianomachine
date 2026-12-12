@@ -3,9 +3,9 @@
 //! strip of them with the chord's keys lit, its name over it; see [`card_heights`]) and lighting
 //! those keys as it sounds, until the next.
 //!
-//! The chords come from one of two sources ([`LaneType`]): the song's own chart
-//! ([`pm_song::read_chart`]), or those detected from the notes of the lane's parts together
-//! (`Screen::parts_voicing`). Either way they are transposed with the song, since
+//! The chords come from one of three sources ([`LaneType`]): the song's own chart
+//! ([`pm_song::read_chart`]), those detected from the notes of the lane's parts together
+//! (`Screen::parts_voicing`), or those detected from the song's chord part alone. Either way they are transposed with the song, since
 //! the keys pressed are the keys that sound, and named in English from what was read
 //! (`Am7`, `C/E`).
 //!
@@ -32,11 +32,19 @@ pub enum LaneType {
     Chart,
     /// The chords detected from its parts' notes, voiced on its keys.
     Parts,
+    /// The chords detected from [the song's chord part](crate::Shown::chord_part), whatever
+    /// parts fall on the lane, voiced on its keys.
+    ChordPart,
 }
 
 impl LaneType {
     /// Every type, in the order the Lanes panel offers them.
-    pub const ALL: [LaneType; 3] = [LaneType::Notes, LaneType::Chart, LaneType::Parts];
+    pub const ALL: [LaneType; 4] = [
+        LaneType::Notes,
+        LaneType::Chart,
+        LaneType::Parts,
+        LaneType::ChordPart,
+    ];
 
     /// The type's name in the song's views and for `--lane-type`.
     pub fn name(self) -> &'static str {
@@ -44,6 +52,7 @@ impl LaneType {
             LaneType::Notes => "notes",
             LaneType::Chart => "chart",
             LaneType::Parts => "parts",
+            LaneType::ChordPart => "chord-part",
         }
     }
 

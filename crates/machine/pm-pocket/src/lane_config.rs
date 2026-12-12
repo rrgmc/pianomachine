@@ -201,11 +201,16 @@ impl LaneConfigLayout {
             );
             y += head_h;
 
-            // Mode row: Notes / Chart (if song has a chart) / Chords.
+            // Mode row: Notes / Chart (if song has a chart) / Chords / Chord part.
             let types: Vec<LaneType> = if view.has_chart {
-                vec![LaneType::Notes, LaneType::Chart, LaneType::Parts]
+                vec![
+                    LaneType::Notes,
+                    LaneType::Chart,
+                    LaneType::Parts,
+                    LaneType::ChordPart,
+                ]
             } else {
-                vec![LaneType::Notes, LaneType::Parts]
+                vec![LaneType::Notes, LaneType::Parts, LaneType::ChordPart]
             };
             let type_labels: Vec<String> = types
                 .iter()
@@ -283,7 +288,7 @@ impl LaneConfigLayout {
                             (&clef_labels, chosen_clef, &clef_hits),
                         );
                     }
-                    LaneInstrument::Guitar | LaneInstrument::Ukulele => {}
+                    LaneInstrument::Guitar | LaneInstrument::Ukulele | LaneInstrument::Names => {}
                 }
             }
 
@@ -411,6 +416,7 @@ fn type_key(kind: LaneType) -> &'static str {
         LaneType::Notes => "lanes-type-notes",
         LaneType::Chart => "lanes-type-chart",
         LaneType::Parts => "lanes-type-parts",
+        LaneType::ChordPart => "lanes-type-chord-part",
     }
 }
 
@@ -420,6 +426,7 @@ fn instrument_key(instrument: LaneInstrument) -> &'static str {
         LaneInstrument::Guitar => "lanes-instrument-guitar",
         LaneInstrument::Ukulele => "lanes-instrument-ukulele",
         LaneInstrument::Staff => "lanes-instrument-staff",
+        LaneInstrument::Names => "lanes-instrument-names",
     }
 }
 

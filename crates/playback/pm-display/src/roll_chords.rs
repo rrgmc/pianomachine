@@ -12,8 +12,9 @@
 //! plates go, before the notes are drawn, and `PianoRoll` leaves the name off a note whose own
 //! letter would fall under one of them.
 //!
-//! The chords come from one of two sources ([`RollChords`]): the song's own chart
-//! ([`Song::chord_marks`], as written, the same on every lane), or chords detected from each
+//! The chords come from one of three sources ([`RollChords`]): the song's own chart
+//! ([`Song::chord_marks`], as written, the same on every lane), the chords detected from the one
+//! part chosen as the song's chord part (the same on every lane), or chords detected from each
 //! part's own notes ([`pm_song::detect_parts`]), a lane showing those of the part on it that
 //! names chords longest; a detected chord's line at the beat it is named from, or where its notes
 //! are struck ([`pm_song::struck_parts`]). [`placed`] decides, with no SDL, which lines are in view
@@ -48,6 +49,9 @@ pub enum RollChords {
     Off,
     /// The song's own chart, its chord marks as written, on every lane.
     Chart,
+    /// The chords detected from [the chord part](crate::Shown::chord_part)'s notes, the same on
+    /// every lane, each line at the beat it is named from.
+    Part,
     /// Chords detected from each part's own notes, each line at the beat the chord is named from.
     Detected,
     /// As [`RollChords::Detected`], each line where the chord's notes are struck.
@@ -56,9 +60,10 @@ pub enum RollChords {
 
 impl RollChords {
     /// Every choice, in the order the Settings list cycles through them.
-    pub const ALL: [RollChords; 4] = [
+    pub const ALL: [RollChords; 5] = [
         RollChords::Off,
         RollChords::Chart,
+        RollChords::Part,
         RollChords::Detected,
         RollChords::Struck,
     ];
@@ -68,6 +73,7 @@ impl RollChords {
         match self {
             RollChords::Off => "off",
             RollChords::Chart => "chart",
+            RollChords::Part => "part",
             RollChords::Detected => "detected",
             RollChords::Struck => "struck",
         }

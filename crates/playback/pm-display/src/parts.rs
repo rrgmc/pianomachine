@@ -369,6 +369,9 @@ pub struct Picker {
     pub close: PartsHit,
 }
 
+/// Where a row's kind pictures go, and its sung or chord marks (true for a chord mark).
+type Marks<'a> = (&'a mut Vec<(FRect, PartKind)>, &'a mut Vec<(FRect, bool)>);
+
 /// The Parts panel laid out.
 #[derive(Debug, Clone)]
 pub struct PartsLayout {
@@ -388,12 +391,15 @@ pub struct PartsLayout {
     pub density: Density,
     /// Each part's kind picture, where it is drawn.
     kinds: Vec<(FRect, PartKind)>,
-    /// The note after the name of the part that plays the sung line.
-    notes: Vec<FRect>,
+    /// The marks after the names: a note after the part that plays the sung line (`false`),
+    /// a chord after the song's chord part (`true`).
+    notes: Vec<(FRect, bool)>,
 }
 
 /// The color of the note marking the part that plays the sung line.
 const NOTE_INK: Rgb = (240, 150, 200);
+/// The color of the chord marking the song's chord part: the chords' blue.
+const CHORD_INK: Rgb = crate::color_guide::CHORD_BLUE;
 
 /// A row's height in `density`, in pixels.
 fn row_h(scale: Scale, density: Density) -> f32 {
@@ -835,8 +841,12 @@ impl PartsLayout {
             for &(rect, kind) in &self.kinds {
                 pictures::kind(canvas, rect, kind, theme::DIM)?;
             }
-            for &rect in &self.notes {
-                pictures::note(canvas, rect, NOTE_INK)?;
+            for &(rect, chord) in &self.notes {
+                if chord {
+                    pictures::kind(canvas, rect, PartKind::Chords, CHORD_INK)?;
+                } else {
+                    pictures::note(canvas, rect, NOTE_INK)?;
+                }
             }
             Ok(())
         })();
@@ -1198,7 +1208,7 @@ impl RowLayout<'_> {
     fn row(
         &self,
         layer: &mut Layer<PartsHit>,
-        (kinds, notes): (&mut Vec<(FRect, PartKind)>, &mut Vec<FRect>),
+        (kinds, notes): Marks<'_>,
         rect: FRect,
         (index, part): (usize, &PartLine),
         cursor: Option<usize>,
@@ -1760,7 +1770,7 @@ impl RowLayout<'_> {
     fn left_side(
         &self,
         layer: &mut Layer<PartsHit>,
-        (kinds, notes): (&mut Vec<(FRect, PartKind)>, &mut Vec<FRect>),
+        (kinds, notes): Marks<'_>,
         (rect, line, pad, right): (FRect, FRect, f32, f32),
         (index, part): (usize, &PartLine),
     ) {
@@ -1851,11 +1861,8 @@ impl RowLayout<'_> {
             left += side + s.pt(6.0);
         }
         let note_side = (small_line * 0.8).max(s.pt(10.0));
-        let note_room = if part.sings {
-            note_side + s.pt(4.0)
-        } else {
-            0.0
-        };
+        let marks = usize::from(part.sings) + usize::from(part.chords);
+        let note_room = marks as f32 * (note_side + s.pt(4.0));
         let name_w = (right - s.pt(6.0) - left - note_room).max(0.0);
         let ink = if role == Role::Off {
             theme::DIM
@@ -1903,14 +1910,20 @@ impl RowLayout<'_> {
             ink,
             Align::Left,
         );
-        if part.sings {
-            let after = left + self.text.small().width(&name) + s.pt(4.0);
-            notes.push(FRect::new(
-                after,
-                line.y + (line.h - note_side) / 2.0,
-                note_side,
-                note_side,
-            ));
+        let mut after = left + self.text.small().width(&name) + s.pt(4.0);
+        for (on, chord) in [(part.sings, false), (part.chords, true)] {
+            if on {
+                notes.push((
+                    FRect::new(
+                        after,
+                        line.y + (line.h - note_side) / 2.0,
+                        note_side,
+                        note_side,
+                    ),
+                    chord,
+                ));
+                after += note_side + s.pt(4.0);
+            }
         }
         if self.slim {
             return;
@@ -1973,6 +1986,7 @@ mod tests {
             icon_color: (200, 100, 100),
             sounding: Some(false),
             sings: n == 2,
+            chords: false,
             kind: PartKind::Keys,
         }
     }

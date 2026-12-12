@@ -2,6 +2,7 @@
 //! each of their buttons does ([`ControlHit`]), the same as its key.
 
 use crate::color::Scheme;
+use crate::lyrics::LyricChords;
 use crate::roll_chords::RollChords;
 
 /// The practice aids and the display's switches as the panels show them, and where the song is.
@@ -45,6 +46,8 @@ pub struct Controls {
     pub staff_names: bool,
     /// Whether a lane of chords shows a slash chord's bass, where the lane does not say.
     pub chord_bass: bool,
+    /// Whether a lane of chord names writes each in its root's pitch color.
+    pub chord_name_colors: bool,
     /// The position, in microseconds.
     pub now_us: u64,
     /// The song's length, in microseconds.
@@ -54,8 +57,8 @@ pub struct Controls {
     pub by_channel: Option<bool>,
     /// Whether the song is playing: the transport button shows Pause, else Play.
     pub playing: bool,
-    /// Whether the chords a song marks are drawn over its lyrics.
-    pub chords: bool,
+    /// Which chords are drawn over the lyrics: none, the song's chart, or its chord part's.
+    pub chords: LyricChords,
     /// Which chords the lanes show, the button saying which and lit unless none.
     pub roll_chords: RollChords,
     /// Whether a line falls across the lanes at every beat.
@@ -121,6 +124,9 @@ pub enum ControlHit {
     StaffNames,
     /// A lane of chords showing a slash chord's bass, or not, as the View panel's line.
     ChordBass,
+    /// A lane of chord names writing each in its root's pitch color, or in blue, as the View
+    /// panel's line.
+    ChordNameColors,
     /// The seek bar, at this position in microseconds.
     Seek(u64),
     /// A packaged song's parts by channel or curated, as `C`.
@@ -131,7 +137,8 @@ pub enum ControlHit {
     Views,
     /// The Settings list, as Ctrl+`,`.
     Settings,
-    /// The chords a song marks drawn over its lyrics or not, as the Settings list's line.
+    /// Chords drawn over the lyrics or not: the song's chart on, or none, as the Settings
+    /// list's line; the View panel's choice says which chords.
     Chords,
     /// The next source of the chords on the lanes, as the Settings list's line; a
     /// right-click steps back.

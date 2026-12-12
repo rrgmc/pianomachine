@@ -93,6 +93,12 @@ the color of the whole area says it without reading anything.
   then pictures alone (the four squares; the Stage a box over a row of keys); only where even the
   two pictures would crowd the title does the switch fall back to the one All parts picture, lit
   while it shows.
+- **A click on the side already showing closes the side panel open, and the next opens it again**
+  (2026-12-12): with a panel open, the falling notes are narrowed beside it, and closing it to
+  see the whole screen meant finding its own close button; the side of the switch already lit did
+  nothing. Now it puts the panel away and brings back the same one, so the player can glance at
+  the full screen and return. Clicking the other side only switches views, as before, and F1 and
+  F2 still only choose. A new song forgets the panel put away.
 - **Pocket's All parts is warm too**: it is drawn by the same screen as the full app's, so its
   All parts and its Stage read apart the same way, and since 2026-12-10 they share the full app's
   [names](interface.md#pockets-screens-take-the-full-apps-names-all-parts-stage-and-lanes); Pocket
@@ -1177,6 +1183,23 @@ or `--soft-colors on|off` at the start; off by default and remembered** (2026-12
 - **Not a second palette**: the softer colors are the same colors scaled, not colors of their own,
   so nothing has to be picked or ranked twice.
 
+## The note colors have a guide
+
+**A sheet over the screen shows what each color means: the twelve pitch colors on keys with their
+names, the part colors with the kind of instrument each is given to, the octave colors from C1
+to C7, and the chords' blue; the scheme in use is marked. Shift+H opens it, as does the View
+panel's Color guide; Esc, H or a click closes it** (2026-12-12).
+
+- **Why**: the colors carry most of what the screen says, and a new player has to learn them from
+  the notes as they fall. The keys sheet says which key changes them; nothing said what they mean.
+- **Every scheme at once, the one in use marked**: a player switching schemes compares them on one
+  sheet, and the sheet does not change under them. It is drawn in the colors as they are, softened
+  when Softer colors is on, so it matches the screen behind it.
+- **A sheet, like the keys sheet, not a panel**: it is read once in a while and closed, so it
+  takes no room while playing. It takes the keys while open, as the keys sheet does, so a key
+  pressed to close it does nothing else.
+- Pocket has no guide yet: its menus have no place for it.
+
 ## Lyrics are shown as KaraokeMachine shows them
 
 **When a file has lyrics, they are drawn as KaraokeMachine draws them, in a row of their own above
@@ -1337,6 +1360,19 @@ thrown away. **They can be drawn over the lyrics, a setting off by default**
   three; until then the chords are for whoever wants them as they are. `--chords on` starts with
   them shown. The row grows by the chord line only while they are shown and the song marks any.
 
+- **The lyrics' chords come from the chart or from the chord part** (2026-12-12; the switch was
+  on or off, the chart only): the View panel's Chords over the lyrics is a choice of off, the
+  song's chart and [the chord part](#one-part-can-be-the-songs-chord-part), the last offered only
+  where a part names chords. **Why**: most files have no chart, and a song whose guitar or piano
+  plays the chords can still have them written over the words, as a lead sheet would. The chord
+  part's names are detected, transposed with the song and in English, as on the lanes.
+  `--chords off|chart|part` (`on` is the chart) starts with a choice; the choice is remembered.
+- **Each chord goes over the letter being sung when it starts** (2026-12-12; it went over the
+  syllable's first letter): within a syllable, a chord's place is as far into its letters as its
+  start is into the syllable's time, so a change on the held vowel of a long word sits over that
+  vowel, not its first consonant. A chord that starts in the gap after a syllable goes over the
+  next one, where the voice comes in with it.
+
 ## Chords can be shown on the piano rolls, from the chart or detected per part
 
 **A lane can show the song's chords as it plays: at each change, a faint line across the lane at
@@ -1453,6 +1489,31 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   keyboard, while its notes still fell. **At a bar** so the repeat reads as a lead sheet's, and
   stays put as the lane falls; **half a lane** so a lane shows the chord's name at least once
   without repeating a short one.
+
+## One part can be the song's chord part
+
+**One part of a song is its chord part, the source of the chords that are not a lane's own: the
+lyrics' chords, a choice of chords on the lanes, and a lane type. By default it is the part that
+names chords longest; the View panel's Chord part steps through the parts that name any, and
+Shift+C makes the part in focus the chord part, or gives it back to the song** (2026-12-12).
+
+- **Why**: detected per part, each lane names its own parts' chords, which differ from lane to
+  lane; a player reading chords off the words, or a second player comping from a lane, wants one
+  set of chords for the whole song, from the part that plays them (the rhythm guitar, the piano's
+  left hand). The chart is that set where a file has one, and most do not.
+- **Only parts that name chords are offered**: a part that plays one note at a time is left
+  unnamed by detection ([the rule](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)),
+  so choosing it would show nothing. Where no part names chords, the choices that use it are not
+  offered.
+- **Chord part on the lanes**: the chords on the lanes gain a choice, *Chord part*, that draws
+  the chord part's chords on every lane, as the chart's are; **and a lane of chords gains a type,
+  *Chord part***, after the parts' chords: the chord part's chords on a lane of their own, whatever
+  parts the lane holds.
+- **Marked in the Parts panel** by a small blue chord picture beside its name, so the part the
+  chords come from is seen where parts are chosen, in the chords' own blue.
+- **Saved in the song's views**, as the parts' switches are, and forgotten with them by Reset:
+  which part plays the chords is a fact about how the song is set up, not a preference carried
+  from song to song. `--chord-part N` (from 1) chooses it at the start, for screenshots.
 
 ## Beat lines can be drawn on the piano rolls
 
@@ -1658,6 +1719,32 @@ C:auto|treble|bass`) and a dedicated *Note names on the staff* switch (`--staff-
   vector rendering on `pm-ui::Shapes` live in `crates/playback/pm-staff` with no dependency on
   `pm-song` or `pm-display`, so the same primitives can serve a live MIDI-input staff, a scrolling
   proportional staff view, or a grand staff later.
+
+## A lane of chords can be drawn as the chords' names alone
+
+**A lane of chords has a fifth instrument, *Names*: each chord falls as its name alone, centered
+in the lane, over a thin bar as long as the chord lasts, and the chord sounding is named large at
+the lane's foot, where the keys would be, with the next one beside it** (2026-12-12).
+
+- **Why**: a player who knows their chords (a guitarist, a pianist comping, a singer with a
+  keyboard's auto-accompaniment) needs only to know which comes and when, not how to play it.
+  A keyboard, a neck or a staff spends the lane's room on the voicing; the names alone read from
+  across the room.
+- **Centered, and larger than on the piano rolls** (up to 1.3 times the main text size, smaller
+  only where a name would not fit the lane's width): the name is the whole lane, so it takes the
+  middle, as a chart's chords do.
+- **How long a chord lasts is a bar up the lane's center**, from the name to just under the next,
+  as the other chord lanes' hold bars are, and a faint line across the lane says where it starts.
+  A name falling past the keys' line dims once it sounds.
+- **At the foot, the chord sounding and the next**: the keys' room holds the current chord's name
+  large, and a small arrow with the next on its right, so the player sees what is played and what
+  comes, as a chart reader looks one chord ahead.
+- **The names can be in their root's color**: the View panel's *Chord names in root colors*, or
+  `--chord-name-colors on|off`, writes each name in its root's pitch color, softened to read on the
+  dark lane (*F* in F's blue, *Am* in A's magenta), instead of the chords' blue; off at first,
+  remembered. The pitch colors tie a chord to its root's key on the other lanes for a player who
+  reads them; the one blue keeps a chord apart from the notes for one who does not.
+- `--lane-instrument C:names` sets it at the start.
 
 ## The last chord can be named in the lanes' corner
 

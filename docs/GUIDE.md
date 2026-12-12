@@ -123,6 +123,10 @@ of a solo, lights no keys.
   tracks and their pads, the keys the notes light and the colors in the Parts panel, so everything
   still matches.
   Start with `--soft-colors on` to have it on from the start.
+- **Shift+H** (or **Color guide: Show** in the View panel's Falling notes) opens a sheet of what
+  the colors mean: the twelve pitch colors on keys, each named; the part colors, with the kind of
+  instrument each goes to; the octave colors from C1 to C7; and the chords' blue. The colors you
+  use now are marked *in use*. **Esc**, **H** or a click closes it.
 - **Note strength** in the View panel has the falling notes say how hard each is struck, as the
   drum tracks always do: a white triangle across the top of a strong note, and, when the colors
   are by pitch, a soft note lifted toward white. By part, every note of a part is one color, so only the
@@ -183,6 +187,9 @@ background, where the Stage is a cool dark blue-gray, so you can tell them apart
 Where the window is narrow the switch drops its pictures (four squares for All parts, a box over a
 row of keys for the Stage), then its words, and in the narrowest window it is the four squares
 alone, lit while All parts shows.
+
+Clicking the side that is already showing puts away the side panel open at the right, so the
+notes take the whole screen; clicking it again brings the same panel back.
 
 While All parts shows, your own lanes are hidden, with your roles kept for when you switch back.
 A song opens on **All parts**, and giving parts **I play** or **Shown** never closes it: pick as many
@@ -412,9 +419,10 @@ with its own keyboard, and put each part on the one you want.
   button to toggle Solo directly).
 - **A lane can show chords instead of notes.** The button left of the pencil in the unfolded lane says what it
   shows, and each click steps it (a lane of chords says so after its name): **Notes** (its parts' notes), **Chart** (the song's own chord
-  chart, offered only when the song has one) and **Chords** (the chords found in the notes of the
+  chart, offered only when the song has one), **Chords** (the chords found in the notes of the
   parts on the lane, all of them together, so a bass line under a tune is enough; a lane that finds
-  none says *No chords*). On a lane of chords each chord falls as a little keyboard diagram of just
+  none says *No chords*) and **Chord part** (the chords of the song's chord part, below, whatever
+  parts are on the lane). On a lane of chords each chord falls as a little keyboard diagram of just
   the keys around it, its keys lit in blue and its name over it, lined up with the keys below; it
   falls on into the keys as a note does, and as it reaches them those keys light in blue until the
   next chord. A thin bar rises from each lit key of a diagram, as long as the chord lasts, like a
@@ -427,10 +435,11 @@ with its own keyboard, and put each part on the one you want.
   Lanes panel (auto, on, off; `--lane-bass 2:off`) sets it for that lane alone, say for a right
   hand that leaves the bass to the left. The name keeps the bass either way. Chords follow the song's transposition. Put the melody on one lane and its chords on
   another to practice both hands, or play the chords into a keyboard's accompaniment style. The
-  type is saved in the song's views; `--lane-type 2:chart` sets lane 2 at the start.
+  type is saved in the song's views; `--lane-type 2:chart` sets lane 2 at the start
+  (`notes`, `chart`, `parts` or `chord-part`).
 
   A lane of chords can be drawn for a **guitar**, a **ukulele**, or a **staff** instead of keys: its
-  instrument button, beside the type (Keys, Guitar, Ukulele, Staff; `--lane-instrument 2:guitar`),
+  instrument button, beside the type (Keys, Guitar, Ukulele, Staff, Names; `--lane-instrument 2:guitar`),
   steps through them. The lane's keys give way to the instrument's strings: each chord falls
   as a row of fret numbers across them, as a line of tab writes it (`x 3 2 0 1 0` for C, `x`
   a string not played, `0` an open one), with a bar up each string it sounds for as long as it
@@ -459,6 +468,12 @@ with its own keyboard, and put each part on the one you want.
   off at first, separate from *Chord keys in note colors*) colors the noteheads, and **Note names
   on the staff** in the View panel (`--staff-names on`; off at first) draws note letters beside
   the noteheads. Both instrument and clef are saved in the song's views.
+
+  With **Names** (`--lane-instrument 2:names`), a lane of chords shows just the chords' names:
+  each falls large and centered, over a thin bar as long as the chord lasts, and the foot of the
+  lane names the chord sounding in big letters, with the next one after an arrow. Turn on
+  **Chord names in root colors** in the View panel (`--chord-name-colors on`; off at first) to
+  write each name in its root note's color, so an F chord is F's blue and an A minor A's magenta.
 
 - **Fixed 4 × 4 reference grid, no setup needed.** Every lane chip opens the same 4 × 4 grid of
   16 cells (row 1 is 1–4, row 2 is 5–8, row 3 is 9–12, row 4 is 13–16). Occupied cells light up
@@ -645,9 +660,9 @@ The **View** panel has what the screen shows:
 
 | Section | Holds |
 |---|---|
-| **Lyrics** | Show the lyrics, two lines above the notes, chords over the lyrics |
-| **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, softer colors, note strength, darken struck notes |
-| **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
+| **Lyrics** | Show the lyrics, two lines above the notes, chords over the lyrics (off, the chart or the chord part) |
+| **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, the color guide, softer colors, note strength, darken struck notes |
+| **Chords** | The chord part, chords on the lanes, the last chord in the corner, chord keys in note colors, chord names in root colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
 | **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar |
 
@@ -714,19 +729,32 @@ played at all, the whole screen is the karaoke screen. A view keeps their lane a
 three buttons is chosen, Reset puts them back on Default and the first lane, and
 `--lyrics-lane 2` starts with them on lane 2, on View.
 
-Some files mark the song's chords among their lyrics. With **Chords over the lyrics** on
-(the View panel; off at first, or `--chords on`), the chords are written above the
-words, each over the syllable where it starts, and the chord already sounding at the start of each
-line. They are shown as the file writes them: a file in solfège shows `LA-` for A minor, and a
-transposed song still shows the chords of the original key.
+**Chords over the lyrics** (the View panel; off at first) writes the song's chords above the
+words, each over the letter being sung when it starts, and the chord already sounding at the
+start of each line. It takes them from one of two places:
+
+- **Chart**: some files mark the song's chords among their lyrics. They are shown as the file
+  writes them: a file in solfège shows `LA-` for A minor, and a transposed song still shows the
+  chords of the original key. Start with `--chords chart`.
+- **Chord part**: the chords found in the song's chord part, below, in English and following a
+  transposition, for the many songs with no chart. Offered when a part plays chords. Start with
+  `--chords part`.
+
+**The chord part** is the part whose chords the lyrics, the lanes' **Chord part** choice and a
+lane of type Chord part show. At first it is the part that plays chords longest (the View
+panel's Chord part reads *Auto* with its name); step it there through the parts that play
+chords, or press **Shift+C** to make the part under the parts cursor the chord part, and again
+to give the choice back to the song. The Parts panel marks it with a small blue chord beside its
+name. A view keeps it, and Reset gives it back to the song.
 
 **Chords on the lanes** (the View panel; off at first, or `--roll-chords
-off|chart|detected|struck`) draws a faint line across a lane where each chord starts, falling
+off|chart|part|detected|struck`) draws a faint line across a lane where each chord starts, falling
 with the notes, with the chord's name above it, always at the far left of the lane and always
 the same size, however long the name is. Each name sits on a faint, half-clear plate, so it reads
 over the notes falling under it; where a note would show its own letter under a chord's name, the
 note keeps its box and loses the letter. **The song's chart** shows the chords the
-file marks, as written, on every lane. **Detected per part** names the chords each part plays
+file marks, as written, on every lane, and **the chord part** shows the chord part's chords on
+every lane. **Detected per part** names the chords each part plays
 from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the lane of the part that
 holds the most chords: a part that plays one note at a time, such as the tune or the bass,
 gets none. Once a part has played chords through half the song, it is named wherever it plays, so
@@ -1310,6 +1338,7 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor, play the part under it |
 | **R** | Reset every part (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
+| **Shift+C** | Make the part under the cursor the chord part, or give it back to the song |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
 | **F1** / **F2** | All parts, Stage |
 | **F3**–**F7** | Open or close the Parts, Lanes, Practice, View, Settings panel |
@@ -1329,6 +1358,7 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **Z** | Auto-fit the keyboard |
 | **Shift+F1** / **Shift+F2** / **Shift+F4** | Color by pitch, by part, by octave |
 | **Shift+F3** | Softer note colors |
+| **Shift+H** | The color guide |
 | **O** / **I** | Next MIDI output, input |
 | **Shift+O** / **Shift+I** | List of MIDI outputs, inputs |
 | **T** | MIDI thru |
