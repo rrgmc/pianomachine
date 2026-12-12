@@ -571,19 +571,6 @@ scan-refused = PianoMachine may not use the camera: allow it in the system's pri
 
 ## PianoMachine Pocket
 
-# The folding menu's items.
-pocket-menu-songs = Songs
-pocket-menu-all = All parts
-pocket-menu-stage = Stage
-pocket-menu-lanes = Lanes
-pocket-menu-view = View
-pocket-menu-speed = Speed and loop
-pocket-menu-transpose = Transpose
-pocket-menu-metronome = Metronome and count-in
-pocket-menu-sound = MIDI and sound
-pocket-menu-language = Language
-pocket-menu-updates = Updates
-
 # What a key or a button just did.
 pocket-notice-speed = Speed { $percent }%
 pocket-notice-transpose = Transpose { $semitones }

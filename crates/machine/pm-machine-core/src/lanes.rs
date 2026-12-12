@@ -165,6 +165,13 @@ impl Lanes {
         self.max
     }
 
+    /// Changes the cap to `max` (kept from 1 to six), as the full app's does when its window turns
+    /// compact or whole: the lanes past it stay, with their parts, and only a new lane is held to
+    /// it.
+    pub fn set_max(&mut self, max: usize) {
+        self.max = max.clamp(1, Letter::COUNT);
+    }
+
     /// The letters lanes may take: A up to the cap.
     fn letters(&self) -> impl Iterator<Item = Letter> + use<> {
         Letter::ALL.into_iter().take(self.max)

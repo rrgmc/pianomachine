@@ -1,4 +1,5 @@
-//! The folding menu at the left of All parts and of the Stage: everything that is not the notes.
+//! The folding menu at the left of All parts and of the Stage, on a compact screen (PianoMachine
+//! Pocket's, and the full app's compact layout): everything that is not the notes.
 //!
 //! **Folded, it is one button** at the left end of the bar, and the screen is the notes'.
 //! **Unfolded, it lies over the notes** from the left edge, the song's title at its top and an item
@@ -9,12 +10,12 @@
 //! Transpose, Metronome and count-in, MIDI and sound, Language, Updates). Where its rows do not fit under the title, as on a
 //! phone in landscape, they stand in two columns, so nothing needs scrolling.
 
-use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
-use pm_display::{Sheet, Text};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
-use pm_machine_core::words::say;
+use crate::Sheet;
+use crate::text::Text;
+use crate::ui::{Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
 
 /// An item of the menu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,22 +48,24 @@ impl Item {
         Self::Sheet(Sheet::Updates),
     ];
 
-    /// Its words.
+    /// Its words, in `locale`.
     #[must_use]
-    pub fn words(self) -> String {
-        say(match self {
-            Self::Songs => "pocket-menu-songs",
-            Self::All => "pocket-menu-all",
-            Self::Stage => "pocket-menu-stage",
-            Self::Lanes => "pocket-menu-lanes",
-            Self::Sheet(Sheet::View) => "pocket-menu-view",
-            Self::Sheet(Sheet::SpeedLoop) => "pocket-menu-speed",
-            Self::Sheet(Sheet::Transpose) => "pocket-menu-transpose",
-            Self::Sheet(Sheet::Metronome) => "pocket-menu-metronome",
-            Self::Sheet(Sheet::Sound) => "pocket-menu-sound",
-            Self::Sheet(Sheet::Language) => "pocket-menu-language",
-            Self::Sheet(Sheet::Updates) => "pocket-menu-updates",
-        })
+    pub fn words(self, locale: sm_locale::Locale) -> String {
+        crate::words::messages(locale)
+            .msg(match self {
+                Self::Songs => "menu-songs",
+                Self::All => "menu-all",
+                Self::Stage => "menu-stage",
+                Self::Lanes => "menu-lanes",
+                Self::Sheet(Sheet::View) => "menu-view",
+                Self::Sheet(Sheet::SpeedLoop) => "menu-speed",
+                Self::Sheet(Sheet::Transpose) => "menu-transpose",
+                Self::Sheet(Sheet::Metronome) => "menu-metronome",
+                Self::Sheet(Sheet::Sound) => "menu-sound",
+                Self::Sheet(Sheet::Language) => "menu-language",
+                Self::Sheet(Sheet::Updates) => "menu-updates",
+            })
+            .into_owned()
     }
 
     /// Its picture.
@@ -113,6 +116,8 @@ pub struct MenuView<'a> {
     pub safe: (f32, f32, f32),
     /// Points to pixels, and whether the screen is touched.
     pub scale: Scale,
+    /// The language of its words.
+    pub locale: sm_locale::Locale,
 }
 
 /// The widest the unfolded menu gets, in points, a column of it.
@@ -126,7 +131,7 @@ const VEIL: Color = Color::RGBA(6, 7, 10, 170);
 #[must_use]
 pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     let s = view.scale;
-    let mut layer = Layer::new(s, pm_display::ui::THEME);
+    let mut layer = Layer::new(s, crate::ui::THEME);
     let toggle = |layer: &mut Layer<MenuHit>, rect: FRect, on: bool| {
         layer.button(
             rect,
@@ -222,7 +227,7 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
             },
             Some(MenuHit::Item(item)),
         );
-        let side = pm_display::ui::glyph_side(s);
+        let side = crate::ui::glyph_side(s);
         let ink = if on { theme::ACCENT } else { theme::INK };
         layer.push(
             FRect::new(x + s.pt(4.0), y + (t - side) / 2.0, side, side),
@@ -235,7 +240,7 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
         let words_x = x + s.pt(4.0) + side + s.pt(12.0);
         layer.label(
             FRect::new(words_x, y, (x + inner - words_x).max(1.0), t),
-            &item.words(),
+            &item.words(view.locale),
             Size::Small,
             ink,
             Align::Left,

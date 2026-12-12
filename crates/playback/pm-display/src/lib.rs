@@ -45,6 +45,7 @@ pub mod lanes;
 pub mod layout;
 pub mod list_popup;
 pub mod lyrics;
+pub mod menu;
 mod names_lane;
 pub mod panels;
 pub mod parts;

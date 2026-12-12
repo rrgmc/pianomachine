@@ -226,8 +226,11 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::Grid as LaneGrid;
+use pm_display::Sheet;
 use pm_display::battery::Battery;
 use pm_display::layout::Drop as LaneDrop;
+use pm_display::menu::{self, Item as MenuItem, MenuHit, MenuView};
+use pm_display::ui::Layer;
 use pm_display::{Arrange, ArrangeHit, Layout, Lead, ListItem, ListPopup, Split};
 use pm_display::{
     BrowserHit, BrowserLayout, ColorGuide, ControlHit, Controls, DrumTrack, DrumTracks,
@@ -236,10 +239,11 @@ use pm_display::{
 };
 use pm_display::{
     ChoiceHit, ChordPartChoice, ChordsFrom, ColorOpen, FrameHit, FrameView, LaneChoice, LaneLine,
-    LaneShows, LaneType, LanesHit, LanesLayout, LanesList, LanesView, Letter, NewLaneOf, Notice,
-    PanelId, PanelSection, PanelState, PartsHit, PartsLayout, PartsList, PartsView, PutOn,
-    RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
+    LaneShows, LaneType, LanesHit, LanesLayout, LanesList, LanesSheet, LanesView, Letter,
+    NewLaneOf, Notice, PanelId, PanelSection, PanelState, PartsHit, PartsLayout, PartsList,
+    PartsView, PutOn, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
 };
+use pm_machine_core::compact::Fit;
 use pm_machine_core::lanes::{ByLetter, Lane, Lanes, NewLaneRefused};
 use pm_pkg::{Grouping, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
@@ -274,6 +278,33 @@ const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 /// How often the song's setup is looked at, to be written as its last when it has changed
 /// ([`App::poll_last`]).
 const LAST_EVERY: Duration = Duration::from_secs(1);
+
+/// How many lanes a compact screen shows and makes, A to C: three still fit a phone, and more
+/// would leave keys too narrow to play.
+const COMPACT_LANES: usize = 3;
+
+/// The whole panel a menu's panel is a part of: the Practice panel's speed and loop, transpose
+/// and metronome, the View panel, and the Settings panel's sound, language and updates.
+fn sheet_panel(sheet: Sheet) -> PanelId {
+    match sheet {
+        Sheet::SpeedLoop | Sheet::Transpose | Sheet::Metronome => PanelId::Practice,
+        Sheet::View => PanelId::View,
+        Sheet::Sound | Sheet::Language | Sheet::Updates => PanelId::Settings,
+    }
+}
+
+/// The menu's panel `--panel` names, by Pocket's names for them.
+fn sheet_named(name: &str) -> Option<Sheet> {
+    Some(match name {
+        "speed" => Sheet::SpeedLoop,
+        "transpose" => Sheet::Transpose,
+        "metronome" => Sheet::Metronome,
+        "sound" => Sheet::Sound,
+        "language" => Sheet::Language,
+        "updates" => Sheet::Updates,
+        _ => return None,
+    })
+}
 
 /// How long Reset waits for the second click that confirms it: as long as its notice shows.
 const RESET_CONFIRM_FOR: Duration = NOTICE_FOR;
@@ -453,7 +484,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|none] [--panel-over] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--panel-over] [--menu] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -607,6 +638,11 @@ struct Args {
     language_list: bool,
     /// The panel a screenshot shows open (`--panel`): Lanes unless another is named, or none.
     panel: Option<PanelId>,
+    /// The part of that panel a compact screenshot shows as a sheet (`--panel speed`, and
+    /// Pocket's other names); `None` shows the panel's first.
+    sheet: Option<Sheet>,
+    /// Whether a compact screenshot shows the folding menu unfolded (`--menu`).
+    menu: bool,
     /// Whether a screenshot of the song list shows it as a table (`--table`).
     table: bool,
     /// The only language whose songs a screenshot of the song list shows (`--song-language`).
@@ -808,6 +844,8 @@ fn parse_args(
         port_list: None,
         language_list: false,
         panel: Some(OPENING_PANEL),
+        sheet: None,
+        menu: false,
         parts_slim: None,
         lanes_slim: None,
         panel_over: false,
@@ -888,6 +926,7 @@ fn parse_args(
             Some("--api") => args.api = Some(true),
             Some("--language-list") => args.language_list = true,
             Some("--panel-over") => args.panel_over = true,
+            Some("--menu") => args.menu = true,
             Some("--panel") => {
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
                     Some("none") => None,
@@ -904,10 +943,16 @@ fn parse_args(
                     Some("practice") => Some(PanelId::Practice),
                     Some("view") => Some(PanelId::View),
                     Some("settings") => Some(PanelId::Settings),
+                    // A compact screen's sheets, by Pocket's names.
+                    Some(name) if sheet_named(name).is_some() => {
+                        args.sheet = sheet_named(name);
+                        args.sheet.map(sheet_panel)
+                    }
                     _ => {
                         bail!(
                             "--panel needs parts, slim, lanes, slim-lanes, practice, view, \
-                             settings or none"
+                             settings, speed, transpose, metronome, sound, language, updates or \
+                             none"
                         )
                     }
                 };
@@ -2307,6 +2352,15 @@ struct App {
     api_port: u16,
     /// The window's size in pixels as last seen, to tell whether another lane has room.
     frame_size: (f32, f32),
+    /// The window's safe area as last seen, in pixels: a compact screen lays out inside it.
+    safe: Insets,
+    /// How the window lays the app out ([`Fit::of`]), as last seen: whole, or compact as Pocket.
+    fit: Fit,
+    /// Whether the folding menu is unfolded, on a compact screen.
+    menu_open: bool,
+    /// The menu's panel open over the notes on a compact screen: a part of [`App::panel`]'s
+    /// ([`sheet_panel`]); `None` shows the panel's first.
+    sheet: Option<Sheet>,
     /// Where the song views are kept.
     views: views::Store,
     /// The views of the song open.
@@ -2402,18 +2456,24 @@ impl App {
         if !same_song {
             self.applied_view = None;
             // A new song opens on All parts with the Lanes panel open, whatever was open over the
-            // last one: where its lanes are made.
-            self.panel = Some(OPENING_PANEL);
+            // last one: where its lanes are made. A compact screen opens it on the notes alone,
+            // as Pocket did: a sheet would hide most of them.
+            self.panel = (!self.compact()).then_some(OPENING_PANEL);
+            self.menu_open = false;
+            self.sheet = None;
             self.panel_scroll = 0.0;
             self.cleared_stage = None;
             self.hidden_panel = None;
         }
         self.views_menu = None;
+        let mut loaded = loaded;
+        loaded.lanes.set_max(self.lane_max());
         self.loaded = Some(loaded);
         // The song's own Lyrics line decides the row the screen keeps for its lyrics.
         self.refresh_lyrics();
         self.parts_opened.clear();
         self.lanes_opened.clear();
+        self.unfold_compact_lanes();
         self.close_lists();
         self.end_arranging();
         self.stage_drag = None;
@@ -2636,10 +2696,67 @@ impl App {
         if self.loaded.is_none() {
             return;
         }
-        let size = self.stage_size();
+        let (w, h) = self.stage_size();
+        // A compact screen keeps one layout in landscape terms, turned on a stage taller than
+        // wide ([`App::compact_layout`]).
+        let size = if self.compact() && h > w {
+            (h, w)
+        } else {
+            (w, h)
+        };
         if let Some(loaded) = &mut self.loaded {
             loaded.lanes.sync_layout(size);
         }
+    }
+
+    /// The layout the Stage stands in on a compact screen: the first three lanes by letter, the
+    /// rest kept but not shown, turned on a stage taller than wide, as Pocket's Stage; `None` on a
+    /// whole screen, which shows the lanes' own.
+    fn compact_layout(&self) -> Option<Layout> {
+        if !self.compact() {
+            return None;
+        }
+        let loaded = self.loaded.as_ref()?;
+        let first: Vec<Letter> = loaded
+            .lanes
+            .iter()
+            .map(|(letter, _)| letter)
+            .take(COMPACT_LANES)
+            .collect();
+        let mut layout = loaded.lanes.layout().clone();
+        for letter in layout.letters() {
+            if !first.contains(&letter) {
+                layout.remove(letter);
+            }
+        }
+        let stage = self.stage();
+        Some(if stage.h > stage.w {
+            layout.turned()
+        } else {
+            layout
+        })
+    }
+
+    /// The shapes the lanes a compact screen shows can stand in ([`Layout::shapes`]), in
+    /// landscape terms, the lanes in the order the shape now has them.
+    fn compact_shapes(&self) -> Vec<Layout> {
+        let Some(loaded) = &self.loaded else {
+            return Vec::new();
+        };
+        let first: Vec<Letter> = loaded
+            .lanes
+            .iter()
+            .map(|(letter, _)| letter)
+            .take(COMPACT_LANES)
+            .collect();
+        let mut letters: Vec<Letter> = loaded.lanes.layout().letters();
+        letters.retain(|letter| first.contains(letter));
+        for letter in first {
+            if !letters.contains(&letter) {
+                letters.push(letter);
+            }
+        }
+        Layout::shapes(&letters)
     }
 
     /// Changes the lanes with `change`, then [`App::lanes_changed`]; `None` with no song.
@@ -2736,6 +2853,12 @@ impl App {
     /// two lanes shown; All parts gives way to the Stage, and a panel lying over the Stage closes,
     /// since Arrange is done on it.
     fn toggle_arranging(&mut self) {
+        // The Lanes sheet's button in its place is *Shape*, which hangs the list of shapes.
+        if self.compact() {
+            self.list_scroll = 0.0;
+            self.shapes_open = !self.shapes_open;
+            return;
+        }
         if self.arrange.is_some() {
             return self.end_arranging();
         }
@@ -2772,7 +2895,7 @@ impl App {
             .loaded
             .as_ref()
             .is_some_and(|l| !l.every() && l.shown_letters().len() >= 2);
-        if self.arrange.is_some() && !can {
+        if self.arrange.is_some() && (!can || self.compact()) {
             self.end_arranging();
         }
     }
@@ -2780,6 +2903,10 @@ impl App {
     /// The divider near `(x, y)`, in the stage's own pixels, while the lanes stand in boxes: what
     /// a press there drags.
     fn divider_at(&self, x: f32, y: f32) -> Option<usize> {
+        // A compact screen's lanes stand in shapes only, with nothing to drag.
+        if self.compact() {
+            return None;
+        }
         let loaded = self.loaded.as_ref().filter(|l| !l.every())?;
         let area = self.screen.layout_area()?;
         loaded.divider_at(area, (x, y), self.scale.pt(Screen::DIVIDER_SLOP))
@@ -2861,6 +2988,9 @@ impl App {
     /// Arrange's list of shapes, hung under its *Shapes* in `frame`, while it is open: a small
     /// picture of each shape for the lanes shown, the one they stand in checked.
     fn shapes_list(&self, frame: &SongFrame) -> Option<ListPopup<ShapesHit>> {
+        if self.compact() {
+            return self.compact_shapes_list(frame);
+        }
         if !self.shapes_open || self.arrange.is_none() {
             return None;
         }
@@ -2894,8 +3024,54 @@ impl App {
         ))
     }
 
+    /// The list of shapes hung from the Lanes sheet's *Shape* button on a compact screen, each
+    /// drawn as the Stage would show it, the one the lanes stand in checked; `None` unless it is
+    /// open. Its items are the shapes' places in [`App::compact_shapes`].
+    fn compact_shapes_list(&self, frame: &SongFrame) -> Option<ListPopup<ShapesHit>> {
+        if !self.shapes_open {
+            return None;
+        }
+        let sheet = self.lanes_panel(frame)?;
+        let anchor = sheet.shape_button?;
+        let tall = frame.stage.h > frame.stage.w;
+        let current = self.loaded.as_ref()?.lanes.layout();
+        let items: Vec<ListItem<ShapesHit>> = self
+            .compact_shapes()
+            .iter()
+            .enumerate()
+            .map(|(index, shape)| {
+                let shown = if tall { shape.turned() } else { shape.clone() };
+                ListItem::item(String::new(), ShapesHit::Pick(index))
+                    .lead(Lead::Shape(shown.picture()))
+                    .checked(shape.same_shape(current))
+            })
+            .collect();
+        let within = FRect::new(
+            sheet.panel.rect.x,
+            frame.body.y,
+            sheet.panel.rect.w,
+            frame.body.h,
+        );
+        Some(ListPopup::new(
+            &self.text,
+            self.scale,
+            anchor,
+            within,
+            &items,
+            ShapesHit::Close,
+            self.list_scroll,
+        ))
+    }
+
     /// Stands the lanes in the shape at `index` of Arrange's list, and closes the list.
     fn pick_shape(&mut self, index: usize) {
+        if self.compact() {
+            self.shapes_open = false;
+            if let Some(shape) = self.compact_shapes().into_iter().nth(index) {
+                self.edit_lanes(|lanes| lanes.set_layout(shape));
+            }
+            return;
+        }
         self.shapes_open = false;
         let size = self.stage_size();
         if let Some(loaded) = &mut self.loaded {
@@ -3891,6 +4067,156 @@ impl App {
 
     /// The song screen's frame in the window as last seen: the title row, the bottom bar, the
     /// notices, and the stage between them.
+    /// Takes the window's size and safe area from `canvas`, and lays the app out compact or whole
+    /// as they now say ([`Fit::of`]): a window dragged across the line changes the layout while a
+    /// song plays, keeping the song, the lanes and the time.
+    fn set_frame(&mut self, canvas: &WindowCanvas) {
+        let (w, h) = canvas.output_size().unwrap_or((1280, 720));
+        self.frame_size = (w as f32, h as f32);
+        self.safe = pm_machine_core::window::safe_area_pixels(canvas, self.faked_safe_area);
+        let room = self.room();
+        let fit = Fit::of(&self.text, (room.w, room.h), self.scale);
+        if fit != self.fit {
+            self.fit = fit;
+            self.fit_changed();
+        }
+    }
+
+    /// The window less its safe area, in pixels, where a compact screen lays out.
+    fn room(&self) -> FRect {
+        self.safe.room(self.frame_size)
+    }
+
+    /// Whether the app is laid out compact, as Pocket.
+    fn compact(&self) -> bool {
+        self.fit.is_compact()
+    }
+
+    /// The layout turned compact or whole: what is open over the notes closes but the panel,
+    /// which becomes a sheet or a side panel; a compact screen has no Parts panel, so it shows
+    /// the Lanes sheet, and no arranging. The lanes take the new cap ([`Lanes::set_max`]).
+    fn fit_changed(&mut self) {
+        self.menu_open = false;
+        self.close_lists();
+        self.parts_color_open = None;
+        self.panel_scroll = 0.0;
+        if self.compact() {
+            self.end_arranging();
+            if self.panel == Some(PanelId::Parts) {
+                self.panel = Some(PanelId::Lanes);
+            }
+        } else {
+            self.shapes_open = false;
+        }
+        let max = self.lane_max();
+        if let Some(loaded) = &mut self.loaded {
+            loaded.lanes.set_max(max);
+        }
+        self.unfold_compact_lanes();
+        self.sync_layout();
+    }
+
+    /// On a compact screen, every lane's card in the Lanes sheet unfolded, as Pocket's start: a
+    /// phone shows a lane's parts and settings without a tap more; its header folds it.
+    fn unfold_compact_lanes(&mut self) {
+        if !self.compact() {
+            return;
+        }
+        if let Some(loaded) = &self.loaded {
+            self.lanes_opened = loaded.lanes.iter().map(|(letter, _)| letter).collect();
+        }
+    }
+
+    /// How many lanes the layout takes: three compact, six whole.
+    fn lane_max(&self) -> usize {
+        if self.compact() {
+            COMPACT_LANES
+        } else {
+            Letter::COUNT
+        }
+    }
+
+    /// The folding menu, laid out over `frame`, on a compact screen; `None` on a whole one.
+    fn menu_layer(&self, frame: &SongFrame) -> Option<Layer<MenuHit>> {
+        let button = frame.menu_button?;
+        let every = self.loaded.as_ref().is_some_and(Loaded::every);
+        let view = MenuView {
+            open: self.menu_open,
+            current: [
+                Some(if every {
+                    MenuItem::All
+                } else {
+                    MenuItem::Stage
+                }),
+                self.menu_panel(),
+            ],
+            title: &self.title,
+            artist: self.artist.as_deref(),
+            button,
+            window: self.frame_size,
+            safe: (self.safe.left, self.safe.top, self.safe.bottom),
+            scale: self.scale,
+            locale: words::locale(),
+        };
+        Some(menu::lay_out(&self.text, &view))
+    }
+
+    /// The menu's item for the panel open, lit in the menu.
+    fn menu_panel(&self) -> Option<MenuItem> {
+        match self.panel? {
+            PanelId::Lanes | PanelId::Parts => Some(MenuItem::Lanes),
+            _ => self.shown_sheet().map(MenuItem::Sheet),
+        }
+    }
+
+    /// The menu's panel shown over the notes on a compact screen: the one picked in the menu, else
+    /// the first of the panel open ([`sheet_panel`]); `None` with Lanes or none open.
+    fn shown_sheet(&self) -> Option<Sheet> {
+        let panel = self.panel?;
+        if let Some(sheet) = self.sheet.filter(|&sheet| sheet_panel(sheet) == panel) {
+            return Some(sheet);
+        }
+        match panel {
+            PanelId::Practice => Some(Sheet::SpeedLoop),
+            PanelId::View => Some(Sheet::View),
+            PanelId::Settings => Some(Sheet::Sound),
+            PanelId::Lanes | PanelId::Parts => None,
+        }
+    }
+
+    /// A click on the folding menu's `hit`.
+    fn menu_click(&mut self, hit: MenuHit) {
+        match hit {
+            MenuHit::Toggle => self.menu_open = !self.menu_open,
+            MenuHit::Beside => self.menu_open = false,
+            MenuHit::Inside => {}
+            MenuHit::Item(item) => self.menu_item(item),
+        }
+    }
+
+    /// A menu item chosen: it folds, and does what the title row's button would.
+    fn menu_item(&mut self, item: MenuItem) {
+        self.menu_open = false;
+        match item {
+            MenuItem::Songs => self.back_to_browser(),
+            MenuItem::All => self.set_every(true),
+            MenuItem::Stage => self.set_every(false),
+            MenuItem::Lanes => self.toggle_panel(PanelId::Lanes),
+            MenuItem::Sheet(sheet) => {
+                let id = sheet_panel(sheet);
+                if self.panel == Some(id) && self.shown_sheet() == Some(sheet) {
+                    self.toggle_panel(id);
+                } else {
+                    if self.panel != Some(id) {
+                        self.toggle_panel(id);
+                    }
+                    self.sheet = Some(sheet);
+                    self.panel_scroll = 0.0;
+                }
+            }
+        }
+    }
+
     fn song_frame(&self) -> SongFrame {
         let (tags, connected) = self.midi_tags();
         let notices: Vec<Notice> = self.notices().into_iter().map(|(n, _)| n).collect();
@@ -3927,9 +4253,14 @@ impl App {
             notices: &notices,
             locale: words::locale(),
             scale: self.scale,
-            side: self.side_width(),
+            side: if self.compact() {
+                None
+            } else {
+                self.side_width()
+            },
             battery: self.battery.0,
             seek_timeline: seek_timeline.as_deref(),
+            compact: self.compact().then(|| self.room()),
         };
         SongFrame::new(&self.text, &view, self.frame_size)
     }
@@ -3985,6 +4316,12 @@ impl App {
     /// Opens panel `id` at the side, or closes it when it is open; one panel is open at a time.
     /// Parts opens scrolled to the part in focus, slim or whole as it was last.
     fn toggle_panel(&mut self, id: PanelId) {
+        // A compact screen has no Parts panel: the Lanes sheet lists the parts.
+        let id = if self.compact() && id == PanelId::Parts {
+            PanelId::Lanes
+        } else {
+            id
+        };
         let open = self.panel == Some(id);
         self.panel = if open { None } else { Some(id) };
         self.panel_scroll = 0.0;
@@ -4144,6 +4481,18 @@ impl App {
     /// The side panel open, laid out in `frame`; `None` with none open.
     fn side_panel(&self, frame: &SongFrame) -> Option<SidePanelLayout> {
         let id = self.panel.filter(|_| self.side_open())?;
+        if self.compact() {
+            let sheet = self.shown_sheet()?;
+            let title = MenuItem::Sheet(sheet).words(words::locale());
+            return Some(SidePanelLayout::sheet(
+                &self.text,
+                (self.scale, words::locale()),
+                frame.body,
+                (sheet, &title),
+                &self.panel_state(),
+                self.panel_scroll,
+            ));
+        }
         Some(SidePanelLayout::new(
             &self.text,
             (self.scale, words::locale()),
@@ -4345,7 +4694,7 @@ impl App {
 
     /// The Parts panel laid out in `frame`, when it is open.
     fn parts_panel(&self, frame: &SongFrame) -> Option<PartsLayout> {
-        if self.panel != Some(PanelId::Parts) || self.loaded.is_none() {
+        if self.panel != Some(PanelId::Parts) || self.loaded.is_none() || self.compact() {
             return None;
         }
         let lines = self.parts_lines();
@@ -4499,6 +4848,31 @@ impl App {
             lyrics_taken: loaded.lanes.lyrics_lane(),
             arranging: self.arrange.is_some(),
         };
+        if self.compact() {
+            // Pocket's sheet: no cursor, every card at its full width.
+            let view = LanesView {
+                cursor: None,
+                slim: false,
+                arranging: false,
+                ..view
+            };
+            let shape = (loaded.lanes.count() >= 2)
+                .then(|| self.compact_layout())
+                .flatten()
+                .map(|layout| layout.picture());
+            let sheet = LanesSheet {
+                shape,
+                shapes_open: self.shapes_open,
+            };
+            return Some(LanesLayout::sheet(
+                &self.text,
+                (self.scale, words::locale()),
+                frame.body,
+                &view,
+                &sheet,
+                self.panel_scroll,
+            ));
+        }
         Some(LanesLayout::new(
             &self.text,
             (self.scale, words::locale()),
@@ -4844,6 +5218,13 @@ impl App {
                 ),
             )
         });
+        let compact_layout = self.compact_layout();
+        let shown = shown.map(|shown| Shown {
+            layout: compact_layout.as_ref().or(shown.layout),
+            // A compact screen's All parts is one lane, never the grid.
+            every_grid: shown.every_grid && !self.compact(),
+            ..shown
+        });
         self.screen
             .draw(canvas, &self.text, shown, now_us, &overlay, frame.stage)?;
         frame.draw(canvas, &self.text, self.pointer.at())?;
@@ -4861,7 +5242,17 @@ impl App {
             shapes.draw(canvas, &self.text, self.pointer.at())?;
         }
         self.screen
-            .draw_over(canvas, &self.text, &overlay, frame.stage)
+            .draw_over(canvas, &self.text, &overlay, frame.stage)?;
+        if let Some(menu) = self.menu_layer(&frame) {
+            let pointer = self.pointer.at();
+            menu::draw(
+                canvas,
+                &self.text,
+                (&menu, self.menu_open, self.frame_size),
+                pointer,
+            )?;
+        }
+        Ok(())
     }
 
     /// The lanes' names as the screen draws them, by letter: the one being typed as typed so far.
@@ -5048,6 +5439,8 @@ impl App {
             // meant for a panel never drops the song. A phone's or a tablet's BACK arrives as Esc,
             // and with nothing open it still goes back, as there is no Shift to hold.
             Keycode::Escape if shift => self.back_to_browser(),
+            // The menu unfolded folds first, as a tap beside it does.
+            Keycode::Escape if self.menu_open => self.menu_open = false,
             // A list open over a panel closes first, as any other popup does.
             Keycode::Escape if self.lanes_list.is_some() || self.parts_list.is_some() => {
                 self.close_lists();
@@ -5124,6 +5517,8 @@ impl App {
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.clear_lanes(),
             Keycode::Tab if ctrl => self.clear_stage(),
+            // A compact screen has no title row: Tab folds and unfolds its menu, as Pocket's.
+            Keycode::Tab if self.compact() => self.menu_open = !self.menu_open,
             Keycode::Tab => self.toggle_panel(PanelId::Lanes),
             Keycode::PageUp => self.move_part_cursor(-1),
             Keycode::PageDown => self.move_part_cursor(1),
@@ -5502,6 +5897,13 @@ impl App {
             }
             Some(_) => return,
             None => {}
+        }
+        // The folding menu, on a compact screen: unfolded, it takes every click.
+        if let Some(hit) = self
+            .menu_layer(&frame)
+            .and_then(|menu| menu::hit(&menu, wx, wy))
+        {
+            return self.menu_click(hit);
         }
         // Arrange's list of shapes takes the click wherever it lands: off it, it closes.
         if let Some(shapes) = self.shapes_list(&frame) {
@@ -7244,6 +7646,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.practice = args.practice.clone();
             app.shown_position = (args.at_us, false);
             app.panel = args.panel;
+            app.sheet = args.sheet;
             app.parts_slim = args.parts_slim.unwrap_or(app.parts_slim);
             app.lanes_slim = args.lanes_slim.unwrap_or(app.lanes_slim);
             app.panels_pinned = !args.panel_over;
@@ -7269,8 +7672,10 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
                     app.port_list = Some(midi::PortList::new(direction, ports, None));
                 }
             }
-            let (w, h) = canvas.output_size().context("the window's size")?;
-            app.frame_size = (w as f32, h as f32);
+            app.set_frame(canvas);
+            // Whatever the layout's change closed, a screenshot shows what it was asked for.
+            app.panel = args.panel;
+            app.menu_open = args.menu;
             app.sync_layout();
             app.draw_song(canvas, args.at_us).context("drawing")?;
         }
@@ -7510,6 +7915,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
         frame_size: (1280.0, 720.0),
+        safe: Insets::default(),
+        fit: Fit::Whole,
+        menu_open: false,
+        sheet: None,
         views,
         song_views: views::SongViews::default(),
         applied_view: None,
@@ -7640,9 +8049,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         for event in events.poll_iter() {
             had_events = true;
             let grid = app.grid(&canvas);
-            let (pixels_w, pixels_h) = canvas.output_size().unwrap_or((1280, 720));
-            let pixels = (pixels_w as f32, pixels_h as f32);
-            app.frame_size = pixels;
+            app.set_frame(&canvas);
+            let pixels = app.frame_size;
             match event {
                 Event::Quit { .. } => break 'running,
                 // A device's app leaving the screen (another app, the home screen, the lock)
@@ -7940,9 +8348,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         if app.browsing || app.loaded.is_none() {
             app.draw_browser(&mut canvas).context("drawing")?;
         } else {
-            if let Ok((w, h)) = canvas.output_size() {
-                app.frame_size = (w as f32, h as f32);
-            }
+            app.set_frame(&canvas);
             let (now, playing) = app.position();
             song_at = playing.then_some((now, app.practice.speed));
             app.draw_song(&mut canvas, now).context("drawing")?;
