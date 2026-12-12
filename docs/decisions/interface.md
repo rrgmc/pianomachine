@@ -322,7 +322,9 @@ falls leaves a button that does nothing, and a notice to explain it. An empty sc
 player asked for, switch by switch, and one click puts a part back
 ([with no part played, nothing falls](display.md#with-no-part-played-nothing-falls)). A song still
 opens with its busiest part played, and Reset and `0` still play one part. Enter and the part keys
-take a part off the screen the same way.
+take a part off the screen the same way. (`0` replaced 2026-12-12 by [the keys
+follow](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it): it takes every
+part off its lane, as the song opens.)
 
 **The drum pads keep their clicks: a click mutes a drum, a right-click solos it**
 (2026-12-02). The pads are where the drums light, so the eye is already there; a drums row
@@ -715,7 +717,7 @@ a network nor a pairing, as KaraokeMachine's favorites show.
 
 ## The keys for parts
 
-*The keys follow [a lane, or none, and the lane's I play](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it) (2026-12-12): a part's number, or Enter on the cursor's part, puts it on a lane or takes it off; Shift and Ctrl with it are its own Mute and Solo; Alt moves it to the next lane of notes, and Alt+Shift puts it alone on a new lane. The right-clicks on roles and lane chips go with [the roles](#one-layout-for-the-mouse-and-for-touch), and Alt+`]` and Alt+`[` with [Rotate](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration). Lanes get no keys of their own.*
+*The keys follow [a lane, or none, and the lane's I play](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it) (2026-12-12): a part's number, or Enter on the cursor's part, puts it on a lane or takes it off; Shift and Ctrl with it are its own Mute and Solo; Alt moves it to the next lane of notes, and Alt+Shift puts it alone on a new lane; `0` takes every part off its lane, and Alt+`0` does nothing. The right-clicks on roles and lane chips go with [the roles](#one-layout-for-the-mouse-and-for-touch), and Alt+`]` and Alt+`[` with [Rotate](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration). Lanes get no keys of their own.*
 
 **A number key, or a click on a part's name or Play box, toggles play; Shift with the number, or a
 click on its Mute box, toggles mute; `0` plays none and Shift+`0` unmutes all** (milestone 2,
@@ -877,7 +879,10 @@ and keeps the lanes** (2026-12-01; the stepper moved from the control strip to t
 already the lanes' modifier, and `-` and `=` already step the speed: the same keys with Alt step
 the lanes. They are kept beside the picker, which offers only rectangles, so every count from one
 to nine can still be asked for. `--lanes N` and `--lane R:N,N` (parts on lane R) set them at
-the start.
+the start. (Alt+`0` replaced 2026-12-12 by [the keys
+follow](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it): it does
+nothing, as there is no first lane to gather on; Alt+`-` and Alt+`=` went 2026-12-07 with [the
+fixed grid](display.md#every-part-can-be-a-grid-a-box-per-kind-of-instrument).)
 
 **The control strip starts with Play/Pause and Stop, drawn as icons** (2026-12-02; replaced 2026-12-02 by [the layout](#one-layout-for-the-mouse-and-for-touch), whose
 bottom bar holds them). Playing is
@@ -958,6 +963,9 @@ confusing; a song with no part played then drew the part in focus, another rule 
 opens with its busiest part played, the only part played cannot be unchecked (a notice says why;
 check another first), `0` plays only the part under the cursor instead of none, and Reset plays the
 busiest part alone again. The name is only a label; the Play box is the switch.
+(`0` replaced 2026-12-12 by [the keys
+follow](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it): it takes every
+part off its lane.)
 
 **A click on a part's name selects its line, and moves the Play check when only one part is
 played** (2026-12-01; amends the entry above). A click on the name did nothing, which read as
@@ -1257,7 +1265,10 @@ that changes with what is being done: picking parts needs the switches, playing 
 names and lights. One key stepping through the views keeps them a press apart without a key each.
 The number keys and the cursor still work the switches in every view. `--parts-view` picks the view at the start.
 
-**Ctrl+Tab hides the parts list and, pressed again, brings back the view it had** (2026-12-02).
+**Ctrl+Tab hides the parts list and, pressed again, brings back the view it had** (2026-12-02;
+replaced, with no parts list left, by [Ctrl+Tab clearing the
+Stage](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration): the panel open and
+All parts, recorded 2026-12-12).
 Getting the list out of the way to play, and back to change a switch, took up to three presses of
 Tab and lost the view picked; one key toggles it and keeps that view. Moving the parts cursor while
 the list is hidden also brings back that view, not always the full one.
@@ -1798,6 +1809,25 @@ phase 1; replaces [a lane's settings inside it, unfolded](#a-lanes-settings-are-
   swaps two lanes' places instead.
 - **The chord part moves to the Parts screen** (settled 2026-12-12), as a list, from the View
   panel's stepper: it is a setting of the song's parts.
+- **Page Up and Page Down stay where the player is** (settled 2026-12-12 while building phase 1):
+  with the Lanes panel open, the cursor's part is selected there and its lane's card unfolds, as
+  [a part picked on the screen](#the-keys-for-parts) already was; with any other panel or none,
+  the Parts panel opens on it. Opening Parts from the Lanes panel would throw away the panel the
+  song is played from for a part it already lists.
+- **A lane made or filled from the panel unfolds** (settled 2026-12-12 while building phase 1):
+  *New lane* with a part, a lane chip's choice and its right-click unfold the part's lane's card,
+  so the part is seen where it went.
+- **A right-click on a part's lane chip, or a long press on a touch screen, puts the part alone on
+  a new lane** (settled 2026-12-12 while building phase 1), on the Lanes and the Parts panel alike:
+  moving one part clear of the rest is the common case, as the chip's right-click was before the
+  letters.
+- **Ctrl+Tab, or a long press on the Lanes button, clears the Stage** (settled 2026-12-12 while
+  building phase 1; the long press was on Parts' button while Parts came first): it hides the
+  panel open and All parts, and the next one brings back what it hid; with nothing hidden, it opens
+  the Lanes panel, as Tab does.
+- **Alt+`[` and Alt+`]` do nothing** (settled 2026-12-12 while building phase 1): with Rotate gone
+  they are left inert rather than falling through to `[` and `]`, so a press from habit does not
+  change the click's volume.
 
 ## A choice of more than two values opens a list
 

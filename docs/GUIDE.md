@@ -153,8 +153,9 @@ over the last song. **Reset** puts the parts back as the song opened.
 Clicking a part's row in the Lanes or Parts panel, one of its falling notes, or its picture in a
 lane's label (or a box's of the grid, below), selects it. Clicking anywhere else inside a lane, or
 inside a box of the grid, selects the parts falling there one after another, a part a click.
-A part selected on the screen is selected in the Lanes panel, its lane unfolded to show it, and
-Parts shows it selected when you switch to it. In All parts, a part on a lane has a small square
+A part selected on the screen while the Lanes panel is open is selected there, its lane's card
+unfolded to show it, and Parts shows it selected when you switch to it; with any other panel open,
+or none, the Parts panel opens on it. In All parts, a part on a lane has a small square
 in its picture's corner, in its lane's color, with the lane's letter where it fits, so you can see
 which parts are on the Stage and where.
 **Right-click** a part's picture in a lane's label
@@ -167,7 +168,7 @@ was saved in, by channel or not. Parts of one kind sit together, so the same pic
 back further down the list. Within a kind, parts keep the order they first play in (a package's,
 the order its curator gave them). So every song's list reads the same way.
 
-You can take every part off its lane: the Stage then shows no notes. To watch the whole song instead, switch to **All parts** (below), which then has the
+You can take every part off its lane (**0** does it at once): the Stage then shows no notes. To watch the whole song instead, switch to **All parts** (below), which then has the
 screen to itself.
 
 A small picture before each part's name says what kind of instrument it is: keys, mallets,
@@ -345,7 +346,11 @@ badge and its name (or what it shows, while it has none), the part's own lane ch
 chords or lyrics is listed dimmed, since parts do not go there. Then come **No lane**, which takes
 the part off its lane so it is only heard, and **New lane** with the letter it would take, which
 puts the part alone on a new lane (dimmed with six lanes, or while the part is already alone on its
-lane).
+lane). **Right-click** the chip, or **long-press** it on a touch screen, to put the part alone on a
+new lane at once, on either panel.
+
+A lane made or filled from the Lanes panel, with **New lane**, a lane chip's list or its
+right-click, is unfolded there, so you see the part on it.
 
 **Every choice among named values opens a list**, here and in every panel: a lane's settings, a
 part's lane, the chord part. The list opens under the button that asked for it, the current value
@@ -369,7 +374,7 @@ its values in the list's place, the current one checked:
 | Row | Values |
 |---|---|
 | **Shows** | **Notes**, **Chords** or **Lyrics**. Lyrics only for a song with lyrics, and on one lane at most. A lane of chords or lyrics cannot become notes, since a lane of notes is made with its first part: make a new lane for the part instead. A lane of notes turned to chords or lyrics lets its parts go on no lane. |
-| **From** (chords) | **Chart** (offered only when the song has a chord chart), **Detected** or **Chord part** |
+| **From** (chords) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
 | **Drawn as** (chords) | **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names** |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (chords on a staff) | **Auto**, **Treble** or **Bass** |
@@ -381,7 +386,7 @@ its values in the list's place, the current one checked:
 A lane of chords holds no parts: it draws the song's chords, taken from one of three places
 (**From**):
 
-- **Chart**: the song's own chord chart, offered only when the song has one.
+- **Chart**: the song's own chord chart, dimmed in the list unless the song has one.
 - **Detected**: the chords found in the notes of the song's parts, all of them together, so a bass
   line under a tune is enough. A song where it finds none says *No chords*.
 - **Chord part**: the chords of the song's [chord part](#lyrics).
@@ -469,16 +474,17 @@ The keys work with the panels closed too:
 | **Ctrl** + number | Solo it or unsolo it (its own Solo) |
 | **Alt** + number | Move it to the next lane of notes, then to a new lane, and round |
 | **Alt+Shift** + number | Put it alone on a new lane |
-| **0** | Leave only the part under the cursor on a lane |
+| **0** | Take every part off its lane, as the song opens; lanes of chords and of lyrics stay |
 | **Shift+0** | Unmute all |
-| **Ctrl+0** | Unsolo all |
+| **Ctrl+0** | Unsolo all (a soloed lane stays soloed) |
 | **Alt+N** | Name the lane of the part picked: type, then **Enter** |
-| **R**, or **Reset** in the Parts panel | Put everything back as the song opened: no lanes, nothing muted or soloed, every drum sounding. Press or click it twice: the first asks "Sure?" |
+| **R**, or **Reset** in the Parts panel | Put everything back as the song opened: All parts, no lanes (of chords and lyrics too), nothing muted or soloed, every part in its automatic color, the chord part back to the song, every drum sounding. Press or click it twice: the first asks "Sure?" |
 | **Tab** (or **F3**) | Open or close the Lanes panel |
 | **F4** | Open or close the Parts panel |
 | **Ctrl+Tab**, or **long-press Lanes** on a touch screen | Hide any open panel and All parts so only the Stage remains, or restore what the previous one closed (opens the Lanes panel if none) |
 
-Lanes have no keys of their own: a lane's switches are one click on its card.
+Lanes have no keys of their own: a lane's switches are one click on its card. **Alt+0**, **Alt+[**
+and **Alt+]** do nothing.
 
 ### More than nine parts
 
@@ -486,14 +492,15 @@ Every part, including those past 9, can be reached with the panels' cursor:
 
 | Key | Does |
 |---|---|
-| **Page Up** / **Page Down** | Move the cursor, opening the panel |
+| **Page Up** / **Page Down** | Move the cursor. With the Lanes panel open, the part is selected there and its lane's card unfolds; otherwise the Parts panel opens on it |
 | **Enter** | Put the part under the cursor on a lane, or take it off |
 | **Shift+Enter** | Mute it |
 | **Ctrl+Enter** | Solo it |
 | **Alt+Enter** | Move it to the next lane |
 | **Alt+Shift+Enter** | Put it alone on a new lane |
 
-The part under the cursor is lit and outlined. The panel scrolls to keep the cursor in view.
+The part under the cursor is lit and outlined, on either panel. The Parts panel scrolls to keep the
+cursor in view.
 
 ### Lanes on the command line
 
@@ -661,7 +668,7 @@ quarter of the screen. Nothing falls into the pads.
   it is split into thirteen tracks, each always in its own color, for closed, pedal and open hi-hat,
   side stick, snare, clap, kick, high, mid and floor tom, crash, ride and other. The hits fall down
   the tracks onto that lane's own pads. Put the drums on a lane of their own to see them like
-  this beside a melody on another, or beside **Show every part**. When the drums are the only thing
+  this beside a melody on another. When the drums are the only thing
   on the screen, they take the whole width.
 - A falling hit is edged in white while it sounds, its box waiting at the hit line until it stops,
   and its pad lights at the same moment. A strong hit falls lighter, with a white triangle pointing
@@ -746,8 +753,8 @@ them. The line being sung and the next one alternate between the left and right 
 screen (a line too long for half the screen is shown alone), and the words turn amber as they are
 sung. Turn on **Two lines above the notes** in the View panel (or start with `--lyrics-lines 2`) to stack the
 two lines one above the other instead, each centered across the full width and shrunk only when too
-long for the window. **L** hides and shows the lyrics, giving their space back to the notes; `--lyrics off` starts
-with them hidden.
+long for the window. **L** hides and shows that line, giving its space back to the notes; `--lyrics off` starts
+with it hidden.
 
 **The lyrics can have a lane of their own**: pick **Lyrics** in **New lane**'s list on the
 [Lanes panel](#the-lanes-panel), or turn a lane's **Shows** to Lyrics, or start with `--lane-type
@@ -758,8 +765,11 @@ beside the part you play, on a lane of their own. With no other lane, the whole 
 karaoke screen. Like any lane, it has **Hide**, and **Remove lane** in its settings takes it away;
 a view keeps it, and **Reset** takes it away.
 
-**All parts** shows the instruments across the whole stage on its own; the lane of lyrics shows
-only on the Stage (the line above the notes still shows in All parts when the lyrics are on).
+So the lyrics show while **L** is on, or while a lane of lyrics is shown on the Stage: a lane of
+lyrics shows the words whatever **L** says, and **L** is then only for the line above the notes
+where the lane is not drawn. **All parts** shows the instruments across the whole stage on its
+own; the lane of lyrics shows only on the Stage, and while it is hidden or All parts shows, the
+words are on the line above the notes if **L** is on, and nowhere if it is off.
 
 A lane chip is struck with a red cross while what it names is not drawn on that lane: a part of
 drums alone on a lane where a melody is, whose hits show on the drum pads instead.
@@ -1369,10 +1379,10 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **Ctrl+,** | Settings |
 | **F10** | Open the packages folder (on the song list too) |
 | **1**–**9** | Put a part on a lane or take it off (with **Shift**: mute; **Ctrl**: solo; **Alt**: next lane; **Alt+Shift**: alone on a new lane) |
-| **0** | Leave only the part under the cursor on a lane (with **Shift**: unmute all; **Ctrl**: unsolo all) |
+| **0** | Take every part off its lane (with **Shift**: unmute all; **Ctrl**: unsolo all) |
 | **Alt+N** | Name the lane of the part picked |
-| **Page Up** / **Page Down**, **Enter** | Move the parts cursor, put the part under it on a lane or take it off |
-| **R** | Reset every part (press twice to confirm) |
+| **Page Up** / **Page Down**, **Enter** | Move the parts cursor (on the Lanes panel when it is open, else on the Parts panel), put the part under it on a lane or take it off |
+| **R** | Reset the parts and lanes (press twice to confirm) |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **Shift+C** | Make the part under the cursor the chord part, or give it back to the song |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
@@ -1388,7 +1398,7 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **Up** / **Down** | Transpose |
 | **M** / **Shift+M** | Metronome, count-in |
 | **[** / **]** | Click quieter, louder |
-| **L** | Lyrics on or off |
+| **L** | Lyrics on or off (a lane of lyrics shown on the Stage shows them either way) |
 | **K** / **Shift+K** | Note names, repeated names |
 | **Shift+A** | All parts as a grid |
 | **Z** | Auto-fit the keyboard |
