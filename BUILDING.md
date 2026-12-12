@@ -56,7 +56,7 @@ Never commit a path to a bank.
 | `task screenshot SONG=… AT=30` | draws the screen 30 seconds into the song, into `screenshot.bmp` (`OUT=shot.png` for a PNG) |
 | `task screenshots` | draws the README's pictures in `docs/images` again |
 | `task run:pocket [-- --phone portrait]` | PianoMachine Pocket, release build, on the song list; `--phone portrait` or `landscape` opens it at an iPhone 15's size with the touch sizes |
-| `task screenshot:pocket [PHONE=landscape] OUT=…` | draws Pocket's song list at an iPhone 15's size, portrait unless `PHONE=landscape`, into `screenshot.bmp` (`OUT=shot.png` for a PNG); with `SONG=` All or, `SCREEN=lanes` `LANE=` `LANE2=` `PANEL=`, the lanes and a panel |
+| `task screenshot:pocket [PHONE=landscape] OUT=…` | draws Pocket's song list at an iPhone 15's size, portrait unless `PHONE=landscape`, into `screenshot.bmp` (`OUT=shot.png` for a PNG); with `SONG=` All parts or, `SCREEN=stage` `LANE=A:1` `LANE2=B:2` `PANEL=lanes`, the Stage and a panel |
 | `task builder DIR=… -- --init` | the PM Package Builder, starting to curate a folder; `task builder` alone opens the folder opened last (`-- --pick` to choose) |
 | `task pack -- spec songs.json a.kar b.mid` | `pm-pack`, the command line over specs (also `score`, `build`, `describe`) |
 

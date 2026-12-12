@@ -41,8 +41,8 @@ otherwise.
 > The four roles, and what this decision says of them below (the role buttons and their clicks
 > and right-clicks, the slim panel's role button, the roles as pictures, a lane chip's number and
 > its blank patch, any part's role changed, and Rotate), are replaced 2026-12-12 by [a lane, or none, and the lane's I play](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it), on
-> [the Lanes panel](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration). The play and mute switches stay; Pocket's Parts dialog shows the
-> roles until its own lanes follow the full app's.
+> [the Lanes panel](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration). The play and mute switches stay; Pocket's Parts dialog showed the
+> roles until [its own lanes followed the full app's](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape) (2026-12-12).
 
 **Each part has one of four roles, picked with one tap or click: *I play*, *Shown*, *Heard* and
 *Off*** (2026-12-02). The roles are the four combinations of the play and mute switches
@@ -1547,6 +1547,9 @@ back when All parts ends, and Ctrl+Tab no longer has colors to restore.
 
 ## Pocket's screens: the song list, All and the lanes
 
+*Its lanes (one or two, the Parts dialog, the four roles) become [the full app's, up to three in a
+shape](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape) (2026-12-12); the three screens and the rest hold.*
+
 **[PianoMachine Pocket](foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along) has
 three screens: the full app's song list, All, and the lanes; a song opens in All**
 (2026-12-06).
@@ -1587,6 +1590,10 @@ three screens: the full app's song list, All, and the lanes; a song opens in All
   the player can turn the phone.
 
 ## Pocket's screens take the full app's names: All parts, Stage and Lanes
+
+*The menu's Parts goes with the Parts dialog, into [one Lanes
+dialog](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape) (2026-12-12): the menu reads Songs, All parts,
+Stage, Lanes, then the panels; the rest holds.*
 
 **Pocket calls its two song screens *All parts* and the *Stage*, as the full app calls its two
 views, and its dialog of each lane's mode and instrument *Lanes*, as the full app's panel of the
@@ -1639,7 +1646,7 @@ is kept clear, and a song plays at once, with no count-in** (2026-12-06).
 
 ## Pocket's lanes: the Parts dialog, a panel at a time, each song's lanes kept on the device
 
-*Its Parts dialog and two lanes become [one Lanes dialog and up to three lanes in a shape](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them); the rest holds.*
+*Its Parts dialog, its two lanes, its number keys and what a song's file holds become [one Lanes dialog and up to three lanes in a shape](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape) (2026-12-12); the panels, the count-in, the keys but the numbers, and a file a song hold.*
 
 **Pocket's lanes are one or two lanes of the parts the player puts there in the Parts dialog,
 side by side in landscape and stacked in portrait. The menu opens the Parts dialog and four panels
@@ -1734,6 +1741,9 @@ favorites folders** (2026-12-06).
   apart already, in `pocket-lanes/`.
 
 ## Pocket's controls: desktop rotation, part families, lane settings, View panel, and lyrics position
+
+*Its Lane settings dialog becomes part of [one Lanes dialog](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape),
+each setting a list (2026-12-12); C opens that dialog, and the rest holds.*
 
 **Pocket gains desktop orientation toggling, part-family cycling on All, a Lane settings dialog, the
 full View panel, and top-by-default lyrics positioning** (2026-12-06; amends Pocket's All and
@@ -1843,15 +1853,16 @@ switch for nothing a switch does not already show.
 value is on the button and the next one is plain. A choice already drawn as segments, every value
 on the screen at once (the color scheme, the lyrics' position, when the screen stays on, the
 chords on the lanes), stays as it is. Lists replace what stepped through named values: a lane's
-settings, a part's lane, and the chord part. Pocket's dialogs take lists when phase 3 replaces
-them.
+settings, a part's lane, and the chord part. Pocket's dialogs took lists when phase 3 replaced
+them with [one Lanes dialog](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape); Pocket had no other
+button stepping through named values, so nothing else changed there (settled 2026-12-12).
 
 ## Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape
 
 **Pocket takes the full app's lanes: parts on lanes A to C or none, I play on the lane, lanes of
 notes, chords or lyrics, in one Lanes dialog with the parts in their lanes and *Not on a lane*
 under them; the lanes stand in a shape picked from a list, turned with the phone, with no
-dragging** (2026-12-12; being built by [the lanes plan](../plans/lanes.md), phase 3; replaces the
+dragging** (2026-12-12; built in phase 3 of the lanes plan; replaces the
 Parts dialog of [Pocket's lanes](#pockets-lanes-the-parts-dialog-a-panel-at-a-time-each-songs-lanes-kept-on-the-device)
 and the Lane settings dialog of [Pocket's
 controls](#pockets-controls-desktop-rotation-part-families-lane-settings-view-panel-and-lyrics-position)).
@@ -1862,3 +1873,39 @@ controls](#pockets-controls-desktop-rotation-part-families-lane-settings-view-pa
   portrait is *A beside B over C* in landscape, and one layout serves both.
 - **Shapes only**: dragging boxes on a phone's screen, over the notes, is fiddly and rarely
   wanted; the list is enough.
+
+Settled while building phase 3 (2026-12-12):
+
+- **The dialog is the full app's Lanes panel laid out as a sheet** (`pm_display::LanesLayout::sheet`):
+  at the right over the notes, at most a phone wide, every control a finger's size, scrolling by
+  the wheel or a finger, its lists hung from the buttons that open them. Its header is its name
+  and Close; the full app's pin, slim, views, unfold-every and Arrange buttons are not there, as
+  Pocket has no side panels, no views and no dragging. A lane's card starts unfolded; its header
+  folds it.
+- **No Rename**: a lane is its letter and color on a phone, and naming one would bring up the
+  on-screen keyboard over half the screen for a label the badge already gives. A lane shows
+  *Lane* after its letter.
+- **Shape is a button beside New lane, with two lanes or three**, drawing the shape the lanes
+  stand in as the Stage shows it now; its list draws every shape the same way, the one in use
+  checked, and a pick stands the lanes in it. With one lane there is nothing to pick.
+- **The shape is kept in landscape terms**, one layout a song: a stage wider than tall draws it as
+  kept and a taller one turned, and a new lane halves the largest box along its longer side,
+  measured as in landscape. So a phone turned does not change what was picked.
+- **P and C both open the Lanes dialog**: they opened the Parts and Lane settings dialogs, which
+  it replaces, so neither key a player learned goes dead. The menu's Lanes opens it over the
+  Stage, from All too.
+- **The number keys are the full app's**: a part's number puts it on a lane or takes it off,
+  Shift with it its own Mute, Ctrl its Solo, Alt the next lane and Alt+Shift a new one; from All
+  they show the Stage. A part keeps its own Mute and Solo beside its lane's I play and Solo, as in
+  the full app, and `--mute` sets a part's own Mute.
+- **The lyrics' switch leaves the dialog**: L and the View panel show or hide the lyrics' strip,
+  and a lane of lyrics, made from New lane, is the dialog's.
+- **A song's file takes the full app's lanes** (`pocket-lanes/<song id>.json`, its second form):
+  each lane by letter with its settings, each part's lane and its own Mute and Solo, matched by
+  name and program as before, and the shape. A file of the old form starts the song as new: lanes 1
+  and 2 and the four roles do not say which lane a player plays, and setting the lanes again takes
+  a few taps.
+- **`--lane` names lanes by letter, A to C** (`--lane A:1`); a number is refused with a message
+  naming the letter form, as the full app's `--lane` refuses one.
+- **How far ahead the Stage shows follows its shortest box**, as All's follows its height, so the
+  notes stay tall enough to read in a box of three.

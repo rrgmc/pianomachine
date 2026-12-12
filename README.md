@@ -27,8 +27,8 @@ the whole song in one lane or your parts in one lane or two, made for a phone's 
 - **Song packages** (`.pmpkg`), with parts chosen by a curator, and the **PM Package Builder** to
   make them. Any loose MIDI or KAR file plays too.
 - **English and Brazilian Portuguese.**
-- **PianoMachine Pocket**, the simpler app: the song list, the whole song in one lane, and one or
-  two lanes of the parts you choose, with the same practice aids and MIDI, in a phone-sized window.
+- **PianoMachine Pocket**, the simpler app: the song list, the whole song in one lane, and up to
+  three lanes of the parts you choose, with the same practice aids and MIDI, in a phone-sized window.
 
 ![All parts as a grid: keys, bass, strings, winds and drums, each in its own box, the drums' hits falling onto their pads](docs/images/all-parts-grid.png)
 

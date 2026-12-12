@@ -1927,6 +1927,10 @@ all-range`; the numbers are in [the app's notes](../architecture/app.md#all-meas
 
 ## Pocket's lanes stretch to fill their width
 
+*Since [Pocket's lanes follow the full app's](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape)
+(2026-12-12), each lane fills its box of the shape picked, the shapes' boxes split evenly; the
+rest holds.*
+
 **On Pocket's lanes, each lane fills its whole cell: its keys are the part's range, widened, not
 capped against their height and centered. Two lanes side by side share the width evenly; a white
 key is held only at three times the full app's cap, 1.05 of the keys' height, which a phone never
