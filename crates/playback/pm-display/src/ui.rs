@@ -156,6 +156,8 @@ pub enum Glyph {
     Bolt,
     /// Three lines of one length: a menu that unfolds.
     Menu,
+    /// A tick: the value chosen, in a list.
+    Check,
 }
 
 impl Glyph {
@@ -202,7 +204,8 @@ impl Glyph {
             | Self::Stage
             | Self::Timelines
             | Self::Above
-            | Self::Menu => return None,
+            | Self::Menu
+            | Self::Check => return None,
         })
     }
 }
@@ -269,6 +272,9 @@ impl Picture for Glyph {
                     pen.stroke(&[p(4.0, y), p(20.0, y)], false, w, color);
                 }
             }
+            Self::Check => {
+                pen.stroke(&[p(4.5, 12.5), p(9.5, 17.5), p(19.5, 6.5)], false, w, color);
+            }
             Self::Lanes => {
                 for x in [4.0, 13.5] {
                     pen.stroke(
@@ -320,7 +326,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 39] = [
+    const ALL: [Glyph; 40] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -360,6 +366,7 @@ mod tests {
         Glyph::ChevronDown,
         Glyph::Bolt,
         Glyph::Menu,
+        Glyph::Check,
     ];
 
     #[test]
