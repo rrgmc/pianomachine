@@ -3971,6 +3971,7 @@ impl App {
             has_chart: loaded.has_chart(),
             has_lyrics: loaded.has_lyrics(),
             lyrics_taken: loaded.lanes.lyrics_lane(),
+            arranging: false,
         };
         Some(LanesLayout::new(
             &self.text,
@@ -4020,6 +4021,8 @@ impl App {
         match hit {
             LanesHit::Close => self.panel = None,
             LanesHit::Views => self.open_views(),
+            // Arrange is wired with the layout's model.
+            LanesHit::Arrange => {}
             LanesHit::Pin => {
                 self.panels_pinned = !self.panels_pinned;
                 let pinned = self.panels_pinned;
