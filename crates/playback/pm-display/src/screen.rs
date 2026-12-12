@@ -2850,6 +2850,13 @@ impl Screen {
                     .collect();
                 self.parts_voicing(shown.song, parts)
             }
+            LaneType::Detected => {
+                // Every part with a melodic note, together: the song's harmony as a whole.
+                let parts: Vec<usize> = (0..self.views.len())
+                    .filter(|&p| self.part_keys.get(p).is_some_and(Option::is_some))
+                    .collect();
+                self.parts_voicing(shown.song, parts)
+            }
         }
     }
 

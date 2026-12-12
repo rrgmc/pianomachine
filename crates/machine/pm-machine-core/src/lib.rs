@@ -42,6 +42,7 @@ pub mod fetch;
 pub mod folders;
 pub mod form;
 pub mod ioscfg;
+pub mod lanes;
 pub mod language;
 #[cfg(feature = "midi")]
 pub mod midi;

@@ -1054,7 +1054,7 @@ fn type_key(kind: LaneType) -> &'static str {
     match kind {
         LaneType::Notes => "lanes-type-notes",
         LaneType::Chart => "lanes-type-chart",
-        LaneType::Parts => "lanes-type-parts",
+        LaneType::Parts | LaneType::Detected => "lanes-type-parts",
         LaneType::ChordPart => "lanes-type-chord-part",
     }
 }
@@ -1065,7 +1065,7 @@ fn next_type(kind: LaneType, has_chart: bool) -> LaneType {
     match kind {
         LaneType::Notes if has_chart => LaneType::Chart,
         LaneType::Notes | LaneType::Chart => LaneType::Parts,
-        LaneType::Parts => LaneType::ChordPart,
+        LaneType::Parts | LaneType::Detected => LaneType::ChordPart,
         LaneType::ChordPart => LaneType::Notes,
     }
 }

@@ -36,6 +36,7 @@ pub mod grid;
 pub mod help;
 pub mod icon;
 pub mod keyboard;
+pub mod lane;
 pub mod lanes;
 pub mod lyrics;
 mod names_lane;
@@ -69,6 +70,7 @@ pub use crate::grid::{GRID_SIDE, Grid, SHARE_STEP};
 pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::{set_program_window_icon, set_window_icon};
 pub use crate::keyboard::{KeyRange, Keyboard};
+pub use crate::lane::{ChordsFrom, LaneShows, Letter};
 pub use crate::lanes::{LaneLine, LanesHit, LanesLayout, LanesPicker, LanesView};
 pub use crate::lyrics::{LyricChords, LyricsView};
 pub use crate::panels::{

@@ -30,8 +30,12 @@ pub enum LaneType {
     Notes,
     /// The song's own chart, voiced on its keys.
     Chart,
-    /// The chords detected from its parts' notes, voiced on its keys.
+    /// The chords detected from its parts' notes, voiced on its keys. Pocket's, until its lanes
+    /// follow the full app's.
     Parts,
+    /// The chords detected from every melodic part of the song together, voiced on its keys:
+    /// a lane of chords holds no parts of its own.
+    Detected,
     /// The chords detected from [the song's chord part](crate::Shown::chord_part), whatever
     /// parts fall on the lane, voiced on its keys.
     ChordPart,
@@ -39,10 +43,11 @@ pub enum LaneType {
 
 impl LaneType {
     /// Every type, in the order the Lanes panel offers them.
-    pub const ALL: [LaneType; 4] = [
+    pub const ALL: [LaneType; 5] = [
         LaneType::Notes,
         LaneType::Chart,
         LaneType::Parts,
+        LaneType::Detected,
         LaneType::ChordPart,
     ];
 
@@ -52,6 +57,7 @@ impl LaneType {
             LaneType::Notes => "notes",
             LaneType::Chart => "chart",
             LaneType::Parts => "parts",
+            LaneType::Detected => "detected",
             LaneType::ChordPart => "chord-part",
         }
     }
