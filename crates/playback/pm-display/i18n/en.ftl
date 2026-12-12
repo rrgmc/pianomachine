@@ -208,8 +208,6 @@ panel-seek-timeline-hint = The parts on the lanes, charted
 panel-every-grid-hint = A box per kind of instrument
 panel-roll-chords = Chords on the lanes
 panel-roll-chords-hint = From the song's chart, or found in its notes
-panel-chord-part = Chord part
-panel-chord-part-hint = The part whose chords are the song's
 panel-roll-chords-off = Off
 panel-roll-chords-chart = Chart
 panel-roll-chords-part = Chord part
@@ -282,7 +280,6 @@ panel-screen-on-always = Always
 
 ## The Parts panel.
 parts-lyrics = Lyrics
-parts-lyrics-default = Default
 parts-chords = Chords
 parts-role-play = Play
 parts-role-shown = View
@@ -292,8 +289,16 @@ parts-by-channel = By channel
 parts-by-channel-hint = One part per MIDI channel
 parts-reset = Reset
 parts-reset-sure = Sure?
-parts-rotate = Rotate
 parts-color-default = Default
+# A part's own switches, and its lane chip's list: the lanes, then these two.
+parts-solo = Solo
+parts-mute = Mute
+parts-no-lane = No lane
+parts-new-lane = New lane
+# The part whose chords are the song's, chosen from a list; Auto finds it.
+parts-chord-part = Chord part
+parts-chord-part-hint = The part whose chords are the song's
+parts-chord-part-auto = Auto
 
 ## The Lanes panel.
 lanes-none = No lanes yet. Put a part on a lane to play it.

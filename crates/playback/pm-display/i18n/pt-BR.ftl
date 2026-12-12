@@ -201,8 +201,6 @@ panel-seek-timeline-hint = As partes nas pistas, em gráfico
 panel-every-grid-hint = Um quadro por tipo de instrumento
 panel-roll-chords = Acordes nas pistas
 panel-roll-chords-hint = Da cifra da música, ou achados nas suas notas
-panel-chord-part = Parte dos acordes
-panel-chord-part-hint = A parte cujos acordes são os da música
 panel-roll-chords-off = Nenhum
 panel-roll-chords-chart = Cifra
 panel-roll-chords-part = Parte dos acordes
@@ -275,7 +273,6 @@ panel-screen-on-always = Sempre
 
 ## The Parts panel.
 parts-lyrics = Letra
-parts-lyrics-default = Padrão
 parts-chords = Cifra
 parts-role-play = Tocar
 parts-role-shown = Ver
@@ -285,8 +282,16 @@ parts-by-channel = Por canal
 parts-by-channel-hint = Uma parte por canal MIDI
 parts-reset = Recomeçar
 parts-reset-sure = Certeza?
-parts-rotate = Girar
 parts-color-default = Padrão
+# A part's own switches, and its lane chip's list: the lanes, then these two.
+parts-solo = Solo
+parts-mute = Mudo
+parts-no-lane = Sem pista
+parts-new-lane = Nova pista
+# The part whose chords are the song's, chosen from a list; Auto finds it.
+parts-chord-part = Parte dos acordes
+parts-chord-part-hint = A parte cujos acordes são os da música
+parts-chord-part-auto = Automática
 
 ## The Lanes panel.
 lanes-none = Nenhuma pista ainda. Ponha uma parte numa pista para tocá-la.
