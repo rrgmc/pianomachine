@@ -80,7 +80,7 @@ pub use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
 pub use crate::lanes::{
     LaneLine, LaneSetting, LanesHit, LanesLayout, LanesList, LanesView, NewLaneOf,
 };
-pub use crate::layout::{Divider, Drop, Edge, Layout, LayoutError, Split};
+pub use crate::layout::{Divider, Edge, Layout, LayoutError, Split};
 pub use crate::list_popup::{Lead, ListItem, ListPopup, badge};
 pub use crate::lyrics::{LyricChords, LyricsView};
 pub use crate::panels::{
