@@ -1,10 +1,12 @@
-//! Each song's lanes, remembered on the device and opened with next time.
+//! Each song's lanes as PianoMachine Pocket remembers them on the device, and opens with next
+//! time; read here so the full app can take them in once ([its last
+//! setups](../../../docs/decisions/parts.md#every-song-opens-as-it-was-left-and-views-keep-setups-by-name)).
 //!
 //! **A small file a song, `pocket-lanes/<song id>.json` beside Pocket's settings file**, the song
-//! id being the hash of its MIDI file's bytes ([`pm_machine_core::prepared::song_hash`]), as the
-//! full app keeps its views by. It is Pocket's own, like its settings: nothing is named, exported
-//! or moved between devices, and a run that keeps no settings (`PM_SETTINGS` set and empty) keeps
-//! no lanes either ([`folder`] is `None`).
+//! id being the hash of its MIDI file's bytes ([`crate::prepared::song_hash`]), as the full app
+//! keeps its views by. It is Pocket's own, like its settings: nothing is named, exported or moved
+//! between devices, and a run that keeps no settings (`PM_SETTINGS` set and empty) keeps no lanes
+//! either ([`folder`] is `None`).
 //!
 //! **What is kept is the song's [`Lanes`], each part's own Mute and Solo, and where the lanes
 //! stand**, in the file's form 2 (`"version": 2`), read by [`load`] and written by [`save`]: the
@@ -28,8 +30,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::lanes::{Lane, Lanes};
 use pm_display::{ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, Layout, Letter};
-use pm_machine_core::lanes::{Lane, Lanes};
 use pm_song::Parts;
 use serde::{Deserialize, Serialize};
 
@@ -229,7 +231,7 @@ struct FilePart {
 /// none.
 #[must_use]
 pub fn folder() -> Option<PathBuf> {
-    pm_machine_core::settings::file().and_then(|file| file.parent().map(|dir| dir.join(FOLDER)))
+    crate::settings::file().and_then(|file| file.parent().map(|dir| dir.join(FOLDER)))
 }
 
 /// The file of the song `hash` in `folder`.
