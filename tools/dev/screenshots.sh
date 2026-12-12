@@ -52,7 +52,7 @@ shot chords.png --at 15 --every off --lane A:1 --lane-type B:detected \
 shot guitar.png --at 5 --every off --lane A:1 --lane-type B:detected --lane-instrument B:guitar \
     --lane-name "A:Melody" --lane-name "B:Guitar" --panel none "$pkg"
 shot song-list.png --packages "$work/pkgs"
-# Pocket lists the parts as its Parts dialog does: 1 is the tune and 2 the bass.
-"$target/release/pianomachine-pocket" --screenshot "$out/pocket.png" --locale en --soundfont "$bank"     --phone portrait --at 15 --lane 1:1 --lane 2:2 "$pkg"
+# Pocket numbers the parts as its Lanes dialog does: lane A has 1, the tune, and lane B 2, the bass.
+"$target/release/pianomachine-pocket" --screenshot "$out/pocket.png" --locale en --soundfont "$bank"     --phone portrait --at 15 --lane A:1 --lane B:2 "$pkg"
 
 echo "drew song.png, practice.png, all-parts-grid.png, chords.png, guitar.png, song-list.png and pocket.png in $out"

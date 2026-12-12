@@ -88,7 +88,7 @@ pub use crate::panels::{
     SidePanelLayout, UpdateRows, signed_ms,
 };
 pub use crate::parts::{
-    ChordPartChoice, ColorOpen, Density, PartsHit, PartsLayout, PartsList, PartsView, Picker, Role,
+    ChordPartChoice, ColorOpen, Density, PartsHit, PartsLayout, PartsList, PartsView, Picker,
 };
 pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;

@@ -574,7 +574,6 @@ scan-refused = PianoMachine may not use the camera: allow it in the system's pri
 pocket-menu-songs = Songs
 pocket-menu-all = All parts
 pocket-menu-stage = Stage
-pocket-menu-parts = Parts
 pocket-menu-lanes = Lanes
 pocket-menu-view = View
 pocket-menu-speed = Speed and loop
@@ -583,16 +582,6 @@ pocket-menu-metronome = Metronome and count-in
 pocket-menu-sound = MIDI and sound
 pocket-menu-language = Language
 pocket-menu-updates = Updates
-
-# The Parts dialog: each part in lane 1, lane 2 or none, and the lyrics switch.
-pocket-parts-no-lane = None
-pocket-parts-lyrics = Show the lyrics
-
-# The Lanes dialog: each lane's mode, instrument, slash chord bass and clef.
-pocket-lanes-mode = Mode
-pocket-lanes-instrument = Instrument
-pocket-lanes-bass = Slash chord bass
-pocket-lanes-clef = Clef
 
 # What a key or a button just did.
 pocket-notice-speed = Speed { $percent }%

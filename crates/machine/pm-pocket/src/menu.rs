@@ -5,8 +5,8 @@
 //! a row, the screen showing lit; a tap beside it, or Esc, folds it again.
 //!
 //! Its items are [`Item::ALL`], in order: the three screens (Songs, All parts, Stage), then the
-//! Parts dialog, the Lanes dialog and the panels that open over the notes, one at a time (Speed and loop, Transpose,
-//! Metronome and count-in, MIDI and sound). Where its rows do not fit under the title, as on a
+//! Lanes dialog and the panels that open over the notes, one at a time (View, Speed and loop,
+//! Transpose, Metronome and count-in, MIDI and sound, Language, Updates). Where its rows do not fit under the title, as on a
 //! phone in landscape, they stand in two columns, so nothing needs scrolling.
 
 use pm_display::ui::{Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
@@ -25,22 +25,19 @@ pub enum Item {
     All,
     /// The Stage: the lanes of the parts the player chose.
     Stage,
-    /// The Parts dialog.
-    Parts,
-    /// The Lanes dialog (chord mode, guitar/ukulele/staff, bass, clef).
-    LaneConfig,
+    /// The Lanes dialog: the parts in their lanes, and each lane's settings and shape.
+    Lanes,
     /// A panel over the notes.
     Sheet(Sheet),
 }
 
 impl Item {
     /// Every item, in the menu's order.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 11] = [
         Self::Songs,
         Self::All,
         Self::Stage,
-        Self::Parts,
-        Self::LaneConfig,
+        Self::Lanes,
         Self::Sheet(Sheet::View),
         Self::Sheet(Sheet::SpeedLoop),
         Self::Sheet(Sheet::Transpose),
@@ -57,8 +54,7 @@ impl Item {
             Self::Songs => "pocket-menu-songs",
             Self::All => "pocket-menu-all",
             Self::Stage => "pocket-menu-stage",
-            Self::Parts => "pocket-menu-parts",
-            Self::LaneConfig => "pocket-menu-lanes",
+            Self::Lanes => "pocket-menu-lanes",
             Self::Sheet(Sheet::View) => "pocket-menu-view",
             Self::Sheet(Sheet::SpeedLoop) => "pocket-menu-speed",
             Self::Sheet(Sheet::Transpose) => "pocket-menu-transpose",
@@ -75,8 +71,7 @@ impl Item {
             Self::Songs => Glyph::Back,
             Self::All => Glyph::Every,
             Self::Stage => Glyph::Stage,
-            Self::Parts => Glyph::Parts,
-            Self::LaneConfig => Glyph::Lanes,
+            Self::Lanes => Glyph::Lanes,
             Self::Sheet(Sheet::View) => Glyph::View,
             Self::Sheet(Sheet::SpeedLoop) => Glyph::Loop,
             Self::Sheet(Sheet::Transpose) => Glyph::Expand,

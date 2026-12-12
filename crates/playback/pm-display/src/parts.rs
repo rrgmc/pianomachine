@@ -15,9 +15,6 @@
 //! Under the parts are By channel, the song's [chord part](PartsList::ChordPart) as a list, and
 //! Reset. The header holds the timelines button, Open every (slim), Pin, Slim and Close.
 //!
-//! [`Role`] is no longer shown here: it stays for Pocket, whose Parts dialog still shows the four
-//! roles until its own lanes follow the full app's.
-//!
 //! **The panel fits its parts on the screen, down to a limit.** It takes the roomiest of two
 //! layouts ([`Density`]) whose rows all fit: full (Solo and Mute with their words on a line under
 //! the name) and compact (one line a part, Solo and Mute as pictures). Past compact it scrolls. On
@@ -37,69 +34,6 @@ use crate::screen::{PartKind, PartLine, TIMELINE_BINS};
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 use crate::view::falling_fill;
-
-/// What a part is for the person: which of the play and mute switches are on. The full app's
-/// panels no longer show it; Pocket's Parts dialog does, until its lanes follow the full app's.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-    /// Played and muted: the notes fall, and the person plays them.
-    Play,
-    /// Played and heard: the notes fall as a guide.
-    Shown,
-    /// Heard, not played: accompaniment.
-    Heard,
-    /// Neither played nor heard.
-    Off,
-}
-
-impl Role {
-    /// Every role, in the order the panel shows them.
-    pub const ALL: [Self; 4] = [Self::Play, Self::Shown, Self::Heard, Self::Off];
-
-    /// The role of a part `played` and `muted`.
-    #[must_use]
-    pub fn of(played: bool, muted: bool) -> Self {
-        match (played, muted) {
-            (true, true) => Self::Play,
-            (true, false) => Self::Shown,
-            (false, false) => Self::Heard,
-            (false, true) => Self::Off,
-        }
-    }
-
-    /// Whether a part in this role is played, and whether it is muted.
-    #[must_use]
-    pub fn switches(self) -> (bool, bool) {
-        match self {
-            Self::Play => (true, true),
-            Self::Shown => (true, false),
-            Self::Heard => (false, false),
-            Self::Off => (false, true),
-        }
-    }
-
-    /// The key of its name in this crate's catalog.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Play => "parts-role-play",
-            Self::Shown => "parts-role-shown",
-            Self::Heard => "parts-role-heard",
-            Self::Off => "parts-role-off",
-        }
-    }
-
-    /// Its picture: a play triangle, an eye, a loudspeaker, a circle struck through.
-    #[must_use]
-    pub fn glyph(self) -> Glyph {
-        match self {
-            Self::Play => Glyph::Play,
-            Self::Shown => Glyph::View,
-            Self::Heard => Glyph::Heard,
-            Self::Off => Glyph::Off,
-        }
-    }
-}
 
 /// What a click on the Parts panel hit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1704,14 +1638,6 @@ mod tests {
             && inner.y >= outer.y - 0.01
             && inner.x + inner.w <= outer.x + outer.w + 0.01
             && inner.y + inner.h <= outer.y + outer.h + 0.01
-    }
-
-    #[test]
-    fn the_roles_are_the_four_switch_combinations() {
-        for role in Role::ALL {
-            let (played, muted) = role.switches();
-            assert_eq!(Role::of(played, muted), role);
-        }
     }
 
     #[test]

@@ -21,8 +21,6 @@
 //!
 //! **A file of the old form** (from before the lanes were lettered: lanes 1 and 2, no version)
 //! **is read as nothing kept**: the song starts as new, and the next change writes the new form.
-//! Until the app moves to [`load`] and [`save`], [`read`] and [`write`] still read and write the
-//! old form for the Parts dialog's [`Setup`].
 //!
 //! **A song back as it starts has no file**: no lanes and nothing muted or soloed deletes it, so
 //! the folder holds only songs set up. A file that does not read is no error: the lanes start as
@@ -30,15 +28,10 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_display::chord_lane::{LaneBass, LaneType};
-use pm_display::fretted::LaneInstrument;
-use pm_display::staff_lane::LaneClef;
-use pm_display::{ChordsFrom, LaneShows, Layout, Letter};
+use pm_display::{ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, Layout, Letter};
 use pm_machine_core::lanes::{Lane, Lanes};
 use pm_song::Parts;
 use serde::{Deserialize, Serialize};
-
-use crate::lanes::{LANES, Setup};
 
 /// The folder of the songs' files, beside the settings file.
 const FOLDER: &str = "pocket-lanes";
@@ -232,63 +225,6 @@ struct FilePart {
     solo: bool,
 }
 
-/// What a song's file of the old form holds, read and written by [`read`] and [`write`].
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct OldKept {
-    /// Each part set up, in the song's order.
-    parts: Vec<OldKeptPart>,
-    /// Per-lane mode settings, by lane number from 1; empty when all lanes are at defaults.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    lanes: Vec<OldKeptLane>,
-}
-
-/// One lane's mode settings as kept.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default)]
-struct OldKeptLane {
-    /// The lane number, from 1.
-    lane: u8,
-    /// Whether this lane is hidden on the stage.
-    hidden: bool,
-    /// What it shows (`notes`, `chart`, `parts`).
-    kind: String,
-    /// What a chord lane is drawn as (`keys`, `guitar`, `ukulele`, `staff`).
-    instrument: String,
-    /// Slash chord bass (`auto`, `on`, `off`).
-    bass: String,
-    /// Staff clef (`auto`, `treble`, `bass`).
-    clef: String,
-}
-
-impl Default for OldKeptLane {
-    fn default() -> Self {
-        Self {
-            lane: 1,
-            hidden: false,
-            kind: LaneType::default().name().to_owned(),
-            instrument: LaneInstrument::default().name().to_owned(),
-            bass: LaneBass::default().name().to_owned(),
-            clef: LaneClef::default().name().to_owned(),
-        }
-    }
-}
-
-/// A part as kept: what tells it, and its place and mute.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-struct OldKeptPart {
-    /// Its name, as the song has it (not translated).
-    name: String,
-    /// Its GM program; `None` for percussion.
-    program: Option<u8>,
-    /// Its lane, from 1; `None` for none.
-    lane: Option<u8>,
-    /// Whether it is muted.
-    muted: bool,
-    /// Whether it is soloed.
-    #[serde(default)]
-    solo: bool,
-}
-
 /// The folder this run keeps the songs' lanes in, beside its settings file; `None` when it keeps
 /// none.
 #[must_use]
@@ -299,121 +235,6 @@ pub fn folder() -> Option<PathBuf> {
 /// The file of the song `hash` in `folder`.
 fn file(folder: &Path, hash: &str) -> PathBuf {
     folder.join(format!("{hash}.json"))
-}
-
-/// The lanes kept in `folder` for the song `hash` with `parts` in the old form, matched to them; a
-/// new setup when none are kept, or none match. The Parts dialog's, until the app moves to
-/// [`load`].
-#[must_use]
-pub fn read(folder: &Path, hash: &str, parts: &Parts) -> Setup {
-    let mut setup = Setup::new(parts.parts.len());
-    let path = file(folder, hash);
-    let Some(text) = text(&path) else {
-        return setup;
-    };
-    let kept: OldKept = match serde_json::from_str(&text) {
-        Ok(kept) => kept,
-        Err(e) => {
-            tracing::warn!(file = %path.display(), "the song's lanes do not read: {e}");
-            return setup;
-        }
-    };
-    let mut taken = vec![false; parts.parts.len()];
-    let mut matched = 0;
-    for part in &kept.parts {
-        let found = parts
-            .parts
-            .iter()
-            .enumerate()
-            .find(|(i, p)| !taken[*i] && p.name == part.name && p.program == part.program);
-        let Some((i, _)) = found else {
-            continue;
-        };
-        taken[i] = true;
-        matched += 1;
-        let lane = part.lane.filter(|l| (1..=LANES).contains(l)).map(|l| l - 1);
-        setup.put(i, lane);
-        setup.muted[i] = part.muted;
-        setup.solo[i] = part.solo;
-    }
-    for kept_lane in &kept.lanes {
-        if !(1..=LANES).contains(&kept_lane.lane) {
-            continue;
-        }
-        let lane = kept_lane.lane - 1;
-        setup.lane_hidden[usize::from(lane)] = kept_lane.hidden;
-        if let Some(kind) = LaneType::from_name(&kept_lane.kind) {
-            setup.set_lane_type(lane, kind);
-        }
-        if let Some(instrument) = LaneInstrument::from_name(&kept_lane.instrument) {
-            setup.set_lane_instrument(lane, instrument);
-        }
-        if let Some(bass) = LaneBass::from_name(&kept_lane.bass) {
-            setup.set_lane_bass(lane, bass);
-        }
-        if let Some(clef) = LaneClef::from_name(&kept_lane.clef) {
-            setup.set_lane_clef(lane, clef);
-        }
-    }
-    if matched < kept.parts.len() {
-        tracing::info!(
-            kept = kept.parts.len(),
-            matched,
-            "the song's parts changed since its lanes were kept"
-        );
-    }
-    setup
-}
-
-/// Keeps `setup`, the lanes of the song `hash` with `parts`, in `folder` in the old form; a setup
-/// as a song starts deletes the song's file. A failure is logged, not fatal. The Parts dialog's,
-/// until the app moves to [`save`].
-pub fn write(folder: &Path, hash: &str, parts: &Parts, setup: &Setup) {
-    let path = file(folder, hash);
-    if setup.is_fresh() {
-        forget(&path);
-        return;
-    }
-    let lanes: Vec<OldKeptLane> = (0..LANES)
-        .filter_map(|l| {
-            let idx = usize::from(l);
-            let hidden = setup.lane_hidden[idx];
-            let kind = setup.lane_types[idx];
-            let instrument = setup.lane_instruments[idx];
-            let bass = setup.lane_bass[idx];
-            let clef = setup.lane_clefs[idx];
-            let is_default = !hidden
-                && kind == LaneType::Notes
-                && instrument == LaneInstrument::Keys
-                && bass == LaneBass::Auto
-                && clef == LaneClef::Auto;
-            (!is_default).then(|| OldKeptLane {
-                lane: l + 1,
-                hidden,
-                kind: kind.name().to_owned(),
-                instrument: instrument.name().to_owned(),
-                bass: bass.name().to_owned(),
-                clef: clef.name().to_owned(),
-            })
-        })
-        .collect();
-    let kept = OldKept {
-        parts: parts
-            .parts
-            .iter()
-            .enumerate()
-            .take(setup.len())
-            .map(|(i, part)| OldKeptPart {
-                name: part.name.clone(),
-                program: part.program,
-                lane: setup.lane_of(i).map(|l| l + 1),
-                muted: setup.muted[i],
-                solo: setup.solo[i],
-            })
-            .collect(),
-        lanes,
-    };
-    keep(folder, &path, &kept);
 }
 
 /// The text of the song's file at `path`; `None` when there is none, or it cannot be read (logged).
@@ -581,7 +402,6 @@ pub fn save(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_display::Role;
     use pm_song::Part;
 
     fn parts(names: &[(&str, Option<u8>)]) -> Parts {
@@ -661,11 +481,15 @@ mod tests {
     fn an_old_file_starts_the_song_as_new_and_the_next_change_writes_the_new_form() {
         let dir = folder("new-old");
         let song = parts(&[("Piano", Some(0)), ("Bass", Some(33))]);
-        let mut setup = Setup::new(2);
-        setup.put(0, Some(0));
-        setup.toggle_mute(1);
-        write(&dir, "h", &song, &setup);
-        assert!(file(&dir, "h").is_file());
+        // As the Parts dialog wrote it: lanes 1 and 2, and no version.
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            file(&dir, "h"),
+            r#"{ "parts": [ { "name": "Piano", "program": 0, "lane": 1, "muted": false },
+                            { "name": "Bass", "program": 33, "lane": null, "muted": true } ],
+                 "lanes": [ { "lane": 2, "kind": "chart" } ] }"#,
+        )
+        .unwrap();
         assert_eq!(load(&dir, "h", &song, MAX), None);
         // A newer form is not read either.
         std::fs::write(file(&dir, "h"), "{ \"version\": 3, \"parts\": [] }").unwrap();
@@ -777,73 +601,6 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(file(&dir, "h"), "{ not json").unwrap();
         assert_eq!(load(&dir, "h", &song, MAX), None);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_song_s_lanes_come_back_as_they_were_left() {
-        let dir = folder("back");
-        let song = parts(&[("Piano", Some(0)), ("Bass", Some(33)), ("Drums", None)]);
-        assert!(read(&dir, "h", &song).is_fresh(), "nothing kept yet");
-        let mut setup = Setup::new(3);
-        setup.put(0, Some(0));
-        setup.toggle_mute(0);
-        setup.put(1, Some(1));
-        setup.toggle_mute(2);
-        setup.set_lane_type(1, LaneType::Parts);
-        setup.set_lane_instrument(1, LaneInstrument::Guitar);
-        setup.set_lane_bass(0, LaneBass::Off);
-        setup.set_lane_clef(1, LaneClef::Bass);
-        setup.toggle_lane_hidden(0);
-        setup.toggle_lane_solo(1);
-        write(&dir, "h", &song, &setup);
-        assert_eq!(read(&dir, "h", &song), setup);
-        assert!(read(&dir, "other", &song).is_fresh(), "kept by song");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn parts_changed_in_the_package_are_matched_by_name_and_the_rest_start_heard() {
-        let dir = folder("changed");
-        let before = parts(&[
-            ("Piano", Some(0)),
-            ("Piano", Some(0)),
-            ("Strings", Some(48)),
-        ]);
-        let mut setup = Setup::new(3);
-        setup.put(1, Some(1));
-        setup.toggle_mute(1);
-        setup.put(2, Some(0));
-        write(&dir, "h", &before, &setup);
-        // The first piano split in two, the strings gone, a flute added before them.
-        let after = parts(&[
-            ("Flute", Some(73)),
-            ("Piano", Some(0)),
-            ("Piano", Some(0)),
-            ("Piano", Some(0)),
-        ]);
-        let read = read(&dir, "h", &after);
-        assert_eq!(read.role(0), Some(Role::Heard), "new");
-        assert_eq!(read.role(1), Some(Role::Heard), "the first piano as it was");
-        assert_eq!(read.lane_of(2), Some(1), "the second piano, in order");
-        assert_eq!(read.role(2), Some(Role::Play));
-        assert_eq!(read.role(3), Some(Role::Heard));
-        assert_eq!(read.lanes(), 2);
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_song_put_back_as_new_forgets_its_file_and_a_broken_one_starts_new() {
-        let dir = folder("forget");
-        let song = parts(&[("Piano", Some(0))]);
-        let mut setup = Setup::new(1);
-        setup.put(0, Some(0));
-        write(&dir, "h", &song, &setup);
-        assert!(file(&dir, "h").is_file());
-        write(&dir, "h", &song, &Setup::new(1));
-        assert!(!file(&dir, "h").exists());
-        std::fs::write(file(&dir, "h"), "{ not json").unwrap();
-        assert!(read(&dir, "h", &song).is_fresh());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
