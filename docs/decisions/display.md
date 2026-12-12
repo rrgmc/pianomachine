@@ -1972,6 +1972,19 @@ nine numbered lanes of [busy parts on lanes of their own](#busy-parts-can-fall-o
   until Reset or the song closes. A lane kept as an empty box was weighed, and so was a letter
   never reused: the first leaves boxes nobody asked for, the second runs out of six letters.
 - **The color belongs to the letter**, so lane C is the same color in every song and every view.
+- **The six colors are the first six lanes' colors from before** (settled 2026-12-12), so lane A
+  keeps lane 1's green; all six are light, and the letter on the badge is near black, at a
+  contrast of 7 or more on each, so it reads in high contrast and for the color-blind, who read
+  the letter where the colors look alike. Six colors chosen apart from the part colors were weighed:
+  a lane's color and a part's sit side by side only in a chip and a corner square, where the
+  letter tells them apart.
+- **A lane comes back only as the same kind** (settled 2026-12-12): a letter taken again by a lane
+  of notes brings back the lane of notes that went there, with its name and settings, shown and
+  not soloed; a lane of chords made on that letter starts fresh rather than inheriting a name
+  like "Right hand".
+- **An old view's cells become letters in the order of their numbers** (settled 2026-12-12): the
+  cells in use (a part played on them, chords, or the lyrics' own) are lettered A, B, C… in cell
+  order, keeping their names and settings; past the sixth, their parts go on no lane.
 
 ## A lane shows notes, chords or lyrics
 
@@ -1989,6 +2002,14 @@ The lyrics across the top of the screen stay a View setting.
   lanes are made, and the parts list holds only parts.
 - **A lane of chords or lyrics makes no sound**, so it has Hide and none of I play or Solo; it
   lasts until removed, since no part leaving it can empty it.
+- **Detected chords come from the song's melodic parts together** (settled 2026-12-12): a lane of
+  chords holds no parts, so "the notes of its parts" is the song's. Detecting from one lane's
+  parts was weighed: it needs parts on a lane that draws none of their notes, which is what made
+  the old chord lanes confusing; the chord part covers hearing one part's chords.
+- **One lane of lyrics at most; lanes of chords, any number** (settled 2026-12-12): there is one set
+  of words, while the same chords drawn as keys and as a guitar beside each other is useful.
+- **Any lane can be removed from its settings** (settled 2026-12-12); a lane of notes removed lets
+  its parts go on no lane, where they are heard.
 
 ## The lanes stand in a layout of boxes split in two
 

@@ -1770,6 +1770,14 @@ phase 1; replaces [a lane's settings inside it, unfolded](#a-lanes-settings-are-
   and drawn as the Parts screen's rows are, so which parts are on which lane is plain.
 - **A part's lane chip opens the lanes by letter and name**, *No lane*, and *New lane* with the
   letter it would take; a lane of chords or lyrics is listed dimmed, since parts cannot go there.
+- **New lane opens a list** (settled 2026-12-12): the song's parts, then *Chords*, then *Lyrics*.
+  A lane of notes exists only while a part is on it, so it is made with its first part; it shows
+  the letter it would take, and is dimmed with six lanes.
+- **Rotate goes** (settled 2026-12-12), with Alt+`]` and Alt+`[`: it moved every lane's parts to the
+  next lane, which lettered lanes that keep their letters no longer allow; phase 2's *Arrange*
+  swaps two lanes' places instead.
+- **The chord part moves to the Parts screen** (settled 2026-12-12), as a list, from the View
+  panel's stepper: it is a setting of the song's parts.
 
 ## A choice of more than two values opens a list
 
@@ -1779,6 +1787,14 @@ its button, the current value checked; a tap picks and closes it. On/off switche
 hides what the other values are and how many clicks away the one wanted is, and was the main
 complaint about the lane's settings. A list for on/off too was weighed: it adds a tap to every
 switch for nothing a switch does not already show.
+
+**A list is for a choice among named values** (settled 2026-12-12). A number stepped up and down
+(the speed, the transpose, the click's volume, a size, a level, the timing) stays a stepper: its
+value is on the button and the next one is plain. A choice already drawn as segments, every value
+on the screen at once (the color scheme, the lyrics' position, when the screen stays on, the
+chords on the lanes), stays as it is. Lists replace what stepped through named values: a lane's
+settings, a part's lane, and the chord part. Pocket's dialogs take lists when phase 3 replaces
+them.
 
 ## Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape
 

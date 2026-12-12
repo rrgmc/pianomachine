@@ -98,9 +98,10 @@ Each phase is a pull request of its own, after which the app is whole and releas
 
 ## Open, to settle while building
 
-- The letter badge's look where it is small (a part's chip in the slim panel, the All parts
-  corner) and in high-contrast or color-blind use: the letter must stay readable on all six colors.
+- ~~The letter badge's look where it is small, and in high-contrast or color-blind use~~: settled
+  in phase 1 (a near-black letter on the six light colors; the corner square drops the letter where
+  it would not read). See [the decision](../decisions/display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter).
 - Whether a lane of drums keeps today's rule (tracks only on a lane of its own) unchanged in a box.
 - Whether *Arrange* also works from the Lanes panel without the Stage in view, as a small map,
   for a tablet in portrait.
-- The six lane colors: today's first six, or a set chosen for six apart from the part colors.
+- ~~The six lane colors~~: today's first six, settled in phase 1 in the same decision.

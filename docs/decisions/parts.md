@@ -300,3 +300,14 @@ is what the panels show of them.
 - **A part on no lane is heard**, so a song is whole until the player takes a part, as in Pocket.
 - **Solo and Mute on a part** stay for finding which part makes a sound, or hearing one alone;
   they are not where practice is set up, so they live on the Parts screen and not on the lanes.
+- **The keys follow** (settled 2026-12-12 while building phase 1): a part's number takes it off its
+  lane, and puts it back on the lane it was last on, or on a new lane when that one has gone;
+  Shift and Ctrl with the number are its own Mute and Solo; Alt with it moves it to the next lane
+  of notes, then a new one, and round; Alt+Shift with it puts it alone on a new lane. **Lanes get
+  no keys of their own**: Alt+Shift with a letter would share Alt+Shift with the part keys and
+  Alt+N, which names a lane, and a lane's switches are one click on its card.
+- **An old view's roles become lanes so the song sounds as it did** (settled 2026-12-12): a cell
+  whose played parts were all *Play* becomes a lane the player plays; a *Play* part sharing a lane
+  with parts heard keeps its own Mute instead; *Off* is no lane and muted. See [the lanes
+  lettered](display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter) for how its
+  cells become letters.
