@@ -301,6 +301,14 @@ lanes-unnamed = Pista
 lanes-new = Nova pista
 # O botão do Pocket ao lado de Nova pista, que abre a lista de formatos das pistas.
 lanes-shape = Formato
+# Os nomes dos formatos em Formatos do Arranjo e em Formato do Pocket, ao lado de cada desenho.
+# $boxes conta as caixas de cada linha ou coluna, `2 · 1`; uma linha dividida de novo mostra as
+# suas entre parênteses.
+lanes-shape-whole = Palco inteiro
+lanes-shape-across = Lado a lado
+lanes-shape-down = Empilhadas
+lanes-shape-rows = Linhas: { $boxes }
+lanes-shape-columns = Colunas: { $boxes }
 lanes-add-part = Pôr uma parte
 lanes-not-on = Fora das pistas
 lanes-no-lane = Nenhuma pista

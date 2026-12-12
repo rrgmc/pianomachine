@@ -1579,17 +1579,23 @@ impl Screen {
         FRect::new(0.0, top, width.max(1.0), (height - top).max(1.0))
     }
 
-    /// Each lane drawn in its box of [the layout](Shown::layout) of `shown`, in a stage `size`:
+    /// Each lane shown in its box of [the layout](Shown::layout) of `shown`, in a stage `size`:
     /// its letter, its own number and its box, in reading order. `None` when the lanes do not
     /// stand in boxes: they are not lettered, All parts shows, there is no layout, or it holds
-    /// none of the lanes drawn (the one empty lane left standing with no lane at all among them).
+    /// none of the lanes shown.
+    ///
+    /// A lane is shown when [`Shown::lanes_on`] has it and it is not hidden, as the app's
+    /// `Lanes::shown` says, so the boxes drawn are the ones the app arranges, drags dividers
+    /// between and fits the lookahead to. [`Screen::lanes_kept`] keeps one more: with no lane
+    /// shown, it leaves lane A standing empty, which is not a lane and stands on its own, in no
+    /// box.
     fn lane_boxes(&self, shown: &Shown, size: (f32, f32)) -> Option<Vec<(Letter, u8, FRect)>> {
         let layout = shown.layout?;
-        if shown.every || shown.lanes_on.is_none() {
-            return None;
-        }
-        let (_, numbers) = self.lanes_kept(shown);
-        let drawn = |letter: Letter| numbers.contains(&(letter.index() as u8));
+        let on = shown.lanes_on.filter(|_| !shown.every)?;
+        let drawn = |letter: Letter| {
+            let own = letter.index();
+            on.get(own).copied().unwrap_or(false) && !Self::is_lane_hidden(shown, own)
+        };
         let boxes: Vec<(Letter, u8, FRect)> = layout
             .rects(self.boxes_area(size), drawn, Self::BOX_GAP)
             .into_iter()
@@ -9494,6 +9500,19 @@ mod tests {
             ..shown
         };
         assert!(screen.lane_boxes(&stray, size).is_none());
+
+        // The boxes are the lanes shown, as the app's `Lanes::shown` says: a lane that is there
+        // and not hidden. Lane A gone (its box kept for its comeback) and B hidden leave none,
+        // though the stage still draws one empty lane in A's place.
+        let gone = [false, true, false, false, false, false];
+        let hidden_b = [false, true];
+        let none_shown = Shown {
+            lanes_on: Some(&gone),
+            lane_hidden: &hidden_b,
+            ..shown
+        };
+        assert_eq!(screen.lanes_kept(&none_shown).1, vec![0], "A stands empty");
+        assert!(screen.lane_boxes(&none_shown, size).is_none());
     }
 
     #[test]
