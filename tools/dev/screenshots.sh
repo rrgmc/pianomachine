@@ -41,14 +41,16 @@ app="$target/release/pianomachine"
 pkg="$work/pkgs/demo.pmpkg"
 shot() { "$app" --screenshot "$out/$1" --locale en --soundfont "$bank" "${@:2}"; }
 
-shot song.png --at 15 --every off --part 1,3 --lane 1:1 --lane 2:3 \
-    --lane-name "1:Right hand" --lane-name "2:Left hand" --panel parts "$pkg"
+shot song.png --at 15 --every off --lane A:1 --lane B:3 \
+    --lane-name "A:Right hand" --lane-name "B:Left hand" --panel parts "$pkg"
 shot practice.png --at 9 --every off --part 1 --speed 75 --loop 5,15 --metronome --drums \
     --panel practice "$pkg"
 shot all-parts-grid.png --at 22 --every on --panel none "$pkg"
-# Lane 2 finds the chords in the strings and the bass together: either alone is not enough.
-shot chords.png --at 15 --every off --part 1,2,3 --lane 1:1 --lane 2:2,3     --lane-name "1:Melody" --lane-name "2:Chords" --lane-type 2:parts --panel none "$pkg"
-shot guitar.png --at 5 --every off --part 1,2,3 --lane 1:1 --lane 2:2,3     --lane-name "1:Melody" --lane-name "2:Guitar" --lane-type 2:parts --lane-instrument 2:guitar     --panel none "$pkg"
+# Lane B finds the chords in the song's parts together: the strings and the bass, heard under it.
+shot chords.png --at 15 --every off --lane A:1 --lane-type B:detected \
+    --lane-name "A:Melody" --lane-name "B:Chords" --panel none "$pkg"
+shot guitar.png --at 5 --every off --lane A:1 --lane-type B:detected --lane-instrument B:guitar \
+    --lane-name "A:Melody" --lane-name "B:Guitar" --panel none "$pkg"
 shot song-list.png --packages "$work/pkgs"
 # Pocket lists the parts as its Parts dialog does: 1 is the tune and 2 the bass.
 "$target/release/pianomachine-pocket" --screenshot "$out/pocket.png" --locale en --soundfont "$bank"     --phone portrait --at 15 --lane 1:1 --lane 2:2 "$pkg"
