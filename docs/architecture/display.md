@@ -689,7 +689,8 @@ its scheme's label and marked in the accent where it is the scheme in use, then 
 (`CHORD_BLUE`, the one `CHORD_KEY` and the Parts panel's chord mark use). Its colors come from
 `color` as the notes' do, through `color::soften`, so it matches the screen. The app
 opens it (Shift+H, the View panel's button), closes it on Esc, H or a click, and swallows other keys
-while it is open; Pocket passes none.
+while it is open; `--color-guide` opens it over the song given, at the start and in a screenshot.
+Pocket passes none.
 
 ## Text
 

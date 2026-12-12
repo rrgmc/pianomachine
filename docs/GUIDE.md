@@ -744,8 +744,8 @@ start of each line. It takes them from one of two places:
 lane of type Chord part show. At first it is the part that plays chords longest (the View
 panel's Chord part reads *Auto* with its name); step it there through the parts that play
 chords, or press **Shift+C** to make the part under the parts cursor the chord part, and again
-to give the choice back to the song. The Parts panel marks it with a small blue chord beside its
-name. A view keeps it, and Reset gives it back to the song.
+to give the choice back to the song. While something shows its chords, the Parts panel marks it with a small blue
+chord beside its name. A view keeps it, and Reset gives it back to the song.
 
 **Chords on the lanes** (the View panel; off at first, or `--roll-chords
 off|chart|part|detected|struck`) draws a faint line across a lane where each chord starts, falling

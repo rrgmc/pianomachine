@@ -1510,7 +1510,9 @@ Shift+C makes the part in focus the chord part, or gives it back to the song** (
   *Chord part***, after the parts' chords: the chord part's chords on a lane of their own, whatever
   parts the lane holds.
 - **Marked in the Parts panel** by a small blue chord picture beside its name, so the part the
-  chords come from is seen where parts are chosen, in the chords' own blue.
+  chords come from is seen where parts are chosen, in the chords' own blue; only while something
+  on the screen takes its chords or the player chose it, so a song not using it has no mark to
+  explain.
 - **Saved in the song's views**, as the parts' switches are, and forgotten with them by Reset:
   which part plays the chords is a fact about how the song is set up, not a preference carried
   from song to song. `--chord-part N` (from 1) chooses it at the start, for screenshots.

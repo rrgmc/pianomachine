@@ -449,14 +449,14 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane C:N,N]... [--lyrics-lane C] \
                      [--lane-name C:NAME]... [--lane-type C:notes|chart|parts|chord-part]... [--lane-bass C:auto|on|off]... [--lane-instrument C:keys|guitar|ukulele|staff|names]... [--lane-clef C:auto|treble|bass]... [--speed PERCENT] \
                      [--transpose N] \
-                     [--loop A,B] [--keys PAGE] [--metronome] [--no-count-in] [--click-volume PERCENT] \
+                     [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane C:N,N]... [--lane-name C:NAME]... [--lane-type C:TYPE]... [--lane-bass C:auto|on|off]... [--lane-instrument C:INSTRUMENT]... [--lane-clef C:auto|treble|bass]... \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--chord-part N] [--language-list] [--panel parts|slim|lanes|slim-lanes|practice|view|settings|none] [--panel-over] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel parts|slim|lanes|slim-lanes|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -652,6 +652,9 @@ struct Args {
     /// The page of the keys sheet open over the song given, at the start and in a screenshot,
     /// from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
+    /// Whether the color guide is open over the song given, at the start and in a screenshot
+    /// (`--color-guide`).
+    color_guide: bool,
 }
 
 /// A port name given to `--midi-out` or `--midi-in`.
@@ -955,6 +958,7 @@ fn parse_args(
         song_language_list: false,
         song_folder_list: false,
         keys_page: None,
+        color_guide: false,
     };
     let mut it = arguments.into_iter();
     while let Some(arg) = it.next() {
@@ -1353,6 +1357,7 @@ fn parse_args(
                     _ => bail!("--port-list needs out or in"),
                 };
             }
+            Some("--color-guide") => args.color_guide = true,
             Some("--keys") => {
                 let page = it.next().and_then(|s| s.to_str()?.parse::<usize>().ok());
                 match page {
@@ -4435,7 +4440,26 @@ impl App {
         for (line, off) in lines.iter_mut().zip(off) {
             line.off_lane = off;
         }
+        if let Some(line) = self
+            .marked_chord_part()
+            .and_then(|part| lines.get_mut(part))
+        {
+            line.chords = true;
+        }
         lines
+    }
+
+    /// The chord part the Parts panel marks: while the lyrics, the lanes or a lane of chords take
+    /// its chords, or the player chose it; otherwise a mark would say nothing that is on the
+    /// screen.
+    fn marked_chord_part(&self) -> Option<usize> {
+        let loaded = self.loaded.as_ref()?;
+        let used = loaded.chord_part.is_some()
+            || self.lyric_chords == LyricChords::Part
+            || self.roll_chords == RollChords::Part
+            || loaded.lane_types.contains(&LaneType::ChordPart);
+        used.then(|| self.screen.chord_part(loaded.chord_part))
+            .flatten()
     }
 
     /// The Parts panel's view of `lines`.
@@ -7659,6 +7683,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.lanes_slim = args.lanes_slim.unwrap_or(app.lanes_slim);
             app.panels_pinned = !args.panel_over;
             app.keys_page = args.keys_page;
+            app.color_guide = args.color_guide;
             // The slim panel with the part in focus opened, so its controls are seen.
             app.parts_opened = app
                 .parts_slim
@@ -8012,6 +8037,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         if app.loaded.is_some() {
             app.keys_page = args.keys_page;
+            app.color_guide = args.color_guide;
         }
     }
 
