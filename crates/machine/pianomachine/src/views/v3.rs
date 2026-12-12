@@ -1,16 +1,20 @@
-//! A view as views schema v3 keeps it: the lanes by letter, each with its settings, and each
-//! part's lane (or none), its own Mute and Solo, its color and whether it is the chord part.
+//! A view as views schema v3 keeps it: the lanes by letter, each with its settings, where they
+//! stand (their layout, as text: `A:40|(B/C)`), and each part's lane (or none), its own Mute and
+//! Solo, its color and whether it is the chord part.
 //!
 //! A view's parts are kept in the order they were saved, with what finds them again (name and
 //! channels); [`super::match_parts`] maps them onto the song's parts when the view is applied, and
 //! [`View::song_lanes`] turns each saved part's lane into the song part's. A view of v1 or v2
 //! (4 × 4 cells and roles) is converted by [`View::from_old`] in terms of its own part list, so the
 //! same matching applies to it unchanged. Nothing of the old shape (row heights, equal boxes, the
-//! grid, lanes a row) is kept. See [the
+//! grid, lanes a row) is kept: an old view has no layout, and its lanes take the default shape, as
+//! do a view's whose layout cannot be read. See [the
 //! decision](../../../../docs/decisions/parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player).
 
 use pm_display::color::Rgb;
-use pm_display::{ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, LaneType, Letter};
+use pm_display::{
+    ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, LaneType, Layout, Letter,
+};
 use pm_machine_core::lanes::{Lane, Lanes, OldRole};
 use pm_song::Part;
 use serde::{Deserialize, Serialize};
@@ -214,6 +218,11 @@ pub struct View {
     /// The lanes there are, in letter order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub lanes: Vec<ViewLane>,
+    /// Where the lanes stand, as [`Layout::to_text`] writes it; written when there are lanes.
+    /// Read by [`View::layout`]: none, or text that does not read, leaves the lanes the default
+    /// shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout: Option<String>,
     /// Each part's settings, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
@@ -260,6 +269,7 @@ impl View {
                 .iter()
                 .map(|(letter, lane)| ViewLane::new(letter, lane))
                 .collect(),
+            layout: layout_text(now.lanes),
             parts: now
                 .parts
                 .iter()
@@ -314,11 +324,23 @@ impl View {
         out
     }
 
+    /// Where the view's lanes stand; `None` when it keeps no layout or its text does not read,
+    /// for the lanes to take the default shape.
+    #[must_use]
+    pub fn layout(&self) -> Option<Layout> {
+        Layout::parse(self.layout.as_deref()?).ok()
+    }
+
     /// Puts `lanes` as the view has them, its parts found by `found` ([`super::match_parts`]):
-    /// [`Lanes::restore`] with [`View::lanes`] and [`View::song_lanes`].
+    /// [`Lanes::restore`] with [`View::lanes`] and [`View::song_lanes`], then the view's layout
+    /// ([`Lanes::set_layout`]). The lanes it leaves out, or all of them when it has none, get
+    /// their boxes at the next [`Lanes::sync_layout`].
     pub fn restore(&self, found: &[Option<usize>], lanes: &mut Lanes) {
         let parts = self.song_lanes(found, lanes.parts());
         lanes.restore(self.lanes(), &parts);
+        if let Some(layout) = self.layout() {
+            lanes.set_layout(layout);
+        }
     }
 
     /// A view of v1 or v2, `old`, as v3, by [`Lanes::from_old`]; a v1 view must have been
@@ -366,6 +388,7 @@ impl View {
                 .iter()
                 .map(|(letter, lane)| ViewLane::new(letter, lane))
                 .collect(),
+            layout: None,
             parts: old
                 .parts
                 .iter()
@@ -384,6 +407,18 @@ impl View {
             drum_solo: old.drum_solo.clone(),
         }
     }
+}
+
+/// The layout of `lanes` as a view writes it: only the lanes there are (a gone lane's box, kept for
+/// its comeback, is left out); `None` with no lane, or before the layout was synced.
+fn layout_text(lanes: &Lanes) -> Option<String> {
+    let mut layout = lanes.layout().clone();
+    for letter in layout.letters() {
+        if lanes.lane(letter).is_none() {
+            layout.remove(letter);
+        }
+    }
+    (lanes.count() > 0 && !layout.is_empty()).then(|| layout.to_text())
 }
 
 /// What the old view's cell `c` showed and how, as a lane; `None` when every setting is the
@@ -466,6 +501,7 @@ mod tests {
                     },
                 ),
             ],
+            layout: Some("A:40|C".into()),
             parts: vec![
                 PartSetting {
                     name: "Piano".into(),
@@ -515,6 +551,7 @@ mod tests {
             serde_json::json!({"name": "Bass", "channels": [1], "lane": null, "muted": true})
         );
         assert!(json.get("by_channel").is_none());
+        assert_eq!(json["layout"], "A:40|C");
         assert_eq!(json["drum_solo"], serde_json::json!([false, false]));
         assert_eq!(json["drum_muted"], serde_json::json!([false, true]));
     }
@@ -756,6 +793,98 @@ mod tests {
         assert_eq!(view.lanes().len(), 6);
         assert_eq!(view.part_lanes()[5], Some(letter("F")));
         assert_eq!(view.part_lanes()[6..], [None, None]);
+    }
+
+    /// The stage the layout tests sync on.
+    const STAGE: (f32, f32) = (1200.0, 600.0);
+
+    /// A view captured of `lanes` on the parts of `song`, nothing else switched.
+    fn captured(song: &[Part], lanes: &Lanes) -> View {
+        View::capture(
+            "Layout".into(),
+            &Capture {
+                by_channel: true,
+                parts: song,
+                lanes,
+                muted: &[],
+                solo: &[],
+                colors: &[],
+                chord_part: None,
+                drum_muted: &[],
+                drum_solo: &[],
+            },
+        )
+    }
+
+    #[test]
+    fn a_views_layout_round_trips() {
+        let song = [part("Piano", &[0]), part("Bass", &[1]), part("Pad", &[2])];
+        let mut lanes = Lanes::new(3);
+        for p in 0..3 {
+            lanes.put_on_new(p).unwrap();
+        }
+        lanes.set_layout(Layout::parse("A:30|(B/C)").unwrap());
+        lanes.sync_layout(STAGE);
+        // A gone lane's box, kept for its comeback, is not written.
+        lanes.put(2, None);
+        lanes.sync_layout(STAGE);
+        assert!(lanes.layout().contains(letter("C")));
+        let view = captured(&song, &lanes);
+        assert_eq!(view.layout.as_deref(), Some("A:30|B"));
+
+        let text = serde_json::to_string(&view).unwrap();
+        let read: View = serde_json::from_str(&text).unwrap();
+        assert_eq!(read, view);
+        let found = crate::views::match_parts(&read.parts, &song);
+        let mut back = Lanes::new(3);
+        read.restore(&found, &mut back);
+        assert_eq!(back.layout().to_text(), "A:30|B");
+        back.sync_layout(STAGE);
+        assert_eq!(back.layout().to_text(), "A:30|B", "in step already");
+
+        // No lane, no layout written.
+        assert_eq!(captured(&song, &Lanes::new(3)).layout, None);
+    }
+
+    #[test]
+    fn a_layout_that_does_not_read_leaves_the_default_shape() {
+        let view: View = serde_json::from_str(
+            r#"{"name": "Bad", "layout": "A|1",
+                "lanes": [{"letter": "A"}, {"letter": "B"}],
+                "parts": [{"name": "Piano", "lane": "A"}, {"name": "Bass", "lane": "B"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(view.layout(), None);
+        let song = [part("Piano", &[]), part("Bass", &[])];
+        let found = crate::views::match_parts(&view.parts, &song);
+        let mut lanes = Lanes::new(2);
+        view.restore(&found, &mut lanes);
+        assert!(lanes.layout().is_empty());
+        lanes.sync_layout(STAGE);
+        assert_eq!(lanes.layout().to_text(), "A|B");
+    }
+
+    #[test]
+    fn an_old_view_takes_the_default_shape() {
+        let view = first_view(V2);
+        assert_eq!(view.layout, None);
+        let text = serde_json::to_string(&view).unwrap();
+        assert!(!text.contains("layout"), "{text}");
+        let song = [
+            part("Piano", &[0]),
+            part("Strings", &[2]),
+            part("Lead", &[5]),
+        ];
+        let found = crate::views::match_parts(&view.parts, &song);
+        let mut lanes = Lanes::new(3);
+        view.restore(&found, &mut lanes);
+        lanes.sync_layout(STAGE);
+        let mut default = Layout::default();
+        for (letter, _) in lanes.iter() {
+            default.add(letter, STAGE);
+        }
+        assert_eq!(lanes.layout(), &default);
+        assert_eq!(lanes.layout().letters().len(), lanes.count());
     }
 
     #[test]
