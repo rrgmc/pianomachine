@@ -539,9 +539,10 @@ pub struct Screen {
     /// The song's chart voiced for [a lane of chords](LaneType::Chart), transposed; `None` with no
     /// chart.
     chart_voicing: Option<Rc<Voicing>>,
-    /// The chords detected from the notes of a lane's parts together, voiced for [a lane of
-    /// chords](LaneType::Parts), transposed, for the last few sets of parts asked for (by part
-    /// number, in order); `None` for a set that names none.
+    /// The chords detected from the notes of a set of parts together, voiced for a lane of
+    /// chords ([detected](LaneType::Detected) or [the chord part's](LaneType::ChordPart)),
+    /// transposed, for the last few sets of parts asked for (by part number, in order); `None`
+    /// for a set that names none.
     lane_voicings: RefCell<Vec<PartsVoicing>>,
     /// How each chord is held on each fretted instrument, found once; `None` for a chord with
     /// no shape found.
@@ -3340,16 +3341,6 @@ impl Screen {
                 let part = self.chord_part(shown.chord_part)?;
                 self.parts_voicing(shown.song, vec![part])
             }
-            LaneType::Parts => {
-                let parts = self.lane_parts(shown.played, Place::of(&shown));
-                let parts: Vec<usize> = parts
-                    .get(lane)?
-                    .iter()
-                    .copied()
-                    .filter(|&p| p < self.views.len())
-                    .collect();
-                self.parts_voicing(shown.song, parts)
-            }
             // Every part with a melodic note, together: the song's harmony as a whole.
             LaneType::Detected => self.parts_voicing(shown.song, self.melodic_parts()),
         }
@@ -3372,7 +3363,7 @@ impl Screen {
             match Self::lane_type(shown, own) {
                 LaneType::ChordPart => self.chord_part(shown.chord_part).into_iter().collect(),
                 LaneType::Detected => self.melodic_parts(),
-                LaneType::Notes | LaneType::Chart | LaneType::Parts => Vec::new(),
+                LaneType::Notes | LaneType::Chart => Vec::new(),
             }
         } else {
             on.to_vec()

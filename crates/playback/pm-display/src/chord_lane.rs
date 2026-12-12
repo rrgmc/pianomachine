@@ -30,10 +30,6 @@ pub enum LaneType {
     Notes,
     /// The song's own chart, voiced on its keys.
     Chart,
-    /// The chords detected from its parts' notes, voiced on its keys. Neither app makes one now
-    /// (Pocket's lanes are the full app's since phase 3 of the lanes): it stays while the full
-    /// app's old views read a lane of `parts` as detected chords.
-    Parts,
     /// The chords detected from every melodic part of the song together, voiced on its keys:
     /// a lane of chords holds no parts of its own.
     Detected,
@@ -44,10 +40,9 @@ pub enum LaneType {
 
 impl LaneType {
     /// Every type, in the order the Lanes panel offers them.
-    pub const ALL: [LaneType; 5] = [
+    pub const ALL: [LaneType; 4] = [
         LaneType::Notes,
         LaneType::Chart,
-        LaneType::Parts,
         LaneType::Detected,
         LaneType::ChordPart,
     ];
@@ -57,14 +52,18 @@ impl LaneType {
         match self {
             LaneType::Notes => "notes",
             LaneType::Chart => "chart",
-            LaneType::Parts => "parts",
             LaneType::Detected => "detected",
             LaneType::ChordPart => "chord-part",
         }
     }
 
-    /// The type named `name`, as [`LaneType::name`] gives it.
+    /// The type named `name`, as [`LaneType::name`] gives it. A lane of `parts`, the chords of
+    /// its own parts' notes, which a view saved before the lanes were lettered may name, reads
+    /// as [`LaneType::Detected`]: a lane no longer holds parts and chords both.
     pub fn from_name(name: &str) -> Option<Self> {
+        if name == "parts" {
+            return Some(LaneType::Detected);
+        }
         Self::ALL.into_iter().find(|t| t.name() == name)
     }
 

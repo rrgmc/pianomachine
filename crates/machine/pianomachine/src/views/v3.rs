@@ -438,7 +438,7 @@ fn old_lane(old: &super::OldView, c: usize) -> Option<Lane> {
     {
         LaneType::Notes => (LaneShows::Notes, ChordsFrom::default()),
         LaneType::Chart => (LaneShows::Chords, ChordsFrom::Chart),
-        LaneType::Parts | LaneType::Detected => (LaneShows::Chords, ChordsFrom::Detected),
+        LaneType::Detected => (LaneShows::Chords, ChordsFrom::Detected),
         LaneType::ChordPart => (LaneShows::Chords, ChordsFrom::ChordPart),
     };
     let lane = Lane {
