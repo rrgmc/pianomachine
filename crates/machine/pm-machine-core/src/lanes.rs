@@ -2,7 +2,8 @@
 //! drawing, shared by the app and (from its own lanes' phase) Pocket.
 //!
 //! A part goes on one lane, A to F, or on none; a lane of notes exists while a part is on it, a
-//! lane of chords or lyrics until it is removed. A lane keeps its letter while it exists and the
+//! lane of chords or lyrics until it is removed. A song's lanes may be capped below six
+//! ([`Lanes::with_max`]): Pocket's are A to C. A lane keeps its letter while it exists and the
 //! others never renumber; a new lane takes the lowest free letter, and a lane that went comes back
 //! with its name and settings when its letter is taken again for the same kind of lane, until
 //! [`Lanes::reset`]. Whether a lane's parts are the player's to carry is the lane's
@@ -75,7 +76,7 @@ impl Lane {
 /// Why a part could not go on a new lane.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NewLaneRefused {
-    /// All six letters are taken.
+    /// All six letters are taken, or every letter below the cap ([`Lanes::with_max`]).
     Full,
     /// The part is already alone on its lane.
     Alone,
@@ -111,7 +112,7 @@ impl OldRole {
 }
 
 /// A song's lanes, by letter, the lane each part is on, and where the lanes stand.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Lanes {
     /// The lanes there are, by letter.
     lanes: [Option<Lane>; Letter::COUNT],
@@ -125,23 +126,54 @@ pub struct Lanes {
     /// Where the lanes stand: a box for each lane once [`Lanes::sync_layout`] has run, and for
     /// the lane that went on a letter, kept for its comeback.
     layout: Layout,
+    /// How many lanes there may be, 1 to six: only the letters below it are used.
+    max: usize,
+}
+
+impl Default for Lanes {
+    /// No lanes and no parts, up to six lanes.
+    fn default() -> Self {
+        Self::new(0)
+    }
 }
 
 impl Lanes {
-    /// No lanes, and `parts` parts on none: how a song opens.
+    /// No lanes, and `parts` parts on none: how a song opens. Up to six lanes, A to F.
     #[must_use]
     pub fn new(parts: usize) -> Self {
+        Self::with_max(parts, Letter::COUNT)
+    }
+
+    /// No lanes, `parts` parts on none, and up to `max` lanes (kept from 1 to six), on the
+    /// letters below it: Pocket's three are A to C. Every way a lane is made refuses past it as
+    /// past six.
+    #[must_use]
+    pub fn with_max(parts: usize, max: usize) -> Self {
         Self {
+            lanes: Default::default(),
+            gone: Default::default(),
             part: vec![None; parts],
             last: vec![None; parts],
-            ..Self::default()
+            layout: Layout::default(),
+            max: max.clamp(1, Letter::COUNT),
         }
     }
 
+    /// How many lanes there may be: six, or the cap [`Lanes::with_max`] was given.
+    #[must_use]
+    pub fn max(&self) -> usize {
+        self.max
+    }
+
+    /// The letters lanes may take: A up to the cap.
+    fn letters(&self) -> impl Iterator<Item = Letter> + use<> {
+        Letter::ALL.into_iter().take(self.max)
+    }
+
     /// Back as the song opened: no lanes, every part on none, no lane remembered to come back, and
-    /// an empty layout.
+    /// an empty layout. The cap stays.
     pub fn reset(&mut self) {
-        *self = Self::new(self.part.len());
+        *self = Self::with_max(self.part.len(), self.max);
     }
 
     /// How many parts there are.
@@ -169,12 +201,11 @@ impl Lanes {
         self.lanes.iter().flatten().count()
     }
 
-    /// The letter a new lane would take: the lowest free one; `None` with six lanes.
+    /// The letter a new lane would take: the lowest free one below the cap; `None` with six lanes,
+    /// or as many as the cap.
     #[must_use]
     pub fn free(&self) -> Option<Letter> {
-        Letter::ALL
-            .into_iter()
-            .find(|&letter| self.lane(letter).is_none())
+        self.letters().find(|&letter| self.lane(letter).is_none())
     }
 
     /// The lane `part` is on; `None` for none, or a part there is not.
@@ -269,8 +300,8 @@ impl Lanes {
     }
 
     /// Puts `part` alone on a new lane of notes, the lowest free letter: a part's chip's *New
-    /// lane*, and Alt+Shift with its number. Refused with six lanes, for a part already alone on
-    /// its lane, and for a part there is not.
+    /// lane*, and Alt+Shift with its number. Refused with six lanes (or the cap's), for a part
+    /// already alone on its lane, and for a part there is not.
     pub fn put_on_new(&mut self, part: usize) -> Result<Letter, NewLaneRefused> {
         if part >= self.part.len() {
             return Err(NewLaneRefused::NoPart);
@@ -287,7 +318,8 @@ impl Lanes {
 
     /// The number key: a part on a lane goes on none; a part on none goes back on the lane it was
     /// last on while that still holds notes, else on a new lane (which brings back the lane that
-    /// went, when its letter is the lowest free), else nowhere when six lanes leave no room.
+    /// went, when its letter is the lowest free), else nowhere when six lanes (or the cap's) leave
+    /// no room.
     /// Says whether it moved.
     pub fn toggle(&mut self, part: usize) -> bool {
         if part >= self.part.len() {
@@ -455,9 +487,22 @@ impl Lanes {
     /// chords becomes a lane of chords, its parts going on no lane, where they sound as they did.
     /// Gives each part's own Mute. The layout is left empty, for [`Lanes::sync_layout`] to give
     /// the lanes the default shape: the old shape is not kept.
+    #[must_use]
     pub fn from_old(cells: &[u8], roles: &[OldRole], lanes: &[(u8, Lane)]) -> (Self, Vec<bool>) {
+        Self::from_old_with_max(cells, roles, lanes, Letter::COUNT)
+    }
+
+    /// [`Lanes::from_old`] for lanes capped at `max` ([`Lanes::with_max`]): past the cap's
+    /// lanes, the cells' parts go on no lane.
+    #[must_use]
+    pub fn from_old_with_max(
+        cells: &[u8],
+        roles: &[OldRole],
+        lanes: &[(u8, Lane)],
+        max: usize,
+    ) -> (Self, Vec<bool>) {
         let count = roles.len();
-        let mut out = Self::new(count);
+        let mut out = Self::with_max(count, max);
         let mut muted = vec![false; count];
         let played = |part: usize| matches!(roles.get(part), Some(OldRole::Play | OldRole::View));
         let mut used: Vec<u8> = (0..count)
@@ -472,7 +517,7 @@ impl Lanes {
             .collect();
         used.sort_unstable();
         used.dedup();
-        for (&cell, letter) in used.iter().zip(Letter::ALL) {
+        for (&cell, letter) in used.iter().zip(out.letters()) {
             let settings = lanes
                 .iter()
                 .find(|(c, _)| *c == cell)
@@ -517,12 +562,15 @@ impl Lanes {
 
     /// Puts lanes and parts back as saved: `lanes` by letter, and each part's lane. A part on a
     /// lane there is not, or one that holds no parts, goes on none, and a lane of notes with no
-    /// part is not made. The layout is left empty: [`Lanes::set_layout`] puts a saved one back,
-    /// and [`Lanes::sync_layout`] gives the lanes the default shape.
+    /// part is not made; nor is a lane past the cap ([`Lanes::with_max`]), its parts going on
+    /// none. The layout is left empty: [`Lanes::set_layout`] puts a saved one back, and
+    /// [`Lanes::sync_layout`] gives the lanes the default shape.
     pub fn restore(&mut self, lanes: Vec<(Letter, Lane)>, part: &[Option<Letter>]) {
         self.reset();
         for (letter, lane) in lanes {
-            self.lanes[letter.index()] = Some(lane);
+            if letter.index() < self.max {
+                self.lanes[letter.index()] = Some(lane);
+            }
         }
         for (slot, &on) in self.part.iter_mut().zip(part) {
             *slot = on.filter(|&letter| {
@@ -689,6 +737,76 @@ mod tests {
         assert_eq!(lanes.put_on_new(6), Err(NewLaneRefused::Full));
         assert_eq!(lanes.add(LaneShows::Chords), None);
         assert_eq!(lanes.free(), None);
+    }
+
+    #[test]
+    fn a_cap_keeps_the_lanes_to_its_first_letters() {
+        assert_eq!(Lanes::new(1).max(), Letter::COUNT);
+        assert_eq!(Lanes::with_max(1, 0).max(), 1);
+        assert_eq!(Lanes::with_max(1, 9).max(), Letter::COUNT);
+        let mut lanes = Lanes::with_max(5, 3);
+        assert_eq!(lanes.max(), 3);
+        for part in 0..3 {
+            assert!(lanes.put_on_new(part).is_ok());
+        }
+        assert_eq!(lanes.put_on_new(3), Err(NewLaneRefused::Full));
+        assert_eq!(lanes.add(LaneShows::Chords), None);
+        assert!(!lanes.can_add(LaneShows::Lyrics));
+        assert_eq!(lanes.free(), None);
+        // Step offers no new lane past the cap, and the number key puts a part nowhere.
+        lanes.put(3, Some(letter("A")));
+        assert!(lanes.step(3, false));
+        assert_eq!(lanes.part_lane(3), Some(letter("B")));
+        assert!(lanes.step(3, false));
+        assert_eq!(lanes.part_lane(3), Some(letter("C")));
+        assert!(lanes.step(3, false));
+        assert_eq!(
+            lanes.part_lane(3),
+            Some(letter("A")),
+            "round, with no new lane"
+        );
+        assert!(!lanes.toggle(4));
+        assert_eq!(lanes.part_lane(4), None);
+        // A lane that goes frees its letter below the cap; reset keeps the cap.
+        lanes.put(1, None);
+        assert_eq!(lanes.free(), Some(letter("B")));
+        lanes.reset();
+        assert_eq!(lanes.max(), 3);
+        assert_eq!(Lanes::default().max(), Letter::COUNT);
+    }
+
+    #[test]
+    fn restore_drops_the_lanes_past_the_cap() {
+        let mut lanes = Lanes::with_max(4, 3);
+        lanes.restore(
+            vec![
+                (letter("A"), Lane::new(LaneShows::Notes)),
+                (letter("C"), Lane::new(LaneShows::Notes)),
+                (letter("D"), Lane::new(LaneShows::Notes)),
+                (letter("E"), Lane::new(LaneShows::Chords)),
+            ],
+            &[
+                Some(letter("A")),
+                Some(letter("C")),
+                Some(letter("D")),
+                Some(letter("D")),
+            ],
+        );
+        let letters: Vec<Letter> = lanes.iter().map(|(l, _)| l).collect();
+        assert_eq!(letters, [letter("A"), letter("C")]);
+        assert_eq!(lanes.part_lane(2), None);
+        assert_eq!(lanes.part_lane(3), None);
+        assert_eq!(lanes.free(), Some(letter("B")));
+    }
+
+    #[test]
+    fn from_old_with_a_cap_lets_the_cells_past_it_go() {
+        let roles = [OldRole::View; 4];
+        let (lanes, _) = Lanes::from_old_with_max(&[0, 1, 2, 3], &roles, &[], 3);
+        assert_eq!(lanes.max(), 3);
+        assert_eq!(lanes.part_lane(2), Some(letter("C")));
+        assert_eq!(lanes.part_lane(3), None);
+        assert_eq!(lanes.count(), 3);
     }
 
     #[test]

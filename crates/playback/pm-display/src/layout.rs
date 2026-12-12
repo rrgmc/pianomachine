@@ -50,6 +50,15 @@ impl Split {
             Split::Down => '/',
         }
     }
+
+    /// The other way: [`Across`](Split::Across) for [`Down`](Split::Down) and back.
+    #[must_use]
+    pub fn turned(self) -> Split {
+        match self {
+            Split::Across => Split::Down,
+            Split::Down => Split::Across,
+        }
+    }
 }
 
 /// A box of the layout: a lane, or a split into two boxes.
@@ -306,6 +315,19 @@ impl Node {
                 (Some(only), None) | (None, Some(only)) => Some(only),
                 (None, None) => None,
             },
+        }
+    }
+
+    /// The box with every split the other way, ratios kept.
+    fn turned(&self) -> Node {
+        match self {
+            Node::Lane(letter) => Node::Lane(*letter),
+            Node::Split {
+                split,
+                ratio,
+                first,
+                second,
+            } => Node::split(split.turned(), *ratio, first.turned(), second.turned()),
         }
     }
 
@@ -872,6 +894,25 @@ impl Layout {
         out
     }
 
+    /// The layout turned with the screen: every split the other way, [across](Split::Across) for
+    /// [down](Split::Down) and back, each keeping its ratio, so `A/(B|C)` becomes `A|(B/C)`.
+    ///
+    /// Pocket keeps one layout and draws it turned when its stage is taller than it is wide; see
+    /// [the decision](../../../docs/decisions/interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape).
+    #[must_use]
+    pub fn turned(&self) -> Layout {
+        Layout {
+            root: self.root.as_ref().map(Node::turned),
+        }
+    }
+
+    /// The layout as a small picture draws it ([`crate::Lead::Shape`]): each lane's box in unit
+    /// rects, 0 to 1 across and down, with no gap between, in reading order.
+    #[must_use]
+    pub fn picture(&self) -> Vec<(Letter, FRect)> {
+        self.rects(FRect::new(0.0, 0.0, 1.0, 1.0), |_| true, 0.0)
+    }
+
     /// Whether the two layouts stand the same lanes in the same boxes, whatever their ratios:
     /// a run of boxes split the same way counts once however it nests, so `A|B|C` is the same
     /// shape as `A|(B|C)`.
@@ -1316,6 +1357,36 @@ mod tests {
         let rects = rows.rects(area(600.0, 200.0), all, 0.0);
         assert!(close(rects[0].1, FRect::new(0.0, 0.0, 200.0, 100.0)));
         assert!(close(rects[3].1, FRect::new(0.0, 100.0, 300.0, 100.0)));
+    }
+
+    #[test]
+    fn turned_flips_every_split_and_keeps_the_ratios() {
+        assert_eq!(p("A/(B|C)").turned().to_text(), "A|(B/C)");
+        assert_eq!(p("A:30|(B:70/C)").turned().to_text(), "A:30/(B:70|C)");
+        assert_eq!(p("A|B|C").turned().to_text(), "A/B/C");
+        assert_eq!(p("A").turned(), p("A"));
+        assert!(Layout::default().turned().is_empty());
+        for text in ["A|(B/C)", "(A:40|B)/C", "(A|B)/(C|D):25/E"] {
+            let layout = p(text);
+            assert_eq!(layout.turned().turned(), layout, "{text} turned twice");
+            assert_ne!(layout.turned(), layout, "{text} turned once");
+        }
+        // Turned, a shape for three lanes is another of the six.
+        let letters: Vec<Letter> = Letter::ALL[..3].to_vec();
+        let shapes = Layout::shapes(&letters);
+        for shape in &shapes {
+            assert!(shapes.iter().any(|s| s.same_shape(&shape.turned())));
+        }
+    }
+
+    #[test]
+    fn a_picture_is_the_boxes_in_unit_rects() {
+        let picture = p("A:40|(B/C)").picture();
+        let letters: Vec<Letter> = picture.iter().map(|&(l, _)| l).collect();
+        assert_eq!(letters, Letter::ALL[..3]);
+        assert!(close(picture[0].1, FRect::new(0.0, 0.0, 0.4, 1.0)));
+        assert!(close(picture[2].1, FRect::new(0.4, 0.5, 0.6, 0.5)));
+        assert!(Layout::default().picture().is_empty());
     }
 
     #[test]

@@ -192,7 +192,6 @@ panel-chord-name-colors = Nomes de acordes na cor da tônica
 panel-chord-name-colors-hint = Na pista de nomes de acordes, em vez de azul
 panel-drum-tracks = Pads de bateria sempre
 panel-drum-tracks-hint = No pé da tela, não só sob a grade
-panel-lane = Pista { $lane }
 panel-beat-lines = Linhas de tempo
 panel-beat-lines-hint = Uma linha a cada tempo e compasso
 panel-hit-line = Linha de toque
@@ -280,10 +279,6 @@ panel-screen-on-always = Sempre
 ## The Parts panel.
 parts-lyrics = Letra
 parts-chords = Cifra
-parts-role-play = Tocar
-parts-role-shown = Ver
-parts-role-heard = Ouvir
-parts-role-off = Nada
 parts-by-channel = Por canal
 parts-by-channel-hint = Uma parte por canal MIDI
 parts-reset = Recomeçar
@@ -304,6 +299,8 @@ lanes-none = Nenhuma pista ainda. Ponha uma parte numa pista para tocá-la.
 # Uma pista sem nome próprio, apagada ao lado do selo da sua letra.
 lanes-unnamed = Pista
 lanes-new = Nova pista
+# O botão do Pocket ao lado de Nova pista, que abre a lista de formatos das pistas.
+lanes-shape = Formato
 lanes-add-part = Pôr uma parte
 lanes-not-on = Fora das pistas
 lanes-no-lane = Nenhuma pista
@@ -330,20 +327,9 @@ lanes-value-treble = Sol
 lanes-value-bass = Fá
 # O selo de uma pista de acordes: de onde vêm, e como são desenhados.
 lanes-badge-chords = { $from } · { $drawn }
-# As configurações de pista do Pocket, até seus diálogos ganharem listas: o que uma pista
-# mostra, as notas das suas partes ou acordes nas suas teclas, da cifra ou detectados.
-lanes-type-notes = Notas
-lanes-type-chart = Cifra
-lanes-type-parts = Acordes
-lanes-type-chord-part = Parte dos acordes
-lanes-bass-auto = Baixo: auto
-lanes-bass-on = Baixo: sim
-lanes-bass-off = Baixo: não
+# Como uma pista de acordes é desenhada.
 lanes-instrument-keys = Teclado
 lanes-instrument-guitar = Violão
 lanes-instrument-ukulele = Ukulele
 lanes-instrument-staff = Pauta
 lanes-instrument-names = Nomes
-lanes-clef-auto = Clave: auto
-lanes-clef-treble = Clave: sol
-lanes-clef-bass = Clave: fá

@@ -1,11 +1,13 @@
-//! Pieces of the command line both apps read the same way: lists of keys and of parts, and a
-//! lane's parts. Each app's own switches are its own; these, and the window's
+//! Pieces of the command line both apps read the same way: lists of keys and of parts, and
+//! Pocket's lane's parts (the full app reads its many lane options in its own `lane_args`, in the
+//! same letters and with the same messages). Each app's own switches are its own; these, and the window's
 //! ([`crate::form::Form::option`]) and the practice aids' ([`crate::practice::Practice::option`]),
 //! are shared so a switch means the same in both.
 
 use std::ffi::OsString;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
+use pm_display::Letter;
 
 /// Keys from a `--held` list such as `60,64,67`, one bit per key.
 pub fn held_keys(option: &str, list: Option<OsString>) -> Result<u128> {
@@ -24,22 +26,31 @@ pub fn held_keys(option: &str, list: Option<OsString>) -> Result<u128> {
         })
 }
 
-/// The parts a `--lane` puts on a lane, `C:N,N` such as `2:3,4` (parts 3 and 4 on lane 2), as
-/// (part, lane), both numbered from 0; the lane from 1 to `lanes`.
-pub fn lane_parts(given: Option<OsString>, lanes: u8) -> Result<Vec<(usize, u8)>> {
-    let given = given.context("--lane needs a lane and part numbers, such as 2:3,4")?;
+/// The parts a `--lane` puts on a lane, `L:N,N` such as `B:3,4` (parts 3 and 4 on lane B), as
+/// (part, lane), the part numbered from 0; the lane a letter from A up to the `lanes`th (Pocket's
+/// three, A to C), upper or lower case. A number for the lane, as lanes were given before they
+/// were lettered, is refused with the letter form, as the full app's `--lane` refuses it.
+pub fn lane_parts(given: Option<OsString>, lanes: usize) -> Result<Vec<(usize, Letter)>> {
+    const EXAMPLE: &str = "B:3,4";
+    let last = Letter::ALL[lanes.clamp(1, Letter::COUNT) - 1].char();
+    let wrong = || format!("--lane needs a lane and part numbers, such as {EXAMPLE}");
+    let given = given.with_context(wrong)?;
     let given = given.to_string_lossy();
-    let (lane, parts) = given
-        .split_once(':')
-        .context("--lane needs a lane and part numbers, such as 2:3,4")?;
-    let lane: u8 = lane
-        .trim()
-        .parse()
-        .ok()
-        .filter(|r| (1..=lanes).contains(r))
-        .with_context(|| format!("--lane: {lane} is not a lane from 1 to {lanes}"))?;
+    let (lane, parts) = given.split_once(':').with_context(wrong)?;
+    let lane = lane.trim();
+    let letter = match Letter::parse(lane) {
+        Some(letter) if letter.index() < lanes => letter,
+        Some(_) => bail!("--lane: {lane} is not a lane from A to {last}"),
+        None if lane.parse::<u32>().is_ok() => {
+            bail!("--lane: lanes are lettered A to {last} now, such as {EXAMPLE}")
+        }
+        None => bail!("--lane: {lane} is not a lane from A to {last}"),
+    };
     let parts = part_numbers("--lane", Some(parts.into()))?;
-    Ok(parts.into_iter().map(|part| (part, lane - 1)).collect())
+    if parts.is_empty() {
+        bail!(wrong());
+    }
+    Ok(parts.into_iter().map(|part| (part, letter)).collect())
 }
 
 /// Part numbers from a `--part` or `--mute` list such as `1,3`, numbered from 0.
@@ -72,10 +83,19 @@ mod tests {
         assert!(held_keys("--held", Some("128".into())).is_err());
         assert_eq!(part_numbers("--mute", Some("1,3".into())).unwrap(), [0, 2]);
         assert!(part_numbers("--mute", Some("0".into())).is_err());
+        let b = Letter::parse("B").unwrap();
         assert_eq!(
-            lane_parts(Some("2:3,4".into()), 2).unwrap(),
-            [(2, 1), (3, 1)]
+            lane_parts(Some("b:3,4".into()), 3).unwrap(),
+            [(2, b), (3, b)]
         );
-        assert!(lane_parts(Some("3:1".into()), 2).is_err());
+        let past = lane_parts(Some("D:1".into()), 3).unwrap_err().to_string();
+        assert!(past.contains("from A to C"), "{past}");
+        let number = lane_parts(Some("2:1".into()), 3).unwrap_err().to_string();
+        assert!(
+            number.contains("lettered A to C now, such as B:3,4"),
+            "{number}"
+        );
+        assert!(lane_parts(Some("A".into()), 3).is_err());
+        assert!(lane_parts(Some("A:".into()), 3).is_err());
     }
 }

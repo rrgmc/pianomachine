@@ -595,10 +595,10 @@ as the full app's.
   name "PianoMachine Pocket"), `Screen::All` (All parts) and `Screen::Stage`; a song chosen from the list goes
   first in Recent. The loop hands each event to the screen showing and draws it. The language list
   (Ctrl+L) is Pocket's own, over the song list. `Pocket::go` switches screens and tells the player
-  what is heard (`Heard::Whole` on All parts, `Heard::Lanes(mutes)` on the Stage). The screens and
+  what is heard (`Heard::Whole` on All parts, `Heard::Lanes(muted, solo)` on the Stage). The screens and
   the menu take the full app's names, All parts, Stage and Lanes
   ([the decision](../decisions/interface.md#pockets-screens-take-the-full-apps-names-all-parts-stage-and-lanes));
-  the code keeps `all` and `lanes` for the modules and types.
+  the code keeps `all` and `lanes` for the modules.
 - **All parts** ([the decision](../decisions/interface.md#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end))
   is `pm_pocket::all::All`: the `Prepared` song in `Arc`s, a `pm_display::Screen` fitted to it, and
   the `Shown` that makes the screen draw the every lane alone (`every: true`, nothing played,
@@ -612,34 +612,47 @@ as the full app's.
   app's (`DRAG_SEEK_US`). Keys: Space or Enter plays and pauses, Home goes to the start, the arrows
   move 5 seconds, Tab folds and unfolds the menu, Esc or Backspace folds it or goes back to the
   songs, pausing.
-- **The menu** is `pm_pocket::menu`: `Item::ALL` (Songs, All parts, Stage, Parts, Lanes and the
+- **The menu** is `pm_pocket::menu`: `Item::ALL` (Songs, All parts, Stage, Lanes and the
   `Item::Sheet`s) laid out as rows of a finger's size under the song's title, in two columns where
   one does not fit (a phone in landscape), in a `Layer<MenuHit>` over a veil that dims the notes;
   folded, only its button. The screen showing and the panel open are lit.
-- **The Stage** ([the decision](../decisions/interface.md#pockets-lanes-the-parts-dialog-a-panel-at-a-time-each-songs-lanes-kept-on-the-device))
-  is `pm_pocket::lanes::Lanes`: the song, a `pm_display::Screen` and a `Setup` (each part's
-  `played`, `muted` and `lane`, the full app's switches; `Setup::put`, `step` and `toggle_mute`
-  keep the roles' rules, and `Setup::lanes` is 2 while a part is in lane 2). `Lanes::shown` makes
-  the screen draw them with `Grid::of(lanes, 1)` stacked when the stage is taller than wide and
-  `Grid::of(lanes, 0)` side by side otherwise, `every` off and `drums_always` off. Its screen is `Screen::stretched`, as All's is
-  ([the decision](../decisions/display.md#pockets-lanes-stretch-to-fill-their-width)): the lanes of
-  a row take even shares of it and fill them (`lay_out_stretched`), a white key held only at 1.05
-  of the keys' height rather than the full app's 0.35. The lookahead
-  follows a lane's own height (`fit_lookahead`, `all::lookahead_for` over the stage's height
-  divided by the rows). It is laid out by `all::lay_out` as All parts is, with the lyrics strip only
-  while it is switched on and the song has lyrics.
-- **The Parts dialog** is `pm_pocket::parts::PartsLayout`: a `pm_ui::SidePanel` at the right of
-  the area above the bar, a `Layer<PartsHit>` of rows (the lyrics' switch; per part its picture
-  through `pm_display::draw_part_kind`, its name, `segments` 1, 2 and None tinted with
-  `Screen::lane_color`, and a button with its `Role`'s glyph and word), scrolled and clipped to
-  the panel's body. The places are padded so that the narrowest is the touch target.
+- **The Stage** ([the decision](../decisions/interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape))
+  is `pm_pocket::lanes::Stage`: the song, a `pm_display::Screen`, the full app's
+  `pm_machine_core::lanes::Lanes` capped at three (`Lanes::with_max(parts, MAX_LANES)`), each
+  part's own Mute and Solo, and what the screen and the sound read of them, made again by
+  `Stage::changed` (the full app's `Derived`: played, lane numbers, mutes and solos with I play
+  and the lane's Solo, `by_letter`, the lanes there are, the lyrics lane). `Stage::shown` passes
+  them as the full app's Stage does (`lanes_on`, the per-letter lists, `lyrics_lane` with a
+  `LyricsView` while a lane of lyrics exists, `Grid::default()`), with `layout` the lanes' layout
+  as `Stage::layout_for` gives it: kept in landscape terms, and `Layout::turned` on a stage taller
+  than wide. `Stage::sync_layout` reads the stage's size the same way (`lanes::landscape`), and
+  Pocket calls it on a song's load and after every change (`Pocket::lanes_changed`). Its screen is
+  `Screen::stretched`, as All's is ([the
+  decision](../decisions/display.md#pockets-lanes-stretch-to-fill-their-width)): each lane fills
+  its box, a white key held only at 1.05 of the keys' height rather than the full app's 0.35. The
+  lookahead follows the shortest box (`fit_lookahead`, `all::lookahead_for` over its height). It
+  is laid out by `all::lay_out` as All parts is, with the lyrics strip only while it is switched
+  on and the song has lyrics.
+- **The Lanes dialog** is the full app's Lanes panel: `pm_display::LanesLayout::sheet` over the
+  area above the bar, from a `LanesView` Pocket builds as the full app does (`lane_lines`, the
+  Stage's `PartLine`s, the cards unfolded but `Pocket::lanes_folded`, no cursor, no slim) and a
+  `LanesSheet` (the shape's picture, `Layout::picture` of the layout as shown, with two lanes or
+  more). Its `LanesHit`s go to `Pocket::lanes_hit`, which mirrors the full app's `lanes_click`
+  (`edit_lanes`, `put_part`, `put_on_new_lane`, `add_lane`) and passes over the header buttons
+  the sheet does not lay out; `LanesHit::Arrange` is the *Shape* button there, and opens
+  `Pocket::shapes_list`, a `ListPopup<Option<usize>>` of `Layout::shapes` drawn with
+  `Lead::Shape`, hung from `LanesLayout::shape_button`. A right-click or a long press on a part's
+  lane chip puts it alone on a new lane (`Pocket::lanes_right_press`). The open list, Pocket's or
+  the shapes', takes the wheel and a finger's drag (`Pocket::scroll_panel`).
 - **The menu's panels** are `pm_display::SidePanelLayout::sheet`, which lays out the rows of one
   `Sheet` (`SpeedLoop`, `Transpose`, `Metronome`, `Sound`) of the full app's Practice and Settings
   panels from a `PanelState`, with a finger's targets padded where the full app's steppers are
   smaller. Their `SideHit`s go to `Pocket::sheet_hit` and `Pocket::control`, as the full app's.
-- **Each song's lanes** are `pm_pocket::remembered`: `read` and `write` a `pocket-lanes/<hash>.json`
-  beside the settings file (`remembered::folder`, from `settings::file`), the parts matched by name
-  and program. `Pocket::change_setup` writes it after each change and tells the player.
+- **Each song's lanes** are `pm_pocket::remembered`: `load` and `save` a `pocket-lanes/<hash>.json`
+  beside the settings file (`remembered::folder`, from `settings::file`) in its second form, the
+  lanes by letter, each part's lane and own switches matched by name and program, and the layout;
+  a file of the old form loads as nothing kept. `Pocket::lanes_changed` saves it after each change
+  and tells the player.
 - **The sound** is `pm_pocket::player::Player`: `AudioOutput::open` (`open_with_midi` with MIDI),
   the bank, the song loaded with `Command::Load`, the time shown through the core's `Clock`, behind
   by the note timing, and the core's `Device` and `restore_commands` when the output is lost and
@@ -647,10 +660,12 @@ as the full app's.
   sends its commands (speed, transpose, loop, metronome, count-in, the click), the count-in only
   while the Stage is heard; the mutes are the core's `audio::set_mutes`, moved out of the full
   app.
-- **Keys and flags**: the full app's practice keys, and Pocket's own (P, E, the parts' numbers);
+- **Keys and flags**: the full app's practice keys and its part number keys (`Pocket::part_action`,
+  as the full app's `PartAction::of`), and Pocket's own (P and C the Lanes dialog, E);
   `parse_args` reads the practice options through the core's `Practice::option` and the lanes'
-  through `pm_machine_core::args` (`lane_parts`, `part_numbers`, `held_keys`), both moved out of
-  the full app's own parser.
+  through `pm_machine_core::args` (`lane_parts`, lettered A to C and refusing numbers as the full
+  app's `lane_args` does, `part_numbers`, `held_keys`), both moved out of the full app's own
+  parser. `Pocket::set_up_given` makes the lanes `--lane` names with `Lanes::restore`.
 - **The song list fits a phone** through `pm-display`'s layout: under 600 points wide the title
   row's buttons are pictures alone (Open file a page), the margins narrow, and a list picked from
   takes nearly the whole width; the songs are one column in portrait and two in an iPhone's

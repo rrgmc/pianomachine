@@ -255,8 +255,8 @@ pub struct Shown<'a> {
     /// and is not [hidden](Shown::lane_hidden), a lane of chords or of [the
     /// lyrics](Shown::lyrics_lane) with no part on it included, and each labeled with its
     /// letter's badge. `None` leaves the screen to infer the lanes, numbered, from the parts
-    /// played, as Pocket's are: a lane is drawn while a part played falls on it, the lyrics have
-    /// it to themselves, or it shows the song's chart.
+    /// played, as Pocket's All parts does with its one lane: a lane is drawn while a part played
+    /// falls on it, the lyrics have it to themselves, or it shows the song's chart.
     pub lanes_on: Option<&'a [bool]>,
     /// Whether All parts is shown instead of the selected lanes: every part of the song falls on
     /// the whole stage (as one lane, or as [a grid](Shown::every_grid)), and the player's own
@@ -539,9 +539,10 @@ pub struct Screen {
     /// The song's chart voiced for [a lane of chords](LaneType::Chart), transposed; `None` with no
     /// chart.
     chart_voicing: Option<Rc<Voicing>>,
-    /// The chords detected from the notes of a lane's parts together, voiced for [a lane of
-    /// chords](LaneType::Parts), transposed, for the last few sets of parts asked for (by part
-    /// number, in order); `None` for a set that names none.
+    /// The chords detected from the notes of a set of parts together, voiced for a lane of
+    /// chords ([detected](LaneType::Detected) or [the chord part's](LaneType::ChordPart)),
+    /// transposed, for the last few sets of parts asked for (by part number, in order); `None`
+    /// for a set that names none.
     lane_voicings: RefCell<Vec<PartsVoicing>>,
     /// How each chord is held on each fretted instrument, found once; `None` for a chord with
     /// no shape found.
@@ -659,7 +660,7 @@ impl Screen {
     /// shown: its number chip over the lane and the lane chip of every part on it are filled with
     /// it, so a part's lane is told at a glance. One for each of the [`Self::MAX_LANES`] (16)
     /// cells, the first six [the letters'](Letter::color), which [`Screen::lane_color`] gives
-    /// for them; the rest only Pocket's numbered lanes and the old cells still reach.
+    /// for them; the rest only numbered lanes and the old cells still reach.
     const LANE_COLORS: [Rgb; Self::MAX_LANES as usize] = [
         (130, 210, 140),
         (110, 170, 240),
@@ -3340,16 +3341,6 @@ impl Screen {
                 let part = self.chord_part(shown.chord_part)?;
                 self.parts_voicing(shown.song, vec![part])
             }
-            LaneType::Parts => {
-                let parts = self.lane_parts(shown.played, Place::of(&shown));
-                let parts: Vec<usize> = parts
-                    .get(lane)?
-                    .iter()
-                    .copied()
-                    .filter(|&p| p < self.views.len())
-                    .collect();
-                self.parts_voicing(shown.song, parts)
-            }
             // Every part with a melodic note, together: the song's harmony as a whole.
             LaneType::Detected => self.parts_voicing(shown.song, self.melodic_parts()),
         }
@@ -3372,7 +3363,7 @@ impl Screen {
             match Self::lane_type(shown, own) {
                 LaneType::ChordPart => self.chord_part(shown.chord_part).into_iter().collect(),
                 LaneType::Detected => self.melodic_parts(),
-                LaneType::Notes | LaneType::Chart | LaneType::Parts => Vec::new(),
+                LaneType::Notes | LaneType::Chart => Vec::new(),
             }
         } else {
             on.to_vec()
@@ -9234,7 +9225,7 @@ mod tests {
         let played_kept = Screen::kept_played(&shown, &numbers);
         let kept = screen.kept_shown(shown, &played_kept, &kept_lane, &numbers);
         assert!(screen.lane_voicing(kept, 3).is_none());
-        // Inferred from the parts, as Pocket's lanes are, the lanes of chords with no part go.
+        // Inferred from the parts, as numbered lanes are, the lanes of chords with no part go.
         let inferred = Shown {
             lanes_on: None,
             ..shown
@@ -9308,7 +9299,7 @@ mod tests {
         let c = Letter::parse("C").unwrap();
         assert_eq!(Chip::of_lane(2, true), Chip::Letter(c));
         assert_eq!(Screen::lane_color(2, Letter::COUNT as u8), c.color());
-        // Numbered lanes, as Pocket's, keep their number from 1.
+        // Numbered lanes keep their number from 1.
         assert_eq!(Chip::of_lane(2, false), Chip::Words("3".into()));
         // Past the letters there is no badge.
         assert_eq!(Chip::of_lane(7, true), Chip::Words("8".into()));
@@ -9480,7 +9471,7 @@ mod tests {
         assert_eq!(boxes[0].0, Letter::A);
         assert!(same_rect(boxes[0].2, whole));
 
-        // No boxes without a layout, with All parts, with numbered lanes (Pocket's), or with a
+        // No boxes without a layout, with All parts, with numbered lanes, or with a
         // layout holding none of the lanes drawn: the lanes stand on their row as before.
         let none = Shown {
             layout: None,

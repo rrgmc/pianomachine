@@ -1229,7 +1229,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 ## PianoMachine Pocket
 
 PianoMachine Pocket is a second, simpler app for picking a song and playing along at once: the
-whole song in one lane (**All parts**), or one or two lanes of the parts you choose (the
+whole song in one lane (**All parts**), or up to three lanes of the parts you choose (the
 **Stage**), as PianoMachine's two views. It is made for a phone's
 screen and runs on the computer too, in a window you can make as small as a phone. Every installer
 puts it beside PianoMachine (as **PianoMachine Pocket** in the Start menu, Applications or your
@@ -1259,33 +1259,40 @@ again after a failure.
   song's part families (Keys, Guitars, Bass, Drums, and so on) and back to every part. The lyrics'
   strip sits at the top by default (configurable to top or bottom in **View**), and the bar (play
   and pause, the time and the seek bar) sits at the foot. Play starts at once, with no count-in.
-- **The Stage** is for playing a part yourself: one lane, or two while a part is in lane 2 (or
-  lane 2 shows the song's chord chart), stacked when the window is taller than wide and side by side
-  otherwise, each filling the whole width it has (half of it, side by side), its keys widened to the
-  part's range. Its lanes start empty; the Parts dialog fills them, and **Lanes** configures each
-  lane's mode (notes, chart chords, detected chords) and instrument (keys, guitar, ukulele, staff).
-  Each song's lanes and their settings are remembered and opened again the next time.
+- **The Stage** is for playing a part yourself: up to three lanes, lettered **A** to **C**, as
+  PianoMachine's [lanes](#lanes) are. A lane shows the notes of the parts on it, the song's chords,
+  or its lyrics. The lanes stand in a **shape** (side by side, stacked, or one beside two), each
+  filling its box, its keys widened to the parts' range. The shape turns with the phone: lanes
+  side by side in landscape stand one over the other in portrait. The Stage starts with no lane;
+  the Lanes dialog makes them. Each song's lanes, their settings and their shape are remembered
+  and opened again the next time.
 
-### The Parts dialog
+### The Lanes dialog
 
-**P**, or **Parts** in the menu, opens it over the Stage. Each part has three places, **1**, **2**
-and **None**, and a button with its role:
+**P** (or **C**), or **Lanes** in the menu, opens it over the Stage. It is PianoMachine's
+[Lanes panel](#the-lanes-panel) sized for a phone:
 
-- A part in a lane is shown and heard (**View**); its button mutes it (**Play**) for you to play.
-- A part in None is heard and not shown (**Hear**); its button turns it **Off**.
+- A card for each lane, its parts in it, with **I play** (its parts are not heard: you play them),
+  **Solo** and **Hide**, and **Add a part**. Tap a lane's header to fold its parts away.
+- The badge saying what a lane shows opens its settings, each a list: what it shows (notes,
+  chords, lyrics), where its chords come from and what they are drawn as (keys, guitar, ukulele,
+  a staff, names), the slash chord's bass, the clef, and **Remove lane**.
+- **New lane** makes a lane for a part, of chords, or of the lyrics; it is dim at three lanes.
+- **Shape**, beside it with two lanes or three, lists the shapes they can stand in, drawn as the
+  Stage would show them, the one in use checked. Pick one and the lanes stand in it.
+- The parts on no lane are listed under **Not on a lane**. A part's lane chip lists the lanes,
+  **No lane** and **New lane**; a long press on it (or a right-click) puts the part alone on a new
+  lane.
 
-Moving a part between a lane and None makes it heard again. The lyrics' switch heads the dialog
-when the song has lyrics. A tap beside the dialog, or **Esc**, closes it.
+A tap beside the dialog, or **Esc**, closes it; **Esc** closes an open list first. The lyrics'
+strip is **L**, or **View** in the menu.
 
 ### The menu
 
 The button at the left end of the bar (or **Tab**) unfolds the menu over the notes: the song's
-title, then **Songs**, **All parts**, **Stage**, **Parts**, **Lanes**, and the panels of
-PianoMachine's own controls, one at a time at the right:
+title, then **Songs**, **All parts**, **Stage**, **Lanes** (the [Lanes dialog](#the-lanes-dialog)),
+and the panels of PianoMachine's own controls, one at a time at the right:
 
-- **Lanes** (**C**): show/hide, mute, or solo each lane, and set its mode (Notes, Chart, or
-  Chords) and, for chord lanes, its instrument (Keys, Guitar, Ukulele, or Staff), slash chord bass,
-  and staff clef.
 - **View** (**V**): lyrics (show, top or bottom position, two lines, chords over lyrics), falling
   notes (note names, repeated names, color scheme, softer colors, note strength, darken struck
   notes), chords (chords on the lanes, last chord, chord/staff note colors, neck/staff names, slash
@@ -1311,9 +1318,8 @@ again with each song, as in PianoMachine.
 | **Space** / **Enter** | Play or pause |
 | **Home** | Go to the start |
 | **Left** / **Right** | Back or forward five seconds |
-| **1**–**9** | Step a part through None, lane 1 and lane 2 (with **Shift**: mute it); from All parts, shows the Stage |
-| **P** | The Parts dialog |
-| **C** | Lanes (chord mode, guitar/ukulele/staff, bass, clef) |
+| **1**–**9** | Put a part on a lane or take it off; with **Shift** mute it, **Ctrl** solo it, **Alt** move it to the next lane, **Alt+Shift** put it alone on a new lane; from All parts, shows the Stage |
+| **P** / **C** | The Lanes dialog |
 | **V** | View settings (colors, chords, lyrics position, note names, guides) |
 | **F** | Cycle part families on All parts (also a click or tap on the notes) |
 | **E** | Between All parts and the Stage |
@@ -1344,7 +1350,8 @@ pianomachine-pocket --phone portrait     # a window an iPhone's size, with a fin
 - `--window WxH`, `--touch on|off`, `--phone portrait|landscape`: the window's size and touch sizes.
 - `--speed PERCENT`, `--transpose N`, `--loop A,B`, `--metronome`, `--no-count-in`,
   `--click-volume PERCENT`: the practice aids for the run.
-- `--lane L:N,N` puts parts N in lane L and opens the Stage; `--mute N,N` mutes parts.
+- `--lane L:N,N` puts parts N on lane L (a letter, **A** to **C**, such as `--lane A:1`) and
+  opens the Stage; `--mute N,N` mutes parts.
 - `--midi-out NAME`, `--midi-in NAME`, `--midi-thru`: the MIDI ports, by part of their names.
 - `--register` / `--unregister`: on Linux, puts Pocket in the menus (or takes it out) for a
   tarball or a portable copy. Pocket opens no file type of its own.

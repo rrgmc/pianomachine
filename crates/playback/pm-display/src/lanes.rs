@@ -9,7 +9,11 @@
 //! [`ListPopup`] under the button that asked for it ([`LanesList`]).
 //!
 //! [`LanesLayout::new`] lays it out with no drawing, so a click is found from the layout that
-//! draws it.
+//! draws it. [`LanesLayout::sheet`] lays it out as PianoMachine Pocket's Lanes dialog: a sheet
+//! over the notes as wide as a phone ([`Sheet::MOST_PT`]), its header the name and Close alone,
+//! no Rename (Pocket names no lanes), and a *Shape* button beside *New lane* ([`LanesSheet`]);
+//! see [the
+//! decision](../../../docs/decisions/interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape).
 
 use sdl3::render::{FRect, WindowCanvas};
 use sm_locale::{Catalog, Locale};
@@ -19,7 +23,8 @@ use crate::color::{Rgb, text_on};
 use crate::frame::PanelId;
 use crate::fretted::LaneInstrument;
 use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
-use crate::list_popup::{Lead, ListItem, ListPopup, badge};
+use crate::list_popup::{Lead, ListItem, ListPopup, SHAPE_ASPECT, badge, lay_shape};
+use crate::panels::Sheet;
 use crate::pictures;
 use crate::screen::{PartKind, PartLine};
 use crate::staff_lane::LaneClef;
@@ -148,7 +153,8 @@ pub enum LanesHit {
     /// The song's views, the picture among the header's buttons.
     Views,
     /// The header's Arrange: arrange the lanes' boxes on the Stage, or stop. Only with two
-    /// lanes or more, or while arranging.
+    /// lanes or more, or while arranging. On Pocket's sheet ([`LanesLayout::sheet`]), the *Shape*
+    /// button beside *New lane*: opens or closes the list of shapes, which Pocket keeps.
     Arrange,
     /// A lane's header: shows its parts, or folds them away.
     ToggleOpen(Letter),
@@ -210,6 +216,26 @@ pub enum NewLaneOf {
     Lyrics,
 }
 
+/// What Pocket's sheet has that the full app's panel does not: see [`LanesLayout::sheet`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LanesSheet {
+    /// The shape the lanes stand in, as the screen stands them now, in unit boxes
+    /// ([`crate::Layout::picture`]): drawn on the *Shape* button beside *New lane*. `None` leaves
+    /// the button out, as with fewer than two lanes there is no shape to choose.
+    pub shape: Option<Vec<(Letter, FRect)>>,
+    /// Whether the list of shapes is open, hung from the button: the button is lit.
+    pub shapes_open: bool,
+}
+
+/// Where the panel is laid out: the full app's side panel, or Pocket's sheet.
+#[derive(Debug, Clone, Copy)]
+enum Host<'a> {
+    /// The full app's panel, `over` the stage or beside it.
+    Panel { over: bool },
+    /// Pocket's sheet over the notes.
+    Sheet(&'a LanesSheet),
+}
+
 /// The Lanes panel laid out.
 #[derive(Debug, Clone)]
 pub struct LanesLayout {
@@ -229,6 +255,9 @@ pub struct LanesLayout {
     kinds: Vec<(FRect, PartKind)>,
     /// The note after the name of the part that plays the sung line.
     notes: Vec<FRect>,
+    /// Pocket's *Shape* button, where it is laid out ([`LanesSheet::shape`]): the list of shapes
+    /// hangs from it.
+    pub shape_button: Option<FRect>,
 }
 
 /// Whether every lane of notes in `view` is unfolded, and there is at least one.
@@ -316,9 +345,55 @@ impl LanesLayout {
         over: bool,
         scroll: f32,
     ) -> Self {
+        Self::lay(
+            text,
+            (scale, locale),
+            area,
+            view,
+            Host::Panel { over },
+            scroll,
+        )
+    }
+
+    /// Lays out the Lanes panel as PianoMachine Pocket's Lanes dialog over `area`: a sheet at its
+    /// right over the notes, as wide as a phone ([`Sheet::MOST_PT`]) or `area`, scrolled down by
+    /// `scroll` pixels. Its header is the name and Close; its lanes' settings lists have no
+    /// Rename; and `sheet` gives the *Shape* button beside *New lane*, whose click is
+    /// [`LanesHit::Arrange`].
+    #[must_use]
+    pub fn sheet(
+        text: &Text,
+        (scale, locale): (Scale, Locale),
+        area: FRect,
+        view: &LanesView,
+        sheet: &LanesSheet,
+        scroll: f32,
+    ) -> Self {
+        Self::lay(
+            text,
+            (scale, locale),
+            area,
+            view,
+            Host::Sheet(sheet),
+            scroll,
+        )
+    }
+
+    /// Lays out the panel in `host` over `area`, scrolled down by `scroll` pixels.
+    fn lay(
+        text: &Text,
+        (scale, locale): (Scale, Locale),
+        area: FRect,
+        view: &LanesView,
+        host: Host,
+        scroll: f32,
+    ) -> Self {
         let s = scale;
         let words = crate::words::messages(locale);
-        let width = Self::width(s, view.slim, area.w);
+        let (width, over, sheet) = match host {
+            Host::Panel { over } => (Self::width(s, view.slim, area.w), over, None),
+            Host::Sheet(sheet) => (s.pt(Sheet::MOST_PT).min(area.w), true, Some(sheet)),
+        };
         let panel = SidePanel::at_right(area, width, s, over);
 
         let mut rows = Rows {
@@ -330,6 +405,7 @@ impl LanesLayout {
             kinds: Vec::new(),
             notes: Vec::new(),
             anchors: Vec::new(),
+            sheet,
         };
         let top = panel.body.y;
         let bottom = rows.lay_out((panel.body.x, top, panel.body.w));
@@ -350,8 +426,12 @@ impl LanesLayout {
 
         // Over the notes, the panel ends under its rows.
         let panel = panel.fit(content_h, s);
-        let chrome = lay_out_header((text, words), s, &panel, view, over);
+        let chrome = lay_out_header((text, words), s, &panel, view, host);
         let body = panel.body;
+        let shape_button = anchors
+            .iter()
+            .find(|(at, _)| *at == Anchor::Shape)
+            .map(|&(_, rect)| rect);
 
         // The list hangs from the button that opened it, in the panel's column.
         let within = FRect::new(panel.rect.x, area.y, panel.rect.w, area.h);
@@ -360,7 +440,7 @@ impl LanesLayout {
                 .iter()
                 .find(|(at, _)| at.opens(list))
                 .map(|&(_, rect)| rect)?;
-            let items = list_items(words, view, list);
+            let items = list_items(words, view, list, sheet.is_none());
             Some(ListPopup::new(
                 text,
                 s,
@@ -381,6 +461,7 @@ impl LanesLayout {
             content_h,
             kinds,
             notes,
+            shape_button,
         }
     }
 
@@ -447,18 +528,32 @@ impl LanesLayout {
 }
 
 /// Lays out the panel's frame and header: its name, then Arrange, Views, Open every, the pin,
-/// the width and Close, each its picture alone.
+/// the width and Close, each its picture alone. Pocket's sheet has its name and Close alone.
 fn lay_out_header(
     (text, words): (&Text, &Catalog),
     s: Scale,
     panel: &SidePanel,
     view: &LanesView,
-    over: bool,
+    host: Host,
 ) -> Layer<LanesHit> {
     let mut chrome = Layer::new(s, ui::THEME);
     let title = PanelId::Lanes.name(words);
     let header = panel.header;
     let t = s.target();
+    let over = match host {
+        Host::Panel { over } => over,
+        Host::Sheet(_) => {
+            panel.lay_out(&mut chrome, &title, (header.w - t).max(0.0));
+            chrome.button(
+                FRect::new(header.x + header.w - t, header.y, t, t),
+                ("", Some(Glyph::Close)),
+                Style::Plain,
+                false,
+                LanesHit::Close,
+            );
+            return chrome;
+        }
+    };
     // Set close together on a touch screen, so the name has room.
     let gap = SidePanel::button_gap(s);
     let buttons_w = 6.0f32.mul_add(t, 6.0 * gap);
@@ -563,6 +658,8 @@ enum Anchor {
     NewLane,
     /// A part's lane chip.
     Chip(usize),
+    /// Pocket's *Shape* button, whose list Pocket keeps.
+    Shape,
 }
 
 impl Anchor {
@@ -589,6 +686,8 @@ struct Rows<'a> {
     notes: Vec<FRect>,
     /// Where each button a list can hang from is.
     anchors: Vec<(Anchor, FRect)>,
+    /// Pocket's sheet, when the panel is laid out as one.
+    sheet: Option<&'a LanesSheet>,
 }
 
 impl Rows<'_> {
@@ -915,8 +1014,19 @@ impl Rows<'_> {
     }
 
     /// Lays out *New lane* at the top of `(x, y, w)`: the free letter's badge and the words, dim
-    /// with six lanes. Where it ends.
+    /// with six lanes (or as many as the song may have). On Pocket's sheet, the *Shape* button
+    /// stands at the right of the same row. Where it ends.
     fn new_lane(&mut self, (x, y, w): (f32, f32, f32)) -> f32 {
+        let w = match self.sheet {
+            Some(LanesSheet {
+                shape: Some(boxes),
+                shapes_open,
+            }) => {
+                let shape_w = self.shape_button((x, y, w), boxes, *shapes_open);
+                (w - shape_w - self.s.pt(8.0)).max(0.0)
+            }
+            _ => w,
+        };
         let s = self.s;
         let view = self.view;
         let ch = control_h(s);
@@ -968,6 +1078,50 @@ impl Rows<'_> {
             Align::Left,
         );
         y + ch
+    }
+
+    /// Lays out Pocket's *Shape* button at the right of `(x, y, w)`: its word and a picture of
+    /// `boxes`, the shape the lanes stand in, lit while its list is `open`. How wide it is.
+    fn shape_button(
+        &mut self,
+        (x, y, w): (f32, f32, f32),
+        boxes: &[(Letter, FRect)],
+        open: bool,
+    ) -> f32 {
+        let s = self.s;
+        let ch = control_h(s);
+        let words = self.words.msg("lanes-shape");
+        let side = (ch - s.pt(12.0)).min(s.pt(22.0)).max(0.0);
+        let picture_w = side * SHAPE_ASPECT;
+        let pad = s.pt(10.0);
+        let words_w = self.text.small().width(&words);
+        let button_w = (pad + words_w + s.pt(8.0) + picture_w + pad).max(ch).min(w);
+        let rect = FRect::new(x + w - button_w, y, button_w, ch);
+        self.layer
+            .button(rect, ("", None), Style::Chip, open, LanesHit::Arrange);
+        let picture = FRect::new(
+            rect.x + rect.w - pad - picture_w,
+            y + (ch - side) / 2.0,
+            picture_w,
+            side,
+        );
+        let room = (picture.x - s.pt(8.0) - rect.x - pad).max(0.0);
+        self.layer.label(
+            FRect::new(rect.x + pad, y, room, ch),
+            &ui::fit(self.text.small(), &words, room),
+            Size::Small,
+            theme::INK,
+            Align::Left,
+        );
+        lay_shape(
+            &mut self.layer,
+            self.text,
+            picture,
+            boxes,
+            (|c| c, Letter::INK),
+        );
+        self.anchors.push((Anchor::Shape, rect));
+        button_w
     }
 
     /// Lays out part `index`'s row in `rect`: its number on its color, its light, its kind, its
@@ -1265,8 +1419,13 @@ fn part_item(
     }
 }
 
-/// The rows of `list`, over `view`.
-fn list_items(words: &Catalog, view: &LanesView, list: LanesList) -> Vec<ListItem<LanesHit>> {
+/// The rows of `list`, over `view`; a lane's settings list has Rename only with `rename`.
+fn list_items(
+    words: &Catalog,
+    view: &LanesView,
+    list: LanesList,
+    rename: bool,
+) -> Vec<ListItem<LanesHit>> {
     let lane_of = |letter: Letter| view.lanes.iter().find(|l| l.letter == letter);
     match list {
         LanesList::Settings(letter) => {
@@ -1284,10 +1443,12 @@ fn list_items(words: &Catalog, view: &LanesView, list: LanesList) -> Vec<ListIte
                     .more()
                 })
                 .collect();
-            items.push(ListItem::item(
-                words.msg("lanes-rename"),
-                LanesHit::Rename(letter),
-            ));
+            if rename {
+                items.push(ListItem::item(
+                    words.msg("lanes-rename"),
+                    LanesHit::Rename(letter),
+                ));
+            }
             items.push(ListItem::item(
                 words.msg("lanes-remove"),
                 LanesHit::Remove(letter),
@@ -1588,7 +1749,7 @@ mod tests {
 
     /// The items of `list`, as (words, hit, checked, enabled), headings left out.
     fn items(view: &LanesView, list: LanesList) -> Vec<(String, LanesHit, bool, bool)> {
-        list_items(words(), view, list)
+        list_items(words(), view, list, true)
             .into_iter()
             .filter_map(|item| match item {
                 ListItem::Item {
@@ -1768,7 +1929,7 @@ mod tests {
                 LanesHit::Remove(a),
             ]
         );
-        let rows = list_items(words(), &v, LanesList::Settings(a));
+        let rows = list_items(words(), &v, LanesList::Settings(a), true);
         assert!(matches!(
             &rows[0],
             ListItem::Item { words, detail: Some(d), more: true, .. }
@@ -1889,7 +2050,7 @@ mod tests {
             ..v
         });
         assert_hits(&layout, &[LanesHit::Clef(c, LaneClef::Treble)]);
-        let rows = list_items(words(), &v, LanesList::Setting(c, LaneSetting::Clef));
+        let rows = list_items(words(), &v, LanesList::Setting(c, LaneSetting::Clef), true);
         assert_eq!(rows[0], ListItem::heading("Clef"));
     }
 
@@ -1904,7 +2065,7 @@ mod tests {
         };
         assert_eq!(hits(&v, LanesList::AddPart(b)), [put(0), put(1), put(3)]);
         // Each led by its number on its color, its lane after its name.
-        let rows = list_items(words(), &v, LanesList::AddPart(b));
+        let rows = list_items(words(), &v, LanesList::AddPart(b), true);
         assert!(matches!(
             &rows[0],
             ListItem::Item { lead: Lead::Number { number: 1, .. }, detail: Some(d), .. }
@@ -2005,7 +2166,7 @@ mod tests {
                 ("New lane", put(0, PutOn::New), false, true),
             ]
         );
-        let rows = list_items(words(), &v, LanesList::PartLane(0));
+        let rows = list_items(words(), &v, LanesList::PartLane(0), true);
         assert!(matches!(rows[0], ListItem::Item { lead: Lead::Badge(l), .. } if l == a));
         assert!(matches!(
             rows.last(),
@@ -2329,5 +2490,104 @@ mod tests {
             ..view(&parts, one)
         });
         assert_hits(&stopping, &[LanesHit::Arrange]);
+    }
+
+    /// The panel as Pocket's sheet lays it out on an iPhone in portrait, a finger's sizes.
+    fn sheet_at(view: &LanesView, sheet: &LanesSheet) -> LanesLayout {
+        LanesLayout::sheet(
+            &Text::debug(),
+            (Scale::touch(1.0), Locale::English),
+            FRect::new(0.0, 59.0, 393.0, 700.0),
+            view,
+            sheet,
+            0.0,
+        )
+    }
+
+    #[test]
+    fn pocket_s_sheet_is_a_phone_wide_its_header_close_alone() {
+        let (parts, lanes) = song();
+        let a = letter(0);
+        let opened = [a];
+        let v = LanesView {
+            opened: &opened,
+            ..view(&parts, &lanes)
+        };
+        let layout = sheet_at(&v, &LanesSheet::default());
+        assert!(layout.panel.rect.w <= 393.0 + 0.01);
+        assert_hits(
+            &layout,
+            &[
+                LanesHit::Close,
+                LanesHit::IPlay(a),
+                LanesHit::Solo(a),
+                LanesHit::Hide(a),
+                LanesHit::Settings(a),
+                LanesHit::PartLane(0),
+                LanesHit::AddPart(a),
+                LanesHit::NewLane,
+            ],
+        );
+        assert_missing(
+            &layout,
+            &[
+                LanesHit::Pin,
+                LanesHit::Slim,
+                LanesHit::Views,
+                LanesHit::OpenEvery,
+                LanesHit::Arrange,
+            ],
+        );
+        assert_eq!(layout.shape_button, None, "no shape given");
+        let s = Scale::touch(1.0);
+        for w in layout.rows.widgets.iter().chain(&layout.chrome.widgets) {
+            if matches!(w.kind, Kind::Button { .. }) && w.hit.is_some() {
+                assert!(
+                    w.rect.h >= s.target() - 0.01 && w.rect.w >= s.target() - 0.01,
+                    "{:?} {:?}",
+                    w.hit,
+                    w.rect
+                );
+            }
+        }
+        // Pocket names no lanes: no Rename among a lane's settings.
+        let settings = sheet_at(
+            &LanesView {
+                list: Some(LanesList::Settings(a)),
+                ..v
+            },
+            &LanesSheet::default(),
+        );
+        assert_hits(&settings, &[LanesHit::Remove(a)]);
+        assert_missing(&settings, &[LanesHit::Rename(a)]);
+    }
+
+    #[test]
+    fn pocket_s_shape_button_stands_beside_new_lane_with_the_shape_drawn() {
+        let (parts, lanes) = song();
+        let shape = crate::Layout::parse("A|(B/C)").unwrap();
+        let sheet = LanesSheet {
+            shape: Some(shape.picture()),
+            shapes_open: true,
+        };
+        let layout = sheet_at(&view(&parts, &lanes), &sheet);
+        assert_hits(&layout, &[LanesHit::Arrange, LanesHit::NewLane]);
+        let button = rect_of(&layout, LanesHit::Arrange).unwrap();
+        assert_eq!(layout.shape_button, Some(button));
+        let new_lane = rect_of(&layout, LanesHit::NewLane).unwrap();
+        assert!((button.y - new_lane.y).abs() < 0.01, "on New lane's row");
+        assert!(new_lane.x + new_lane.w <= button.x, "New lane first");
+        assert!(button.x + button.w <= layout.panel.rect.x + layout.panel.rect.w);
+        assert!(says_inside(&layout, button, "Shape"));
+        assert!(says_inside(&layout, button, "C"), "the boxes lettered");
+        // Lit while its list is open.
+        assert!(
+            layout
+                .rows
+                .widgets
+                .iter()
+                .any(|w| w.hit == Some(LanesHit::Arrange)
+                    && matches!(w.kind, Kind::Button { on: true, .. }))
+        );
     }
 }
