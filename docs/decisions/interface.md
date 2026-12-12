@@ -1489,6 +1489,8 @@ harm with that a second click would not, so the click goes through.
 
 ## A lane's settings are inside it, unfolded
 
+*Replaced by [the Lanes panel as where a song is played](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) and [lists for choices](#a-choice-of-more-than-two-values-opens-a-list) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them).*
+
 **A lane's header in the Lanes panel keeps its number, its name and three pictures: Show/Hide,
 Mute and Solo. A lane of chords' bass key, what the lane shows and Rename are buttons on one
 line inside the lane, unfolded, over its parts, lined up at the right under the header's** (2026-12-05). What a lane shows was a text button on
@@ -1605,6 +1607,8 @@ is kept clear, and a song plays at once, with no count-in** (2026-12-06).
   song list's way back, returns to it where it was.
 
 ## Pocket's lanes: the Parts dialog, a panel at a time, each song's lanes kept on the device
+
+*Its Parts dialog and two lanes become [one Lanes dialog and up to three lanes in a shape](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them); the rest holds.*
 
 **Pocket's lanes are one or two lanes of the parts the player puts there in the Parts dialog,
 side by side in landscape and stacked in portrait. The menu opens the Parts dialog and four panels
@@ -1744,3 +1748,51 @@ is drawn and checked at a phone's size in both orientations on the desktop, befo
 it. Whether text input brings up an on-screen keyboard stays the device's: a desktop window drawn
 with a finger's sizes still has a keyboard. Pocket's window opens, the first time on a desktop, at
 the iPhone 15's size in portrait, and where it was left after that.
+
+## The Lanes panel is where a song is played; Parts is its configuration
+
+**The Lanes panel comes first: in the title row, on Tab, and open when a song opens (over All
+parts, as today). Each lane is a card (its letter badge, its name, a badge for what it shows
+that opens its settings, I play, Solo and Hide, its parts inside it, and *Add a part*), then
+*New lane*, then the parts on no lane under *Not on a lane*, each with its lane chip. The Parts
+panel becomes the song's configuration** (Solo, Mute, color, timeline, lane chip, by channel, the
+chord part, the lyrics' tune) (2026-12-12; being built by [the lanes plan](../plans/lanes.md),
+phase 1; replaces [a lane's settings inside it, unfolded](#a-lanes-settings-are-inside-it-unfolded)).
+
+- **Why**: while playing, the person reaches for lanes, not parts; and a part's place is set where
+  its lane is. With the parts on no lane listed under the lanes, nothing needs the Parts panel
+  while playing.
+- **One button for a lane's settings**: the line of stepping buttons inside an unfolded lane took
+  a whole line of the panel and grew with every setting. A badge saying what the lane shows
+  ("Notes", "Chart · Guitar") opens all of them in one list, and a folded lane still says what it
+  shows.
+- **A lane reads as a lane**: a stripe and a badge in its color, its parts indented inside the card
+  and drawn as the Parts screen's rows are, so which parts are on which lane is plain.
+- **A part's lane chip opens the lanes by letter and name**, *No lane*, and *New lane* with the
+  letter it would take; a lane of chords or lyrics is listed dimmed, since parts cannot go there.
+
+## A choice of more than two values opens a list
+
+**Every setting that steps through three or more values on each click opens a list instead, under
+its button, the current value checked; a tap picks and closes it. On/off switches stay switches**
+(2026-12-12; being built by [the lanes plan](../plans/lanes.md), phase 1). A button that steps
+hides what the other values are and how many clicks away the one wanted is, and was the main
+complaint about the lane's settings. A list for on/off too was weighed: it adds a tap to every
+switch for nothing a switch does not already show.
+
+## Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape
+
+**Pocket takes the full app's lanes: parts on lanes A to C or none, I play on the lane, lanes of
+notes, chords or lyrics, in one Lanes dialog with the parts in their lanes and *Not on a lane*
+under them; the lanes stand in a shape picked from a list, turned with the phone, with no
+dragging** (2026-12-12; being built by [the lanes plan](../plans/lanes.md), phase 3; replaces the
+Parts dialog of [Pocket's lanes](#pockets-lanes-the-parts-dialog-a-panel-at-a-time-each-songs-lanes-kept-on-the-device)
+and the Lane settings dialog of [Pocket's
+controls](#pockets-controls-desktop-rotation-part-families-lane-settings-view-panel-and-lyrics-position)).
+
+- **Three lanes, not two**: three still fit a phone in landscape and stacked in portrait, and the
+  six shapes for three lanes are a short list. More would leave keys too narrow to play.
+- **A shape turns with the phone**: every split flips its direction, so *A over B beside C* in
+  portrait is *A beside B over C* in landscape, and one layout serves both.
+- **Shapes only**: dragging boxes on a phone's screen, over the notes, is fiddly and rarely
+  wanted; the list is enough.

@@ -373,6 +373,8 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     written before the grid was kept say how wide a row is, and the rows that width needs are
     found once a song is open. *all* is as wide as a row reaches, which is three.
 - **The lanes use a fixed 4 × 4 reference grid with no upfront grid configuration** (2026-12-07;
+  to be replaced by [a layout of boxes split in two](#the-lanes-stand-in-a-layout-of-boxes-split-in-two)
+  and [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), 2026-12-12;
   replaces the configurable 3 × 3 grid picker, `Alt+-`/`Alt+=`, `--lanes`, and `--lanes-per-row`).
   Configuring grid dimensions before placing parts added friction and required managing empty lanes.
   Instead, the lane picker always shows all 16 cells of a fixed 4 × 4 grid (rows 1–4, cells 1–16
@@ -394,7 +396,7 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
     chart), with **View / Off** and a 4 × 4 lane chip, so a chart chord lane can be placed without
     first assigning a part to an empty cell.
 - **A lane is drawn because it is there, not because a part stands on it** (2026-12-04; superseded
-  2026-12-07 by [the fixed 4 × 4 reference grid](#the-lanes-use-a-fixed-4--4-reference-grid-with-no-upfront-grid-configuration); a
+  2026-12-07 by [the fixed 4 × 4 reference grid](#every-part-can-be-a-grid-a-box-per-kind-of-instrument); a
   lane with nothing on it was left out of the screen until then, though it was still counted).
   How many lanes there are is now the player's own, picked on the grid, so an empty lane is
   room they made and expect to see. Hidden, it made the picker lie twice over: picking a 2 × 2
@@ -714,6 +716,8 @@ Not decided: which comes first, and whether sheet music, wind fingering charts o
 of the whole arrangement follow (see [the research note](../research/view-modes.md)).
 
 ## Busy parts can fall on lanes of their own
+
+*Its numbered lanes, up to nine, become [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), and its widths [boxes of a layout](#the-lanes-stand-in-a-layout-of-boxes-split-in-two) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds them).*
 
 **There can be several lanes side by side, each with its own keyboard, and each part falls on
 one of them** (2026-12-01; a single second lane until then). Some parts have so many notes that,
@@ -1263,6 +1267,8 @@ the falling notes** (2026-11-30; the row 2026-12-01).
   the corpus, "God God on on high, high" and the like now read once.
 
 ## The lyrics are a line of the parts list, and can have a lane of their own
+
+*The row in the parts list goes: lyrics get a lane by [a lane of lyrics](#a-lane-shows-notes-chords-or-lyrics) (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it). The lyrics across the top are unchanged.*
 
 **A song with lyrics lists a Lyrics line first in the Parts panel, before its parts, with View,
 Default and Off and a lane chip** (2026-12-04). The words are a part of the song the player
@@ -1942,3 +1948,75 @@ reaches** (2026-12-06). The full app is unchanged: its lanes stay as wide as the
 - **All is unchanged**: its one lane is given at least three octaves alone, which already fill the
   phone's width in either orientation; it takes the same switch, so a window it does not fill is
   filled too.
+
+## The lanes are lettered A to F, and a lane keeps its letter
+
+**A lane is named by a letter, A to F, drawn always as a filled badge in the lane's own color; a
+lane keeps its letter, color, name and settings for as long as it exists, and the others never
+renumber when one goes** (2026-12-12; being built by [the lanes plan](../plans/lanes.md),
+phase 1; replaces the cell numbers 1–16 of [the fixed 4 × 4
+grid](#every-part-can-be-a-grid-a-box-per-kind-of-instrument) and the
+nine numbered lanes of [busy parts on lanes of their own](#busy-parts-can-fall-on-lanes-of-their-own)).
+
+- **Letters, not numbers**: parts are numbered, and a part row showing its own number and its
+  lane's number read as two of the same thing. A letter says *lane* at a glance, is easy to say
+  and to type (`--lane B:3,4`).
+- **Always in a badge**: A to F are also note names, and a lane of chords marked C beside a
+  falling C chord would read as one. The badge, filled in the lane's color, is never drawn as bare
+  text, so it reads as a tag. Shapes in place of letters were weighed: free of both clashes, but
+  hard to say aloud or type, and the command line would still have needed letters.
+- **Six at most**: past six, lanes' keys are too narrow to read on most screens, and six keep the
+  lane list, the colors and the shapes to choose from short.
+- **A lane that empties goes away and frees its letter**; a new lane takes the lowest free one. If
+  that is a lane that just went, it comes back with its name, settings and place in the layout,
+  until Reset or the song closes. A lane kept as an empty box was weighed, and so was a letter
+  never reused: the first leaves boxes nobody asked for, the second runs out of six letters.
+- **The color belongs to the letter**, so lane C is the same color in every song and every view.
+
+## A lane shows notes, chords or lyrics
+
+**What a lane shows is chosen when it is made, and changed in its settings: *Notes* (its parts'),
+*Chords* (from the song's chart, from the notes of its parts, or from the chord part; drawn as
+keys, guitar, ukulele, staff or names) or *Lyrics*. The Lyrics and Chords rows leave the parts
+list** (2026-12-12; being built by [the lanes plan](../plans/lanes.md), phase 1; replaces the
+lyrics' and the chord chart's rows of [the lyrics as a line of the parts
+list](#the-lyrics-are-a-line-of-the-parts-list-and-can-have-a-lane-of-their-own) and of [the
+fixed 4 × 4 grid](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)).
+The lyrics across the top of the screen stay a View setting.
+
+- **Why**: the lyrics and the chord chart were rows of the parts list that were not parts, each
+  with its own exceptions (two roles, a lane chip, no Solo). As kinds of lane they are made where
+  lanes are made, and the parts list holds only parts.
+- **A lane of chords or lyrics makes no sound**, so it has Hide and none of I play or Solo; it
+  lasts until removed, since no part leaving it can empty it.
+
+## The lanes stand in a layout of boxes split in two
+
+**Where the lanes stand is a layout of its own, set apart from which parts are on them: the stage
+is a box, split left/right or top/bottom, each half a lane or split again. Each lane fills its box,
+which keeps its size while the song plays** (2026-12-12; being built by [the lanes
+plan](../plans/lanes.md), phase 2; replaces [the fixed 4 × 4
+grid](#every-part-can-be-a-grid-a-box-per-kind-of-instrument), Equal boxes,
+the row heights, and lanes as wide as their keys).
+
+- **Why**: the grid tied a lane's number to its place, so putting a part on a lane also laid the
+  screen out, and it could only make rows. The person wanted a lane the full height on the left
+  with, at its right, one lane across the top and two side by side under it: a split tree draws
+  that and every shape the grid did. Rows and columns with spans, as merged cells in a
+  spreadsheet, were weighed: as able, but harder to reach that shape by touch.
+- **Nobody has to arrange anything**: a new lane halves the largest box along its longer side. A
+  hidden lane's box closes up and comes back where it was when shown.
+- **Arranged two ways**: *Shapes*, the shapes for the lanes there are (2 for two lanes, 6 for
+  three, 22 for four), picked from a list; and *Arrange* on the Stage, where a lane dragged by its
+  label onto another's edge docks there and onto its middle swaps the two. A drag works the same by
+  mouse and by finger. The dividers drag, snapping at ¼, ⅓, ½, ⅔ and ¾.
+- **Boxes of fixed size, keys stretched to fill them**: a lane as wide as its keys made the lanes
+  slide sideways as auto-fit changed the keys, and made a layout impossible to plan. A box keeps
+  its size; its keys fill it, capped against their height and centered, as [Pocket's
+  lanes](#pockets-lanes-stretch-to-fill-their-width) already do. Sizing a new box by its keys was
+  weighed and turned down for the same sliding.
+- **All parts keeps its own grid**, made for the player, a box per kind of instrument: it is the
+  quick look at the whole song, not something to arrange.
+- **A clean break**: a view saved before puts back its parts, on lanes lettered in the order of
+  its cells, in the default shape; the shape it stood in is not kept, and the command line's cell
+  numbers are refused.
