@@ -192,6 +192,7 @@
 //! practice|view|settings` draws one in a screenshot. See `pm_display::panels`.
 
 mod bank;
+mod lane_args;
 mod machine;
 mod register;
 // The phones' entry point is `phone.rs`, which only Android and iOS compile.

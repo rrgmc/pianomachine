@@ -276,6 +276,17 @@ is the lane whose name is being typed and the text so far (a click on `Screen::l
 Alt+N): it takes every key and the text events until Enter or Esc, and a click elsewhere keeps it.
 The overlay carries `lane_names`, `lane_naming`, and `chart_cursor`; `--lane-name R:NAME` names a
 cell at the start.
+`lane_args` reads the lane options by letter, for the lanes model (`pm_machine_core::lanes`), and is
+not wired into `parse_args` yet: `LaneArgs::take` reads one of `lane_args::OPTIONS` (`--lane B:3,4`,
+`--lane-name`, `--lane-type` with `notes`, `chords`, `chart`, `detected`, `chord-part` or `lyrics`,
+`--lane-bass`, `--lane-instrument`, `--lane-clef`, `--i-play`, `--lane-solo`, `--lane-hide`), refusing
+a lane given as a number with the letter form, `--lane-type X:parts` with `detected`, and
+`--lyrics-lane` with `--lane-type D:lyrics`. `lane_args::apply` builds them on a song's `Lanes`
+through `Lanes::restore`, keeping the lanes no option changes: `--part`'s parts (`LaneArgs::played`)
+go on lane A unless `--lane` places them, `chords` is the chart when the song has one, else
+detected, and what cannot stand (parts on a lane of chords, a second lane of lyrics, a chart or
+lyrics the song lacks, a setting for a lane there is not, I play or Solo on a lane that does not
+sound) is refused, changing nothing.
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
