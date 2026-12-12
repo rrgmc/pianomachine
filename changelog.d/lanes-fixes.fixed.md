@@ -1,0 +1,1 @@
+- The Lanes panel scrolls to keep the part under the cursor in view, as the Parts panel does.

@@ -471,6 +471,31 @@ impl LanesLayout {
         (self.content_h - self.body.h).max(0.0)
     }
 
+    /// The scroll that brings part `part`'s row into view from `scroll`, as
+    /// [`crate::PartsLayout::scroll_to`] does on the Parts panel. `scroll` unchanged when the part
+    /// has no row laid out: on a folded lane, or not in the song.
+    #[must_use]
+    pub fn scroll_to(&self, part: usize, scroll: f32) -> f32 {
+        let Some(row) = self
+            .rows
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(LanesHit::PartSelect(part)))
+            .map(|w| w.rect)
+        else {
+            return scroll;
+        };
+        let top = row.y + scroll - self.body.y;
+        let bottom = top + row.h;
+        if top < scroll {
+            top
+        } else if bottom > scroll + self.body.h {
+            (bottom - self.body.h).min(self.max_scroll())
+        } else {
+            scroll
+        }
+    }
+
     /// What a click at `(x, y)` hit; `None` off the panel's buttons and rows. While a list is
     /// open it answers first: an item, or [`LanesHit::ListClose`] anywhere off it.
     #[must_use]
@@ -1766,6 +1791,48 @@ mod tests {
 
     fn hits(view: &LanesView, list: LanesList) -> Vec<LanesHit> {
         items(view, list).into_iter().map(|i| i.1).collect()
+    }
+
+    #[test]
+    fn scroll_to_brings_a_part_s_row_into_view() {
+        let parts: Vec<PartLine> = (0..40).map(|i| part(&format!("P{i}"), Some(0))).collect();
+        let lanes = vec![lane(0, LaneShows::Notes, (0..40).collect())];
+        let opened = [letter(0)];
+        let at = |cursor: usize, scroll: f32| {
+            let view = LanesView {
+                cursor: Some(cursor),
+                opened: &opened,
+                ..view(&parts, &lanes)
+            };
+            LanesLayout::new(
+                &Text::debug(),
+                (Scale::mouse(1.0), Locale::English),
+                AREA,
+                &view,
+                false,
+                scroll,
+            )
+        };
+        let top = at(39, 0.0);
+        assert!(top.max_scroll() > 0.0, "the rows overflow the panel");
+        let in_view = |layout: &LanesLayout, part: usize| {
+            let row = rect_of(layout, LanesHit::PartSelect(part)).expect("row");
+            row.y >= layout.body.y - 0.5 && row.y + row.h <= layout.body.y + layout.body.h + 0.5
+        };
+        assert!(!in_view(&top, 39), "the last part starts out of view");
+
+        // Down to the last part, and back up to the first.
+        let down = top.scroll_to(39, 0.0);
+        assert!(down > 0.0 && down <= top.max_scroll());
+        let scrolled = at(39, down);
+        assert!(in_view(&scrolled, 39));
+        let up = scrolled.scroll_to(0, down);
+        assert!(up < down);
+        assert!(in_view(&at(0, up), 0));
+
+        // A part already in view leaves the scroll as it is; one with no row, too.
+        assert_eq!(top.scroll_to(0, 0.0), 0.0);
+        assert_eq!(top.scroll_to(99, 12.0), 12.0);
     }
 
     #[test]

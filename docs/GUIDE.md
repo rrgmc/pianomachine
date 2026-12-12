@@ -530,8 +530,8 @@ Every part, including those past 9, can be reached with the panels' cursor:
 | **Alt+Enter** | Move it to the next lane |
 | **Alt+Shift+Enter** | Put it alone on a new lane |
 
-The part under the cursor is lit and outlined, on either panel. The Parts panel scrolls to keep the
-cursor in view.
+The part under the cursor is lit and outlined, on either panel, and the panel scrolls to keep it in
+view.
 
 ### Lanes on the command line
 
