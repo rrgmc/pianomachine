@@ -2,6 +2,11 @@
 
 > A research note: findings, not commitments. See [`README.md`](README.md).
 
+> **Decided** (2026-12-12): [one app, laid out for the screen it is on](../decisions/foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode),
+> one listing on each store, and [every song opening as it was
+> left](../decisions/parts.md#every-song-opens-as-it-was-left-and-views-keep-setups-by-name) with views kept for
+> setups by name. [The plan](../plans/one-app.md) builds it.
+
 Whether [PianoMachine Pocket](../decisions/foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along)
 still brings something of its own now that [its lanes follow the full
 app's](../decisions/interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape),

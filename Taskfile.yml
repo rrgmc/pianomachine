@@ -13,7 +13,7 @@
 #   task run:pocket -- --phone portrait    # PianoMachine Pocket, in an iPhone 15-sized window, touched
 #   task screenshot:pocket PHONE=landscape OUT=pocket.png  # Pocket's song list at an iPhone 15's size
 #   task screenshot:pocket SONG=song.kar AT=40 MENU=1 OUT=all.png  # ...or All parts, AT seconds into SONG
-#   task screenshot:pocket SONG=song.kar LANE=1:1 LANE2=2:2 PANEL=parts OUT=stage.png  # ...or the Stage, a panel open
+#   task screenshot:pocket SONG=song.kar LANE=A:1 LANE2=B:2 PANEL=lanes OUT=stage.png  # ...or the Stage, a panel open
 #   task all-range DIR=path/to/songs LIMIT=4000  # what Pocket's All needs over a sample of songs: keys, note heights
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
@@ -70,8 +70,8 @@ vars:
   OUT: 'screenshot.bmp'
   # For `screenshot:pocket`: the iPhone 15's orientation, portrait or landscape; MENU=1 unfolds
   # the menu; SAFE=L,T,R,B keeps that safe area (in points) rather than the iPhone's. SCREEN=stage
-  # shows the Stage, LANE=L:N,N puts parts N in lane L (LANE2 a second lane), PANEL=parts, speed,
-  # transpose, metronome or sound opens that panel.
+  # shows the Stage, LANE=L:N,N puts parts N on lane L (A to C; LANE2 a second lane), PANEL=lanes, view,
+  # speed, transpose, metronome or sound opens the Lanes dialog or that panel.
   PHONE: 'portrait'
   MENU: ''
   SAFE: ''

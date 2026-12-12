@@ -6,6 +6,8 @@
 
 ## One layout for the mouse and for touch
 
+*Amended by [one app laid out for its screen](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode) (2026-12-12): a small screen gets a compact form of this layout, chosen by the screen and never by a switch; the mouse and the finger still share each form.*
+
 **The song screen and the song list are redesigned as one layout that serves a desktop and a
 tablet alike** (2026-12-02). The screen had grown into two rows of about thirty text buttons of
 equal weight, a parts list of small unlabeled boxes whose meaning changed with the mouse button,
@@ -1547,6 +1549,8 @@ back when All parts ends, and Ctrl+Tab no longer has colors to restore.
 
 ## Pocket's screens: the song list, All and the lanes
 
+*From 2026-12-12 these screens are what [one app laid out for its screen](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode) becomes on a small screen: they hold as the compact mode's.*
+
 *Its lanes (one or two, the Parts dialog, the four roles) become [the full app's, up to three in a
 shape](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape) (2026-12-12); the three screens and the rest hold.*
 
@@ -1709,6 +1713,8 @@ on the device, by the parts' names and programs, and opened with next time** (20
     lanes either, and a screenshot keeps none.
 
 ## Pocket keeps its own settings, and shares the songs, banks, Recent and Favorites
+
+*Replaced by [one app laid out for its screen](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode) (2026-12-12): one program keeps one settings file; Pocket's is read once into it.*
 
 **PianoMachine Pocket keeps its own settings file, `pocket-settings.json` beside the full app's
 `settings.json`, with its own window and language; the data folder, with the packages, the folder
