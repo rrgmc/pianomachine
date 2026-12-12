@@ -118,7 +118,7 @@ the marks too.
 
 ## A song opens on the whole song
 
-*It opens with no part on a lane, and with [the Lanes panel](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) open beside All parts rather than no panel (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it); the rest holds.*
+*It opens with no part on a lane, and with [the Lanes panel](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) open beside All parts rather than no panel (2026-12-12, as [the lanes plan](../plans/lanes.md) builds it), and `0` no longer acts on the cursor's part but [takes every part off its lane](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it); the rest holds.*
 
 **A song opens with no part played, Show every part on beside the lanes, and so the grid**
 (2026-12-04; replaces opening with the busiest part played, below). Opening a song is mostly
@@ -2018,6 +2018,14 @@ The lyrics across the top of the screen stay a View setting.
   of words, while the same chords drawn as keys and as a guitar beside each other is useful.
 - **Any lane can be removed from its settings** (settled 2026-12-12); a lane of notes removed lets
   its parts go on no lane, where they are heard.
+- **A lane turned to chords in a song with no chart takes Detected** (settled 2026-12-12 while
+  building phase 1), as a new lane of chords does: *Chart* would draw nothing there, and is dimmed
+  in its list.
+- **The lyrics show while L is on, or while a lane of lyrics is shown and All parts is off**
+  (settled 2026-12-12 while building phase 1). A lane of lyrics is asked for to see the words, so
+  it shows them whatever **L** says, on the lane, and the line above the notes gives its room
+  back; hidden, or under All parts, which draws no lane of the player's, the words are on the line
+  above the notes while **L** is on, and nowhere while it is off.
 
 ## The lanes stand in a layout of boxes split in two
 
