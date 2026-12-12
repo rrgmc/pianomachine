@@ -87,7 +87,7 @@ mod register;
 mod phone;
 #[cfg(any(target_os = "android", target_os = "ios"))]
 pub use phone::run_on_phone;
-pub mod remembered;
+pub use pm_machine_core::pocket_lanes as remembered;
 
 use all::{All, Look, LyricsStrip};
 use lanes::{MAX_LANES, Stage};
