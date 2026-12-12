@@ -566,9 +566,8 @@ even, which is how it starts and what it is saved as), kept to `MIN_SHARE` and s
 moves the room between two rows and only those two. `Screen::row_rects` lays the rows out by
 `Grid::fractions`, and `draw_lanes` keeps the rects it drew in `Screen::row_spots`, so
 `Screen::row_divider_hit` finds the room between two of them and `Screen::row_divider_at` says
-where a pointer lies down the pair. The app holds the divider in `App::row_drag` while it is
-dragged, updates `App::row_heights` live and persists it on release; the pointer turns to
-`SystemCursor::SizeNS` over the room.
+where a pointer lies down the pair. The app no longer drags them, nor keeps row heights: since it
+keeps lanes by letter it gives the screen `Grid::default()`, its lanes standing side by side.
 
 **Equal boxes.** `Grid::equal` says every lane is a box of one width; it rides along every change
 of shape. `Screen::stage` then lays the lanes out with `lay_out_boxes` instead of
@@ -679,10 +678,11 @@ and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept insi
 `Screen::MAX_LANES = 16`). `Grid::from_active(&[u8])` (and `Grid::from_mask(u16)`) builds the
 compacted row counts directly from the active cell indices `0..15`, omitting empty rows so sparse
 cells behave identically to packed cells in the same rows (`[0, 3]` → `[2]`, `[0, 12]` → `[1, 1]`).
-`Grid::of(count, across)` stays for PianoMachine Pocket's 1–2 lane layout. `App::shape` computes
-`LaneGrid::from_active(&loaded.visible_lanes())` each frame and overlays `App::row_heights` (when
-its length matches the visible row count) and `App::equal_boxes`. The app knows `Grid` as
-`LaneGrid`, since `Grid` there is the song browser's.
+`Grid::of(count, across)` stays for PianoMachine Pocket's 1–2 lane layout. The app passes
+`Grid::default()` with `lanes = Letter::COUNT` and `lanes_on`, so the screen stands the lanes on
+side by side by letter; it no longer keeps row heights or Equal boxes (their settings fields are
+gone, and an old settings file that has them still loads). The app knows `Grid` as `LaneGrid`,
+since `Grid` there is the song browser's.
 
 Each picture in a lane's label is an `Icon` (the part's number, its kind, its ink, and its
 corner mark, a `Corner`: `on_lane`, the lane's color for a part played, set only in All parts'
