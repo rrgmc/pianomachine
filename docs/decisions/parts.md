@@ -131,6 +131,8 @@ file can be picked. It also shows what the curation changed.
 
 ## A song's parts can be saved as views, kept by the player
 
+*From 2026-12-12 a view keeps the lanes by letter, with their names, settings and switches, and the lane each part is on (views schema v3); a v1 or v2 view's cells become [lanes lettered in their order](display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), its roles [lanes that sound as they did](#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it), and nothing of its old shape is kept (as [the lanes plan](../plans/lanes.md) builds it).*
+
 **A view is a named setting of a song's parts that one click puts back: the grouping (curated or by
 channel), each part's play, mute and solo switches, any custom part colors, how many lanes there are, the shape they
 stand in and the lane each part falls on, and the drum tracks muted or soloed. The player saves as many as they like for a song, and they are the player's, kept
