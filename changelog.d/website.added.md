@@ -1,1 +1,0 @@
-- A website, at https://rrgmc.github.io/pianomachine/, in English and Brazilian Portuguese: what PianoMachine is, its screenshots, what each platform gets, and links to the download and the user guide.

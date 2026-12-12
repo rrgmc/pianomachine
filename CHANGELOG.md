@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.13.0] - 2026-12-12
+
+### Added
+
+- A part can be the song's chord part (the View panel, or Shift+C on a part): its chords can be
+  written over the lyrics in songs with no chord chart, drawn on every lane, or given a lane of
+  their own.
+- Chords over the lyrics now sit over the letter sung when each chord starts.
+- A lane of chords can show just the chords' names, large and centered, with how long each lasts
+  and the next one at the foot; the names can be written in their root note's color.
+- A color guide (Shift+H, or the View panel) shows what every note color means.
+- Clicking All parts or Stage while it is already showing hides the side panel, and clicking again
+  brings it back.
+- A website, at https://rrgmc.github.io/pianomachine/, in English and Brazilian Portuguese: what PianoMachine is, its screenshots, what each platform gets, and links to the download and the user guide.
+
 ## [1.12.0] - 2026-12-10
 
 ### Added
