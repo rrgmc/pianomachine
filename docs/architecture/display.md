@@ -575,12 +575,16 @@ stable while the tree keeps its shape), `drag` sets a ratio from the pointer sna
 a pointer and its edge or middle (the inner 40%), `shapes` lists the shapes offered for some
 letters and `same_shape` compares two whatever their ratios, and `to_text`/`parse` are the text
 form views and `--layout` keep, `A:40|(B/(C|D))`. `Shown::layout` hands it to the screen: in
-lettered mode (`lanes_on`) off All parts, `Screen::lane_boxes` lays the lanes kept out with
+lettered mode (`lanes_on`) off All parts, `Screen::lane_boxes` lays the lanes shown out with
 `rects` over `boxes_area` (the stage under the lyrics row, and under Arrange's bar),
 `Screen::BOX_GAP` apart, and `draw_boxes` draws each box as a row of that one lane
 (`box_shown`, a `row_shown` with no layout of its own), its keys stretched to fill the box
 (`box_stretch`, capped against their height and centered, as Pocket's), one lyrics row across the
-top. `Screen::layout_area` and `lane_boxes_drawn` keep what the last frame laid out, in the
+top. A lane is shown when `lanes_on` has it and it is not hidden, the app's `Lanes::shown`, so the
+boxes are the ones the app arranges and fits the lookahead to; not `lanes_kept`'s lanes, which
+with no lane shown keep lane A standing empty, drawn on its own in no box (it once got a box
+when A had gone, its box kept for a comeback, and every other lane was hidden).
+`Screen::layout_area` and `lane_boxes_drawn` keep what the last frame laid out, in the
 stage's own pixels, for the app's hit tests; `Screen::DIVIDER_SLOP` is how far either side of a
 divider's gap a press still grabs it, in points.
 
