@@ -17,7 +17,7 @@ keys-play-pause = tocar / pausar
 keys-seek = voltar / avançar 5 s
 keys-home = ao início, ou ao A
 keys-back = voltar às músicas
-keys-close-panel = fechar o painel à direita
+keys-close-panel = encerrar a organização, ou fechar o painel à direita
 keys-sheet = esta folha
 keys-color-guide = o guia de cores
 keys-language = idioma
@@ -209,6 +209,7 @@ parts-loose-by-channel = As partes de um arquivo solto já são por canal
 lanes-no-part = Não há parte { $part }
 lanes-alone = A parte { $part } já está sozinha na pista
 lanes-at-most = No máximo { $count } pistas
+lanes-arrange-two = Para organizar, mostre duas pistas ou mais
 lanes-naming = Nome da pista { $lane }: Enter guarda, Esc desiste
 lanes-naming-touch = Nome da pista { $lane }: Return ou um toque fora guarda
 
