@@ -9,6 +9,8 @@
 //!   bar.
 //! * `pictures` draws a picture of each drum track's drum on its pad.
 //! * [`choices`] draws a small list to pick from over the screen: the MIDI ports, the languages.
+//! * [`layout`] holds where the lettered lanes stand: the stage as boxes split in two, with no
+//!   drawing.
 //! * [`list_popup`] lays out and draws a list under the button that opened it, and a lane's
 //!   letter [`badge`].
 //! * [`color_guide`] lays out and draws the color guide: what every note color means.
@@ -40,6 +42,7 @@ pub mod icon;
 pub mod keyboard;
 pub mod lane;
 pub mod lanes;
+pub mod layout;
 pub mod list_popup;
 pub mod lyrics;
 mod names_lane;
@@ -77,6 +80,7 @@ pub use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
 pub use crate::lanes::{
     LaneLine, LaneSetting, LanesHit, LanesLayout, LanesList, LanesView, NewLaneOf,
 };
+pub use crate::layout::{Divider, Edge, Layout, LayoutError, Split};
 pub use crate::list_popup::{Lead, ListItem, ListPopup, badge};
 pub use crate::lyrics::{LyricChords, LyricsView};
 pub use crate::panels::{
@@ -88,7 +92,9 @@ pub use crate::parts::{
 };
 pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;
-pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown};
+pub use crate::screen::{
+    Arrange, ArrangeHit, Overlay, PartKind, PartLine, PlayedChords, Screen, Shown,
+};
 pub use crate::staff_lane::LaneClef;
 pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumTrack, DrumTracks, PartView, PianoRoll};

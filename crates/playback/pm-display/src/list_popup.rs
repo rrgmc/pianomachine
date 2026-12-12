@@ -5,8 +5,9 @@
 //! [`ListPopup`] lays the list out with no drawing, into a [`Layer`], so a click is answered by
 //! the layout that is drawn, as every panel's is. Each row has a column for a check mark at its
 //! left, kept on every row so the words line up, then what goes before the words ([`Lead`]: a
-//! lane's [`badge`], a part's number), the words, a dim detail at the right and a "›" where the
-//! row opens another list. A list taller than the room it is given shows what fits and scrolls.
+//! lane's [`badge`], a part's number, a picture of a shape the lanes stand in), the words, a dim
+//! detail at the right and a "›" where the row opens another list. A list taller than the room
+//! it is given shows what fits and scrolls.
 //!
 //! [`badge`] draws a lane's letter, the one way a lane's letter is ever drawn: see [the
 //! decision](../../../docs/decisions/display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter).
@@ -19,7 +20,7 @@ use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Mode, Scale, Size, Style, theme};
 
 /// What goes before an item's words.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Lead {
     /// Nothing: the words start after the check mark's column (and the leads' column, when other
     /// items have one).
@@ -33,10 +34,14 @@ pub enum Lead {
         /// The square's color.
         color: Rgb,
     },
+    /// A small picture of lanes' boxes, as a shape of [the layout](crate::Layout) stands them:
+    /// each box given in unit rects (0 to 1 across the picture), filled in its letter's color
+    /// with the letter on it where it fits, a thin gap between.
+    Shape(Vec<(Letter, FRect)>),
 }
 
 /// One row of a [`ListPopup`].
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ListItem<H> {
     /// Dim, small words over the items after it, naming them; takes no click.
     Heading(String),
@@ -200,13 +205,14 @@ impl Metrics {
     }
 
     /// How wide `lead` is drawn.
-    fn lead_w(&self, text: &Text, scale: Scale, lead: Lead) -> f32 {
+    fn lead_w(&self, text: &Text, scale: Scale, lead: &Lead) -> f32 {
         match lead {
             Lead::None => 0.0,
             Lead::Badge(_) => self.lead_side,
             Lead::Number { number, .. } => self
                 .lead_side
                 .max(text.small().width(&number.to_string()) + scale.pt(6.0)),
+            Lead::Shape(_) => self.lead_side * SHAPE_ASPECT,
         }
     }
 
@@ -214,6 +220,36 @@ impl Metrics {
         match item {
             ListItem::Heading(_) => self.heading_h,
             ListItem::Item { .. } => self.row_h,
+        }
+    }
+}
+
+/// How much wider than tall a [`Lead::Shape`]'s picture is: about a stage's shape.
+const SHAPE_ASPECT: f32 = 1.5;
+
+/// Lays out a [`Lead::Shape`]'s picture of `boxes`, each a unit rect, over `rect`: each box
+/// filled in `fill` of its letter's color, its letter in `ink` where it fits, a thin gap between.
+fn lay_shape<H: Copy>(
+    layer: &mut Layer<H>,
+    text: &Text,
+    rect: FRect,
+    boxes: &[(Letter, FRect)],
+    (fill, ink): (impl Fn(Rgb) -> Rgb, Rgb),
+) {
+    let s = layer.scale;
+    let half = s.pt(1.0);
+    let tiny = text.tiny();
+    for &(letter, unit) in boxes {
+        let r = FRect::new(
+            rect.x + unit.x * rect.w + half,
+            rect.y + unit.y * rect.h + half,
+            (unit.w * rect.w - 2.0 * half).max(0.0),
+            (unit.h * rect.h - 2.0 * half).max(0.0),
+        );
+        layer.fill(r, fill(letter.color()), s.pt(2.0));
+        let c = letter.char().to_string();
+        if tiny.width(&c) <= r.w && tiny.line_height() <= r.h + s.pt(2.0) {
+            layer.label(r, &c, Size::Tiny, ink, Align::Center);
         }
     }
 }
@@ -287,7 +323,7 @@ impl<H: Copy> ListPopup<H> {
         let lead_col = items
             .iter()
             .map(|item| match item {
-                ListItem::Item { lead, .. } => m.lead_w(text, s, *lead),
+                ListItem::Item { lead, .. } => m.lead_w(text, s, lead),
                 ListItem::Heading(_) => 0.0,
             })
             .fold(0.0, f32::max);
@@ -390,19 +426,19 @@ impl<H: Copy> ListPopup<H> {
                         );
                     }
                     let lead_x = left + m.check_w + m.gap;
-                    let lead_w = m.lead_w(text, s, *lead);
+                    let lead_w = m.lead_w(text, s, lead);
                     let lead_rect =
                         FRect::new(lead_x, mid - m.lead_side / 2.0, lead_w, m.lead_side);
-                    match *lead {
+                    match lead {
                         Lead::None => {}
-                        Lead::Badge(letter) => lay_badge(
+                        &Lead::Badge(letter) => lay_badge(
                             &mut layer,
                             lead_rect,
                             letter,
                             ink(letter.color()),
                             ink(Letter::INK),
                         ),
-                        Lead::Number { number, color } => {
+                        &Lead::Number { number, color } => {
                             layer.fill(lead_rect, ink(color), s.pt(4.0));
                             layer.label(
                                 lead_rect,
@@ -411,6 +447,9 @@ impl<H: Copy> ListPopup<H> {
                                 ink(text_on(color)),
                                 Align::Center,
                             );
+                        }
+                        Lead::Shape(boxes) => {
+                            lay_shape(&mut layer, text, lead_rect, boxes, (ink, ink(Letter::INK)));
                         }
                     }
                     let mut end = right;
@@ -772,6 +811,60 @@ mod tests {
             .collect();
         assert_eq!(starts.len(), 3);
         assert!(starts.iter().all(|&x| (x - starts[0]).abs() < 0.01));
+    }
+
+    #[test]
+    fn a_shape_lead_is_a_picture_of_its_boxes_in_their_letters_colors() {
+        let text = crate::text::debug();
+        let s = Scale::mouse(1.0);
+        let (a, b) = (Letter::A, Letter::from_index(1).unwrap());
+        let shape = Lead::Shape(vec![
+            (a, FRect::new(0.0, 0.0, 0.5, 1.0)),
+            (b, FRect::new(0.5, 0.0, 0.5, 1.0)),
+        ]);
+        let items = [
+            ListItem::item("Side by side", Hit::Pick(0)).lead(shape.clone()),
+            ListItem::item("Plain", Hit::Pick(1)),
+        ];
+        let anchor = FRect::new(10.0, 10.0, 40.0, 20.0);
+        let popup = list(s, anchor, &items, 0.0);
+        // Wider than a badge, as tall: the words of every item start after it.
+        let m = Metrics::new(&text, s);
+        let lead_w = m.lead_w(&text, s, &shape);
+        assert!((lead_w - m.lead_side * SHAPE_ASPECT).abs() < 0.01);
+        assert!(lead_w > m.lead_w(&text, s, &Lead::Badge(a)));
+        let fills: Vec<(FRect, Rgb)> = popup
+            .layer
+            .widgets
+            .iter()
+            .filter_map(|w| match w.kind {
+                Kind::Fill { color, .. } if [a.color(), b.color()].contains(&color) => {
+                    Some((w.rect, color))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(fills.len(), 2);
+        let (left, right) = (fills[0].0, fills[1].0);
+        assert_eq!((fills[0].1, fills[1].1), (a.color(), b.color()));
+        assert!(left.x + left.w < right.x, "a thin gap between");
+        assert!((left.h - right.h).abs() < 0.01 && (left.y - right.y).abs() < 0.01);
+        let picture_w = right.x + right.w - left.x;
+        assert!(picture_w <= lead_w && picture_w > lead_w - 4.0);
+        let starts: Vec<f32> = popup
+            .layer
+            .widgets
+            .iter()
+            .filter_map(|w| match &w.kind {
+                Kind::Label { text, .. } if text == "Side by side" || text == "Plain" => {
+                    Some(w.rect.x)
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(starts.len(), 2);
+        assert!((starts[0] - starts[1]).abs() < 0.01);
+        assert!(starts[0] >= right.x + right.w);
     }
 
     #[test]

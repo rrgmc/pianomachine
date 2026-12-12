@@ -39,7 +39,8 @@
 //! small for all of it; H, ? or Esc closes it, and while it is open it takes every key. `--keys
 //! PAGE` opens it at that page over the song given, at the start and in a screenshot.
 //!
-//! A song is played on **lanes**, lettered A to F, side by side: each lane shows notes (its
+//! A song is played on **lanes**, lettered A to F, each standing in its box of the Stage: each
+//! lane shows notes (its
 //! parts'), chords or the lyrics, and a part is on one lane of notes or on none (see
 //! [`pm_machine_core::lanes`]). The **Lanes panel**, open as a song opens (on All parts), is where
 //! they are made: *New lane* with a part, chords or the lyrics, a lane's card with its parts, its
@@ -55,7 +56,10 @@
 //! Ctrl+`0` unsolos every part (their own switches; a lane's stay). Alt+N names the lane of the
 //! part in focus, as a click on a lane's label does. `--part` puts parts on lane A, `--lane
 //! L:N,N` on lane L, and the other lane options set lanes up at the start (see [`lane_args`]);
-//! `--mute` and `--solo` set the parts' own switches. Tab opens and closes the Lanes panel.
+//! `--layout TEXT` says where they stand, as `A:40|(B/C)` (A on the left in 40% of the stage, B
+//! over C on the right); `--mute` and `--solo` set the parts' own switches. Tab opens and closes the Lanes panel.
+//! The room between two boxes drags, and the Lanes panel's *Arrange* turns the Stage into a place
+//! to move a lane onto another's edge or middle, or to pick a shape from *Shapes*; Esc ends it.
 //! **R**, or Reset in the Parts panel, puts every part back as the song opened; the
 //! first press only asks ("Sure?"), and a second within a few seconds confirms it.
 //!
@@ -169,7 +173,7 @@
 //! notes. The Lanes and Parts panels start pinned beside them, and their Pin button moves them over
 //! them; the pin and each slim panel are remembered.
 //! **G** shows each part's timeline in the Parts panel under its name, remembered.
-//! **Ctrl+,** opens and closes Settings, and Escape closes the panel open. `--panel
+//! **Ctrl+,** opens and closes Settings, and Escape ends Arrange, or closes the panel open. `--panel
 //! lanes|slim-lanes|parts|slim|practice|view|settings|none` draws one in a screenshot, Lanes
 //! unless another is named. See `pm_display::panels`.
 
@@ -218,6 +222,8 @@ use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
 use pm_display::Grid as LaneGrid;
 use pm_display::battery::Battery;
+use pm_display::layout::Drop as LaneDrop;
+use pm_display::{Arrange, ArrangeHit, Layout, Lead, ListItem, ListPopup, Split};
 use pm_display::{
     BrowserHit, BrowserLayout, ColorGuide, ControlHit, Controls, DrumTrack, DrumTracks,
     HelpSection, HelpSheet, LyricChords, LyricsView, Overlay, PartLine, PlayedChords, QrMatrix,
@@ -429,14 +435,14 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane L:N,N]... \
-                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--speed PERCENT] \
+                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
-                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] \
+                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
@@ -1411,6 +1417,96 @@ impl Loaded {
         self.play_all = every;
     }
 
+    /// The lanes standing on the Stage, shown, in letter order: what Arrange arranges.
+    fn shown_letters(&self) -> Vec<Letter> {
+        Letter::ALL
+            .into_iter()
+            .filter(|&letter| self.lanes.shown(letter))
+            .collect()
+    }
+
+    /// Which lanes are shown, by letter: read by the layout while it is changed.
+    fn shown_mask(&self) -> [bool; Letter::COUNT] {
+        Letter::ALL.map(|letter| self.lanes.shown(letter))
+    }
+
+    /// The divider whose room between two boxes is within `slop` of `at`, the nearest, on a stage
+    /// `area` as the screen laid the boxes out ([`Screen::layout_area`]).
+    fn divider_at(&self, area: FRect, at: (f32, f32), slop: f32) -> Option<usize> {
+        let shown = self.shown_mask();
+        let (x, y) = at;
+        let off = |at: f32, start: f32, length: f32| (start - at).max(at - start - length).max(0.0);
+        self.lanes
+            .layout()
+            .dividers(area, |l| shown[l.index()], Screen::BOX_GAP)
+            .into_iter()
+            .filter_map(|d| {
+                let g = d.gap;
+                let (across, along) = match d.split {
+                    Split::Across => (off(x, g.x, g.w), off(y, g.y, g.h)),
+                    Split::Down => (off(y, g.y, g.h), off(x, g.x, g.w)),
+                };
+                (across <= slop && along == 0.0).then_some((d.id, across))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(id, _)| id)
+    }
+
+    /// Moves the divider `id` to the pointer at `at`, on a stage `area` ([`Layout::drag`]).
+    fn drag_divider(&mut self, id: usize, at: (f32, f32), area: FRect) {
+        let shown = self.shown_mask();
+        self.lanes
+            .layout_mut()
+            .drag(id, at, area, |l| shown[l.index()], Screen::BOX_GAP);
+    }
+
+    /// Where lane `dragged` would land dropped at `at`, on a stage `area`: another lane's box and
+    /// where on it ([`Layout::drop_at`]); never its own box.
+    fn drop_target(
+        &self,
+        dragged: Letter,
+        area: FRect,
+        at: (f32, f32),
+    ) -> Option<(Letter, LaneDrop)> {
+        let shown = self.shown_mask();
+        self.lanes
+            .layout()
+            .drop_at(area, |l| shown[l.index()], Screen::BOX_GAP, at)
+            .filter(|&(onto, _)| onto != dragged)
+    }
+
+    /// Lane `dragged` dropped on `onto`'s box: on an edge it docks there, on the middle the two
+    /// swap.
+    fn drop_lane(&mut self, dragged: Letter, (onto, drop): (Letter, LaneDrop)) {
+        let layout = self.lanes.layout_mut();
+        match drop {
+            LaneDrop::Edge(edge) => layout.dock(dragged, onto, edge),
+            LaneDrop::Middle => layout.swap(dragged, onto),
+        }
+    }
+
+    /// The shapes Arrange's *Shapes* offers for the lanes shown ([`Layout::shapes`]), and which
+    /// of them they stand in now, whatever its ratios.
+    fn shapes(&self) -> (Vec<Layout>, Option<usize>) {
+        let letters = self.shown_letters();
+        let shapes = Layout::shapes(&letters);
+        let mut now = self.lanes.layout().clone();
+        for letter in now.letters() {
+            if !letters.contains(&letter) {
+                now.remove(letter);
+            }
+        }
+        let current = shapes.iter().position(|shape| shape.same_shape(&now));
+        (shapes, current)
+    }
+
+    /// Stands the lanes in `shape`, on a stage `size`: a hidden lane, not in it, gets its box
+    /// back as a new lane does ([`Lanes::sync_layout`]).
+    fn set_shape(&mut self, shape: Layout, size: (f32, f32)) {
+        self.lanes.set_layout(shape);
+        self.lanes.sync_layout(size);
+    }
+
     /// Solos or unsolos, on their own, every part in the same instrument family as `part`: if all
     /// parts in that family are soloed, unsolos them all; otherwise solos them all. Parts in other
     /// families are left alone.
@@ -1495,6 +1591,9 @@ impl Loaded {
         let lanes = &self.derived.by_letter;
         Shown {
             spotlight: None,
+            // The screen stands the lettered lanes in their boxes; All parts keeps its own grid.
+            layout: Some(self.lanes.layout()),
+            arrange: None,
             lyrics,
             lyrics_lane: self.derived.lyrics_lane,
             scheme,
@@ -1739,11 +1838,48 @@ impl Loaded {
         missing
     }
 
-    /// Whether the parts are still as `view` put them: the same grouping, lanes and switches.
+    /// Whether the parts are still as `view` put them: the same grouping, lanes and switches, and
+    /// the same layout when the view keeps one.
     fn shows(&self, view: &views::View) -> bool {
         let by_channel = self.grouping().is_none_or(|g| g == Grouping::ByChannel);
-        by_channel == view.by_channel && self.switches() == self.switches_of(view).1
+        let (mut now, theirs) = (self.switches(), self.switches_of(view).1);
+        if theirs.layout.is_empty() {
+            // A view with no layout gave the lanes the default shape, whatever they stand in.
+            now.layout.clear();
+        }
+        by_channel == view.by_channel && now == theirs
     }
+}
+
+/// What a press on the Stage drags until it lifts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StageDrag {
+    /// The divider with this id ([`Layout::dividers`]): the two boxes beside it share their room
+    /// where the pointer is.
+    Divider(usize),
+    /// A lane, while arranging: dropped on another's edge it docks there, on its middle the two
+    /// swap.
+    Lane(Letter),
+}
+
+/// What a click on Arrange's list of shapes hits.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShapesHit {
+    /// The shape at this place in [`Loaded::shapes`]' list.
+    Pick(usize),
+    /// Off the list: it closes.
+    Close,
+}
+
+/// A small picture of `shape`'s boxes, as [`Lead::Shape`] takes it: each box in unit rects, laid
+/// out over a stage `aspect` times wider than tall.
+fn shape_picture(shape: &Layout, aspect: f32) -> Vec<(Letter, FRect)> {
+    let aspect = aspect.max(0.1);
+    shape
+        .rects(FRect::new(0.0, 0.0, aspect, 1.0), |_| true, 0.0)
+        .into_iter()
+        .map(|(letter, r)| (letter, FRect::new(r.x / aspect, r.y, r.w / aspect, r.h)))
+        .collect()
 }
 
 /// State of the open part color picker: which part, its live HSV coordinates (kept so dragging
@@ -1805,6 +1941,8 @@ struct Switches {
     part_color: Vec<Option<pm_display::color::Rgb>>,
     drums: ([bool; DrumTrack::ALL.len()], [bool; DrumTrack::ALL.len()]),
     chord_part: Option<usize>,
+    /// Where the lanes stand, as a view writes it ([`views::v3::layout_text`]); empty for none.
+    layout: String,
 }
 
 impl Switches {
@@ -1827,6 +1965,7 @@ impl Switches {
             part_color,
             drums,
             chord_part,
+            layout: views::v3::layout_text(lanes).unwrap_or_default(),
         }
     }
 }
@@ -2057,6 +2196,14 @@ struct App {
     spotlight: Option<(usize, Instant)>,
     /// While the seek bar is dragged, the last position sought.
     dragging: Option<u64>,
+    /// Arrange, while the lanes are arranged on the Stage (the Lanes panel's *Arrange*): the lane
+    /// dragged and where it would land. `None` the rest of the time.
+    arrange: Option<Arrange>,
+    /// Whether Arrange's list of shapes is open under its *Shapes*.
+    shapes_open: bool,
+    /// What a press on the Stage drags until it lifts: a divider between two boxes, or while
+    /// arranging, a lane.
+    stage_drag: Option<StageDrag>,
     /// A finger down over something that scrolls, until it is lifted: see [`touch`].
     touch: Option<touch::Press>,
     /// What a finger flung keeps scrolling, until it stops or a press stops it.
@@ -2202,6 +2349,8 @@ impl App {
         self.parts_opened.clear();
         self.lanes_opened.clear();
         self.close_lists();
+        self.end_arranging();
+        self.stage_drag = None;
         self.parts_color_open = None;
         self.reset_asked = None;
         self.title = title;
@@ -2301,14 +2450,29 @@ impl App {
         Some(loaded.focus()).filter(|&part| part < loaded.parts.parts.len())
     }
 
-    /// After any change of the lanes or of a part's own Mute or Solo: what the screen draws and
-    /// the audio silences made again, and the row the screen keeps for the lyrics.
+    /// After any change of the lanes or of a part's own Mute or Solo: the layout in step with the
+    /// lanes ([`App::sync_layout`]), what the screen draws and the audio silences made again, and
+    /// the row the screen keeps for the lyrics.
     fn lanes_changed(&mut self) {
+        self.sync_layout();
         if let Some(loaded) = &mut self.loaded {
             loaded.lanes_changed();
         }
+        self.settle_arranging();
         self.sync_mutes();
         self.refresh_lyrics();
+    }
+
+    /// Gives every lane a box in the layout, a new one halving the largest box of the stage as it
+    /// is now, and takes out the boxes of lanes there are not ([`Lanes::sync_layout`]).
+    fn sync_layout(&mut self) {
+        if self.loaded.is_none() {
+            return;
+        }
+        let size = self.stage_size();
+        if let Some(loaded) = &mut self.loaded {
+            loaded.lanes.sync_layout(size);
+        }
     }
 
     /// Changes the lanes with `change`, then [`App::lanes_changed`]; `None` with no song.
@@ -2401,6 +2565,200 @@ impl App {
         self.list_scroll = 0.0;
     }
 
+    /// The Lanes panel's *Arrange*: starts arranging the lanes on the Stage, or ends it. It needs
+    /// two lanes shown; All parts gives way to the Stage, and a panel lying over the Stage closes,
+    /// since Arrange is done on it.
+    fn toggle_arranging(&mut self) {
+        if self.arrange.is_some() {
+            return self.end_arranging();
+        }
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        if loaded.shown_letters().len() < 2 {
+            return self.notify(say("lanes-arrange-two"));
+        }
+        if loaded.every() {
+            self.set_every(false);
+        }
+        self.close_lists();
+        self.parts_color_open = None;
+        if matches!(self.side_width(), Some((_, true))) {
+            self.panel = None;
+        }
+        self.arrange = Some(Arrange::default());
+    }
+
+    /// Ends arranging, with its list of shapes and any lane being dragged.
+    fn end_arranging(&mut self) {
+        self.arrange = None;
+        self.shapes_open = false;
+        if matches!(self.stage_drag, Some(StageDrag::Lane(_))) {
+            self.stage_drag = None;
+        }
+    }
+
+    /// Ends arranging once there is nothing to arrange: fewer than two lanes shown, All parts, or
+    /// no song.
+    fn settle_arranging(&mut self) {
+        let can = self
+            .loaded
+            .as_ref()
+            .is_some_and(|l| !l.every() && l.shown_letters().len() >= 2);
+        if self.arrange.is_some() && !can {
+            self.end_arranging();
+        }
+    }
+
+    /// The divider near `(x, y)`, in the stage's own pixels, while the lanes stand in boxes: what
+    /// a press there drags.
+    fn divider_at(&self, x: f32, y: f32) -> Option<usize> {
+        let loaded = self.loaded.as_ref().filter(|l| !l.every())?;
+        let area = self.screen.layout_area()?;
+        loaded.divider_at(area, (x, y), self.scale.pt(Screen::DIVIDER_SLOP))
+    }
+
+    /// Whether a press at `(x, y)` on the Stage, in its own pixels, is one [`App::stage_press`]
+    /// takes: anywhere while arranging, else on a divider.
+    fn stage_grabs(&self, x: f32, y: f32) -> bool {
+        self.arrange.is_some() || self.divider_at(x, y).is_some()
+    }
+
+    /// A press on the Stage at `(x, y)`, in its own pixels: while arranging, Arrange's bar or a
+    /// lane to drag, and nothing else; else a divider to drag. Whether it took the press.
+    fn stage_press(&mut self, x: f32, y: f32) -> bool {
+        if let Some(arrange) = &mut self.arrange {
+            match self.screen.arrange_hit(x, y) {
+                Some(ArrangeHit::Done) => self.end_arranging(),
+                Some(ArrangeHit::Shapes) => {
+                    self.close_lists();
+                    self.shapes_open = true;
+                }
+                Some(ArrangeHit::Lane(letter)) => {
+                    arrange.dragging = Some((letter, (x, y)));
+                    arrange.target = None;
+                    self.stage_drag = Some(StageDrag::Lane(letter));
+                }
+                None => {}
+            }
+            return true;
+        }
+        if let Some(id) = self.divider_at(x, y) {
+            self.stage_drag = Some(StageDrag::Divider(id));
+            return true;
+        }
+        false
+    }
+
+    /// The pointer moved to `(x, y)`, in the window's pixels, while a press on the Stage drags: a
+    /// divider follows it, or a lane's badge does, lighting where it would land.
+    fn drag_stage(&mut self, (x, y): (f32, f32)) {
+        let (Some(drag), Some(area)) = (self.stage_drag, self.screen.layout_area()) else {
+            return;
+        };
+        let stage = self.stage();
+        let at = (x - stage.x, y - stage.y);
+        match drag {
+            StageDrag::Divider(id) => {
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.drag_divider(id, at, area);
+                }
+            }
+            StageDrag::Lane(letter) => {
+                let target = self
+                    .loaded
+                    .as_ref()
+                    .and_then(|l| l.drop_target(letter, area, at));
+                if let Some(arrange) = &mut self.arrange {
+                    arrange.dragging = Some((letter, at));
+                    arrange.target = target;
+                }
+            }
+        }
+    }
+
+    /// The press dragging on the Stage lifted: a lane dragged lands where it was lit, if anywhere.
+    fn end_stage_drag(&mut self) {
+        let Some(StageDrag::Lane(letter)) = self.stage_drag.take() else {
+            return;
+        };
+        let target = self.arrange.as_mut().and_then(|arrange| {
+            arrange.dragging = None;
+            arrange.target.take()
+        });
+        if let (Some(target), Some(loaded)) = (target, &mut self.loaded) {
+            loaded.drop_lane(letter, target);
+        }
+    }
+
+    /// Arrange's list of shapes, hung under its *Shapes* in `frame`, while it is open: a small
+    /// picture of each shape for the lanes shown, the one they stand in checked.
+    fn shapes_list(&self, frame: &SongFrame) -> Option<ListPopup<ShapesHit>> {
+        if !self.shapes_open || self.arrange.is_none() {
+            return None;
+        }
+        let loaded = self.loaded.as_ref()?;
+        let stage = frame.stage;
+        let button = self.screen.arrange_button(ArrangeHit::Shapes)?;
+        let anchor = FRect::new(stage.x + button.x, stage.y + button.y, button.w, button.h);
+        let area = self
+            .screen
+            .layout_area()
+            .unwrap_or(FRect::new(0.0, 0.0, stage.w, stage.h));
+        let aspect = area.w / area.h.max(1.0);
+        let (shapes, current) = loaded.shapes();
+        let items: Vec<ListItem<ShapesHit>> = shapes
+            .iter()
+            .enumerate()
+            .map(|(i, shape)| {
+                ListItem::item(shape.to_text(), ShapesHit::Pick(i))
+                    .lead(Lead::Shape(shape_picture(shape, aspect)))
+                    .checked(current == Some(i))
+            })
+            .collect();
+        Some(ListPopup::new(
+            &self.text,
+            self.scale,
+            anchor,
+            stage,
+            &items,
+            ShapesHit::Close,
+            self.list_scroll,
+        ))
+    }
+
+    /// Stands the lanes in the shape at `index` of Arrange's list, and closes the list.
+    fn pick_shape(&mut self, index: usize) {
+        self.shapes_open = false;
+        let size = self.stage_size();
+        if let Some(loaded) = &mut self.loaded {
+            let (shapes, _) = loaded.shapes();
+            if let Some(shape) = shapes.into_iter().nth(index) {
+                loaded.set_shape(shape, size);
+            }
+        }
+    }
+
+    /// Whether the finger down came down on Arrange's list of shapes.
+    fn pressed_on_shapes(&self) -> bool {
+        let frame = self.song_frame();
+        self.touch
+            .zip(self.shapes_list(&frame))
+            .is_some_and(|(press, shapes)| {
+                let (x, y) = press.start;
+                shapes.covers(x, y)
+            })
+    }
+
+    /// Scrolls Arrange's list of shapes by `pixels`, down when positive.
+    fn scroll_shapes(&mut self, pixels: f32) {
+        let frame = self.song_frame();
+        let most = self
+            .shapes_list(&frame)
+            .map_or(0.0, |list| list.max_scroll());
+        self.list_scroll = (self.list_scroll + pixels).clamp(0.0, most);
+    }
+
     /// Turns All parts on or off. Its notes are always colored by part, whatever the Colors
     /// chosen for the lanes played, so that choice is left as it is.
     fn set_every(&mut self, every: bool) {
@@ -2409,6 +2767,7 @@ impl App {
         }
         // A lane of lyrics shows the words only off All parts, so the lyrics row may come or go.
         self.refresh_lyrics();
+        self.settle_arranging();
     }
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
@@ -3837,12 +4196,14 @@ impl App {
 
     /// Opens `list` over the Parts panel, or closes it when it was the one open (`was`).
     fn open_parts_list(&mut self, list: PartsList, was: Option<PartsList>) {
+        self.shapes_open = false;
         self.list_scroll = 0.0;
         self.parts_list = (was != Some(list)).then_some(list);
     }
 
     /// Opens `list` over the Lanes panel, or closes it when it was the one open (`was`).
     fn open_lanes_list(&mut self, list: LanesList, was: Option<LanesList>) {
+        self.shapes_open = false;
         self.list_scroll = 0.0;
         self.lanes_list = (was != Some(list)).then_some(list);
     }
@@ -3969,6 +4330,7 @@ impl App {
             has_chart: loaded.has_chart(),
             has_lyrics: loaded.has_lyrics(),
             lyrics_taken: loaded.lanes.lyrics_lane(),
+            arranging: self.arrange.is_some(),
         };
         Some(LanesLayout::new(
             &self.text,
@@ -4018,6 +4380,7 @@ impl App {
         match hit {
             LanesHit::Close => self.panel = None,
             LanesHit::Views => self.open_views(),
+            LanesHit::Arrange => self.toggle_arranging(),
             LanesHit::Pin => {
                 self.panels_pinned = !self.panels_pinned;
                 let pinned = self.panels_pinned;
@@ -4260,6 +4623,8 @@ impl App {
     /// Draws the song's screen at `now_us` into `canvas`: the stage, the frame around it, the
     /// notices, and any list or the keys sheet over all of it.
     fn draw_song(&mut self, canvas: &mut WindowCanvas, now_us: u64) -> Result<(), sdl3::Error> {
+        // A view put back, Reset or a key may have left nothing to arrange.
+        self.settle_arranging();
         let overlay = self.overlay();
         let frame = self.song_frame();
         let held = self.held();
@@ -4288,6 +4653,7 @@ impl App {
                 right: self.played_chord_names.1.as_deref(),
             }),
             input_keys: self.input_range(),
+            arrange: self.arrange,
             ..l.shown(
                 &self.practice,
                 self.lyrics_view(),
@@ -4323,6 +4689,9 @@ impl App {
         }
         if let Some(lanes) = self.lanes_panel(&frame) {
             lanes.draw(canvas, &self.text, self.pointer.at())?;
+        }
+        if let Some(shapes) = self.shapes_list(&frame) {
+            shapes.draw(canvas, &self.text, self.pointer.at())?;
         }
         self.screen
             .draw_over(canvas, &self.text, &overlay, frame.stage)
@@ -4516,6 +4885,9 @@ impl App {
             Keycode::Escape if self.lanes_list.is_some() || self.parts_list.is_some() => {
                 self.close_lists();
             }
+            // Arrange's list of shapes closes next, and then Arrange ends, before any panel.
+            Keycode::Escape if self.shapes_open => self.shapes_open = false,
+            Keycode::Escape if self.arrange.is_some() => self.end_arranging(),
             Keycode::Escape if let Some(id) = self.panel => self.toggle_panel(id),
             Keycode::Escape if ON_SCREEN_KEYBOARD => self.back_to_browser(),
             Keycode::Escape => {}
@@ -4908,6 +5280,9 @@ impl App {
         if self.port_list.is_some() {
             return;
         }
+        if self.arrange.is_some() {
+            return;
+        }
         // A part's picture in a lane's label solos the part, or unsolos it.
         if let Some(part) = self.screen.icon_hit(x, y) {
             self.toggle_solo(part);
@@ -4961,6 +5336,15 @@ impl App {
             Some(_) => return,
             None => {}
         }
+        // Arrange's list of shapes takes the click wherever it lands: off it, it closes.
+        if let Some(shapes) = self.shapes_list(&frame) {
+            match shapes.hit(wx, wy) {
+                Some(ShapesHit::Pick(index)) => self.pick_shape(index),
+                Some(ShapesHit::Close) => self.shapes_open = false,
+                None => {}
+            }
+            return;
+        }
         if let Some(hit) = frame.hit(wx, wy) {
             return self.frame_click(hit, &frame, wx);
         }
@@ -4994,6 +5378,10 @@ impl App {
             self.close_lists();
         }
         if frame.covers(wx, wy) {
+            return;
+        }
+        // While arranging the Stage is Arrange's; else a press by a divider drags it.
+        if self.stage_press(x, y) {
             return;
         }
         // A part's picture in a lane's label picks the part, as its notes do; the rest of the
@@ -5042,6 +5430,13 @@ impl App {
     /// the side, it scrolls the panel.
     fn song_wheel(&mut self, _window: (f32, f32), (x, y): (f32, f32), steps: isize) {
         let frame = self.song_frame();
+        if self
+            .shapes_list(&frame)
+            .is_some_and(|shapes| shapes.covers(x, y))
+        {
+            let line = self.text.small().line_height() * 3.0;
+            return self.scroll_shapes(-(steps as f32) * line);
+        }
         let list = self
             .lanes_panel(&frame)
             .and_then(|lanes| lanes.list)
@@ -5071,12 +5466,23 @@ impl App {
             return true;
         }
         let frame = self.song_frame();
-        self.drag_on_panel = self.on_panel(&frame, x, y);
+        // A finger on Arrange's list of shapes scrolls it, as one on a panel scrolls the panel.
+        let on_shapes = self
+            .shapes_list(&frame)
+            .is_some_and(|shapes| shapes.covers(x, y));
+        self.drag_on_panel = self.on_panel(&frame, x, y) || on_shapes;
         let on_color_drag = self
             .parts_panel(&frame)
             .and_then(|parts| parts.hit(x, y))
             .is_some_and(|hit| matches!(hit, PartsHit::ColorField(_) | PartsHit::ColorHue(_)));
-        let waits = frame.hit(x, y) != Some(FrameHit::Seek) && !on_color_drag;
+        // A divider, and while arranging a lane, follows the finger from the moment it lands.
+        let stage = frame.stage;
+        let on_stage = !self.drag_on_panel
+            && frame.hit(x, y).is_none()
+            && !frame.covers(x, y)
+            && pm_display::ui::inside(stage, x, y);
+        let grabs = on_stage && self.stage_grabs(x - stage.x, y - stage.y);
+        let waits = frame.hit(x, y) != Some(FrameHit::Seek) && !on_color_drag && !grabs;
         if waits {
             let stage = frame.stage;
             let at = (x - stage.x, y - stage.y);
@@ -5122,6 +5528,8 @@ impl App {
             // An open list took it.
         } else if self.browsing {
             self.songs.browser.scroll_by(-lines, grid);
+        } else if self.drag_on_panel && self.pressed_on_shapes() {
+            self.scroll_shapes(-(lines as f32));
         } else if self.drag_on_panel {
             self.scroll_panel(-(lines as f32));
         }
@@ -6696,6 +7104,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             }
             let (w, h) = canvas.output_size().context("the window's size")?;
             app.frame_size = (w as f32, h as f32);
+            app.sync_layout();
             app.draw_song(canvas, args.at_us).context("drawing")?;
         }
         None => {
@@ -6866,6 +7275,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         practice: args.practice.clone(),
         notice: None,
         dragging: None,
+        arrange: None,
+        shapes_open: false,
+        stage_drag: None,
         touch: None,
         frame_at: Instant::now(),
         battery: (None, None),
@@ -7171,6 +7583,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     if app.dragging.is_some() && !app.browsing {
                         app.drag_seek(pixels, x * scale);
                     }
+                    if app.stage_drag.is_some() && !app.browsing {
+                        app.drag_stage((x * scale, y * scale));
+                    }
                     if app.parts_color_open.is_some_and(|s| s.drag.is_some()) && !app.browsing {
                         app.drag_color(x * scale, y * scale);
                     }
@@ -7220,6 +7635,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         }
                     }
                     app.dragging = None;
+                    app.end_stage_drag();
                     app.songs.scroll_grab = None;
                     if let Some(state) = &mut app.parts_color_open {
                         state.drag = None;
@@ -8184,6 +8600,24 @@ mod tests {
     }
 
     #[test]
+    fn a_view_keeps_where_the_lanes_stand() {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.lanes.put_on_new(0), Ok(Letter::A));
+        assert_eq!(loaded.lanes.put_on_new(1), Ok(B));
+        loaded.lanes.sync_layout((1200.0, 600.0));
+        let view = loaded.capture("Side by side".into());
+        assert_eq!(view.layout.as_deref(), Some("A|B"));
+        assert!(loaded.shows(&view));
+        loaded
+            .lanes
+            .set_layout(pm_display::Layout::parse("A/B").expect("layout"));
+        assert!(!loaded.shows(&view), "arranged since");
+        loaded.apply(&view);
+        assert_eq!(loaded.lanes.layout().to_text(), "A|B");
+        assert!(loaded.shows(&view));
+    }
+
+    #[test]
     fn a_view_with_no_lane_puts_the_busiest_part_on_lane_a() {
         let mut loaded = two_parts();
         let empty = loaded.capture("Nothing".into());
@@ -8237,5 +8671,106 @@ mod tests {
         assert_eq!(loaded.muted, [false, true]);
         assert_eq!(loaded.lanes.count(), 1);
         assert_eq!(loaded.lanes.part_lane(loaded.busiest), Some(Letter::A));
+    }
+
+    /// The two parts on lanes A and B and a lane of chords on C, standing as `text` says.
+    fn three_lanes(text: &str) -> Loaded {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.lanes.put_on_new(0), Ok(Letter::A));
+        assert_eq!(loaded.lanes.put_on_new(1), Ok(B));
+        assert_eq!(loaded.lanes.add(LaneShows::Chords), Some(Letter::ALL[2]));
+        loaded
+            .lanes
+            .set_layout(pm_display::Layout::parse(text).expect("layout"));
+        loaded
+    }
+
+    fn shape(text: &str) -> pm_display::Layout {
+        pm_display::Layout::parse(text).expect("shape")
+    }
+
+    #[test]
+    fn a_divider_dragged_shares_the_room_where_the_pointer_is_snapped() {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.lanes.put_on_new(0), Ok(Letter::A));
+        assert_eq!(loaded.lanes.put_on_new(1), Ok(B));
+        loaded.lanes.sync_layout((1200.0, 600.0));
+        assert_eq!(loaded.lanes.layout().to_text(), "A|B");
+        let area = FRect::new(0.0, 0.0, 1200.0, 600.0);
+        // Grabbed within reach of the room between the boxes, not off it.
+        assert_eq!(loaded.divider_at(area, (606.0, 300.0), 8.0), Some(0));
+        assert_eq!(loaded.divider_at(area, (590.0, 300.0), 8.0), Some(0));
+        assert_eq!(loaded.divider_at(area, (500.0, 300.0), 8.0), None);
+        // Dragged near a quarter, it snaps there.
+        loaded.drag_divider(0, (310.0, 300.0), area);
+        assert_eq!(loaded.lanes.layout().to_text(), "A:25|B");
+        // A hidden lane's box closes up, and so does its divider.
+        loaded.lanes.edit(B, |lane| lane.hidden = true);
+        assert_eq!(loaded.divider_at(area, (300.0, 300.0), 8.0), None);
+    }
+
+    #[test]
+    fn a_lane_dropped_on_an_edge_docks_there_and_on_the_middle_swaps() {
+        let c = Letter::ALL[2];
+        let area = FRect::new(0.0, 0.0, 1200.0, 600.0);
+        // A, B and C side by side, 400 pixels each.
+        let mut loaded = three_lanes("A|B|C");
+        assert_eq!(
+            loaded.drop_target(c, area, (900.0, 300.0)),
+            None,
+            "its own box"
+        );
+        let left_of_a = loaded.drop_target(c, area, (20.0, 300.0));
+        assert_eq!(
+            left_of_a,
+            Some((Letter::A, LaneDrop::Edge(pm_display::Edge::Left)))
+        );
+        loaded.drop_lane(c, left_of_a.expect("target"));
+        assert!(loaded.lanes.layout().same_shape(&shape("C|A|B")));
+
+        let mut loaded = three_lanes("A|B|C");
+        let middle_of_b = loaded.drop_target(Letter::A, area, (600.0, 300.0));
+        assert_eq!(middle_of_b, Some((B, LaneDrop::Middle)));
+        loaded.drop_lane(Letter::A, middle_of_b.expect("target"));
+        assert!(loaded.lanes.layout().same_shape(&shape("B|A|C")));
+
+        let mut loaded = three_lanes("A|B|C");
+        let under_c = loaded.drop_target(Letter::A, area, (1000.0, 590.0));
+        assert_eq!(under_c, Some((c, LaneDrop::Edge(pm_display::Edge::Bottom))));
+        loaded.drop_lane(Letter::A, under_c.expect("target"));
+        assert!(loaded.lanes.layout().same_shape(&shape("B|(C/A)")));
+    }
+
+    #[test]
+    fn shapes_offers_the_shapes_for_the_lanes_shown_and_picks_one() {
+        let c = Letter::ALL[2];
+        let mut loaded = three_lanes("A|B|C");
+        let (shapes, current) = loaded.shapes();
+        assert_eq!(shapes.len(), 6, "every shape of three lanes");
+        assert_eq!(current, Some(0), "one row, first");
+        assert!(shapes[1].same_shape(&shape("A/B/C")), "then one column");
+        loaded.set_shape(shapes[1].clone(), (1200.0, 600.0));
+        assert_eq!(loaded.lanes.layout().to_text(), "A/B/C");
+        assert_eq!(loaded.shapes().1, Some(1), "the one picked is checked");
+
+        // A hidden lane is left out of the shapes, and keeps a box to come back to.
+        let mut loaded = three_lanes("(A|B)/C");
+        loaded.lanes.edit(c, |lane| lane.hidden = true);
+        let (shapes, current) = loaded.shapes();
+        assert_eq!(shapes.len(), 2);
+        assert_eq!(current, Some(0), "A beside B, C left out");
+        loaded.set_shape(shapes[1].clone(), (1200.0, 600.0));
+        let layout = loaded.lanes.layout();
+        assert!(layout.contains(c), "C keeps a box");
+        let shown = |l: Letter| l != c;
+        let rects = layout.rects(FRect::new(0.0, 0.0, 1200.0, 600.0), shown, 0.0);
+        assert_eq!(rects.len(), 2);
+        assert!(rects[0].1.y < rects[1].1.y, "A over B");
+
+        // Its picture is the shape's boxes, from 0 to 1.
+        let picture = shape_picture(&shape("A|B"), 2.0);
+        assert_eq!(picture.len(), 2);
+        assert!((picture[0].1.w - 0.5).abs() < 0.01 && (picture[1].1.x - 0.5).abs() < 0.01);
+        assert!((picture[0].1.h - 1.0).abs() < 0.01);
     }
 }

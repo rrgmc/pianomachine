@@ -29,6 +29,12 @@ screen-no-chords-short = Sem acordes
 
 screen-every-lane = Todas as partes
 
+## Arrange, on the Stage: the bar across its top while the lanes are arranged
+
+screen-arrange-hint = Arraste uma pista até a borda de outra, ou até o meio dela para trocar as duas
+screen-arrange-shapes = Formatos
+screen-arrange-done = Pronto
+
 ## The name over each box of the grid that shows every part, by kind of instrument
 
 screen-grid-keys = Teclas

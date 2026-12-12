@@ -158,6 +158,8 @@ pub enum Glyph {
     Menu,
     /// A tick: the value chosen, in a list.
     Check,
+    /// A box split in two, its right half split again: the lanes' boxes, arranged.
+    Arrange,
 }
 
 impl Glyph {
@@ -205,7 +207,8 @@ impl Glyph {
             | Self::Timelines
             | Self::Above
             | Self::Menu
-            | Self::Check => return None,
+            | Self::Check
+            | Self::Arrange => return None,
         })
     }
 }
@@ -317,6 +320,17 @@ impl Picture for Glyph {
                     color,
                 );
             }
+            Self::Arrange => {
+                // The stage split left and right, the right half split top and bottom.
+                pen.stroke(
+                    &[p(3.0, 4.0), p(21.0, 4.0), p(21.0, 20.0), p(3.0, 20.0)],
+                    true,
+                    w,
+                    color,
+                );
+                pen.stroke(&[p(10.0, 4.0), p(10.0, 20.0)], false, w, color);
+                pen.stroke(&[p(10.0, 12.0), p(21.0, 12.0)], false, w, color);
+            }
             _ => unreachable!("{self:?} is drawn as a sm-ui shape"),
         }
     }
@@ -326,7 +340,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 40] = [
+    const ALL: [Glyph; 41] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -367,6 +381,7 @@ mod tests {
         Glyph::Bolt,
         Glyph::Menu,
         Glyph::Check,
+        Glyph::Arrange,
     ];
 
     #[test]

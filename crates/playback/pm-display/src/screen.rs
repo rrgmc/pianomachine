@@ -23,6 +23,12 @@
 //! only says where it falls once played. They share a white key's width, so each takes the share of
 //! the width its keys need.
 //!
+//! **Lettered lanes stand in boxes** where there is [a layout](Shown::layout): each lane drawn is
+//! a stage of its own in its box, which keeps its size while the song plays, its keys stretched
+//! to fill the box's width (capped against their height and centered, as Pocket's are). While the
+//! player arranges them ([`Shown::arrange`]), the boxes dim and show their lanes' letters, and a
+//! bar across the top holds *Shapes* and *Done*.
+//!
 //! **With no part played the screen is empty**: the lanes keep their keyboards and nothing
 //! falls on them. Every part played falls, so playing them all shows the whole song.
 
@@ -45,6 +51,7 @@ use crate::grid::Grid;
 use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, Keyboard, note_name};
 use crate::lane::Letter;
+use crate::layout::Layout;
 use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::names_lane;
 use crate::pictures;
@@ -380,6 +387,42 @@ pub struct Shown<'a> {
     /// every other part is now, from 0 to 1 ([`crate::view::spotlight_strength`]); `None` while
     /// none is. The part picked out is drawn as it always is.
     pub spotlight: Option<(usize, f32)>,
+    /// Where the lettered lanes stand: each lane drawn stands in its own box of the layout,
+    /// [laid out](Layout::rects) over [the stage under the lyrics row](Screen::layout_area),
+    /// [`Screen::BOX_GAP`] apart, its keys stretched to fill the box's width. Only while the lanes
+    /// are lettered ([`Shown::lanes_on`]) and [All parts](Shown::every) is off; `None`, or a
+    /// layout holding none of the lanes drawn, stands them on one row as before.
+    pub layout: Option<&'a Layout>,
+    /// Arrange, while the player arranges [the layout](Shown::layout) on the Stage: `None` the
+    /// rest of the time.
+    pub arrange: Option<Arrange>,
+}
+
+/// Arrange on the Stage, as the screen draws it: the notes dimmed, each box showing its lane's
+/// letter and name large in its middle (the box is what is grabbed), a bar across the top of the
+/// stage with *Shapes* and *Done*, and while a lane is dragged, its badge at the pointer and
+/// where it would land lit.
+///
+/// Every point is in the stage's own pixels, as [`Screen::arrange_hit`] takes them.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Arrange {
+    /// The lane being dragged, and where the pointer is: its badge follows it.
+    pub dragging: Option<(Letter, (f32, f32))>,
+    /// Where the lane dragged would land if dropped now, as [`Layout::drop_at`] finds it: that
+    /// box's edge strip, or the whole box for [the middle](crate::layout::Drop::Middle), is lit
+    /// in the dragged lane's color.
+    pub target: Option<(Letter, crate::layout::Drop)>,
+}
+
+/// What a press hit while arranging: see [`Screen::arrange_hit`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArrangeHit {
+    /// The bar's *Shapes*: opens the list of shapes for the lanes there are.
+    Shapes,
+    /// The bar's *Done*: ends arranging.
+    Done,
+    /// A lane's box, anywhere on it: the whole box is the handle a lane is dragged by.
+    Lane(Letter),
 }
 
 /// The falling-notes screen for one song.
@@ -444,6 +487,22 @@ pub struct Screen {
     /// Where the last frame drew each [row of lanes](Shown::grid), from the top, in the stage's
     /// own pixels, for [`Screen::row_divider_hit`]: empty while the lanes stand on one row.
     row_spots: RefCell<Vec<FRect>>,
+    /// The area the last frame laid [the layout](Shown::layout)'s boxes in, in the stage's own
+    /// pixels: `None` while the lanes did not stand in boxes.
+    layout_spot: Cell<Option<FRect>>,
+    /// Where the last frame drew each lettered lane's box, in the stage's own pixels, in
+    /// reading order: empty while the lanes did not stand in boxes.
+    lane_boxes_drawn: RefCell<Vec<(Letter, FRect)>>,
+    /// Arrange's bar as the last frame laid it out, in the stage's own pixels, for
+    /// [`Screen::arrange_hit`]: `None` while not arranging.
+    arrange_bar: RefCell<Option<(FRect, crate::ui::Layer<ArrangeHit>)>>,
+    /// How tall Arrange's bar was in the last frame, in pixels: 0 while not arranging. The
+    /// boxes stand under it, so a hit test between frames finds them where they were drawn.
+    arrange_bar_h: Cell<f32>,
+    /// Whether the stage being drawn is a lane's box of [the layout](Shown::layout): its keys
+    /// [stretch](Screen::stretched) to fill it, as Pocket's do, while the rest of the screen is
+    /// left as it is.
+    box_stretch: Cell<bool>,
     /// How notes in no part are drawn, as drum guides.
     unassigned: DrumTracks,
     /// Whether the song has lyrics, so the screen keeps a row for them.
@@ -533,6 +592,14 @@ impl Screen {
     /// The room between two [rows of lanes](Shown::grid), in pixels: a box's room,
     /// since the rows read as boxes too.
     const ROW_GAP: f32 = Self::GRID_GAP;
+    /// The room between two boxes of [the layout](Shown::layout), in pixels: a row's room, in
+    /// its color. What [`Layout::rects`], [`Layout::dividers`], [`Layout::drag`] and
+    /// [`Layout::drop_at`] are given as their gap, with [`Screen::layout_area`].
+    pub const BOX_GAP: f32 = Self::ROW_GAP;
+    /// How far either side of the room between two boxes of [the layout](Shown::layout) a press
+    /// still counts as on the divider there, in points: multiply by the scale's pixels a point.
+    /// The room is only [`Screen::BOX_GAP`] wide, too thin to grab by itself.
+    pub const DIVIDER_SLOP: f32 = 8.0;
     /// The color of that room: darker than the stage, so the boxes read as boxes.
     const GRID_GAP_COLOR: Rgb = (10, 10, 14);
     /// The stage's color behind All parts: the stage's own warmed a little toward the accent,
@@ -759,6 +826,11 @@ impl Screen {
             box_spots: RefCell::new(Vec::new()),
             lane_spots: RefCell::new(Vec::new()),
             row_spots: RefCell::new(Vec::new()),
+            layout_spot: Cell::new(None),
+            lane_boxes_drawn: RefCell::new(Vec::new()),
+            arrange_bar: RefCell::new(None),
+            arrange_bar_h: Cell::new(0.0),
+            box_stretch: Cell::new(false),
             unassigned: DrumTracks,
             run_starts: Vec::new(),
             has_lyrics: false,
@@ -1257,6 +1329,10 @@ impl Screen {
         self.box_spots.borrow_mut().clear();
         self.lane_spots.borrow_mut().clear();
         self.row_spots.borrow_mut().clear();
+        self.layout_spot.set(None);
+        self.lane_boxes_drawn.borrow_mut().clear();
+        *self.arrange_bar.borrow_mut() = None;
+        self.arrange_bar_h.set(0.0);
         self.lyrics_apart
             .set(shown.is_some_and(|s| self.lyrics_have_lane(&s)));
         self.every_tint.set(shown.is_some_and(|s| s.every));
@@ -1356,6 +1432,54 @@ impl Screen {
         overlay: &Overlay,
         area: FRect,
     ) -> Result<(), sdl3::Error> {
+        let boxes = self.place_lanes(text, overlay, shown, (area.w, area.h));
+        if let (Some(whole), Some(boxes)) = (shown, boxes) {
+            return self.draw_boxes(canvas, text, (whole, &boxes), now_us, overlay, area);
+        }
+        self.draw_rows(canvas, text, shown, now_us, overlay, area)?;
+        // Arranging with no box to arrange: the bar still stands, over the top, to end it.
+        canvas.set_viewport(Some(stage_rect(area)));
+        let bar = self.draw_arrange_bar(canvas, text);
+        canvas.set_viewport(None);
+        bar
+    }
+
+    /// Lays out where the lanes of `shown` stand in a stage `size`, and keeps it for the hit
+    /// tests: Arrange's bar while arranging, and each lane's box of [the layout](Shown::layout)
+    /// when they stand in boxes, which it gives back as [`Screen::lane_boxes`] does.
+    fn place_lanes(
+        &self,
+        text: &Text,
+        overlay: &Overlay,
+        shown: Option<Shown>,
+        size: (f32, f32),
+    ) -> Option<Vec<(Letter, u8, FRect)>> {
+        self.layout_spot.set(None);
+        self.lane_boxes_drawn.borrow_mut().clear();
+        *self.arrange_bar.borrow_mut() = None;
+        self.arrange_bar_h.set(0.0);
+        let whole = shown?;
+        if whole.arrange.is_some() && !whole.every {
+            self.arrange_bar_h
+                .set(Self::arrange_bar_height(text, overlay.scale));
+            *self.arrange_bar.borrow_mut() = Some(self.arrange_bar_layout(text, overlay, size.0));
+        }
+        let boxes = self.lane_boxes(&whole, size)?;
+        self.layout_spot.set(Some(self.boxes_area(size)));
+        *self.lane_boxes_drawn.borrow_mut() = boxes.iter().map(|&(l, _, r)| (l, r)).collect();
+        Some(boxes)
+    }
+
+    /// [`Screen::draw_lanes`] with no layout: as one stage, or as rows of lanes.
+    fn draw_rows(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        shown: Option<Shown>,
+        now_us: u64,
+        overlay: &Overlay,
+        area: FRect,
+    ) -> Result<(), sdl3::Error> {
         let rows = shown.as_ref().and_then(|s| self.lane_rows(s));
         let (Some(whole), Some(rows)) = (shown, rows) else {
             canvas.set_viewport(Some(stage_rect(area)));
@@ -1391,12 +1515,7 @@ impl Screen {
                 rect.w,
                 rect.h,
             ))));
-            let (notes, icons, labels, lanes) = (
-                self.note_spots.borrow().len(),
-                self.icon_spots.borrow().len(),
-                self.lane_labels.borrow().len(),
-                self.lane_spots.borrow().len(),
-            );
+            let spots = self.spots_kept();
             self.box_lookahead_us.set(self.box_lookahead(
                 &whole,
                 (area.w, area.h),
@@ -1413,21 +1532,352 @@ impl Screen {
             );
             self.box_lookahead_us.set(None);
             drawn?;
-            for (spot, _) in &mut self.note_spots.borrow_mut()[notes..] {
-                spot.y += rect.y;
-            }
-            for (spot, _) in &mut self.icon_spots.borrow_mut()[icons..] {
-                spot.y += rect.y;
-            }
-            for (spot, _) in &mut self.lane_labels.borrow_mut()[labels..] {
-                spot.y += rect.y;
-            }
-            for (spot, _) in &mut self.lane_spots.borrow_mut()[lanes..] {
-                spot.y += rect.y;
-            }
+            self.move_spots(spots, (rect.x, rect.y));
         }
         canvas.set_viewport(None);
         Ok(())
+    }
+
+    /// How many notes, pictures, labels and lanes the frame has kept the places of so far, for
+    /// [`Screen::move_spots`] to move only those a stage drawn after adds.
+    fn spots_kept(&self) -> [usize; 4] {
+        [
+            self.note_spots.borrow().len(),
+            self.icon_spots.borrow().len(),
+            self.lane_labels.borrow().len(),
+            self.lane_spots.borrow().len(),
+        ]
+    }
+
+    /// Moves the places kept since [`Screen::spots_kept`] gave `from` by `(dx, dy)`: a stage
+    /// drawn in a row or a box keeps them in its own pixels, and every hit test takes the whole
+    /// stage's.
+    fn move_spots(&self, [notes, icons, labels, lanes]: [usize; 4], (dx, dy): (f32, f32)) {
+        let shift = |spot: &mut FRect| {
+            spot.x += dx;
+            spot.y += dy;
+        };
+        for (spot, _) in &mut self.note_spots.borrow_mut()[notes..] {
+            shift(spot);
+        }
+        for (spot, _) in &mut self.icon_spots.borrow_mut()[icons..] {
+            shift(spot);
+        }
+        for (spot, _) in &mut self.lane_labels.borrow_mut()[labels..] {
+            shift(spot);
+        }
+        for (spot, _) in &mut self.lane_spots.borrow_mut()[lanes..] {
+            shift(spot);
+        }
+    }
+
+    /// The area [the layout](Shown::layout)'s boxes are laid in, in a stage `(width, height)`:
+    /// under the lyrics row, and under Arrange's bar while arranging.
+    fn boxes_area(&self, (width, height): (f32, f32)) -> FRect {
+        let top = self.top() + self.arrange_bar_h.get();
+        FRect::new(0.0, top, width.max(1.0), (height - top).max(1.0))
+    }
+
+    /// Each lane drawn in its box of [the layout](Shown::layout) of `shown`, in a stage `size`:
+    /// its letter, its own number and its box, in reading order. `None` when the lanes do not
+    /// stand in boxes: they are not lettered, All parts shows, there is no layout, or it holds
+    /// none of the lanes drawn (the one empty lane left standing with no lane at all among them).
+    fn lane_boxes(&self, shown: &Shown, size: (f32, f32)) -> Option<Vec<(Letter, u8, FRect)>> {
+        let layout = shown.layout?;
+        if shown.every || shown.lanes_on.is_none() {
+            return None;
+        }
+        let (_, numbers) = self.lanes_kept(shown);
+        let drawn = |letter: Letter| numbers.contains(&(letter.index() as u8));
+        let boxes: Vec<(Letter, u8, FRect)> = layout
+            .rects(self.boxes_area(size), drawn, Self::BOX_GAP)
+            .into_iter()
+            .map(|(letter, rect)| (letter, letter.index() as u8, rect))
+            .collect();
+        (!boxes.is_empty()).then_some(boxes)
+    }
+
+    /// `shown` as the box of its lane `number` draws it: [a row](Screen::row_shown) of that lane
+    /// alone, `played` and `lane` from [`Screen::row_parts`], with no layout of its own.
+    fn box_shown<'a>(
+        &self,
+        shown: &Shown<'a>,
+        row: &'a [Option<u8>],
+        (played, lane): (&'a [bool], &'a [u8]),
+    ) -> Shown<'a> {
+        Shown {
+            layout: None,
+            arrange: None,
+            ..self.row_shown(shown, row, (played, lane))
+        }
+    }
+
+    /// Draws `whole` into `area`, a rectangle of the canvas, each lane drawn in its box of
+    /// `boxes`, a stage of its own whose keys stretch to fill it, under one lyrics row across the
+    /// top; then, while arranging, Arrange over them. Where the notes, pictures and labels were
+    /// drawn is kept in `area`'s own pixels.
+    fn draw_boxes(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        (whole, boxes): (Shown, &[(Letter, u8, FRect)]),
+        now_us: u64,
+        overlay: &Overlay,
+        area: FRect,
+    ) -> Result<(), sdl3::Error> {
+        canvas.set_viewport(Some(stage_rect(area)));
+        // The room between the boxes, in the room's own color, as between rows.
+        canvas.set_draw_color(rgb(self.gap_color()));
+        canvas.fill_rect(FRect::new(0.0, 0.0, area.w, area.h))?;
+        if let (Some(view), Some(row)) = (whole.lyrics, self.lyrics_row(area.w)) {
+            canvas.set_draw_color(rgb(self.stage_color()));
+            canvas.fill_rect(row)?;
+            draw_lyrics(canvas, view, whole.song, now_us, row)?;
+        }
+        let rows: Vec<[Option<u8>; 1]> = boxes.iter().map(|&(_, n, _)| [Some(n)]).collect();
+        for (row, &(_, _, rect)) in rows.iter().zip(boxes) {
+            let (played, lane) = Self::row_parts(&whole, row);
+            let shown = self.box_shown(&whole, row, (&played, &lane));
+            canvas.set_viewport(Some(stage_rect(FRect::new(
+                area.x + rect.x,
+                area.y + rect.y,
+                rect.w,
+                rect.h,
+            ))));
+            let spots = self.spots_kept();
+            self.box_lookahead_us.set(self.box_lookahead(
+                &whole,
+                (area.w, area.h),
+                rect,
+                self.keys_h(rect.h),
+            ));
+            self.box_stretch.set(true);
+            let drawn = self.draw_stage(
+                canvas,
+                text,
+                Some(shown),
+                now_us,
+                overlay,
+                ((rect.w, rect.h), Inside::Row),
+            );
+            self.box_stretch.set(false);
+            self.box_lookahead_us.set(None);
+            drawn?;
+            self.move_spots(spots, (rect.x, rect.y));
+        }
+        let drawn = match whole.arrange {
+            Some(arrange) => {
+                canvas.set_viewport(Some(stage_rect(area)));
+                self.draw_arrange(canvas, text, overlay, arrange, boxes)
+                    .and_then(|()| self.draw_arrange_bar(canvas, text))
+                    .and_then(|()| draw_ghost(canvas, text, overlay.scale, arrange))
+            }
+            None => Ok(()),
+        };
+        canvas.set_viewport(None);
+        drawn
+    }
+
+    /// The area the last frame laid [the layout](Shown::layout)'s boxes in: the stage under the
+    /// lyrics row, and under Arrange's bar while arranging. `None` while the lanes did not stand
+    /// in boxes. In the stage's own pixels, from the top left of the `stage` given to
+    /// [`Screen::draw`], as every other hit test ([`Screen::icon_hit`],
+    /// [`Screen::lane_label_hit`], [`Screen::arrange_hit`]) takes them: what to give
+    /// [`Layout::dividers`], [`Layout::drag`] and [`Layout::drop_at`], with
+    /// [`Screen::BOX_GAP`].
+    #[must_use]
+    pub fn layout_area(&self) -> Option<FRect> {
+        self.layout_spot.get()
+    }
+
+    /// Each lettered lane's box as the last frame drew it, in the stage's own pixels, in reading
+    /// order: empty while the lanes did not stand in boxes.
+    #[must_use]
+    pub fn lane_boxes_drawn(&self) -> Vec<(Letter, FRect)> {
+        self.lane_boxes_drawn.borrow().clone()
+    }
+
+    /// What a press at `(x, y)` hits while arranging, as the last frame drew it, in the stage's
+    /// own pixels as [`Screen::layout_area`]: the bar's *Shapes* or *Done*, or a lane's box,
+    /// anywhere on it. `None` elsewhere, and whenever the last frame was not arranging.
+    #[must_use]
+    pub fn arrange_hit(&self, x: f32, y: f32) -> Option<ArrangeHit> {
+        let bar = self.arrange_bar.borrow();
+        let (rect, layer) = bar.as_ref()?;
+        if crate::ui::inside(*rect, x, y) {
+            return layer.hit(x, y);
+        }
+        self.lane_boxes_drawn
+            .borrow()
+            .iter()
+            .find(|(_, r)| crate::ui::inside(*r, x, y))
+            .map(|&(letter, _)| ArrangeHit::Lane(letter))
+    }
+
+    /// Where the last frame drew what `hit` names while arranging, in the stage's own pixels:
+    /// the bar's *Shapes*, to hang its list from, or *Done*; a lane's box. `None` when the last
+    /// frame was not arranging, or drew no such thing.
+    #[must_use]
+    pub fn arrange_button(&self, hit: ArrangeHit) -> Option<FRect> {
+        let bar = self.arrange_bar.borrow();
+        let (_, layer) = bar.as_ref()?;
+        if let ArrangeHit::Lane(letter) = hit {
+            return self
+                .lane_boxes_drawn
+                .borrow()
+                .iter()
+                .find(|&&(l, _)| l == letter)
+                .map(|&(_, r)| r);
+        }
+        layer
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(hit))
+            .map(|w| w.rect)
+    }
+
+    /// How tall Arrange's bar is: a button's height and a little room around it.
+    fn arrange_bar_height(text: &Text, scale: crate::ui::Scale) -> f32 {
+        Self::arrange_button_h(text, scale) + 2.0 * scale.pt(6.0)
+    }
+
+    /// How tall the bar's buttons are: a finger's on a touch screen, a line and some room with
+    /// a mouse.
+    fn arrange_button_h(text: &Text, scale: crate::ui::Scale) -> f32 {
+        match scale.mode {
+            crate::ui::Mode::Mouse => {
+                (text.small().line_height() + scale.pt(12.0)).max(scale.pt(28.0))
+            }
+            crate::ui::Mode::Touch | crate::ui::Mode::Tv => scale.target(),
+        }
+    }
+
+    /// Lays out Arrange's bar `width` wide at the top of the boxes' room, under the lyrics row:
+    /// the hint at its left, *Shapes* and *Done* at its right.
+    fn arrange_bar_layout(
+        &self,
+        text: &Text,
+        overlay: &Overlay,
+        width: f32,
+    ) -> (FRect, crate::ui::Layer<ArrangeHit>) {
+        use crate::ui::{Align, Layer, Size, Style, THEME, button_width, theme};
+        let s = overlay.scale;
+        let words = overlay.words();
+        let bar = FRect::new(0.0, self.top(), width, Self::arrange_bar_height(text, s));
+        let mut layer: Layer<ArrangeHit> = Layer::new(s, THEME);
+        layer.fill(bar, theme::PANEL, 0.0);
+        let pad = s.pt(6.0);
+        let h = Self::arrange_button_h(text, s);
+        let y = bar.y + (bar.h - h) / 2.0;
+        let done = words.msg("screen-arrange-done");
+        let shapes = words.msg("screen-arrange-shapes");
+        let done_w = button_width(text, s, &done, None);
+        let shapes_w = button_width(text, s, &shapes, None);
+        let mut right = bar.x + bar.w - pad;
+        right -= done_w;
+        layer.button(
+            FRect::new(right, y, done_w, h),
+            (&done, None),
+            Style::Chip,
+            true,
+            ArrangeHit::Done,
+        );
+        right -= pad + shapes_w;
+        layer.button(
+            FRect::new(right, y, shapes_w, h),
+            (&shapes, None),
+            Style::Chip,
+            false,
+            ArrangeHit::Shapes,
+        );
+        let room = right - pad - (bar.x + 2.0 * pad);
+        let hint = fit_name(
+            text.small(),
+            &words.msg("screen-arrange-hint"),
+            room.max(0.0),
+        );
+        if !hint.is_empty() {
+            layer.label(
+                FRect::new(bar.x + 2.0 * pad, bar.y, room, bar.h),
+                &hint,
+                Size::Small,
+                theme::DIM,
+                Align::Left,
+            );
+        }
+        (bar, layer)
+    }
+
+    /// Draws Arrange's bar as [`Screen::place_lanes`] laid it out; nothing while not arranging.
+    fn draw_arrange_bar(&self, canvas: &mut WindowCanvas, text: &Text) -> Result<(), sdl3::Error> {
+        match &*self.arrange_bar.borrow() {
+            Some((_, layer)) => layer.draw(canvas, text, None),
+            None => Ok(()),
+        }
+    }
+
+    /// Draws Arrange over the lanes' `boxes`: each dimmed, with its lane's letter large and its
+    /// name in its middle, and the box a lane dragged would land in lit, its edge strip or the
+    /// whole of it.
+    fn draw_arrange(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        overlay: &Overlay,
+        arrange: Arrange,
+        boxes: &[(Letter, u8, FRect)],
+    ) -> Result<(), sdl3::Error> {
+        use crate::ui::{Align, Layer, Size, THEME, theme};
+        let s = overlay.scale;
+        let (r, g, b) = self.stage_color();
+        canvas.set_blend_mode(BlendMode::Blend);
+        canvas.set_draw_color(Color::RGBA(r, g, b, ARRANGE_DIM));
+        for &(_, _, rect) in boxes {
+            canvas.fill_rect(rect)?;
+        }
+        if let (Some((dragged, _)), Some((onto, drop))) = (arrange.dragging, arrange.target)
+            && let Some(&(_, _, rect)) = boxes.iter().find(|&&(l, _, _)| l == onto)
+        {
+            let (r, g, b) = dragged.color();
+            let lit = target_strip(rect, drop);
+            canvas.set_draw_color(Color::RGBA(r, g, b, ARRANGE_LIT));
+            canvas.fill_rect(lit)?;
+            draw_inner_frame(canvas, lit, Color::RGB(r, g, b), s.pt(2.0).round())?;
+        }
+        canvas.set_blend_mode(BlendMode::None);
+        let mut layer: Layer<ArrangeHit> = Layer::new(s, THEME);
+        let line = text.small().line_height();
+        for &(letter, number, rect) in boxes {
+            let side = (rect.w.min(rect.h) * 0.4)
+                .min(s.pt(ARRANGE_BADGE_MOST))
+                .min(rect.h - 2.0 * line)
+                .max(0.0);
+            let name = overlay
+                .lane_names
+                .get(usize::from(number))
+                .map_or("", String::as_str);
+            let name = fit_name(text.small(), name, rect.w - s.pt(8.0));
+            let name_h = if name.is_empty() { 0.0 } else { line };
+            let top = rect.y + (rect.h - side - name_h) / 2.0;
+            let cx = rect.x + rect.w / 2.0;
+            if side > 0.0 {
+                crate::list_popup::badge(
+                    &mut layer,
+                    FRect::new(cx - side / 2.0, top, side, side),
+                    letter,
+                );
+            }
+            if !name.is_empty() {
+                layer.label(
+                    FRect::new(rect.x, top + side, rect.w, line),
+                    &name,
+                    Size::Small,
+                    theme::INK,
+                    Align::Center,
+                );
+            }
+        }
+        layer.draw(canvas, text, None)
     }
 
     /// The [rows of lanes](Shown::grid) `shown` is drawn on, each the lanes on it by their
@@ -2674,6 +3124,21 @@ impl Screen {
             self.keys_h_set.set(None);
             return hit;
         }
+        // The boxes of the layout: the pad is in the box the point falls on, in its own pixels.
+        if let Some(boxes) = self.lane_boxes(&shown, size) {
+            let &(_, number, rect) = boxes.iter().find(|(_, _, r)| crate::ui::inside(*r, x, y))?;
+            let row = [Some(number)];
+            let (played, lane) = Self::row_parts(&shown, &row);
+            let box_shown = self.box_shown(&shown, &row, (&played, &lane));
+            self.box_lookahead_us
+                .set(self.box_lookahead(&shown, size, rect, self.keys_h(rect.h)));
+            self.box_stretch.set(true);
+            let at = (x - rect.x, y - rect.y);
+            let hit = self.pad_hit_in(text, (rect.w, rect.h), box_shown, now_us, at);
+            self.box_stretch.set(false);
+            self.box_lookahead_us.set(None);
+            return hit;
+        }
         // Rows of lanes: the pad is in the row the point falls on, in that row's own pixels.
         if let Some(rows) = self.lane_rows(&shown) {
             let rects = self.row_rects(&shown.grid, rows.len(), size);
@@ -2729,7 +3194,7 @@ impl Screen {
             // Equal boxes: every lane the width of a cell of the widest row, whatever its keys.
             if shown.grid.equal() {
                 lay_out_boxes(&ranges, 0.0, room, usize::from(shown.grid.across()))
-            } else if self.stretch {
+            } else if self.stretch || self.box_stretch.get() {
                 lay_out_stretched(&ranges, &kinds, room, Self::stretched_white(keys_h))
             } else {
                 lay_out_lanes(&ranges, &kinds, 0.0, room, Self::max_white(keys_h))
@@ -4399,6 +4864,57 @@ fn lay_out_stretched(
             }
         })
         .collect()
+}
+
+/// How opaque the stage's color is laid over each box while arranging, out of 255: the notes
+/// still show, faint, so a lane is told by what falls in it as well as by its letter.
+const ARRANGE_DIM: u8 = 190;
+
+/// How opaque the dragged lane's color lights where it would land, out of 255.
+const ARRANGE_LIT: u8 = 110;
+
+/// The largest a box's letter is drawn while arranging, in points.
+const ARRANGE_BADGE_MOST: f32 = 96.0;
+
+/// The side of the dragged lane's badge at the pointer, in points.
+const ARRANGE_GHOST: f32 = 44.0;
+
+/// The share of a box, along the edge a lane is dropped on, lit as where it would dock: about
+/// the half it would take, drawn smaller so the box itself still shows.
+const ARRANGE_STRIP: f32 = 0.25;
+
+/// The part of `rect` lit for a lane dropped on it at `drop`: the strip along that edge, or the
+/// whole box for its middle, where the two lanes swap.
+fn target_strip(rect: FRect, drop: crate::layout::Drop) -> FRect {
+    use crate::layout::{Drop, Edge};
+    let (w, h) = (rect.w * ARRANGE_STRIP, rect.h * ARRANGE_STRIP);
+    match drop {
+        Drop::Middle => rect,
+        Drop::Edge(Edge::Left) => FRect::new(rect.x, rect.y, w, rect.h),
+        Drop::Edge(Edge::Right) => FRect::new(rect.x + rect.w - w, rect.y, w, rect.h),
+        Drop::Edge(Edge::Top) => FRect::new(rect.x, rect.y, rect.w, h),
+        Drop::Edge(Edge::Bottom) => FRect::new(rect.x, rect.y + rect.h - h, rect.w, h),
+    }
+}
+
+/// Draws the badge of the lane `arrange` drags, centered on the pointer, over everything.
+fn draw_ghost(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    scale: crate::ui::Scale,
+    arrange: Arrange,
+) -> Result<(), sdl3::Error> {
+    let Some((letter, (x, y))) = arrange.dragging else {
+        return Ok(());
+    };
+    let side = scale.pt(ARRANGE_GHOST);
+    let mut layer: crate::ui::Layer<ArrangeHit> = crate::ui::Layer::new(scale, crate::ui::THEME);
+    crate::list_popup::badge(
+        &mut layer,
+        FRect::new(x - side / 2.0, y - side / 2.0, side, side),
+        letter,
+    );
+    layer.draw(canvas, text, None)
 }
 
 /// Where a stage is drawn: the whole of it, a box of [the grid](Shown::every_grid), or [a row of
@@ -6501,6 +7017,8 @@ mod tests {
             muted_tracks: [false; DrumTrack::ALL.len()],
             solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
+            layout: None,
+            arrange: None,
             lyrics_lane: None,
         };
         let size = (1280.0, 720.0);
@@ -6575,6 +7093,8 @@ mod tests {
             muted_tracks: [false; DrumTrack::ALL.len()],
             solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
+            layout: None,
+            arrange: None,
             lyrics_lane: None,
         };
         let plain = shown(&[false; 3], &[false; 3]);
@@ -6745,6 +7265,8 @@ mod tests {
             muted_tracks: [false; DrumTrack::ALL.len()],
             solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
+            layout: None,
+            arrange: None,
             lyrics_lane: None,
         };
         // All parts takes the stage on its own, fitted to every melodic part's keys.
@@ -6931,6 +7453,8 @@ mod tests {
             muted_tracks: [false; DrumTrack::ALL.len()],
             solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
+            layout: None,
+            arrange: None,
             lyrics_lane: None,
         };
         let count = |f: &Falling| f.notes.iter().map(Vec::len).sum::<usize>();
@@ -7086,6 +7610,8 @@ mod tests {
             muted_tracks: [false; DrumTrack::ALL.len()],
             solo_tracks: [false; DrumTrack::ALL.len()],
             spotlight: None,
+            layout: None,
+            arrange: None,
             lyrics_lane: None,
         }
     }
@@ -8877,5 +9403,275 @@ mod tests {
         let played = Screen::kept_played(&shown, &numbers);
         let kept = alone.kept_shown(shown, &played, &lane, &numbers);
         assert!(alone.lane_voicing(kept, 0).is_none());
+    }
+
+    /// The stage a lane's box of the layout draws, `rect` big, as [`Screen::draw_boxes`] lays
+    /// it out: lane `number` alone, its keys stretched across the box.
+    fn box_stage(screen: &Screen, shown: Shown, number: u8, rect: FRect) -> Stage {
+        let row = [Some(number)];
+        let (played, lane) = Screen::row_parts(&shown, &row);
+        let boxed = screen.box_shown(&shown, &row, (&played, &lane));
+        screen.box_stretch.set(true);
+        let (kept_lane, numbers) = screen.lanes_kept(&boxed);
+        let kept_played = Screen::kept_played(&boxed, &numbers);
+        let kept = screen.kept_shown(boxed, &kept_played, &kept_lane, &numbers);
+        let stage = screen.stage(kept, (rect.w, rect.h), 0);
+        screen.box_stretch.set(false);
+        stage
+    }
+
+    /// A bass on lane A and a tune on lane B, lettered: the song, its parts, and each part's
+    /// lane.
+    fn two_lettered() -> (Song, Parts, Vec<u8>) {
+        let song = Song {
+            notes: vec![note(48, 0), note(72, 1)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let mut lane = vec![0u8; parts.parts.len()];
+        lane[usize::from(parts.note_part[1])] = 1;
+        (song, parts, lane)
+    }
+
+    fn same_rect(a: FRect, b: FRect) -> bool {
+        [(a.x, b.x), (a.y, b.y), (a.w, b.w), (a.h, b.h)]
+            .iter()
+            .all(|(p, q)| (p - q).abs() < 1e-3)
+    }
+
+    #[test]
+    fn each_lettered_lane_stands_in_its_box_of_the_layout() {
+        let (song, parts, lane) = two_lettered();
+        let screen = Screen::for_song(&song, &parts, 0);
+        let on = [true, true, false, false, false, false];
+        let played = vec![true; parts.parts.len()];
+        let layout = Layout::parse("A|B").unwrap();
+        let size = (1280.0, 720.0);
+        let shown = Shown {
+            lanes_on: Some(&on),
+            layout: Some(&layout),
+            ..kept_shown(&song, &parts, &played, &lane, Letter::COUNT as u8, false)
+        };
+        let boxes = screen.lane_boxes(&shown, size).expect("boxes");
+        let whole = FRect::new(0.0, 0.0, size.0, size.1);
+        let expected = layout.rects(whole, |_| true, Screen::BOX_GAP);
+        assert_eq!(boxes.len(), 2);
+        for ((letter, number, rect), (l, r)) in boxes.iter().zip(&expected) {
+            assert_eq!(letter, l);
+            assert_eq!(usize::from(*number), letter.index());
+            assert!(same_rect(*rect, *r), "{rect:?} vs {r:?}");
+        }
+        let (a, b) = (boxes[0].2, boxes[1].2);
+        assert!(
+            (a.x + a.w + Screen::BOX_GAP - b.x).abs() < 1e-3,
+            "side by side"
+        );
+        assert!((a.h - size.1).abs() < 1e-3 && (b.h - size.1).abs() < 1e-3);
+
+        // A hidden lane's box closes up: the other takes the whole stage.
+        let hidden = [false, true];
+        let one = Shown {
+            lane_hidden: &hidden,
+            ..shown
+        };
+        let boxes = screen.lane_boxes(&one, size).expect("boxes");
+        assert_eq!(boxes.len(), 1);
+        assert_eq!(boxes[0].0, Letter::A);
+        assert!(same_rect(boxes[0].2, whole));
+
+        // No boxes without a layout, with All parts, with numbered lanes (Pocket's), or with a
+        // layout holding none of the lanes drawn: the lanes stand on their row as before.
+        let none = Shown {
+            layout: None,
+            ..shown
+        };
+        assert!(screen.lane_boxes(&none, size).is_none());
+        let every = Shown {
+            every: true,
+            ..shown
+        };
+        assert!(screen.lane_boxes(&every, size).is_none());
+        let numbered = Shown {
+            lanes_on: None,
+            ..shown
+        };
+        assert!(screen.lane_boxes(&numbered, size).is_none());
+        let elsewhere = Layout::parse("C").unwrap();
+        let stray = Shown {
+            layout: Some(&elsewhere),
+            ..shown
+        };
+        assert!(screen.lane_boxes(&stray, size).is_none());
+    }
+
+    #[test]
+    fn a_boxs_keys_fill_its_width_capped_against_their_height_and_centered() {
+        let (song, parts, lane) = two_lettered();
+        let screen = Screen::for_song(&song, &parts, 0);
+        let on = [true, true, false, false, false, false];
+        let played = vec![true; parts.parts.len()];
+        for (text, size, fills) in [
+            ("A|B", (1280.0, 720.0), true),
+            ("A/B", (6000.0, 720.0), false),
+        ] {
+            let layout = Layout::parse(text).unwrap();
+            let shown = Shown {
+                lanes_on: Some(&on),
+                layout: Some(&layout),
+                ..kept_shown(&song, &parts, &played, &lane, Letter::COUNT as u8, false)
+            };
+            for (_, number, rect) in screen.lane_boxes(&shown, size).expect("boxes") {
+                let stage = box_stage(&screen, shown, number, rect);
+                assert_eq!(stage.kinds, [LaneKind::Keys]);
+                let board = &stage.boards[0];
+                let whites = f32::from(board.range().white_keys());
+                let cap = Screen::stretched_white(screen.keys_h(rect.h));
+                let w = rect.w.min(whites * cap);
+                let (left, right) = board.edges();
+                assert!(
+                    (right - left - w).abs() < 1e-2,
+                    "{text}: {left}..{right} vs {w}"
+                );
+                assert!(
+                    ((left + right) / 2.0 - rect.w / 2.0).abs() < 1e-2,
+                    "centered"
+                );
+                assert_eq!(
+                    (w - rect.w).abs() < 1e-2,
+                    fills,
+                    "{text}: {w} of {}",
+                    rect.w
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_lane_of_drums_in_a_box_falls_in_tracks_across_it() {
+        let song = Song {
+            notes: vec![note(60, 0), note(36, DRUM_CHANNEL)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let screen = Screen::for_song(&song, &parts, 0);
+        let drums = usize::from(parts.note_part[1]);
+        let mut lane = vec![0u8; parts.parts.len()];
+        lane[drums] = 1;
+        let played = vec![true; parts.parts.len()];
+        let on = [true, true, false, false, false, false];
+        let layout = Layout::parse("A|B").unwrap();
+        let size = (1280.0, 720.0);
+        let shown = Shown {
+            lanes_on: Some(&on),
+            layout: Some(&layout),
+            ..kept_shown(&song, &parts, &played, &lane, Letter::COUNT as u8, false)
+        };
+        let boxes = screen.lane_boxes(&shown, size).expect("boxes");
+        let (_, number, rect) = boxes[1];
+        let stage = box_stage(&screen, shown, number, rect);
+        assert_eq!(stage.kinds, [LaneKind::Drums]);
+        let tracks = stage.drums(0).expect("tracks");
+        assert!(tracks.x.abs() < 1e-3 && (tracks.width() - rect.w).abs() < 1e-3);
+        // A pad at the foot of the box finds its drum.
+        let at = (
+            rect.x + tracks.slot_x(6) + tracks.track_w / 2.0,
+            rect.y + rect.h - 5.0,
+        );
+        let hit = screen.pad_hit(&Text::debug(), size, shown, 0, at);
+        assert_eq!(hit, Some(tracks.slot_track(6)));
+    }
+
+    #[test]
+    fn arranging_a_bar_over_the_boxes_takes_shapes_and_done_and_a_box_is_its_handle() {
+        let (song, parts, lane) = two_lettered();
+        let screen = Screen::for_song(&song, &parts, 0);
+        let text = Text::debug();
+        let on = [true, true, false, false, false, false];
+        let played = vec![true; parts.parts.len()];
+        let layout = Layout::parse("A|B").unwrap();
+        let size = (1280.0, 720.0);
+        let shown = Shown {
+            lanes_on: Some(&on),
+            layout: Some(&layout),
+            ..kept_shown(&song, &parts, &played, &lane, Letter::COUNT as u8, false)
+        };
+        let overlay = overlay(parts.parts.len());
+        let center = |r: FRect| (r.x + r.w / 2.0, r.y + r.h / 2.0);
+
+        // Not arranging: the boxes take the whole stage, and nothing is an arrange hit.
+        screen.place_lanes(&text, &overlay, Some(shown), size);
+        let area = screen.layout_area().expect("laid in boxes");
+        assert!(same_rect(area, FRect::new(0.0, 0.0, size.0, size.1)));
+        assert_eq!(screen.arrange_hit(size.0 / 4.0, size.1 / 2.0), None);
+        assert_eq!(screen.arrange_button(ArrangeHit::Shapes), None);
+
+        // Arranging: the bar across the top, the boxes under it.
+        let arranging = Shown {
+            arrange: Some(Arrange::default()),
+            ..shown
+        };
+        let boxes = screen
+            .place_lanes(&text, &overlay, Some(arranging), size)
+            .expect("boxes");
+        let area = screen.layout_area().expect("laid in boxes");
+        assert!(area.y > 0.0 && (area.y + area.h - size.1).abs() < 1e-3);
+        let expected = layout.rects(area, |_| true, Screen::BOX_GAP);
+        for ((_, _, rect), (_, r)) in boxes.iter().zip(&expected) {
+            assert!(same_rect(*rect, *r));
+        }
+        let shapes = screen.arrange_button(ArrangeHit::Shapes).expect("Shapes");
+        let done = screen.arrange_button(ArrangeHit::Done).expect("Done");
+        assert!(
+            shapes.x + shapes.w <= done.x,
+            "Shapes, then Done at the right"
+        );
+        assert!(shapes.y + shapes.h <= area.y && done.y + done.h <= area.y);
+        let (x, y) = center(shapes);
+        assert_eq!(screen.arrange_hit(x, y), Some(ArrangeHit::Shapes));
+        let (x, y) = center(done);
+        assert_eq!(screen.arrange_hit(x, y), Some(ArrangeHit::Done));
+        // Anywhere on a box takes its lane, its corner as its middle.
+        for &(letter, _, rect) in &boxes {
+            let (x, y) = center(rect);
+            assert_eq!(screen.arrange_hit(x, y), Some(ArrangeHit::Lane(letter)));
+            assert_eq!(
+                screen.arrange_hit(rect.x + 2.0, rect.y + 2.0),
+                Some(ArrangeHit::Lane(letter))
+            );
+            assert_eq!(screen.arrange_button(ArrangeHit::Lane(letter)), Some(rect));
+        }
+        // The room between the boxes, and the bar off its buttons, take nothing.
+        let gap = boxes[0].2.x + boxes[0].2.w + Screen::BOX_GAP / 2.0;
+        assert_eq!(screen.arrange_hit(gap, size.1 / 2.0), None);
+        assert_eq!(screen.arrange_hit(2.0, area.y / 2.0), None);
+        assert_eq!(
+            screen.lane_boxes_drawn(),
+            boxes.iter().map(|&(l, _, r)| (l, r)).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn the_strip_lit_for_a_drop_runs_along_its_edge_or_fills_the_middle() {
+        use crate::layout::{Drop, Edge};
+        let r = FRect::new(100.0, 50.0, 400.0, 200.0);
+        assert!(same_rect(target_strip(r, Drop::Middle), r));
+        assert!(same_rect(
+            target_strip(r, Drop::Edge(Edge::Left)),
+            FRect::new(100.0, 50.0, 100.0, 200.0)
+        ));
+        assert!(same_rect(
+            target_strip(r, Drop::Edge(Edge::Right)),
+            FRect::new(400.0, 50.0, 100.0, 200.0)
+        ));
+        assert!(same_rect(
+            target_strip(r, Drop::Edge(Edge::Top)),
+            FRect::new(100.0, 50.0, 400.0, 50.0)
+        ));
+        assert!(same_rect(
+            target_strip(r, Drop::Edge(Edge::Bottom)),
+            FRect::new(100.0, 200.0, 400.0, 50.0)
+        ));
     }
 }

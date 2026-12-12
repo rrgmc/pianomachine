@@ -37,6 +37,12 @@ screen-no-chords-short = No chords
 
 screen-every-lane = Every part
 
+## Arrange, on the Stage: the bar across its top while the lanes are arranged
+
+screen-arrange-hint = Drag a lane onto another's edge, or onto its middle to swap the two
+screen-arrange-shapes = Shapes
+screen-arrange-done = Done
+
 ## The name over each box of the grid that shows every part, by kind of instrument
 
 screen-grid-keys = Keys

@@ -130,6 +130,8 @@ pub struct LanesView<'a> {
     pub has_lyrics: bool,
     /// The lane showing the lyrics, if one does: there is one at most.
     pub lyrics_taken: Option<Letter>,
+    /// Whether the lanes are being arranged on the Stage: the header's Arrange is lit.
+    pub arranging: bool,
 }
 
 /// What a click on the Lanes panel hit.
@@ -145,6 +147,9 @@ pub enum LanesHit {
     OpenEvery,
     /// The song's views, the picture among the header's buttons.
     Views,
+    /// The header's Arrange: arrange the lanes' boxes on the Stage, or stop. Only with two
+    /// lanes or more, or while arranging.
+    Arrange,
     /// A lane's header: shows its parts, or folds them away.
     ToggleOpen(Letter),
     /// A lane's I play switch: its parts fall and are not heard, the player plays them.
@@ -287,12 +292,13 @@ fn control_h(scale: Scale) -> f32 {
 }
 
 impl LanesLayout {
-    /// The panel's width, `slim` or not, in a window `width` pixels wide.
+    /// The panel's width, `slim` or not, in a window `width` pixels wide. The slim panel is as
+    /// wide as its header's six buttons and its name need.
     #[must_use]
     pub fn width(scale: Scale, slim: bool, width: f32) -> f32 {
         let points = match (slim, scale.is_touch()) {
-            (true, true) => 340.0,
-            (true, false) => 290.0,
+            (true, true) => 386.0,
+            (true, false) => 326.0,
             (false, true) => 480.0,
             (false, false) => 460.0,
         };
@@ -440,8 +446,8 @@ impl LanesLayout {
     }
 }
 
-/// Lays out the panel's frame and header: its name, then Views, Open every, the pin, the width
-/// and Close, each its picture alone.
+/// Lays out the panel's frame and header: its name, then Arrange, Views, Open every, the pin,
+/// the width and Close, each its picture alone.
 fn lay_out_header(
     (text, words): (&Text, &Catalog),
     s: Scale,
@@ -455,7 +461,7 @@ fn lay_out_header(
     let t = s.target();
     // Set close together on a touch screen, so the name has room.
     let gap = SidePanel::button_gap(s);
-    let buttons_w = 5.0f32.mul_add(t, 5.0 * gap);
+    let buttons_w = 6.0f32.mul_add(t, 6.0 * gap);
     let title_w = (text.width(&title) + gap).min((header.w - buttons_w).max(0.0));
     panel.lay_out(&mut chrome, &title, title_w);
     let mut right = header.x + header.w - t;
@@ -515,6 +521,34 @@ fn lay_out_header(
         false,
         LanesHit::Views,
     );
+    // Arrange, lit while arranging; dim, and taking no click, with fewer than two lanes to
+    // arrange, unless they are being arranged and it is how to stop.
+    right -= gap + t;
+    let arrange = FRect::new(right, header.y, t, t);
+    if view.arranging || view.lanes.len() >= 2 {
+        chrome.button(
+            arrange,
+            ("", Some(Glyph::Arrange)),
+            Style::PlainAccent,
+            view.arranging,
+            LanesHit::Arrange,
+        );
+    } else {
+        let side = ui::glyph_side(s).min(t * 0.8);
+        chrome.push(
+            FRect::new(
+                arrange.x + (t - side) / 2.0,
+                arrange.y + (t - side) / 2.0,
+                side,
+                side,
+            ),
+            Kind::Picture {
+                glyph: Glyph::Arrange,
+                color: theme::LINE,
+            },
+            None,
+        );
+    }
     chrome
 }
 
@@ -1477,6 +1511,7 @@ mod tests {
             has_chart: false,
             has_lyrics: false,
             lyrics_taken: None,
+            arranging: false,
         }
     }
 
@@ -2255,5 +2290,44 @@ mod tests {
             assert!(touch >= mouse - 0.01, "{locale:?}: {touch} < {mouse}");
             assert!(touch >= 80.0, "{locale:?}: {touch}");
         }
+    }
+
+    #[test]
+    fn arrange_stands_in_the_header_lit_while_arranging_and_dim_with_one_lane() {
+        let (parts, lanes) = song();
+        assert!(lanes.len() >= 2);
+        let arrange_on = |layout: &LanesLayout| {
+            widgets(layout).find_map(|w| match (&w.kind, w.hit) {
+                (Kind::Button { on, .. }, Some(LanesHit::Arrange)) => Some(*on),
+                _ => None,
+            })
+        };
+        let layout = lay(&view(&parts, &lanes));
+        assert_hits(&layout, &[LanesHit::Arrange, LanesHit::Views]);
+        let x = |hit| rect_of(&layout, hit).unwrap().x;
+        assert!(x(LanesHit::Arrange) < x(LanesHit::Views), "left of Views");
+        assert_eq!(arrange_on(&layout), Some(false));
+        let arranging = lay(&LanesView {
+            arranging: true,
+            ..view(&parts, &lanes)
+        });
+        assert_eq!(arrange_on(&arranging), Some(true), "lit while arranging");
+        // One lane has nothing to arrange: the picture stays, dim, and takes no click.
+        let one = &lanes[..1];
+        let alone = lay(&view(&parts, one));
+        assert_missing(&alone, &[LanesHit::Arrange]);
+        assert!(alone.chrome.widgets.iter().any(|w| matches!(
+            w.kind,
+            Kind::Picture {
+                glyph: Glyph::Arrange,
+                color: theme::LINE
+            }
+        )));
+        // Unless the lanes are being arranged: it is how to stop.
+        let stopping = lay(&LanesView {
+            arranging: true,
+            ..view(&parts, one)
+        });
+        assert_hits(&stopping, &[LanesHit::Arrange]);
     }
 }
