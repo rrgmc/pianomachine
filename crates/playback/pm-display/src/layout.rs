@@ -906,6 +906,13 @@ impl Layout {
         }
     }
 
+    /// The layout as a small picture draws it ([`crate::Lead::Shape`]): each lane's box in unit
+    /// rects, 0 to 1 across and down, with no gap between, in reading order.
+    #[must_use]
+    pub fn picture(&self) -> Vec<(Letter, FRect)> {
+        self.rects(FRect::new(0.0, 0.0, 1.0, 1.0), |_| true, 0.0)
+    }
+
     /// Whether the two layouts stand the same lanes in the same boxes, whatever their ratios:
     /// a run of boxes split the same way counts once however it nests, so `A|B|C` is the same
     /// shape as `A|(B|C)`.
@@ -1370,6 +1377,16 @@ mod tests {
         for shape in &shapes {
             assert!(shapes.iter().any(|s| s.same_shape(&shape.turned())));
         }
+    }
+
+    #[test]
+    fn a_picture_is_the_boxes_in_unit_rects() {
+        let picture = p("A:40|(B/C)").picture();
+        let letters: Vec<Letter> = picture.iter().map(|&(l, _)| l).collect();
+        assert_eq!(letters, Letter::ALL[..3]);
+        assert!(close(picture[0].1, FRect::new(0.0, 0.0, 0.4, 1.0)));
+        assert!(close(picture[2].1, FRect::new(0.4, 0.5, 0.6, 0.5)));
+        assert!(Layout::default().picture().is_empty());
     }
 
     #[test]

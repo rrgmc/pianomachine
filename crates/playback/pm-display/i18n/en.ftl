@@ -199,7 +199,6 @@ panel-chord-name-colors = Chord names in root colors
 panel-chord-name-colors-hint = On a lane of chord names, rather than blue
 panel-drum-tracks = Drum pads always
 panel-drum-tracks-hint = Across the foot, not only under the grid
-panel-lane = Lane { $lane }
 panel-beat-lines = Beat lines
 panel-beat-lines-hint = A line at every beat, and every bar
 panel-hit-line = Hit line
@@ -287,10 +286,6 @@ panel-screen-on-always = Always
 ## The Parts panel.
 parts-lyrics = Lyrics
 parts-chords = Chords
-parts-role-play = Play
-parts-role-shown = View
-parts-role-heard = Hear
-parts-role-off = Off
 parts-by-channel = By channel
 parts-by-channel-hint = One part per MIDI channel
 parts-reset = Reset
@@ -311,6 +306,8 @@ lanes-none = No lanes yet. Put a part on a lane to play it.
 # A lane with no name of its own, dim beside its letter's badge.
 lanes-unnamed = Lane
 lanes-new = New lane
+# Pocket's button beside New lane, opening the list of shapes its lanes stand in.
+lanes-shape = Shape
 lanes-add-part = Add a part
 lanes-not-on = Not on a lane
 lanes-no-lane = No lane
@@ -337,20 +334,9 @@ lanes-value-treble = Treble
 lanes-value-bass = Bass
 # The badge of a lane of chords: where they come from, and what they are drawn as.
 lanes-badge-chords = { $from } · { $drawn }
-# Pocket's lane settings, until its dialogs take lists: what a lane shows, its parts' notes or
-# chords voiced on its keys, from the song's chart or detected from its parts.
-lanes-type-notes = Notes
-lanes-type-chart = Chart
-lanes-type-parts = Chords
-lanes-type-chord-part = Chord part
-lanes-bass-auto = Bass: auto
-lanes-bass-on = Bass: on
-lanes-bass-off = Bass: off
+# What a lane of chords is drawn as.
 lanes-instrument-keys = Keys
 lanes-instrument-guitar = Guitar
 lanes-instrument-ukulele = Ukulele
 lanes-instrument-staff = Staff
 lanes-instrument-names = Names
-lanes-clef-auto = Clef: auto
-lanes-clef-treble = Clef: treble
-lanes-clef-bass = Clef: bass

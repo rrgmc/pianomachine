@@ -125,7 +125,7 @@ keyboard and the text.
   lettered lane's letter on its badge (`Chip::Letter`, `draw_badge`: a rounded square in
   `Letter::color`, the letter in `Letter::INK`, never bare text), or a numbered lane's number on a
   chip (`Chip::Words`), in its `Screen::lane_color` (the letter's for lanes 0 to 5, `LANE_COLORS`
-  past them, for Pocket's numbered lanes and the old cells), then its name in that color, cut short with an
+  past them, for numbered lanes and the old cells), then its name in that color, cut short with an
   ellipsis by `fit_name` when the lane is too narrow, then `lane_icons`' kind pictures of the melodic parts played on it (by `PartLine::lane`, the overlay's lines being the parts by number), on a dark band, as many as the
   lane's width holds. Each label's rectangle is kept in `Screen::lane_labels` as it is drawn, as a
   lane's place depends on auto-fit's glide at that moment, for `lane_label_hit`. Likewise
@@ -138,7 +138,7 @@ keyboard and the text.
   (`Shown::lanes_on`, by `Letter::index` for the full app's lettered lanes; `Shown::lanes` is then
   `Letter::COUNT` and every per-lane list is by letter): `lanes_kept` keeps exactly those that
   exist and are not hidden, in letter order, a lane of chords or of the lyrics with no part on it
-  included. With `lanes_on` `None`, as Pocket's numbered lanes pass it, it infers them as before
+  included. With `lanes_on` `None`, as Pocket's All parts passes it for its one lane, it infers them as before
   (`lanes_occupied`: a part played on it, the lyrics alone, or a chart's lane while the song has a
   chart). With no lane at all one lane stands empty, and is not labeled. `lanes_kept` renumbers
   the parts' lanes over the ones kept, and everything after works on that `Shown`, while the labels and the Parts panel
@@ -251,7 +251,8 @@ plates to that lane's `Frame::chord_labels`, and `PianoRoll` leaves a note's let
 
 **A lane of chords** (`LaneKind::Chords`, for a lane whose `Shown::lane_types` entry is
 `LaneType::Chart`, `ChordPart`, `Detected` (every melodic part's notes together, so a lane of it
-needs no part on it) or Pocket's `Parts`; `Shown::lane_own` maps a kept lane back to its own number)
+needs no part on it) or `Parts` (which neither app makes now: the full app's old views read one
+as detected chords); `Shown::lane_own` maps a kept lane back to its own number)
 is drawn by `Screen::draw_chord_lanes`. The `chord_lane` module voices a list of `ChordSpan`s
 (`chord_lane::voice`: nearest inversion from the octave at C3, a slash chord's bass under it, a
 chord repeated straight after held as one) into a `Voicing`. Each chord in view is a card,
@@ -513,9 +514,9 @@ a `None` of their own, then each choice, the chosen one checked, answering
 ("Sure?" while armed). The list stays in the panel's column of the whole area, so it may hang past
 a short card over the notes (`covers` says so), is laid only while its button is in view, takes
 every click while open (`PartsHit::ListClose` off it) and wins over the color picker;
-`list_max_scroll` is how far it scrolls. `parts::Role`, the four roles folded from the two
-switches (`Role::switches` turns one back), is no longer drawn here and stays for Pocket's Parts
-dialog; `lay_out_lane_grid` and `picker_pad` stay in `parts.rs` only for the old Lanes panel.
+`list_max_scroll` is how far it scrolls. The four roles (`parts::Role`) went with Pocket's Parts
+dialog in phase 3; `lay_out_lane_grid` and `picker_pad` stay in `parts.rs` only for the old Lanes
+panel.
 
 **The Lanes panel** (`lanes::LanesLayout`, from a `LanesView`) is where a song is played
 ([the decision](../decisions/interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)):
@@ -559,6 +560,16 @@ as `Lanes::put_on_new` refuses it), *Chords*, and *Lyrics* while the song has ly
 has them, each `LanesHit::NewLaneWith`; `PartLane` every lane (`Lead::Badge`, its name or what it
 shows, checked when the part is on it, a lane of chords or lyrics disabled), *No lane* and *New
 lane* with the free letter's badge (disabled with six lanes, or for a part alone on its lane).
+
+**Pocket's Lanes dialog is the same panel laid out as a sheet** (`LanesLayout::sheet`, beside
+`LanesLayout::new`; both are `LanesLayout::lay` over a private `Host`). The sheet is at the right
+of the area, as wide as `Sheet::MOST_PT` or the area, always over the notes; its header is the
+name and Close alone (`lay_out_header` returns early for it); `list_items` leaves out *Rename*
+there; and a `LanesSheet` with a shape (`Layout::picture`, the layout's boxes in unit rects) puts a
+*Shape* chip at the right of *New lane*'s row, its word and the shape drawn by `list_popup`'s
+`lay_shape`, answering `LanesHit::Arrange`. `LanesLayout::shape_button` is where it lies, for
+Pocket to hang its own list of shapes from: Pocket keeps that list, and the panel adds no hit
+for it, so the full app's `match` over `LanesHit` and its `LanesView` stay as they were.
 
 **Rows of lanes take shares of the height.** `Grid` holds a share a row in percent (all 0 while
 even, which is how it starts and what it is saved as), kept to `MIN_SHARE` and summing to 100;
@@ -678,7 +689,7 @@ and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept insi
 `Screen::MAX_LANES = 16`). `Grid::from_active(&[u8])` (and `Grid::from_mask(u16)`) builds the
 compacted row counts directly from the active cell indices `0..15`, omitting empty rows so sparse
 cells behave identically to packed cells in the same rows (`[0, 3]` → `[2]`, `[0, 12]` → `[1, 1]`).
-`Grid::of(count, across)` stays for PianoMachine Pocket's 1–2 lane layout. The app passes
+`Grid::of(count, across)` stays for PianoMachine Pocket's All parts, one lane. The app and Pocket's Stage pass
 `Grid::default()` with `lanes = Letter::COUNT` and `lanes_on`, so the screen stands the lanes on
 side by side by letter; it no longer keeps row heights or Equal boxes (their settings fields are
 gone, and an old settings file that has them still loads). The app knows `Grid` as `LaneGrid`,
@@ -707,8 +718,9 @@ color schemes, the keys sheet's footer, the browser's search hint and unplayable
 loaded (`FontProblem::said`). The crate holds no locale: `Overlay::locale`, `BrowserView::locale`
 and `HelpSheet::locale` say which catalog a frame is drawn in, and everything else arrives already
 worded by the app. A width measured for a layout is measured on the words drawn, so a longer
-translation moves the layout with it. Pocket's lane dialog speaks from this catalog too, until phase 3 of [the lanes
-plan](../plans/lanes.md) replaces it, so the test that no key is left unused reads its source as well.
+translation moves the layout with it. Pocket's Lanes dialog is the Lanes panel's own code
+(`LanesLayout::sheet`), so its words are this catalog's with nothing of Pocket's to read; its
+`lanes-shape` names the *Shape* button.
 
 ## The list to pick from
 

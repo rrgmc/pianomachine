@@ -9,7 +9,7 @@
 //!                     [--song-language-list] [--song-folder-list] [--language-list] [--table] ...
 //! pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS]
 //!                     [--screen all|stage] [--lane L:N,N] [--mute N,N] [--lyrics on|off]
-//!                     [--panel parts|speed|transpose|metronome|sound] [--held KEYS]
+//!                     [--panel lanes|view|speed|transpose|metronome|sound] [--held KEYS]
 //!                     [--held-drums KEYS] SONG ...
 //! ```
 //!
@@ -20,18 +20,18 @@
 //! the folding menu ([`menu`]) at the left.
 //!
 //! **Its screens are a [`Screen`] each**, the song list first: the loop hands each event to the
-//! screen showing, and draws it. The Stage ([`lanes`]) is the third: one or two lanes of the
-//! parts the player put there in the Parts dialog ([`parts`]), remembered for each song on the
-//! device ([`remembered`]). Over All parts and the Stage, one at a time, lie the Parts dialog and the
-//! menu's panels (`pm_display::Sheet`): the full app's Practice and Settings rows, sized for a
-//! phone.
+//! screen showing, and draws it. The Stage ([`lanes`]) is the third: up to three lettered lanes,
+//! A to C, the full app's, standing in a shape, remembered for each song on the device
+//! ([`remembered`]). Over All parts and the Stage, one at a time, lie the Lanes dialog (the full
+//! app's Lanes panel as a sheet, `pm_display::LanesLayout::sheet`) and the menu's panels
+//! (`pm_display::Sheet`): the full app's Practice and Settings rows, sized for a phone.
 //!
 //! **The keys are the full app's where it has them**: Space, Home, Left and Right, `-` and `=`
 //! (the speed), Up and Down (the transpose), A, B and Backspace (the loop), M and Shift+M (the
 //! metronome and the count-in), `[` and `]` (the click), L (the lyrics' strip), a part's number
-//! (its place: no lane, lane 1, lane 2) and Shift with it (its mute), and with MIDI O, I, T and
-//! Shift+O, Shift+I. Pocket's own: Tab the menu, E between All parts and the Stage, P the Parts
-//! dialog, Esc back.
+//! (on its lane or off it) and with Shift its Mute, Ctrl its Solo, Alt the next lane, Alt+Shift a
+//! new lane, and with MIDI O, I, T and Shift+O, Shift+I. Pocket's own: Tab the menu, E between
+//! All parts and the Stage, P (or C) the Lanes dialog, Esc back.
 //!
 //! **The bank is chosen as the full app chooses it** ([`pm_machine_core::bank::start`]): from
 //! `--soundfont`, else from `PM_SOUNDFONT`, else the file chosen in Settings. With neither, Pocket
@@ -78,10 +78,8 @@ use pm_machine_core::words::{self, say, say_with};
 use pm_machine_core::{install_logging, opened, pacing, song_language, touch};
 
 pub mod all;
-pub mod lane_config;
 pub mod lanes;
 pub mod menu;
-pub mod parts;
 pub mod player;
 mod register;
 // The phones' entry point is `phone.rs`, which only Android and iOS compile.
@@ -92,12 +90,14 @@ pub use phone::run_on_phone;
 pub mod remembered;
 
 use all::{All, Look, LyricsStrip};
-use lane_config::{LaneConfigHit, LaneConfigLayout, LaneConfigView};
-use lanes::{LANES, Lanes, Setup};
+use lanes::{MAX_LANES, Stage};
 use menu::{Item, MenuHit, MenuView};
-use parts::{PartsHit, PartsLayout, PartsView};
 use player::{Heard, Player};
-use pm_display::{FrameHit, Transport};
+use pm_display::{
+    ChordsFrom, FrameHit, LaneLine, LaneShows, LanesHit, LanesLayout, LanesList, LanesSheet,
+    LanesView, Lead, Letter, ListItem, ListPopup, NewLaneOf, PutOn, Transport,
+};
+use pm_machine_core::lanes::{Lane, Lanes, NewLaneRefused};
 use pm_machine_core::prepared::Prepared;
 use sdl3::event::{Event, WindowEvent};
 use sdl3::keyboard::{Keycode, Mod, Scancode};
@@ -134,7 +134,7 @@ const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-fold
                      [--song-language TAG] [--song-language-list] [--song-folder-list] [--language-list] [--table]\n       \
                      pianomachine-pocket --screenshot OUT.png|OUT.bmp [--at SECONDS] [--menu] [--lookahead SECONDS] \
                      [--screen all|stage] [--lane L:N,N] [--mute N,N] [--lyrics on|off] \
-                     [--panel parts|lanes|view|speed|transpose|metronome|sound|language|updates] [--held KEYS] [--held-drums KEYS] SONG
+                     [--panel lanes|view|speed|transpose|metronome|sound|language|updates] [--held KEYS] [--held-drums KEYS] SONG
        \
                      practice aids, for a run or a screenshot: [--speed PERCENT] [--transpose N] [--loop A,B] \
                      [--metronome] [--no-count-in] [--click-volume PERCENT]\n       \
@@ -142,14 +142,11 @@ const USAGE: &str = "usage: pianomachine-pocket [--packages DIR]... [--song-fold
                      pianomachine-pocket --register | --unregister   (its menu entry, on Linux)\n       \
                      window, for a run or a screenshot: ";
 
-/// A panel open over All parts or the Stage: the Parts dialog, the Lanes dialog, or one
-/// of the menu's panels.
+/// A panel open over All parts or the Stage: the Lanes dialog, or one of the menu's panels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Panel {
-    /// The Parts dialog.
-    Parts,
-    /// The Lanes dialog: each lane's mode and instrument.
-    LaneConfig,
+    /// The Lanes dialog: the parts in their lanes, each lane's settings, and their shape.
+    Lanes,
     /// A panel of the menu's.
     Sheet(Sheet),
 }
@@ -158,8 +155,7 @@ impl Panel {
     /// The panel `--panel` names.
     fn named(name: &str) -> Option<Self> {
         Some(match name {
-            "parts" => Self::Parts,
-            "lanes" => Self::LaneConfig,
+            "lanes" => Self::Lanes,
             "view" => Self::Sheet(Sheet::View),
             "speed" => Self::Sheet(Sheet::SpeedLoop),
             "transpose" => Self::Sheet(Sheet::Transpose),
@@ -174,8 +170,7 @@ impl Panel {
     /// Its item in the menu.
     fn item(self) -> Item {
         match self {
-            Self::Parts => Item::Parts,
-            Self::LaneConfig => Item::LaneConfig,
+            Self::Lanes => Item::Lanes,
             Self::Sheet(sheet) => Item::Sheet(sheet),
         }
     }
@@ -207,9 +202,10 @@ struct Args {
     lookahead: Option<f64>,
     /// The screen the song given opens on (`--screen`): All parts unless the Stage.
     stage: bool,
-    /// Parts put in a lane (`--lane L:N,N`), as (part, lane) from 0.
-    lane: Vec<(usize, u8)>,
-    /// Parts muted (`--mute N,N`), from 0: in a lane for the player to play, else off.
+    /// Parts put on a lane (`--lane L:N,N`, the lane a letter from A to C), as (part from 0,
+    /// lane).
+    lane: Vec<(usize, Letter)>,
+    /// Parts muted (`--mute N,N`), from 0: each part's own Mute.
     mute: Vec<usize>,
     /// Whether the lanes show the lyrics' strip, for this run (`--lyrics on|off`).
     lyrics: Option<bool>,
@@ -314,7 +310,7 @@ fn parse_args(
             "--lane" => {
                 let given = it.next();
                 args.lane
-                    .extend(pm_machine_core::args::lane_parts(given, LANES)?);
+                    .extend(pm_machine_core::args::lane_parts(given, MAX_LANES)?);
             }
             "--mute" => {
                 let given = it.next();
@@ -328,11 +324,10 @@ fn parse_args(
                 });
             }
             "--panel" => {
-                let name =
-                    value("parts, lanes, view, speed, transpose, metronome, sound or language")?;
+                let name = value("lanes, view, speed, transpose, metronome, sound or language")?;
                 args.panel = Some(Panel::named(&name).with_context(|| {
                     format!(
-                        "--panel: {name} is not parts, lanes, view, speed, transpose, metronome, sound or language"
+                        "--panel: {name} is not lanes, view, speed, transpose, metronome, sound or language"
                     )
                 })?);
             }
@@ -389,7 +384,7 @@ enum Screen {
     Songs,
     /// The song chosen, every pitched part in one lane.
     All,
-    /// The Stage: the song chosen, in one lane or two of the parts the player put there.
+    /// The Stage: the song chosen, in up to three lanes of the parts the player put there.
     Stage,
 }
 
@@ -415,10 +410,18 @@ struct Pocket {
     screen: Screen,
     /// The song chosen last, which All shows.
     all: Option<All>,
-    /// Its lanes.
-    lanes: Option<Lanes>,
+    /// Its lanes, on the Stage.
+    stage: Option<Stage>,
     /// Where each song's lanes are kept; `None` when this run keeps none.
     lanes_folder: Option<PathBuf>,
+    /// The list open over the Lanes dialog, if one is.
+    lanes_list: Option<LanesList>,
+    /// Whether the list of shapes hangs from the Lanes dialog's *Shape* button.
+    shapes_open: bool,
+    /// How far the list open over the Lanes dialog is scrolled, in pixels.
+    list_scroll: f32,
+    /// The lanes folded in the Lanes dialog, their parts hidden; the rest show their parts.
+    lanes_folded: Vec<Letter>,
     /// The song's sound.
     player: Player,
     /// The bank playing, and the changes to it under way.
@@ -541,21 +544,32 @@ impl Pocket {
             seconds = all.song.duration_us / 1_000_000,
             "song loaded"
         );
-        let setup = match (&self.lanes_folder, &all.hash) {
-            (Some(folder), Some(hash)) => remembered::read(folder, hash, &all.parts),
-            _ => Setup::new(all.parts.parts.len()),
+        let kept = match (&self.lanes_folder, &all.hash) {
+            (Some(folder), Some(hash)) => remembered::load(folder, hash, &all.parts, MAX_LANES),
+            _ => None,
         };
-        if !setup.is_fresh() {
-            tracing::info!(lanes = setup.lanes(), "the song's lanes as they were kept");
-        }
-        self.lanes = Some(Lanes::new(
+        let lanes = match kept {
+            Some(kept) => {
+                tracing::info!(
+                    lanes = kept.lanes.count(),
+                    "the song's lanes as they were kept"
+                );
+                (kept.lanes, kept.muted, kept.solo)
+            }
+            None => Stage::fresh(all.parts.parts.len()),
+        };
+        self.stage = Some(Stage::new(
             Arc::clone(&all.song),
             Arc::clone(&all.parts),
-            setup,
+            lanes,
         ));
+        self.lanes_list = None;
+        self.shapes_open = false;
+        self.lanes_folded.clear();
         self.player
             .load(Arc::clone(&all.song), Arc::clone(&all.parts));
         self.all = Some(all);
+        self.sync_layout();
         self.song_problem = None;
         self.songs.added = None;
         self.menu_open = false;
@@ -584,8 +598,8 @@ impl Pocket {
         self.screen = screen;
         match screen {
             Screen::Stage => {
-                if let Some(lanes) = &self.lanes {
-                    self.player.hear(lanes.setup.heard());
+                if let Some(stage) = &self.stage {
+                    self.player.hear(stage.heard());
                 }
             }
             Screen::All => self.player.hear(Heard::Whole),
@@ -666,9 +680,13 @@ impl Pocket {
     }
 
     /// A right-click, or a long press, at `at` in the window's pixels: on the song list, a
-    /// favorites folder's chip opens the folder's list. Whether it acted.
+    /// favorites folder's chip opens the folder's list; on the Lanes dialog, a part's lane chip
+    /// puts the part alone on a new lane, as the full app's does. Whether it acted.
     fn right_press(&mut self, at: (f32, f32)) -> bool {
-        if self.screen != Screen::Songs || self.list_open() {
+        if self.screen.of_song() {
+            return self.lanes_right_press(at);
+        }
+        if self.list_open() {
             return false;
         }
         let layout = self.layout();
@@ -729,9 +747,9 @@ impl Pocket {
             let bins = pm_display::SongFrame::seek_timeline_bins(self.size.0, self.scale);
             match self.screen {
                 Screen::Stage => self
-                    .lanes
+                    .stage
                     .as_ref()
-                    .map_or_else(|| all.timeline(bins), |lanes| lanes.timeline(bins)),
+                    .map_or_else(|| all.timeline(bins), |stage| stage.timeline(bins)),
                 _ => all.timeline(bins),
             }
         });
@@ -795,14 +813,10 @@ impl Pocket {
             Item::Songs => self.back_to_songs(),
             Item::All => self.go(Screen::All),
             Item::Stage => self.go(Screen::Stage),
-            // The parts and lane settings apply to the lanes, so they open where the lanes are seen.
-            Item::Parts => {
+            // The Lanes dialog sets the lanes, so it opens where the lanes are seen.
+            Item::Lanes => {
                 self.go(Screen::Stage);
-                self.open_panel(Panel::Parts);
-            }
-            Item::LaneConfig => {
-                self.go(Screen::Stage);
-                self.open_panel(Panel::LaneConfig);
+                self.open_panel(Panel::Lanes);
             }
             Item::Sheet(sheet) => self.open_panel(Panel::Sheet(sheet)),
         }
@@ -812,6 +826,7 @@ impl Pocket {
     fn open_panel(&mut self, panel: Panel) {
         self.panel = (self.panel != Some(panel)).then_some(panel);
         self.panel_scroll = 0.0;
+        self.close_lists();
         #[cfg(feature = "midi")]
         {
             self.port_list = None;
@@ -893,7 +908,7 @@ impl Pocket {
         }
     }
 
-    /// The panel of the menu's open, laid out; `None` with none open, or the Parts dialog.
+    /// The panel of the menu's open, laid out; `None` with none open, or the Lanes dialog.
     fn sheet_layout(&self) -> Option<SidePanelLayout> {
         let Some(Panel::Sheet(sheet)) = self.panel else {
             return None;
@@ -909,111 +924,423 @@ impl Pocket {
         ))
     }
 
-    /// The Parts dialog, laid out; `None` unless it is open.
-    fn parts_layout(&self) -> Option<PartsLayout> {
-        if self.panel != Some(Panel::Parts) {
+    // -- The lanes and their dialog ----------------------------------------------------------------
+
+    /// Where the lanes stand now: the song's stage laid out in the window; `None` with no song.
+    fn stage_rect(&self) -> Option<FRect> {
+        self.song_layout(Transport::default())
+            .map(|layout| layout.stage)
+    }
+
+    /// The Lanes dialog, laid out; `None` unless it is open.
+    fn lanes_layout(&self) -> Option<LanesLayout> {
+        if self.panel != Some(Panel::Lanes) {
             return None;
         }
-        let (all, lanes) = (self.all.as_ref()?, self.lanes.as_ref()?);
-        let title = say("pocket-menu-parts");
-        let no_lane = say("pocket-parts-no-lane");
-        let lyrics_words = say("pocket-parts-lyrics");
-        let view = PartsView {
-            title: &title,
-            no_lane: &no_lane,
-            lyrics: all
-                .has_lyrics()
-                .then_some((lyrics_words.as_str(), self.lyrics_strip)),
-            lines: all.lines(),
-            setup: &lanes.setup,
-            words: pm_display::words::messages(words::locale()),
-            scale: self.scale,
+        let (all, stage) = (self.all.as_ref()?, self.stage.as_ref()?);
+        let lanes = lane_lines(&stage.lanes);
+        let lines = stage.lines(all.lines());
+        let opened: Vec<Letter> = stage
+            .lanes
+            .iter()
+            .map(|(letter, _)| letter)
+            .filter(|letter| !self.lanes_folded.contains(letter))
+            .collect();
+        let view = LanesView {
+            lanes: &lanes,
+            parts: &lines,
+            cursor: None,
+            opened: &opened,
+            slim: false,
+            list: self.lanes_list,
+            list_scroll: self.list_scroll,
+            free: stage.lanes.free(),
+            has_chart: has_chart(all),
+            has_lyrics: all.has_lyrics(),
+            lyrics_taken: stage.lanes.lyrics_lane(),
+            arranging: false,
         };
-        Some(PartsLayout::new(
+        // The shape as the stage shows it: turned while it is taller than wide.
+        let shape = (stage.lanes.count() >= 2)
+            .then(|| self.stage_rect())
+            .flatten()
+            .map(|rect| stage.layout_for(rect).picture());
+        let sheet = LanesSheet {
+            shape,
+            shapes_open: self.shapes_open,
+        };
+        Some(LanesLayout::sheet(
             &self.text,
-            &view,
+            (self.scale, words::locale()),
             self.panel_area(),
+            &view,
+            &sheet,
             self.panel_scroll,
         ))
     }
 
-    /// The Lanes configuration dialog, laid out; `None` unless it is open.
-    fn lane_config_layout(&self) -> Option<LaneConfigLayout> {
-        if self.panel != Some(Panel::LaneConfig) {
+    /// The shapes the lanes there are can stand in ([`pm_display::Layout::shapes`]), in landscape
+    /// terms, the lanes in the order the shape now has them.
+    fn shapes(&self) -> Vec<pm_display::Layout> {
+        let Some(stage) = &self.stage else {
+            return Vec::new();
+        };
+        let mut letters: Vec<Letter> = stage.lanes.layout().letters();
+        letters.retain(|&letter| stage.lanes.lane(letter).is_some());
+        for (letter, _) in stage.lanes.iter() {
+            if !letters.contains(&letter) {
+                letters.push(letter);
+            }
+        }
+        pm_display::Layout::shapes(&letters)
+    }
+
+    /// The list of shapes hung from `dialog`'s *Shape* button, each drawn as the stage would show
+    /// it, the one the lanes stand in checked; `None` unless it is open. Its items are the shapes'
+    /// places in [`Pocket::shapes`]; off it is `None`, which closes it.
+    fn shapes_list(&self, dialog: &LanesLayout) -> Option<ListPopup<Option<usize>>> {
+        if !self.shapes_open {
             return None;
         }
-        let (all, lanes) = (self.all.as_ref()?, self.lanes.as_ref()?);
-        let title = say("pocket-menu-lanes");
-        let mode_label = say("pocket-lanes-mode");
-        let instrument_label = say("pocket-lanes-instrument");
-        let bass_label = say("pocket-lanes-bass");
-        let clef_label = say("pocket-lanes-clef");
-        let view = LaneConfigView {
-            title: &title,
-            mode_label: &mode_label,
-            instrument_label: &instrument_label,
-            bass_label: &bass_label,
-            clef_label: &clef_label,
-            has_chart: pm_song::read_chart(&all.song.chord_marks).is_some(),
-            setup: &lanes.setup,
-            words: pm_display::words::messages(words::locale()),
-            scale: self.scale,
-        };
-        Some(LaneConfigLayout::new(
+        let (anchor, stage, rect) = (
+            dialog.shape_button?,
+            self.stage.as_ref()?,
+            self.stage_rect()?,
+        );
+        let tall = rect.h > rect.w;
+        let current = stage.lanes.layout();
+        let items: Vec<ListItem<Option<usize>>> = self
+            .shapes()
+            .iter()
+            .enumerate()
+            .map(|(index, shape)| {
+                let shown = if tall { shape.turned() } else { shape.clone() };
+                ListItem::item(String::new(), Some(index))
+                    .lead(Lead::Shape(shown.picture()))
+                    .checked(shape.same_shape(current))
+            })
+            .collect();
+        let area = self.panel_area();
+        let within = FRect::new(dialog.panel.rect.x, area.y, dialog.panel.rect.w, area.h);
+        Some(ListPopup::new(
             &self.text,
-            &view,
-            self.panel_area(),
-            self.panel_scroll,
+            self.scale,
+            anchor,
+            within,
+            &items,
+            None,
+            self.list_scroll,
         ))
     }
 
-    /// Scrolls the open panel down by `pixels`, held to its rows.
+    /// The shape at `index` in the list of shapes picked: the lanes stand in it.
+    fn pick_shape(&mut self, index: usize) {
+        self.close_lists();
+        if let Some(shape) = self.shapes().into_iter().nth(index) {
+            self.edit_lanes(|lanes| lanes.set_layout(shape));
+        }
+    }
+
+    /// Scrolls the open panel down by `pixels`, held to its rows: the list open over the Lanes
+    /// dialog, while one is, else the panel's rows.
     fn scroll_panel(&mut self, pixels: f32) {
+        if let Some(dialog) = self.lanes_layout() {
+            let list = self
+                .shapes_list(&dialog)
+                .map(|list| list.max_scroll())
+                .or_else(|| dialog.list.as_ref().map(ListPopup::max_scroll));
+            if let Some(most) = list {
+                self.list_scroll = (self.list_scroll + pixels).clamp(0.0, most);
+                return;
+            }
+        }
         let most = if let Some(sheet) = self.sheet_layout() {
             sheet.max_scroll()
-        } else if let Some(parts) = self.parts_layout() {
-            parts.max_scroll()
-        } else if let Some(lanes) = self.lane_config_layout() {
-            lanes.max_scroll()
+        } else if let Some(dialog) = self.lanes_layout() {
+            dialog.max_scroll()
         } else {
             return;
         };
         self.panel_scroll = (self.panel_scroll + pixels).clamp(0.0, most);
     }
 
-    /// Whether `(x, y)` is on the open panel.
+    /// Whether `(x, y)` is on the open panel, or a list open over it.
     fn on_panel(&self, (x, y): (f32, f32)) -> bool {
         self.sheet_layout().is_some_and(|l| l.covers(x, y))
-            || self.parts_layout().is_some_and(|l| l.covers(x, y))
-            || self.lane_config_layout().is_some_and(|l| l.covers(x, y))
+            || self.lanes_layout().is_some_and(|dialog| {
+                dialog.covers(x, y)
+                    || self
+                        .shapes_list(&dialog)
+                        .is_some_and(|list| list.covers(x, y))
+            })
     }
 
-    /// A press on the Lanes configuration dialog.
-    fn lane_config_hit(&mut self, hit: LaneConfigHit) {
+    /// Closes the list open over the Lanes dialog, its own or the shapes'.
+    fn close_lists(&mut self) {
+        self.lanes_list = None;
+        self.shapes_open = false;
+        self.list_scroll = 0.0;
+    }
+
+    /// Opens `list` over the Lanes dialog, unless it was the one open (`was`), which closes it.
+    fn open_lanes_list(&mut self, list: LanesList, was: Option<LanesList>) {
+        self.list_scroll = 0.0;
+        self.lanes_list = (was != Some(list)).then_some(list);
+    }
+
+    /// Unfolds lane `letter` in the Lanes dialog.
+    fn unfold_lane(&mut self, letter: Letter) {
+        self.lanes_folded.retain(|&l| l != letter);
+    }
+
+    /// Unfolds the lane `part` is on, if it is on one.
+    fn unfold_part_lane(&mut self, part: usize) {
+        if let Some(letter) = self.stage.as_ref().and_then(|s| s.lanes.part_lane(part)) {
+            self.unfold_lane(letter);
+        }
+    }
+
+    /// A press on the Lanes dialog's `hit`, as the full app's Lanes panel takes it.
+    fn lanes_hit(&mut self, hit: LanesHit) {
+        // A list asks one question and takes one answer, so every press closes it, its own items
+        // included; the button that opened it opens it again only when it was closed.
+        let list_was = self.lanes_list.take();
+        let shapes_were = std::mem::take(&mut self.shapes_open);
         match hit {
-            LaneConfigHit::Close => self.panel = None,
-            LaneConfigHit::Inside => {}
-            LaneConfigHit::ToggleHidden(lane) => {
-                self.change_setup(|setup| setup.toggle_lane_hidden(lane));
+            LanesHit::Close => self.panel = None,
+            // The full app's header buttons and its cursor's: not on Pocket's sheet.
+            LanesHit::Pin
+            | LanesHit::Slim
+            | LanesHit::OpenEvery
+            | LanesHit::Views
+            | LanesHit::Rename(_)
+            | LanesHit::ListClose
+            | LanesHit::PartNumber(_)
+            | LanesHit::PartSelect(_) => {}
+            LanesHit::Arrange => {
+                self.list_scroll = 0.0;
+                self.shapes_open = !shapes_were;
             }
-            LaneConfigHit::Mute(lane) => {
-                self.change_setup(|setup| setup.toggle_lane_mute(lane));
+            LanesHit::ToggleOpen(letter) => {
+                if self.lanes_folded.contains(&letter) {
+                    self.unfold_lane(letter);
+                } else {
+                    self.lanes_folded.push(letter);
+                }
             }
-            LaneConfigHit::Solo(lane) => {
-                self.change_setup(|setup| setup.toggle_lane_solo(lane));
+            LanesHit::IPlay(letter) => {
+                self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.i_play = !lane.i_play));
             }
-            LaneConfigHit::Type(lane, kind) => {
-                self.change_setup(|setup| setup.set_lane_type(lane, kind));
+            LanesHit::Solo(letter) => {
+                self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.solo = !lane.solo));
             }
-            LaneConfigHit::Instrument(lane, instrument) => {
-                self.change_setup(|setup| setup.set_lane_instrument(lane, instrument));
+            LanesHit::Hide(letter) => {
+                self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.hidden = !lane.hidden));
             }
-            LaneConfigHit::Bass(lane, bass) => {
-                self.change_setup(|setup| setup.set_lane_bass(lane, bass));
+            LanesHit::Settings(letter) => {
+                self.open_lanes_list(LanesList::Settings(letter), list_was);
             }
-            LaneConfigHit::Clef(lane, clef) => {
-                self.change_setup(|setup| setup.set_lane_clef(lane, clef));
+            LanesHit::Setting(letter, setting) => {
+                self.open_lanes_list(LanesList::Setting(letter, setting), list_was);
             }
+            LanesHit::Shows(letter, shows) => {
+                let from = self.chords_from();
+                self.edit_lanes(|lanes| {
+                    if lanes.set_shows(letter, shows) && shows == LaneShows::Chords {
+                        // A lane of chords takes them from the chart only in a song with one.
+                        lanes.edit(letter, |lane| {
+                            if lane.from == ChordsFrom::Chart {
+                                lane.from = from;
+                            }
+                        });
+                    }
+                });
+            }
+            LanesHit::From(letter, from) => {
+                self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.from = from));
+            }
+            LanesHit::Drawn(letter, drawn) => {
+                self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.drawn = drawn));
+            }
+            LanesHit::Bass(letter, bass) => {
+                self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.bass = bass));
+            }
+            LanesHit::Clef(letter, clef) => {
+                self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.clef = clef));
+            }
+            LanesHit::Remove(letter) => {
+                self.edit_lanes(|lanes| lanes.remove(letter));
+                self.unfold_lane(letter);
+            }
+            LanesHit::AddPart(letter) => {
+                self.open_lanes_list(LanesList::AddPart(letter), list_was);
+            }
+            LanesHit::NewLane => self.open_lanes_list(LanesList::NewLane, list_was),
+            LanesHit::NewLaneWith(NewLaneOf::Part(part)) => {
+                self.put_on_new_lane(part);
+                self.unfold_part_lane(part);
+            }
+            LanesHit::NewLaneWith(NewLaneOf::Chords) => self.add_lane(LaneShows::Chords),
+            LanesHit::NewLaneWith(NewLaneOf::Lyrics) => self.add_lane(LaneShows::Lyrics),
+            LanesHit::PartLane(part) => {
+                self.open_lanes_list(LanesList::PartLane(part), list_was);
+            }
+            LanesHit::PutPart { part, on } => {
+                self.put_part(part, on);
+                self.unfold_part_lane(part);
+            }
+        }
+    }
+
+    /// A right-click or a long press at `(x, y)` over a song: on a part's lane chip in the Lanes
+    /// dialog, puts the part alone on a new lane. Whether it acted.
+    fn lanes_right_press(&mut self, (x, y): (f32, f32)) -> bool {
+        let Some(dialog) = self.lanes_layout() else {
+            return false;
+        };
+        if dialog.list.is_some() || self.shapes_open {
+            return false;
+        }
+        match dialog.hit(x, y) {
+            Some(LanesHit::PartLane(part)) => {
+                self.close_lists();
+                self.put_on_new_lane(part);
+                self.unfold_part_lane(part);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    /// Where a new lane of chords takes them from: the chart in a song with one, else detected.
+    fn chords_from(&self) -> ChordsFrom {
+        if self.all.as_ref().is_some_and(has_chart) {
+            ChordsFrom::Chart
+        } else {
+            ChordsFrom::Detected
+        }
+    }
+
+    /// Gives every lane a box, a new one halving the largest box of the stage as it is now, and
+    /// takes out the boxes of lanes there are not ([`Stage::sync_layout`]).
+    fn sync_layout(&mut self) {
+        let Some(rect) = self.stage_rect() else {
+            return;
+        };
+        if let Some(stage) = &mut self.stage {
+            stage.sync_layout((rect.w, rect.h));
+        }
+    }
+
+    /// After any change to the lanes or to a part's own switches: boxes for the lanes, what the
+    /// screen and the sound read made again, heard on the Stage, and kept for the song.
+    fn lanes_changed(&mut self) {
+        self.sync_layout();
+        let Some(stage) = &mut self.stage else {
+            return;
+        };
+        stage.changed();
+        if self.screen == Screen::Stage {
+            self.player.hear(stage.heard());
+        }
+        if let (Some(folder), Some(all), Some(stage)) = (&self.lanes_folder, &self.all, &self.stage)
+            && let Some(hash) = &all.hash
+        {
+            remembered::save(
+                folder,
+                hash,
+                &all.parts,
+                &stage.lanes,
+                &stage.muted,
+                &stage.solo,
+            );
+        }
+    }
+
+    /// Changes the lanes with `change`, then [`Pocket::lanes_changed`]; `None` with no song.
+    fn edit_lanes<T>(&mut self, change: impl FnOnce(&mut Lanes) -> T) -> Option<T> {
+        let out = change(&mut self.stage.as_mut()?.lanes);
+        self.lanes_changed();
+        Some(out)
+    }
+
+    /// Puts `part` alone on a new lane ([`Lanes::put_on_new`]), saying why when refused.
+    fn put_on_new_lane(&mut self, part: usize) {
+        if let Some(Err(why)) = self.edit_lanes(|lanes| lanes.put_on_new(part)) {
+            self.notify(refusal(why, part));
+        }
+    }
+
+    /// Puts `part` where a lane chip's list says: on a lane, on none, or alone on a new one.
+    fn put_part(&mut self, part: usize, on: PutOn) {
+        match on {
+            PutOn::Lane(letter) => {
+                self.edit_lanes(|lanes| lanes.put(part, Some(letter)));
+            }
+            PutOn::None => {
+                self.edit_lanes(|lanes| lanes.put(part, None));
+            }
+            PutOn::New => self.put_on_new_lane(part),
+        }
+    }
+
+    /// Makes a lane showing `shows` (chords from the chart when the song has one, else detected),
+    /// unfolded, saying so when three lanes leave no room.
+    fn add_lane(&mut self, shows: LaneShows) {
+        let from = self.chords_from();
+        let made = self.edit_lanes(|lanes| {
+            let letter = lanes.add(shows)?;
+            if shows == LaneShows::Chords {
+                lanes.edit(letter, |lane| lane.from = from);
+            }
+            Some(letter)
+        });
+        match made {
+            Some(Some(letter)) => self.unfold_lane(letter),
+            Some(None) => self.notify(at_most()),
+            None => {}
+        }
+    }
+
+    /// What a part's number key does to `part`, with `(shift, ctrl, alt)` held, as the full app's
+    /// does: alone on its lane or off it (none), its own Mute (Shift) or Solo (Ctrl), the next
+    /// lane (Alt), a new lane (Alt+Shift).
+    fn part_action(&mut self, part: usize, (shift, ctrl, alt): (bool, bool, bool)) {
+        let Some(stage) = &self.stage else {
+            return;
+        };
+        if part >= stage.muted.len() {
+            return self.notify(say_with("lanes-no-part", &[("part", (part + 1).into())]));
+        }
+        match (shift, ctrl, alt) {
+            (true, _, true) => self.put_on_new_lane(part),
+            (false, _, true) => {
+                self.edit_lanes(|lanes| lanes.step(part, false));
+            }
+            (_, true, false) => self.toggle_own(part, true),
+            (true, false, false) => self.toggle_own(part, false),
+            (false, false, false) => {
+                let was_on = stage.lanes.part_lane(part).is_some();
+                if self.edit_lanes(|lanes| lanes.toggle(part)) == Some(false) && !was_on {
+                    self.notify(at_most());
+                }
+            }
+        }
+    }
+
+    /// Turns `part`'s own Solo, or its own Mute, on or off.
+    fn toggle_own(&mut self, part: usize, solo: bool) {
+        let Some(stage) = &mut self.stage else {
+            return;
+        };
+        let switches = if solo {
+            &mut stage.solo
+        } else {
+            &mut stage.muted
+        };
+        if let Some(on) = switches.get_mut(part) {
+            *on = !*on;
+            self.lanes_changed();
         }
     }
 
@@ -1031,38 +1358,6 @@ impl Pocket {
             None => catalog.msg("screen-every-lane").into_owned(),
         };
         self.notify(name);
-    }
-
-    /// A press on the Parts dialog.
-    fn parts_hit(&mut self, hit: PartsHit) {
-        match hit {
-            PartsHit::Close => self.panel = None,
-            PartsHit::Inside => {}
-            PartsHit::Lyrics => self.toggle_lyrics(),
-            PartsHit::Lane(part, lane) => self.change_setup(|setup| setup.put(part, lane)),
-            PartsHit::Mute(part) => self.change_setup(|setup| setup.toggle_mute(part)),
-        }
-    }
-
-    /// Changes the lanes' setup as `change` does, then hears it, and keeps it for the song.
-    fn change_setup(&mut self, change: impl FnOnce(&mut Setup)) {
-        let Some(lanes) = &mut self.lanes else {
-            return;
-        };
-        let before = lanes.setup.clone();
-        change(&mut lanes.setup);
-        if lanes.setup == before {
-            return;
-        }
-        let heard = lanes.setup.heard();
-        if self.screen == Screen::Stage {
-            self.player.hear(heard);
-        }
-        if let (Some(folder), Some(all)) = (&self.lanes_folder, &self.all)
-            && let (Some(hash), Some(lanes)) = (&all.hash, &self.lanes)
-        {
-            remembered::write(folder, hash, &all.parts, &lanes.setup);
-        }
     }
 
     /// The lyrics' strip under the lanes on or off, remembered.
@@ -1311,8 +1606,8 @@ impl Pocket {
                     if let Some(all) = &mut self.all {
                         all.refit(transpose);
                     }
-                    if let Some(lanes) = &mut self.lanes {
-                        lanes.refit(transpose);
+                    if let Some(stage) = &mut self.stage {
+                        stage.refit(transpose);
                     }
                     self.notify(say_with(
                         "pocket-notice-transpose",
@@ -1572,17 +1867,23 @@ impl Pocket {
                 return;
             }
         }
-        if let Some(parts) = self.parts_layout()
-            && let Some(hit) = parts.hit(x, y)
-        {
-            self.parts_hit(hit);
-            return;
-        }
-        if let Some(lanes) = self.lane_config_layout()
-            && let Some(hit) = lanes.hit(x, y)
-        {
-            self.lane_config_hit(hit);
-            return;
+        if let Some(dialog) = self.lanes_layout() {
+            if let Some(shapes) = self.shapes_list(&dialog) {
+                match shapes.hit(x, y) {
+                    Some(Some(index)) => self.pick_shape(index),
+                    Some(None) => self.close_lists(),
+                    None => {}
+                }
+                return;
+            }
+            if let Some(hit) = dialog.hit(x, y) {
+                self.lanes_hit(hit);
+                return;
+            }
+            // The rest of the dialog takes a press, so it does not fall to the notes under it.
+            if dialog.covers(x, y) {
+                return;
+            }
         }
         match layout.bar.hit(x, y) {
             Some(FrameHit::PlayPause) => self.player.play_pause(),
@@ -1650,6 +1951,11 @@ impl Pocket {
             Keycode::Escape | Keycode::Backspace | Keycode::AcBack if self.menu_open => {
                 self.menu_open = false;
             }
+            Keycode::Escape | Keycode::Backspace | Keycode::AcBack
+                if self.lanes_list.is_some() || self.shapes_open =>
+            {
+                self.close_lists();
+            }
             Keycode::Escape | Keycode::AcBack if self.panel.is_some() => self.panel = None,
             Keycode::Backspace if looped => self.control(ControlHit::ClearLoop),
             Keycode::Backspace if self.panel.is_some() => self.panel = None,
@@ -1684,8 +1990,7 @@ impl Pocket {
                 };
                 self.go(to);
             }
-            Keycode::P => self.menu_item(Item::Parts),
-            Keycode::C => self.menu_item(Item::LaneConfig),
+            Keycode::P | Keycode::C => self.menu_item(Item::Lanes),
             Keycode::V => self.open_panel(Panel::Sheet(Sheet::View)),
             Keycode::F if self.screen == Screen::All => self.cycle_family(),
             #[cfg(feature = "midi")]
@@ -1708,11 +2013,9 @@ impl Pocket {
             Keycode::T => self.midi_notice(pm_machine_core::midi::MidiState::toggle_thru),
             key => {
                 if let Some(part) = part_key(key) {
-                    if shift {
-                        self.change_setup(|setup| setup.toggle_mute(part));
-                    } else {
-                        self.change_setup(|setup| setup.step(part));
-                    }
+                    let ctrl = keymod.intersects(Mod::LCTRLMOD | Mod::RCTRLMOD);
+                    let alt = keymod.intersects(Mod::LALTMOD | Mod::RALTMOD);
+                    self.part_action(part, (shift, ctrl, alt));
                     if self.screen == Screen::All {
                         self.go(Screen::Stage);
                     }
@@ -2020,11 +2323,11 @@ impl Pocket {
         let form = (&layout, self.scale, look);
         match self.screen {
             Screen::Stage => {
-                let (Some(all), Some(lanes)) = (&self.all, &mut self.lanes) else {
+                let (Some(all), Some(stage)) = (&self.all, &mut self.stage) else {
                     return Ok(());
                 };
-                lanes.fit_lookahead(layout.stage, self.scale.px, self.lookahead_us);
-                lanes.draw(
+                stage.fit_lookahead(layout.stage, self.scale.px, self.lookahead_us);
+                stage.draw(
                     canvas,
                     &self.text,
                     form,
@@ -2060,11 +2363,18 @@ impl Pocket {
         if let Some(sheet) = self.sheet_layout() {
             sheet.draw(canvas, &self.text, self.pointer.at())?;
         }
-        if let Some(parts) = self.parts_layout() {
-            parts.draw(canvas, &self.text, self.pointer.at())?;
-        }
-        if let Some(lanes) = self.lane_config_layout() {
-            lanes.draw(canvas, &self.text, self.pointer.at())?;
+        if let Some(dialog) = self.lanes_layout() {
+            // Under the list of shapes, nothing on the dialog lights: a press there closes it.
+            let shapes = self.shapes_list(&dialog);
+            let under = if shapes.is_some() {
+                None
+            } else {
+                self.pointer.at()
+            };
+            dialog.draw(canvas, &self.text, under)?;
+            if let Some(shapes) = shapes {
+                shapes.draw(canvas, &self.text, self.pointer.at())?;
+            }
         }
         if let Some(menu) = menu {
             menu::draw(
@@ -2125,22 +2435,41 @@ impl Pocket {
 
 impl Pocket {
     /// Puts the song given on the command line's parts where `--lane` and `--mute` say, kept as
-    /// any change is, and shows the Stage when they or `--screen stage` ask.
+    /// any change is, and shows the Stage when they or `--screen stage` ask. A lane `--lane`
+    /// names is made, a lane of notes; a part the song has not is passed over.
     fn set_up_given(&mut self, args: &Args) {
-        if !args.lane.is_empty() || !args.mute.is_empty() {
-            self.change_setup(|setup| {
-                for &(part, lane) in &args.lane {
-                    setup.put(part, Some(lane));
-                }
-                for &part in &args.mute {
-                    setup.toggle_mute(part);
-                }
-            });
-        }
-        if args.stage
-            || !args.lane.is_empty()
-            || matches!(args.panel, Some(Panel::Parts | Panel::LaneConfig))
+        if (!args.lane.is_empty() || !args.mute.is_empty())
+            && let Some(stage) = &mut self.stage
         {
+            let count = stage.muted.len();
+            let mut lanes: Vec<(Letter, Lane)> = stage
+                .lanes
+                .iter()
+                .map(|(letter, lane)| (letter, lane.clone()))
+                .collect();
+            let mut on: Vec<Option<Letter>> =
+                (0..count).map(|part| stage.lanes.part_lane(part)).collect();
+            for &(part, letter) in &args.lane {
+                if part >= count {
+                    tracing::warn!(part = part + 1, "--lane: the song has no such part");
+                    continue;
+                }
+                if !lanes.iter().any(|(l, _)| *l == letter) {
+                    lanes.push((letter, Lane::new(LaneShows::Notes)));
+                }
+                on[part] = Some(letter);
+            }
+            let layout = stage.lanes.layout().clone();
+            stage.lanes.restore(lanes, &on);
+            stage.lanes.set_layout(layout);
+            for &part in &args.mute {
+                if let Some(muted) = stage.muted.get_mut(part) {
+                    *muted = true;
+                }
+            }
+            self.lanes_changed();
+        }
+        if args.stage || !args.lane.is_empty() || args.panel == Some(Panel::Lanes) {
             self.go(Screen::Stage);
         }
         // The song's own aids, which a song opened clears, as given.
@@ -2149,8 +2478,8 @@ impl Pocket {
             if let Some(all) = &mut self.all {
                 all.refit(practice.transpose);
             }
-            if let Some(lanes) = &mut self.lanes {
-                lanes.refit(practice.transpose);
+            if let Some(stage) = &mut self.stage {
+                stage.refit(practice.transpose);
             }
         }
         self.player.practice.transpose = practice.transpose;
@@ -2162,6 +2491,46 @@ impl Pocket {
             self.player.send(pm_audio::Command::Loop(Some((a, b))));
         }
     }
+}
+
+/// The lanes there are as the Lanes dialog shows them.
+fn lane_lines(lanes: &Lanes) -> Vec<LaneLine> {
+    lanes
+        .iter()
+        .map(|(letter, lane)| LaneLine {
+            letter,
+            name: lane.name.clone(),
+            naming: false,
+            shows: lane.shows,
+            from: lane.from,
+            drawn: lane.drawn,
+            bass: lane.bass,
+            clef: lane.clef,
+            i_play: lane.i_play,
+            solo: lane.solo,
+            hidden: lane.hidden,
+            parts: lanes.parts_on(letter),
+        })
+        .collect()
+}
+
+/// Whether `all`'s song has a chord chart, for a lane of chords to take its chords from.
+fn has_chart(all: &All) -> bool {
+    pm_song::read_chart(&all.song.chord_marks).is_some()
+}
+
+/// What a notice says when a part cannot go alone on a new lane: why.
+fn refusal(why: NewLaneRefused, part: usize) -> String {
+    match why {
+        NewLaneRefused::Full => at_most(),
+        NewLaneRefused::Alone => say_with("lanes-alone", &[("part", (part + 1).into())]),
+        NewLaneRefused::NoPart => say_with("lanes-no-part", &[("part", (part + 1).into())]),
+    }
+}
+
+/// What a notice says when three lanes leave no room for another.
+fn at_most() -> String {
+    say_with("lanes-at-most", &[("count", MAX_LANES.into())])
 }
 
 /// The part a number key stands for, from 0: 1 to 9.
@@ -2280,12 +2649,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let mut pocket = Pocket {
         screen: Screen::Songs,
         all: None,
-        lanes: None,
+        stage: None,
         lanes_folder: if args.screenshot.is_some() {
             None
         } else {
             remembered::folder()
         },
+        lanes_list: None,
+        shapes_open: false,
+        list_scroll: 0.0,
+        lanes_folded: Vec::new(),
         player,
         banks,
         menu_open: false,
@@ -2664,7 +3037,7 @@ fn screenshot(
         pocket.lookahead_us = args.lookahead.map(|s| (s * 1_000_000.0) as u64);
         pocket.draw(canvas).context("drawing")?;
         let lookahead_us = match pocket.screen {
-            Screen::Stage => pocket.lanes.as_ref().map(Lanes::lookahead_us),
+            Screen::Stage => pocket.stage.as_ref().map(Stage::lookahead_us),
             _ => pocket.all.as_ref().map(All::lookahead_us),
         };
         tracing::info!(?lookahead_us, screen = ?pocket.screen, "song drawn");
@@ -2752,9 +3125,9 @@ mod tests {
             "--screen",
             "stage",
             "--lane",
-            "1:2",
+            "A:2",
             "--lane",
-            "2:3,4",
+            "b:3,4",
             "--mute",
             "2",
             "--panel",
@@ -2768,22 +3141,26 @@ mod tests {
         ])
         .unwrap();
         assert!(a.stage);
-        assert_eq!(a.lane, [(1, 0), (2, 1), (3, 1)]);
+        let (lane_a, lane_b) = (Letter::parse("A").unwrap(), Letter::parse("B").unwrap());
+        assert_eq!(a.lane, [(1, lane_a), (2, lane_b), (3, lane_b)]);
         assert_eq!(a.mute, [1]);
         assert_eq!(a.panel, Some(Panel::Sheet(Sheet::Metronome)));
         assert_eq!(a.practice.speed, 75);
         assert!(a.practice.count_in, "the settings' count-in kept");
         assert_eq!(a.held.0, (1 << 60) | (1 << 64));
         assert_eq!(a.lyrics, Some(false));
-        assert!(args(&["--lane", "3:1"]).is_err(), "two lanes at most");
+        assert!(args(&["--lane", "D:1"]).is_err(), "three lanes at most");
+        let number = args(&["--lane", "1:1"]).unwrap_err().to_string();
+        assert!(number.contains("lettered A to C"), "{number}");
         assert_eq!(
             args(&["--panel", "view"]).unwrap().panel,
             Some(Panel::Sheet(Sheet::View))
         );
         assert_eq!(
             args(&["--panel", "lanes"]).unwrap().panel,
-            Some(Panel::LaneConfig)
+            Some(Panel::Lanes)
         );
+        assert!(args(&["--panel", "parts"]).is_err(), "one Lanes dialog");
         assert!(args(&["--panel", "unknown"]).is_err());
         assert!(args(&["--screen", "grid"]).is_err());
     }
