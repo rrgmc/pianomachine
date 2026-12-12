@@ -3009,7 +3009,7 @@ impl App {
     }
 
     /// Arrange's list of shapes, hung under its *Shapes* in `frame`, while it is open: a small
-    /// picture of each shape for the lanes shown, the one they stand in checked.
+    /// picture and the name of each shape for the lanes shown, the one they stand in checked.
     fn shapes_list(&self, frame: &SongFrame) -> Option<ListPopup<ShapesHit>> {
         if self.compact() {
             return self.compact_shapes_list(frame);
@@ -3031,7 +3031,7 @@ impl App {
             .iter()
             .enumerate()
             .map(|(i, shape)| {
-                ListItem::item(shape.to_text(), ShapesHit::Pick(i))
+                ListItem::item(shape.name(words::locale()), ShapesHit::Pick(i))
                     .lead(Lead::Shape(shape_picture(shape, aspect)))
                     .checked(current == Some(i))
             })
@@ -5359,9 +5359,9 @@ impl App {
     }
 
     /// Puts the cursor on `part` and shows it: with the Lanes panel open the part is selected
-    /// there and its lane unfolded, and the panel stays; otherwise the Parts panel opens on it,
-    /// scrolled to keep it in view. Page Up and Page Down, and a part picked on the stage. The
-    /// cursor is the one both panels share.
+    /// there and its lane unfolded, and the panel stays; otherwise the Parts panel opens on it.
+    /// Either panel scrolls to keep it in view. Page Up and Page Down, and a part picked on the
+    /// stage. The cursor is the one both panels share.
     fn show_part(&mut self, cursor: usize) {
         let Some(loaded) = &mut self.loaded else {
             return;
@@ -5373,6 +5373,10 @@ impl App {
         if self.panel == Some(PanelId::Lanes) {
             if let Some(letter) = loaded.lanes.part_lane(cursor) {
                 self.unfold_lane(letter);
+            }
+            let frame = self.song_frame();
+            if let Some(lanes) = self.lanes_panel(&frame) {
+                self.panel_scroll = lanes.scroll_to(cursor, self.panel_scroll);
             }
             return;
         }

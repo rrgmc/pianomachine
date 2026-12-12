@@ -996,8 +996,8 @@ impl Pocket {
         pm_display::Layout::shapes(&letters)
     }
 
-    /// The list of shapes hung from `dialog`'s *Shape* button, each drawn as the stage would show
-    /// it, the one the lanes stand in checked; `None` unless it is open. Its items are the shapes'
+    /// The list of shapes hung from `dialog`'s *Shape* button, each drawn and named as the stage
+    /// would show it, the one the lanes stand in checked; `None` unless it is open. Its items are the shapes'
     /// places in [`Pocket::shapes`]; off it is `None`, which closes it.
     fn shapes_list(&self, dialog: &LanesLayout) -> Option<ListPopup<Option<usize>>> {
         if !self.shapes_open {
@@ -1016,7 +1016,7 @@ impl Pocket {
             .enumerate()
             .map(|(index, shape)| {
                 let shown = if tall { shape.turned() } else { shape.clone() };
-                ListItem::item(String::new(), Some(index))
+                ListItem::item(shown.name(words::locale()), Some(index))
                     .lead(Lead::Shape(shown.picture()))
                     .checked(shape.same_shape(current))
             })

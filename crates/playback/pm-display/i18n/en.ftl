@@ -308,6 +308,13 @@ lanes-unnamed = Lane
 lanes-new = New lane
 # Pocket's button beside New lane, opening the list of shapes its lanes stand in.
 lanes-shape = Shape
+# The names of the shapes in Arrange's Shapes and Pocket's Shape, beside each picture. $boxes
+# counts the boxes in each row or column, `2 · 1`; a row split again shows its own in brackets.
+lanes-shape-whole = Whole stage
+lanes-shape-across = Side by side
+lanes-shape-down = Stacked
+lanes-shape-rows = Rows: { $boxes }
+lanes-shape-columns = Columns: { $boxes }
 lanes-add-part = Add a part
 lanes-not-on = Not on a lane
 lanes-no-lane = No lane
