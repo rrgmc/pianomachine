@@ -30,8 +30,9 @@ pub enum LaneType {
     Notes,
     /// The song's own chart, voiced on its keys.
     Chart,
-    /// The chords detected from its parts' notes, voiced on its keys. Pocket's, until its lanes
-    /// follow the full app's.
+    /// The chords detected from its parts' notes, voiced on its keys. Neither app makes one now
+    /// (Pocket's lanes are the full app's since phase 3 of the lanes): it stays while the full
+    /// app's old views read a lane of `parts` as detected chords.
     Parts,
     /// The chords detected from every melodic part of the song together, voiced on its keys:
     /// a lane of chords holds no parts of its own.
