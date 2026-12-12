@@ -78,7 +78,7 @@ pub use crate::icon::{set_program_window_icon, set_window_icon};
 pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
 pub use crate::lanes::{
-    LaneLine, LaneSetting, LanesHit, LanesLayout, LanesList, LanesView, NewLaneOf,
+    LaneLine, LaneSetting, LanesHit, LanesLayout, LanesList, LanesSheet, LanesView, NewLaneOf,
 };
 pub use crate::layout::{Divider, Edge, Layout, LayoutError, Split};
 pub use crate::list_popup::{Lead, ListItem, ListPopup, badge};

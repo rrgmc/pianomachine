@@ -311,6 +311,8 @@ lanes-none = No lanes yet. Put a part on a lane to play it.
 # A lane with no name of its own, dim beside its letter's badge.
 lanes-unnamed = Lane
 lanes-new = New lane
+# Pocket's button beside New lane, opening the list of shapes its lanes stand in.
+lanes-shape = Shape
 lanes-add-part = Add a part
 lanes-not-on = Not on a lane
 lanes-no-lane = No lane

@@ -225,11 +225,11 @@ impl Metrics {
 }
 
 /// How much wider than tall a [`Lead::Shape`]'s picture is: about a stage's shape.
-const SHAPE_ASPECT: f32 = 1.5;
+pub(crate) const SHAPE_ASPECT: f32 = 1.5;
 
 /// Lays out a [`Lead::Shape`]'s picture of `boxes`, each a unit rect, over `rect`: each box
 /// filled in `fill` of its letter's color, its letter in `ink` where it fits, a thin gap between.
-fn lay_shape<H: Copy>(
+pub(crate) fn lay_shape<H: Copy>(
     layer: &mut Layer<H>,
     text: &Text,
     rect: FRect,

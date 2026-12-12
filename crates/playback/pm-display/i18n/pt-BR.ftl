@@ -304,6 +304,8 @@ lanes-none = Nenhuma pista ainda. Ponha uma parte numa pista para tocá-la.
 # Uma pista sem nome próprio, apagada ao lado do selo da sua letra.
 lanes-unnamed = Pista
 lanes-new = Nova pista
+# O botão do Pocket ao lado de Nova pista, que abre a lista de formatos das pistas.
+lanes-shape = Formato
 lanes-add-part = Pôr uma parte
 lanes-not-on = Fora das pistas
 lanes-no-lane = Nenhuma pista
