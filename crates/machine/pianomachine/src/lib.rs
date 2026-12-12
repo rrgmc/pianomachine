@@ -3048,7 +3048,7 @@ impl App {
     }
 
     /// The list of shapes hung from the Lanes sheet's *Shape* button on a compact screen, each
-    /// drawn as the Stage would show it, the one the lanes stand in checked; `None` unless it is
+    /// drawn and named as the Stage would show it, the one the lanes stand in checked; `None` unless it is
     /// open. Its items are the shapes' places in [`App::compact_shapes`].
     fn compact_shapes_list(&self, frame: &SongFrame) -> Option<ListPopup<ShapesHit>> {
         if !self.shapes_open {
@@ -3064,7 +3064,7 @@ impl App {
             .enumerate()
             .map(|(index, shape)| {
                 let shown = if tall { shape.turned() } else { shape.clone() };
-                ListItem::item(String::new(), ShapesHit::Pick(index))
+                ListItem::item(shown.name(words::locale()), ShapesHit::Pick(index))
                     .lead(Lead::Shape(shown.picture()))
                     .checked(shape.same_shape(current))
             })
