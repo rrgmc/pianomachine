@@ -2407,6 +2407,8 @@ impl App {
         if let Some(loaded) = &mut self.loaded {
             loaded.set_every(every);
         }
+        // A lane of lyrics shows the words only off All parts, so the lyrics row may come or go.
+        self.refresh_lyrics();
     }
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
