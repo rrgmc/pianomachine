@@ -35,7 +35,7 @@ pianomachine song.kar
 | **Left** / **Right** | Move five seconds back or forward |
 | **Home** | Go back to the start (or to the loop's start) |
 | **Shift+Esc** | Go back to the song list (or click or tap the song's name, behind the **‹**) |
-| **Esc** | Close the panel open at the right; it never leaves the song |
+| **Esc** | End [Arrange](#where-the-lanes-stand), or close the panel open at the right; it never leaves the song |
 
 **H** (or **?**) opens a sheet of
 every key over the song, grouped by what they are for; **H** or **Esc** closes it. When the window
@@ -360,7 +360,8 @@ the transpose, keep their **−** and **+**, and choices that already show every
 colors, stay as they are.
 
 Clicking a part's row picks it, as clicking its notes on the screen does, and clicking its number
-[finds its notes](#parts) for two seconds. The header holds **Views** (a bookmark, see
+[finds its notes](#parts) for two seconds. The header holds **Arrange** (a box split in three, see
+[Where the lanes stand](#where-the-lanes-stand)), **Views** (a bookmark, see
 [Views](#views)), a pair of chevrons that unfolds every lane of notes, or folds them all once all
 are open, **Pin**, the double arrow that makes the panel **slim** (narrower, its switches pictures
 alone) and back, and close. The app remembers slim or whole, and the pin, for the next time it
@@ -445,11 +446,41 @@ A lane's settings are saved in the song's views.
 
 ### Where the lanes stand
 
-For now the lanes stand in one row across the Stage, in the order of their letters, each as wide as
-its keys need. Each lane shows only the keys of the parts on it, so its keys are as wide as
-possible, and as **auto-fit** changes them a lane narrows or widens. If a lane's keys get too
-narrow to read, it says **Too narrow** across its top until you widen the window or put parts on
-fewer lanes (the **All parts** side skips the warning).
+The lanes stand on the Stage in **boxes**: the Stage is one box, split side by side or one over
+the other, and each half is a lane or is split again. Nobody has to arrange anything: **a new lane
+halves the largest box**, along its longer side, so a second lane stands beside the first on a
+wide window, and a third under one of them. A hidden lane's box closes up and the others take its
+room; shown again, it comes back where it was. A lane that goes keeps its place too, for when it
+comes back.
+
+A box keeps its size while the song plays. Its lane's keys stretch to fill its width, as far as
+they still look like keys for the box's height, and are centered in it, so auto-fit changing the
+keys never slides the lanes about. Each lane shows only the keys of the parts on it. If a lane's
+keys get too narrow to read, it says **Too narrow** across its top until you widen the window,
+widen its box, or put parts on fewer lanes (the **All parts** side skips the warning). A lane of
+drums keeps its tracks and pads, stretched to fill its box as keys are.
+
+**Drag the room between two boxes** to share the room between them differently, with the mouse
+or a finger: it snaps to a quarter, a third, a half, two thirds and three quarters as it passes
+them, and keeps either side from closing up.
+
+**Arrange**, the button with a box split in three in the [Lanes panel](#the-lanes-panel)'s header, turns
+the Stage into a place to rearrange the lanes (it needs two lanes shown). The notes dim, each box
+shows its lane's badge and name large in its middle, and a bar across the top of the Stage says
+what to do:
+
+- **Drag a lane** by its box onto another lane's box. Dropped near an **edge**, it docks there,
+  the two sharing that box; dropped on the **middle**, the two lanes swap places. Where it would
+  land is lit in its color while you drag; dropped anywhere else, nothing changes.
+- **Shapes** opens a list of the shapes the lanes shown can stand in, each pictured in the lanes'
+  colors, the one they stand in now checked: one row, one column, and every way to group them, up
+  to four lanes; for five or six, rows and columns of them. Pick one to stand the lanes so.
+- **Done**, **Arrange** again, or **Esc** ends arranging; **Esc** first closes the list of shapes
+  when it is open. Arranging also ends on All parts, when fewer than two lanes are shown, and when
+  the song closes.
+
+On a narrow window, or a tablet, where the Lanes panel lies over the Stage, Arrange closes the
+panel, since it is done on the Stage. A [view](#views) keeps where the lanes stand.
 
 At its top left each lane has its letter badge, its name after it, and the pictures of the parts
 on it, each in its own part color, so you can tell them apart however you have the notes colored.
@@ -517,6 +548,7 @@ Lanes are named by their letter on the command line too:
 | `--i-play A,B` | Turns I play on for lanes A and B |
 | `--lane-solo A` | Solos lane A |
 | `--lane-hide C` | Hides lane C |
+| `--layout "A|(B/(C|D))"` | Where the lanes stand: `|` puts two side by side, `/` one over the other, brackets group, and a share as a percent follows a box, as in `A:40|B` (A takes 40% of the width). Letters only, each lane made by the other options once |
 
 `--part 1,3` puts parts 1 and 3 on lane A, unless `--lane` places them. A lane given as a number,
 as in `--lane 2:3,4`, is refused with a message giving the letter form, and `--lyrics-lane` is
@@ -525,7 +557,8 @@ refused too: use `--lane-type D:lyrics` for a lane of lyrics.
 ### Views
 
 A **view** puts the lanes and parts back as you set them, in one pick: which lanes there are, by
-letter, with their names, what each shows and its settings, I play, Solo and Hide; which lane each
+letter, with their names, what each shows and its settings, I play, Solo and Hide; where they
+stand on the Stage; which lane each
 part is on; which parts are muted or soloed, and their colors; curated or by channel; the chord
 part; and the drum tracks muted or soloed. Save as many as you like for a song, such as "Right
 hand" or "Bass and drums".
@@ -546,8 +579,8 @@ hand" or "Bass and drums".
   of its old lane numbers, with their names and settings, so the song sounds as it did: a lane
   whose parts were all played by you becomes a lane with I play on, a part that was off goes on no
   lane and is muted, and the chords and the lyrics become lanes of chords and of lyrics. Lanes past
-  the sixth leave their parts on no lane. The shape the lanes stood in (rows, row heights, equal
-  boxes) is not kept; save the view again to keep it as it is now.
+  the sixth leave their parts on no lane. The shape the lanes stood in is not kept: they stand as
+  new lanes do, and you can [arrange](#where-the-lanes-stand) them and save the view again.
 - A song still opens as it always has; nothing changes until you pick a view. The speed, the
   transpose and the loop are not part of a view.
 - Views are yours, never in the package: a file per song in your **views folder**,
@@ -1373,7 +1406,7 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **Left** / **Right** | Back or forward five seconds |
 | **Home** | Go to the start, or to the loop's start |
 | **Shift+Esc** | Back to the song list (Esc alone does, on a tablet or a phone, with no panel open) |
-| **Esc** | Close the panel at the right |
+| **Esc** | End Arrange, or close the panel at the right |
 | **Ctrl+L** | Choose the language (on the song list too) |
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
 | **Ctrl+,** | Settings |
