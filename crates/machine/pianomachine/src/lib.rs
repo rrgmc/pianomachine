@@ -2118,9 +2118,9 @@ fn set_mutes(mutes: &pm_audio::Mutes, loaded: &Loaded) {
 }
 
 /// What a refused new lane for `part` says.
-fn refusal(why: NewLaneRefused, part: usize) -> String {
+fn refusal(why: NewLaneRefused, part: usize, max: usize) -> String {
     match why {
-        NewLaneRefused::Full => say_with("lanes-at-most", &[("count", Letter::COUNT.into())]),
+        NewLaneRefused::Full => say_with("lanes-at-most", &[("count", max.into())]),
         NewLaneRefused::Alone => say_with("lanes-alone", &[("part", (part + 1).into())]),
         NewLaneRefused::NoPart => say_with("lanes-no-part", &[("part", (part + 1).into())]),
     }
@@ -2770,8 +2770,21 @@ impl App {
     }
 
     /// Changes the lanes with `change`, then [`App::lanes_changed`]; `None` with no song.
+    /// Compact, a lane the change makes starts unfolded, as Pocket's do.
     fn edit_lanes<T>(&mut self, change: impl FnOnce(&mut Lanes) -> T) -> Option<T> {
-        let out = change(&mut self.loaded.as_mut()?.lanes);
+        let lanes = &mut self.loaded.as_mut()?.lanes;
+        let before: Vec<Letter> = lanes.iter().map(|(letter, _)| letter).collect();
+        let out = change(lanes);
+        let made: Vec<Letter> = lanes
+            .iter()
+            .map(|(letter, _)| letter)
+            .filter(|letter| !before.contains(letter))
+            .collect();
+        if self.compact() {
+            for letter in made {
+                self.unfold_lane(letter);
+            }
+        }
         self.lanes_changed();
         Some(out)
     }
@@ -2790,7 +2803,7 @@ impl App {
         if self.edit_lanes(|lanes| lanes.toggle(part)) == Some(false) && !was_on {
             self.notify(say_with(
                 "lanes-at-most",
-                &[("count", Letter::COUNT.into())],
+                &[("count", self.lane_max().into())],
             ));
         }
     }
@@ -2804,7 +2817,7 @@ impl App {
             loaded.cursor = Some(part);
         }
         if let Some(Err(why)) = self.edit_lanes(|lanes| lanes.put_on_new(part)) {
-            self.notify(refusal(why, part));
+            self.notify(refusal(why, part, self.lane_max()));
         }
     }
 
@@ -4917,7 +4930,7 @@ impl App {
             Some(Some(letter)) => self.unfold_lane(letter),
             Some(None) => self.notify(say_with(
                 "lanes-at-most",
-                &[("count", Letter::COUNT.into())],
+                &[("count", self.lane_max().into())],
             )),
             None => {}
         }
@@ -9063,8 +9076,9 @@ mod tests {
             Err(NewLaneRefused::Alone),
             "alone already"
         );
-        assert!(refusal(NewLaneRefused::Alone, 0).contains('1'));
-        assert!(refusal(NewLaneRefused::Full, 0).contains('6'));
+        assert!(refusal(NewLaneRefused::Alone, 0, 6).contains('1'));
+        assert!(refusal(NewLaneRefused::Full, 0, 6).contains('6'));
+        assert!(refusal(NewLaneRefused::Full, 0, COMPACT_LANES).contains('3'));
     }
 
     #[test]

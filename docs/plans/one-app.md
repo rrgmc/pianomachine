@@ -40,6 +40,12 @@ In the full app, before any layout work, since it is wanted on every screen.
 
 ## 2. The compact layout
 
+*Built 2026-12-12: `pm_machine_core::compact::Fit`, the compact `SongFrame` and the menu moved to
+`pm_display::menu`; see [the app's note](../architecture/app.md#the-compact-layout) and
+[the decision](../decisions/interface.md#the-compact-layout-keeps-pockets-menu-and-sheets).
+**Left for later**: Pocket's input paths still have their own wiring (only the menu is shared), and
+the compact layout has not been tried on the phone.*
+
 - **The mode**: a `Compact` state in `pm-machine-core` decided from the window's size, with the
   threshold measured in phone-sized and tablet-sized windows; `--phone` gains the full app.
 - **The title row becomes Pocket's folding menu**, and each panel (Lanes, Parts, Practice, View,
