@@ -238,8 +238,15 @@ pub fn badge<H: Copy>(layer: &mut Layer<H>, rect: FRect, letter: Letter) {
     lay_badge(layer, rect, letter, letter.color(), Letter::INK);
 }
 
-/// [`badge`] in `fill` and `ink`, for a badge drawn dim.
-fn lay_badge<H: Copy>(layer: &mut Layer<H>, rect: FRect, letter: Letter, fill: Rgb, ink: Rgb) {
+/// [`badge`] in `fill` and `ink`, for a badge drawn dim: a disabled item's, or a part's chip
+/// while its notes fall off its lane.
+pub(crate) fn lay_badge<H: Copy>(
+    layer: &mut Layer<H>,
+    rect: FRect,
+    letter: Letter,
+    fill: Rgb,
+    ink: Rgb,
+) {
     let side = rect.w.min(rect.h).max(0.0);
     let square = FRect::new(
         rect.x + (rect.w - side) / 2.0,
