@@ -15,6 +15,7 @@
 //! text left to right builds it.
 
 use sdl3::render::FRect;
+use sm_locale::Locale;
 
 use crate::lane::Letter;
 
@@ -420,6 +421,23 @@ fn even_ratio(split: Split, first: &Node, second: &Node) -> f32 {
 /// A ratio as a whole percent, 1 to 99.
 fn to_percent(ratio: f32) -> u32 {
     ((ratio * 100.0).round() as u32).clamp(1, 99)
+}
+
+/// How many boxes each of `boxes` holds, as [`Layout::name`] says them: `2 · 1`. A box that is
+/// one lane counts 1, a row (or column) of lanes its length, and one split again its own counts
+/// in brackets, `(1 · 2)`.
+fn box_counts(boxes: &[Shape]) -> String {
+    boxes
+        .iter()
+        .map(|shape| match shape {
+            Shape::Lane(_) => "1".to_owned(),
+            Shape::Run(_, inner) if inner.iter().all(|b| matches!(b, Shape::Lane(_))) => {
+                inner.len().to_string()
+            }
+            Shape::Run(_, inner) => format!("({})", box_counts(inner)),
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
 }
 
 /// A box's shape with each run of same-way splits as one list of boxes, ratios dropped.
@@ -906,6 +924,33 @@ impl Layout {
         }
     }
 
+    /// The shape's name in `locale`, as a list of shapes says it beside its picture: *Side by
+    /// side* or *Stacked* for one row or one column; otherwise its rows (or columns) and how
+    /// many boxes each holds, a row split again bracketed with its own counts: *Rows: 2 · 1*,
+    /// *Columns: 1 · (1 · 2)*. One lane fills the *Whole stage*. Ratios and letters are left
+    /// out, as [`Layout::same_shape`] leaves them out. An empty layout is empty text.
+    #[must_use]
+    pub fn name(&self, locale: Locale) -> String {
+        let words = crate::words::messages(locale);
+        match self.root.as_ref().map(Node::shape) {
+            None => String::new(),
+            Some(Shape::Lane(_)) => words.msg("lanes-shape-whole").into_owned(),
+            Some(Shape::Run(split, boxes)) => {
+                let flat = boxes.iter().all(|b| matches!(b, Shape::Lane(_)));
+                let key = match (split, flat) {
+                    (Split::Across, true) => return words.msg("lanes-shape-across").into_owned(),
+                    (Split::Down, true) => return words.msg("lanes-shape-down").into_owned(),
+                    (Split::Across, false) => "lanes-shape-columns",
+                    (Split::Down, false) => "lanes-shape-rows",
+                };
+                let counts = box_counts(&boxes);
+                words
+                    .msg_with(key, &[("boxes", counts.into())])
+                    .into_owned()
+            }
+        }
+    }
+
     /// The layout as a small picture draws it ([`crate::Lead::Shape`]): each lane's box in unit
     /// rects, 0 to 1 across and down, with no gap between, in reading order.
     #[must_use]
@@ -1344,6 +1389,61 @@ mod tests {
                 "(A/B)|(C/D)|(E/F)",
             ]
         );
+    }
+
+    #[test]
+    fn each_shape_offered_has_a_name_of_its_own() {
+        let letters: Vec<Letter> = Letter::ALL.to_vec();
+        let names = |n: usize| -> Vec<String> {
+            Layout::shapes(&letters[..n])
+                .iter()
+                .map(|shape| shape.name(Locale::English))
+                .collect()
+        };
+        assert_eq!(names(1), vec!["Whole stage"]);
+        assert_eq!(names(2), vec!["Side by side", "Stacked"]);
+        assert_eq!(
+            names(3),
+            vec![
+                "Side by side",
+                "Stacked",
+                "Columns: 1 · 2",
+                "Columns: 2 · 1",
+                "Rows: 1 · 2",
+                "Rows: 2 · 1",
+            ]
+        );
+        assert_eq!(
+            names(6),
+            vec![
+                "Side by side",
+                "Stacked",
+                "Rows: 3 · 3",
+                "Columns: 3 · 3",
+                "Rows: 2 · 2 · 2",
+                "Columns: 2 · 2 · 2",
+            ]
+        );
+        // A column split again says its own rows in brackets.
+        assert_eq!(
+            p("A|(B/(C|D))").name(Locale::English),
+            "Columns: 1 · (1 · 2)"
+        );
+        // No two shapes offered share a name, whatever the lanes, in every language.
+        for &locale in Locale::ALL {
+            for n in 1..=letters.len() {
+                let shapes = Layout::shapes(&letters[..n]);
+                let mut said: Vec<String> = shapes.iter().map(|s| s.name(locale)).collect();
+                assert!(said.iter().all(|name| !name.is_empty()));
+                said.sort();
+                said.dedup();
+                assert_eq!(said.len(), shapes.len(), "{n} lanes in {locale:?}");
+            }
+        }
+        // The name is the shape's: its letters and ratios are left out.
+        assert_eq!(p("B:30|A").name(Locale::English), "Side by side");
+        assert_eq!(Layout::default().name(Locale::English), "");
+        assert_eq!(p("A|(B/C)").turned().name(Locale::English), "Rows: 1 · 2");
     }
 
     #[test]

@@ -2692,7 +2692,7 @@ impl App {
     }
 
     /// Arrange's list of shapes, hung under its *Shapes* in `frame`, while it is open: a small
-    /// picture of each shape for the lanes shown, the one they stand in checked.
+    /// picture and the name of each shape for the lanes shown, the one they stand in checked.
     fn shapes_list(&self, frame: &SongFrame) -> Option<ListPopup<ShapesHit>> {
         if !self.shapes_open || self.arrange.is_none() {
             return None;
@@ -2711,7 +2711,7 @@ impl App {
             .iter()
             .enumerate()
             .map(|(i, shape)| {
-                ListItem::item(shape.to_text(), ShapesHit::Pick(i))
+                ListItem::item(shape.name(words::locale()), ShapesHit::Pick(i))
                     .lead(Lead::Shape(shape_picture(shape, aspect)))
                     .checked(current == Some(i))
             })

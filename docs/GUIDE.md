@@ -474,7 +474,10 @@ what to do:
   land is lit in its color while you drag; dropped anywhere else, nothing changes.
 - **Shapes** opens a list of the shapes the lanes shown can stand in, each pictured in the lanes'
   colors, the one they stand in now checked: one row, one column, and every way to group them, up
-  to four lanes; for five or six, rows and columns of them. Pick one to stand the lanes so.
+  to four lanes; for five or six, rows and columns of them. Pick one to stand the lanes so. Each is
+  named beside its picture: **Side by side** and **Stacked** for one row and one column, and the
+  others by their rows or columns and the boxes in each, top or left first: **Rows: 2 · 1** is two
+  lanes over one. A row split again shows its own boxes in brackets, as **Columns: 1 · (1 · 2)**.
 - **Done**, **Arrange** again, or **Esc** ends arranging; **Esc** first closes the list of shapes
   when it is open. Arranging also ends on All parts, when fewer than two lanes are shown, and when
   the song closes.
@@ -1278,8 +1281,9 @@ again after a failure.
   chords, lyrics), where its chords come from and what they are drawn as (keys, guitar, ukulele,
   a staff, names), the slash chord's bass, the clef, and **Remove lane**.
 - **New lane** makes a lane for a part, of chords, or of the lyrics; it is dim at three lanes.
-- **Shape**, beside it with two lanes or three, lists the shapes they can stand in, drawn as the
-  Stage would show them, the one in use checked. Pick one and the lanes stand in it.
+- **Shape**, beside it with two lanes or three, lists the shapes they can stand in, drawn and named
+  as the Stage would show them (**Side by side**, **Stacked**, **Rows: 2 · 1** and so on, as
+  Arrange names them), the one in use checked. Pick one and the lanes stand in it.
 - The parts on no lane are listed under **Not on a lane**. A part's lane chip lists the lanes,
   **No lane** and **New lane**; a long press on it (or a right-click) puts the part alone on a new
   lane.

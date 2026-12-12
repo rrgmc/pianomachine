@@ -1,0 +1,1 @@
+- Arrange's **Shapes** and Pocket's **Shape** name each shape beside its picture (**Side by side**, **Stacked**, **Rows: 2 · 1**…), in every language, where the full app showed the layout's text and Pocket nothing.
