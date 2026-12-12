@@ -210,7 +210,8 @@ impl super::Saved for PartSetting {
 /// One view, v3: the grouping, the lanes by letter, the parts and the drum tracks.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct View {
-    /// What the list calls it.
+    /// What the list calls it; empty, and left out, in a song's last setup ([`super::last`]).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub name: String,
     /// Whether a packaged song's parts are by channel rather than curated.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
