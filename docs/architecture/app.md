@@ -276,6 +276,17 @@ is the lane whose name is being typed and the text so far (a click on `Screen::l
 Alt+N): it takes every key and the text events until Enter or Esc, and a click elsewhere keeps it.
 The overlay carries `lane_names`, `lane_naming`, and `chart_cursor`; `--lane-name R:NAME` names a
 cell at the start.
+`lane_args` reads the lane options by letter, for the lanes model (`pm_machine_core::lanes`), and is
+not wired into `parse_args` yet: `LaneArgs::take` reads one of `lane_args::OPTIONS` (`--lane B:3,4`,
+`--lane-name`, `--lane-type` with `notes`, `chords`, `chart`, `detected`, `chord-part` or `lyrics`,
+`--lane-bass`, `--lane-instrument`, `--lane-clef`, `--i-play`, `--lane-solo`, `--lane-hide`), refusing
+a lane given as a number with the letter form, `--lane-type X:parts` with `detected`, and
+`--lyrics-lane` with `--lane-type D:lyrics`. `lane_args::apply` builds them on a song's `Lanes`
+through `Lanes::restore`, keeping the lanes no option changes: `--part`'s parts (`LaneArgs::played`)
+go on lane A unless `--lane` places them, `chords` is the chart when the song has one, else
+detected, and what cannot stand (parts on a lane of chords, a second lane of lyrics, a chart or
+lyrics the song lacks, a setting for a lane there is not, I play or Solo on a lane that does not
+sound) is refused, changing nothing.
 `muted` and `solo` are the UI's copy; `set_muted` and `set_solo` call `sync_mutes`, which sets every
 part's bit in `Shared::mutes` from `Loaded::audible` (not muted, and soloed if any part is), and
 `NO_PART`'s bit while a part is soloed, so the audio thread knows nothing of solo. The same runs when
@@ -301,11 +312,33 @@ makes `Store::keeps` false and nothing is read or written. `App::show` loads the
 for a folder a cloud drive changes; they are written at once on every change, and a song left
 with none has no file.
 
-`Loaded::capture` gives the switches as a v2 `views::View`: the grouping, each part's play, mute,
-solo and 4 × 4 cell index with its name and channels (`views::channels`), trimmed per-lane metadata
-arrays, `row_heights` (`Grid::saved_shares`, empty while even), `equal_boxes`, and the drum pads.
-Legacy v1 views are migrated on read (`SongViews::migrate`), remapping 3 × 3 indices `(row, col)`
-to `row * 4 + col`.
+The files are views schema v3 (`views::v3`, `"views_version": 3`): each view's `lanes` by letter
+(`ViewLane`: name, shows, from, drawn, bass, clef, I play, solo, hidden) and its `parts`
+(`v3::PartSetting`: name and channels, `lane` as `"A"` or `null`, its own `muted` and `solo`, color,
+chord part), and the drum pads; a setting at its default is left out, a name this build does not
+know reads as the default, and unknown fields are read past. `v3::View::capture` makes one from
+`Lanes` and each part's own switches (`v3::Capture`); `View::lanes` and `View::song_lanes` (each song
+part's lane, through what `match_parts` found) give what `Lanes::restore` takes, and `View::restore`
+calls it. `match_parts` takes any saved part (`views::Saved`), so it finds a v3 view's parts as it
+did an old one's.
+
+A v1 or v2 view (`views::View`: each part's play, mute, solo and 4 × 4 cell, per-cell arrays of
+names, hidden, types, bass, instruments and clefs, the lyrics' cell and place, row heights, equal
+boxes) is converted by `v3::View::from_old` through `Lanes::from_old`, in terms of the view's own
+part list, so `match_parts` maps the converted parts unchanged: a part's role is
+`OldRole::of(played, muted)` and its lane number its cell; each cell's settings become a `Lane`,
+a `chart` cell a lane of chords from the chart, a `parts` cell (chords from the lane's own parts)
+from every part (`detected`), a `chord-part` cell from the chord part; the lyrics on a lane become a
+lane of lyrics, on their own cell that cell's, on a cell parts were played on a lane of their own
+lettered right after it (cells are doubled for `from_old`, the lyrics taking the odd number). Row
+heights, equal boxes and the grid are dropped. A v1 view's 3 × 3 lanes are moved to 4 × 4 cells
+first (`View::migrate_v1_to_v2`, `row * 4 + col`). `views::read_view` reads a view of any version
+as v3.
+
+Until the app keeps its parts on lanes, `Loaded::capture` still gives the switches as the old
+`views::View`, and `SongViews` holds that shape: it is written as v3 (`v3::View::from_old`), and a
+v3 view read is turned back into it (`From<&v3::View>`: lane A on cell 0 and so on, a part on a
+lane played, I play its Mute). This shim goes when `capture` and `apply` move to `Lanes`.
 `Loaded::apply` finds each saved part with `views::match_parts` (name and channels, else channels,
 else name, each only when one part answers), turns the parts it does not find off, plays the
 busiest when the view plays none, and says how many saved parts were not found.
