@@ -174,6 +174,32 @@ impl ChordsFrom {
     }
 }
 
+/// Where a part is put from a list naming lanes: the Parts screen's and the Lanes panel's lane
+/// chip, and a lane's *Add a part*.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PutOn {
+    /// On this lane, with whatever parts are on it already.
+    Lane(Letter),
+    /// On no lane: its notes fall nowhere, and whether it is heard is its own Mute's.
+    None,
+    /// Alone on a new lane of notes, taking the lowest free letter.
+    New,
+}
+
+/// A lane as a list of lanes names it, for a panel that shows lanes without laying them out:
+/// the Parts screen's lane chips.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LaneChoice {
+    /// Its letter, drawn as its badge.
+    pub letter: Letter,
+    /// The name the player gave it; empty when unnamed.
+    pub name: String,
+    /// What it shows: only a lane of notes takes parts, so the others are listed dimmed.
+    pub shows: LaneShows,
+    /// What the list says after the badge: its name, or what it shows when unnamed.
+    pub label: String,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

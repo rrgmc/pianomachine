@@ -40,9 +40,10 @@ accent's primary button and the choice's segments.
 as the mockup's icons: no image files and no glyphs the font may lack. A picture is any type that
 is a `Picture`: it draws itself into the `Shapes`, and holds `pm-ui`'s own `Glyph`s (`From<Glyph>`)
 for the minus, plus and pin `pm-ui`'s own widgets put on buttons. `pm_ui::Glyph` names 32 shapes by
-what they show (`ChevronLeft`, `Gear`, `Headphones`); `pm_display::ui::Glyph` names the app's 36
+what they show (`ChevronLeft`, `Gear`, `Headphones`); `pm_display::ui::Glyph` names the app's 40
 pictures by what they mean (`Back`, `Settings`, `Solo`), maps each to its shape (`Glyph::shape`)
-and draws the four that are only the app's (`Parts`, `Lanes`, `Timelines`, `Above`) itself.
+and draws the seven that are only the app's (`Parts`, `Lanes`, `Stage`, `Timelines`, `Above`,
+`Menu`, `Check`) itself.
 
 `Shapes` gathers the triangles of rounded rectangles, outlines, lines and discs and draws them in
 one `render_geometry` call. Labels are cut short with an ellipsis (`fit`). `pm_ui::theme` is the
@@ -660,6 +661,40 @@ finds a click on it there.
 window), each line at least the touch target high on a touch screen, as many lines as fit, scrolled to keep the selected line in view, so the app keeps only
 which line is selected. `Screen::choice_hit` gives `ChoiceHit::Item(line)`, `Inside` (the heading
 or the hint) or `Outside`.
+
+## The list under a button
+
+`list_popup::ListPopup` is the list a button opens to pick one of several named values
+([the decision](../decisions/interface.md#a-choice-of-more-than-two-values-opens-a-list)): a
+lane's settings, a part's lane, the chord part. The panel that opens it hands it its rows
+(`ListItem`: a `Heading`, dim and small, or an `Item` with its words, a dim `detail` at the right,
+a `Lead` before the words, `checked`, `enabled`, `more` and its hit), the button it hangs from,
+the room it must stay in, what a click off it means, and how far it is scrolled. It is laid out
+with no drawing, as everything else, into two `Layer`s: the box (a soft shadow, the raised fill
+and its edge) and the rows, scrolled and drawn clipped to the box's body, so a row scrolled out of
+it neither shows nor takes a click.
+
+- **Placed by its anchor**: under the button, its left edge on the button's; above it when it fits
+  there and not under; else on the roomier side, cut to it, while that shows a few rows; else over
+  the button. Always inside the room given, never taller than it.
+- **Sized by its rows**: as wide as its widest row and at least as wide as the button, cut to the
+  room (words then end in an ellipsis, a detail keeping at least half the room). An item is the
+  touch target high on a touch screen or a television, compact with a mouse; a heading is compact.
+- **Every row keeps the check mark's column** (`Glyph::Check`, in the accent), and the leads'
+  column once any item has a lead, so the words line up whichever rows are checked or led. A
+  lead is a lane's badge or a part's number on a square in its color; `more` puts a "›" at the
+  right, for a row that opens another list.
+- **Hits**: `ListPopup::hit` gives an item's hit inside the box, `None` on a heading, a disabled
+  item (drawn faded toward the box's fill) or the padding, and the close hit anywhere off it;
+  `covers` tells the panel under it to leave the pointer alone. `max_scroll` and the clamped
+  `scroll` let the app keep only the offset.
+
+`list_popup::badge` lays out **a lane's letter badge**, the one way a lane's letter is drawn
+([the decision](../decisions/display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter)):
+the largest square the rect holds, rounded, filled in `Letter::color`, the letter centered in
+`Letter::INK`. The letter's size follows the square's (`badge_size`: large from 30 points, small
+from 17, tiny under), so a chip a few points high still reads. The `widgets` example draws the
+badges and an open list.
 
 ## The keys sheet
 
