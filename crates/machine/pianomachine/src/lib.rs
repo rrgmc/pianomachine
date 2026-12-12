@@ -55,7 +55,8 @@
 //! Ctrl+`0` unsolos every part (their own switches; a lane's stay). Alt+N names the lane of the
 //! part in focus, as a click on a lane's label does. `--part` puts parts on lane A, `--lane
 //! L:N,N` on lane L, and the other lane options set lanes up at the start (see [`lane_args`]);
-//! `--mute` and `--solo` set the parts' own switches. Tab opens and closes the Lanes panel.
+//! `--layout TEXT` says where they stand, as `A:40|(B/C)` (A on the left in 40% of the stage, B
+//! over C on the right); `--mute` and `--solo` set the parts' own switches. Tab opens and closes the Lanes panel.
 //! **R**, or Reset in the Parts panel, puts every part back as the song opened; the
 //! first press only asks ("Sure?"), and a second within a few seconds confirms it.
 //!
@@ -429,14 +430,14 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane L:N,N]... \
-                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--speed PERCENT] \
+                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
-                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] \
+                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|none] [--panel-over] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \

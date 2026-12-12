@@ -1,22 +1,26 @@
 //! The command line's lane options: lanes named by their letter, A to F, as the Lanes panel names
 //! them. `--lane B:3,4` puts parts 3 and 4 on lane B; `--lane-name`, `--lane-type`,
 //! `--lane-bass`, `--lane-instrument` and `--lane-clef` set a lane's settings; `--i-play`,
-//! `--lane-solo` and `--lane-hide` its switches. A lane given as a number, as before the letters,
+//! `--lane-solo` and `--lane-hide` its switches; `--layout` where the lanes stand, as the layout's
+//! text (`A:40|(B/C)`, see [`Layout::parse`]). A lane given as a number, as before the letters,
 //! is refused with the letter form, and so is `--lyrics-lane`, which a lane of lyrics replaced.
 //!
 //! [`LaneArgs::take`] reads one option; [`apply`] builds the lanes they ask for on a song's
 //! [`Lanes`]. See [the
-//! decision](../../../docs/decisions/parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it).
+//! decision](../../../docs/decisions/parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it),
+//! and [the layout's](../../../docs/decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two).
 
 use std::ffi::OsString;
 
 use anyhow::{Context, Result, anyhow, bail};
-use pm_display::{ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, Letter};
+use pm_display::{
+    ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, Layout, LayoutError, Letter,
+};
 use pm_machine_core::args::part_numbers;
 use pm_machine_core::lanes::{Lane, Lanes};
 
 /// Every option [`LaneArgs::take`] reads.
-pub const OPTIONS: [&str; 10] = [
+pub const OPTIONS: [&str; 11] = [
     "--lane",
     "--lane-name",
     "--lane-type",
@@ -26,6 +30,7 @@ pub const OPTIONS: [&str; 10] = [
     "--i-play",
     "--lane-solo",
     "--lane-hide",
+    "--layout",
     "--lyrics-lane",
 ];
 
@@ -57,7 +62,7 @@ impl LaneKind {
 }
 
 /// The lane options given, in the order given.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct LaneArgs {
     /// Parts put on a lane (`--lane B:3,4`), as (part, lane), the part numbered from 0.
     pub parts: Vec<(usize, Letter)>,
@@ -80,6 +85,8 @@ pub struct LaneArgs {
     pub solo: Vec<Letter>,
     /// Lanes taken off the stage (`--lane-hide C`).
     pub hide: Vec<Letter>,
+    /// Where the lanes stand (`--layout "A|(B/C)"`); the last given counts.
+    pub layout: Option<Layout>,
 }
 
 impl LaneArgs {
@@ -96,6 +103,7 @@ impl LaneArgs {
             "--i-play" => self.i_play.extend(letters(option, value)?),
             "--lane-solo" => self.solo.extend(letters(option, value)?),
             "--lane-hide" => self.hide.extend(letters(option, value)?),
+            "--layout" => self.layout = Some(layout(value)?),
             "--lyrics-lane" => return Err(lyrics_lane()),
             _ => return Ok(false),
         }
@@ -115,6 +123,7 @@ impl LaneArgs {
             && self.i_play.is_empty()
             && self.solo.is_empty()
             && self.hide.is_empty()
+            && self.layout.is_none()
     }
 }
 
@@ -129,6 +138,7 @@ fn example(option: &str) -> &'static str {
         "--i-play" => "A,B",
         "--lane-solo" => "A",
         "--lane-hide" => "C",
+        "--layout" => "A|(B/C)",
         _ => "B:3,4",
     }
 }
@@ -231,6 +241,25 @@ pub fn letters(option: &str, value: Option<&str>) -> Result<Vec<Letter>> {
     Ok(letters)
 }
 
+/// Where `--layout` puts the lanes, such as `A:40|(B/C)`: lane A on the left in 40% of the stage,
+/// B over C on the right. A number where a lane is expected, a lane as it was before the letters,
+/// is refused with the letter form.
+pub fn layout(value: Option<&str>) -> Result<Layout> {
+    let text = value.filter(|v| !v.trim().is_empty()).with_context(|| {
+        format!(
+            "--layout needs the lanes' layout, such as {}",
+            example("--layout")
+        )
+    })?;
+    Layout::parse(text).map_err(|error| match error {
+        LayoutError::UnknownLetter { found, .. } if found.is_ascii_digit() => anyhow!(
+            "--layout: lanes are lettered A to F now, such as {}",
+            example("--layout")
+        ),
+        error => anyhow!("--layout {text}: {error}"),
+    })
+}
+
 /// The refusal of `--lyrics-lane`: the lyrics go on a lane of their own, made by `--lane-type`.
 pub fn lyrics_lane() -> anyhow::Error {
     anyhow!(
@@ -322,9 +351,11 @@ fn place(
 /// lane A, `--lane` then puts parts where it says (a part past the song's is passed over, as
 /// `--part`'s always were), `--lane-type` makes a lane show something else (`chords` the chart when
 /// there is one, else chords detected from every part), and the settings and switches go on the
-/// lanes that stand. Refused, changing nothing: parts on a lane of chords or lyrics, a second lane
-/// of lyrics, a chart or lyrics the song does not have, a setting for a lane there is not, and I
-/// play or Solo on a lane that does not sound.
+/// lanes that stand. `--layout` becomes the lanes' layout; a lane it leaves out gets its box at
+/// the next [`Lanes::sync_layout`], and with no `--layout` every lane does, in the default shape.
+/// Refused, changing nothing: parts on a lane of chords or lyrics, a second lane of lyrics, a
+/// chart or lyrics the song does not have, a setting for a lane there is not, I play or Solo on a
+/// lane that does not sound, and a layout naming a lane there is not.
 pub fn apply(
     args: &LaneArgs,
     lanes: &mut Lanes,
@@ -406,12 +437,20 @@ pub fn apply(
     for &letter in &args.hide {
         standing(&mut built, &part, letter, "--lane-hide")?.hidden = true;
     }
+    if let Some(layout) = &args.layout {
+        for letter in layout.letters() {
+            standing(&mut built, &part, letter, "--layout")?;
+        }
+    }
 
     let list = Letter::ALL
         .into_iter()
         .filter_map(|letter| built[letter.index()].take().map(|lane| (letter, lane)))
         .collect();
     lanes.restore(list, &part);
+    if let Some(layout) = &args.layout {
+        lanes.set_layout(layout.clone());
+    }
     Ok(())
 }
 
@@ -712,6 +751,72 @@ mod tests {
         args.take("--lane-type", Some("A:chart")).unwrap();
         let error = apply(&args, &mut Lanes::new(1), true, false).unwrap_err();
         assert!(error.starts_with("--part: lane A shows chords"), "{error}");
+    }
+
+    #[test]
+    fn layout_reads_the_layouts_text_and_refuses_numbers() {
+        let read = layout(Some("A:40|(b/C)")).unwrap();
+        assert_eq!(read.to_text(), "A:40|(B/C)");
+        let numbers = refused(layout(Some("1|2")));
+        assert!(
+            numbers.contains("--layout: lanes are lettered A to F now, such as A|(B/C)"),
+            "{numbers}"
+        );
+        let twice = refused(layout(Some("A|A")));
+        assert!(
+            twice.starts_with("--layout A|A:") && twice.contains("written twice"),
+            "{twice}"
+        );
+        assert!(refused(layout(Some(" "))).contains("such as A|(B/C)"));
+        assert!(layout(None).is_err());
+        let mut args = LaneArgs::default();
+        assert!(args.take("--layout", Some("A/B")).unwrap());
+        assert!(!args.is_empty());
+        assert_eq!(args.layout.map(|l| l.to_text()).as_deref(), Some("A/B"));
+    }
+
+    #[test]
+    fn apply_puts_the_lanes_in_the_layout_given() {
+        let mut args = LaneArgs::default();
+        for (option, value) in [
+            ("--lane", "A:1"),
+            ("--lane", "B:2"),
+            ("--lane-type", "C:lyrics"),
+            ("--layout", "C/(B|A)"),
+        ] {
+            args.take(option, Some(value)).unwrap();
+        }
+        let mut lanes = Lanes::new(2);
+        apply(&args, &mut lanes, false, true).unwrap();
+        assert_eq!(lanes.layout().to_text(), "C/(B|A)");
+
+        // A lane left out of the layout is given a box when the lanes sync.
+        args.layout = Some(Layout::parse("B/A").unwrap());
+        let mut lanes = Lanes::new(2);
+        apply(&args, &mut lanes, false, true).unwrap();
+        assert_eq!(lanes.layout().to_text(), "B/A");
+        lanes.sync_layout((1200.0, 600.0));
+        assert_eq!(lanes.layout().letters(), [l("B"), l("C"), l("A")]);
+    }
+
+    #[test]
+    fn apply_refuses_a_layout_naming_a_lane_not_made() {
+        let mut args = LaneArgs::default();
+        args.take("--lane", Some("A:1")).unwrap();
+        // B is named only as a lane of notes with no part: it does not stand.
+        args.take("--lane-type", Some("B:notes")).unwrap();
+        args.take("--layout", Some("A|B")).unwrap();
+        let mut lanes = Lanes::new(1);
+        let before = lanes.clone();
+        let error = apply(&args, &mut lanes, false, false).unwrap_err();
+        assert!(
+            error.starts_with("--layout B: there is no lane B"),
+            "{error}"
+        );
+        assert_eq!(lanes, before, "nothing changed");
+        args.layout = Some(Layout::parse("A|D").unwrap());
+        let error = apply(&args, &mut lanes, false, false).unwrap_err();
+        assert!(error.contains("there is no lane D"), "{error}");
     }
 
     #[test]
