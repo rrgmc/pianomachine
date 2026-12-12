@@ -18,7 +18,7 @@ use crate::chord_lane::LaneBass;
 use crate::color::{Rgb, text_on};
 use crate::frame::PanelId;
 use crate::fretted::LaneInstrument;
-use crate::lane::{ChordsFrom, LaneShows, Letter, PutOn};
+use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
 use crate::list_popup::{Lead, ListItem, ListPopup, badge};
 use crate::pictures;
 use crate::screen::{PartKind, PartLine};
@@ -88,6 +88,20 @@ pub struct LaneLine {
     pub hidden: bool,
     /// The parts on it, by number from 0, in order.
     pub parts: Vec<usize>,
+}
+
+impl LaneLine {
+    /// The lane as a list of lanes names it in `locale`, for the Parts panel's lane chips: its
+    /// name, or what it shows when unnamed, as the Lanes panel's own lists say.
+    #[must_use]
+    pub fn choice(&self, locale: Locale) -> LaneChoice {
+        LaneChoice {
+            letter: self.letter,
+            name: self.name.clone(),
+            shows: self.shows,
+            label: lane_label(crate::words::messages(locale), self),
+        }
+    }
 }
 
 /// What the Lanes panel shows.

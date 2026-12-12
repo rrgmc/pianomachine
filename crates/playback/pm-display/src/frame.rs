@@ -2,7 +2,7 @@
 //! stage, where the notes fall, with a panel beside it or over it.
 //!
 //! - **The title row**: ‹ Songs, the song's title and artist, the MIDI ports' state, Show every
-//!   part, and the five panel buttons (Parts, Lanes, Practice, View, Settings), pictures only on a
+//!   part, and the five panel buttons (Lanes, Parts, Practice, View, Settings), pictures only on a
 //!   touch screen or where a narrow window has no room for their words.
 //! - **The bottom bar**: back to the start, play and pause, the time, the seek bar with the loop
 //!   on it, the loop button and the speed, which opens Practice; on a device, the battery at the
@@ -24,10 +24,10 @@ use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
 /// The panels that open at the side.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelId {
-    /// The parts: what each part is for the player.
-    Parts,
-    /// The lanes: solo, mute, rename, hide/show, and each lane's parts.
+    /// The lanes: where a song is played, each lane's parts and switches.
     Lanes,
+    /// The parts: the song's configuration, each part's own switches.
+    Parts,
     /// The practice aids: speed, transpose, metronome, count-in, the loop.
     Practice,
     /// What the screen shows.
@@ -39,8 +39,8 @@ pub enum PanelId {
 impl PanelId {
     /// Every panel, in the order of their buttons.
     pub const ALL: [Self; 5] = [
-        Self::Parts,
         Self::Lanes,
+        Self::Parts,
         Self::Practice,
         Self::View,
         Self::Settings,
@@ -317,8 +317,8 @@ impl SongFrame {
             0.0,
         );
         right -= gap;
-        // The view switch, left of Parts: All parts, the whole song, beside Stage, the selected
-        // lanes, the side shown lit in the accent, in the order of F1, F2, and Parts'
+        // The view switch, left of Lanes: All parts, the whole song, beside Stage, the selected
+        // lanes, the side shown lit in the accent, in the order of F1, F2, and Lanes'
         // F3 after them. With their words and pictures wherever the title keeps its room, even
         // where the panel buttons are pictures alone (a touch screen, a narrow window); then their
         // words alone; then their pictures alone.
