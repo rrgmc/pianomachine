@@ -377,6 +377,8 @@ impl All {
         let drums_only = self.family == Some(PartKind::Drums);
         Shown {
             spotlight: None,
+            layout: None,
+            arrange: None,
             lyrics: None,
             lyrics_lane: None,
             scheme: display.scheme(),

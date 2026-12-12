@@ -339,6 +339,8 @@ impl Lanes {
         let lanes = self.setup.lanes();
         Shown {
             spotlight: None,
+            layout: None,
+            arrange: None,
             lyrics: None,
             lyrics_lane: None,
             scheme: display.scheme(),

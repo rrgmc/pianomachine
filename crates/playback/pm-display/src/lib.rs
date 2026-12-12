@@ -92,7 +92,9 @@ pub use crate::parts::{
 };
 pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;
-pub use crate::screen::{Overlay, PartKind, PartLine, PlayedChords, Screen, Shown};
+pub use crate::screen::{
+    Arrange, ArrangeHit, Overlay, PartKind, PartLine, PlayedChords, Screen, Shown,
+};
 pub use crate::staff_lane::LaneClef;
 pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumTrack, DrumTracks, PartView, PianoRoll};
