@@ -1495,6 +1495,8 @@ impl Loaded {
         let lanes = &self.derived.by_letter;
         Shown {
             spotlight: None,
+            layout: None,
+            arrange: None,
             lyrics,
             lyrics_lane: self.derived.lyrics_lane,
             scheme,
