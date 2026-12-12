@@ -372,6 +372,7 @@ impl Lanes {
             lane_instruments: &self.setup.lane_instruments,
             lane_clefs: &self.setup.lane_clefs,
             lane_own: &[],
+            lanes_on: None,
             every: false,
             note_names: display.note_names,
             repeated_names: display.repeated_names,

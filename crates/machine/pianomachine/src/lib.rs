@@ -2243,6 +2243,7 @@ impl Loaded {
             lane_instruments: &self.lane_instruments,
             lane_clefs: &self.lane_clefs,
             lane_own: &[],
+            lanes_on: None,
             every: self.play_all,
             note_names,
             repeated_names,
