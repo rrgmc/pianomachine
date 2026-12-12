@@ -2045,8 +2045,16 @@ impl Screen {
     /// Whether the lyrics are drawn on a lane of their own for `shown`, rather than in the row
     /// above the notes. Never while [All parts](Shown::every) is shown: All parts takes the whole
     /// stage on its own.
-    fn lyrics_have_lane(&self, shown: &Shown) -> bool {
+    #[must_use]
+    pub fn lyrics_have_lane(&self, shown: &Shown) -> bool {
         self.lyrics_alone(shown).is_some()
+    }
+
+    /// Whether the last frame drew the lyrics on a lane of their own ([`Self::lyrics_have_lane`]),
+    /// for laying out between frames what a frame drawn now would.
+    #[must_use]
+    pub fn lyrics_had_lane(&self) -> bool {
+        self.lyrics_apart.get()
     }
 
     /// Whether [the grid](Shown::every_grid) is drawn for `shown`: it is on, and the song has

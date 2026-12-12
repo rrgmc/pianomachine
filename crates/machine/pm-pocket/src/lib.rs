@@ -1427,8 +1427,8 @@ impl Pocket {
             SideHit::LyricsPosition(position) => {
                 self.remember(|s| s.display.set_lyrics_position(position));
                 self.notify(say(match position {
-                    LyricsPosition::Top => "pocket-notice-lyrics-top",
-                    LyricsPosition::Bottom => "pocket-notice-lyrics-bottom",
+                    LyricsPosition::Top => "notice-lyrics-top",
+                    LyricsPosition::Bottom => "notice-lyrics-bottom",
                 }));
             }
             SideHit::LastChord => {

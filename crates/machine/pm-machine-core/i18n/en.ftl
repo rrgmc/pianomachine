@@ -231,6 +231,8 @@ notice-no-lyrics = This song has no lyrics
 notice-lyrics-on = Lyrics on
 notice-lyrics-two-lines-on = Two-line lyrics on
 notice-lyrics-two-lines-off = One-line lyrics
+notice-lyrics-top = Lyrics at the top
+notice-lyrics-bottom = Lyrics at the bottom
 notice-chords-on = Chords over the lyrics on
 notice-chords-off = Chords over the lyrics off
 notice-no-chords = This song marks no chords
@@ -574,7 +576,5 @@ scan-refused = PianoMachine may not use the camera: allow it in the system's pri
 # What a key or a button just did.
 pocket-notice-speed = Speed { $percent }%
 pocket-notice-transpose = Transpose { $semitones }
-pocket-notice-lyrics-top = Lyrics at the top
-pocket-notice-lyrics-bottom = Lyrics at the bottom
 pocket-notice-portrait = Portrait
 pocket-notice-landscape = Landscape
