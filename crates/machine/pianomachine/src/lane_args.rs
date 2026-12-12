@@ -7,13 +7,6 @@
 //! [`LaneArgs::take`] reads one option; [`apply`] builds the lanes they ask for on a song's
 //! [`Lanes`]. See [the
 //! decision](../../../docs/decisions/parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it).
-#![cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the command line reads lanes by letter once it is wired"
-    )
-)]
 
 use std::ffi::OsString;
 

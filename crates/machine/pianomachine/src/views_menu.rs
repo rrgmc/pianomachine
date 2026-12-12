@@ -402,7 +402,7 @@ pub fn answer(line: usize) -> Answer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::views::{LyricsPlaceSetting, View};
+    use crate::views::View;
 
     fn song(names: &[&str]) -> SongViews {
         SongViews {
@@ -411,20 +411,8 @@ mod tests {
                 .map(|&name| View {
                     name: name.into(),
                     by_channel: false,
-                    lanes: 1,
-                    row_lanes: 0,
-                    grid: Vec::new(),
-                    row_heights: Vec::new(),
-                    equal_boxes: false,
-                    lane_names: Vec::new(),
-                    lane_hidden: Vec::new(),
-                    lane_types: Vec::new(),
-                    lane_bass: Vec::new(),
-                    lane_instruments: Vec::new(),
-                    lane_clefs: Vec::new(),
+                    lanes: Vec::new(),
                     parts: Vec::new(),
-                    lyrics_lane: 0,
-                    lyrics_place: LyricsPlaceSetting::default(),
                     drum_muted: Vec::new(),
                     drum_solo: Vec::new(),
                 })

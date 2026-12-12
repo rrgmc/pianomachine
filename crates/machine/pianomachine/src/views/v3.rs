@@ -225,10 +225,6 @@ pub struct View {
     pub drum_solo: Vec<bool>,
 }
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the app captures v3 views once it keeps lanes")
-)]
 /// What [`View::capture`] keeps: the app's lanes and each part's own switches, by part number.
 #[derive(Debug, Clone, Copy)]
 pub struct Capture<'a> {
@@ -253,10 +249,6 @@ pub struct Capture<'a> {
 }
 
 impl View {
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the app applies v3 views once it keeps lanes")
-    )]
     /// The parts as they are set now, as a view called `name`.
     #[must_use]
     pub fn capture(name: String, now: &Capture<'_>) -> Self {
@@ -301,20 +293,13 @@ impl View {
         out
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the app applies v3 views once it keeps lanes")
-    )]
     /// Each saved part's lane, in the view's own part order.
+    #[cfg(test)]
     #[must_use]
     pub fn part_lanes(&self) -> Vec<Option<Letter>> {
         self.parts.iter().map(|part| part.lane).collect()
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the app applies v3 views once it keeps lanes")
-    )]
     /// Each of the song's `count` parts' lane, by song part number, from `found`, what
     /// [`super::match_parts`] gave for the view's parts: a song part the view does not find goes
     /// on no lane.
@@ -329,10 +314,6 @@ impl View {
         out
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the app applies v3 views once it keeps lanes")
-    )]
     /// Puts `lanes` as the view has them, its parts found by `found` ([`super::match_parts`]):
     /// [`Lanes::restore`] with [`View::lanes`] and [`View::song_lanes`].
     pub fn restore(&self, found: &[Option<usize>], lanes: &mut Lanes) {
@@ -341,7 +322,7 @@ impl View {
     }
 
     /// A view of v1 or v2, `old`, as v3, by [`Lanes::from_old`]; a v1 view must have been
-    /// [migrated](super::SongViews::migrate) to 4 × 4 cells first. Its parts stay in its own order
+    /// moved to 4 × 4 cells first ([`super::read_view`] does). Its parts stay in its own order
     /// with what finds them, so [`super::match_parts`] maps them as it did the old view's.
     ///
     /// Each part's role is its old play and mute ([`OldRole::of`]) and its lane number its cell.
@@ -352,7 +333,7 @@ impl View {
     /// their own cell, that cell's; on a cell parts were played on (or one showing chords), a lane
     /// of their own lettered right after it. Row heights, equal boxes and the grid are dropped.
     #[must_use]
-    pub fn from_old(old: &super::View) -> Self {
+    pub fn from_old(old: &super::OldView) -> Self {
         // Cell `c` is `2c`, so lyrics that shared a cell can take `2c + 1`, the lane right after.
         let last = pm_display::Screen::MAX_LANES - 1;
         let cell = |lane: u8| lane.min(last) * 2;
@@ -407,7 +388,7 @@ impl View {
 
 /// What the old view's cell `c` showed and how, as a lane; `None` when every setting is the
 /// default (a cell of notes, unnamed and shown).
-fn old_lane(old: &super::View, c: usize) -> Option<Lane> {
+fn old_lane(old: &super::OldView, c: usize) -> Option<Lane> {
     fn named<T: Named>(list: &[String], c: usize) -> T {
         list.get(c)
             .and_then(|name| T::from_name(name))
