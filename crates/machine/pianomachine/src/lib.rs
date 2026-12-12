@@ -4510,6 +4510,10 @@ impl App {
             // meant for a panel never drops the song. A phone's or a tablet's BACK arrives as Esc,
             // and with nothing open it still goes back, as there is no Shift to hold.
             Keycode::Escape if shift => self.back_to_browser(),
+            // A list open over a panel closes first, as any other popup does.
+            Keycode::Escape if self.lanes_list.is_some() || self.parts_list.is_some() => {
+                self.close_lists();
+            }
             Keycode::Escape if let Some(id) = self.panel => self.toggle_panel(id),
             Keycode::Escape if ON_SCREEN_KEYBOARD => self.back_to_browser(),
             Keycode::Escape => {}
