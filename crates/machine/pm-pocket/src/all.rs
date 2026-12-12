@@ -417,6 +417,7 @@ impl All {
             lane_instruments: &[LaneInstrument::Keys],
             lane_clefs: &[LaneClef::Auto],
             lane_own: &[],
+            lanes_on: None,
             every: !single_family,
             note_names: display.note_names,
             repeated_names: display.repeated_names,

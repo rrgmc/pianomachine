@@ -121,8 +121,11 @@ keyboard and the text.
   each `KeyRange::fitting` (C to C, at least an octave), and `Screen::EMPTY_LANE` (middle C's
   octave) for a lane with no melodic part played, which `draw` shades and `draw_lane_number` labels with
   the rest. Every lane, even alone, gets a `LaneLabel` from `draw_lane_number`, with its name
-  (`Overlay::lane_names`) or the name being typed (`Overlay::lane_naming`, drawn with a caret): the lane's
-  number on a chip in its `LANE_COLORS` color, then its name in that color, cut short with an
+  (`Overlay::lane_names`) or the name being typed (`Overlay::lane_naming`, drawn with a caret): a
+  lettered lane's letter on its badge (`Chip::Letter`, `draw_badge`: a rounded square in
+  `Letter::color`, the letter in `Letter::INK`, never bare text), or a numbered lane's number on a
+  chip (`Chip::Words`), in its `Screen::lane_color` (the letter's for lanes 0 to 5, `LANE_COLORS`
+  past them, for Pocket's numbered lanes and the old cells), then its name in that color, cut short with an
   ellipsis by `fit_name` when the lane is too narrow, then `lane_icons`' kind pictures of the melodic parts played on it (by `PartLine::lane`, the overlay's lines being the parts by number), on a dark band, as many as the
   lane's width holds. Each label's rectangle is kept in `Screen::lane_labels` as it is drawn, as a
   lane's place depends on auto-fit's glide at that moment, for `lane_label_hit`. Likewise
@@ -131,9 +134,14 @@ keyboard and the text.
   point, the note on top. `lane_note_hit_near` is the same with a slop in pixels for a finger:
   a note under the point first, else the nearest box within the slop, the later drawn breaking a
   tie. The app reads it when the finger comes down (`App::pressed_note`), since a tap lands only
-  when the finger lifts, by which time the notes have fallen on. How many lanes there are is the app's to say, and `draw` lays out
-  every one of them, with or without a part on it: `lanes_kept` renumbers the parts' lanes over
-  the ones kept, and everything after works on that `Shown`, while the labels and the Parts panel
+  when the finger lifts, by which time the notes have fallen on. Which lanes there are is the app's to say
+  (`Shown::lanes_on`, by `Letter::index` for the full app's lettered lanes; `Shown::lanes` is then
+  `Letter::COUNT` and every per-lane list is by letter): `lanes_kept` keeps exactly those that
+  exist and are not hidden, in letter order, a lane of chords or of the lyrics with no part on it
+  included. With `lanes_on` `None`, as Pocket's numbered lanes pass it, it infers them as before
+  (`lanes_occupied`: a part played on it, the lyrics alone, or a chart's lane while the song has a
+  chart). With no lane at all one lane stands empty, and is not labeled. `lanes_kept` renumbers
+  the parts' lanes over the ones kept, and everything after works on that `Shown`, while the labels and the Parts panel
   keep the lanes' own numbers. A row of lanes draws the ones it holds instead
   (`Shown::of_row`), empty ones included, the other rows' parts having been moved onto it. A frame without `Shown` keeps the whole song's range. The window's width never limits
   the lanes: their keys narrow to share it, and a lane whose white keys fall under `NARROW_WHITE`
@@ -240,7 +248,8 @@ plates to that lane's `Frame::chord_labels`, and `PianoRoll` leaves a note's let
 `view::label_box` says it would fall under one (`under_chord_label`).
 
 **A lane of chords** (`LaneKind::Chords`, for a lane whose `Shown::lane_types` entry is
-`LaneType::Chart` or `LaneType::Parts`; `Shown::lane_own` maps a kept lane back to its own number)
+`LaneType::Chart`, `ChordPart`, `Detected` (every melodic part's notes together, so a lane of it
+needs no part on it) or Pocket's `Parts`; `Shown::lane_own` maps a kept lane back to its own number)
 is drawn by `Screen::draw_chord_lanes`. The `chord_lane` module voices a list of `ChordSpan`s
 (`chord_lane::voice`: nearest inversion from the octave at C3, a slash chord's bass under it, a
 chord repeated straight after held as one) into a `Voicing`. Each chord in view is a card,
@@ -265,7 +274,9 @@ so the same pitch model (`Clef`, `SpelledPitch`), pure-math layout (`StaffMetric
 rendering (`draw_staff_lines`, `draw_clef`, `draw_cluster`, `draw_cluster_labels`) can serve other
 staff views later. `pm-display`'s `staff_lane.rs` bridges `pm-song` to `pm-staff`: `LaneClef`
 (`Auto`, `Treble`, `Bass`; `Auto` picks bass when the lane's melodic parts' median pitch is below
-middle C, else treble), octave shifting (`+12` semitones for treble so chords voiced around `C3`
+middle C, else treble; on a lane of chords with no part on it, `Screen::auto_clef` takes the parts
+from the chords' own source: the chord part for `LaneType::ChordPart`, every melodic part for
+`LaneType::Detected`, none, so treble, for the chart), octave shifting (`+12` semitones for treble so chords voiced around `C3`
 sit inside the treble staff, and `-12` on bass when a chord's top note exceeds middle C so it stays
 inside the five bass lines), and scale-degree chord spelling (`spell_chord_keys`) so triads and
 sevenths stack cleanly in thirds. `Shown::staff_note_colors` (`--staff-note-colors`) colors staff
@@ -590,7 +601,9 @@ the
 same trick as the boxes, over the lanes rather than the kinds. `Screen::draw_lanes` stands
 between `draw` and `draw_stage`: `lane_rows` chunks the lanes kept
 and returns `None` while they fit one row, which
-draws as before. Otherwise it fills the room between the rows in `GRID_GAP_COLOR`, draws the
+draws as before. A grid of one row (`Grid::default`, which the full app passes while its lettered
+lanes stand in one row) is never wrapped: every lane kept, up to six, stands on it, each as wide
+as its keys; only a grid of two rows or more puts lanes past it on rows as long as its last. Otherwise it fills the room between the rows in `GRID_GAP_COLOR`, draws the
 lyrics row once across the top, and draws each row in a viewport of its own with `row_shown`.
 `row_parts` plays only the parts on the row's lanes and moves every other part to the row's
 first lane, and `row_shown` sets `Shown::of_row` to the row's own lanes, so `lanes_kept`
@@ -628,9 +641,11 @@ cells behave identically to packed cells in the same rows (`[0, 3]` → `[2]`, `
 its length matches the visible row count) and `App::equal_boxes`. The app knows `Grid` as
 `LaneGrid`, since `Grid` there is the song browser's.
 
-Each picture in a lane's label is an `Icon` (the part's number, its kind, its ink, and the
-color of its corner mark: `on_lane`, the lane's color for a part played, set only in All parts'
-boxes and `every_icons`);
+Each picture in a lane's label is an `Icon` (the part's number, its kind, its ink, and its
+corner mark, a `Corner`: `on_lane`, the lane's color for a part played, set only in All parts'
+boxes and `every_icons`, with the lane's letter where the lanes are lettered; `corner_square`
+places it, and the letter is drawn in it, in `Letter::INK` with the tiny font, only where the
+square is `CORNER_LETTER_MIN` (9) pixels or more across (`corner_letter`));
 `draw_lane_number` returns where it drew each, kept in `Screen::icon_spots` (moved to the stage's
 pixels for a box) for `Screen::icon_hit`, which the app checks before `lane_label_hit` and
 answers as a click on the part's notes (`App::show_part`). Auto-fit keeps the sections of up to `FITTED_KEPT`
