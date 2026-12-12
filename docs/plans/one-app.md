@@ -25,6 +25,9 @@ to the architecture notes.
 
 ## 1. Every song opens as it was left
 
+*Built 2026-12-12: `views::last` in the full app, Pocket's reader moved to
+`pm_machine_core::pocket_lanes`; see [the views' note](../architecture/app.md#each-songs-last-setup).*
+
 In the full app, before any layout work, since it is wanted on every screen.
 
 - The last setup of each song (lanes, layout, each part's lane and switches, colors, drum tracks)
