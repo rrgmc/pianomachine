@@ -60,10 +60,14 @@
 //! over C on the right); `--mute` and `--solo` set the parts' own switches. Tab opens and closes the Lanes panel.
 //! The room between two boxes drags, and the Lanes panel's *Arrange* turns the Stage into a place
 //! to move a lane onto another's edge or middle, or to pick a shape from *Shapes*; Esc ends it.
-//! **R**, or Reset in the Parts panel, puts every part back as the song opened; the
+//! **R**, or Reset in the Parts panel, puts every part back as the song first opened; the
 //! first press only asks ("Sure?"), and a second within a few seconds confirms it.
 //!
-//! A song from a package, or sent by the Package Builder, opens with its curated parts; **C**, or
+//! **A song opens as it was left** ([`views::last`]): its lanes, where they stand, each part's lane
+//! and switches, the colors, the chord part and the drum tracks, kept by the song's hash as they
+//! change; the first time, from the lanes Pocket kept for it, if any.
+//!
+//! A song from a package, or sent by the Package Builder, first opens with its curated parts; **C**, or
 //! the Parts panel's By channel switch, opens it again with one part per channel instead,
 //! as a loose file gets, and back, carrying on where it was. Its fixes and default transpose apply
 //! both ways. With `--screenshot`, a `.pmpkg` draws its first song, by channel with `--by-channel`.
@@ -200,6 +204,7 @@ use pm_machine_core::clock::{Clock, FrameMeter};
 use pm_machine_core::form::{Form, Insets};
 #[cfg(feature = "midi")]
 use pm_machine_core::midi;
+use pm_machine_core::pocket_lanes;
 use pm_machine_core::prepared::{Curation, Prepared, busiest_part, singing_parts};
 use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
 use pm_machine_core::song_lists::SongLists;
@@ -265,6 +270,10 @@ const LANE_NAME_MAX: usize = 40;
 
 /// How long a notice stays on the screen.
 const NOTICE_FOR: Duration = Duration::from_millis(2_500);
+
+/// How often the song's setup is looked at, to be written as its last when it has changed
+/// ([`App::poll_last`]).
+const LAST_EVERY: Duration = Duration::from_secs(1);
 
 /// How long Reset waits for the second click that confirms it: as long as its notice shows.
 const RESET_CONFIRM_FOR: Duration = NOTICE_FOR;
@@ -1779,14 +1788,15 @@ impl Loaded {
     /// [`views::match_parts`]): a part of the song the view does not find is on no lane, neither
     /// muted nor soloed. A view with no lane at all (no part on a lane, and no lane of chords or
     /// lyrics) puts the busiest part on lane A. Also how many of the view's parts the song no
-    /// longer has.
-    fn switches_of(&self, view: &views::View) -> (Lanes, Switches, usize) {
+    /// longer has. A song's last setup (`named` false) is put back as it is, with no lane when it
+    /// had none.
+    fn switches_of(&self, view: &views::View, named: bool) -> (Lanes, Switches, usize) {
         let found = views::match_parts(&view.parts, &self.parts.parts);
         let count = self.parts.parts.len();
         let defaults = self.default_part_colors();
         let mut lanes = Lanes::new(count);
         view.restore(&found, &mut lanes);
-        if lanes.count() == 0 {
+        if named && lanes.count() == 0 {
             let _ = lanes.put_on_new(self.busiest);
         }
         let mut muted = vec![false; count];
@@ -1826,7 +1836,7 @@ impl Loaded {
     /// parts. Says how many of the view's parts the song no longer has. The grouping is the
     /// caller's.
     fn apply(&mut self, view: &views::View) -> usize {
-        let (lanes, switches, missing) = self.switches_of(view);
+        let (lanes, switches, missing) = self.switches_of(view, true);
         self.set_every(false);
         self.lanes = lanes;
         self.muted = switches.muted;
@@ -1838,17 +1848,58 @@ impl Loaded {
         missing
     }
 
+    /// Sets the lanes and the parts as the song's last setup `last` left them (see
+    /// [`Loaded::switches_of`]): on the Stage when it has a lane, on All parts when it has none,
+    /// as the song opened. The grouping is the caller's.
+    fn restore(&mut self, last: &views::View) {
+        let (lanes, switches, _) = self.switches_of(last, false);
+        self.set_every(lanes.count() == 0);
+        self.lanes = lanes;
+        self.muted = switches.muted;
+        self.solo = switches.solo;
+        self.part_color = switches.part_color;
+        (self.drum_muted, self.drum_solo) = switches.drums;
+        self.chord_part = switches.chord_part;
+        self.lanes_changed();
+    }
+
+    /// Sets the lanes and the parts' own Mute and Solo as Pocket kept them for the song
+    /// ([`pocket_lanes::load`]): on the Stage when there is a lane, on All parts when there is
+    /// none.
+    fn take_pocket(&mut self, kept: pocket_lanes::Kept) {
+        let count = self.parts.parts.len();
+        if kept.lanes.parts() != count || kept.muted.len() != count || kept.solo.len() != count {
+            return;
+        }
+        self.set_every(kept.lanes.count() == 0);
+        self.lanes = kept.lanes;
+        self.muted = kept.muted;
+        self.solo = kept.solo;
+        self.lanes_changed();
+    }
+
     /// Whether the parts are still as `view` put them: the same grouping, lanes and switches, and
     /// the same layout when the view keeps one.
     fn shows(&self, view: &views::View) -> bool {
         let by_channel = self.grouping().is_none_or(|g| g == Grouping::ByChannel);
-        let (mut now, theirs) = (self.switches(), self.switches_of(view).1);
+        let (mut now, theirs) = (self.switches(), self.switches_of(view, true).1);
         if theirs.layout.is_empty() {
             // A view with no layout gave the lanes the default shape, whatever they stand in.
             now.layout.clear();
         }
         by_channel == view.by_channel && now == theirs
     }
+}
+
+/// What a song about to open was left as ([`App::as_left`]).
+#[derive(Debug)]
+enum Left {
+    /// Nothing kept: it opens as new.
+    New,
+    /// Its last setup.
+    Last(views::View),
+    /// The lanes Pocket kept for it, taken in once.
+    Pocket(Box<pocket_lanes::Kept>),
 }
 
 /// What a press on the Stage drags until it lifts.
@@ -2262,6 +2313,13 @@ struct App {
     song_views: views::SongViews,
     /// The view last put back on the song open, marked in the list.
     applied_view: Option<usize>,
+    /// Where each song's last setup is kept ([`views::last`]).
+    last: views::last::Store,
+    /// The song open's setup as last read or written, to tell when it has changed; `None` to
+    /// write it at the next look.
+    last_kept: Option<views::View>,
+    /// When the song's setup was last looked at ([`LAST_EVERY`]).
+    last_looked: Instant,
     /// The Views list, or the question an import asks, while it is open.
     views_menu: Option<Menu>,
     /// The lane whose name is being typed, and the text so far: a click on its label, its name in
@@ -2302,6 +2360,19 @@ impl App {
     /// Shows `loaded`, titled `title` by `artist`, and hands it to the audio thread, paused at the
     /// start.
     fn show(&mut self, loaded: Loaded, title: String, artist: Option<String>) {
+        // The song open keeps its setup as it was left, before the next takes its place.
+        self.keep_last();
+        // The same song shown again, grouped the other way, keeps the view it was put back from.
+        let same_song = self
+            .loaded
+            .as_ref()
+            .is_some_and(|before| before.hash.is_some() && before.hash == loaded.hash);
+        // A new song opens as it was left: grouped as it was, then set up so once it is shown.
+        let (loaded, left) = if same_song {
+            (loaded, Left::New)
+        } else {
+            self.as_left(loaded)
+        };
         tracing::info!(
             title,
             notes = loaded.song.notes.len(),
@@ -2323,11 +2394,6 @@ impl App {
                 self.song_number,
             ));
         }
-        // The same song shown again, grouped the other way, keeps the view it was put back from.
-        let same_song = self
-            .loaded
-            .as_ref()
-            .is_some_and(|before| before.hash.is_some() && before.hash == loaded.hash);
         self.song_views = loaded
             .hash
             .as_deref()
@@ -2359,6 +2425,107 @@ impl App {
         self.song_problem = None;
         self.songs.added = None;
         self.browsing = false;
+        if !same_song {
+            self.set_up_as_left(left);
+        }
+    }
+
+    /// What `loaded`, a song about to open, was left as ([`views::last`]): its last setup, else
+    /// the lanes Pocket kept for it, once; with the song grouped as its last setup was, by
+    /// channel or curated.
+    fn as_left(&self, loaded: Loaded) -> (Loaded, Left) {
+        let Some(hash) = loaded.hash.clone() else {
+            return (loaded, Left::New);
+        };
+        if let Some(last) = self.last.load(&hash) {
+            let wanted = if last.by_channel {
+                Grouping::ByChannel
+            } else {
+                Grouping::Curated
+            };
+            let loaded = match &loaded.curation {
+                Some(curation) if curation.grouping != wanted => {
+                    let (midi, entry) = (Arc::clone(&curation.midi), Arc::clone(&curation.entry));
+                    match Loaded::curated(midi, entry, wanted) {
+                        Ok(regrouped) => regrouped,
+                        Err(e) => {
+                            tracing::warn!("cannot group the song as it was left: {e}");
+                            loaded
+                        }
+                    }
+                }
+                _ => loaded,
+            };
+            return (loaded, Left::Last(last));
+        }
+        let pocket = (self.last.dir().is_some())
+            .then(pocket_lanes::folder)
+            .flatten()
+            .and_then(|folder| pocket_lanes::load(&folder, &hash, &loaded.parts, Letter::COUNT));
+        match pocket {
+            Some(kept) => {
+                tracing::info!(song = &*hash, "the song's lanes taken from Pocket's");
+                (loaded, Left::Pocket(Box::new(kept)))
+            }
+            None => (loaded, Left::New),
+        }
+    }
+
+    /// Sets the song just shown up as it was `left`, and takes that as its setup kept: Pocket's
+    /// lanes are written as its last setup at once, so they are read only this once.
+    fn set_up_as_left(&mut self, left: Left) {
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let write = match left {
+            Left::New => false,
+            Left::Last(last) => {
+                loaded.restore(&last);
+                false
+            }
+            Left::Pocket(kept) => {
+                loaded.take_pocket(*kept);
+                true
+            }
+        };
+        self.sync_part_colors();
+        self.lanes_changed();
+        self.last_kept = self.loaded.as_ref().map(|l| l.capture(String::new()));
+        self.last_looked = Instant::now();
+        if write {
+            self.last_kept = None;
+            self.keep_last();
+        }
+    }
+
+    /// Writes the song open's setup as its last ([`views::last`]) when it has changed since it was
+    /// last read or written; a failure is logged, and not tried again until it changes again.
+    fn keep_last(&mut self) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let Some(hash) = loaded.hash.as_deref() else {
+            return;
+        };
+        if self.last.dir().is_none() {
+            return;
+        }
+        let now = loaded.capture(String::new());
+        if self.last_kept.as_ref() == Some(&now) {
+            return;
+        }
+        if let Err(e) = self.last.save(hash, &self.title, &now) {
+            tracing::warn!(song = hash, "cannot keep the song's last setup: {e}");
+        }
+        self.last_kept = Some(now);
+    }
+
+    /// Writes the song's setup as its last when it has changed, looking every [`LAST_EVERY`].
+    fn poll_last(&mut self) {
+        if self.last_looked.elapsed() >= LAST_EVERY {
+            self.last_looked = Instant::now();
+            self.keep_last();
+        }
     }
 
     /// Opens a file handed to the app from outside: a package is added to the catalog, anything
@@ -7350,6 +7517,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         views,
         song_views: views::SongViews::default(),
         applied_view: None,
+        // A screenshot reads and writes no one's setups.
+        last: if args.screenshot.is_some() {
+            views::last::Store::none()
+        } else {
+            views::last::Store::open()
+        },
+        last_kept: None,
+        last_looked: Instant::now(),
         views_menu: None,
         lane_naming: None,
         panel_scroll: 0.0,
@@ -7391,6 +7566,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     if let Some(song) = &args.song {
         app.open(song);
         if let Some(loaded) = &mut app.loaded {
+            // Lanes or switches given on the command line start from the song as new, not from
+            // its last setup, so a command line shows the same every time.
+            if !(args.lanes.is_empty() && args.mute.is_empty() && args.solo.is_empty()) {
+                loaded.reset();
+            }
             let made = loaded.switch_from(&args);
             if let Err(why) = made {
                 tracing::warn!("{why}");
@@ -7472,6 +7652,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 // A device's app leaving the screen (another app, the home screen, the lock)
                 // pauses the song, which would otherwise play on unseen.
                 Event::AppWillEnterBackground { .. } => {
+                    app.keep_last();
                     app.pause();
                     audio_focus.leave();
                 }
@@ -7709,6 +7890,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             screen_kept_on = keep_on;
         }
         app.poll_folder();
+        app.poll_last();
         app.ask_songs(canvas.window());
         app.ask_bank_file(canvas.window());
         app.poll_bank_pick();
@@ -7776,6 +7958,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         meter.frame(frame_start, events_done, drawn, song_at);
     }
+    app.keep_last();
     // Where the window was, read once more for a drag whose last move never reached the loop, and
     // written down so it opens there next time. A device's window fills the screen, and a size
     // given on the command line is for its run: nothing to keep.
@@ -8630,6 +8813,93 @@ mod tests {
         assert_eq!(loaded.lanes.count(), 1);
         assert_eq!(loaded.lanes.part_lane(loaded.busiest), Some(Letter::A));
         assert!(loaded.shows(&empty), "as the view puts it, it shows it");
+    }
+
+    #[test]
+    fn a_song_opens_as_it_was_left() {
+        let mut loaded = two_parts();
+        assert_eq!(loaded.lanes.put_on_new(1), Ok(Letter::A));
+        assert_eq!(loaded.lanes.add(LaneShows::Chords), Some(B));
+        loaded.lanes.edit(Letter::A, |lane| lane.i_play = true);
+        loaded.lanes.sync_layout((1200.0, 600.0));
+        loaded.muted[0] = true;
+        loaded.set_part_color(1, Some((10, 20, 30)));
+        loaded.chord_part = Some(0);
+        loaded.drum_solo[DrumTrack::Snare as usize] = true;
+        loaded.set_every(false);
+        loaded.lanes_changed();
+        let left = loaded.capture(String::new());
+        let before = loaded.switches();
+
+        // Kept in its file and read back when the song opens again.
+        let dir = std::env::temp_dir().join(format!("pm-last-app-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = views::last::Store::at(dir.clone());
+        let hash = pm_machine_core::prepared::song_hash(b"two parts");
+        store.save(&hash, "Two parts", &left).expect("kept");
+        let read = store.load(&hash).expect("read");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let mut again = two_parts();
+        again.restore(&read);
+        assert!(!again.every(), "a setup with lanes opens on the Stage");
+        assert_eq!(again.switches(), before);
+        assert_eq!(
+            again.capture(String::new()),
+            left,
+            "nothing changed to write"
+        );
+    }
+
+    #[test]
+    fn a_song_left_with_no_lane_opens_on_all_parts_with_its_switches() {
+        let mut loaded = two_parts();
+        loaded.solo[1] = true;
+        loaded.lanes_changed();
+        let left = loaded.capture(String::new());
+        let mut again = two_parts();
+        again.restore(&left);
+        assert_eq!(
+            again.lanes.count(),
+            0,
+            "no lane made for it, as a view would"
+        );
+        assert!(again.every());
+        assert!(again.solo[1]);
+        assert_eq!(again.capture(String::new()), left);
+        // Reset still starts the song as new.
+        again.reset();
+        assert!(!again.solo[1]);
+    }
+
+    #[test]
+    fn pockets_lanes_for_a_song_are_taken_in() {
+        let loaded = two_parts();
+        let dir = std::env::temp_dir().join(format!("pm-pocket-in-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut lanes = Lanes::with_max(2, 3);
+        lanes.put_on_new(0).expect("lane");
+        lanes.put_on_new(1).expect("lane");
+        lanes.set_layout(pm_display::Layout::parse("A/B").expect("layout"));
+        pocket_lanes::save(
+            &dir,
+            "h",
+            &loaded.parts,
+            &lanes,
+            &[false, true],
+            &[false; 2],
+        );
+        let kept = pocket_lanes::load(&dir, "h", &loaded.parts, Letter::COUNT).expect("kept");
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let mut taken = two_parts();
+        taken.take_pocket(kept);
+        assert!(!taken.every());
+        assert_eq!(taken.lanes.part_lane(0), Some(Letter::A));
+        assert_eq!(taken.lanes.part_lane(1), Some(B));
+        assert_eq!(taken.lanes.layout().to_text(), "A/B");
+        assert_eq!(taken.muted, [false, true]);
+        assert_eq!(taken.lanes.max(), Letter::COUNT, "the full app's six lanes");
     }
 
     #[test]

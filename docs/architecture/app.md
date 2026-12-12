@@ -394,6 +394,34 @@ the overlay's `view` (drawn under the parts left of Play all) and its list line 
 and the list has `Line::Update`, which `App::update_view` saves into it. A song shown again with
 the same hash, grouped the other way, keeps `App::applied_view`.
 
+### Each song's last setup
+
+`views::last` keeps each song's last setup (the [decision](../decisions/parts.md#every-song-opens-as-it-was-left-and-views-keep-setups-by-name)):
+`last::Store`, one `<hash>.json` a song in `last::folder`, the `Last` folder beside the views
+folder: beside `PM_VIEWS` when it is set (set and empty keeps none), else beside
+`views::default_folder`, whatever `Settings::views_folder` says, so it stays on the device and is
+never exported, imported or moved with the views. A file is `last::File`: `views_version` 3, the
+title, and the setup under `last` as a `v3::View` whose name is empty and left out (`View::name` is
+`serde(default)`, skipped when empty). A file that does not read, or of another `views_version`,
+loads as `None`: the song opens as new. A screenshot's run uses `Store::none`.
+
+`App::show` calls `App::keep_last` first, so the song leaving writes its setup, then for a new song
+(not the same hash shown again by `set_grouping`) `App::as_left` reads its last setup and, when it
+was by channel or curated otherwise than the song was prepared, prepares it again so through
+`Loaded::curated` before anything is sent to the audio. Without a last setup, Pocket's
+`pocket_lanes::load` (by the same hash, its parts matched by name and program, up to
+`Letter::COUNT` lanes) is read once, only when the run keeps last setups. The end of `show` calls
+`App::set_up_as_left`: `Loaded::restore` (through `switches_of` with `named` false, so no busiest
+part is put on lane A, and on All parts when the setup has no lane) or `Loaded::take_pocket`, then
+`App::last_kept` is the setup as captured; a setup from Pocket is written at once, so the next
+opening reads the last setup and Pocket's file, left in place, is never read again for that song.
+
+`App::keep_last` captures the setup (`Loaded::capture` with an empty name) and writes it when it
+differs from `App::last_kept`, even when it is the song as new (Reset included), so a song once set
+up keeps a file. `App::poll_last` calls it every `LAST_EVERY` (a second) from the main loop; the
+app going to the background and the loop's end call it too. Lanes or switches given on the
+command line reset the song before `switch_from`, so they never land on a last setup.
+
 The list's lines, its questions and the views' notices are the app catalog's `views-` keys; the
 Views button and the name under the parts are `pm-display`'s `controls-views` and `screen-view`.
 A new view's name, "View N", is said in the language spoken when it is saved.
@@ -648,7 +676,9 @@ as the full app's.
   `Sheet` (`SpeedLoop`, `Transpose`, `Metronome`, `Sound`) of the full app's Practice and Settings
   panels from a `PanelState`, with a finger's targets padded where the full app's steppers are
   smaller. Their `SideHit`s go to `Pocket::sheet_hit` and `Pocket::control`, as the full app's.
-- **Each song's lanes** are `pm_pocket::remembered`: `load` and `save` a `pocket-lanes/<hash>.json`
+- **Each song's lanes** are `pm_pocket::remembered`, which is `pm_machine_core::pocket_lanes` (in
+  the core so the full app can take them in once, see [Song views](#song-views)): `load` and
+  `save` a `pocket-lanes/<hash>.json`
   beside the settings file (`remembered::folder`, from `settings::file`) in its second form, the
   lanes by letter, each part's lane and own switches matched by name and program, and the layout;
   a file of the old form loads as nothing kept. `Pocket::lanes_changed` saves it after each change

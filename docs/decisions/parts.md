@@ -144,6 +144,13 @@ its curated parts until a view was picked).
 - **Reset still starts over** from the song's curated parts, and the last setup follows.
 - **Kept by the song's hash, as views are**, on each device, never in the package; Pocket's
   per-song files are read once into it.
+- **Beside the views folder the device uses by default** (`PianoMachine/Last` in the documents),
+  whichever views folder the person chose, so it is never moved, exported or imported with the
+  views; `PM_VIEWS` set and empty keeps none (2026-12-12, as built).
+- **Every change is kept, Reset's included**: a song once set up keeps its file, so Pocket's file
+  for it is read only while it has none, once, and left in place (2026-12-12).
+- **Lanes or switches given on the command line start the song as new**, then set what they say,
+  so a command line shows the same every time (2026-12-12).
 
 ## A song's parts can be saved as views, kept by the player
 

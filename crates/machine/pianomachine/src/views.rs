@@ -17,6 +17,7 @@
 //! none); v1 and v2 files are still read, each view turned into v3 as it is read
 //! ([`View::from_old`]), so the app only ever holds v3.
 
+pub mod last;
 pub mod v3;
 
 pub use v3::View;

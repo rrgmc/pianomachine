@@ -146,10 +146,11 @@ of a solo, lights no keys.
 
 ### One part at a time
 
-The Stage shows your [lanes](#lanes) and the parts on them. A song opens with no part on a lane
-and **All parts** on (below), so you see the whole song first, as a grid of its instruments across
-the whole window, with the [Lanes panel](#the-lanes-panel) open beside it, whatever panel was open
-over the last song. **Reset** puts the parts back as the song opened.
+The Stage shows your [lanes](#lanes) and the parts on them. A song opened for the first time has
+no part on a lane and **All parts** on (below), so you see the whole song first, as a grid of its
+instruments across the whole window, with the [Lanes panel](#the-lanes-panel) open beside it,
+whatever panel was open over the last song. After that, [a song opens as you left
+it](#a-song-opens-as-you-left-it). **Reset** puts the parts back as the song first opened.
 Clicking a part's row in the Lanes or Parts panel, one of its falling notes, or its picture in a
 lane's label (or a box's of the grid, below), selects it. Clicking anywhere else inside a lane, or
 inside a box of the grid, selects the parts falling there one after another, a part a click.
@@ -245,13 +246,34 @@ have it off for one run.
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
 auto-fit, always showing the drum pads, the drums' box in the grid, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
-speed, the transpose, the loop and the parts belong to the song, and start afresh with each one;
-to keep a setup of the parts, save it as a [view](#views).
+speed, the transpose and the loop belong to the song, and start afresh with each one; the parts
+are kept for each song: see below.
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
 `~/Library/Application Support/PianoMachine` on macOS and `~/.config/pianomachine` on Linux;
 delete it to go back to the defaults. A switch given on the command line is for that run only.
 Recent and your favorites folders are in `song-lists.json` in the same folder, shared with
 PianoMachine Pocket; delete it to start them afresh.
+
+### A song opens as you left it
+
+Each song opens with the parts as you last left them: its lanes, their names and settings, where
+they stand on the Stage, which lane each part is on, which parts are muted or soloed and their
+colors, curated or by channel, the chord part, and the drum tracks muted or soloed. A song left
+with a lane opens on the Stage; one left with none opens on All parts. Nothing needs saving: a
+change is kept as you make it. The speed, the transpose and the loop still start afresh.
+
+- **Reset** (**R**) starts the song again as it first opened, and that is what the next opening
+  shows, until you change it again.
+- **Views** keep setups by name: picking one puts it back as before, and the song then opens as
+  that view left it, with any change you made after.
+- This is kept for each song's file on this computer or device, never in the package: one file a
+  song in `PianoMachine\Last` in your Documents, beside the views folder (on a tablet, beside the
+  views in the app's own folder). It stays there when you choose another views folder, and is
+  never exported or imported with your views.
+- Lanes and switches given on the command line (`--lane`, `--mute`, `--solo`…) start the song as
+  new, then set what they say.
+- If you used **PianoMachine Pocket** on the same computer, a song you set up there opens with
+  Pocket's lanes the first time PianoMachine opens it; after that the two keep their own.
 
 ### Fonts
 
@@ -584,8 +606,9 @@ hand" or "Bass and drums".
   lane and is muted, and the chords and the lyrics become lanes of chords and of lyrics. Lanes past
   the sixth leave their parts on no lane. The shape the lanes stood in is not kept: they stand as
   new lanes do, and you can [arrange](#where-the-lanes-stand) them and save the view again.
-- A song still opens as it always has; nothing changes until you pick a view. The speed, the
-  transpose and the loop are not part of a view.
+- A song opens [as you left it](#a-song-opens-as-you-left-it), not as its last view: a view puts
+  its setup back only when you pick it. The speed, the transpose and the loop are not part of a
+  view.
 - Views are yours, never in the package: a file per song in your **views folder**,
   `PianoMachine\Views` in your Documents. The **Settings** list shows it; pick that line to
   choose another. If the old folder has views, you are asked whether to bring them along. On a
