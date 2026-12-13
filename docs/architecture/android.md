@@ -740,9 +740,14 @@ the admin page in a computer's browser.
   page's *Download the views*).
 - **Found**: the page asks a new view's, a renamed view's and a new folder's name with the
   browser's `prompt()`, which an app's built-in browser may not offer: the button then does
-  nothing. A phone's or a computer's own browser has it. And a song opened with its Lanes panel
-  left open showed the highlight inside the panel, though the remote never reaches Lanes; BACK
-  closed the panel, and the next BACK left the song, there being no highlight to hide.
+  nothing. A phone's or a computer's own browser has it. And a new song opened with the Lanes
+  panel, as on a tablet, whose part row under the parts cursor, lit and outlined, read as the
+  highlight sitting in a panel the remote never reaches; BACK closed the panel, and the next BACK
+  left the song, there being no highlight to hide. **Fixed the same day**: a television opens a
+  new song with no panel (`opening_panel`), so the remote's way in is the bottom bar alone; BACK's
+  ladder is `remote::back`, which still closes a panel a mouse or a keyboard opened before it
+  hides the highlight ([the
+  decision](../decisions/interface.md#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views)).
 
 ## Checked by hand on a television
 

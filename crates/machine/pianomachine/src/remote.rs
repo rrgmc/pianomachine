@@ -124,6 +124,42 @@ pub fn song_key(highlight: Option<Highlight>, key: Keycode) -> Option<SongAct> {
     })
 }
 
+/// What BACK (Esc) does on the song screen once no list, menu or arranging is open over it: [the
+/// decision's](../../../docs/decisions/interface.md#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views)
+/// ladder, one level a press.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Back {
+    /// Let the seek bar go: the highlight stays on it.
+    LetGo,
+    /// Close Practice, which has the highlight, giving it back to Practice's tab.
+    ClosePractice,
+    /// Close the panel open, whichever it is: Lanes, Parts, View or Settings, which the remote
+    /// does not reach, opened with a mouse or a paired keyboard, close as Practice does.
+    ClosePanel,
+    /// Hide the highlight.
+    Hide,
+    /// Leave the song for the song list.
+    Leave,
+    /// Nothing: a computer's Esc with nothing open, which Shift+Esc leaves the song from.
+    Nothing,
+}
+
+/// What BACK does on the song screen, the highlight at `highlight`, panel `panel` open, and
+/// `leaves` saying whether Esc with nothing else to close leaves the song (a touch screen's or a
+/// television's BACK) or not (a computer's Esc). The panel closes before the highlight hides, so
+/// a panel the remote never reaches is still closed by it, and the highlight is never left in it.
+#[must_use]
+pub fn back(highlight: Option<Highlight>, panel: Option<PanelId>, leaves: bool) -> Back {
+    match (highlight, panel) {
+        (Some(Highlight::Seeking), _) => Back::LetGo,
+        (Some(Highlight::Practice(_)), _) => Back::ClosePractice,
+        (_, Some(_)) => Back::ClosePanel,
+        (Some(_), None) => Back::Hide,
+        (None, None) if leaves => Back::Leave,
+        (None, None) => Back::Nothing,
+    }
+}
+
 /// What a key does on a television's song list, the highlight on `highlight` above the songs
 /// (`None` on the songs themselves).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -260,6 +296,48 @@ mod tests {
         assert!(reaches_songs(BrowserHit::Page));
         assert!(!reaches_songs(BrowserHit::Star(0)));
         assert!(!reaches_songs(BrowserHit::Install));
+    }
+
+    #[test]
+    fn back_closes_a_panel_the_remote_does_not_reach_then_leaves_the_song() {
+        // A song with Lanes open from a mouse and nothing highlighted: the panel closes, and the
+        // next BACK leaves, there being no highlight to hide.
+        for id in [
+            PanelId::Lanes,
+            PanelId::Parts,
+            PanelId::View,
+            PanelId::Settings,
+        ] {
+            assert_eq!(back(None, Some(id), true), Back::ClosePanel, "{id:?}");
+        }
+        assert_eq!(back(None, None, true), Back::Leave);
+        // With the highlight shown on the bottom bar the panel still closes first, then the
+        // highlight hides, then the song is left.
+        let on = Some(Highlight::SHOWN);
+        assert_eq!(back(on, Some(PanelId::Lanes), true), Back::ClosePanel);
+        assert_eq!(back(on, None, true), Back::Hide);
+        // A computer's Esc with nothing open does nothing: Shift+Esc leaves.
+        assert_eq!(back(None, None, false), Back::Nothing);
+        assert_eq!(back(on, None, false), Back::Hide);
+    }
+
+    #[test]
+    fn back_lets_the_seek_bar_go_and_closes_practice_before_anything_else() {
+        let practice = Some(Highlight::Practice(SideHit::Close));
+        assert_eq!(
+            back(practice, Some(PanelId::Practice), true),
+            Back::ClosePractice
+        );
+        assert_eq!(back(Some(Highlight::Seeking), None, true), Back::LetGo);
+        assert_eq!(
+            back(Some(Highlight::Seeking), Some(PanelId::Lanes), true),
+            Back::LetGo
+        );
+        // Practice opened with a mouse, the highlight on the bottom bar: it closes as a panel.
+        assert_eq!(
+            back(Some(Highlight::SHOWN), Some(PanelId::Practice), true),
+            Back::ClosePanel
+        );
     }
 
     #[test]
