@@ -26,6 +26,7 @@ use pm_staff::{
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
 use crate::color::{Rgb, shade};
+use crate::screen::LOOP_MARK;
 use crate::staff_lane::LaneClef;
 use crate::text::Text;
 use crate::ui::Shapes;
@@ -312,6 +313,8 @@ pub struct RollNote {
     pub key: u8,
     /// Its head's color, before it darkens.
     pub color: Rgb,
+    /// The part it is in, which a click on it picks.
+    pub part: usize,
 }
 
 /// A moment of a staff lane: where it is, how fast it moves, and how its notes are written.
@@ -337,6 +340,13 @@ pub struct Roll<'a> {
     pub dim_sounding: bool,
     /// Whether each head carries its note's letter.
     pub names: bool,
+    /// The keys held on the player's MIDI instrument, one bit per key: what the player plays,
+    /// beside the notes as transposed. Hollow heads at the play line.
+    pub held: u128,
+    /// The held heads' color.
+    pub held_color: Rgb,
+    /// The loop's A and B, in microseconds.
+    pub loop_marks: [Option<u64>; 2],
 }
 
 impl Roll<'_> {
@@ -379,12 +389,20 @@ pub struct RollLayout {
     pub tails: Vec<Tail>,
     /// The clusters of heads, each on its staff, with their accidentals and ledger lines.
     pub clusters: Vec<(Clef, ClusterLayout)>,
+    /// The loop's marks in the lane: each one's x and letter.
+    pub loop_marks: Vec<(f32, &'static str)>,
+    /// The keys held on the player's instrument, hollow heads just left of the play line, one
+    /// cluster on each staff they reach.
+    pub held: Vec<(Clef, ClusterLayout)>,
+    /// Where each note is, head and tail, with its part, in the order drawn: a click picks it.
+    pub spots: Vec<(FRect, usize)>,
 }
 
 /// Lays out `notes` (by start, transposed, those in [`Roll::in_view`] or more) at `roll`'s
-/// moment: the beat lines and key changes in view, each note's tail, and its head in a cluster
-/// with those starting within [`CLUSTER_US`] of it on its staff, spelled in the key at the
-/// cluster's start and darkened once started with [`Roll::dim_sounding`].
+/// moment: the beat lines, key changes and loop marks in view, each note's tail, and its head in
+/// a cluster with those starting within [`CLUSTER_US`] of it on its staff, spelled in the key at
+/// the cluster's start and darkened once started with [`Roll::dim_sounding`]; and the keys held
+/// ([`held`]).
 #[must_use]
 pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
     let (from, until) = roll.in_view();
@@ -403,8 +421,18 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         .filter(|w| w[0].fifths != w[1].fifths && (from..=until).contains(&w[1].time_us))
         .map(|w| roll.x_of(w[1].time_us))
         .collect();
+    let loop_marks = roll
+        .loop_marks
+        .into_iter()
+        .zip(["A", "B"])
+        .filter_map(|(at, letter)| {
+            let x = roll.x_of(at?);
+            (left..=right).contains(&x).then_some((x, letter))
+        })
+        .collect();
 
     let mut tails = Vec::new();
+    let mut spots = Vec::new();
     let mut clusters = Vec::new();
     // The cluster open on each staff: its start, and its notes.
     let mut open: Vec<(Clef, u64, Vec<RollNote>)> = Vec::new();
@@ -427,6 +455,15 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
             rect: FRect::new(start_x, y - h * 0.5, (end_x - start_x).max(0.0), h),
             color: shade(color, 0.55),
         });
+        let (rx, ry) = (metrics.note_rx, metrics.note_ry);
+        let (x0, x1) = (
+            (start_x - rx).max(left),
+            (end_x.max(start_x + rx)).min(right),
+        );
+        spots.push((
+            FRect::new(x0, y - ry, (x1 - x0).max(0.0), ry * 2.0),
+            note.part,
+        ));
         match open.iter().position(|(c, ..)| *c == clef) {
             Some(at) if note.start_us <= open[at].1 + CLUSTER_US => open[at].2.push(*note),
             Some(at) => {
@@ -444,7 +481,52 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         key_changes,
         tails,
         clusters,
+        loop_marks,
+        held: held(roll),
+        spots,
     }
+}
+
+/// How wide a loop mark's letter is, drawn at twice the debug font's eight pixels.
+const LOOP_LETTER_W: f32 = 16.0;
+
+/// How far left of the play line the held heads stand, in head radii: a head's width and a
+/// little, so a held key and the note to play on one step stand side by side.
+const HELD_SHIFT: f32 = 2.4;
+
+/// The keys held on the player's instrument ([`Roll::held`]) at `roll`'s moment: hollow heads in
+/// [`Roll::held_color`], spelled in the key there with accidentals against it, on the staff each
+/// key goes on, one cluster a staff, just left of the play line.
+fn held(roll: &Roll) -> Vec<(Clef, ClusterLayout)> {
+    if roll.held == 0 {
+        return Vec::new();
+    }
+    let key = (roll.key)(roll.now_us);
+    let mut staves: Vec<(Clef, Vec<NoteHead>)> = Vec::new();
+    for k in (0..128u8).filter(|&k| roll.held & (1u128 << k) != 0) {
+        let (clef, _) = roll.geometry.staff_for_key(k);
+        let head = NoteHead {
+            pitch: key.spell(k),
+            color: roll.held_color,
+            hollow: true,
+            label: None,
+        };
+        match staves.iter_mut().find(|(c, _)| *c == clef) {
+            Some((_, heads)) => heads.push(head),
+            None => staves.push((clef, vec![head])),
+        }
+    }
+    staves
+        .into_iter()
+        .map(|(clef, heads)| {
+            let metrics = metrics_of(roll.geometry, clef);
+            let x = roll.play_x - metrics.note_rx * HELD_SHIFT;
+            (
+                clef,
+                ClusterLayout::layout_in_key(metrics, clef, x, &heads, key),
+            )
+        })
+        .collect()
 }
 
 /// `note`'s head color at `roll`'s moment: darker once it has started, with
@@ -476,10 +558,7 @@ fn cluster(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> Cluste
             label: roll.names.then(|| pitch.label()),
         });
     }
-    let metrics = match roll.geometry {
-        Geometry::One(_, metrics) => metrics,
-        Geometry::Grand(grand) => grand.staff(clef),
-    };
+    let metrics = metrics_of(roll.geometry, clef);
     ClusterLayout::layout_in_key(metrics, clef, roll.x_of(start_us), &heads, key)
 }
 
@@ -496,6 +575,8 @@ pub struct RollStyle {
     pub beat: Rgb,
     /// The clef, brace, key signature and key changes.
     pub ink: Rgb,
+    /// The loop's marks, as the falling lanes draw them.
+    pub loop_mark: Rgb,
 }
 
 impl RollStyle {
@@ -508,14 +589,16 @@ impl RollStyle {
             bar: (92, 98, 118),
             beat: (44, 47, 60),
             ink: (205, 210, 224),
+            loop_mark: LOOP_MARK,
         }
     }
 }
 
 /// Draws `layout` of `roll` in `rect`, the lane, clipped to it: the beat and bar lines, the
-/// staff lines, the key changes, the tails, the clusters and their letters; then the fixed start
-/// over the notes that have passed, on the back color: the brace, the clef or clefs and the key
-/// signature of `roll`'s moment. The play line is left to the caller, drawn as the hit line is.
+/// staff lines, the key changes, the tails, the clusters, the loop marks, and the clusters' and
+/// marks' letters; then the fixed start over the notes that have passed, on the back color: the
+/// brace, the clef or clefs and the key signature of `roll`'s moment; then the keys held. The
+/// play line is left to the caller, drawn as the hit line is.
 pub fn draw(
     canvas: &mut WindowCanvas,
     text: &Text,
@@ -582,7 +665,21 @@ fn draw_clipped(
     for (clef, cluster) in &layout.clusters {
         pm_staff::draw_cluster(&mut pen, metrics_of(geometry, *clef), cluster, &staff_style);
     }
+    for &(x, _) in &layout.loop_marks {
+        pen.rect(FRect::new(x - 1.0, rect.y, 2.0, rect.h), style.loop_mark);
+    }
     pen.draw(canvas)?;
+    // Right of its line, or left of it at the lane's right edge.
+    let (r, g, b) = style.loop_mark;
+    canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
+    for &(x, letter) in &layout.loop_marks {
+        let x = if x + LOOP_LETTER_W + 4.0 > right {
+            x - LOOP_LETTER_W - 4.0
+        } else {
+            x + 4.0
+        };
+        crate::ui::draw_debug_text_scaled(canvas, letter, x, rect.y + 4.0, 2.0)?;
+    }
     if roll.names {
         let tiny = text.tiny();
         for (clef, cluster) in &layout.clusters {
@@ -625,6 +722,15 @@ fn draw_clipped(
         1.0,
         style.beat,
     );
+    // The keys held, over it all: in a narrow lane their accidentals can reach the start.
+    for (clef, cluster) in &layout.held {
+        pm_staff::draw_cluster(
+            &mut start,
+            metrics_of(geometry, *clef),
+            cluster,
+            &staff_style,
+        );
+    }
     start.draw(canvas)
 }
 
@@ -644,6 +750,7 @@ mod tests {
     use super::*;
 
     const BLUE: Rgb = (100, 170, 240);
+    const WHITE: Rgb = (250, 250, 250);
 
     fn note(start_ms: u64, end_ms: u64, key: u8) -> RollNote {
         RollNote {
@@ -651,6 +758,7 @@ mod tests {
             end_us: end_ms * 1000,
             key,
             color: BLUE,
+            part: 0,
         }
     }
 
@@ -676,6 +784,9 @@ mod tests {
             beat_lines: true,
             dim_sounding: false,
             names: false,
+            held: 0,
+            held_color: WHITE,
+            loop_marks: [None; 2],
         }
     }
 
@@ -888,6 +999,80 @@ mod tests {
         assert_eq!(layout.key_changes, [450.0]);
         r.beat_lines = false;
         assert!(lay_out(&r, &[]).beats.is_empty());
+    }
+
+    #[test]
+    fn held_keys_stand_hollow_left_of_the_play_line() {
+        let g = Geometry::Grand(GrandStaffMetrics::from_rect(
+            FRect::new(0.0, 0.0, 400.0, 300.0),
+            0..=8,
+            0..=8,
+        ));
+        let map = TempoMap::default();
+        // In D major: F# needs no sharp, F a natural.
+        let key = |_| KeySignature::new(2);
+        let mut r = roll(1000, &g, &key, &map);
+        assert!(lay_out(&r, &[]).held.is_empty(), "nothing held");
+        r.held = (1u128 << 66) | (1u128 << 77) | (1u128 << 43);
+        let layout = lay_out(&r, &[]);
+        let staves: Vec<(Clef, usize)> = layout
+            .held
+            .iter()
+            .map(|(clef, c)| (*clef, c.notes.len()))
+            .collect();
+        // G2 on the bass; F#4 and F5 on the treble, as `staff_for_key` says.
+        assert_eq!(staves, [(Clef::Bass, 1), (Clef::Treble, 2)]);
+        let treble = &layout.held[1].1;
+        let rx = g.staff_for_key(66).1.note_rx;
+        for head in &treble.notes {
+            assert!(head.hollow);
+            assert_eq!(head.color, WHITE);
+            assert!(
+                (head.x - (250.0 - rx * HELD_SHIFT)).abs() < 0.01,
+                "a head's width left of the line, clear of the note to play"
+            );
+        }
+        let written: Vec<Option<Accidental>> = treble
+            .notes
+            .iter()
+            .map(|n| n.accidental.map(|(a, _)| a))
+            .collect();
+        assert_eq!(written, [None, Some(Accidental::Natural)]);
+        // F5 is the treble's top line; a held C6 brings two ledger lines.
+        r.held = 1u128 << 84;
+        assert_eq!(lay_out(&r, &[]).held[0].1.ledgers.len(), 2);
+    }
+
+    #[test]
+    fn the_loop_marks_stand_at_their_moment_in_the_lane() {
+        let g = treble();
+        let map = TempoMap::default();
+        let key = |_| KeySignature::C;
+        let mut r = roll(1000, &g, &key, &map);
+        // A in the past, B ahead; the lane shows 0.75 s to 1.75 s.
+        r.loop_marks = [Some(900_000), Some(1_500_000)];
+        assert_eq!(lay_out(&r, &[]).loop_marks, [(150.0, "A"), (750.0, "B")]);
+        // Off the lane: gone.
+        r.loop_marks = [Some(100_000), Some(5_000_000)];
+        assert!(lay_out(&r, &[]).loop_marks.is_empty());
+        r.loop_marks = [None, Some(1_000_000)];
+        assert_eq!(lay_out(&r, &[]).loop_marks, [(250.0, "B")]);
+    }
+
+    #[test]
+    fn a_note_s_spot_covers_its_head_and_tail_with_its_part() {
+        let g = treble();
+        let map = TempoMap::default();
+        let key = |_| KeySignature::C;
+        let mut notes = [note(1100, 1300, 72), note(1500, 1600, 76)];
+        notes[1].part = 3;
+        let layout = lay_out(&roll(1000, &g, &key, &map), &notes);
+        let rx = g.staff_for_key(72).1.note_rx;
+        let spots: Vec<usize> = layout.spots.iter().map(|&(_, part)| part).collect();
+        assert_eq!(spots, [0, 3]);
+        let (spot, _) = layout.spots[0];
+        assert!((spot.x - (350.0 - rx)).abs() < 0.01);
+        assert!((spot.x + spot.w - 550.0).abs() < 0.01);
     }
 
     #[test]

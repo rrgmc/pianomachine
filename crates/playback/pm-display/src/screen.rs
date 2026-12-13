@@ -3557,10 +3557,11 @@ impl Screen {
             );
             let geometry = staff_roll::Geometry::fit(inner, staves, &reach, gaps.clone());
             let key = |t: u64| staff_roll::key_at(shown.song, shown.transpose, reach.unwritten, t);
-            // The line stands clear of the clef and key signature, however narrow the lane.
+            // The line stands clear of the clef and key signature, however narrow the lane, with
+            // room before it for the keys held and their accidentals.
             let start = left + geometry.start_width(key(now_us));
             let play_x = (left + rect.w * shown.staff_line.share())
-                .max(start + geometry.line_gap() * 2.0)
+                .max(start + geometry.line_gap() * 4.0)
                 .min(right);
             let roll = staff_roll::Roll {
                 now_us,
@@ -3573,6 +3574,9 @@ impl Screen {
                 beat_lines: shown.beat_lines,
                 dim_sounding: shown.dim_sounding,
                 names: shown.staff_names,
+                held: shown.held,
+                held_color: held_mark(style.back),
+                loop_marks: shown.loop_marks,
             };
             let (from, until) = roll.in_view();
             // Blue, or in the notes' colors as the falling notes are colored.
@@ -3604,11 +3608,20 @@ impl Screen {
                         end_us: note.end_us,
                         key,
                         color: color(part, key),
+                        part,
                     })
                 })
                 .collect();
             let layout = staff_roll::lay_out(&roll, &notes);
             staff_roll::draw(canvas, text, rect, (&roll, &layout), style)?;
+            // A click on a note picks its part, as on a falling note.
+            self.note_spots.borrow_mut().extend(
+                layout
+                    .spots
+                    .iter()
+                    .filter(|&&(_, part)| part < self.views.len())
+                    .copied(),
+            );
             // The play line, always shown, as the hit line is drawn across a lane of keys.
             canvas.set_blend_mode(BlendMode::Blend);
             canvas.set_draw_color(HIT_LINE_COLOR);
@@ -6722,6 +6735,9 @@ fn draw_chevron(
     Ok(())
 }
 
+/// The color of the loop's A and B marks, on the falling notes and on a staff lane.
+pub(crate) const LOOP_MARK: Rgb = (255, 220, 120);
+
 /// The loop's A and B, as lines across the falling area at their moment, labeled at the left.
 fn draw_loop_marks(
     canvas: &mut WindowCanvas,
@@ -6735,7 +6751,8 @@ fn draw_loop_marks(
             continue;
         };
         let y = frame.y_of(at);
-        canvas.set_draw_color(Color::RGB(255, 220, 120));
+        let (r, g, b) = LOOP_MARK;
+        canvas.set_draw_color(Color::RGB(r, g, b));
         canvas.fill_rect(FRect::new(0.0, y - 1.0, width, 2.0))?;
         crate::ui::draw_debug_text_scaled(canvas, label, 8.0, y - 20.0, 2.0)?;
     }
