@@ -167,6 +167,10 @@ pub struct FrameView<'a> {
     /// no title row, and Pocket's bar at the foot, the folding menu's button at its left end
     /// ([`SongFrame::new`]). `None` lays out the whole frame.
     pub compact: Option<FRect>,
+    /// On a compact screen, the height in pixels of the lyrics' strip kept at the foot, over the
+    /// bar or beside it ([`SongFrame::lyrics`]); `None` keeps none, as when the lyrics are off or
+    /// sit at the top, in the screen's own row.
+    pub lyrics_foot: Option<f32>,
 }
 
 /// The frame laid out.
@@ -183,6 +187,10 @@ pub struct SongFrame {
     /// The folding menu's button at the bar's left end, on a compact screen
     /// ([`FrameView::compact`]); the menu ([`crate::menu`]) draws it and finds its clicks.
     pub menu_button: Option<FRect>,
+    /// The lyrics' strip at the foot of a compact screen ([`FrameView::lyrics_foot`]): beside
+    /// the bar in landscape when it is no taller than the bar, else across the room over it, the
+    /// stage ending above it. The app draws the lyrics in it.
+    pub lyrics: Option<FRect>,
     /// The seek bar's track, for [`SongFrame::seek_at`].
     seek: FRect,
     /// The song's length, in microseconds.
@@ -530,7 +538,10 @@ impl SongFrame {
     /// no title row, as Pocket's All parts has none; the bar at the foot of the room, its
     /// background to the window's edges, the folding menu's button at its left end, and play, the
     /// time and the seek bar after it. Its stage is the room over the bar, with no panel beside
-    /// it: a compact screen's panels are sheets over the notes.
+    /// it: a compact screen's panels are sheets over the notes. A strip of lyrics at the foot
+    /// ([`FrameView::lyrics_foot`]) goes as Pocket's: in landscape, one no taller than the bar
+    /// takes the bar's right part, the bar keeping 45% of the room (320 points at least); else it
+    /// lies across the room over the bar, and the stage ends above it.
     fn compact(text: &Text, view: &FrameView, size: (f32, f32), room: FRect) -> Self {
         let s = view.scale;
         let words = crate::words::messages(view.locale);
@@ -548,6 +559,26 @@ impl SongFrame {
         layer.fill(FRect::new(0.0, bar_y, width, s.pt(1.0)), theme::LINE, 0.0);
         let menu_button = FRect::new(room.x + pad, bar_y + (bar_h - t) / 2.0, t, t);
         let start = menu_button.x + t + s.gap() * 1.5;
+        let beside = view
+            .lyrics_foot
+            .is_some_and(|h| room.w > room.h && h <= bar_h);
+        let bar_w = if beside {
+            (room.w * 0.45).max(s.pt(320.0)).min(room.w)
+        } else {
+            room.w
+        };
+        let lyrics = view.lyrics_foot.map(|h| {
+            if beside {
+                FRect::new(
+                    room.x + bar_w,
+                    bar_y + (bar_h - h) / 2.0,
+                    (room.w - bar_w).max(1.0),
+                    h,
+                )
+            } else {
+                FRect::new(room.x, bar_y - h, room.w, h)
+            }
+        });
         let bar = BarView {
             transport: view.transport,
             restart: false,
@@ -560,21 +591,25 @@ impl SongFrame {
             text,
             words,
             &bar,
-            FRect::new(
-                start,
-                bar_y,
-                (room.x + room.w - pad - start).max(1.0),
-                bar_h,
-            ),
+            FRect::new(start, bar_y, (room.x + bar_w - pad - start).max(1.0), bar_h),
         );
         let body = FRect::new(room.x, room.y, room.w, (bar_y - room.y).max(1.0));
-        Self::finish(
-            text,
-            view,
-            layer,
-            (body, body, Some(menu_button)),
-            seek.seek,
-        )
+        let stage = match lyrics {
+            Some(strip) if !beside => {
+                FRect::new(body.x, body.y, body.w, (strip.y - body.y).max(1.0))
+            }
+            _ => body,
+        };
+        Self {
+            lyrics,
+            ..Self::finish(
+                text,
+                view,
+                layer,
+                (stage, body, Some(menu_button)),
+                seek.seek,
+            )
+        }
     }
 
     /// The rest of the frame, the same whole or compact: All parts' edge round the stage, and the
@@ -666,6 +701,7 @@ impl SongFrame {
             stage,
             body,
             menu_button,
+            lyrics: None,
             seek,
             duration_us: view.transport.duration_us,
         }
@@ -960,6 +996,7 @@ mod tests {
             battery: None,
             seek_timeline: None,
             compact: None,
+            lyrics_foot: None,
         }
     }
 
@@ -1160,6 +1197,49 @@ mod tests {
                 .menu_button
                 .is_none()
         );
+        assert!(frame.lyrics.is_none(), "no strip unless asked for");
+    }
+
+    #[test]
+    fn a_compact_frame_keeps_the_lyrics_at_its_foot_over_the_bar_or_beside_it() {
+        let text = Text::debug();
+        let s = Scale::touch(2.0);
+        let bar_h = SongFrame::bar_h(s);
+        // Portrait: across the room over the bar, the stage ending above it.
+        let room = FRect::new(0.0, 0.0, 786.0, 1704.0);
+        let tall = FrameView {
+            compact: Some(room),
+            lyrics_foot: Some(bar_h * 0.75),
+            ..view(true)
+        };
+        let frame = SongFrame::new(&text, &tall, (786.0, 1704.0));
+        let strip = frame.lyrics.expect("the strip");
+        let bar_top = room.h - bar_h;
+        assert!((strip.y + strip.h - bar_top).abs() < 0.01 && (strip.w - room.w).abs() < 0.01);
+        assert!((frame.stage.y + frame.stage.h - strip.y).abs() < 0.01);
+        assert!(
+            (frame.body.y + frame.body.h - bar_top).abs() < 0.01,
+            "sheets reach the bar"
+        );
+        // Landscape: one no taller than the bar shares its row, and the stage keeps the room.
+        let room = FRect::new(0.0, 0.0, 1704.0, 786.0);
+        let wide = FrameView {
+            compact: Some(room),
+            ..tall
+        };
+        let frame = SongFrame::new(&text, &wide, (1704.0, 786.0));
+        let strip = frame.lyrics.expect("the strip");
+        assert!(strip.y > room.h - bar_h && strip.x >= room.w * 0.45 - 0.01);
+        assert_eq!(frame.stage, frame.body);
+        let seek = center(&frame, FrameHit::Seek);
+        assert!(seek.0 < strip.x, "the bar stops where the lyrics start");
+        // Taller than the bar, it lies over the bar in landscape too.
+        let two = FrameView {
+            lyrics_foot: Some(bar_h * 1.5),
+            ..wide
+        };
+        let frame = SongFrame::new(&text, &two, (1704.0, 786.0));
+        assert!(frame.lyrics.expect("the strip").w > room.w - 0.01);
     }
 
     #[test]

@@ -234,8 +234,8 @@ use pm_display::ui::Layer;
 use pm_display::{Arrange, ArrangeHit, Layout, Lead, ListItem, ListPopup, Split};
 use pm_display::{
     BrowserHit, BrowserLayout, ColorGuide, ControlHit, Controls, DrumTrack, DrumTracks,
-    HelpSection, HelpSheet, LyricChords, LyricsView, Overlay, PartLine, PlayedChords, QrMatrix,
-    Scheme, Screen, Shown, Text,
+    HelpSection, HelpSheet, LyricChords, LyricsPosition, LyricsView, Overlay, PartLine,
+    PlayedChords, QrMatrix, Scheme, Screen, Shown, Text,
 };
 use pm_display::{
     ChoiceHit, ChordPartChoice, ChordsFrom, ColorOpen, FrameHit, FrameView, LaneChoice, LaneLine,
@@ -3563,11 +3563,47 @@ impl App {
             })
     }
 
-    /// The row the screen keeps for the lyrics, after what draws them changed.
+    /// The row the screen keeps for the lyrics, after what draws them changed: none while they
+    /// sit at the foot of a compact screen ([`App::lyrics_at_foot`]), where the frame keeps a
+    /// strip for them instead.
     fn refresh_lyrics(&mut self) {
         let chords = self.lyric_chord_marks().is_some();
-        let font = self.lyrics_on().then_some(&self.lyric_text);
+        let font = (self.lyrics_on() && !self.lyrics_at_foot()).then_some(&self.lyric_text);
         self.screen.set_lyrics(font, chords, self.lyrics_two_lines);
+    }
+
+    /// Whether the lyrics sit at the foot of the screen, over the bar or beside it: on a compact
+    /// screen, where the View sheet's *Lyrics at* says the bottom, as Pocket's strip.
+    fn lyrics_at_foot(&self) -> bool {
+        self.compact() && self.settings.display.lyrics_position() == LyricsPosition::Bottom
+    }
+
+    /// The height of the lyrics' strip at the foot of a compact screen, in pixels, when one is
+    /// kept: the lyrics at the foot ([`App::lyrics_at_foot`]), on, the song having some, and not
+    /// on a lane of their own (`lyrics_have_lane`, which draws them there).
+    fn lyrics_foot(&self, lyrics_have_lane: bool) -> Option<f32> {
+        let shown = self.lyrics_at_foot()
+            && self.lyrics_on()
+            && !lyrics_have_lane
+            && self.loaded.as_ref().is_some_and(Loaded::has_lyrics);
+        shown.then(|| {
+            pm_display::lyrics::row_height(
+                &self.lyric_text,
+                self.lyric_chord_marks().is_some(),
+                self.lyrics_two_lines,
+            )
+        })
+    }
+
+    /// Puts the lyrics' strip at the top or the bottom of a compact screen (the View sheet),
+    /// remembered.
+    fn set_lyrics_position(&mut self, position: LyricsPosition) {
+        self.remember(|s| s.display.set_lyrics_position(position));
+        self.refresh_lyrics();
+        self.notify(say(match position {
+            LyricsPosition::Top => "notice-lyrics-top",
+            LyricsPosition::Bottom => "notice-lyrics-bottom",
+        }));
     }
 
     /// The chords drawn over the lyrics, by time: the song's chart, or the chords found in its
@@ -4137,6 +4173,8 @@ impl App {
         }
         self.unfold_compact_lanes();
         self.sync_layout();
+        // The lyrics at the foot are the compact screen's: a larger window keeps them on top.
+        self.refresh_lyrics();
     }
 
     /// On a compact screen, every lane's card in the Lanes sheet unfolded, as Pocket's start: a
@@ -4240,7 +4278,14 @@ impl App {
         }
     }
 
+    /// The frame laid out as the last frame drew it.
     fn song_frame(&self) -> SongFrame {
+        self.song_frame_with(self.screen.lyrics_had_lane())
+    }
+
+    /// The frame laid out, the lyrics being on a lane of their own or not (`lyrics_have_lane`),
+    /// which decides whether a compact screen keeps them a strip at its foot.
+    fn song_frame_with(&self, lyrics_have_lane: bool) -> SongFrame {
         let (tags, connected) = self.midi_tags();
         let notices: Vec<Notice> = self.notices().into_iter().map(|(n, _)| n).collect();
         let (now_us, playing) = self.shown_position;
@@ -4284,6 +4329,7 @@ impl App {
             battery: self.battery.0,
             seek_timeline: seek_timeline.as_deref(),
             compact: self.compact().then(|| self.room()),
+            lyrics_foot: self.lyrics_foot(lyrics_have_lane),
         };
         SongFrame::new(&self.text, &view, self.frame_size)
     }
@@ -4473,7 +4519,9 @@ impl App {
             color_guide: true,
             click_volume: self.practice.click_volume,
             lyrics_two_lines: self.lyrics_two_lines,
-            lyrics_position: None,
+            lyrics_position: self
+                .compact()
+                .then(|| self.settings.display.lyrics_position()),
             last_chord: self.last_chord,
             hit_line: self.hit_line,
             every_grid: self.every_grid,
@@ -5102,7 +5150,7 @@ impl App {
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::LyricsTwoLines => self.toggle_lyrics_two_lines(),
-            SideHit::LyricsPosition(_) => {}
+            SideHit::LyricsPosition(position) => self.set_lyrics_position(position),
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::HitLine => self.toggle_hit_line(),
             SideHit::EveryGrid => self.toggle_every_grid(),
@@ -5190,7 +5238,6 @@ impl App {
         // A view put back, Reset or a key may have left nothing to arrange.
         self.settle_arranging();
         let overlay = self.overlay();
-        let frame = self.song_frame();
         let held = self.held();
         self.name_played_chord(held.0);
         let (r, g, b) = pm_display::ui::theme::STAGE;
@@ -5248,9 +5295,20 @@ impl App {
             every_grid: shown.every_grid && !self.compact(),
             ..shown
         });
+        let frame = self.song_frame_with(
+            shown
+                .as_ref()
+                .is_some_and(|s| self.screen.lyrics_have_lane(s)),
+        );
         self.screen
             .draw(canvas, &self.text, shown, now_us, &overlay, frame.stage)?;
         frame.draw(canvas, &self.text, self.pointer.at())?;
+        if let (Some(strip), Some(view), Some(loaded)) =
+            (frame.lyrics, self.lyrics_view(), &self.loaded)
+        {
+            canvas.set_viewport(None);
+            pm_display::lyrics::draw_lyrics(canvas, view, &loaded.song, now_us, strip)?;
+        }
         frame.draw_notices(canvas, &self.text, self.pointer.at())?;
         if let Some(side) = self.side_panel(&frame) {
             side.draw(canvas, &self.text, self.pointer.at())?;

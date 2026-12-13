@@ -235,6 +235,8 @@ notice-no-lyrics = Esta música não tem letra
 notice-lyrics-on = Letra ligada
 notice-lyrics-two-lines-on = Letra em duas linhas ligada
 notice-lyrics-two-lines-off = Letra em uma linha
+notice-lyrics-top = Letra no topo
+notice-lyrics-bottom = Letra no rodapé
 notice-chords-on = Cifras sobre a letra ligadas
 notice-chords-off = Cifras sobre a letra desligadas
 notice-no-chords = Esta música não marca acordes
@@ -593,7 +595,5 @@ scan-refused = O PianoMachine não pode usar a câmera: permita nas configuraç�
 # What a key or a button just did.
 pocket-notice-speed = Velocidade { $percent }%
 pocket-notice-transpose = Transposição { $semitones }
-pocket-notice-lyrics-top = Letra no topo
-pocket-notice-lyrics-bottom = Letra no rodapé
 pocket-notice-portrait = Retrato
 pocket-notice-landscape = Paisagem

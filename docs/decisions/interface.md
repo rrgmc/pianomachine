@@ -1947,3 +1947,33 @@ left out there, and stays in a larger window's panels** (2026-12-12; built in mi
   would hide most of them. In a larger window it opens with the Lanes panel, as before.
 - **Tab folds and unfolds the menu** there, as in Pocket, since there is no title row whose first
   panel it would open; Esc folds the menu before it closes anything else.
+
+## The full app keeps the compact layout's choices, and takes Pocket's settings in once
+
+**The compact layout's own choices are keys of `settings.json`: the lyrics' place
+(`display.lyrics_position`, Pocket's key, offered in the View sheet on a compact screen only) and
+the window, which stays the one rect the app already keeps. `pocket-settings.json` is read into
+`settings.json` once, where the app holds no value of its own; the lyrics' place is Pocket's
+whatever the app's file says** (2026-12-12; built in milestone 3 of
+[the one-app plan](../plans/one-app.md)).
+
+- **The lyrics at the bottom are the compact screen's**: a larger window shows them at the top, in
+  the screen's row, as before; the choice is kept and comes back when the window is small again.
+  At the bottom they are laid out as Pocket's strip: over the bar, or in landscape, when one line
+  without chords, in the bar's row beside it.
+- **One window, not one a layout**: the compact layout follows the window's size, so a window
+  closed small opens small and compact, and one closed large opens whole. A second rect, kept for
+  the compact layout, could only disagree with the first about which window to open. Pocket's
+  window is taken only where the app has kept none, on a computer that ran Pocket alone.
+- **What the app's file holds stays the app's**: its file is written whole, so a key it holds is
+  one its person used, or the default of one they never changed; either way, the full app is the
+  program they keep. Pocket's fills only the gaps: the language where the app follows the system,
+  the bank where the app has none chosen, every key on a computer that ran only Pocket.
+- **The lyrics' place is the exception**: before this, the full app's file held `top` as a
+  default it offered no choice of, so only Pocket's value is anyone's choice.
+- **The song lists are not taken**: Recent and the favorites already live in `song-lists.json`,
+  shared by both programs; what Pocket's file kept of them from before is Pocket's to move.
+- **Once, marked in the file** (`pocket_read`), not each start: until milestone 4 both programs
+  run, and a change made in Pocket afterwards is Pocket's own. The marked file is written at once,
+  so the mark holds even if the person changes nothing; Pocket's file is left in place, as its
+  lanes are.

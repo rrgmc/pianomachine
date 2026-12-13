@@ -24,7 +24,7 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 
 | `pm-machine-core` | What |
 |---|---|
-| `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`) |
+| `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`), and Pocket's `pocket-settings.json` read into it once (`Settings::read_taking_pocket`) |
 | `song_lists.rs` | `song-lists.json`, Recent and the favorites folders, which the app and Pocket share (`SongLists`, `Edit`) |
 | `folders.rs` | the data folder, `packages`, `soundfonts`, `package_dirs`, the song folder open |
 | `bank.rs`, `fetch.rs` | the bank to start with, the same in both programs (`start`: `chosen_path`, given, set in Settings, or Colombo; the bundled bank's notice or problem; Colombo's download), reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
@@ -628,6 +628,24 @@ what each panel keeps, [settled here](../decisions/interface.md#the-compact-layo
   than wide. `App::sync_layout` adds lanes in landscape terms there, so one layout serves both
   ways up; `compact_shapes` are `Layout::shapes` of those three. Dividers do not drag, and All
   parts is drawn without its grid. A song opens with no panel over it.
+- **The lyrics at the foot** (2026-12-12, milestone 3): `display.lyrics_position`, Pocket's key,
+  is the View sheet's *Lyrics at* (`PanelState::lyrics_position`, `None` in a larger window, so
+  the panel shows no such row). At the bottom (`App::lyrics_at_foot`) the screen keeps no row on
+  top (`refresh_lyrics` gives it no font) and `FrameView::lyrics_foot` asks the compact frame for
+  a strip, laid out as Pocket's (`SongFrame::lyrics`: in landscape one no taller than the bar shares
+  its row, the bar keeping 45%; else over the bar, the stage ending above it), where `draw_song`
+  draws them. A strip is kept only when the lyrics are on and not on a lane of their own, which
+  `Screen::lyrics_have_lane` tells from the shown state; between frames (clicks)
+  `Screen::lyrics_had_lane` says what the last frame drew. `fit_changed` refreshes the lyrics, so a
+  window dragged larger puts them back on top.
+- **Pocket's settings read once** (milestone 3): `Settings::load`, in the full app (no
+  `use_file_name`), is `read_taking_pocket(settings.json, pocket-settings.json beside it)`. Unless
+  `pocket_read` is set, each key of Pocket's file that the app's file does not hold is put in,
+  section by section (`fill`), and the compact layout's own choices (`POCKETS_OWN`: the lyrics'
+  place) are Pocket's whatever the app's file holds; the stamp, the mark and the old song lists
+  (`NOT_TAKEN`) never are. The result is written at once with `pocket_read: true`; with no Pocket
+  file the mark is set in memory and written with the next change. `PM_SETTINGS` naming a file
+  reads Pocket's beside it, so a trial folder can hold both.
 - **Not shared yet**: Pocket's own input paths (`Pocket::lanes_hit`, `sheet_hit`, `control`) are
   still Pocket's; the full app's compact layout runs on the full app's (`lanes_click`,
   `side_click`, `control`), and only the menu moved.
