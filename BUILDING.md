@@ -45,6 +45,11 @@ Never commit a path to a bank.
 
 **Run `task check` before committing.**
 
+Tests never listen beyond the loopback address, so no desktop firewall asks about a test binary: a
+device of the home network is simulated (`pm_api::Server::start_seen_from`, in
+[the API's notes](docs/architecture/api.md#testing)). The one test that listens on every address
+is ignored, and Linux CI runs it with `--ignored`.
+
 ## Running from source
 
 | Task | Does |

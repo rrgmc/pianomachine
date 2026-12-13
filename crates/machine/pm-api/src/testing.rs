@@ -1,5 +1,6 @@
 //! An in-memory app, so the HTTP surface can be driven with no window, no audio and no catalog.
 
+use std::net::{IpAddr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
@@ -796,4 +797,63 @@ pub fn serve(machine: &Arc<TestMachine>) -> std::io::Result<crate::Server> {
         Arc::clone(machine) as Arc<dyn Controller>,
         Arc::clone(&machine.live),
     )
+}
+
+/// Who a test server started with [`crate::Server::start_seen_from`] sees a connection as
+/// coming from: an address of the home network, which a test changes between connections to be
+/// another device. The connection's own port is kept.
+///
+/// The address is the test's, held here: nothing a client sends reaches it.
+#[derive(Debug, Clone)]
+pub struct Peer(Arc<Mutex<IpAddr>>);
+
+impl Peer {
+    /// Connections from `ip`, such as `192.168.1.23`.
+    #[must_use]
+    pub fn new(ip: impl Into<IpAddr>) -> Self {
+        Self(Arc::new(Mutex::new(ip.into())))
+    }
+
+    /// Connections accepted from now on come from `ip`.
+    pub fn set(&self, ip: impl Into<IpAddr>) {
+        *self.0.lock().unwrap_or_else(PoisonError::into_inner) = ip.into();
+    }
+
+    /// The address a connection from `real` is seen from.
+    fn seen(&self, real: SocketAddr) -> SocketAddr {
+        SocketAddr::new(
+            *self.0.lock().unwrap_or_else(PoisonError::into_inner),
+            real.port(),
+        )
+    }
+}
+
+/// A loopback listener whose connections are seen from a [`Peer`], for
+/// [`crate::Server::start_seen_from`].
+#[derive(Debug)]
+pub struct SeenFrom {
+    listener: tokio::net::TcpListener,
+    peer: Peer,
+}
+
+impl SeenFrom {
+    /// Accepts on `listener`, each connection seen from `peer`.
+    #[must_use]
+    pub fn new(listener: tokio::net::TcpListener, peer: Peer) -> Self {
+        Self { listener, peer }
+    }
+}
+
+impl axum::serve::Listener for SeenFrom {
+    type Io = tokio::net::TcpStream;
+    type Addr = SocketAddr;
+
+    async fn accept(&mut self) -> (Self::Io, Self::Addr) {
+        let (io, real) = axum::serve::Listener::accept(&mut self.listener).await;
+        (io, self.peer.seen(real))
+    }
+
+    fn local_addr(&self) -> std::io::Result<Self::Addr> {
+        self.listener.local_addr()
+    }
 }

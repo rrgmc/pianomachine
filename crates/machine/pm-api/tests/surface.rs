@@ -1399,8 +1399,9 @@ fn this_device_only_listens_on_the_loopback() {
 // The one test that listens on the home network. Listening there makes Windows (and macOS) ask
 // about the firewall for every new test binary, which each worktree's build is, so it is left
 // out of `task check` and run by Linux CI (`cargo test -p pm-api -- --ignored`). What it checks
-// end to end is also checked without a socket: `Reach::bind_address` in `connect.rs`, and the
-// code asked of a request with no peer by the router tests above.
+// beyond the bind itself (`Reach::bind_address` in `connect.rs`) is checked over a real socket on
+// the loopback by the simulated home network's tests below: the code, the cookie, the page and
+// the wrong codes counted, for a connection seen from a device of the home network.
 #[test]
 #[ignore = "listens on the home network; run by Linux CI with --ignored"]
 fn the_home_network_is_listened_to_with_the_code() {
@@ -1430,4 +1431,175 @@ fn a_server_with_a_client_following_the_channel_still_stops() {
     let read = stream.read(&mut head).expect("read");
     assert!(head[..read].starts_with(b"HTTP/1.1 200"));
     drop(server);
+}
+
+// -- The home network, simulated ---------------------------------------------------------------
+//
+// A server that listens on the loopback address only and sees each connection as coming from a
+// device of the home network (`Server::start_seen_from`), so the guard, the code, the cookie and
+// the wrong codes counted run over a real socket without a test ever listening beyond the
+// loopback, which would make a desktop's firewall ask about every new test binary.
+
+/// What a server answered over a real connection.
+struct Answer {
+    status: u16,
+    head: String,
+    body: String,
+}
+
+/// Asks `method path` of the server on the loopback at `port`, as a device of the home network
+/// would: its `Host` is the app's address there. `headers` are sent as they are.
+fn ask_over_socket(port: u16, method: &str, path: &str, headers: &[(&str, &str)]) -> Answer {
+    send_over_socket(port, method, path, headers, None)
+}
+
+/// [`ask_over_socket`] with a JSON `body`.
+fn send_over_socket(
+    port: u16,
+    method: &str,
+    path: &str,
+    headers: &[(&str, &str)],
+    body: Option<&str>,
+) -> Answer {
+    use std::io::{Read, Write};
+    let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).expect("connect");
+    stream
+        .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .expect("timeout");
+    let mut request = format!("{method} {path} HTTP/1.1\r\nHost: 192.168.1.40:{port}\r\n");
+    for (name, value) in headers {
+        request.push_str(&format!("{name}: {value}\r\n"));
+    }
+    if let Some(body) = body {
+        request.push_str(&format!(
+            "Content-Type: application/json\r\nContent-Length: {}\r\n",
+            body.len()
+        ));
+    }
+    request.push_str("Connection: close\r\n\r\n");
+    request.push_str(body.unwrap_or_default());
+    stream.write_all(request.as_bytes()).expect("write");
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).expect("read");
+    let (head, body) = answer.split_once("\r\n\r\n").unwrap_or((&answer, ""));
+    let status = head
+        .split(' ')
+        .nth(1)
+        .and_then(|status| status.parse().ok())
+        .unwrap_or_default();
+    Answer {
+        status,
+        head: head.to_ascii_lowercase(),
+        body: body.to_owned(),
+    }
+}
+
+fn start_seen_from(peer: &pm_api::testing::Peer) -> pm_api::Server {
+    let machine = Arc::new(TestMachine::default());
+    pm_api::Server::start_seen_from(
+        peer,
+        CODE,
+        Arc::clone(&machine) as Arc<dyn pm_api::Controller>,
+        Arc::clone(&machine.live),
+    )
+    .expect("server")
+}
+
+#[test]
+fn a_device_of_the_home_network_gives_the_code_over_a_real_connection() {
+    let peer = pm_api::testing::Peer::new([192, 168, 1, 23]);
+    let server = start_seen_from(&peer);
+    let port = server.port();
+    let state = |headers: &[(&str, &str)]| ask_over_socket(port, "GET", "/api/v1/state", headers);
+
+    let answer = state(&[]);
+    assert_eq!(answer.status, 401, "no code");
+    assert!(answer.body.contains("\"code_needed\""), "{}", answer.body);
+    let answer = state(&[("x-pm-code", "111111")]);
+    assert_eq!(answer.status, 401, "a wrong code");
+    assert!(answer.body.contains("\"wrong_code\""), "{}", answer.body);
+    assert_eq!(state(&[("x-pm-code", CODE)]).status, 200, "the code");
+
+    // The page, and the route that takes the code, are reached without it; the page asks for it.
+    let page = ask_over_socket(port, "GET", "/admin/", &[]);
+    assert_eq!(page.status, 200);
+    assert!(
+        page.body.contains("id=\"login\""),
+        "the page asks for the code"
+    );
+    let login = send_over_socket(
+        port,
+        "POST",
+        "/api/v1/admin/login",
+        &[],
+        Some(&format!(r#"{{"code":"{CODE}"}}"#)),
+    );
+    assert_eq!(login.status, 204, "{}", login.body);
+    assert!(
+        login.head.contains(&format!("set-cookie: pm_code={CODE};")),
+        "{}",
+        login.head
+    );
+    let cookie = format!("pm_code={CODE}");
+    assert_eq!(state(&[("cookie", &cookie)]).status, 200, "the cookie");
+
+    // The app's own page may write with the code; another site's page may not, even with it.
+    let own = format!("http://192.168.1.40:{port}");
+    let play = |origin: &str| {
+        ask_over_socket(
+            port,
+            "POST",
+            "/api/v1/transport/play",
+            &[("cookie", &cookie), ("origin", origin)],
+        )
+        .status
+    };
+    assert_eq!(play(&own), 204, "the app's own page");
+    assert_eq!(play("http://evil.example"), 403, "another site's page");
+
+    // It listens on the loopback alone.
+    if let Some(lan) = pm_api::connect::lan_address() {
+        assert!(
+            status_of(lan.into(), port, Some(CODE)).is_err(),
+            "nothing listens at {lan}"
+        );
+    }
+}
+
+#[test]
+fn wrong_codes_lock_out_the_device_that_sent_them_and_no_other() {
+    let peer = pm_api::testing::Peer::new([192, 168, 1, 23]);
+    let server = start_seen_from(&peer);
+    let state = |code: &str| {
+        ask_over_socket(
+            server.port(),
+            "GET",
+            "/api/v1/state",
+            &[("x-pm-code", code)],
+        )
+    };
+    for _ in 0..5 {
+        assert_eq!(state("000000").status, 401);
+    }
+    let answer = state("000000");
+    assert_eq!(answer.status, 429, "the sixth wrong code");
+    assert!(
+        answer.body.contains("\"too_many_tries\""),
+        "{}",
+        answer.body
+    );
+    assert_eq!(state(CODE).status, 429, "the code too, while locked out");
+    let login = send_over_socket(
+        server.port(),
+        "POST",
+        "/api/v1/admin/login",
+        &[],
+        Some(&format!(r#"{{"code":"{CODE}"}}"#)),
+    );
+    assert_eq!(login.status, 429, "the page's way too");
+
+    // Another device of the home network is not locked out.
+    peer.set([192, 168, 1, 24]);
+    assert_eq!(state(CODE).status, 200, "another device");
+    assert_eq!(state("000000").status, 401, "counted for itself");
 }

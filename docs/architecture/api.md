@@ -21,7 +21,7 @@ so everything below is documented here, stable, and JSON in and out.
 | `auth` | the code: made, compared, counted, kept in a cookie | `auth` (the PIN) |
 | `server` | `ApiState`, the guard, `Server` (bind and serve on a thread) | the same |
 | `connect` | `DEFAULT_PORT` (7370), `Reach`, the home network's address | the same |
-| `testing` | `TestMachine`, an in-memory app, and `serve` (`testing` feature) | the same |
+| `testing` | `TestMachine`, an in-memory app, `serve`, and `Peer`/`SeenFrom`, a simulated home network (`testing` feature) | the same; `Peer` and `SeenFrom` are new |
 | `page` | the admin page at `/admin/` and its files (below) | `km-admin-pages` |
 | `words` | the page's own words, a catalog in `i18n/` | `km-admin-pages`' `words` |
 
@@ -317,7 +317,21 @@ open from the network in the app's language), a described
 control set by a command and described again, the live channel's first `state` and the versions
 after it, the code (accepted in a header and a cookie, refused without it or wrong, counted, never
 asked from this device), another site's page and a rebound name refused; and real servers on port
-0 for each `Reach`, with a client following the channel while the server stops. `pm-display`'s
+0 for each `Reach`, with a client following the channel while the server stops.
+
+**No test listens beyond the loopback address**, since that makes Windows' and macOS' firewalls
+ask about every new test binary. The home network is simulated instead:
+`Server::start_seen_from(&Peer, …)` (`testing` feature) binds `127.0.0.1` and serves through a
+listener (`testing::SeenFrom`) that hands axum, as each connection's `ConnectInfo`, the address
+the test's `Peer` holds when it is accepted; `Peer::set` makes later connections another device.
+The router, the guard and the handlers are the production ones, so over a real socket the tests
+check no code (401 `code_needed`), a wrong one, the right one, the login route's cookie, the page
+and the login route open, another site's `Origin` refused, and the sixth wrong code locking that
+device out (429, the right code too) but not another. Production cannot reach it: it is a Rust
+function absent without the `testing` feature, which only tests enable, and the peer is the
+test's value, never a header or variable a client sets. The one test that does listen on every
+address (`the_home_network_is_listened_to_with_the_code`) is `#[ignore]`d and run by Linux CI with
+`--ignored`. `pm-display`'s
 `described.rs` tests the descriptions and pins the names, and `lanes.rs` the Lanes panel's; the app's `machine.rs` tests the orders
 and a panel's DTO; `pm-machine-core` tests the settings' listening, the code kept, and the card.
 The Builder's `app.rs` and `tests/server.rs` drive its ▶ against `testing::serve`.
