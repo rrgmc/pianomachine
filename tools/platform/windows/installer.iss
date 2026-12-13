@@ -146,8 +146,9 @@ Filename: "{app}\pm-package-builder.exe"; Parameters: "--register"; Tasks: assoc
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; \
   Check: WebView2WasFetched; StatusMsg: "Installing the Microsoft WebView2 runtime..."; Flags: runhidden
 
+; Ticked: whoever just installed the app most likely wants to open it.
 Filename: "{app}\pianomachine.exe"; Description: "Start PianoMachine now"; \
-  Components: app; Flags: nowait postinstall skipifsilent unchecked
+  Components: app; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
 ; A RunOnceId each: Inno runs each id at most once per uninstall.
