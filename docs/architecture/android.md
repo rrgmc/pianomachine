@@ -708,8 +708,9 @@ lists no 64-bit ABI), 1920×1080, the release APK of both ABIs installed with `a
   content type (`gameContentTypeSupported true`), and Android asked for both
   (`mAllmRequested=true`, `mGameContentTypeRequested=true`,
   `mRequestedMinimalPostProcessing=true`). Whether the television switched its picture mode is
-  only seen on it. Notes drawn 120 ms earlier over the API (through `adb forward` to the
-  app's loopback port) showed its notice on the television and its row at once.
+  only seen on it. The note timing set to −120 ms over the API (through `adb forward` to the
+  app's loopback port) showed its notice on the television at once, as View's Notes earlier
+  had before the two were merged.
 - **Not seen**: a real remote's keys, the sound through HDMI, a MIDI keyboard, the screensaver;
   [the plan's checks](../plans/tv.md#checks-on-a-television) hold them.
 
