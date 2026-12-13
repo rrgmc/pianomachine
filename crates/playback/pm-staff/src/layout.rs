@@ -20,6 +20,8 @@ pub struct NoteHead {
     pub hollow: bool,
     /// Optional short label (such as `"C"` or `"F#"`), drawn beside the notehead when shown.
     pub label: Option<String>,
+    /// An edge drawn around the head in this color, as a note being played is marked.
+    pub ring: Option<Rgb>,
 }
 
 impl NoteHead {
@@ -31,6 +33,7 @@ impl NoteHead {
             color,
             hollow: false,
             label: None,
+            ring: None,
         }
     }
 }
@@ -285,6 +288,8 @@ pub struct PlacedNote {
     pub hollow: bool,
     /// Optional label.
     pub label: Option<String>,
+    /// An edge drawn around the head, in this color.
+    pub ring: Option<Rgb>,
 }
 
 /// Written rhythmic duration of a note or chord stack on a staff.
@@ -579,6 +584,7 @@ impl ClusterLayout {
                 color: note.color,
                 hollow: duration.map_or(note.hollow, Duration::is_hollow),
                 label: note.label.clone(),
+                ring: note.ring,
             });
             prev_step = Some(step);
             prev_offset = offset_right;

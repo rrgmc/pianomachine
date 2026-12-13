@@ -146,6 +146,29 @@ pub fn draw_notehead(
     }
 }
 
+/// How thick the ring round a head being played is, in pixels: as thick as the edge of a falling
+/// note being played.
+const RING_W: f32 = 2.0;
+
+/// Draws a ring in `color` round the head centered at `(cx, cy)`: an oval of the head's tilt, just
+/// outside it, so the head keeps its own color inside.
+fn draw_head_ring(pen: &mut Shapes, cx: f32, cy: f32, metrics: &StaffMetrics, color: Rgb) {
+    const N: usize = 24;
+    let angle = -0.35_f32;
+    let (sin_a, cos_a) = angle.sin_cos();
+    let (rx, ry) = (
+        metrics.note_rx + RING_W * 0.5 + 0.5,
+        metrics.note_ry + RING_W * 0.5 + 0.5,
+    );
+    let points: [FPoint; N] = std::array::from_fn(|i| {
+        let t = i as f32 / N as f32 * TAU;
+        let ex = rx * t.cos();
+        let ey = ry * t.sin();
+        FPoint::new(cx + ex * cos_a - ey * sin_a, cy + ex * sin_a + ey * cos_a)
+    });
+    pen.stroke(&points, true, RING_W, color);
+}
+
 /// Draws an accidental symbol centered at `(cx, cy)`, scaled to `metrics`.
 pub fn draw_accidental(
     pen: &mut Shapes,
@@ -502,6 +525,9 @@ pub fn draw_cluster(
             note.hollow,
             note.color,
         );
+        if let Some(ring) = note.ring {
+            draw_head_ring(pen, note.x, note.y, metrics, ring);
+        }
         if let Some((acc, ax)) = note.accidental {
             let color = style.accidental_color.unwrap_or(note.color);
             draw_accidental(pen, acc, ax, note.y, metrics, color);

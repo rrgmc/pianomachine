@@ -337,6 +337,8 @@ pub struct RollNote {
     pub color: Rgb,
     /// The part it is in, which a click on it picks.
     pub part: usize,
+    /// Whether its part is heard: a note of a silent part is never marked as played.
+    pub sounds: bool,
 }
 
 /// A moment of a staff lane: where it is, how fast it moves, and how its notes are written.
@@ -401,6 +403,8 @@ pub struct Tail {
     pub rect: FRect,
     /// Its color.
     pub color: Rgb,
+    /// The edge it is drawn with while its note is played ([`lit`]); none otherwise.
+    pub edge: Option<Rgb>,
 }
 
 /// A staff lane laid out at a moment: what [`draw`] draws, back to front.
@@ -483,6 +487,7 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         };
         let (clef, metrics) = roll.geometry.staff_for_key(note.key);
         let color = tone(roll, note);
+        let lit = lit(roll, note);
         // Along its line or space, from its head to its end.
         let key = (roll.key)(note.start_us);
         let y = metrics.y_for_step(key.spell(note.key).staff_step(clef));
@@ -491,6 +496,7 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
             tails.push(Tail {
                 rect: FRect::new(start_x, y - h * 0.5, (end_x - start_x).max(0.0), h),
                 color: shade(color, 0.55),
+                edge: lit,
             });
         }
         let (rx, ry) = (metrics.note_rx, metrics.note_ry);
@@ -695,6 +701,7 @@ fn held(roll: &Roll) -> Vec<(Clef, ClusterLayout)> {
             color: roll.held_color,
             hollow: true,
             label: None,
+            ring: None,
         };
         match staves.iter_mut().find(|(c, _)| *c == clef) {
             Some((_, heads)) => heads.push(head),
@@ -712,6 +719,15 @@ fn held(roll: &Roll) -> Vec<(Clef, ClusterLayout)> {
             )
         })
         .collect()
+}
+
+/// The edge `note` is marked with at `roll`'s moment while it is played, as a falling note being
+/// played is edged in white: its part heard and the moment between its start and its end. None
+/// with [`Roll::dim_sounding`], which darkens a note once started so it does not draw the eye.
+fn lit(roll: &Roll, note: &RollNote) -> Option<Rgb> {
+    let span = (note.start_us, note.end_us);
+    crate::view::is_lit(span, roll.now_us, !note.sounds, roll.dim_sounding)
+        .then_some(crate::view::LIT)
 }
 
 /// `note`'s head color at `roll`'s moment: darker once it has started, with
@@ -741,6 +757,7 @@ fn cluster(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> Cluste
             color: tone(roll, note),
             hollow: false,
             label: roll.names.then(|| pitch.label()),
+            ring: lit(roll, note),
         });
     }
     let metrics = metrics_of(roll.geometry, clef);
@@ -806,6 +823,7 @@ fn written(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> Vec<Cl
             color: tone(roll, note),
             hollow: false,
             label: roll.names.then(|| pitch.label()),
+            ring: lit(roll, note),
         };
         match voices.iter_mut().find(|(v, ..)| *v == value) {
             Some((_, top, heads)) => {
@@ -919,7 +937,10 @@ fn draw_clipped(
         }
     }
     for tail in &layout.tails {
-        pen.rect(tail.rect, tail.color);
+        match tail.edge {
+            Some(edge) => pen.framed(tail.rect, tail.color, edge, 1.0),
+            None => pen.rect(tail.rect, tail.color),
+        }
     }
     let staff_style = StaffStyle {
         line_color: style.lines,
@@ -1039,6 +1060,7 @@ mod tests {
             key,
             color: BLUE,
             part: 0,
+            sounds: true,
         }
     }
 
@@ -1165,6 +1187,34 @@ mod tests {
         // Past: left of the line, until its tail has left the lane.
         assert_eq!(at(1200).clusters.len(), 1);
         assert!(at(1800).clusters.is_empty());
+    }
+
+    #[test]
+    fn a_note_being_played_is_ringed_and_its_tail_edged_in_white() {
+        let g = treble();
+        let map = TempoMap::default();
+        let key = |_| KeySignature::C;
+        let lit = Some(crate::view::LIT);
+        let mark = |roll: &Roll, notes: &[RollNote]| {
+            let layout = lay_out(roll, notes);
+            (layout.clusters[0].1.notes[0].ring, layout.tails[0].edge)
+        };
+        let notes = [note(1000, 1500, 72)];
+        // Still to come, then played, then over.
+        assert_eq!(mark(&roll(900, &g, &key, &map), &notes), (None, None));
+        assert_eq!(mark(&roll(1200, &g, &key, &map), &notes), (lit, lit));
+        assert_eq!(mark(&roll(1600, &g, &key, &map), &notes), (None, None));
+        // Not in a silent part, nor once started notes are darkened.
+        let quiet = [RollNote {
+            sounds: false,
+            ..notes[0]
+        }];
+        assert_eq!(mark(&roll(1200, &g, &key, &map), &quiet), (None, None));
+        let dim = Roll {
+            dim_sounding: true,
+            ..roll(1200, &g, &key, &map)
+        };
+        assert_eq!(mark(&dim, &notes), (None, None));
     }
 
     #[test]

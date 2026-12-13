@@ -122,6 +122,12 @@ darker or lighter shade of it as needed to stand out on whatever color the key l
 A note keeps its color while it sounds, edged in white. A part that is muted, or left out
 of a solo, lights no keys.
 
+Every other lane marks what is being played the same way, in white. On a lane drawn as a staff, the
+heads at the play line are ringed while they sound, and their lines edged. On a lane of chords, the
+chord being played is edged: its pressed keys and the bars above them on keys, its row of frets and
+its strings' bars on a guitar or a ukulele, its card and its heads on a staff, and its bar on a
+lane of names. With **Darken sounding notes** on, nothing is edged, as on the falling notes.
+
 - **K** (or **Note names** in the View panel) hides the names on the falling notes. Start with
   `--note-names off` to have them hidden from the start.
 - **Shift+K** (or **Name repeated notes** in the View panel) names only the first note of a run of the same note in a

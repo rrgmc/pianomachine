@@ -62,6 +62,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Each part's kind of instrument is drawn before its name](display.md#each-parts-kind-of-instrument-is-drawn-before-its-name)
 - [The part playing the sung line is marked in the parts list](display.md#the-part-playing-the-sung-line-is-marked-in-the-parts-list)
 - [A part's notes fall in one color, played or not](display.md#a-parts-notes-fall-in-one-color-played-or-not)
+- [What is being played is edged in white on every lane](display.md#what-is-being-played-is-edged-in-white-on-every-lane)
 - [A piano roll for every melodic part, behind a view per part](display.md#a-piano-roll-for-every-melodic-part-behind-a-view-per-part)
 - [The places parts fall on are lanes; a piano roll is what one shows](display.md#the-places-parts-fall-on-are-lanes-a-piano-roll-is-what-one-shows)
 - [After v1, a fretboard, a pitch track and chord boxes](display.md#after-v1-a-fretboard-a-pitch-track-and-chord-boxes)
