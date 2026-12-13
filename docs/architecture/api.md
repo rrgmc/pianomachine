@@ -151,8 +151,8 @@ server for the choice and writes what actually happened: a port in use leaves it
 notice. `--api` and `--api-port N` listen on this device for a run, `--api-network` on the home
 network, `--no-api` nowhere; none is written.
 
-The television flag is milestone 1's: until `pm-machine-core` has it, `run()` passes `false` at the
-one call site marked `TV (milestone 1)`.
+`run()` asks it with `pm_machine_core::tv::is_tv()`, after the window has opened and settled the
+answer, so a television (or a run with `--tv`) starts on the home network.
 
 While the home network is listened to, Settings has an *Address and code* row whose Show opens the
 card: `pm_machine_core::api_card::card(address, code)`, a `ChoiceList` with the address's QR code

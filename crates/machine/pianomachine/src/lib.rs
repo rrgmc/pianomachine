@@ -8556,11 +8556,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     app.songs.check_songs();
     // The API: off unless the setting or this run's switches ask for it, but on a television,
     // which starts on the home network since no song reaches it otherwise.
-    // TV (milestone 1): pass `pm-machine-core`'s television flag (`SDL_IsTV`) here.
-    let television = false;
     let listening = args
         .api
-        .unwrap_or_else(|| app.settings.api.listening(television));
+        .unwrap_or_else(|| app.settings.api.listening(pm_machine_core::tv::is_tv()));
     app.start_api(listening);
     if let Err(e) = app.open_audio() {
         tracing::error!("no audio: {e}");
