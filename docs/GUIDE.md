@@ -1273,6 +1273,11 @@ The tabs above the list act on the ticked songs, or on everything the filter mat
 favorite or a package (or make a package from the filter), tag them, set their language, or throw
 them away.
 
+**A song's page.** Clicking a song opens its page, in tabs: **Details** (its title, artist, notes
+and facts, and its suitability), **Parts** (its parts, fixes and transpose), **Files** (where it is
+on disk, and its other versions), **Filing** (its favorites and packages) and **Lyrics** (its lyrics
+suitability, the sung line, its chords and its words).
+
 **Suitability.** Each song is rated from 0 to 10 for how well it suits PianoMachine. Beside it is a
 separate **lyrics suitability**: how well its words serve singing along, rated as KaraokeMachine
 rates them. It never counts toward the main score. A backing track, whose words no part plays, is

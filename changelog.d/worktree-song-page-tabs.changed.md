@@ -1,0 +1,1 @@
+- The Package Builder's song page is in tabs, as KaraokeMachine's is: Details, Parts, Files, Filing and Lyrics, instead of one long page.

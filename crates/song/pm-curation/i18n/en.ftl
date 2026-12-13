@@ -378,6 +378,11 @@ said-filed = Filed { $count ->
 ## A song's page
 
 song-back = ← Songs
+song-tab-details = Details
+song-tab-parts = Parts
+song-tab-files = Files
+song-tab-filing = Filing
+song-tab-lyrics = Lyrics
 song-the-song = The song
 song-title = Title
 song-artist = Artist
