@@ -1780,6 +1780,12 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   dialog): the first press lights the button with the screen's *Sure?* words, a second within the
   same few seconds acts, and an empty lane of notes goes at once. The API does each at once:
   asking is its client's part.
+- **The song's screen is laid out as the app's, at any width** (2026-12-13): the panel docked at
+  the right edge, the map at the left grown to about half the room the panel leaves (the same
+  proportions, within a least and a most), and *All parts | Stage* in the title row between the
+  MIDI tags and the tabs, in the app's amber as its switch, the open tab outlined as its panel
+  buttons; a lane's card is compact, its settings side by side. A phone stacks the map over the
+  panel. Asked by the person, who compares the page with the app side by side.
 - **Nothing on the page or in the API picks a path** (2026-12-13): no control that picks, changes
   or opens a file or a folder on the app's machine (the views folder, a bank file, a folder shown
   in the system's file manager) is on the page or answered by the API, which refuses one sent by

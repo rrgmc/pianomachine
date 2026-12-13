@@ -512,6 +512,8 @@
     const box = $("stage");
     const stage = onSong() ? state.stage : null;
     box.hidden = !stage;
+    $("stage-switch").hidden = !stage;
+    $("stage-rule").hidden = !stage;
     if (!stage) return;
     // A lane held keeps its ghost: drawn again once it is let go.
     if (drag && drag.kind === "lane") return;
@@ -964,8 +966,18 @@
       const shows = document.createElement("small");
       shows.textContent = lane.badge;
       const renaming = namingFor("lane " + lane.letter);
+      // What the lane shows, small, only where its own name hides it.
       if (renaming) head.append(letterBadge(lane), nameField());
-      else head.append(letterBadge(lane), name, shows);
+      else if (lane.called) head.append(letterBadge(lane), name, shows);
+      else head.append(letterBadge(lane), name);
+      // Its parts on the header's line, cut short where they do not fit (whole in the tooltip).
+      if (lane.parts.length && !renaming) {
+        const on = document.createElement("span");
+        on.className = "parts-on";
+        on.textContent = lane.parts.map((part) => part + 1 + " " + stage.parts[part].name).join(", ");
+        on.title = on.textContent;
+        head.append(on);
+      }
       card.append(head);
 
       const switches = document.createElement("div");
@@ -985,23 +997,22 @@
       );
       head.append(switches);
 
-      if (lane.parts.length) {
-        const on = document.createElement("div");
-        on.className = "parts-on";
-        on.textContent = lane.parts.map((part) => part + 1 + " " + stage.parts[part].name).join(", ");
-        card.append(on);
-      }
-      for (const setting of lane.settings) {
-        const row = document.createElement("div");
-        row.className = "row";
-        const words = document.createElement("span");
-        words.className = "words";
-        words.textContent = setting.label;
-        row.append(
-          words,
-          choose(setting.options, setting.chosen, (option) => setLane(lane.letter, setting.id, option.id)),
-        );
-        card.append(row);
+      // Its settings as label and list side by side, as many to a line as fit.
+      if (lane.settings.length) {
+        const settings = document.createElement("div");
+        settings.className = "settings";
+        for (const setting of lane.settings) {
+          const row = document.createElement("label");
+          row.className = "setting";
+          const words = document.createElement("span");
+          words.textContent = setting.label;
+          row.append(
+            words,
+            choose(setting.options, setting.chosen, (option) => setLane(lane.letter, setting.id, option.id)),
+          );
+          settings.append(row);
+        }
+        card.append(settings);
       }
 
       const tools = document.createElement("div");
