@@ -711,6 +711,52 @@
     return b;
   }
 
+  // The app's pictures on its buttons, from sm-ui's glyph.rs: the same shapes on its 24-unit
+  // grid, its lines two units wide. Each an SVG's inner markup, in the button's text color.
+  const GLYPHS = {
+    // A triangle pointing right, filled: I play.
+    play: '<path d="M7 4L20 12L7 20Z" fill="currentColor"/>',
+    // Headphones: solo.
+    solo:
+      '<path d="M4 13A8 8 0 0 1 20 13" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<path d="M3 13H7.5V20H3ZM16.5 13H21V20H16.5Z" fill="currentColor"/>',
+    // A circle struck through: off, muted.
+    off:
+      '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<path d="M6.4 17.6L17.6 6.4" stroke="currentColor" stroke-width="2"/>',
+    // An eye: shown.
+    view:
+      '<path d="M2 12A10.64 10.64 0 0 1 22 12A10.64 10.64 0 0 1 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>',
+  };
+
+  function glyph(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "glyph");
+    svg.innerHTML = GLYPHS[name];
+    return svg;
+  }
+
+  // A switch with the app's picture: with its words beside it, or the picture alone (`words`
+  // false), its words then its name and its tooltip. `tint` names the color it is lit in.
+  function glyphToggle(name, label, on, press, words, tint) {
+    const b = toggle("", on, press);
+    b.classList.add("glyphed");
+    if (tint) b.classList.add(tint);
+    b.append(glyph(name));
+    if (words) {
+      const text = document.createElement("span");
+      text.textContent = label;
+      b.append(text);
+    } else {
+      b.setAttribute("aria-label", label);
+      b.title = label;
+    }
+    return b;
+  }
+
   // A select of `options` ({id, label}), `chosen` selected, calling `pick` with the id picked.
   function choose(options, chosen, pick, placeholder) {
     const select = document.createElement("select");
@@ -768,12 +814,20 @@
 
       const switches = document.createElement("div");
       switches.className = "control";
+      // The app's pictures alone, as its lane's header has them: I play, Solo, and the eye, lit
+      // while the lane is shown.
       if (lane.sounds) {
-        switches.append(toggle(t("lane-i-play"), lane.i_play, () => setLane(lane.letter, "i-play", !lane.i_play)));
-        switches.append(toggle(t("lane-solo"), lane.solo, () => setLane(lane.letter, "solo", !lane.solo)));
+        switches.append(
+          glyphToggle("play", t("lane-i-play"), lane.i_play, () => setLane(lane.letter, "i-play", !lane.i_play), false),
+        );
+        switches.append(
+          glyphToggle("solo", t("lane-solo"), lane.solo, () => setLane(lane.letter, "solo", !lane.solo), false),
+        );
       }
-      switches.append(toggle(t("lane-hide"), lane.hidden, () => setLane(lane.letter, "hide", !lane.hidden)));
-      card.append(switches);
+      switches.append(
+        glyphToggle("view", t("lane-shown"), !lane.hidden, () => setLane(lane.letter, "hide", !lane.hidden), false, "shown"),
+      );
+      head.append(switches);
 
       if (lane.parts.length) {
         const on = document.createElement("div");
@@ -928,8 +982,9 @@
       name.textContent = part.name;
       row.append(swatch, name);
       row.append(choose(part.lanes, part.chosen, (option) => setPart(at, "lane", option.id)));
-      row.append(toggle(t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted)));
-      row.append(toggle(t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo)));
+      // Solo then Mute, with the app's pictures and words; Mute lit in the color of a part off.
+      row.append(glyphToggle("solo", t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo), true));
+      row.append(glyphToggle("off", t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted), true, "off"));
       if (part.own_color) row.append(button(t("part-color-auto"), () => setPart(at, "color")));
       box.append(row);
     });

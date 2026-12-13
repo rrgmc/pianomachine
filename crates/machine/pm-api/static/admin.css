@@ -210,6 +210,14 @@ ul.views li .tools { margin: 0; }
 .lane-card .head small { color: var(--dim); }
 .lane-card .parts-on { color: var(--dim); margin: 0.3rem 0; }
 button.toggle.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* The app's pictures on its switches: lit in the accent, Mute in the color of a part off and the
+   eye in the color of a lane shown, as the app tints them. */
+button.glyphed { display: inline-flex; align-items: center; gap: 0.3rem; }
+button.glyphed .glyph { width: 1.05rem; height: 1.05rem; flex: none; }
+button.glyphed:not(:has(span)) { padding-left: 0.4rem; padding-right: 0.4rem; }
+button.toggle.off.on { background: #d65454; border-color: #d65454; color: #fff; }
+button.toggle.shown.on { background: #4a90f0; border-color: #4a90f0; color: #fff; }
+.lane-card .head .control { margin-left: auto; }
 /* Remove lane or Reset pressed once: lit, it waits for the second press. */
 button.sure { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .part-row { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }

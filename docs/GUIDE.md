@@ -1403,10 +1403,12 @@ follows. On the song list, the **View** and **Settings** tabs open their panels 
   **Stage** only switch the app's screen: the map stays the Stage's either way, and moving a lane
   on it while the app shows All parts switches the app to the Stage, as Arrange does. With no
   lanes yet, the map says to add one with **New lane** in the Lanes tab.
-- **Lanes**: a card for each lane with its **I play**, **Solo** and **Hide**, its settings (what it
+- **Lanes**: a card for each lane with the app's pictures for **I play** (a triangle), **Solo**
+  (headphones) and the eye, lit while the lane is shown and pressed to hide it, its settings (what it
   shows, drawn as, its clef, its chords' source…), its parts, **Rename**, a letter to swap with,
   and **Remove lane**; under them **New lane**, with a part, chords or the lyrics.
-- **Parts**: each part with its lane (no lane, a lane or a new one), **Mute**, **Solo** and its
+- **Parts**: each part with its lane (no lane, a lane or a new one), **Solo** and **Mute** with
+  the app's pictures (headphones, a circle struck through), and its
   color, chosen by pressing the part's number, which shows it (**Automatic color** puts the part's
   own back), the parts curated or by channel, the chord
   part, and **Reset**.
