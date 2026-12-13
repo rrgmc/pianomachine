@@ -48,7 +48,11 @@ and draws the seven that are only the app's (`Parts`, `Lanes`, `Stage`, `Timelin
 `Shapes` gathers the triangles of rounded rectangles, outlines, lines and discs and draws them in
 one `render_geometry` call. Labels are cut short with an ellipsis (`fit`). `pm_ui::theme` is the
 one set of colors, constants: the stage, the panel, a raised fill, lines, ink, dim ink and the
-amber accent; `pm_display::ui::theme` adds the app's (`SHOWN`, `ALONE`, `OFF`, `CONNECTED`). The
+amber accent; `pm_display::ui::theme` adds the app's (`SHOWN`, `ALONE`, `OFF`, `CONNECTED`).
+`pm_display::ui::THEME` is `sm-ui`'s dark theme with a lighter `chosen`, since the dark one's sits
+too close to the raised track under it. A button that is on or off (a panel's, a table's, the
+pin) is `Style::PlainAccent`, amber ink and border while on: `Style::Plain`'s on is only the raised
+fill, which hardly shows on the panel and is the same as its hover. The
 list to pick from and the keys sheet are drawn in it too. `pm_ui::color` is the arithmetic on
 colors (HSV, tint and shade, WCAG contrast, `behind_text`); `pm_display::color` adds the notes'
 schemes and the parts' colors and re-exports it.

@@ -678,7 +678,7 @@ fn lay_out_header(
     chrome.button(
         FRect::new(right, header.y, t, t),
         ("", Some(Glyph::Pin)),
-        Style::Plain,
+        Style::PlainAccent,
         !over,
         LanesHit::Pin,
     );
@@ -694,7 +694,7 @@ fn lay_out_header(
                 Glyph::Expand
             }),
         ),
-        Style::Plain,
+        Style::PlainAccent,
         all_open,
         LanesHit::OpenEvery,
     );
@@ -761,7 +761,7 @@ fn edit_button(chrome: &mut Layer<LanesHit>, s: Scale, view: &LanesView, rect: F
         chrome.button(
             rect,
             ("", Some(Glyph::Rename)),
-            Style::Plain,
+            Style::PlainAccent,
             view.editing,
             LanesHit::Edit,
         );

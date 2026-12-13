@@ -222,7 +222,7 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
         layer.push(
             row,
             Kind::Fill {
-                color: if on { theme::RAISED } else { theme::PANEL },
+                color: if on { theme::CHOSEN } else { theme::PANEL },
                 radius: s.pt(8.0),
             },
             Some(MenuHit::Item(item)),
