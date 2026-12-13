@@ -2586,9 +2586,6 @@ fn first_rect(settings: &Settings) -> WindowRect {
     saved
 }
 
-/// The orientations Pocket turns to: all but upside down.
-const ORIENTATIONS: &str = "Portrait LandscapeLeft LandscapeRight";
-
 /// Runs Pocket with `settings` and the switches in `args`, until it is closed.
 fn run(mut settings: Settings, args: Args) -> Result<()> {
     words::set_locale(words::chosen_or_system(
@@ -2600,8 +2597,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         Program::Pocket,
         first_rect(&settings),
         &args.form,
-        // A phone turns: the layout is taken from the window's shape.
-        ORIENTATIONS,
     )?;
     let video = started.video;
     let mut canvas = started.canvas;

@@ -7858,8 +7858,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         Program::App,
         settings.display.window_rect(),
         &args.form,
-        // Landscape only on a device, to begin with: the screen is laid out for a wide window.
-        "LandscapeLeft LandscapeRight",
     )?;
     let video = started.video;
     let mut canvas = started.canvas;
