@@ -43,8 +43,8 @@ impl Highlight {
 }
 
 /// Whether the remote's highlight stops on `hit` of the song's frame: the bottom bar's buttons and
-/// seek bar, and ‹ Songs, Practice and Views on the title row. The other tabs are set up from the
-/// page, and pass under it.
+/// seek bar, and ‹ Songs, Practice, Views and the admin page's QR button on the title row. The
+/// other tabs are set up from the page, and pass under it.
 #[must_use]
 pub fn reaches_frame(hit: FrameHit) -> bool {
     matches!(
@@ -52,6 +52,7 @@ pub fn reaches_frame(hit: FrameHit) -> bool {
         FrameHit::Back
             | FrameHit::Panel(PanelId::Practice)
             | FrameHit::Views
+            | FrameHit::Page
             | FrameHit::Restart
             | FrameHit::PlayPause
             | FrameHit::Seek
@@ -273,6 +274,7 @@ mod tests {
             FrameHit::Back,
             FrameHit::Panel(PanelId::Practice),
             FrameHit::Views,
+            FrameHit::Page,
             FrameHit::Restart,
             FrameHit::PlayPause,
             FrameHit::Seek,

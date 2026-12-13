@@ -1213,10 +1213,10 @@ practicing, again and again, from the piano bench.
   arrows and OK move and press the highlight. Transposing is in the Practice panel. The television
   decides it, not which device sent the key, so a keyboard paired with a television does the same.
 - **The highlight**: Up from the notes reaches the bottom bar (Restart, Play, the seek bar, Loop,
-  the speed), Up again the title row, where it stops on **‹ Songs**, **Practice** and **Views**
-  only; Left and Right move along a row, and Down past the bottom bar hides the highlight. On the
-  seek bar Left and Right take larger steps. A mouse moved or a touch hides it; only an arrow
-  shows it.
+  the speed), Up again the title row, where it stops on **‹ Songs**, **Views**, the admin page's
+  **QR button** (when the home network is listened to) and **Practice** only; Left and Right move
+  along a row, and Down past the bottom bar hides the highlight. On the seek bar Left and Right
+  take larger steps. A mouse moved or a touch hides it; only an arrow shows it.
 - **Practice in full**: speed, the loop, transpose and the metronome, each control reached by the
   highlight and pressed with OK; a choice of values opens its list as now. The panel keeps the
   highlight until it closes, then gives it back to its tab.
@@ -1713,6 +1713,13 @@ notes](../architecture/api.md)).
   home network's row shows the address, its QR code and the code on a card, as the language list
   shows over either screen. `--api-network` listens on the home network for one run, as `--api`
   does on this device.
+- **The address and QR card is one press away on every platform whenever the home network is on**
+  (2026-12-13): the song list's **From a phone** button (with a QR icon) and a QR icon button on
+  the song screen's title row left of the rule (and **From a phone** in a phone's folding menu)
+  show on every platform while listening on the home network, not only in Settings or on a
+  television's song list. On a television **From a phone** stays on the song list even while off
+  (turning it on first), and the remote reaches the song screen's QR button alongside **Views** and
+  **Practice**.
 
 ## An admin page on the home network sets up everything but the notes
 

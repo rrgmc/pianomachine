@@ -1,0 +1,1 @@
+- Show the admin page QR button on the song list, the song screen title row (including via the Android TV remote), and the compact menu on every platform whenever **Home network** is enabled.

@@ -195,6 +195,8 @@ pub enum Glyph {
     /// A painter's palette, its thumb hole at the lower right and three dabs of paint: how the
     /// notes are colored.
     Colors,
+    /// A small QR code: three corner squares and modules in the fourth: the admin page's QR card.
+    Qr,
 }
 
 impl Glyph {
@@ -246,7 +248,8 @@ impl Glyph {
             | Self::Arrange
             | Self::Chords
             | Self::Lyrics
-            | Self::Colors => return None,
+            | Self::Colors
+            | Self::Qr => return None,
         })
     }
 }
@@ -416,6 +419,23 @@ impl Picture for Glyph {
                     pen.circle((c.x, c.y), 1.9 * u, color);
                 }
             }
+            Self::Qr => {
+                // Three finder squares at the corners and three modules in the fourth.
+                for (x, y) in [(3.5, 3.5), (14.0, 3.5), (3.5, 14.0)] {
+                    pen.stroke(
+                        &[p(x, y), p(x + 6.5, y), p(x + 6.5, y + 6.5), p(x, y + 6.5)],
+                        true,
+                        w,
+                        color,
+                    );
+                }
+                for (x, y) in [(13.5, 13.5), (18.0, 13.5), (18.0, 18.0)] {
+                    pen.convex(
+                        &[p(x, y), p(x + 2.5, y), p(x + 2.5, y + 2.5), p(x, y + 2.5)],
+                        color,
+                    );
+                }
+            }
             _ => unreachable!("{self:?} is drawn as a sm-ui shape"),
         }
     }
@@ -425,7 +445,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 44] = [
+    const ALL: [Glyph; 45] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -470,6 +490,7 @@ mod tests {
         Glyph::Chords,
         Glyph::Lyrics,
         Glyph::Colors,
+        Glyph::Qr,
     ];
 
     #[test]

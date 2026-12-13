@@ -4130,7 +4130,10 @@ impl App {
         if self.api_card.is_none() {
             return false;
         }
-        if matches!(key, Keycode::Escape | Keycode::Return | Keycode::KpEnter) {
+        if matches!(
+            key,
+            Keycode::Escape | Keycode::Return | Keycode::KpEnter | Keycode::Select
+        ) {
             self.api_card = None;
         }
         true
@@ -4618,6 +4621,7 @@ impl App {
             safe: (self.safe.left, self.safe.top, self.safe.bottom),
             scale: self.scale,
             locale: words::locale(),
+            page: self.api_address.is_some(),
         };
         Some(menu::lay_out(&self.text, &view))
     }
@@ -4663,6 +4667,7 @@ impl App {
             MenuItem::All => self.set_every(true),
             MenuItem::Stage => self.set_every(false),
             MenuItem::Lanes => self.toggle_panel(PanelId::Lanes),
+            MenuItem::Page => self.open_api_card(),
             MenuItem::Sheet(sheet) => {
                 let id = sheet_panel(sheet);
                 if self.panel == Some(id) && self.shown_sheet() == Some(sheet) {
@@ -4710,6 +4715,7 @@ impl App {
             midi_connected: connected,
             panel: self.panel,
             views: pm_machine_core::tv::is_tv(),
+            page: self.api_address.is_some(),
             every: self.loaded.as_ref().is_some_and(Loaded::every),
             transport: Transport {
                 playing,
@@ -4753,6 +4759,7 @@ impl App {
             FrameHit::Back => self.back_to_browser(),
             FrameHit::Panel(id) => self.toggle_panel(id),
             FrameHit::Views => self.open_views(),
+            FrameHit::Page => self.open_api_card(),
             FrameHit::Every(on) => self.every_click(on),
             FrameHit::Midi(index) => self.midi_tag_click(index),
             FrameHit::Favorite => self.toggle_song_favorite(),
@@ -7656,6 +7663,7 @@ impl App {
             self.scale,
             self.settings.display.song_table,
             self.loaded.is_some(),
+            pm_machine_core::tv::is_tv() || self.api_address.is_some(),
         )
     }
 
