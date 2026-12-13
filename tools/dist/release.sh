@@ -243,9 +243,6 @@ file types: run \`pianomachine --register\` and \`pm-package-builder --register\
 - **The Android \`.apk\`** is not from Google Play, so Android asks once to allow installing apps
   from the browser or file manager that opened it. Each release installs over the last and keeps
   your settings and songs.
-- **PianoMachine Pocket is now the app itself**, laid out for a phone's screen, so a phone that
-  has Pocket can uninstall it once the app is installed. On a computer the app takes Pocket's
-  settings and each song's lanes in by itself; on a phone Pocket is another app, and keeps its own.
 NOTES
   case ",$ELSEWHERE," in
     *,macos,*)

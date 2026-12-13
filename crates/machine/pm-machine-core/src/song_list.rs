@@ -1,4 +1,4 @@
-//! The song list as both apps show it: the catalog of songs, the search and filters over it, the
+//! The song list: the catalog of songs, the search and filters over it, the
 //! lists opened from it (the songs' languages, the folders of loose files, the favorites folders,
 //! the packages or folders to show when they are one chip each, a file picked and scored), the system's dialogs it asks for, and what a click or a key does there.
 //!
@@ -807,8 +807,8 @@ impl SongList {
     }
 
     /// Records that song `index` of the catalog was opened from the list: it goes first in Recent,
-    /// in the shared file too, even when this app's copy has it first already, as the other app
-    /// may have opened another since.
+    /// in the shared file too, even when this copy's lists have it first already, as another copy
+    /// of the app may have opened another since.
     pub fn opened(&mut self, index: usize) {
         let Some(key) = self.catalog.songs.get(index).map(|s| s.key.clone()) else {
             return;
@@ -830,8 +830,9 @@ impl SongList {
             .set_lists(&self.catalog, self.lists.recent(), self.lists.folders());
     }
 
-    /// Reads Recent and the favorites again if the other app changed them: what the apps call
-    /// when the song list is shown and when the window gains focus. Returns whether they changed.
+    /// Reads Recent and the favorites again if another copy of the app changed them: what the app
+    /// calls when the song list is shown and when the window gains focus. Returns whether they
+    /// changed.
     pub fn reload_lists(&mut self) -> bool {
         let changed = self.lists.reload();
         if changed {
@@ -1754,7 +1755,7 @@ impl SongList {
         if songs.is_empty() {
             return self.notify(say("favorites-received-none-here"));
         }
-        // Listed as the other app may have left them.
+        // Listed as another copy of the app may have left them.
         self.reload_lists();
         let here = into.and_then(|name| self.browser.folders.iter().position(|f| f.name == name));
         if let Some(here) = here {
@@ -1799,7 +1800,7 @@ impl SongList {
     /// taking nothing away. Says what it added to the folder `name`, or with the catalog key
     /// `nothing` that it added nothing.
     fn add_to_folder(&mut self, document: backup::Document, name: &str, nothing: &str) -> String {
-        // Counted against the folders as the other app may have left them.
+        // Counted against the folders as another copy of the app may have left them.
         self.reload_lists();
         let merged = backup::merge(&mut self.browser.folders, &document);
         if merged.songs == 0 {
@@ -1941,14 +1942,14 @@ impl SongList {
     /// Every favorites folder as the file Export writes, with the name it is saved under: what the
     /// API gives out.
     pub fn favorites_file(&mut self) -> (String, String) {
-        // With whatever the other app changed.
+        // With whatever another copy of the app changed.
         self.reload_lists();
         let document = backup::Document::of(&self.browser.folders, &self.catalog);
         (document.filename(None), document.to_json())
     }
 
-    /// The favorites folders as they are kept, with whatever the other app changed: what the API
-    /// lists for a received file to go into.
+    /// The favorites folders as they are kept, with whatever another copy of the app changed: what
+    /// the API lists for a received file to go into.
     pub fn favorite_folders(&mut self) -> &[FavoriteFolder] {
         self.reload_lists();
         &self.browser.folders
@@ -1957,7 +1958,7 @@ impl SongList {
     /// Writes the favorites folder kept as `folder`, or with `None` every folder, into the file
     /// at `path` (`.json` added when it has no extension), and says so.
     fn export_favorites(&mut self, path: &Path, folder: Option<&str>) {
-        // With whatever the other app changed.
+        // With whatever another copy of the app changed.
         self.reload_lists();
         let path = if path.extension().is_none() {
             path.with_extension("json")
@@ -2006,7 +2007,7 @@ impl SongList {
                 ));
             }
         };
-        // Listed as the other app may have left them.
+        // Listed as another copy of the app may have left them.
         self.reload_lists();
         let into = match into {
             Some(kept) => match self.kept_folder(kept) {
@@ -2038,7 +2039,7 @@ impl SongList {
                 return Err(say_with("favorites-damaged", &[("file", file.into())]));
             }
         };
-        // Counted against the folders as the other app may have left them.
+        // Counted against the folders as another copy of the app may have left them.
         self.reload_lists();
         if let Some(at) = into {
             let Some(folder) = self.browser.folders.get(at) else {

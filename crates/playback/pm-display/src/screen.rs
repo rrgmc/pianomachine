@@ -25,7 +25,7 @@
 //!
 //! **Lettered lanes stand in boxes** where there is [a layout](Shown::layout): each lane drawn is
 //! a stage of its own in its box, which keeps its size while the song plays, its keys stretched
-//! to fill the box's width (capped against their height and centered, as Pocket's are). While the
+//! to fill the box's width (capped against their height and centered). While the
 //! player arranges them ([`Shown::arrange`]), the boxes dim and show their lanes' letters, and a
 //! bar across the top holds *Shapes* and *Done*.
 //!
@@ -260,7 +260,7 @@ pub struct Shown<'a> {
     /// and is not [hidden](Shown::lane_hidden), a lane of chords or of [the
     /// lyrics](Shown::lyrics_lane) with no part on it included, and each labeled with its
     /// letter's badge. `None` leaves the screen to infer the lanes, numbered, from the parts
-    /// played, as Pocket's All parts does with its one lane: a lane is drawn while a part played
+    /// played, as All parts does with its one lane: a lane is drawn while a part played
     /// falls on it, the lyrics have it to themselves, or it shows the song's chart.
     pub lanes_on: Option<&'a [bool]>,
     /// Whether All parts is shown instead of the selected lanes: every part of the song falls on
@@ -511,7 +511,7 @@ pub struct Screen {
     /// boxes stand under it, so a hit test between frames finds them where they were drawn.
     arrange_bar_h: Cell<f32>,
     /// Whether the stage being drawn is a lane's box of [the layout](Shown::layout): its keys
-    /// [stretch](Screen::stretched) to fill it, as Pocket's do, while the rest of the screen is
+    /// stretch to fill it ([`Screen::stretched_white`]), while the rest of the screen is
     /// left as it is.
     box_stretch: Cell<bool>,
     /// Whether the box of [the layout](Shown::layout) being drawn holds the part under the parts
@@ -533,9 +533,6 @@ pub struct Screen {
     /// Whether the frame being drawn is All parts: its stage, and the room between its boxes, are
     /// [tinted](Screen::EVERY_STAGE) so it never passes for the Stage.
     every_tint: Cell<bool>,
-    /// Whether the lanes [stretch](Screen::stretched) across their cells, every lane an even
-    /// share of its row, rather than being only as wide as their keys allow.
-    stretch: bool,
     /// Pixels per point of the frame last drawn ([`Overlay::scale`]), so the keys can tell a
     /// screen short to the eye from one only short in pixels: see [`Screen::keys_h`].
     px: Cell<f32>,
@@ -780,8 +777,8 @@ impl Screen {
     /// A white key's widest, against the keyboard's height, so a few octaves on a wide window
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
-    /// A white key's widest on a [stretched](Screen::stretched) screen, against the keyboard's
-    /// height: three times [`Screen::MAX_WHITE_SHARE`]. On a phone it never binds (an octave
+    /// A white key's widest in a stretched box of [the layout](Shown::layout), against the
+    /// keyboard's height: three times [`Screen::MAX_WHITE_SHARE`]. On a phone it never binds (an octave
     /// across a portrait iPhone, the narrowest range a lane beside another is given, has keys
     /// about 0.8 of their height wide); it only keeps a window far wider than tall from drawing
     /// keys like paving stones.
@@ -858,7 +855,6 @@ impl Screen {
             lyrics_apart: Cell::new(false),
             keys_h_set: Cell::new(None),
             every_tint: Cell::new(false),
-            stretch: false,
             px: Cell::new(1.0),
             part_chords: Vec::new(),
             part_chords_struck: Vec::new(),
@@ -871,16 +867,6 @@ impl Screen {
             note_part: Vec::new(),
             transpose: 0,
         }
-    }
-
-    /// The screen with its lanes stretched across the stage, as PianoMachine Pocket draws them
-    /// on a phone: the lanes of a row share its width evenly and each fills its share, its keys
-    /// widened to the part's range rather than [capped against their height](Screen::max_white)
-    /// and centered. Off at first, so the full app's lanes stay as wide as their keys ask.
-    #[must_use]
-    pub fn stretched(mut self) -> Self {
-        self.stretch = true;
-        self
     }
 
     /// Keeps a row above the falling notes for lyrics drawn in `font`, when the song has lyrics
@@ -1029,7 +1015,7 @@ impl Screen {
     }
 
     /// Shows `lookahead_us` ahead rather than [`Screen::LOOKAHEAD_US`], at least a tenth of a
-    /// second: a short stage that keeps its notes tall, as PianoMachine Pocket's on a phone.
+    /// second: a short stage that keeps its notes tall, as a compact screen's on a phone.
     /// Auto-fit's sections follow it, as they hold the notes in view.
     pub fn set_lookahead(&mut self, lookahead_us: u64) {
         let lookahead_us = lookahead_us.max(100_000);
@@ -1293,8 +1279,8 @@ impl Screen {
         (keys_h * Self::MAX_WHITE_SHARE).max(NARROW_WHITE)
     }
 
-    /// The widest a white key gets on a [stretched](Screen::stretched) screen under keys `keys_h`
-    /// pixels tall: [`Screen::STRETCH_WHITE_SHARE`] of their height.
+    /// The widest a white key gets in a stretched box of [the layout](Shown::layout) under keys
+    /// `keys_h` pixels tall: [`Screen::STRETCH_WHITE_SHARE`] of their height.
     fn stretched_white(keys_h: f32) -> f32 {
         (keys_h * Self::STRETCH_WHITE_SHARE).max(NARROW_WHITE)
     }
@@ -2969,12 +2955,9 @@ impl Screen {
         }
         // A lane whose keys the window squeezes too narrow to read says so, rather than a lane
         // being refused: the player widens the window or takes a lane away. The all-parts side
-        // (both its lane and the boxes of its grid) and stretched phone screens skip the warning:
-        // on a phone there is no window to widen, and the person can see it.
-        if !self.stretch {
-            for board in too_narrow_boards(boards, kinds, inside, shown.is_some_and(|s| s.every)) {
-                draw_lane_notice(canvas, text, overlay.words(), board, top, &TOO_NARROW)?;
-            }
+        // (both its lane and the boxes of its grid) skips the warning.
+        for board in too_narrow_boards(boards, kinds, inside, shown.is_some_and(|s| s.every)) {
+            draw_lane_notice(canvas, text, overlay.words(), board, top, &TOO_NARROW)?;
         }
         // A lane of chords with none to show says so, rather than standing empty: its parts may
         // play one note at a time, or the song may have no chart.
@@ -3299,7 +3282,7 @@ impl Screen {
             // Equal boxes: every lane the width of a cell of the widest row, whatever its keys.
             if shown.grid.equal() {
                 lay_out_boxes(&ranges, 0.0, room, usize::from(shown.grid.across()))
-            } else if self.stretch || self.box_stretch.get() {
+            } else if self.box_stretch.get() {
                 lay_out_stretched(&ranges, &kinds, room, Self::stretched_white(keys_h))
             } else {
                 lay_out_lanes(&ranges, &kinds, 0.0, room, Self::max_white(keys_h))
@@ -5160,7 +5143,7 @@ fn lay_out_boxes(ranges: &[KeyRange], left: f32, width: f32, cells: usize) -> Ve
         .collect()
 }
 
-/// Lays the lanes out in the `width` pixels from 0 [stretched](Screen::stretched): each takes an
+/// Lays the lanes out in the `width` pixels from 0 stretched: each takes an
 /// even share of the width, [`Screen::LANE_GAP`] apart, and a lane of keys fills its share with
 /// its own range, its white keys no wider than `max_white` and centered in the share when that
 /// binds. A lane that is not of keys gets keys across its share only for its edges.
@@ -8717,32 +8700,6 @@ mod tests {
     }
 
     #[test]
-    fn a_stretched_screen_fills_the_stage_and_the_full_apps_does_not() {
-        // A melody within an octave, on one lane: alone, it is given three octaves of keys.
-        let song = Song {
-            notes: vec![note(60, 0), note(64, 0), note(67, 0), note(71, 0)],
-            duration_us: 100_000,
-            ..Song::default()
-        };
-        let parts = Parts::automatic(&song);
-        let played = [true];
-        let lane = [0];
-        let shown = kept_shown(&song, &parts, &played, &lane, 1, false);
-        let size = (900.0, 300.0);
-        let edges = |screen: &Screen| screen.stage(shown, size, 0).boards[0].edges();
-        let full = edges(&Screen::for_song(&song, &parts, 0));
-        let pocket = edges(&Screen::for_song(&song, &parts, 0).stretched());
-        assert!(
-            full.1 - full.0 < 900.0 - 1.0,
-            "the full app's keys are capped: {full:?}"
-        );
-        assert!(
-            (pocket.0).abs() < 0.5 && (pocket.1 - 900.0).abs() < 0.5,
-            "{pocket:?}"
-        );
-    }
-
-    #[test]
     fn the_lanes_wrap_onto_rows_of_their_own() {
         // Three pianos, one on each of three lanes, all played.
         let song = Song {
@@ -9736,7 +9693,7 @@ mod tests {
                 "left to right, side by side"
             );
         }
-        // A grid of more rows still wraps, and Pocket's grids stand as they did.
+        // A grid of more rows still wraps, and the grids stand as they did.
         let two = Shown {
             grid: Grid::of(6, 0),
             ..shown

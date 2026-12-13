@@ -177,7 +177,7 @@ impl Practice {
 impl Practice {
     /// Reads `option`, a practice aid's switch on the command line, taking its value from
     /// `value`: `--speed`, `--transpose`, `--loop`, `--metronome`, `--no-count-in` and
-    /// `--click-volume`, as both apps read them. Returns whether it was one.
+    /// `--click-volume`. Returns whether it was one.
     pub fn option(
         &mut self,
         option: &str,

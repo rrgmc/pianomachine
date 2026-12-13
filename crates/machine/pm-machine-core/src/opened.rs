@@ -11,7 +11,7 @@
 //! document picker answers through `pm_machine_open_package`, and neither can reach the app. The
 //! main loop drains the queue once a frame into the same [`place_package`] a drop reaches.
 //!
-//! **Files the shell hands over wait in a second queue** ([`hand`], [`take_handed`]), for each app's
+//! **Files the shell hands over wait in a second queue** ([`hand`], [`take_handed`]), for the app's
 //! main loop to open as it opens a drop: a package added, anything else played. Android's shell
 //! stages a document opened in the app (or chosen with Install) and hands its path down through a
 //! JNI call, not SDL's drop event, because a drop sent before `SDL_Init` is lost, and a small
@@ -94,7 +94,7 @@ pub fn hand(path: impl AsRef<Path>) {
         .push(path);
 }
 
-/// The files handed over since the last call, oldest first: each app's main loop drains them once
+/// The files handed over since the last call, oldest first: the app's main loop drains them once
 /// a frame into the same `open` a dropped file reaches.
 pub fn take_handed() -> Vec<PathBuf> {
     let mut handed = HANDED

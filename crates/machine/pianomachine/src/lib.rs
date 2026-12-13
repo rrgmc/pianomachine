@@ -65,7 +65,7 @@
 //!
 //! **A song opens as it was left** ([`views::last`]): its lanes, where they stand, each part's lane
 //! and switches, the colors, the chord part and the drum tracks, kept by the song's hash as they
-//! change; the first time, from the lanes Pocket kept for it, if any.
+//! change.
 //!
 //! A song from a package, or sent by the Package Builder, first opens with its curated parts; **C**, or
 //! the Parts panel's By channel switch, opens it again with one part per channel instead,
@@ -204,7 +204,6 @@ use pm_machine_core::clock::{Clock, FrameMeter};
 use pm_machine_core::form::{Form, Insets};
 #[cfg(feature = "midi")]
 use pm_machine_core::midi;
-use pm_machine_core::pocket_lanes;
 use pm_machine_core::prepared::{Curation, Prepared, busiest_part, singing_parts};
 use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
 use pm_machine_core::song_lists::SongLists;
@@ -313,7 +312,7 @@ fn compact_letters(lanes: &Lanes) -> Vec<Letter> {
 
 /// The layout `lanes` stand in on a compact screen's `stage`: their own, less the lanes past the
 /// first three ([`compact_letters`]), which are kept but not shown, and turned on a stage taller
-/// than wide, as Pocket's Stage.
+/// than wide.
 fn compact_layout(lanes: &Lanes, stage: FRect) -> Layout {
     let first = compact_letters(lanes);
     let mut layout = lanes.layout().clone();
@@ -343,7 +342,7 @@ fn compact_shapes(lanes: &Lanes) -> Vec<Layout> {
     Layout::shapes(&letters)
 }
 
-/// The menu's panel `--panel` names, by Pocket's names for them.
+/// The menu's panel `--panel` names, by the compact menu's names for them.
 fn sheet_named(name: &str) -> Option<Sheet> {
     Some(match name {
         "speed" => Sheet::SpeedLoop,
@@ -693,7 +692,7 @@ struct Args {
     /// The panel a screenshot shows open (`--panel`): Lanes unless another is named, or none.
     panel: Option<PanelId>,
     /// The part of that panel a compact screenshot shows as a sheet (`--panel speed`, and
-    /// Pocket's other names); `None` shows the panel's first.
+    /// the compact menu's other names); `None` shows the panel's first.
     sheet: Option<Sheet>,
     /// Whether a compact screenshot shows the folding menu unfolded (`--menu`).
     menu: bool,
@@ -996,7 +995,7 @@ fn parse_args(
                     Some("practice") => Some(PanelId::Practice),
                     Some("view") => Some(PanelId::View),
                     Some("settings") => Some(PanelId::Settings),
-                    // A compact screen's sheets, by Pocket's names.
+                    // A compact screen's sheets, by its menu's names.
                     Some(name) if sheet_named(name).is_some() => {
                         args.sheet = sheet_named(name);
                         args.sheet.map(sheet_panel)
@@ -2105,21 +2104,6 @@ impl Loaded {
         self.lanes_changed();
     }
 
-    /// Sets the lanes and the parts' own Mute and Solo as Pocket kept them for the song
-    /// ([`pocket_lanes::load`]): on the Stage when there is a lane, on All parts when there is
-    /// none.
-    fn take_pocket(&mut self, kept: pocket_lanes::Kept) {
-        let count = self.parts.parts.len();
-        if kept.lanes.parts() != count || kept.muted.len() != count || kept.solo.len() != count {
-            return;
-        }
-        self.set_every(kept.lanes.count() == 0);
-        self.lanes = kept.lanes;
-        self.muted = kept.muted;
-        self.solo = kept.solo;
-        self.lanes_changed();
-    }
-
     /// Whether the parts are still as `view` put them: the same grouping, lanes and switches, and
     /// the same layout when the view keeps one.
     fn shows(&self, view: &views::View) -> bool {
@@ -2140,8 +2124,6 @@ enum Left {
     New,
     /// Its last setup.
     Last(views::View),
-    /// The lanes Pocket kept for it, taken in once.
-    Pocket(Box<pocket_lanes::Kept>),
 }
 
 /// What a press on the Stage drags until it lifts.
@@ -2620,7 +2602,7 @@ struct App {
     frame_size: (f32, f32),
     /// The window's safe area as last seen, in pixels: a compact screen lays out inside it.
     safe: Insets,
-    /// How the window lays the app out ([`Fit::of`]), as last seen: whole, or compact as Pocket.
+    /// How the window lays the app out ([`Fit::of`]), as last seen: whole, or compact.
     fit: Fit,
     /// Whether the window's size has been read yet ([`App::set_frame`]): a song opened from the
     /// command line is shown before it is, as on a whole screen.
@@ -2726,8 +2708,8 @@ impl App {
             self.applied_view = None;
             // A new song opens on All parts with the Lanes panel open, whatever was open over the
             // last one: where its lanes are made. A compact screen opens it on the notes alone,
-            // as Pocket did: a sheet would hide most of them; so does a television, whose remote
-            // does not reach the Lanes panel ([`opening_panel`]).
+            // since a sheet would hide most of them; so does a television, whose remote does not
+            // reach the Lanes panel ([`opening_panel`]).
             self.panel = opening_panel(self.compact(), pm_machine_core::tv::is_tv());
             self.menu_open = false;
             self.sheet = None;
@@ -2759,9 +2741,8 @@ impl App {
         }
     }
 
-    /// What `loaded`, a song about to open, was left as ([`views::last`]): its last setup, else
-    /// the lanes Pocket kept for it, once; with the song grouped as its last setup was, by
-    /// channel or curated.
+    /// What `loaded`, a song about to open, was left as ([`views::last`]): its last setup, with
+    /// the song grouped as that setup was, by channel or curated.
     fn as_left(&self, loaded: Loaded) -> (Loaded, Left) {
         let Some(hash) = loaded.hash.clone() else {
             return (loaded, Left::New);
@@ -2787,44 +2768,21 @@ impl App {
             };
             return (loaded, Left::Last(last));
         }
-        let pocket = (self.last.dir().is_some())
-            .then(pocket_lanes::folder)
-            .flatten()
-            .and_then(|folder| pocket_lanes::load(&folder, &hash, &loaded.parts, Letter::COUNT));
-        match pocket {
-            Some(kept) => {
-                tracing::info!(song = &*hash, "the song's lanes taken from Pocket's");
-                (loaded, Left::Pocket(Box::new(kept)))
-            }
-            None => (loaded, Left::New),
-        }
+        (loaded, Left::New)
     }
 
-    /// Sets the song just shown up as it was `left`, and takes that as its setup kept: Pocket's
-    /// lanes are written as its last setup at once, so they are read only this once.
+    /// Sets the song just shown up as it was `left`, and takes that as its setup kept.
     fn set_up_as_left(&mut self, left: Left) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        let write = match left {
-            Left::New => false,
-            Left::Last(last) => {
-                loaded.restore(&last);
-                false
-            }
-            Left::Pocket(kept) => {
-                loaded.take_pocket(*kept);
-                true
-            }
-        };
+        if let Left::Last(last) = left {
+            loaded.restore(&last);
+        }
         self.sync_part_colors();
         self.lanes_changed();
         self.last_kept = self.loaded.as_ref().map(|l| l.capture(String::new()));
         self.last_looked = Instant::now();
-        if write {
-            self.last_kept = None;
-            self.keep_last();
-        }
     }
 
     /// Writes the song open's setup as its last ([`views::last`]) when it has changed since it was
@@ -2994,8 +2952,8 @@ impl App {
     }
 
     /// How far ahead a compact screen shows: as far as its shortest lane keeps its notes tall
-    /// ([`pm_machine_core::compact::lookahead_for`]), All parts' one lane the whole stage, as
-    /// Pocket's did; `None` on the whole layout, which shows [`Screen::LOOKAHEAD_US`].
+    /// ([`pm_machine_core::compact::lookahead_for`]), All parts' one lane the whole stage; `None`
+    /// on the whole layout, which shows [`Screen::LOOKAHEAD_US`].
     fn compact_lookahead(&self) -> Option<u64> {
         let layout = self.compact_layout()?;
         let loaded = self.loaded.as_ref()?;
@@ -3015,7 +2973,7 @@ impl App {
     }
 
     /// The layout the Stage stands in on a compact screen: the first three lanes by letter, the
-    /// rest kept but not shown, turned on a stage taller than wide, as Pocket's Stage; `None` on a
+    /// rest kept but not shown, turned on a stage taller than wide; `None` on a
     /// whole screen, which shows the lanes' own.
     fn compact_layout(&self) -> Option<Layout> {
         if !self.compact() {
@@ -3034,7 +2992,7 @@ impl App {
     }
 
     /// Changes the lanes with `change`, then [`App::lanes_changed`]; `None` with no song.
-    /// Compact, a lane the change makes starts unfolded, as Pocket's do.
+    /// Compact, a lane the change makes starts unfolded.
     fn edit_lanes<T>(&mut self, change: impl FnOnce(&mut Lanes) -> T) -> Option<T> {
         let lanes = &mut self.loaded.as_mut()?.lanes;
         let before: Vec<Letter> = lanes.iter().map(|(letter, _)| letter).collect();
@@ -3902,7 +3860,7 @@ impl App {
     }
 
     /// Whether the lyrics sit at the foot of the screen, over the bar or beside it: on a compact
-    /// screen, where the View sheet's *Lyrics at* says the bottom, as Pocket's strip.
+    /// screen, where the View sheet's *Lyrics at* says the bottom.
     fn lyrics_at_foot(&self) -> bool {
         self.compact() && self.settings.display.lyrics_position() == LyricsPosition::Bottom
     }
@@ -4584,7 +4542,7 @@ impl App {
         self.safe.room(self.frame_size)
     }
 
-    /// Whether the app is laid out compact, as Pocket.
+    /// Whether the app is laid out compact ([`Fit::Compact`]).
     fn compact(&self) -> bool {
         self.fit.is_compact()
     }
@@ -4615,7 +4573,7 @@ impl App {
         self.refresh_lyrics();
     }
 
-    /// On a compact screen, every lane's card in the Lanes sheet unfolded, as Pocket's start: a
+    /// On a compact screen, every lane's card in the Lanes sheet unfolded at first: a
     /// phone shows a lane's parts and settings without a tap more; its header folds it.
     fn unfold_compact_lanes(&mut self) {
         if !self.compact() {
@@ -4970,7 +4928,7 @@ impl App {
             staff_line: self.staff_line,
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
-            grid_drums: Some(self.grid_drums),
+            grid_drums: self.grid_drums,
             seek_timeline: self.seek_timeline,
             played_chord: self.played_chord_setting(),
             input_keyboard: self.input_keyboard_setting(),
@@ -5350,7 +5308,7 @@ impl App {
             chord_part: chord_part.as_ref(),
         };
         if self.compact() {
-            // Pocket's sheet: no cursor, every card at its full width, no timelines and no chord
+            // The compact sheet: no cursor, every card at its full width, no timelines and no chord
             // part, which a compact screen leaves out.
             let view = LanesView {
                 cursor: None,
@@ -6249,7 +6207,7 @@ impl App {
             Keycode::_0 | Keycode::Kp0 if shift => self.unmute_all(),
             Keycode::_0 | Keycode::Kp0 => self.clear_lanes(),
             Keycode::Tab if ctrl => self.clear_stage(),
-            // A compact screen has no title row: Tab folds and unfolds its menu, as Pocket's.
+            // A compact screen has no title row: Tab folds and unfolds its menu.
             Keycode::Tab if self.compact() => self.menu_open = !self.menu_open,
             Keycode::Tab => self.toggle_panel(PanelId::Lanes),
             Keycode::PageUp => self.move_part_cursor(-1),
@@ -6713,8 +6671,8 @@ impl App {
         if frame.covers(wx, wy) {
             return;
         }
-        // On a compact screen a tap on All parts' notes shows the next part family alone, as
-        // Pocket's did: a finger picks no part there.
+        // On a compact screen a tap on All parts' notes shows the next part family alone: a
+        // finger picks no part there.
         if self.compact() && self.loaded.as_ref().is_some_and(Loaded::every) {
             self.cycle_family();
             return;
@@ -7646,8 +7604,8 @@ impl App {
 
     /// The song list's room in `canvas`, in pixels: the window's safe area, in whole pixels, as
     /// SDL's viewport takes it. On a tablet or a phone drawn edge to edge (Android from API 35)
-    /// that keeps the list clear of the status and navigation bars and of a camera cutout, as
-    /// Pocket's is; on a computer it is the whole window. Read from the window each time, so a
+    /// that keeps the list clear of the status and navigation bars and of a camera cutout; on a
+    /// computer it is the whole window. Read from the window each time, so a
     /// turn of the device or a change of its bars lays the list out again at the next frame.
     fn songs_rect(&self, canvas: &WindowCanvas) -> FRect {
         let (w, h) = canvas.output_size().unwrap_or((1280, 720));
@@ -8689,7 +8647,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let (text, font_problem) = pm_display::text::system(TEXT_PT * scale);
     let (lyric_text, _) = pm_display::text::system(TEXT_PT * LYRICS_SCALE * scale);
 
-    // Recent and the favorites, shared with the other app; a screenshot reads them and writes
+    // Recent and the favorites, shared with any other copy of the app; a screenshot reads them and writes
     // nothing.
     let lists = if args.screenshot.is_some() {
         SongLists::read_only()
@@ -8870,7 +8828,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         updates: pm_machine_core::updates::Checker::new("pianomachine", Instant::now()),
     };
 
-    // The bank, chosen as Pocket chooses it (Colombo downloading when none is set). Chosen before
+    // The bank, chosen as a device chooses it (Colombo downloading when none is set). Chosen before
     // a screenshot too, so the browser's shows the notice as the app would.
     let start = pm_machine_core::bank::start(
         args.soundfont.clone(),
@@ -10416,36 +10374,6 @@ mod tests {
         // Reset still starts the song as new.
         again.reset();
         assert!(!again.solo[1]);
-    }
-
-    #[test]
-    fn pockets_lanes_for_a_song_are_taken_in() {
-        let loaded = two_parts();
-        let dir = std::env::temp_dir().join(format!("pm-pocket-in-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let mut lanes = Lanes::with_max(2, 3);
-        lanes.put_on_new(0).expect("lane");
-        lanes.put_on_new(1).expect("lane");
-        lanes.set_layout(pm_display::Layout::parse("A/B").expect("layout"));
-        pocket_lanes::save(
-            &dir,
-            "h",
-            &loaded.parts,
-            &lanes,
-            &[false, true],
-            &[false; 2],
-        );
-        let kept = pocket_lanes::load(&dir, "h", &loaded.parts, Letter::COUNT).expect("kept");
-        let _ = std::fs::remove_dir_all(&dir);
-
-        let mut taken = two_parts();
-        taken.take_pocket(kept);
-        assert!(!taken.every());
-        assert_eq!(taken.lanes.part_lane(0), Some(Letter::A));
-        assert_eq!(taken.lanes.part_lane(1), Some(B));
-        assert_eq!(taken.lanes.layout().to_text(), "A/B");
-        assert_eq!(taken.muted, [false, true]);
-        assert_eq!(taken.lanes.max(), Letter::COUNT, "the full app's six lanes");
     }
 
     #[test]

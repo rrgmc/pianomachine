@@ -11,9 +11,9 @@
 //! a named value opens a [`ListPopup`] under the button that asked for it ([`LanesList`]).
 //!
 //! [`LanesLayout::new`] lays it out with no drawing, so a click is found from the layout that
-//! draws it. [`LanesLayout::sheet`] lays it out as PianoMachine Pocket's Lanes dialog: a sheet
-//! over the notes as wide as a phone ([`Sheet::MOST_PT`]), its header the name and Close alone,
-//! no Rename (Pocket names no lanes), and a *Shape* button beside *New lane* ([`LanesSheet`]);
+//! draws it. [`LanesLayout::sheet`] lays it out as a compact screen's sheet: over the notes as
+//! wide as a phone ([`Sheet::MOST_PT`]), its header the name and Close alone, no Rename (a compact
+//! screen names no lanes), and a *Shape* button beside *New lane* ([`LanesSheet`]);
 //! see [the
 //! decision](../../../docs/decisions/interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape).
 
@@ -223,8 +223,8 @@ pub enum LanesHit {
     /// The song's views, the picture among the header's buttons.
     Views,
     /// The header's Arrange: arrange the lanes' boxes on the Stage, or stop. Only with two
-    /// lanes or more, or while arranging. On Pocket's sheet ([`LanesLayout::sheet`]), the *Shape*
-    /// button beside *New lane*: opens or closes the list of shapes, which Pocket keeps.
+    /// lanes or more, or while arranging. On the compact sheet ([`LanesLayout::sheet`]), the
+    /// *Shape* button beside *New lane*: opens or closes the list of shapes, which the sheet keeps.
     Arrange,
     /// A lane's header: shows its parts, or folds them away.
     ToggleOpen(Letter),
@@ -296,7 +296,7 @@ pub enum NewLaneOf {
     Lyrics,
 }
 
-/// What Pocket's sheet has that the full app's panel does not: see [`LanesLayout::sheet`].
+/// What the compact sheet has that the side panel does not: see [`LanesLayout::sheet`].
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct LanesSheet {
     /// The shape the lanes stand in, as the screen stands them now, in unit boxes
@@ -307,12 +307,12 @@ pub struct LanesSheet {
     pub shapes_open: bool,
 }
 
-/// Where the panel is laid out: the full app's side panel, or Pocket's sheet.
+/// Where the panel is laid out: the side panel of the whole layout, or a compact screen's sheet.
 #[derive(Debug, Clone, Copy)]
 enum Host<'a> {
     /// The full app's panel, beside the stage.
     Panel,
-    /// Pocket's sheet over the notes.
+    /// A compact screen's sheet over the notes.
     Sheet(&'a LanesSheet),
 }
 
@@ -335,8 +335,8 @@ pub struct LanesLayout {
     kinds: Vec<(FRect, PartKind)>,
     /// The note after the name of the part that plays the sung line.
     notes: Vec<FRect>,
-    /// Pocket's *Shape* button, where it is laid out ([`LanesSheet::shape`]): the list of shapes
-    /// hangs from it.
+    /// The compact sheet's *Shape* button, where it is laid out ([`LanesSheet::shape`]): the list
+    /// of shapes hangs from it.
     pub shape_button: Option<FRect>,
 }
 
@@ -451,7 +451,7 @@ impl LanesLayout {
         Self::lay(text, (scale, locale), area, view, Host::Panel, scroll)
     }
 
-    /// Lays out the Lanes panel as PianoMachine Pocket's Lanes dialog over `area`: a sheet at its
+    /// Lays out the Lanes panel as a compact screen's sheet over `area`: a sheet at its
     /// right over the notes, as wide as a phone ([`Sheet::MOST_PT`]) or `area`, scrolled down by
     /// `scroll` pixels. Its header is the name and Close; its lanes' settings lists have no
     /// Rename; and `sheet` gives the *Shape* button beside *New lane*, whose click is
@@ -649,7 +649,7 @@ impl LanesLayout {
 }
 
 /// Lays out the panel's frame and header: its name, then Arrange, Views, Open every, the width
-/// and Close, each its picture alone. Pocket's sheet has its name and Close alone.
+/// and Close, each its picture alone. The compact sheet has its name and Close alone.
 fn lay_out_header(
     (text, words): (&Text, &Catalog),
     s: Scale,
@@ -803,7 +803,7 @@ enum Anchor {
     NewLane,
     /// A part's lane chip.
     Chip(usize),
-    /// Pocket's *Shape* button, whose list Pocket keeps.
+    /// The compact sheet's *Shape* button, whose list the sheet keeps.
     Shape,
 }
 
@@ -832,7 +832,7 @@ struct Rows<'a> {
     notes: Vec<FRect>,
     /// Where each button a list can hang from is.
     anchors: Vec<(Anchor, FRect)>,
-    /// Pocket's sheet, when the panel is laid out as one.
+    /// The compact sheet, when the panel is laid out as one.
     sheet: Option<&'a LanesSheet>,
 }
 
@@ -862,7 +862,7 @@ impl Rows<'_> {
         for lane in view.lanes {
             y += self.card((x, y, w), lane) + s.pt(6.0);
         }
-        // Out of editing, the lanes and their parts alone; on Pocket's sheet, its *Shape* button
+        // Out of editing, the lanes and their parts alone; on the compact sheet, its *Shape* button
         // stays, at the right of a row of its own, as the shape is no lane being made.
         if !editing(view) {
             if let Some(LanesSheet {
@@ -1310,7 +1310,7 @@ impl Rows<'_> {
     }
 
     /// Lays out *New lane* at the top of `(x, y, w)`: the free letter's badge and the words, dim
-    /// with six lanes (or as many as the song may have). On Pocket's sheet, the *Shape* button
+    /// with six lanes (or as many as the song may have). On the compact sheet, the *Shape* button
     /// stands at the right of the same row. Where it ends.
     fn new_lane(&mut self, (x, y, w): (f32, f32, f32)) -> f32 {
         let w = match self.sheet {
@@ -1376,8 +1376,9 @@ impl Rows<'_> {
         y + ch
     }
 
-    /// Lays out Pocket's *Shape* button at the right of `(x, y, w)`: its word and a picture of
-    /// `boxes`, the shape the lanes stand in, lit while its list is `open`. How wide it is.
+    /// Lays out the compact sheet's *Shape* button at the right of `(x, y, w)`: its word and a
+    /// picture of `boxes`, the shape the lanes stand in, lit while its list is `open`. How wide it
+    /// is.
     fn shape_button(
         &mut self,
         (x, y, w): (f32, f32, f32),
@@ -2647,7 +2648,7 @@ mod tests {
         });
         assert_hits(&none, &[LanesHit::NewLane, LanesHit::PartLane(3)]);
         assert_missing(&none, &[LanesHit::Edit]);
-        // Pocket's sheet has Edit beside Close.
+        // The compact sheet has Edit beside Close.
         let sheet = sheet_at(&editing, &LanesSheet::default());
         assert!(
             sheet
@@ -3491,7 +3492,7 @@ mod tests {
         assert_hits(&stopping, &[LanesHit::Arrange]);
     }
 
-    /// The panel as Pocket's sheet lays it out on an iPhone in portrait, a finger's sizes.
+    /// The panel as the compact sheet lays it out on an iPhone in portrait, a finger's sizes.
     fn sheet_at(view: &LanesView, sheet: &LanesSheet) -> LanesLayout {
         LanesLayout::sheet(
             &Text::debug(),
@@ -3504,7 +3505,7 @@ mod tests {
     }
 
     #[test]
-    fn pocket_s_sheet_is_a_phone_wide_its_header_close_alone() {
+    fn the_compact_sheet_is_a_phone_wide_its_header_close_alone() {
         let (parts, lanes) = song();
         let a = letter(0);
         let opened = [a];
@@ -3548,7 +3549,7 @@ mod tests {
                 );
             }
         }
-        // Pocket names no lanes: no Rename among a lane's settings.
+        // A compact screen names no lanes: no Rename among a lane's settings.
         let settings = sheet_at(
             &LanesView {
                 list: Some(LanesList::Settings(a)),
@@ -3561,7 +3562,7 @@ mod tests {
     }
 
     #[test]
-    fn pocket_s_shape_button_stands_beside_new_lane_with_the_shape_drawn() {
+    fn the_compact_shape_button_stands_beside_new_lane_with_the_shape_drawn() {
         let (parts, lanes) = song();
         let shape = crate::Layout::parse("A|(B/C)").unwrap();
         let sheet = LanesSheet {

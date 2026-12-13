@@ -956,7 +956,8 @@ impl Layout {
     /// The layout turned with the screen: every split the other way, [across](Split::Across) for
     /// [down](Split::Down) and back, each keeping its ratio, so `A/(B|C)` becomes `A|(B/C)`.
     ///
-    /// Pocket keeps one layout and draws it turned when its stage is taller than it is wide; see
+    /// A compact screen keeps one layout and draws it turned when its stage is taller than wide;
+    /// see
     /// [the decision](../../../docs/decisions/interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape).
     #[must_use]
     pub fn turned(&self) -> Layout {

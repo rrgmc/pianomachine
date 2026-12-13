@@ -14,8 +14,7 @@
 //! setups go beside it; set and empty, it keeps none, as it keeps no views.
 //!
 //! **A file is written whenever the setup changes, and kept once written**, a song set back as it
-//! opened included: a song with a file of its own has had its setup, so Pocket's lanes for it
-//! ([`pm_machine_core::pocket_lanes`]) are read only while it has none, once.
+//! opened included.
 
 use std::path::{Path, PathBuf};
 

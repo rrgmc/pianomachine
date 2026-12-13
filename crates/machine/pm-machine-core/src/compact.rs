@@ -1,4 +1,4 @@
-//! Whether the app lays itself out compact, as Pocket does, or whole: chosen by the window's
+//! Whether the app lays itself out compact or whole: chosen by the window's
 //! size, never by a switch ([the
 //! decision](../../../docs/decisions/foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode)).
 //!
@@ -11,8 +11,8 @@
 //! - **Three lanes** must each keep [`LEAST_LANE_PT`] on the stage left between the title row
 //!   and the bar, standing as the app's own shape code stands three new lanes
 //!   ([`pm_display::Layout::add`], halving the largest box along its longer side). A lane's
-//!   least is three octaves of white keys at Pocket's narrowest playable key, and Pocket's
-//!   shortest lookahead above its keys.
+//!   least is three octaves of white keys at the narrowest playable key, and the
+//!   shortest lookahead above its keys, both measured on PianoMachine Pocket.
 //!
 //! The room measured is the window less its safe area. With a finger's sizes this makes a phone
 //! compact both ways (an iPhone 15 is 393 × 852 points, less its insets), and a tablet whole both
@@ -26,8 +26,8 @@ use sdl3::render::FRect;
 /// The least a lane keeps, in points, across and down. Across, three octaves of white keys
 /// (21) at about 11 points each, the narrowest Pocket's All parts was [measured to play
 /// at](../../../docs/decisions/display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait);
-/// down, a second and a half of notes falling at 130 points a second (Pocket's shortest
-/// lookahead) over keys taking a ninth of the lane.
+/// down, a second and a half of notes falling at 130 points a second (the shortest
+/// lookahead Pocket used) over keys taking a ninth of the lane.
 pub const LEAST_LANE_PT: (f32, f32) = (231.0, 220.0);
 
 /// The least a note falls each second on a compact screen, in points, before the lanes show less
@@ -55,7 +55,7 @@ pub enum Fit {
     /// The whole app: the title row of panels, the panels at the side, up to six lanes.
     #[default]
     Whole,
-    /// Pocket's layout: a folding menu, every panel a sheet over the notes, up to three lanes in
+    /// A folding menu, every panel a sheet over the notes, up to three lanes in
     /// a shape.
     Compact,
 }

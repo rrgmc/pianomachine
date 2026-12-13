@@ -2,8 +2,8 @@
 //!
 //! A bank is read on a thread of its own ([`Loading`]), as Colombo's 262 MB take seconds to load,
 //! and the app changes to it once it is read; a bank that does not read leaves the one playing
-//! alone. What the Settings panel offers, and the work of changing the bank, is [`Banks`], which
-//! both apps keep; what each does with a bank once it is read (its audio, its notices) is its own.
+//! alone. What the Settings panel offers, and the work of changing the bank, is [`Banks`]; what
+//! the app does with a bank once it is read (its audio, its notices) is its own.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
