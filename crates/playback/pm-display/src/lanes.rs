@@ -6,9 +6,9 @@
 //! a badge saying what it shows that opens its settings, and I play, Solo and Hide (a lane of
 //! chords or lyrics, which makes no sound, has Hide alone). A dedicated lane, of the song's chords
 //! or of the lyrics ([`LaneLine::dedicated`]), takes no part: it has no +, no lane chip lists it,
-//! its settings have no *Shows*, and its header bears the picture of what it shows. A lane of notes unfolds into the
-//! parts on it, each with its lane chip, and *Add a part*. Every choice of a named value opens a
-//! [`ListPopup`] under the button that asked for it ([`LanesList`]).
+//! its settings have no *Shows*, and its header bears the picture of what it shows. A lane of
+//! notes unfolds into the parts on it, each with its lane chip, and *Add a part*. Every choice of
+//! a named value opens a [`ListPopup`] under the button that asked for it ([`LanesList`]).
 //!
 //! [`LanesLayout::new`] lays it out with no drawing, so a click is found from the layout that
 //! draws it. [`LanesLayout::sheet`] lays it out as PianoMachine Pocket's Lanes dialog: a sheet
