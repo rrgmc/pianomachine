@@ -203,6 +203,8 @@ panel-grid-drums = Bateria na grade
 panel-grid-drums-hint = Um quadro com as batidas caindo
 panel-seek-timeline = Linha do tempo sob a barra
 panel-seek-timeline-hint = As partes nas pistas, em gráfico
+panel-by-channel = Partes por canal
+panel-by-channel-hint = Uma parte por canal MIDI, como no arquivo
 panel-every-grid-hint = Um quadro por tipo de instrumento
 panel-roll-chords = Acordes nas pistas
 panel-roll-chords-hint = Da cifra da música, ou achados nas suas notas
@@ -279,8 +281,6 @@ panel-screen-on-always = Sempre
 ## The Parts panel.
 parts-lyrics = Letra
 parts-chords = Cifra
-parts-by-channel = Por canal
-parts-by-channel-hint = Uma parte por canal MIDI
 parts-reset = Recomeçar
 parts-reset-sure = Certeza?
 parts-color-default = Padrão

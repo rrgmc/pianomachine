@@ -506,8 +506,7 @@ feature), the language and the views folder, each already worded by the app. A c
 in the same place, from a `PartsView`: the parts (`PartLine`; a part is on lane
 `Letter::from_index(lane)` while `played`, on none otherwise), the lanes there are (`LaneChoice`:
 the letter, the name, what it shows and the label a list gives it), the letter a new lane takes
-(`free`, `None` with six), the cursor, whether Reset is armed, whether the song is by channel
-(`None` for a song with no curation to switch from), the song's chord part (`ChordPartChoice`: its
+(`free`, `None` with six), the cursor, whether Reset is armed, the song's chord part (`ChordPartChoice`: its
 button's label, the list's choices with Auto as `None`, the one chosen; `None` for a song with no
 part naming chords), the list open (`PartsList`) and its scroll, the color picker open, the
 timelines and the slim panel's state. Each row has a number square in the part's color
@@ -520,8 +519,8 @@ while the part is `off_lane`), or a dim "–" on a plain patch while the part is
 panel's chip list is: *No lane* first, checked when the part is on none; each lane, led by its
 badge and saying its label, checked when the part is on it and disabled when it holds no parts
 (chords, lyrics); *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
-its lane; each answering `PartsHit::PutPart { part, on: PutOn }`. Under the rows are By channel (a
-switch in a group of its own), the **Chord part** group, whose button says
+its lane; each answering `PartsHit::PutPart { part, on: PutOn }`. Under the rows are the **Chord
+part** group, whose button says
 `ChordPartChoice::label` and opens `PartsList::ChordPart` (a plain *Auto* unless the choices hold
 a `None` of their own, then each choice, the chosen one checked, answering
 `PartsHit::ChordPart(Option<usize>)`; moved here from the View panel's stepper), and Reset
@@ -668,8 +667,9 @@ a "⋯" (`Glyph::More`) styled as what the part sounds like (`sound_face`: lit w
 which opens `PartsList::More(index)`, a `ListPopup` hung from it holding Solo and Mute
 (`PartsHit::Solo`, `PartsHit::Mute`), each checked while on; every row is the same height. The
 name is no button, so a click on it falls through to the row's own `PartsHit::Select`. Then the
-Chord part group, Reset as its picture (`Glyph::Restart`), the header's own four buttons, and no
-By channel. A right-click on the "⋯", or a long
+Chord part group, Reset as its picture (`Glyph::Restart`), and the header's own four buttons. By
+channel is the View panel's (`PanelState::by_channel`, the last row of its *Lanes and grid*,
+answering `ControlHit::ByChannel`; `None` for a loose file). A right-click on the "⋯", or a long
 press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::More`, and
 `App::long_press` asks the panel for its hit before the screen under it, so a press on any other
 row does nothing rather than reaching Show every part.

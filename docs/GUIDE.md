@@ -737,15 +737,14 @@ they are, and every part's timeline lines up with the others. The Lanes panel's 
 them too, the same way. They are on at first; press it again to hide them, on both panels.
 PianoMachine remembers which you chose.
 
-Under the parts are **By channel**, which switches to the parts by channel (see below), **Chord
-part**, a list of the parts that play chords with **Auto** first (see [the chord part](#lyrics)),
+Under the parts are **Chord part**, a list of the parts that play chords with **Auto** first (see [the chord part](#lyrics)),
 and **Reset**. **All parts**, which shows every part, is in the title row, left of **Lanes**, so
 it is in reach with the panels closed too.
 
 ### Curated parts or parts by channel
 
-A song, from a package or a loose file, can have its parts by channel: press **C**, or switch **By
-channel** in the Parts panel, and again to switch back. By channel, the song has one part per MIDI
+A song, from a package or a loose file, can have its parts by channel: press **C**, or switch
+**Parts by channel** in the View panel's **Lanes and grid**, and again to switch back. By channel, the song has one part per MIDI
 channel, named after its instrument, and carries on from where it was, so you can pick out a line
 the curator, or the suggestion, merged into another part. The song's fixes and transpose still
 apply. Switch back to get the curated parts again.
@@ -840,7 +839,7 @@ The **View** panel has what the screen shows:
 | **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, the color guide, softer colors, note strength, darken struck notes |
 | **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, chord names in root colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
-| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar |
+| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar, a packaged song's parts by channel |
 
 The **Settings** panel has what you change least:
 

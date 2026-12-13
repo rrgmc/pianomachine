@@ -1,2 +1,3 @@
 - A part's lane chip lists **No lane** first, above the lanes and **New lane**.
 - The slim Parts panel's rows end in a **⋯** button opening Solo and Mute in a list, instead of unfolding a line under the part; the chevrons and the header's open-every button are gone.
+- **By channel** moves from the Parts panel to the View panel, as **Parts by channel** under **Lanes and grid**.

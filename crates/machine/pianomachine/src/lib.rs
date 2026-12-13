@@ -4629,6 +4629,11 @@ impl App {
                 .as_ref()
                 .is_some_and(|l| self.screen.chord_part(l.chord_part).is_some()),
             color_guide: true,
+            by_channel: self
+                .loaded
+                .as_ref()
+                .and_then(Loaded::grouping)
+                .map(|g| g == Grouping::ByChannel),
             click_volume: self.practice.click_volume,
             lyrics_two_lines: self.lyrics_two_lines,
             lyrics_position: self
@@ -4837,9 +4842,6 @@ impl App {
             free: loaded.and_then(|l| l.lanes.free()),
             cursor: loaded.map(Loaded::focus),
             reset_armed: self.reset_armed(),
-            by_channel: loaded
-                .and_then(Loaded::grouping)
-                .map(|g| g == Grouping::ByChannel),
             chord_part,
             list: self.parts_list,
             list_scroll: self.list_scroll,
@@ -4967,7 +4969,6 @@ impl App {
                     loaded.pick(part);
                 }
             }
-            PartsHit::ByChannel => self.toggle_grouping(),
             PartsHit::Reset => self.reset_parts(),
         }
     }

@@ -91,8 +91,6 @@ pub enum PartsHit {
     ColorClose,
     /// Anywhere else on a part's row: the cursor to it.
     Select(usize),
-    /// The parts by channel or curated, for a packaged song.
-    ByChannel,
     /// Every part back as the song opened.
     Reset,
 }
@@ -171,8 +169,6 @@ pub struct PartsView<'a> {
     pub cursor: Option<usize>,
     /// Whether Reset waits for a second click.
     pub reset_armed: bool,
-    /// Whether the parts are by channel; `None` for a loose file, which has no curated parts.
-    pub by_channel: Option<bool>,
     /// The song's chord part; `None` for a song with no part that names chords, which leaves
     /// its row out.
     pub chord_part: Option<&'a ChordPartChoice>,
@@ -295,10 +291,9 @@ fn reset_h(scale: Scale, slim: bool) -> f32 {
     }
 }
 
-/// How tall everything under the rows is: By channel, the chord part and Reset.
+/// How tall everything under the rows is: the chord part and Reset.
 fn foot_h(scale: Scale, view: &PartsView) -> f32 {
-    let groups = usize::from(view.by_channel.is_some() && !view.slim)
-        + usize::from(view.chord_part.is_some());
+    let groups = usize::from(view.chord_part.is_some());
     groups as f32 * (group_h(scale) + group_gap(scale)) + reset_h(scale, view.slim)
 }
 
@@ -394,20 +389,9 @@ impl PartsLayout {
             );
             y += rect.h + row_gap(s, density);
         }
-        // Under the rows, as they are seldom changed: the parts by channel (not in the slim
-        // panel), the song's chord part, and Reset last.
+        // Under the rows, as they are seldom changed: the song's chord part, and Reset last. The
+        // parts by channel are the View panel's.
         y += s.pt(8.0) - row_gap(s, density);
-        if let Some(on) = view.by_channel.filter(|_| !view.slim) {
-            let switch_w = rows.switch_size().0;
-            let inner = lay.group(
-                &mut rows,
-                FRect::new(x, y, w, group_h(s)),
-                ("parts-by-channel", Some("parts-by-channel-hint")),
-                switch_w,
-            );
-            rows.switch(inner, on, PartsHit::ByChannel);
-            y += group_h(s) + group_gap(s);
-        }
         if let Some(choice) = view.chord_part {
             let group = FRect::new(x, y, w, group_h(s));
             let label = choice.label.as_str();
@@ -1454,7 +1438,6 @@ mod tests {
             free: Some(letter(3)),
             cursor: Some(0),
             reset_armed: false,
-            by_channel: Some(false),
             chord_part: Some(&CHORDS),
             list: None,
             list_scroll: 0.0,
@@ -2014,21 +1997,17 @@ mod tests {
     }
 
     #[test]
-    fn the_foot_is_by_channel_then_the_chord_part_then_reset() {
+    fn the_foot_is_the_chord_part_then_reset() {
         let list = parts(6);
         let layout = lay_out(&list, false, 720.0, 0.0);
         let last_row = rect_of(&layout, PartsHit::Select(5));
-        let by_channel = rect_of(&layout, PartsHit::ByChannel);
         let chord = rect_of(&layout, PartsHit::ChordPartOpen);
         let reset = rect_of(&layout, PartsHit::Reset);
-        assert!(last_row.y + last_row.h <= by_channel.y);
-        assert!(by_channel.y + by_channel.h <= chord.y);
+        assert!(last_row.y + last_row.h <= chord.y);
         assert!(chord.y + chord.h <= reset.y);
-        for hit in [
-            PartsHit::ByChannel,
-            PartsHit::ChordPartOpen,
-            PartsHit::Reset,
-        ] {
+        // By channel is the View panel's, not here.
+        assert!(!format!("{:?}", layout.rows.widgets).contains("By channel"));
+        for hit in [PartsHit::ChordPartOpen, PartsHit::Reset] {
             assert_eq!(click(&layout, hit), Some(hit));
         }
         let end = layout.body.y + layout.content_h;
@@ -2122,7 +2101,6 @@ mod tests {
             &PartsView {
                 list: Some(PartsList::ChordPart),
                 chord_part: Some(&many),
-                by_channel: None,
                 ..view(&list)
             },
             false,
@@ -2137,7 +2115,6 @@ mod tests {
                 &PartsView {
                     list: Some(PartsList::ChordPart),
                     chord_part: Some(&many),
-                    by_channel: None,
                     list_scroll,
                     ..view(&list)
                 },
@@ -2235,7 +2212,7 @@ mod tests {
         assert!(button(&shut, PartsHit::More(0)).2, "soloed: lit");
         assert!(button(&shut, PartsHit::More(1)).2, "muted: lit");
         assert!(!button(&shut, PartsHit::More(2)).2, "heard: plain");
-        // Nothing opens in the row: no chevron, no Solo or Mute of its own, nor By channel, and
+        // Nothing opens in the row: no chevron, no Solo or Mute of its own, and
         // the header has no Open every.
         assert_eq!(
             shut.rows
@@ -2245,7 +2222,7 @@ mod tests {
                 .count(),
             1
         );
-        for hit in [PartsHit::Solo(1), PartsHit::Mute(1), PartsHit::ByChannel] {
+        for hit in [PartsHit::Solo(1), PartsHit::Mute(1)] {
             assert!(find(&shut, hit).is_none(), "{hit:?}");
         }
         assert!(!format!("{:?}", shut.chrome.widgets).contains("Expand"));
@@ -2294,7 +2271,6 @@ mod tests {
                 (0..list.len()).all(|i| (rect_of(&layout, PartsHit::Select(i)).h - h).abs() < 0.01)
             );
             // The foot: the chord part, and Reset as a picture as low as the rows' buttons.
-            assert!(find(&layout, PartsHit::ByChannel).is_none());
             let reset = button(&layout, PartsHit::Reset);
             assert_eq!((reset.0.as_str(), reset.1), ("", Some(Glyph::Restart)));
             assert!(rect_of(&layout, PartsHit::Reset).h < Scale::touch(1.0).target());

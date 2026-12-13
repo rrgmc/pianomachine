@@ -1849,6 +1849,10 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   [a part picked on the screen](#the-keys-for-parts) already was; with any other panel or none,
   the Parts panel opens on it. Opening Parts from the Lanes panel would throw away the panel the
   song is played from for a part it already lists.
+- **By channel moves to the View panel** (2026-12-13; from the Parts panel's foot): *Parts by
+  channel*, the last row of *Lanes and grid*, for a packaged song. It is seldom wanted, closer to a
+  look at how the file is made than to setting a song up, and at the foot of the panel every song
+  is set up from it read as something to set, which confused. C still switches it.
 - **The Parts panel's lane chip list ends in *Set as chord part*** (2026-12-13): checked while the
   part is the song's chord part, when a click on it goes back to Auto; dimmed for a part that
   names no chords. The chord part is a setting of a part, and the chip's list is where the part's
