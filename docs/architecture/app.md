@@ -3,9 +3,8 @@
 > Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
 > [`docs/decisions/`](../decisions/); this file says how the thing is built.
 
-`crates/machine/pianomachine` joins the other crates: one window, one event loop, two screens.
-PianoMachine Pocket, `crates/machine/pm-pocket`, is a second app over the same machine; it is at
-the end of this note.
+`crates/machine/pianomachine` joins the other crates: one window, one event loop, two screens,
+laid out whole or, on a small screen, compact ([below](#the-compact-layout)).
 
 Everything is in the library (`src/lib.rs`, `pianomachine::main`); the two executables are a line
 each on it, because `#![windows_subsystem]` belongs to a binary's crate root. `pianomachine`
@@ -17,17 +16,17 @@ executable, and the window gets the same drawing at run time from `pm_display::s
 
 ## What lives where: `pianomachine` and `pm-machine-core`
 
-**What a second app needs is in `crates/machine/pm-machine-core`** (2026-12-06), so PianoMachine
-Pocket ([the decision](../decisions/foundations.md#pianomachine-pocket-is-a-second-app-for-playing-along))
-depends on it rather than on the full app. It is a library of modules, each `pub` and documented,
+**The machine under the screens is `crates/machine/pm-machine-core`** (2026-12-06), split out
+when PianoMachine Pocket was a second app over it; Pocket was removed on 2026-12-12, when the app
+took its layout as its compact one. It is a library of modules, each `pub` and documented,
 and draws no screen of its own; its `midi` feature is what `pianomachine/midi` turns on.
 
 | `pm-machine-core` | What |
 |---|---|
-| `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`), and Pocket's `pocket-settings.json` read into it once (`Settings::read_taking_pocket`) |
-| `song_lists.rs` | `song-lists.json`, Recent and the favorites folders, which the app and Pocket share (`SongLists`, `Edit`) |
+| `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`), and a removed Pocket's `pocket-settings.json` read into it once (`Settings::read_taking_pocket`) |
+| `song_lists.rs` | `song-lists.json`, Recent and the favorites folders (`SongLists`, `Edit`) |
 | `folders.rs` | the data folder, `packages`, `soundfonts`, `package_dirs`, the song folder open |
-| `bank.rs`, `fetch.rs` | the bank to start with, the same in both programs (`start`: `chosen_path`, given, set in Settings, or Colombo; the bundled bank's notice or problem; Colombo's download), reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
+| `bank.rs`, `fetch.rs` | the bank to start with (`start`: `chosen_path`, given, set in Settings, or Colombo; the bundled bank's notice or problem; Colombo's download), reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
 | `audio.rs`, `practice.rs`, `clock.rs` | the device lost and opened again, the practice aids as `Command`s, the song's time for the screen (`Clock`) and `FrameMeter` |
 | `midi.rs` (`midi`) | `MidiState`, the port lists and their tags |
 | `opened.rs`, `pick.rs`, `song_folder.rs` | a package added or a song opened from outside, the queue Install and iOS fill, a file picked and scored, the folders of loose files |
@@ -35,7 +34,8 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 | `browser.rs`, `favorites_menu.rs`, `backup.rs`, `song_language.rs` | the song list's state: the query and filters, Recent, Favorites and their folders, their backup, the songs' languages |
 | `song_list.rs` | the song list itself (`SongList`): the catalog, its check, the lists opened from it, the system's dialogs, what a click or a key does there, and its picture through `pm-display`; what only an app can do it tells as `Told` |
 | `words.rs`, `language.rs`, `i18n/` | the catalogs (the full app's too, for now), the language spoken and its list |
-| `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered, its safe area (`safe_area`, `SDL_GetWindowSafeArea` in the crate's second `unsafe` block; `safe_area_pixels`, and `draw_in` to draw in a room of it); its size, touch sizes and a faked safe area chosen at run time (`Form`: `--window`, `--touch`, `--phone`, `--safe-area`, `Insets`, whose `room` is what they leave of a window); touch gestures, when to draw |
+| `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered, its safe area (`safe_area`, `SDL_GetWindowSafeArea` in the crate's second `unsafe` block; `safe_area_pixels`, and `draw_in` to draw in a room of it); its size, touch sizes and a faked safe area chosen at run time (`Form`: `--window`, `--touch`, `--phone`, `--safe-area`, `Insets`, whose `room` is what they leave of a window); touch gestures, when to draw; the orientations a device turns to (`orientations_for`) |
+| `compact.rs`, `pocket_lanes.rs` | whether the window lays the app out whole or compact (`Fit`) and how far ahead a compact screen shows (`lookahead_for`); a removed Pocket's `pocket-lanes/<hash>.json`, read once into a song's last setup |
 | `ioscfg.rs`, `phone.rs`, `lib.rs` | the iOS container's folders, the run on a device (`run_on_phone`, the panic logger), `install_logging` |
 
 **`pianomachine` keeps the full app**: `lib.rs` (the command line, `App`, `Loaded`, the event loop,
@@ -44,34 +44,33 @@ the screenshot), `bank.rs` (what the Settings panel does with the bank), `views.
 names the core's modules with `use`, so `crate::words`, `crate::settings` and the rest read as they
 did. The file names below are the module's, in whichever crate holds it.
 
-**The song list is one `SongList` in both apps** (2026-12-06). The full app's `App` holds it as
-`songs`, hands it the clicks, keys and the frame's dialogs with the settings to remember in, and
-after each call does what it told (`App::heed`: a notice, a problem, back to the song, a song to
-open). Pocket's loop does the same. The lists over every screen that are the app's own (the
+**The song list is a `SongList`** (2026-12-06, shared with Pocket while there was one). `App`
+holds it as `songs`, hands it the clicks, keys and the frame's dialogs with the settings to
+remember in, and after each call does what it told (`App::heed`: a notice, a problem, back to the
+song, a song to open). The lists over every screen that are the app's own (the
 languages spoken, Views, the MIDI ports) stay in the app, drawn over the song list's.
 
-**Both apps' song lists keep inside the window's safe area** (2026-12-07). Each lays the list out
-in a room, the safe area in whole pixels (`Insets::room`, Pocket's `songs_rect`, the app's
-`App::songs_rect`), draws it there through SDL's viewport (`window::draw_in`), and takes its
+**The song list keeps inside the window's safe area** (2026-12-07). The app lays the list out
+in a room, the safe area in whole pixels (`Insets::room`, `App::songs_rect`), draws it there through SDL's viewport (`window::draw_in`), and takes its
 presses, pointer and scroll-bar drags back into that room (`in_songs`) before the song list reads
 them; the clear still fills the window, so the edges are the list's background. The safe area is
 read in the canvas's pixels (`window::safe_area_pixels`: the system's in window points, or
 `Form::safe_area` when faked, scaled by the canvas's pixels a point, which on Android is 1 whatever
-the display's scale). The app reads it from the window at each layout, Pocket at each frame, so a
+the display's scale). The app reads it from the window at each layout, so a
 turn of the device or a change of its bars (Android draws apps edge to edge from API 35) lays the
-list out again; on a computer it is the whole window and nothing moves. **The full app's song
-screen does not keep the safe area yet**: its stage, bars and panels still fill the window.
+list out again; on a computer it is the whole window and nothing moves. **The whole layout's song
+screen does not keep the safe area yet**: its stage, bars and panels still fill the window; the
+compact layout's lays out in the room ([below](#the-compact-layout)).
 
-**A song is prepared once, for both apps** (2026-12-06): reading it from its package or its file
-and grouping its notes into parts is `prepared::Prepared`, and the full app's `Loaded` (the song
-with its parts' switches, lanes and views) is made from one (`impl From<Prepared> for Loaded`),
-as Pocket's `All` is. The full app's opening a song of the list, a loose file, a song the API
+**A song is prepared once** (2026-12-06): reading it from its package or its file
+and grouping its notes into parts is `prepared::Prepared`, and `Loaded` (the song
+with its parts' switches, lanes and views) is made from one (`impl From<Prepared> for Loaded`).
+Opening a song of the list, a loose file, a song the API
 sent and a screenshot's package all go through it.
 
-Still in `pianomachine` and tangled with its screens, for Pocket to take or split when it needs
-them: the command line (`Args`, `parse_args`), audio and MIDI opened in `run` (`App::open_audio`,
-with MIDI's queues), the rest of `Loaded`, and `App`'s bank download handling. Pocket opens its
-output without MIDI for now (`pm_pocket::player`).
+Still in `pianomachine` and tangled with its screens: the command line (`Args`, `parse_args`),
+audio and MIDI opened in `run` (`App::open_audio`, with MIDI's queues), the rest of `Loaded`, and
+`App`'s bank download handling.
 
 ## Starting
 
@@ -92,7 +91,7 @@ output without MIDI for now (`pm_pocket::player`).
 4. Load the SoundFont, kept in `App::soundfont`: the one set (`--soundfont`, `PM_SOUNDFONT`),
    else the file chosen in Settings (`Settings::soundfont`), else Colombo when it is in the data
    folder's `soundfonts` folder, else `pm_bank`'s (`choose_soundfont`), all in the core's
-   `bank::start`, which Pocket calls too. With none set and no
+   `bank::start`. With none set and no
    Colombo (and no `--no-download` or `--screenshot`), `fetch::Downloader` downloads Colombo on a
    thread of its own, at once on every platform (Settings' Download starts it again, `bank.rs`);
    each frame `App::poll_fetch` puts its progress in `App::bank_notice`, and
@@ -166,16 +165,16 @@ Portuguese and French take 0 as `one` too.
   `FavoriteFolder`: a name and its songs), by `pm_pkg::CatalogSong::key` (the MIDI file's content
   hash, else the package's id and the song's number). Recent (at most `RECENT_MOST`) and the
   folders are kept in `song-lists.json` beside the settings file (`song_lists::SongLists`, held by
-  `SongList::lists`), which the app and Pocket share on a computer; each device has its own.
+  `SongList::lists`); each device has its own.
   Every change is a `song_lists::Edit`, by song key and folder name, which `SongLists::apply`
   makes on a fresh read of the file under `song-lists.json.lock` and writes through a temporary
   file of the process's and a rename; `Browser::set_lists` then takes the file's lists, keeping
   a folder's filter by name. `SongList::reload_lists` reads the file again and takes it when its
   text differs from what the app last read or wrote (not by modified time and length: two writes
-  of one length within one clock tick look alike), which the apps call on showing the song list and on `FocusGained`. At the
+  of one length within one clock tick look alike), which the app calls on showing the song list and on `FocusGained`. At the
   start `SongLists::open` moves what the settings file held (`Settings::recent`,
   `favorite_folders`, and through `Settings::take_favorites` the flat `favorites` list of earlier
-  builds, now read and never written) into the file, merged into one the other app made, and
+  builds, now read and never written) into the file, merged into one already there, and
   writes the settings without them; there is always at least one folder. **The first folder,
   made when there is none, is stored unnamed** (`FavoriteFolder::first`, an empty `name`) until
   the person renames it, and every place that shows a folder's name says it through
@@ -187,7 +186,7 @@ Portuguese and French take 0 as `one` too.
   where it is read: a `song-lists.json` before shape 3 and the settings' `favorite_folders`
   make every folder named as the first folder is in any language ("Favorites", "Favoritas";
   `settings::is_first_name`, `adopt_first`) the one unnamed folder, their songs united in it:
-  the app and Pocket in two languages each made one, and shape 2 kept the second named beside the
+  the app and Pocket, when there was one, in two languages each made one, and shape 2 kept the second named beside the
   unnamed one, so English showed two "Favorites" chips (found in 1.9.1). Shape 3 files are taken
   as written, so a folder the person later names "Favorites" stays theirs. The favorites file
   (`backup.rs`, format 2) marks that folder `first` and names it in the
@@ -408,9 +407,9 @@ loads as `None`: the song opens as new. A screenshot's run uses `Store::none`.
 `App::show` calls `App::keep_last` first, so the song leaving writes its setup, then for a new song
 (not the same hash shown again by `set_grouping`) `App::as_left` reads its last setup and, when it
 was by channel or curated otherwise than the song was prepared, prepares it again so through
-`Loaded::curated` before anything is sent to the audio. Without a last setup, Pocket's
-`pocket_lanes::load` (by the same hash, its parts matched by name and program, up to
-`Letter::COUNT` lanes) is read once, only when the run keeps last setups. The end of `show` calls
+`Loaded::curated` before anything is sent to the audio. Without a last setup, the lanes a
+removed Pocket kept for the song, `pocket_lanes::load` (by the same hash, its parts matched by
+name and program, up to `Letter::COUNT` lanes), are read once, only when the run keeps last setups. The end of `show` calls
 `App::set_up_as_left`: `Loaded::restore` (through `switches_of` with `named` false, so no busiest
 part is put on lane A, and on All parts when the setup has no lane) or `Loaded::take_pocket`, then
 `App::last_kept` is the setup as captured; a setup from Pocket is written at once, so the next
@@ -584,195 +583,118 @@ of a core with SDL presenting sixty frames a second; resting it is about 1% (202
 TickTapDrum takes it), which fetches the `update.json` every release attaches
 ([releases](releases.md)) with `ureq` and rustls, compares versions, and keeps the once-a-day
 throttle and the skipped version in the state it is handed. `Checker` runs `update_check::check`
-on a thread of its own; each app calls `Checker::poll` every time round its loop (`poll_updates`,
-`tend_updates`), which starts the automatic look 5 seconds after the start and every 6 hours, and
-takes a finished look's answer: the state into `Settings::updates` (written when it changed), a
+on a thread of its own; the app calls `Checker::poll` every time round its loop
+(`App::poll_updates`), which starts the automatic look 5 seconds after the start and every 6
+hours, and takes a finished look's answer: the state into `Settings::updates` (written when it changed), a
 newer release to `updates::take`, which hands it to `SongList::offer_update` and says a notice only
 for Check now's find while a song is open. The offer is one more `ChoiceList` the song list owns
 (`updates::Offer`), after its own lists in the order they are drawn and take keys, so it never
 covers a list the person opened. Its first line opens the address with SDL's `open_url`, which works
-on the phones too. The app and Pocket each keep their own state, in their own settings file.
+on the phones too.
 `PM_UPDATE_URL` names another manifest for a trial run.
 
 ## The compact layout
 
-**The full app lays itself out as Pocket where its title row and three lanes stop fitting the
+**The app lays itself out as Pocket did where its title row and three lanes stop fitting the
 window** ([the decision](../decisions/foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode);
 what each panel keeps, [settled here](../decisions/interface.md#the-compact-layout-keeps-pockets-menu-and-sheets)).
+It took the place of PianoMachine Pocket, a second app (`pm-pocket`, with `pm-pocket-ios` and
+`pm-pocket-android`) that was removed on 2026-12-12; every control is wired once, on the app's own
+input paths (`lanes_click`, `side_click`, `control`), and only the menu came from Pocket.
 
-- **The mode is `pm_machine_core::compact::Fit`**, `Whole` or `Compact`, from `Fit::of(text,
-  room, scale)`: compact where the room (the window less its safe area) is narrower than the
-  title row's least (`SongFrame::least_width`), or where three lanes, standing as three new lanes
-  stand (`Layout::add`), would leave one under `LEAST_LANE_PT` (231 × 220 points: three octaves of
-  white keys at Pocket's narrowest, and a second and a half of notes above keys a ninth of the
+- **Chosen by the screen, never a switch.** The mode is `pm_machine_core::compact::Fit`, `Whole`
+  or `Compact`, from `Fit::of(text, room, scale)`: compact where the room (the window less its
+  safe area) is narrower than the title row's least (`SongFrame::least_width`), or where three
+  lanes, standing as three new lanes stand (`Layout::add`), would leave one under `LEAST_LANE_PT`
+  (231 × 220 points: three octaves of white keys at the narrowest All parts was
+  [measured](#all-measured) to play at, and a second and a half of notes above keys a ninth of the
   lane) on the stage between the title row and the bar. Measured, a phone is compact either way up
-  and a 7-inch tablet whole; a mouse's window turns compact below about 640 × 480 points.
+  and a 7-inch tablet whole; a mouse's window turns compact below about 640 × 480 points. It is
+  tried on a computer in a phone's window (`--phone portrait`, `--phone landscape`) before a phone.
 - **`App::set_frame`**, wherever the frame's size was read (each event, each frame drawn, a
   screenshot), takes the size and the safe area (`window::safe_area_pixels`) from the canvas and
   sets `App::fit`; a change runs `App::fit_changed`: the menu folds, lists close, arranging ends,
   Parts becomes Lanes, the lanes take the new cap (`Lanes::set_max`: 3 compact, 6 whole, the lanes
   past it kept) and the layout is synced. The song, the lanes and the time are untouched.
-- **The frame** is `FrameView::compact` (the room): no title row, Pocket's bar and the menu's
-  button. `App::menu_layer` lays out `pm_display::menu` over it, with the screen showing and the
-  panel open lit; it takes clicks first, `Tab` and `Esc` fold it.
+- **The first layout closes the opening panel.** A song opened from the command line is shown
+  before the window's size is read (`App::fit_known` false), so it opens as on a whole screen, with
+  the Lanes panel; at the first `set_frame`, if the layout turns compact and that panel is still
+  the one open, it closes, so the song opens on the notes as one picked from the list does.
+- **The frame** is `FrameView::compact` (the room): no title row, a bar at the room's foot as
+  Pocket's was, and the menu's button. `App::menu_layer` lays out `pm_display::menu` over it,
+  with the screen showing and the panel open lit; it takes clicks first, `Tab` and `Esc` fold it.
 - **The panels are sheets** in `frame.body`: Practice, View and Settings as
   `SidePanelLayout::sheet` of `App::shown_sheet` (the `Sheet` picked in the menu, `App::sheet`,
   else the panel's first: Speed and loop, View, MIDI and sound; `sheet_panel` maps a sheet to its
   panel, so `App::panel` stays the one state every key reads); Lanes as `LanesLayout::sheet`, its
   cards unfolded (`App::unfold_compact_lanes`) and its *Shape* button (`LanesHit::Arrange`, so
   `toggle_arranging`) hanging `App::compact_shapes_list`. Parts has no sheet: `toggle_panel` opens
-  Lanes for it. `--panel` takes Pocket's sheet names and `--menu` unfolds the menu, for
-  screenshots.
+  Lanes for it. `--panel` takes the sheets' names and `--menu` unfolds the menu, for
+  screenshots; `task screenshot:phone` draws the layout at an iPhone 15's size.
 - **The Stage** draws `compact_layout(lanes, stage)`: the first three lanes by letter
   (`compact_letters`), the others left out of the drawn layout but kept, turned on a stage taller
   than wide. `App::sync_layout` adds lanes in landscape terms there, so one layout serves both
   ways up; `compact_shapes` are `Layout::shapes` of those three. Dividers do not drag, and All
   parts is drawn without its grid. A song opens with no panel over it.
-- **The lyrics at the foot** (2026-12-12, milestone 3): `display.lyrics_position`, Pocket's key,
+- **The lookahead keeps the notes tall** ([the
+  decision](../decisions/display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait)).
+  `App::compact_lookahead` measures All parts' whole stage, or on the Stage the shortest box of
+  the compact layout, and `compact::lookahead_for` makes notes fall at least `FALL_PT_PER_S` (130
+  points a second) over it: between `LOOKAHEAD_LEAST_US` (1.5 s) and `Screen::LOOKAHEAD_US` (3 s),
+  to a tenth of a second. `draw_song` sets it on the screen each frame; the whole layout gets
+  `Screen::LOOKAHEAD_US`.
+- **One part family alone on All parts** ([the
+  decision](../decisions/interface.md#pockets-controls-desktop-rotation-part-families-lane-settings-view-panel-and-lyrics-position)):
+  F in either layout, or on a compact screen a tap on All parts' notes (`song_click`, before
+  `stage_press`, since a finger picks no part there), calls `App::cycle_family`, which notifies
+  the family's name. `Loaded::next_family` goes from every part to each family in turn
+  (`Loaded::family`, a `PartKind`) and back, setting `family_played` to its parts; a song of one
+  family does nothing. While `Loaded::family_shown` (a family, and All parts shown) `Loaded::shown`
+  draws one lane of it (`layout: None`, `lanes: 1`, `lanes_on: None`, `every: false`, `played:
+  family_played`, every part's lane `family_lane`), the drum pads under it unless the family is
+  Drums, no grid, and `lane_names_shown` names the family. The whole song is heard and the lanes
+  are untouched; the Stage hides the family and a return to All parts shows it again. Reset clears
+  it.
+- **The lyrics at the foot** (2026-12-12): `display.lyrics_position`, the key Pocket kept,
   is the View sheet's *Lyrics at* (`PanelState::lyrics_position`, `None` in a larger window, so
   the panel shows no such row). At the bottom (`App::lyrics_at_foot`) the screen keeps no row on
   top (`refresh_lyrics` gives it no font) and `FrameView::lyrics_foot` asks the compact frame for
-  a strip, laid out as Pocket's (`SongFrame::lyrics`: in landscape one no taller than the bar shares
-  its row, the bar keeping 45%; else over the bar, the stage ending above it), where `draw_song`
-  draws them. A strip is kept only when the lyrics are on and not on a lane of their own, which
-  `Screen::lyrics_have_lane` tells from the shown state; between frames (clicks)
+  a strip, laid out as Pocket's was (`SongFrame::lyrics`: in landscape one no taller than the bar
+  shares its row, the bar keeping 45%; else over the bar, the stage ending above it), where
+  `draw_song` draws them. A strip is kept only when the lyrics are on and not on a lane of their
+  own, which `Screen::lyrics_have_lane` tells from the shown state; between frames (clicks)
   `Screen::lyrics_had_lane` says what the last frame drew. `fit_changed` refreshes the lyrics, so a
   window dragged larger puts them back on top.
-- **Pocket's settings read once** (milestone 3): `Settings::load`, in the full app (no
-  `use_file_name`), is `read_taking_pocket(settings.json, pocket-settings.json beside it)`. Unless
+- **The song list fits a phone** through `pm-display`'s layout: under 600 points wide the title
+  row's buttons are pictures alone (Open file a page), the margins narrow, and a list picked from
+  takes nearly the whole width; the songs are one column in portrait and two in a phone's
+  landscape, by `BrowserLayout`'s 340-point cell.
+- **The orientations follow the screen**: on Android and iOS `window::start` sets SDL's
+  `SDL_ORIENTATIONS` from the primary display (`window::orientations_for`: a shorter side under
+  600 points turns to portrait and both landscapes, a tablet to the landscapes alone); see
+  [Android](android.md) and [iOS](ios.md). Each is one application for phones and tablets.
+- **Pocket's settings read once** ([the
+  decision](../decisions/interface.md#the-full-app-keeps-the-compact-layouts-choices-and-takes-pockets-settings-in-once)):
+  `Settings::load` is `read_taking_pocket(settings.json, pocket-settings.json beside it)`. Unless
   `pocket_read` is set, each key of Pocket's file that the app's file does not hold is put in,
   section by section (`fill`), and the compact layout's own choices (`POCKETS_OWN`: the lyrics'
   place) are Pocket's whatever the app's file holds; the stamp, the mark and the old song lists
   (`NOT_TAKEN`) never are. The result is written at once with `pocket_read: true`; with no Pocket
   file the mark is set in memory and written with the next change. `PM_SETTINGS` naming a file
-  reads Pocket's beside it, so a trial folder can hold both.
-- **Not shared yet**: Pocket's own input paths (`Pocket::lanes_hit`, `sheet_hit`, `control`) are
-  still Pocket's; the full app's compact layout runs on the full app's (`lanes_click`,
-  `side_click`, `control`), and only the menu moved.
-
-## Pocket: `pm-pocket`
-
-**PianoMachine Pocket is the crate `crates/machine/pm-pocket`, its library `pm_pocket` and its
-executables `pianomachine-pocket` and `pianomachine-pocket-console`** (2026-12-06), as the app's
-two: everything is in the library, `pianomachine-pocket` is GUI-subsystem on Windows and its twin
-keeps a console. `build.rs` puts `icon/pianomachine-pocket.ico` and Pocket's version information in
-the Windows executable; the window takes the same drawing from
-`pm_display::set_program_window_icon(.., Program::Pocket)` and is titled "PianoMachine Pocket"
-and the version. Its `midi` feature turns on `pm-machine-core/midi` and `pm-midi`: MIDI out and in,
-as the full app's.
-
-- **Its start is the core's**: `pm_machine_core::window::start` opens the window (where it was
-  left; the first time at an iPhone 15's 393×852 in portrait; or at `--window`/`--phone`'s size)
-  turning to portrait and landscape on a device, and `SongList::open` reads the catalog, Recent,
-  the favorites and the language. The bank is the full app's choice, by the same function (`bank::start`:
-  `--soundfont` or `PM_SOUNDFONT`, Settings' file, Colombo once downloaded, else the bundled bank
-  while Colombo downloads, unless `--no-download`; a screenshot chooses it too and downloads
-  nothing), and the audio output is opened at the start, with MIDI when built with
-  it (`open_with_midi`, `MidiState::start` with `--midi-out`, `--midi-in`, `--midi-thru`). The
-  bank's changes are the core's `bank::Banks` (choose a file, the bundled bank, Colombo's
-  download), which the full app's `bank.rs` now wraps too.
-- **Its settings are `pocket-settings.json`** (`settings::use_file_name`, called first in `main`),
-  the same `Settings` shape beside the app's file; the data folder is the app's, and so is
-  `song-lists.json`, Recent and the favorites
-  ([the decision](../decisions/interface.md#pocket-keeps-its-own-settings-and-shares-the-songs-banks-recent-and-favorites)).
-- **One `Screen` at a time**: `Screen::Songs`, the song list (`SongList`, drawn with the product's
-  name "PianoMachine Pocket"), `Screen::All` (All parts) and `Screen::Stage`; a song chosen from the list goes
-  first in Recent. The loop hands each event to the screen showing and draws it. The language list
-  (Ctrl+L) is Pocket's own, over the song list. `Pocket::go` switches screens and tells the player
-  what is heard (`Heard::Whole` on All parts, `Heard::Lanes(muted, solo)` on the Stage). The screens and
-  the menu take the full app's names, All parts, Stage and Lanes
-  ([the decision](../decisions/interface.md#pockets-screens-take-the-full-apps-names-all-parts-stage-and-lanes));
-  the code keeps `all` and `lanes` for the modules.
-- **All parts** ([the decision](../decisions/interface.md#pockets-all-the-lane-over-the-pads-the-lyrics-and-the-bar-the-menu-at-the-bars-end))
-  is `pm_pocket::all::All`: the `Prepared` song in `Arc`s, a `pm_display::Screen` fitted to it, and
-  the `Shown` that makes the screen draw the every lane alone (`every: true`, nothing played,
-  `Scheme::Part`, `auto_fit`, `drums_always`, the grid off). `All::layout` lays it out in the
-  window less the safe area (`window::safe_area`, read each frame, or `Form::safe_area` when
-  faked): the stage, the lyrics strip (`lyrics::draw_lyrics` in Pocket's 20-point font, one line,
-  beside the bar when the area is wider than tall), and the bar, `Bar::lay_out` after the menu's
-  button. Each frame `All::fit_lookahead` sets the screen's lookahead from the stage's height
-  (`all::lookahead_for`, [the decision](../decisions/display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait)).
-  Clicks go to the menu first, then the bar: play and pause, and the seek bar, dragged as the full
-  app's (`DRAG_SEEK_US`). Keys: Space or Enter plays and pauses, Home goes to the start, the arrows
-  move 5 seconds, Tab folds and unfolds the menu, Esc or Backspace folds it or goes back to the
-  songs, pausing.
-- **The menu** is `pm_display::menu` (re-exported as `pm_pocket::menu`): `Item::ALL` (Songs, All parts, Stage, Lanes and the
-  `Item::Sheet`s) laid out as rows of a finger's size under the song's title, in two columns where
-  one does not fit (a phone in landscape), in a `Layer<MenuHit>` over a veil that dims the notes;
-  folded, only its button. The screen showing and the panel open are lit.
-- **The Stage** ([the decision](../decisions/interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape))
-  is `pm_pocket::lanes::Stage`: the song, a `pm_display::Screen`, the full app's
-  `pm_machine_core::lanes::Lanes` capped at three (`Lanes::with_max(parts, MAX_LANES)`), each
-  part's own Mute and Solo, and what the screen and the sound read of them, made again by
-  `Stage::changed` (the full app's `Derived`: played, lane numbers, mutes and solos with I play
-  and the lane's Solo, `by_letter`, the lanes there are, the lyrics lane). `Stage::shown` passes
-  them as the full app's Stage does (`lanes_on`, the per-letter lists, `lyrics_lane` with a
-  `LyricsView` while a lane of lyrics exists, `Grid::default()`), with `layout` the lanes' layout
-  as `Stage::layout_for` gives it: kept in landscape terms, and `Layout::turned` on a stage taller
-  than wide. `Stage::sync_layout` reads the stage's size the same way (`lanes::landscape`), and
-  Pocket calls it on a song's load and after every change (`Pocket::lanes_changed`). Its screen is
-  `Screen::stretched`, as All's is ([the
-  decision](../decisions/display.md#pockets-lanes-stretch-to-fill-their-width)): each lane fills
-  its box, a white key held only at 1.05 of the keys' height rather than the full app's 0.35. The
-  lookahead follows the shortest box (`fit_lookahead`, `all::lookahead_for` over its height). It
-  is laid out by `all::lay_out` as All parts is, with the lyrics strip only while it is switched
-  on and the song has lyrics.
-- **The Lanes dialog** is the full app's Lanes panel: `pm_display::LanesLayout::sheet` over the
-  area above the bar, from a `LanesView` Pocket builds as the full app does (`lane_lines`, the
-  Stage's `PartLine`s, the cards unfolded but `Pocket::lanes_folded`, no cursor, no slim) and a
-  `LanesSheet` (the shape's picture, `Layout::picture` of the layout as shown, with two lanes or
-  more). Its `LanesHit`s go to `Pocket::lanes_hit`, which mirrors the full app's `lanes_click`
-  (`edit_lanes`, `put_part`, `put_on_new_lane`, `add_lane`) and passes over the header buttons
-  the sheet does not lay out; `LanesHit::Arrange` is the *Shape* button there, and opens
-  `Pocket::shapes_list`, a `ListPopup<Option<usize>>` of `Layout::shapes` drawn with
-  `Lead::Shape`, hung from `LanesLayout::shape_button`. A right-click or a long press on a part's
-  lane chip puts it alone on a new lane (`Pocket::lanes_right_press`). The open list, Pocket's or
-  the shapes', takes the wheel and a finger's drag (`Pocket::scroll_panel`).
-- **The menu's panels** are `pm_display::SidePanelLayout::sheet`, which lays out the rows of one
-  `Sheet` (`SpeedLoop`, `Transpose`, `Metronome`, `Sound`) of the full app's Practice and Settings
-  panels from a `PanelState`, with a finger's targets padded where the full app's steppers are
-  smaller. Their `SideHit`s go to `Pocket::sheet_hit` and `Pocket::control`, as the full app's.
-- **Each song's lanes** are `pm_pocket::remembered`, which is `pm_machine_core::pocket_lanes` (in
-  the core so the full app can take them in once, see [Song views](#song-views)): `load` and
-  `save` a `pocket-lanes/<hash>.json`
-  beside the settings file (`remembered::folder`, from `settings::file`) in its second form, the
-  lanes by letter, each part's lane and own switches matched by name and program, and the layout;
-  a file of the old form loads as nothing kept. `Pocket::lanes_changed` saves it after each change
-  and tells the player.
-- **The sound** is `pm_pocket::player::Player`: `AudioOutput::open` (`open_with_midi` with MIDI),
-  the bank, the song loaded with `Command::Load`, the time shown through the core's `Clock`, behind
-  by the note timing, and the core's `Device` and `restore_commands` when the output is lost and
-  opened again (`Player::tend`, each frame, which also polls MIDI). It keeps the `Practice` and
-  sends its commands (speed, transpose, loop, metronome, count-in, the click), the count-in only
-  while the Stage is heard; the mutes are the core's `audio::set_mutes`, moved out of the full
-  app.
-- **Keys and flags**: the full app's practice keys and its part number keys (`Pocket::part_action`,
-  as the full app's `PartAction::of`), and Pocket's own (P and C the Lanes dialog, E);
-  `parse_args` reads the practice options through the core's `Practice::option` and the lanes'
-  through `pm_machine_core::args` (`lane_parts`, lettered A to C and refusing numbers as the full
-  app's `lane_args` does, `part_numbers`, `held_keys`), both moved out of the full app's own
-  parser. `Pocket::set_up_given` makes the lanes `--lane` names with `Lanes::restore`.
-- **The song list fits a phone** through `pm-display`'s layout: under 600 points wide the title
-  row's buttons are pictures alone (Open file a page), the margins narrow, and a list picked from
-  takes nearly the whole width; the songs are one column in portrait and two in an iPhone's
-  landscape, by `BrowserLayout`'s 340-point cell.
-- `--screenshot` draws the song list with `--search`, `--song-language`, `--song-language-list`,
-  `--song-folder-list`, `--language-list` and `--table`, at the size and touch sizes given; with a
-  song (a loose file, or a package's first song) it draws All parts at `--at` seconds, `--menu` unfolded,
-  `--lookahead` to compare with another lookahead, and the Stage with `--screen stage`, `--lane`,
-  `--mute`, `--lyrics`, `--panel`, `--held` and the practice options. `task screenshot:pocket`
-  draws it at an iPhone 15's size with its safe area (`SONG=`, `AT=`, `MENU=1`, `SAFE=`,
-  `SCREEN=`, `LANE=`, `LANE2=`, `PANEL=`). A song given for a run opens in All parts, or the Stage
-  as those options set them, and `--play` plays it. A screenshot starts from default settings and
-  keeps no lanes.
+  reads Pocket's beside it, so a trial folder can hold both. Each song's lanes in Pocket's
+  `pocket-lanes/` are read once into its last setup ([Song views](#each-songs-last-setup)). Both
+  are read only where Pocket's files lie beside the app's, on a computer; on a phone Pocket was
+  an application of its own, whose files the app cannot reach.
 
 ### All, measured
 
-`task all-range` (`pm-display`'s `all_range` example) reads a sample spread evenly over a folder
-and works out, for the every lane alone with auto-fit (all pitched notes in the song's shown
-range, `KeyRange::around`, `Sections` as the screen makes them): the white keys of each section,
+`task all-range` (`pm-display`'s `all_range` example) measured what All parts' one lane needs on
+a compact screen, which `LEAST_LANE_PT` and the lookahead above rest on. It reads a sample spread
+evenly over a folder and works out, for the every lane alone with auto-fit (all pitched notes in
+the song's shown range, `KeyRange::around`, `Sections` as the screen makes them): the white keys of each section,
 weighted by its length, and of the widest; and how tall the notes are falling over 200 points with
-each lookahead. Over 3,841 songs of 4,000 sampled from about 620,000 files (2026-12-06):
+each lookahead. Over 3,841 songs of 4,000 sampled from about 620,000 files (2026-12-06, for
+Pocket's All, which the compact layout's All parts follows):
 
 | | p10 | p50 | p90 | p99 |
 |---|---|---|---|---|
