@@ -1889,7 +1889,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(badges, ["A", "B", "C"]);
+        assert_eq!(badges, ["A", "B", "C", "+"]);
         let d = letter(3).color();
         let popup = &layout.list.as_ref().unwrap().layer.widgets;
         assert!(
@@ -1899,7 +1899,7 @@ mod tests {
         );
         assert!(popup.iter().any(|w| matches!(
             w.kind,
-            Kind::Picture { glyph: Glyph::Plus, color } if color == d
+            Kind::Label { ref text, color, .. } if text == "+" && color == d
         )));
         // A part on a lane: that lane checked.
         let items = list_items(&open(2));

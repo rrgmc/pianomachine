@@ -2815,7 +2815,7 @@ mod tests {
         );
         assert!(widgets(&layout).filter(inside).any(|w| matches!(
             w.kind,
-            Kind::Picture { glyph: Glyph::Plus, color } if color == d
+            Kind::Label { ref text, color, .. } if text == "+" && color == d
         )));
     }
 

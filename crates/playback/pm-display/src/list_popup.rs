@@ -343,20 +343,9 @@ pub(crate) fn lay_new_badge<H: Copy>(layer: &mut Layer<H>, rect: FRect, color: R
         },
         None,
     );
-    let inset = side * 0.2;
-    layer.push(
-        FRect::new(
-            square.x + inset,
-            square.y + inset,
-            side - 2.0 * inset,
-            side - 2.0 * inset,
-        ),
-        Kind::Picture {
-            glyph: Glyph::Plus,
-            color,
-        },
-        None,
-    );
+    // In the letter's place and size, where a picture this small would draw too thin to read.
+    let size = badge_size(layer.scale, side);
+    layer.label(square, "+", size, color, Align::Center);
 }
 
 /// `color` faded toward the box's fill, for what is drawn on a disabled item.
