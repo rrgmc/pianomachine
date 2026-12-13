@@ -27,6 +27,6 @@ components:
     release-only: true
   - name: android
     language: android
-    path: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/font.sh tools/port/apk-signer.sh crates/machine/pm-machine-android/src/ffi.rs crates/machine/pianomachine/src/phone.rs */android.rs
+    path: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/libc_n.map tools/port/font.sh tools/port/apk-signer.sh crates/machine/pm-machine-android/src/ffi.rs crates/machine/pianomachine/src/phone.rs */android.rs
     native: rust
     release-only: true

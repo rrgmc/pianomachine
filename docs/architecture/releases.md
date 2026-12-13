@@ -27,7 +27,7 @@ packages what is staged.
 | `tools/platform/macos/app-bundle.sh` | an `.app` per windowed program | `dist/macos/*.app` |
 | `tools/platform/macos/installer.sh` | the `.pkg` (`--notarize` for a release) | `dist/setup/macos/pianomachine-setup-<v>-macos-<arch>.pkg` |
 | `tools/port/machine/ios/build.sh --release --device-only --ipa` | the iOS app, for the iPhone and the iPad, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-<v>-ios-unsigned.ipa` |
-| `tools/port/machine/android/{build,stage}.sh --release --arm64-only`, then `apk.sh --release` | the Android app, for phones and tablets, signed with the release key (`PM_ANDROID_KEYSTORE`) | `dist/apk/android/pianomachine-<v>-android.apk` |
+| `tools/port/machine/android/{build,stage}.sh --release`, then `apk.sh --release` | the Android app, for phones, tablets and televisions (`arm64-v8a` and `armeabi-v7a`), signed with the release key (`PM_ANDROID_KEYSTORE`) | `dist/apk/android/pianomachine-<v>-android.apk` |
 | `tools/dist/release.sh` | fills the GitHub release from `dist/` | a draft release, with `SHA256SUMS.txt` and `update.json` |
 
 `tools/dist/common.sh` holds what they share: the version (read from `Cargo.toml`), the platform,

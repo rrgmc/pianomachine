@@ -20,9 +20,10 @@
 //! - **The words** ([`words`], [`language`]): the catalogs, the language spoken and its list.
 //! - **A newer release** ([`updates`]): looking for one, and offering it over the song list.
 //! - **The window and the device** ([`window`], [`form`], [`touch`], [`pacing`], [`ioscfg`],
-//!   [`androidctx`], [`androidassets`], [`phone`]): the window opened and remembered, its size and
-//!   touch sizes chosen at run time, touch gestures, when to draw, the iOS container's folders,
-//!   Android's context for cpal and midir and the APK's bundled font, and the run on a device.
+//!   [`androidctx`], [`androidassets`], [`phone`], [`tv`]): the window opened and remembered, its
+//!   size and touch sizes chosen at run time, touch gestures, when to draw, the iOS container's
+//!   folders, Android's context for cpal and midir and the APK's bundled font, the run on a device,
+//!   and whether that device is a television.
 //!
 //! Nothing here draws a screen of its own but the song list, through `pm-display`'s pictures; the
 //! other screens, and which screen shows when, are each app's.
@@ -63,6 +64,7 @@ pub mod song_language;
 pub mod song_list;
 pub mod song_lists;
 pub mod touch;
+pub mod tv;
 pub mod typing;
 pub mod updates;
 pub mod window;

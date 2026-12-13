@@ -77,7 +77,7 @@ jobs:
       code-paths: tools/platform/linux/apt-deps.sh
       components: |
         ios: ports/machine/ios tools/port/machine/ios tools/port/font.sh crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pianomachine/src/phone.rs */ios.rs
-        android: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/font.sh tools/port/apk-signer.sh crates/machine/pm-machine-android/src/ffi.rs crates/machine/pianomachine/src/phone.rs */android.rs
+        android: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/libc_n.map tools/port/font.sh tools/port/apk-signer.sh crates/machine/pm-machine-android/src/ffi.rs crates/machine/pianomachine/src/phone.rs */android.rs
       platforms: |
         windows: */windows.rs tools/cmd/pm-package-builder/src/desktop.rs
         macos: */macos.rs tools/cmd/pm-package-builder/src/desktop.rs

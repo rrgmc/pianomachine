@@ -80,7 +80,9 @@ the notes, up to three lanes. That layout was PianoMachine Pocket's, a second ap
 2026-12-12 when the app took it over. `--safe-area L,T,R,B` fakes a phone's safe area in points
 (`--phone` keeps an iPhone 15's: 59 at the top and 34 at the bottom in portrait, 59 at either side
 and 21 at the bottom in landscape; `--safe-area 0,0,0,0` after it takes it away). The song list
-and the compact layout keep it clear so far.
+and the compact layout keep it clear so far. `--tv` makes a run a television's, as SDL's
+`SDL_IsTV` does on a Google TV device (`pm_machine_core::tv::is_tv`): Esc on the song list no
+longer quits, and every key pressed is logged as it arrives. It does not yet scale the window.
 
 `--play` plays a song given on the command line at once (`task run SONG=song.kar -- --phone
 landscape` plays it at a phone's size). A screenshot with a song draws it at `--at` seconds,
@@ -170,7 +172,7 @@ into the app's folder in the Files app, under `packages`, or come in with Instal
 ## The Android app
 
 The Android app is built, with checks on a phone left ([the plan](docs/plans/phone.md)): the build makes one APK, for
-phones and tablets, to install over `adb`; it is not yet published. On Windows, macOS or Linux, once:
+phones, tablets and televisions (Google TV), to install over `adb`. On Windows, macOS or Linux, once:
 
 - **The Android SDK**, from Android Studio, with SDK Platform 36. It is found through
   `ANDROID_HOME` or `ANDROID_SDK_ROOT`, else in Android Studio's default folder; no
@@ -181,21 +183,22 @@ phones and tablets, to install over `adb`; it is not yet published. On Windows, 
   in the SDK.
 - **A JDK 21** (or 17) in `JAVA_HOME`, for Gradle. The one Android Studio bundles is newer, and
   Gradle refuses it; the build checks this before anything else.
-- **`cargo-ndk`** and the two Android targets:
+- **`cargo-ndk`** and the Android targets: 64-bit ARM for phones and tablets, 32-bit ARM for
+  televisions (every Google TV device loads only that one), and `x86_64` for the emulator:
 
   ```sh
   cargo install cargo-ndk
-  rustup target add aarch64-linux-android x86_64-linux-android
+  rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
   ```
 
 - **Ninja and CMake** on `PATH` (the SDK Manager's CMake package carries both).
 
 | Task | Does |
 |---|---|
-| `task build:android` | the app's library, the font, and the APK, `ports/machine/android/app/build/outputs/apk/debug/app-debug.apk` (`RELEASE=1` for a release build, `ARM64=1` for devices only) |
-| `task install:android DEVICE=<serial>` | builds the app, installs it over `adb` (`install -r`, which keeps its settings and songs) and starts it; the serial is in `adb devices` (an emulator's is `emulator-5554`) |
-| `task build:android:native` | the app's library alone, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (devices) and `x86_64` (the emulator), checked and staged into `ports/machine/android/app/src/main/jniLibs` |
-| `task build:android:native RELEASE=1 ARM64=1` | the same as a release build, `arm64-v8a` only |
+| `task build:android` | the app's library, the font, and the APK, `ports/machine/android/app/build/outputs/apk/debug/app-debug.apk` (`RELEASE=1` for a release build; `ARM64=1` for phones and tablets only, `ARMV7=1` for televisions only, `EMULATOR=1` to add the emulator's `x86_64`) |
+| `task install:android DEVICE=<serial>` | builds the app, installs it over `adb` (`install -r`, which keeps its settings and songs) and starts it; the serial is in `adb devices` (an emulator's is `emulator-5554`, a television's on the network its address and port, after `adb connect`) |
+| `task build:android:native` | the app's library alone, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (phones and tablets) and `armeabi-v7a` (televisions), checked and staged into `ports/machine/android/app/src/main/jniLibs` |
+| `task build:android:native RELEASE=1 ARM64=1` | the same as a release build, `arm64-v8a` only (`ARMV7=1` for `armeabi-v7a` only) |
 | `task check:android` | the shell's unit tests and lint; no native build needed |
 
 The first build downloads Gradle and the Android Gradle plugin, and the DejaVu Sans font (once, into
@@ -255,8 +258,8 @@ The release carriers are built from those folders, with the same scripts the rel
 - `task dist:linux`: the `.deb`, the tarball and the portable copy, built and checked in Docker.
 - `task dist:macos`: the `.pkg`, unsigned, for the Mac that built it.
 - `task build:ios RELEASE=1 DEVICE=1 IPA=1`: the unsigned `.ipa`, for the iPhone and the iPad.
-- `task build:android RELEASE=1 ARM64=1` with the release key named (above): the `.apk`,
-  `arm64-v8a` only as a release has it, copied to `dist/apk/android` under its release name. `tools/dist/release.sh` refuses one the debug key
+- `task build:android RELEASE=1` with the release key named (above): the `.apk`, with
+  `arm64-v8a` and `armeabi-v7a` as a release has them, copied to `dist/apk/android` under its release name. `tools/dist/release.sh` refuses one the debug key
   signed, and says so when no `apksigner` is found in the SDK's build-tools to check with.
 
 The release workflow's `android` job reads the key from four repository secrets:

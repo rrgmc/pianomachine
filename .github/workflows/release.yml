@@ -14,7 +14,7 @@ name: Release
 # | linux-arm64 | ubuntu on arm64, Docker | the same three for arm64                                  |
 # | macos       | macos                   | the notarized .pkg, or nothing without the secrets        |
 # | ios         | macos                   | the unsigned .ipa, for the iPhone and the iPad            |
-# | android     | ubuntu                  | the signed .apk, for phones and tablets                   |
+# | android     | ubuntu                  | the signed .apk, for phones, tablets and televisions      |
 #
 # **The macOS package is published notarized or not at all.** Notarizing takes two Developer ID
 # certificates and an Apple account, which reach the `macos` job as secrets. Without them that job
@@ -390,13 +390,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ninja-build
           rustup toolchain install --no-self-update
-          rustup target add aarch64-linux-android x86_64-linux-android
+          rustup target add aarch64-linux-android armv7-linux-androideabi
           cargo install cargo-ndk --locked
 
-      # arm64-v8a alone: every phone and tablet the APK is for, at half the download. The library
-      # holds the instrument bank, about 40 MB per ABI, and x86_64 would only serve an emulator.
-      - run: bash tools/port/machine/android/build.sh --release --arm64-only
-      - run: bash tools/port/machine/android/stage.sh --release --arm64-only
+      # arm64-v8a for phones and tablets and armeabi-v7a for televisions, build.sh's default: every
+      # Google TV device loads the 32-bit library alone. The library holds the instrument bank, so
+      # each ABI costs about 40 MB; x86_64 would only serve an emulator, and is left out.
+      - run: bash tools/port/machine/android/build.sh --release
+      - run: bash tools/port/machine/android/stage.sh --release
       - run: bash tools/port/machine/android/apk.sh --release
 
       - uses: actions/upload-artifact@v7

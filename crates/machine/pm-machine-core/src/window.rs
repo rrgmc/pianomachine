@@ -133,10 +133,17 @@ pub fn start(title: &str, program: Program, saved: WindowRect, form: &Form) -> R
     let sdl = sdl3::init().context("starting SDL")?;
     let video = sdl.video().context("starting SDL video")?;
     sdl3::hint::set("SDL_RENDER_VSYNC", "1");
+    // Once, before anything asks: whether this is a television, or `--tv` made it one.
+    let tv = crate::tv::settle(form.tv);
     // SDL chooses the orientations itself when it makes the window, over the `Info.plist`'s list
-    // (and on Android over the manifest's).
+    // (and on Android over the manifest's). A television never turns, so it is a tablet's.
     if WINDOW_IS_FIXED {
-        sdl3::hint::set("SDL_ORIENTATIONS", device_orientations(&video));
+        let orientations = if tv {
+            TABLET_ORIENTATIONS
+        } else {
+            device_orientations(&video)
+        };
+        sdl3::hint::set("SDL_ORIENTATIONS", orientations);
     }
     // OpenGL ES on iOS, not Metal. SDL's Metal renderer makes a new buffer each time a frame goes
     // from shapes to text or back, and the screen does that hundreds of times a frame (a note and
