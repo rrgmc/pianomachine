@@ -386,6 +386,8 @@ impl App {
     /// The number behind a stepper of the Practice panel, with its range and step, for a client
     /// to set it to a value; `None` for a stepper whose words are all there is.
     fn number(&self, control: &str) -> Option<NumberDto> {
+        // With no song open, the panel shows no practice aid's value.
+        self.loaded.as_ref()?;
         let practice = &self.practice;
         let volume = pm_audio::CLICK_VOLUME_RANGE;
         Some(match control {
@@ -472,7 +474,7 @@ fn panel_dto(described: &PanelDescription, number: impl Fn(&str) -> Option<Numbe
         groups: (described.groups.iter())
             .map(|group| GroupDto {
                 section: group.section.as_ref().map(|s| SectionDto {
-                    id: s.section.key().to_owned(),
+                    id: s.section.name().to_owned(),
                     title: s.title.clone(),
                     hint: s.hint.clone(),
                 }),

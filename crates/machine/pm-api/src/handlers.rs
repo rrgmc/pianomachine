@@ -277,6 +277,10 @@ pub async fn upload_files(
         Err(e) => Err(e),
     };
     let _ = tokio::fs::remove_dir_all(&dir).await;
+    // And the app's folder, unless another request is using it: nothing is left behind.
+    if let Some(parent) = dir.parent() {
+        let _ = tokio::fs::remove_dir(parent).await;
+    }
     report.map(|report| Json(ReportDto { report }))
 }
 

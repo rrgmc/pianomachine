@@ -154,27 +154,6 @@ impl PanelId {
     }
 }
 
-impl PanelSection {
-    /// The section's name in the API: `lyrics`, `notes`, `chords`, `keyboard`, `lanes`, `sound`,
-    /// `midi-out`, `midi-in`, `language`, `general` or `updates`.
-    #[must_use]
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Lyrics => "lyrics",
-            Self::Notes => "notes",
-            Self::Chords => "chords",
-            Self::Keyboard => "keyboard",
-            Self::Lanes => "lanes",
-            Self::Sound => "sound",
-            Self::MidiOut => "midi-out",
-            Self::MidiIn => "midi-in",
-            Self::Language => "language",
-            Self::General => "general",
-            Self::Updates => "updates",
-        }
-    }
-}
-
 impl SideHit {
     /// The name of the control this hit is a part of, the same for both buttons of a stepper and
     /// every option of a choice: what a client sets the control by.
@@ -420,6 +399,6 @@ mod tests {
         assert_eq!(SideHit::HitLine.option_id(), None);
         assert_eq!(PanelId::from_key("view"), Some(PanelId::View));
         assert_eq!(PanelId::Practice.key(), "practice");
-        assert_eq!(PanelSection::MidiOut.key(), "midi-out");
+        assert_eq!(PanelSection::MidiOut.name(), "midi-out");
     }
 }
