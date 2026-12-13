@@ -1,0 +1,1 @@
+- Under its icon the app is now called **Piano Machine**, in two words, so a narrow launcher label breaks between them instead of mid-word: the Start menu, the Dock and Launchpad (`Piano Machine.app`), a Linux menu, and the iPhone, iPad and Android home screens. An upgrade removes the old one-word shortcuts and Mac bundle.
