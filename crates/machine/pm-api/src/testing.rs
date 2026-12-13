@@ -540,7 +540,6 @@ pub fn first_stage() -> StageDto {
                 ..PartDto::default()
             })
             .collect(),
-        grouping: Some("curated".into()),
         ..StageDto::default()
     };
     for (part, letter) in [(0, "A"), (1, "B")] {
@@ -767,12 +766,6 @@ fn change_stage(stage: &mut StageDto, command: StageCommand) -> Result<(), Contr
                 ("lane" | "color", _) => return Err(wrong("a value it takes")),
                 _ => return Err(ControlError::Unknown(format!("a part has no `{setting}`"))),
             }
-        }
-        StageCommand::Grouping(grouping) => {
-            if grouping != "curated" && grouping != "by-channel" {
-                return Err(wrong("a grouping"));
-            }
-            stage.grouping = Some(grouping);
         }
         StageCommand::ChordPart(part) => {
             if part.is_some_and(|p| p >= stage.parts.len()) {

@@ -921,19 +921,6 @@
     if (!stage) return noSong(box);
     const top = document.createElement("div");
     top.className = "tools";
-    if (stage.grouping) {
-      const grouping = document.createElement("span");
-      grouping.className = "segmented";
-      for (const [id, key] of [
-        ["curated", t("parts-curated")],
-        ["by-channel", t("parts-by-channel")],
-      ]) {
-        const b = button(key, () => act("PUT", "/parts/grouping", { value: id }));
-        b.classList.toggle("on", stage.grouping === id);
-        grouping.append(b);
-      }
-      top.append(grouping);
-    }
     if (stage.chord_part) {
       const label = document.createElement("span");
       label.className = "hint";

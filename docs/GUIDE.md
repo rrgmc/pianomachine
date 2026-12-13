@@ -1408,10 +1408,9 @@ follows. On the song list, the **View** and **Settings** tabs open their panels 
   shows, drawn as, its clef, its chords' source…), its parts, **Rename**, a letter to swap with,
   and **Remove lane**; under them **New lane**, with a part, chords or the lyrics.
 - **Parts**: each part with its lane (no lane, a lane or a new one), **Solo** and **Mute** with
-  the app's pictures (headphones, a circle struck through), and its
-  color, chosen by pressing the part's number, which shows it (**Automatic color** puts the part's
-  own back), the parts curated or by channel, the chord
-  part, and **Reset**.
+  the app's pictures (headphones, a circle struck through), and its color, chosen by pressing the
+  part's number, which shows it (**Automatic color** puts the part's own back); the chord part,
+  and **Reset**. **Parts by channel** is in the View tab, as in the app.
 
   **Remove lane** and **Reset** ask twice, as on the app's screen: the first press lights the
   button, which reads **Sure? Remove lane** or **Sure?**, and a second press within a few seconds

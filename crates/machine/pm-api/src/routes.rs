@@ -57,7 +57,6 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("PUT", "/lanes/{lane}/letter"),
     ("PUT", "/lanes/{lane}/settings/{setting}"),
     ("PUT", "/parts/{part}/settings/{setting}"),
-    ("PUT", "/parts/grouping"),
     ("PUT", "/parts/chord-part"),
     ("POST", "/parts/reset"),
     ("POST", "/transport/play"),
@@ -140,7 +139,6 @@ pub fn router(state: ApiState) -> Router {
             "/parts/{part}/settings/{setting}",
             put(handlers::part_setting),
         )
-        .route("/parts/grouping", put(handlers::set_grouping))
         .route("/parts/chord-part", put(handlers::set_chord_part))
         .route("/parts/reset", post(handlers::reset_parts))
         .route("/transport/play", post(handlers::play))

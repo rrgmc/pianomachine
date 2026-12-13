@@ -66,7 +66,6 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `PUT /lanes/{lane}/letter` | `{"value": "B"}`: the two lanes swap letters, each keeping its settings and parts |
 | `PUT /lanes/{lane}/settings/{setting}` | `i-play`, `solo` (a lane that sounds) and `hide`: `{"value": true}`, or no body to turn it over; a setting of the lane's `settings` (`shows`, `from`, `drawn`, `bass`, `clef`, `drums`): `{"value": "staff"}`, an option's `id` |
 | `PUT /parts/{part}/settings/{setting}` | `lane`: `{"value": "none"\|"A"\|"new"}`, an `id` of the part's `lanes`; `mute`, `solo`: as a switch; `color`: `{"value": "#ff8000"}`, or no body for the part's own |
-| `PUT /parts/grouping` | `{"value": "curated"\|"by-channel"}`; 422 for a song with only one way |
 | `PUT /parts/chord-part` | `{"value": 2}` (a part) or `"auto"` |
 | `POST /parts/reset` | Every part back as the song opened: Reset's second press, given at once. These answer `StageDto` as it is then; `{lane}` is a letter, either case, 404 `unknown` for one the song has not, as for a part, a divider or a setting; 422 `rejected` for a value it does not take |
 | `POST /transport/play`, `/pause`, `/restart` | As the bottom bar's buttons; 204 |
@@ -162,9 +161,10 @@ its parts, a row of switches a part, and the Stage's boxes. They are the Stage, 
 `StageDto` (`App::stage_dto`, in the app's `machine/stage.rs`) is what the Stage's boxes, the
 Lanes panel and the Parts panel show: `every` (All parts on the app's screen), `arrange` (false
 on a phone's screen, whose lanes stand in shapes only), `aspect` (the stage's width over its
-height), `layout` (its text), `lanes`, `dividers`, `shapes`, `parts`, `new_lane`, `grouping`
-(`curated`, `by-channel`, none for a loose file) and `chord_part` (`options` `auto` and each part
-that names chords, `chosen`).
+height), `layout` (its text), `lanes`, `dividers`, `shapes`, `parts`, `new_lane` and `chord_part`
+(`options` `auto` and each part that names chords, `chosen`). Parts by channel is not here: it is
+View's `by-channel` switch, set as any described control (`POST
+/panels/view/controls/by-channel`).
 
 - **A lane**: `letter`, `name`, `called` (its name, else its parts' family, else what it shows),
   `badge` (what it shows, worded), `shows`, `color` (its letter's), `i_play`, `solo`, `hidden`,

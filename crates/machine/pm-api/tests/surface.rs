@@ -1152,17 +1152,6 @@ async fn parts_are_put_on_lanes_muted_soloed_and_colored() {
     let (status, _, _) = staged(&machine, "PUT", "/parts/one/settings/mute", "").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
-    let (_, stage, _) = staged(
-        &machine,
-        "PUT",
-        "/parts/grouping",
-        r#"{"value":"by-channel"}"#,
-    )
-    .await;
-    assert_eq!(
-        stage.expect("stage").grouping.as_deref(),
-        Some("by-channel")
-    );
     let (_, stage, _) = staged(&machine, "PUT", "/parts/chord-part", r#"{"value":1}"#).await;
     assert!(stage.expect("stage").parts[1].chord_part);
     let (_, stage, _) = staged(&machine, "PUT", "/parts/chord-part", r#"{"value":"auto"}"#).await;

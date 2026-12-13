@@ -547,10 +547,6 @@ pub struct StageDto {
     pub parts: Vec<PartDto>,
     /// What *New lane* makes a lane with: a part alone on it, chords, the lyrics.
     pub new_lane: Vec<NewLaneOptionDto>,
-    /// How the parts are grouped, `curated` or `by-channel`; none for a song with only one way
-    /// (a file opened on its own is by channel).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub grouping: Option<String>,
     /// The song's chord part, for a song with a part that names chords.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chord_part: Option<ChordPartDto>,
@@ -754,8 +750,6 @@ pub enum StageCommand {
         /// The value; none turns a switch over, and gives a color back to the part's kind.
         value: Option<ControlValue>,
     },
-    /// The parts grouped `curated` or `by-channel`.
-    Grouping(String),
     /// The chord part: a part's number, or none for Auto.
     ChordPart(Option<usize>),
     /// Every part back as the song opened.

@@ -1795,6 +1795,13 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   keeps the View and Settings tabs, which set up the app with no song open (a television's
   language and note timing); the song's tabs (Lanes, Parts, Practice, Views) are on the song's
   screen only.
+- **The Lanes and Parts tabs wear the app's pictures, and keep only what the app's panels keep**
+  (2026-12-13, the person's). A part's color is chosen by pressing its colored number, not a
+  separate swatch; Solo and Mute carry the app's headphones and circle struck through, with their
+  words as the app's full rows have them, and a lane's I play, Solo and eye are its header's
+  pictures alone. Parts by channel left the page's Parts tab, as it left the app's Parts panel
+  for View's Lanes section: the page shows it in View, drawn from the app's description, and its
+  own route (`PUT /parts/grouping`) went with it.
 
 ## The app speaks a language chosen in it
 

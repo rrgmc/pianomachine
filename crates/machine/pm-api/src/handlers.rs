@@ -395,23 +395,6 @@ pub async fn part_setting(
     .await
 }
 
-/// `PUT /api/v1/parts/grouping`: the parts `{"value": "curated"}` or `"by-channel"`, as the Parts
-/// panel's By channel.
-pub async fn set_grouping(
-    State(state): State<ApiState>,
-    body: axum::body::Bytes,
-) -> ApiResult<Json<StageDto>> {
-    let grouping = match value_needed(&body)? {
-        ControlValue::Name(grouping) => grouping,
-        _ => {
-            return Err(ApiError::BadRequest(
-                "`value` is a grouping's name".to_owned(),
-            ));
-        }
-    };
-    stage(&state, StageCommand::Grouping(grouping)).await
-}
-
 /// `PUT /api/v1/parts/chord-part`: the chord part, `{"value": 2}` (a part's number) or
 /// `{"value": "auto"}`.
 pub async fn set_chord_part(
