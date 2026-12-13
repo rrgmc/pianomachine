@@ -30,6 +30,8 @@ header.top nav.tabs { gap: 0.3rem; }
 header.top nav.tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 header.top .live { color: var(--warn); font-size: 0.85rem; }
 
+header.top button.back { font-weight: 600; }
+
 button.star { min-width: 2.2rem; color: var(--dim); }
 button.star.on { color: var(--star); border-color: var(--star); }
 
@@ -40,7 +42,9 @@ section.login form { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 section.login input[name="code"] { font-size: 1.6rem; letter-spacing: 0.3rem; width: 10rem; }
 .said.bad { color: var(--bad); min-height: 1.2em; }
 
-/* The songs and the panel -------------------------------------------------- */
+/* The two screens, as the app's: the song list with the panel beside it, or the song's, the
+   Stage's map with the panel beside it. At a phone's width everything stacks: the panel above
+   the songs, the map above the panel. */
 
 main.admin {
     display: grid;
@@ -50,6 +54,7 @@ main.admin {
     align-items: start;
 }
 main.admin section.songs { grid-area: songs; min-width: 0; }
+main.admin section.stage { grid-area: stage; min-width: 0; }
 main.admin section.side {
     grid-area: panel;
     background: var(--panel);
@@ -62,9 +67,13 @@ main.admin section.side {
     overflow-y: auto;
 }
 main.admin:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "songs"; }
+main.admin.on-song { grid-template-columns: minmax(16rem, 23rem) minmax(0, 40rem); grid-template-areas: "stage panel"; }
+main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 23rem); grid-template-areas: "stage"; }
 
 @media (max-width: 760px) {
     main.admin { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel" "songs"; }
+    main.admin.on-song { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "panel"; }
+    main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage"; }
     main.admin section.side { position: static; max-height: none; }
 }
 

@@ -22,6 +22,8 @@
   const PARTS = "parts";
   const PANELS = ["practice", "view", "settings"];
   const VIEWS = "views";
+  // The tabs the song list keeps: the panels that set up the app with no song on its screen.
+  const ON_LIST = ["view", "settings"];
 
   let state = null; // the app's StateDto, as the channel last told it
   let version = 0; // the version of the last change applied
@@ -119,7 +121,10 @@
         state.song = data.song;
         drawSong();
         drawRowsOpen();
-        if (tab === VIEWS) drawPanel();
+        drawTabs();
+        drawPanel();
+        drawStage();
+        drawBar();
         break;
       case "transport":
         state.transport = data.transport;
@@ -210,15 +215,32 @@
 
   // -- The title row and the tabs --------------------------------------------------------------
 
+  // Whether the app's screen shows the song open, rather than the song list: the page shows the
+  // same one.
+  const onSong = () => !!(state && state.song && !state.song.browsing);
+
+  // The screen the app shows: the song's (the Stage, the panel, the bottom bar, ‹ Songs) or the
+  // song list (Back to the song while one is open).
+  function drawScreen() {
+    const song = onSong();
+    $("admin").classList.toggle("on-song", song);
+    $("songs").hidden = song;
+    $("songs-back").hidden = !song;
+    $("app-name").hidden = song;
+    $("song-back").hidden = song || !state.song;
+    $("song-name").hidden = !song;
+  }
+
   function drawSong() {
+    drawScreen();
     const song = state.song;
     $("song-name").textContent = song
       ? song.artist
         ? song.title + "  ·  " + song.artist
         : song.title
-      : t("song-none");
+      : "";
     const star = $("song-star");
-    star.hidden = !song || !song.key;
+    star.hidden = !onSong() || !song.key;
     if (song && song.key) {
       const starred = song.folders && song.folders.length > 0;
       star.textContent = starred ? "★" : "☆";
@@ -245,13 +267,16 @@
       };
       nav.append(button);
     };
-    add(LANES, t("lanes-title"));
-    add(PARTS, t("parts-title"));
+    const song = onSong();
+    if (song) {
+      add(LANES, t("lanes-title"));
+      add(PARTS, t("parts-title"));
+    }
     for (const id of PANELS) {
       const panel = state.panels.find((p) => p.id === id);
-      if (panel) add(id, panel.title);
+      if (panel && (song || ON_LIST.includes(id))) add(id, panel.title);
     }
-    add(VIEWS, t("views-title"));
+    if (song) add(VIEWS, t("views-title"));
   }
 
   // -- The panels, drawn from their descriptions -----------------------------------------------
@@ -259,7 +284,8 @@
   function drawPanel() {
     const box = $("panel");
     box.textContent = "";
-    if (!tab) {
+    // A tab of the song's screen is kept for it, and shows nothing on the song list.
+    if (!tab || (!onSong() && !ON_LIST.includes(tab))) {
       box.hidden = true;
       return;
     }
@@ -433,7 +459,7 @@
 
   function drawStage() {
     const box = $("stage");
-    const stage = state && state.song ? state.stage : null;
+    const stage = onSong() ? state.stage : null;
     box.hidden = !stage;
     if (!stage) return;
     // A lane held keeps its ghost: drawn again once it is let go.
@@ -1022,7 +1048,7 @@
 
   function drawBar() {
     const bar = $("bar");
-    bar.hidden = !state.song;
+    bar.hidden = !onSong();
     if (!state.song) return;
     const transport = state.transport;
     const play = $("play");
@@ -1383,6 +1409,8 @@
         closeStars();
       }
     });
+    $("songs-back").addEventListener("click", () => act("PUT", "/song/browsing", { value: true }));
+    $("song-back").addEventListener("click", () => act("PUT", "/song/browsing", { value: false }));
     $("stage-all").addEventListener("click", () => act("PUT", "/stage/every", { value: true }));
     $("stage-lanes").addEventListener("click", () => act("PUT", "/stage/every", { value: false }));
     $("stage-shapes").addEventListener("change", () =>

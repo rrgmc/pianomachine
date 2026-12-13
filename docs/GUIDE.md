@@ -1383,7 +1383,11 @@ setting.
 Open the address in any browser on the network (or `http://127.0.0.1:7370` on the same computer)
 for PianoMachine's page. It asks for the code the first time and remembers it in that browser. It
 is laid out as the app, in the app's language, but never shows the notes: those stay on the app's
-screen.
+screen. Like the app, it shows one screen at a time, the one the app shows: the song list, or the
+open song's screen with **‹ Songs** at the left of its title row. **‹ Songs** takes the app back
+to its song list too, the song paused and still open, and the list's **Back to the song ▶**
+returns to it; when the app goes back to its list from its own window or a remote, the page
+follows. On the song list, the **View** and **Settings** tabs open their panels beside it.
 
 - **The song list**: search, All songs, Recent, each favorites folder and each package, and the
   language. A tap on a song opens it on the app's screen. Its ☆ lists the favorites folders, each
@@ -1421,7 +1425,7 @@ Whatever changes on the app, from its keys, its remote or another page, shows on
 when two change the same thing, the last one wins.
 
 A program can do all the page does, and the same way: send packages and songs, list and search the
-songs and open one, make and fill favorites folders, take the favorites and the views out and in,
+songs and open one, go back to the song list and to the song, make and fill favorites folders, take the favorites and the views out and in,
 save and put back views, play, pause, restart and seek, read and set the Practice, View and
 Settings panels, and arrange the Stage and set up the lanes and the parts. The routes are described for programmers in the source's
 `docs/architecture/api.md`.

@@ -2,7 +2,8 @@
 # computador, em português do Brasil: o que `pm-api` diz. As mesmas chaves de `en.ftl`.
 
 ## A linha do título
-song-none = Nenhuma música aberta
+songs-back = ‹ Músicas
+song-back = Voltar à música ▶
 live-lost = Reconectando…
 
 ## O código

@@ -1785,6 +1785,16 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   the Stage's whatever the screen shows, so a divider or a shape changes it under All parts, and a
   lane moved switches the app to the Stage, as Arrange does. With no lanes, the map is small and
   empty and says to add one with New lane in the Lanes tab.
+- **The page shows one screen at a time, the app's: the song list, or the song's with ‹ Songs**
+  (2026-12-13, the person's: "this page should not show the song list below, make it a 'back' to
+  song list, like the main app"; it first showed the song list under the song's Stage and panels).
+  The page follows the app's one state, so ‹ Songs on the page is the app's own ‹ Songs (`PUT
+  /song/browsing`): the app's screen goes back to its list too, the song paused and kept open, as
+  the app's button leaves it, and the list's *Back to the song* returns to it on both. The app
+  going back from its own window or a remote takes the page with it. On the song list the page
+  keeps the View and Settings tabs, which set up the app with no song open (a television's
+  language and note timing); the song's tabs (Lanes, Parts, Practice, Views) are on the song's
+  screen only.
 
 ## The app speaks a language chosen in it
 

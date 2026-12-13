@@ -42,6 +42,7 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/song/views/{view}/apply"),
     ("PUT", "/song/views/{view}/name"),
     ("DELETE", "/song/views/{view}"),
+    ("PUT", "/song/browsing"),
     ("GET", "/panels"),
     ("GET", "/panels/{panel}"),
     ("POST", "/panels/{panel}/controls/{control}"),
@@ -115,6 +116,7 @@ pub fn router(state: ApiState) -> Router {
         .route("/song/views/{view}/apply", post(handlers::apply_view))
         .route("/song/views/{view}/name", put(handlers::rename_view))
         .route("/song/views/{view}", delete(handlers::delete_view))
+        .route("/song/browsing", put(handlers::set_browsing))
         .route("/panels", get(handlers::get_panels))
         .route("/panels/{panel}", get(handlers::get_panel))
         .route(

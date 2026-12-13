@@ -240,6 +240,21 @@ pub async fn set_every(
     stage(&state, StageCommand::Every(every)).await
 }
 
+/// `PUT /api/v1/song/browsing`: the song list on the app's screen (`{"value": true}`), as the
+/// title row's ‹ Songs, the song paused and kept open; or back to the song open (`false`), as the
+/// list's *Back to the song*, 409 `no_song` with none open. Answers 204.
+pub async fn set_browsing(
+    State(state): State<ApiState>,
+    body: axum::body::Bytes,
+) -> ApiResult<StatusCode> {
+    let browsing = match value_needed(&body)? {
+        ControlValue::Bool(browsing) => browsing,
+        _ => return Err(ApiError::BadRequest("`value` is true or false".to_owned())),
+    };
+    ask(&state, move |app| app.browse(browsing)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// `PUT /api/v1/stage/dividers/{divider}`: moves a divider to `{"value": percent}` of its split,
 /// as a drag on the room between two boxes; it snaps and stops as a drag does.
 pub async fn set_divider(

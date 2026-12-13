@@ -297,6 +297,10 @@ impl Controller for Machine {
         })?
     }
 
+    fn browse(&self, browsing: bool) -> Result<(), ControlError> {
+        self.run(move |app| app.browse(browsing))?
+    }
+
     fn favorites_folder(&self, command: FolderCommand) -> Result<String, ControlError> {
         self.run(move |app| {
             let said = app.favorites_folder(command);
@@ -412,6 +416,22 @@ impl App {
             _ => return Err(wrong()),
         }
         Ok(self.panel_dto(id))
+    }
+
+    /// The song list on the screen, as the title row's ‹ Songs shows it (the song paused and kept
+    /// open), or the song open again, as the list's *Back to the song*; nothing where the screen
+    /// already shows it.
+    fn browse(&mut self, browsing: bool) -> Result<(), ControlError> {
+        if !browsing && self.loaded.is_none() {
+            return Err(ControlError::NoSong);
+        }
+        if browsing && !self.browsing {
+            self.back_to_browser();
+        } else if !browsing && self.browsing {
+            self.songs_highlight = None;
+            self.browsing = false;
+        }
+        Ok(())
     }
 
     /// Plays, pauses, restarts or seeks the song open, as the bottom bar does.
@@ -689,6 +709,7 @@ impl App {
             view: self.applied_view,
             view_changed: self.changed_view().is_some(),
             folders: (self.song_key.as_deref()).map_or_else(Vec::new, |key| self.folders_of(key)),
+            browsing: self.browsing,
         });
         let ms = |us: u64| us / 1_000;
         let transport = TransportDto {

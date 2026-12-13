@@ -22,7 +22,7 @@
 //! | kind | when | carries |
 //! |---|---|---|
 //! | `state` | first, and after falling behind | the whole [`StateDto`] |
-//! | `song` | a song opened or closed, its views changed | `song` |
+//! | `song` | a song opened or closed, its views changed, the song list shown over it or not | `song` |
 //! | `transport` | played, paused, sped up, jumped, and every second playing | `transport` |
 //! | `setup` | a lane or a part changed | `setup` |
 //! | `stage` | a lane, a part or a box of the Stage changed, or their words | `stage` |

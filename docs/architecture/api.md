@@ -31,7 +31,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 
 | Route | Does |
 |---|---|
-| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, and the favorites `folders` it is in), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, and the `version` they are at |
+| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, the favorites `folders` it is in, and `browsing`, true while the app's screen shows the song list over it), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, and the `version` they are at |
 | `GET /events` | Server-sent events of what changes (below) |
 | `GET /songs` | `SongPageDto` `{total, offset, songs: [SongRowDto]}`: the song list as the app's search and filters show it. Query: `q` (the search), `filter` (`all`, `recent`, `favorites` with `folder`, `package` with `package`, `files`), `language` (a tag), `offset`, `limit` (100, at most 500). A row is `{key, title, artist, duration_ms, parts, package, language, folders, problem, play, sing}`; 400 for a filter it does not know or one missing its number |
 | `GET /songs/languages` | `[LanguageDto]` `{tag, name, songs}`: the languages the song list's language filter offers |
@@ -51,6 +51,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `POST /song/views/{view}/apply` | Puts that view back, as a click on it in Views |
 | `PUT /song/views/{view}/name` | `{"name"}`: renames it |
 | `DELETE /song/views/{view}` | Deletes it. Each of these answers `ReportDto`, 409 `no_song` with no song open, 404 `unknown` for a view the song has not; `{view}` is its index in `song.views` |
+| `PUT /song/browsing` | `{"value": true}`: the song list on the app's screen, as the title row's ‹ Songs (the song paused and kept open); `false`: back to the song open, as the list's *Back to the song*, 409 `no_song` with none open; 204 |
 | `GET /panels` | `[PanelDto]`: the panels described (Practice, View and Settings so far) |
 | `GET /panels/{panel}` | One panel described |
 | `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then |
@@ -91,7 +92,7 @@ the app's card.
 | Kind | `data` | Sent when |
 |---|---|---|
 | `state` | the whole `StateDto` | first, on connecting; and again after a client fell behind |
-| `song` | `{"version", "song"}` (`null` with none open) | a song is opened or closed, its views change |
+| `song` | `{"version", "song"}` (`null` with none open) | a song is opened or closed, its views change, the screen goes to the song list over it or back (`browsing`) |
 | `transport` | `{"version", "transport"}` | play or pause, the speed, the loop, the length change; the position jumps more than 400 ms from where it was heading; once a second while playing |
 | `setup` | `{"version", "setup"}`, a views-v3 view | a lane or a part changes |
 | `stage` | `{"version", "stage"}`, a `StageDto` (`null` with no song) | a lane, a part, a box or a divider changes, the window's shape, or their words |
@@ -203,7 +204,12 @@ escaped) filled in, beside `admin.css` and `admin.js` from `static/` and `songma
 `sm-web-static` (`style.css`, `ui.js` and its toasts). The page and its files are open from the
 network, as the login is; every route it calls asks for the code.
 
-`admin.js` is a client of the routes above and nothing else: `GET /state` and `GET /events` keep it
+`admin.js` is a client of the routes above and nothing else. It shows one screen at a time, the
+one the app's screen shows: with a song open and `song.browsing` false, the song's (‹ Songs, the
+Stage's map, the panel a tab opens and the bottom bar), else the song list (with *Back to the
+song* while a song is open, and only the View and Settings tabs); ‹ Songs and *Back to the song*
+send `PUT /song/browsing`, and the app going there by itself (its window, a remote) comes back as
+a `song` event. `GET /state` and `GET /events` keep it
 live (a gap in the versions fetches the state again; an `app` event of another language reloads
 it), the panels are drawn from `PanelDto` with one function per `kind`, and each control posts to
 `/panels/{panel}/controls/{control}`. The Stage is drawn by hand from `StageDto` as a small map

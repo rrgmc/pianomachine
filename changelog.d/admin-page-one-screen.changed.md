@@ -1,0 +1,1 @@
+- The admin page shows one screen at a time, as the app does: the song list, or the open song's screen with **‹ Songs**, which takes the app back to its list too (the song paused and kept open); **Back to the song ▶** returns to it.

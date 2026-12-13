@@ -498,6 +498,20 @@ impl Controller for TestMachine {
         Ok(said)
     }
 
+    fn browse(&self, browsing: bool) -> Result<(), ControlError> {
+        let mut snapshot = self.snapshot();
+        match &mut snapshot.song {
+            Some(song) => song.browsing = browsing,
+            None if browsing => return Ok(()),
+            None => return Err(ControlError::NoSong),
+        }
+        if browsing {
+            snapshot.transport.playing = false;
+        }
+        self.live.publish(snapshot, Instant::now());
+        Ok(())
+    }
+
     fn stage(&self, command: StageCommand) -> Result<StageDto, ControlError> {
         {
             let mut held = self.held();

@@ -106,6 +106,10 @@ pub struct SongDto {
     /// The favorites folders it is in, by [`FolderDto::index`]: starred when any.
     #[serde(default)]
     pub folders: Vec<usize>,
+    /// Whether the app's screen shows the song list over it, as its ‹ Songs leaves it: the song
+    /// paused and kept open, for the list's *Back to the song* to come back to.
+    #[serde(default)]
+    pub browsing: bool,
 }
 
 /// Playing or paused, where, and how fast: what the bottom bar shows.

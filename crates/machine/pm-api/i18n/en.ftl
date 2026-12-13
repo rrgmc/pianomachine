@@ -3,7 +3,8 @@
 # words are not here: the app describes its panels in its own words.
 
 ## The title row
-song-none = No song open
+songs-back = ‹ Songs
+song-back = Back to the song ▶
 live-lost = Reconnecting…
 
 ## The code
