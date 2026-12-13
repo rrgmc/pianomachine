@@ -458,6 +458,15 @@ at 20% or less. A computer shows none: its own battery stays in view.
 laid out for a window with nothing over it as on an iPad, lost its title row and its bottom bar under
 them. A swipe in from an edge shows them for a moment, as in any full-screen Android app.
 
+**On iOS and Android, swipes from the top or bottom edge go to the system rather than scrolling the
+app** (2026-12-13). SDL defaults borderless iOS windows to `preferredScreenEdgesDeferringSystemGestures
+= UIRectEdgeAll`, which gave the first swipe to the app and made opening the app switcher or Control
+Center take two swipes; setting `SDL_IOS_HIDE_HOME_INDICATOR=1` auto-hides the home indicator while
+returning `UIRectEdgeNone` (and keeping the status bar hidden), so a single swipe reaches iOS. On
+both iOS and Android, touch presses starting outside the top/bottom safe area or within 16 points of
+the top or bottom edge are ignored, and `FingerCanceled`, `FocusLost` and `AppWillEnterBackground`
+cancel any active touch or fling so OS-taken gestures never scroll or fling the screen.
+
 ## Songs are picked in the app's own window
 
 **The song list and the parts list are in the app window, used with the keyboard and the mouse**

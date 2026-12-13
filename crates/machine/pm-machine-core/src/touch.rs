@@ -14,9 +14,31 @@
 
 use std::time::{Duration, Instant};
 
+use crate::form::Insets;
+
 /// How far a finger moves, in points, before a press becomes a drag: Apple's and Android's own
 /// thresholds are near ten.
 pub const SLOP_POINTS: f32 = 10.0;
+
+/// How close to the top or bottom of a mobile screen, in points, a touch is treated as a system
+/// edge gesture (the app switcher, Control Center, Android's hidden bars) rather than a press on
+/// the app. Covers devices whose safe area is zero at that edge (an iPad's top, Android in
+/// immersive mode) without reaching the center of a 44-point button.
+pub const SYSTEM_EDGE_POINTS: f32 = 16.0;
+
+/// Whether a finger landing at `y` pixels on a screen `height` pixels tall sits in the top or
+/// bottom system edge zone: outside `safe`'s top/bottom insets, or within [`SYSTEM_EDGE_POINTS`]
+/// (at `point` pixels per point) of either edge.
+#[must_use]
+pub fn in_system_edge(y: f32, height: f32, safe: Insets, point: f32) -> bool {
+    if height <= 0.0 {
+        return false;
+    }
+    let edge = SYSTEM_EDGE_POINTS * point.max(1.0);
+    let top = safe.top.max(edge);
+    let bottom = safe.bottom.max(edge);
+    y < top || y > height - bottom
+}
 
 /// The slowest a finger can be let go, in points a second, and still fling.
 const FLING_FROM: f32 = 250.0;
@@ -312,5 +334,28 @@ mod tests {
         // The finger itself still drags.
         press.moved(TOUCH_MOUSE, 80.0, t(50), 40.0, 10.0);
         assert!(press.dragged);
+    }
+
+    #[test]
+    fn system_edge_covers_safe_area_insets_and_a_bezel_strip() {
+        // Android immersive or older tablet: zero safe area, guarded by SYSTEM_EDGE_POINTS.
+        let none = Insets::default();
+        assert!(in_system_edge(0.0, 1000.0, none, 2.0));
+        assert!(in_system_edge(31.0, 1000.0, none, 2.0));
+        assert!(!in_system_edge(32.0, 1000.0, none, 2.0));
+        assert!(!in_system_edge(968.0, 1000.0, none, 2.0));
+        assert!(in_system_edge(969.0, 1000.0, none, 2.0));
+        // iPhone portrait: notch and home indicator safe areas are larger than SYSTEM_EDGE_POINTS.
+        let phone = Insets {
+            left: 0.0,
+            top: 177.0,
+            right: 0.0,
+            bottom: 102.0,
+        };
+        assert!(in_system_edge(176.0, 2556.0, phone, 3.0));
+        assert!(!in_system_edge(177.0, 2556.0, phone, 3.0));
+        assert!(!in_system_edge(2454.0, 2556.0, phone, 3.0));
+        assert!(in_system_edge(2455.0, 2556.0, phone, 3.0));
+        assert!(!in_system_edge(0.0, 0.0, none, 1.0));
     }
 }
