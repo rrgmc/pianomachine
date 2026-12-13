@@ -551,9 +551,10 @@ A lane's settings are saved in the song's views.
 The lanes stand on the Stage in **boxes**: the Stage is one box, split side by side or one over
 the other, and each half is a lane or is split again. Nobody has to arrange anything: **a new lane
 halves the largest box**, along its longer side, so a second lane stands beside the first on a
-wide window, and a third under one of them. A hidden lane's box closes up and the others take its
-room; shown again, it comes back where it was. A lane that goes keeps its place too, for when it
-comes back.
+wide window, and a third under the second. A new lane takes its letter's place, read left to
+right and top to bottom, as the shapes in **Shapes** stand the lanes. A hidden lane's box closes up
+and the others take its room; shown again, it comes back where it was. A lane that goes keeps its
+place too, for when it comes back.
 
 A box keeps its size while the song plays. Its lane's keys stretch to fill its width, as far as
 they still look like keys for the box's height, and are centered in it, so auto-fit changing the

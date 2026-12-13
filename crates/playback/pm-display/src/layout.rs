@@ -264,6 +264,21 @@ impl Node {
         }
     }
 
+    /// Every lane in the box written, in reading order, as the next of `letters`.
+    fn relabel(&mut self, letters: &mut impl Iterator<Item = Letter>) {
+        match self {
+            Node::Lane(l) => {
+                if let Some(next) = letters.next() {
+                    *l = next;
+                }
+            }
+            Node::Split { first, second, .. } => {
+                first.relabel(letters);
+                second.relabel(letters);
+            }
+        }
+    }
+
     /// The lane `letter`'s leaf, if it is in the box.
     fn leaf_mut(&mut self, letter: Letter) -> Option<&mut Node> {
         if matches!(self, Node::Lane(l) if *l == letter) {
@@ -672,11 +687,18 @@ impl Layout {
 
     /// Adds the lane `letter`, if it is not in the layout yet, halving the largest box.
     ///
-    /// The boxes are measured with every lane shown on a stage `size` wide and tall; of boxes the
-    /// same size, the first in reading order is halved. It is halved along its longer side,
-    /// across when it is at least as wide as it is tall and down when it is taller, and the new
-    /// lane takes the second half, on the right or below. In an empty layout the lane is the
-    /// whole stage.
+    /// The new lane's place is in the reading order the lanes have, at its letter: before the
+    /// first lane with a later letter, or last. The boxes are measured with every lane shown on
+    /// a stage `size` wide and tall, and the largest is halved along its longer side, across
+    /// when it is at least as wide as it is tall and down when it is taller. Of boxes the same
+    /// size, the one just before the new lane's place is halved, the new lane taking its second
+    /// half; then the one just after, the new lane taking its first half; then the first in
+    /// reading order. In an empty layout the lane is the whole stage.
+    ///
+    /// The lanes then take the boxes in that reading order, so lanes in letter order stay in
+    /// letter order, one of the [shapes](Layout::shapes) offered. When the box halved is beside
+    /// the new lane's place no lane moves; otherwise the lanes between it and that place each
+    /// move one box on.
     pub fn add(&mut self, letter: Letter, size: (f32, f32)) {
         if self.contains(letter) {
             return;
@@ -685,28 +707,47 @@ impl Layout {
             self.root = Some(Node::Lane(letter));
             return;
         };
+        let mut order = Vec::new();
+        root.letters(&mut order);
+        let at = order
+            .iter()
+            .position(|&l| l > letter)
+            .unwrap_or(order.len());
+        let before = at.checked_sub(1).map(|i| order[i]);
+        let after = order.get(at).copied();
         let area = FRect::new(0.0, 0.0, size.0, size.1);
         let rects = Walk::over(Some(&*root), area, &|_| true, 0.0).rects;
-        let mut best: Option<(Letter, FRect)> = None;
-        for (l, r) in rects {
-            let bigger = match best {
-                None => true,
-                Some((_, b)) => r.w * r.h > b.w * b.h * (1.0 + 1e-4) + f32::EPSILON,
-            };
-            if bigger {
-                best = Some((l, r));
+        let largest = rects.iter().map(|(_, r)| r.w * r.h).fold(0.0, f32::max);
+        let largest: Vec<(Letter, FRect)> = rects
+            .into_iter()
+            .filter(|(_, r)| r.w * r.h * (1.0 + 1e-4) + f32::EPSILON >= largest)
+            .collect();
+        let pick = |want: Option<Letter>| largest.iter().find(|(l, _)| Some(*l) == want);
+        let (halved, r, first) = match (pick(before), pick(after)) {
+            (Some(&(l, r)), _) => (l, r, false),
+            (None, Some(&(l, r))) => (l, r, true),
+            (None, None) => {
+                let Some(&(l, r)) = largest.first() else {
+                    return;
+                };
+                (l, r, false)
             }
-        }
-        let Some((halved, r)) = best else { return };
+        };
         let split = if r.w >= r.h {
             Split::Across
         } else {
             Split::Down
         };
+        order.insert(at, letter);
         if let Some(leaf) = root.leaf_mut(halved) {
             let old = std::mem::replace(leaf, Node::Lane(letter));
-            *leaf = Node::split(split, 0.5, old, Node::Lane(letter));
+            *leaf = if first {
+                Node::split(split, 0.5, Node::Lane(letter), old)
+            } else {
+                Node::split(split, 0.5, old, Node::Lane(letter))
+            };
         }
+        root.relabel(&mut order.into_iter());
     }
 
     /// Takes the lane `letter` out; the box it shared a split with takes the split's place, and
@@ -1144,16 +1185,18 @@ mod tests {
         assert_eq!(layout.to_text(), "A");
         layout.add(l('B'), wide);
         assert_eq!(layout.to_text(), "A|B");
-        // A and B are 800 × 900, the same: A, the first, is halved, down as it is taller.
+        // A and B are 800 × 900, the same: B, just before C's place, is halved, down as it is
+        // taller.
         layout.add(l('C'), wide);
-        assert_eq!(layout.to_text(), "(A/C)|B");
-        assert_eq!(layout.letters(), vec![l('A'), l('C'), l('B')]);
-        // B is now the largest.
+        assert_eq!(layout.to_text(), "A|(B/C)");
+        assert_eq!(layout.letters(), vec![l('A'), l('B'), l('C')]);
+        // A is now the largest: it is halved, and B and C each move one box on so that D comes
+        // last.
         layout.add(l('D'), wide);
-        assert_eq!(layout.to_text(), "(A/C)|(B/D)");
+        assert_eq!(layout.to_text(), "(A/B)|(C/D)");
         // Adding a lane already there changes nothing.
         layout.add(l('A'), wide);
-        assert_eq!(layout.to_text(), "(A/C)|(B/D)");
+        assert_eq!(layout.to_text(), "(A/B)|(C/D)");
         assert!(layout.contains(l('D')));
         assert!(!layout.contains(l('E')));
     }
@@ -1166,11 +1209,44 @@ mod tests {
         layout.add(l('B'), tall);
         assert_eq!(layout.to_text(), "A/B");
         layout.add(l('C'), tall);
-        assert_eq!(layout.to_text(), "(A|C)/B");
+        assert_eq!(layout.to_text(), "A/(B|C)");
         let mut square = Layout::default();
         square.add(l('A'), (500.0, 500.0));
         square.add(l('B'), (500.0, 500.0));
         assert_eq!(square.to_text(), "A|B");
+    }
+
+    #[test]
+    fn add_keeps_lanes_in_letter_order_one_of_the_shapes_offered() {
+        let wide = (1600.0, 900.0);
+        // Stacked on a wide stage, B, just before C's place, is halved across: C stands beside
+        // B, not between A and B.
+        let mut stacked = p("A/B");
+        stacked.add(l('C'), wide);
+        assert_eq!(stacked.to_text(), "A/(B|C)");
+        let shapes = Layout::shapes(&stacked.letters());
+        assert!(shapes.iter().any(|shape| shape.same_shape(&stacked)));
+        // A missing letter comes back at its place in the order, not last.
+        let mut gap = p("A|C");
+        gap.add(l('B'), wide);
+        assert_eq!(gap.to_text(), "(A/B)|C");
+        // Lanes the person put out of order keep their order, the new lane before the first
+        // later letter.
+        let mut moved = p("B|A");
+        moved.add(l('C'), wide);
+        assert_eq!(moved.to_text(), "B|(A/C)");
+        // With no lane before its place, the box after it is halved, the new lane on top.
+        let mut first = p("C|B");
+        first.add(l('A'), wide);
+        assert_eq!(first.to_text(), "(A/C)|B");
+        // The ratios stay with the boxes: B, the larger, is halved.
+        let mut ratios = p("A:30/B");
+        ratios.add(l('C'), wide);
+        assert_eq!(ratios.to_text(), "A:30/(B|C)");
+        // A, the larger, is not beside C's place: it is halved and B moves up beside it.
+        let mut moves = p("A:70/B");
+        moves.add(l('C'), wide);
+        assert_eq!(moves.to_text(), "(A|B):70/C");
     }
 
     #[test]

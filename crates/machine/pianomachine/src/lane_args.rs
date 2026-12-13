@@ -823,7 +823,7 @@ mod tests {
         apply(&args, &mut lanes, false, true).unwrap();
         assert_eq!(lanes.layout().to_text(), "B/A");
         lanes.sync_layout((1200.0, 600.0));
-        assert_eq!(lanes.layout().letters(), [l("B"), l("C"), l("A")]);
+        assert_eq!(lanes.layout().letters(), [l("B"), l("A"), l("C")]);
     }
 
     #[test]

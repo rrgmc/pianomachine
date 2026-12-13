@@ -1197,9 +1197,9 @@ mod tests {
         lanes.put_on_new(1).unwrap();
         assert!(lanes.layout().is_empty(), "nothing until it syncs");
         lanes.sync_layout(STAGE);
-        // A is the stage, B halves it across, C halves A (the first of the two equal boxes, as
-        // wide as it is tall, so across too).
-        assert_eq!(lanes.layout().to_text(), "A|C:50|B");
+        // A is the stage, B halves it across, C halves B (of the two equal boxes, the one just
+        // before C's place; as wide as it is tall, so across too).
+        assert_eq!(lanes.layout().to_text(), "A:50|(B|C)");
         // In step: a second sync changes nothing.
         let before = lanes.layout().clone();
         lanes.sync_layout(STAGE);
@@ -1253,11 +1253,12 @@ mod tests {
         lanes.put(0, None);
         lanes.sync_layout(STAGE);
         // A lane of chords takes A: the old box goes, and the new lane halves the largest box,
-        // B over C taking the whole stage once A's box is gone.
+        // B over C taking the whole stage once A's box is gone. Of the two, B is just after A's
+        // place, so A takes its first half.
         assert_eq!(lanes.add(LaneShows::Chords), Some(letter("A")));
         assert!(!lanes.layout().contains(letter("A")));
         lanes.sync_layout(STAGE);
-        assert_eq!(lanes.layout().to_text(), "(B|A)/C");
+        assert_eq!(lanes.layout().to_text(), "(A|B)/C");
     }
 
     #[test]
