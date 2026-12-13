@@ -5432,9 +5432,13 @@ const LYRICS_INK: Rgb = (255, 193, 7);
 
 /// The color of the frame around the lane, or the box of the grid, of the part under the parts
 /// list's cursor.
-/// The hit line's color: a green of its own, since the stage is full of pale things (the line at
-/// the keys, the note names, the edge of a hit that sounds) and a white line read as one of them.
-const HIT_LINE_COLOR: Color = Color::RGBA(110, 255, 150, 245);
+/// The hit line's color: [`NOW`], a green of its own, since the stage is full of pale things (the
+/// line at the keys, the note names, the edge of a hit that sounds) and a white line read as one
+/// of them. The timelines' mark is drawn in it too, faintly ([`crate::parts::mark_color`]).
+const HIT_LINE_COLOR: Color = {
+    use crate::ui::theme::NOW;
+    Color::RGBA(NOW.0, NOW.1, NOW.2, 245)
+};
 
 /// The hit line's dash and the gap after it, in pixels: dashed, it is told apart from the solid
 /// line at the keys even where a lane is too narrow for its color to read.
