@@ -1,0 +1,1 @@
+- An empty song list on a computer no longer shows the packages folder's path: it says to click Install or drop a package, MIDI or KAR file on the window.

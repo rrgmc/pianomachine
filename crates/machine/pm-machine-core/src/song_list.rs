@@ -408,11 +408,10 @@ impl SongList {
             } else if ON_SCREEN_KEYBOARD {
                 say("songs-none-files")
             } else {
+                // A computer installs a package chosen with Install or dropped on the window, so
+                // the packages folder's path is never shown: F10 opens it for whoever wants it.
                 match &self.packages_dir {
-                    Some(dir) => say_with(
-                        "songs-none-in",
-                        &[("folder", dir.display().to_string().into())],
-                    ),
+                    Some(_) => say("songs-none-computer"),
                     None => say("songs-none"),
                 }
             };
