@@ -52,6 +52,13 @@ pub fn automatic_fixes(song: &Song) -> Vec<Fix> {
     fixes
 }
 
+/// The fixes a song is offered and given only when somebody agrees: a channel whose bend a return
+/// left off center, with notes starting on it ([`Fix::RecenterBend`]), found by the rule its
+/// applying uses, [`RECENTER_GAP_US`] after the channel's last bend.
+pub fn suggested_fixes(song: &Song) -> Vec<Fix> {
+    sm_fixes::suggested(&fix_events(song), song.drum_channels(), RECENTER_GAP_US)
+}
+
 /// The channels that play notes, every one of them while the file holds the channel's volume
 /// ([`CC_VOLUME`]) at 0.
 pub fn silent_channels(song: &Song) -> [bool; CHANNELS] {
@@ -253,5 +260,38 @@ mod tests {
             .map(|e| (e.time_us, e.data1, e.data2))
             .collect();
         assert_eq!(bends, [(0, 0, 0x30), (1_000_000, 0, 0x40)]);
+    }
+
+    /// A pitch bend `offset` from center.
+    fn bend(time_us: u64, channel: u8, offset: i32) -> Event {
+        let value = u16::try_from(i32::from(BEND_CENTER) + offset).unwrap();
+        event(
+            time_us,
+            channel,
+            0xE0,
+            (value & 0x7F) as u8,
+            (value >> 7) as u8,
+        )
+    }
+
+    #[test]
+    fn a_return_shuffled_into_one_tick_that_stops_short_is_suggested_not_applied() {
+        // Up to full, then the way back written on a coarse grid: four bends in one tick, in an
+        // order whose last leaves the channel 44 cents sharp under every later note.
+        let mut events = vec![
+            bend(0, 2, 2144),
+            bend(20_000, 2, 8191),
+            bend(40_000, 2, 5536),
+        ];
+        for offset in [3520, 576, 0, 1792] {
+            events.push(bend(60_000, 2, offset));
+        }
+        for (start, key) in [(1_000_000, 60), (2_000_000, 62)] {
+            events.push(event(start, 2, 0x90, key, 100));
+            events.push(event(start + 400_000, 2, 0x80, key, 0));
+        }
+        let s = song(events);
+        assert_eq!(suggested_fixes(&s), [Fix::RecenterBend { channel: 2 }]);
+        assert_eq!(automatic_fixes(&s), []);
     }
 }

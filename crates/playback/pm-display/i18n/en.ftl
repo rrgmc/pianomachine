@@ -210,6 +210,8 @@ panel-grid-drums = Drums in the grid
 panel-grid-drums-hint = A box with the hits falling
 panel-seek-timeline = Timeline under the seek bar
 panel-seek-timeline-hint = The parts on the lanes, charted
+panel-by-channel = Parts by channel
+panel-by-channel-hint = One part per MIDI channel, as the file has them
 panel-every-grid-hint = A box per kind of instrument
 panel-roll-chords = Chords on the lanes
 panel-roll-chords-hint = From the song's chart, or found in its notes
@@ -286,8 +288,6 @@ panel-screen-on-always = Always
 ## The Parts panel.
 parts-lyrics = Lyrics
 parts-chords = Chords
-parts-by-channel = By channel
-parts-by-channel-hint = One part per MIDI channel
 parts-reset = Reset
 parts-reset-sure = Sure?
 parts-color-default = Default
@@ -300,6 +300,8 @@ parts-new-lane = New lane
 parts-chord-part = Chord part
 parts-chord-part-hint = The part whose chords are the song's
 parts-chord-part-auto = Auto
+# In a part's lane chip list: makes the part the song's chord part, or back to Auto while it is.
+parts-set-chord-part = Set as chord part
 
 ## The Lanes panel.
 lanes-none = No lanes yet. Put a part on a lane to play it.
@@ -316,6 +318,7 @@ lanes-shape-down = Stacked
 lanes-shape-rows = Rows: { $boxes }
 lanes-shape-columns = Columns: { $boxes }
 lanes-add-part = Add a part
+lanes-swap-with = Swap letters with
 lanes-not-on = Not on a lane
 lanes-no-lane = No lane
 # Which lane a part is on, after its name in a list; $letter is A to F.

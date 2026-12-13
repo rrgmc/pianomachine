@@ -180,6 +180,10 @@ pub enum Glyph {
     Check,
     /// A box split in two, its right half split again: the lanes' boxes, arranged.
     Arrange,
+    /// Three note heads stacked on one stem: chords, as a lane shows them.
+    Chords,
+    /// A speech bubble with two lines of words in it: the lyrics.
+    Lyrics,
 }
 
 impl Glyph {
@@ -228,7 +232,9 @@ impl Glyph {
             | Self::Above
             | Self::Menu
             | Self::Check
-            | Self::Arrange => return None,
+            | Self::Arrange
+            | Self::Chords
+            | Self::Lyrics => return None,
         })
     }
 }
@@ -351,6 +357,42 @@ impl Picture for Glyph {
                 pen.stroke(&[p(10.0, 4.0), p(10.0, 20.0)], false, w, color);
                 pen.stroke(&[p(10.0, 12.0), p(21.0, 12.0)], false, w, color);
             }
+            Self::Chords => {
+                // Three heads, a third apart, leaning as written notes do, on a stem at their
+                // right.
+                for y in [17.5, 12.75, 8.0] {
+                    let head = [
+                        p(5.0, y + 0.8),
+                        p(6.5, y - 1.4),
+                        p(10.0, y - 2.2),
+                        p(12.0, y - 0.8),
+                        p(10.5, y + 1.4),
+                        p(7.0, y + 2.2),
+                    ];
+                    pen.convex(&head, color);
+                }
+                pen.stroke(&[p(12.0, 17.0), p(12.0, 3.0)], false, w, color);
+                pen.stroke(&[p(12.0, 3.0), p(17.5, 6.5)], false, w, color);
+            }
+            Self::Lyrics => {
+                // What is sung: a speech bubble, its tail at the lower left, two lines of words.
+                pen.stroke(
+                    &[
+                        p(3.0, 4.0),
+                        p(21.0, 4.0),
+                        p(21.0, 16.0),
+                        p(11.0, 16.0),
+                        p(6.5, 20.5),
+                        p(6.5, 16.0),
+                        p(3.0, 16.0),
+                    ],
+                    true,
+                    w,
+                    color,
+                );
+                pen.stroke(&[p(7.0, 8.5), p(17.0, 8.5)], false, w, color);
+                pen.stroke(&[p(7.0, 12.0), p(14.0, 12.0)], false, w, color);
+            }
             _ => unreachable!("{self:?} is drawn as a sm-ui shape"),
         }
     }
@@ -360,7 +402,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 41] = [
+    const ALL: [Glyph; 43] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -402,6 +444,8 @@ mod tests {
         Glyph::Menu,
         Glyph::Check,
         Glyph::Arrange,
+        Glyph::Chords,
+        Glyph::Lyrics,
     ];
 
     #[test]

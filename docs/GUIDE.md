@@ -167,7 +167,8 @@ landscape.
   channel, the chord part, the views folder, the control API, when the screen stays on) is in the
   panels of a larger window.
 - **Up to three lanes**, **A** to **C**, stand in a **shape** picked from the list under
-  **Shape** in the Lanes sheet; there is no Arrange and nothing to drag. The shape turns with the
+  **Shape** in the Lanes sheet (a long press on a shape tries it and keeps the list open); there is
+  no Arrange and nothing to drag. The shape turns with the
   window: lanes side by side in landscape stand one over the other in portrait. A song set up with
   more lanes in a larger window shows its first three and keeps the rest for the larger window.
 - **A song opens on the notes**, with no sheet over them; **All parts** is one lane, never the grid.
@@ -388,36 +389,51 @@ mistake is put back by making it again. A lane of chords or lyrics stays until y
 closes it; so do **Tab** and **F3**. A song opens with it open. It is where a song is played:
 every lane is a card, and under the cards are the parts on no lane.
 
-A lane's card has, from the left: a stripe in the lane's color down its edge; on a lane of notes, a
-chevron (**>**) that unfolds the card to show the parts on it, and folds them away again; the
-lane's letter badge, and a light lit while any part on it sounds; its name, or a dim **Lane**
+A lane's card has, from the left: a stripe in the lane's color down its edge; on a lane with parts,
+a chevron (**>**) that unfolds the card to show them, and folds them away again; the lane's letter
+badge, and a light lit while any part on it sounds; its name, or a dim **Lane**
 while it has none; a badge saying what it shows, such as **Notes**, **Chart · Guitar**,
 **Detected · Keys** or **Lyrics**, which opens [the lane's settings](#a-lanes-settings); and its
-switches, **I play**, **Solo** and **Hide**.
+switches, **I play**, **Solo** and **Hide**. While **Edit** (below) is on, a **+** before the
+switches opens a list of the parts not on the lane; pick one to put it there. It is dimmed when
+every part is on the lane already.
 
-Unfolded, a lane of notes lists the parts on it, indented, each drawn as on the Parts panel: its
-number in its color, its light, its kind of instrument's picture, its name, and its **lane chip**.
-Under them, **Add a part** opens a list of the parts not on this lane; pick one to put it there.
+Click a lane's letter badge to give it another lane's letter: a list of the other lanes opens, and
+picking one swaps the two letters. Each lane keeps its name, settings and parts and takes the
+other's color and place on the stage, so picking **C** for lane **A** moves it to where C stood,
+and what was C becomes A, where A stood.
+
+Unfolded, a lane with parts lists them, indented, each drawn as on the Parts panel: its number in
+its color, its light, its kind of instrument's picture, its name, and its **lane chip**.
 
 After the cards come:
 
 - **New lane**, with the badge of the letter the lane would take. It opens a list: the song's
-  parts (pick one to put it alone on a new lane of notes), then **Chords** (a lane of chords), then
-  **Lyrics** (a lane of lyrics, for a song with lyrics while no lane shows them). With six lanes it
-  is dimmed.
+  parts (pick one to put it alone on a new lane of notes), then **Chords** (a lane of chords, on a
+  blue square with stacked notes), then **Lyrics** (a lane of lyrics, on a pink square with a
+  speech bubble, for a song with lyrics while no lane shows them). With six lanes it is dimmed.
 - **Not on a lane**, a row for each part on no lane, with its lane chip, so any part goes on a lane
-  without leaving the panel.
+  without leaving the panel. Under the parts come **Chords** while no lane shows them, and
+  **Lyrics** for a song with lyrics while no lane shows them, each on its square; the **–** at the
+  right of either makes a lane showing it.
 
 With no lane yet, the panel says so, above New lane.
 
+**Edit**, the pencil in the panel's header, shows or hides what makes and fills lanes: each lane's **+**, **New lane** and **Not on a lane**. Lit, they show; off, the panel holds the lanes
+and their parts alone, for playing. A part's lane chip still moves it. With no lane yet they show
+whatever Edit says, since there is nothing else to do. It is on at first, and the app remembers it.
+On a phone the pencil is beside close, and **Shape** stays while Edit is off.
+
 **A part's lane chip** is its lane's letter badge, or a dim **–** while it is on no lane, and is
-the same on the Lanes panel and the Parts panel. A click opens a list of the lanes, each by its
-badge and its name (or what it shows, while it has none), the part's own lane checked; a lane of
-chords or lyrics is listed dimmed, since parts do not go there. Then come **No lane**, which takes
-the part off its lane so it is only heard, and **New lane** with the letter it would take, which
-puts the part alone on a new lane (dimmed with six lanes, or while the part is already alone on its
-lane). **Right-click** the chip, or **long-press** it on a touch screen, to put the part alone on a
-new lane at once, on either panel.
+the same on the Lanes panel and the Parts panel. A click opens a list: first **No lane**, which
+takes the part off its lane so it is only heard; then the lanes, each by its badge and its name (or
+what it shows, while it has none), the part's own lane checked, and a lane of chords or lyrics
+listed dimmed, since parts do not go there; and last **New lane** with the letter it would take,
+which puts the part alone on a new lane (dimmed with six lanes, or while the part is already alone on its
+lane). Under a line, the list ends in **Set as chord part**, which makes the part the song's
+[chord part](#parts); it is ticked while the part is the one, and picking it then goes back to
+**Auto**. It is dimmed for a part that names no chords, and left out on a phone. **Right-click** the chip, or **long-press**
+it on a touch screen, to put the part alone on a new lane at once, on either panel.
 
 A lane made or filled from the Lanes panel, with **New lane**, a lane chip's list or its
 right-click, is unfolded there, so you see the part on it.
@@ -431,7 +447,7 @@ colors, stay as they are.
 
 Clicking a part's row picks it, as clicking its notes on the screen does, and clicking its number
 [finds its notes](#parts) for two seconds. The header holds **Arrange** (a box split in three, see
-[Where the lanes stand](#where-the-lanes-stand)), **Views** (a bookmark, see
+[Where the lanes stand](#where-the-lanes-stand)), **Edit** (a pencil, see above), **Views** (a bookmark, see
 [Views](#views)), a pair of chevrons that unfolds every lane of notes, or folds them all once all
 are open, **Pin**, the double arrow that makes the panel **slim** (narrower, its switches pictures
 alone) and back, and close. The app remembers slim or whole, and the pin, for the next time it
@@ -444,8 +460,8 @@ its values in the list's place, the current one checked:
 
 | Row | Values |
 |---|---|
-| **Shows** | **Notes**, **Chords** or **Lyrics**. Lyrics only for a song with lyrics, and on one lane at most. A lane of chords or lyrics cannot become notes, since a lane of notes is made with its first part: make a new lane for the part instead. A lane of notes turned to chords or lyrics lets its parts go on no lane. |
-| **From** (chords) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
+| **Shows** | **Notes**, **Chords** or **Lyrics**. Notes and chords keep the lane's parts. Lyrics only for a song with lyrics, on one lane at most, and dimmed while the lane has parts. A lane of chords with no part cannot become notes, which would be empty. |
+| **From** (chords with no part) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
 | **Drawn as** (chords) | **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names** |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (chords on a staff) | **Auto**, **Treble** or **Bass** |
@@ -455,8 +471,13 @@ its values in the list's place, the current one checked:
 
 ### Lanes of chords
 
-A lane of chords holds no parts: it draws the song's chords, taken from one of three places
-(**From**):
+A lane of chords with parts on it draws the chords of their notes in place of the notes: turn a
+lane of the parts you play to **Chords** to see their chords. The parts sound as on a lane of
+notes, with **I play** and **Solo**, and more go on it from a part's lane chip.
+
+A lane of chords with no part draws the song's chords, taken from one of three places (**From**,
+offered only then). **Chords** under **Not on a lane** makes one, and a lane of chords whose last
+part leaves stays, as one:
 
 - **Chart**: the song's own chord chart, dimmed in the list unless the song has one.
 - **Detected**: the chords found in the notes of the song's parts, all of them together, so a bass
@@ -533,7 +554,8 @@ drums keeps its tracks and pads, stretched to fill its box as keys are.
 
 **Drag the room between two boxes** to share the room between them differently, with the mouse
 or a finger: it snaps to a quarter, a third, a half, two thirds and three quarters as it passes
-them, and keeps either side from closing up.
+them, and keeps either side from closing up. Over that room the mouse pointer turns into a
+two-way arrow.
 
 **Arrange**, the button with a box split in three in the [Lanes panel](#the-lanes-panel)'s header, turns
 the Stage into a place to rearrange the lanes (it needs two lanes shown). The notes dim, each box
@@ -549,6 +571,8 @@ what to do:
   named beside its picture: **Side by side** and **Stacked** for one row and one column, and the
   others by their rows or columns and the boxes in each, top or left first: **Rows: 2 · 1** is two
   lanes over one. A row split again shows its own boxes in brackets, as **Columns: 1 · (1 · 2)**.
+  **Right-click** a shape, or **long-press** it on a touch screen, to stand the lanes in it and
+  keep the list open, so you can try one shape after another; a click picks one and closes it.
 - **Done**, **Arrange** again, or **Esc** ends arranging; **Esc** first closes the list of shapes
   when it is open. Arranging also ends on All parts, when fewer than two lanes are shown, and when
   the song closes.
@@ -715,27 +739,27 @@ changes to a denser layout, one line a part with Solo and Mute as pictures, and 
 not fit, the list scrolls with the mouse wheel or by dragging it.
 
 The double arrow beside its close button makes it **slim**, and back: a narrower panel where each
-row keeps its lane chip and ends in a button drawn as how the part sounds now (headphones while
-soloed, a struck circle while muted, a loudspeaker otherwise), which opens Solo and Mute on a line
-under the part, and again closes it. The header's pair of chevrons opens every part's line at once,
-and closes them all once all are open. On a tablet or a phone the slim panel is what a song opens
-with, since the whole one takes a third of the screen.
+row keeps its lane chip and ends in a **⋯** button, lit while the part is soloed and red while it
+is muted. It opens a small list with **Solo** and **Mute**, each ticked while on; pick one to switch
+it. Right-click the **⋯**, or long-press it on a touch screen, to turn Solo on or off at once. On a
+tablet or a phone the slim panel is what a song opens with, since the whole one takes a third of
+the screen.
 
 **G**, or the bars button beside **Pin**, shows each part's **timeline** under its name, in the
 color its notes fall in, as its number is: a bar over every stretch of the song where the part
 plays, as high as how busy it is there, with a line where the song is now. The buttons stay where
-they are, and every part's timeline lines up with the others. They are on at first; press it again
-to hide them. PianoMachine remembers which you chose.
+they are, and every part's timeline lines up with the others. The Lanes panel's part rows show
+them too, the same way. They are on at first; press it again to hide them, on both panels.
+PianoMachine remembers which you chose.
 
-Under the parts are **By channel**, which switches to the parts by channel (see below), **Chord
-part**, a list of the parts that play chords with **Auto** first (see [the chord part](#lyrics)),
+Under the parts are **Chord part**, a list of the parts that play chords with **Auto** first (see [the chord part](#lyrics)),
 and **Reset**. **All parts**, which shows every part, is in the title row, left of **Lanes**, so
 it is in reach with the panels closed too.
 
 ### Curated parts or parts by channel
 
-A song, from a package or a loose file, can have its parts by channel: press **C**, or switch **By
-channel** in the Parts panel, and again to switch back. By channel, the song has one part per MIDI
+A song, from a package or a loose file, can have its parts by channel: press **C**, or switch
+**Parts by channel** in the View panel's **Lanes and grid**, and again to switch back. By channel, the song has one part per MIDI
 channel, named after its instrument, and carries on from where it was, so you can pick out a line
 the curator, or the suggestion, merged into another part. The song's fixes and transpose still
 apply. Switch back to get the curated parts again.
@@ -836,7 +860,7 @@ The **View** panel has what the screen shows:
 | **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, the color guide, softer colors, note strength, darken struck notes |
 | **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, chord names in root colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
-| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar |
+| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar, a packaged song's parts by channel |
 
 The **Settings** panel has what you change least:
 
@@ -1262,7 +1286,9 @@ from. A song's page shows its parts, fixes and transpose as they stand; **Edit t
 - go back to the suggested parts with **Suggest again**, or with **Back to the suggestion**, which
   also restores the automatic fixes;
 - edit the song's **fixes** (such as silencing a channel or playing it as another instrument) and
-  its **transpose**;
+  its **transpose**. The page also suggests fixes the file seems to need, each added with a click:
+  such as recentering a pitch bend a part leaves off center, which would play every later note on
+  that channel out of tune;
 - copy the parts of a near-identical version of the song.
 
 A table shows what each channel and track of the file plays and which part takes it, and marks the

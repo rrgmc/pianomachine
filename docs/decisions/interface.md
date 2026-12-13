@@ -173,6 +173,15 @@ grows no taller.
 > the part sounds (soloed, muted or heard), opening its Solo and Mute ([the Parts panel as the
 > configuration](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)).
 
+**The slim Parts panel's row ends in ⋯, whose list holds Solo and Mute; nothing unfolds**
+(2026-12-13; replaces the line under the row, the row's chevron and the header's open-every
+button, below and above). With only Solo and Mute left on the line, unfolding a row to reach two
+switches cost a row's height each time and shifted every row under it; a list hung from the button
+asks for nothing and moves nothing. The **⋯** is lit while the part is soloed and tinted while
+muted, so a row still says how the part sounds. Its right-click and long press still turn Solo on
+and off. The slim panel is 270 points wide with a mouse, 20 narrower now that no chevron leads
+each row, and 340 on a touch screen.
+
 **The slim panel's row carries the lane chip and a button drawn as the part's role, which
 opens its controls** (2026-12-05, amended the same day; the button first stepped through the roles
 and the name opened the line). The row ends in one button wearing the role's own picture and
@@ -262,7 +271,17 @@ of the part's color that still leaves the contrast WCAG asks for between it and 
 the bar for text of an ordinary size. A fixed amount left the pale colors, mint and peach among
 them, bright enough to swallow the letters. Every
 row's starts and ends at the same place, so the parts' timelines line up. It shows in every layout,
-the slim panel's included.
+the slim panel's included. **The Lanes panel's part rows show it too, with the same switch**
+(2026-12-13): a part's row reads the same on either panel, and where a part plays is as useful
+while putting it on a lane. The rows of a card line up with each other; a card's rows are
+indented, so they do not line up with the parts on no lane. The compact screen's Lanes sheet
+leaves it out, with the rest of the Parts panel.
+
+**The whole Lanes panel is about as wide as the Parts panel** (2026-12-13): 400 points with a
+mouse, down from 460, and 480 on a touch screen, as before. The extra room was for the Columns
+panel's worded switches, long gone; what sets the width now is the header's seven buttons, which
+the slim panel (360 and 436) already fits, and a lane's name beside its +, I play, Solo and Hide
+(380, tried first, cut a name as short as *Right hand*).
 
 Where in the song a part plays is what is looked for while choosing what to play. **On at first**
 (2026-12-03): now that it hides nothing it is worth having from the first run. It is saved under a
@@ -1819,8 +1838,10 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   shows.
 - **A lane reads as a lane**: a stripe and a badge in its color, its parts indented inside the card
   and drawn as the Parts screen's rows are, so which parts are on which lane is plain.
-- **A part's lane chip opens the lanes by letter and name**, *No lane*, and *New lane* with the
+- **A part's lane chip opens *No lane*, the lanes by letter and name, and *New lane*** with the
   letter it would take; a lane of chords or lyrics is listed dimmed, since parts cannot go there.
+  *No lane* comes first (settled 2026-12-13), so it stays in the same place however many lanes
+  there are, rather than moving down as lanes are made.
 - **New lane opens a list** (settled 2026-12-12): the song's parts, then *Chords*, then *Lyrics*.
   A lane of notes exists only while a part is on it, so it is made with its first part; it shows
   the letter it would take, and is dimmed with six lanes.
@@ -1834,6 +1855,42 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   [a part picked on the screen](#the-keys-for-parts) already was; with any other panel or none,
   the Parts panel opens on it. Opening Parts from the Lanes panel would throw away the panel the
   song is played from for a part it already lists.
+- **By channel moves to the View panel** (2026-12-13; from the Parts panel's foot): *Parts by
+  channel*, the last row of *Lanes and grid*, for a packaged song. It is seldom wanted, closer to a
+  look at how the file is made than to setting a song up, and at the foot of the panel every song
+  is set up from it read as something to set, which confused. C still switches it.
+- **A part's lane chip list ends in *Set as chord part*, under a line** (2026-12-13), on the Parts
+  and the Lanes panel alike: checked while the part is the song's chord part, when a click on it
+  goes back to Auto; dimmed for a part that names no chords. The chord part is a setting of a part,
+  and the chip's list is where the part is already in reach, without going to the Chord part group
+  at the Parts panel's foot, which stays. The line sets it apart from where the part goes, which
+  the rest of the list is about. The phone's Lanes sheet leaves it out, as it leaves out the chord
+  part.
+- **Chords and lyrics no lane shows are listed under the parts on no lane** (2026-12-13): the
+  chords while no lane shows them, and the lyrics for a song with them while no lane shows them,
+  each with the chip a part on no lane has, a click on which makes a lane showing it. *Not on a
+  lane* then says everything the song has that the Stage does not show, not only its parts. Where
+  a part has its number, each has a square in a color with a picture: blue with stacked note
+  heads for the chords (the chords' blue), pink with a speech bubble for the lyrics (the sung
+  line's note), as do *Chords* and *Lyrics* in *New lane*'s list, which led with nothing.
+- **Edit, a pencil in the header, shows or hides what makes and fills lanes** (2026-12-13): each
+  lane's + (*Add a part*, below), *New lane* and *Not on a lane*. Off, the panel is the lanes and their parts
+  alone, which is what a player looks at once the lanes are set up; a part's lane chip still
+  moves it. With no lane yet the panel is edited whatever Edit says, and Edit is dim, since a lane
+  is made only from there. On at first, so a new player sees how lanes are made, and remembered.
+  The slim panel is wider by a button to keep it; Pocket's sheet has it beside Close, and keeps
+  *Shape* on a row of its own while it is off, as the shape makes no lane.
+- **A lane's letter badge swaps its letter with another lane's** (2026-12-13): a click opens a
+  list of the other lanes, headed *Swap letters with*; the one picked and this one trade letters,
+  each keeping its name, settings, parts and unfolding, and so trade places on the stage, whose
+  boxes are by letter, and colors. **Why**: the letter is what places a lane and colors it, so
+  it is how a lane is moved to where another stands without arranging the boxes again. Offered
+  with two lanes or more, editing or not, as it makes nothing.
+- **A lane's *Add a part* is a + in its header, while editing** (2026-12-13; it was a line under
+  its parts): left of I play, a picture alone, opening the same list, which is headed *Add a part*
+  to say what it does. A part goes on a lane without unfolding it, and an unfolded card is its
+  parts alone, a line shorter. Dim with every part on the lane. A lane of chords with no part has
+  it too, and no chevron: it unfolds only to its parts.
 - **A lane made or filled from the panel unfolds** (settled 2026-12-12 while building phase 1):
   *New lane* with a part, a lane chip's choice and its right-click unfold the part's lane's card,
   so the part is seen where it went.

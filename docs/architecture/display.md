@@ -320,7 +320,9 @@ high end), a missing fifth, and a held bass with an open string after it; an ope
 only with no fret past `OPEN_REACH`; on a guitar (`Tuning::bass_first`) the lowest note is
 the chord's bass. Its tests hold it to the shapes chord charts print.
 `Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
-lane's, the chart's or, from `Screen::parts_voicing`, the chords of its parts' notes together
+lane's: with melodic parts played on it, the chords of their notes; with none, by its `LaneType`,
+the chart's, the chord part's or every melodic part's; each, from `Screen::parts_voicing`, the
+chords of the parts' notes together
 (`Detector::ARRANGEMENT` for two parts or more, `Detector::PART` for one), detected and voiced
 once per set of parts and kept in `Screen::lane_voicings`. A lane of chords with none draws
 `draw_lane_notice` with `NO_CHORDS`. `Screen::stage` gives the lane the voicing's keys whatever
@@ -506,8 +508,7 @@ feature), the language and the views folder, each already worded by the app. A c
 in the same place, from a `PartsView`: the parts (`PartLine`; a part is on lane
 `Letter::from_index(lane)` while `played`, on none otherwise), the lanes there are (`LaneChoice`:
 the letter, the name, what it shows and the label a list gives it), the letter a new lane takes
-(`free`, `None` with six), the cursor, whether Reset is armed, whether the song is by channel
-(`None` for a song with no curation to switch from), the song's chord part (`ChordPartChoice`: its
+(`free`, `None` with six), the cursor, whether Reset is armed, the song's chord part (`ChordPartChoice`: its
 button's label, the list's choices with Auto as `None`, the one chosen; `None` for a song with no
 part naming chords), the list open (`PartsList`) and its scroll, the color picker open, the
 timelines and the slim panel's state. Each row has a number square in the part's color
@@ -517,11 +518,16 @@ picture, its name with the sung note and the chord part's mark, the part's own S
 the lane's letter badge (`list_popup::badge`; dimmed with `lay_badge` and struck with a cross
 while the part is `off_lane`), or a dim "–" on a plain patch while the part is on no lane. The chip
 (`PartsHit::Lane`) opens `PartsList::PartLane`, a `ListPopup` hung from it and built as the Lanes
-panel's chip list is: each lane, led by its badge and saying its label, checked when the part is on
-it and disabled when it holds no parts (chords, lyrics); *No lane*, checked when the part is on
-none; *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
-its lane; each answering `PartsHit::PutPart { part, on: PutOn }`. Under the rows are By channel (a
-switch in a group of its own), the **Chord part** group, whose button says
+panel's chip list is: *No lane* first, checked when the part is on none; each lane, led by its
+badge and saying its label, checked when the part is on it and disabled when it holds no parts
+(lyrics); *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
+its lane; each answering `PartsHit::PutPart { part, on: PutOn }`; and, while `PartsView::chord_part`
+is there, a `ListItem::Separator` (a thin line taking no click) and *Set as chord part*
+(`parts::chord_part_item`, which the Lanes panel's chip list ends in too, from
+`LanesView::chord_part`, answering `LanesHit::ChordPart`; `None` on Pocket's sheet), checked when
+`ChordPartChoice::chosen` is the part and then answering `PartsHit::ChordPart(None)`, otherwise
+`ChordPart(Some(part))`, disabled for a part not among its `choices`. Under the rows are the **Chord
+part** group, whose button says
 `ChordPartChoice::label` and opens `PartsList::ChordPart` (a plain *Auto* unless the choices hold
 a `None` of their own, then each choice, the chosen one checked, answering
 `PartsHit::ChordPart(Option<usize>)`; moved here from the View panel's stepper), and Reset
@@ -539,18 +545,23 @@ under *Not on a lane*. A part is on lane `Letter::from_index(lane)` while its `P
 on none otherwise, so the panel reads `PartLine` as the app builds it. A card's fill and the stripe
 down its left edge in `Letter::color` are laid out as tall as its header and stretched once its
 parts are, since the layer draws in order. Its header is a chevron (a lane of notes only: a click
-anywhere off its buttons is `LanesHit::ToggleOpen`), the letter's `badge`, a light (the `sounding`
+anywhere off its buttons is `LanesHit::ToggleOpen`), the letter's `badge` (with another lane, over a
+target as tall as the header answering `LanesHit::Letter`, the anchor of `LanesList::Letter`: the
+other lanes, `Lead::Badge` and `lane_label`, headed *Swap letters with*, each answering
+`LanesHit::SwapLetters(this, that)`; ringed in the accent while it is open), a light (the `sounding`
 of its parts combined: lit if any is `Some(true)`, none while the lights are off), the name (a dim
 *Lane* when unnamed, the typed text in the accent while naming), and at the right a `Style::Chip`
 saying what it shows (`badge_words`: *Notes*, *Lyrics*, or `lanes-badge-chords`, "Chart ·
-Guitar") that opens its settings, then I play (`Glyph::Play`, in the accent while on), Solo
-(`Glyph::Solo`) and Hide (`Glyph::View`, lit in `theme::SHOWN` while shown), pictures alone, a
-finger's size on a touch screen. A lane of chords or lyrics, which makes no sound, has Hide alone
-and does not unfold. An unfolded lane of notes (`LanesView::opened`) lists its parts indented, as
+Guitar") that opens its settings, then, while `lanes::editing`, a + (`Glyph::Plus`,
+`LanesHit::AddPart`, the anchor of `LanesList::AddPart`, headed *Add a part*; a dim picture with
+no click with every part on it) on a lane that takes parts, then I play (`Glyph::Play`, in the
+accent while on), Solo (`Glyph::Solo`) and Hide (`Glyph::View`, lit in `theme::SHOWN` while shown),
+pictures alone, a finger's size on a touch screen. A lane with no part (lyrics, or chords with
+none) has Hide alone, besides the +, and does not unfold. An unfolded lane (`LanesView::opened`) lists its parts indented, as
 the Parts screen's rows (number square in the part's color, `LanesHit::PartNumber`; light; kind
 picture under a mouse and outside the slim panel; name with the sung line's note; the row itself
 `LanesHit::PartSelect`) with a lane chip at the right (the lane's `badge`, or a dim dash on no
-lane; `LanesHit::PartLane`), then *Add a part* (`Glyph::Plus`; disabled with every part on it).
+lane; `LanesHit::PartLane`).
 *New lane* shows the badge of the letter it would take (`LanesView::free`), and is drawn disabled,
 taking no click, with six lanes. With no lane, a line says to put a part on one. The Layout bar,
 its row heights and Equal boxes, and the 4 × 4 picker are gone from the panel. Its header has
@@ -572,9 +583,9 @@ part), *Lyrics* only for a song with lyrics and no other lane of them, *Chart* o
 `AddPart` the parts not on the lane (`Lead::Number` in the part's color, the lane it is on as the
 detail), each `LanesHit::PutPart` onto it; `NewLane` the parts (a part alone on its lane disabled,
 as `Lanes::put_on_new` refuses it), *Chords*, and *Lyrics* while the song has lyrics and no lane
-has them, each `LanesHit::NewLaneWith`; `PartLane` every lane (`Lead::Badge`, its name or what it
-shows, checked when the part is on it, a lane of chords or lyrics disabled), *No lane* and *New
-lane* with the free letter's badge (disabled with six lanes, or for a part alone on its lane).
+has them, each `LanesHit::NewLaneWith`; `PartLane` *No lane* first, then every lane (`Lead::Badge`,
+its name or what it shows, checked when the part is on it, a lane of chords or lyrics disabled),
+then *New lane* with the free letter's badge (disabled with six lanes, or for a part alone on its lane).
 
 **The lettered lanes stand in a layout of boxes** ([the
 decision](../decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two)).
@@ -647,24 +658,31 @@ never more than 60% of the window), so the panel keeps its width as parts come a
 `PartsView::timelines` (G) each row lays its part's timeline (`Screen::timelines`, 96 stretches of
 how busily it plays) under the name as a `Kind::Bars` widget, pushed before the name's label so the
 layer draws the name over it: from where the name starts to the left of the row's buttons, the
-part's color mixed toward `theme::STAGE`, dimmer for a part muted. The Views button is on the Lanes
+part's color mixed toward `theme::STAGE`, dimmer for a part muted (`parts::timeline`, which the
+Lanes panel's rows call too, from `LanesView::timelines`, from the name to the lane chip; `None` on
+Pocket's sheet). The Views button is on the Lanes
 panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its picture
-(`Glyph::Views`) alone. The Parts panel's header has the title, the timelines
+(`Glyph::Views`) alone. Left of Views is Edit (`LanesHit::Edit`, `Glyph::Rename`, lit while
+`LanesView::editing`; a dim picture with no lane, when `lanes::editing` holds anyway), and on
+Pocket's sheet it is left of Close. Out of editing, `Rows` lays out no lane's +, no *New lane*
+and no parts on no lane; the sheet's *Shape* gets a row of its own. After the parts on no lane,
+`Rows::shows_row` lays a row for each of `lanes::unshown` (the chords while no lane shows them,
+the lyrics while the song has them and no lane does): `shows_mark`'s square and picture
+(`Glyph::Chords` on `CHORD_BLUE`, `Glyph::Lyrics` on `NOTE_INK`), the word, and a chip answering
+`LanesHit::NewLaneWith`. *New lane*'s list leads the same two with `Lead::Glyph`. The Parts panel's header has the title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
-`PartsView::slim` lays out the slim panel (290 or 340 points, with room for the chevron, never `Full`; `SLIM_AT_FIRST` makes
-it the first run's panel on a tablet or a phone): rows of a chevron (`Glyph::ChevronRight`, or `ChevronDown` while opened, a `Kind::Picture` carrying
-`PartsHit::Open(index)`, as the Lanes panel's cards have), number, light, name, the lane chip and
-one button drawn as what the part sounds like (`sound_face`: the headphones while soloed,
-`Glyph::Off` in `theme::OFF` while muted, `Glyph::Heard` otherwise) carrying `PartsHit::Open(index)`;
-the name is no button, so a click on it falls through to the row's own `PartsHit::Select`. Then the
-Chord part group, Reset as its picture (`Glyph::Restart`), the pin as a picture, the
-header's own buttons kept with `PartsHit::OpenEvery` added between the timelines and the pin, as the
-Lanes panel's header has it (`Glyph::Expand`, or `Glyph::Collapse`, lit, once `parts::all_opened`),
-and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
-its name holding its Solo and Mute as pictures at its right; the lane
-chip is not repeated there, since it is on the row itself. A right-click on that button, or a long
-press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::Open`, and
+`PartsView::slim` lays out the slim panel (270 or 340 points, never `Full`; `SLIM_AT_FIRST` makes
+it the first run's panel on a tablet or a phone): rows of a number, light, name, the lane chip and
+a "⋯" (`Glyph::More`) styled as what the part sounds like (`sound_face`: lit while soloed,
+`Style::SegmentTint(theme::OFF)` while muted, plain otherwise) carrying `PartsHit::More(index)`,
+which opens `PartsList::More(index)`, a `ListPopup` hung from it holding Solo and Mute
+(`PartsHit::Solo`, `PartsHit::Mute`), each checked while on; every row is the same height. The
+name is no button, so a click on it falls through to the row's own `PartsHit::Select`. Then the
+Chord part group, Reset as its picture (`Glyph::Restart`), and the header's own four buttons. By
+channel is the View panel's (`PanelState::by_channel`, the last row of its *Lanes and grid*,
+answering `ControlHit::ByChannel`; `None` for a loose file). A right-click on the "⋯", or a long
+press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::More`, and
 `App::long_press` asks the panel for its hit before the screen under it, so a press on any other
 row does nothing rather than reaching Show every part.
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. All parts is the app's `Loaded::play_all`, a boolean toggle between the whole-song view and the selected lanes; assigning the first played part (from 0 played parts) turns `play_all` off automatically. `Loaded::shown`

@@ -1,0 +1,6 @@
+- A part's lane chip lists **No lane** first, above the lanes and **New lane**.
+- The slim Parts panel's rows end in a **⋯** button opening Solo and Mute in a list, instead of unfolding a line under the part; the chevrons and the header's open-every button are gone.
+- **By channel** moves from the Parts panel to the View panel, as **Parts by channel** under **Lanes and grid**.
+- The Lanes panel is narrower, about as wide as the Parts panel.
+- Turning a lane with parts to **Chords** keeps its parts and shows their chords; a lane of chords with no part shows the song's chords. **Lyrics** is dimmed for a lane with parts.
+- A lane's **Add a part** is now a **+** in its header, shown while editing, in place of a line under its parts.

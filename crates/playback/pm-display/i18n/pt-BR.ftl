@@ -203,6 +203,8 @@ panel-grid-drums = Bateria na grade
 panel-grid-drums-hint = Um quadro com as batidas caindo
 panel-seek-timeline = Linha do tempo sob a barra
 panel-seek-timeline-hint = As partes nas pistas, em gráfico
+panel-by-channel = Partes por canal
+panel-by-channel-hint = Uma parte por canal MIDI, como no arquivo
 panel-every-grid-hint = Um quadro por tipo de instrumento
 panel-roll-chords = Acordes nas pistas
 panel-roll-chords-hint = Da cifra da música, ou achados nas suas notas
@@ -279,8 +281,6 @@ panel-screen-on-always = Sempre
 ## The Parts panel.
 parts-lyrics = Letra
 parts-chords = Cifra
-parts-by-channel = Por canal
-parts-by-channel-hint = Uma parte por canal MIDI
 parts-reset = Recomeçar
 parts-reset-sure = Certeza?
 parts-color-default = Padrão
@@ -293,6 +293,7 @@ parts-new-lane = Nova pista
 parts-chord-part = Parte dos acordes
 parts-chord-part-hint = A parte cujos acordes são os da música
 parts-chord-part-auto = Automática
+parts-set-chord-part = Usar como parte dos acordes
 
 ## The Lanes panel.
 lanes-none = Nenhuma pista ainda. Ponha uma parte numa pista para tocá-la.
@@ -310,6 +311,7 @@ lanes-shape-down = Empilhadas
 lanes-shape-rows = Linhas: { $boxes }
 lanes-shape-columns = Colunas: { $boxes }
 lanes-add-part = Pôr uma parte
+lanes-swap-with = Trocar letra com
 lanes-not-on = Fora das pistas
 lanes-no-lane = Nenhuma pista
 # Em que pista uma parte está, depois do seu nome numa lista; $letter é de A a F.

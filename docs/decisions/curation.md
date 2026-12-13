@@ -33,6 +33,20 @@ showed as a part that played nothing. A channel turned up for any one of its not
 and a curator who wants it can remove the fix on the song's page. The player itself still plays a
 file's volume as written.
 
+## A bend left off center is suggested on the song's page, and waits for a curator
+
+**A channel whose pitch bend a return leaves off center, with notes then starting on it, is offered
+the fix that recenters it, as a suggestion the curator adds with a click; it is never applied by
+itself** (2026-12-13), as in KaraokeMachine, whose detector in `sm-fixes` this is. Every later note
+on such a channel plays out of tune until the file bends again: a song played well for three and a
+half minutes and then its English horn and flute played 44 cents sharp to the end. But a part may
+mean to play into a held bend, and nothing in the file tells the two apart for certain, so a person
+decides.
+
+**Bends sharing a timestamp count as one step, the last of them.** Only that one sounds, and a file
+written on a coarse grid (that song has 30 ticks to a quarter) can hold a whole return in one tick,
+shuffled, ending on a step away from center that the detector used to read as a new bend.
+
 ## Suitability also rates how well the parts separate
 
 **A song's suitability is KaraokeMachine's file-quality rubric plus a part-separation component**
