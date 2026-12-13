@@ -1859,6 +1859,17 @@ by the person; built 2026-12-13; note values 2026-12-13; beams 2026-12-13).
   piano music is. Fixed for the song, so the staff does not change while it plays.
 - **Clef and key signature stay at the left**, over the notes that have passed, as a score's
   system starts with them.
+- **The time signature stands after the key signature** (2026-12-13, asked for by the person):
+  the one at the play line's moment, as a score's first system shows it. Its digits are drawn as
+  shapes, not text, so they scale with the staff as the clef does.
+- **A bar or beat line never crosses a note; it stands in the gap before it** (2026-12-13, asked
+  for by the person): drawn at the downbeat's moment, the line ran through the head of the bar's
+  first note, which printed music never does. The notes keep their places, since where a note
+  stands says when to play it; the line moves instead, into the gap between the notes either
+  side, clear of both (in its middle where the gap is too narrow), and stays at its moment where
+  nothing is in the way. A note up to 20 ms early is still the bar's, so the line goes before it.
+  Moving the notes right of the line, as a score spaces them, was rejected: it would break the
+  timing read off the play line.
 - **Colors and names as on the chord staff**: blue heads, or the notes' colors with *Staff notes
   in note colors*; letters with *Note names on the staff*.
 - **No new field in the saved views**: a view keeps `drawn` and `clef` for every lane; `staff` on

@@ -282,6 +282,110 @@ pub fn draw_key_signature(
     }
 }
 
+/// Draws a time signature, `numerator` over `denominator`, on `metrics`' staff from `x0`: the
+/// upper number between the top and middle lines, the lower between the middle and bottom
+/// lines, each centered on the wider. It takes [`StaffMetrics::time_signature_width`] from `x0`.
+pub fn draw_time_signature(
+    pen: &mut Shapes,
+    metrics: &StaffMetrics,
+    (numerator, denominator): (u8, u8),
+    x0: f32,
+    color: Rgb,
+) {
+    let (upper, lower) = (numerator.to_string(), denominator.to_string());
+    let wide = metrics.time_number_width(upper.len().max(lower.len()));
+    for (number, top_step) in [(upper, 8), (lower, 4)] {
+        let left = x0 + (wide - metrics.time_number_width(number.len())) * 0.5;
+        let top = metrics.y_for_step(top_step);
+        for (i, digit) in number.bytes().enumerate() {
+            let dx = i as f32 * (metrics.time_digit_width() + metrics.line_gap * 0.15);
+            draw_time_digit(pen, metrics, digit - b'0', (left + dx, top), color);
+        }
+    }
+}
+
+/// Draws `digit`, 0 to 9, as a time signature has it: bold, two line gaps tall, a
+/// [`StaffMetrics::time_digit_width`] wide, its top left at `(x, y)`.
+fn draw_time_digit(
+    pen: &mut Shapes,
+    metrics: &StaffMetrics,
+    digit: u8,
+    (x, y): (f32, f32),
+    color: Rgb,
+) {
+    let g = metrics.line_gap;
+    let thick = (g * 0.34).max(1.5);
+    // The strokes' middles stay inside the box by half their thickness.
+    let (w, h) = (metrics.time_digit_width() - thick, g * 2.0 - thick);
+    let (x, y) = (x + thick * 0.5, y + thick * 0.5);
+    let at = |(u, v): (f32, f32)| FPoint::new(x + u * w, y + v * h);
+    for (points, closed) in time_digit_strokes(digit) {
+        let points: Vec<FPoint> = points.into_iter().map(at).collect();
+        pen.stroke(&points, closed, thick, color);
+    }
+}
+
+/// An arc of the ellipse centered at `(cx, cy)` with radii `rx` and `ry`, from `a0` to `a1`
+/// degrees counterclockwise from the right as the eye sees it (up the screen is up), in a box
+/// from 0 to 1 either way, down the screen for the second.
+fn arc((cx, cy): (f32, f32), (rx, ry): (f32, f32), (a0, a1): (f32, f32)) -> Vec<(f32, f32)> {
+    const N: usize = 20;
+    (0..=N)
+        .map(|i| {
+            let a = (a0 + (a1 - a0) * i as f32 / N as f32).to_radians();
+            (cx + rx * a.cos(), cy - ry * a.sin())
+        })
+        .collect()
+}
+
+/// The strokes of a time signature's `digit` in a box from 0 to 1 either way, each with whether
+/// it closes on itself.
+fn time_digit_strokes(digit: u8) -> Vec<(Vec<(f32, f32)>, bool)> {
+    let open = |p: Vec<(f32, f32)>| (p, false);
+    let ring = |c, r| (arc(c, r, (0.0, 360.0)), true);
+    match digit {
+        0 => vec![ring((0.5, 0.5), (0.44, 0.5))],
+        1 => vec![
+            open(vec![(0.18, 0.22), (0.55, 0.0), (0.55, 1.0)]),
+            open(vec![(0.22, 1.0), (0.88, 1.0)]),
+        ],
+        2 => {
+            let mut p = arc((0.5, 0.28), (0.42, 0.28), (160.0, -35.0));
+            p.extend([(0.04, 1.0), (0.96, 1.0)]);
+            vec![open(p)]
+        }
+        3 => {
+            let mut p = arc((0.5, 0.25), (0.38, 0.25), (155.0, -90.0));
+            p.extend(arc((0.5, 0.74), (0.44, 0.26), (90.0, -155.0)));
+            vec![open(p)]
+        }
+        4 => vec![open(vec![
+            (0.72, 1.0),
+            (0.72, 0.0),
+            (0.02, 0.68),
+            (0.98, 0.68),
+        ])],
+        5 => {
+            let mut p = vec![(0.9, 0.0), (0.2, 0.0), (0.14, 0.45)];
+            p.extend(arc((0.5, 0.68), (0.44, 0.32), (140.0, -145.0)));
+            vec![open(p)]
+        }
+        6 => vec![
+            open(arc((0.52, 0.55), (0.44, 0.55), (60.0, 190.0))),
+            ring((0.5, 0.72), (0.44, 0.28)),
+        ],
+        7 => vec![open(vec![(0.02, 0.0), (0.98, 0.0), (0.4, 1.0)])],
+        8 => vec![
+            ring((0.5, 0.25), (0.36, 0.25)),
+            ring((0.5, 0.74), (0.44, 0.26)),
+        ],
+        _ => vec![
+            ring((0.5, 0.28), (0.44, 0.28)),
+            open(arc((0.48, 0.45), (0.44, 0.55), (10.0, -120.0))),
+        ],
+    }
+}
+
 /// Draws a grand staff's brace, from the treble's top line to the bass's bottom line, in the
 /// [`GrandStaffMetrics::brace_width`] left of `x1` (where the staves start).
 pub fn draw_brace(pen: &mut Shapes, grand: &GrandStaffMetrics, x1: f32, color: Rgb) {
@@ -478,4 +582,31 @@ pub fn draw_cluster_labels(
         font.draw(canvas, label, x, y, Color::RGB(r, g, b))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_time_digit_stays_in_its_box() {
+        for digit in 0..=9 {
+            let strokes = time_digit_strokes(digit);
+            assert!(!strokes.is_empty(), "{digit} has strokes");
+            for (u, v) in strokes.into_iter().flat_map(|(p, _)| p) {
+                assert!(
+                    (-0.001..=1.001).contains(&u) && (-0.001..=1.001).contains(&v),
+                    "{digit} reaches ({u}, {v})"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_time_signature_is_as_wide_as_its_wider_number() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        assert_eq!(m.time_signature_width(4, 4), m.time_signature_width(6, 8));
+        assert!(m.time_signature_width(12, 8) > m.time_signature_width(6, 8));
+        assert_eq!(m.time_signature_width(3, 16), m.time_signature_width(12, 8));
+    }
 }

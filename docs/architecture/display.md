@@ -378,9 +378,18 @@ the heads, as `draw_cluster` draws them), the loop marks (2 px, `LOOP_MARK`, let
 the line, left of it at the lane's right edge), the letters, then the fixed start on the stage color over
 whatever slid under it: the staff lines, the brace and a system line on the grand staff, the clefs,
 and the key signature at the play line's moment, so a key change reaches the start as its double
-bar reaches the line; the held keys last, over the start, which their accidentals reach in a
+bar reaches the line, then the time signature there (`staff_roll::meter_at`,
+`TempoMap::time_signature_at`; `pm_staff::draw_time_signature`, bold digits stroked as polylines
+two line gaps tall, the upper number between the top and middle lines, the lower under it, so
+they scale with the staff as the clef does, with no font), which `Geometry::start_width` makes
+room for; the held keys last, over the start, which their accidentals reach in a
 narrow lane. Bar lines are always drawn, beat lines only with *Beat lines on the lanes*, so the
-staff is not crowded by default. The play line is drawn last by the screen, the hit line's color and dashes
+staff is not crowded by default. A bar, beat or key-change line is moved off the notes once they
+are laid out (`staff_roll::clear_of`): the notes before it are the clusters whose lowest head
+stands more than `BEAT_EARLY_US` (20 ms) of pixels left of it, the rest after; the line is clamped
+between the last right edge before and the first left edge after (ledger lines included), half a
+line gap (`LINE_CLEARANCE_GAPS`) and half its width clear of each, and stands in the middle of
+the gap where that does not fit. The notes never move, so the timing read off them holds. The play line is drawn last by the screen, the hit line's color and dashes
 down the lane.
 
 **A lane of chord names**: `LaneInstrument::Names` has no keys, strings or staff. The

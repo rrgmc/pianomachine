@@ -1134,4 +1134,21 @@ mod tests {
         assert!(!sig(3, 8).is_compound() && !sig(7, 8).is_compound());
         assert!(!sig(6, 4).is_compound() && !sig(4, 4).is_compound());
     }
+
+    #[test]
+    fn the_time_signature_at_a_moment_is_the_last_one_set_before_it() {
+        let sig = |time_us, numerator| TimeSignature {
+            time_us,
+            bar: 0,
+            numerator,
+            denominator: 4,
+        };
+        let mut map = TempoMap::default();
+        assert_eq!(map.time_signature_at(0), None);
+        map.time_signatures = vec![sig(1_000, 4), sig(5_000, 3)];
+        let at = |t| map.time_signature_at(t).map(|s| s.numerator);
+        assert_eq!(at(0), Some(4), "the first, before it is set");
+        assert_eq!(at(4_999), Some(4));
+        assert_eq!(at(5_000), Some(3));
+    }
 }

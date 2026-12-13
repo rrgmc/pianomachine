@@ -3599,7 +3599,11 @@ impl Screen {
             let key = |t: u64| staff_roll::key_at(shown.song, shown.transpose, reach.unwritten, t);
             // The line stands clear of the clef and key signature, however narrow the lane, with
             // room before it for the keys held and their accidentals.
-            let start = left + geometry.start_width(key(now_us));
+            let start = left
+                + geometry.start_width(
+                    key(now_us),
+                    staff_roll::meter_at(&shown.song.tempo_map, now_us),
+                );
             let play_x = (left + rect.w * shown.staff_line.share())
                 .max(start + geometry.line_gap() * 4.0)
                 .min(right);
