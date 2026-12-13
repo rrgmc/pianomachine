@@ -255,10 +255,10 @@ of [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-p
 **PianoMachine runs on Google TV (a Google TV Streamer or a Chromecast with Google TV) as the same
 Android application as on phones and tablets, listed on the television's home screen, played with
 the television's remote and set up from a phone's, a tablet's or a computer's browser**
-(2026-12-13; built to [the plan](../plans/tv.md); at first the remote alone was to do everything,
-amended the same day). A
-television is a practice screen too: on the wall over a piano, or across the room from one, larger
-than a tablet on the music stand and already in the room.
+(2026-12-13; built the same day, see [the Android notes](../architecture/android.md#on-a-television);
+at first the remote alone was to do everything, amended the same day). A television is a practice
+screen too: on the wall over a piano, or across the room from one, larger than a tablet on the
+music stand and already in the room.
 
 - **The same application, not a third one**: the screen chooses the layout on a phone and a tablet
   ([one app on every device](#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired)),

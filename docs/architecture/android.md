@@ -10,8 +10,9 @@ Pocket was removed on 2026-12-12, when the app took over its layout as its compa
 checks still to do on a phone are in [the phone plan](../plans/phone.md). It is KaraokeMachine's Android
 machine (its `docs/architecture/android.md`), copied and cut down as [the iOS port](ios.md) was: no
 video and no web pages. Its television and its 32-bit build came back on 2026-12-13
-([Google TV](../decisions/foundations.md#google-tv-is-a-device-the-same-app-played-with-its-remote),
-built to [the television plan](../plans/tv.md)); see [On a television](#on-a-television).
+([Google TV](../decisions/foundations.md#google-tv-is-a-device-the-same-app-played-with-its-remote));
+see [On a television](#on-a-television), and what is still to check with a real remote in
+[Checked by hand on a television](#checked-by-hand-on-a-television).
 
 **What stands today is the native side and the shell**: the app's library and SDL,
 cross-compiled for `arm64-v8a` (phones and tablets), `armeabi-v7a` (televisions) and, when asked
@@ -702,7 +703,7 @@ lists no 64-bit ABI), 1920×1080, the release APK of both ABIs installed with `a
 - **Memory** with Colombo loaded and the bundled bank compiled in: 359 MB PSS, 431 MB RSS (294 MB
   native heap, 47 MB graphics), and 2.06 GB of a 32-bit process's address space, as
   KaraokeMachine's with its own bank.
-- **Game mode** (milestone 6, the same day): the log says `game mode: asked; the display says
+- **Game mode** (the same day): the log says `game mode: asked; the display says
   it has one: true`, and `dumpsys display` shows what Android did with it. The HDMI sink there
   (an AV receiver before the television) reports no ALLM (`allmSupported false`) but the game
   content type (`gameContentTypeSupported true`), and Android asked for both
@@ -712,7 +713,77 @@ lists no 64-bit ABI), 1920×1080, the release APK of both ABIs installed with `a
   app's loopback port) showed its notice on the television at once, as View's Notes earlier
   had before the two were merged.
 - **Not seen**: a real remote's keys, the sound through HDMI, a MIDI keyboard, the screensaver;
-  [the plan's checks](../plans/tv.md#checks-on-a-television) hold them.
+  [the checks by hand](#checked-by-hand-on-a-television) hold them.
+
+**The whole of it, end to end (2026-12-13)**, on the same Streamer: the armv7 release APK from
+master installed with `adb install -r`, `adb shell input keyevent` standing in for the remote, and
+the admin page in a computer's browser.
+
+- **With the keys alone**: Up from the songs reached the search, and OK on it raised the
+  television's own keyboard, with its hint to hold the microphone for a voice; the text typed
+  narrowed the list to one song, and Down and OK opened it. OK played and paused, Left went back
+  five seconds a press, Up reached the bottom bar, and Loop pressed twice set A and then B, the
+  song going back to A. The speed button opened Practice with the highlight on its −, and OK twice
+  made 90%; BACK closed the panel and gave the highlight back to its button. **Views** listed the
+  view saved from the page, and OK put it back, with its notice.
+- **The page**: at the home network's address it asked for the code before anything else; the
+  address and the code were read from **From a phone**'s card on the television. The rest went
+  through `adb forward` to the app's port from the computer's loopback address, which the guard
+  lets through without the code, so a code typed into the page from another device is still
+  [to check](#checked-by-hand-on-a-television).
+- **From the page, each change on the television at once**: the demo package of
+  `tools/dev/screenshots`, sent with the page's picker, replaced the same package there, and the
+  song list said so; a part put on a new lane turned the television to the Stage with that lane; a
+  second part on a second lane, its box dragged onto the first one's left edge, swapped the lanes'
+  places (`B|A`); **Mute** crossed out the part's icon on its lane. A view saved from the page was
+  in its list at once, and the song's views file came back to the computer (`GET /song/views`, the
+  page's *Download the views*).
+- **Found**: the page asks a new view's, a renamed view's and a new folder's name with the
+  browser's `prompt()`, which an app's built-in browser may not offer: the button then does
+  nothing. A phone's or a computer's own browser has it. And a song opened with its Lanes panel
+  left open showed the highlight inside the panel, though the remote never reaches Lanes; BACK
+  closed the panel, and the next BACK left the song, there being no highlight to hide.
+
+## Checked by hand on a television
+
+What only a person with a television, its own remote and a piano can settle; `adb`'s keys and an
+emulator do not. Each is checked before a release says a television works, and a result found
+moves up into [On a television](#on-a-television) as a dated record. Marked *(adb)* where the
+check with `adb shell input keyevent` above has covered as much as it can, which leaves the real
+remote's half.
+
+- **Which keys a real remote sends**, from the log: OK, BACK (KaraokeMachine's arrived as Esc), a
+  long press of OK, and the media keys of another remote or a paired keyboard. *(adb: Return,
+  `AcBack`, `Escape` and `MediaPlayPause` arrive, and each key's work was seen.)*
+- **The remote on the song screen and the song list**: OK, the arrows and BACK pressed on the remote
+  itself; a long press of OK pressing once; the television's keyboard raised from the search with
+  the remote, and a voice search. *(adb: the keyboard rose with its voice hint, and typed text
+  searched.)*
+- **The screensaver** (Ambient mode) while a song is paused, and the screen kept on while one
+  plays.
+- **The sound** through HDMI, and a song played on the piano over MIDI.
+- **A MIDI keyboard**: Bluetooth MIDI paired from Settings, and USB through a hub on the device's
+  USB-C port.
+- **Memory** on a 32-bit system with the bundled bank and a large package. *(Measured above with
+  the small demo package only.)*
+- **A keyboard and a mouse** paired with the television: the desktop's keys, and the highlight
+  hidden by the mouse.
+- **The page from another device over the home network**, with the code typed into it: the API
+  starts on the home network by itself on a first start (`pm_machine_core::tv::is_tv()`), and a
+  route answers a device that gives the code. *(adb: the page at the network address served and
+  asked for the code; the rest of the page was tried through `adb forward`.)*
+- **The page from a phone while the remote is in use**: both at once, each change shown on the
+  other, including a change made with the remote showing on the page as it is made. *(adb: a
+  computer's page beside `adb` keys, the page's changes seen on the television at once; the page
+  opened on the state the keys had set.)*
+- **The empty song list's card**, shown at once on a television with no packages, and closed for
+  the run by BACK.
+- **The picture's delay**, by eye and ear, on a television over HDMI with a song played on the
+  piano over MIDI: whether the television switches to its game mode when the app starts (its
+  picture mode, or its own latency readout); the **Note timing** below zero that makes the notes
+  meet the keys, with game mode and without it (another picture mode); and that with the sound
+  through the television 0 keeps sound and notes together. The values found go into the guide as a
+  starting point.
 
 ## Sound on a phone
 
