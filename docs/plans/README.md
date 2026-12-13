@@ -13,4 +13,4 @@ only this file means nothing is being built to a plan. The convention is
 | [`song-views.md`](song-views.md) | Song views: a song's parts saved by the player, moved between devices as a folder |
 | [`ipad.md`](ipad.md) | The whole app on an iPad: the shell (done), the device, settings, Bluetooth MIDI |
 | [`phone.md`](phone.md) | The app on a phone, built: what is left to check on an iPhone, an Android phone and with a MIDI keyboard |
-| [`tv.md`](tv.md) | The app on Google TV, driven by its remote, and the API on the home network that brings it songs |
+| [`tv.md`](tv.md) | The app on Google TV, played with its remote, and the admin page on the home network that sets it up |
