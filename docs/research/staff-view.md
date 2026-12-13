@@ -61,9 +61,22 @@ checked for this note).
 
 ## Open questions
 
-- **Sharps or flats.** A file's key signature meta event where present; `pm-song` reads time
-  signatures but not key signatures today (verified), and a few KAR files write one in the lyric
-  stream (`B=#####`; `pm-song`'s lyric annotations read that form, verified).
+The proportional staff was built on a lane of notes on 2026-12-13 ([the
+decision](../decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways)),
+which settles the treble-or-bass, seconds, lanes, bar lines, keyboard and drums questions below;
+the rest stay open.
+
+- **Lyrics under the staff**, each syllable under the notes it is sung on, as printed songs do.
+- **Transposing clefs** (a guitar's treble an octave down), so a guitar part sits on the staff as
+  guitar music is written.
+- **Accidentals carried through the bar**, as printed music does, rather than written on every
+  note that differs from the key: the bar lines are there, but without written rhythm each note
+  reads by itself.
+- **A staff of chords that scrolls sideways**, in place of the falling chord cards on a lane of
+  chords.
+- **Sharps or flats.** A file's key signature meta event where present (read since 2026-12-13),
+  and a few KAR files write one in the lyric stream (`B=#####`): about 2 in 20,000 corpus files,
+  so not read; `sm-lyrics` only finds where the annotation ends, to drop it from the first line.
   Otherwise the key estimated from
   the notes (the chord detection, [`chord-detection.md`](chord-detection.md), is a related
   problem), else a fixed rule (sharps going up, say).

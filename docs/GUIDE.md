@@ -660,11 +660,12 @@ lane can stand beside lanes of keys, each player reading their own.
   it.
 - **The key**: the clef and the key signature stay at the left, the notes sliding under them. The
   key is the file's key signature, moved with the song's transposition. Most files played in by
-  hand write none (or write C whatever the key); for a song with none the key is worked out once
-  from the lane's notes over the whole song, so a song in D gets two sharps rather than a sharp on
-  every F and C. A minor key is written with its relative major's signature, as printed music is.
-  It is an estimate: where the notes name no key, the staff is in C. Each note that differs from the key has its sharp, flat or natural, every time,
-  as nothing carries through the bar. Where the key changes a thin double bar crosses the staff,
+  hand write none, or write C major whatever the key; for a song with none, or with C major alone,
+  the key is worked out once from the lane's notes over the whole song, so a song in D gets two
+  sharps rather than a sharp on every F and C. C major beside another key, or A minor, is kept as
+  written. A minor key is written with its relative major's signature, as printed music is. It is
+  an estimate: where the notes name no key, the staff is in C. Each note that differs from the key
+  has its sharp, flat or natural, every time, as nothing carries through the bar. Where the key changes a thin double bar crosses the staff,
   and the signature at the left changes as the double bar reaches the play line.
 - **Bar lines** cross the staff at every bar; with **Beat lines on the lanes** in the View panel,
   fainter ones mark the beats.
@@ -676,6 +677,13 @@ lane can stand beside lanes of keys, each player reading their own.
   notes**, as on the chord staff.
 - **Staff play line** in the View panel (`--staff-line 25|33|50`; 25% at first) stands the play
   line a quarter, a third or half of the way across the lane, always clear of the clef and key.
+- **The keys you hold** on a MIDI instrument show as hollow heads just left of the play line, in
+  the held keys' color, with their sharps, flats or naturals against the key, so your note stands
+  beside the one to play. On the grand staff each goes on the staff it belongs to, middle C and up
+  on the treble.
+- **The loop's A and B** are vertical lines across the staff, lettered, as they are lines across
+  the falling notes.
+- **Clicking a note** on the staff picks its part, as clicking a falling note does.
 - A staff lane has no keys, so auto-fit, the lane's keyboard and the played chord's names leave it
   out. Drum parts on it are not drawn on the staff (they light the pads); a lane with only drums
   stays a lane of drums. A lane of chords set to a guitar, ukulele or names, turned to notes, draws

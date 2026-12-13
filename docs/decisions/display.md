@@ -1778,8 +1778,7 @@ the lane's foot, where the keys would be, with the next one beside it** (2026-12
 **A lane of notes can be drawn as a staff: every note of its parts placed on the staff by pitch
 and along it by time, moving right to left past a play line, with no written durations, rests,
 ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*,
-*Treble*, *Bass* or *Grand*** (2026-12-13, asked for by the person; planned in
-[`staff-lane.md`](../plans/staff-lane.md), built 2026-12-13).
+*Treble*, *Bass* or *Grand*** (2026-12-13, asked for by the person; built 2026-12-13).
 
 - **Why**: it teaches reading pitch on the staff, the part of reading music that carries over to
   printed scores, on any part of any file, which the [chord
@@ -1805,6 +1804,12 @@ ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on a staff, its *C
 - **Accidentals against the key, on every note that differs from it**: the file's key signature
   where it has one, else a key estimated from the notes. Not carried through the bar, as printed
   music does: with no written rhythm, each note reads by itself.
+- **A song whose only key signature is C major is read as writing none** (2026-12-13): the staff
+  takes the estimated key. Over 5,000 corpus files two written signatures in three are C major,
+  and the estimate agrees with only a quarter of them, where it agrees with three in four of the
+  other keys written: most are a sequencer's default, not a key anybody chose, and a song in A♭
+  read in C is all accidentals. C major written beside another signature, or flagged minor (A
+  minor), was chosen, and stands.
 - **Grand staff where the range asks for it**: *Auto* picks treble or bass when nine notes in ten
   fit one of them with three ledger lines at most, and grand otherwise, split at middle C, as
   piano music is. Fixed for the song, so the staff does not change while it plays.
@@ -1815,7 +1820,18 @@ ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on a staff, its *C
 - **No new field in the saved views**: a view keeps `drawn` and `clef` for every lane; `staff` on
   a lane of notes, and `grand`, are new values of them.
 - **No keyboard on the lane**: the staff takes the whole box. The keys held on a MIDI instrument
-  are to be shown as hollow heads on the play line instead.
+  stand as hollow heads at the play line instead, in the held-key color, spelled in the lane's key
+  with accidentals against it, on the staff each goes on: a head's width left of the line, so the
+  player's note stands beside the one to play rather than on it.
+- **The loop's A and B are vertical lines on the staff**, at their moments, in the loop marks'
+  color and lettered, as they are lines across the falling notes.
+- **A click on a note on the staff picks its part**, as a click on a falling note does.
+- **Not decided yet**: lyrics under the staff, each syllable under the notes it is sung on; an
+  8va line for a passage beyond a set number of ledger lines; transposing clefs (a guitar's treble
+  an octave down), so a guitar part sits on the staff as guitar music is written; accidentals
+  carried through the bar, as printed music does; a lane of chords on a staff that scrolls
+  sideways, in place of the falling chord cards. Open questions in [the staff view
+  research](../research/staff-view.md).
 
 ## The last chord can be named in the lanes' corner
 

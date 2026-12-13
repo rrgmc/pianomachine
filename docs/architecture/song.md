@@ -58,6 +58,10 @@ does not vary. Measured with `task keys` over 5,000 files sampled across the loc
   `sm-lyrics` only finds where such an annotation ends, not which key it names, so the staff does
   not read them.
 
+So the staff lane reads a song whose every key signature is C major, not flagged minor, as writing
+none, and takes the estimate (`pm-display`'s `staff_roll::key_written`; [the
+decision](../decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways)).
+
 **The words are read too** (`Song::lyrics`, module `lyrics`): lines of timed syllables
 (`LyricLine`, `Syllable`, in microseconds), copied and much reduced from KaraokeMachine's
 `km-song`. The conventions are tried in KM's order: Soft Karaoke (a `@KMIDI KARAOKE FILE` text

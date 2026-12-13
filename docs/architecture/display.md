@@ -309,8 +309,8 @@ chords, and draws keys with it) and a melodic part is played on it; a lane of on
 `LaneKind::Drums`. It is not `keyed()`, so it has no keyboard, takes an even share of the row as
 a lane of lyrics does, is left out of auto-fit's glide, the octave guides, the hit line, the
 played-chord plates and the *Too narrow* warning, and `sort_notes` drops its parts' notes as it does
-a lane of chords'. `Screen::draw_staff_lanes` draws it after the keyboards, over the loop marks
-(whose horizontal lines mean nothing on a staff), from the stage's top to its foot:
+a lane of chords'. `Screen::draw_staff_lanes` draws it after the keyboards, over the falling lanes' loop marks
+(whose horizontal lines mean nothing on a staff; it draws its own), from the stage's top to its foot:
 `Screen::staff_reach` works out once per set of parts (`staff_reaches`, a few kept) a `Reach` from
 `part_notes` (transposed, stray keys left out): `auto_staves` (treble when nine notes in ten are F3
 and up, bass when G4 and down, the one whose middle line the median is nearer when both, else
@@ -321,23 +321,38 @@ under the lane's label), and `unwritten_key`, the key where the song sets none: 
 from the lane's parts, not the whole song, and only once per set of parts, as the rest of the
 reach is; the notes are transposed, so the estimate follows the transposition. `staff_roll::key_at` reads `Song::key_at` at a time, moved by
 `Shown::transpose` (`pm_song::KeySignature::transposed`), bridged to `pm_staff::KeySignature` by its
-fifths. A `Roll` is the moment: `px_per_us` is the stage's falling speed (`(line_y - top) /
+fifths; the names collide, a timed event in `pm-song` and the key alone in `pm-staff`. Where
+`staff_roll::key_written` is false (no signature, or every one C major and not flagged minor, a
+sequencer's default by [the decision](../decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways))
+it takes `unwritten` instead. A `Roll` is the moment: `px_per_us` is the stage's falling speed (`(line_y - top) /
 lookahead`, so the grid's box lookahead and the hit line move it as they move the falling notes),
 `play_x` at `Shown::staff_line`'s share of the lane (`StaffLine`, the View panel's *Staff play
 line*, `--staff-line`, `DisplaySettings::staff_line`), pushed right of the fixed start
-(`Geometry::start_width`: brace, clef, signature) by two line gaps. The visible notes come from
+(`Geometry::start_width`: brace, clef, signature) by four line gaps, room for the held keys and
+their accidentals before it. The visible notes come from
 `Song::notes_between` over `Roll::in_view`, as `sort_notes` finds the falling ones, filtered to the
-lane's parts and colored `CHORD_KEY` or, with `staff_note_colors`, by `Coloring`. `staff_roll::lay_out`
+lane's parts and colored `CHORD_KEY` or, with `staff_note_colors`, by `Coloring`, each with its
+part. `staff_roll::lay_out`
 is pure (tested without a window): the bars (`Beat::is_downbeat`, and the counted beats with
 `Shown::beat_lines`), a double bar at each key change in view, a tail per note
 (half a line gap high, the head's color at 0.55), and the heads in clusters of one staff starting
 within `CLUSTER_US` (40 ms) of the first, a key twice one head, each cluster spelled in the key at
 its start, `ClusterLayout::layout_in_key`, darkened once started with `dim_sounding`, lettered with
-`staff_names`. `staff_roll::draw` clips to the lane and draws them back to front (ledger lines under
-the heads, as `draw_cluster` draws them), the letters, then the fixed start on the stage color over
+`staff_names`; the loop marks in the lane (`Roll::loop_marks`, from `Shown::loop_marks`, by
+`Roll::x_of`); the keys held (`Roll::held`, `Shown::held`), hollow `NoteHead`s in
+`held_mark(back)`, the held-key color, spelled in the key at the moment, one
+`ClusterLayout::layout_in_key` per staff `Geometry::staff_for_key` gives, `HELD_SHIFT` (2.4) head
+radii left of `play_x`: a cluster's heads are placed by step alone, so a held key on the line
+would cover the note to play on its step; and each note's spot, its head and tail with its part,
+which the screen adds to `note_spots` so a click picks its part as on a falling note.
+`staff_roll::draw` clips to the lane and draws them back to front (ledger lines under
+the heads, as `draw_cluster` draws them), the loop marks (2 px, `LOOP_MARK`, lettered right of
+the line, left of it at the lane's right edge), the letters, then the fixed start on the stage color over
 whatever slid under it: the staff lines, the brace and a system line on the grand staff, the clefs,
 and the key signature at the play line's moment, so a key change reaches the start as its double
-bar reaches the line. The play line is drawn last by the screen, the hit line's color and dashes
+bar reaches the line; the held keys last, over the start, which their accidentals reach in a
+narrow lane. Bar lines are always drawn, beat lines only with *Beat lines on the lanes*, so the
+staff is not crowded by default. The play line is drawn last by the screen, the hit line's color and dashes
 down the lane.
 
 **A lane of chord names**: `LaneInstrument::Names` has no keys, strings or staff. The
@@ -851,7 +866,9 @@ and `HelpSheet::locale` say which catalog a frame is drawn in, and everything el
 worded by the app. A width measured for a layout is measured on the words drawn, so a longer
 translation moves the layout with it. A compact screen's Lanes sheet is the Lanes panel's own code
 (`LanesLayout::sheet`), so its words are this catalog's; its `lanes-shape` names the *Shape*
-button.
+button. The tests that every catalog key is asked for read only quoted keys of lowercase letters
+and dashes, so a key is spelled that way: the staff play line's values are
+`panel-staff-line-quarter` and so on, not `-25`.
 
 ## The list to pick from
 
