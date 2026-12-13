@@ -341,15 +341,24 @@ lane's parts and colored `CHORD_KEY` or, with `staff_note_colors`, by `Coloring`
 part. `staff_roll::lay_out`
 is pure (tested without a window): the bars (`Beat::is_downbeat`, and the counted beats with
 `Shown::beat_lines`), a double bar at each key change in view, a tail per note
-(half a line gap high, the head's color at 0.55), and the heads in clusters of one staff starting
+(half a line gap high, the head's color at 0.55) unless `Roll::durations` (`Shown::staff_durations`),
+and the heads in clusters of one staff starting
 within `CLUSTER_US` (40 ms) of the first, a key twice one head, each cluster spelled in the key at
 its start, `ClusterLayout::layout_in_key`, darkened once started with `dim_sounding`, lettered with
-`staff_names`; the loop marks in the lane (`Roll::loop_marks`, from `Shown::loop_marks`, by
+`staff_names`. With `durations` a cluster is written instead (`staff_roll::written`): each note's
+written end (`written_end`: the next start on its staff past the cluster window when the note
+sounds ¾ to 2 times that gap, else its own end), as `pm_staff::Duration::nearest` of its beats at
+`TempoMap::tempo_at` its start; one stack a value, `ClusterLayout::layout_in_key_with_duration`, its
+stem forced up for the stack reaching highest and down for the others when there are several,
+left to engraving's rule for one; a key twice keeps its longer value. The screen fetches the notes
+as far again past the right edge with durations, so a note near the edge finds the next one.
+`Duration::from_beats`, coarse (quarter to whole, eighth below), stays the chord cards'; the loop marks in the lane (`Roll::loop_marks`, from `Shown::loop_marks`, by
 `Roll::x_of`); the keys held (`Roll::held`, `Shown::held`), hollow `NoteHead`s in
 `held_mark(back)`, the held-key color, spelled in the key at the moment, one
 `ClusterLayout::layout_in_key` per staff `Geometry::staff_for_key` gives, `HELD_SHIFT` (2.4) head
 radii left of `play_x`: a cluster's heads are placed by step alone, so a held key on the line
-would cover the note to play on its step; and each note's spot, its head and tail with its part,
+would cover the note to play on its step; and each note's spot, its head and tail (its head alone
+with durations) with its part,
 which the screen adds to `note_spots` so a click picks its part as on a falling note.
 `staff_roll::draw` clips to the lane and draws them back to front (ledger lines under
 the heads, as `draw_cluster` draws them), the loop marks (2 px, `LOOP_MARK`, lettered right of

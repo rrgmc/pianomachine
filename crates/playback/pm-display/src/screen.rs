@@ -302,6 +302,9 @@ pub struct Shown<'a> {
     /// Whether a staff chord lane's noteheads carry their notes' letters beside them: a
     /// setting of its own, apart from [`Shown::note_names`].
     pub staff_names: bool,
+    /// Whether a staff lane of notes writes each note's length as a note value (head, stem,
+    /// flags and dot) rather than a tail as long as it lasts.
+    pub staff_durations: bool,
     /// Whether each part is muted, by part number.
     pub muted: &'a [bool],
     /// Whether each part is soloed, by part number. A part that is muted, or not soloed while
@@ -3608,6 +3611,7 @@ impl Screen {
                 beat_lines: shown.beat_lines,
                 dim_sounding: shown.dim_sounding,
                 names: shown.staff_names,
+                durations: shown.staff_durations,
                 held: shown.held,
                 held_color: held_mark(style.back),
                 loop_marks: shown.loop_marks,
@@ -3625,6 +3629,13 @@ impl Screen {
                 } else {
                     CHORD_KEY
                 }
+            };
+            // With durations, as far again past the right edge: a note's written length can
+            // end where the next note starts.
+            let until = if shown.staff_durations {
+                until.saturating_add(until.saturating_sub(from))
+            } else {
+                until
             };
             let notes: Vec<staff_roll::RollNote> = shown
                 .song
@@ -7383,6 +7394,7 @@ mod tests {
             repeated_names: true,
             neck_names: false,
             staff_names: false,
+            staff_durations: true,
             muted: &off,
             solo: &off,
             loop_marks: [None; 2],
@@ -7461,6 +7473,7 @@ mod tests {
             repeated_names: true,
             neck_names: false,
             staff_names: false,
+            staff_durations: true,
             muted,
             solo,
             loop_marks: [None; 2],
@@ -7636,6 +7649,7 @@ mod tests {
             repeated_names: true,
             neck_names: false,
             staff_names: false,
+            staff_durations: true,
             muted: &off,
             solo: &off,
             loop_marks: [None; 2],
@@ -7825,6 +7839,7 @@ mod tests {
             repeated_names: true,
             neck_names: false,
             staff_names: false,
+            staff_durations: true,
             muted: off,
             solo: off,
             loop_marks: [None; 2],
@@ -7985,6 +8000,7 @@ mod tests {
             repeated_names: true,
             neck_names: false,
             staff_names: false,
+            staff_durations: true,
             muted: &[],
             solo: &[],
             loop_marks: [None; 2],

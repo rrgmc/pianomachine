@@ -1504,6 +1504,14 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-hit-line-hint")),
             Control::Switch(state.hit_line, SideHit::HitLine),
         );
+        rows.row(
+            &w("panel-staff-durations"),
+            Some(&w("panel-staff-durations-hint")),
+            Control::Switch(
+                c.staff_durations,
+                SideHit::Control(ControlHit::StaffDurations),
+            ),
+        );
         let places: Vec<String> = StaffLine::ALL.iter().map(|&l| w(l.key())).collect();
         rows.row(
             &w("panel-staff-line"),
