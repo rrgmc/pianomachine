@@ -19,21 +19,26 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use pm_api::dto::{
-    ControlDto, ControlValue, FolderDto, GroupDto, NowPlayingDto, NumberDto, OptionDto, PackageDto,
-    PanelDto, RowDto, SectionDto, SongDto, TransportCommand, TransportDto,
+    ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto,
+    NowPlayingDto, NumberDto, OptionDto, PackageDto, PanelDto, RowDto, SectionDto, SongDto,
+    SongFilterDto, SongPageDto, SongRowDto, SongSearch, TransportCommand, TransportDto,
+    ViewCommand,
 };
 use pm_api::{ControlError, Controller, FileOut, Snapshot};
 use pm_display::{
-    ControlHit, DescribedControl, PanelDescription, PanelId, SideHit, SidePanelLayout,
+    ControlHit, DescribedControl, PanelDescription, PanelId, SideHit, SidePanelLayout, SongFilter,
 };
 use pm_machine_core::practice::{
     CLICK_VOLUME_STEP, SPEED_MAX, SPEED_MIN, SPEED_STEP, TRANSPOSE_MAX,
 };
-use pm_pkg::{LoadedSong, SongEntry};
+use pm_pkg::{LoadedSong, Playable, SongEntry};
 
-use pm_machine_core::words::{self, say};
+use pm_machine_core::browser;
+use pm_machine_core::song_language;
+use pm_machine_core::words::{self, say, say_with};
 
 use crate::App;
+use crate::views;
 
 /// What the API asks the main loop to do.
 pub enum Order {
@@ -53,8 +58,8 @@ pub enum Order {
     Run(Box<dyn FnOnce(&mut App) + Send>),
 }
 
-/// The panels the API describes and sets, so far: the others are described in later steps.
-pub const DESCRIBED: [PanelId; 2] = [PanelId::Practice, PanelId::View];
+/// The panels the API describes and sets, so far: Lanes and Parts are described in a later step.
+pub const DESCRIBED: [PanelId; 3] = [PanelId::Practice, PanelId::View, PanelId::Settings];
 
 /// How long a request waits for the main loop: long enough to read a large package, short
 /// enough that a window gone still answers.
@@ -253,6 +258,50 @@ impl Controller for Machine {
     fn transport(&self, command: TransportCommand) -> Result<(), ControlError> {
         self.run(move |app| app.transport(command))?
     }
+
+    fn songs(&self, search: SongSearch) -> Result<SongPageDto, ControlError> {
+        self.run(move |app| app.song_page(&search))
+    }
+
+    fn languages(&self) -> Result<Vec<LanguageDto>, ControlError> {
+        self.run(|app| {
+            (app.songs.catalog.languages().into_iter())
+                .map(|(tag, songs)| LanguageDto {
+                    name: song_language::language_name(&tag),
+                    tag,
+                    songs,
+                })
+                .collect()
+        })
+    }
+
+    fn open_song(&self, key: &str) -> Result<NowPlayingDto, ControlError> {
+        let key = key.to_owned();
+        self.run(move |app| {
+            let index = (app.songs.catalog.songs.iter())
+                .position(|s| s.key == key)
+                .ok_or_else(|| ControlError::Unknown(format!("there is no song `{key}`")))?;
+            app.open_listed(index).map_err(ControlError::Rejected)?;
+            let song = &app.songs.catalog.songs[index];
+            Ok(NowPlayingDto {
+                title: song.title.clone(),
+                artist: song.artist.clone(),
+                parts: app.loaded.as_ref().map_or(0, |l| l.parts.parts.len()),
+            })
+        })?
+    }
+
+    fn favorites_folder(&self, command: FolderCommand) -> Result<String, ControlError> {
+        self.run(move |app| {
+            let said = app.favorites_folder(command);
+            app.heed();
+            said
+        })?
+    }
+
+    fn song_view(&self, command: ViewCommand) -> Result<String, ControlError> {
+        self.run(move |app| app.song_view(command))?
+    }
 }
 
 impl App {
@@ -373,6 +422,185 @@ impl App {
         Ok(())
     }
 
+    /// A page of the song list: the songs `search` finds under its filter, as the song list
+    /// would show them, with the folders each is in.
+    fn song_page(&self, search: &SongSearch) -> SongPageDto {
+        let songs = &self.songs;
+        let catalog = &songs.catalog;
+        let filter = match search.filter {
+            SongFilterDto::All => SongFilter::All,
+            SongFilterDto::Recent => SongFilter::Recent,
+            SongFilterDto::Favorites(folder) => SongFilter::Favorites(folder),
+            SongFilterDto::Package(package) => SongFilter::Package(package),
+            SongFilterDto::Files => SongFilter::Folder,
+        };
+        let found = browser::matching(
+            catalog,
+            &search.query,
+            filter,
+            search.language.as_deref(),
+            &songs.browser.recent,
+            &songs.browser.folders,
+        );
+        let rows = (found.iter().skip(search.offset).take(search.limit))
+            .map(|&index| {
+                let song = &catalog.songs[index];
+                SongRowDto {
+                    key: song.key.clone(),
+                    title: song.title.clone(),
+                    artist: song.artist.clone(),
+                    duration_ms: song.duration_ms,
+                    parts: song.parts,
+                    package: song.package,
+                    language: song.language.clone(),
+                    folders: self.folders_of(&song.key),
+                    problem: match catalog.playable(index) {
+                        Playable::No(why) => Some(why.clone()),
+                        Playable::Yes | Playable::Unchecked => None,
+                    },
+                    play: song.play,
+                    sing: song.sing,
+                }
+            })
+            .collect();
+        SongPageDto {
+            total: found.len(),
+            offset: search.offset,
+            songs: rows,
+        }
+    }
+
+    /// The favorites folders the song keyed `key` is in, by index.
+    fn folders_of(&self, key: &str) -> Vec<usize> {
+        (self.songs.browser.folders.iter().enumerate())
+            .filter(|(_, folder)| folder.songs.iter().any(|k| k == key))
+            .map(|(index, _)| index)
+            .collect()
+    }
+
+    /// Makes, renames or deletes a favorites folder, or puts a song in one or takes it out, as
+    /// the folders' lists do, with the folders as the other app may have left them.
+    fn favorites_folder(&mut self, command: FolderCommand) -> Result<String, ControlError> {
+        self.songs.reload_lists();
+        let folders = self.songs.browser.folders.len();
+        let folder = |folder: usize| {
+            (folder < folders)
+                .then_some(folder)
+                .ok_or_else(|| ControlError::Unknown(format!("there is no folder {folder}")))
+        };
+        Ok(match command {
+            FolderCommand::Make(name) => self.songs.make_folder(&name),
+            FolderCommand::Rename(at, name) => self.songs.rename_folder_to(folder(at)?, &name),
+            FolderCommand::Delete(at) => {
+                (self.songs.remove_folder(folder(at)?)).map_err(ControlError::Rejected)?
+            }
+            FolderCommand::File {
+                folder: at,
+                key,
+                put,
+            } => {
+                let at = folder(at)?;
+                let index = (self.songs.catalog.songs.iter())
+                    .position(|s| s.key == key)
+                    .ok_or_else(|| ControlError::Unknown(format!("there is no song `{key}`")))?;
+                self.songs.file_song(index, at, put)
+            }
+        })
+    }
+
+    /// Saves, puts back, renames or deletes a view of the song open, as the Views list does, and
+    /// says so on the screen as it does.
+    fn song_view(&mut self, command: ViewCommand) -> Result<String, ControlError> {
+        let Some(loaded) = &self.loaded else {
+            return Err(ControlError::NoSong);
+        };
+        if !self.views.keeps() {
+            return Err(ControlError::Rejected(say("views-none-kept")));
+        }
+        if loaded.hash.is_none() {
+            return Err(ControlError::Rejected(say("views-no-hash")));
+        }
+        let count = self.song_views.views.len();
+        let view = |view: usize| {
+            (view < count)
+                .then_some(view)
+                .ok_or_else(|| ControlError::Unknown(format!("the song has no view {view}")))
+        };
+        let names = |except: Option<usize>| -> Vec<String> {
+            (self.song_views.views.iter().enumerate())
+                .filter(|&(i, _)| Some(i) != except)
+                .map(|(_, v)| v.name.clone())
+                .collect()
+        };
+        let said = match command {
+            ViewCommand::Save(name) => {
+                let name = match name {
+                    Some(name) => {
+                        let used = names(None);
+                        let used: Vec<&str> = used.iter().map(String::as_str).collect();
+                        views::unused_name(name.trim(), &used)
+                    }
+                    None => views::next_name(&self.song_views, &say("views-default-name")),
+                };
+                let captured = loaded.capture(name.clone());
+                self.song_views.views.push(captured);
+                if let Err(why) = self.write_views() {
+                    self.song_views.views.pop();
+                    return Err(ControlError::Rejected(why));
+                }
+                self.applied_view = Some(count);
+                say_with("views-saved-new-touch", &[("name", name.into())])
+            }
+            ViewCommand::Update(at) => {
+                let at = view(at)?;
+                let old = self.song_views.views[at].clone();
+                self.song_views.views[at] = loaded.capture(old.name.clone());
+                if let Err(why) = self.write_views() {
+                    self.song_views.views[at] = old;
+                    return Err(ControlError::Rejected(why));
+                }
+                self.applied_view = Some(at);
+                say_with("views-saved-changes", &[("name", old.name.into())])
+            }
+            ViewCommand::Apply(at) => {
+                // Says it on the screen itself.
+                return Ok(self.apply_view(view(at)?).unwrap_or_default());
+            }
+            ViewCommand::Rename(at, name) => {
+                let at = view(at)?;
+                let used = names(Some(at));
+                let used: Vec<&str> = used.iter().map(String::as_str).collect();
+                let name = views::unused_name(name.trim(), &used);
+                let old = std::mem::replace(&mut self.song_views.views[at].name, name.clone());
+                if old != name
+                    && let Err(why) = self.write_views()
+                {
+                    self.song_views.views[at].name = old;
+                    return Err(ControlError::Rejected(why));
+                }
+                say_with("views-renamed", &[("name", name.into())])
+            }
+            ViewCommand::Delete(at) => {
+                let at = view(at)?;
+                let removed = self.song_views.views.remove(at);
+                if let Err(why) = self.write_views() {
+                    self.song_views.views.insert(at, removed);
+                    return Err(ControlError::Rejected(why));
+                }
+                self.applied_view = match self.applied_view {
+                    Some(applied) if applied == at => None,
+                    Some(applied) if applied > at => Some(applied - 1),
+                    other => other,
+                };
+                // The list on the screen names its views by their places, which this moves.
+                self.views_menu = None;
+                say_with("views-deleted", &[("name", removed.name.into())])
+            }
+        };
+        self.notify(said.clone());
+        Ok(said)
+    }
+
     /// Panel `id` described, by the code that lays it out.
     fn describe(&self, id: PanelId) -> PanelDescription {
         SidePanelLayout::describe(words::locale(), id, &self.panel_state())
@@ -439,6 +667,9 @@ impl App {
             views: (self.song_views.views.iter())
                 .map(|v| v.name.clone())
                 .collect(),
+            view: self.applied_view,
+            view_changed: self.changed_view().is_some(),
+            folders: (self.song_key.as_deref()).map_or_else(Vec::new, |key| self.folders_of(key)),
         });
         let ms = |us: u64| us / 1_000;
         let transport = TransportDto {
@@ -453,11 +684,26 @@ impl App {
             .map(|l| l.capture(String::new()))
             .and_then(|view| serde_json::to_value(view).ok());
         let panels = DESCRIBED.map(|id| self.panel_dto(id)).to_vec();
+        let browser = &self.songs.browser;
+        let library = LibraryDto {
+            songs: self.songs.catalog.songs.len(),
+            packages: self.songs.catalog.packages.len(),
+            folders: (browser.folders.iter().enumerate())
+                .map(|(index, folder)| FolderDto {
+                    index,
+                    name: folder.shown_name(),
+                    songs: folder.songs.len(),
+                })
+                .collect(),
+            recent: browser.recent.clone(),
+        };
         Snapshot {
             song,
             transport,
             setup,
             panels,
+            library,
+            locale: words::locale().tag().to_owned(),
         }
     }
 }

@@ -58,7 +58,10 @@ pub struct StateDto {
     pub transport: TransportDto,
     /// The song open's lanes and parts, as a view keeps them (views shape 3); none with no song.
     pub setup: Option<serde_json::Value>,
-    /// The panels described so far: Practice and View.
+    /// The song list: how many songs and packages, the favorites folders and Recent.
+    #[serde(default)]
+    pub library: LibraryDto,
+    /// The panels described: Practice, View and Settings.
     pub panels: Vec<PanelDto>,
 }
 
@@ -69,6 +72,10 @@ pub struct AppDto {
     pub name: String,
     /// This build's version, `1.2.3`.
     pub version: String,
+    /// The language it speaks, as a tag (`en`, `pt-BR`): what the panels' words are in, and a
+    /// page's own words should be.
+    #[serde(default)]
+    pub locale: String,
 }
 
 /// The song open.
@@ -84,8 +91,17 @@ pub struct SongDto {
     pub key: Option<String>,
     /// Its parts' names, in order.
     pub parts: Vec<String>,
-    /// Its saved views' names, in order.
+    /// Its saved views' names, in order; `/song/views/{view}` names one by its place here.
     pub views: Vec<String>,
+    /// The view last put back or saved, by its place in `views`, if one is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub view: Option<usize>,
+    /// Whether the parts have changed since `view` was put back, so it can be saved again.
+    #[serde(default)]
+    pub view_changed: bool,
+    /// The favorites folders it is in, by [`FolderDto::index`]: starred when any.
+    #[serde(default)]
+    pub folders: Vec<usize>,
 }
 
 /// Playing or paused, where, and how fast: what the bottom bar shows.
@@ -306,4 +322,194 @@ pub struct ReportDto {
 pub struct LoginRequest {
     /// The six digits the app shows.
     pub code: String,
+}
+
+/// The song list as a whole, as the live channel tells it: what a client's own list follows.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LibraryDto {
+    /// How many songs it holds.
+    pub songs: usize,
+    /// How many packages, the folder of loose files among them.
+    pub packages: usize,
+    /// The favorites folders, by `index`.
+    pub folders: Vec<FolderDto>,
+    /// The songs opened last, most recent first, by key.
+    pub recent: Vec<String>,
+}
+
+/// Which songs `GET /songs` lists, besides its search: the song list's filters.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SongFilterDto {
+    /// Every song: `filter=all`, or none.
+    #[default]
+    All,
+    /// The songs opened last, most recent first: `filter=recent`.
+    Recent,
+    /// The songs of a favorites folder: `filter=favorites&folder=N`.
+    Favorites(usize),
+    /// The songs of a package: `filter=package&package=N`, N its place in `GET /packages`.
+    Package(usize),
+    /// The loose MIDI and KAR files of the folder open: `filter=files`.
+    Files,
+}
+
+/// `GET /songs`'s query string.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SongsParams {
+    /// Words the title or the artist holds, every one of them, case and accents ignored.
+    pub q: Option<String>,
+    /// `all`, `recent`, `favorites`, `package` or `files`.
+    pub filter: Option<String>,
+    /// The favorites folder of `filter=favorites`.
+    pub folder: Option<usize>,
+    /// The package of `filter=package`.
+    pub package: Option<usize>,
+    /// Only songs in this language (`GET /songs/languages`'s `tag`).
+    pub language: Option<String>,
+    /// How many matching songs to pass over.
+    pub offset: Option<usize>,
+    /// How many to give, at most [`SongSearch::MOST`].
+    pub limit: Option<usize>,
+}
+
+/// A search of the song list, as the app is asked it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SongSearch {
+    /// The words searched for.
+    pub query: String,
+    /// Which songs.
+    pub filter: SongFilterDto,
+    /// Only songs in this language.
+    pub language: Option<String>,
+    /// How many to pass over.
+    pub offset: usize,
+    /// How many to give.
+    pub limit: usize,
+}
+
+impl SongSearch {
+    /// How many songs a page gives when not asked.
+    pub const PAGE: usize = 100;
+    /// The most a page gives.
+    pub const MOST: usize = 500;
+}
+
+/// A song of the song list: `GET /songs`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SongRowDto {
+    /// What names it wherever it is, which `POST /songs/open` and the favorites take.
+    pub key: String,
+    /// Its title.
+    pub title: String,
+    /// Who performs it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artist: Option<String>,
+    /// How long it plays, in milliseconds; 0 when not known.
+    pub duration_ms: u32,
+    /// How many parts it has.
+    pub parts: usize,
+    /// The package it is in, by its place in `GET /packages`.
+    pub package: usize,
+    /// The language of its words, as a tag.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    /// The favorites folders it is in, by [`FolderDto::index`]: starred when any.
+    pub folders: Vec<usize>,
+    /// Why it does not play, once checked, in the app's words.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+    /// How well it suits playing along, 0 to 10, once known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub play: Option<u8>,
+    /// How well its words serve singing along, 0 to 10, once known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sing: Option<u8>,
+}
+
+/// A page of the song list: `GET /songs`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SongPageDto {
+    /// How many songs match, on every page.
+    pub total: usize,
+    /// Where this page starts among them.
+    pub offset: usize,
+    /// The songs of this page, in the song list's order.
+    pub songs: Vec<SongRowDto>,
+}
+
+/// A language the songs are in: `GET /songs/languages`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LanguageDto {
+    /// Its tag, which `GET /songs?language=` takes.
+    pub tag: String,
+    /// Its name, in the app's language.
+    pub name: String,
+    /// How many songs are in it.
+    pub songs: usize,
+}
+
+/// `POST /songs/open`: the song to open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenSongDto {
+    /// Its key, as `GET /songs` gives it.
+    pub key: String,
+}
+
+/// A name given: a favorites folder's or a view's.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NameDto {
+    /// The name.
+    pub name: String,
+}
+
+/// `POST /song/views/save`: the new view's name, or none for the next "View N".
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SaveViewDto {
+    /// Its name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+/// `POST /favorites/folders/{folder}/songs`: a song put in the folder, or taken out.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileSongDto {
+    /// The song's key.
+    pub key: String,
+    /// In (`true`) or out.
+    pub put: bool,
+}
+
+/// What the favorites folders' routes ask the app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FolderCommand {
+    /// Make a folder of this name, last (" 2" after it when another has it).
+    Make(String),
+    /// Rename folder `.0` (its index) to `.1`.
+    Rename(usize, String),
+    /// Delete folder `.0`; never the last.
+    Delete(usize),
+    /// Put the song keyed `key` in folder `folder`, or take it out.
+    File {
+        /// The folder's index.
+        folder: usize,
+        /// The song's key.
+        key: String,
+        /// In or out.
+        put: bool,
+    },
+}
+
+/// What the song's views' routes ask the app, each view by its place in [`SongDto::views`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ViewCommand {
+    /// Save the parts as they are as a new view, of this name or the next "View N".
+    Save(Option<String>),
+    /// Save the parts as they are into this view, keeping its name and place.
+    Update(usize),
+    /// Put this view back.
+    Apply(usize),
+    /// Rename this view.
+    Rename(usize, String),
+    /// Delete this view.
+    Delete(usize),
 }

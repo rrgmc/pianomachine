@@ -1359,12 +1359,35 @@ The app listens on port 7370. For one run, `--api` listens on this device, `--ap
 home network, `--no-api` not at all, and `--api-port N` on another port; none of them changes the
 setting.
 
-What a device can do there, for now: send packages (added to the song list) and MIDI or KAR files
-(opened, as one dropped on the window is); take the favorites out as a file and put favorites in,
-into a folder chosen, taking nothing away; take the open song's views out and put views in (a view
-of the same name is replaced); play, pause, restart and seek; and read and set the Practice and View
-panels. Everything it changes shows on the app's screen at once, as a click would. The routes are
-described for programmers in the source's `docs/architecture/api.md`.
+#### The page in a browser
+
+Open the address in any browser on the network (or `http://127.0.0.1:7370` on the same computer)
+for PianoMachine's page. It asks for the code the first time and remembers it in that browser. It
+is laid out as the app, in the app's language, but never shows the notes: those stay on the app's
+screen.
+
+- **The song list**: search, All songs, Recent, each favorites folder and each package, and the
+  language. A tap on a song opens it on the app's screen. Its ☆ lists the favorites folders, each
+  with a box to put the song in or take it out, and **New folder**; with a folder shown, **Rename
+  the folder** and **Delete the folder** (the last folder stays). **Download the favorites** and
+  **Add a favorites file** take them out and in. Packages and MIDI or KAR files picked with **Send songs
+  or packages**, or dropped on the page, go to the app as files dropped on its window do.
+- **The tabs**, Practice, View and Settings, show the app's panels with the same rows, and each
+  change works the app at once. A row that opens a list on the app (the language, the sound bank)
+  opens it on the app's screen.
+- **Views**, with a song open: each view with **Put back**, **Rename** and **Delete**, **Save
+  changes** to the view put back once changed, **Save as a new view**, and the views taken out and
+  put in as a file (**Download the views**, **Add a views file**).
+- **The bottom bar**: Restart, Play/Pause, the time and the seek bar, the loop and the speed.
+
+Whatever changes on the app, from its keys, its remote or another page, shows on the page at once;
+when two change the same thing, the last one wins.
+
+A program can do all the page does, and the same way: send packages and songs, list and search the
+songs and open one, make and fill favorites folders, take the favorites and the views out and in,
+save and put back views, play, pause, restart and seek, and read and set the Practice, View and
+Settings panels. The routes are described for programmers in the source's
+`docs/architecture/api.md`.
 
 ## Making packages
 

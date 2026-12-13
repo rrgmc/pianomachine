@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/admin.css">
+<script id="words" type="application/json">{{words}}</script>
+<script src="/static/ui.js" defer></script>
+<script src="/static/admin.js" defer></script>
+</head>
+<body>
+<div id="toasts" class="toasts"></div>
+
+<!-- The title row, as the app's: its name, the song open with its star, and the tabs. -->
+<header class="top">
+  <h1>{{title}}</h1>
+  <div class="song-title" id="song-title">
+    <span class="name" id="song-name" data-t="song-none"></span>
+    <button type="button" class="star" id="song-star" hidden></button>
+  </div>
+  <nav class="tabs" id="tabs"></nav>
+  <span class="live" id="live" hidden data-t="live-lost"></span>
+</header>
+
+<!-- Asked for from the network only, until the code is given. -->
+<section class="login" id="login" hidden>
+  <h2 data-t="login-title"></h2>
+  <p class="hint" data-t="login-hint"></p>
+  <form id="login-form">
+    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
+           pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+    <button class="primary" type="submit" data-t="login-send"></button>
+  </form>
+  <p class="said bad" id="login-said" aria-live="polite"></p>
+</section>
+
+<main class="admin" id="admin" hidden>
+  <!-- The panel the tabs open, beside the songs, or above them at a phone's width. -->
+  <section class="side" id="panel" hidden></section>
+
+  <section class="songs" id="songs">
+    <div class="drop" id="drop">
+      <label class="button primary">
+        <span data-t="songs-send"></span>
+        <input type="file" id="send-files" multiple accept=".pmpkg,.mid,.midi,.kar" hidden>
+      </label>
+      <span class="hint" data-t="songs-send-hint"></span>
+    </div>
+    <div class="filters">
+      <input type="search" id="search" autocomplete="off">
+      <select id="filter"></select>
+      <select id="language"></select>
+    </div>
+    <div class="folder-tools" id="folder-tools">
+      <button type="button" id="folder-new" data-t="folder-new"></button>
+      <button type="button" id="folder-rename" data-t="folder-rename"></button>
+      <button type="button" id="folder-delete" data-t="folder-delete"></button>
+      <a class="button" id="favorites-download" href="/api/v1/favorites" download data-t="favorites-download"></a>
+      <label class="button">
+        <span data-t="favorites-add"></span>
+        <input type="file" id="favorites-file" accept=".json,application/json" hidden>
+      </label>
+    </div>
+    <p class="count hint" id="count"></p>
+    <ul class="rows" id="rows"></ul>
+    <button type="button" class="more" id="more" hidden data-t="songs-more"></button>
+  </section>
+</main>
+
+<!-- The bottom bar, as the app's: Restart, Play/Pause, the time and the seek bar, the loop and
+     the speed. -->
+<footer class="transport" id="bar" hidden>
+  <button type="button" id="restart" class="icon" data-t="bar-restart"></button>
+  <button type="button" id="play" class="icon primary"></button>
+  <span class="time" id="time">0:00</span>
+  <input type="range" id="seek" min="0" max="0" value="0" step="100">
+  <span class="time" id="duration">0:00</span>
+  <span class="practice" id="bar-loop"></span>
+  <span class="practice" id="bar-speed"></span>
+</footer>
+
+<!-- A song's favorites folders, opened by its star. -->
+<div class="popover" id="star-list" hidden></div>
+</body>
+</html>

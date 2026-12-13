@@ -1,9 +1,10 @@
 //! Every path, in one place.
 //!
 //! The paths are `km-api`'s wherever it has the route, so a client written for one reads the other:
-//! `/state`, `/events`, `/packages`, `/transport/…`, `/admin/packages/upload`, `/admin/login` and
-//! `/debug/play-upload`. The favorites, the song's views and the panels have no `km-api` route,
-//! and take paths of their own. There is no `/discover`. Every route is in
+//! `/state`, `/events`, `/packages`, `/songs`, `/transport/…`, `/admin/packages/upload`,
+//! `/admin/login` and `/debug/play-upload`; a name is set with `PUT …/name`, as `km-api` renames a
+//! singer. The favorites, the song's views and the panels have no `km-api` route, and take paths
+//! of their own. There is no `/discover`. Every route is in
 //! `docs/architecture/api.md`, which is the contract: **whatever a page does, a route does**, and
 //! a page uses no route that is not there.
 //!
@@ -12,7 +13,7 @@
 
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post, put};
 
 use crate::connect::API_PATH;
 use crate::error::ApiError;
@@ -24,11 +25,23 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("GET", "/state"),
     ("GET", "/events"),
     ("GET", "/packages"),
+    ("GET", "/songs"),
+    ("GET", "/songs/languages"),
+    ("POST", "/songs/open"),
     ("GET", "/favorites/folders"),
+    ("POST", "/favorites/folders"),
+    ("PUT", "/favorites/folders/{folder}/name"),
+    ("DELETE", "/favorites/folders/{folder}"),
+    ("POST", "/favorites/folders/{folder}/songs"),
     ("GET", "/favorites"),
     ("POST", "/favorites"),
     ("GET", "/song/views"),
     ("POST", "/song/views"),
+    ("POST", "/song/views/save"),
+    ("POST", "/song/views/{view}/update"),
+    ("POST", "/song/views/{view}/apply"),
+    ("PUT", "/song/views/{view}/name"),
+    ("DELETE", "/song/views/{view}"),
     ("GET", "/panels"),
     ("GET", "/panels/{panel}"),
     ("POST", "/panels/{panel}/controls/{control}"),
@@ -46,13 +59,31 @@ const fn limit(file: usize) -> DefaultBodyLimit {
     DefaultBodyLimit::max(file + 64 * 1024)
 }
 
-/// The router, guarded: the API under `/api/v1`.
+/// The router, guarded: the API under `/api/v1`, and the admin page that uses it.
 pub fn router(state: ApiState) -> Router {
     let api = Router::new()
         .route("/state", get(handlers::get_state))
         .route("/events", get(handlers::events))
         .route("/packages", get(handlers::get_packages))
-        .route("/favorites/folders", get(handlers::get_folders))
+        .route("/songs", get(handlers::get_songs))
+        .route("/songs/languages", get(handlers::get_languages))
+        .route("/songs/open", post(handlers::open_song))
+        .route(
+            "/favorites/folders",
+            get(handlers::get_folders).post(handlers::make_folder),
+        )
+        .route(
+            "/favorites/folders/{folder}/name",
+            put(handlers::rename_folder),
+        )
+        .route(
+            "/favorites/folders/{folder}",
+            delete(handlers::delete_folder),
+        )
+        .route(
+            "/favorites/folders/{folder}/songs",
+            post(handlers::file_song),
+        )
         .route(
             "/favorites",
             get(handlers::get_favorites)
@@ -65,6 +96,11 @@ pub fn router(state: ApiState) -> Router {
                 .post(handlers::post_song_views)
                 .layer(limit(handlers::MAX_TEXT_BYTES)),
         )
+        .route("/song/views/save", post(handlers::save_view))
+        .route("/song/views/{view}/update", post(handlers::update_view))
+        .route("/song/views/{view}/apply", post(handlers::apply_view))
+        .route("/song/views/{view}/name", put(handlers::rename_view))
+        .route("/song/views/{view}", delete(handlers::delete_view))
         .route("/panels", get(handlers::get_panels))
         .route("/panels/{panel}", get(handlers::get_panel))
         .route(
@@ -87,6 +123,7 @@ pub fn router(state: ApiState) -> Router {
         .fallback(unknown_endpoint);
     Router::new()
         .nest(API_PATH, api)
+        .merge(crate::page::routes())
         .fallback(unknown_endpoint)
         .layer(axum::middleware::from_fn_with_state(state.clone(), guard))
         .with_state(state)

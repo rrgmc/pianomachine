@@ -49,6 +49,54 @@ impl Grid {
     }
 }
 
+/// The songs of `catalog` that `query` finds under `filter`, in `language` when one is given, as
+/// indices into [`Catalog::songs`]: what the song list shows, with `recent` and `folders` for
+/// the filters that read them. The API's song list asks the same, with a search of its own.
+#[must_use]
+pub fn matching(
+    catalog: &Catalog,
+    query: &str,
+    filter: SongFilter,
+    language: Option<&str>,
+    recent: &[String],
+    folders: &[FavoriteFolder],
+) -> Vec<usize> {
+    let found = catalog.search(query);
+    let mut results = match filter {
+        SongFilter::All => found,
+        SongFilter::Recent => {
+            let found: HashSet<usize> = found.into_iter().collect();
+            recent
+                .iter()
+                .filter_map(|key| catalog.songs.iter().position(|s| &s.key == key))
+                .filter(|i| found.contains(i))
+                .collect()
+        }
+        SongFilter::Favorites(folder) => match folders.get(folder) {
+            Some(folder) => found
+                .into_iter()
+                .filter(|&i| folder.songs.contains(&catalog.songs[i].key))
+                .collect(),
+            None => Vec::new(),
+        },
+        SongFilter::Package(package) => found
+            .into_iter()
+            .filter(|&i| catalog.songs[i].package == package)
+            .collect(),
+        SongFilter::Folder => match catalog.folder() {
+            Some(package) => found
+                .into_iter()
+                .filter(|&i| catalog.songs[i].package == package)
+                .collect(),
+            None => Vec::new(),
+        },
+    };
+    if let Some(language) = language {
+        results.retain(|&i| catalog.songs[i].language.as_deref() == Some(language));
+    }
+    results
+}
+
 impl Browser {
     /// Every song of `catalog`, the first selected, with the songs opened last and the favorites
     /// folders.
@@ -64,40 +112,14 @@ impl Browser {
 
     /// Works out the matching songs again, from the first.
     fn refresh(&mut self, catalog: &Catalog) {
-        let found = catalog.search(&self.query);
-        self.results = match self.filter {
-            SongFilter::All => found,
-            SongFilter::Recent => {
-                let found: HashSet<usize> = found.into_iter().collect();
-                self.recent
-                    .iter()
-                    .filter_map(|key| catalog.songs.iter().position(|s| &s.key == key))
-                    .filter(|i| found.contains(i))
-                    .collect()
-            }
-            SongFilter::Favorites(folder) => match self.folders.get(folder) {
-                Some(folder) => found
-                    .into_iter()
-                    .filter(|&i| folder.songs.contains(&catalog.songs[i].key))
-                    .collect(),
-                None => Vec::new(),
-            },
-            SongFilter::Package(package) => found
-                .into_iter()
-                .filter(|&i| catalog.songs[i].package == package)
-                .collect(),
-            SongFilter::Folder => match catalog.folder() {
-                Some(package) => found
-                    .into_iter()
-                    .filter(|&i| catalog.songs[i].package == package)
-                    .collect(),
-                None => Vec::new(),
-            },
-        };
-        if let Some(language) = &self.language {
-            self.results
-                .retain(|&i| catalog.songs[i].language.as_ref() == Some(language));
-        }
+        self.results = matching(
+            catalog,
+            &self.query,
+            self.filter,
+            self.language.as_deref(),
+            &self.recent,
+            &self.folders,
+        );
         self.selected = 0;
         self.first = 0;
     }

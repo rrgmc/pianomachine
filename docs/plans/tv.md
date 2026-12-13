@@ -46,19 +46,13 @@ notes](../architecture/api.md). The card on a television's song list came with m
 
 ### 3. The admin page
 
-- **The page**, served by the app with `songmachine-lib`'s web crates, in the app's language; its
-  own words are catalog keys, as the Builder's are. It asks for the code once in each browser.
-  Laid out as the app: title row, panels, bottom bar; at a phone's width the panels stack.
-- **The song list**: search, the filters, favorites and their folders, starring, renaming and
-  deleting; a tap opens the song on the app's screen. Packages and MIDI/KAR files dropped or
-  picked on it go in.
-- **The bottom bar**: Restart, Play/Pause, the time and the seek bar (live from the channel),
-  Loop and the speed.
-- **The panels drawn from their descriptions**: Practice, View and Settings, each control working
-  the app live, and a change made in the app or with the remote showing on the page at once.
-- **Favorites and views out and in**, as the first routes carry them.
-- Tried on a computer with the page in a browser beside the app, then from a phone over the
-  network.
+Done on 2026-12-13: the page at `/admin/` (`pm-api`'s `page` and `words`), a script over
+documented routes only: the song list (`GET /songs`, `POST /songs/open`, the favorites folders'
+routes), the bottom bar, Practice, View and Settings drawn from their descriptions, and the song's
+views (save, put back, rename, delete), live over the event channel. Tried on a computer from a
+browser at the home network's address beside the app; see [the API
+notes](../architecture/api.md#the-admin-page). The page from a phone beside the remote is in the
+checks below.
 
 ### 4. The Stage on the page
 

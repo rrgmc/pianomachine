@@ -84,10 +84,10 @@ impl ApiState {
 /// The route that takes the code itself, which the network reaches without it.
 pub const LOGIN_PATH: &str = "/api/v1/admin/login";
 
-/// The paths the network reaches without the code: only the route that takes it. (The page, in
-/// a later change, adds itself and its files.)
+/// The paths the network reaches without the code: the route that takes it, and the admin page
+/// and its files, which hold nothing and ask for the code themselves.
 fn open_path(path: &str) -> bool {
-    path == LOGIN_PATH
+    path == LOGIN_PATH || crate::page::is_page_path(path)
 }
 
 /// The code a request gives: in [`auth::HEADER`], from a program, or in [`auth::COOKIE`], from
@@ -129,7 +129,7 @@ fn from_another_site(method: &Method, headers: &HeaderMap) -> bool {
 ///   unless the `Host` is not the loopback: a DNS name rebound to it, which a page elsewhere can
 ///   make a browser here send.
 /// - **From the network, with the code**, in a header or a page's cookie, but for the route that
-///   takes it ([`LOGIN_PATH`]). A wrong code is counted ([`Tries`]), and too many lately are
+///   takes it ([`LOGIN_PATH`]) and the admin page's own paths ([`crate::page`]). A wrong code is counted ([`Tries`]), and too many lately are
 ///   refused before they are compared.
 ///
 /// The peer is the connection's, which [`Server`] records; a request with none (only a test
@@ -293,10 +293,11 @@ mod tests {
     }
 
     #[test]
-    fn only_the_way_to_give_the_code_is_open() {
-        assert!(open_path("/api/v1/admin/login"));
+    fn only_the_way_to_give_the_code_and_the_page_are_open() {
+        for path in ["/api/v1/admin/login", "/", "/admin/", "/static/admin.js"] {
+            assert!(open_path(path), "{path}");
+        }
         for path in [
-            "/",
             "/api/v1/state",
             "/api/v1/admin/packages/upload",
             "/api/v1/events",

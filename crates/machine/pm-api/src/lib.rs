@@ -16,6 +16,7 @@
 //! * [`live`] — what the app shows a client, and the live channel of what changed.
 //! * [`auth`] — the code the home network is asked for.
 //! * [`connect`] — the address the app listens on, and the one the home network reaches.
+//! * [`page`] — the admin page at `/admin/`, one client of the routes, and [`words`], its words.
 //!
 //! **On this device, or the home network behind a code.** The app listens on the loopback address,
 //! or on every address when the person chooses the home network ([`connect::Reach`]). From this
@@ -33,8 +34,10 @@ pub mod error;
 pub mod handlers;
 pub mod live;
 pub mod machine;
+pub mod page;
 pub mod routes;
 pub mod server;
+pub mod words;
 
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;

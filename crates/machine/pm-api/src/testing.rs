@@ -7,8 +7,9 @@ use std::time::Instant;
 use pm_pkg::SongEntry;
 
 use crate::dto::{
-    AppDto, ControlDto, ControlValue, FolderDto, GroupDto, NowPlayingDto, NumberDto, PackageDto,
-    PanelDto, RowDto, SongDto, TransportCommand, TransportDto,
+    AppDto, ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto,
+    NowPlayingDto, NumberDto, PackageDto, PanelDto, RowDto, SongDto, SongFilterDto, SongPageDto,
+    SongRowDto, SongSearch, TransportCommand, TransportDto, ViewCommand,
 };
 use crate::live::{Live, Snapshot};
 use crate::machine::{ControlError, Controller, FileOut};
@@ -28,7 +29,22 @@ pub struct Held {
     pub speed: i64,
     /// The practice panel's metronome.
     pub metronome: bool,
+    /// The favorites folders: each one's name and its songs' keys.
+    pub folders: Vec<(String, Vec<String>)>,
+    /// The song open's views' names; what `/song/views/{view}` names.
+    pub view_names: Vec<String>,
+    /// The view last put back.
+    pub view: Option<usize>,
+    /// The songs opened through the API, by key, in order.
+    pub opened: Vec<String>,
 }
+
+/// The songs of the in-memory song list: key, title, artist, language.
+pub const SONGS: [(&str, &str, Option<&str>, Option<&str>); 3] = [
+    ("sha256:aa", "Für Elise", Some("Beethoven"), Some("de")),
+    ("sha256:bb", "Gymnopédie No. 1", Some("Satie"), Some("fr")),
+    ("sha256:cc", "Ode to Joy", Some("Beethoven"), None),
+];
 
 /// An app that records what it was asked, and refuses a file it is told to.
 #[derive(Debug)]
@@ -52,11 +68,16 @@ impl Default for TestMachine {
             refuse: None,
             held: Mutex::new(Held {
                 speed: 100,
+                folders: vec![
+                    ("Favorites".into(), vec!["sha256:aa".into()]),
+                    ("Recital".into(), Vec::new()),
+                ],
                 ..Held::default()
             }),
             live: Arc::new(Live::new(AppDto {
                 name: "PianoMachine".into(),
                 version: "0.0.0-test".into(),
+                locale: String::new(),
             })),
             upload_dir: std::env::temp_dir().join(format!("pm-api-test-{}", std::process::id())),
         };
@@ -83,6 +104,27 @@ impl TestMachine {
             },
             Instant::now(),
         );
+    }
+
+    /// The song open as it is now, with its views as held.
+    fn song_now(&self) -> Option<SongDto> {
+        let held = self.held();
+        self.live.state().song.map(|song| SongDto {
+            views: held.view_names.clone(),
+            view: held.view,
+            ..song
+        })
+    }
+
+    /// The favorites folders as the API gives them.
+    fn folder_dtos(&self) -> Vec<FolderDto> {
+        (self.held().folders.iter().enumerate())
+            .map(|(index, (name, songs))| FolderDto {
+                index,
+                name: name.clone(),
+                songs: songs.len(),
+            })
+            .collect()
     }
 
     /// The Practice panel as this app describes it: a speed and a metronome.
@@ -123,10 +165,17 @@ impl TestMachine {
     fn snapshot(&self) -> Snapshot {
         let state = self.live.state();
         Snapshot {
-            song: state.song,
+            song: self.song_now(),
             transport: state.transport,
             setup: state.setup,
             panels: vec![self.practice()],
+            library: LibraryDto {
+                songs: SONGS.len(),
+                packages: 1,
+                folders: self.folder_dtos(),
+                recent: self.held().opened.iter().rev().cloned().collect(),
+            },
+            locale: "en".into(),
         }
     }
 
@@ -163,18 +212,7 @@ impl Controller for TestMachine {
     }
 
     fn folders(&self) -> Result<Vec<FolderDto>, ControlError> {
-        Ok(vec![
-            FolderDto {
-                index: 0,
-                name: "Favorites".into(),
-                songs: 3,
-            },
-            FolderDto {
-                index: 1,
-                name: "Recital".into(),
-                songs: 0,
-            },
-        ])
+        Ok(self.folder_dtos())
     }
 
     fn upload_dir(&self) -> PathBuf {
@@ -273,6 +311,180 @@ impl Controller for TestMachine {
         };
         self.live.publish(snapshot, Instant::now());
         Ok(())
+    }
+
+    fn songs(&self, search: SongSearch) -> Result<SongPageDto, ControlError> {
+        let held = self.held();
+        let words: Vec<String> = (search.query.split_whitespace())
+            .map(str::to_lowercase)
+            .collect();
+        let folders_of = |key: &str| -> Vec<usize> {
+            (held.folders.iter().enumerate())
+                .filter(|(_, (_, songs))| songs.iter().any(|k| k == key))
+                .map(|(i, _)| i)
+                .collect()
+        };
+        let matching: Vec<SongRowDto> = SONGS
+            .iter()
+            .filter(|(key, title, artist, language)| {
+                let text = format!("{title} {}", artist.unwrap_or_default()).to_lowercase();
+                words.iter().all(|w| text.contains(w.as_str()))
+                    && search
+                        .language
+                        .as_deref()
+                        .is_none_or(|l| Some(l) == *language)
+                    && match search.filter {
+                        SongFilterDto::All | SongFilterDto::Package(0) => true,
+                        SongFilterDto::Recent => held.opened.iter().any(|k| k == key),
+                        SongFilterDto::Favorites(f) => held
+                            .folders
+                            .get(f)
+                            .is_some_and(|(_, s)| s.iter().any(|k| k == key)),
+                        SongFilterDto::Package(_) | SongFilterDto::Files => false,
+                    }
+            })
+            .map(|(key, title, artist, language)| SongRowDto {
+                key: (*key).to_owned(),
+                title: (*title).to_owned(),
+                artist: artist.map(str::to_owned),
+                duration_ms: 60_000,
+                parts: 2,
+                package: 0,
+                language: language.map(str::to_owned),
+                folders: folders_of(key),
+                ..SongRowDto::default()
+            })
+            .collect();
+        Ok(SongPageDto {
+            total: matching.len(),
+            offset: search.offset,
+            songs: matching
+                .into_iter()
+                .skip(search.offset)
+                .take(search.limit)
+                .collect(),
+        })
+    }
+
+    fn languages(&self) -> Result<Vec<LanguageDto>, ControlError> {
+        Ok(vec![
+            LanguageDto {
+                tag: "de".into(),
+                name: "German".into(),
+                songs: 1,
+            },
+            LanguageDto {
+                tag: "fr".into(),
+                name: "French".into(),
+                songs: 1,
+            },
+        ])
+    }
+
+    fn open_song(&self, key: &str) -> Result<NowPlayingDto, ControlError> {
+        let (_, title, artist, _) = SONGS
+            .iter()
+            .find(|(k, ..)| *k == key)
+            .ok_or_else(|| ControlError::Unknown(format!("there is no song `{key}`")))?;
+        {
+            let mut held = self.held();
+            held.opened.push(key.to_owned());
+            held.views = Some(r#"{"views":[]}"#.to_owned());
+            held.view_names.clear();
+            held.view = None;
+        }
+        let mut snapshot = self.snapshot();
+        snapshot.song = Some(SongDto {
+            title: (*title).to_owned(),
+            artist: artist.map(str::to_owned),
+            key: Some(key.to_owned()),
+            ..SongDto::default()
+        });
+        self.live.publish(snapshot, Instant::now());
+        Ok(NowPlayingDto {
+            title: (*title).to_owned(),
+            artist: artist.map(str::to_owned),
+            parts: 2,
+        })
+    }
+
+    fn favorites_folder(&self, command: FolderCommand) -> Result<String, ControlError> {
+        let said = {
+            let mut held = self.held();
+            let gone = |i: usize| ControlError::Unknown(format!("there is no folder {i}"));
+            match command {
+                FolderCommand::Make(name) => {
+                    held.folders.push((name.clone(), Vec::new()));
+                    format!("made {name}")
+                }
+                FolderCommand::Rename(i, name) => {
+                    held.folders
+                        .get_mut(i)
+                        .ok_or_else(|| gone(i))?
+                        .0
+                        .clone_from(&name);
+                    format!("renamed {name}")
+                }
+                FolderCommand::Delete(i) => {
+                    if i >= held.folders.len() {
+                        return Err(gone(i));
+                    }
+                    if held.folders.len() < 2 {
+                        return Err(ControlError::Rejected("the last folder stays".into()));
+                    }
+                    format!("deleted {}", held.folders.remove(i).0)
+                }
+                FolderCommand::File { folder, key, put } => {
+                    if !SONGS.iter().any(|(k, ..)| *k == key) {
+                        return Err(ControlError::Unknown(format!("there is no song `{key}`")));
+                    }
+                    let songs = &mut held.folders.get_mut(folder).ok_or_else(|| gone(folder))?.1;
+                    songs.retain(|k| k != &key);
+                    if put {
+                        songs.push(key);
+                    }
+                    if put { "added" } else { "removed" }.to_owned()
+                }
+            }
+        };
+        self.show();
+        Ok(said)
+    }
+
+    fn song_view(&self, command: ViewCommand) -> Result<String, ControlError> {
+        if self.live.state().song.is_none() {
+            return Err(ControlError::NoSong);
+        }
+        let said = {
+            let mut held = self.held();
+            let count = held.view_names.len();
+            let gone = |i: usize| ControlError::Unknown(format!("there is no view {i}"));
+            let check = |i: usize| if i < count { Ok(i) } else { Err(gone(i)) };
+            match command {
+                ViewCommand::Save(name) => {
+                    let name = name.unwrap_or_else(|| format!("View {}", count + 1));
+                    held.view_names.push(name.clone());
+                    held.view = Some(count);
+                    format!("saved {name}")
+                }
+                ViewCommand::Update(i) => format!("updated {}", held.view_names[check(i)?]),
+                ViewCommand::Apply(i) => {
+                    held.view = Some(check(i)?);
+                    format!("put back {}", held.view_names[i])
+                }
+                ViewCommand::Rename(i, name) => {
+                    held.view_names[check(i)?].clone_from(&name);
+                    format!("renamed {name}")
+                }
+                ViewCommand::Delete(i) => {
+                    let name = held.view_names.remove(check(i)?);
+                    held.view = None;
+                    format!("deleted {name}")
+                }
+            }
+        };
+        self.show();
+        Ok(said)
     }
 }
 

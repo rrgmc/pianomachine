@@ -1,0 +1,81 @@
+# A página de administração que o app serve ao navegador de um celular, de um tablet ou de um
+# computador, em português do Brasil: o que `pm-api` diz. As mesmas chaves de `en.ftl`.
+
+## A linha do título
+song-none = Nenhuma música aberta
+live-lost = Reconectando…
+
+## O código
+login-title = O código
+login-hint = Digite os seis dígitos que o PianoMachine mostra em Ajustes, em Endereço e código. Este navegador se lembra deles.
+login-code = Código
+login-send = Continuar
+
+## A lista de músicas
+songs-send = Enviar músicas ou pacotes
+songs-send-hint = Pacotes (.pmpkg), arquivos MIDI e KAR: escolha-os, ou solte-os nesta página.
+songs-search = Buscar títulos e artistas
+songs-filter-all = Todas as músicas
+songs-filter-recent = Recentes
+songs-filter-favorites = Favoritas
+songs-filter-packages = Pacotes
+songs-language-all = Todos os idiomas
+songs-none = Nenhuma música encontrada.
+songs-more = Mais músicas
+songs-open = Abrir no PianoMachine
+
+## As favoritas
+star-title = Pastas de favoritas
+folder-new = Nova pasta
+folder-new-name = O nome da nova pasta
+folder-rename = Renomear a pasta
+folder-rename-name = O novo nome da pasta
+folder-delete = Apagar a pasta
+folder-delete-confirm = Apagar esta pasta de favoritas? Suas músicas continuam na lista.
+favorites-download = Baixar as favoritas
+favorites-add = Adicionar um arquivo de favoritas
+
+## As visões da música
+views-title = Visões
+views-no-song = Nenhuma música está aberta. Abra uma para ver suas visões.
+views-empty = Esta música ainda não tem visões.
+views-apply = Restaurar
+views-update = Salvar as mudanças
+views-changed = mudou
+views-rename = Renomear
+views-rename-name = O novo nome da visão
+views-delete = Apagar
+views-delete-confirm = Apagar esta visão?
+views-save = Salvar como nova visão
+views-save-name = O nome da nova visão (deixe vazio para o próximo número)
+views-download = Baixar as visões
+views-add = Adicionar um arquivo de visões
+
+## Os interruptores dos painéis
+switch-on = Ligado
+switch-off = Desligado
+
+## A barra de baixo
+bar-restart = Recomeçar
+bar-play = Tocar
+bar-pause = Pausar
+bar-seek = Onde a música está
+
+## O que o script diz
+js-sending = Enviando
+js-unreachable = O PianoMachine não respondeu. Ele ainda está aberto, na mesma rede?
+
+## Recusas, por código
+error-bad-request = Não foi possível ler isso. Tente de novo.
+error-code-needed = Digite o código que o PianoMachine mostra em Ajustes.
+error-wrong-code = Esse não é o código que o PianoMachine mostra.
+error-too-many-tries = Códigos errados demais. Espere um minuto e tente de novo.
+error-forbidden = O PianoMachine recusou isso a partir desta página.
+error-not-found = O PianoMachine não conhece isso.
+error-unknown = Isso não está mais no PianoMachine.
+error-not-taken = Só pacotes (.pmpkg) e arquivos MIDI ou KAR podem ser enviados.
+error-too-large = Esse arquivo é maior do que o PianoMachine aceita.
+error-no-song = Nenhuma música está aberta no PianoMachine.
+error-rejected = O PianoMachine não pôde aceitar isso.
+error-unavailable = O PianoMachine não pode fazer isso agora. Tente de novo em um momento.
+error-internal = Algo deu errado no PianoMachine.
