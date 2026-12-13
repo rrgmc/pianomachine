@@ -17,6 +17,7 @@
 #   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
 #   task chords DIR=path/to/songs LIMIT=5000  # score the chord detector against the files' own chord charts (CHORDS_PARTS=1: per part too)
+#   task keys DIR=path/to/songs LIMIT=3000  # score the key estimate against the key signatures files write
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
 #   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's) again
@@ -412,6 +413,13 @@ tasks:
       vars: [DIR]
     cmds:
       - cargo run --release -q -p pm-song --example chords -- "{{.DIR}}" {{.LIMIT}}
+
+  keys:
+    desc: 'Score the key estimate against the key signatures written in a sample of LIMIT (default 3000) MIDI/KAR files spread over DIR'
+    requires:
+      vars: [DIR]
+    cmds:
+      - cargo run --release -q -p pm-song --example keys -- "{{.DIR}}" {{.LIMIT}}
 
   all-range:
     desc: 'Measure what All parts needs over a sample of LIMIT (default 3000) MIDI/KAR files spread over DIR: the white keys of auto-fit''s sections, and how tall notes fall with each lookahead'
