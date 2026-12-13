@@ -35,7 +35,7 @@ it was not told about, since a page nothing stages reaches no reader.
 - **The palette is the app's.** The custom properties at the top of `style.css` are
   `sm_ui::Theme::DARK` (what `pm-display`'s `ui.rs` passes every widget), the icon's plate, and the
   note colors of `pm-display`'s `color.rs`, each named beside its value. Amber is the accent, the
-  part you play; teal is Pocket's, blue the Package Builder's.
+  part you play; teal is the phone's (once Pocket's icon), blue the Package Builder's.
 - **Each language is a whole page, and the two say the same things.** The prose is written in its
   own language rather than rendered word for word, but the structure is not free to differ.
   `tools/dist/site.sh` refuses two pages that disagree about their sections, their pictures or
