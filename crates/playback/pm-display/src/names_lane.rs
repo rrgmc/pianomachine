@@ -99,13 +99,15 @@ pub(crate) struct Card<'a> {
 
 /// Draws `cards` (by time, those in view and the one sounding) falling on `frame`: each a line
 /// across the lane at its start, its name centered over the line, and a bar up from the name as
-/// long as the chord lasts. A chord that has started fades with `dim_sounding`, as a note does.
+/// long as the chord lasts. A chord that has started fades with `dim_sounding`, as a note does;
+/// the chord being played, unless the lane's parts are all `silent`, has its bar edged in white,
+/// as a falling note being played is.
 pub(crate) fn draw_cards(
     canvas: &mut WindowCanvas,
     text: &Text,
     frame: &Frame,
     cards: &[Card],
-    dim_sounding: bool,
+    (dim_sounding, silent): (bool, bool),
 ) -> Result<(), sdl3::Error> {
     let (left, right) = frame.keyboard.edges();
     let scale = name_scale(text, cards.iter().map(|c| c.name), right - left);
@@ -126,7 +128,14 @@ pub(crate) fn draw_cards(
             let (a, b) = clip(bar);
             if b > a {
                 canvas.set_draw_color(with_alpha(color, 150));
-                canvas.fill_rect(FRect::new(middle - BAR_W / 2.0, a, BAR_W, b - a))?;
+                let rect = FRect::new(middle - BAR_W / 2.0, a, BAR_W, b - a);
+                canvas.fill_rect(rect)?;
+                let span = (card.start_us, card.end_us);
+                if crate::view::is_lit(span, frame.now_us, silent, dim_sounding) {
+                    let (r, g, b) = crate::view::LIT;
+                    canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
+                    canvas.fill_rects(&crate::view::lit_edges(rect))?;
+                }
             }
         }
         if (frame.top..=frame.hit_y).contains(&at.bottom) {

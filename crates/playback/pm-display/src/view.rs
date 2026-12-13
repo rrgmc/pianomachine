@@ -951,6 +951,28 @@ impl HitLevel {
 
 /// White, for the mark of a strong hit.
 const WHITE: Rgb = (255, 255, 255);
+
+/// The edge a note being played is marked with on a dark ground, on every lane that is not one of
+/// falling notes (a staff, a chord's card, a string's bar): the white a falling note is edged in.
+pub(crate) const LIT: Rgb = WHITE;
+
+/// Whether what lasts from `start_us` to `end_us` is marked as being played at `now_us`, as a
+/// falling note is: its parts heard (not `silent`), the moment inside it, and not darkened by
+/// [`Paint::dim_sounding`], which keeps a started note from drawing the eye.
+pub(crate) fn is_lit((start_us, end_us): (u64, u64), now_us: u64, silent: bool, dim: bool) -> bool {
+    !silent && !dim && start_us <= now_us && now_us < end_us
+}
+
+/// The four sides of a line a pixel thick just outside `r`, to mark a bar being played with
+/// [`LIT`] and leave its own color whole inside: sides full height, ends across them.
+pub(crate) fn lit_edges(r: FRect) -> [FRect; 4] {
+    [
+        FRect::new(r.x - 1.0, r.y - 1.0, 1.0, r.h + 2.0),
+        FRect::new(r.x + r.w, r.y - 1.0, 1.0, r.h + 2.0),
+        FRect::new(r.x, r.y - 1.0, r.w, 1.0),
+        FRect::new(r.x, r.y + r.h, r.w, 1.0),
+    ]
+}
 /// How thick the edge of a note or hit being played is, in pixels.
 const LIT_EDGE: f32 = 2.0;
 /// How tall the mark of a strong hit is beside its width.
@@ -1210,6 +1232,33 @@ mod tests {
         assert_eq!(Keys::PASSES, [Keys::White, Keys::Black]);
         assert!(Keys::White.paints(false) && !Keys::White.paints(true));
         assert!(Keys::Black.paints(true) && !Keys::Black.paints(false));
+    }
+
+    #[test]
+    fn a_chord_or_staff_note_is_lit_only_while_heard_and_not_darkened() {
+        let span = (1000, 2000);
+        assert!(!is_lit(span, 999, false, false), "before it starts");
+        assert!(is_lit(span, 1000, false, false), "as it starts");
+        assert!(is_lit(span, 1999, false, false));
+        assert!(!is_lit(span, 2000, false, false), "once it ends");
+        assert!(!is_lit(span, 1500, true, false), "in a silent part");
+        assert!(!is_lit(span, 1500, false, true), "darkened once started");
+    }
+
+    #[test]
+    fn the_lit_edges_frame_a_bar_from_outside() {
+        let bar = FRect::new(10.0, 20.0, 4.0, 30.0);
+        let edges = lit_edges(bar);
+        let (x0, y0) = (bar.x - 1.0, bar.y - 1.0);
+        let (x1, y1) = (bar.x + bar.w + 1.0, bar.y + bar.h + 1.0);
+        for e in edges {
+            assert!(e.x >= x0 && e.y >= y0 && e.x + e.w <= x1 && e.y + e.h <= y1);
+            let inside = e.x >= bar.x
+                && e.x + e.w <= bar.x + bar.w
+                && e.y >= bar.y
+                && e.y + e.h <= bar.y + bar.h;
+            assert!(!inside, "{e:?} covers the bar");
+        }
     }
 
     #[test]

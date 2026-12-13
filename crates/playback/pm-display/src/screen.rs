@@ -3661,6 +3661,7 @@ impl Screen {
                         key,
                         color: color(part, key),
                         part,
+                        sounds: !silent(Some(part), shown),
                     })
                 })
                 .collect();
@@ -3805,7 +3806,7 @@ impl Screen {
                     frame,
                     (&voicing, instrument, tuning),
                     &key_color,
-                    shown.dim_sounding,
+                    (shown.dim_sounding, silent),
                 )?;
                 if let Some(name) = corner {
                     roll_chords::draw_last(canvas, text, frame, name)?;
@@ -3834,7 +3835,7 @@ impl Screen {
                         color: name_color(c),
                     })
                     .collect();
-                names_lane::draw_cards(canvas, text, frame, &cards, shown.dim_sounding)?;
+                names_lane::draw_cards(canvas, text, frame, &cards, (shown.dim_sounding, silent))?;
                 let mut coming = voicing.between(frame.now_us, u64::MAX);
                 let first = coming.next();
                 let (now, next) = match first {
@@ -3880,6 +3881,7 @@ impl Screen {
                             pitch,
                             color: key_color(key),
                             hollow: false,
+                            ring: None,
                         })
                         .collect()
                 });
@@ -3899,7 +3901,7 @@ impl Screen {
                     (&voicing, &shown.song.tempo_map, clef, bass),
                     &key_color,
                     (
-                        shown.dim_sounding,
+                        (shown.dim_sounding, silent),
                         shown.staff_names,
                         shown.staff_note_colors,
                     ),
@@ -3942,13 +3944,16 @@ impl Screen {
                 let started = chord.start_us <= frame.now_us;
                 // Once it has started it goes dark, as a note does, so the next card stands out.
                 let dim = started && shown.dim_sounding;
+                // While it is played, edged in white, as a falling note being played is.
+                let span = (chord.start_us, chord.end_us);
+                let lit = view::is_lit(span, frame.now_us, silent, shown.dim_sounding);
                 draw_chord_length(
                     canvas,
                     frame,
                     &key_color,
                     &keys,
                     (frame.y_unclamped(chord.end_us), top),
-                    dim,
+                    (dim, lit),
                 )?;
                 if top >= frame.hit_y || bottom <= frame.top {
                     continue;
@@ -3959,7 +3964,7 @@ impl Screen {
                     (top, h),
                     (frame.top, frame.hit_y),
                     (&keys, &key_color),
-                    (dim, frame.names),
+                    (dim, frame.names, lit),
                 )?;
                 if top - name_h >= frame.top && top <= frame.hit_y {
                     names.push((x, top - name_h, chord.name.as_str()));
@@ -3976,7 +3981,8 @@ impl Screen {
     /// Draws the chords of a lane drawn as a musical staff (`voicing`, on `clef`, with optional
     /// slash-chord `bass`) on `frame`: each chord falls as a framed mini-staff card with a clef
     /// and stacked noteheads, a single vertical duration ribbon rising from its top to the next
-    /// chord, and its name above.
+    /// chord, and its name above. The chord being played, unless its parts are all `silent`, is
+    /// edged in white, its heads ringed, as a falling note being played is.
     fn draw_staff_cards(
         &self,
         canvas: &mut WindowCanvas,
@@ -3984,7 +3990,7 @@ impl Screen {
         frame: &Frame,
         (voicing, tempo_map, clef, bass): (&Voicing, &pm_song::TempoMap, Clef, bool),
         key_color: &dyn Fn(u8) -> Rgb,
-        (dim_sounding, staff_names, staff_note_colors): (bool, bool, bool),
+        ((dim_sounding, silent), staff_names, staff_note_colors): ((bool, bool), bool, bool),
     ) -> Result<(), sdl3::Error> {
         let small = text.small();
         let tiny = text.tiny();
@@ -4015,6 +4021,9 @@ impl Screen {
             let top = bottom - h;
             let dim = dim_sounding && chord.start_us <= frame.now_us;
             let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
+            let span = (chord.start_us, chord.end_us);
+            let lit = view::is_lit(span, frame.now_us, silent, dim_sounding);
+            let edge = |color: Rgb| if lit { view::LIT } else { tone(color) };
             let keys = chord.played(bass);
             let us_per_q = f64::from(tempo_map.tempo_at(chord.start_us).us_per_quarter.max(1));
             let duration =
@@ -4027,7 +4036,7 @@ impl Screen {
             );
             if y1 - y0 >= 1.0 {
                 let band_fill = tone((25, 29, 40));
-                let band_edge = tone((54, 62, 82));
+                let band_edge = edge((54, 62, 82));
                 pen.rect(FRect::new(card_left, y0, card_w, y1 - y0), band_fill);
                 pen.rect(FRect::new(card_left, y0, card_w, 1.0), band_edge);
                 pen.rect(FRect::new(card_left, y0, 1.0, y1 - y0), band_edge);
@@ -4043,7 +4052,7 @@ impl Screen {
             pen.framed(
                 FRect::new(card_left, top, card_w, h),
                 tone(FRET_CARD),
-                tone((90, 100, 125)),
+                edge((90, 100, 125)),
                 1.0,
             );
             let spelled = staff_lane::spell_voiced(chord.chord, &keys, clef);
@@ -4055,6 +4064,7 @@ impl Screen {
                     pitch,
                     color: tone(key_color(key)),
                     hollow: false,
+                    ring: lit.then_some(view::LIT),
                 })
                 .collect();
             let mut step_min = heads
@@ -4138,7 +4148,9 @@ impl Screen {
     /// over it and its lower edge at the moment it starts, falling on behind the neck as a card
     /// of keys falls into the keys; and a thin bar up from each string it sounds for as long as
     /// it lasts, in `key_color` of the note the string sounds, hollow for an open string as its
-    /// ring on the neck is. Darker once started, with `dim`.
+    /// ring on the neck is. Darker once started, with `dim_sounding`. The chord being played,
+    /// unless its parts are all `silent`, is edged in white, its row and each string's bar, as a
+    /// falling note being played is.
     /// A chord with no shape found is a card with no frets on it, its name over it.
     fn draw_fret_cards(
         &self,
@@ -4147,7 +4159,7 @@ impl Screen {
         frame: &Frame,
         (voicing, instrument, tuning): (&Voicing, LaneInstrument, &Tuning),
         key_color: &dyn Fn(u8) -> Rgb,
-        dim_sounding: bool,
+        (dim_sounding, silent): (bool, bool),
     ) -> Result<(), sdl3::Error> {
         let small = text.small();
         let line_h = small.line_height();
@@ -4176,6 +4188,8 @@ impl Screen {
             let top = bottom - h;
             let dim = dim_sounding && chord.start_us <= frame.now_us;
             let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
+            let span = (chord.start_us, chord.end_us);
+            let lit = view::is_lit(span, frame.now_us, silent, dim_sounding);
             let fingering = self.fingering(chord.chord, instrument);
             let notes: Vec<Option<u8>> = fingering
                 .as_ref()
@@ -4202,6 +4216,11 @@ impl Screen {
                         } else {
                             pen.rect(bar, color);
                         }
+                        if lit {
+                            view::lit_edges(bar)
+                                .into_iter()
+                                .for_each(|e| pen.rect(e, view::LIT));
+                        }
                     }
                 }
             }
@@ -4213,7 +4232,7 @@ impl Screen {
                 pen.framed(
                     FRect::new(row_left, y0, row_right - row_left, y1 - y0),
                     tone(FRET_CARD),
-                    tone((90, 100, 125)),
+                    if lit { view::LIT } else { tone((90, 100, 125)) },
                     1.0,
                 );
                 // The strings through the row, as a line of tab draws them.
@@ -5783,7 +5802,7 @@ fn draw_chord_card(
     (top, h): (f32, f32),
     (ceiling, floor): (f32, f32),
     (keys, key_color): (&[u8], &dyn Fn(u8) -> Rgb),
-    (dim, names): (bool, bool),
+    (dim, names, lit): (bool, bool, bool),
 ) -> Result<f32, sdl3::Error> {
     let shown = keyboard.range();
     let (first, last) = chord_lane::card_keys(keys);
@@ -5815,7 +5834,18 @@ fn draw_chord_card(
             let rect = FRect::new(rect.x, y0, rect.w, y1 - y0);
             let pressed = keys.contains(&key);
             let fill = tone(if pressed { key_color(key) } else { base });
-            pen.framed(rect, fill, tone((60, 60, 66)), 1.0);
+            // A pressed key of the chord being played is edged as a falling note being played
+            // is: in white, twice over where there is room.
+            if pressed && lit {
+                let lines = if rect.w > 4.0 && rect.h > 4.0 {
+                    2.0
+                } else {
+                    1.0
+                };
+                pen.framed(rect, fill, view::lit_edge(fill, fill), lines);
+            } else {
+                pen.framed(rect, fill, tone((60, 60, 66)), 1.0);
+            }
             if names && pressed {
                 // A white key's letter sits low, below the black keys, which never cover it.
                 queue_label(&mut letters, note_name(key), rect, rgb(text_on(fill)));
@@ -6222,14 +6252,15 @@ fn dot_label(text: &str, (cx, cy): (f32, f32), r: f32) -> FRect {
 
 /// How long a chord lasts, on a lane of chords: a thin bar in its `key_color` up from each of
 /// its `keys`, from `top`, the card's top edge, to `end_y`, where the chord ends, cut to the
-/// falling area: the diagram is the foot of a held note per key. Darker when `dim`.
+/// falling area: the diagram is the foot of a held note per key. Darker when `dim`; edged in
+/// white when `lit`, while the chord is played.
 fn draw_chord_length(
     canvas: &mut WindowCanvas,
     frame: &Frame,
     key_color: &dyn Fn(u8) -> Rgb,
     keys: &[u8],
     (end_y, top): (f32, f32),
-    dim: bool,
+    (dim, lit): (bool, bool),
 ) -> Result<(), sdl3::Error> {
     // A gap under the next chord, so one chord's bars do not run into the next one's card.
     let (y0, y1) = ((end_y + CHORD_GAP).max(frame.top), top.min(frame.hit_y));
@@ -6247,10 +6278,13 @@ fn draw_chord_length(
             key_color(key)
         };
         let w = (span.w * 0.45).max(2.0);
-        pen.rect(
-            FRect::new(span.x + (span.w - w) / 2.0, y0, w, y1 - y0),
-            color,
-        );
+        let bar = FRect::new(span.x + (span.w - w) / 2.0, y0, w, y1 - y0);
+        pen.rect(bar, color);
+        if lit {
+            view::lit_edges(bar)
+                .into_iter()
+                .for_each(|e| pen.rect(e, view::LIT));
+        }
     }
     pen.draw(canvas)
 }
