@@ -188,6 +188,9 @@ pub enum Glyph {
     Chords,
     /// A speech bubble with two lines of words in it: the lyrics.
     Lyrics,
+    /// A painter's palette, its thumb hole at the lower right and three dabs of paint: how the
+    /// notes are colored.
+    Colors,
 }
 
 impl Glyph {
@@ -238,7 +241,8 @@ impl Glyph {
             | Self::Check
             | Self::Arrange
             | Self::Chords
-            | Self::Lyrics => return None,
+            | Self::Lyrics
+            | Self::Colors => return None,
         })
     }
 }
@@ -397,6 +401,17 @@ impl Picture for Glyph {
                 pen.stroke(&[p(7.0, 8.5), p(17.0, 8.5)], false, w, color);
                 pen.stroke(&[p(7.0, 12.0), p(14.0, 12.0)], false, w, color);
             }
+            Self::Colors => {
+                // The palette's edge, open where the thumb goes through at the lower right; the
+                // hole's own rim closes it, and three dabs of paint sit along the top.
+                pen.stroke(&g.arc(12.0, 12.0, 9.0, 60.0, 375.0), false, w, color);
+                pen.stroke(&g.arc(15.5, 15.5, 2.6, 0.0, 360.0), true, w, color);
+                let u = r.w / 24.0;
+                for (x, y) in [(7.5, 10.5), (11.0, 6.5), (16.0, 8.0)] {
+                    let c = p(x, y);
+                    pen.circle((c.x, c.y), 1.9 * u, color);
+                }
+            }
             _ => unreachable!("{self:?} is drawn as a sm-ui shape"),
         }
     }
@@ -406,7 +421,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 43] = [
+    const ALL: [Glyph; 44] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -450,6 +465,7 @@ mod tests {
         Glyph::Arrange,
         Glyph::Chords,
         Glyph::Lyrics,
+        Glyph::Colors,
     ];
 
     #[test]

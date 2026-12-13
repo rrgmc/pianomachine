@@ -20,13 +20,15 @@
 
 use pm_display::{
     ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneType, Layout, Letter,
+    PartKind,
 };
 
 /// One lane: its name, what it shows and its switches. Its letter is where it is kept in
 /// [`Lanes`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lane {
-    /// Its name; empty for none.
+    /// The name the player gave it; empty for none, when it is called by its parts' families
+    /// ([`Lanes::families`]).
     pub name: String,
     /// What it shows.
     pub shows: LaneShows,
@@ -528,10 +530,28 @@ impl Lanes {
             .collect()
     }
 
-    /// Each letter's lane as the screen reads it, by letter from A, for [`pm_display::Shown`]'s
-    /// per-lane lists; a letter with no lane is an empty lane of notes there.
+    /// The families of the parts on lane `letter`, each once, in part order, `kinds` giving each
+    /// part's by part number: what the lane is called while the player has not named it. Empty
+    /// for a lane with no part, or with a part of no family `kinds` knows.
     #[must_use]
-    pub fn by_letter(&self) -> ByLetter {
+    pub fn families(&self, letter: Letter, kinds: &[PartKind]) -> Vec<PartKind> {
+        let mut families = Vec::new();
+        for part in self.parts_on(letter) {
+            let Some(&kind) = kinds.get(part) else {
+                return Vec::new();
+            };
+            if !families.contains(&kind) {
+                families.push(kind);
+            }
+        }
+        families
+    }
+
+    /// Each letter's lane as the screen reads it, by letter from A, for [`pm_display::Shown`]'s
+    /// per-lane lists, `kinds` giving each part's family by part number; a letter with no lane is
+    /// an empty lane of notes there.
+    #[must_use]
+    pub fn by_letter(&self, kinds: &[PartKind]) -> ByLetter {
         let mut out = ByLetter::default();
         for (letter, lane) in self.iter() {
             let i = letter.index();
@@ -542,6 +562,7 @@ impl Lanes {
             out.clefs[i] = lane.clef;
             out.drums[i] = lane.drums;
             out.names[i].clone_from(&lane.name);
+            out.families[i] = self.families(letter, kinds);
         }
         out
     }
@@ -735,8 +756,11 @@ pub struct ByLetter {
     pub clefs: [LaneClef; Letter::COUNT],
     /// How each lane of drums splits its hits.
     pub drums: [LaneDrums; Letter::COUNT],
-    /// Each lane's name.
+    /// Each lane's name, as the player gave it: empty for none.
     pub names: [String; Letter::COUNT],
+    /// The families of each lane's parts ([`Lanes::families`]): what it is called while it has
+    /// no name.
+    pub families: [Vec<PartKind>; Letter::COUNT],
 }
 
 #[cfg(test)]
@@ -745,6 +769,36 @@ mod tests {
 
     fn letter(c: &str) -> Letter {
         Letter::parse(c).unwrap()
+    }
+
+    #[test]
+    fn a_lane_s_families_are_its_parts_each_once_in_part_order() {
+        use PartKind::{Bass, Keys, Strings};
+        let kinds = [Keys, Bass, Keys, Strings];
+        let mut lanes = Lanes::new(4);
+        let a = lanes.put_on_new(0).unwrap();
+        assert_eq!(lanes.families(a, &kinds), [Keys]);
+        lanes.put(2, Some(a));
+        assert_eq!(lanes.families(a, &kinds), [Keys], "two pianos");
+        lanes.put(1, Some(a));
+        assert_eq!(lanes.families(a, &kinds), [Keys, Bass], "pianos and a bass");
+        lanes.put(3, Some(a));
+        assert_eq!(
+            lanes.by_letter(&kinds).families[a.index()],
+            [Keys, Bass, Strings]
+        );
+        lanes.put(0, None);
+        lanes.put(2, None);
+        assert_eq!(lanes.by_letter(&kinds).families[a.index()], [Bass, Strings]);
+        let chords = lanes.add(LaneShows::Chords).unwrap();
+        assert!(
+            lanes.families(chords, &kinds).is_empty(),
+            "a lane with no part"
+        );
+        assert!(
+            lanes.families(a, &[]).is_empty(),
+            "a part of no known family"
+        );
     }
 
     #[test]

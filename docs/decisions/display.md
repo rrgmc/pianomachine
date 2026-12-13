@@ -252,6 +252,12 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
 - **The box of the part under the Parts panel's cursor is framed** as the cursor's lane is, in
   the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
   the keys (2026-12-04).
+- **On the Stage, the lane of the part under the cursor is framed the same way** (2026-12-13):
+  each lane stands in a box of its own, drawn as a stage of one lane, so the frame that marked the
+  cursor's lane among the others on one stage never showed there. The quiet gray frame every box
+  has turns the cursor's blue, inside the box's edges and around its keys, with more than one
+  lane shown, as the grid's boxes are; with the cursor on the Chords or Lyrics line, the lane
+  showing them is framed.
 - **The lanes can be laid out in rows of their own, as a remembered setting**
   (`--lanes-per-row N|all`, *All* at first; 2026-12-04, set with the grid picker since
   2026-12-05). Side by
@@ -2114,10 +2120,13 @@ the row heights, and lanes as wide as their keys).
   while it is dragged, the mouse pointer is the system's two-way arrow** (2026-12-13): left-right
   for an upright one, up-down for a flat one, as a window's edge shows it can be dragged; the gap
   is thin and nothing else says it moves.
-- **A right-click on a shape in the list, or a long press, stands the lanes in it and leaves the
-  list open** (2026-12-13), on the Stage's list and the Lanes sheet's alike: with 22 shapes for
-  four lanes, trying them one after another is how one is chosen, and reopening the list for each
-  was the cost. A click still picks one and closes the list.
+- **A click on a shape in the list stands the lanes in it and leaves the list open; a right-click,
+  or a long press, stands them in it and is done** (2026-12-13), on the Stage's list and the Lanes
+  sheet's alike: with 22 shapes for four lanes, trying them one after another is how one is chosen,
+  and reopening the list for each was the cost. Trying is the common case, so it is the plain
+  click; the right-click closes the list and ends arranging as *Done* does, once the shape is the
+  one. This swaps the first cut of the same day, where the right-click tried a shape and the click
+  closed the list.
 - **Boxes of fixed size, keys stretched to fill them**: a lane as wide as its keys made the lanes
   slide sideways as auto-fit changed the keys, and made a layout impossible to plan. A box keeps
   its size; its keys fill it, capped against their height and centered, as [Pocket's

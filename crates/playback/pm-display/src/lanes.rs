@@ -25,7 +25,7 @@ use crate::color::{Rgb, text_on};
 use crate::frame::PanelId;
 use crate::fretted::LaneInstrument;
 use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
-use crate::list_popup::{Lead, ListItem, ListPopup, SHAPE_ASPECT, badge, lay_shape};
+use crate::list_popup::{Lead, ListItem, ListPopup, SHAPE_ASPECT, badge, lay_shape, new_badge};
 use crate::panels::Sheet;
 use crate::parts::{ChordPartChoice, chord_part_item, timeline};
 use crate::pictures;
@@ -96,6 +96,9 @@ pub struct LaneLine {
     pub letter: Letter,
     /// The name the player gave it (or what is typed while renaming); empty when unnamed.
     pub name: String,
+    /// What it is called while unnamed: its parts' family, or their two joined by "+", in the
+    /// app's language; empty for a lane with no part, or with parts of more than two families.
+    pub family: String,
     /// Whether its name is being typed.
     pub naming: bool,
     /// What it shows.
@@ -121,6 +124,17 @@ pub struct LaneLine {
 }
 
 impl LaneLine {
+    /// What the lane is called: the name the player gave it, else its parts' family; empty for
+    /// neither.
+    #[must_use]
+    pub fn called(&self) -> &str {
+        if self.name.is_empty() {
+            &self.family
+        } else {
+            &self.name
+        }
+    }
+
     /// Whether parts go on it: a lane of notes, or of chords drawing its parts'
     /// ([`LaneShows::takes_parts`]).
     #[must_use]
@@ -136,7 +150,7 @@ impl LaneLine {
     }
 
     /// The lane as a list of lanes names it in `locale`, for the Parts panel's lane chips: its
-    /// name, or what it shows when unnamed, as the Lanes panel's own lists say.
+    /// name, else its parts' family, else what it shows, as the Lanes panel's own lists say.
     #[must_use]
     pub fn choice(&self, locale: Locale) -> LaneChoice {
         LaneChoice {
@@ -1251,12 +1265,12 @@ impl Rows<'_> {
             // Unnamed, a dedicated lane is called by what it is, in ink: Song chords, Lyrics.
             let ink = if lane.hidden { theme::DIM } else { theme::INK };
             (dedicated_word(self.words, lane.shows), ink)
-        } else if lane.name.is_empty() {
+        } else if lane.called().is_empty() {
             (self.words.msg("lanes-unnamed").into_owned(), theme::DIM)
         } else if lane.hidden {
-            (lane.name.clone(), theme::DIM)
+            (lane.called().to_owned(), theme::DIM)
         } else {
-            (lane.name.clone(), theme::INK)
+            (lane.called().to_owned(), theme::INK)
         };
         self.layer.label(
             FRect::new(left, header.y, name_w, header.h),
@@ -1324,7 +1338,7 @@ impl Rows<'_> {
                 view.list == Some(LanesList::NewLane),
                 LanesHit::NewLane,
             );
-            badge(&mut self.layer, spot, letter);
+            new_badge(&mut self.layer, spot, letter);
             self.anchors.push((Anchor::NewLane, rect));
             theme::INK
         } else {
@@ -1709,12 +1723,13 @@ fn badge_words(words: &Catalog, lane: &LaneLine) -> String {
     }
 }
 
-/// What a list naming lanes says after a lane's badge: its name, or what it shows when unnamed.
+/// What a list naming lanes says after a lane's badge: what it is called ([`LaneLine::called`]),
+/// or what it shows when it is called nothing.
 fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
-    if lane.name.is_empty() {
+    if lane.called().is_empty() {
         badge_words(words, lane)
     } else {
-        lane.name.clone()
+        lane.called().to_owned()
     }
 }
 
@@ -1960,7 +1975,7 @@ fn list_items(
                         on: PutOn::New,
                     },
                 )
-                .lead(view.free.map_or(Lead::None, Lead::Badge))
+                .lead(view.free.map_or(Lead::None, Lead::New))
                 .enabled(view.free.is_some() && !alone(view, part)),
             );
             if let Some(choice) = view.chord_part {
@@ -2009,6 +2024,7 @@ mod tests {
         LaneLine {
             letter: letter(index),
             name: String::new(),
+            family: String::new(),
             naming: false,
             shows,
             from: ChordsFrom::Detected,
@@ -2039,6 +2055,24 @@ mod tests {
             lane(2, LaneShows::Chords, vec![]),
         ];
         (parts, lanes)
+    }
+
+    #[test]
+    fn an_unnamed_lane_is_called_by_its_parts_family() {
+        let mut lane = lane(0, LaneShows::Notes, vec![0]);
+        let label = |lane: &LaneLine| lane.choice(Locale::English).label;
+        let shows = label(&lane);
+        lane.family = "Keys".into();
+        assert_eq!((lane.called(), label(&lane).as_str()), ("Keys", "Keys"));
+        lane.name = "Right hand".into();
+        assert_eq!(
+            (lane.called(), label(&lane).as_str()),
+            ("Right hand", "Right hand"),
+            "the player's name wins"
+        );
+        lane.name.clear();
+        lane.family.clear();
+        assert_eq!(label(&lane), shows, "called nothing, it says what it shows");
     }
 
     fn view<'a>(parts: &'a [PartLine], lanes: &'a [LaneLine]) -> LanesView<'a> {
@@ -2859,9 +2893,26 @@ mod tests {
             &layout,
             &[with(NewLaneOf::Part(3)), with(NewLaneOf::Chords)],
         );
-        // The button shows the letter the lane would take.
+        // The button shows the lane it would make, D, as an outline in D's color with a plus:
+        // no letter, which would read as a lane there is.
         let button = rect_of(&layout, LanesHit::NewLane).unwrap();
-        assert!(says_inside(&layout, button, "D"));
+        assert!(!says_inside(&layout, button, "D"));
+        let inside = |w: &&ui::Widget<LanesHit>| {
+            w.rect.x >= button.x
+                && w.rect.y >= button.y
+                && w.rect.x + w.rect.w <= button.x + button.w
+                && w.rect.y + w.rect.h <= button.y + button.h
+        };
+        let d = letter(3).color();
+        assert!(
+            widgets(&layout)
+                .filter(inside)
+                .any(|w| matches!(w.kind, Kind::Outline { color, .. } if color == d))
+        );
+        assert!(widgets(&layout).filter(inside).any(|w| matches!(
+            w.kind,
+            Kind::Label { ref text, color, .. } if text == "+" && color == d
+        )));
     }
 
     #[test]
@@ -2910,7 +2961,7 @@ mod tests {
         assert!(matches!(rows[1], ListItem::Item { lead: Lead::Badge(l), .. } if l == a));
         assert!(matches!(
             rows.last(),
-            Some(ListItem::Item { lead: Lead::Badge(l), .. }) if *l == letter(3)
+            Some(ListItem::Item { lead: Lead::New(l), .. }) if *l == letter(3)
         ));
         // Strings, alone on B: no new lane. Voice, on none: No lane checked.
         assert!(!items(&v, LanesList::PartLane(2)).last().unwrap().3);

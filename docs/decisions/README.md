@@ -46,6 +46,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Clicking a part's number picks it out on the screen](parts.md#clicking-a-parts-number-picks-it-out-on-the-screen)
 - [Right-clicking a part's number changes its color, saved in views](parts.md#right-clicking-a-parts-number-changes-its-color-saved-in-views)
 - [A part goes on a lane or on none, and the lane says who plays it](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it)
+- [An unnamed lane is called by its parts' family](parts.md#an-unnamed-lane-is-called-by-its-parts-family)
 
 ## [The screen](display.md)
 
@@ -173,6 +174,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape)
 - [The compact layout keeps Pocket's menu and sheets](interface.md#the-compact-layout-keeps-pockets-menu-and-sheets)
 - [The full app keeps the compact layout's choices, and takes Pocket's settings in once](interface.md#the-full-app-keeps-the-compact-layouts-choices-and-takes-pockets-settings-in-once)
+- [The Parts panel's header holds Color by; the part timelines are the View panel's](interface.md#the-parts-panels-header-holds-color-by-the-part-timelines-are-the-view-panels)
 
 ## [Failures](failures.md)
 

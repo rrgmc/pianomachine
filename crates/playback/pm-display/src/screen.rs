@@ -88,9 +88,10 @@ pub struct Overlay {
     /// The language the screen's own words are drawn in. What the app words for itself (the
     /// the parts' names, the lists' lines) arrives already in it.
     pub locale: sm_locale::Locale,
-    /// Each lane's name, by lane number from 0, drawn at its top after its number; empty,
-    /// or past the list, for a lane with none. A lane is labeled whenever one is named, even
-    /// alone.
+    /// What each lane is called, by lane number from 0, drawn at its top after its number and
+    /// in its box while arranging: the name the player gave it, else its parts' family; empty,
+    /// or past the list, for a lane called nothing. A lane is labeled whenever one is named,
+    /// even alone.
     pub lane_names: Vec<String>,
     /// The lane whose name is being typed: its name in [`Overlay::lane_names`] is the text so
     /// far, drawn with a caret.
@@ -506,6 +507,10 @@ pub struct Screen {
     /// [stretch](Screen::stretched) to fill it, as Pocket's do, while the rest of the screen is
     /// left as it is.
     box_stretch: Cell<bool>,
+    /// Whether the box of [the layout](Shown::layout) being drawn holds the part under the parts
+    /// list's cursor (or the Chords or Lyrics line it is on): its frame is drawn in the cursor's
+    /// color, as a box of the grid's is, rather than in the quiet gray around every lane.
+    box_cursor: Cell<bool>,
     /// How notes in no part are drawn, as drum guides.
     unassigned: DrumTracks,
     /// Whether the song has lyrics, so the screen keeps a row for them.
@@ -835,6 +840,7 @@ impl Screen {
             arrange_bar: RefCell::new(None),
             arrange_bar_h: Cell::new(0.0),
             box_stretch: Cell::new(false),
+            box_cursor: Cell::new(false),
             unassigned: DrumTracks,
             run_starts: Vec::new(),
             has_lyrics: false,
@@ -1662,6 +1668,8 @@ impl Screen {
                 self.keys_h(rect.h),
             ));
             self.box_stretch.set(true);
+            self.box_cursor
+                .set(boxes.len() > 1 && Self::holds_cursor(&whole, overlay, row[0]));
             let drawn = self.draw_stage(
                 canvas,
                 text,
@@ -1670,6 +1678,7 @@ impl Screen {
                 overlay,
                 ((rect.w, rect.h), Inside::Row),
             );
+            self.box_cursor.set(false);
             self.box_stretch.set(false);
             self.box_lookahead_us.set(None);
             drawn?;
@@ -1686,6 +1695,25 @@ impl Screen {
         };
         canvas.set_viewport(None);
         drawn
+    }
+
+    /// Whether lane `number`, standing in a box of its own, holds what the parts list's cursor is
+    /// on: the part, while it is played on that lane, or the Chords or Lyrics line, while that
+    /// lane shows them.
+    fn holds_cursor(whole: &Shown, overlay: &Overlay, number: Option<u8>) -> bool {
+        let Some(number) = number else {
+            return false;
+        };
+        if overlay.lyrics_cursor {
+            return whole.lyrics_lane == Some(number);
+        }
+        if let Some(chart) = overlay.chart_cursor {
+            return chart == number;
+        }
+        overlay.parts_cursor.is_some_and(|part| {
+            whole.played.get(part).copied().unwrap_or(false)
+                && whole.lane.get(part).copied() == Some(number)
+        })
     }
 
     /// The area the last frame laid [the layout](Shown::layout)'s boxes in: the stage under the
@@ -2901,19 +2929,21 @@ impl Screen {
         // the lanes apart across the whole screen, and a lane of one row meets a different one
         // on the row under it. A lane of drums is framed inside its edges, after its pads, as its
         // tracks take its whole width: outside them, the frame would fall off a box's edge.
+        // A lane standing in a box of the layout that holds what the parts list's cursor is on
+        // has that frame in the cursor's color, as a box of the grid does.
         let framed = matches!(inside, Inside::Row | Inside::Box(_));
-        if framed {
+        let frame = if self.box_cursor.get() {
+            (CURSOR_FRAME_COLOR, LANE_FRAME)
+        } else {
+            (ROW_LANE_FRAME, ROW_LANE_FRAME_WIDTH)
+        };
+        if framed && !self.box_cursor.get() {
             for (board, _) in boards
                 .iter()
                 .zip(kinds)
                 .filter(|(_, kind)| **kind != LaneKind::Drums)
             {
-                draw_lane_frame(
-                    canvas,
-                    board,
-                    (top, height - 1.0),
-                    (ROW_LANE_FRAME, ROW_LANE_FRAME_WIDTH),
-                )?;
+                draw_lane_frame(canvas, board, (top, height - 1.0), frame)?;
             }
         }
         // A lane whose keys the window squeezes too narrow to read says so, rather than a lane
@@ -2959,14 +2989,18 @@ impl Screen {
             }
         }
         if framed {
+            // The cursor's lane is framed inside the box, every side in sight, where its keys
+            // stretch to the box's edges and a frame outside them would fall off it.
+            let cursor = self.box_cursor.get();
             for (board, _) in boards
                 .iter()
                 .zip(kinds)
-                .filter(|(_, kind)| **kind == LaneKind::Drums)
+                .filter(|(_, kind)| cursor || **kind == LaneKind::Drums)
             {
                 let (left, right) = board.edges();
+                let (left, right) = (left.max(0.0), right.min(width));
                 let lane = FRect::new(left, top, right - left, height - top);
-                draw_inner_frame(canvas, lane, ROW_LANE_FRAME, ROW_LANE_FRAME_WIDTH)?;
+                draw_inner_frame(canvas, lane, frame.0, frame.1)?;
             }
         }
         Ok(())

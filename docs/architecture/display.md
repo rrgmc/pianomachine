@@ -679,8 +679,10 @@ and no parts on no lane; the sheet's *Shape* gets a row of its own. After the pa
 `Rows::shows_row` lays a row for each of `lanes::unshown` (the chords while no lane shows them,
 the lyrics while the song has them and no lane does): `shows_mark`'s square and picture
 (`Glyph::Chords` on `CHORD_BLUE`, `Glyph::Lyrics` on `NOTE_INK`), the word, and a chip answering
-`LanesHit::NewLaneWith`. *New lane*'s list leads the same two with `Lead::Glyph`. The Parts panel's header has the title, the timelines
-button (`PartsHit::Timelines`, `Glyph::Timelines`) and Close.
+`LanesHit::NewLaneWith`. *New lane*'s list leads the same two with `Lead::Glyph`. The Parts panel's header has the title, Color by
+(`PartsHit::ColorsOpen`, `Glyph::Colors`), whose `PartsList::Colors` hangs from the header
+(`list_popup` finds its anchor in the chrome, not the rows) and answers `PartsHit::Scheme`, and
+Close. The part timelines are the View panel's switch (`ControlHit::PartTimelines`).
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (270 or 340 points, never `Full`; `SLIM_AT_FIRST` makes
 it the first run's panel on a tablet or a phone): rows of a number, light, name, the lane chip and

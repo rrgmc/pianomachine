@@ -65,6 +65,8 @@ pub struct Controls {
     pub beat_lines: bool,
     /// Whether the row of drum pads is shown whenever the song has drums.
     pub drums_always: bool,
+    /// Whether the Parts panel draws each part's timeline under its name.
+    pub part_timelines: bool,
     /// Whether the app plays and hears MIDI instruments, so the strip has the MIDI port lists'
     /// buttons.
     pub midi: bool,
@@ -105,6 +107,8 @@ pub enum ControlHit {
     AutoFit,
     /// This color scheme, as F1 or F2.
     Scheme(Scheme),
+    /// The Parts panel's timelines under the parts' names shown or hidden, as `G`.
+    PartTimelines,
     /// The note colors softened or at full brightness, as F3.
     SoftColors,
     /// The falling notes saying how hard they are struck, or not, as the View panel's line.
