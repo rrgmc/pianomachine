@@ -896,23 +896,40 @@
     stage.parts.forEach((part, at) => {
       const row = document.createElement("div");
       row.className = "part-row" + (part.chord_part ? " chords" : "");
-      const number = document.createElement("span");
+      // The part's number in its color, as the app's: pressed, it opens the color to choose,
+      // which colors it as it is picked and is sent once chosen.
+      const number = document.createElement("button");
+      number.type = "button";
       number.className = "number";
       number.style.background = part.color;
       number.textContent = String(at + 1);
+      number.title = t("part-color");
+      number.setAttribute("aria-label", t("part-color") + ": " + (at + 1) + " " + part.name);
+      const color = document.createElement("input");
+      color.type = "color";
+      color.className = "picker";
+      color.value = part.color;
+      color.tabIndex = -1;
+      color.setAttribute("aria-hidden", "true");
+      color.oninput = () => (number.style.background = color.value);
+      color.onchange = () => setPart(at, "color", color.value);
+      number.onclick = () => {
+        try {
+          color.showPicker();
+        } catch (_) {
+          color.click();
+        }
+      };
+      const swatch = document.createElement("span");
+      swatch.className = "swatch";
+      swatch.append(number, color);
       const name = document.createElement("span");
       name.className = "name";
       name.textContent = part.name;
-      row.append(number, name);
+      row.append(swatch, name);
       row.append(choose(part.lanes, part.chosen, (option) => setPart(at, "lane", option.id)));
       row.append(toggle(t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted)));
       row.append(toggle(t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo)));
-      const color = document.createElement("input");
-      color.type = "color";
-      color.value = part.color;
-      color.title = t("part-color");
-      color.onchange = () => setPart(at, "color", color.value);
-      row.append(color);
       if (part.own_color) row.append(button(t("part-color-auto"), () => setPart(at, "color")));
       box.append(row);
     });

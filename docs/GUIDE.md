@@ -1407,7 +1407,8 @@ follows. On the song list, the **View** and **Settings** tabs open their panels 
   shows, drawn as, its clef, its chords' source…), its parts, **Rename**, a letter to swap with,
   and **Remove lane**; under them **New lane**, with a part, chords or the lyrics.
 - **Parts**: each part with its lane (no lane, a lane or a new one), **Mute**, **Solo** and its
-  color (**Automatic color** puts the part's own back), the parts curated or by channel, the chord
+  color, chosen by pressing the part's number, which shows it (**Automatic color** puts the part's
+  own back), the parts curated or by channel, the chord
   part, and **Reset**.
 
   **Remove lane** and **Reset** ask twice, as on the app's screen: the first press lights the
