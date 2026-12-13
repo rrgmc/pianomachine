@@ -1,0 +1,1 @@
+- The parts' timelines, and the timeline under the seek bar, no longer draw the line marking where the song is before it starts: at the start it stood just before each part's name, like a text cursor.

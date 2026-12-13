@@ -878,7 +878,7 @@ It is the View panel's **Colors**, one click away while you set the parts up.
 
 **G**, or **Part timelines** in the View panel (in **Lanes and grid**), shows each part's
 **timeline** under its name, in the color its notes fall in, as its number is: a bar over every stretch of the song where the part
-plays, as high as how busy it is there, with a line where the song is now. The buttons stay where
+plays, as high as how busy it is there, with a line where the song is now, once it has started. The buttons stay where
 they are, and every part's timeline lines up with the others. The Lanes panel's part rows show
 them too, the same way. They are on at first; press it again to hide them, on both panels.
 PianoMachine remembers which you chose.

@@ -1355,7 +1355,8 @@ impl RowLayout<'_> {
 /// Lays out part `index`'s timeline across `line`, under its name, which is drawn over it in
 /// `ink`: the bars in the color the part's notes fall in (dimmer for a part muted), with the mark
 /// across them at `at` of `all`'s `(bins, at)`. The Parts panel and the Lanes panel both draw it,
-/// so a part's row reads the same on either.
+/// so a part's row reads the same on either. Before the song starts there is no mark: at the
+/// timeline's left end it would stand just before the name, where it reads as a text cursor.
 pub(crate) fn timeline<H: Copy>(
     layer: &mut Layer<H>,
     s: Scale,
@@ -1382,7 +1383,7 @@ pub(crate) fn timeline<H: Copy>(
         Kind::Bars {
             heights: bins.to_vec(),
             color,
-            mark: Some((at, mix(theme::STAGE, theme::INK, 0.55))),
+            mark: (at > 0.0).then(|| (at, mix(theme::STAGE, theme::INK, 0.55))),
         },
         None,
     );
@@ -2447,6 +2448,33 @@ mod tests {
                 (r.x - first.x).abs() < 0.5 && (r.w - first.w).abs() < 0.5
             }));
         }
+    }
+
+    #[test]
+    fn a_timeline_has_no_mark_before_the_song_starts() {
+        let busy = [[0.5; TIMELINE_BINS]; 4];
+        let list = parts(4);
+        let marks = |at: f32| -> Vec<Option<f32>> {
+            let layout = lay_out_view(
+                &PartsView {
+                    timelines: Some((&busy, at)),
+                    ..view(&list)
+                },
+                false,
+                720.0,
+            );
+            layout
+                .rows
+                .widgets
+                .iter()
+                .filter_map(|w| match &w.kind {
+                    Kind::Bars { mark, .. } => Some(mark.map(|(at, _)| at)),
+                    _ => None,
+                })
+                .collect()
+        };
+        assert_eq!(marks(0.0), vec![None; 4], "at the start, no mark");
+        assert_eq!(marks(0.25), vec![Some(0.25); 4], "once playing, the mark");
     }
 
     #[test]
