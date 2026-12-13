@@ -3811,7 +3811,9 @@ impl App {
         if let Some(list) = &self.language_list {
             return Some(list.view());
         }
-        if let Some(list) = self.songs.choices() {
+        if self.songs_lists_shown()
+            && let Some(list) = self.songs.choices()
+        {
             return Some(list);
         }
         if let Some(menu) = &self.views_menu {
@@ -3838,7 +3840,7 @@ impl App {
             list.move_by(by);
             return true;
         }
-        if self.songs.choices_wheel(steps) {
+        if self.songs_lists_shown() && self.songs.choices_wheel(steps) {
             return true;
         }
         if self.views_menu.is_some() {
@@ -6298,8 +6300,16 @@ impl App {
         }
         self.scanner.is_some()
             || self.language_list.is_some()
-            || self.songs.list_open()
+            || (self.songs_lists_shown() && self.songs.list_open())
             || self.views_menu.is_some()
+    }
+
+    /// Whether the song list's own lists show on the screen in front: all of them over the song
+    /// list, and over a song only the favorites folders' list, which answers clicks there too. The
+    /// rest wait for the song list, which alone answers them: a newer release's offer, found while
+    /// a song is open, drawn over the song would take no click.
+    fn songs_lists_shown(&self) -> bool {
+        self.browsing || self.songs.favorites_menu.is_some()
     }
 
     /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
