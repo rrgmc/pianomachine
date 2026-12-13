@@ -44,10 +44,6 @@ Built and tried on a computer (2026-12-13): the listening choice, the code and i
 first routes, the live channel and Practice and View described; see [the API
 notes](../architecture/api.md). Left:
 
-- **The television's default**: `ApiSettings::listening(television)` starts a television on the
-  home network, but the app passes `false` at the one call site marked `TV (milestone 1)` in
-  `run()` until milestone 1's flag is in `pm-machine-core`. Pass the flag there, then try a route
-  against a Streamer with the code.
 - **The card elsewhere**: on a television's empty song list and behind the song list's button
   for it (milestone 5), with `pm_machine_core::api_card::card`.
 
@@ -121,6 +117,8 @@ Only a real remote settles these; `adb` and an emulator do not.
 - **Memory** on a 32-bit system with the bundled bank and a large package.
 - **A keyboard and a mouse** paired with the television: the desktop's keys, the highlight hidden
   by the mouse.
+- **The API from the network on a television**: it starts on the home network
+  (`pm_machine_core::tv::is_tv()`), and a route answers another device that gives the code.
 - **The page from a phone** while the remote is in use: both at once, each change shown on the
   other.
 
