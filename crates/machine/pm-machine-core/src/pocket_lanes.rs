@@ -205,6 +205,7 @@ impl FileLane {
             i_play: self.i_play,
             solo: self.solo,
             hidden: self.hidden,
+            ..Lane::default()
         }
     }
 }

@@ -125,6 +125,42 @@ impl DrumStrip {
     }
 }
 
+/// How a lane of drums splits its hits: a track for every sound, or one for each drum.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum LaneDrums {
+    /// A track per [`DrumSound`], thirteen: closed, pedal and open hi-hat apart, and so on.
+    #[default]
+    Sounds,
+    /// A track per [`DrumTrack`], six: every hi-hat on one, every tom on one, and so on.
+    Drums,
+}
+
+impl LaneDrums {
+    /// Every setting, in the order the Lanes panel offers them.
+    pub const ALL: [LaneDrums; 2] = [LaneDrums::Sounds, LaneDrums::Drums];
+
+    /// The setting's name in the song's views and for `--lane-drums`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            LaneDrums::Sounds => "sounds",
+            LaneDrums::Drums => "drums",
+        }
+    }
+
+    /// The setting named `name`, as [`LaneDrums::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|d| d.name() == name)
+    }
+
+    /// Whether the lane has a track per [`DrumSound`]: [`DrumStrip::detailed`].
+    #[must_use]
+    pub fn detailed(self) -> bool {
+        self == LaneDrums::Sounds
+    }
+}
+
 /// A finer track of the drum strip, for when the drums are alone on the screen: each
 /// [`DrumTrack`] split into the sounds a player tells apart, as a kit lays them out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

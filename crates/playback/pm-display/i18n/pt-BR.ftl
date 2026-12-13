@@ -322,6 +322,7 @@ lanes-setting-from = Fonte
 lanes-setting-drawn = Desenhada como
 lanes-setting-bass = Baixo
 lanes-setting-clef = Clave
+lanes-setting-drums = Bateria
 lanes-shows-notes = Notas
 lanes-shows-chords = Acordes
 lanes-shows-lyrics = Letra
@@ -333,6 +334,8 @@ lanes-value-on = Sim
 lanes-value-off = Não
 lanes-value-treble = Sol
 lanes-value-bass = Fá
+lanes-drums-sounds = Cada som
+lanes-drums-drums = Por peça
 # O selo de uma pista de acordes: de onde vêm, e como são desenhados.
 lanes-badge-chords = { $from } · { $drawn }
 # Como uma pista de acordes é desenhada.

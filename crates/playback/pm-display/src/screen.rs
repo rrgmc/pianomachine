@@ -62,8 +62,8 @@ use crate::staff_lane::{self, LaneClef};
 use crate::text::Text;
 use crate::ui::{DebugTexts, Shapes, outline_rect};
 use crate::view::{
-    self, DrumStrip, DrumTrack, DrumTracks, Frame, Keys, Lit, Paint, PartView, PianoRoll,
-    label_box, pass_boxes, queue_label, queue_octave, rgb, run_starts,
+    self, DrumStrip, DrumTrack, DrumTracks, Frame, Keys, LaneDrums, Lit, Paint, PartView,
+    PianoRoll, label_box, pass_boxes, queue_label, queue_octave, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -246,6 +246,9 @@ pub struct Shown<'a> {
     /// Which clef each staff chord lane uses, by lane number from 0, read as
     /// [`Shown::lane_types`] is; a lane past the list uses [`LaneClef::Auto`].
     pub lane_clefs: &'a [LaneClef],
+    /// How each lane of drums splits its hits, by lane number from 0, read as
+    /// [`Shown::lane_types`] is; a lane past the list has a track per sound.
+    pub lane_drums: &'a [LaneDrums],
     /// Each lane's own number, from 0, by its place among the lanes drawn, once only some are
     /// [kept](Screen::lanes_kept): how [`Shown::lane_types`] is read. Empty while every lane is
     /// its own.
@@ -2429,6 +2432,7 @@ impl Screen {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             // The box is a lane of its own: none of the player's lanes, hidden or lettered, is it.
             lane_hidden: &[],
@@ -2644,7 +2648,9 @@ impl Screen {
             Some(s) => self.stage(s, (room, height), now_us),
             None => Stage::bare(self.range, room, keys_h),
         };
-        let Stage { kinds, boards, fit } = &stage;
+        let Stage {
+            kinds, boards, fit, ..
+        } = &stage;
         // The lanes whose keys are drawn; a lane of drums has tracks instead.
         let drawn: Vec<&Keyboard> = boards
             .iter()
@@ -3261,7 +3267,31 @@ impl Screen {
                 lay_out(&self.lane_ranges(shown.played, Place::of(&shown), shown.of_row.is_none()))
             }
         };
-        Stage { kinds, boards, fit }
+        let every = usize::from(Place::of(&shown).every);
+        let detailed = (0..kinds.len())
+            .map(|lane| {
+                lane.checked_sub(every)
+                    .is_none_or(|own| Self::lane_drums(&shown, own).detailed())
+            })
+            .collect();
+        Stage {
+            kinds,
+            boards,
+            fit,
+            detailed,
+        }
+    }
+
+    /// How the lane of drums `lane` of `shown`, read as [`Screen::lane_type`] reads it, splits
+    /// its hits.
+    fn lane_drums(shown: &Shown, lane: usize) -> LaneDrums {
+        let own = if shown.lane_own.is_empty() {
+            Some(lane)
+        } else {
+            shown.lane_own.get(lane).map(|&n| usize::from(n))
+        };
+        own.and_then(|own| shown.lane_drums.get(own).copied())
+            .unwrap_or_default()
     }
 
     /// What each lane of `shown` shows, its lanes already [kept](Screen::lanes_kept), the
@@ -4771,6 +4801,9 @@ struct Stage {
     boards: Vec<Keyboard>,
     /// Auto-fit's glide at the moment laid out, when it is on.
     fit: Option<FitNow>,
+    /// Whether each lane, of drums, has a track per drum sound rather than one per drum
+    /// ([`LaneDrums`]); the every lane always has.
+    detailed: Vec<bool>,
 }
 
 impl Stage {
@@ -4782,6 +4815,7 @@ impl Stage {
             kinds,
             boards,
             fit: None,
+            detailed: vec![true],
         }
     }
 
@@ -4792,10 +4826,16 @@ impl Stage {
         match self.kinds.get(lane) {
             Some(LaneKind::Drums) => {
                 let (left, right) = self.boards[lane].edges();
+                let detailed = self.detailed.get(lane).copied().unwrap_or(true);
+                let slots = if detailed {
+                    view::DrumSound::ALL.len()
+                } else {
+                    DrumTrack::ALL.len()
+                };
                 Some(DrumStrip {
                     x: left,
-                    track_w: (right - left) / view::DrumSound::ALL.len() as f32,
-                    detailed: true,
+                    track_w: (right - left) / slots as f32,
+                    detailed,
                 })
             }
             _ => None,
@@ -7100,6 +7140,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             note_names: true,
@@ -7176,6 +7217,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             note_names: true,
@@ -7348,6 +7390,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             every: true,
@@ -7536,6 +7579,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             note_names: true,
@@ -7693,6 +7737,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             every,
@@ -7995,6 +8040,7 @@ mod tests {
         let shown = Shown {
             lane_instruments: &instruments,
             lane_clefs: &clefs,
+            lane_drums: &[],
             ..kept_shown(&song, &parts, &[true], &[0], 2, false)
         };
         assert_eq!(Screen::lane_instrument(&shown, 1), LaneInstrument::Guitar);

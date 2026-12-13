@@ -449,6 +449,7 @@ its values in the list's place, the current one checked:
 | **Drawn as** (chords) | **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names** |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (chords on a staff) | **Auto**, **Treble** or **Bass** |
+| **Drums** (notes, with a drum part on the lane) | **Every sound**, a track for each of the thirteen drum sounds, or **By drum**, six: every hi-hat on one track, every tom on one, and so on |
 | **Rename** | Type the name, then **Enter** |
 | **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard |
 
@@ -618,6 +619,7 @@ Lanes are named by their letter on the command line too:
 | `--lane-instrument C:guitar` | What a lane of chords is drawn as: `keys`, `guitar`, `ukulele`, `staff` or `names` |
 | `--lane-bass C:off` | A lane of chords' slash chord bass: `auto`, `on` or `off` |
 | `--lane-clef C:bass` | A lane of chords' clef on a staff: `auto`, `treble` or `bass` |
+| `--lane-drums D:drums` | How a lane of drums splits its hits: `sounds` (a track for each sound) or `drums` (one for each drum) |
 | `--i-play A,B` | Turns I play on for lanes A and B |
 | `--lane-solo A` | Solos lane A |
 | `--lane-hide C` | Hides lane C |
@@ -775,7 +777,9 @@ quarter of the screen. Nothing falls into the pads.
   it is split into thirteen tracks for closed, pedal and open hi-hat, side stick, snare, clap, kick,
   high, mid and floor tom, crash, ride and other. Each drum has its color, and its sounds are shades
   of it, lighter to darker left to right: the three hi-hats are all yellows, the three toms all
-  greens, so you can tell them apart and still see which drum they belong to. The hits fall down
+  greens, so you can tell them apart and still see which drum they belong to. The lane's
+  **Drums** setting (or `--lane-drums D:drums`) folds them into six tracks instead, one for each
+  drum: hi-hat, snare, kick, toms, cymbals and other. The hits fall down
   the tracks onto that lane's own pads. Put the drums on a lane of their own to see them like
   this beside a melody on another. Drums put on a lane that already has a melody fall in the
   drum row instead, so in the Lanes and Parts panels their lane chip is crossed out in red and

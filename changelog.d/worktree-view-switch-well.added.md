@@ -1,1 +1,2 @@
 - A part's picture in a lane's label, and in each box of All parts, is crossed out in red while the part is muted, framed in light blue while it is soloed, and dimmed while another part's solo leaves it out.
+- A lane of drums has a **Drums** setting in its settings list: **Every sound** (thirteen tracks, as before) or **By drum** (six: every hi-hat on one track, every tom on one, and so on); `--lane-drums D:drums` sets it at the start.

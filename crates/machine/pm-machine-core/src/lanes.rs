@@ -17,7 +17,7 @@
 //! decision](../../../docs/decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two).
 
 use pm_display::{
-    ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, LaneType, Layout, Letter,
+    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneType, Layout, Letter,
 };
 
 /// One lane: its name, what it shows and its switches. Its letter is where it is kept in
@@ -36,6 +36,8 @@ pub struct Lane {
     pub bass: LaneBass,
     /// Which clef a lane of chords on a staff uses.
     pub clef: LaneClef,
+    /// How a lane of drums splits its hits: a track per sound or per drum.
+    pub drums: LaneDrums,
     /// I play: the lane's parts fall and are silent, for the player to carry. A lane of notes'
     /// only.
     pub i_play: bool,
@@ -479,6 +481,7 @@ impl Lanes {
             out.bass[i] = lane.bass;
             out.instruments[i] = lane.drawn;
             out.clefs[i] = lane.clef;
+            out.drums[i] = lane.drums;
             out.names[i].clone_from(&lane.name);
         }
         out
@@ -668,6 +671,8 @@ pub struct ByLetter {
     pub instruments: [LaneInstrument; Letter::COUNT],
     /// Each staff lane's clef.
     pub clefs: [LaneClef; Letter::COUNT],
+    /// How each lane of drums splits its hits.
+    pub drums: [LaneDrums; Letter::COUNT],
     /// Each lane's name.
     pub names: [String; Letter::COUNT],
 }

@@ -2087,3 +2087,25 @@ the row heights, and lanes as wide as their keys).
   another kind of lane, or Reset, or the song closes, so a lane made again comes back where it
   stood, as [its name and settings
   do](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter).
+
+## A lane of drums splits its hits by sound or by drum, its sounds in shades of their drum
+
+**A lane of drums has a track per drum sound (thirteen) unless its *Drums* setting says *By
+drum*, six tracks as the narrow row of pads has; in either, the sounds of one drum are shades of
+its color, lighter to darker left to right; and the row of drum pads across the foot of the
+screen gives way to a lane of drums on the Stage** (2026-12-13, asked the same day).
+
+- **Why by drum**: thirteen tracks split the hi-hat three ways and the toms three ways, which a
+  player who reads the groove rather than the kit does not need; six are wider and easier to
+  follow. It is the lane's own setting, as the clef is, since one lane of drums may be read for
+  the groove and another, in another view, for the kit. Saved with the lane (`drums` in a view,
+  left out at its default, *Every sound*), and `--lane-drums L:sounds|drums` at the start.
+- **Offered only on a lane of notes with a drum part on it**: on any other lane it would change
+  nothing.
+- **Shades, not new colors**: each drum keeps the color it has everywhere (pads, tracks, the
+  narrow row), so a sound still reads as its drum; the three hi-hats looked the same side by side,
+  so each sound is a shade of it. A drum of one sound (the kick, the other drums) keeps its color.
+- **The foot row gives way**: with *Drum pads always* on, the row showed the drums a second time
+  under a lane of drums, which has pads of its own, as [the grid's drums
+  box](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)
+  already makes it do.

@@ -30,6 +30,7 @@ use crate::screen::{PartKind, PartLine};
 use crate::staff_lane::LaneClef;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Mode, Scale, SidePanel, Size, Style, theme};
+use crate::view::LaneDrums;
 use crate::view::falling_fill;
 
 /// The color of the note marking the part that plays the sung line.
@@ -64,6 +65,8 @@ pub enum LaneSetting {
     Bass,
     /// The clef of a lane of chords on a staff.
     Clef,
+    /// How a lane of notes with a drum part on it splits its hits: by sound or by drum.
+    Drums,
 }
 
 /// A lane as the Lanes panel shows it.
@@ -85,6 +88,8 @@ pub struct LaneLine {
     pub bass: LaneBass,
     /// Its clef, showing chords on a staff.
     pub clef: LaneClef,
+    /// How it splits its hits, as a lane of drums.
+    pub drums: LaneDrums,
     /// Whether the player plays its parts: they fall and are not heard.
     pub i_play: bool,
     /// Whether its parts are soloed.
@@ -178,6 +183,8 @@ pub enum LanesHit {
     Bass(Letter, LaneBass),
     /// A lane of chords' clef, picked.
     Clef(Letter, LaneClef),
+    /// How a lane of drums splits its hits, picked.
+    Drums(Letter, LaneDrums),
     /// Start renaming a lane.
     Rename(Letter),
     /// Remove a lane; its parts, if it holds notes, go on no lane.
@@ -1348,6 +1355,16 @@ fn bass_word(words: &Catalog, bass: LaneBass) -> String {
         .into_owned()
 }
 
+/// What a lane of drums' split `drums` says.
+fn drums_word(words: &Catalog, drums: LaneDrums) -> String {
+    words
+        .msg(match drums {
+            LaneDrums::Sounds => "lanes-drums-sounds",
+            LaneDrums::Drums => "lanes-drums-drums",
+        })
+        .into_owned()
+}
+
 /// What a lane of chords' clef `clef` says.
 fn clef_word(words: &Catalog, clef: LaneClef) -> String {
     words
@@ -1368,6 +1385,7 @@ fn setting_word(words: &Catalog, setting: LaneSetting) -> String {
             LaneSetting::Drawn => "lanes-setting-drawn",
             LaneSetting::Bass => "lanes-setting-bass",
             LaneSetting::Clef => "lanes-setting-clef",
+            LaneSetting::Drums => "lanes-setting-drums",
         })
         .into_owned()
 }
@@ -1400,9 +1418,17 @@ fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
 
 /// The settings a lane's list has a row for: what it shows, and for a lane of chords its source,
 /// what it is drawn as, its bass (on keys or a staff, as a shape held on strings has its bass in
-/// it) and its clef (on a staff).
-fn settings_of(lane: &LaneLine) -> Vec<LaneSetting> {
+/// it) and its clef (on a staff); for a lane of notes with a drum part of `parts` on it, how its
+/// drums are split.
+fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
     let mut settings = vec![LaneSetting::Shows];
+    let drums = lane
+        .parts
+        .iter()
+        .any(|&part| parts.get(part).is_some_and(|p| p.kind == PartKind::Drums));
+    if lane.shows == LaneShows::Notes && drums {
+        settings.push(LaneSetting::Drums);
+    }
     if lane.shows == LaneShows::Chords {
         settings.extend([LaneSetting::From, LaneSetting::Drawn]);
         if matches!(lane.drawn, LaneInstrument::Keys | LaneInstrument::Staff) {
@@ -1423,6 +1449,7 @@ fn setting_value(words: &Catalog, lane: &LaneLine, setting: LaneSetting) -> Stri
         LaneSetting::Drawn => drawn_word(words, lane.drawn),
         LaneSetting::Bass => bass_word(words, lane.bass),
         LaneSetting::Clef => clef_word(words, lane.clef),
+        LaneSetting::Drums => drums_word(words, lane.drums),
     }
 }
 
@@ -1456,7 +1483,7 @@ fn list_items(
             let Some(lane) = lane_of(letter) else {
                 return Vec::new();
             };
-            let mut items: Vec<_> = settings_of(lane)
+            let mut items: Vec<_> = settings_of(lane, view.parts)
                 .into_iter()
                 .map(|setting| {
                     ListItem::item(
@@ -1516,6 +1543,10 @@ fn list_items(
                 LaneSetting::Clef => items.extend(LaneClef::ALL.map(|clef| {
                     ListItem::item(clef_word(words, clef), LanesHit::Clef(letter, clef))
                         .checked(lane.clef == clef)
+                })),
+                LaneSetting::Drums => items.extend(LaneDrums::ALL.map(|drums| {
+                    ListItem::item(drums_word(words, drums), LanesHit::Drums(letter, drums))
+                        .checked(lane.drums == drums)
                 })),
             }
             items
@@ -1658,6 +1689,7 @@ mod tests {
             drawn: LaneInstrument::Keys,
             bass: LaneBass::Auto,
             clef: LaneClef::Auto,
+            drums: LaneDrums::Sounds,
             i_play: false,
             solo: false,
             hidden: false,
@@ -2023,6 +2055,23 @@ mod tests {
         let staff = hits(&v, LanesList::Settings(c));
         assert!(staff.contains(&setting(LaneSetting::Bass)));
         assert!(staff.contains(&setting(LaneSetting::Clef)));
+        // A lane of notes offers how its drums are split only with a drum part on it.
+        let b = letter(1);
+        let drums = LanesHit::Setting(b, LaneSetting::Drums);
+        assert!(!hits(&v, LanesList::Settings(b)).contains(&drums));
+        let mut parts = parts.clone();
+        parts[2].kind = PartKind::Drums;
+        let v = view(&parts, &lanes);
+        assert!(hits(&v, LanesList::Settings(b)).contains(&drums));
+        let rows = list_items(words(), &v, LanesList::Setting(b, LaneSetting::Drums), true);
+        assert_eq!(rows[0], ListItem::heading("Drums"));
+        assert_eq!(
+            hits(&v, LanesList::Setting(b, LaneSetting::Drums)),
+            [
+                LanesHit::Drums(b, LaneDrums::Sounds),
+                LanesHit::Drums(b, LaneDrums::Drums)
+            ]
+        );
 
         // Opened, it hangs from the badge, and its rows hit.
         let layout = lay(&LanesView {

@@ -13,7 +13,7 @@
 
 use pm_display::color::Rgb;
 use pm_display::{
-    ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, LaneType, Layout, Letter,
+    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneType, Layout, Letter,
 };
 use pm_machine_core::lanes::{Lane, Lanes, OldRole};
 use pm_song::Part;
@@ -41,7 +41,14 @@ macro_rules! named {
     )*};
 }
 
-named!(LaneShows, ChordsFrom, LaneInstrument, LaneBass, LaneClef);
+named!(
+    LaneShows,
+    ChordsFrom,
+    LaneInstrument,
+    LaneBass,
+    LaneClef,
+    LaneDrums
+);
 
 /// Serializes a [`Named`] setting as its name.
 mod by_name {
@@ -122,6 +129,9 @@ pub struct ViewLane {
     /// Which clef a lane of chords on a staff uses: `auto`, `treble` or `bass`.
     #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
     pub clef: LaneClef,
+    /// How a lane of drums splits its hits: `sounds` (a track per sound) or `drums` (per drum).
+    #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
+    pub drums: LaneDrums,
     /// I play: the lane's parts fall and are silent, for the player.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub i_play: bool,
@@ -145,6 +155,7 @@ impl ViewLane {
             drawn: lane.drawn,
             bass: lane.bass,
             clef: lane.clef,
+            drums: lane.drums,
             i_play: lane.i_play,
             solo: lane.solo,
             hidden: lane.hidden,
@@ -161,6 +172,7 @@ impl ViewLane {
             drawn: self.drawn,
             bass: self.bass,
             clef: self.clef,
+            drums: self.drums,
             i_play: self.i_play,
             solo: self.solo,
             hidden: self.hidden,
@@ -449,6 +461,7 @@ fn old_lane(old: &super::OldView, c: usize) -> Option<Lane> {
         drawn: named(&old.lane_instruments, c),
         bass: named(&old.lane_bass, c),
         clef: named(&old.lane_clefs, c),
+        drums: LaneDrums::Sounds,
         i_play: false,
         solo: false,
         hidden: old.lane_hidden.get(c).copied().unwrap_or(false),
@@ -493,6 +506,13 @@ mod tests {
                     ..ViewLane::new(letter("A"), &Lane::default())
                 },
                 ViewLane::new(
+                    letter("B"),
+                    &Lane {
+                        drums: LaneDrums::Drums,
+                        ..Lane::default()
+                    },
+                ),
+                ViewLane::new(
                     letter("C"),
                     &Lane {
                         shows: LaneShows::Chords,
@@ -536,6 +556,10 @@ mod tests {
         );
         assert_eq!(
             json["lanes"][1],
+            serde_json::json!({"letter": "B", "drums": "drums"})
+        );
+        assert_eq!(
+            json["lanes"][2],
             serde_json::json!({
                 "letter": "C", "shows": "chords", "from": "detected", "drawn": "guitar",
                 "hidden": true
