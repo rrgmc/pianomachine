@@ -22,6 +22,8 @@ so everything below is documented here, stable, and JSON in and out.
 | `server` | `ApiState`, the guard, `Server` (bind and serve on a thread) | the same |
 | `connect` | `DEFAULT_PORT` (7370), `Reach`, the home network's address | the same |
 | `testing` | `TestMachine`, an in-memory app, and `serve` (`testing` feature) | the same |
+| `page` | the admin page at `/admin/` and its files (below) | `km-admin-pages` |
+| `words` | the page's own words, a catalog in `i18n/` | `km-admin-pages`' `words` |
 
 ## Routes
 
@@ -29,15 +31,27 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 
 | Route | Does |
 |---|---|
-| `GET /state` | `StateDto`: the app's name and version, the song open, the transport, the setup (lanes and parts), the panels described, and the `version` they are at |
+| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, and the favorites `folders` it is in), the transport, the setup (lanes and parts), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, and the `version` they are at |
 | `GET /events` | Server-sent events of what changes (below) |
+| `GET /songs` | `SongPageDto` `{total, offset, songs: [SongRowDto]}`: the song list as the app's search and filters show it. Query: `q` (the search), `filter` (`all`, `recent`, `favorites` with `folder`, `package` with `package`, `files`), `language` (a tag), `offset`, `limit` (100, at most 500). A row is `{key, title, artist, duration_ms, parts, package, language, folders, problem, play, sing}`; 400 for a filter it does not know or one missing its number |
+| `GET /songs/languages` | `[LanguageDto]` `{tag, name, songs}`: the languages the song list's language filter offers |
+| `POST /songs/open` | `{"key": "sha256:…"}`: opens that song of the list on the app's screen, as a click on its row; `NowPlayingDto`; 404 `unknown` for a key not in the list |
 | `GET /packages` | `[PackageDto]`: each package the song list reads, with its song count |
 | `GET /favorites/folders` | `[FolderDto]`: the favorites folders, by `index` |
+| `POST /favorites/folders` | `{"name"}`: makes a folder. `ReportDto` |
+| `PUT /favorites/folders/{folder}/name` | `{"name"}`: renames it. `ReportDto` |
+| `DELETE /favorites/folders/{folder}` | Deletes it and its stars; 422 `rejected` for the last one, which the app always keeps. `ReportDto` |
+| `POST /favorites/folders/{folder}/songs` | `{"key", "put"}`: stars a song into the folder (`put: true`) or takes it out, as the ☆ list does. `ReportDto` |
 | `GET /favorites` | The favorites as the file the favorites list exports (`attachment`) |
 | `POST /favorites` | Multipart `file` (that file), optional `folder` (an `index`): adds its songs, into that folder or as the file's folders; takes nothing away. `ReportDto` |
 | `GET /song/views` | The open song's views file (`attachment`); 409 `no_song` with none open |
 | `POST /song/views` | Multipart `file` (a views file): adds its views to the open song, a view of the same name replaced, as a QR code's are. `ReportDto` |
-| `GET /panels` | `[PanelDto]`: the panels described (Practice and View so far) |
+| `POST /song/views/save` | Optional `{"name"}`: saves the open song as it is as a new view (the app's next free name without one). `ReportDto` |
+| `POST /song/views/{view}/update` | Saves the open song as it is into that view |
+| `POST /song/views/{view}/apply` | Puts that view back, as a click on it in Views |
+| `PUT /song/views/{view}/name` | `{"name"}`: renames it |
+| `DELETE /song/views/{view}` | Deletes it. Each of these answers `ReportDto`, 409 `no_song` with no song open, 404 `unknown` for a view the song has not; `{view}` is its index in `song.views` |
+| `GET /panels` | `[PanelDto]`: the panels described (Practice, View and Settings so far) |
 | `GET /panels/{panel}` | One panel described |
 | `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then |
 | `POST /transport/play`, `/pause`, `/restart` | As the bottom bar's buttons; 204 |
@@ -67,6 +81,8 @@ the app's card.
 | `transport` | `{"version", "transport"}` | play or pause, the speed, the loop, the length change; the position jumps more than 400 ms from where it was heading; once a second while playing |
 | `setup` | `{"version", "setup"}`, a views-v3 view | a lane or a part changes |
 | `panel` | `{"version", "panel"}`, one `PanelDto` | a control of that panel changes: a setting, a practice aid |
+| `library` | `{"version", "library"}` | a package or a song is added, a folder made, renamed or deleted, a star given or taken, Recent changes |
+| `app` | `{"version", "app"}` | the app's language changes (a page reloads in it) |
 
 **Versions count every change**, one each, so a client that sees a gap knows it missed one and
 asks `GET /state` again (or reconnects, which starts with `state`). A client that falls more than
@@ -118,7 +134,29 @@ number is pressed until it is there or moves no further. Only a control the pane
 set, so the API can do nothing the panel could not. The numbers behind Practice's steppers
 (`number`) come from `pm_machine_core::practice`'s bounds, filled in by the app.
 
-Practice and View are described and set now; Settings, Lanes and Parts follow with the admin page.
+Practice, View and Settings are described and set now; Lanes and Parts follow with the Stage on
+the page. A row that opens a list on the app's screen (Settings' Language, the bank) opens it there.
+
+## The admin page
+
+`page` serves the page at `/admin/` (`/` and `/admin` redirect there): `static/admin.html` with
+the app's language, its title and its words (`words::messages`, the `i18n/` catalog as JSON, `<`
+escaped) filled in, beside `admin.css` and `admin.js` from `static/` and `songmachine-lib`'s
+`sm-web-static` (`style.css`, `ui.js` and its toasts). The page and its files are open from the
+network, as the login is; every route it calls asks for the code.
+
+`admin.js` is a client of the routes above and nothing else: `GET /state` and `GET /events` keep it
+live (a gap in the versions fetches the state again; an `app` event of another language reloads
+it), the panels are drawn from `PanelDto` with one function per `kind`, and each control posts to
+`/panels/{panel}/controls/{control}`. The song list pages `GET /songs` a hundred at a time; the
+star's popover lists the folders with a box each, `POST /favorites/folders/{folder}/songs`; files
+dropped or picked go one at a time to `/admin/packages/upload`. A 401 `code_needed` shows the code
+form, `POST /admin/login`, and the cookie keeps it for a year in that browser. A refusal is said
+with the page's word for its `error` code, or the app's own sentence for `rejected`.
+
+**Its words are a catalog**, `pm-api/i18n/*.ftl` with `sm-locale`, every locale in step with
+`en.ftl`; the tests read `t("…")` in `admin.js` and `data-t` in `admin.html` and fail on a key not
+in it, a key no one says, or an error code with no word.
 
 ## Who may: the code and the guard
 
@@ -131,7 +169,7 @@ Practice and View are described and set now; Settings, Lanes and Parts follow wi
   Builder's ▶ needs, unless its `Host` is not the loopback (403): a DNS name rebound to
   `127.0.0.1`, which a page elsewhere can make a browser send.
 - **The network, with the code**: in `x-pm-code` from a program, or the `pm_code` cookie from a
-  page; 401 `code_needed` without it and `wrong_code` with another. Only `/admin/login` is open.
+  page; 401 `code_needed` without it and `wrong_code` with another. Only `/admin/login`, the page and its files are open.
   Wrong codes are counted (`auth::Tries`): five from one address, or twenty in all, in a minute,
   and every code is refused (429) until it passes, so six digits cannot be tried through. The
   comparison takes the same time whatever it matches.
@@ -177,7 +215,11 @@ a closure the main loop's `App::take_orders` runs with the app once a frame, ans
 channel the request waits on for at most 20 seconds. So a command runs on the app's own frame, by
 the code a key or a click runs: `App::open`'s path for a file sent (`SongList::add_package` for a
 package, `App::load` for a song), `SongList::import_favorites_text` for favorites,
-`App::take_views` (what a views QR code runs) for views, `App::control` for the transport. A file
+`App::take_views` (what a views QR code runs) for views, `App::control` for the transport,
+`App::open_listed` for a song of the list, `SongList`'s folder edits (`make_folder`,
+`rename_folder_to`, `remove_folder`, `file_song`) for the folders, and `App::song_view` (Views'
+own save, put back, rename and delete) for the views. The song list's rows come from
+`pm_machine_core::browser::matching`, the filter the app's list runs. A file
 sent is written to a folder of the app's in the system's temporary folder while it arrives, under
 its own name, and removed once the app has answered.
 
@@ -192,7 +234,10 @@ catalog sentence; the app's own refusal is shown in its words.
 ## Testing
 
 `tests/surface.rs` drives the router with `TestMachine`: every route served, each route's work
-(files in and refused, favorites into a folder, views needing a song, the transport), a described
+(files in and refused, favorites into a folder, views needing a song, the transport, the song
+list searched and filtered a page at a time, a song opened by its key, folders made, renamed,
+filled and never all deleted, views saved, put back, renamed and deleted, the page and its files
+open from the network in the app's language), a described
 control set by a command and described again, the live channel's first `state` and the versions
 after it, the code (accepted in a header and a cookie, refused without it or wrong, counted, never
 asked from this device), another site's page and a rebound name refused; and real servers on port

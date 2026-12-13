@@ -1722,6 +1722,11 @@ plan](../plans/tv.md)).
   keeps (a panel's, a control's, an option's, an event's kind) are part of that contract.
 - **On every platform**: a computer or an iPad on the music stand can be set up from a phone too,
   though the app's own panels stay the way to do it within reach.
+- **The page is a script in the API's own crate** (2026-12-13): `pm-api` serves it with its words
+  and files, rather than a crate of pages as KaraokeMachine's `km-admin-pages`, since it draws
+  nothing on the server and calls only the routes beside it; a page that needs a route the API
+  lacks is then a change to the one crate, with its test. The song's views (save, put back,
+  rename, delete) came with the song list, as their routes are the song list's kind.
 
 ## The app speaks a language chosen in it
 
