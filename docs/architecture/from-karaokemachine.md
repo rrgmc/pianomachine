@@ -154,7 +154,7 @@ Copied 2026-12-07 from KaraokeMachine at `4874361`, by the Android plan (done an
 These follow KaraokeMachine without copying code: the crate folders (`crates/song`, `playback`,
 `machine`, `platform`, `tools/cmd`), the `docs/` split into decisions, architecture, plans and
 research (edef875), and KaraokeMachine's names in general, with US spelling in place of its UK
-spelling except in data the two products both read (d8b9949). `pm-midi` comes from TickTapDrum's `dm-midi`, not from KaraokeMachine (d8e6e1c); its `liveness`,
+spelling except in data the two products both read (d8b9949). The app's two-word label under its icon, `Piano Machine` (2026-12-13), follows KaraokeMachine's `Karaoke Machine` surface for surface: the Android `app_name_launcher` on the activity, both iOS and macOS plist names and the bundle's folder, the `.desktop` `Name`, the Windows Start menu folder and shortcuts, and the upgrades that take away the one-word shortcuts and bundle. `pm-midi` comes from TickTapDrum's `dm-midi`, not from KaraokeMachine (d8e6e1c); its `liveness`,
 `ports`, and `link` now come from `sm-midi-io`. Its output level (`pm-midi`'s `level`) is this
 app's own: neither product has one.
 

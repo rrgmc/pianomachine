@@ -641,6 +641,39 @@
     drawStage();
   }
 
+  // -- Asking twice ----------------------------------------------------------------------------
+
+  // Remove lane and Reset ask twice, as the app's own screen does: the first press lights the
+  // button, which asks "Sure?", and says what a second press does; a second press within
+  // ASK_AGAIN_MS (as long as the app's notice shows) acts, and after that the button goes back.
+  // The routes themselves act at once: asking is the client's part.
+  const ASK_AGAIN_MS = 2500;
+  let asked = null; // what waits for its second press ("reset", "lane A"), and its timer
+
+  function askedFor(what) {
+    return asked !== null && asked.what === what;
+  }
+
+  function askTwice(what, hint, then) {
+    const again = askedFor(what);
+    if (asked) clearTimeout(asked.timer);
+    asked = null;
+    if (again) {
+      drawPanel();
+      then();
+      return;
+    }
+    const timer = setTimeout(() => {
+      if (asked && asked.timer === timer) {
+        asked = null;
+        drawPanel();
+      }
+    }, ASK_AGAIN_MS);
+    asked = { what, timer };
+    toast(hint, false);
+    drawPanel();
+  }
+
   // -- The Lanes panel -------------------------------------------------------------------------
 
   // A switch drawn as a button, lit while on.
@@ -749,10 +782,22 @@
           choose(others, null, (other) => act("PUT", "/lanes/" + lane.letter + "/letter", { value: other.id }), t("lane-letter")),
         );
       }
+      // A lane with parts on it, or showing chords or lyrics, asks twice; an empty lane of notes
+      // goes at once, as on the app's screen.
+      const remove = () => act("DELETE", "/lanes/" + lane.letter);
+      const sure = askedFor("lane " + lane.letter);
       tools.append(
-        button(t("lane-remove"), () => {
-          if (confirm(t("lane-remove-confirm"))) act("DELETE", "/lanes/" + lane.letter);
-        }),
+        button(
+          sure ? t("lane-remove-sure") : t("lane-remove"),
+          () => {
+            if (lane.shows !== "notes" || lane.parts.length) {
+              askTwice("lane " + lane.letter, t("lane-remove-confirm"), remove);
+            } else {
+              remove();
+            }
+          },
+          sure ? "sure" : "",
+        ),
       );
       card.append(tools);
       box.append(card);
@@ -847,9 +892,11 @@
     const reset = document.createElement("div");
     reset.className = "tools";
     reset.append(
-      button(t("parts-reset"), () => {
-        if (confirm(t("parts-reset-confirm"))) act("POST", "/parts/reset");
-      }),
+      button(
+        askedFor("reset") ? t("parts-reset-sure") : t("parts-reset"),
+        () => askTwice("reset", t("parts-reset-confirm"), () => act("POST", "/parts/reset")),
+        askedFor("reset") ? "sure" : "",
+      ),
     );
     box.append(reset);
   }

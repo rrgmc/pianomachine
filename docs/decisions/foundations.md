@@ -323,6 +323,25 @@ window and is one executable. Elsewhere there is no subsystem, and the twin is n
 (2026-12-01). The app's, Pocket's (2026-12-06) and `pm-pack`'s are temporary drawings (`task icon`, into `icon/`) until
 designed ones replace them; the Package Builder keeps its own.
 
+## Under its icon the app is "Piano Machine"
+
+**`PianoMachine`, one word, wherever a person reads it except under the app's icon, where it is two
+words, `Piano Machine`** (2026-12-13), as KaraokeMachine's machine is `Karaoke Machine` there. A
+launcher that cannot fit twelve characters on one line cuts or wraps a single word wherever the width
+runs out, and `PianoMac` over `hine` reads as neither word; a space gives it the one break that reads.
+
+- **The surfaces** are the Android activity label (`app_name_launcher`), the iOS
+  `CFBundleDisplayName` and `CFBundleName`, the macOS bundle, `Piano Machine.app`, and both its plist
+  fields (the Dock and Launchpad label a bundle by its folder's name), the Linux `.desktop` `Name`,
+  and the Windows Start menu folder, its shortcut and the desktop shortcut.
+- **Everything else keeps the one word**: the Android application label (Settings, the task
+  switcher), the window title, the installers' `AppName`, the data folders, the file type's
+  description, the guide, the README and the release notes.
+- **An upgrade takes the one-word copies away**: the Windows installer deletes the old shortcuts,
+  and the macOS package the old `PianoMachine.app`, only when its identifier is the app's. A Windows
+  upgrade keeps the Start menu folder the first install chose.
+- The PM Package Builder is already two words and keeps its name.
+
 ## Code from KaraokeMachine is copied, not shared
 
 **Code taken from KaraokeMachine is copied into `pm-*` crates and renamed**, not depended on

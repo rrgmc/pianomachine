@@ -85,10 +85,12 @@ dist_elapsed() { # <start, from $SECONDS>
 DIST_PROGRAMS=(pianomachine pm-package-builder pm-pack)
 DIST_GUI_PROGRAMS=(pianomachine pm-package-builder)
 
-# A program's name in a menu, and where its 256-pixel icon is.
+# A program's name in a menu, and where its 256-pixel icon is. It names the macOS bundle too, so the
+# app's is two words: the Dock and Launchpad label a bundle by its folder's name (`Under its icon the
+# app is "Piano Machine"` in docs/decisions/foundations.md).
 dist_program_title() { # <program>
   case "$1" in
-    pianomachine) printf 'PianoMachine' ;;
+    pianomachine) printf 'Piano Machine' ;;
     pm-package-builder) printf 'PM Package Builder' ;;
     pm-pack) printf 'pm-pack' ;;
   esac

@@ -14,9 +14,9 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 1
 fi
 
-# The PM Spec Editor and PianoMachine Pocket are retired, and listed for what an earlier version
-# left.
-for app in "PianoMachine" "PianoMachine Pocket" "PM Package Builder" "PM Spec Editor"; do
+# The PM Spec Editor and PianoMachine Pocket are retired, and "PianoMachine" is the app's bundle
+# before it took two words: all listed for what an earlier version left.
+for app in "Piano Machine" "PianoMachine" "PianoMachine Pocket" "PM Package Builder" "PM Spec Editor"; do
   bundle="/Applications/$app.app"
   [ -d "$bundle" ] || continue
   # Only a bundle this package put there: one whose identifier is PianoMachine's.
@@ -35,7 +35,7 @@ for cmd in pianomachine pianomachine-pocket pm-package-builder pm-spec-editor pm
   # A symlink into /usr/local/pianomachine, or a shim naming a PianoMachine bundle.
   if [ -L "$link" ]; then
     case "$(readlink "$link")" in /usr/local/pianomachine/*) rm -f "$link" ;; esac
-  elif grep -q "PianoMachine\|PM Package Builder\|PM Spec Editor" "$link" 2>/dev/null; then
+  elif grep -q "Piano Machine\|PianoMachine\|PM Package Builder\|PM Spec Editor" "$link" 2>/dev/null; then
     rm -f "$link"
   fi
 done

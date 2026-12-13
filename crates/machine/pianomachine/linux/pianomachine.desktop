@@ -2,7 +2,9 @@
 Type=Application
 # The .deb installs this file as it is; `pianomachine --register` (the tarball's install.sh) writes it
 # per user with every `Exec=pianomachine` pointing at the executable's own path. See sm-register.
-Name=PianoMachine
+# Two words, and only here: a menu that cannot fit twelve characters cuts a single word mid-word.
+# See `Under its icon the app is "Piano Machine"` in docs/decisions/foundations.md.
+Name=Piano Machine
 GenericName=Music practice
 Comment=Learn to play songs from MIDI and KAR files, on any instrument
 # `%f`: one local file, which is what a double-clicked package delivers; with none it is the app.

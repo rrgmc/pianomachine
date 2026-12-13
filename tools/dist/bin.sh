@@ -164,7 +164,7 @@ readme() {
     for exe in "$dir"/*"$EXT"; do
       exe="$(basename "$exe")"
       case "$exe" in
-        PianoMachine.app) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
+        "Piano Machine.app") line="the app: the song browser, and a song's falling notes over a keyboard" ;;
         "PM Package Builder.app") line="the Package Builder: curate a folder of MIDI and KAR files into .pmpkg packages" ;;
         pianomachine*) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
         pm-package-builder*) line="the Package Builder: curate a folder of MIDI and KAR files into .pmpkg packages" ;;

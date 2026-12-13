@@ -44,6 +44,10 @@ lists every command-line option.
 On a computer the window's title bar says **PianoMachine** and the version you are running, such as
 **PianoMachine 0.11.0**, which is what to quote when you report a problem.
 
+Under its icon, in the Start menu, the Dock, Launchpad, a desktop's menu or a phone's home screen,
+the app is called **Piano Machine**, in two words, so a narrow label breaks between them rather than
+in the middle of a word. On a Mac that is also its name in Applications, `Piano Machine.app`.
+
 ### Language
 
 PianoMachine speaks English and Brazilian Portuguese. It starts in your system's language when it
@@ -1393,10 +1397,14 @@ screen.
   on All parts the boxes are the lanes in their order, and nothing is dragged.
 - **Lanes**: a card for each lane with its **I play**, **Solo** and **Hide**, its settings (what it
   shows, drawn as, its clef, its chords' source…), its parts, **Rename**, a letter to swap with,
-  and **Remove**; under them **New lane**, with a part, chords or the lyrics.
+  and **Remove lane**; under them **New lane**, with a part, chords or the lyrics.
 - **Parts**: each part with its lane (no lane, a lane or a new one), **Mute**, **Solo** and its
   color (**Automatic color** puts the part's own back), the parts curated or by channel, the chord
-  part, and **Reset**, which asks once on the page.
+  part, and **Reset**.
+
+  **Remove lane** and **Reset** ask twice, as on the app's screen: the first press lights the
+  button, which reads **Sure? Remove lane** or **Sure?**, and a second press within a few seconds
+  acts; otherwise it goes back. An empty lane of notes is removed at once.
 - **The tabs**, Practice, View and Settings, show the app's panels with the same rows, and each
   change works the app at once. A row that opens a list on the app (the language, the sound bank)
   opens it on the app's screen.
