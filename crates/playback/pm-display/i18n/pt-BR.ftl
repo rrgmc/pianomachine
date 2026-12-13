@@ -316,6 +316,7 @@ lanes-no-lane = Nenhuma pista
 lanes-on-lane = Pista { $letter }
 lanes-rename = Renomear
 lanes-remove = Remover a pista
+lanes-remove-sure = Certeza? Remover a pista
 # As configurações de uma pista, cada uma uma linha da sua lista, e os valores que tomam.
 lanes-setting-shows = Mostra
 lanes-setting-from = Fonte

@@ -2,3 +2,4 @@
 - A drum part put on a lane that already has a melody, whose notes fall in the drum row instead, has its name struck through in the Lanes and Parts panels, beside its crossed-out lane chip.
 - On a lane of drums, the sounds of one drum are shades of its color, lighter to darker left to right: the three hi-hats are all yellows, the three toms all greens.
 - With **Drum pads always** on, the row of drum pads across the foot of the screen gives way to a lane of drums, which has pads of its own, instead of showing the drums twice.
+- **Remove lane** asks for a second click when the lane has parts on it or shows chords or lyrics: its row reads **Sure? Remove lane** until you click it again.

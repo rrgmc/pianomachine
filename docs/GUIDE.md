@@ -451,7 +451,7 @@ its values in the list's place, the current one checked:
 | **Clef** (chords on a staff) | **Auto**, **Treble** or **Bass** |
 | **Drums** (notes, with a drum part on the lane) | **Every sound**, a track for each of the thirteen drum sounds, or **By drum**, six: every hi-hat on one track, every tom on one, and so on |
 | **Rename** | Type the name, then **Enter** |
-| **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard |
+| **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard. A lane with parts on it, or of chords or lyrics, asks first: the row reads **Sure? Remove lane**, and a second click removes it |
 
 ### Lanes of chords
 

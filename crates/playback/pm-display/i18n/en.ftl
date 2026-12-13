@@ -322,6 +322,7 @@ lanes-no-lane = No lane
 lanes-on-lane = Lane { $letter }
 lanes-rename = Rename
 lanes-remove = Remove lane
+lanes-remove-sure = Sure? Remove lane
 # A lane's settings, each a row of its list, and the values they take.
 lanes-setting-shows = Shows
 lanes-setting-from = From

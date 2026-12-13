@@ -2023,7 +2023,10 @@ The lyrics across the top of the screen stay a View setting.
 - **One lane of lyrics at most; lanes of chords, any number** (settled 2026-12-12): there is one set
   of words, while the same chords drawn as keys and as a guitar beside each other is useful.
 - **Any lane can be removed from its settings** (settled 2026-12-12); a lane of notes removed lets
-  its parts go on no lane, where they are heard.
+  its parts go on no lane, where they are heard. **A lane with parts on it, or of chords or
+  lyrics, asks for a second click first** (2026-12-13, asked the same day): its row reads
+  *Sure? Remove lane* and a notice says to click again, as Reset does, since one click lost the
+  parts' places or the chords' settings. An empty lane of notes, which holds nothing, goes at once.
 - **A lane turned to chords in a song with no chart takes Detected** (settled 2026-12-12 while
   building phase 1), as a new lane of chords does: *Chart* would draw nothing there, and is dimmed
   in its list.

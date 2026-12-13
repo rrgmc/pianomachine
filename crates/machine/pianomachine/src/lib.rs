@@ -2398,6 +2398,9 @@ struct App {
     /// When Reset (its button, or **R**) was asked for once, waiting [`RESET_CONFIRM_FOR`] for the
     /// second that confirms it.
     reset_asked: Option<Instant>,
+    /// The lane whose Remove lane was asked for once, and when, waiting [`RESET_CONFIRM_FOR`] for
+    /// the second that confirms it; asked only of a lane with parts or of chords or lyrics.
+    lane_remove_asked: Option<(Letter, Instant)>,
     /// The switches as the person last set them in the app, which [`App::remember`] writes. Not
     /// this run's: a command line switch changes the run and not these.
     settings: Settings,
@@ -3411,6 +3414,25 @@ impl App {
         let shown = self.layout_shown()?;
         let (now_us, _) = self.shown_position;
         self.screen.pad_hit(&self.text, size, shown, now_us, (x, y))
+    }
+
+    /// Whether removing lane `letter` asks for a second click first: it has parts on it, or it
+    /// shows chords or lyrics, whose settings would go with it. An empty lane of notes goes at
+    /// once.
+    fn lane_remove_asks(&self, letter: Letter) -> bool {
+        let Some(loaded) = &self.loaded else {
+            return false;
+        };
+        loaded.lanes.lane(letter).is_some_and(|lane| {
+            lane.shows != LaneShows::Notes || !loaded.lanes.parts_on(letter).is_empty()
+        })
+    }
+
+    /// The lane whose Remove lane waits for the second click that confirms it.
+    fn lane_remove_armed(&self) -> Option<Letter> {
+        self.lane_remove_asked
+            .filter(|(_, at)| at.elapsed() < RESET_CONFIRM_FOR)
+            .map(|(letter, _)| letter)
     }
 
     /// Whether Reset waits for the second click that confirms it.
@@ -5026,6 +5048,7 @@ impl App {
             has_lyrics: loaded.has_lyrics(),
             lyrics_taken: loaded.lanes.lyrics_lane(),
             arranging: self.arrange.is_some(),
+            remove_armed: self.lane_remove_armed(),
         };
         if self.compact() {
             // Pocket's sheet: no cursor, every card at its full width.
@@ -5178,8 +5201,20 @@ impl App {
             }
             LanesHit::Rename(letter) => self.start_lane_naming(letter),
             LanesHit::Remove(letter) => {
-                self.edit_lanes(|lanes| lanes.remove(letter));
-                self.lanes_opened.retain(|&l| l != letter);
+                if self.lane_remove_asks(letter) && self.lane_remove_armed() != Some(letter) {
+                    // Asked once: the list stays open on its row, which now asks "Sure?".
+                    self.lane_remove_asked = Some((letter, Instant::now()));
+                    self.lanes_list = list_was;
+                    self.notify(say_hint_with(
+                        "lanes-remove-confirm",
+                        "lanes-remove-confirm-touch",
+                        &[("letter", letter.to_string().into())],
+                    ));
+                } else {
+                    self.lane_remove_asked = None;
+                    self.edit_lanes(|lanes| lanes.remove(letter));
+                    self.lanes_opened.retain(|&l| l != letter);
+                }
             }
             LanesHit::AddPart(letter) => {
                 self.open_lanes_list(LanesList::AddPart(letter), list_was);
@@ -8132,6 +8167,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         staff_names: args.staff_names,
         chord_bass: args.chord_bass,
         reset_asked: None,
+        lane_remove_asked: None,
         settings,
         #[cfg(feature = "midi")]
         midi: None,

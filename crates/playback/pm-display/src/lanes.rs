@@ -142,6 +142,9 @@ pub struct LanesView<'a> {
     pub lyrics_taken: Option<Letter>,
     /// Whether the lanes are being arranged on the Stage: the header's Arrange is lit.
     pub arranging: bool,
+    /// The lane whose Remove lane was clicked once and waits for the second click that confirms
+    /// it: its row asks "Sure?".
+    pub remove_armed: Option<Letter>,
 }
 
 /// What a click on the Lanes panel hit.
@@ -1500,10 +1503,12 @@ fn list_items(
                     LanesHit::Rename(letter),
                 ));
             }
-            items.push(ListItem::item(
-                words.msg("lanes-remove"),
-                LanesHit::Remove(letter),
-            ));
+            let remove = if view.remove_armed == Some(letter) {
+                "lanes-remove-sure"
+            } else {
+                "lanes-remove"
+            };
+            items.push(ListItem::item(words.msg(remove), LanesHit::Remove(letter)));
             items
         }
         LanesList::Setting(letter, setting) => {
@@ -1729,6 +1734,7 @@ mod tests {
             has_lyrics: false,
             lyrics_taken: None,
             arranging: false,
+            remove_armed: None,
         }
     }
 
@@ -2033,6 +2039,18 @@ mod tests {
             ListItem::Item { words, detail: Some(d), more: true, .. }
                 if words == "Shows" && d == "Notes"
         ));
+        // Remove lane, clicked once, asks for the second click on its own row.
+        let said = |v: &LanesView| match list_items(words(), v, LanesList::Settings(a), true).pop()
+        {
+            Some(ListItem::Item { words, .. }) => words,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(said(&v), "Remove lane");
+        let armed = LanesView {
+            remove_armed: Some(a),
+            ..v
+        };
+        assert_eq!(said(&armed), "Sure? Remove lane");
         // Chords on keys: where from, drawn as, and the bass.
         let setting = |s| LanesHit::Setting(c, s);
         assert_eq!(
