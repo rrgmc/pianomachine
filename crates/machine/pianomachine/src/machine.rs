@@ -823,6 +823,11 @@ impl App {
             library,
             locale: words::locale().tag().to_owned(),
             midi: self.midi_dto(),
+            sounding: loaded.map_or_else(Vec::new, |l| {
+                (l.sounding(now_us).into_iter().enumerate())
+                    .filter_map(|(part, on)| on.then_some(part))
+                    .collect()
+            }),
         }
     }
 

@@ -31,7 +31,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 
 | Route | Does |
 |---|---|
-| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, the favorites `folders` it is in, and `browsing`, true while the app's screen shows the song list over it), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, `midi` (the title row's MIDI tags, below; `null` without MIDI), and the `version` they are at |
+| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, the favorites `folders` it is in, and `browsing`, true while the app's screen shows the song list over it), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, `midi` (the title row's MIDI tags, below; `null` without MIDI), `sounding` (the parts with a note sounding now, by number, as the app's lights show them), and the `version` they are at |
 | `GET /events` | Server-sent events of what changes (below) |
 | `GET /songs` | `SongPageDto` `{total, offset, songs: [SongRowDto]}`: the song list as the app's search and filters show it. Query: `q` (the search), `filter` (`all`, `recent`, `favorites` with `folder`, `package` with `package`, `files`), `language` (a tag), `offset`, `limit` (100, at most 500). A row is `{key, title, artist, duration_ms, parts, package, language, folders, problem, play, sing}`; 400 for a filter it does not know or one missing its number |
 | `GET /songs/languages` | `[LanguageDto]` `{tag, name, songs}`: the languages the song list's language filter offers |
@@ -100,6 +100,7 @@ the app's card.
 | `panel` | `{"version", "panel"}`, one `PanelDto` | a control of that panel changes: a setting, a practice aid |
 | `library` | `{"version", "library"}` | a package or a song is added, a folder made, renamed or deleted, a star given or taken, Recent changes |
 | `midi` | `{"version", "midi"}`, a `MidiDto` (`null` without MIDI) | a MIDI port opens, closes or changes, its level, Thru, or their words |
+| `sounding` | `{"version", "sounding"}`, the parts sounding now by number | a part starts or stops sounding, as the app's lights show it; the app publishes ten times a second at most, so neither is sent more often |
 | `app` | `{"version", "app"}` | the app's language changes (a page reloads in it) |
 
 **Versions count every change**, one each, so a client that sees a gap knows it missed one and

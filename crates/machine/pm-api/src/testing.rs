@@ -278,6 +278,7 @@ impl TestMachine {
             },
             locale: "en".into(),
             midi: None,
+            sounding: Vec::new(),
         }
     }
 

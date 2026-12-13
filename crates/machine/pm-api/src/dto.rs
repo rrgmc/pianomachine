@@ -71,6 +71,10 @@ pub struct StateDto {
     /// (built without it, or its MIDI not started).
     #[serde(default)]
     pub midi: Option<MidiDto>,
+    /// The parts with a note sounding now, by number, as the app's lights beside their names
+    /// show them; empty with no song open.
+    #[serde(default)]
+    pub sounding: Vec<usize>,
 }
 
 /// The MIDI ports as the song screen's title row shows them: a dot, lit while a port is open,
