@@ -22,6 +22,8 @@
   const PARTS = "parts";
   const PANELS = ["practice", "view", "settings"];
   const VIEWS = "views";
+  // The tabs the song list keeps: the panels that set up the app with no song on its screen.
+  const ON_LIST = ["view", "settings"];
 
   let state = null; // the app's StateDto, as the channel last told it
   let version = 0; // the version of the last change applied
@@ -96,7 +98,7 @@
   function follow() {
     if (source) source.close();
     source = new EventSource(API + "/events");
-    for (const kind of ["state", "song", "transport", "setup", "stage", "panel", "library", "app"]) {
+    for (const kind of ["state", "song", "transport", "setup", "stage", "panel", "library", "midi", "app"]) {
       source.addEventListener(kind, (event) => heard(kind, JSON.parse(event.data)));
     }
     source.onopen = () => ($("live").hidden = true);
@@ -119,7 +121,10 @@
         state.song = data.song;
         drawSong();
         drawRowsOpen();
-        if (tab === VIEWS) drawPanel();
+        drawTabs();
+        drawPanel();
+        drawStage();
+        drawBar();
         break;
       case "transport":
         state.transport = data.transport;
@@ -143,6 +148,10 @@
         if (data.panel.id === "practice") drawBarPractice();
         break;
       }
+      case "midi":
+        state.midi = data.midi;
+        drawMidi();
+        break;
       case "library":
         state.library = data.library;
         drawFilters();
@@ -210,15 +219,56 @@
 
   // -- The title row and the tabs --------------------------------------------------------------
 
+  // Whether the app's screen shows the song open, rather than the song list: the page shows the
+  // same one.
+  const onSong = () => !!(state && state.song && !state.song.browsing);
+
+  // The screen the app shows: the song's (the Stage, the panel, the bottom bar, ‹ Songs) or the
+  // song list (Back to the song while one is open).
+  function drawScreen() {
+    const song = onSong();
+    $("admin").classList.toggle("on-song", song);
+    $("songs").hidden = song;
+    $("songs-back").hidden = !song;
+    $("app-name").hidden = song;
+    $("song-back").hidden = song || !state.song;
+    $("song-name").hidden = !song;
+  }
+
+  // The MIDI ports' tags, on the song's screen as on the app's: a click on one that lists ports
+  // presses its Settings row, which lists them on the app's screen, as the app's click does.
+  function drawMidi() {
+    const box = $("midi");
+    const midi = state.midi;
+    box.textContent = "";
+    box.hidden = !onSong() || !midi || midi.tags.length === 0;
+    if (box.hidden) return;
+    const dot = document.createElement("span");
+    dot.className = "dot" + (midi.connected ? " lit" : "");
+    box.append(dot);
+    for (const tag of midi.tags) {
+      if (tag.opens) {
+        box.append(button(tag.text, () => set("settings", tag.opens), "tag"));
+      } else {
+        const said = document.createElement("span");
+        said.className = "tag";
+        said.textContent = tag.text;
+        box.append(said);
+      }
+    }
+  }
+
   function drawSong() {
+    drawScreen();
+    drawMidi();
     const song = state.song;
     $("song-name").textContent = song
       ? song.artist
         ? song.title + "  ·  " + song.artist
         : song.title
-      : t("song-none");
+      : "";
     const star = $("song-star");
-    star.hidden = !song || !song.key;
+    star.hidden = !onSong() || !song.key;
     if (song && song.key) {
       const starred = song.folders && song.folders.length > 0;
       star.textContent = starred ? "★" : "☆";
@@ -247,13 +297,16 @@
       };
       nav.append(button);
     };
-    add(LANES, t("lanes-title"));
-    add(PARTS, t("parts-title"));
+    const song = onSong();
+    if (song) {
+      add(LANES, t("lanes-title"));
+      add(PARTS, t("parts-title"));
+    }
     for (const id of PANELS) {
       const panel = state.panels.find((p) => p.id === id);
-      if (panel) add(id, panel.title);
+      if (panel && (song || ON_LIST.includes(id))) add(id, panel.title);
     }
-    add(VIEWS, t("views-title"));
+    if (song) add(VIEWS, t("views-title"));
   }
 
   // -- The panels, drawn from their descriptions -----------------------------------------------
@@ -265,7 +318,8 @@
   function drawPanelIn() {
     const box = $("panel");
     box.textContent = "";
-    if (!tab) {
+    // A tab of the song's screen is kept for it, and shows nothing on the song list.
+    if (!tab || (!onSong() && !ON_LIST.includes(tab))) {
       box.hidden = true;
       return;
     }
@@ -407,12 +461,13 @@
     return box;
   }
 
-  // -- The Stage, as boxes ---------------------------------------------------------------------
+  // -- The Stage, as a map ---------------------------------------------------------------------
   //
-  // Each lane a box where the app's Stage stands it, in shares of the Stage; the room between
-  // two boxes a divider. A box dragged onto another's edge docks there, onto its middle the two
-  // swap, as Arrange does; a divider dragged resizes the two sides. All parts shows the lanes in
-  // their order, and nothing is dragged.
+  // A small map of the Stage, in the proportions of the app's screen: each lane a box where the
+  // Stage stands it, in shares of the Stage; the room between two boxes a divider. A box dragged
+  // onto another's edge docks there, onto its middle the two swap, as Arrange does; a divider
+  // dragged resizes the two sides. The map is the Stage's whichever view the app shows: All parts
+  // and Stage only switch the app's screen.
 
   const pct = (share) => share * 100 + "%";
 
@@ -423,12 +478,9 @@
     element.style.height = pct(rect.h);
   }
 
-  // The boxes as drawn: where the Stage stands each lane, or All parts' row in letter order.
+  // The boxes as drawn: where the Stage stands each lane shown.
   function boxes(stage) {
-    if (!stage.every) return stage.lanes.filter((lane) => lane.rect).map((lane) => [lane, lane.rect]);
-    const shown = stage.lanes.filter((lane) => !lane.hidden);
-    const w = 1 / Math.max(1, shown.length);
-    return shown.map((lane, at) => [lane, { x: at * w, y: 0, w, h: 1 }]);
+    return stage.lanes.filter((lane) => lane.rect).map((lane) => [lane, lane.rect]);
   }
 
   function letterBadge(lane) {
@@ -441,7 +493,7 @@
 
   function drawStage() {
     const box = $("stage");
-    const stage = state && state.song ? state.stage : null;
+    const stage = onSong() ? state.stage : null;
     box.hidden = !stage;
     if (!stage) return;
     // A lane held keeps its ghost: drawn again once it is let go.
@@ -465,16 +517,24 @@
       o.selected = shape.current;
       shapes.append(o);
     }
-    shapes.parentElement.hidden = stage.every || stage.shapes.length < 2;
+    shapes.parentElement.hidden = stage.shapes.length < 2;
     const area = $("stage-area");
-    area.style.aspectRatio = String(stage.aspect || 16 / 9);
-    area.classList.toggle("every", stage.every);
+    area.style.setProperty("--aspect", String(stage.aspect || 16 / 9));
     area.textContent = "";
-    for (const [lane, rect] of boxes(stage)) {
+    const drawn = boxes(stage);
+    area.classList.toggle("empty", drawn.length === 0);
+    if (stage.lanes.length === 0) {
+      const empty = document.createElement("span");
+      empty.className = "empty-hint";
+      empty.textContent = t("stage-empty");
+      area.append(empty);
+    }
+    for (const [lane, rect] of drawn) {
       const element = document.createElement("div");
       element.className = "box";
       element.dataset.lane = lane.letter;
       element.style.borderColor = lane.color;
+      element.title = lane.letter + "  " + (lane.called || lane.badge) + "  ·  " + lane.badge;
       place(element, rect);
       const head = document.createElement("span");
       head.className = "name";
@@ -482,15 +542,9 @@
       const shows = document.createElement("small");
       shows.textContent = lane.badge;
       element.append(head, shows);
-      const names = lane.parts.map((part) => stage.parts[part] && stage.parts[part].name);
-      if (names.length) {
-        const parts = document.createElement("small");
-        parts.textContent = names.join(", ");
-        element.append(parts);
-      }
       area.append(element);
     }
-    if (!stage.every && stage.arrange) {
+    if (stage.arrange) {
       for (const divider of stage.dividers) {
         const element = document.createElement("div");
         element.className = "divider " + divider.split;
@@ -509,10 +563,12 @@
         area.append(element);
       }
     }
+    const hints = [];
+    if (stage.every) hints.push(t("stage-every-hint"));
+    if (stage.arrange && drawn.length > 1) hints.push(t("stage-hint"));
     const hidden = stage.lanes.filter((lane) => lane.hidden).map((lane) => lane.letter);
-    let hint = stage.every ? t("stage-every-hint") : stage.arrange ? t("stage-hint") : "";
-    if (hidden.length) hint = (hint ? hint + " " : "") + t("stage-hidden") + " " + hidden.join(", ");
-    $("stage-hint").textContent = hint;
+    if (hidden.length) hints.push(t("stage-hidden") + " " + hidden.join(", "));
+    $("stage-hint").textContent = hints.join(" ");
   }
 
   // Where the pointer is on the Stage, in shares of it.
@@ -589,7 +645,7 @@
 
   function stagePress(event) {
     const stage = state && state.stage;
-    if (!stage || stage.every || !stage.arrange || event.button > 0) return;
+    if (!stage || !stage.arrange || event.button > 0) return;
     const divider = event.target.closest(".divider");
     const held = event.target.closest(".box");
     if (!divider && !held) return;
@@ -792,6 +848,52 @@
     return b;
   }
 
+  // The app's pictures on its buttons, from sm-ui's glyph.rs: the same shapes on its 24-unit
+  // grid, its lines two units wide. Each an SVG's inner markup, in the button's text color.
+  const GLYPHS = {
+    // A triangle pointing right, filled: I play.
+    play: '<path d="M7 4L20 12L7 20Z" fill="currentColor"/>',
+    // Headphones: solo.
+    solo:
+      '<path d="M4 13A8 8 0 0 1 20 13" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<path d="M3 13H7.5V20H3ZM16.5 13H21V20H16.5Z" fill="currentColor"/>',
+    // A circle struck through: off, muted.
+    off:
+      '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<path d="M6.4 17.6L17.6 6.4" stroke="currentColor" stroke-width="2"/>',
+    // An eye: shown.
+    view:
+      '<path d="M2 12A10.64 10.64 0 0 1 22 12A10.64 10.64 0 0 1 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/>',
+  };
+
+  function glyph(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("class", "glyph");
+    svg.innerHTML = GLYPHS[name];
+    return svg;
+  }
+
+  // A switch with the app's picture: with its words beside it, or the picture alone (`words`
+  // false), its words then its name and its tooltip. `tint` names the color it is lit in.
+  function glyphToggle(name, label, on, press, words, tint) {
+    const b = toggle("", on, press);
+    b.classList.add("glyphed");
+    if (tint) b.classList.add(tint);
+    b.append(glyph(name));
+    if (words) {
+      const text = document.createElement("span");
+      text.textContent = label;
+      b.append(text);
+    } else {
+      b.setAttribute("aria-label", label);
+      b.title = label;
+    }
+    return b;
+  }
+
   // A select of `options` ({id, label}), `chosen` selected, calling `pick` with the id picked.
   function choose(options, chosen, pick, placeholder) {
     const select = document.createElement("select");
@@ -851,12 +953,20 @@
 
       const switches = document.createElement("div");
       switches.className = "control";
+      // The app's pictures alone, as its lane's header has them: I play, Solo, and the eye, lit
+      // while the lane is shown.
       if (lane.sounds) {
-        switches.append(toggle(t("lane-i-play"), lane.i_play, () => setLane(lane.letter, "i-play", !lane.i_play)));
-        switches.append(toggle(t("lane-solo"), lane.solo, () => setLane(lane.letter, "solo", !lane.solo)));
+        switches.append(
+          glyphToggle("play", t("lane-i-play"), lane.i_play, () => setLane(lane.letter, "i-play", !lane.i_play), false),
+        );
+        switches.append(
+          glyphToggle("solo", t("lane-solo"), lane.solo, () => setLane(lane.letter, "solo", !lane.solo), false),
+        );
       }
-      switches.append(toggle(t("lane-hide"), lane.hidden, () => setLane(lane.letter, "hide", !lane.hidden)));
-      card.append(switches);
+      switches.append(
+        glyphToggle("view", t("lane-shown"), !lane.hidden, () => setLane(lane.letter, "hide", !lane.hidden), false, "shown"),
+      );
+      head.append(switches);
 
       if (lane.parts.length) {
         const on = document.createElement("div");
@@ -953,19 +1063,6 @@
     if (!stage) return noSong(box);
     const top = document.createElement("div");
     top.className = "tools";
-    if (stage.grouping) {
-      const grouping = document.createElement("span");
-      grouping.className = "segmented";
-      for (const [id, key] of [
-        ["curated", t("parts-curated")],
-        ["by-channel", t("parts-by-channel")],
-      ]) {
-        const b = button(key, () => act("PUT", "/parts/grouping", { value: id }));
-        b.classList.toggle("on", stage.grouping === id);
-        grouping.append(b);
-      }
-      top.append(grouping);
-    }
     if (stage.chord_part) {
       const label = document.createElement("span");
       label.className = "hint";
@@ -982,23 +1079,41 @@
     stage.parts.forEach((part, at) => {
       const row = document.createElement("div");
       row.className = "part-row" + (part.chord_part ? " chords" : "");
-      const number = document.createElement("span");
+      // The part's number in its color, as the app's: pressed, it opens the color to choose,
+      // which colors it as it is picked and is sent once chosen.
+      const number = document.createElement("button");
+      number.type = "button";
       number.className = "number";
       number.style.background = part.color;
       number.textContent = String(at + 1);
+      number.title = t("part-color");
+      number.setAttribute("aria-label", t("part-color") + ": " + (at + 1) + " " + part.name);
+      const color = document.createElement("input");
+      color.type = "color";
+      color.className = "picker";
+      color.value = part.color;
+      color.tabIndex = -1;
+      color.setAttribute("aria-hidden", "true");
+      color.oninput = () => (number.style.background = color.value);
+      color.onchange = () => setPart(at, "color", color.value);
+      number.onclick = () => {
+        try {
+          color.showPicker();
+        } catch (_) {
+          color.click();
+        }
+      };
+      const swatch = document.createElement("span");
+      swatch.className = "swatch";
+      swatch.append(number, color);
       const name = document.createElement("span");
       name.className = "name";
       name.textContent = part.name;
-      row.append(number, name);
+      row.append(swatch, name);
       row.append(choose(part.lanes, part.chosen, (option) => setPart(at, "lane", option.id)));
-      row.append(toggle(t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted)));
-      row.append(toggle(t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo)));
-      const color = document.createElement("input");
-      color.type = "color";
-      color.value = part.color;
-      color.title = t("part-color");
-      color.onchange = () => setPart(at, "color", color.value);
-      row.append(color);
+      // Solo then Mute, with the app's pictures and words; Mute lit in the color of a part off.
+      row.append(glyphToggle("solo", t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo), true));
+      row.append(glyphToggle("off", t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted), true, "off"));
       if (part.own_color) row.append(button(t("part-color-auto"), () => setPart(at, "color")));
       box.append(row);
     });
@@ -1145,7 +1260,7 @@
 
   function drawBar() {
     const bar = $("bar");
-    bar.hidden = !state.song;
+    bar.hidden = !onSong();
     if (!state.song) return;
     const transport = state.transport;
     const play = $("play");
@@ -1534,6 +1649,8 @@
         closeStars();
       }
     });
+    $("songs-back").addEventListener("click", () => act("PUT", "/song/browsing", { value: true }));
+    $("song-back").addEventListener("click", () => act("PUT", "/song/browsing", { value: false }));
     $("stage-all").addEventListener("click", () => act("PUT", "/stage/every", { value: true }));
     $("stage-lanes").addEventListener("click", () => act("PUT", "/stage/every", { value: false }));
     $("stage-shapes").addEventListener("change", () =>

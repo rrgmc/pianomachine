@@ -1382,7 +1382,14 @@ setting.
 Open the address in any browser on the network (or `http://127.0.0.1:7370` on the same computer)
 for PianoMachine's page. It asks for the code the first time and remembers it in that browser. It
 is laid out as the app, in the app's language, but never shows the notes: those stay on the app's
-screen.
+screen. Like the app, it shows one screen at a time, the one the app shows: the song list, or the
+open song's screen with **‹ Songs** at the left of its title row. **‹ Songs** takes the app back
+to its song list too, the song paused and still open, and the list's **Back to the song ▶**
+returns to it; when the app goes back to its list from its own window or a remote, the page
+follows. On the song list, the **View** and **Settings** tabs open their panels beside it. In a
+build with MIDI, the song's title row shows the MIDI ports as the app's does: the dot, green
+while a port is open, and **Out: built-in** or the device's name; a click on it lists the ports
+on the app's screen, to choose there.
 
 - **The song list**: search, All songs, Recent, each favorites folder and each package, and the
   language. A tap on a song opens it on the app's screen. Its ☆ lists the favorites folders, each
@@ -1390,18 +1397,22 @@ screen.
   the folder** and **Delete the folder** (the last folder stays). **Download the favorites** and
   **Add a favorites file** take them out and in. Packages and MIDI or KAR files picked with **Send songs
   or packages**, or dropped on the page, go to the app as files dropped on its window do.
-- **The Stage**, with a song open, above the songs: each lane a box where the app's Stage stands
-  it, with its letter, its name and what it shows, never its notes. Drag a box onto another's edge
-  to put it on that side, or onto its middle to swap the two, as Arrange does; drag the room
-  between two boxes to resize them, and the app's boxes follow as you drag. **Shapes** stands the
-  lanes in one of the shapes Arrange offers. **All parts** and **Stage** switch the app's screen;
-  on All parts the boxes are the lanes in their order, and nothing is dragged.
-- **Lanes**: a card for each lane with its **I play**, **Solo** and **Hide**, its settings (what it
+- **The Stage**, with a song open: a small map of the app's Stage, in its screen's proportions,
+  each lane a box where the Stage stands it, with its letter and its name where they fit, never
+  its notes. Drag a box onto another's edge to put it on that side, or onto its middle to swap the
+  two, as Arrange does; drag the gap between two boxes to resize them, and the app's boxes follow
+  as you drag. **Shapes** stands the lanes in one of the shapes Arrange offers. **All parts** and
+  **Stage** only switch the app's screen: the map stays the Stage's either way, and moving a lane
+  on it while the app shows All parts switches the app to the Stage, as Arrange does. With no
+  lanes yet, the map says to add one with **New lane** in the Lanes tab.
+- **Lanes**: a card for each lane with the app's pictures for **I play** (a triangle), **Solo**
+  (headphones) and the eye, lit while the lane is shown and pressed to hide it, its settings (what it
   shows, drawn as, its clef, its chords' source…), its parts, **Rename**, a letter to swap with,
   and **Remove lane**; under them **New lane**, with a part, chords or the lyrics.
-- **Parts**: each part with its lane (no lane, a lane or a new one), **Mute**, **Solo** and its
-  color (**Automatic color** puts the part's own back), the parts curated or by channel, the chord
-  part, and **Reset**.
+- **Parts**: each part with its lane (no lane, a lane or a new one), **Solo** and **Mute** with
+  the app's pictures (headphones, a circle struck through), and its color, chosen by pressing the
+  part's number, which shows it (**Automatic color** puts the part's own back); the chord part,
+  and **Reset**. **Parts by channel** is in the View tab, as in the app.
 
   **Remove lane**, **Reset**, and **Delete** for a view or a folder ask twice, as on the app's
   screen: the first press lights the button, which reads **Sure? Remove lane**, **Sure?**, **Sure?
@@ -1413,8 +1424,13 @@ screen.
   or **Cancel** keeps the old one. A view or a folder needs a name; a lane left without one shows
   what it holds, and a new view left without one takes the next number.
 - **The tabs**, Practice, View and Settings, show the app's panels with the same rows, and each
-  change works the app at once. A row that opens a list on the app (the language, the sound bank)
-  opens it on the app's screen.
+  change works the app at once, and nothing opens on the app's screen: the language and MIDI out
+  and in are lists to pick from on the page, and the address card, the color guide, Bluetooth
+  pairing and Check now are only on the app. Nothing on the page picks a file or a folder on
+  the app's machine: the views folder and **Choose…** for a sound bank are only on the app's own
+  screen, and
+  **Playing from outside** is shown but changed only there, so a phone can neither cut the page
+  off nor open the app to the network.
 - **Views**, with a song open: each view with **Put back**, **Rename** and **Delete**, **Save
   changes** to the view put back once changed, **Save as a new view**, and the views taken out and
   put in as a file (**Download the views**, **Add a views file**).
@@ -1424,7 +1440,7 @@ Whatever changes on the app, from its keys, its remote or another page, shows on
 when two change the same thing, the last one wins.
 
 A program can do all the page does, and the same way: send packages and songs, list and search the
-songs and open one, make and fill favorites folders, take the favorites and the views out and in,
+songs and open one, go back to the song list and to the song, make and fill favorites folders, take the favorites and the views out and in,
 save and put back views, play, pause, restart and seek, read and set the Practice, View and
 Settings panels, and arrange the Stage and set up the lanes and the parts. The routes are described for programmers in the source's
 `docs/architecture/api.md`.

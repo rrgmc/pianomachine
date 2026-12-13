@@ -1,0 +1,1 @@
+- The admin page's Parts tab no longer has Curated parts / Parts by channel: as in the app, **Parts by channel** is in the View tab. `PUT /parts/grouping` and the Stage's `grouping` are gone from the API; set it with `POST /panels/view/controls/by-channel`.

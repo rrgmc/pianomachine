@@ -110,6 +110,12 @@ pub trait Controller: Send + Sync + 'static {
     /// [`ControlError::Unknown`] for a key the song list does not have.
     fn open_song(&self, key: &str) -> Result<NowPlayingDto, ControlError>;
 
+    /// Shows the song list on the app's screen (`true`), as the title row's ‹ Songs does: the
+    /// song paused and kept open; or the song open again (`false`), as the list's *Back to the
+    /// song* does, [`ControlError::NoSong`] with none open. Nothing happens where the screen
+    /// already shows it.
+    fn browse(&self, browsing: bool) -> Result<(), ControlError>;
+
     /// Makes, renames or deletes a favorites folder, or puts a song in one or takes it out, as
     /// the folders' lists do; answers what it did in a sentence.
     fn favorites_folder(&self, command: FolderCommand) -> Result<String, ControlError>;

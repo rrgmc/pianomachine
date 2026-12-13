@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use pm_api::dto::{
-    ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto,
+    ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto, MidiDto,
     NowPlayingDto, NumberDto, OptionDto, PackageDto, PanelDto, RowDto, SectionDto, SongDto,
     SongFilterDto, SongPageDto, SongRowDto, SongSearch, StageCommand, StageDto, TransportCommand,
     TransportDto, ViewCommand,
@@ -66,6 +66,11 @@ pub enum Order {
 /// The panels the API describes as rows and sets by their controls. Lanes and Parts are the
 /// Stage's ([`App::stage_dto`]): a card a lane and a row a part, each set by its own route.
 pub const DESCRIBED: [PanelId; 3] = [PanelId::Practice, PanelId::View, PanelId::Settings];
+
+/// How long the MIDI ports read for the API's Settings panel are kept before they are read
+/// again: the panel is described ten times a second, and a device plugged in shows soon enough.
+#[cfg(feature = "midi")]
+pub(crate) const PORTS_EVERY: Duration = Duration::from_secs(2);
 
 /// How long a request waits for the main loop: long enough to read a large package, short
 /// enough that a window gone still answers.
@@ -297,6 +302,10 @@ impl Controller for Machine {
         })?
     }
 
+    fn browse(&self, browsing: bool) -> Result<(), ControlError> {
+        self.run(move |app| app.browse(browsing))?
+    }
+
     fn favorites_folder(&self, command: FolderCommand) -> Result<String, ControlError> {
         self.run(move |app| {
             let said = app.favorites_folder(command);
@@ -412,6 +421,22 @@ impl App {
             _ => return Err(wrong()),
         }
         Ok(self.panel_dto(id))
+    }
+
+    /// The song list on the screen, as the title row's ‹ Songs shows it (the song paused and kept
+    /// open), or the song open again, as the list's *Back to the song*; nothing where the screen
+    /// already shows it.
+    fn browse(&mut self, browsing: bool) -> Result<(), ControlError> {
+        if !browsing && self.loaded.is_none() {
+            return Err(ControlError::NoSong);
+        }
+        if browsing && !self.browsing {
+            self.back_to_browser();
+        } else if !browsing && self.browsing {
+            self.songs_highlight = None;
+            self.browsing = false;
+        }
+        Ok(())
     }
 
     /// Plays, pauses, restarts or seeks the song open, as the bottom bar does.
@@ -611,9 +636,81 @@ impl App {
         Ok(said)
     }
 
-    /// Panel `id` described, by the code that lays it out.
+    /// Panel `id` described, by the code that lays it out, as a client of the API may see and
+    /// set it: without a control only the app's own screen may press
+    /// ([`PanelDescription::for_clients`]), so [`App::set_control`] finds none of them either.
+    ///
+    /// **A command never opens anything on the app's screen.** A row whose button opens a list
+    /// there (the language, MIDI out and in) is described as a choice of the list's lines,
+    /// chosen directly ([`App::offer_lists`]); what else only acts on that screen is left out.
     fn describe(&self, id: PanelId) -> PanelDescription {
-        SidePanelLayout::describe(words::locale(), id, &self.panel_state())
+        let mut described = SidePanelLayout::describe(words::locale(), id, &self.panel_state());
+        if id == PanelId::Settings {
+            self.offer_lists(&mut described);
+        }
+        described.for_clients()
+    }
+
+    /// The Settings panel's lists offered as choices: the language list's lines, and the MIDI
+    /// port lists' while MIDI runs (it starts with the audio; until then the rows offer nothing).
+    fn offer_lists(&self, described: &mut PanelDescription) {
+        let list = pm_machine_core::language::LanguageList::new(self.settings.locale.as_deref());
+        let view = list.view();
+        let hits = (0..view.items.len())
+            .map_while(pm_machine_core::language::LanguageList::choice)
+            .map(SideHit::SetLanguage)
+            .collect();
+        described.offer_choice(SideHit::Language, view.items, view.current, hits);
+        #[cfg(feature = "midi")]
+        if let Some(midi) = &self.midi {
+            let ports = self.api_ports();
+            for (direction, button, line) in [
+                (
+                    pm_midi::Direction::Out,
+                    SideHit::MidiOut,
+                    SideHit::MidiOutLine as fn(u8) -> SideHit,
+                ),
+                (pm_midi::Direction::In, SideHit::MidiIn, SideHit::MidiInLine),
+            ] {
+                let list = midi.port_list_of(direction, &ports);
+                let labels = list.labels();
+                let hits = (0..labels.len())
+                    .map_while(|at| u8::try_from(at).ok())
+                    .map(line)
+                    .collect::<Vec<_>>();
+                let labels = labels.into_iter().take(hits.len()).collect();
+                described.offer_choice(button, labels, list.current(), hits);
+            }
+        }
+    }
+
+    /// The MIDI ports the API's Settings panel offers: as read last, or read again when that was
+    /// [`PORTS_EVERY`] ago.
+    #[cfg(feature = "midi")]
+    fn api_ports(&self) -> pm_machine_core::midi::Ports {
+        let mut kept = self.api_ports.borrow_mut();
+        match &*kept {
+            Some((at, ports)) if at.elapsed() < PORTS_EVERY => ports.clone(),
+            _ => {
+                let ports = pm_machine_core::midi::ports();
+                *kept = Some((Instant::now(), ports.clone()));
+                ports
+            }
+        }
+    }
+
+    /// Chooses line `line` of the `direction` port list as the API offered it, without opening
+    /// the list: the same ports the choice was described with.
+    #[cfg(feature = "midi")]
+    pub(crate) fn choose_port(&mut self, direction: pm_midi::Direction, line: u8) {
+        let ports = self.api_ports();
+        let notice = self.midi.as_mut().and_then(|midi| {
+            let list = midi.port_list_of(direction, &ports);
+            midi.pick(&list, usize::from(line))
+        });
+        if let Some(notice) = notice {
+            self.notify(notice);
+        }
     }
 
     /// Panel `id` as the API gives it.
@@ -689,6 +786,7 @@ impl App {
             view: self.applied_view,
             view_changed: self.changed_view().is_some(),
             folders: (self.song_key.as_deref()).map_or_else(Vec::new, |key| self.folders_of(key)),
+            browsing: self.browsing,
         });
         let ms = |us: u64| us / 1_000;
         let transport = TransportDto {
@@ -724,7 +822,34 @@ impl App {
             panels,
             library,
             locale: words::locale().tag().to_owned(),
+            midi: self.midi_dto(),
         }
+    }
+
+    /// The MIDI ports' tags as the song screen's title row shows them (`App::midi_tags`), each
+    /// with the Settings control its click presses; none without MIDI.
+    fn midi_dto(&self) -> Option<MidiDto> {
+        #[cfg(feature = "midi")]
+        if let Some(midi) = &self.midi {
+            return Some(MidiDto {
+                connected: midi.to_port(),
+                tags: (midi.tags().into_iter())
+                    .map(|(text, direction)| pm_api::dto::MidiTagDto {
+                        text,
+                        // The Settings row that lists the same ports, by its control's name.
+                        opens: direction.map(|direction| {
+                            match direction {
+                                pm_midi::Direction::Out => SideHit::MidiOut,
+                                pm_midi::Direction::In => SideHit::MidiIn,
+                            }
+                            .control_id()
+                            .to_owned()
+                        }),
+                    })
+                    .collect(),
+            });
+        }
+        None
     }
 }
 

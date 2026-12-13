@@ -31,7 +31,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 
 | Route | Does |
 |---|---|
-| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, and the favorites `folders` it is in), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, and the `version` they are at |
+| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, the favorites `folders` it is in, and `browsing`, true while the app's screen shows the song list over it), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, `midi` (the title row's MIDI tags, below; `null` without MIDI), and the `version` they are at |
 | `GET /events` | Server-sent events of what changes (below) |
 | `GET /songs` | `SongPageDto` `{total, offset, songs: [SongRowDto]}`: the song list as the app's search and filters show it. Query: `q` (the search), `filter` (`all`, `recent`, `favorites` with `folder`, `package` with `package`, `files`), `language` (a tag), `offset`, `limit` (100, at most 500). A row is `{key, title, artist, duration_ms, parts, package, language, folders, problem, play, sing}`; 400 for a filter it does not know or one missing its number |
 | `GET /songs/languages` | `[LanguageDto]` `{tag, name, songs}`: the languages the song list's language filter offers |
@@ -51,9 +51,10 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `POST /song/views/{view}/apply` | Puts that view back, as a click on it in Views |
 | `PUT /song/views/{view}/name` | `{"name"}`: renames it |
 | `DELETE /song/views/{view}` | Deletes it. Each of these answers `ReportDto`, 409 `no_song` with no song open, 404 `unknown` for a view the song has not; `{view}` is its index in `song.views` |
+| `PUT /song/browsing` | `{"value": true}`: the song list on the app's screen, as the title row's ‹ Songs (the song paused and kept open); `false`: back to the song open, as the list's *Back to the song*, 409 `no_song` with none open; 204 |
 | `GET /panels` | `[PanelDto]`: the panels described (Practice, View and Settings so far) |
 | `GET /panels/{panel}` | One panel described |
-| `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then |
+| `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then. A control only the app's own screen may press (`views-folder`, `choose-bank`, `listening`, `api-card`, `color-guide`, `bluetooth`, `check-updates`) is refused, 403 `local_only` |
 | `GET /stage` | `StageDto`: the Stage, the lanes and the parts (below); 409 `no_song` with none open |
 | `PUT /stage/every` | `{"value": true}`: All parts, or `false` the Stage, as the title row's view switch |
 | `PUT /stage/dividers/{divider}` | `{"value": 40}`: the divider's first side to that percent of its split, as a drag puts it (snapped, never under 10%) |
@@ -65,7 +66,6 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `PUT /lanes/{lane}/letter` | `{"value": "B"}`: the two lanes swap letters, each keeping its settings and parts |
 | `PUT /lanes/{lane}/settings/{setting}` | `i-play`, `solo` (a lane that sounds) and `hide`: `{"value": true}`, or no body to turn it over; a setting of the lane's `settings` (`shows`, `from`, `drawn`, `bass`, `clef`, `drums`): `{"value": "staff"}`, an option's `id` |
 | `PUT /parts/{part}/settings/{setting}` | `lane`: `{"value": "none"\|"A"\|"new"}`, an `id` of the part's `lanes`; `mute`, `solo`: as a switch; `color`: `{"value": "#ff8000"}`, or no body for the part's own |
-| `PUT /parts/grouping` | `{"value": "curated"\|"by-channel"}`; 422 for a song with only one way |
 | `PUT /parts/chord-part` | `{"value": 2}` (a part) or `"auto"` |
 | `POST /parts/reset` | Every part back as the song opened: Reset's second press, given at once. These answer `StageDto` as it is then; `{lane}` is a letter, either case, 404 `unknown` for one the song has not, as for a part, a divider or a setting; 422 `rejected` for a value it does not take |
 | `POST /transport/play`, `/pause`, `/restart` | As the bottom bar's buttons; 204 |
@@ -75,7 +75,8 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `POST /debug/play-upload` | The Package Builder's ▶. Multipart `file` (MIDI or KAR) and `entry` (a package's `SongEntry` as JSON). Plays it as the package would; `PlayedDto` |
 
 Anything else is a JSON 404. Every failure is `{"error": code, "message": sentence}`, the codes in
-`ApiError::CODES`: `bad_request` 400, `code_needed` and `wrong_code` 401, `forbidden` 403,
+`ApiError::CODES`: `bad_request` 400, `code_needed` and `wrong_code` 401, `forbidden` and
+`local_only` (a control only the app's own screen may press, [below](#nothing-picks-a-path)) 403,
 `not_found` and `unknown` (a panel or control) 404, `no_song` 409, `too_large` 413, `not_taken`
 415, `rejected` 422 (the app's own sentence, in its language), `too_many_tries` 429, `unavailable`
 503, `internal` 500. Files are limited: 16 MB a song, 256 MB a package, 4 MB a text file.
@@ -91,12 +92,13 @@ the app's card.
 | Kind | `data` | Sent when |
 |---|---|---|
 | `state` | the whole `StateDto` | first, on connecting; and again after a client fell behind |
-| `song` | `{"version", "song"}` (`null` with none open) | a song is opened or closed, its views change |
+| `song` | `{"version", "song"}` (`null` with none open) | a song is opened or closed, its views change, the screen goes to the song list over it or back (`browsing`) |
 | `transport` | `{"version", "transport"}` | play or pause, the speed, the loop, the length change; the position jumps more than 400 ms from where it was heading; once a second while playing |
 | `setup` | `{"version", "setup"}`, a views-v3 view | a lane or a part changes |
 | `stage` | `{"version", "stage"}`, a `StageDto` (`null` with no song) | a lane, a part, a box or a divider changes, the window's shape, or their words |
 | `panel` | `{"version", "panel"}`, one `PanelDto` | a control of that panel changes: a setting, a practice aid |
 | `library` | `{"version", "library"}` | a package or a song is added, a folder made, renamed or deleted, a star given or taken, Recent changes |
+| `midi` | `{"version", "midi"}`, a `MidiDto` (`null` without MIDI) | a MIDI port opens, closes or changes, its level, Thru, or their words |
 | `app` | `{"version", "app"}` | the app's language changes (a page reloads in it) |
 
 **Versions count every change**, one each, so a client that sees a gap knows it missed one and
@@ -152,18 +154,69 @@ and so does the note timing, song or none: Settings' `note-timing`, −300 to 30
 10, so `{"value": -120}` to `POST /panels/settings/controls/note-timing` draws the notes 120 ms
 early, for a television's picture delay.
 
-Practice, View and Settings are described this way. A row that opens a list on the app's screen
-(Settings' Language, the bank) opens it there. Lanes and Parts are not rows: a card a lane with
+Practice, View and Settings are described this way. Lanes and Parts are not rows: a card a lane with
 its parts, a row of switches a part, and the Stage's boxes. They are the Stage, below.
+
+### Nothing picks a path
+
+**No control that picks a file or a folder on the app's machine, or changes who can reach the API,
+is described to a client or pressed for one** (see [the
+decision](../decisions/interface.md#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes)).
+`SideHit::local_only` names them: `ViewsFolder` (the views folder's Change, a folder dialog),
+`ChooseBank` (the bank's Choose…, a file dialog) and `Listening` (*Playing from outside*: off would
+cut the client's own connection, and the home network would open the API to every device on it).
+Choosing among the app's own options stays: Default bank, the download of the recommended bank, a
+language, a MIDI port, the address card's Show.
+
+It is held in two places. The app describes every panel for the API through
+`PanelDescription::for_clients`: a button of them goes, with its row when it was the only control
+(the views folder's row), a choice of them becomes a `value` of the option chosen (*Playing from
+outside: Home network*), and a group left empty goes; `App::set_control` reads that description,
+so it finds no such row to press. And `pm-api` holds it by name, whatever an app describes:
+`dto::LOCAL_ONLY_CONTROLS` (`views-folder`, `choose-bank`, `listening`) are taken out of every
+panel `Live::publish` keeps (so `/state`, `/panels` and every `panel` event), and
+`POST /panels/{panel}/controls/{control}` answers one with 403 `local_only` before the app is
+asked, from this device as from the network.
+
+### Nothing opens on the app's screen
+
+**A command from the API never opens a menu, a list, a sheet or a dialog on the app's screen; a
+choice is described with its options and set directly** (see the same decision). The client does
+not see that screen, so a list opened there waits for a remote, and the client never learns what
+was picked. `SideHit::screen_only` names what only acts there: `Language`, `MidiOut` and `MidiIn`
+(each opens its list), `ApiCard` (the address card), `ColorGuide` (the guide's sheet),
+`Bluetooth` (the system's pairing dialog) and `CheckUpdates` (answered only by a notice and the
+song list's offer). `for_clients` turns a button of them into `info`, keeping the row's words (the
+address, the version), and `pm-api`'s `dto::SCREEN_ONLY_CONTROLS` (`api-card`, `color-guide`,
+`bluetooth`, `check-updates`) are refused with `local_only` and shown as `info` likewise.
+
+The three lists a client may choose from are offered as choices instead, by
+`App::offer_lists` before `for_clients`, through `PanelDescription::offer_choice`:
+
+- `language`: the language list's lines (*System language: …*, then each language by its own
+  name), the option ids `system` and each locale's tag (`en`, `pt-BR`), set with
+  `SideHit::SetLanguage`, as a pick in the list does (`App::pick_language`).
+- `midi-out` and `midi-in`, while MIDI runs (it starts with the audio): the port lists' lines
+  (`PortList::labels`: the built-in synthesizer or no input, each port, and a device's line that
+  takes its input as well, named for the device), set by index with `SideHit::MidiOutLine` and
+  `MidiInLine`, as `MidiState::pick` does. The ports are read at most every two seconds
+  (`machine::PORTS_EVERY`, kept in `App::api_ports`), since the panel is described ten times a
+  second, and a pick reads the same list the choice was described with.
+
+The controls drawn by hand on the page act directly too: the Stage's and the lanes' and parts'
+routes press an option's hit (a lane's setting, a part's lane, *New lane*'s kind, a letter to
+swap), each of which closes any list rather than opening one, and the song list, favorites and
+views have routes of their own.
 
 ## The Stage, the lanes and the parts
 
 `StageDto` (`App::stage_dto`, in the app's `machine/stage.rs`) is what the Stage's boxes, the
 Lanes panel and the Parts panel show: `every` (All parts on the app's screen), `arrange` (false
 on a phone's screen, whose lanes stand in shapes only), `aspect` (the stage's width over its
-height), `layout` (its text), `lanes`, `dividers`, `shapes`, `parts`, `new_lane`, `grouping`
-(`curated`, `by-channel`, none for a loose file) and `chord_part` (`options` `auto` and each part
-that names chords, `chosen`).
+height), `layout` (its text), `lanes`, `dividers`, `shapes`, `parts`, `new_lane` and `chord_part`
+(`options` `auto` and each part that names chords, `chosen`). Parts by channel is not here: it is
+View's `by-channel` switch, set as any described control (`POST
+/panels/view/controls/by-channel`).
 
 - **A lane**: `letter`, `name`, `called` (its name, else its parts' family, else what it shows),
   `badge` (what it shows, worded), `shows`, `color` (its letter's), `i_play`, `solo`, `hidden`,
@@ -203,11 +256,24 @@ escaped) filled in, beside `admin.css` and `admin.js` from `static/` and `songma
 `sm-web-static` (`style.css`, `ui.js` and its toasts). The page and its files are open from the
 network, as the login is; every route it calls asks for the code.
 
-`admin.js` is a client of the routes above and nothing else: `GET /state` and `GET /events` keep it
+`admin.js` is a client of the routes above and nothing else. It shows one screen at a time, the
+one the app's screen shows: with a song open and `song.browsing` false, the song's (‹ Songs, the
+Stage's map, the panel a tab opens and the bottom bar), else the song list (with *Back to the
+song* while a song is open, and only the View and Settings tabs); ‹ Songs and *Back to the song*
+send `PUT /song/browsing`, and the app going there by itself (its window, a remote) comes back as
+a `song` event. The song's title row shows the MIDI ports as the app's does, from `midi`
+(`MidiDto`: `connected`, the dot lit, and `tags`, each `{text, opens}` in the app's words, from
+`App::midi_dto` over `Midi::tags`): a tag with `opens` is a button that presses that Settings
+control (`midi-out` or `midi-in`, `POST /panels/settings/controls/{opens}`), which lists the
+ports on the app's screen as a click on the app's tag does; with no MIDI (a build without the
+`midi` feature) it is hidden, as on the app. `GET /state` and `GET /events` keep it
 live (a gap in the versions fetches the state again; an `app` event of another language reloads
 it), the panels are drawn from `PanelDto` with one function per `kind`, and each control posts to
-`/panels/{panel}/controls/{control}`. The Stage is drawn by hand from `StageDto`: each lane a box
-placed by its `rect`, each divider a handle on its `gap`. A box dragged lights the half of the box
+`/panels/{panel}/controls/{control}`. The Stage is drawn by hand from `StageDto` as a small map
+(no wider than 22rem nor taller than 13rem, in the proportions of `aspect`), the same in both of
+the app's views, since `rect` and `dividers` are the Stage's whatever the screen shows: each lane
+a box placed by its `rect`, each divider a handle on its `gap`; *All parts | Stage* only sends
+`PUT /stage/every`. A box dragged lights the half of the box
 under it it would dock into (or the whole box, its middle, to swap) by the same rule as
 `Layout::drop_at`, and posts `/stage/lanes/{lane}/move` when let go; a divider dragged sends its
 percent as it moves, one request at a time, the last asked for winning, so the app's boxes follow
@@ -314,7 +380,9 @@ and in the state, its dividers set, lanes moved and stood in a layout, lanes mad
 switched, set, swapped and removed, parts put on lanes, muted, soloed, colored, regrouped, the
 chord part and Reset, a `stage` event for a change, the page and its files
 open from the network in the app's language), a described
-control set by a command and described again, the live channel's first `state` and the versions
+control set by a command and described again, the controls that pick a path or who listens
+neither described nor pressed (403 `local_only`, from here and from the network), nor anything
+that opens on the app's screen, the live channel's first `state` and the versions
 after it, the code (accepted in a header and a cookie, refused without it or wrong, counted, never
 asked from this device), another site's page and a rebound name refused; and real servers on port
 0 for each `Reach`, with a client following the channel while the server stops.

@@ -499,6 +499,55 @@ async fn a_song_of_the_list_is_opened_on_the_app_by_its_key() {
 }
 
 #[tokio::test]
+async fn the_song_list_is_shown_over_the_song_and_the_song_again() {
+    let machine = Arc::new(TestMachine::default());
+    let browse = |value: &'static str| {
+        let machine = Arc::clone(&machine);
+        async move {
+            let response = send(
+                &machine,
+                json_body("PUT", "/api/v1/song/browsing", From::Here, value),
+            )
+            .await;
+            let status = response.status();
+            let code = if status.is_success() {
+                None
+            } else {
+                Some(error_code(response).await)
+            };
+            (status, code)
+        }
+    };
+    let song = |machine: Arc<TestMachine>| async move {
+        json::<StateDto>(send(&machine, empty("GET", "/api/v1/state", From::Here)).await)
+            .await
+            .song
+    };
+    assert_eq!(
+        browse(r#"{"value":true}"#).await,
+        (StatusCode::NO_CONTENT, None),
+        "no song: the list is already there"
+    );
+    assert_eq!(
+        browse(r#"{"value":false}"#).await,
+        (StatusCode::CONFLICT, Some("no_song".to_owned()))
+    );
+
+    machine.open_song("Für Elise", "{}");
+    assert!(!song(Arc::clone(&machine)).await.expect("open").browsing);
+    assert_eq!(browse(r#"{"value":true}"#).await.0, StatusCode::NO_CONTENT);
+    let open = song(Arc::clone(&machine)).await.expect("kept open");
+    assert!(open.browsing, "the list over it");
+    assert_eq!(open.title, "Für Elise");
+    assert_eq!(browse(r#"{"value":false}"#).await.0, StatusCode::NO_CONTENT);
+    assert!(!song(Arc::clone(&machine)).await.expect("open").browsing);
+    assert_eq!(
+        browse("{}").await,
+        (StatusCode::BAD_REQUEST, Some("bad_request".to_owned()))
+    );
+}
+
+#[tokio::test]
 async fn favorites_folders_are_made_renamed_filled_and_deleted_but_never_the_last() {
     let machine = Arc::new(TestMachine::default());
     let report = |response: axum::response::Response| async move {
@@ -860,6 +909,101 @@ async fn an_unknown_panel_or_control_or_a_wrong_value_is_said_so() {
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
 
+#[tokio::test]
+async fn no_control_that_picks_a_path_who_listens_or_opens_on_the_apps_screen_is_offered() {
+    use pm_api::dto::{LOCAL_ONLY_CONTROLS, SCREEN_ONLY_CONTROLS};
+    let machine = Arc::new(TestMachine::default());
+    let ids = |panel: &PanelDto| -> Vec<String> {
+        (panel.groups.iter().flat_map(|g| &g.rows))
+            .filter_map(|row| row.id.clone())
+            .collect()
+    };
+    // The app describes them (a careless one); no client is shown them, by any route.
+    let state: StateDto =
+        json(send(&machine, empty("GET", "/api/v1/state", From::Here)).await).await;
+    let settings: PanelDto = json(
+        send(
+            &machine,
+            empty("GET", "/api/v1/panels/settings", From::Here),
+        )
+        .await,
+    )
+    .await;
+    for panel in state.panels.iter().chain([&settings]) {
+        for id in LOCAL_ONLY_CONTROLS.iter().chain(&SCREEN_ONLY_CONTROLS) {
+            assert!(
+                !ids(panel).iter().any(|seen| seen == id),
+                "{id} in {panel:?}"
+            );
+        }
+    }
+    assert_eq!(
+        ids(&settings),
+        ["instrument-names"],
+        "a client may still set these"
+    );
+    // Who listens is said as a value, the bank row with only Choose… and the folder go.
+    let rows: Vec<_> = settings.groups.iter().flat_map(|g| &g.rows).collect();
+    assert!(rows.iter().any(|row| row.label == "Playing from outside"
+        && row.control
+            == ControlDto::Value {
+                value: "Home network".into()
+            }));
+    assert!(!rows.iter().any(|row| row.label == "Views folder"));
+    // The card would open on the app's screen: its row says the address, and offers nothing.
+    assert!(rows.iter().any(|row| row.label == "Address and code"
+        && row.hint.as_deref() == Some("http://192.168.1.40:7370")
+        && row.control == ControlDto::Info));
+    assert_eq!(settings.groups.len(), 1, "the Sound group had only Choose…");
+
+    // Sent by hand, from here or from the network with the code, each is refused before the app
+    // is asked.
+    for from in [From::Here, From::Network(Some(CODE))] {
+        for (id, body) in [
+            ("views-folder", ""),
+            ("choose-bank", ""),
+            ("listening", r#"{"value":"off"}"#),
+            ("listening", r#"{"value":"home-network"}"#),
+            ("api-card", ""),
+            ("color-guide", ""),
+            ("bluetooth", ""),
+            ("check-updates", ""),
+        ] {
+            let path = format!("/api/v1/panels/settings/controls/{id}");
+            let response = send(&machine, json_body("POST", &path, from, body)).await;
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{id}");
+            assert_eq!(error_code(response).await, "local_only", "{id}");
+        }
+    }
+    assert!(
+        machine
+            .held
+            .lock()
+            .expect("lock")
+            .settings_pressed
+            .is_empty()
+    );
+
+    // What a client may set still reaches the app, and is answered without them.
+    let response = send(
+        &machine,
+        json_body(
+            "POST",
+            "/api/v1/panels/settings/controls/instrument-names",
+            From::Here,
+            r#"{"value":"original"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let answered: PanelDto = json(response).await;
+    assert_eq!(ids(&answered), ["instrument-names"]);
+    assert_eq!(
+        machine.held.lock().expect("lock").settings_pressed,
+        ["instrument-names"]
+    );
+}
+
 // -- The Stage, the lanes and the parts --------------------------------------------------------
 
 /// Sends `body` (JSON, or none when empty) to `path` from this device, answering its status and
@@ -1103,17 +1247,6 @@ async fn parts_are_put_on_lanes_muted_soloed_and_colored() {
     let (status, _, _) = staged(&machine, "PUT", "/parts/one/settings/mute", "").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
-    let (_, stage, _) = staged(
-        &machine,
-        "PUT",
-        "/parts/grouping",
-        r#"{"value":"by-channel"}"#,
-    )
-    .await;
-    assert_eq!(
-        stage.expect("stage").grouping.as_deref(),
-        Some("by-channel")
-    );
     let (_, stage, _) = staged(&machine, "PUT", "/parts/chord-part", r#"{"value":1}"#).await;
     assert!(stage.expect("stage").parts[1].chord_part);
     let (_, stage, _) = staged(&machine, "PUT", "/parts/chord-part", r#"{"value":"auto"}"#).await;
@@ -1335,6 +1468,7 @@ fn every_error_code_is_listed_for_a_client_to_say() {
         ApiError::WrongCode,
         ApiError::TooManyTries,
         ApiError::Forbidden(String::new()),
+        ApiError::LocalOnly(String::new()),
         ApiError::NotFound(String::new()),
         ApiError::NotTaken(String::new()),
         ApiError::TooLarge(String::new()),

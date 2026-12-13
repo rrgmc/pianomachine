@@ -2,8 +2,8 @@
 //! folder of loose songs remembered.
 //!
 //! Every folder answers to an environment variable first, so a trial run or a screenshot reads
-//! none of the person's own: `PM_DATA` names another data folder and `PM_PACKAGES` adds package
-//! folders. On a device its own two folders ([`device_dirs`]) win over both: on iOS the container's,
+//! none of the person's own: `PM_DATA` names another data folder ([`named_data_dir`]), which the
+//! app's views folder follows too, and `PM_PACKAGES` adds package folders. On a device its own two folders ([`device_dirs`]) win over both: on iOS the container's,
 //! which the shell hands down ([`crate::ioscfg`]); on Android the app's internal and external
 //! storage, which are asked of SDL.
 
@@ -36,8 +36,8 @@ pub fn data_dir() -> Option<PathBuf> {
     if let Some(dirs) = device_dirs() {
         return Some(dirs.support.clone());
     }
-    if let Some(named) = std::env::var_os("PM_DATA").filter(|v| !v.is_empty()) {
-        return Some(PathBuf::from(named));
+    if let Some(named) = named_data_dir() {
+        return Some(named);
     }
     let name = if cfg!(any(windows, target_os = "macos")) {
         "PianoMachine"
@@ -45,6 +45,15 @@ pub fn data_dir() -> Option<PathBuf> {
         "pianomachine"
     };
     directories::BaseDirs::new().map(|dirs| dirs.data_dir().join(name))
+}
+
+/// The data folder `PM_DATA` names for this run, when it is set and not empty: a trial run's or
+/// a screenshot's. Every folder the app writes on its own goes in it then, the views folder
+/// included, which is otherwise in the person's documents, so a trial touches nothing of theirs.
+pub fn named_data_dir() -> Option<PathBuf> {
+    std::env::var_os("PM_DATA")
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
 }
 
 /// The folder of loose MIDI and KAR files to read: the first of the folders remembered, when it

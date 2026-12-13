@@ -1,0 +1,1 @@
+- A run given its own data folder (`PM_DATA`, for trying a change) keeps its song views and the songs' last setups in that folder, not in your Documents.

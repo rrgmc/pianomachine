@@ -30,6 +30,15 @@ header.top nav.tabs { gap: 0.3rem; }
 header.top nav.tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 header.top .live { color: var(--warn); font-size: 0.85rem; }
 
+header.top button.back { font-weight: 600; }
+/* The MIDI ports: the app's dot, green while a port is open, and its tags in small words. */
+header.top .midi { display: inline-flex; align-items: center; gap: 0.2rem; min-width: 0; font-size: 0.85rem; }
+header.top .midi .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--dim); margin-right: 0.2rem; flex: none; }
+header.top .midi .dot.lit { background: #3ecf6e; }
+header.top .midi .tag { color: var(--dim); padding: 0.2rem 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header.top .midi button.tag { color: var(--text); background: none; border-color: transparent; }
+header.top .midi button.tag:hover { border-color: var(--accent); }
+
 button.star { min-width: 2.2rem; color: var(--dim); }
 button.star.on { color: var(--star); border-color: var(--star); }
 
@@ -40,7 +49,9 @@ section.login form { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 section.login input[name="code"] { font-size: 1.6rem; letter-spacing: 0.3rem; width: 10rem; }
 .said.bad { color: var(--bad); min-height: 1.2em; }
 
-/* The songs and the panel -------------------------------------------------- */
+/* The two screens, as the app's: the song list with the panel beside it, or the song's, the
+   Stage's map with the panel beside it. At a phone's width everything stacks: the panel above
+   the songs, the map above the panel. */
 
 main.admin {
     display: grid;
@@ -50,6 +61,7 @@ main.admin {
     align-items: start;
 }
 main.admin section.songs { grid-area: songs; min-width: 0; }
+main.admin section.stage { grid-area: stage; min-width: 0; }
 main.admin section.side {
     grid-area: panel;
     background: var(--panel);
@@ -62,9 +74,13 @@ main.admin section.side {
     overflow-y: auto;
 }
 main.admin:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "songs"; }
+main.admin.on-song { grid-template-columns: minmax(16rem, 23rem) minmax(0, 40rem); grid-template-areas: "stage panel"; }
+main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 23rem); grid-template-areas: "stage"; }
 
 @media (max-width: 760px) {
     main.admin { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel" "songs"; }
+    main.admin.on-song { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "panel"; }
+    main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage"; }
     main.admin section.side { position: static; max-height: none; }
 }
 
@@ -118,8 +134,10 @@ ul.views li.on .name { color: var(--accent); font-weight: 600; }
 ul.views li .name small { color: var(--warn); font-weight: normal; }
 ul.views li .tools { margin: 0; }
 
-/* The Stage, as boxes ------------------------------------------------------ */
+/* The Stage, as a small map ---------------------------------------------- */
 
+/* A map of the Stage in the proportions of the app's screen (--aspect, its width over its
+   height), no wider than 22rem nor taller than 13rem: a picture of the layout, not the screen. */
 .stage { margin-bottom: 1rem; }
 .stage-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-bottom: 0.5rem; }
 .segmented { display: inline-flex; }
@@ -129,33 +147,47 @@ ul.views li .tools { margin: 0; }
 .segmented button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .stage-head .shapes { display: flex; gap: 0.4rem; align-items: center; color: var(--dim); }
 .stage-area {
+    --aspect: 1.7778;
     position: relative;
-    width: 100%;
-    max-height: 60vh;
+    width: min(100%, 22rem, calc(13rem * var(--aspect)));
+    aspect-ratio: var(--aspect);
     background: var(--panel);
     border: 1px solid var(--line);
     border-radius: 6px;
     touch-action: none;
     user-select: none;
     overflow: hidden;
+    font-size: 0.8rem;
+}
+.stage-area.empty { width: min(100%, 15rem, calc(9rem * var(--aspect))); }
+.stage-area .empty-hint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 0.6rem;
+    color: var(--dim);
 }
 .stage-area .box {
     position: absolute;
     box-sizing: border-box;
     border: 2px solid var(--line);
-    border-radius: 6px;
+    border-radius: 4px;
     background: var(--panel-2);
-    padding: 0.4rem 0.5rem;
+    padding: 0.15rem 0.3rem;
     overflow: hidden;
     cursor: grab;
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0.1rem;
+    min-width: 0;
 }
-.stage-area.every .box { cursor: default; }
 .stage-area .box.dragged { opacity: 0.45; }
 .stage-area .box .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.stage-area .box small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-area .box small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7rem; }
+.stage-area .box .letter { margin-right: 0.25rem; min-width: 1.1rem; padding: 0 0.15rem; }
 .letter {
     display: inline-block;
     min-width: 1.5rem;
@@ -174,8 +206,8 @@ ul.views li .tools { margin: 0; }
     z-index: 5;
 }
 .stage-area .divider { position: absolute; z-index: 3; }
-.stage-area .divider.across { cursor: col-resize; width: 14px; transform: translateX(-50%); }
-.stage-area .divider.down { cursor: row-resize; height: 14px; transform: translateY(-50%); }
+.stage-area .divider.across { cursor: col-resize; width: 12px; transform: translateX(-50%); }
+.stage-area .divider.down { cursor: row-resize; height: 12px; transform: translateY(-50%); }
 .stage-area .divider:hover, .stage-area .divider.held { background: var(--accent); opacity: 0.5; }
 
 /* The Lanes and Parts panels ---------------------------------------------- */
@@ -186,13 +218,33 @@ ul.views li .tools { margin: 0; }
 .lane-card .head small { color: var(--dim); }
 .lane-card .parts-on { color: var(--dim); margin: 0.3rem 0; }
 button.toggle.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* The app's pictures on its switches: lit in the accent, Mute in the color of a part off and the
+   eye in the color of a lane shown, as the app tints them. */
+button.glyphed { display: inline-flex; align-items: center; gap: 0.3rem; }
+button.glyphed .glyph { width: 1.05rem; height: 1.05rem; flex: none; }
+button.glyphed:not(:has(span)) { padding-left: 0.4rem; padding-right: 0.4rem; }
+button.toggle.off.on { background: #d65454; border-color: #d65454; color: #fff; }
+button.toggle.shown.on { background: #4a90f0; border-color: #4a90f0; color: #fff; }
+.lane-card .head .control { margin-left: auto; }
 /* Remove lane or Reset pressed once: lit, it waits for the second press. */
 button.sure { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .part-row { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
-.part-row .number { display: inline-block; min-width: 1.6rem; text-align: center; border-radius: 4px; color: #16161c; font-weight: 700; }
-.part-row .name { flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The part's number in its color opens the color picker, which sits under it unseen. */
+.part-row .swatch { position: relative; display: inline-flex; }
+.part-row .number {
+    min-width: 1.9rem;
+    padding: 0.15rem 0.35rem;
+    text-align: center;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: #16161c;
+    font-weight: 700;
+    cursor: pointer;
+}
+.part-row .number:hover, .part-row .number:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.part-row .picker { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; }
+.part-row .name { flex: 1 1 5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part-row.chords .name::after { content: " ♯"; color: var(--dim); }
-.part-row input[type="color"] { width: 2.2rem; height: 1.9rem; padding: 0; border: 1px solid var(--line); background: none; }
 
 /* The bottom bar ----------------------------------------------------------- */
 

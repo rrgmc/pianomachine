@@ -116,8 +116,9 @@ numbers are in [the app's notes](docs/architecture/app.md#all-measured)).
 
 Never try a change on the default ports (7370–7379) or with your own songs and settings: see
 [the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
-`PM_DATA=local/trial` keeps the app off your data folder (its packages and downloads), as
-`PM_SETTINGS=` and `PM_VIEWS=` keep it off your settings and views. `PM_UPDATE_URL` names the
+`PM_DATA=local/trial` keeps the app off your data folder (its packages and downloads) and off
+your documents (the views and the songs' last setups go in `Views` and `Last` in it), as
+`PM_SETTINGS=` keeps it off your settings; `PM_VIEWS=` keeps no views at all. `PM_UPDATE_URL` names the
 `update.json` the look for a newer release reads, so a `file://` copy with a higher version shows the offer without a release
 (`tools/dist/release.sh --manifest` prints one; the release script needs `jq`).
 

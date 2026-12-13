@@ -1732,9 +1732,9 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
 - **Laid out as the app is**: a title row with the song and the tabs (Lanes, Parts, Practice,
   View, Settings), the panels as the app has them, and a bottom bar with Restart, Play/Pause, the
   time, the seek bar, Loop and the speed. Where the app draws the notes, the page draws the
-  **Stage as boxes**: each lane a box with its letter, name and what it shows, dragged to move and
-  resized at its edges, as Arrange does; All parts shows its lanes in their order. No falling
-  notes, keys, lyrics or chords on it.
+  **Stage as a small map** (amended 2026-12-13, below): each lane a box with its letter and name,
+  dragged to move and resized at its edges, as Arrange does. No falling notes, keys, lyrics or
+  chords on it.
 - **What it sets**: the lanes and the parts (a part's lane, mute, solo and color; a lane's I play,
   Solo, Hide and settings), Practice (speed, loop, transpose, metronome), View, Settings, and the song's
   views (save, put back, rename, delete), besides what [the API carried
@@ -1775,17 +1775,63 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   Lanes panel's own lists. A box dragged on the page moves on the app as it would by Arrange,
   with no Arrange to start: the page is always arranging, and the app's screen shows the Stage
   for it. A divider dragged moves the app's boxes while the finger moves, not only when it lifts,
-  since the point is to see the television change. On All parts the page shows the lanes in
-  their order and drags nothing, as the app arranges only on the Stage. Remove lane and Reset
+  since the point is to see the television change. Remove lane and Reset
   ask twice on the page as on the app's screen (2026-12-13; they first asked once, in a browser
   dialog): the first press lights the button with the screen's *Sure?* words, a second within the
   same few seconds acts, and an empty lane of notes goes at once. The API does each at once:
   asking is its client's part.
+- **Nothing on the page or in the API picks a path** (2026-12-13): no control that picks, changes
+  or opens a file or a folder on the app's machine (the views folder, a bank file, a folder shown
+  in the system's file manager) is on the page or answered by the API, which refuses one sent by
+  hand, nor does anything that changes who can reach the API (*Playing from outside* is shown, not
+  set). A phone on the home network must not point the app at files or folders, nor widen the API
+  to the network or cut it off; those are set on the app's own screen. Choosing among the app's
+  own options (the default bank, a language, a MIDI port) is not a path, and stays.
+- **A command from the page or the API never opens a menu, a list or a dialog on the app's
+  screen; a choice is offered with its options and set directly** (2026-12-13; the language's
+  Change opened the app's language list on the television until then). The person at the page
+  does not see that screen, and a list left open there waits for the remote. The language and
+  MIDI out and in are choices of their lists' lines on the page; the address card, the color
+  guide, Bluetooth pairing and Check now (whose answer is a notice on the app) are not offered.
 - **The page opens no browser dialog** (2026-12-13; it first named views, lanes and folders with
   `prompt()` and asked before deleting with `confirm()`): a webview with no dialogs answers them
   with nothing, so those buttons did nothing there. A name is typed in a field where it shows, as
   the app's lists rename a row (Enter keeps it, Esc drops it), and a view's or a folder's Delete
   asks twice, as Remove lane does.
+- **The page's Stage is a small map of the Stage, and All parts only switches the app's view**
+  (2026-12-13, the person's: "the admin page don't need to show 'all parts', the buttons are just
+  to switch the view in the app"; it first drew the Stage's boxes across most of the page, and on
+  All parts the lanes side by side in letter order, which is not what the app shows and was empty
+  with no lanes). The page always draws the Stage's layout, in both views, as a map in the
+  proportions of the app's screen and no larger than a thumbnail beside the panels, each lane a
+  box with its letter and its name where it fits; *All parts | Stage* switches the app's screen and
+  nothing on the page. The map arranges in both views, as the app's own rules allow: the layout is
+  the Stage's whatever the screen shows, so a divider or a shape changes it under All parts, and a
+  lane moved switches the app to the Stage, as Arrange does. With no lanes, the map is small and
+  empty and says to add one with New lane in the Lanes tab.
+- **The page shows one screen at a time, the app's: the song list, or the song's with ‹ Songs**
+  (2026-12-13, the person's: "this page should not show the song list below, make it a 'back' to
+  song list, like the main app"; it first showed the song list under the song's Stage and panels).
+  The page follows the app's one state, so ‹ Songs on the page is the app's own ‹ Songs (`PUT
+  /song/browsing`): the app's screen goes back to its list too, the song paused and kept open, as
+  the app's button leaves it, and the list's *Back to the song* returns to it on both. The app
+  going back from its own window or a remote takes the page with it. On the song list the page
+  keeps the View and Settings tabs, which set up the app with no song open (a television's
+  language and note timing); the song's tabs (Lanes, Parts, Practice, Views) are on the song's
+  screen only.
+- **The Lanes and Parts tabs wear the app's pictures, and keep only what the app's panels keep**
+  (2026-12-13, the person's). A part's color is chosen by pressing its colored number, not a
+  separate swatch; Solo and Mute carry the app's headphones and circle struck through, with their
+  words as the app's full rows have them, and a lane's I play, Solo and eye are its header's
+  pictures alone. Parts by channel left the page's Parts tab, as it left the app's Parts panel
+  for View's Lanes section: the page shows it in View, drawn from the app's description, and its
+  own route (`PUT /parts/grouping`) went with it.
+- **The page's title row shows the MIDI ports as the app's does** (2026-12-13, the person's):
+  the dot and the tags (*Out: built-in* or the device, the input, the level, Thru) in the app's
+  words, followed live, hidden where the app has no MIDI. A click on the output's or the input's
+  tag does what it does on the app, listing the ports on the app's screen, through the Settings
+  row that does the same (`midi-out`, `midi-in`): the port is chosen on the app, where its list
+  is, not on the page.
 
 ## The app speaks a language chosen in it
 

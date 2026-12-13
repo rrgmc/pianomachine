@@ -67,6 +67,31 @@ pub struct StateDto {
     /// with no song open.
     #[serde(default)]
     pub stage: Option<StageDto>,
+    /// The MIDI ports' tags the song screen's title row shows; none where the app has no MIDI
+    /// (built without it, or its MIDI not started).
+    #[serde(default)]
+    pub midi: Option<MidiDto>,
+}
+
+/// The MIDI ports as the song screen's title row shows them: a dot, lit while a port is open,
+/// and a tag for each (`Out: built-in`, `In: …`, the level, Thru), in the app's language.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiDto {
+    /// Whether a port is open: the dot is lit.
+    pub connected: bool,
+    /// The tags, in the row's order: the output first.
+    pub tags: Vec<MidiTagDto>,
+}
+
+/// One of the title row's MIDI tags.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiTagDto {
+    /// Its words.
+    pub text: String,
+    /// The Settings control a click on it presses, as the app's click does (`midi-out` or
+    /// `midi-in`, which list the ports on the app's screen); none for a tag that only tells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opens: Option<String>,
 }
 
 /// The app's name and version.
@@ -106,6 +131,10 @@ pub struct SongDto {
     /// The favorites folders it is in, by [`FolderDto::index`]: starred when any.
     #[serde(default)]
     pub folders: Vec<usize>,
+    /// Whether the app's screen shows the song list over it, as its ‹ Songs leaves it: the song
+    /// paused and kept open, for the list's *Back to the song* to come back to.
+    #[serde(default)]
+    pub browsing: bool,
 }
 
 /// Playing or paused, where, and how fast: what the bottom bar shows.
@@ -131,12 +160,72 @@ pub struct TransportDto {
 /// A panel described: its groups of rows, in the app's language.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PanelDto {
-    /// Its name: `practice` or `view`.
+    /// Its name: `practice`, `view` or `settings`.
     pub id: String,
     /// Its title.
     pub title: String,
     /// Its groups, in order.
     pub groups: Vec<GroupDto>,
+}
+
+/// The controls only the app's own screen may press, never a client of the API: what picks a
+/// file or a folder on the app's machine (`views-folder`, the views folder's Change; `choose-bank`,
+/// the bank's Choose…) and what changes who can reach the API (`listening`, *Playing from
+/// outside*). `POST /panels/{panel}/controls/{control}` refuses each with `local_only`, and no
+/// panel is described with one ([`PanelDto::for_clients`]). The app leaves them out of what it
+/// describes in the first place; this holds whatever it describes.
+pub const LOCAL_ONLY_CONTROLS: [&str; 3] = ["views-folder", "choose-bank", "listening"];
+
+/// The controls that act only on the app's own screen, which a client does not see: **a command
+/// never opens a menu, a sheet or a dialog there**. `api-card` (the address card), `color-guide`
+/// (the color guide's sheet), `bluetooth` (the system's pairing dialog) and `check-updates`
+/// (answered only by a notice there). Refused as [`LOCAL_ONLY_CONTROLS`] are, 403 `local_only`;
+/// a panel shows their rows' words, with nothing to press. A list a client may choose from (the
+/// language, MIDI out and in) is described as a `choice` of its lines and set directly instead.
+pub const SCREEN_ONLY_CONTROLS: [&str; 4] =
+    ["api-card", "color-guide", "bluetooth", "check-updates"];
+
+/// Whether control `id` is one a client may never press: [`LOCAL_ONLY_CONTROLS`] or
+/// [`SCREEN_ONLY_CONTROLS`].
+#[must_use]
+pub fn only_on_the_apps_screen(id: &str) -> bool {
+    LOCAL_ONLY_CONTROLS.contains(&id) || SCREEN_ONLY_CONTROLS.contains(&id)
+}
+
+impl PanelDto {
+    /// The panel without a control of [`LOCAL_ONLY_CONTROLS`]: a choice of them is shown as the
+    /// option chosen, with nothing to change it; any other row of them goes, and a group left
+    /// with none. A row of [`SCREEN_ONLY_CONTROLS`] keeps its words, with nothing to press.
+    #[must_use]
+    pub fn for_clients(mut self) -> Self {
+        for group in &mut self.groups {
+            group.rows.retain_mut(|row| {
+                if (row.id.as_deref()).is_some_and(|id| SCREEN_ONLY_CONTROLS.contains(&id)) {
+                    row.id = None;
+                    row.control = ControlDto::Info;
+                    return true;
+                }
+                if !row
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| LOCAL_ONLY_CONTROLS.contains(&id))
+                {
+                    return true;
+                }
+                let ControlDto::Choice { options, chosen } = &row.control else {
+                    return false;
+                };
+                let value = (chosen.and_then(|at| options.get(at)))
+                    .map(|option| option.label.clone())
+                    .unwrap_or_default();
+                row.id = None;
+                row.control = ControlDto::Value { value };
+                true
+            });
+        }
+        self.groups.retain(|group| !group.rows.is_empty());
+        self
+    }
 }
 
 /// A group of rows: a section with its heading, or a group with none.
@@ -543,10 +632,6 @@ pub struct StageDto {
     pub parts: Vec<PartDto>,
     /// What *New lane* makes a lane with: a part alone on it, chords, the lyrics.
     pub new_lane: Vec<NewLaneOptionDto>,
-    /// How the parts are grouped, `curated` or `by-channel`; none for a song with only one way
-    /// (a file opened on its own is by channel).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub grouping: Option<String>,
     /// The song's chord part, for a song with a part that names chords.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chord_part: Option<ChordPartDto>,
@@ -750,8 +835,6 @@ pub enum StageCommand {
         /// The value; none turns a switch over, and gives a color back to the part's kind.
         value: Option<ControlValue>,
     },
-    /// The parts grouped `curated` or `by-channel`.
-    Grouping(String),
     /// The chord part: a part's number, or none for Auto.
     ChordPart(Option<usize>),
     /// Every part back as the song opened.

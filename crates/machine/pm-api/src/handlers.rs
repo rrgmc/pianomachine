@@ -195,15 +195,25 @@ pub async fn get_panel(
 
 /// `POST /api/v1/panels/{panel}/controls/{control}`: sets a control, as a click on the panel
 /// would; JSON, [`SetControlDto`], or no body. Answers the panel as it is then.
+///
+/// A control only the app's own screen may press ([`crate::dto::only_on_the_apps_screen`]: one
+/// that picks a path on the app's machine, changes who can reach the API, or opens something on
+/// the app's screen) is refused, 403 `local_only`, before the app is asked, whoever sends it and
+/// from wherever.
 pub async fn set_control(
     State(state): State<ApiState>,
     RoutePath((panel, control)): RoutePath<(String, String)>,
     body: axum::body::Bytes,
 ) -> ApiResult<Json<PanelDto>> {
+    if crate::dto::only_on_the_apps_screen(&control) {
+        return Err(ApiError::LocalOnly(format!(
+            "`{control}` is set only on PianoMachine's own screen"
+        )));
+    }
     let value = value_of(&body)?;
     ask(&state, move |app| app.set_control(&panel, &control, value))
         .await
-        .map(Json)
+        .map(|panel| Json(panel.for_clients()))
 }
 
 /// A [`SetControlDto`] body's value; no body at all is a press, a switch turned over, a button
@@ -238,6 +248,21 @@ pub async fn set_every(
         _ => return Err(ApiError::BadRequest("`value` is true or false".to_owned())),
     };
     stage(&state, StageCommand::Every(every)).await
+}
+
+/// `PUT /api/v1/song/browsing`: the song list on the app's screen (`{"value": true}`), as the
+/// title row's ‹ Songs, the song paused and kept open; or back to the song open (`false`), as the
+/// list's *Back to the song*, 409 `no_song` with none open. Answers 204.
+pub async fn set_browsing(
+    State(state): State<ApiState>,
+    body: axum::body::Bytes,
+) -> ApiResult<StatusCode> {
+    let browsing = match value_needed(&body)? {
+        ControlValue::Bool(browsing) => browsing,
+        _ => return Err(ApiError::BadRequest("`value` is true or false".to_owned())),
+    };
+    ask(&state, move |app| app.browse(browsing)).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// `PUT /api/v1/stage/dividers/{divider}`: moves a divider to `{"value": percent}` of its split,
@@ -378,23 +403,6 @@ pub async fn part_setting(
         },
     )
     .await
-}
-
-/// `PUT /api/v1/parts/grouping`: the parts `{"value": "curated"}` or `"by-channel"`, as the Parts
-/// panel's By channel.
-pub async fn set_grouping(
-    State(state): State<ApiState>,
-    body: axum::body::Bytes,
-) -> ApiResult<Json<StageDto>> {
-    let grouping = match value_needed(&body)? {
-        ControlValue::Name(grouping) => grouping,
-        _ => {
-            return Err(ApiError::BadRequest(
-                "`value` is a grouping's name".to_owned(),
-            ));
-        }
-    };
-    stage(&state, StageCommand::Grouping(grouping)).await
 }
 
 /// `PUT /api/v1/parts/chord-part`: the chord part, `{"value": 2}` (a part's number) or

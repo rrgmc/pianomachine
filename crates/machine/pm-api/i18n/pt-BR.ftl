@@ -2,7 +2,8 @@
 # computador, em português do Brasil: o que `pm-api` diz. As mesmas chaves de `en.ftl`.
 
 ## A linha do título
-song-none = Nenhuma música aberta
+songs-back = ‹ Músicas
+song-back = Voltar à música ▶
 live-lost = Reconectando…
 
 ## O código
@@ -62,8 +63,9 @@ name-cancel = Cancelar
 stage-all = Todas as partes
 stage-stage = Palco
 stage-shapes = Formatos
-stage-hint = Arraste uma pista até a borda de outra para pô-la ali, ou até o meio dela para trocar as duas; arraste o espaço entre duas caixas para mudar o tamanho delas.
-stage-every-hint = Todas as partes mostra cada parte. Escolha Palco para arrumar as pistas.
+stage-hint = Arraste uma pista até a borda de outra para encaixá-la ali, ou até o meio dela para trocar as duas; arraste o espaço entre duas pistas para mudar o tamanho delas.
+stage-every-hint = O app mostra Todas as partes; o mapa continua sendo o layout do Palco, e mover uma pista nele mostra o Palco.
+stage-empty = Nenhuma pista ainda: crie uma com Nova pista na aba Pistas.
 stage-hidden = Ocultas:
 stage-no-song = Nenhuma música aberta. Abra uma para ver suas pistas e partes.
 
@@ -71,7 +73,7 @@ stage-no-song = Nenhuma música aberta. Abra uma para ver suas pistas e partes.
 lanes-title = Pistas
 lane-i-play = Eu toco
 lane-solo = Solo
-lane-hide = Ocultar
+lane-shown = Visível
 lane-rename = Renomear
 lane-rename-name = O nome da pista (deixe vazio para nenhum)
 lane-remove = Remover a pista
@@ -87,8 +89,6 @@ part-mute = Mudo
 part-solo = Solo
 part-color = Cor
 part-color-auto = Cor automática
-parts-curated = Partes curadas
-parts-by-channel = Partes por canal
 parts-chord-part = Parte dos acordes
 parts-reset = Recomeçar
 parts-reset-sure = Certeza?
@@ -113,6 +113,7 @@ error-code-needed = Digite o código que o PianoMachine mostra em Ajustes.
 error-wrong-code = Esse não é o código que o PianoMachine mostra.
 error-too-many-tries = Códigos errados demais. Espere um minuto e tente de novo.
 error-forbidden = O PianoMachine recusou isso a partir desta página.
+error-local-only = Isso só se muda na própria tela do PianoMachine.
 error-not-found = O PianoMachine não conhece isso.
 error-unknown = Isso não está mais no PianoMachine.
 error-not-taken = Só pacotes (.pmpkg) e arquivos MIDI ou KAR podem ser enviados.

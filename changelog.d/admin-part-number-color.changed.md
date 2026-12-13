@@ -1,0 +1,1 @@
+- On the admin page's Parts tab, a part's color is chosen by pressing its colored number, rather than with a separate color box.

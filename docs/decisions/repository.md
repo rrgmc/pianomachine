@@ -198,7 +198,9 @@ copy, or one under `local/`), never one the person curates: its database is in t
 trial there changes their work. Its Play goes to the trial app by its address on that folder's
 Settings. `PM_SETTINGS` set and empty keeps the app's `settings.json` untouched (2026-12-01; the
 app kept no settings until then). `PM_DATA` names another data folder, so a trial reads none of the
-person's packages and downloads into none of their folders (2026-12-02).
+person's packages and downloads into none of their folders (2026-12-02), and keeps its views and
+the songs' last setups in `Views` and `Last` there rather than in the person's documents
+(2026-12-13; a trial saving a view wrote into their own views folder until then).
 
 A person runs both apps, and their own copies of these tools, while sessions try changes in
 several worktrees at once; a trial on a default port either fails to start beside their run, or
