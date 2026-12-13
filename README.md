@@ -13,9 +13,11 @@ lane, or your parts in up to three, with a menu that folds away.
 ## Features
 
 - **Falling notes**, each labeled with its name and colored by pitch, by part or by octave.
-- **Parts you take over**: put parts on up to six side-by-side lanes, lettered A to F, such as a
-  right and a left hand, and turn on I play on yours to carry it yourself while the rest sounds.
-  Solo or hide a lane, solo or mute any part, and save a setup as a view.
+- **Parts you take over**: put parts on up to six lanes, lettered A to F, arranged in boxes side by
+  side or stacked, such as a right and a left hand, and turn on I play on yours to carry it yourself
+  while the rest sounds. Solo or hide a lane, solo or mute any part, and save a setup as a view.
+- **Notes on a staff**: any lane of notes can scroll across a musical staff instead of a keyboard,
+  in treble, bass or grand clef, with note values, key signature and bar lines.
 - **Chords to play**: a lane can show the chords instead of the notes, from the song's chord chart
   or found in its parts, as little keyboard diagrams or as frets on a guitar's or ukulele's strings.
 - **All parts at once**, as a grid: a box per kind of instrument, each with its own keyboard.
@@ -27,8 +29,9 @@ lane, or your parts in up to three, with a menu that folds away.
 - **Song packages** (`.pmpkg`), with parts chosen by a curator, and the **PM Package Builder** to
   make them. Any loose MIDI or KAR file plays too.
 - **English and Brazilian Portuguese.**
-- **On computers, tablets and phones**, laid out for each screen: on a phone it turns either way,
-  with up to three lanes of the parts you choose.
+- **On computers, tablets, phones and TVs**, laid out for each screen: on a phone it turns either
+  way with up to three lanes, and on a television or the home network any browser can set up songs,
+  lanes and practice options from its own page.
 
 ![All parts as a grid: keys, bass, strings, winds and drums, each in its own box, the drums' hits falling onto their pads](docs/images/all-parts-grid.png)
 
@@ -42,6 +45,14 @@ lane, or your parts in up to three, with a menu that folds away.
 
 *The same chords on a guitar: frets on the strings, falling onto a chord box.*
 
+![The melody and strings on a grand staff, with note values and a play line, over the bass on falling keys](docs/images/staff.png)
+
+*Notes on a grand staff with real note values, over the bass on falling keys.*
+
+![Three lanes arranged in boxes — melody, strings and drums — with the Lanes panel open at the right](docs/images/lanes.png)
+
+*Three lanes arranged in boxes — melody, strings and drums — with the Lanes panel.*
+
 ![Practicing at 75% speed with a loop, the metronome and the row of drum pads](docs/images/practice.png)
 
 *Practicing at 75% speed, with a loop, the metronome and the drum pads.*
@@ -50,9 +61,9 @@ lane, or your parts in up to three, with a menu that folds away.
 
 *The song list.*
 
-![PianoMachine Pocket in a phone-sized window: the tune in one lane over the bass in another](docs/images/pocket.png)
+![PianoMachine in a phone-sized window: the tune in one lane over the bass in another](docs/images/pocket.png)
 
-*PianoMachine Pocket: the tune in one lane over the bass in another, on a phone's screen.*
+*On a phone's screen: the tune in one lane over the bass in another.*
 
 ## Installing
 
@@ -68,7 +79,7 @@ phones alike.
 | Debian, Ubuntu | `pianomachine_<version>-1_amd64.deb` (or `_arm64`): `sudo apt install ./pianomachine_<version>-1_amd64.deb` |
 | Other Linux | `pianomachine-<version>-x86_64-unknown-linux-gnu.tar.gz` (run `./install.sh`) or `pianomachine-portable-<version>-linux-x86_64.tar.gz` (or `aarch64`) |
 | iPad, iPhone | `pianomachine-<version>-ios-unsigned.ipa`: sign it with your own Apple ID, using a sideloading tool on a computer, to install it |
-| Android tablet or phone | `pianomachine-<version>-android.apk`, Android 10 or later: open it on the device, and allow installing apps from the browser or file manager when asked |
+| Android tablet, phone or TV | `pianomachine-<version>-android.apk`, Android 10 or later: open it on the device, and allow installing apps from the browser or file manager when asked |
 
 Double-click a `.pmpkg` package to add it to PianoMachine. The portable copies and the tarball
 register no file types: run `pianomachine --register` and `pm-package-builder --register` for that.
@@ -123,3 +134,7 @@ S. Christian Collins, under
 the [DejaVu Sans](https://dejavu-fonts.github.io/) font, under its own license. The Colombo GM GS2
 SoundFont it downloads is not part of PianoMachine; its file claims CC-BY-SA 4.0. The screenshots
 show public-domain songs. PianoMachine is MIT-licensed.
+
+## Author
+
+Rangel Reale <realerangel@gmail.com>

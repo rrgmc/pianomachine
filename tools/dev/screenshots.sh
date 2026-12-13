@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 #
-# Draws the README's seven pictures in docs/images, on any machine with the toolchain (`task screenshots`):
+# Draws the README's nine pictures in docs/images, on any machine with the toolchain (`task screenshots`):
 #
 #   song.png             a song in two lanes, with the Parts panel
 #   practice.png         practicing at 75% with a loop, the metronome and the drum pads
 #   all-parts-grid.png   every part in its own box
 #   chords.png           the tune on one lane, its chords falling as keyboard diagrams on another
 #   guitar.png           the same chords as frets on a guitar's strings, onto a chord box
+#   staff.png            the tune and strings on a grand staff, over the bass on falling keys
+#   lanes.png            three lanes arranged in boxes (melody, strings and drums), with the Lanes panel
 #   song-list.png        the song list
 #   pocket.png           the compact layout's two lanes, the tune and the bass, on an iPhone in portrait
 #
@@ -51,9 +53,14 @@ shot chords.png --at 15 --every off --lane A:1 --lane-type B:detected \
     --lane-name "A:Melody" --lane-name "B:Chords" --panel none "$pkg"
 shot guitar.png --at 5 --every off --lane A:1 --lane-type B:detected --lane-instrument B:guitar \
     --lane-name "A:Melody" --lane-name "B:Guitar" --panel none "$pkg"
+shot staff.png --at 15 --every off --lane A:1,3 --lane-instrument A:staff --lane-clef A:grand \
+    --lane-name "A:Grand staff" --lane B:2 --lane-name "B:Bass" --layout "A/B" --panel none "$pkg"
+shot lanes.png --at 15 --every off --lane A:1 --lane B:3 --lane C:5 \
+    --lane-name "A:Melody" --lane-name "B:Strings" --lane-name "C:Drums" \
+    --layout "A|(B/C)" --panel lanes "$pkg"
 shot song-list.png --packages "$work/pkgs"
 # The app at an iPhone's size, in the compact layout: lane A has 1, the
 # tune, and lane B 2, the bass.
 shot pocket.png --phone portrait --at 15 --every off --lane A:1 --lane B:2 --panel none "$pkg"
 
-echo "drew song.png, practice.png, all-parts-grid.png, chords.png, guitar.png, song-list.png and pocket.png in $out"
+echo "drew song.png, practice.png, all-parts-grid.png, chords.png, guitar.png, staff.png, lanes.png, song-list.png and pocket.png in $out"
