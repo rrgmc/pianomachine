@@ -1486,21 +1486,45 @@ impl Rows<'_> {
         } else {
             0.0
         };
-        let name_w = (right - s.pt(6.0) - left - note_room).max(0.0);
+        // The name and its timeline sit in a dark well, the stage the Parts panel's rows are
+        // drawn on, so the timeline's colors read as they do there; the rest of the row keeps
+        // the panel's color.
+        let inset = s.pt(2.0);
+        let well = FRect::new(
+            left,
+            line.y + inset,
+            (right - s.pt(6.0) - left).max(0.0),
+            (line.h - 2.0 * inset).max(0.0),
+        );
+        self.layer.push(
+            well,
+            Kind::Fill {
+                color: theme::STAGE,
+                radius: s.pt(6.0),
+            },
+            None,
+        );
+        let left = left + s.pt(6.0);
+        let name_w = (well.x + well.w - s.pt(6.0) - left - note_room).max(0.0);
         // A part on no lane and muted is neither seen nor heard.
         let ink = if on_lane(part).is_none() && part.muted {
             theme::DIM
         } else {
             theme::INK
         };
-        // The timeline under the name, from where it starts to the chip, as on the Parts panel:
-        // every row's ends at the same place, so the parts' timelines line up.
+        // The timeline under the name, across the well, as on the Parts panel: every row's ends
+        // at the same place, so the parts' timelines line up.
         if let Some(timelines) = view.timelines {
             timeline(
                 &mut self.layer,
                 s,
                 (
-                    FRect::new(left, line.y, (right - s.pt(6.0) - left).max(0.0), line.h),
+                    FRect::new(
+                        left,
+                        well.y,
+                        (well.x + well.w - s.pt(6.0) - left).max(0.0),
+                        well.h,
+                    ),
                     ink,
                 ),
                 timelines,
