@@ -2080,10 +2080,13 @@ the row heights, and lanes as wide as their keys).
   while it is dragged, the mouse pointer is the system's two-way arrow** (2026-12-13): left-right
   for an upright one, up-down for a flat one, as a window's edge shows it can be dragged; the gap
   is thin and nothing else says it moves.
-- **A right-click on a shape in the list, or a long press, stands the lanes in it and leaves the
-  list open** (2026-12-13), on the Stage's list and the Lanes sheet's alike: with 22 shapes for
-  four lanes, trying them one after another is how one is chosen, and reopening the list for each
-  was the cost. A click still picks one and closes the list.
+- **A click on a shape in the list stands the lanes in it and leaves the list open; a right-click,
+  or a long press, stands them in it and is done** (2026-12-13), on the Stage's list and the Lanes
+  sheet's alike: with 22 shapes for four lanes, trying them one after another is how one is chosen,
+  and reopening the list for each was the cost. Trying is the common case, so it is the plain
+  click; the right-click closes the list and ends arranging as *Done* does, once the shape is the
+  one. This swaps the first cut of the same day, where the right-click tried a shape and the click
+  closed the list.
 - **Boxes of fixed size, keys stretched to fill them**: a lane as wide as its keys made the lanes
   slide sideways as auto-fit changed the keys, and made a layout impossible to plan. A box keeps
   its size; its keys fill it, capped against their height and centered, as [Pocket's

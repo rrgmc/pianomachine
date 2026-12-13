@@ -3289,14 +3289,15 @@ impl App {
         ))
     }
 
-    /// Stands the lanes in the shape at `index` of Arrange's list, and closes the list.
+    /// Stands the lanes in the shape at `index` of Arrange's list, closes the list and ends
+    /// arranging, as *Done* does: a right-click or a long press on a shape, once it is the one.
     fn pick_shape(&mut self, index: usize) {
         self.try_shape(index);
-        self.shapes_open = false;
+        self.end_arranging();
     }
 
-    /// Stands the lanes in the shape at `index` of Arrange's list, leaving the list open: a
-    /// right-click or a long press on a shape, to try one after another and see each on the Stage.
+    /// Stands the lanes in the shape at `index` of Arrange's list, leaving the list open: a click
+    /// on a shape, to try one after another and see each on the Stage.
     fn try_shape(&mut self, index: usize) {
         if self.compact() {
             if let Some(shape) = self.compact_shapes().into_iter().nth(index) {
@@ -3355,7 +3356,7 @@ impl App {
         }
         let frame = self.song_frame();
         if let Some(ShapesHit::Pick(index)) = self.shapes_list(&frame).and_then(|l| l.hit(x, y)) {
-            self.try_shape(index);
+            self.pick_shape(index);
             return true;
         }
         // The panel takes the press where it lies, as a right-click there does, so a press on a
@@ -6175,13 +6176,13 @@ impl App {
             return;
         }
         let frame = self.song_frame();
-        // Arrange's list of shapes: a right-click on a shape stands the lanes in it and leaves the
-        // list open, to try the next; anywhere else on the list it does nothing.
+        // Arrange's list of shapes: a right-click on a shape stands the lanes in it and is done,
+        // closing the list and ending arranging; anywhere else on the list it does nothing.
         if let Some(shapes) = self.shapes_list(&frame)
             && shapes.covers(x, y)
         {
             if let Some(ShapesHit::Pick(index)) = shapes.hit(x, y) {
-                self.try_shape(index);
+                self.pick_shape(index);
             }
             return;
         }
@@ -6304,10 +6305,11 @@ impl App {
         {
             return self.menu_click(hit);
         }
-        // Arrange's list of shapes takes the click wherever it lands: off it, it closes.
+        // Arrange's list of shapes takes the click wherever it lands: on a shape, it tries it and
+        // stays open for the next; off it, it closes.
         if let Some(shapes) = self.shapes_list(&frame) {
             match shapes.hit(wx, wy) {
-                Some(ShapesHit::Pick(index)) => self.pick_shape(index),
+                Some(ShapesHit::Pick(index)) => self.try_shape(index),
                 Some(ShapesHit::Close) => self.shapes_open = false,
                 None => {}
             }
