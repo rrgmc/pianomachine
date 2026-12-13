@@ -23,7 +23,7 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 
 | `pm-machine-core` | What |
 |---|---|
-| `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`), and a removed Pocket's `pocket-settings.json` read into it once (`Settings::read_taking_pocket`) |
+| `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`) |
 | `song_lists.rs` | `song-lists.json`, Recent and the favorites folders (`SongLists`, `Edit`) |
 | `folders.rs` | the data folder, `packages`, `soundfonts`, `package_dirs`, the song folder open |
 | `bank.rs`, `fetch.rs` | the bank to start with (`start`: `chosen_path`, given, set in Settings, or Colombo; the bundled bank's notice or problem; Colombo's download), reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
@@ -35,7 +35,7 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 | `song_list.rs` | the song list itself (`SongList`): the catalog, its check, the lists opened from it, the system's dialogs, what a click or a key does there, and its picture through `pm-display`; what only an app can do it tells as `Told` |
 | `words.rs`, `language.rs`, `i18n/` | the catalogs (the full app's too, for now), the language spoken and its list |
 | `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered, its safe area (`safe_area`, `SDL_GetWindowSafeArea` in the crate's second `unsafe` block; `safe_area_pixels`, and `draw_in` to draw in a room of it); its size, touch sizes and a faked safe area chosen at run time (`Form`: `--window`, `--touch`, `--phone`, `--safe-area`, `Insets`, whose `room` is what they leave of a window); touch gestures, when to draw; the orientations a device turns to (`orientations_for`) |
-| `compact.rs`, `pocket_lanes.rs` | whether the window lays the app out whole or compact (`Fit`) and how far ahead a compact screen shows (`lookahead_for`); a removed Pocket's `pocket-lanes/<hash>.json`, read once into a song's last setup |
+| `compact.rs` | whether the window lays the app out whole or compact (`Fit`) and how far ahead a compact screen shows (`lookahead_for`) |
 | `ioscfg.rs`, `phone.rs`, `lib.rs` | the iOS container's folders, the run on a device (`run_on_phone`, the panic logger), `install_logging` |
 
 **`pianomachine` keeps the full app**: `lib.rs` (the command line, `App`, `Loaded`, the event loop,
@@ -418,13 +418,10 @@ loads as `None`: the song opens as new. A screenshot's run uses `Store::none`.
 `App::show` calls `App::keep_last` first, so the song leaving writes its setup, then for a new song
 (not the same hash shown again by `set_grouping`) `App::as_left` reads its last setup and, when it
 was by channel or curated otherwise than the song was prepared, prepares it again so through
-`Loaded::curated` before anything is sent to the audio. Without a last setup, the lanes a
-removed Pocket kept for the song, `pocket_lanes::load` (by the same hash, its parts matched by
-name and program, up to `Letter::COUNT` lanes), are read once, only when the run keeps last setups. The end of `show` calls
-`App::set_up_as_left`: `Loaded::restore` (through `switches_of` with `named` false, so no busiest
-part is put on lane A, and on All parts when the setup has no lane) or `Loaded::take_pocket`, then
-`App::last_kept` is the setup as captured; a setup from Pocket is written at once, so the next
-opening reads the last setup and Pocket's file, left in place, is never read again for that song.
+`Loaded::curated` before anything is sent to the audio; without one the song opens as new. The
+end of `show` calls `App::set_up_as_left`: `Loaded::restore` (through `switches_of` with `named`
+false, so no busiest part is put on lane A, and on All parts when the setup has no lane), then
+`App::last_kept` is the setup as captured.
 
 `App::keep_last` captures the setup (`Loaded::capture` with an empty name) and writes it when it
 differs from `App::last_kept`, even when it is the song as new (Reset included), so a song once set
@@ -682,18 +679,6 @@ input paths (`lanes_click`, `side_click`, `control`), and only the menu came fro
   `SDL_ORIENTATIONS` from the primary display (`window::orientations_for`: a shorter side under
   600 points turns to portrait and both landscapes, a tablet to the landscapes alone); see
   [Android](android.md) and [iOS](ios.md). Each is one application for phones and tablets.
-- **Pocket's settings read once** ([the
-  decision](../decisions/interface.md#the-full-app-keeps-the-compact-layouts-choices-and-takes-pockets-settings-in-once)):
-  `Settings::load` is `read_taking_pocket(settings.json, pocket-settings.json beside it)`. Unless
-  `pocket_read` is set, each key of Pocket's file that the app's file does not hold is put in,
-  section by section (`fill`), and the compact layout's own choices (`POCKETS_OWN`: the lyrics'
-  place) are Pocket's whatever the app's file holds; the stamp, the mark and the old song lists
-  (`NOT_TAKEN`) never are. The result is written at once with `pocket_read: true`; with no Pocket
-  file the mark is set in memory and written with the next change. `PM_SETTINGS` naming a file
-  reads Pocket's beside it, so a trial folder can hold both. Each song's lanes in Pocket's
-  `pocket-lanes/` are read once into its last setup ([Song views](#each-songs-last-setup)). Both
-  are read only where Pocket's files lie beside the app's, on a computer; on a phone Pocket was
-  an application of its own, whose files the app cannot reach.
 
 ### All, measured
 

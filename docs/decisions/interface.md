@@ -593,6 +593,12 @@ the song screen, as KaraokeMachine's F10 does: the quickest way to put a package
 out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows
 a folder; the iPad's packages are in the Files app.
 
+**The empty song list never shows a folder's path** (2026-12-13). On a computer it says to click
+Install or drop a package, MIDI or KAR file on the window, which put a package in the packages
+folder themselves ([Opening a package adds it](distribution.md#opening-a-package-adds-it)). A raw
+path, deep in the data folder and with mixed separators on Windows, told the person where to copy
+by hand and was the hardest of the ways in; F10 still opens the folder for whoever wants it.
+
 ## Recent and Favorites are kept on each device, and shared by the app and Pocket
 
 *Since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12) there is one app: the file and the rest hold, and two copies of the app open at once on a computer still share it.*
@@ -1774,6 +1780,11 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   dialog): the first press lights the button with the screen's *Sure?* words, a second within the
   same few seconds acts, and an empty lane of notes goes at once. The API does each at once:
   asking is its client's part.
+- **The page opens no browser dialog** (2026-12-13; it first named views, lanes and folders with
+  `prompt()` and asked before deleting with `confirm()`): a webview with no dialogs answers them
+  with nothing, so those buttons did nothing there. A name is typed in a field where it shows, as
+  the app's lists rename a row (Enter keeps it, Esc drops it), and a view's or a folder's Delete
+  asks twice, as Remove lane does.
 - **The page's Stage is a small map of the Stage, and All parts only switches the app's view**
   (2026-12-13, the person's: "the admin page don't need to show 'all parts', the buttons are just
   to switch the view in the app"; it first drew the Stage's boxes across most of the page, and on
@@ -2331,6 +2342,10 @@ the one-app plan, recorded in [the app's notes](../architecture/app.md#the-compa
   panel it would open; Esc folds the menu before it closes anything else.
 
 ## The full app keeps the compact layout's choices, and takes Pocket's settings in once
+
+*Pocket's settings are no longer read since [nothing of Pocket's is carried
+over](foundations.md#nothing-of-pockets-is-carried-over-no-upgrade-from-it) (2026-12-13); the
+compact layout's choices hold.*
 
 **The compact layout's own choices are keys of `settings.json`: the lyrics' place
 (`display.lyrics_position`, Pocket's key, offered in the View sheet on a compact screen only) and

@@ -5,9 +5,9 @@
 //! chords, exists while a part is on it. A dedicated lane, of the song's chords (a lane of chords
 //! with no part) or of the lyrics, takes no part, never changes what it shows, and lasts until it
 //! is removed ([`Lanes::takes_parts`]). A song's lanes may be capped below six
-//! ([`Lanes::with_max`]): Pocket's are A to C. A lane keeps its letter while it exists and the
-//! others never renumber; a new lane takes the lowest free letter, and a lane that went comes back
-//! with its name and settings when its letter is taken again for the same kind of lane, until
+//! ([`Lanes::with_max`]). A lane keeps its letter while it exists and the others never renumber;
+//! a new lane takes the lowest free letter, and a lane that went comes back with its name and
+//! settings when its letter is taken again for the same kind of lane, until
 //! [`Lanes::reset`]. Whether a lane's parts are the player's to carry is the lane's
 //! ([`Lane::i_play`]); a part's own Mute and Solo stay apart from it. See [the
 //! decisions](../../../docs/decisions/parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it).
@@ -161,7 +161,7 @@ impl Lanes {
     }
 
     /// No lanes, `parts` parts on none, and up to `max` lanes (kept from 1 to six), on the
-    /// letters below it: Pocket's three are A to C. Every way a lane is made refuses past it as
+    /// letters below it. Every way a lane is made refuses past it as
     /// past six.
     #[must_use]
     pub fn with_max(parts: usize, max: usize) -> Self {

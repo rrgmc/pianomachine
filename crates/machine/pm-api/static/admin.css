@@ -285,3 +285,16 @@ footer.transport .practice .label { color: var(--dim); font-size: 0.85rem; }
 }
 .popover h3 { margin: 0 0 0.2rem; }
 .popover label { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; }
+
+/* A name typed in place ---------------------------------------------------- */
+
+/* Where a view's, a lane's or a folder's name shows, while it is typed: the field takes the row,
+   OK and Cancel beside it, and they wrap under it at a phone's width. 16px at least, or a phone's
+   browser zooms the page in on it. */
+form.naming { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; flex: 1 1 100%; min-width: 0; }
+form.naming input { flex: 1 1 10rem; min-width: 0; font-size: max(1rem, 16px); }
+form.naming input:focus { outline: none; border-color: var(--accent); }
+form.naming button { min-height: 2.2rem; }
+.lane-card .head form.naming { flex: 1 1 12rem; }
+/* The folder buttons step aside while a folder's name is typed. */
+.folder-tools.naming > :not(form.naming) { display: none; }

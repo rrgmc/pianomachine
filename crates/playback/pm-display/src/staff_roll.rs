@@ -1,6 +1,6 @@
 //! A lane of notes drawn on a staff that scrolls sideways: every note of the lane's parts placed
 //! on the staff by pitch and along it by time, moving right to left past a play line, with no
-//! written durations, rests or ties; see [the
+//! rests or ties; see [the
 //! decision](../../../docs/decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways).
 //!
 //! **What is fixed for the song** is worked out once from the lane's notes ([`Reach::of`]): the
@@ -11,17 +11,18 @@
 //!
 //! A note's head stands at the moment it starts, [`Roll::play_x`] at the moment shown, and moves
 //! left as many pixels a second as the falling notes fall ([`Roll::px_per_us`]), so every lane
-//! moves at one speed. Its length is a tail along its line or space; notes starting within
-//! [`CLUSTER_US`] of each other on one staff stack as one cluster, so a played-in chord does not
-//! smear. Accidentals are written against the key ([`pm_staff::ClusterLayout::layout_in_key`]),
+//! moves at one speed. Its length is written as a note value ([`Roll::durations`]: its head,
+//! stem, flags and dot, the value nearest its sounded length in beats), or drawn as a tail along
+//! its line or space; notes starting within [`CLUSTER_US`] of each other on one staff stack as
+//! one cluster, so a played-in chord does not smear, its notes of one value sharing a stem. Accidentals are written against the key ([`pm_staff::ClusterLayout::layout_in_key`]),
 //! on every note that differs from it, as nothing carries through a bar.
 
 use std::ops::RangeInclusive;
 
 use pm_song::{Song, TempoMap};
 use pm_staff::{
-    Clef, ClusterLayout, GrandStaffMetrics, KeySignature, NoteHead, SpelledPitch, StaffMetrics,
-    StaffStyle,
+    Clef, ClusterLayout, Duration, GrandStaffMetrics, KeySignature, NoteHead, SpelledPitch,
+    StaffMetrics, StaffStyle,
 };
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
@@ -354,6 +355,9 @@ pub struct Roll<'a> {
     pub dim_sounding: bool,
     /// Whether each head carries its note's letter.
     pub names: bool,
+    /// Whether a note's length is written as a note value (its head, stem, flags and dot);
+    /// off, a tail along its line or space as long as it lasts.
+    pub durations: bool,
     /// The keys held on the player's MIDI instrument, one bit per key: what the player plays,
     /// beside the notes as transposed. Hollow heads at the play line.
     pub held: u128,
@@ -399,7 +403,7 @@ pub struct RollLayout {
     pub beats: Vec<(f32, bool)>,
     /// Where the key changes, a thin double bar.
     pub key_changes: Vec<f32>,
-    /// The notes' tails.
+    /// The notes' tails, none with [`Roll::durations`].
     pub tails: Vec<Tail>,
     /// The clusters of heads, each on its staff, with their accidentals and ledger lines.
     pub clusters: Vec<(Clef, ClusterLayout)>,
@@ -408,15 +412,16 @@ pub struct RollLayout {
     /// The keys held on the player's instrument, hollow heads just left of the play line, one
     /// cluster on each staff they reach.
     pub held: Vec<(Clef, ClusterLayout)>,
-    /// Where each note is, head and tail, with its part, in the order drawn: a click picks it.
+    /// Where each note is, head and tail (its head alone with [`Roll::durations`]), with its
+    /// part, in the order drawn: a click picks it.
     pub spots: Vec<(FRect, usize)>,
 }
 
 /// Lays out `notes` (by start, transposed, those in [`Roll::in_view`] or more) at `roll`'s
-/// moment: the beat lines, key changes and loop marks in view, each note's tail, and its head in
-/// a cluster with those starting within [`CLUSTER_US`] of it on its staff, spelled in the key at
-/// the cluster's start and darkened once started with [`Roll::dim_sounding`]; and the keys held
-/// ([`held`]).
+/// moment: the beat lines, key changes and loop marks in view, each note's tail (or, with
+/// [`Roll::durations`], its value), and its head in a cluster with those starting within
+/// [`CLUSTER_US`] of it on its staff, spelled in the key at the cluster's start and darkened once
+/// started with [`Roll::dim_sounding`]; and the keys held ([`held`]).
 #[must_use]
 pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
     let (from, until) = roll.in_view();
@@ -452,24 +457,41 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
     let mut open: Vec<(Clef, u64, Vec<RollNote>)> = Vec::new();
     let close = |clusters: &mut Vec<(Clef, ClusterLayout)>,
                  (clef, start, notes): (Clef, u64, Vec<RollNote>)| {
-        clusters.push((clef, cluster(roll, clef, start, &notes)));
+        let laid = if roll.durations {
+            written(roll, clef, start, &notes)
+        } else {
+            vec![cluster(roll, clef, start, &notes)]
+        };
+        clusters.extend(laid.into_iter().map(|c| (clef, c)));
     };
-    for note in notes {
+    for (at, note) in notes.iter().enumerate() {
         let (end_x, start_x) = (roll.x_of(note.end_us), roll.x_of(note.start_us));
         if end_x < left || start_x > right {
             continue;
         }
+        // Written as long as it is read, with durations.
+        let note = &RollNote {
+            end_us: if roll.durations {
+                written_end(roll.geometry, notes, at)
+            } else {
+                note.end_us
+            },
+            ..*note
+        };
         let (clef, metrics) = roll.geometry.staff_for_key(note.key);
         let color = tone(roll, note);
         // Along its line or space, from its head to its end.
         let key = (roll.key)(note.start_us);
         let y = metrics.y_for_step(key.spell(note.key).staff_step(clef));
         let h = (metrics.line_gap * 0.5).max(2.0);
-        tails.push(Tail {
-            rect: FRect::new(start_x, y - h * 0.5, (end_x - start_x).max(0.0), h),
-            color: shade(color, 0.55),
-        });
+        if !roll.durations {
+            tails.push(Tail {
+                rect: FRect::new(start_x, y - h * 0.5, (end_x - start_x).max(0.0), h),
+                color: shade(color, 0.55),
+            });
+        }
         let (rx, ry) = (metrics.note_rx, metrics.note_ry);
+        let end_x = if roll.durations { start_x } else { end_x };
         let (x0, x1) = (
             (start_x - rx).max(left),
             (end_x.max(start_x + rx)).min(right),
@@ -574,6 +596,87 @@ fn cluster(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> Cluste
     }
     let metrics = metrics_of(roll.geometry, clef);
     ClusterLayout::layout_in_key(metrics, clef, roll.x_of(start_us), &heads, key)
+}
+
+/// When `notes[at]` ends as written: where the next note on its staff starts, when it sounds
+/// from three quarters of the way there to twice as far (a note let go a little early, or held
+/// into the next as a legato player does, is written as long as the beat it takes); else where
+/// it stops sounding (a note held over others, or a gap that is a rest). `notes` are by start.
+#[must_use]
+pub fn written_end(geometry: &Geometry, notes: &[RollNote], at: usize) -> u64 {
+    let note = &notes[at];
+    let (clef, _) = geometry.staff_for_key(note.key);
+    let next = notes[at + 1..]
+        .iter()
+        .find(|n| {
+            n.start_us > note.start_us + CLUSTER_US && geometry.staff_for_key(n.key).0 == clef
+        })
+        .map(|n| n.start_us);
+    let sounded = note.end_us.saturating_sub(note.start_us);
+    match next {
+        Some(next) => {
+            let gap = next - note.start_us;
+            if sounded * 4 >= gap * 3 && sounded <= gap * 2 {
+                next
+            } else {
+                note.end_us
+            }
+        }
+        None => note.end_us,
+    }
+}
+
+/// The value `note` is written as: the one nearest its written length ([`written_end`]), in
+/// beats of the tempo where it starts ([`Duration::nearest`]).
+fn value_of(roll: &Roll, note: &RollNote) -> Duration {
+    let us_per_q = f64::from(roll.tempo_map.tempo_at(note.start_us).us_per_quarter.max(1));
+    Duration::nearest(note.end_us.saturating_sub(note.start_us) as f64 / us_per_q)
+}
+
+/// The cluster of `notes` on `clef`'s staff starting at `start_us`, written as note values
+/// ([`Roll::durations`]): one stack a value, sharing its stem, all at the cluster's x. A key
+/// twice is one head, of its longer value. Where the notes take more than one value they are
+/// voices, as engraving writes them: the stack reaching highest stems up, the others down.
+fn written(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> Vec<ClusterLayout> {
+    let key = (roll.key)(start_us);
+    let mut valued: Vec<(Duration, &RollNote)> =
+        notes.iter().map(|n| (value_of(roll, n), n)).collect();
+    // Longest first, so a key twice keeps its longer value.
+    valued.sort_by(|a, b| b.0.beats().total_cmp(&a.0.beats()));
+    let mut keys: Vec<u8> = Vec::with_capacity(notes.len());
+    // Each value's notes, and the highest key among them.
+    let mut voices: Vec<(Duration, u8, Vec<NoteHead>)> = Vec::new();
+    for (value, note) in valued {
+        if keys.contains(&note.key) {
+            continue;
+        }
+        keys.push(note.key);
+        let pitch = key.spell(note.key);
+        let head = NoteHead {
+            pitch,
+            color: tone(roll, note),
+            hollow: false,
+            label: roll.names.then(|| pitch.label()),
+        };
+        match voices.iter_mut().find(|(v, ..)| *v == value) {
+            Some((_, top, heads)) => {
+                *top = (*top).max(note.key);
+                heads.push(head);
+            }
+            None => voices.push((value, note.key, vec![head])),
+        }
+    }
+    let highest = voices.iter().map(|&(_, top, _)| top).max();
+    let apart = voices.len() > 1;
+    let metrics = metrics_of(roll.geometry, clef);
+    let x = roll.x_of(start_us);
+    voices
+        .into_iter()
+        .map(|(value, top, heads)| {
+            let up = apart.then_some(Some(top) == highest);
+            ClusterLayout::layout_in_key_with_duration(metrics, clef, x, &heads, key, (value, up))
+        })
+        .collect()
 }
 
 /// The colors a staff lane is drawn in.
@@ -798,6 +901,7 @@ mod tests {
             beat_lines: true,
             dim_sounding: false,
             names: false,
+            durations: false,
             held: 0,
             held_color: WHITE,
             loop_marks: [None; 2],
@@ -1117,6 +1221,111 @@ mod tests {
         let (spot, _) = layout.spots[0];
         assert!((spot.x - (350.0 - rx)).abs() < 0.01);
         assert!((spot.x + spot.w - 550.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn with_durations_a_note_is_written_as_its_value_with_no_tail() {
+        let g = treble();
+        // A quarter note a half second long: 120 beats a minute.
+        let map = TempoMap {
+            tempos: vec![pm_song::Tempo {
+                time_us: 0,
+                us_per_quarter: 500_000,
+            }],
+            ..TempoMap::default()
+        };
+        let key = |_| KeySignature::C;
+        // A half note, a quarter let go a little early, a dotted eighth and a sixteenth.
+        let notes = [
+            note(1000, 2000, 72),
+            note(2000, 2450, 72),
+            note(2500, 2875, 72),
+            note(2875, 3000, 72),
+        ];
+        let mut r = roll(2000, &g, &key, &map);
+        r.px_per_us = 0.0002;
+        r.durations = true;
+        let layout = lay_out(&r, &notes);
+        assert!(layout.tails.is_empty(), "no tails");
+        let written: Vec<(bool, u8, usize)> = layout
+            .clusters
+            .iter()
+            .map(|(_, c)| {
+                (
+                    c.notes[0].hollow,
+                    c.stem.map_or(0, |s| s.flags),
+                    c.dots.len(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            written,
+            [(true, 0, 0), (false, 0, 0), (false, 1, 1), (false, 2, 0)]
+        );
+        assert!(layout.clusters.iter().all(|(_, c)| c.stem.is_some()));
+        // A spot is the head alone.
+        let rx = g.staff_for_key(72).1.note_rx;
+        assert!((layout.spots[0].0.w - rx * 2.0).abs() < 0.01);
+        // Off, the same notes have tails and no stems.
+        r.durations = false;
+        let layout = lay_out(&r, &notes);
+        assert_eq!(layout.tails.len(), 4);
+        assert!(layout.clusters.iter().all(|(_, c)| c.stem.is_none()));
+    }
+
+    #[test]
+    fn a_note_is_written_as_long_as_the_beat_it_takes() {
+        let g = Geometry::Grand(GrandStaffMetrics::from_rect(
+            FRect::new(0.0, 0.0, 400.0, 300.0),
+            0..=8,
+            0..=8,
+        ));
+        let notes = [
+            // Held into the next, legato: as long as the beat.
+            note(0, 750, 72),
+            // Let go a little early: the same.
+            note(500, 900, 74),
+            // A gap of half its length: a rest after it, its own length.
+            note(1000, 1250, 76),
+            // On the bass staff, which the treble's notes do not end.
+            note(1000, 3000, 48),
+            // Held over the next for more than twice as long: its own length.
+            note(1500, 3000, 79),
+            note(1750, 2000, 77),
+        ];
+        let ends: Vec<u64> = (0..notes.len())
+            .map(|at| written_end(&g, &notes, at) / 1000)
+            .collect();
+        assert_eq!(ends, [500, 1000, 1250, 3000, 3000, 2000]);
+    }
+
+    #[test]
+    fn notes_of_two_values_starting_together_stem_apart() {
+        let g = treble();
+        let map = TempoMap::default();
+        let key = |_| KeySignature::C;
+        // A held E5 over a quick C5 and A4, with E5 played twice: one stack a value.
+        let notes = [
+            note(1000, 2000, 76),
+            note(1000, 1125, 72),
+            note(1000, 1125, 69),
+            note(1010, 1100, 76),
+        ];
+        let mut r = roll(900, &g, &key, &map);
+        r.durations = true;
+        let layout = lay_out(&r, &notes);
+        let stacks: Vec<(usize, bool)> = layout
+            .clusters
+            .iter()
+            .map(|(_, c)| (c.notes.len(), c.stem.expect("stemmed").up))
+            .collect();
+        // E5 alone, of its longer value, stems up; C5 and A4 down.
+        assert_eq!(stacks, [(1, true), (2, false)]);
+        assert!(layout.clusters[0].1.notes[0].hollow);
+        // One value alone stems as engraving has it: high notes down.
+        let layout = lay_out(&r, &notes[1..3]);
+        assert_eq!(layout.clusters.len(), 1);
+        assert!(!layout.clusters[0].1.stem.expect("stemmed").up);
     }
 
     #[test]

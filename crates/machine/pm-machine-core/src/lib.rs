@@ -1,7 +1,6 @@
 //! The machine under PianoMachine's screen.
 //!
-//! The app (`pianomachine`) has its screens and loop; under them is the machine, here, made when
-//! PianoMachine Pocket was a second app over it:
+//! The app (`pianomachine`) has its screens and loop; under them is the machine, here:
 //!
 //! - **The settings** ([`settings`]): `settings.json`, what the player chose between runs; and
 //!   [`song_lists`], Recent and the favorites folders.
@@ -16,7 +15,7 @@
 //!   and grouped into parts, ready to play.
 //! - **The song list's state** ([`browser`], [`favorites_menu`], [`backup`], [`song_language`]):
 //!   Recent, Favorites and their folders, and the songs' languages; and [`song_list`], the song
-//!   list itself, which both apps show: what a click, a key or a dialog's answer does there.
+//!   list itself: what a click, a key or a dialog's answer does there.
 //! - **The words** ([`words`], [`language`]): the catalogs, the language spoken and its list.
 //! - **A newer release** ([`updates`]): looking for one, and offering it over the song list.
 //! - **The API's card** ([`api_card`]): the page's address, its QR code and the code, to reach the
@@ -28,7 +27,7 @@
 //!   and whether that device is a television.
 //!
 //! Nothing here draws a screen of its own but the song list, through `pm-display`'s pictures; the
-//! other screens, and which screen shows when, are each app's.
+//! other screens, and which screen shows when, are the app's.
 
 pub mod androidassets;
 pub mod androidctx;
@@ -55,7 +54,6 @@ pub mod opened;
 pub mod pacing;
 pub mod phone;
 pub mod pick;
-pub mod pocket_lanes;
 pub mod practice;
 pub mod prepared;
 pub mod scan;

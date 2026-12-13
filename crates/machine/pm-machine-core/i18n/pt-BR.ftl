@@ -83,7 +83,7 @@ songs-unplayable = ({ $count ->
    *[other] { $count } não tocam
  })
 songs-back = Tab volta à música
-songs-none-in = Nenhuma música ainda: ponha pacotes .pmpkg em { $folder }, ou solte aqui um arquivo MIDI ou KAR
+songs-none-computer = Nenhuma música ainda: clique em Instalar, ou solte aqui um pacote .pmpkg ou um arquivo MIDI ou KAR
 songs-none = Nenhuma música ainda: solte aqui um arquivo MIDI ou KAR
 songs-subtitle = { $songs ->
     [0] { $songs } músicas
@@ -292,6 +292,8 @@ notice-neck-names-on = Nomes das notas no braço
 notice-neck-names-off = Sem nomes das notas no braço
 notice-staff-names-on = Nomes das notas na pauta
 notice-staff-names-off = Sem nomes das notas na pauta
+notice-staff-durations-on = Figuras rítmicas na pauta
+notice-staff-durations-off = Durações como linhas na pauta
 notice-staff-note-colors-on = Notas da pauta nas cores das notas
 notice-staff-note-colors-off = Notas da pauta em azul
 notice-chord-bass-on = Baixo dos acordes mostrado

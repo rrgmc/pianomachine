@@ -509,7 +509,7 @@ impl App {
     }
 
     /// Makes, renames or deletes a favorites folder, or puts a song in one or takes it out, as
-    /// the folders' lists do, with the folders as the other app may have left them.
+    /// the folders' lists do, with the folders as another copy of the app may have left them.
     fn favorites_folder(&mut self, command: FolderCommand) -> Result<String, ControlError> {
         self.songs.reload_lists();
         let folders = self.songs.browser.folders.len();

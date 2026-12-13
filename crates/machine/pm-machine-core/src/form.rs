@@ -22,7 +22,7 @@ use sdl3::render::FRect;
 
 use crate::song_list::ON_SCREEN_KEYBOARD;
 
-/// An iPhone 15's screen in portrait, in points: the phone Pocket is checked at first.
+/// An iPhone 15's screen in portrait, in points: the phone a compact screen is checked at first.
 pub const IPHONE_15: (u32, u32) = (393, 852);
 
 /// An iPhone 15's safe area in portrait, in points: the Dynamic Island's band at the top, the home

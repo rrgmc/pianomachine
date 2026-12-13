@@ -232,6 +232,16 @@ dropped or picked go one at a time to `/admin/packages/upload`. A 401 `code_need
 form, `POST /admin/login`, and the cookie keeps it for a year in that browser. A refusal is said
 with the page's word for its `error` code, or the app's own sentence for `rejected`.
 
+**It opens no browser dialog**: `prompt()`, `confirm()` and `alert()` answer nothing in a webview
+with no dialogs (the desktop app's own browser, an app's embedded page), and a button using one did
+nothing there. A name is typed in place, as the app's lists rename a row: `startNaming` puts a
+field (`nameField`, a `form.naming`) where the name shows, its text selected; submitting it (Enter,
+a phone keyboard's Done, OK) sends the route, Esc or Cancel drops it, and an empty name is refused
+where it would mean nothing (a view's or a folder's), let through where the route gives it a
+meaning (a lane's, a new view's). The name typed lives in `naming`, not in the field, so a panel
+drawn again by the live channel draws the field again with the text and the caret where they were.
+A view's or a folder's Delete asks twice, as Remove lane does.
+
 **Its words are a catalog**, `pm-api/i18n/*.ftl` with `sm-locale`, every locale in step with
 `en.ftl`; the tests read `t("…")` in `admin.js` and `data-t` in `admin.html` and fail on a key not
 in it, a key no one says, or an error code with no word.

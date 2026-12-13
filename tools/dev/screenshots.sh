@@ -52,7 +52,7 @@ shot chords.png --at 15 --every off --lane A:1 --lane-type B:detected \
 shot guitar.png --at 5 --every off --lane A:1 --lane-type B:detected --lane-instrument B:guitar \
     --lane-name "A:Melody" --lane-name "B:Guitar" --panel none "$pkg"
 shot song-list.png --packages "$work/pkgs"
-# The app at an iPhone's size, in the compact layout PianoMachine Pocket became: lane A has 1, the
+# The app at an iPhone's size, in the compact layout: lane A has 1, the
 # tune, and lane B 2, the bass.
 shot pocket.png --phone portrait --at 15 --every off --lane A:1 --lane B:2 --panel none "$pkg"
 

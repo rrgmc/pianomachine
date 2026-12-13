@@ -94,9 +94,8 @@ hardened runtime and a timestamp, else ad hoc. `installer.sh` builds a component
 plus `pm-pack` and the always-installed docs (README, `uninstall.sh`, `Uninstall
 PianoMachine.command`), with postinstall scripts that put the commands in `/usr/local/bin`, and a
 distribution (`pkg/distribution.xml`) that shows them as choices. The docs' postinstall takes away
-the PM Spec Editor and PianoMachine Pocket that earlier versions installed (each one's bundle,
-command and receipt; Pocket was removed on 2026-12-12, when the app took over its compact layout,
-and its settings and lanes stay for the app to read once), and the Windows setup program's
+the PM Spec Editor that earlier versions installed (its bundle, command and receipt), and the
+Windows setup program's
 `[InstallDelete]` does the same there. It expands the result and checks
 each bundle's signature and the app's and the Builder's document types. With `--notarize` it signs the package with the Developer
 ID Installer identity, submits it with `notarytool` (profile `PM_NOTARY_PROFILE`, default

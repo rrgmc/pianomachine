@@ -140,7 +140,7 @@ always); on iOS that is `idleTimerDisabled`.
   associated object, since the picker holds it weakly. `UniformTypeIdentifiers` is linked for
   `UTType`. Not yet tried on a device (2026-12-05).
 - **The empty song list points to the Files app**, where packages are copied in, on a device
-  (`ON_SCREEN_KEYBOARD`); a desktop names the packages folder.
+  (`ON_SCREEN_KEYBOARD`); a computer says to click Install or drop a file, and names no folder.
 - **A tap on the title goes back to the song list**, behind a ‹, as Esc does.
 - **Text input is on only while typing is wanted** (`App::wants_text`, `ON_SCREEN_KEYBOARD`), since
   on a device it raises the on-screen keyboard: the search box once tapped

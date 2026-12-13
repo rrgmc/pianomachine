@@ -1,0 +1,1 @@
+- On the admin page, naming a view, a lane or a favorites folder works in every browser, including those that show no dialogs: the name is typed in a field in its place (Enter or OK keeps it, Esc or Cancel drops it), and deleting a view or a folder asks twice, as Remove lane does.

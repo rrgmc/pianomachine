@@ -25,6 +25,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The Android port: Pocket first, then the full app](foundations.md#the-android-port-pocket-first-then-the-full-app)
 - [One app, laid out for the screen it is on: Pocket becomes the full app's compact mode](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode)
 - [One app on every device: the screen chooses the orientations, and Pocket is retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired)
+- [Nothing of Pocket's is carried over: no upgrade from it](foundations.md#nothing-of-pockets-is-carried-over-no-upgrade-from-it)
 - [Google TV is a device: the same app, played with its remote](foundations.md#google-tv-is-a-device-the-same-app-played-with-its-remote)
 - [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
