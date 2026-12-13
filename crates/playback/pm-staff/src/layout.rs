@@ -1,9 +1,12 @@
 //! Pure-math layout for five-line staves, note clusters, second-interval offsets, accidental
 //! staggering, and ledger lines. No SDL window is required, so layout is unit-tested directly.
 
+use std::ops::RangeInclusive;
+
 use sdl3::render::FRect;
 use sm_ui::Rgb;
 
+use crate::key::KeySignature;
 use crate::pitch::{Accidental, Clef, SpelledPitch};
 
 /// A note to place on a staff.
@@ -106,6 +109,109 @@ impl StaffMetrics {
     #[must_use]
     pub fn accidental_width(&self) -> f32 {
         self.line_gap * 0.95
+    }
+
+    /// Horizontal room between two sharps or flats of a key signature.
+    #[must_use]
+    pub fn key_glyph_width(&self) -> f32 {
+        self.line_gap * 0.9
+    }
+
+    /// Horizontal width `key`'s signature takes after the clef, with a little room after it;
+    /// `0` for C.
+    #[must_use]
+    pub fn key_signature_width(&self, key: KeySignature) -> f32 {
+        match key.count() {
+            0 => 0.0,
+            n => n as f32 * self.key_glyph_width() + self.line_gap * 0.5,
+        }
+    }
+}
+
+/// A grand staff: a treble staff over a bass staff at one line gap, a staff's height or more
+/// apart, joined by a brace.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GrandStaffMetrics {
+    /// The upper staff, in the treble clef.
+    pub treble: StaffMetrics,
+    /// The lower staff, in the bass clef.
+    pub bass: StaffMetrics,
+}
+
+impl GrandStaffMetrics {
+    /// The lowest MIDI key the treble staff takes: middle C.
+    pub const MIDDLE_C: u8 = 60;
+
+    /// The clef of the staff `key` goes on: the treble at or above middle C, the bass below.
+    #[must_use]
+    pub const fn clef_for_key(key: u8) -> Clef {
+        if key >= Self::MIDDLE_C {
+            Clef::Treble
+        } else {
+            Clef::Bass
+        }
+    }
+
+    /// Fits both staves inside `rect` with room for notes on `treble` and `bass` steps (each from
+    /// its own bottom line). The gap between them is one staff (four line gaps), or more when the
+    /// notes below the treble and above the bass need it.
+    #[must_use]
+    pub fn from_rect(rect: FRect, treble: RangeInclusive<i32>, bass: RangeInclusive<i32>) -> Self {
+        let treble_hi = (*treble.end()).max(8);
+        let treble_lo = (*treble.start()).min(0);
+        let bass_hi = (*bass.end()).max(8);
+        let bass_lo = (*bass.start()).min(0);
+        // Steps from the treble's bottom line down to the bass's top line.
+        let gap_steps = 8.max(-treble_lo + (bass_hi - 8) + 3);
+        // Both staves and the gap, in steps, from the bass's lowest note to the treble's highest.
+        let span_steps = treble_hi + gap_steps + 8 - bass_lo;
+        let pad_gaps = 1.45;
+        let line_gap = (rect.h / (span_steps as f32 * 0.5 + 2.0 * pad_gaps))
+            .clamp(StaffMetrics::MIN_LINE_GAP, StaffMetrics::MAX_LINE_GAP);
+        let half = line_gap * 0.5;
+        // The treble's bottom line sits where the middle of the whole span meets `rect`'s middle.
+        let center_y = rect.y + rect.h * 0.5;
+        let mid_from_treble_bottom = (treble_hi + (bass_lo - 8 - gap_steps)) as f32 * 0.5;
+        let treble_bottom = center_y + mid_from_treble_bottom * half;
+        let bass_bottom = treble_bottom + (gap_steps + 8) as f32 * half;
+        Self {
+            treble: StaffMetrics::with_line_gap(treble_bottom, line_gap),
+            bass: StaffMetrics::with_line_gap(bass_bottom, line_gap),
+        }
+    }
+
+    /// The metrics of `clef`'s staff.
+    #[must_use]
+    pub fn staff(&self, clef: Clef) -> &StaffMetrics {
+        match clef {
+            Clef::Treble => &self.treble,
+            Clef::Bass => &self.bass,
+        }
+    }
+
+    /// The metrics of the staff `key` goes on, with its clef ([`Self::clef_for_key`]).
+    #[must_use]
+    pub fn staff_for_key(&self, key: u8) -> (Clef, &StaffMetrics) {
+        let clef = Self::clef_for_key(key);
+        (clef, self.staff(clef))
+    }
+
+    /// Y coordinate of the treble's top line, where the brace starts.
+    #[must_use]
+    pub fn top_y(&self) -> f32 {
+        self.treble.top_line_y
+    }
+
+    /// Y coordinate of the bass's bottom line, where the brace ends.
+    #[must_use]
+    pub fn bottom_y(&self) -> f32 {
+        self.bass.bottom_line_y
+    }
+
+    /// Horizontal width a brace takes left of the staves.
+    #[must_use]
+    pub fn brace_width(&self) -> f32 {
+        self.treble.line_gap * 1.3
     }
 }
 
@@ -558,5 +664,50 @@ mod tests {
         assert!(m.bottom_line_y <= rect.y + rect.h);
         assert!(m.y_for_step(10) >= rect.y);
         assert!(m.y_for_step(-2) <= rect.y + rect.h);
+    }
+
+    #[test]
+    fn key_signatures_reserve_room_for_their_glyphs() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        assert_eq!(m.key_signature_width(KeySignature::C), 0.0);
+        let one = m.key_signature_width(KeySignature::new(1));
+        let seven = m.key_signature_width(KeySignature::new(-7));
+        assert!(one >= m.key_glyph_width());
+        assert!(seven >= 7.0 * m.key_glyph_width());
+        assert_eq!(seven - one, 6.0 * m.key_glyph_width());
+    }
+
+    #[test]
+    fn grand_staff_stands_treble_over_bass_a_staff_apart() {
+        let rect = FRect::new(0.0, 0.0, 400.0, 200.0);
+        let g = GrandStaffMetrics::from_rect(rect, -2..=8, 0..=9);
+        assert_eq!(g.treble.line_gap, g.bass.line_gap);
+        let gap = g.treble.line_gap;
+        // The bass's top line is at least a staff (four line gaps) under the treble's bottom.
+        assert!(g.bass.top_line_y - g.treble.bottom_line_y >= 4.0 * gap - 0.01);
+        assert!(g.top_y() >= rect.y && g.bottom_y() <= rect.y + rect.h);
+        // Middle C's ledger line under the treble sits above B3's place over the bass.
+        let c4 = SpelledPitch::new(crate::pitch::Letter::C, Accidental::Natural, 4);
+        let b3 = SpelledPitch::new(crate::pitch::Letter::B, Accidental::Natural, 3);
+        let c4_y = g.treble.y_for_step(c4.staff_step(Clef::Treble));
+        let b3_y = g.bass.y_for_step(b3.staff_step(Clef::Bass));
+        assert!(c4_y < b3_y);
+
+        // Notes far below the treble and above the bass widen the gap.
+        let wide = GrandStaffMetrics::from_rect(rect, -8..=8, 0..=16);
+        let wide_gap = (wide.bass.top_line_y - wide.treble.bottom_line_y) / wide.treble.line_gap;
+        assert!(wide_gap > 4.0);
+        assert!(wide.top_y() >= rect.y && wide.bottom_y() <= rect.y + rect.h);
+    }
+
+    #[test]
+    fn middle_c_and_above_go_on_the_treble() {
+        assert_eq!(GrandStaffMetrics::clef_for_key(60), Clef::Treble);
+        assert_eq!(GrandStaffMetrics::clef_for_key(108), Clef::Treble);
+        assert_eq!(GrandStaffMetrics::clef_for_key(59), Clef::Bass);
+        assert_eq!(GrandStaffMetrics::clef_for_key(21), Clef::Bass);
+        let g = GrandStaffMetrics::from_rect(FRect::new(0.0, 0.0, 100.0, 120.0), 0..=8, 0..=8);
+        assert_eq!(g.staff_for_key(64), (Clef::Treble, &g.treble));
+        assert_eq!(g.staff_for_key(43), (Clef::Bass, &g.bass));
     }
 }

@@ -5,12 +5,17 @@
 //! staves, live MIDI-input staves, and future scrolling staff views alike.
 
 mod draw;
+mod key;
 mod layout;
 mod pitch;
 
 pub use draw::{
-    StaffStyle, draw_accidental, draw_clef, draw_cluster, draw_cluster_labels, draw_notehead,
-    draw_staff_lines,
+    StaffStyle, draw_accidental, draw_brace, draw_clef, draw_cluster, draw_cluster_labels,
+    draw_key_signature, draw_notehead, draw_staff_lines,
 };
-pub use layout::{ClusterLayout, Duration, LedgerLine, NoteHead, PlacedNote, StaffMetrics, Stem};
+pub use key::KeySignature;
+pub use layout::{
+    ClusterLayout, Duration, GrandStaffMetrics, LedgerLine, NoteHead, PlacedNote, StaffMetrics,
+    Stem,
+};
 pub use pitch::{Accidental, Clef, Letter, SpelledPitch};

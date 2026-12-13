@@ -22,11 +22,35 @@ the design it takes up is [the staff view research](../research/staff-view.md#th
 - **A view already keeps `drawn` and `clef` for every lane** (`views/v3.rs`'s `ViewLane`), so a
   lane of notes on a staff needs no new field there; only `clef` gains a value.
 - **The tempo map** gives beats and bars (`pm_song::TempoMap`), as the beat lines use.
-- **Not there**: `pm-song` reads no key signature (`MetaMessage::KeySignature` is not matched).
+- **Keys and the grand staff** (milestone 1): `pm_song::KeySignature` and `Song::key_at`,
+  `pm_staff::KeySignature`, `draw_key_signature`, `GrandStaffMetrics` and `draw_brace`.
 
 ## Milestones
 
-### 1. Keys and the grand staff in the libraries
+### 1. Keys and the grand staff in the libraries: *done* 2026-12-13
+
+What was built, for milestone 2:
+
+- **`pm-song`**: `TempoMap::key_signatures: Vec<KeySignature>` (`time_us`, `fifths` held to
+  −7..=7, `minor`), one per time, **empty when the file sets none** (milestone 3 tells a written
+  key from a guessed one by it). `TempoMap::key_at` / `Song::key_at(time_us) -> Option<KeySignature>`:
+  the last at or before the time, else the first, so a signature written after a pickup stands from
+  the start. `Song::transpose` moves the signatures too (`KeySignature::transposed`, written with
+  five flats to six sharps), so a transposed song's staff shows its sounding key.
+- **`pm-staff`**: `KeySignature::new(fifths)` (held to −7..=7; no major or minor, which spelling
+  does not need; `KeySignature::C`), `fifths()`, `count()`, `letter_accidental(Letter)`,
+  `spell(midi) -> SpelledPitch` and `accidental_for(SpelledPitch) -> Option<Accidental>`
+  (`None` when the key gives it). `glyphs(clef)` gives each sharp or flat with its staff step;
+  `draw_key_signature(pen, metrics, clef, key, x0, color)` draws them from `x0` (the clef's right
+  edge) across `StaffMetrics::key_signature_width(key)` (`0` for C; `key_glyph_width` each).
+- **The grand staff**: `GrandStaffMetrics { treble, bass }`, `from_rect(rect, treble_steps,
+  bass_steps)` (each a `RangeInclusive<i32>` of steps from its own bottom line; one line gap for
+  both; the gap is four line gaps, more when ledger notes between need it), `staff(clef)`,
+  `staff_for_key(key) -> (Clef, &StaffMetrics)`, `clef_for_key(key)` (60 and up treble),
+  `top_y`/`bottom_y`/`brace_width`, and `draw_brace(pen, grand, x1, color)` left of `x1`.
+- The names collide: `pm_song::KeySignature` (a timed event) and `pm_staff::KeySignature` (the
+  key); `staff_roll.rs` bridges them with `pm_staff::KeySignature::new(k.fifths)`.
+
 
 - `pm-song`: read `KeySignature` meta events into the tempo map's style of list (time, sharps or
   flats, major or minor); `Song::key_at(time)`. A test fixture with a key change.

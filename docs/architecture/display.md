@@ -279,7 +279,14 @@ carried back as `ChordFoot::Staff` alongside `ChordFoot::Neck`). The staff primi
 so the same pitch model (`Clef`, `SpelledPitch`), pure-math layout (`StaffMetrics`,
 `ClusterLayout` with second-interval offsets, accidental staggering and ledger lines), and vector
 rendering (`draw_staff_lines`, `draw_clef`, `draw_cluster`, `draw_cluster_labels`) can serve other
-staff views later. `pm-display`'s `staff_lane.rs` bridges `pm-song` to `pm-staff`: `LaneClef`
+staff views later. For the staff that scrolls sideways it also has keys and the grand staff:
+`KeySignature` (−7..=7) spells a MIDI key in a key (`spell`: the scale's letters, other notes as
+sharps in sharp keys and flats in flat keys, in C as C♯ E♭ F♯ G♯ B♭) and says which accidental a
+spelled note needs against it (`accidental_for`, each note by itself); `draw_key_signature` writes
+its sharps or flats after the clef in the standard order and places (`glyphs`), in
+`StaffMetrics::key_signature_width`; `GrandStaffMetrics` lays a treble and a bass staff out
+together, a staff or more apart, with `draw_brace`, and `clef_for_key` puts middle C and above on
+the treble. `pm-display`'s `staff_lane.rs` bridges `pm-song` to `pm-staff`: `LaneClef`
 (`Auto`, `Treble`, `Bass`; `Auto` picks bass when the lane's melodic parts' median pitch is below
 middle C, else treble; on a lane of chords with no part on it, `Screen::auto_clef` takes the parts
 from the chords' own source: the chord part for `LaneType::ChordPart`, every melodic part for
