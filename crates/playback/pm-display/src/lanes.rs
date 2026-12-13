@@ -25,7 +25,7 @@ use crate::fretted::LaneInstrument;
 use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
 use crate::list_popup::{Lead, ListItem, ListPopup, SHAPE_ASPECT, badge, lay_shape};
 use crate::panels::Sheet;
-use crate::parts::timeline;
+use crate::parts::{ChordPartChoice, chord_part_item, timeline};
 use crate::pictures;
 use crate::screen::{PartKind, PartLine, TIMELINE_BINS};
 use crate::staff_lane::LaneClef;
@@ -160,6 +160,9 @@ pub struct LanesView<'a> {
     /// *New lane* and the parts on no lane show. Off, the panel shows the lanes and their parts
     /// alone; with no lane yet it is edited whatever this says, as there is nothing else to do.
     pub editing: bool,
+    /// The song's chord part, for a part's lane chip list to end in *Set as chord part*; `None`
+    /// for a song with no part that names chords.
+    pub chord_part: Option<&'a ChordPartChoice>,
 }
 
 /// What a click on the Lanes panel hit.
@@ -215,6 +218,8 @@ pub enum LanesHit {
     NewLaneWith(NewLaneOf),
     /// A part's lane chip: opens or closes [`LanesList::PartLane`].
     PartLane(usize),
+    /// *Set as chord part* in a part's lane chip list: that part, or `None` for Auto again.
+    ChordPart(Option<usize>),
     /// An item of a chip's list or of *Add a part*'s: `part` goes `on` there.
     PutPart {
         /// The part, by number from 0.
@@ -1794,6 +1799,10 @@ fn list_items(
                 .lead(view.free.map_or(Lead::None, Lead::Badge))
                 .enabled(view.free.is_some() && !alone(view, part)),
             );
+            if let Some(choice) = view.chord_part {
+                items.push(ListItem::separator());
+                items.push(chord_part_item(words, choice, part, LanesHit::ChordPart));
+            }
             items
         }
     }
@@ -1883,6 +1892,7 @@ mod tests {
             arranging: false,
             timelines: None,
             editing: true,
+            chord_part: None,
         }
     }
 
@@ -1969,7 +1979,7 @@ mod tests {
                     enabled,
                     ..
                 } => Some((words, hit, checked, enabled)),
-                ListItem::Heading(_) => None,
+                ListItem::Heading(_) | ListItem::Separator => None,
             })
             .collect()
     }
@@ -2092,6 +2102,58 @@ mod tests {
             &w.kind,
             Kind::Label { text, color, .. } if text == "B" && *color == Letter::INK
         )));
+    }
+
+    #[test]
+    fn a_chip_s_list_ends_in_set_as_chord_part_after_a_line() {
+        let (parts, lanes) = song();
+        let choice = ChordPartChoice {
+            label: "2 Bass".into(),
+            choices: vec![(None, "Auto".into()), (Some(1), "2 Bass".into())],
+            chosen: Some(1),
+        };
+        let v = LanesView {
+            chord_part: Some(&choice),
+            ..view(&parts, &lanes)
+        };
+        let rows = |part| list_items(words(), &v, LanesList::PartLane(part), true);
+        // A line, then the item: for Piano, naming no chords, dimmed.
+        let piano = rows(0);
+        assert!(matches!(piano[piano.len() - 2], ListItem::Separator));
+        assert_eq!(
+            items(&v, LanesList::PartLane(0)).last().unwrap(),
+            &(
+                "Set as chord part".to_owned(),
+                LanesHit::ChordPart(Some(0)),
+                false,
+                false
+            )
+        );
+        // Bass is the chord part: checked, and a click goes back to Auto.
+        assert_eq!(
+            items(&v, LanesList::PartLane(1)).last().unwrap(),
+            &(
+                "Set as chord part".to_owned(),
+                LanesHit::ChordPart(None),
+                true,
+                true
+            )
+        );
+        // With no part naming chords, neither the line nor the item.
+        let plain = rows_without(&parts, &lanes);
+        assert!(!plain.iter().any(|r| matches!(r, ListItem::Separator)));
+        // The line takes no click, and the list lays it out.
+        let opened = [letter(0)];
+        let layout = lay(&LanesView {
+            list: Some(LanesList::PartLane(1)),
+            opened: &opened,
+            ..v
+        });
+        assert_hits(&layout, &[LanesHit::ChordPart(None)]);
+    }
+
+    fn rows_without(parts: &[PartLine], lanes: &[LaneLine]) -> Vec<ListItem<LanesHit>> {
+        list_items(words(), &view(parts, lanes), LanesList::PartLane(0), true)
     }
 
     #[test]

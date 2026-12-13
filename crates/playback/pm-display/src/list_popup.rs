@@ -53,6 +53,9 @@ pub enum Lead {
 pub enum ListItem<H> {
     /// Dim, small words over the items after it, naming them; takes no click.
     Heading(String),
+    /// A thin line across the list, setting the items after it apart from those before;
+    /// takes no click.
+    Separator,
     /// A value to pick, or a row opening another list.
     Item {
         /// What it says.
@@ -92,6 +95,12 @@ impl<H> ListItem<H> {
     #[must_use]
     pub fn heading(words: impl Into<String>) -> Self {
         Self::Heading(words.into())
+    }
+
+    /// A line setting the items after it apart.
+    #[must_use]
+    pub fn separator() -> Self {
+        Self::Separator
     }
 
     /// The item checked when `on`; a heading is left as it is.
@@ -168,6 +177,8 @@ struct Metrics {
     row_h: f32,
     /// A heading's height.
     heading_h: f32,
+    /// A separator's height: its line, with room above and under it.
+    separator_h: f32,
     /// Above the first row and under the last, inside the box.
     pad_y: f32,
     /// Between the anchor and the box.
@@ -196,6 +207,7 @@ impl Metrics {
         Self {
             row_h,
             heading_h: (text.tiny().line_height() + s.pt(8.0)).max(s.pt(20.0)),
+            separator_h: s.pt(9.0),
             pad_y: s.pt(6.0),
             apart: s.pt(4.0),
             inset: s.pt(4.0),
@@ -227,6 +239,7 @@ impl Metrics {
     fn height<H>(&self, item: &ListItem<H>) -> f32 {
         match item {
             ListItem::Heading(_) => self.heading_h,
+            ListItem::Separator => self.separator_h,
             ListItem::Item { .. } => self.row_h,
         }
     }
@@ -332,7 +345,7 @@ impl<H: Copy> ListPopup<H> {
             .iter()
             .map(|item| match item {
                 ListItem::Item { lead, .. } => m.lead_w(text, s, lead),
-                ListItem::Heading(_) => 0.0,
+                ListItem::Heading(_) | ListItem::Separator => 0.0,
             })
             .fold(0.0, f32::max);
         let words_x = m.check_w
@@ -346,6 +359,7 @@ impl<H: Copy> ListPopup<H> {
             .iter()
             .map(|item| match item {
                 ListItem::Heading(words) => text.tiny().width(words),
+                ListItem::Separator => 0.0,
                 ListItem::Item {
                     words,
                     detail,
@@ -405,6 +419,19 @@ impl<H: Copy> ListPopup<H> {
                         Size::Tiny,
                         theme::DIM,
                         Align::Left,
+                    );
+                }
+                ListItem::Separator => {
+                    let line = s.pt(1.0).max(1.0);
+                    layer.fill(
+                        FRect::new(
+                            left,
+                            row.y + (row.h - line) / 2.0,
+                            (right - left).max(0.0),
+                            line,
+                        ),
+                        theme::LINE,
+                        0.0,
                     );
                 }
                 ListItem::Item {

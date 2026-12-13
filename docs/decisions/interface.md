@@ -1853,11 +1853,13 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   channel*, the last row of *Lanes and grid*, for a packaged song. It is seldom wanted, closer to a
   look at how the file is made than to setting a song up, and at the foot of the panel every song
   is set up from it read as something to set, which confused. C still switches it.
-- **The Parts panel's lane chip list ends in *Set as chord part*** (2026-12-13): checked while the
-  part is the song's chord part, when a click on it goes back to Auto; dimmed for a part that
-  names no chords. The chord part is a setting of a part, and the chip's list is where the part's
-  settings are already in reach, without going to the Chord part group at the panel's foot, which
-  stays. The Lanes panel's chip list leaves it out: the Lanes panel is for playing.
+- **A part's lane chip list ends in *Set as chord part*, under a line** (2026-12-13), on the Parts
+  and the Lanes panel alike: checked while the part is the song's chord part, when a click on it
+  goes back to Auto; dimmed for a part that names no chords. The chord part is a setting of a part,
+  and the chip's list is where the part is already in reach, without going to the Chord part group
+  at the Parts panel's foot, which stays. The line sets it apart from where the part goes, which
+  the rest of the list is about. The phone's Lanes sheet leaves it out, as it leaves out the chord
+  part.
 - **Chords and lyrics no lane shows are listed under the parts on no lane** (2026-12-13): the
   chords while no lane shows them, and the lyrics for a song with them while no lane shows them,
   each with the chip a part on no lane has, a click on which makes a lane showing it. *Not on a

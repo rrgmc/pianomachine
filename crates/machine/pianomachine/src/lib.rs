@@ -5002,6 +5002,7 @@ impl App {
         let loaded = self.loaded.as_ref()?;
         let lines = self.parts_lines();
         let lanes = self.lane_lines();
+        let chord_part = self.chord_part_choice();
         let view = LanesView {
             lanes: &lanes,
             parts: &lines,
@@ -5021,14 +5022,17 @@ impl App {
                 (self.screen.timelines(), self.screen.progress(now))
             }),
             editing: self.lanes_editing,
+            chord_part: chord_part.as_ref(),
         };
         if self.compact() {
-            // Pocket's sheet: no cursor, every card at its full width, no timelines.
+            // Pocket's sheet: no cursor, every card at its full width, no timelines and no chord
+            // part, which a compact screen leaves out.
             let view = LanesView {
                 cursor: None,
                 slim: false,
                 arranging: false,
                 timelines: None,
+                chord_part: None,
                 ..view
             };
             let shape = (loaded.lanes.count() >= 2)
@@ -5196,6 +5200,7 @@ impl App {
             LanesHit::PartLane(part) => {
                 self.open_lanes_list(LanesList::PartLane(part), list_was);
             }
+            LanesHit::ChordPart(part) => self.set_chord_part(part),
             LanesHit::PutPart { part, on } => {
                 self.put_part(part, on);
                 if let Some(loaded) = &mut self.loaded {

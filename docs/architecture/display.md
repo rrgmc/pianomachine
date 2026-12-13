@@ -519,7 +519,12 @@ while the part is `off_lane`), or a dim "–" on a plain patch while the part is
 panel's chip list is: *No lane* first, checked when the part is on none; each lane, led by its
 badge and saying its label, checked when the part is on it and disabled when it holds no parts
 (chords, lyrics); *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
-its lane; each answering `PartsHit::PutPart { part, on: PutOn }`. Under the rows are the **Chord
+its lane; each answering `PartsHit::PutPart { part, on: PutOn }`; and, while `PartsView::chord_part`
+is there, a `ListItem::Separator` (a thin line taking no click) and *Set as chord part*
+(`parts::chord_part_item`, which the Lanes panel's chip list ends in too, from
+`LanesView::chord_part`, answering `LanesHit::ChordPart`; `None` on Pocket's sheet), checked when
+`ChordPartChoice::chosen` is the part and then answering `PartsHit::ChordPart(None)`, otherwise
+`ChordPart(Some(part))`, disabled for a part not among its `choices`. Under the rows are the **Chord
 part** group, whose button says
 `ChordPartChoice::label` and opens `PartsList::ChordPart` (a plain *Auto* unless the choices hold
 a `None` of their own, then each choice, the chosen one checked, answering

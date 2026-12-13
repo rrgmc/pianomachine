@@ -696,9 +696,8 @@ fn more_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
 /// The items of part `part`'s lane chip's list: *No lane* first, checked when the part is on
 /// none; each lane there is, by its badge and label, checked when the part is on it and dimmed
 /// when it takes no parts; *New lane* with the letter it would take, dimmed with six lanes or when
-/// the part is alone on its lane already; and, when the song has a chord part to choose, *Set as
-/// chord part*, checked while it is the one, a click on which then goes back to Auto, and dimmed for
-/// a part that names no chords. `None` for a part there is not.
+/// the part is alone on its lane already; and, when the song has a chord part to choose, a line
+/// and then [*Set as chord part*](chord_part_item). `None` for a part there is not.
 fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<ListItem<PartsHit>>> {
     let on = lane_of(view.parts.get(part)?);
     let put = |on| PartsHit::PutPart { part, on };
@@ -723,18 +722,29 @@ fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
         None => new,
     });
     if let Some(choice) = view.chord_part {
-        let chosen = choice.chosen == Some(part);
-        let names_chords = choice.choices.iter().any(|(p, _)| *p == Some(part));
-        items.push(
-            ListItem::item(
-                words.msg("parts-set-chord-part"),
-                PartsHit::ChordPart((!chosen).then_some(part)),
-            )
-            .checked(chosen)
-            .enabled(chosen || names_chords),
-        );
+        items.push(ListItem::separator());
+        items.push(chord_part_item(words, choice, part, PartsHit::ChordPart));
     }
     Some(items)
+}
+
+/// *Set as chord part* for part `part` in a lane chip's list, the Parts panel's or the Lanes
+/// panel's, answering `hit`: checked while the part is `choice`'s chosen one, when a click on it
+/// goes back to Auto (`hit(None)`), and dimmed for a part that names no chords.
+pub(crate) fn chord_part_item<H>(
+    words: &Catalog,
+    choice: &ChordPartChoice,
+    part: usize,
+    hit: impl Fn(Option<usize>) -> H,
+) -> ListItem<H> {
+    let chosen = choice.chosen == Some(part);
+    let names_chords = choice.choices.iter().any(|(p, _)| *p == Some(part));
+    ListItem::item(
+        words.msg("parts-set-chord-part"),
+        hit((!chosen).then_some(part)),
+    )
+    .checked(chosen)
+    .enabled(chosen || names_chords)
 }
 
 /// The items of the chord part's list: Auto and each part that names chords, the chosen one
@@ -1788,6 +1798,9 @@ mod tests {
             "No lane first and checked, a lane of chords dimmed, and a part naming no chords \
              cannot be the chord part"
         );
+        // A line sets it apart from the lanes.
+        let raw = lane_items(crate::words::messages(Locale::English), &view(&parts(4)), 0).unwrap();
+        assert!(matches!(raw[raw.len() - 2], ListItem::Separator));
         // Set as chord part: a part naming chords becomes it; the one chosen is checked, and a
         // click on it goes back to Auto.
         let last = |part: usize| {
