@@ -1251,6 +1251,13 @@ async fn parts_are_put_on_lanes_muted_soloed_and_colored() {
     assert!(stage.expect("stage").parts[1].chord_part);
     let (_, stage, _) = staged(&machine, "PUT", "/parts/chord-part", r#"{"value":"auto"}"#).await;
     assert!(stage.expect("stage").parts.iter().all(|p| !p.chord_part));
+    let (status, _, _) = staged(&machine, "POST", "/parts/1/spotlight", "").await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _, code) = staged(&machine, "POST", "/parts/9/spotlight", "").await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::NOT_FOUND, Some("unknown"))
+    );
     let (_, stage, _) = staged(&machine, "POST", "/parts/reset", "").await;
     let stage = stage.expect("stage");
     assert_eq!(stage.parts[0].lane.as_deref(), Some("A"), "as it opened");
