@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use pm_api::dto::{
-    ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto,
+    ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto, MidiDto,
     NowPlayingDto, NumberDto, OptionDto, PackageDto, PanelDto, RowDto, SectionDto, SongDto,
     SongFilterDto, SongPageDto, SongRowDto, SongSearch, StageCommand, StageDto, TransportCommand,
     TransportDto, ViewCommand,
@@ -297,6 +297,10 @@ impl Controller for Machine {
         })?
     }
 
+    fn browse(&self, browsing: bool) -> Result<(), ControlError> {
+        self.run(move |app| app.browse(browsing))?
+    }
+
     fn favorites_folder(&self, command: FolderCommand) -> Result<String, ControlError> {
         self.run(move |app| {
             let said = app.favorites_folder(command);
@@ -412,6 +416,22 @@ impl App {
             _ => return Err(wrong()),
         }
         Ok(self.panel_dto(id))
+    }
+
+    /// The song list on the screen, as the title row's ‹ Songs shows it (the song paused and kept
+    /// open), or the song open again, as the list's *Back to the song*; nothing where the screen
+    /// already shows it.
+    fn browse(&mut self, browsing: bool) -> Result<(), ControlError> {
+        if !browsing && self.loaded.is_none() {
+            return Err(ControlError::NoSong);
+        }
+        if browsing && !self.browsing {
+            self.back_to_browser();
+        } else if !browsing && self.browsing {
+            self.songs_highlight = None;
+            self.browsing = false;
+        }
+        Ok(())
     }
 
     /// Plays, pauses, restarts or seeks the song open, as the bottom bar does.
@@ -689,6 +709,7 @@ impl App {
             view: self.applied_view,
             view_changed: self.changed_view().is_some(),
             folders: (self.song_key.as_deref()).map_or_else(Vec::new, |key| self.folders_of(key)),
+            browsing: self.browsing,
         });
         let ms = |us: u64| us / 1_000;
         let transport = TransportDto {
@@ -724,7 +745,34 @@ impl App {
             panels,
             library,
             locale: words::locale().tag().to_owned(),
+            midi: self.midi_dto(),
         }
+    }
+
+    /// The MIDI ports' tags as the song screen's title row shows them (`App::midi_tags`), each
+    /// with the Settings control its click presses; none without MIDI.
+    fn midi_dto(&self) -> Option<MidiDto> {
+        #[cfg(feature = "midi")]
+        if let Some(midi) = &self.midi {
+            return Some(MidiDto {
+                connected: midi.to_port(),
+                tags: (midi.tags().into_iter())
+                    .map(|(text, direction)| pm_api::dto::MidiTagDto {
+                        text,
+                        // The Settings row that lists the same ports, by its control's name.
+                        opens: direction.map(|direction| {
+                            match direction {
+                                pm_midi::Direction::Out => SideHit::MidiOut,
+                                pm_midi::Direction::In => SideHit::MidiIn,
+                            }
+                            .control_id()
+                            .to_owned()
+                        }),
+                    })
+                    .collect(),
+            });
+        }
+        None
     }
 }
 

@@ -499,6 +499,55 @@ async fn a_song_of_the_list_is_opened_on_the_app_by_its_key() {
 }
 
 #[tokio::test]
+async fn the_song_list_is_shown_over_the_song_and_the_song_again() {
+    let machine = Arc::new(TestMachine::default());
+    let browse = |value: &'static str| {
+        let machine = Arc::clone(&machine);
+        async move {
+            let response = send(
+                &machine,
+                json_body("PUT", "/api/v1/song/browsing", From::Here, value),
+            )
+            .await;
+            let status = response.status();
+            let code = if status.is_success() {
+                None
+            } else {
+                Some(error_code(response).await)
+            };
+            (status, code)
+        }
+    };
+    let song = |machine: Arc<TestMachine>| async move {
+        json::<StateDto>(send(&machine, empty("GET", "/api/v1/state", From::Here)).await)
+            .await
+            .song
+    };
+    assert_eq!(
+        browse(r#"{"value":true}"#).await,
+        (StatusCode::NO_CONTENT, None),
+        "no song: the list is already there"
+    );
+    assert_eq!(
+        browse(r#"{"value":false}"#).await,
+        (StatusCode::CONFLICT, Some("no_song".to_owned()))
+    );
+
+    machine.open_song("Für Elise", "{}");
+    assert!(!song(Arc::clone(&machine)).await.expect("open").browsing);
+    assert_eq!(browse(r#"{"value":true}"#).await.0, StatusCode::NO_CONTENT);
+    let open = song(Arc::clone(&machine)).await.expect("kept open");
+    assert!(open.browsing, "the list over it");
+    assert_eq!(open.title, "Für Elise");
+    assert_eq!(browse(r#"{"value":false}"#).await.0, StatusCode::NO_CONTENT);
+    assert!(!song(Arc::clone(&machine)).await.expect("open").browsing);
+    assert_eq!(
+        browse("{}").await,
+        (StatusCode::BAD_REQUEST, Some("bad_request".to_owned()))
+    );
+}
+
+#[tokio::test]
 async fn favorites_folders_are_made_renamed_filled_and_deleted_but_never_the_last() {
     let machine = Arc::new(TestMachine::default());
     let report = |response: axum::response::Response| async move {
@@ -1103,17 +1152,6 @@ async fn parts_are_put_on_lanes_muted_soloed_and_colored() {
     let (status, _, _) = staged(&machine, "PUT", "/parts/one/settings/mute", "").await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
-    let (_, stage, _) = staged(
-        &machine,
-        "PUT",
-        "/parts/grouping",
-        r#"{"value":"by-channel"}"#,
-    )
-    .await;
-    assert_eq!(
-        stage.expect("stage").grouping.as_deref(),
-        Some("by-channel")
-    );
     let (_, stage, _) = staged(&machine, "PUT", "/parts/chord-part", r#"{"value":1}"#).await;
     assert!(stage.expect("stage").parts[1].chord_part);
     let (_, stage, _) = staged(&machine, "PUT", "/parts/chord-part", r#"{"value":"auto"}"#).await;

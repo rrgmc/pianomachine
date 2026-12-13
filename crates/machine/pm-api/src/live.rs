@@ -22,12 +22,13 @@
 //! | kind | when | carries |
 //! |---|---|---|
 //! | `state` | first, and after falling behind | the whole [`StateDto`] |
-//! | `song` | a song opened or closed, its views changed | `song` |
+//! | `song` | a song opened or closed, its views changed, the song list shown over it or not | `song` |
 //! | `transport` | played, paused, sped up, jumped, and every second playing | `transport` |
 //! | `setup` | a lane or a part changed | `setup` |
 //! | `stage` | a lane, a part or a box of the Stage changed, or their words | `stage` |
 //! | `panel` | a control of a panel changed, or its words | `panel` |
 //! | `library` | a package added, a favorites folder changed, a song opened (Recent) | `library` |
+//! | `midi` | a MIDI port opened, closed or changed, its level, Thru, or their words | `midi` |
 //! | `app` | the app's language changed | `app` |
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -36,7 +37,9 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tokio::sync::broadcast;
 
-use crate::dto::{AppDto, LibraryDto, PanelDto, SongDto, StageDto, StateDto, TransportDto};
+use crate::dto::{
+    AppDto, LibraryDto, MidiDto, PanelDto, SongDto, StageDto, StateDto, TransportDto,
+};
 
 /// How many events a slow client may fall behind before it is sent the whole state again.
 pub const CHANNEL_CAPACITY: usize = 256;
@@ -66,6 +69,8 @@ pub struct Snapshot {
     pub locale: String,
     /// The Stage and the song open's lanes and parts.
     pub stage: Option<StageDto>,
+    /// The MIDI ports' tags; none without MIDI.
+    pub midi: Option<MidiDto>,
 }
 
 /// An event as it is sent.
@@ -73,7 +78,7 @@ pub struct Snapshot {
 pub struct Published {
     /// Its version.
     pub version: u64,
-    /// Its kind: `song`, `transport`, `setup`, `stage`, `panel`, `library` or `app`.
+    /// Its kind: `song`, `transport`, `setup`, `stage`, `panel`, `library`, `midi` or `app`.
     pub kind: &'static str,
     /// Its JSON, `version` among it.
     pub json: String,
@@ -213,6 +218,14 @@ impl Live {
             self.send(&mut inner, "panel", |v| Event::Panel { version: v, panel });
             sent += 1;
         }
+        if next.midi != inner.state.midi {
+            inner.state.midi.clone_from(&next.midi);
+            self.send(&mut inner, "midi", |v| Event::Midi {
+                version: v,
+                midi: next.midi.as_ref(),
+            });
+            sent += 1;
+        }
         if next.library != inner.state.library {
             inner.state.library.clone_from(&next.library);
             self.send(&mut inner, "library", |v| Event::Library {
@@ -274,6 +287,10 @@ enum Event<'a> {
         version: u64,
         library: &'a LibraryDto,
     },
+    Midi {
+        version: u64,
+        midi: Option<&'a MidiDto>,
+    },
     App {
         version: u64,
         app: &'a AppDto,
@@ -324,6 +341,7 @@ fn transport_moved(told: &TransportDto, at: Instant, next: &TransportDto, now: I
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dto::MidiTagDto;
 
     fn app() -> AppDto {
         AppDto {
@@ -440,6 +458,32 @@ mod tests {
         assert_eq!(json["version"], 3);
         assert_eq!(json["panel"]["title"], "95%");
         assert_eq!(live.panel("practice").expect("practice").title, "95%");
+    }
+
+    #[test]
+    fn the_midi_tags_are_told_when_a_port_or_its_words_change() {
+        let live = Live::new(app());
+        let (_, mut rx) = live.subscribe();
+        let now = Instant::now();
+        let tags = |text: &str, connected: bool| Snapshot {
+            midi: Some(MidiDto {
+                connected,
+                tags: vec![MidiTagDto {
+                    text: text.into(),
+                    opens: Some("midi-out".into()),
+                }],
+            }),
+            ..Snapshot::default()
+        };
+        assert_eq!(live.publish(tags("Out: built-in", false), now), 1);
+        assert_eq!(live.publish(tags("Out: built-in", false), now), 0);
+        assert_eq!(live.publish(tags("Out: Piano", true), now), 1);
+        assert_eq!(kinds(&mut rx), vec![(1, "midi"), (2, "midi")]);
+        let midi = live.state().midi.expect("midi");
+        assert!(midi.connected);
+        assert_eq!(midi.tags[0].text, "Out: Piano");
+        live.publish(Snapshot::default(), now);
+        assert_eq!(live.state().midi, None, "no MIDI, no tags");
     }
 
     #[test]

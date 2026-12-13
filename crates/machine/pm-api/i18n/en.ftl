@@ -3,7 +3,8 @@
 # words are not here: the app describes its panels in its own words.
 
 ## The title row
-song-none = No song open
+songs-back = ‹ Songs
+song-back = Back to the song ▶
 live-lost = Reconnecting…
 
 ## The code
@@ -62,8 +63,9 @@ name-cancel = Cancel
 stage-all = All parts
 stage-stage = Stage
 stage-shapes = Shapes
-stage-hint = Drag a lane onto another's edge to put it there, or onto its middle to swap the two; drag the room between two boxes to resize them.
-stage-every-hint = All parts shows every part. Choose Stage to arrange the lanes.
+stage-hint = Drag a lane onto another's edge to dock it there, or onto its middle to swap the two; drag the gap between two lanes to resize them.
+stage-every-hint = The app shows All parts; the map is still the Stage's layout, and moving a lane on it shows the Stage.
+stage-empty = No lanes yet: add one with New lane in the Lanes tab.
 stage-hidden = Hidden:
 stage-no-song = No song is open. Open one to see its lanes and parts.
 
@@ -71,7 +73,7 @@ stage-no-song = No song is open. Open one to see its lanes and parts.
 lanes-title = Lanes
 lane-i-play = I play
 lane-solo = Solo
-lane-hide = Hide
+lane-shown = Shown
 lane-rename = Rename
 lane-rename-name = The lane's name (leave it empty for none)
 lane-remove = Remove lane
@@ -87,8 +89,6 @@ part-mute = Mute
 part-solo = Solo
 part-color = Color
 part-color-auto = Automatic color
-parts-curated = Curated parts
-parts-by-channel = Parts by channel
 parts-chord-part = Chord part
 parts-reset = Reset
 parts-reset-sure = Sure?
