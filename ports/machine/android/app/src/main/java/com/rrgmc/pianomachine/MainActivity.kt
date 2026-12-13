@@ -3,6 +3,7 @@ package com.rrgmc.pianomachine
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Log
@@ -16,7 +17,8 @@ import java.io.IOException
  *
  * Everything PianoMachine does is Rust; this tells SDL which libraries to load, turns a document
  * somebody opened into a file the app can read, connects Bluetooth MIDI keyboards
- * ([BluetoothMidi]), and offers Rust the few things only the activity can do. [SDLActivity] loads the libraries and calls `SDL_main`, which the app's library exports.
+ * ([BluetoothMidi]), asks a television for its game mode ([askForGameMode]), and offers Rust the
+ * few things only the activity can do. [SDLActivity] loads the libraries and calls `SDL_main`, which the app's library exports.
  * Rust calls the public `Boolean` methods below by name, on the activity, from its own thread
  * (`androidctx::call_activity`): keep their names and signatures.
  *
@@ -46,6 +48,7 @@ class MainActivity : SDLActivity() {
         super.onCreate(savedInstanceState)
         focus = AudioFocus(this)
         bluetooth = BluetoothMidi(this)
+        askForGameMode()
         // After `super.onCreate`, which loads the library `nativeOpen` lives in.
         open(opened)
     }
@@ -173,6 +176,23 @@ class MainActivity : SDLActivity() {
             }
         }
         if (uris.isNotEmpty()) stageInBackground(uris)
+    }
+
+    /**
+     * Asks the screen for its game mode: the least picture processing it can do, which on a
+     * television over HDMI is ALLM, often 50 to 100 ms less delay before the picture shows. A
+     * window's preference, from Android 11; a display without one ignores it, so it is asked
+     * everywhere, not only on a television. What Android says of the display is logged, since
+     * whether the television took it is only seen on the television.
+     */
+    private fun askForGameMode() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            Log.i(TAG, "game mode: not asked, Android ${Build.VERSION.SDK_INT} is older than 11")
+            return
+        }
+        window.setPreferMinimalPostProcessing(true)
+        val supported = display?.isMinimalPostProcessingSupported
+        Log.i(TAG, "game mode: asked; the display says it has one: ${supported ?: "unknown"}")
     }
 
     /** Stages the document an intent names, if it names one. */
