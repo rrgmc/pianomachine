@@ -720,8 +720,12 @@ lane can stand beside lanes of keys, each player reading their own.
   an estimate: where the notes name no key, the staff is in C. Each note that differs from the key
   has its sharp, flat or natural, every time, as nothing carries through the bar. Where the key changes a thin double bar crosses the staff,
   and the signature at the left changes as the double bar reaches the play line.
+- **The time signature** (4/4, 3/4, 6/8…) stands after the key signature, and changes as the
+  song's does when it reaches the play line.
 - **Bar lines** cross the staff at every bar; with **Beat lines on the lanes** in the View panel,
-  fainter ones mark the beats.
+  fainter ones mark the beats. As in printed music a line never crosses a note: where the bar's
+  first note would sit on it, the line stands in the gap just before that note. The notes keep
+  their places, so the line can be a little ahead of the bar's exact moment.
 - Notes starting within 40 ms of each other stack as one chord, so a chord played in by hand
   reads as one. The staff is as tall as the notes of the song need, its lines no farther apart
   than a line of text and no closer than half of one; a note past the lane's edge is cut off.
