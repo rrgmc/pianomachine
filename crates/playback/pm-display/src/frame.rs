@@ -1,5 +1,5 @@
 //! The song screen's frame: a title row at the top, a bar along the bottom, and between them the
-//! stage, where the notes fall, with a panel beside it or over it.
+//! stage, where the notes fall, with a panel beside it.
 //!
 //! - **The title row**: ‹ Songs, the song's title and artist, the MIDI ports' state, Show every
 //!   part, and the five panel buttons (Lanes, Parts, Practice, View, Settings), pictures only on a
@@ -156,9 +156,8 @@ pub struct FrameView<'a> {
     pub locale: sm_locale::Locale,
     /// Points to pixels, and whether the screen is touched.
     pub scale: Scale,
-    /// The panel at the side, when one is open: its width in pixels, and whether it lies over the
-    /// stage rather than beside it.
-    pub side: Option<(f32, bool)>,
+    /// The panel at the side, when one is open: its width in pixels, taken from the stage.
+    pub side: Option<f32>,
     /// The device's battery, at the bottom bar's right end; `None` on a computer.
     pub battery: Option<Battery>,
     /// Combined timeline of the parts on the lanes, drawn under the seek bar; `None` when hidden.
@@ -527,8 +526,8 @@ impl SongFrame {
 
         let body = FRect::new(0.0, title_h, width, (bar_y - title_h).max(1.0));
         let stage = match view.side {
-            Some((w, false)) => FRect::new(body.x, body.y, (body.w - w).max(1.0), body.h),
-            _ => body,
+            Some(w) => FRect::new(body.x, body.y, (body.w - w).max(1.0), body.h),
+            None => body,
         };
 
         Self::finish(text, view, layer, (stage, body, None), seek.seek)
@@ -1044,23 +1043,14 @@ mod tests {
         let docked = SongFrame::new(
             &text,
             &FrameView {
-                side: Some((720.0, false)),
+                side: Some(720.0),
                 ..view(false)
             },
             size,
         );
         assert!((docked.stage.w - 1840.0).abs() < 0.01);
-        let over = SongFrame::new(
-            &text,
-            &FrameView {
-                side: Some((720.0, true)),
-                ..view(true)
-            },
-            size,
-        );
-        assert!((over.stage.w - 2560.0).abs() < 0.01);
-        assert!(over.covers(10.0, 10.0));
-        assert!(!over.covers(100.0, 800.0));
+        assert!(docked.covers(10.0, 10.0));
+        assert!(!docked.covers(100.0, 800.0));
     }
 
     #[test]
@@ -1173,7 +1163,7 @@ mod tests {
         let room = FRect::new(0.0, 59.0, 393.0, 852.0 - 59.0 - 34.0);
         let compact = FrameView {
             compact: Some(room),
-            side: Some((300.0, false)),
+            side: Some(300.0),
             ..view(true)
         };
         let frame = SongFrame::new(&text, &compact, (393.0, 852.0));

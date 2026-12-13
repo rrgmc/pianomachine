@@ -458,7 +458,7 @@ language and the views folder), so a value changed by a key while a panel is ope
 `toggle_thin`), so a setting changed either way cannot differ. The language row opens
 `language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one
 in a screenshot (`--panel slim` the slim Parts panel, `--panel slim-lanes` the slim Lanes panel, the
-part in focus opened; `--panel-over` lays it over the notes rather than pinned beside them).
+part in focus opened).
 
 The panel buttons, Tab and F3 to F7 go Lanes, Parts, Practice, View, Settings (`PanelId::ALL`).
 The Lanes and Parts panels are built each frame from `Loaded`: `App::lane_lines` (a `LaneLine` a
@@ -507,9 +507,7 @@ The Parts panel (`App::parts_panel`, a `PartsLayout`) is the open panel when `Ap
 `PanelId::Parts`, as it is when the app starts; Tab and the Parts tab open and close it
 (`App::toggle_panel`), and its width button makes it slim (`App::parts_slim`, kept while closed). Its clicks go to
 `App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. Every panel is
-docked beside the stage while `App::panels_pinned` is on (the default) and lies over it otherwise
-(`App::parts_over`), ending under its rows when they are shorter than the window; a click off it,
-beside or under it, goes to the notes. `App::side_width` gives the frame the
+docked beside the stage, which narrows for it; a click beside it goes to the notes. `App::side_width` gives the frame the
 panel's width, which depends on its density and so on the body's height.
 
 ## The audio device lost and opened again

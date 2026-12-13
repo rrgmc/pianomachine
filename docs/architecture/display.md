@@ -670,7 +670,7 @@ and no parts on no lane; the sheet's *Shape* gets a row of its own. After the pa
 the lyrics while the song has them and no lane does): `shows_mark`'s square and picture
 (`Glyph::Chords` on `CHORD_BLUE`, `Glyph::Lyrics` on `NOTE_INK`), the word, and a chip answering
 `LanesHit::NewLaneWith`. *New lane*'s list leads the same two with `Lead::Glyph`. The Parts panel's header has the title, the timelines
-button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
+button (`PartsHit::Timelines`, `Glyph::Timelines`) and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (270 or 340 points, never `Full`; `SLIM_AT_FIRST` makes
 it the first run's panel on a tablet or a phone): rows of a number, light, name, the lane chip and
@@ -685,7 +685,7 @@ answering `ControlHit::ByChannel`; `None` for a loose file). A right-click on th
 press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::More`, and
 `App::long_press` asks the panel for its hit before the screen under it, so a press on any other
 row does nothing rather than reaching Show every part.
-`SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. All parts is the app's `Loaded::play_all`, a boolean toggle between the whole-song view and the selected lanes; assigning the first played part (from 0 played parts) turns `play_all` off automatically. `Loaded::shown`
+`SidePanelLayout::new`, `PartsLayout::new` and `LanesLayout::new` lay a panel beside the stage, never over it (`SidePanel::at_right` with `over` false); only Pocket's sheets lie over the notes. All parts is the app's `Loaded::play_all`, a boolean toggle between the whole-song view and the selected lanes; assigning the first played part (from 0 played parts) turns `play_all` off automatically. `Loaded::shown`
 sets `Shown::every` and passes no played parts while `play_all` is on, and `Screen` draws All parts alone across the whole stage, on warm backgrounds (`Screen::draw` sets `every_tint`, read by `stage_color` and `gap_color` for `EVERY_STAGE` and `EVERY_GAP`, since a grid's boxes get `every: false` from `cell_shown`; `EVERY_BACK` behind its notes is warm too) (never beside player lanes or the lyrics lane): `lanes_kept` returns no player lanes, `Place::of` sets `count = 0`, `sort_notes` puts every melodic part on the every lane, and `draw_notes` paints it in `Scheme::Part` whatever `Shown::scheme` says (as `cell_shown` does for each box of the grid), so the scheme chosen colors only the parts' own lanes.
 
 **The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the single every lane

@@ -13,7 +13,7 @@
 //! *New lane* with the letter it would take; see [the
 //! decision](../../../docs/decisions/parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it).
 //! Under the parts are By channel, the song's [chord part](PartsList::ChordPart) as a list, and
-//! Reset. The header holds the timelines button, Pin, Slim and Close. The slim panel ends each row
+//! Reset. The header holds the timelines button, Slim and Close. The slim panel ends each row
 //! in a "⋯" button, drawn as what the part sounds like, whose [list](PartsList::More) holds its Solo
 //! and Mute.
 //!
@@ -42,8 +42,6 @@ use crate::view::falling_fill;
 pub enum PartsHit {
     /// The header's close button.
     Close,
-    /// The header's pin button: the panel beside the notes or over them.
-    Pin,
     /// The header's timelines button: each part's timeline under its name, or none (G).
     Timelines,
     /// The header's width button: the slim panel, or back to the whole one.
@@ -343,22 +341,21 @@ impl PartsLayout {
         rows + scale.pt(8.0) - row_gap(scale, density) + foot_h(scale, view)
     }
 
-    /// Lays out the panel at the right of `area`, `over` the stage or beside it, scrolled down by
-    /// `scroll` pixels.
+    /// Lays out the panel at the right of `area`, beside the stage, scrolled down by `scroll`
+    /// pixels.
     #[must_use]
     pub fn new(
         text: &Text,
         (scale, locale): (Scale, Locale),
         area: FRect,
         view: &PartsView,
-        over: bool,
         scroll: f32,
     ) -> Self {
         let s = scale;
         let words = crate::words::messages(locale);
         let density = Self::density(s, area.h, view);
         let width = Self::width(s, (density, view.slim), area.w);
-        let panel = SidePanel::at_right(area, width, s, over);
+        let panel = SidePanel::at_right(area, width, s, false);
         let t = s.target();
         let mut rows = Layer::new(s, crate::ui::THEME);
         let mut kinds = Vec::new();
@@ -442,12 +439,9 @@ impl PartsLayout {
             PartsHit::Reset,
         );
         y += reset_rect.h;
-        // Over the notes, the panel ends under its rows.
-        let panel = panel.fit(y - top, s);
-        let chrome = lay_out_header(text, (s, words), &panel, view, over);
+        let chrome = lay_out_header(text, (s, words), &panel, view);
         let body = panel.body;
-        // A list hangs from its button and may run past a short panel over the notes, so it
-        // stays in the panel's column of the whole area rather than in the panel.
+        // A list hangs from its button, in the panel's column of the whole area.
         let column = FRect::new(panel.rect.x, area.y, panel.rect.w, area.h);
         let list = view
             .list
@@ -620,14 +614,13 @@ impl PartsLayout {
     }
 }
 
-/// Lays out the panel's frame and header: its name, and as pictures the timelines, the pin, the
-/// width and Close.
+/// Lays out the panel's frame and header: its name, and as pictures the timelines, the width and
+/// Close.
 fn lay_out_header(
     text: &Text,
     (s, words): (Scale, &Catalog),
     panel: &SidePanel,
     view: &PartsView,
-    over: bool,
 ) -> Layer<PartsHit> {
     let t = s.target();
     let mut chrome = Layer::new(s, crate::ui::THEME);
@@ -635,7 +628,7 @@ fn lay_out_header(
     let header = panel.header;
     // Set close together on a touch screen, so the name has room.
     let gap = SidePanel::button_gap(s);
-    let buttons_w = 4.0f32.mul_add(t, 4.0 * gap);
+    let buttons_w = 3.0f32.mul_add(t, 3.0 * gap);
     let title_w = (text.width(&title) + gap).min((header.w - buttons_w).max(0.0));
     panel.lay_out(&mut chrome, &title, title_w);
     let right = header.x + header.w - t;
@@ -662,16 +655,7 @@ fn lay_out_header(
         false,
         PartsHit::Slim,
     );
-    // The pin, its picture alone, lit while pinned.
-    let pin_x = right - gap - t;
-    chrome.button(
-        FRect::new(pin_x, header.y, t, t),
-        ("", Some(Glyph::Pin)),
-        Style::Plain,
-        !over,
-        PartsHit::Pin,
-    );
-    let next_x = pin_x - gap - t;
+    let next_x = right - gap - t;
     // The timelines, for a touch screen with no G key; lit while they are shown.
     chrome.button(
         FRect::new(next_x, header.y, t, t),
@@ -1465,13 +1449,12 @@ mod tests {
         }
     }
 
-    fn lay_out_view(view: &PartsView, touch: bool, height: f32, over: bool) -> PartsLayout {
+    fn lay_out_view(view: &PartsView, touch: bool, height: f32) -> PartsLayout {
         PartsLayout::new(
             &Text::debug(),
             (scale(touch), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, height),
             view,
-            over,
             0.0,
         )
     }
@@ -1482,7 +1465,6 @@ mod tests {
             (scale(touch), Locale::English),
             FRect::new(0.0, 0.0, 1280.0, height),
             &view(parts),
-            touch,
             scroll,
         )
     }
@@ -1616,7 +1598,6 @@ mod tests {
                 (scale(touch), locale),
                 FRect::new(0.0, 0.0, 1180.0, 700.0),
                 &view,
-                false,
                 0.0,
             ))
         };
@@ -1776,7 +1757,6 @@ mod tests {
                 },
                 false,
                 720.0,
-                false,
             )
         };
         // Part 0 is on no lane.
@@ -1814,7 +1794,6 @@ mod tests {
                 },
                 false,
                 720.0,
-                false,
             ))
             .pop()
             .unwrap()
@@ -1886,7 +1865,6 @@ mod tests {
                 },
                 false,
                 720.0,
-                false,
             );
             list_items(&layout)
                 .into_iter()
@@ -1909,7 +1887,6 @@ mod tests {
             },
             false,
             720.0,
-            false,
         );
         let letters = layout
             .list
@@ -1949,7 +1926,6 @@ mod tests {
             },
             false,
             720.0,
-            false,
         );
         assert!(button(&open, PartsHit::ChordPartOpen).2, "lit while open");
         assert_eq!(
@@ -1986,7 +1962,6 @@ mod tests {
             },
             false,
             720.0,
-            false,
         );
         assert_eq!(
             list_items(&open),
@@ -2007,7 +1982,6 @@ mod tests {
             },
             false,
             720.0,
-            false,
         );
         assert!(find(&none, PartsHit::ChordPartOpen).is_none());
     }
@@ -2039,7 +2013,6 @@ mod tests {
             },
             false,
             720.0,
-            false,
         );
         assert_eq!(
             button(&armed, PartsHit::Reset),
@@ -2059,7 +2032,6 @@ mod tests {
                     },
                     touch,
                     900.0,
-                    false,
                 );
                 let popup = layout.list.as_ref().expect("the list");
                 assert!(
@@ -2093,7 +2065,6 @@ mod tests {
             },
             false,
             600.0,
-            false,
         );
         let chip = rect_of(&layout, PartsHit::Lane(13));
         let popup = layout.list.as_ref().expect("the chip is in view");
@@ -2119,7 +2090,6 @@ mod tests {
                 chord_part: Some(&many),
                 ..view(&list)
             },
-            false,
             0.0,
         );
         assert!(top.list.is_none(), "its button is scrolled out of the rows");
@@ -2134,7 +2104,6 @@ mod tests {
                     list_scroll,
                     ..view(&list)
                 },
-                false,
                 top.max_scroll(),
             )
         };
@@ -2167,7 +2136,6 @@ mod tests {
             },
             true,
             760.0,
-            false,
         );
         let s = Scale::touch(1.0);
         assert_eq!(layout.density, Density::Compact, "compact is the last");
@@ -2212,7 +2180,7 @@ mod tests {
             slim: true,
             ..view(&list)
         };
-        let shut = lay_out_view(&slim, true, 1180.0, true);
+        let shut = lay_out_view(&slim, true, 1180.0);
         let more = PartsHit::More(1);
         assert_eq!(click(&shut, more), Some(more), "the button opens its list");
         let chip = rect_of(&shut, PartsHit::Lane(1));
@@ -2264,7 +2232,6 @@ mod tests {
                 },
                 touch,
                 720.0,
-                true,
             );
             // Part 1 is muted and not soloed.
             assert_eq!(
@@ -2304,12 +2271,7 @@ mod tests {
     fn the_header_s_buttons_are_square_pictures() {
         let list = parts(6);
         let layout = lay_out(&list, false, 720.0, 0.0);
-        for hit in [
-            PartsHit::Close,
-            PartsHit::Slim,
-            PartsHit::Pin,
-            PartsHit::Timelines,
-        ] {
+        for hit in [PartsHit::Close, PartsHit::Slim, PartsHit::Timelines] {
             assert_eq!(click(&layout, hit), Some(hit));
             let (label, glyph, _) = button(&layout, hit);
             assert!(label.is_empty() && glyph.is_some(), "{hit:?}");
@@ -2331,7 +2293,6 @@ mod tests {
                 },
                 false,
                 720.0,
-                false,
             );
             let widgets = &layout.rows.widgets;
             let bars: Vec<usize> = (0..widgets.len())
@@ -2392,54 +2353,6 @@ mod tests {
     }
 
     #[test]
-    fn over_the_notes_a_short_panel_ends_under_its_rows() {
-        let few = parts(3);
-        let at = |over: bool, scroll: f32| {
-            PartsLayout::new(
-                &Text::debug(),
-                (Scale::mouse(1.0), Locale::English),
-                FRect::new(0.0, 0.0, 1280.0, 2000.0),
-                &view(&few),
-                over,
-                scroll,
-            )
-        };
-        let over = at(true, 0.0);
-        assert!(over.panel.card);
-        assert!(over.panel.rect.h < 2000.0);
-        assert!((over.body.h - over.content_h).abs() < 0.01);
-        // Under the card, a click is the notes'.
-        let r = over.panel.rect;
-        assert!(over.covers(r.x + 10.0, r.y + r.h - 1.0));
-        assert!(!over.covers(r.x + 10.0, r.y + r.h + 10.0));
-        let pinned = at(false, 0.0);
-        assert!(!pinned.panel.card);
-        assert!((pinned.panel.rect.h - 2000.0).abs() < 0.01);
-        // A scroll kept from when the rows were longer is let go.
-        let scrolled = at(true, 300.0);
-        assert_eq!(click(&scrolled, PartsHit::Reset), Some(PartsHit::Reset));
-        assert_eq!(
-            rect_of(&scrolled, PartsHit::Reset),
-            rect_of(&over, PartsHit::Reset)
-        );
-        // A list may hang past the card, and the panel then covers it.
-        let listed = PartsLayout::new(
-            &Text::debug(),
-            (Scale::mouse(1.0), Locale::English),
-            FRect::new(0.0, 0.0, 1280.0, 2000.0),
-            &PartsView {
-                list: Some(PartsList::PartLane(2)),
-                ..view(&few)
-            },
-            true,
-            0.0,
-        );
-        let popup = listed.list.as_ref().unwrap().rect;
-        let (x, y) = (popup.x + 2.0, popup.y + popup.h - 2.0);
-        assert!(listed.covers(x, y));
-    }
-
-    #[test]
     fn color_picker_offers_hsv_field_hue_bar_presets_and_default() {
         let list = parts(3);
         let picked_color = crate::color::PART_PALETTE[0];
@@ -2459,7 +2372,6 @@ mod tests {
             },
             false,
             720.0,
-            false,
         );
         let picker = default_layout.picker.as_ref().expect("color picker opened");
         assert_eq!(picker.close, PartsHit::ColorClose);
@@ -2501,7 +2413,6 @@ mod tests {
             },
             false,
             720.0,
-            false,
         );
         assert_eq!(click(&custom_layout, default), Some(default));
         // A list open at the same time wins: only one popup is ever open.
@@ -2513,7 +2424,6 @@ mod tests {
             },
             false,
             720.0,
-            false,
         );
         assert!(both.picker.is_none() && both.list.is_some());
     }

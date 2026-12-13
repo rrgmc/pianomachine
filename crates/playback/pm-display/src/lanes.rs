@@ -172,8 +172,6 @@ pub struct LanesView<'a> {
 pub enum LanesHit {
     /// The header's close button.
     Close,
-    /// The header's pin button: the panel beside the notes or over them.
-    Pin,
     /// The header's width button: the slim panel, or back to the whole one.
     Slim,
     /// Unfold every lane of notes, or fold every one once all are open.
@@ -268,8 +266,8 @@ pub struct LanesSheet {
 /// Where the panel is laid out: the full app's side panel, or Pocket's sheet.
 #[derive(Debug, Clone, Copy)]
 enum Host<'a> {
-    /// The full app's panel, `over` the stage or beside it.
-    Panel { over: bool },
+    /// The full app's panel, beside the stage.
+    Panel,
     /// Pocket's sheet over the notes.
     Sheet(&'a LanesSheet),
 }
@@ -383,38 +381,30 @@ fn control_h(scale: Scale) -> f32 {
 
 impl LanesLayout {
     /// The panel's width, `slim` or not, in a window `width` pixels wide. The slim panel is as
-    /// wide as its header's seven buttons and its name need; the whole one only a little wider,
+    /// wide as its header's six buttons and its name need; the whole one only a little wider,
     /// for the parts' pictures, as nothing else on it needs the room.
     #[must_use]
     pub fn width(scale: Scale, slim: bool, width: f32) -> f32 {
         let points = match (slim, scale.is_touch()) {
-            (true, true) => 436.0,
-            (true, false) => 360.0,
+            (true, true) => 390.0,
+            (true, false) => 324.0,
             (false, true) => 480.0,
             (false, false) => 400.0,
         };
         scale.pt(points).min(width * 0.6)
     }
 
-    /// Lays out the Lanes panel at the right of `area`, `over` the stage or beside it, scrolled
-    /// down by `scroll` pixels.
+    /// Lays out the Lanes panel at the right of `area`, beside the stage, scrolled down by
+    /// `scroll` pixels.
     #[must_use]
     pub fn new(
         text: &Text,
         (scale, locale): (Scale, Locale),
         area: FRect,
         view: &LanesView,
-        over: bool,
         scroll: f32,
     ) -> Self {
-        Self::lay(
-            text,
-            (scale, locale),
-            area,
-            view,
-            Host::Panel { over },
-            scroll,
-        )
+        Self::lay(text, (scale, locale), area, view, Host::Panel, scroll)
     }
 
     /// Lays out the Lanes panel as PianoMachine Pocket's Lanes dialog over `area`: a sheet at its
@@ -453,7 +443,7 @@ impl LanesLayout {
         let s = scale;
         let words = crate::words::messages(locale);
         let (width, over, sheet) = match host {
-            Host::Panel { over } => (Self::width(s, view.slim, area.w), over, None),
+            Host::Panel => (Self::width(s, view.slim, area.w), false, None),
             Host::Sheet(sheet) => (s.pt(Sheet::MOST_PT).min(area.w), true, Some(sheet)),
         };
         let panel = SidePanel::at_right(area, width, s, over);
@@ -614,8 +604,8 @@ impl LanesLayout {
     }
 }
 
-/// Lays out the panel's frame and header: its name, then Arrange, Views, Open every, the pin,
-/// the width and Close, each its picture alone. Pocket's sheet has its name and Close alone.
+/// Lays out the panel's frame and header: its name, then Arrange, Views, Open every, the width
+/// and Close, each its picture alone. Pocket's sheet has its name and Close alone.
 fn lay_out_header(
     (text, words): (&Text, &Catalog),
     s: Scale,
@@ -627,26 +617,23 @@ fn lay_out_header(
     let title = PanelId::Lanes.name(words);
     let header = panel.header;
     let t = s.target();
-    let over = match host {
-        Host::Panel { over } => over,
-        Host::Sheet(_) => {
-            let gap = SidePanel::button_gap(s);
-            panel.lay_out(&mut chrome, &title, (header.w - 2.0 * t - gap).max(0.0));
-            chrome.button(
-                FRect::new(header.x + header.w - t, header.y, t, t),
-                ("", Some(Glyph::Close)),
-                Style::Plain,
-                false,
-                LanesHit::Close,
-            );
-            let edit = FRect::new(header.x + header.w - 2.0 * t - gap, header.y, t, t);
-            edit_button(&mut chrome, s, view, edit);
-            return chrome;
-        }
-    };
+    if let Host::Sheet(_) = host {
+        let gap = SidePanel::button_gap(s);
+        panel.lay_out(&mut chrome, &title, (header.w - 2.0 * t - gap).max(0.0));
+        chrome.button(
+            FRect::new(header.x + header.w - t, header.y, t, t),
+            ("", Some(Glyph::Close)),
+            Style::Plain,
+            false,
+            LanesHit::Close,
+        );
+        let edit = FRect::new(header.x + header.w - 2.0 * t - gap, header.y, t, t);
+        edit_button(&mut chrome, s, view, edit);
+        return chrome;
+    }
     // Set close together on a touch screen, so the name has room.
     let gap = SidePanel::button_gap(s);
-    let buttons_w = 7.0f32.mul_add(t, 7.0 * gap);
+    let buttons_w = 6.0f32.mul_add(t, 6.0 * gap);
     let title_w = (text.width(&title) + gap).min((header.w - buttons_w).max(0.0));
     panel.lay_out(&mut chrome, &title, title_w);
     let mut right = header.x + header.w - t;
@@ -672,15 +659,6 @@ fn lay_out_header(
         Style::Plain,
         false,
         LanesHit::Slim,
-    );
-    // The pin, lit while pinned.
-    right -= gap + t;
-    chrome.button(
-        FRect::new(right, header.y, t, t),
-        ("", Some(Glyph::Pin)),
-        Style::Plain,
-        !over,
-        LanesHit::Pin,
     );
     let all_open = all_lanes_opened(view);
     right -= gap + t;
@@ -1976,14 +1954,7 @@ mod tests {
     }
 
     fn lay_at(scale: Scale, view: &LanesView) -> LanesLayout {
-        LanesLayout::new(
-            &Text::debug(),
-            (scale, Locale::English),
-            AREA,
-            view,
-            false,
-            0.0,
-        )
+        LanesLayout::new(&Text::debug(), (scale, Locale::English), AREA, view, 0.0)
     }
 
     fn lay(view: &LanesView) -> LanesLayout {
@@ -2087,7 +2058,6 @@ mod tests {
                 (Scale::mouse(1.0), Locale::English),
                 AREA,
                 &view,
-                false,
                 scroll,
             )
         };
@@ -2122,7 +2092,6 @@ mod tests {
             &layout,
             &[
                 LanesHit::Close,
-                LanesHit::Pin,
                 LanesHit::Slim,
                 LanesHit::OpenEvery,
                 LanesHit::Views,
@@ -2862,7 +2831,6 @@ mod tests {
                     opened: &opened,
                     ..view(&parts, &lanes)
                 },
-                false,
                 scroll,
             )
         };
@@ -3037,7 +3005,6 @@ mod tests {
                     slim: true,
                     ..view(&parts, &[])
                 },
-                false,
                 0.0,
             );
             layout
@@ -3141,7 +3108,6 @@ mod tests {
         assert_missing(
             &layout,
             &[
-                LanesHit::Pin,
                 LanesHit::Slim,
                 LanesHit::Views,
                 LanesHit::OpenEvery,

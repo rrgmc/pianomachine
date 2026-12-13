@@ -88,9 +88,8 @@ The song fills the window between two bars. The **title row** at the top has **�
 the song list), the song's title and artist, the MIDI instruments in use, and five tabs: **Lanes**,
 **Parts**, **Practice**, **View** and **Settings**. Each tab opens a panel at the right and closes it again;
 one is open at a time. In a narrow window, the tabs show as pictures alone when their names don't fit, as on
-a touch screen, and narrower still **‹ Songs** shows only its arrow. Where the MIDI instruments do not all fit, the output stays, its name cut short, and the others give way. The panels sit beside the notes, which narrow to make room; **Pin** in
-the Lanes or Parts panel's header (a pin picture, lit while pinned) moves every panel over them and back. Over the notes, a panel ends
-under its last row, so the notes still fall below it. A panel taller than the window scrolls. The **bottom bar** has
+a touch screen, and narrower still **‹ Songs** shows only its arrow. Where the MIDI instruments do not all fit, the output stays, its name cut short, and the others give way. The panels sit beside the notes, which narrow to make room, so nothing
+is hidden under them. A panel taller than the window scrolls. The **bottom bar** has
 **Restart** (back to the start, or to the loop's start), **Play**/**Pause**, the time, a seek bar
 you click or drag along, **Loop**, and the speed, which opens Practice. On a tablet, the battery
 shows at the right end of the bottom bar, and at the bottom right of the song list: its level in
@@ -447,9 +446,8 @@ Clicking a part's row picks it, as clicking its notes on the screen does, and cl
 [finds its notes](#parts) for two seconds. The header holds **Arrange** (a box split in three, see
 [Where the lanes stand](#where-the-lanes-stand)), **Edit** (a pencil, see above), **Views** (a bookmark, see
 [Views](#views)), a pair of chevrons that unfolds every lane of notes, or folds them all once all
-are open, **Pin**, the double arrow that makes the panel **slim** (narrower, its switches pictures
-alone) and back, and close. The app remembers slim or whole, and the pin, for the next time it
-starts.
+are open, the double arrow that makes the panel **slim** (narrower, its switches pictures
+alone) and back, and close. The app remembers slim or whole for the next time it starts.
 
 ### A lane's settings
 
@@ -741,7 +739,7 @@ it. Right-click the **⋯**, or long-press it on a touch screen, to turn Solo on
 tablet or a phone the slim panel is what a song opens with, since the whole one takes a third of
 the screen.
 
-**G**, or the bars button beside **Pin**, shows each part's **timeline** under its name, in the
+**G**, or the bars button left of the double arrow, shows each part's **timeline** under its name, in the
 color its notes fall in, as its number is: a bar over every stretch of the song where the part
 plays, as high as how busy it is there, with a line where the song is now. The buttons stay where
 they are, and every part's timeline lines up with the others. The Lanes panel's part rows show
