@@ -1389,7 +1389,10 @@ returns to it; when the app goes back to its list from its own window or a remot
 follows. On the song list, the **View** and **Settings** tabs open their panels beside it. In a
 build with MIDI, the song's title row shows the MIDI ports as the app's does: the dot, green
 while a port is open, and **Out: built-in** or the device's name; a click on it opens the
-page's Settings at that device's list, to choose it there.
+page's Settings at that device's list, to choose it there. After them, as on the app's title
+row, **All parts | Stage**, ringed in yellow with the side showing lit in yellow, then the tabs;
+the tab open is outlined in yellow, and its panel opens against the right edge of the page (under
+the map, on a phone).
 
 - **The song list**: search, All songs, Recent, each favorites folder and each package, and the
   language. A tap on a song opens it on the app's screen. Its ☆ lists the favorites folders, each
@@ -1401,11 +1404,12 @@ page's Settings at that device's list, to choose it there.
   each lane a box where the Stage stands it, with its letter and its name where they fit, never
   its notes. Drag a box onto another's edge to put it on that side, or onto its middle to swap the
   two, as Arrange does; drag the gap between two boxes to resize them, and the app's boxes follow
-  as you drag. **Shapes** stands the lanes in one of the shapes Arrange offers. **All parts** and
-  **Stage** only switch the app's screen: the map stays the Stage's either way, and moving a lane
+  as you drag. The map grows with the room the panel leaves, to about half of it and more on a
+  large screen. **Shapes** stands the lanes in one of the shapes Arrange offers. **All parts** and
+  **Stage**, in the title row, only switch the app's screen: the map stays the Stage's either way, and moving a lane
   on it while the app shows All parts switches the app to the Stage, as Arrange does. With no
   lanes yet, the map says to add one with **New lane** in the Lanes tab.
-- **Lanes**: a card for each lane with the app's pictures for **I play** (a triangle), **Solo**
+- **Lanes**: a compact card for each lane, its parts on its first line, with the app's pictures for **I play** (a triangle), **Solo**
   (headphones) and the eye, lit while the lane is shown and pressed to hide it, its settings (what it
   shows, drawn as, its clef, its chords' source…), its parts, **Rename**, a letter to swap with,
   and **Remove lane**; under them **New lane**, with a part, chords or the lyrics.

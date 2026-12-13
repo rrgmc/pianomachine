@@ -5,6 +5,11 @@
 /* What the script hides stays hidden, whatever a rule below lays it out as. */
 [hidden] { display: none !important; }
 
+/* The app's own accent and the ink over it, sm-ui's dark theme (`Theme::DARK`'s `accent`,
+   245 179 1, and `on_accent`, 17 17 17), for the title row that reads as the app's. The panel's
+   width, the same beside the songs and the song's Stage. */
+:root { --app-accent: #f5b301; --app-on-accent: #111111; --panel-width: minmax(20rem, 28rem); }
+
 body { padding-bottom: 4.5rem; }
 
 label.button {
@@ -26,8 +31,20 @@ label.button.primary { background: var(--accent); color: var(--accent-ink); bord
 header.top { align-items: center; }
 header.top .song-title { flex: 1 1 14rem; display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 header.top .song-title .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The tabs as the app's panel buttons: plain at rest, the open one in the app's amber, its words
+   and its border. */
 header.top nav.tabs { gap: 0.3rem; }
-header.top nav.tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+header.top nav.tabs button { background: none; border-color: transparent; }
+header.top nav.tabs button:hover { border-color: var(--line); }
+header.top nav.tabs button.on { color: var(--app-accent); border-color: var(--app-accent); }
+/* All parts | Stage, as the app's switch: one control ringed in the amber, the side showing
+   filled in it; a thin dim rule between it and the tabs. */
+header.top .views-switch { border: 1px solid var(--app-accent); border-radius: 8px; padding: 2px; gap: 2px; flex: none; }
+header.top .views-switch button { background: none; border: 1px solid transparent; border-radius: 6px; white-space: nowrap; }
+header.top .views-switch button:last-child { border-left: 1px solid transparent; }
+header.top .views-switch button:hover { border-color: var(--line); }
+header.top .views-switch button.on { background: var(--app-accent); color: var(--app-on-accent); border-color: var(--app-accent); font-weight: 600; }
+header.top .rule { width: 1px; height: 1.1rem; background: var(--dim); flex: none; }
 header.top .live { color: var(--warn); font-size: 0.85rem; }
 
 header.top button.back { font-weight: 600; }
@@ -55,7 +72,7 @@ section.login input[name="code"] { font-size: 1.6rem; letter-spacing: 0.3rem; wi
 
 main.admin {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+    grid-template-columns: minmax(0, 1fr) var(--panel-width);
     grid-template-areas: "songs panel";
     gap: 1rem;
     align-items: start;
@@ -74,14 +91,23 @@ main.admin section.side {
     overflow-y: auto;
 }
 main.admin:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "songs"; }
-main.admin.on-song { grid-template-columns: minmax(16rem, 23rem) minmax(0, 40rem); grid-template-areas: "stage panel"; }
-main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 23rem); grid-template-areas: "stage"; }
+/* The song's: the map at the left in the room the panel leaves, the panel docked at the right
+   edge, as the app's. */
+main.admin.on-song { grid-template-columns: minmax(0, 1fr) var(--panel-width); grid-template-areas: "stage panel"; }
+main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage"; }
 
 @media (max-width: 760px) {
     main.admin { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel" "songs"; }
     main.admin.on-song { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "panel"; }
     main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage"; }
     main.admin section.side { position: static; max-height: none; }
+    .stage-area { width: 100%; }
+    header.top .rule { display: none; }
+}
+
+/* On a touch screen the small buttons and lists keep a finger's height. */
+@media (pointer: coarse) {
+    .lane-card select, .lane-card button, .part-row select, .part-row button { min-height: 2.1rem; }
 }
 
 .drop { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.6rem; border: 1px dashed var(--line); border-radius: 6px; margin-bottom: 0.8rem; }
@@ -137,8 +163,10 @@ ul.views li .tools { margin: 0; }
 /* The Stage, as a small map ---------------------------------------------- */
 
 /* A map of the Stage in the proportions of the app's screen (--aspect, its width over its
-   height), no wider than 22rem nor taller than 13rem: a picture of the layout, not the screen. */
-.stage { margin-bottom: 1rem; }
+   height), sized from the room left of the panel: 60% of its width, never under 22rem (or the
+   whole width, narrower) nor over 64rem, and no taller than the window leaves under the title
+   row and above the bottom bar. A picture of the layout, not the screen. */
+.stage { margin-bottom: 1rem; container-type: inline-size; }
 .stage-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-bottom: 0.5rem; }
 .segmented { display: inline-flex; }
 .segmented button { border-radius: 0; }
@@ -149,7 +177,7 @@ ul.views li .tools { margin: 0; }
 .stage-area {
     --aspect: 1.7778;
     position: relative;
-    width: min(100%, 22rem, calc(13rem * var(--aspect)));
+    width: min(100%, max(22rem, 60cqw), 64rem, calc(max(13rem, 100dvh - 12rem) * var(--aspect)));
     aspect-ratio: var(--aspect);
     background: var(--panel);
     border: 1px solid var(--line);
@@ -159,7 +187,8 @@ ul.views li .tools { margin: 0; }
     overflow: hidden;
     font-size: 0.8rem;
 }
-.stage-area.empty { width: min(100%, 15rem, calc(9rem * var(--aspect))); }
+/* With no lane yet, the same size: the map to fill is the point. Its hint no wider than it. */
+#stage-hint { max-width: 64rem; }
 .stage-area .empty-hint {
     position: absolute;
     inset: 0;
@@ -212,11 +241,21 @@ ul.views li .tools { margin: 0; }
 
 /* The Lanes and Parts panels ---------------------------------------------- */
 
-.lane-card { border: 1px solid var(--line); border-left: 6px solid var(--line); border-radius: 6px; padding: 0.5rem 0.6rem; margin-bottom: 0.6rem; }
+/* A lane's card, compact: the header (letter, name, its parts cut short, the switches) on one
+   line, its settings as label and list pairs two to a line where they fit, then its tools, small. */
+.lane-card { border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 6px; padding: 0.3rem 0.45rem; margin-bottom: 0.4rem; display: flex; flex-direction: column; gap: 0.3rem; }
 .lane-card .head { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
-.lane-card .head .name { font-weight: 600; }
-.lane-card .head small { color: var(--dim); }
-.lane-card .parts-on { color: var(--dim); margin: 0.3rem 0; }
+.lane-card .head .letter { margin-right: 0.1rem; }
+.lane-card .head .name { font-weight: 600; white-space: nowrap; }
+.lane-card .head small { color: var(--dim); white-space: nowrap; }
+.lane-card .parts-on { color: var(--dim); font-size: 0.85rem; flex: 1 1 4rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lane-card .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.25rem 0.6rem; }
+.lane-card .setting { display: flex; align-items: center; gap: 0.35rem; min-width: 0; font-size: 0.85rem; color: var(--dim); }
+.lane-card .setting span { flex: none; white-space: nowrap; }
+.lane-card .setting select { flex: 1 1 4.5rem; min-width: 0; color: var(--text); }
+.lane-card .tools { margin: 0; gap: 0.3rem; }
+.lane-card select, .lane-card button, .part-row select, .part-row button { padding: 0.12rem 0.4rem; font-size: 0.85rem; }
+.lane-card .control button.glyphed, .part-row button.glyphed { padding: 0.12rem 0.3rem; }
 button.toggle.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 /* The app's pictures on its switches: lit in the accent, Mute in the color of a part off and the
    eye in the color of a lane shown, as the app tints them. */
@@ -228,7 +267,7 @@ button.toggle.shown.on { background: #4a90f0; border-color: #4a90f0; color: #fff
 .lane-card .head .control { margin-left: auto; }
 /* Remove lane or Reset pressed once: lit, it waits for the second press. */
 button.sure { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.part-row { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.part-row { display: flex; flex-wrap: wrap; gap: 0.25rem 0.4rem; align-items: center; padding: 0.2rem 0; border-bottom: 1px solid var(--line); }
 /* The part's number in its color opens the color picker, which sits under it unseen. */
 .part-row .swatch { position: relative; display: inline-flex; }
 .part-row .number {
