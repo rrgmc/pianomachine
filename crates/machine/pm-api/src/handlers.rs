@@ -18,11 +18,10 @@ use tokio::sync::broadcast::error::RecvError;
 
 use crate::auth;
 use crate::dto::{
-    ControlValue, FileSongDto, FolderCommand, FolderDto, LOCAL_ONLY_CONTROLS, LanguageDto,
-    LoginRequest, MoveLaneDto, NameDto, NewLaneOptionDto, NowPlayingDto, OpenSongDto, PackageDto,
-    PanelDto, PlayedDto, ReportDto, SaveViewDto, SeekDto, SetControlDto, SongFilterDto,
-    SongPageDto, SongSearch, SongsParams, StageCommand, StageDto, StateDto, TransportCommand,
-    ViewCommand,
+    ControlValue, FileSongDto, FolderCommand, FolderDto, LanguageDto, LoginRequest, MoveLaneDto,
+    NameDto, NewLaneOptionDto, NowPlayingDto, OpenSongDto, PackageDto, PanelDto, PlayedDto,
+    ReportDto, SaveViewDto, SeekDto, SetControlDto, SongFilterDto, SongPageDto, SongSearch,
+    SongsParams, StageCommand, StageDto, StateDto, TransportCommand, ViewCommand,
 };
 use crate::error::{ApiError, ApiResult};
 use crate::live::{Published, state_event};
@@ -197,15 +196,16 @@ pub async fn get_panel(
 /// `POST /api/v1/panels/{panel}/controls/{control}`: sets a control, as a click on the panel
 /// would; JSON, [`SetControlDto`], or no body. Answers the panel as it is then.
 ///
-/// A control only the app's own screen may press ([`LOCAL_ONLY_CONTROLS`]: one that picks a path
-/// on the app's machine, or changes who can reach the API) is refused, 403 `local_only`, before
-/// the app is asked, whoever sends it and from wherever.
+/// A control only the app's own screen may press ([`crate::dto::only_on_the_apps_screen`]: one
+/// that picks a path on the app's machine, changes who can reach the API, or opens something on
+/// the app's screen) is refused, 403 `local_only`, before the app is asked, whoever sends it and
+/// from wherever.
 pub async fn set_control(
     State(state): State<ApiState>,
     RoutePath((panel, control)): RoutePath<(String, String)>,
     body: axum::body::Bytes,
 ) -> ApiResult<Json<PanelDto>> {
-    if LOCAL_ONLY_CONTROLS.contains(&control.as_str()) {
+    if crate::dto::only_on_the_apps_screen(&control) {
         return Err(ApiError::LocalOnly(format!(
             "`{control}` is set only on PianoMachine's own screen"
         )));

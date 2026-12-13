@@ -1,0 +1,1 @@
+- On the admin page, the language and MIDI out and in are picked from a list on the page; they no longer open the app's own list on its screen. The address card, the color guide, Bluetooth pairing and Check now are no longer offered on the page.

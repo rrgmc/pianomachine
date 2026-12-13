@@ -112,12 +112,15 @@ pub enum DescribedControl {
 }
 
 impl DescribedControl {
-    /// The control with no part only the app's own screen may press ([`SideHit::local_only`]);
-    /// `None` when nothing of it is left to show.
+    /// The control with no part only the app's own screen may press ([`SideHit::local_only`],
+    /// [`SideHit::screen_only`]); `None` when nothing of the row is left to show.
     fn for_clients(self) -> Option<Self> {
         let local = |hit: &SideHit| hit.local_only();
+        let kept = |hit: &SideHit| !hit.local_only() && !hit.screen_only();
         Some(match self {
             Self::Button { hit, .. } if hit.local_only() => return None,
+            // The row's words stay: the address, the version.
+            Self::Button { hit, .. } if hit.screen_only() => Self::Info,
             Self::Choice {
                 options,
                 chosen,
@@ -128,15 +131,15 @@ impl DescribedControl {
                     .unwrap_or_default(),
             ),
             Self::Buttons(mut buttons) => {
-                buttons.retain(|(_, hit)| !hit.local_only());
+                buttons.retain(|(_, hit)| kept(hit));
                 if buttons.is_empty() {
                     Self::Info
                 } else {
                     Self::Buttons(buttons)
                 }
             }
-            Self::Switch { hit, .. } if hit.local_only() => Self::Info,
-            Self::Stepper { down, up, .. } if down.local_only() || up.local_only() => Self::Info,
+            Self::Switch { hit, .. } if !kept(&hit) => Self::Info,
+            Self::Stepper { down, up, .. } if !kept(&down) || !kept(&up) => Self::Info,
             other => other,
         })
     }
@@ -175,6 +178,29 @@ impl PanelDescription {
         }
         self.groups.retain(|group| !group.rows.is_empty());
         self
+    }
+
+    /// The row whose control is the button `button` (one that opens a list on the app's screen)
+    /// described instead as a choice of the list's lines: `options` their words, `chosen` the
+    /// one chosen now, `hits` what chooses each without opening the list. Nothing when no row
+    /// has that button.
+    pub fn offer_choice(
+        &mut self,
+        button: SideHit,
+        options: Vec<String>,
+        chosen: Option<usize>,
+        hits: Vec<SideHit>,
+    ) {
+        let row = (self.groups.iter_mut().flat_map(|g| &mut g.rows)).find(
+            |row| matches!(row.control, DescribedControl::Button { hit, .. } if hit == button),
+        );
+        if let Some(row) = row {
+            row.control = DescribedControl::Choice {
+                options,
+                chosen,
+                hits,
+            };
+        }
     }
 
     /// The row whose control is named `id`.
@@ -221,6 +247,26 @@ impl SideHit {
         )
     }
 
+    /// Whether what it does is only on the app's own screen, so a client of the API, which
+    /// does not see that screen, is never offered it: it opens a list, a sheet or a dialog there
+    /// (the language list, the MIDI port lists, the address card, the color guide, the system's
+    /// Bluetooth pairing), or answers only there (Check now, whose answer is a notice and the
+    /// song list's offer). A list a client may choose from is described as a choice of its lines
+    /// instead ([`PanelDescription::offer_choice`]).
+    #[must_use]
+    pub fn screen_only(self) -> bool {
+        matches!(
+            self,
+            Self::Language
+                | Self::MidiOut
+                | Self::MidiIn
+                | Self::ApiCard
+                | Self::ColorGuide
+                | Self::Bluetooth
+                | Self::CheckUpdates
+        )
+    }
+
     /// The name of the control this hit is a part of, the same for both buttons of a stepper and
     /// every option of a choice: what a client sets the control by.
     #[must_use]
@@ -249,12 +295,12 @@ impl SideHit {
             Self::RollChords(_) => "roll-chords",
             Self::LyricChords(_) => "lyric-chords",
             Self::ColorGuide => "color-guide",
-            Self::MidiOut => "midi-out",
-            Self::MidiIn => "midi-in",
+            Self::MidiOut | Self::MidiOutLine(_) => "midi-out",
+            Self::MidiIn | Self::MidiInLine(_) => "midi-in",
             Self::Thru => "thru",
             Self::Thin => "thin",
             Self::MidiLevel(_) => "midi-level",
-            Self::Language => "language",
+            Self::Language | Self::SetLanguage(_) => "language",
             Self::InstrumentNames(_) => "instrument-names",
             Self::ViewsFolder => "views-folder",
             Self::Listening(_) => "listening",
@@ -299,6 +345,7 @@ impl SideHit {
                 Some(if translated { "translated" } else { "original" })
             }
             Self::Listening(listening) => Some(listening.name()),
+            Self::SetLanguage(locale) => Some(locale.map_or("system", sm_locale::Locale::tag)),
             _ => None,
         }
     }
@@ -612,6 +659,7 @@ mod tests {
 
         let seen = whole.for_clients();
         assert_eq!(hits(&seen).iter().find(|hit| hit.local_only()), None);
+        assert_eq!(hits(&seen).iter().find(|hit| hit.screen_only()), None);
         assert!(seen.row("views-folder").is_none());
         assert!(seen.row("choose-bank").is_none());
         // The bundled bank is still one press away, now the only button of its row.
@@ -623,10 +671,72 @@ mod tests {
         let listening = (seen.groups.iter().flat_map(|g| &g.rows))
             .find(|row| row.control == DescribedControl::Value("Home network".into()));
         assert!(listening.is_some(), "{seen:#?}");
-        assert!(
-            seen.row("api-card").is_some(),
-            "the card is shown on the app's screen"
-        );
+        // The card opens on the app's screen: its row says the address, and offers nothing.
+        let card = (seen.groups.iter().flat_map(|g| &g.rows))
+            .find(|row| row.hint.as_deref() == Some("http://pianomachine.local:7370"));
+        assert_eq!(card.map(|row| &row.control), Some(&DescribedControl::Info));
+    }
+
+    #[test]
+    fn no_button_a_client_is_offered_opens_anything_on_the_apps_screen() {
+        let state = PanelState {
+            views_folder_choice: true,
+            bank_choices: crate::panels::BankChoices {
+                download: Some("Download the recommended bank".into()),
+                choose: true,
+                chosen: true,
+            },
+            api: Some(crate::panels::ApiRows {
+                listening: crate::panels::Listening::HomeNetwork,
+                address: Some("http://pianomachine.local:7370".into()),
+            }),
+            midi: Some(crate::panels::MidiSettings {
+                bluetooth: true,
+                ..crate::panels::MidiSettings::default()
+            }),
+            updates: Some(crate::panels::UpdateRows {
+                auto: true,
+                status: "Version 1.0".into(),
+            }),
+            ..state()
+        };
+        for id in [PanelId::Practice, PanelId::View, PanelId::Settings] {
+            let mut panel = SidePanelLayout::describe(Locale::English, id, &state);
+            // As the app does: the language list offered as a choice of its lines.
+            panel.offer_choice(
+                SideHit::Language,
+                vec!["System language: English".into(), "English".into()],
+                Some(0),
+                vec![
+                    SideHit::SetLanguage(None),
+                    SideHit::SetLanguage(Some(Locale::English)),
+                ],
+            );
+            let seen = panel.for_clients();
+            for row in seen.groups.iter().flat_map(|g| &g.rows) {
+                for hit in row.control.hits() {
+                    assert!(!hit.screen_only() && !hit.local_only(), "{id:?}: {row:?}");
+                }
+            }
+            if id == PanelId::Settings {
+                let language = seen.row("language").expect("the language, as a choice");
+                let DescribedControl::Choice { hits, chosen, .. } = &language.control else {
+                    panic!("a choice: {language:?}");
+                };
+                assert_eq!(*chosen, Some(0));
+                assert_eq!(hits[0].option_id(), Some("system"));
+                assert_eq!(hits[1].option_id(), Some("en"));
+                assert!(seen.row("default-bank").is_some(), "the bundled bank stays");
+                assert!(seen.row("download-bank").is_some(), "and the download");
+                assert!(seen.row("updates-auto").is_some(), "the switch stays");
+                assert!(
+                    seen.row("check-updates").is_none(),
+                    "Check now answers on the screen"
+                );
+                assert!(seen.row("bluetooth").is_none());
+                assert!(seen.row("midi-out").is_none(), "no ports were offered");
+            }
+        }
     }
 
     #[test]

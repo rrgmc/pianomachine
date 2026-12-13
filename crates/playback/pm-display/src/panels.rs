@@ -331,6 +331,11 @@ pub enum SideHit {
     MidiOut,
     /// The list of MIDI inputs.
     MidiIn,
+    /// Line `n` of the list of MIDI outputs, chosen without opening it: what a client of the API
+    /// sets *MIDI out* with ([`crate::PanelDescription::offer_choice`]); never drawn.
+    MidiOutLine(u8),
+    /// Line `n` of the list of MIDI inputs, as [`SideHit::MidiOutLine`].
+    MidiInLine(u8),
     /// MIDI thru on or off.
     Thru,
     /// Thinning on or off.
@@ -339,6 +344,9 @@ pub enum SideHit {
     MidiLevel(bool),
     /// The list of languages.
     Language,
+    /// A language chosen without opening the list, `None` the system's: what a client of the API
+    /// sets the language with; never drawn.
+    SetLanguage(Option<sm_locale::Locale>),
     /// The instrument names translated (`true`) or in English.
     InstrumentNames(bool),
     /// Ask for another views folder.

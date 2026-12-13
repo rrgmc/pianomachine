@@ -1782,6 +1782,12 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   set). A phone on the home network must not point the app at files or folders, nor widen the API
   to the network or cut it off; those are set on the app's own screen. Choosing among the app's
   own options (the default bank, a language, a MIDI port) is not a path, and stays.
+- **A command from the page or the API never opens a menu, a list or a dialog on the app's
+  screen; a choice is offered with its options and set directly** (2026-12-13; the language's
+  Change opened the app's language list on the television until then). The person at the page
+  does not see that screen, and a list left open there waits for the remote. The language and
+  MIDI out and in are choices of their lists' lines on the page; the address card, the color
+  guide, Bluetooth pairing and Check now (whose answer is a notice on the app) are not offered.
 - **The page opens no browser dialog** (2026-12-13; it first named views, lanes and folders with
   `prompt()` and asked before deleting with `confirm()`): a webview with no dialogs answers them
   with nothing, so those buttons did nothing there. A name is typed in a field where it shows, as

@@ -147,14 +147,35 @@ pub struct PanelDto {
 /// describes in the first place; this holds whatever it describes.
 pub const LOCAL_ONLY_CONTROLS: [&str; 3] = ["views-folder", "choose-bank", "listening"];
 
+/// The controls that act only on the app's own screen, which a client does not see: **a command
+/// never opens a menu, a sheet or a dialog there**. `api-card` (the address card), `color-guide`
+/// (the color guide's sheet), `bluetooth` (the system's pairing dialog) and `check-updates`
+/// (answered only by a notice there). Refused as [`LOCAL_ONLY_CONTROLS`] are, 403 `local_only`;
+/// a panel shows their rows' words, with nothing to press. A list a client may choose from (the
+/// language, MIDI out and in) is described as a `choice` of its lines and set directly instead.
+pub const SCREEN_ONLY_CONTROLS: [&str; 4] =
+    ["api-card", "color-guide", "bluetooth", "check-updates"];
+
+/// Whether control `id` is one a client may never press: [`LOCAL_ONLY_CONTROLS`] or
+/// [`SCREEN_ONLY_CONTROLS`].
+#[must_use]
+pub fn only_on_the_apps_screen(id: &str) -> bool {
+    LOCAL_ONLY_CONTROLS.contains(&id) || SCREEN_ONLY_CONTROLS.contains(&id)
+}
+
 impl PanelDto {
     /// The panel without a control of [`LOCAL_ONLY_CONTROLS`]: a choice of them is shown as the
     /// option chosen, with nothing to change it; any other row of them goes, and a group left
-    /// with none.
+    /// with none. A row of [`SCREEN_ONLY_CONTROLS`] keeps its words, with nothing to press.
     #[must_use]
     pub fn for_clients(mut self) -> Self {
         for group in &mut self.groups {
             group.rows.retain_mut(|row| {
+                if (row.id.as_deref()).is_some_and(|id| SCREEN_ONLY_CONTROLS.contains(&id)) {
+                    row.id = None;
+                    row.control = ControlDto::Info;
+                    return true;
+                }
                 if !row
                     .id
                     .as_deref()

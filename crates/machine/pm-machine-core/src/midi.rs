@@ -193,14 +193,22 @@ impl MidiState {
     /// The list of the ports of `direction` as they are now, on the one chosen. The output's
     /// list pairs each output with the input of the same name, where the device has both.
     pub fn port_list(&self, direction: Direction) -> PortList {
+        self.port_list_of(direction, &ports())
+    }
+
+    /// The list of the ports of `direction` among `ports` (as [`ports`] read them), on the one
+    /// chosen: for a list read a while ago and kept, as the API's description keeps one.
+    pub fn port_list_of(&self, direction: Direction, ports: &Ports) -> PortList {
         match direction {
             Direction::Out => PortList::outputs(
-                Midi::outputs(),
+                ports.outputs.clone(),
                 self.output.as_deref(),
-                &Midi::inputs(),
+                &ports.inputs,
                 self.input.as_deref(),
             ),
-            Direction::In => PortList::new(Direction::In, Midi::inputs(), self.input.as_deref()),
+            Direction::In => {
+                PortList::new(Direction::In, ports.inputs.clone(), self.input.as_deref())
+            }
         }
     }
 
@@ -483,6 +491,23 @@ pub enum Choice {
     PortAndInput(String),
 }
 
+/// The MIDI ports the system lists, by name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Ports {
+    /// The outputs.
+    pub outputs: Vec<String>,
+    /// The inputs.
+    pub inputs: Vec<String>,
+}
+
+/// The ports the system lists now.
+pub fn ports() -> Ports {
+    Ports {
+        outputs: Midi::outputs(),
+        inputs: Midi::inputs(),
+    }
+}
+
 /// A list of ports open to pick from: the built-in synthesizer (or no input) on its first line,
 /// then the ports as the system listed them when it opened. In the output's list, an output the
 /// system also lists as an input is followed by a line that chooses both at once.
@@ -579,6 +604,28 @@ impl PortList {
     /// What line `line` chooses.
     pub fn choice(&self, line: usize) -> Option<Choice> {
         self.lines.get(line).cloned()
+    }
+
+    /// The line chosen now; `None` when the choice is a port not listed.
+    pub fn current(&self) -> Option<usize> {
+        self.current
+    }
+
+    /// Each line's words on its own, for a list drawn by someone else (the API's choice): as
+    /// [`PortList::view`]'s, with the line that takes a device's input as well named for the
+    /// device, since it is not drawn under it.
+    pub fn labels(&self) -> Vec<String> {
+        let first = match self.direction {
+            Direction::Out => "midi-list-out-none",
+            Direction::In => "midi-list-in-none",
+        };
+        (self.lines.iter())
+            .map(|line| match line {
+                Choice::Nothing => say(first),
+                Choice::Port(name) => name.clone(),
+                Choice::PortAndInput(name) => format!("{name} {}", say("midi-list-out-also")),
+            })
+            .collect()
     }
 
     /// The list as the screen draws it.
@@ -718,6 +765,25 @@ mod tests {
         assert_eq!(both.current, Some(3), "the output with its input");
         let other = PortList::outputs(ports(), Some("loopMIDI Port"), &inputs, Some("Keystation"));
         assert_eq!(other.current, Some(2), "another input chosen");
+    }
+
+    #[test]
+    fn a_list_drawn_elsewhere_names_the_device_on_its_line_for_both() {
+        let inputs = vec!["loopMIDI Port".to_owned()];
+        let list = PortList::outputs(ports(), Some("loopMIDI Port"), &inputs, None);
+        assert_eq!(
+            list.labels(),
+            [
+                "Built-in synthesizer",
+                "Microsoft GS Wavetable Synth",
+                "loopMIDI Port",
+                "loopMIDI Port … and light the keys played on it",
+            ]
+        );
+        assert_eq!(list.current(), Some(2));
+        let none = PortList::new(Direction::In, Vec::new(), None);
+        assert_eq!(none.labels(), ["No MIDI input"]);
+        assert_eq!(none.current(), Some(0));
     }
 
     #[test]

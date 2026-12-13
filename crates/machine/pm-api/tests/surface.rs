@@ -861,8 +861,8 @@ async fn an_unknown_panel_or_control_or_a_wrong_value_is_said_so() {
 }
 
 #[tokio::test]
-async fn no_control_that_picks_a_path_or_who_listens_is_described_or_pressed() {
-    use pm_api::dto::LOCAL_ONLY_CONTROLS;
+async fn no_control_that_picks_a_path_who_listens_or_opens_on_the_apps_screen_is_offered() {
+    use pm_api::dto::{LOCAL_ONLY_CONTROLS, SCREEN_ONLY_CONTROLS};
     let machine = Arc::new(TestMachine::default());
     let ids = |panel: &PanelDto| -> Vec<String> {
         (panel.groups.iter().flat_map(|g| &g.rows))
@@ -881,7 +881,7 @@ async fn no_control_that_picks_a_path_or_who_listens_is_described_or_pressed() {
     )
     .await;
     for panel in state.panels.iter().chain([&settings]) {
-        for id in LOCAL_ONLY_CONTROLS {
+        for id in LOCAL_ONLY_CONTROLS.iter().chain(&SCREEN_ONLY_CONTROLS) {
             assert!(
                 !ids(panel).iter().any(|seen| seen == id),
                 "{id} in {panel:?}"
@@ -901,6 +901,10 @@ async fn no_control_that_picks_a_path_or_who_listens_is_described_or_pressed() {
                 value: "Home network".into()
             }));
     assert!(!rows.iter().any(|row| row.label == "Views folder"));
+    // The card would open on the app's screen: its row says the address, and offers nothing.
+    assert!(rows.iter().any(|row| row.label == "Address and code"
+        && row.hint.as_deref() == Some("http://192.168.1.40:7370")
+        && row.control == ControlDto::Info));
     assert_eq!(settings.groups.len(), 1, "the Sound group had only Choose…");
 
     // Sent by hand, from here or from the network with the code, each is refused before the app
@@ -911,6 +915,10 @@ async fn no_control_that_picks_a_path_or_who_listens_is_described_or_pressed() {
             ("choose-bank", ""),
             ("listening", r#"{"value":"off"}"#),
             ("listening", r#"{"value":"home-network"}"#),
+            ("api-card", ""),
+            ("color-guide", ""),
+            ("bluetooth", ""),
+            ("check-updates", ""),
         ] {
             let path = format!("/api/v1/panels/settings/controls/{id}");
             let response = send(&machine, json_body("POST", &path, from, body)).await;

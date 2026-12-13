@@ -173,8 +173,8 @@ impl TestMachine {
 
     /// The Settings panel as this app describes it, with every control only its own screen may
     /// press ([`crate::dto::LOCAL_ONLY_CONTROLS`]), as an app that forgot to leave them out
-    /// would: who listens, the views folder's Change and the bank's Choose…; and the instrument
-    /// names' choice, which a client may set.
+    /// would: who listens, the views folder's Change and the bank's Choose…; the address card's
+    /// Show, which opens on its screen; and the instrument names' choice, which a client may set.
     #[must_use]
     pub fn settings(&self) -> PanelDto {
         let option = |id: &str, label: &str| OptionDto {
@@ -233,6 +233,14 @@ impl TestMachine {
                                 label: "Change".into(),
                             },
                         ),
+                        RowDto {
+                            id: Some("api-card".into()),
+                            label: "Address and code".into(),
+                            hint: Some("http://192.168.1.40:7370".into()),
+                            control: ControlDto::Button {
+                                label: "Show".into(),
+                            },
+                        },
                         row(
                             "listening",
                             "Playing from outside",

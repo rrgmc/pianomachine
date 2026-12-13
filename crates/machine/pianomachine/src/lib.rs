@@ -2602,6 +2602,10 @@ struct App {
     live: Arc<pm_api::Live>,
     /// When it was last published.
     live_at: Instant,
+    /// The MIDI ports the API's Settings panel offers, and when they were read: read again at
+    /// most every [`machine::PORTS_EVERY`], since the panel is described ten times a second.
+    #[cfg(feature = "midi")]
+    api_ports: std::cell::RefCell<Option<(Instant, midi::Ports)>>,
     /// The window's size in pixels as last seen, to tell whether another lane has room.
     frame_size: (f32, f32),
     /// The window's safe area as last seen, in pixels: a compact screen lays out inside it.
@@ -5631,6 +5635,10 @@ impl App {
             #[cfg(feature = "midi")]
             SideHit::MidiIn => self.open_port_list(pm_midi::Direction::In),
             #[cfg(feature = "midi")]
+            SideHit::MidiOutLine(line) => self.choose_port(pm_midi::Direction::Out, line),
+            #[cfg(feature = "midi")]
+            SideHit::MidiInLine(line) => self.choose_port(pm_midi::Direction::In, line),
+            #[cfg(feature = "midi")]
             SideHit::Thru => {
                 if let Some(notice) = self.midi.as_mut().map(midi::MidiState::toggle_thru) {
                     self.notify(notice);
@@ -5647,12 +5655,20 @@ impl App {
             #[cfg(not(feature = "midi"))]
             SideHit::MidiOut
             | SideHit::MidiIn
+            | SideHit::MidiOutLine(_)
+            | SideHit::MidiInLine(_)
             | SideHit::Thru
             | SideHit::Thin
             | SideHit::MidiLevel(_) => {}
             SideHit::Language => {
                 self.language_list =
                     Some(language::LanguageList::new(self.settings.locale.as_deref()));
+            }
+            SideHit::SetLanguage(locale) => {
+                let line = (locale
+                    .and_then(|l| sm_locale::Locale::ALL.iter().position(|a| *a == l)))
+                .map_or(0, |at| at + 1);
+                self.pick_language(line);
             }
             SideHit::InstrumentNames(translated) => {
                 if translated != self.settings.display.translate_instruments {
@@ -8812,6 +8828,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             locale: String::new(),
         })),
         live_at: Instant::now(),
+        #[cfg(feature = "midi")]
+        api_ports: std::cell::RefCell::default(),
         frame_size: (1280.0, 720.0),
         safe: Insets::default(),
         fit: Fit::Whole,

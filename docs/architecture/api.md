@@ -53,7 +53,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `DELETE /song/views/{view}` | Deletes it. Each of these answers `ReportDto`, 409 `no_song` with no song open, 404 `unknown` for a view the song has not; `{view}` is its index in `song.views` |
 | `GET /panels` | `[PanelDto]`: the panels described (Practice, View and Settings so far) |
 | `GET /panels/{panel}` | One panel described |
-| `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then. A control only the app's own screen may press (`views-folder`, `choose-bank`, `listening`) is refused, 403 `local_only` |
+| `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then. A control only the app's own screen may press (`views-folder`, `choose-bank`, `listening`, `api-card`, `color-guide`, `bluetooth`, `check-updates`) is refused, 403 `local_only` |
 | `GET /stage` | `StageDto`: the Stage, the lanes and the parts (below); 409 `no_song` with none open |
 | `PUT /stage/every` | `{"value": true}`: All parts, or `false` the Stage, as the title row's view switch |
 | `PUT /stage/dividers/{divider}` | `{"value": 40}`: the divider's first side to that percent of its split, as a drag puts it (snapped, never under 10%) |
@@ -153,8 +153,7 @@ and so does the note timing, song or none: Settings' `note-timing`, −300 to 30
 10, so `{"value": -120}` to `POST /panels/settings/controls/note-timing` draws the notes 120 ms
 early, for a television's picture delay.
 
-Practice, View and Settings are described this way. A row that opens a list on the app's screen
-(Settings' Language, the bank) opens it there. Lanes and Parts are not rows: a card a lane with
+Practice, View and Settings are described this way. Lanes and Parts are not rows: a card a lane with
 its parts, a row of switches a part, and the Stage's boxes. They are the Stage, below.
 
 ### Nothing picks a path
@@ -177,6 +176,36 @@ so it finds no such row to press. And `pm-api` holds it by name, whatever an app
 panel `Live::publish` keeps (so `/state`, `/panels` and every `panel` event), and
 `POST /panels/{panel}/controls/{control}` answers one with 403 `local_only` before the app is
 asked, from this device as from the network.
+
+### Nothing opens on the app's screen
+
+**A command from the API never opens a menu, a list, a sheet or a dialog on the app's screen; a
+choice is described with its options and set directly** (see the same decision). The client does
+not see that screen, so a list opened there waits for a remote, and the client never learns what
+was picked. `SideHit::screen_only` names what only acts there: `Language`, `MidiOut` and `MidiIn`
+(each opens its list), `ApiCard` (the address card), `ColorGuide` (the guide's sheet),
+`Bluetooth` (the system's pairing dialog) and `CheckUpdates` (answered only by a notice and the
+song list's offer). `for_clients` turns a button of them into `info`, keeping the row's words (the
+address, the version), and `pm-api`'s `dto::SCREEN_ONLY_CONTROLS` (`api-card`, `color-guide`,
+`bluetooth`, `check-updates`) are refused with `local_only` and shown as `info` likewise.
+
+The three lists a client may choose from are offered as choices instead, by
+`App::offer_lists` before `for_clients`, through `PanelDescription::offer_choice`:
+
+- `language`: the language list's lines (*System language: …*, then each language by its own
+  name), the option ids `system` and each locale's tag (`en`, `pt-BR`), set with
+  `SideHit::SetLanguage`, as a pick in the list does (`App::pick_language`).
+- `midi-out` and `midi-in`, while MIDI runs (it starts with the audio): the port lists' lines
+  (`PortList::labels`: the built-in synthesizer or no input, each port, and a device's line that
+  takes its input as well, named for the device), set by index with `SideHit::MidiOutLine` and
+  `MidiInLine`, as `MidiState::pick` does. The ports are read at most every two seconds
+  (`machine::PORTS_EVERY`, kept in `App::api_ports`), since the panel is described ten times a
+  second, and a pick reads the same list the choice was described with.
+
+The controls drawn by hand on the page act directly too: the Stage's and the lanes' and parts'
+routes press an option's hit (a lane's setting, a part's lane, *New lane*'s kind, a letter to
+swap), each of which closes any list rather than opening one, and the song list, favorites and
+views have routes of their own.
 
 ## The Stage, the lanes and the parts
 
@@ -337,7 +366,8 @@ switched, set, swapped and removed, parts put on lanes, muted, soloed, colored, 
 chord part and Reset, a `stage` event for a change, the page and its files
 open from the network in the app's language), a described
 control set by a command and described again, the controls that pick a path or who listens
-neither described nor pressed (403 `local_only`, from here and from the network), the live channel's first `state` and the versions
+neither described nor pressed (403 `local_only`, from here and from the network), nor anything
+that opens on the app's screen, the live channel's first `state` and the versions
 after it, the code (accepted in a header and a cookie, refused without it or wrong, counted, never
 asked from this device), another site's page and a rebound name refused; and real servers on port
 0 for each `Reach`, with a client following the channel while the server stops. `pm-display`'s

@@ -34,8 +34,8 @@ pub enum ApiError {
     #[error("{0}")]
     Forbidden(String),
     /// A control only the app's own screen may press: one that picks a file or a folder on the
-    /// app's machine, or changes who can reach the API
-    /// ([`crate::dto::LOCAL_ONLY_CONTROLS`]).
+    /// app's machine, changes who can reach the API, or opens something on the app's screen
+    /// ([`crate::dto::only_on_the_apps_screen`]).
     #[error("{0}")]
     LocalOnly(String),
     /// No such route.
