@@ -34,6 +34,10 @@ the bar, beats in the bar), worked out at load. A beat is the signature's lower 
 6/8); a file with no signature is 4/4, one timed in SMPTE frames counts 4/4 at 120 bpm, and a
 signature that changes mid-bar starts a new bar. The sequencer walks `beats` for the metronome, and
 `count_in_at` gives the bar a count-in into a position plays: its beats and the length of one.
+Key signatures are kept beside them (`TempoMap::key_signatures`, `KeySignature`: time, sharps or
+flats held to −7..=7, minor), one per time, the last in track order winning; a file with none has
+an empty list, so `Song::key_at` (the last at or before a time, else the first) says `None` and a
+caller can tell a written key from a guessed one.
 
 **The words are read too** (`Song::lyrics`, module `lyrics`): lines of timed syllables
 (`LyricLine`, `Syllable`, in microseconds), copied and much reduced from KaraokeMachine's
@@ -159,7 +163,8 @@ channel gets no bank fix.
 ## Transposing
 
 `Song::transpose(semitones)` shifts the key of every note event (note-on, note-off, key pressure)
-and note outside the drum parts, clamping at 0 and 127. **Every index stays where it was**, so a
+and note outside the drum parts, clamping at 0 and 127, and moves the key signatures with them
+(`KeySignature::transposed`: written with five flats to six sharps). **Every index stays where it was**, so a
 `Parts` worked out before it stays valid: a package's selectors name the file's own keys, and
 `Package::load` transposes by `default_transpose` after working out the parts.
 
