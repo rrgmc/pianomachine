@@ -1575,7 +1575,7 @@ start** (2026-12-03).
 
 ## A lane can show chords in place of its notes
 
-*Its type becomes [what a lane shows](#a-lane-shows-notes-chords-or-lyrics), picked from [a list](interface.md#a-choice-of-more-than-two-values-opens-a-list): a lane of chords holds no parts, and its detected chords come from the song's parts together rather than from the parts on it (2026-12-12, as the lanes work built it). How the chords are drawn holds.*
+*Its type becomes [what a lane shows](#a-lane-shows-notes-chords-or-lyrics), picked from [a list](interface.md#a-choice-of-more-than-two-values-opens-a-list) (2026-12-12, as the lanes work built it); a lane of chords with parts shows theirs, one with none the song's (2026-12-13). How the chords are drawn holds.*
 
 **Each lane has a type, set in it in the Lanes panel: its parts' notes (the default), the
 song's chart, or the chords detected from its parts. A lane of chords drops its parts' notes and
@@ -2014,12 +2014,23 @@ The lyrics across the top of the screen stay a View setting.
 - **Why**: the lyrics and the chord chart were rows of the parts list that were not parts, each
   with its own exceptions (two roles, a lane chip, no Solo). As kinds of lane they are made where
   lanes are made, and the parts list holds only parts.
-- **A lane of chords or lyrics makes no sound**, so it has Hide and none of I play or Solo; it
-  lasts until removed, since no part leaving it can empty it.
-- **Detected chords come from the song's melodic parts together** (settled 2026-12-12): a lane of
-  chords holds no parts, so "the notes of its parts" is the song's. Detecting from one lane's
-  parts was weighed: it needs parts on a lane that draws none of their notes, which is what made
-  the old chord lanes confusing; the chord part covers hearing one part's chords.
+- **A lane of lyrics makes no sound**, so it has Hide and none of I play or Solo; it lasts until
+  removed, since no part leaving it can empty it.
+- **A lane of chords holds parts, and shows their chords; with none it shows the song's**
+  (2026-12-13, asked for by the person; replaces "a lane of chords holds no parts", settled
+  2026-12-12). Turning a lane of notes to chords keeps its parts, which sound as on a lane of notes,
+  with I play and Solo, and the lane draws the chords of their notes in place of the notes. A lane
+  of chords with no part on it shows the song's chords, from its **From** (the chart, every melodic
+  part together, or the chord part), offered only then; it is the lane the *Chords* row under *Not
+  on a lane* makes, and a lane of chords whose last part leaves stays, as that. **Why**: the
+  2026-12-12 rule took a lane's parts off when it turned to chords, with no way to turn it back,
+  which confused; and a player picking Chords on the lane of the parts they play means those
+  parts' chords. The song's chords are a different thing, kept apart on a lane of their own.
+- **A lane changes between notes and chords keeping its parts, never to lyrics while it has any**
+  (2026-12-13): lyrics would take them off. A lane of chords with no part cannot turn to notes,
+  which would be empty.
+- **Detected chords, on a lane of chords with no part, come from the song's melodic parts
+  together** (settled 2026-12-12).
 - **One lane of lyrics at most; lanes of chords, any number** (settled 2026-12-12): there is one set
   of words, while the same chords drawn as keys and as a guitar beside each other is useful.
 - **Any lane can be removed from its settings** (settled 2026-12-12); a lane of notes removed lets
@@ -2051,7 +2062,14 @@ the row heights, and lanes as wide as their keys).
 - **Arranged two ways**: *Shapes*, the shapes for the lanes there are (2 for two lanes, 6 for
   three, 22 for four), picked from a list; and *Arrange* on the Stage, where a lane dragged by its
   label onto another's edge docks there and onto its middle swaps the two. A drag works the same by
-  mouse and by finger. The dividers drag, snapping at ¼, ⅓, ½, ⅔ and ¾.
+  mouse and by finger. The dividers drag, snapping at ¼, ⅓, ½, ⅔ and ¾. **Over a divider, and
+  while it is dragged, the mouse pointer is the system's two-way arrow** (2026-12-13): left-right
+  for an upright one, up-down for a flat one, as a window's edge shows it can be dragged; the gap
+  is thin and nothing else says it moves.
+- **A right-click on a shape in the list, or a long press, stands the lanes in it and leaves the
+  list open** (2026-12-13), on the Stage's list and the Lanes sheet's alike: with 22 shapes for
+  four lanes, trying them one after another is how one is chosen, and reopening the list for each
+  was the cost. A click still picks one and closes the list.
 - **Boxes of fixed size, keys stretched to fill them**: a lane as wide as its keys made the lanes
   slide sideways as auto-fit changed the keys, and made a layout impossible to plan. A box keeps
   its size; its keys fill it, capped against their height and centered, as [Pocket's

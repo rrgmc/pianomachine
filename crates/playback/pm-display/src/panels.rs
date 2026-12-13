@@ -369,6 +369,9 @@ pub struct PanelState {
     pub has_chord_part: bool,
     /// Whether the View panel offers the color guide.
     pub color_guide: bool,
+    /// Whether a packaged song's parts are by channel rather than as its package curated them;
+    /// `None` for a loose file, which has nothing to switch, and leaves the row out.
+    pub by_channel: Option<bool>,
     /// Whether notes are played as they cross a line above the keys.
     pub hit_line: bool,
     /// Whether All parts, alone, is a grid of a box per kind of instrument.
@@ -1363,6 +1366,15 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-seek-timeline-hint")),
             Control::Switch(state.seek_timeline, SideHit::SeekTimeline),
         );
+        // Seldom wanted, so here rather than on the Parts panel: a packaged song's parts as its
+        // file has them, one a MIDI channel.
+        if let Some(on) = state.by_channel {
+            rows.row(
+                &w("panel-by-channel"),
+                Some(&w("panel-by-channel-hint")),
+                Control::Switch(on, SideHit::Control(ControlHit::ByChannel)),
+            );
+        }
     });
 }
 
@@ -2045,6 +2057,37 @@ mod tests {
         };
         assert!(has_choice(Some(ScreenOn::Playing)), "on a tablet");
         assert!(!has_choice(None), "not on a computer");
+    }
+
+    #[test]
+    fn by_channel_is_the_view_panel_s_for_a_packaged_song() {
+        let switch = |by_channel| {
+            SidePanelLayout::new(
+                &Text::debug(),
+                (Scale::touch(2.0), sm_locale::Locale::English),
+                FRect::new(0.0, 100.0, 2560.0, 4000.0),
+                (PanelId::View, true),
+                &PanelState {
+                    by_channel,
+                    ..state()
+                },
+                0.0,
+            )
+            .rows
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(SideHit::Control(ControlHit::ByChannel)))
+            .map(|w| w.kind.clone())
+        };
+        assert!(switch(None).is_none(), "a loose file has nothing to switch");
+        assert!(matches!(
+            switch(Some(true)),
+            Some(Kind::Switch { on: true, .. })
+        ));
+        assert!(matches!(
+            switch(Some(false)),
+            Some(Kind::Switch { on: false, .. })
+        ));
     }
 
     #[test]

@@ -258,7 +258,9 @@ disk again.
 ## Parts' switches
 
 `Loaded` holds the song, its parts, its `lanes` (`pm_machine_core::lanes::Lanes`: lanes A to F, the
-lane each part is on, and the lane it was last on) and each part's own `muted` and `solo`. Anything
+lane each part is on, and the lane it was last on; parts go on a lane of notes or chords,
+`Lane::sounds`, and only a lane of notes goes with its last part, `Lane::goes_when_empty`) and each
+part's own `muted` and `solo`. Anything
 that changes them calls `Loaded::lanes_changed` (`App::lanes_changed` adds `sync_mutes` and the
 lyrics' row), which makes `Loaded::derived` again: each part's `played` (on a lane that sounds) and
 lane index, the effective `muted` and `solo` (`Lanes::muted` and `Lanes::soloed`: a lane's I play
@@ -285,6 +287,9 @@ within `Screen::DIVIDER_SLOP` points of a divider's gap (`Loaded::divider_at`, o
 `Layout::drag` through `Loaded::drag_divider`, and the button's release ends it
 (`App::end_stage_drag`). A finger is the mouse here: `App::touch_waits` does not hold a press the
 stage grabs (`App::stage_grabs`), so the drag starts as the finger lands, as the seek bar's does.
+After a frame's events the loop asks `App::stage_cursor` which way the divider under the pointer
+(`App::pointer`), or the one dragged, splits (`Loaded::divider_split`), and `StageCursor` sets the
+system's left-right or up-down arrow, or the plain arrow off them, only when that changes.
 
 **Arrange** is `App::arrange`, a `pm_display::Arrange` while arranging, given to the screen as
 `Shown::arrange` and to the Lanes panel as `LanesView::arranging`. `LanesHit::Arrange` calls
@@ -459,7 +464,7 @@ The panel buttons, Tab and F3 to F7 go Lanes, Parts, Practice, View, Settings (`
 The Lanes and Parts panels are built each frame from `Loaded`: `App::lane_lines` (a `LaneLine` a
 lane, its parts and settings), `lane_choices` (`LaneLine::choice`, the lanes a part's chip lists)
 and `chord_part_choice`, into `LanesView` and `PartsView`. The app keeps what they cannot know:
-`lanes_opened` (the cards unfolded), `lanes_slim`, `parts_opened`, `parts_slim`, the list open over
+`lanes_opened` (the cards unfolded), `lanes_slim`, `lanes_editing` (remembered), `parts_slim`, the list open over
 either panel (`lanes_list`, `parts_list`) and its scroll (`list_scroll`, which the wheel over the
 list moves, clamped by `ListPopup::max_scroll`), and the part color picker. `lanes_click` and
 `parts_click` handle every `LanesHit` and `PartsHit` through `Lanes` (`edit_lanes`, `put_part`,
@@ -467,7 +472,9 @@ list moves, clamped by `ListPopup::max_scroll`), and the part color picker. `lan
 them from the chart when the song has one, else detected (`Loaded::chords_from`), and a new lane
 unfolds. `PartsHit::Solo` and `Mute` are the part's own switches, `ChordPart` the song's chord part.
 A right-click (or long press) on a part's lane chip in either panel puts the part alone on a new
-lane.
+lane. `LanesHit::SwapLetters` is `Lanes::swap`, which trades the two lanes' slots and every part's
+lane and last lane between the letters, leaving the layout, whose boxes are by letter; the app
+trades the letters in `lanes_opened`, and ends a name being typed first.
 
 ## The practice aids
 
@@ -498,9 +505,7 @@ with seeks, and the button's release ends it.
 
 The Parts panel (`App::parts_panel`, a `PartsLayout`) is the open panel when `App::panel` is
 `PanelId::Parts`, as it is when the app starts; Tab and the Parts tab open and close it
-(`App::toggle_panel`), and its width button makes it slim (`App::parts_slim`, kept while closed),
-with `App::parts_opened` the parts whose controls show on a line under them, cleared when a
-song is loaded. Its clicks go to
+(`App::toggle_panel`), and its width button makes it slim (`App::parts_slim`, kept while closed). Its clicks go to
 `App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. Every panel is
 docked beside the stage while `App::panels_pinned` is on (the default) and lies over it otherwise
 (`App::parts_over`), ending under its rows when they are shorter than the window; a click off it,

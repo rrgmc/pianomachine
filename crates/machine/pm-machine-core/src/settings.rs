@@ -405,6 +405,9 @@ pub struct DisplaySettings {
     /// unfolded part's controls opening on a line under its name. True at first on a touch screen
     /// ([`SLIM_AT_FIRST`]).
     pub lanes_slim: bool,
+    /// Whether the Lanes panel is being edited (its header's Edit): each lane's *Add a part*, *New
+    /// lane* and the parts on no lane show. On at first.
+    pub lanes_editing: bool,
     /// Whether the panels are pinned beside the notes (the Parts panel's Pin button), rather than
     /// laid over them.
     pub panels_pinned: bool,
@@ -538,6 +541,7 @@ impl Default for DisplaySettings {
             part_timelines_under_names: true,
             parts_slim: SLIM_AT_FIRST,
             lanes_slim: SLIM_AT_FIRST,
+            lanes_editing: true,
             panels_pinned: true,
             width: 1280,
             height: 720,
@@ -921,6 +925,7 @@ mod tests {
         settings.display.grid_drums = false;
         settings.display.parts_slim = true;
         settings.display.lanes_slim = true;
+        settings.display.lanes_editing = false;
         settings.display.panels_pinned = false;
         settings
             .display

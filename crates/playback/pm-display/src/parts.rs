@@ -8,12 +8,14 @@
 //! picture, its name with a note after the part playing the sung line and a chord after the song's
 //! chord part, its timeline under the name (G), **Solo** and **Mute**, the part's own switches,
 //! and its **lane chip**: the lane's letter badge while the part is on a lane, a dim "–" while it
-//! is on none. A click on the chip opens [a list](PartsList::PartLane) of the lanes by letter and
-//! name (a lane of chords or lyrics listed dimmed, since parts cannot go there), *No lane* and
+//! is on none. A click on the chip opens [a list](PartsList::PartLane): *No lane*, then the lanes
+//! by letter and name (a lane of chords or lyrics listed dimmed, since parts cannot go there), then
 //! *New lane* with the letter it would take; see [the
 //! decision](../../../docs/decisions/parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it).
 //! Under the parts are By channel, the song's [chord part](PartsList::ChordPart) as a list, and
-//! Reset. The header holds the timelines button, Open every (slim), Pin, Slim and Close.
+//! Reset. The header holds the timelines button, Pin, Slim and Close. The slim panel ends each row
+//! in a "⋯" button, drawn as what the part sounds like, whose [list](PartsList::More) holds its Solo
+//! and Mute.
 //!
 //! **The panel fits its parts on the screen, down to a limit.** It takes the roomiest of two
 //! layouts ([`Density`]) whose rows all fit: full (Solo and Mute with their words on a line under
@@ -46,16 +48,14 @@ pub enum PartsHit {
     Timelines,
     /// The header's width button: the slim panel, or back to the whole one.
     Slim,
-    /// Every part's controls opened in the slim panel, or every part closed once all are open.
-    OpenEvery,
     /// A part's own Solo: while any part is soloed, only the soloed parts sound.
     Solo(usize),
     /// A part's own Mute.
     Mute(usize),
-    /// A part's controls opened on a line under it in the slim panel, or closed. A right-click
-    /// or a long press on the row's button turns the part's Solo on and off instead, which is
-    /// the app's doing: the panel reports the one hit.
-    Open(usize),
+    /// A part's "⋯" in the slim panel: [its list](PartsList::More) of Solo and Mute opened under
+    /// it, or closed again. A right-click or a long press on it turns the part's Solo on and off
+    /// instead, which is the app's doing: the panel reports the one hit.
+    More(usize),
     /// A part's lane chip: [its list](PartsList::PartLane) opened under it, or closed again.
     Lane(usize),
     /// An item of a lane chip's list: the part put on a lane, on none, or alone on a new one.
@@ -91,8 +91,6 @@ pub enum PartsHit {
     ColorClose,
     /// Anywhere else on a part's row: the cursor to it.
     Select(usize),
-    /// The parts by channel or curated, for a packaged song.
-    ByChannel,
     /// Every part back as the song opened.
     Reset,
 }
@@ -100,12 +98,15 @@ pub enum PartsHit {
 /// The list open over the Parts panel, hung under the button that opened it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PartsList {
-    /// A part's lane chip's: each lane there is, *No lane* and *New lane*, answering
+    /// A part's lane chip's: *No lane*, each lane there is and *New lane*, answering
     /// [`PartsHit::PutPart`].
     PartLane(usize),
     /// The Chord part button's: Auto and each part that names chords, answering
     /// [`PartsHit::ChordPart`].
     ChordPart,
+    /// A part's "⋯" in the slim panel: its Solo and Mute, each checked while on, answering
+    /// [`PartsHit::Solo`] and [`PartsHit::Mute`].
+    More(usize),
 }
 
 /// The song's chord part, as the Parts panel offers it: see [the
@@ -168,8 +169,6 @@ pub struct PartsView<'a> {
     pub cursor: Option<usize>,
     /// Whether Reset waits for a second click.
     pub reset_armed: bool,
-    /// Whether the parts are by channel; `None` for a loose file, which has no curated parts.
-    pub by_channel: Option<bool>,
     /// The song's chord part; `None` for a song with no part that names chords, which leaves
     /// its row out.
     pub chord_part: Option<&'a ChordPartChoice>,
@@ -184,10 +183,8 @@ pub struct PartsView<'a> {
     /// is, from 0 to 1: drawn in each part's color under its name (G). `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
     /// The slim panel (the header's width button): each part's name with its lane chip and a
-    /// button that opens its Solo and Mute on a line under it, and Reset as a picture.
+    /// "⋯" whose list holds its Solo and Mute, and Reset as a picture.
     pub slim: bool,
-    /// The parts whose Solo and Mute the slim panel shows on a line under them.
-    pub opened: &'a [usize],
 }
 
 /// The color picker open under a part's number, over the rows.
@@ -265,11 +262,6 @@ fn row_gap(scale: Scale, density: Density) -> f32 {
     })
 }
 
-/// How much taller a part opened in the slim panel is: the line its Solo and Mute take.
-fn opened_h(scale: Scale) -> f32 {
-    control_h(scale, Density::Compact) + scale.pt(8.0)
-}
-
 /// A small control's height: Solo, Mute and the lane chip.
 fn control_h(scale: Scale, density: Density) -> f32 {
     match (density, scale.is_touch()) {
@@ -299,10 +291,9 @@ fn reset_h(scale: Scale, slim: bool) -> f32 {
     }
 }
 
-/// How tall everything under the rows is: By channel, the chord part and Reset.
+/// How tall everything under the rows is: the chord part and Reset.
 fn foot_h(scale: Scale, view: &PartsView) -> f32 {
-    let groups = usize::from(view.by_channel.is_some() && !view.slim)
-        + usize::from(view.chord_part.is_some());
+    let groups = usize::from(view.chord_part.is_some());
     groups as f32 * (group_h(scale) + group_gap(scale)) + reset_h(scale, view.slim)
 }
 
@@ -312,9 +303,8 @@ impl PartsLayout {
     #[must_use]
     pub fn width(scale: Scale, (_, slim): (Density, bool), width: f32) -> f32 {
         let points = match (slim, scale.is_touch()) {
-            // The slim widths hold the chevron at the front of each row too (14 points and 6 after).
             (true, true) => 340.0,
-            (true, false) => 290.0,
+            (true, false) => 270.0,
             (false, false) => 360.0,
             (false, true) => 400.0,
         };
@@ -349,11 +339,7 @@ impl PartsLayout {
 
     /// How tall everything under the header is in `density`.
     fn content_height(scale: Scale, density: Density, view: &PartsView) -> f32 {
-        let rows = view.parts.len() as f32 * (row_h(scale, density) + row_gap(scale, density))
-            + (0..view.parts.len())
-                .filter(|&i| view.slim && view.opened.contains(&i))
-                .count() as f32
-                * opened_h(scale);
+        let rows = view.parts.len() as f32 * (row_h(scale, density) + row_gap(scale, density));
         rows + scale.pt(8.0) - row_gap(scale, density) + foot_h(scale, view)
     }
 
@@ -391,12 +377,9 @@ impl PartsLayout {
             density,
             timelines: view.timelines,
             slim: view.slim,
-            opened: view.opened,
         };
         for (index, part) in view.parts.iter().enumerate() {
-            let open = view.slim && view.opened.contains(&index);
-            let extra = if open { opened_h(s) } else { 0.0 };
-            let rect = FRect::new(x, y, w, row_h(s, density) + extra);
+            let rect = FRect::new(x, y, w, row_h(s, density));
             lay.row(
                 &mut rows,
                 (&mut kinds, &mut notes),
@@ -406,20 +389,9 @@ impl PartsLayout {
             );
             y += rect.h + row_gap(s, density);
         }
-        // Under the rows, as they are seldom changed: the parts by channel (not in the slim
-        // panel), the song's chord part, and Reset last.
+        // Under the rows, as they are seldom changed: the song's chord part, and Reset last. The
+        // parts by channel are the View panel's.
         y += s.pt(8.0) - row_gap(s, density);
-        if let Some(on) = view.by_channel.filter(|_| !view.slim) {
-            let switch_w = rows.switch_size().0;
-            let inner = lay.group(
-                &mut rows,
-                FRect::new(x, y, w, group_h(s)),
-                ("parts-by-channel", Some("parts-by-channel-hint")),
-                switch_w,
-            );
-            rows.switch(inner, on, PartsHit::ByChannel);
-            y += group_h(s) + group_gap(s);
-        }
         if let Some(choice) = view.chord_part {
             let group = FRect::new(x, y, w, group_h(s));
             let label = choice.label.as_str();
@@ -648,8 +620,8 @@ impl PartsLayout {
     }
 }
 
-/// Lays out the panel's frame and header: its name, and as pictures the timelines, Open every
-/// (slim only), the pin, the width and Close.
+/// Lays out the panel's frame and header: its name, and as pictures the timelines, the pin, the
+/// width and Close.
 fn lay_out_header(
     text: &Text,
     (s, words): (Scale, &Catalog),
@@ -663,8 +635,7 @@ fn lay_out_header(
     let header = panel.header;
     // Set close together on a touch screen, so the name has room.
     let gap = SidePanel::button_gap(s);
-    let count = if view.slim { 5.0f32 } else { 4.0 };
-    let buttons_w = count.mul_add(t, count * gap);
+    let buttons_w = 4.0f32.mul_add(t, 4.0 * gap);
     let title_w = (text.width(&title) + gap).min((header.w - buttons_w).max(0.0));
     panel.lay_out(&mut chrome, &title, title_w);
     let right = header.x + header.w - t;
@@ -700,27 +671,7 @@ fn lay_out_header(
         !over,
         PartsHit::Pin,
     );
-    // The slim panel opens or closes every part's controls at once, beside the pin as on the
-    // Lanes panel: the picture says what a click does, lit while all are open.
-    let mut next_x = pin_x - gap - t;
-    if view.slim {
-        let all_open = all_opened(view);
-        chrome.button(
-            FRect::new(next_x, header.y, t, t),
-            (
-                "",
-                Some(if all_open {
-                    Glyph::Collapse
-                } else {
-                    Glyph::Expand
-                }),
-            ),
-            Style::Plain,
-            all_open,
-            PartsHit::OpenEvery,
-        );
-        next_x -= gap + t;
-    }
+    let next_x = pin_x - gap - t;
     // The timelines, for a touch screen with no G key; lit while they are shown.
     chrome.button(
         FRect::new(next_x, header.y, t, t),
@@ -732,30 +683,32 @@ fn lay_out_header(
     chrome
 }
 
-/// Whether every part's controls are open on a line under it in `view`, and there is a part.
-#[must_use]
-pub fn all_opened(view: &PartsView) -> bool {
-    !view.parts.is_empty() && (0..view.parts.len()).all(|i| view.opened.contains(&i))
+/// The items of part `part`'s "⋯" list: its Solo and Mute, each by its picture's words and
+/// checked while on. `None` for a part there is not.
+fn more_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<ListItem<PartsHit>>> {
+    let line = view.parts.get(part)?;
+    Some(vec![
+        ListItem::item(words.msg("parts-solo"), PartsHit::Solo(part)).checked(line.solo),
+        ListItem::item(words.msg("parts-mute"), PartsHit::Mute(part)).checked(line.muted),
+    ])
 }
 
-/// The items of part `part`'s lane chip's list: each lane there is, by its badge and label,
-/// checked when the part is on it and dimmed when it takes no parts; *No lane*, checked when the
-/// part is on none; *New lane* with the letter it would take, dimmed with six lanes or when the
-/// part is alone on its lane already. `None` for a part there is not.
+/// The items of part `part`'s lane chip's list: *No lane* first, checked when the part is on
+/// none; each lane there is, by its badge and label, checked when the part is on it and dimmed
+/// when it takes no parts; *New lane* with the letter it would take, dimmed with six lanes or when
+/// the part is alone on its lane already; and, when the song has a chord part to choose, a line
+/// and then [*Set as chord part*](chord_part_item). `None` for a part there is not.
 fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<ListItem<PartsHit>>> {
     let on = lane_of(view.parts.get(part)?);
     let put = |on| PartsHit::PutPart { part, on };
-    let mut items: Vec<ListItem<PartsHit>> = view
-        .lanes
-        .iter()
-        .map(|lane| {
-            ListItem::item(lane.label.clone(), put(PutOn::Lane(lane.letter)))
-                .lead(Lead::Badge(lane.letter))
-                .checked(on == Some(lane.letter))
-                .enabled(lane.shows.holds_parts())
-        })
-        .collect();
+    let mut items: Vec<ListItem<PartsHit>> = Vec::with_capacity(view.lanes.len() + 2);
     items.push(ListItem::item(words.msg("parts-no-lane"), put(PutOn::None)).checked(on.is_none()));
+    items.extend(view.lanes.iter().map(|lane| {
+        ListItem::item(lane.label.clone(), put(PutOn::Lane(lane.letter)))
+            .lead(Lead::Badge(lane.letter))
+            .checked(on == Some(lane.letter))
+            .enabled(lane.shows.holds_parts())
+    }));
     let alone = on.is_some_and(|letter| {
         view.parts
             .iter()
@@ -768,7 +721,30 @@ fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
         Some(free) => new.lead(Lead::Badge(free)),
         None => new,
     });
+    if let Some(choice) = view.chord_part {
+        items.push(ListItem::separator());
+        items.push(chord_part_item(words, choice, part, PartsHit::ChordPart));
+    }
     Some(items)
+}
+
+/// *Set as chord part* for part `part` in a lane chip's list, the Parts panel's or the Lanes
+/// panel's, answering `hit`: checked while the part is `choice`'s chosen one, when a click on it
+/// goes back to Auto (`hit(None)`), and dimmed for a part that names no chords.
+pub(crate) fn chord_part_item<H>(
+    words: &Catalog,
+    choice: &ChordPartChoice,
+    part: usize,
+    hit: impl Fn(Option<usize>) -> H,
+) -> ListItem<H> {
+    let chosen = choice.chosen == Some(part);
+    let names_chords = choice.choices.iter().any(|(p, _)| *p == Some(part));
+    ListItem::item(
+        words.msg("parts-set-chord-part"),
+        hit((!chosen).then_some(part)),
+    )
+    .checked(chosen)
+    .enabled(chosen || names_chords)
 }
 
 /// The items of the chord part's list: Auto and each part that names chords, the chosen one
@@ -802,6 +778,7 @@ fn list_popup(
 ) -> Option<ListPopup<PartsHit>> {
     let (anchor_hit, items) = match open {
         PartsList::PartLane(part) => (PartsHit::Lane(part), lane_items(words, view, part)?),
+        PartsList::More(part) => (PartsHit::More(part), more_items(words, view, part)?),
         PartsList::ChordPart => (
             PartsHit::ChordPartOpen,
             chord_part_items(words, view.chord_part?),
@@ -1017,21 +994,19 @@ struct RowLayout<'a> {
     density: Density,
     /// Each part's timeline, by part number, and the mark across them, drawn under the names.
     timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
-    /// The slim panel: the lane chip on every row, and Solo and Mute only on the parts opened.
+    /// The slim panel: the lane chip and the "⋯" on every row, Solo and Mute in its list.
     slim: bool,
-    /// The parts whose Solo and Mute show on a line under them, in the slim panel.
-    opened: &'a [usize],
 }
 
-/// How the slim row's button is drawn, saying what the part sounds like now: headphones while
-/// soloed, the struck circle in its color while muted, the loudspeaker otherwise.
-fn sound_face(part: &PartLine) -> (Glyph, Style, bool) {
+/// How the slim row's "⋯" is drawn, saying what the part sounds like now: lit while soloed, in
+/// the color of a part off while muted, plain otherwise.
+fn sound_face(part: &PartLine) -> (Style, bool) {
     if part.solo {
-        (Glyph::Solo, Style::Mini, true)
+        (Style::Mini, true)
     } else if part.muted {
-        (Glyph::Off, Style::SegmentTint(theme::OFF), true)
+        (Style::SegmentTint(theme::OFF), true)
     } else {
-        (Glyph::Heard, Style::Mini, false)
+        (Style::Mini, false)
     }
 }
 
@@ -1084,18 +1059,18 @@ impl RowLayout<'_> {
         );
         let control_y = line.y + (line.h - ch) / 2.0;
         let gap = s.pt(4.0);
-        // From the right of the name's line: in the slim panel one button drawn as what the part
-        // sounds like, which opens its Solo and Mute on a line under the name; the lane chip on
-        // every row, so the names line up; and in the compact layout Solo and Mute before it.
+        // From the right of the name's line: in the slim panel a "⋯" drawn as what the part
+        // sounds like, whose list holds its Solo and Mute; the lane chip on every row, so the
+        // names line up; and in the compact layout Solo and Mute before it.
         let mut right = line.x + line.w;
         if self.slim {
-            let (glyph, style, on) = sound_face(part);
+            let (style, on) = sound_face(part);
             layer.button(
                 FRect::new(right - ch, control_y, ch, ch),
-                ("", Some(glyph)),
+                ("", Some(Glyph::More)),
                 style,
                 on,
-                PartsHit::Open(index),
+                PartsHit::More(index),
             );
             right -= ch + gap;
         }
@@ -1109,16 +1084,7 @@ impl RowLayout<'_> {
             Self::sound_buttons(layer, (solo, mute), ("", ""), (index, part));
         }
         right -= s.pt(6.0);
-        if self.slim && self.opened.contains(&index) {
-            // On their own line under the name, at its right: Solo, then Mute. The lane chip
-            // stays on the row above, where it is always in reach.
-            let ch = control_h(s, Density::Compact);
-            let y = line.y + line.h;
-            let end = line.x + line.w;
-            let mute = FRect::new(end - ch, y, ch, ch);
-            let solo = FRect::new(end - 2.0 * ch - gap, y, ch, ch);
-            Self::sound_buttons(layer, (solo, mute), ("", ""), (index, part));
-        } else if !self.slim && d == Density::Full {
+        if !self.slim && d == Density::Full {
             // On the line under the name, from its left: Solo and Mute with their words.
             let y = rect.y + rect.h - pad - ch;
             let solo_words = self.words.msg("parts-solo");
@@ -1259,8 +1225,8 @@ impl RowLayout<'_> {
         inner
     }
 
-    /// Lays out part `index`'s name's line, `line`, from its left up to `right`: in the slim
-    /// panel a chevron, then its number, light, kind, timeline when shown, name and marks.
+    /// Lays out part `index`'s name's line, `line`, from its left up to `right`: its number,
+    /// light, kind, timeline when shown, name and marks.
     fn left_side(
         &self,
         layer: &mut Layer<PartsHit>,
@@ -1274,27 +1240,6 @@ impl RowLayout<'_> {
         let color = part.color.map(falling_fill);
         let swatch = color.unwrap_or(theme::RAISED);
         let mut left = line.x;
-        // The slim panel first has a chevron saying the row opens, as a lane's card does on the
-        // Lanes panel: right while closed, down while its controls are open under the name. A
-        // click on it opens or closes them as the row's button does.
-        if self.slim {
-            let open = self.opened.contains(&index);
-            let chev_side = s.pt(14.0).min(line.h);
-            // The picture is drawn square in the middle of its rect, so the whole height is its.
-            layer.push(
-                FRect::new(left, line.y, chev_side, line.h),
-                Kind::Picture {
-                    glyph: if open {
-                        Glyph::ChevronDown
-                    } else {
-                        Glyph::ChevronRight
-                    },
-                    color: if open { theme::INK } else { theme::DIM },
-                },
-                Some(PartsHit::Open(index)),
-            );
-            left += chev_side + s.pt(6.0);
-        }
         let side = s.pt(if d == Density::Full { 28.0 } else { 22.0 });
         let square = FRect::new(left, line.y + (line.h - side) / 2.0, side, side);
         layer.push(
@@ -1345,34 +1290,16 @@ impl RowLayout<'_> {
         // The timeline, in the color the part's notes fall in, the same as its number's square
         // (dimmer for a part muted), under the name from where it starts to the buttons. Every
         // row's starts and ends at the same place, so the parts' timelines line up.
-        if let Some((all, at)) = self.timelines {
-            // Low in the line, the tallest bar under the top of the name's letters.
-            let inset = s.pt(3.0);
-            let h = (line.h - 2.0 * inset) * 0.7;
-            let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
-            // A part with no color of its own keeps a faint gray, out of the name's way.
-            let color = match (color, part.muted) {
-                (Some(fill), false) => fill,
-                (Some(fill), true) => mix(theme::STAGE, fill, 0.5),
-                (None, false) => mix(theme::STAGE, theme::DIM, 0.28),
-                (None, true) => mix(theme::STAGE, theme::DIM, 0.14),
-            };
-            // The name is drawn over the bars, so the color is dimmed toward the panel until the
-            // name reads over it: a pale part color, mint or peach, would swallow the letters.
-            let color = behind_text(color, theme::STAGE, ink);
-            layer.push(
-                FRect::new(
-                    left,
-                    line.y + line.h - inset - h,
-                    (right - left).max(0.0),
-                    h,
+        if let Some(timelines) = self.timelines {
+            timeline(
+                layer,
+                s,
+                (
+                    FRect::new(left, line.y, (right - left).max(0.0), line.h),
+                    ink,
                 ),
-                Kind::Bars {
-                    heights: bins.to_vec(),
-                    color,
-                    mark: Some((at, mix(theme::STAGE, theme::INK, 0.55))),
-                },
-                None,
+                timelines,
+                (index, part),
             );
         }
         let name = ui::fit(self.text.small(), &part.name, name_w);
@@ -1399,6 +1326,42 @@ impl RowLayout<'_> {
             }
         }
     }
+}
+
+/// Lays out part `index`'s timeline across `line`, under its name, which is drawn over it in
+/// `ink`: the bars in the color the part's notes fall in (dimmer for a part muted), with the mark
+/// across them at `at` of `all`'s `(bins, at)`. The Parts panel and the Lanes panel both draw it,
+/// so a part's row reads the same on either.
+pub(crate) fn timeline<H: Copy>(
+    layer: &mut Layer<H>,
+    s: Scale,
+    (line, ink): (FRect, Rgb),
+    (all, at): (&[[f32; TIMELINE_BINS]], f32),
+    (index, part): (usize, &PartLine),
+) {
+    // Low in the line, the tallest bar under the top of the name's letters.
+    let inset = s.pt(3.0);
+    let h = (line.h - 2.0 * inset) * 0.7;
+    let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
+    // A part with no color of its own keeps a faint gray, out of the name's way.
+    let color = match (part.color.map(falling_fill), part.muted) {
+        (Some(fill), false) => fill,
+        (Some(fill), true) => mix(theme::STAGE, fill, 0.5),
+        (None, false) => mix(theme::STAGE, theme::DIM, 0.28),
+        (None, true) => mix(theme::STAGE, theme::DIM, 0.14),
+    };
+    // The name is drawn over the bars, so the color is dimmed toward the panel until the name
+    // reads over it: a pale part color, mint or peach, would swallow the letters.
+    let color = behind_text(color, theme::STAGE, ink);
+    layer.push(
+        FRect::new(line.x, line.y + line.h - inset - h, line.w, h),
+        Kind::Bars {
+            heights: bins.to_vec(),
+            color,
+            mark: Some((at, mix(theme::STAGE, theme::INK, 0.55))),
+        },
+        None,
+    );
 }
 
 #[cfg(test)]
@@ -1485,14 +1448,12 @@ mod tests {
             free: Some(letter(3)),
             cursor: Some(0),
             reset_armed: false,
-            by_channel: Some(false),
             chord_part: Some(&CHORDS),
             list: None,
             list_scroll: 0.0,
             color_open: None,
             timelines: None,
             slim: false,
-            opened: &[],
         }
     }
 
@@ -1661,7 +1622,12 @@ mod tests {
         };
         for locale in Locale::ALL.iter().copied() {
             let (touch, mouse) = (room(true, locale), room(false, locale));
-            assert!(touch >= mouse - 0.01, "{locale:?}: {touch} < {mouse}");
+            // The name whole on either, or the touch screen's as roomy as the mouse's.
+            let name = Text::debug().width(&crate::words::messages(locale).msg("frame-parts"));
+            assert!(
+                touch >= mouse - 0.01 || touch >= name,
+                "{locale:?}: {touch} < {mouse}"
+            );
             assert!(touch >= 80.0, "{locale:?}: {touch}");
         }
     }
@@ -1800,7 +1766,7 @@ mod tests {
     }
 
     #[test]
-    fn the_chip_s_list_offers_the_lanes_no_lane_and_new_lane() {
+    fn the_chip_s_list_offers_no_lane_the_lanes_and_new_lane() {
         let list = parts(4);
         let open = |part: usize| {
             lay_out_view(
@@ -1818,17 +1784,56 @@ mod tests {
         assert_eq!(
             list_items(&layout),
             vec![
+                ("No lane".to_owned(), put(0, PutOn::None), true),
                 (
                     "Right hand".to_owned(),
                     put(0, PutOn::Lane(letter(0))),
                     false
                 ),
-                ("Chart · Keys".to_owned(), None, false),
+                (
+                    "Chart · Keys".to_owned(),
+                    put(0, PutOn::Lane(letter(1))),
+                    false
+                ),
                 ("Notes".to_owned(), put(0, PutOn::Lane(letter(2))), false),
-                ("No lane".to_owned(), put(0, PutOn::None), true),
                 ("New lane".to_owned(), put(0, PutOn::New), false),
+                ("Set as chord part".to_owned(), None, false),
             ],
-            "a lane of chords dimmed, No lane checked"
+            "No lane first and checked, and a part naming no chords cannot be the chord part"
+        );
+        // A line sets it apart from the lanes.
+        let raw = lane_items(crate::words::messages(Locale::English), &view(&parts(4)), 0).unwrap();
+        assert!(matches!(raw[raw.len() - 2], ListItem::Separator));
+        // Set as chord part: a part naming chords becomes it; the one chosen is checked, and a
+        // click on it goes back to Auto.
+        let last = |part: usize| {
+            list_items(&lay_out_view(
+                &PartsView {
+                    list: Some(PartsList::PartLane(part)),
+                    ..view(&parts(6))
+                },
+                false,
+                720.0,
+                false,
+            ))
+            .pop()
+            .unwrap()
+        };
+        assert_eq!(
+            last(5),
+            (
+                "Set as chord part".to_owned(),
+                Some(PartsHit::ChordPart(Some(5))),
+                false
+            )
+        );
+        assert_eq!(
+            last(3),
+            (
+                "Set as chord part".to_owned(),
+                Some(PartsHit::ChordPart(None)),
+                true
+            )
         );
         // Every lane and New lane lead with their badges: A, B, C, and D for the new one.
         let badges: Vec<String> = layout
@@ -1851,10 +1856,10 @@ mod tests {
         // A part on a lane: that lane checked.
         let items = list_items(&open(2));
         assert_eq!(
-            items[2],
+            items[3],
             ("Notes".to_owned(), put(2, PutOn::Lane(letter(2))), true)
         );
-        assert!(!items[3].2, "No lane unchecked");
+        assert!(!items[0].2, "No lane unchecked");
         // Each item answers its click.
         let layout = open(0);
         for hit in [
@@ -1883,7 +1888,10 @@ mod tests {
                 720.0,
                 false,
             );
-            list_items(&layout).last().cloned().unwrap()
+            list_items(&layout)
+                .into_iter()
+                .find(|item| item.0 == "New lane")
+                .unwrap()
         };
         let free = Some(letter(3));
         assert_eq!(new_lane(&list, 0, free).1, put(0, PutOn::New), "on no lane");
@@ -2005,21 +2013,17 @@ mod tests {
     }
 
     #[test]
-    fn the_foot_is_by_channel_then_the_chord_part_then_reset() {
+    fn the_foot_is_the_chord_part_then_reset() {
         let list = parts(6);
         let layout = lay_out(&list, false, 720.0, 0.0);
         let last_row = rect_of(&layout, PartsHit::Select(5));
-        let by_channel = rect_of(&layout, PartsHit::ByChannel);
         let chord = rect_of(&layout, PartsHit::ChordPartOpen);
         let reset = rect_of(&layout, PartsHit::Reset);
-        assert!(last_row.y + last_row.h <= by_channel.y);
-        assert!(by_channel.y + by_channel.h <= chord.y);
+        assert!(last_row.y + last_row.h <= chord.y);
         assert!(chord.y + chord.h <= reset.y);
-        for hit in [
-            PartsHit::ByChannel,
-            PartsHit::ChordPartOpen,
-            PartsHit::Reset,
-        ] {
+        // By channel is the View panel's, not here.
+        assert!(!format!("{:?}", layout.rows.widgets).contains("By channel"));
+        for hit in [PartsHit::ChordPartOpen, PartsHit::Reset] {
             assert_eq!(click(&layout, hit), Some(hit));
         }
         let end = layout.body.y + layout.content_h;
@@ -2113,7 +2117,6 @@ mod tests {
             &PartsView {
                 list: Some(PartsList::ChordPart),
                 chord_part: Some(&many),
-                by_channel: None,
                 ..view(&list)
             },
             false,
@@ -2128,7 +2131,6 @@ mod tests {
                 &PartsView {
                     list: Some(PartsList::ChordPart),
                     chord_part: Some(&many),
-                    by_channel: None,
                     list_scroll,
                     ..view(&list)
                 },
@@ -2203,47 +2205,43 @@ mod tests {
     }
 
     #[test]
-    fn the_slim_row_opens_a_part_from_a_button_drawn_as_its_sound() {
+    fn the_slim_row_ends_in_more_drawn_as_its_sound() {
         let mut list = parts(4);
         list[0].solo = true;
         let slim = PartsView {
             slim: true,
-            opened: &[],
             ..view(&list)
         };
         let shut = lay_out_view(&slim, true, 1180.0, true);
-        let open = PartsHit::Open(1);
-        assert_eq!(click(&shut, open), Some(open), "the button opens the part");
+        let more = PartsHit::More(1);
+        assert_eq!(click(&shut, more), Some(more), "the button opens its list");
         let chip = rect_of(&shut, PartsHit::Lane(1));
-        let of_open = |kind: fn(&Kind) -> bool| {
+        assert!(
+            chip.x + chip.w <= rect_of(&shut, more).x,
+            "the chip is left of it"
+        );
+        // Three dots, lit while soloed and tinted while muted, so the row still says how the part
+        // sounds: soloed, muted (part 1 of `parts`), or heard.
+        for part in 0..3 {
+            assert_eq!(button(&shut, PartsHit::More(part)).1, Some(Glyph::More));
+        }
+        assert!(button(&shut, PartsHit::More(0)).2, "soloed: lit");
+        assert!(button(&shut, PartsHit::More(1)).2, "muted: lit");
+        assert!(!button(&shut, PartsHit::More(2)).2, "heard: plain");
+        // Nothing opens in the row: no chevron, no Solo or Mute of its own, and
+        // the header has no Open every.
+        assert_eq!(
             shut.rows
                 .widgets
                 .iter()
-                .find(|w| w.hit == Some(open) && kind(&w.kind))
-                .map(|w| (w.rect, w.kind.clone()))
-        };
-        let (button_rect, _) = of_open(|k| matches!(k, Kind::Button { .. })).expect("the button");
-        assert!(chip.x + chip.w <= button_rect.x, "the chip is left of it");
-        // At the front, a chevron says the row opens, as a lane's card does; it opens it too.
-        let (chevron, pointing) =
-            of_open(|k| matches!(k, Kind::Picture { .. })).expect("the chevron");
-        let number = rect_of(&shut, PartsHit::Number(1));
-        assert!(chevron.x + chevron.w <= number.x, "before the number");
-        assert!(matches!(
-            pointing,
-            Kind::Picture {
-                glyph: Glyph::ChevronRight,
-                ..
-            }
-        ));
-        // The button says what the part sounds like: soloed, muted, or heard.
-        assert_eq!(button(&shut, PartsHit::Open(0)).1, Some(Glyph::Solo));
-        assert_eq!(button(&shut, PartsHit::Open(1)).1, Some(Glyph::Off));
-        assert_eq!(button(&shut, PartsHit::Open(2)).1, Some(Glyph::Heard));
-        // Shut, a part has no Solo or Mute of its own, nor By channel.
-        for hit in [PartsHit::Solo(1), PartsHit::Mute(1), PartsHit::ByChannel] {
+                .filter(|w| w.hit == Some(more))
+                .count(),
+            1
+        );
+        for hit in [PartsHit::Solo(1), PartsHit::Mute(1)] {
             assert!(find(&shut, hit).is_none(), "{hit:?}");
         }
+        assert!(!format!("{:?}", shut.chrome.widgets).contains("Expand"));
         assert!(shut.kinds.is_empty(), "no kind pictures");
         // A click on the name, left of the controls, puts the cursor on the part.
         let row = rect_of(&shut, PartsHit::Select(1));
@@ -2255,45 +2253,40 @@ mod tests {
     }
 
     #[test]
-    fn a_part_opened_in_the_slim_panel_holds_solo_and_mute_on_a_line_under_it() {
+    fn the_slim_row_s_more_lists_its_solo_and_mute() {
         let list = parts(6);
         for touch in [false, true] {
             let layout = lay_out_view(
                 &PartsView {
                     slim: true,
-                    opened: &[2, 4],
+                    list: Some(PartsList::More(1)),
                     ..view(&list)
                 },
                 touch,
                 720.0,
                 true,
             );
-            for part in [2, 4] {
-                let row = rect_of(&layout, PartsHit::Select(part));
-                let open = rect_of(&layout, PartsHit::Open(part));
-                let solo = rect_of(&layout, PartsHit::Solo(part));
-                let mute = rect_of(&layout, PartsHit::Mute(part));
-                assert!(
-                    solo.y >= open.y + open.h,
-                    "touch {touch}: under the row's line"
-                );
-                assert!(solo.x + solo.w <= mute.x, "Solo, then Mute");
-                assert!(inside_of(row, solo) && inside_of(row, mute));
-                for hit in [PartsHit::Solo(part), PartsHit::Mute(part)] {
-                    assert_eq!(click(&layout, hit), Some(hit));
-                }
-                assert!(row.h > rect_of(&layout, PartsHit::Select(1)).h, "taller");
+            // Part 1 is muted and not soloed.
+            assert_eq!(
+                list_items(&layout),
+                vec![
+                    ("Solo".to_owned(), Some(PartsHit::Solo(1)), false),
+                    ("Mute".to_owned(), Some(PartsHit::Mute(1)), true),
+                ],
+                "touch {touch}"
+            );
+            for hit in [PartsHit::Solo(1), PartsHit::Mute(1)] {
+                assert_eq!(click(&layout, hit), Some(hit));
             }
+            // Hung from its button, and every row as tall as the others: nothing unfolds.
+            let more = rect_of(&layout, PartsHit::More(1));
+            let popup = layout.list.as_ref().unwrap().rect;
+            assert!(popup.y >= more.y + more.h || popup.y + popup.h <= more.y);
+            let h = rect_of(&layout, PartsHit::Select(0)).h;
             assert!(
-                find(&layout, PartsHit::Solo(1)).is_none(),
-                "only the opened"
+                (0..list.len()).all(|i| (rect_of(&layout, PartsHit::Select(i)).h - h).abs() < 0.01)
             );
             // The foot: the chord part, and Reset as a picture as low as the rows' buttons.
-            assert!(find(&layout, PartsHit::ByChannel).is_none());
-            assert_eq!(
-                click(&layout, PartsHit::ChordPartOpen),
-                Some(PartsHit::ChordPartOpen)
-            );
             let reset = button(&layout, PartsHit::Reset);
             assert_eq!((reset.0.as_str(), reset.1), ("", Some(Glyph::Restart)));
             assert!(rect_of(&layout, PartsHit::Reset).h < Scale::touch(1.0).target());
@@ -2305,43 +2298,6 @@ mod tests {
                 .count();
             assert_eq!(lights, list.len(), "every part keeps its light");
         }
-    }
-
-    #[test]
-    fn the_slim_panel_opens_every_part_at_once_from_the_header() {
-        let list = parts(3);
-        let glyph_of = |opened: &[usize], slim: bool| {
-            let layout = lay_out_view(
-                &PartsView {
-                    slim,
-                    opened,
-                    ..view(&list)
-                },
-                false,
-                720.0,
-                true,
-            );
-            let in_chrome = |hit| {
-                layout
-                    .chrome
-                    .widgets
-                    .iter()
-                    .find(|w| w.hit == Some(hit))
-                    .map(|w| (w.rect, w.kind.clone()))
-            };
-            let every = in_chrome(PartsHit::OpenEvery);
-            let pin = in_chrome(PartsHit::Pin).map(|(rect, _)| rect);
-            (every, pin)
-        };
-        let (every, pin) = glyph_of(&[0, 2], true);
-        let (rect, kind) = every.expect("the slim panel has the button");
-        let pin = pin.expect("pin");
-        assert_eq!(rect.y, pin.y, "in the header, as on the Lanes panel");
-        assert!(rect.x < pin.x, "before the pin");
-        assert!(format!("{kind:?}").contains("Expand"));
-        let (every, _) = glyph_of(&[2, 0, 1], true);
-        assert!(format!("{:?}", every.unwrap().1).contains("Collapse"));
-        assert!(glyph_of(&[], false).0.is_none(), "the whole panel has none");
     }
 
     #[test]
@@ -2395,7 +2351,7 @@ mod tests {
             for &i in &bars {
                 let r = widgets[i].rect;
                 for w in widgets.iter().filter(|w| {
-                    !matches!(w.hit, Some(PartsHit::Select(_) | PartsHit::Open(_)))
+                    !matches!(w.hit, Some(PartsHit::Select(_) | PartsHit::More(_)))
                         && (matches!(w.kind, Kind::Button { .. }) || w.hit.is_some())
                 }) {
                     let apart = r.x + r.w <= w.rect.x

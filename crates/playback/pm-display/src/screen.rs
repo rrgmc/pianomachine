@@ -3344,11 +3344,27 @@ impl Screen {
     }
 
     /// The chords lane `lane` of `shown` plays, among every lane drawn, the every lane first when
-    /// it shows, when it is a lane of chords: the song's chart, or the chords of the notes of
-    /// its parts together. `None` where there are none.
+    /// it shows, when it is a lane of chords: the chords of the notes of the parts on it, or with
+    /// none on it the song's, from its type: the chart, the chord part's, or every melodic part's
+    /// together. `None` where there are none.
     fn lane_voicing(&self, shown: Shown, lane: usize) -> Option<Rc<Voicing>> {
         let own = lane.checked_sub(usize::from(shown.every))?;
-        match Self::lane_type(&shown, own) {
+        let kind = Self::lane_type(&shown, own);
+        if kind == LaneType::Notes {
+            return None;
+        }
+        let place = Place::of(&shown);
+        let on: Vec<usize> = (0..self.part_keys.len())
+            .filter(|&part| {
+                self.part_keys[part].is_some()
+                    && shown.played.get(part).copied().unwrap_or(false)
+                    && place.lane(part) == lane
+            })
+            .collect();
+        if !on.is_empty() {
+            return self.parts_voicing(shown.song, on);
+        }
+        match kind {
             LaneType::Notes => None,
             LaneType::Chart => self.chart_voicing.clone(),
             LaneType::ChordPart => {
@@ -7713,6 +7729,7 @@ mod tests {
 
     #[test]
     fn a_lane_of_chords_takes_its_chords_keys_and_drops_its_parts_notes() {
+        // The chart's chords on a lane with no part; the second part, on it, then gives way.
         use LaneKind::{Chords, Keys};
         // A melody on each of two lanes, and a chart of two chords, transposed up a tone.
         let song = Song {
@@ -7736,7 +7753,7 @@ mod tests {
         let lane = [0u8, 1];
         let shown = Shown {
             lane_types: &types,
-            ..kept_shown(&song, &parts, &[true, true], &lane, 2, false)
+            ..kept_shown(&song, &parts, &[true, false], &lane, 2, false)
         };
         let stage = stage_of(&screen, shown, 1280.0);
         assert_eq!(stage.kinds, [Keys, Chords]);
@@ -7764,7 +7781,18 @@ mod tests {
             assert_eq!(Screen::lane_bass(&with, 1), shows, "{global} {lane_bass:?}");
             assert_eq!(slash.played(shows).len(), if shows { 4 } else { 3 });
         }
-        // Only the first lane's part falls; the second's notes give way to the chords.
+        // With the second part on the lane of chords, only the first lane's part falls; the
+        // second's notes give way to the chords, its own (none, from one note at a time).
+        let shown = Shown {
+            lane_types: &types,
+            ..kept_shown(&song, &parts, &[true, true], &lane, 2, false)
+        };
+        let stage = stage_of(&screen, shown, 1280.0);
+        assert_eq!(stage.kinds, [Keys, Chords]);
+        assert!(
+            screen.lane_voicing(shown, 1).is_none(),
+            "its part's chords, not the chart's"
+        );
         let (kept_lane, numbers) = screen.lanes_kept(&shown);
         let played = Screen::kept_played(&shown, &numbers);
         let kept = screen.kept_shown(shown, &played, &kept_lane, &numbers);

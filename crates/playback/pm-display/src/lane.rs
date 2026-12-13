@@ -90,13 +90,13 @@ impl std::fmt::Display for Letter {
 /// What a lane shows: its parts' notes, chords, or the lyrics.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum LaneShows {
-    /// The notes of the parts on it. The only kind that holds parts, and that sounds.
+    /// The notes of the parts on it.
     #[default]
     Notes,
-    /// Chords, from [a source](ChordsFrom), drawn as [its instrument](crate::LaneInstrument)
-    /// says.
+    /// Chords, drawn as [its instrument](crate::LaneInstrument) says: the chords of the notes of
+    /// the parts on it, or with no part on it the song's, from [a source](ChordsFrom).
     Chords,
-    /// The lyrics, two lines at a time.
+    /// The lyrics, two lines at a time; holds no parts.
     Lyrics,
 }
 
@@ -120,14 +120,15 @@ impl LaneShows {
         Self::ALL.into_iter().find(|k| k.name() == name)
     }
 
-    /// Whether parts go on a lane of this kind, and it sounds: only a lane of notes.
+    /// Whether parts go on a lane of this kind, and it sounds: a lane of notes or of chords.
     #[must_use]
     pub fn holds_parts(self) -> bool {
-        self == LaneShows::Notes
+        self != LaneShows::Lyrics
     }
 }
 
-/// Where a lane of chords takes its chords from.
+/// Where a lane of chords with no part on it takes its chords from: the song's chords, rather
+/// than its parts'.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum ChordsFrom {
     /// The song's own chord chart.
