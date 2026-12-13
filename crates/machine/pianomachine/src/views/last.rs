@@ -11,7 +11,8 @@
 //! views folder that is used when the person has chosen none (`PianoMachine/Last` in their
 //! documents, `Last` in a device's), whichever views folder they chose, so it is never moved,
 //! exported or imported with the views. `PM_VIEWS` names the views folder for a run, and the
-//! setups go beside it; set and empty, it keeps none, as it keeps no views.
+//! setups go beside it; set and empty, it keeps none, as it keeps no views. A run with a data
+//! folder of its own (`PM_DATA`) keeps them as its views, in `Last` there.
 //!
 //! **A file is written whenever the setup changes, and kept once written**, a song set back as it
 //! opened included: a song with a file of its own has had its setup, so Pocket's lanes for it
@@ -58,7 +59,7 @@ pub fn folder() -> Option<PathBuf> {
 }
 
 /// The folder of last setups beside the views folder `views`.
-fn beside(views: &Path) -> Option<PathBuf> {
+pub(crate) fn beside(views: &Path) -> Option<PathBuf> {
     let parent = views.parent().filter(|p| !p.as_os_str().is_empty());
     Some(parent.map_or_else(|| PathBuf::from(FOLDER), |p| p.join(FOLDER)))
 }

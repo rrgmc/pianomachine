@@ -516,6 +516,10 @@ pub fn folder(chosen: Option<&str>) -> Option<PathBuf> {
 /// which a cloud drive often syncs already; on a device `Views` in the folder the person can reach
 /// ([`pm_machine_core::folders::device_dirs`]): the app's own documents on iOS, which the Files app
 /// shows, and its external files folder on Android; none where there is no documents folder.
+///
+/// A run given a data folder of its own (`PM_DATA`, [`pm_machine_core::folders::named_data_dir`])
+/// keeps its views in `Views` there instead, so a trial saving a view writes into none of the
+/// person's folders.
 pub fn default_folder() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
@@ -523,9 +527,21 @@ pub fn default_folder() -> Option<PathBuf> {
     if let Some(dirs) = pm_machine_core::folders::device_dirs() {
         return Some(dirs.documents.join("Views"));
     }
-    directories::UserDirs::new()
-        .and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
-        .map(|documents| documents.join("PianoMachine").join("Views"))
+    default_folder_in(pm_machine_core::folders::named_data_dir(), || {
+        directories::UserDirs::new().and_then(|dirs| dirs.document_dir().map(Path::to_path_buf))
+    })
+}
+
+/// [`default_folder`] on a desktop: `Views` in the run's own data folder `named` when there is
+/// one, else `PianoMachine/Views` in the person's `documents`.
+fn default_folder_in(
+    named: Option<PathBuf>,
+    documents: impl FnOnce() -> Option<PathBuf>,
+) -> Option<PathBuf> {
+    match named {
+        Some(data) => Some(data.join("Views")),
+        None => documents().map(|documents| documents.join("PianoMachine").join("Views")),
+    }
 }
 
 /// The views in `file`; none when it is missing, and when it does not parse, which moves it aside
@@ -856,6 +872,27 @@ mod tests {
         let parts = [part("Drums", &[9]), part("Drums", &[9])];
         let saved = [setting("Kit", &[9])];
         assert_eq!(match_parts(&saved, &parts), [None]);
+    }
+
+    #[test]
+    fn a_run_with_a_data_folder_of_its_own_keeps_its_views_there() {
+        let trial = PathBuf::from("trial");
+        let documents = || Some(PathBuf::from("documents"));
+        assert_eq!(
+            default_folder_in(Some(trial.clone()), documents),
+            Some(trial.join("Views"))
+        );
+        assert_eq!(
+            default_folder_in(None, documents),
+            Some(
+                PathBuf::from("documents")
+                    .join("PianoMachine")
+                    .join("Views")
+            )
+        );
+        assert_eq!(default_folder_in(None, || None), None);
+        // The songs' last setups go beside the views, so into the trial's folder too.
+        assert_eq!(last::beside(&trial.join("Views")), Some(trial.join("Last")));
     }
 
     #[test]
