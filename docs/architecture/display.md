@@ -651,7 +651,10 @@ part's color mixed toward `theme::STAGE`, dimmer for a part muted (`parts::timel
 Lanes panel's rows call too, from `LanesView::timelines`, from the name to the lane chip; `None` on
 Pocket's sheet). The Views button is on the Lanes
 panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its picture
-(`Glyph::Views`) alone. The Parts panel's header has the title, the timelines
+(`Glyph::Views`) alone. Left of Views is Edit (`LanesHit::Edit`, `Glyph::Rename`, lit while
+`LanesView::editing`; a dim picture with no lane, when `lanes::editing` holds anyway), and on
+Pocket's sheet it is left of Close. Out of editing, `Rows` lays out no *Add a part*, no *New lane*
+and no parts on no lane; the sheet's *Shape* gets a row of its own. The Parts panel's header has the title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (290 or 340 points, with room for the chevron, never `Full`; `SLIM_AT_FIRST` makes

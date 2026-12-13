@@ -2276,6 +2276,9 @@ struct App {
     /// Whether the Lanes panel is slim (its header's width button): narrower, its switches
     /// pictures alone. Kept while the panel is closed.
     lanes_slim: bool,
+    /// Whether the Lanes panel is being edited (its header's Edit): *Add a part*, *New lane* and
+    /// the parts on no lane show. Remembered.
+    lanes_editing: bool,
     /// The lanes whose parts the Lanes panel shows, unfolded.
     lanes_opened: Vec<Letter>,
     /// The list open over the Lanes panel, if any: a lane's settings, its parts to add, a part's
@@ -5026,6 +5029,7 @@ impl App {
                 let (now, _) = self.shown_position;
                 (self.screen.timelines(), self.screen.progress(now))
             }),
+            editing: self.lanes_editing,
         };
         if self.compact() {
             // Pocket's sheet: no cursor, every card at its full width, no timelines.
@@ -5111,6 +5115,13 @@ impl App {
                 self.lanes_slim = !self.lanes_slim;
                 let slim = self.lanes_slim;
                 self.remember(|s| s.display.lanes_slim = slim);
+            }
+            LanesHit::Edit => {
+                self.lanes_editing = !self.lanes_editing;
+                let editing = self.lanes_editing;
+                // A list hung from what goes away goes with it.
+                self.lanes_list = None;
+                self.remember(|s| s.display.lanes_editing = editing);
             }
             LanesHit::OpenEvery => {
                 let notes: Vec<Letter> = self.loaded.as_ref().map_or_else(Vec::new, |l| {
@@ -8052,6 +8063,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         parts_slim: settings.display.parts_slim,
         parts_opened: Vec::new(),
         lanes_slim: settings.display.lanes_slim,
+        lanes_editing: settings.display.lanes_editing,
         lanes_opened: Vec::new(),
         lanes_list: None,
         parts_list: None,

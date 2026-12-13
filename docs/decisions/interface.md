@@ -1840,6 +1840,13 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   [a part picked on the screen](#the-keys-for-parts) already was; with any other panel or none,
   the Parts panel opens on it. Opening Parts from the Lanes panel would throw away the panel the
   song is played from for a part it already lists.
+- **Edit, a pencil in the header, shows or hides what makes and fills lanes** (2026-12-13): each
+  lane's *Add a part*, *New lane* and *Not on a lane*. Off, the panel is the lanes and their parts
+  alone, which is what a player looks at once the lanes are set up; a part's lane chip still
+  moves it. With no lane yet the panel is edited whatever Edit says, and Edit is dim, since a lane
+  is made only from there. On at first, so a new player sees how lanes are made, and remembered.
+  The slim panel is wider by a button to keep it; Pocket's sheet has it beside Close, and keeps
+  *Shape* on a row of its own while it is off, as the shape makes no lane.
 - **A lane made or filled from the panel unfolds** (settled 2026-12-12 while building phase 1):
   *New lane* with a part, a lane chip's choice and its right-click unfold the part's lane's card,
   so the part is seen where it went.

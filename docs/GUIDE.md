@@ -408,6 +408,12 @@ After the cards come:
 
 With no lane yet, the panel says so, above New lane.
 
+**Edit**, the pencil in the panel's header, shows or hides what makes and fills lanes: each lane's
+**Add a part**, **New lane** and **Not on a lane**. Lit, they show; off, the panel holds the lanes
+and their parts alone, for playing. A part's lane chip still moves it. With no lane yet they show
+whatever Edit says, since there is nothing else to do. It is on at first, and the app remembers it.
+On a phone the pencil is beside close, and **Shape** stays while Edit is off.
+
 **A part's lane chip** is its lane's letter badge, or a dim **–** while it is on no lane, and is
 the same on the Lanes panel and the Parts panel. A click opens a list: first **No lane**, which
 takes the part off its lane so it is only heard; then the lanes, each by its badge and its name (or
@@ -429,7 +435,7 @@ colors, stay as they are.
 
 Clicking a part's row picks it, as clicking its notes on the screen does, and clicking its number
 [finds its notes](#parts) for two seconds. The header holds **Arrange** (a box split in three, see
-[Where the lanes stand](#where-the-lanes-stand)), **Views** (a bookmark, see
+[Where the lanes stand](#where-the-lanes-stand)), **Edit** (a pencil, see above), **Views** (a bookmark, see
 [Views](#views)), a pair of chevrons that unfolds every lane of notes, or folds them all once all
 are open, **Pin**, the double arrow that makes the panel **slim** (narrower, its switches pictures
 alone) and back, and close. The app remembers slim or whole, and the pin, for the next time it

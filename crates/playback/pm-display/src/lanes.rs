@@ -141,6 +141,10 @@ pub struct LanesView<'a> {
     /// Each part's timeline, by part number, and how far into the song the mark across them
     /// stands, drawn under the parts' names as the Parts panel draws them; `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
+    /// Whether the panel is being edited (the header's Edit, lit): each lane's *Add a part*,
+    /// *New lane* and the parts on no lane show. Off, the panel shows the lanes and their parts
+    /// alone; with no lane yet it is edited whatever this says, as there is nothing else to do.
+    pub editing: bool,
 }
 
 /// What a click on the Lanes panel hit.
@@ -154,6 +158,8 @@ pub enum LanesHit {
     Slim,
     /// Unfold every lane of notes, or fold every one once all are open.
     OpenEvery,
+    /// The header's Edit: show *Add a part*, *New lane* and the parts on no lane, or hide them.
+    Edit,
     /// The song's views, the picture among the header's buttons.
     Views,
     /// The header's Arrange: arrange the lanes' boxes on the Stage, or stop. Only with two
@@ -282,6 +288,11 @@ fn on_lane(part: &PartLine) -> Option<Letter> {
         .flatten()
 }
 
+/// Whether `view` shows what makes and fills lanes: being edited, or with no lane yet.
+fn editing(view: &LanesView) -> bool {
+    view.editing || view.lanes.is_empty()
+}
+
 /// Whether part `index` is alone on its lane, so a new lane would only move it.
 fn alone(view: &LanesView, index: usize) -> bool {
     view.parts
@@ -326,12 +337,12 @@ fn control_h(scale: Scale) -> f32 {
 
 impl LanesLayout {
     /// The panel's width, `slim` or not, in a window `width` pixels wide. The slim panel is as
-    /// wide as its header's six buttons and its name need.
+    /// wide as its header's seven buttons and its name need.
     #[must_use]
     pub fn width(scale: Scale, slim: bool, width: f32) -> f32 {
         let points = match (slim, scale.is_touch()) {
-            (true, true) => 386.0,
-            (true, false) => 326.0,
+            (true, true) => 436.0,
+            (true, false) => 360.0,
             (false, true) => 480.0,
             (false, false) => 460.0,
         };
@@ -572,7 +583,8 @@ fn lay_out_header(
     let over = match host {
         Host::Panel { over } => over,
         Host::Sheet(_) => {
-            panel.lay_out(&mut chrome, &title, (header.w - t).max(0.0));
+            let gap = SidePanel::button_gap(s);
+            panel.lay_out(&mut chrome, &title, (header.w - 2.0 * t - gap).max(0.0));
             chrome.button(
                 FRect::new(header.x + header.w - t, header.y, t, t),
                 ("", Some(Glyph::Close)),
@@ -580,12 +592,14 @@ fn lay_out_header(
                 false,
                 LanesHit::Close,
             );
+            let edit = FRect::new(header.x + header.w - 2.0 * t - gap, header.y, t, t);
+            edit_button(&mut chrome, s, view, edit);
             return chrome;
         }
     };
     // Set close together on a touch screen, so the name has room.
     let gap = SidePanel::button_gap(s);
-    let buttons_w = 6.0f32.mul_add(t, 6.0 * gap);
+    let buttons_w = 7.0f32.mul_add(t, 7.0 * gap);
     let title_w = (text.width(&title) + gap).min((header.w - buttons_w).max(0.0));
     panel.lay_out(&mut chrome, &title, title_w);
     let mut right = header.x + header.w - t;
@@ -645,6 +659,8 @@ fn lay_out_header(
         false,
         LanesHit::Views,
     );
+    right -= gap + t;
+    edit_button(&mut chrome, s, view, FRect::new(right, header.y, t, t));
     // Arrange, lit while arranging; dim, and taking no click, with fewer than two lanes to
     // arrange, unless they are being arranged and it is how to stop.
     right -= gap + t;
@@ -674,6 +690,35 @@ fn lay_out_header(
         );
     }
     chrome
+}
+
+/// Lays out the header's Edit in `rect`: a pencil, lit while the panel is edited; dim, and taking
+/// no click, with no lane yet, when the panel is edited whatever it says.
+fn edit_button(chrome: &mut Layer<LanesHit>, s: Scale, view: &LanesView, rect: FRect) {
+    if view.lanes.is_empty() {
+        let side = ui::glyph_side(s).min(rect.w * 0.8);
+        chrome.push(
+            FRect::new(
+                rect.x + (rect.w - side) / 2.0,
+                rect.y + (rect.h - side) / 2.0,
+                side,
+                side,
+            ),
+            Kind::Picture {
+                glyph: Glyph::Rename,
+                color: theme::LINE,
+            },
+            None,
+        );
+    } else {
+        chrome.button(
+            rect,
+            ("", Some(Glyph::Rename)),
+            Style::Plain,
+            view.editing,
+            LanesHit::Edit,
+        );
+    }
 }
 
 /// A button a list hangs from.
@@ -744,6 +789,19 @@ impl Rows<'_> {
         }
         for lane in view.lanes {
             y += self.card((x, y, w), lane) + s.pt(6.0);
+        }
+        // Out of editing, the lanes and their parts alone; on Pocket's sheet, its *Shape* button
+        // stays, at the right of a row of its own, as the shape is no lane being made.
+        if !editing(view) {
+            if let Some(LanesSheet {
+                shape: Some(boxes),
+                shapes_open,
+            }) = self.sheet
+            {
+                self.shape_button((x, y, w), boxes, *shapes_open);
+                y += control_h(s) + s.pt(8.0);
+            }
+            return y;
         }
         y = self.new_lane((x, y, w)) + s.pt(8.0);
 
@@ -1012,6 +1070,10 @@ impl Rows<'_> {
             }
         }
 
+        // Out of editing, the parts alone.
+        if !editing(view) {
+            return py + s.pt(3.0) - y;
+        }
         // Add a part, while there is a part not on it.
         let ch = control_h(s);
         let words = self.words.msg("lanes-add-part");
@@ -1715,6 +1777,7 @@ mod tests {
             lyrics_taken: None,
             arranging: false,
             timelines: None,
+            editing: true,
         }
     }
 
@@ -1924,6 +1987,57 @@ mod tests {
             &w.kind,
             Kind::Label { text, color, .. } if text == "B" && *color == Letter::INK
         )));
+    }
+
+    #[test]
+    fn out_of_editing_only_the_lanes_and_their_parts_show() {
+        let (parts, lanes) = song();
+        let opened = [letter(0)];
+        let editing = LanesView {
+            opened: &opened,
+            ..view(&parts, &lanes)
+        };
+        let making = [
+            LanesHit::AddPart(letter(0)),
+            LanesHit::NewLane,
+            LanesHit::PartLane(3),
+        ];
+        let edited = lay(&editing);
+        assert_hits(&edited, &making);
+        assert_hits(&edited, &[LanesHit::Edit]);
+        let not = lay(&LanesView {
+            editing: false,
+            ..editing
+        });
+        assert_missing(&not, &making);
+        assert!(!labels(&not).iter().any(|l| l == "Not on a lane"));
+        // The lanes and the parts on them stay, and so does Edit, to come back.
+        assert_hits(
+            &not,
+            &[
+                LanesHit::ToggleOpen(letter(0)),
+                LanesHit::PartLane(0),
+                LanesHit::PartLane(1),
+                LanesHit::Edit,
+            ],
+        );
+        assert!(not.content_h < edited.content_h);
+        // With no lane yet there is nothing else to do: edited, and Edit takes no click.
+        let none = lay(&LanesView {
+            editing: false,
+            ..view(&parts, &[])
+        });
+        assert_hits(&none, &[LanesHit::NewLane, LanesHit::PartLane(3)]);
+        assert_missing(&none, &[LanesHit::Edit]);
+        // Pocket's sheet has Edit beside Close.
+        let sheet = sheet_at(&editing, &LanesSheet::default());
+        assert!(
+            sheet
+                .chrome
+                .widgets
+                .iter()
+                .any(|w| w.hit == Some(LanesHit::Edit))
+        );
     }
 
     #[test]
@@ -2725,5 +2839,16 @@ mod tests {
                 .any(|w| w.hit == Some(LanesHit::Arrange)
                     && matches!(w.kind, Kind::Button { on: true, .. }))
         );
+        // Out of editing, New lane goes and Shape stays, still the list's anchor.
+        let not = sheet_at(
+            &LanesView {
+                editing: false,
+                ..view(&parts, &lanes)
+            },
+            &sheet,
+        );
+        assert_missing(&not, &[LanesHit::NewLane]);
+        let alone = rect_of(&not, LanesHit::Arrange).unwrap();
+        assert_eq!(not.shape_button, Some(alone));
     }
 }

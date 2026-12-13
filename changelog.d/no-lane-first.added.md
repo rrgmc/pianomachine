@@ -1,1 +1,2 @@
 - The Lanes panel's part rows show each part's timeline under its name, as the Parts panel does; **G** shows or hides them on both.
+- **Edit**, a pencil in the Lanes panel's header, hides **Add a part**, **New lane** and **Not on a lane** while it is off, leaving the lanes and their parts.
