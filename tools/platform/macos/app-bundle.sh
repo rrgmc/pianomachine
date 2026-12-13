@@ -7,7 +7,7 @@
 #   tools/platform/macos/app-bundle.sh --no-build   # bundle what dist/bin-console/macos holds
 #   tools/platform/macos/app-bundle.sh -v
 #
-#   -> dist/macos/PianoMachine.app, PM Package Builder.app, pm-pack
+#   -> dist/macos/Piano Machine.app, PM Package Builder.app, pm-pack
 #
 # **tools/dist/bin.sh runs this with --no-build** and copies the bundles into dist/bin/macos, so
 # staging without --no-build only runs bin.sh. The bundles wrap the bare executables in
