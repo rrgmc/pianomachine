@@ -94,6 +94,9 @@ pub struct LaneLine {
     pub letter: Letter,
     /// The name the player gave it (or what is typed while renaming); empty when unnamed.
     pub name: String,
+    /// What it is called while unnamed: the family all its parts are of, in the screen's
+    /// language; empty for a lane with no part, or with parts of more than one family.
+    pub family: String,
     /// Whether its name is being typed.
     pub naming: bool,
     /// What it shows.
@@ -119,8 +122,19 @@ pub struct LaneLine {
 }
 
 impl LaneLine {
+    /// What the lane is called: the name the player gave it, else its parts' family; empty for
+    /// neither.
+    #[must_use]
+    pub fn called(&self) -> &str {
+        if self.name.is_empty() {
+            &self.family
+        } else {
+            &self.name
+        }
+    }
+
     /// The lane as a list of lanes names it in `locale`, for the Parts panel's lane chips: its
-    /// name, or what it shows when unnamed, as the Lanes panel's own lists say.
+    /// name, else its parts' family, else what it shows, as the Lanes panel's own lists say.
     #[must_use]
     pub fn choice(&self, locale: Locale) -> LaneChoice {
         LaneChoice {
@@ -1207,12 +1221,12 @@ impl Rows<'_> {
         let name_w = (shows_rect.x - s.pt(6.0) - left).max(0.0);
         let (name, ink) = if lane.naming {
             (format!("{}|", lane.name), theme::ACCENT)
-        } else if lane.name.is_empty() {
+        } else if lane.called().is_empty() {
             (self.words.msg("lanes-unnamed").into_owned(), theme::DIM)
         } else if lane.hidden {
-            (lane.name.clone(), theme::DIM)
+            (lane.called().to_owned(), theme::DIM)
         } else {
-            (lane.name.clone(), theme::INK)
+            (lane.called().to_owned(), theme::INK)
         };
         self.layer.label(
             FRect::new(left, header.y, name_w, header.h),
@@ -1633,12 +1647,13 @@ fn badge_words(words: &Catalog, lane: &LaneLine) -> String {
     }
 }
 
-/// What a list naming lanes says after a lane's badge: its name, or what it shows when unnamed.
+/// What a list naming lanes says after a lane's badge: what it is called ([`LaneLine::called`]),
+/// or what it shows when it is called nothing.
 fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
-    if lane.name.is_empty() {
+    if lane.called().is_empty() {
         badge_words(words, lane)
     } else {
-        lane.name.clone()
+        lane.called().to_owned()
     }
 }
 
@@ -1937,6 +1952,7 @@ mod tests {
         LaneLine {
             letter: letter(index),
             name: String::new(),
+            family: String::new(),
             naming: false,
             shows,
             from: ChordsFrom::Detected,
@@ -1967,6 +1983,24 @@ mod tests {
             lane(2, LaneShows::Chords, vec![]),
         ];
         (parts, lanes)
+    }
+
+    #[test]
+    fn an_unnamed_lane_is_called_by_its_parts_family() {
+        let mut lane = lane(0, LaneShows::Notes, vec![0]);
+        let label = |lane: &LaneLine| lane.choice(Locale::English).label;
+        let shows = label(&lane);
+        lane.family = "Keys".into();
+        assert_eq!((lane.called(), label(&lane).as_str()), ("Keys", "Keys"));
+        lane.name = "Right hand".into();
+        assert_eq!(
+            (lane.called(), label(&lane).as_str()),
+            ("Right hand", "Right hand"),
+            "the player's name wins"
+        );
+        lane.name.clear();
+        lane.family.clear();
+        assert_eq!(label(&lane), shows, "called nothing, it says what it shows");
     }
 
     fn view<'a>(parts: &'a [PartLine], lanes: &'a [LaneLine]) -> LanesView<'a> {

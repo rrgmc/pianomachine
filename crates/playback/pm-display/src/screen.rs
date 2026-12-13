@@ -88,9 +88,10 @@ pub struct Overlay {
     /// The language the screen's own words are drawn in. What the app words for itself (the
     /// the parts' names, the lists' lines) arrives already in it.
     pub locale: sm_locale::Locale,
-    /// Each lane's name, by lane number from 0, drawn at its top after its number; empty,
-    /// or past the list, for a lane with none. A lane is labeled whenever one is named, even
-    /// alone.
+    /// What each lane is called, by lane number from 0, drawn at its top after its number and
+    /// in its box while arranging: the name the player gave it, else its parts' family; empty,
+    /// or past the list, for a lane called nothing. A lane is labeled whenever one is named,
+    /// even alone.
     pub lane_names: Vec<String>,
     /// The lane whose name is being typed: its name in [`Overlay::lane_names`] is the text so
     /// far, drawn with a caret.

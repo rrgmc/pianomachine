@@ -391,8 +391,8 @@ every lane is a card, and under the cards are the parts on no lane.
 
 A lane's card has, from the left: a stripe in the lane's color down its edge; on a lane with parts,
 a chevron (**>**) that unfolds the card to show them, and folds them away again; the lane's letter
-badge, and a light lit while any part on it sounds; its name, or a dim **Lane**
-while it has none; a badge saying what it shows, such as **Notes**, **Chart · Guitar**,
+badge, and a light lit while any part on it sounds; its name (see [naming a
+lane](#where-the-lanes-stand)), or a dim **Lane** while it has none; a badge saying what it shows, such as **Notes**, **Chart · Guitar**,
 **Detected · Keys** or **Lyrics**, which opens [the lane's settings](#a-lanes-settings); and its
 switches, **I play**, **Solo** and **Hide**. While **Edit** (below) is on, a **+** before the
 switches opens a list of the parts not on the lane; pick one to put it there. It is dimmed when
@@ -586,10 +586,15 @@ picked is framed where its notes fall, so you see which lane it falls on. Pickin
 frames a lane only where the drums have one of their own. A lane of drums shows their tracks, as
 [Drums](#drums) says.
 
-**Name a lane**, such as "Right hand": click its name at the top of the lane, pick **Rename** in
-its settings, or press **Alt+N** for the lane of the part picked, then type the name and press
-**Enter**; **Esc** leaves it as it was, and an empty name takes it away. The name shows at the top
-of the lane, after its letter, and on its card. A view keeps it.
+**A lane is named after its parts** until you name it: while every part on it is of one instrument
+family, it is called by that family, such as **Keys**, **Bass** or **Strings**, and the name follows
+as parts come and go; with parts of several families it has no name.
+**Name a lane** yourself, such as "Right hand": click its name at the top of the lane, pick
+**Rename** in its settings, or press **Alt+N** for the lane of the part picked, then type the name
+and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away, so the lane is
+named after its parts again. Your name always wins over the family. The name shows at the top of
+the lane, after its letter, in its box while you arrange the lanes, on its card, and in the lists
+of lanes. A view keeps the name you gave it.
 
 ### The keys for lanes and parts
 

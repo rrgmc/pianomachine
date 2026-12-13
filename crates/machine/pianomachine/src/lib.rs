@@ -1391,13 +1391,19 @@ struct Derived {
 }
 
 impl Derived {
-    fn of(lanes: &Lanes, muted: &[bool], solo: &[bool]) -> Self {
+    /// What `lanes` make of `parts`, with each part's own Mute and Solo, `muted` and `solo`.
+    fn of(lanes: &Lanes, parts: &Parts, muted: &[bool], solo: &[bool]) -> Self {
+        let kinds: Vec<pm_display::PartKind> = parts
+            .parts
+            .iter()
+            .map(|part| pm_display::PartKind::of_program(part.program))
+            .collect();
         Self {
             played: lanes.played(),
             lane: lanes.lane_numbers(),
             muted: lanes.muted(muted),
             solo: lanes.soloed(solo),
-            by_letter: lanes.by_letter(),
+            by_letter: lanes.by_letter(&kinds),
             on: Letter::ALL.map(|letter| lanes.lane(letter).is_some()),
             lyrics_lane: lanes.lyrics_lane().map(|letter| letter.index() as u8),
         }
@@ -1466,7 +1472,26 @@ impl Loaded {
     /// Makes again what the screen and the audio read: after any change of the lanes or of a
     /// part's own Mute or Solo.
     fn lanes_changed(&mut self) {
-        self.derived = Derived::of(&self.lanes, &self.muted, &self.solo);
+        self.derived = Derived::of(&self.lanes, &self.parts, &self.muted, &self.solo);
+    }
+
+    /// The family all of lane `letter`'s parts are of, in the app's language: what the lane is
+    /// called while the player has not named it. Empty for a lane with no part, or with parts of
+    /// more than one family.
+    fn lane_family(&self, letter: Letter) -> String {
+        self.derived.by_letter.families[letter.index()]
+            .map_or_else(String::new, |kind| words::say(kind.label_key()))
+    }
+
+    /// What lane `letter` is called: the name the player gave it, else
+    /// [its parts' family](Loaded::lane_family); empty for neither.
+    fn lane_called(&self, letter: Letter) -> String {
+        let name = &self.derived.by_letter.names[letter.index()];
+        if name.is_empty() {
+            self.lane_family(letter)
+        } else {
+            name.clone()
+        }
     }
 
     /// Whether the song's chord marks read as a chart, for a lane of chords to show.
@@ -4877,6 +4902,7 @@ impl App {
                 LaneLine {
                     letter,
                     name: naming.map_or_else(|| lane.name.clone(), |(_, text)| text.clone()),
+                    family: loaded.lane_family(letter),
                     naming: naming.is_some(),
                     shows: lane.shows,
                     from: lane.from,
@@ -5590,15 +5616,18 @@ impl App {
         Ok(())
     }
 
-    /// The lanes' names as the screen draws them, by letter: the one being typed as typed so far.
+    /// The lanes' names as the screen draws them, by letter: what each is called, its name or its
+    /// parts' family, and the one being typed as typed so far.
     fn lane_names_shown(&self) -> Vec<String> {
         if let Some(kind) = self.loaded.as_ref().and_then(Loaded::family_shown) {
             return vec![words::say(kind.label_key())];
         }
-        let mut names = self
-            .loaded
-            .as_ref()
-            .map_or_else(Vec::new, |loaded| loaded.derived.by_letter.names.to_vec());
+        let mut names = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
+            Letter::ALL
+                .into_iter()
+                .map(|letter| loaded.lane_called(letter))
+                .collect()
+        });
         if let Some((letter, typed)) = &self.lane_naming
             && let Some(name) = names.get_mut(letter.index())
         {
