@@ -15,6 +15,7 @@ frame-stage = Stage
 frame-practice = Practice
 frame-view = View
 frame-settings = Settings
+frame-views = Views
 frame-speed = { $percent }%
 frame-loop = Loop
 # The loop's start set, its end not yet.
@@ -106,6 +107,7 @@ browser-back = Back to the song
 browser-open-file = Open a file
 browser-folders = Folder
 browser-install = Install
+browser-page = From a phone
 browser-all = All
 browser-recent = Recent
 browser-packages = Packages

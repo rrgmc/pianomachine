@@ -68,6 +68,9 @@ pub enum Told {
     Open,
     /// Open this loose MIDI or KAR file, picked and looked at.
     Load(PathBuf),
+    /// Show the card with the page's address, its QR code and the code: a television's title row
+    /// asked.
+    Page,
     /// Open the camera to read a folder's QR code into the favorites folder of this name (as it
     /// is kept, [`FavoriteFolder::name`]): a folder's list asked, where the app offers it
     /// ([`SongList::scan_offered`]).
@@ -335,6 +338,7 @@ impl SongList {
                 open_file: SONG_FILE_DIALOG,
                 open_folder: SONG_FILE_DIALOG,
                 install: install_offered(),
+                page: crate::tv::is_tv(),
                 folder: folder.as_deref(),
                 footer: &footer,
             },
@@ -393,6 +397,10 @@ impl SongList {
     /// What the song list says when it shows no song.
     pub fn empty(&self) -> String {
         if self.catalog.songs.is_empty() {
+            // A television's songs come from a phone's or a computer's browser, by the page.
+            if crate::tv::is_tv() {
+                return say("songs-none-tv");
+            }
             // Android hides the app's packages folder from file managers, so the way in is Install
             // or opening a package from Downloads; iOS shows it in the Files app.
             return if cfg!(target_os = "android") {
@@ -647,6 +655,7 @@ impl SongList {
             Some(BrowserHit::OpenFile) => self.want_song_file(),
             Some(BrowserHit::Folders) => self.open_folder_list(settings),
             Some(BrowserHit::Install) => self.want_package_file(),
+            Some(BrowserHit::Page) => self.tell(Told::Page),
             Some(BrowserHit::Table(table)) => remember(settings, |s| s.display.song_table = table),
             Some(BrowserHit::Language) => self.open_language_list(),
             Some(BrowserHit::Packages) => self.open_filter_list(song_filter::Group::Packages),

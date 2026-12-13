@@ -84,6 +84,9 @@ pub enum BrowserHit {
     Folders,
     /// Installs packages: the system's file dialog, or on a device its document picker.
     Install,
+    /// Shows how to reach the app from a phone or a computer: the page's address, its QR code
+    /// and the code ([`BrowserFrame::page`]).
+    Page,
     /// The songs as a table (`true`) or as a grid.
     Table(bool),
     /// The scroll bar at the right of the songs, which a press drags.
@@ -127,6 +130,9 @@ pub struct BrowserFrame<'a> {
     /// Whether the title row offers to install packages chosen in the system's file dialog or
     /// document picker.
     pub install: bool,
+    /// Whether the title row offers the card with the page's address, its QR code and the code:
+    /// on a television, which is set up from a phone's or a computer's browser.
+    pub page: bool,
     /// What the folder's chip says: the name of the folder of loose files open. `None` leaves the
     /// chip out, as when no folder is open.
     pub folder: Option<&'a str>,
@@ -219,6 +225,13 @@ pub struct BrowserLayout {
 }
 
 impl BrowserLayout {
+    /// The title row, the search field and the filters: what a television's highlight moves over
+    /// above the songs ([`crate::highlight`]).
+    #[must_use]
+    pub fn chrome(&self) -> &Layer<BrowserHit> {
+        &self.chrome
+    }
+
     /// The song list laid out in `frame`, its text drawn with `text`; `back` offers the way back to
     /// the song open.
     #[must_use]
@@ -244,6 +257,7 @@ impl BrowserLayout {
         let mut placed = false;
         let buttons = [
             (back, "browser-back", Some(Glyph::Play), BrowserHit::Back),
+            (frame.page, "browser-page", None, BrowserHit::Page),
             (
                 frame.open_file,
                 "browser-open-file",
@@ -1354,6 +1368,7 @@ mod tests {
             open_file: true,
             open_folder: true,
             install: true,
+            page: false,
             folder: None,
             footer: "",
         };
@@ -1375,6 +1390,7 @@ mod tests {
             open_file: true,
             open_folder: true,
             install: true,
+            page: false,
             folder: None,
             footer,
         };
@@ -1396,6 +1412,7 @@ mod tests {
             open_file: false,
             open_folder: false,
             install: false,
+            page: false,
             folder: None,
             footer: "",
         };
@@ -1724,6 +1741,7 @@ mod tests {
             open_file: false,
             open_folder: false,
             install: true,
+            page: false,
             folder: None,
             footer: "",
         };

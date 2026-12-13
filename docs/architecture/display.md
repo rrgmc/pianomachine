@@ -20,7 +20,13 @@ meanings. The screens below name widgets through `crate::ui` as before.
 the window's display scale (`Window::display_scale`, the same factor the font is sized by), and
 `Scale::touch`, set on iOS and Android, makes every target at least 44 points
 (`Scale::TOUCH_TARGET`; 30 with a mouse). The app keeps one `Scale` and hands it to every frame
-(`Overlay::scale`, `BrowserView::scale`).
+(`Overlay::scale`, `BrowserView::scale`). A television's is a touch screen's at its own factor,
+not the display's (`pm_machine_core::tv::scale`: the window as 1,280 × 720 points); `sm-ui`'s
+`Scale::tv` and its larger targets are not used, as the screens ask `is_touch` for the tablet's
+layout. **A television's highlight** is `pm_display::highlight`: `step` moves it with `sm-ui`'s
+`Layer::move_focus` over a layer of the buttons the remote reaches, `rect_of` and `nearest` find
+it again in each frame's layout, and `draw` rings it in the theme's `focus` color, heavier for a
+seek bar taken (see [the Android notes](android.md#on-a-television)).
 
 Widgets are laid out into a `Layer<H, P>` with no drawing: each a rectangle, a `Kind` (a
 fill, an outline, a label, a picture, a button, a switch, a dot, bars or a color picker's field

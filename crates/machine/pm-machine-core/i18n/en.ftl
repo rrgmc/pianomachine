@@ -109,6 +109,7 @@ songs-subtitle-both = { $songs ->
  } and a folder
 songs-none-files = No songs yet: copy .pmpkg packages into the PianoMachine folder in the Files app
 songs-none-install = No songs yet: tap Install, or open a .pmpkg package from Downloads
+songs-none-tv = No songs yet: send them from a phone or a computer, at the address From a phone shows
 songs-no-match = No song matches.
 songs-no-recent = The songs you open show here.
 songs-no-favorites = Star a song to find it here.
@@ -425,6 +426,8 @@ views-hint-empty = Enter or click picks   Esc closes
 views-hint-empty-touch = Tap picks   Tap away closes
 views-hint = Enter or click applies   1–9 apply   F2 renames   Delete or right-click deletes   Esc closes
 views-hint-touch = Tap applies a view   Tap away closes
+views-hint-tv = A view picked is put back   Views are made and changed from a phone or a computer
+views-hint-empty-tv = No saved views yet: they are made from a phone or a computer, with From a phone on the song list
 views-moving-title = { $count ->
     [one] The old views folder has views of { $count } song
    *[other] The old views folder has views of { $count } songs

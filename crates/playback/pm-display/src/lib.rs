@@ -23,6 +23,7 @@
 //! * [`staff_lane`] picks clefs and spells chords for a lane of chords drawn on a musical staff.
 //! * [`browser`] draws the song list.
 //! * [`battery`] draws the device's battery at the bottom right, on a device.
+//! * [`highlight`] moves a television's highlight over a screen's buttons, and rings it.
 //! * [`text`] draws text in a system font, or SDL's debug font when there is none.
 //! * [`words`] holds what the screen says, in each language.
 
@@ -39,6 +40,7 @@ pub mod frame;
 pub mod fretted;
 pub mod grid;
 pub mod help;
+pub mod highlight;
 pub mod icon;
 pub mod keyboard;
 pub mod lane;

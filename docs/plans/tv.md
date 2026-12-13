@@ -42,10 +42,7 @@ settles is in the checks below.
 
 Built and tried on a computer (2026-12-13): the listening choice, the code and its card, the
 first routes, the live channel and Practice and View described; see [the API
-notes](../architecture/api.md). Left:
-
-- **The card elsewhere**: on a television's empty song list and behind the song list's button
-  for it (milestone 5), with `pm_machine_core::api_card::card`.
+notes](../architecture/api.md). The card on a television's song list came with milestone 5.
 
 ### 3. The admin page
 
@@ -74,25 +71,14 @@ notes](../architecture/api.md). Left:
 
 ### 5. The television's layout and its remote
 
-- **The scale**: the tablet layout, landscape, at a scale that makes the window about 1,280×720
-  points on a 1080p or 4K television; never compact. A Google TV Streamer reports a 1920×1080
-  display at 320 dpi, which Android calls 960×540 dp, so the app's scale is its own, not the
-  system's.
-- **The song screen's keys** on a television: OK plays or pauses, Left/Right seek, Up shows the
-  highlight; Up/Down never transpose there, Enter never works the parts cursor.
-- **The highlight** with `sm-ui`'s focus: the bottom bar, then ‹ Songs, Practice and Views on the
-  title row, the other tabs passed over; OK presses, Down past the bottom bar hides it; larger
-  steps on the seek bar. Practice keeps the highlight until it closes, then gives it back to its
-  tab. Views lists the song's views and OK puts one back. A mouse or a touch hides the highlight.
-- **The song list**: Up from the first row to the filters and search; OK on the search raises the
-  television's keyboard (`SDL_StartTextInput`; KaraokeMachine's plan lists this as unproven on a
-  television, so it is the first thing to try). A button that shows the page's address, its QR
-  code and the code.
-- **BACK, one level at a time**: a list or panel, the highlight, the song, the search, then behind
-  the other apps.
-- **The hints** name no keyboard keys on a television.
-- Tried first on a computer with the arrows, Enter and Esc, with `--tv` drawing the window at the
-  television's scale, then on the television with `adb` keys, then with the remote.
+Done on 2026-12-13: the television's scale (`pm_machine_core::tv::scale`), the song screen's keys
+and highlight with Practice and Views (`pianomachine`'s `remote` module,
+`pm_display::highlight`), the song list's highlight over the search and the filters, **From a
+phone** and the empty list's card, BACK one level at a time, and hints with no keys; tried on a
+Google TV Streamer with `adb` keys. What it found is in [the Android
+notes](../architecture/android.md#on-a-television) and [the
+decision](../decisions/interface.md#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views);
+what only a real remote settles is in the checks below.
 
 ### 6. The picture's delay
 
@@ -117,6 +103,9 @@ Only a real remote settles these; `adb` and an emulator do not.
 - **Memory** on a 32-bit system with the bundled bank and a large package.
 - **A keyboard and a mouse** paired with the television: the desktop's keys, the highlight hidden
   by the mouse.
+- **The remote on the song screen and the song list**: OK, the arrows and BACK pressed on the
+  remote itself, a long press of OK pressing once, and the television's keyboard and its voice
+  raised from the search with the remote.
 - **The API from the network on a television**: it starts on the home network
   (`pm_machine_core::tv::is_tv()`), and a route answers another device that gives the code.
 - **The page from a phone** while the remote is in use: both at once, each change shown on the
