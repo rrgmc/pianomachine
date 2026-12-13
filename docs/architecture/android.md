@@ -335,6 +335,15 @@ the main thread, so it only stores the change in an atomic (`audiofocus::report`
 `SDL_main`'s reason. Holding focus only while playing keeps Android's cached-app freezer working
 for an app left paused in the background.
 
+**Leaving the screen** (`Event::AppWillEnterBackground`) is handled in an **SDL event watch**, not
+only in `poll_iter()`. `SDLActivity.onPause()` / `onStop()` calls `pauseNativeThread()`, which
+parks the SDL thread before `poll_iter()` can read the event; a watch runs synchronously on
+Android's UI thread before the park takes effect. It flips `pm_audio::Shared::pause_requested` so
+the audio callback pauses and silences notes on its next block without touching the single-producer
+command queue, and calls `audiofocus::abandon()` so Android drops audio focus immediately and the
+cached-app freezer applies. The `poll_iter()` arm still runs on return to save the song's last setup
+and sync `audio_focus`.
+
 **BACK** arrives from SDL as the `AC Back` key, and the app reads it as Esc
 (`phone::back_as_escape`), so it closes what Esc closes: a list, a panel, the song back to the
 song list (Esc with no panel open goes back on a device, where a computer asks for Shift+Esc), a search. On the song list with nothing left to close, Esc (and so BACK) calls

@@ -2346,8 +2346,35 @@ impl ClearedStage {
     }
 }
 
+/// The active audio output's [`pm_audio::Shared`], kept behind a short-held lock so SDL's
+/// background event watch can pause playback from Android's or iOS's UI thread without touching
+/// [`App`].
+#[derive(Default)]
+struct BackgroundAudio {
+    shared: std::sync::Mutex<Option<Arc<pm_audio::Shared>>>,
+}
+
+impl BackgroundAudio {
+    fn set(&self, shared: Arc<pm_audio::Shared>) {
+        *self.shared.lock().unwrap_or_else(|e| e.into_inner()) = Some(shared);
+    }
+
+    fn pause(&self) {
+        let shared = self
+            .shared
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(shared) = shared {
+            shared.request_pause();
+        }
+    }
+}
+
 struct App {
     audio: Option<AudioOutput>,
+    /// Shared handle to [`App::audio`]'s player state, for SDL's background event watch.
+    background_audio: Arc<BackgroundAudio>,
     /// Whether the audio output is open, and where the song waits while it is not.
     device: Device,
     /// The SoundFont loaded, kept to build a synthesizer for an output opened again.
@@ -3790,6 +3817,7 @@ impl App {
         for command in restore_commands(&self.practice, song, to_midi) {
             audio.send(command);
         }
+        self.background_audio.set(audio.shared_handle());
         self.audio = Some(audio);
         Ok(())
     }
@@ -8716,6 +8744,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     }
     let mut app = App {
         audio: None,
+        background_audio: Arc::new(BackgroundAudio::default()),
         device: Device::Open,
         soundfont: None,
         loaded: None,
@@ -8941,6 +8970,32 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
     }
 
+    // **An event watch, not only the `poll_iter()` arm below.** On Android, `SDLActivity` calls
+    // `pauseNativeThread()` on `onPause()`/`onStop()`, parking this thread before `poll_iter()`
+    // can read `AppWillEnterBackground`. Without a watch the song plays on in the background and
+    // keeps holding audio focus, which exempts the process from Android's cached-app freezer.
+    //
+    // The watch runs synchronously on Android's UI thread: `background_audio.pause()` flips an
+    // atomic on `pm_audio::Shared` so the audio callback stops on its next block, and
+    // `audiofocus::abandon()` hands focus back immediately. The `poll_iter()` arm still runs on
+    // return to save the song's last setup and sync `audio_focus`.
+    //
+    // Kept in locals for the life of the loop: `EventWatch` deregisters on drop, and
+    // `event_subsystem` must outlive it.
+    let event_subsystem = started
+        .sdl
+        .event()
+        .map_err(|e| anyhow::anyhow!("SDL event subsystem: {e}"))?;
+    let _background_watch = {
+        let background_audio = Arc::clone(&app.background_audio);
+        event_subsystem.add_event_watch(move |event| {
+            if matches!(event, Event::AppWillEnterBackground { .. }) {
+                background_audio.pause();
+                audiofocus::abandon();
+            }
+        })
+    };
+
     // Typed text reaches the browser's search as text events, whatever the keyboard layout. On a
     // touch screen text input is on only while it is wanted, as it shows the on-screen keyboard.
     let text_input = video.text_input();
@@ -8997,8 +9052,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             let pixels = app.frame_size;
             match event {
                 Event::Quit { .. } => break 'running,
-                // A device's app leaving the screen (another app, the home screen, the lock)
-                // pauses the song, which would otherwise play on unseen.
+                // A device's app leaving the screen (another app, the home screen, the lock). The
+                // event watch above already paused the audio thread and abandoned Android audio
+                // focus before SDL parked this thread; this arm runs on return (or on platforms
+                // that do not park) to save the song's last setup and sync `audio_focus`.
                 Event::AppWillEnterBackground { .. } => {
                     app.cancel_touch();
                     app.keep_last();

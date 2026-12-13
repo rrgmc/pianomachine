@@ -236,6 +236,12 @@ impl AudioOutput {
         &self.shared
     }
 
+    /// A handle to what the player reports, shareable with another thread (such as SDL's
+    /// background event watch).
+    pub fn shared_handle(&self) -> Arc<Shared> {
+        Arc::clone(&self.shared)
+    }
+
     /// Whether the stream reported an error since it opened. The output is then of no more use:
     /// drop it and open another ([`AudioOutput::open`]) to play again.
     pub fn failed(&self) -> bool {

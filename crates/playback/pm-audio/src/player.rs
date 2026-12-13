@@ -82,6 +82,19 @@ pub struct Shared {
     /// microseconds of the wall clock: what is left of the buffer just rendered, plus the output
     /// latency. The screen runs this far behind the reports to show what is heard.
     pub heard_lag_us: AtomicU64,
+    /// Set from outside the UI thread (SDL's background event watch) to pause the player on its
+    /// next block without touching the single-producer command queue. Cleared when taken.
+    pub pause_requested: AtomicBool,
+}
+
+impl Shared {
+    /// Asks the audio thread to pause on its next block without touching the command queue.
+    ///
+    /// Used by SDL's background event watch on Android and iOS, which runs on the UI thread while
+    /// the app's own thread is being parked.
+    pub fn request_pause(&self) {
+        self.pause_requested.store(true, Ordering::Release);
+    }
 }
 
 /// Plays a song through a synthesizer into audio buffers.
@@ -180,6 +193,9 @@ impl Player {
                 };
             }
             self.take_commands();
+            if self.shared.pause_requested.swap(false, Ordering::AcqRel) && self.playing {
+                self.pause();
+            }
             self.take_thru();
             self.silence_newly_muted();
             let frames = chunk.len() / channels;
@@ -281,6 +297,17 @@ impl Player {
         }
     }
 
+    fn pause(&mut self) {
+        self.playing = false;
+        if let Some(sequencer) = &mut self.sequencer {
+            sequencer.cancel_count_in();
+        }
+        self.shared.counting_in.store(0, Ordering::Release);
+        self.shared.playing.store(false, Ordering::Release);
+        self.out.notes_off(&self.shared);
+        self.lifted = true;
+    }
+
     fn take_commands(&mut self) {
         while let Ok(command) = self.commands.pop() {
             match command {
@@ -303,16 +330,7 @@ impl Player {
                     self.shared.song.store(number, Ordering::Release);
                 }
                 Command::Play => self.play(),
-                Command::Pause => {
-                    self.playing = false;
-                    if let Some(sequencer) = &mut self.sequencer {
-                        sequencer.cancel_count_in();
-                    }
-                    self.shared.counting_in.store(0, Ordering::Release);
-                    self.shared.playing.store(false, Ordering::Release);
-                    self.out.notes_off(&self.shared);
-                    self.lifted = true;
-                }
+                Command::Pause => self.pause(),
                 Command::Seek(position_us) => self.seek(position_us),
                 Command::Transpose(semitones) => {
                     if let Some(sequencer) = &mut self.sequencer {
@@ -1001,5 +1019,47 @@ mod tests {
             vec![MidiMessage::Reset],
             "back on the synthesizer, thru goes there"
         );
+    }
+
+    #[test]
+    fn request_pause_stops_a_playing_song_on_the_next_block() {
+        let (mut player, mut commands, _retired, shared) = player();
+        let song = Arc::new(Song {
+            duration_us: 1_000_000,
+            ..Song::default()
+        });
+        commands.push(load(song, 1)).ok();
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 128], 2);
+        assert!(shared.playing.load(Ordering::Acquire));
+
+        shared.request_pause();
+        player.render(&mut [0.0; 128], 2);
+        assert!(!shared.playing.load(Ordering::Acquire));
+        assert_eq!(shared.counting_in.load(Ordering::Acquire), 0);
+        let paused_at = shared.position_us.load(Ordering::Acquire);
+        player.render(&mut [0.0; 128], 2);
+        assert_eq!(
+            shared.position_us.load(Ordering::Acquire),
+            paused_at,
+            "the position does not move once paused"
+        );
+    }
+
+    #[test]
+    fn request_pause_while_stopped_does_not_block_a_later_play() {
+        let (mut player, mut commands, _retired, shared) = player();
+        let song = Arc::new(Song {
+            duration_us: 1_000_000,
+            ..Song::default()
+        });
+        commands.push(load(song, 1)).ok();
+        shared.request_pause();
+        player.render(&mut [0.0; 128], 2);
+        assert!(!shared.playing.load(Ordering::Acquire));
+
+        commands.push(Command::Play).ok();
+        player.render(&mut [0.0; 128], 2);
+        assert!(shared.playing.load(Ordering::Acquire));
     }
 }
