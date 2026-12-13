@@ -698,6 +698,150 @@ impl ClusterLayout {
     }
 }
 
+impl ClusterLayout {
+    /// Points its stem up, or down, as long as it was past the heads, on the side of the heads
+    /// that way has it. No stem, or one already that way, is left alone.
+    pub fn point_stem(&mut self, up: bool) {
+        let (Some(stem), Some(bottom), Some(top)) =
+            (self.stem.as_mut(), self.notes.first(), self.notes.last())
+        else {
+            return;
+        };
+        if stem.up == up {
+            return;
+        }
+        // The heads' center, where a stem stands either side of; the lowest head is never moved
+        // aside for a second.
+        let center_x = bottom.x;
+        let half = (stem.x - center_x).abs();
+        let len = if stem.up {
+            top.y - stem.tip_y
+        } else {
+            stem.tip_y - bottom.y
+        };
+        *stem = if up {
+            Stem {
+                x: center_x + half,
+                base_y: bottom.y,
+                tip_y: top.y - len,
+                up,
+                ..*stem
+            }
+        } else {
+            Stem {
+                x: center_x - half,
+                base_y: top.y,
+                tip_y: bottom.y + len,
+                up,
+                ..*stem
+            }
+        };
+    }
+}
+
+/// A beam: a thick bar joining the stems of short notes in place of their flags, one for each
+/// flag the notes it joins share; a short stub on a note with more flags than its neighbors.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Beam {
+    /// Its left end, on its middle line.
+    pub from: (f32, f32),
+    /// Its right end, on its middle line.
+    pub to: (f32, f32),
+    /// How thick it is, measured upright.
+    pub thickness: f32,
+    /// Its color: the first notehead's of the note it starts from.
+    pub color: Rgb,
+}
+
+/// How far a beam rises or falls over its length at most, in line gaps: a beam over a leap
+/// leans a little toward it, never as steeply as the heads.
+const BEAM_RISE_GAPS: f32 = 1.0;
+
+/// Beams `clusters`, a run of notes left to right whose stems carry a flag or more. Their stems
+/// all point one way, as engraving has it: away from the middle line from the note farthest from
+/// it. One straight line runs across their stem tips, leaning as the first and last tips do (no
+/// more than [`BEAM_RISE_GAPS`]), moved out from the heads until no stem is shorter than it was;
+/// every stem is brought to it, its flags taken away, and the beams returned, outermost first.
+/// Fewer than two notes, or a note with no stem or flag, leave `clusters` as they are and return
+/// none.
+#[must_use]
+pub fn beam(metrics: &StaffMetrics, clusters: &mut [ClusterLayout]) -> Vec<Beam> {
+    if clusters.len() < 2
+        || clusters
+            .iter()
+            .any(|c| c.stem.is_none_or(|s| s.flags == 0) || c.notes.is_empty())
+    {
+        return Vec::new();
+    }
+    // The note farthest from the middle line (step 4) says which way: under it, stems up.
+    let steps = clusters.iter().flat_map(|c| c.notes.iter().map(|n| n.step));
+    let (low, high) = steps.fold((i32::MAX, i32::MIN), |(lo, hi), s| (lo.min(s), hi.max(s)));
+    let up = 4 - low >= high - 4;
+    for cluster in clusters.iter_mut() {
+        cluster.point_stem(up);
+    }
+    let stems: Vec<Stem> = clusters.iter().filter_map(|c| c.stem).collect();
+    let (first, last) = (stems[0], stems[stems.len() - 1]);
+    let g = metrics.line_gap;
+    let dx = last.x - first.x;
+    let rise = (last.tip_y - first.tip_y).clamp(-g * BEAM_RISE_GAPS, g * BEAM_RISE_GAPS);
+    let slope = if dx > 0.0 { rise / dx } else { 0.0 };
+    let leaning = |x: f32| first.tip_y + slope * (x - first.x);
+    // Out from the heads (up the screen for stems up) until it clears every natural tip.
+    let shifts = stems.iter().map(|s| s.tip_y - leaning(s.x));
+    let shift = if up {
+        shifts.fold(0.0_f32, f32::min)
+    } else {
+        shifts.fold(0.0_f32, f32::max)
+    };
+    let line = |x: f32| leaning(x) + shift;
+
+    let thickness = (g * 0.45).max(1.5);
+    let spacing = (g * 0.75).max(thickness + 1.0);
+    // Toward the heads: down the screen for stems up.
+    let inward = if up { 1.0 } else { -1.0 };
+    let at = |x: f32, level: u8| line(x) + inward * (thickness * 0.5 + spacing * f32::from(level));
+    let color = |c: &ClusterLayout| c.notes.first().map_or((255, 255, 255), |n| n.color);
+    let beam = |x0: f32, x1: f32, level: u8, color: Rgb| Beam {
+        from: (x0, at(x0, level)),
+        to: (x1, at(x1, level)),
+        thickness,
+        color,
+    };
+
+    let levels: Vec<u8> = stems.iter().map(|s| s.flags).collect();
+    let deepest = levels.iter().copied().max().unwrap_or(1);
+    let mut beams = Vec::new();
+    for level in 0..deepest {
+        let has = |i: usize| levels.get(i).is_some_and(|&l| l > level);
+        for i in 0..stems.len() {
+            if !has(i) {
+                continue;
+            }
+            if has(i + 1) {
+                beams.push(beam(stems[i].x, stems[i + 1].x, level, color(&clusters[i])));
+            } else if !(i > 0 && has(i - 1)) {
+                // A stub: toward the next note from the first, else toward the one before.
+                let (toward, reach) = if i == 0 {
+                    (1.0, stems[1].x - stems[0].x)
+                } else {
+                    (-1.0, stems[i].x - stems[i - 1].x)
+                };
+                let len = (g * 1.1).min(reach * 0.5);
+                let (x0, x1) = (stems[i].x, stems[i].x + toward * len);
+                beams.push(beam(x0.min(x1), x0.max(x1), level, color(&clusters[i])));
+            }
+        }
+    }
+    for (cluster, stem) in clusters.iter_mut().zip(&stems) {
+        if let Some(s) = cluster.stem.as_mut() {
+            s.tip_y = line(stem.x);
+            s.flags = 0;
+        }
+    }
+    beams
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -707,6 +851,97 @@ mod tests {
 
     fn head(letter: Letter, acc: Accidental, octave: i8) -> NoteHead {
         NoteHead::filled(SpelledPitch::new(letter, acc, octave), BLUE)
+    }
+
+    /// One note at `x`, written as `d`, on a treble staff.
+    fn short(m: &StaffMetrics, x: f32, letter: Letter, octave: i8, d: Duration) -> ClusterLayout {
+        let notes = [head(letter, Accidental::Natural, octave)];
+        ClusterLayout::layout_with_duration(m, Clef::Treble, x, &notes, Some(d))
+    }
+
+    #[test]
+    fn beamed_notes_lose_their_flags_and_meet_one_line() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        // C5 and E5, high on the staff: stems down, as the higher note says.
+        let mut run = [
+            short(&m, 100.0, Letter::C, 5, Duration::Eighth),
+            short(&m, 140.0, Letter::E, 5, Duration::Eighth),
+        ];
+        let beams = beam(&m, &mut run);
+        assert_eq!(beams.len(), 1);
+        let stems: Vec<Stem> = run.iter().map(|c| c.stem.expect("stemmed")).collect();
+        assert!(stems.iter().all(|s| !s.up && s.flags == 0));
+        // The beam runs from stem to stem, leaning no more than a gap.
+        let b = beams[0];
+        assert!((b.from.0 - stems[0].x).abs() < 0.01 && (b.to.0 - stems[1].x).abs() < 0.01);
+        assert!((b.to.1 - b.from.1).abs() <= 10.0 + 0.01);
+        // No stem got shorter than it was.
+        for (c, stem) in run.iter().zip(&stems) {
+            let len = stem.tip_y - c.notes[0].y;
+            assert!(len >= 10.0 * 2.4 - 0.01, "a stem {len} long");
+        }
+    }
+
+    #[test]
+    fn a_low_run_stems_up_even_where_a_note_alone_would_not() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        // E4 far below the middle, C5 a little above it: up, all of them.
+        let mut run = [
+            short(&m, 100.0, Letter::E, 4, Duration::Eighth),
+            short(&m, 130.0, Letter::C, 5, Duration::Eighth),
+        ];
+        assert!(!run[1].stem.expect("stemmed").up, "alone, C5 stems down");
+        let _ = beam(&m, &mut run);
+        assert!(run.iter().all(|c| c.stem.expect("stemmed").up));
+        // Stems up stand right of the heads.
+        let s = run[1].stem.expect("stemmed");
+        assert!(s.x > run[1].notes[0].x);
+    }
+
+    #[test]
+    fn sixteenths_take_a_second_beam_and_a_lone_one_a_stub() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        // A dotted eighth and a sixteenth: one beam across, a stub left on the sixteenth.
+        let mut run = [
+            short(&m, 100.0, Letter::G, 4, Duration::DottedEighth),
+            short(&m, 160.0, Letter::G, 4, Duration::Sixteenth),
+        ];
+        let beams = beam(&m, &mut run);
+        assert_eq!(beams.len(), 2);
+        let stub = beams[1];
+        let x = run[1].stem.expect("stemmed").x;
+        assert!(
+            (stub.to.0 - x).abs() < 0.01 && stub.from.0 < x,
+            "toward the one before"
+        );
+        assert!(stub.to.0 - stub.from.0 <= 11.0 + 0.01);
+        // Four sixteenths: two beams across all of them, three pieces each.
+        let mut run: Vec<ClusterLayout> = (0..4)
+            .map(|i| {
+                short(
+                    &m,
+                    100.0 + 30.0 * i as f32,
+                    Letter::A,
+                    4,
+                    Duration::Sixteenth,
+                )
+            })
+            .collect();
+        assert_eq!(beam(&m, &mut run).len(), 6);
+    }
+
+    #[test]
+    fn a_note_alone_or_unflagged_is_not_beamed() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        let mut one = [short(&m, 100.0, Letter::A, 4, Duration::Eighth)];
+        assert!(beam(&m, &mut one).is_empty());
+        assert_eq!(one[0].stem.expect("stemmed").flags, 1);
+        let mut mixed = [
+            short(&m, 100.0, Letter::A, 4, Duration::Eighth),
+            short(&m, 130.0, Letter::A, 4, Duration::Quarter),
+        ];
+        assert!(beam(&m, &mut mixed).is_empty());
+        assert_eq!(mixed[0].stem.expect("stemmed").flags, 1);
     }
 
     #[test]

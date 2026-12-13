@@ -10,12 +10,12 @@ mod layout;
 mod pitch;
 
 pub use draw::{
-    StaffStyle, draw_accidental, draw_brace, draw_clef, draw_cluster, draw_cluster_labels,
-    draw_key_signature, draw_notehead, draw_staff_lines,
+    StaffStyle, draw_accidental, draw_beams, draw_brace, draw_clef, draw_cluster,
+    draw_cluster_labels, draw_key_signature, draw_notehead, draw_staff_lines,
 };
 pub use key::KeySignature;
 pub use layout::{
-    ClusterLayout, Duration, GrandStaffMetrics, LedgerLine, NoteHead, PlacedNote, StaffMetrics,
-    Stem,
+    Beam, ClusterLayout, Duration, GrandStaffMetrics, LedgerLine, NoteHead, PlacedNote,
+    StaffMetrics, Stem, beam,
 };
 pub use pitch::{Accidental, Clef, Letter, SpelledPitch};
