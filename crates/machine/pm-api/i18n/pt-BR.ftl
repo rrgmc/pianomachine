@@ -31,7 +31,8 @@ folder-new-name = O nome da nova pasta
 folder-rename = Renomear a pasta
 folder-rename-name = O novo nome da pasta
 folder-delete = Apagar a pasta
-folder-delete-confirm = Apagar esta pasta de favoritas? Suas músicas continuam na lista.
+folder-delete-sure = Certeza? Apagar a pasta
+folder-delete-confirm = Aperte Apagar a pasta de novo para apagá-la. Suas músicas continuam na lista.
 favorites-download = Baixar as favoritas
 favorites-add = Adicionar um arquivo de favoritas
 
@@ -45,12 +46,17 @@ views-changed = mudou
 views-rename = Renomear
 views-rename-name = O novo nome da visão
 views-delete = Apagar
-views-delete-confirm = Apagar esta visão?
+views-delete-sure = Certeza? Apagar
+views-delete-confirm = Aperte Apagar de novo para apagar a visão
 views-save = Salvar como nova visão
 views-save-name = O nome da nova visão (deixe vazio para o próximo número)
 views-download = Baixar as visões
 views-add = Adicionar um arquivo de visões
 
+
+## Um nome digitado no lugar
+name-keep = OK
+name-cancel = Cancelar
 
 ## O Palco, em caixas
 stage-all = Todas as partes

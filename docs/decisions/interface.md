@@ -1775,6 +1775,11 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   dialog): the first press lights the button with the screen's *Sure?* words, a second within the
   same few seconds acts, and an empty lane of notes goes at once. The API does each at once:
   asking is its client's part.
+- **The page opens no browser dialog** (2026-12-13; it first named views, lanes and folders with
+  `prompt()` and asked before deleting with `confirm()`): a webview with no dialogs answers them
+  with nothing, so those buttons did nothing there. A name is typed in a field where it shows, as
+  the app's lists rename a row (Enter keeps it, Esc drops it), and a view's or a folder's Delete
+  asks twice, as Remove lane does.
 
 ## The app speaks a language chosen in it
 
