@@ -186,6 +186,7 @@ impl TestMachine {
                 recent: self.held().opened.iter().rev().cloned().collect(),
             },
             locale: "en".into(),
+            midi: None,
         }
     }
 

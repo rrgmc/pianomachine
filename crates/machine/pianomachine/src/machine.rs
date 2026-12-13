@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use pm_api::dto::{
-    ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto,
+    ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto, MidiDto,
     NowPlayingDto, NumberDto, OptionDto, PackageDto, PanelDto, RowDto, SectionDto, SongDto,
     SongFilterDto, SongPageDto, SongRowDto, SongSearch, StageCommand, StageDto, TransportCommand,
     TransportDto, ViewCommand,
@@ -745,7 +745,34 @@ impl App {
             panels,
             library,
             locale: words::locale().tag().to_owned(),
+            midi: self.midi_dto(),
         }
+    }
+
+    /// The MIDI ports' tags as the song screen's title row shows them (`App::midi_tags`), each
+    /// with the Settings control its click presses; none without MIDI.
+    fn midi_dto(&self) -> Option<MidiDto> {
+        #[cfg(feature = "midi")]
+        if let Some(midi) = &self.midi {
+            return Some(MidiDto {
+                connected: midi.to_port(),
+                tags: (midi.tags().into_iter())
+                    .map(|(text, direction)| pm_api::dto::MidiTagDto {
+                        text,
+                        // The Settings row that lists the same ports, by its control's name.
+                        opens: direction.map(|direction| {
+                            match direction {
+                                pm_midi::Direction::Out => SideHit::MidiOut,
+                                pm_midi::Direction::In => SideHit::MidiIn,
+                            }
+                            .control_id()
+                            .to_owned()
+                        }),
+                    })
+                    .collect(),
+            });
+        }
+        None
     }
 }
 

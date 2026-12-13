@@ -31,6 +31,13 @@ header.top nav.tabs button.on { background: var(--accent); color: var(--accent-i
 header.top .live { color: var(--warn); font-size: 0.85rem; }
 
 header.top button.back { font-weight: 600; }
+/* The MIDI ports: the app's dot, green while a port is open, and its tags in small words. */
+header.top .midi { display: inline-flex; align-items: center; gap: 0.2rem; min-width: 0; font-size: 0.85rem; }
+header.top .midi .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--dim); margin-right: 0.2rem; flex: none; }
+header.top .midi .dot.lit { background: #3ecf6e; }
+header.top .midi .tag { color: var(--dim); padding: 0.2rem 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header.top .midi button.tag { color: var(--text); background: none; border-color: transparent; }
+header.top .midi button.tag:hover { border-color: var(--accent); }
 
 button.star { min-width: 2.2rem; color: var(--dim); }
 button.star.on { color: var(--star); border-color: var(--star); }

@@ -1802,6 +1802,12 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   pictures alone. Parts by channel left the page's Parts tab, as it left the app's Parts panel
   for View's Lanes section: the page shows it in View, drawn from the app's description, and its
   own route (`PUT /parts/grouping`) went with it.
+- **The page's title row shows the MIDI ports as the app's does** (2026-12-13, the person's):
+  the dot and the tags (*Out: built-in* or the device, the input, the level, Thru) in the app's
+  words, followed live, hidden where the app has no MIDI. A click on the output's or the input's
+  tag does what it does on the app, listing the ports on the app's screen, through the Settings
+  row that does the same (`midi-out`, `midi-in`): the port is chosen on the app, where its list
+  is, not on the page.
 
 ## The app speaks a language chosen in it
 

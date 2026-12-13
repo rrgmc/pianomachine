@@ -67,6 +67,31 @@ pub struct StateDto {
     /// with no song open.
     #[serde(default)]
     pub stage: Option<StageDto>,
+    /// The MIDI ports' tags the song screen's title row shows; none where the app has no MIDI
+    /// (built without it, or its MIDI not started).
+    #[serde(default)]
+    pub midi: Option<MidiDto>,
+}
+
+/// The MIDI ports as the song screen's title row shows them: a dot, lit while a port is open,
+/// and a tag for each (`Out: built-in`, `In: …`, the level, Thru), in the app's language.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiDto {
+    /// Whether a port is open: the dot is lit.
+    pub connected: bool,
+    /// The tags, in the row's order: the output first.
+    pub tags: Vec<MidiTagDto>,
+}
+
+/// One of the title row's MIDI tags.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiTagDto {
+    /// Its words.
+    pub text: String,
+    /// The Settings control a click on it presses, as the app's click does (`midi-out` or
+    /// `midi-in`, which list the ports on the app's screen); none for a tag that only tells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opens: Option<String>,
 }
 
 /// The app's name and version.

@@ -98,7 +98,7 @@
   function follow() {
     if (source) source.close();
     source = new EventSource(API + "/events");
-    for (const kind of ["state", "song", "transport", "setup", "stage", "panel", "library", "app"]) {
+    for (const kind of ["state", "song", "transport", "setup", "stage", "panel", "library", "midi", "app"]) {
       source.addEventListener(kind, (event) => heard(kind, JSON.parse(event.data)));
     }
     source.onopen = () => ($("live").hidden = true);
@@ -148,6 +148,10 @@
         if (data.panel.id === "practice") drawBarPractice();
         break;
       }
+      case "midi":
+        state.midi = data.midi;
+        drawMidi();
+        break;
       case "library":
         state.library = data.library;
         drawFilters();
@@ -231,8 +235,32 @@
     $("song-name").hidden = !song;
   }
 
+  // The MIDI ports' tags, on the song's screen as on the app's: a click on one that lists ports
+  // presses its Settings row, which lists them on the app's screen, as the app's click does.
+  function drawMidi() {
+    const box = $("midi");
+    const midi = state.midi;
+    box.textContent = "";
+    box.hidden = !onSong() || !midi || midi.tags.length === 0;
+    if (box.hidden) return;
+    const dot = document.createElement("span");
+    dot.className = "dot" + (midi.connected ? " lit" : "");
+    box.append(dot);
+    for (const tag of midi.tags) {
+      if (tag.opens) {
+        box.append(button(tag.text, () => set("settings", tag.opens), "tag"));
+      } else {
+        const said = document.createElement("span");
+        said.className = "tag";
+        said.textContent = tag.text;
+        box.append(said);
+      }
+    }
+  }
+
   function drawSong() {
     drawScreen();
+    drawMidi();
     const song = state.song;
     $("song-name").textContent = song
       ? song.artist
