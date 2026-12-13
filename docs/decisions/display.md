@@ -1773,6 +1773,50 @@ the lane's foot, where the keys would be, with the next one beside it** (2026-12
   reads them; the one blue keeps a chord apart from the notes for one who does not.
 - `--lane-instrument C:names` sets it at the start.
 
+## A lane of notes can be drawn on a staff that scrolls sideways
+
+**A lane of notes can be drawn as a staff: every note of its parts placed on the staff by pitch
+and along it by time, moving right to left past a play line, with no written durations, rests,
+ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*,
+*Treble*, *Bass* or *Grand*** (2026-12-13, asked for by the person; planned in
+[`staff-lane.md`](../plans/staff-lane.md), not built yet).
+
+- **Why**: it teaches reading pitch on the staff, the part of reading music that carries over to
+  printed scores, on any part of any file, which the [chord
+  staff](#a-lane-of-chords-can-be-drawn-on-a-musical-staff) cannot do. It is the proportional
+  notation of [the staff view research](../research/staff-view.md#the-middle-ground-proportional-notation):
+  rhythm is read as distance, as on the falling notes, so it needs none of the transcription
+  (quantizing, written durations, voices) that makes sheet music from MIDI files wrong.
+- **Sideways, beside lanes that fall**: notation is read left to right, so the staff cannot fall.
+  Two directions on one screen are not a problem, since the lanes are for several people playing
+  at once, each reading their own lane and instrument (the person, 2026-12-13). It is therefore a
+  lane like any other, in a box of the layout, not a band of its own; a player who wants more room
+  to read ahead gives it a wider box.
+- **A play line of its own, set in from the left**: the moment to play is a line drawn as [the hit
+  line](#the-moment-to-play-can-be-a-line-above-the-keys) is, always shown, since a staff has no
+  keys whose edge could be it. A note at the lane's very edge could not be seen coming up to the
+  line nor just after it, so the line stands at a share of the lane's width, a View setting of its
+  own: *Staff play line* ¼ (the default), ⅓ or ½, `--staff-line 25|33|50`. Right of it is what is
+  coming; left of it, what was just played, as the hit line keeps a note in sight after it.
+- **One speed for every lane**: notes move as many pixels a second sideways as they fall on the
+  other lanes, so the screen's speed setting means the same on a staff.
+- **A note's length is a tail**, a bar along its line or space as long as it lasts, as the
+  falling notes and the chord staff's hold band show length. A notehead is always filled.
+- **Accidentals against the key, on every note that differs from it**: the file's key signature
+  where it has one, else a key estimated from the notes. Not carried through the bar, as printed
+  music does: with no written rhythm, each note reads by itself.
+- **Grand staff where the range asks for it**: *Auto* picks treble or bass when nine notes in ten
+  fit one of them with three ledger lines at most, and grand otherwise, split at middle C, as
+  piano music is. Fixed for the song, so the staff does not change while it plays.
+- **Clef and key signature stay at the left**, over the notes that have passed, as a score's
+  system starts with them.
+- **Colors and names as on the chord staff**: blue heads, or the notes' colors with *Staff notes
+  in note colors*; letters with *Note names on the staff*.
+- **No new field in the saved views**: a view keeps `drawn` and `clef` for every lane; `staff` on
+  a lane of notes, and `grand`, are new values of them.
+- **No keyboard on the lane**: the staff takes the whole box. The keys held on a MIDI instrument
+  are to be shown as hollow heads on the play line instead.
+
 ## The last chord can be named in the lanes' corner
 
 **With chords on the lanes, the last chord to reach the keyboard can be named in each lane's
