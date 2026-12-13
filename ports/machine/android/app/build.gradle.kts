@@ -84,9 +84,7 @@ android {
         versionName = appVersion
     }
 
-    // **One app since PianoMachine Pocket's flavor was removed** (2026-12-12): the application id is
-    // the namespace, the iOS app's bundle identifier. Pocket, `com.rrgmc.pianomachine.pocket`, was
-    // another application, and a phone that has it keeps it until it is uninstalled.
+    // **One app**: the application id is the namespace, the iOS app's bundle identifier.
 
     signingConfigs {
         if (releaseKey != null) {

@@ -155,8 +155,7 @@ Cargo builds the native side and Gradle only packages it: there is no `externalN
 **One `app` module, no product flavors.** `src/main` holds it all: SDL's Java, the activity, the
 manifest, the launcher icon, the font and the staged `jniLibs`. The application id is
 `com.rrgmc.pianomachine`, the iOS bundle identifier, and the name PianoMachine. Until 2026-12-12 a
-flavor per app built PianoMachine Pocket beside it (`com.rrgmc.pianomachine.pocket`), another
-application, which a phone that has it keeps until it is uninstalled.
+flavor per app built PianoMachine Pocket beside it (`com.rrgmc.pianomachine.pocket`).
 
 **The orientation is chosen by the screen.** The manifest's `fullUser` is only what the activity
 starts in: SDL narrows it when it makes the window, from the `SDL_ORIENTATIONS` hint the app sets

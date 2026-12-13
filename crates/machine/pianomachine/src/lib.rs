@@ -65,7 +65,7 @@
 //!
 //! **A song opens as it was left** ([`views::last`]): its lanes, where they stand, each part's lane
 //! and switches, the colors, the chord part and the drum tracks, kept by the song's hash as they
-//! change; the first time, from the lanes Pocket kept for it, if any.
+//! change.
 //!
 //! A song from a package, or sent by the Package Builder, first opens with its curated parts; **C**, or
 //! the Parts panel's By channel switch, opens it again with one part per channel instead,
@@ -204,7 +204,6 @@ use pm_machine_core::clock::{Clock, FrameMeter};
 use pm_machine_core::form::{Form, Insets};
 #[cfg(feature = "midi")]
 use pm_machine_core::midi;
-use pm_machine_core::pocket_lanes;
 use pm_machine_core::prepared::{Curation, Prepared, busiest_part, singing_parts};
 use pm_machine_core::song_list::{self, ON_SCREEN_KEYBOARD, SongList, Told};
 use pm_machine_core::song_lists::SongLists;
@@ -2085,21 +2084,6 @@ impl Loaded {
         self.lanes_changed();
     }
 
-    /// Sets the lanes and the parts' own Mute and Solo as Pocket kept them for the song
-    /// ([`pocket_lanes::load`]): on the Stage when there is a lane, on All parts when there is
-    /// none.
-    fn take_pocket(&mut self, kept: pocket_lanes::Kept) {
-        let count = self.parts.parts.len();
-        if kept.lanes.parts() != count || kept.muted.len() != count || kept.solo.len() != count {
-            return;
-        }
-        self.set_every(kept.lanes.count() == 0);
-        self.lanes = kept.lanes;
-        self.muted = kept.muted;
-        self.solo = kept.solo;
-        self.lanes_changed();
-    }
-
     /// Whether the parts are still as `view` put them: the same grouping, lanes and switches, and
     /// the same layout when the view keeps one.
     fn shows(&self, view: &views::View) -> bool {
@@ -2120,8 +2104,6 @@ enum Left {
     New,
     /// Its last setup.
     Last(views::View),
-    /// The lanes Pocket kept for it, taken in once.
-    Pocket(Box<pocket_lanes::Kept>),
 }
 
 /// What a press on the Stage drags until it lifts.
@@ -2736,9 +2718,8 @@ impl App {
         }
     }
 
-    /// What `loaded`, a song about to open, was left as ([`views::last`]): its last setup, else
-    /// the lanes Pocket kept for it, once; with the song grouped as its last setup was, by
-    /// channel or curated.
+    /// What `loaded`, a song about to open, was left as ([`views::last`]): its last setup, with
+    /// the song grouped as that setup was, by channel or curated.
     fn as_left(&self, loaded: Loaded) -> (Loaded, Left) {
         let Some(hash) = loaded.hash.clone() else {
             return (loaded, Left::New);
@@ -2764,44 +2745,21 @@ impl App {
             };
             return (loaded, Left::Last(last));
         }
-        let pocket = (self.last.dir().is_some())
-            .then(pocket_lanes::folder)
-            .flatten()
-            .and_then(|folder| pocket_lanes::load(&folder, &hash, &loaded.parts, Letter::COUNT));
-        match pocket {
-            Some(kept) => {
-                tracing::info!(song = &*hash, "the song's lanes taken from Pocket's");
-                (loaded, Left::Pocket(Box::new(kept)))
-            }
-            None => (loaded, Left::New),
-        }
+        (loaded, Left::New)
     }
 
-    /// Sets the song just shown up as it was `left`, and takes that as its setup kept: Pocket's
-    /// lanes are written as its last setup at once, so they are read only this once.
+    /// Sets the song just shown up as it was `left`, and takes that as its setup kept.
     fn set_up_as_left(&mut self, left: Left) {
         let Some(loaded) = &mut self.loaded else {
             return;
         };
-        let write = match left {
-            Left::New => false,
-            Left::Last(last) => {
-                loaded.restore(&last);
-                false
-            }
-            Left::Pocket(kept) => {
-                loaded.take_pocket(*kept);
-                true
-            }
-        };
+        if let Left::Last(last) = left {
+            loaded.restore(&last);
+        }
         self.sync_part_colors();
         self.lanes_changed();
         self.last_kept = self.loaded.as_ref().map(|l| l.capture(String::new()));
         self.last_looked = Instant::now();
-        if write {
-            self.last_kept = None;
-            self.keep_last();
-        }
     }
 
     /// Writes the song open's setup as its last ([`views::last`]) when it has changed since it was
@@ -10359,36 +10317,6 @@ mod tests {
         // Reset still starts the song as new.
         again.reset();
         assert!(!again.solo[1]);
-    }
-
-    #[test]
-    fn pockets_lanes_for_a_song_are_taken_in() {
-        let loaded = two_parts();
-        let dir = std::env::temp_dir().join(format!("pm-pocket-in-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let mut lanes = Lanes::with_max(2, 3);
-        lanes.put_on_new(0).expect("lane");
-        lanes.put_on_new(1).expect("lane");
-        lanes.set_layout(pm_display::Layout::parse("A/B").expect("layout"));
-        pocket_lanes::save(
-            &dir,
-            "h",
-            &loaded.parts,
-            &lanes,
-            &[false, true],
-            &[false; 2],
-        );
-        let kept = pocket_lanes::load(&dir, "h", &loaded.parts, Letter::COUNT).expect("kept");
-        let _ = std::fs::remove_dir_all(&dir);
-
-        let mut taken = two_parts();
-        taken.take_pocket(kept);
-        assert!(!taken.every());
-        assert_eq!(taken.lanes.part_lane(0), Some(Letter::A));
-        assert_eq!(taken.lanes.part_lane(1), Some(B));
-        assert_eq!(taken.lanes.layout().to_text(), "A/B");
-        assert_eq!(taken.muted, [false, true]);
-        assert_eq!(taken.lanes.max(), Letter::COUNT, "the full app's six lanes");
     }
 
     #[test]

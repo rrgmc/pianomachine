@@ -46,7 +46,6 @@ worked ([the Android notes](../architecture/android.md#checked)).
   its sound. Bluetooth MIDI was checked with Pocket.
 - **A release over a release**: the next release's APK installed over this one's, keeping the
   packages and settings.
-- **Pocket beside it**: a phone that had PM Pocket keeps it, working, until it is uninstalled.
 
 ## On a computer, by hand
 

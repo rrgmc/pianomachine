@@ -55,7 +55,6 @@ pub mod opened;
 pub mod pacing;
 pub mod phone;
 pub mod pick;
-pub mod pocket_lanes;
 pub mod practice;
 pub mod prepared;
 pub mod scan;

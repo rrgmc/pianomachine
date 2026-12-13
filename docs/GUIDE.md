@@ -195,13 +195,6 @@ picks it and closes the list); there is
   there the next time. At the bottom they lie over the bar; in landscape, one line of them shares
   the bar's row. A larger window always shows them at the top.
 
-**PianoMachine Pocket**, the second app that once did this, is now PianoMachine itself. On a
-computer, installing this version takes Pocket away, and PianoMachine takes in Pocket's settings
-and each song's lanes the first time it starts (see
-[Your switches are remembered](#your-switches-are-remembered)). On a phone, Pocket (**PM Pocket**)
-is another app, which keeps its own settings, songs and favorites: install PianoMachine, add your
-packages to it, and uninstall PM Pocket when you no longer need it.
-
 ### On a television
 
 The Android app installs on a Google TV device (a Google TV Streamer or a Chromecast with Google
@@ -351,11 +344,6 @@ delete it to go back to the defaults. A switch given on the command line is for 
 Recent and your favorites folders are in `song-lists.json` in the same folder; delete it to start
 them afresh.
 
-If you used PianoMachine Pocket on this computer, PianoMachine takes its settings in once, the
-first time it starts after an update: each one PianoMachine had not kept itself (on a computer
-that used only Pocket, all of them, its window too), and where the lyrics go on a small screen.
-Pocket's own file, `pocket-settings.json`, is left where it was.
-
 ### A song opens as you left it
 
 Each song opens with the parts as you last left them: its lanes, their names and settings, where
@@ -374,8 +362,6 @@ change is kept as you make it. The speed, the transpose and the loop still start
   never exported or imported with your views.
 - Lanes and switches given on the command line (`--lane`, `--mute`, `--solo`…) start the song as
   new, then set what they say.
-- If you used **PianoMachine Pocket** on the same computer, a song you set up there opens with
-  Pocket's lanes the first time PianoMachine opens it.
 
 ### Fonts
 

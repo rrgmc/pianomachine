@@ -2292,6 +2292,10 @@ the one-app plan, recorded in [the app's notes](../architecture/app.md#the-compa
 
 ## The full app keeps the compact layout's choices, and takes Pocket's settings in once
 
+*Pocket's settings are no longer read since [nothing of Pocket's is carried
+over](foundations.md#nothing-of-pockets-is-carried-over-no-upgrade-from-it) (2026-12-13); the
+compact layout's choices hold.*
+
 **The compact layout's own choices are keys of `settings.json`: the lyrics' place
 (`display.lyrics_position`, Pocket's key, offered in the View sheet on a compact screen only) and
 the window, which stays the one rect the app already keeps. `pocket-settings.json` is read into

@@ -155,10 +155,8 @@ exit 0
 POST
 shim builder pm-package-builder "PM Package Builder"
 echo 'exit 0' >>"$STAGE/scripts/builder/postinstall"
-# The PM Spec Editor and PianoMachine Pocket, which earlier versions installed, are retired (Pocket
-# on 2026-12-12, when the app took over its compact layout): an upgrade takes away their bundles
-# and their commands, and only those this package put there. Pocket's settings and lanes stay in
-# the data folder, where the app reads them once.
+# The PM Spec Editor, which earlier versions installed, is retired: an upgrade takes away its
+# bundle and its command, and only those this package put there.
 cat >"$STAGE/scripts/docs/postinstall" <<'POST'
 #!/bin/sh
 retire() { # <bundle name> <command> <component>
@@ -174,7 +172,6 @@ retire() { # <bundle name> <command> <component>
   pkgutil --forget "com.rrgmc.pianomachine.$3" >/dev/null 2>&1 || true
 }
 retire "PM Spec Editor" pm-spec-editor speceditor
-retire "PianoMachine Pocket" pianomachine-pocket pocket
 exit 0
 POST
 cat >"$STAGE/scripts/tools/postinstall" <<'POST'

@@ -70,7 +70,7 @@ that is an uninstall, which takes the app's settings, song lists and packages wi
 
 ## One carrier holds every program
 
-*Pocket left every carrier on 2026-12-12, [retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired); an upgrade takes it away, as the Spec Editor's did.*
+*Pocket left every carrier on 2026-12-12, [retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired); since 2026-12-13 [nothing of Pocket's is carried over](foundations.md#nothing-of-pockets-is-carried-over-no-upgrade-from-it), so an upgrade leaves an installed Pocket alone.*
 
 **Each carrier holds every program (the app, PianoMachine Pocket, the PM Package Builder and
 `pm-pack`); there is no product split** (2026-12-01; Pocket since 2026-12-06). KaraokeMachine ships its machine and its tools apart so a television

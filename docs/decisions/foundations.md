@@ -234,6 +234,8 @@ of [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-p
   stage, and a tablet held upright is a compact layout no one asked for. On iOS the `~ipad` keys
   of `Info.plist` say the same. Android's `targetSdk` stays 35, since from 36 Android ignores a
   fixed orientation on large screens.
+- *The next two points are replaced 2026-12-13 by [nothing of Pocket's is carried
+  over](#nothing-of-pockets-is-carried-over-no-upgrade-from-it).*
 - **A computer's upgrade takes Pocket away**: the Windows setup program deletes its executable and
   its Start menu link, the macOS package's postinstall removes its bundle, its command and its
   receipt (as it does the retired Spec Editor's), and the `.deb` no longer holds it. Its settings
@@ -249,6 +251,25 @@ of [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-p
   (**F**, or a tap on its notes on a compact screen), and fitting how far ahead the lanes show to a
   short stage. Its desktop rotation key does not: on a computer the window's shape is the
   orientation, and `--phone portrait|landscape` picks one for a run.
+
+## Nothing of Pocket's is carried over: no upgrade from it
+
+**The app reads nothing Pocket kept and the carriers take nothing of Pocket's away: no
+`pocket-settings.json` read into `settings.json`, no `pocket-lanes/` read into a song's last
+setup, no installer step that removes an installed Pocket, and no word of Pocket in the release
+notes, the README or the guide** (2026-12-13; replaces the upgrade parts of [one app on every
+device](#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) and
+[the reading of Pocket's settings](interface.md#the-full-app-keeps-the-compact-layouts-choices-and-takes-pockets-settings-in-once)).
+
+- **Why**: Pocket was never in anyone's hands but its maintainer's, who kept no setup in it worth
+  carrying over. An upgrade path no one takes is code, tests and pages that only have to be kept
+  working and explained.
+- **What stays**: the compact layout's own choices (the lyrics' place, kept as
+  `display.lyrics_position`), and Recent and the favorites moving from `settings.json` into
+  `song-lists.json`, which the full app's own older files need. A `settings.json` that still holds
+  `pocket_read` reads as before: an unknown key is ignored.
+- **The code's words follow**: comments and tests say *the compact layout* where they said
+  *Pocket's*, and keep Pocket's name only where they record where something came from.
 
 ## Google TV is a device: the same app, played with its remote
 
