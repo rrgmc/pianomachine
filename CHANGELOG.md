@@ -5,6 +5,71 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.14.0] - 2026-12-13
+
+### Added
+
+- **New lane** on the Lanes panel makes a lane of chords or of lyrics as well as one for a part,
+  and a lane's settings can remove it.
+- A lane of chords can show the chords detected from the song's parts together.
+- The lanes stand on the Stage in boxes: a new lane halves the largest box, a hidden lane's box
+  closes up and comes back, and the room between two boxes drags, snapping at a quarter, a third,
+  a half, two thirds and three quarters.
+- **Arrange** on the Lanes panel's header: drag a lane onto another's edge to dock it there, or
+  onto its middle to swap the two; **Shapes** lists the shapes the lanes can stand in, pictured;
+  **Done** or Esc ends it.
+- `--layout` sets where the lanes stand, as `A|(B/(C|D))` (`|` side by side, `/` one over the
+  other, `A:40|B` for a share), and views keep where the lanes stand.
+- On a phone, or in a window about as small as one, PianoMachine lays itself out as PianoMachine Pocket did: no title row, the folding menu at the bar's left end, each panel a sheet over the notes, and up to three lanes standing in a shape picked from a list, turned when the window is taller than wide. Drag the window across that size and the layout changes while the song plays on.
+- PianoMachine on iPhones and Android phones, from the same `.ipa` and `.apk` as on tablets. On a phone it turns with the phone, portrait or landscape; on a tablet it stays in landscape.
+- **F** on All parts, or a tap on its notes on a small screen, shows one family of parts alone (Keys, Guitars, Bass, Drums and so on) while the whole song is still heard; again shows the next family, then every part.
+- Every song opens as you left it: its lanes, where they stand, each part's lane and switches, the
+  colors, the chord part and the drum tracks are kept for each song as you change them, without
+  saving a view. Reset still starts the song as new.
+- A song set up in PianoMachine Pocket on the same computer opens with Pocket's lanes the first
+  time the full app opens it.
+- On a phone or in a small window, the View sheet's Lyrics at puts the lyrics at the top or at the bottom, over the bar or, in landscape, beside it, as PianoMachine Pocket does; the choice is remembered.
+- PianoMachine takes in PianoMachine Pocket's settings from the same computer once, the first time it starts after the update: each one it had not kept itself, and where the lyrics go on a small screen.
+
+### Changed
+
+- Arrange's **Shapes**, and **Shape** in the Lanes sheet on a small screen, name each shape beside its picture (**Side by side**, **Stacked**, **Rows: 2 · 1**…), in every language, where the app showed the layout's text.
+- Lanes are lettered A to F, each with its own color and a badge, and keep their letter while
+  they are there. A part goes on a lane or on none, where it is heard; **I play**, **Solo** and
+  **Hide** are switches on the lane.
+- The **Lanes** panel comes first in the title row and opens with a song: a card per lane with
+  its parts, **Add a part**, **New lane**, and the parts **Not on a lane**. Tab and F3 open it; F4
+  opens Parts.
+- The **Parts** panel is the song's configuration: each part's Solo, Mute, color, timeline and
+  lane, By channel, and the chord part, now chosen there from a list.
+- A lane's settings, a part's lane and the chord part open lists instead of stepping on each
+  click.
+- A part's number key puts it on a lane or takes it off; Shift and Ctrl with it mute and solo it,
+  Alt moves it to the next lane, Alt+Shift puts it alone on a new lane.
+- The command line names lanes by letter (`--lane B:3,4`, `--lane-name`, `--lane-type`,
+  `--lane-instrument`, `--lane-bass`, `--lane-clef`) and gains `--i-play`, `--lane-solo` and
+  `--lane-hide`; `--lyrics-lane` is now `--lane-type D:lyrics`.
+- Views saved before put their parts back on lettered lanes, but not the shape their lanes stood
+  in.
+- A lane's keys stretch to fill its box rather than the box following its keys, so the lanes no
+  longer slide sideways as auto-fit changes the keys.
+
+### Removed
+
+- The four roles on each part (Play, View, Hear, Off): a part's lane and its lane's **I play**
+  say the same.
+- The 4 × 4 lane grid and its cell numbers, the **Layout** button with the row heights and
+  **Equal boxes**: the lanes stand in one row.
+- **Rotate** and Alt+`]` / Alt+`[`.
+- The **Lyrics** and **Chords** rows of the parts list: they are lanes of lyrics and of chords.
+- The single row of lanes, each as wide as its keys.
+- PianoMachine Pocket: PianoMachine is now Pocket too, laying itself out as Pocket did on a phone or in a small window. On a computer, installing this version takes Pocket away, and PianoMachine takes in its settings and each song's lanes the first time it starts. On a phone, PM Pocket is another app with its own settings and songs: install PianoMachine, add your packages to it, and uninstall PM Pocket when you no longer need it.
+
+### Fixed
+
+- The Lanes panel scrolls to keep the part under the cursor in view, as the Parts panel does.
+- With lane A gone (its last part taken off) and every other lane hidden, the Stage no longer draws a box for lane A: the one empty lane stands as it does with no lanes.
+
 ## [1.13.0] - 2026-12-12
 
 ### Added

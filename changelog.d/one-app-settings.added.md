@@ -1,2 +1,0 @@
-- On a phone or in a small window, the View sheet's Lyrics at puts the lyrics at the top or at the bottom, over the bar or, in landscape, beside it, as PianoMachine Pocket does; the choice is remembered.
-- PianoMachine takes in PianoMachine Pocket's settings from the same computer once, the first time it starts after the update: each one it had not kept itself, and where the lyrics go on a small screen.

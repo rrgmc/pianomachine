@@ -1,1 +1,0 @@
-- Arrange's **Shapes**, and **Shape** in the Lanes sheet on a small screen, name each shape beside its picture (**Side by side**, **Stacked**, **Rows: 2 · 1**…), in every language, where the app showed the layout's text.
