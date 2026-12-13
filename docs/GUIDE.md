@@ -453,8 +453,8 @@ its values in the list's place, the current one checked:
 
 | Row | Values |
 |---|---|
-| **Shows** | **Notes**, **Chords** or **Lyrics**. Lyrics only for a song with lyrics, and on one lane at most. A lane of chords or lyrics cannot become notes, since a lane of notes is made with its first part: make a new lane for the part instead. A lane of notes turned to chords or lyrics lets its parts go on no lane. |
-| **From** (chords) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
+| **Shows** | **Notes**, **Chords** or **Lyrics**. Notes and chords keep the lane's parts. Lyrics only for a song with lyrics, on one lane at most, and dimmed while the lane has parts. A lane of chords with no part cannot become notes, which would be empty. |
+| **From** (chords with no part) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
 | **Drawn as** (chords) | **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names** |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (chords on a staff) | **Auto**, **Treble** or **Bass** |
@@ -463,8 +463,13 @@ its values in the list's place, the current one checked:
 
 ### Lanes of chords
 
-A lane of chords holds no parts: it draws the song's chords, taken from one of three places
-(**From**):
+A lane of chords with parts on it draws the chords of their notes in place of the notes: turn a
+lane of the parts you play to **Chords** to see their chords. The parts sound as on a lane of
+notes, with **I play** and **Solo**, and more go on it from a part's lane chip.
+
+A lane of chords with no part draws the song's chords, taken from one of three places (**From**,
+offered only then). **Chords** under **Not on a lane** makes one, and a lane of chords whose last
+part leaves stays, as one:
 
 - **Chart**: the song's own chord chart, dimmed in the list unless the song has one.
 - **Detected**: the chords found in the notes of the song's parts, all of them together, so a bass

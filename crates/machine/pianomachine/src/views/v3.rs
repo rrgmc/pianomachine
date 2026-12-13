@@ -731,7 +731,7 @@ mod tests {
     }
 
     #[test]
-    fn old_chord_lanes_of_parts_become_detected_and_their_parts_go_on_none() {
+    fn old_chord_lanes_keep_their_parts() {
         let view = first_view(
             r#"{"views_version": 2, "views": [{"name": "Chords",
                 "lane_types": ["parts", "chord-part"],
@@ -746,8 +746,10 @@ mod tests {
         assert_eq!(lanes[0].1.bass, LaneBass::Off);
         assert_eq!(lanes[1].1.from, ChordsFrom::ChordPart);
         assert_eq!(lanes[1].1.clef, LaneClef::Bass);
-        assert_eq!(view.part_lanes(), [None, None]);
-        assert!(view.parts[0].muted, "Play stays silent by its own Mute");
+        assert_eq!(view.part_lanes(), [Some(letter("A")), Some(letter("B"))]);
+        // Play stays silent, now by its lane's I play.
+        assert!(view.lanes()[0].1.i_play);
+        assert!(!view.parts[0].muted);
         assert!(!view.parts[1].muted);
     }
 

@@ -320,7 +320,9 @@ high end), a missing fifth, and a held bass with an open string after it; an ope
 only with no fret past `OPEN_REACH`; on a guitar (`Tuning::bass_first`) the lowest note is
 the chord's bass. Its tests hold it to the shapes chord charts print.
 `Screen::for_song` voices the chart (`chord_lane::chart_spans`); `Screen::lane_voicing` picks a
-lane's, the chart's or, from `Screen::parts_voicing`, the chords of its parts' notes together
+lane's: with melodic parts played on it, the chords of their notes; with none, by its `LaneType`,
+the chart's, the chord part's or every melodic part's; each, from `Screen::parts_voicing`, the
+chords of the parts' notes together
 (`Detector::ARRANGEMENT` for two parts or more, `Detector::PART` for one), detected and voiced
 once per set of parts and kept in `Screen::lane_voicings`. A lane of chords with none draws
 `draw_lane_notice` with `NO_CHORDS`. `Screen::stage` gives the lane the voicing's keys whatever
@@ -518,7 +520,7 @@ while the part is `off_lane`), or a dim "–" on a plain patch while the part is
 (`PartsHit::Lane`) opens `PartsList::PartLane`, a `ListPopup` hung from it and built as the Lanes
 panel's chip list is: *No lane* first, checked when the part is on none; each lane, led by its
 badge and saying its label, checked when the part is on it and disabled when it holds no parts
-(chords, lyrics); *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
+(lyrics); *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
 its lane; each answering `PartsHit::PutPart { part, on: PutOn }`; and, while `PartsView::chord_part`
 is there, a `ListItem::Separator` (a thin line taking no click) and *Set as chord part*
 (`parts::chord_part_item`, which the Lanes panel's chip list ends in too, from

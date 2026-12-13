@@ -317,7 +317,12 @@ fn editing(view: &LanesView) -> bool {
 /// shows them, and the lyrics, for a song with lyrics, while no lane shows them.
 fn unshown(view: &LanesView) -> Vec<LaneShows> {
     let mut unshown = Vec::new();
-    if !view.lanes.iter().any(|l| l.shows == LaneShows::Chords) {
+    // The song's chords: a lane of chords with parts shows its parts' chords instead.
+    if !view
+        .lanes
+        .iter()
+        .any(|l| l.shows == LaneShows::Chords && l.parts.is_empty())
+    {
         unshown.push(LaneShows::Chords);
     }
     if view.has_lyrics && view.lyrics_taken.is_none() {
@@ -1026,7 +1031,8 @@ impl Rows<'_> {
         let cy = header.y + (header.h - ch) / 2.0;
         let gap = s.pt(4.0);
 
-        // The switches, from the right: Hide, then Solo and I play on a lane that sounds.
+        // The switches, from the right: Hide, then Solo and I play on a lane with parts to sound.
+        let sounds = notes && !lane.parts.is_empty();
         let mut right = header.x + header.w - s.pt(8.0) - ch;
         let shown = !lane.hidden;
         self.layer.button(
@@ -1040,7 +1046,7 @@ impl Rows<'_> {
             shown,
             LanesHit::Hide(letter),
         );
-        if notes {
+        if sounds {
             right -= gap + ch;
             self.layer.button(
                 FRect::new(right, cy, ch, ch),
@@ -1570,7 +1576,16 @@ fn badge_words(words: &Catalog, lane: &LaneLine) -> String {
             .msg_with(
                 "lanes-badge-chords",
                 &[
-                    ("from", from_word(words, lane.from).into()),
+                    // With parts, its chords are theirs, whatever source it keeps for none.
+                    (
+                        "from",
+                        if lane.parts.is_empty() {
+                            from_word(words, lane.from)
+                        } else {
+                            shows_word(words, LaneShows::Chords)
+                        }
+                        .into(),
+                    ),
                     ("drawn", drawn_word(words, lane.drawn).into()),
                 ],
             )
@@ -1588,13 +1603,16 @@ fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
     }
 }
 
-/// The settings a lane's list has a row for: what it shows, and for a lane of chords its source,
-/// what it is drawn as, its bass (on keys or a staff, as a shape held on strings has its bass in
-/// it) and its clef (on a staff).
+/// The settings a lane's list has a row for: what it shows, and for a lane of chords its source
+/// (with no part on it: with parts, its chords are theirs), what it is drawn as, its bass (on keys
+/// or a staff, as a shape held on strings has its bass in it) and its clef (on a staff).
 fn settings_of(lane: &LaneLine) -> Vec<LaneSetting> {
     let mut settings = vec![LaneSetting::Shows];
     if lane.shows == LaneShows::Chords {
-        settings.extend([LaneSetting::From, LaneSetting::Drawn]);
+        if lane.parts.is_empty() {
+            settings.push(LaneSetting::From);
+        }
+        settings.push(LaneSetting::Drawn);
         if matches!(lane.drawn, LaneInstrument::Keys | LaneInstrument::Staff) {
             settings.push(LaneSetting::Bass);
         }
@@ -1676,13 +1694,17 @@ fn list_items(
             let mut items = vec![ListItem::heading(setting_word(words, setting))];
             match setting {
                 LaneSetting::Shows => items.extend(LaneShows::ALL.map(|shows| {
-                    // A lane of notes is made with its part, so none is turned to notes; one
-                    // lane of lyrics at most.
+                    // Notes and chords keep the lane's parts. A lane of notes needs a part, so one
+                    // with none is not turned to notes; lyrics would take the parts off, so a lane
+                    // with parts is not turned to lyrics; one lane of lyrics at most.
+                    let has_parts = !lane.parts.is_empty();
                     let enabled = match shows {
-                        LaneShows::Notes => lane.shows == LaneShows::Notes,
+                        LaneShows::Notes => lane.shows == LaneShows::Notes || has_parts,
                         LaneShows::Chords => true,
                         LaneShows::Lyrics => {
-                            view.has_lyrics && view.lyrics_taken.is_none_or(|l| l == letter)
+                            !has_parts
+                                && view.has_lyrics
+                                && view.lyrics_taken.is_none_or(|l| l == letter)
                         }
                     };
                     ListItem::item(shows_word(words, shows), LanesHit::Shows(letter, shows))
@@ -2360,7 +2382,7 @@ mod tests {
         let chip = rect_of(&layout, LanesHit::PartLane(0)).unwrap();
         assert!(says_inside(&layout, chip, "A"));
         assert!(all_lanes_opened(&LanesView {
-            opened: &[a, letter(1)],
+            opened: &[a, letter(1), letter(2)],
             ..view(&parts, &lanes)
         }));
         assert!(!all_lanes_opened(&LanesView {
@@ -2370,29 +2392,42 @@ mod tests {
     }
 
     #[test]
-    fn a_lane_of_chords_or_lyrics_offers_hide_alone() {
-        let (parts, mut lanes) = song();
+    fn the_lane_of_lyrics_offers_hide_alone_and_one_of_chords_its_parts() {
+        let (mut parts, mut lanes) = song();
         lanes[1].shows = LaneShows::Lyrics;
         lanes[1].parts.clear();
         let (b, c) = (letter(1), letter(2));
         let opened = [b, c];
-        let layout = lay(&LanesView {
-            opened: &opened,
-            ..view(&parts, &lanes)
-        });
-        for l in [b, c] {
-            assert_hits(&layout, &[LanesHit::Hide(l), LanesHit::Settings(l)]);
-            assert_missing(
-                &layout,
-                &[
-                    LanesHit::IPlay(l),
-                    LanesHit::Solo(l),
-                    LanesHit::ToggleOpen(l),
-                    LanesHit::AddPart(l),
-                ],
-            );
-        }
+        let lay_open = |parts: &[PartLine], lanes: &[LaneLine]| {
+            lay(&LanesView {
+                opened: &opened,
+                ..view(parts, lanes)
+            })
+        };
+        let layout = lay_open(&parts, &lanes);
+        assert_hits(&layout, &[LanesHit::Hide(b), LanesHit::Settings(b)]);
+        assert_missing(
+            &layout,
+            &[
+                LanesHit::IPlay(b),
+                LanesHit::Solo(b),
+                LanesHit::ToggleOpen(b),
+                LanesHit::AddPart(b),
+            ],
+        );
         assert!(labels(&layout).iter().any(|s| s == "Lyrics"));
+        // C, of chords with no part: it unfolds to take one, with nothing to sound yet.
+        assert!(rect_of(&layout, LanesHit::ToggleOpen(c)).is_some());
+        assert_hits(&layout, &[LanesHit::AddPart(c)]);
+        assert_missing(&layout, &[LanesHit::IPlay(c), LanesHit::Solo(c)]);
+        // With a part on it, it sounds it, and lists it.
+        parts[3] = part("Voice", Some(2));
+        lanes[2].parts = vec![3];
+        let layout = lay_open(&parts, &lanes);
+        assert_hits(
+            &layout,
+            &[LanesHit::IPlay(c), LanesHit::Solo(c), LanesHit::PartLane(3)],
+        );
     }
 
     #[test]
@@ -2630,7 +2665,7 @@ mod tests {
         let v = view(&parts, &lanes);
         let put = |part, on| LanesHit::PutPart { part, on };
         let (a, b, c) = (letter(0), letter(1), letter(2));
-        // Piano, on A: A checked, C dimmed (chords take no parts), a new lane is D.
+        // Piano, on A: A checked, C (of chords) offered as well, a new lane is D.
         let piano = items(&v, LanesList::PartLane(0));
         assert_eq!(
             piano
@@ -2641,7 +2676,7 @@ mod tests {
                 ("No lane", put(0, PutOn::None), false, true),
                 ("Right hand", put(0, PutOn::Lane(a)), true, true),
                 ("Notes", put(0, PutOn::Lane(b)), false, true),
-                ("Detected · Keys", put(0, PutOn::Lane(c)), false, false),
+                ("Detected · Keys", put(0, PutOn::Lane(c)), false, true),
                 ("New lane", put(0, PutOn::New), false, true),
             ]
         );

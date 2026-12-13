@@ -2,3 +2,4 @@
 - The slim Parts panel's rows end in a **⋯** button opening Solo and Mute in a list, instead of unfolding a line under the part; the chevrons and the header's open-every button are gone.
 - **By channel** moves from the Parts panel to the View panel, as **Parts by channel** under **Lanes and grid**.
 - The Lanes panel is narrower, about as wide as the Parts panel.
+- Turning a lane with parts to **Chords** keeps its parts and shows their chords; a lane of chords with no part shows the song's chords. **Lyrics** is dimmed for a lane with parts.

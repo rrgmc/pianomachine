@@ -313,7 +313,7 @@ fn standing<'a>(
     let has_parts = part.contains(&Some(letter));
     built[letter.index()]
         .as_mut()
-        .filter(|lane| !lane.sounds() || has_parts)
+        .filter(|lane| !lane.goes_when_empty() || has_parts)
         .ok_or_else(|| {
             format!(
                 "{option} {letter}: there is no lane {letter}; put parts on it with --lane {letter}:N or make it with --lane-type"
@@ -322,7 +322,7 @@ fn standing<'a>(
 }
 
 /// Puts `parts` on lane `letter` of `built` for `option`, making it a lane of notes when there is
-/// none; refused for a lane of chords or lyrics. A part past the song's is passed over.
+/// none; refused for the lane of lyrics. A part past the song's is passed over.
 fn place(
     built: &mut [Option<Lane>; Letter::COUNT],
     part: &mut [Option<Letter>],
@@ -333,7 +333,7 @@ fn place(
     let lane = built[letter.index()].get_or_insert_with(|| Lane::new(LaneShows::Notes));
     if !lane.sounds() {
         return Err(format!(
-            "{option}: lane {letter} shows {}, and parts go only on a lane of notes",
+            "{option}: lane {letter} shows {}, and parts go only on a lane of notes or chords",
             showing(lane)
         ));
     }
@@ -423,7 +423,7 @@ pub fn apply(
             let lane = standing(&mut built, &part, letter, option)?;
             if !lane.sounds() {
                 return Err(format!(
-                    "{option} {letter}: lane {letter} shows {}, and only a lane of notes sounds",
+                    "{option} {letter}: lane {letter} shows {}, and only a lane of notes or chords sounds",
                     showing(lane)
                 ));
             }
@@ -693,10 +693,10 @@ mod tests {
         type Case<'a> = (&'a [(&'a str, &'a str)], bool, bool, &'a str);
         let cases: [Case<'_>; 8] = [
             (
-                &[("--lane-type", "B:chart"), ("--lane", "B:1")],
+                &[("--lane-type", "B:lyrics"), ("--lane", "B:1")],
                 true,
                 true,
-                "lane B shows chords, and parts go only on a lane of notes",
+                "lane B shows the lyrics, and parts go only on a lane of notes or chords",
             ),
             (
                 &[("--lane-type", "C:lyrics"), ("--lane-type", "D:lyrics")],
@@ -713,16 +713,16 @@ mod tests {
                 "there is no lane E",
             ),
             (
-                &[("--lane-type", "C:chart"), ("--i-play", "C")],
+                &[("--lane-type", "C:lyrics"), ("--i-play", "C")],
                 true,
                 true,
-                "only a lane of notes sounds",
+                "only a lane of notes or chords sounds",
             ),
             (
-                &[("--lane-type", "C:detected"), ("--lane-solo", "C")],
+                &[("--lane-type", "C:lyrics"), ("--lane-solo", "C")],
                 true,
                 true,
-                "only a lane of notes sounds",
+                "only a lane of notes or chords sounds",
             ),
             (
                 &[("--lane-type", "A:chart"), ("--lane-hide", "B")],
@@ -743,14 +743,17 @@ mod tests {
             assert!(error.contains(says), "{given:?}: {error}");
             assert_eq!(lanes, before, "{given:?} changed the lanes");
         }
-        // `--part` on a lane A of chords.
+        // `--part` on a lane A of lyrics.
         let mut args = LaneArgs {
             played: vec![0],
             ..LaneArgs::default()
         };
-        args.take("--lane-type", Some("A:chart")).unwrap();
-        let error = apply(&args, &mut Lanes::new(1), true, false).unwrap_err();
-        assert!(error.starts_with("--part: lane A shows chords"), "{error}");
+        args.take("--lane-type", Some("A:lyrics")).unwrap();
+        let error = apply(&args, &mut Lanes::new(1), true, true).unwrap_err();
+        assert!(
+            error.starts_with("--part: lane A shows the lyrics"),
+            "{error}"
+        );
     }
 
     #[test]

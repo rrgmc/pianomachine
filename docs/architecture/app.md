@@ -258,7 +258,9 @@ disk again.
 ## Parts' switches
 
 `Loaded` holds the song, its parts, its `lanes` (`pm_machine_core::lanes::Lanes`: lanes A to F, the
-lane each part is on, and the lane it was last on) and each part's own `muted` and `solo`. Anything
+lane each part is on, and the lane it was last on; parts go on a lane of notes or chords,
+`Lane::sounds`, and only a lane of notes goes with its last part, `Lane::goes_when_empty`) and each
+part's own `muted` and `solo`. Anything
 that changes them calls `Loaded::lanes_changed` (`App::lanes_changed` adds `sync_mutes` and the
 lyrics' row), which makes `Loaded::derived` again: each part's `played` (on a lane that sounds) and
 lane index, the effective `muted` and `solo` (`Lanes::muted` and `Lanes::soloed`: a lane's I play

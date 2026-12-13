@@ -30,11 +30,11 @@ pub enum LaneType {
     Notes,
     /// The song's own chart, voiced on its keys.
     Chart,
-    /// The chords detected from every melodic part of the song together, voiced on its keys:
-    /// a lane of chords holds no parts of its own.
+    /// The chords detected from every melodic part of the song together, voiced on its keys, on
+    /// a lane with no part of its own (one with parts shows theirs).
     Detected,
-    /// The chords detected from [the song's chord part](crate::Shown::chord_part), whatever
-    /// parts fall on the lane, voiced on its keys.
+    /// The chords detected from [the song's chord part](crate::Shown::chord_part), voiced on its
+    /// keys, on a lane with no part of its own (one with parts shows theirs).
     ChordPart,
 }
 
@@ -59,7 +59,7 @@ impl LaneType {
 
     /// The type named `name`, as [`LaneType::name`] gives it. A lane of `parts`, the chords of
     /// its own parts' notes, which a view saved before the lanes were lettered may name, reads
-    /// as [`LaneType::Detected`]: a lane no longer holds parts and chords both.
+    /// as [`LaneType::Detected`]: a lane of chords with parts shows theirs whatever its type.
     pub fn from_name(name: &str) -> Option<Self> {
         if name == "parts" {
             return Some(LaneType::Detected);

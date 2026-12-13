@@ -1790,13 +1790,16 @@ mod tests {
                     put(0, PutOn::Lane(letter(0))),
                     false
                 ),
-                ("Chart · Keys".to_owned(), None, false),
+                (
+                    "Chart · Keys".to_owned(),
+                    put(0, PutOn::Lane(letter(1))),
+                    false
+                ),
                 ("Notes".to_owned(), put(0, PutOn::Lane(letter(2))), false),
                 ("New lane".to_owned(), put(0, PutOn::New), false),
                 ("Set as chord part".to_owned(), None, false),
             ],
-            "No lane first and checked, a lane of chords dimmed, and a part naming no chords \
-             cannot be the chord part"
+            "No lane first and checked, and a part naming no chords cannot be the chord part"
         );
         // A line sets it apart from the lanes.
         let raw = lane_items(crate::words::messages(Locale::English), &view(&parts(4)), 0).unwrap();
