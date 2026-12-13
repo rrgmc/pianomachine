@@ -2222,7 +2222,8 @@ impl Screen {
     /// across the foot of the grid instead, which leaves the lanes played their full height.
     /// `None` where the song has no drum note, and where the grid shows with [the drums in a box
     /// of their own](Shown::grid_drums): the box already shows the drums, even with
-    /// [`Shown::drums_always`], so a band would show them twice.
+    /// [`Shown::drums_always`], so a band would show them twice; so does [a lane of
+    /// drums](Screen::drum_lane_shows) where no grid shows, with pads of its own.
     fn pads_band(
         &self,
         text: &Text,
@@ -2230,12 +2231,24 @@ impl Screen {
         (width, height): (f32, f32),
         grid: bool,
     ) -> Option<(DrumStrip, FRect)> {
-        if !(shown.drums_always || shown.every && !grid) || grid && self.grid_drums_boxed(shown) {
+        if !(shown.drums_always || shown.every && !grid)
+            || grid && self.grid_drums_boxed(shown)
+            || !grid && self.drum_lane_shows(shown)
+        {
             return None;
         }
         let strip = self.pads_strip(width)?;
         let h = Self::pads_h(text).min(height);
         Some((strip, FRect::new(0.0, height - h, width, h)))
+    }
+
+    /// Whether the lanes of `shown`, [kept](Screen::lanes_kept) as the stage draws them, include
+    /// [a lane of drums](LaneKind::Drums): its hits fall in tracks onto pads of its own.
+    fn drum_lane_shows(&self, shown: &Shown) -> bool {
+        let (lane, numbers) = self.lanes_kept(shown);
+        let played = Self::kept_played(shown, &numbers);
+        let kept = self.kept_shown(*shown, &played, &lane, &numbers);
+        self.lane_kinds(&kept).contains(&LaneKind::Drums)
     }
 
     /// [The grid's own row of drum pads](Screen::pads_strip) and where it is drawn in a grid
@@ -6847,6 +6860,27 @@ mod tests {
         assert!(
             screen.grid_pads_row(&text, &asked, size).is_none(),
             "the grid's own row gives way to the screen's"
+        );
+        // Asked for, the band still gives way to a lane of drums on the Stage, which has pads
+        // of its own; drums sharing a lane with the melody have none, and keep the band.
+        let mut apart = [0u8; 2];
+        apart[drums] = 1;
+        let own_lane = Shown {
+            drums_always: true,
+            ..kept_shown(&song, &parts, &on, &apart, 2, false)
+        };
+        let shared = Shown {
+            drums_always: true,
+            ..kept_shown(&song, &parts, &on, &[0, 0], 2, false)
+        };
+        assert!(screen.drum_lane_shows(&own_lane));
+        assert!(
+            screen.pads_band(&text, &own_lane, size, false).is_none(),
+            "a lane of drums shows them"
+        );
+        assert!(
+            screen.pads_band(&text, &shared, size, false).is_some(),
+            "drums beside the melody fall nowhere but the band"
         );
     }
 

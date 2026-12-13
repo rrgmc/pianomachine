@@ -766,7 +766,7 @@ quarter of the screen. Nothing falls into the pads.
   falling as on a lane of drums, and no row of pads shows under it; with **Drums in the grid** off
   (**Shift+D**), they are the row of pads under the grid instead, because it costs the boxes
   almost no room. **D** (or `--drums`) keeps the row shown whenever the song has drums and no
-  drums' box shows them already, with the drums of parts you are not playing lighting it, to keep
+  drums' box or lane of drums shows them already, with the drums of parts you are not playing lighting it, to keep
   time by. With the grid and **Drum pads always** both on, the row is drawn once across the whole
   width, never twice.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
