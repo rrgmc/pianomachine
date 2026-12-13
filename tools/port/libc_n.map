@@ -1,0 +1,38 @@
+# Declares the `LIBC_N` symbol version node, for 32-bit ARM Android links only. Copied from
+# KaraokeMachine's tools/port/libc_n.map.
+#
+# A workaround, and an empty one on purpose: the node is declared so that it exists, and no symbol is
+# assigned to it. The output gets one inert entry in `.gnu.version_d` and nothing else changes; the
+# library exports what it did (`JNI_OnLoad`, `SDL_main` and the shell's natives, which stage.sh
+# checks).
+#
+# Why it is needed
+# ----------------
+# Linking the `cdylib` for `armv7-linux-androideabi` otherwise fails with a dozen lines of:
+#
+#   ld.lld: error: libcompiler_builtins-*.rlib(...): symbol __aeabi_memcpy8@@LIBC_N
+#           has undefined version LIBC_N
+#
+# The chain:
+#
+#   1. Rust's `compiler_builtins` defines the ARM EABI memory helpers (`__aeabi_memcpy`,
+#      `__aeabi_memset`, `__aeabi_memclr` and their 4- and 8-byte-aligned forms) as weak symbols with
+#      no version.
+#   2. Bionic exports the same twelve, and from API 24 on tags them with the version node `LIBC_N`,
+#      so the NDK's `libc.so` stub declares them `__aeabi_memcpy8@@LIBC_N`.
+#   3. lld reads that version off the stub and carries it onto the definition that wins the link,
+#      ours. A shared object then has to declare `LIBC_N`, and nothing does, so lld refuses.
+#
+# Not a missing symbol: it is defined twice over. Only the version node is missing, and this file
+# supplies it. lld takes several version scripts and merges them, so rustc's own still does its job.
+# arm64 and x86_64 need none of this: bionic's helpers there carry no version.
+#
+# What does not work, so it is not tried again
+# --------------------------------------------
+# * `-Wl,--undefined-version`, the usual suggestion: it governs whether a version script may name a
+#   symbol that is never defined, and has no effect here, even passed last.
+# * A different API level: `LIBC_N` is absent below 24, but AAudio, which cpal links, starts at 26,
+#   and AMidi, which midir links, at 29.
+#
+# Handed to the linker by `.cargo/config.toml`, for this target alone; see docs/architecture/android.md.
+LIBC_N { };

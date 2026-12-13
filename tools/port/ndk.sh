@@ -2,6 +2,7 @@
 #
 # Finding the Android NDK, and the paths inside it the Android scripts need. Copied from
 # KaraokeMachine's tools/port/ndk.sh, without its GNU make (which only its ffmpeg build wanted).
+# The ABIs are its two, `arm64-v8a` and `armeabi-v7a` (a television's), and the emulator's `x86_64`.
 #
 #   . tools/port/ndk.sh          # from the repository root, which every caller cd's to first
 #   ndk_require                  # then this, which exports the variables below
@@ -153,11 +154,21 @@ ndk_require() {
   export NDK_HOST NDK_BIN NDK_SYSROOT NDK_TOOLCHAIN
 }
 
-# The Rust target triple for an ABI, which is also the sysroot's library folder for it.
+# The Rust target triple for an ABI, the folder cargo builds it in.
 ndk_triple() {
   case "$1" in
     arm64-v8a) echo "aarch64-linux-android" ;;
+    armeabi-v7a) echo "armv7-linux-androideabi" ;;
     x86_64) echo "x86_64-linux-android" ;;
     *) return 1 ;;
+  esac
+}
+
+# The sysroot's library folder for an ABI, which holds the system's stubs and `libc++_shared.so`:
+# the Rust triple, except for 32-bit ARM, whose folder the NDK names `arm-linux-androideabi`.
+ndk_sysroot_triple() {
+  case "$1" in
+    armeabi-v7a) echo "arm-linux-androideabi" ;;
+    *) ndk_triple "$1" ;;
   esac
 }

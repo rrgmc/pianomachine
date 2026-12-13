@@ -6,7 +6,8 @@
 //! screenshot, which is what it is mostly for): `--window WxH` opens the window that many points
 //! wide and tall, `--touch on|off` lays it out for a finger or a mouse, and `--phone
 //! portrait|landscape` is an iPhone 15's screen, touched, with its safe area. So every screen can be
-//! drawn and tried at a phone's size on the desktop, before a phone runs it. None is remembered.
+//! drawn and tried at a phone's size on the desktop, before a phone runs it. `--tv` makes the run a
+//! television's ([`crate::tv`]), with the keyboard standing in for the remote. None is remembered.
 //!
 //! **The safe area can be faked** for a run: `--safe-area L,T,R,B` keeps that many points clear at
 //! each edge, as a phone's notch, Dynamic Island and home indicator do, and `--phone` keeps an
@@ -44,7 +45,7 @@ pub const IPHONE_15_LANDSCAPE_INSETS: Insets = Insets {
 
 /// The options, for an app's usage line.
 pub const USAGE: &str =
-    "[--window WxH] [--touch on|off] [--phone portrait|landscape] [--safe-area L,T,R,B]";
+    "[--window WxH] [--touch on|off] [--phone portrait|landscape] [--safe-area L,T,R,B] [--tv]";
 
 /// Room kept clear at each edge of the window, in points.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -110,6 +111,9 @@ pub struct Form {
     /// The safe area to keep clear in place of the window's own, in points: a phone's, faked on a
     /// desktop. `None` reads the window's ([`crate::window::safe_area`]).
     pub safe_area: Option<Insets>,
+    /// Whether the run is a television's though SDL says otherwise (`--tv`): a desktop trying what
+    /// a television does. [`crate::tv::is_tv`] is the answer the app asks.
+    pub tv: bool,
 }
 
 impl Form {
@@ -119,8 +123,8 @@ impl Form {
         self.touch.unwrap_or(ON_SCREEN_KEYBOARD)
     }
 
-    /// Reads `option` if it is one of the form's, taking its value from `value`. Returns whether
-    /// it was.
+    /// Reads `option` if it is one of the form's, taking its value from `value` (which `--tv`, a
+    /// switch, does not ask for). Returns whether it was.
     pub fn option(
         &mut self,
         option: &str,
@@ -152,6 +156,7 @@ impl Form {
                 self.safe_area = Some(insets);
             }
             "--safe-area" => self.safe_area = Some(insets(&value()?)?),
+            "--tv" => self.tv = true,
             _ => return Ok(false),
         }
         Ok(true)
@@ -263,6 +268,16 @@ mod tests {
             ..Insets::default()
         };
         assert_eq!(squeezed.inside((1000.0, 500.0)).w, 1.0);
+    }
+
+    #[test]
+    fn tv_marks_the_run_a_televisions_and_takes_no_value() {
+        assert!(!read(&[]).unwrap().tv);
+        let form = read(&["--tv", "--window", "800x600"]).unwrap();
+        assert!(form.tv);
+        assert_eq!(form.size, Some((800, 600)));
+        assert_eq!(form.touch(), ON_SCREEN_KEYBOARD);
+        assert!(read(&["--window", "800x600", "--tv"]).unwrap().tv);
     }
 
     #[test]

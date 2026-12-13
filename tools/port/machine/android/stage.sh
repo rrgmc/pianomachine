@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 #
 # Copies the built native libraries where Gradle looks, and checks they will load. Copied from
-# KaraokeMachine's tools/port/machine/android/stage.sh, without its ffmpeg, armv7 and television
-# warning, and with its symbol checks made into failures.
+# KaraokeMachine's tools/port/machine/android/stage.sh, without its ffmpeg and television warning,
+# and with its symbol checks made into failures.
 #
-#   tools/port/machine/android/stage.sh               # debug, both ABIs
+#   tools/port/machine/android/stage.sh               # debug, armeabi-v7a and arm64-v8a
 #   tools/port/machine/android/stage.sh --release
-#   tools/port/machine/android/stage.sh --arm64-only  # arm64-v8a alone, and x86_64 removed if present
+#   tools/port/machine/android/stage.sh --arm64-only  # arm64-v8a alone, and the others removed
+#   tools/port/machine/android/stage.sh --armv7-only  # armeabi-v7a alone, and the others removed
+#   tools/port/machine/android/stage.sh --emulator    # x86_64 as well
 #
 # Run after tools/port/machine/android/build.sh, with the same flags. Per ABI, into
 # ports/machine/android/app/src/main/jniLibs/<abi>/ (generated, gitignored):
@@ -39,14 +41,20 @@ DIST_SCRIPT=stage
 
 PROFILE="debug"
 hint=""
-ABIS=("arm64-v8a" "x86_64")
+ABIS=("armeabi-v7a" "arm64-v8a")
+EMULATOR=0
 for arg in "$@"; do
   case "$arg" in
     --release) PROFILE="release"; hint=" --release" ;;
     --arm64-only) ABIS=("arm64-v8a") ;;
+    --armv7-only) ABIS=("armeabi-v7a") ;;
+    --emulator) EMULATOR=1 ;;
+    # build.sh's, which changes nothing staged.
+    --no-midi) ;;
     *) echo "$DIST_SCRIPT: unknown argument $arg" >&2; exit 2 ;;
   esac
 done
+[ "$EMULATOR" = "0" ] || ABIS+=("x86_64")
 
 ndk_require || exit 1
 READELF="$NDK_BIN/llvm-readelf"
@@ -58,7 +66,7 @@ fi
 
 # Every ABI this script stages, which is all the pruning below may touch: a folder put there by
 # hand is left alone.
-KNOWN_ABIS=("arm64-v8a" "x86_64")
+KNOWN_ABIS=("arm64-v8a" "armeabi-v7a" "x86_64")
 # The app's library.
 APP_LIB=libpm_machine_android.so
 
@@ -88,7 +96,9 @@ for abi in "${ABIS[@]}"; do
   triple="$(ndk_triple "$abi")"
   out="$target_dir/$triple/$PROFILE"
   # The system's libraries for this API level: what a staged library may need without staging it.
-  stubs="$NDK_SYSROOT/usr/lib/$triple/$ANDROID_PLATFORM"
+  # The sysroot names 32-bit ARM's folder apart from its Rust triple (ndk.sh).
+  sysroot_lib="$NDK_SYSROOT/usr/lib/$(ndk_sysroot_triple "$abi")"
+  stubs="$sysroot_lib/$ANDROID_PLATFORM"
   [ -d "$stubs" ] || fail "no API $ANDROID_PLATFORM stubs at $stubs"
 
   # SDL3 and SDL3_ttf are built by their -sys crates into a build-script folder whose name holds a
@@ -124,7 +134,7 @@ for abi in "${ABIS[@]}"; do
     # libSDL3.so.
     if cat <(needed "$dest/$APP_LIB") <(needed "$dest/libSDL3.so") <(needed "$dest/libSDL3_ttf.so") |
       grep -qx 'libc++_shared.so'; then
-      cp "$NDK_SYSROOT/usr/lib/$triple/libc++_shared.so" "$dest/"
+      cp "$sysroot_lib/libc++_shared.so" "$dest/"
     fi
 
     # Nothing may be missing at `dlopen`.
@@ -146,7 +156,7 @@ for abi in "${ABIS[@]}"; do
 done
 
 # **An ABI folder survives only if this run staged it**: an `--arm64-only` run would otherwise leave
-# an older x86_64 build to be packaged beside the new arm64 one.
+# an older armv7 or x86_64 build to be packaged beside the new arm64 one.
 for abi in "${KNOWN_ABIS[@]}"; do
   case " ${ABIS[*]} " in *" $abi "*) continue ;; esac
   [ -d "$SRC/main/jniLibs/$abi" ] || continue

@@ -2665,7 +2665,7 @@ dependencies = [
 
 [[package]]
 name = "pianomachine"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -2703,7 +2703,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "pm-api"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -2722,7 +2722,7 @@ dependencies = [
 
 [[package]]
 name = "pm-audio"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "cpal",
  "pm-song",
@@ -2735,14 +2735,14 @@ dependencies = [
 
 [[package]]
 name = "pm-bank"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "rustysynth",
 ]
 
 [[package]]
 name = "pm-curation"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "directories",
  "midly",
@@ -2760,7 +2760,7 @@ dependencies = [
 
 [[package]]
 name = "pm-display"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "anyhow",
  "crc32fast",
@@ -2778,7 +2778,7 @@ dependencies = [
 
 [[package]]
 name = "pm-machine-android"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "pianomachine",
  "pm-machine-core",
@@ -2788,7 +2788,7 @@ dependencies = [
 
 [[package]]
 name = "pm-machine-core"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -2819,7 +2819,7 @@ dependencies = [
 
 [[package]]
 name = "pm-machine-ios"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "pianomachine",
  "pm-machine-core",
@@ -2829,7 +2829,7 @@ dependencies = [
 
 [[package]]
 name = "pm-midi"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "anyhow",
  "midir",
@@ -2843,7 +2843,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pack"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "anyhow",
  "pm-pkg",
@@ -2853,7 +2853,7 @@ dependencies = [
 
 [[package]]
 name = "pm-package-builder"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "anyhow",
  "askama",
@@ -2893,7 +2893,7 @@ dependencies = [
 
 [[package]]
 name = "pm-pkg"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "midly",
  "pm-song",
@@ -2908,7 +2908,7 @@ dependencies = [
 
 [[package]]
 name = "pm-song"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "midly",
  "sm-fixes",
@@ -2918,7 +2918,7 @@ dependencies = [
 
 [[package]]
 name = "pm-staff"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "sdl3",
  "sm-ui",
@@ -2926,7 +2926,7 @@ dependencies = [
 
 [[package]]
 name = "pm-suitability"
-version = "1.14.0"
+version = "1.15.0"
 dependencies = [
  "pm-song",
  "serde",

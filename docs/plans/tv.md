@@ -33,20 +33,10 @@ would notice.
 
 ### 1. The shell on a television
 
-- **32-bit ARM** (`armv7-linux-androideabi`) beside arm64 in the one APK, with KaraokeMachine's
-  `LIBC_N` version-node fix for the `cdylib`'s link, in the build scripts and the release
-  workflow. **Measure the APK's size**: the 31 MB bank is `include_bytes!` in the library, so a
-  second library carries it again. If that is too much, the bank moves to an asset both read;
-  decide on the number.
-- **The manifest**: `android.software.leanback` and `android.hardware.touchscreen` not required,
-  the leanback launcher's category, and a banner (KaraokeMachine's manifest shows all three).
-- **Telling a television apart**: `SDL_IsTV`, read once at the start, beside the phone/tablet
-  test in `pm-machine-core`; nothing counts touch devices. A desktop run option, `--tv`, marks a
-  run as a television, as `--phone` marks a phone.
-- **On the device**: the app starts from the home row, plays a package pushed with `adb` (a test
-  convenience, not how songs arrive), and BACK arrives as Esc and does not end it. Log which key
-  OK arrives as. `adb shell input keyevent` stands in for the remote's keys and `adb exec-out
-  screencap` for looking; a real remote settles what they cannot (see the checks below).
+Done on 2026-12-13: armv7 beside arm64 in the one APK, the manifest and banner, `SDL_IsTV` as
+`pm_machine_core::tv::is_tv` and `--tv`, and the app run on a Google TV Streamer. What it found is
+in [the Android notes](../architecture/android.md#on-a-television); what only a real remote
+settles is in the checks below.
 
 ### 2. The API on the home network
 

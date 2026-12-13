@@ -267,8 +267,11 @@ than a tablet on the music stand and already in the room.
 - **32-bit ARM as well as 64-bit**, in the one APK. Both Google TV devices run a 32-bit system and
   load only `armeabi-v7a`, so no television can run an arm64-only build (measured by
   KaraokeMachine on a Streamer). This amends [the Android port](#the-android-port-pocket-first-then-the-full-app)'s
-  64-bit only; KaraokeMachine's linker fix for armv7 is copied. What the second library costs in
-  the APK's size is measured in the plan.
+  64-bit only; KaraokeMachine's linker fix for armv7 is copied. **The bundled bank stays compiled into each
+  library** (amended 2026-12-13, measured): the release APK is 89.1 MB with both ABIs against 47.8
+  MB with arm64 alone, under the 100 MB set as the line beyond which the 32 MB bank would have moved
+  to one asset both libraries read. A download of 90 MB, once, is not worth an asset to unpack at
+  the first start and a second way to load the bank.
 - **On the home row**: the manifest declares the leanback launcher and a banner, and neither a
   touch screen nor leanback is required, so one APK still installs on a phone and on a television.
 - **The remote plays, the page sets up**: with no second device a song is found, opened, played,

@@ -8663,8 +8663,15 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     keycode: Some(key),
                     scancode,
                     keymod,
+                    repeat,
                     ..
                 } => {
+                    // A television's keys as they arrive, before anything reads them: which SDL
+                    // key a remote's OK, BACK and media keys are, and a long press as repeats, is
+                    // only found on a television (`adb logcat -s pianomachine`).
+                    if pm_machine_core::tv::is_tv() {
+                        tracing::info!(?key, ?scancode, ?keymod, repeat, "a key on the television");
+                    }
                     // Android's BACK closes what Esc closes, wherever it is pressed.
                     let key = pm_machine_core::phone::back_as_escape(key);
                     if app.scanner_key(key) {

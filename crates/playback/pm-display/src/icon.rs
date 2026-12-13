@@ -71,6 +71,25 @@ const WHITE: [u8; 3] = [0xf4, 0xf4, 0xf0];
 const AMBER: [u8; 3] = [0xff, 0xb0, 0x3c];
 const EBONY: [u8; 3] = [0x14, 0x17, 0x22];
 
+/// The app icon's colors, for a picture drawn beside it (the television's banner,
+/// `examples/banner.rs`): its plate, its white keys and its amber note.
+pub const APP_COLORS: AppColors = AppColors {
+    plate: PLATE.rgb,
+    white: WHITE,
+    amber: AMBER,
+};
+
+/// [`APP_COLORS`]: three RGB colors.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AppColors {
+    /// The plate the keys lie on, a dark blue.
+    pub plate: [u8; 3],
+    /// The white keys.
+    pub white: [u8; 3],
+    /// The falling note and the key it lights.
+    pub amber: [u8; 3],
+}
+
 /// Six white keys across the plate.
 const KEY_LEFT: f32 = 0.1;
 const KEY_WIDTH: f32 = 0.122;

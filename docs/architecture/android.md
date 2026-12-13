@@ -3,16 +3,19 @@
 > Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
 > [`docs/decisions/`](../decisions/); this file says how the thing is built.
 
-The app on Android phones and tablets, one APK from one Gradle project. The port began as
+The app on Android phones, tablets and televisions (Google TV), one APK from one Gradle project. The port began as
 PianoMachine Pocket on phones and the full app on tablets
 ([the decision](../decisions/foundations.md#the-android-port-pocket-first-then-the-full-app));
 Pocket was removed on 2026-12-12, when the app took over its layout as its compact one. The
 checks still to do on a phone are in [the phone plan](../plans/phone.md). It is KaraokeMachine's Android
 machine (its `docs/architecture/android.md`), copied and cut down as [the iOS port](ios.md) was: no
-video, no television, no web pages, no 32-bit build.
+video and no web pages. Its television and its 32-bit build came back on 2026-12-13
+([Google TV](../decisions/foundations.md#google-tv-is-a-device-the-same-app-played-with-its-remote),
+built to [the television plan](../plans/tv.md)); see [On a television](#on-a-television).
 
 **What stands today is the native side and the shell**: the app's library and SDL,
-cross-compiled for `arm64-v8a` (phones and tablets) and `x86_64` (the emulator), checked and staged,
+cross-compiled for `arm64-v8a` (phones and tablets), `armeabi-v7a` (televisions) and, when asked
+for, `x86_64` (the emulator), checked and staged,
 and the Gradle project that packages them with the font into the APK.
 
 ## The pieces
@@ -24,11 +27,12 @@ and the Gradle project that packages them with the font into the APK.
 | `crates/platform/pm-androidlog` | `tracing` to logcat |
 | `tools/port/ndk.sh` | finding the NDK, the SDK, adb and a JDK Gradle runs on; shared by the scripts below |
 | `tools/port/font.sh` | DejaVu Sans' pin, digests and cached fetch, shared with the iOS build |
-| `tools/port/machine/android` | `build.sh` (the library, both ABIs, one cargo run), `stage.sh` (SDL's libraries found, the `readelf` checks, the copy), `assets.sh` (the font and its `MANIFEST`), `apk.sh` (Gradle, with the version) and `install.sh` (adb) |
+| `tools/port/libc_n.map` | the empty `LIBC_N` version node the 32-bit ARM link needs, handed to the linker by `.cargo/config.toml` |
+| `tools/port/machine/android` | `build.sh` (the library, every ABI, one cargo run), `stage.sh` (SDL's libraries found, the `readelf` checks, the copy), `assets.sh` (the font and its `MANIFEST`), `apk.sh` (Gradle, with the version) and `install.sh` (adb) |
 | `ports/machine/android` | the Gradle project: one `app` module, SDL's Java and `MainActivity` |
 
 `task build:android:native` runs `build.sh` and `stage.sh` (`RELEASE=1` for a release build,
-`ARM64=1` for `arm64-v8a` alone); `task build:android` goes on to `apk.sh`, which runs `assets.sh`
+`ARM64=1` for `arm64-v8a` alone, `ARMV7=1` for `armeabi-v7a` alone, `EMULATOR=1` to add `x86_64`); `task build:android` goes on to `apk.sh`, which runs `assets.sh`
 and Gradle; `task install:android DEVICE=<serial>` builds, installs and starts the app.
 [`BUILDING.md`](../../BUILDING.md) says what they need.
 
@@ -86,8 +90,29 @@ static SDL would undo it. `stage.sh` checks it held: `libSDL3.so` must be in the
 - **The NDK's toolchain file**: without it the `cmake` crate guesses the processor as `arm64`,
   which CMake's Android support refuses, and a host compiler on `PATH` can leak into SDL's build.
 - **The API level through `-P`**: cargo-ndk's lowercase `-p` reaches cargo as `--package`.
-- **No armv7**, and so none of the `LIBC_N` version map KaraokeMachine needed for it: a phone is
-  arm64 and the emulator x86_64.
+- **The `LIBC_N` version node, for armv7**, [below](#the-armv7-link-one-declared-version-node).
+
+**Both ARM ABIs are the default**, KaraokeMachine's two, as a release carries them: `armeabi-v7a`
+first, so a 32-bit surprise fails before minutes of arm64 work. `x86_64`, the emulator's, is asked
+for (`--emulator`).
+
+### The armv7 link: one declared version node
+
+Every Google TV device runs a 32-bit system and loads `armeabi-v7a` alone, so without this ABI no
+television runs the app. Its `cdylib` link fails with a dozen `symbol __aeabi_memcpy8@@LIBC_N has
+undefined version LIBC_N`: Rust's `compiler_builtins` defines the ARM EABI memory helpers
+unversioned, bionic's `libc.so` stub exports the same ones under `LIBC_N` from API 24, and lld
+carries that version onto our definition, which then needs the node declared. `tools/port/libc_n.map`
+declares it, empty, and `.cargo/config.toml` hands it to the linker for `armv7-linux-androideabi`
+alone (`-Wl,--version-script`, a path relative to the workspace root, where cargo runs rustc). lld
+merges it with rustc's own version script, so the exports are unchanged; `stage.sh` checks them.
+The map says why `--undefined-version` and a lower API level do not help. **A `RUSTFLAGS` in the
+environment would replace the configuration's flags**, dropping the map, so `build.sh` refuses one
+when it builds armv7. The value is a string rather than an array because a worktree under the main
+checkout reads both checkouts' configuration, and cargo joins arrays.
+
+The NDK names 32-bit ARM's sysroot folder `arm-linux-androideabi`, not the Rust triple, so
+`ndk.sh`'s `ndk_sysroot_triple` gives `stage.sh` the folder for the system's stubs.
 
 **No `-L` on the NDK sysroot, ever.** It puts static bionic (`libc.a`) on the search path ahead of
 the shared stubs, and KaraokeMachine's first launch crashed in exactly that way: a library carrying
@@ -155,7 +180,11 @@ name. Lint ignores it (`app/lint.xml`); everything else is linted with warnings 
 `INTERNET` for the Colombo download, `VIEW` filters for packages and songs, a `USB_DEVICE_ATTACHED`
 filter for MIDI keyboards, Bluetooth's permissions, and `android.software.midi`,
 `android.hardware.touchscreen`, `usb.host`, `bluetooth`, `bluetooth_le` and `location` declared but
-not required. Nothing is required that would quietly filter devices off a listing, which
+not required. **For a television** (since 2026-12-13, KaraokeMachine's three): `android.software.leanback`
+declared and not required, a second `MAIN` filter with the `LEANBACK_LAUNCHER` category beside the
+`LAUNCHER` one (a television's home row lists only those activities, even after an `adb install`),
+and `android:banner`. A required touch screen alone would keep the app off every television.
+Nothing is required that would quietly filter devices off a listing, which
 `aapt2 dump badging` shows as `uses-implied-feature`; it shows none.
 
 **`minSdk` 29**, as `ndk.sh`'s `ANDROID_PLATFORM`. **`targetSdk` 35, `compileSdk` 36**: from
@@ -183,8 +212,13 @@ are left out. **A device holding the app signed with one key refuses the other's
 (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, which `install.sh` explains): moving a device from the debug
 key to the release key uninstalls the app once, with its settings and packages.
 
-**In a release** the APK is `arm64-v8a` alone: the library holds the compiled-in GeneralUser GS
-bank, about 40 MB per ABI, so the two ABIs made an 85 MB APK and one makes 44 MB. `apk.sh
+**In a release** the APK carries `arm64-v8a` and `armeabi-v7a` (until 2026-12-13 `arm64-v8a`
+alone). Each library holds the compiled-in GeneralUser GS bank (`pm-bank`'s `include_bytes!`, 32.3
+MB), and libraries are stored uncompressed, so the bank is in the APK once per ABI. **Measured on
+2026-12-13** (1.14.0, release): arm64 alone 47.8 MB (its library 42.0 MB, SDL's two 3.2 MB); both
+89.1 MB (the armv7 library 39.0 MB, SDL's two 2.3 MB). Under the 100 MB set as the line, **the bank
+stays compiled in**: moving it to one APK asset both libraries read would save 32 MB, at the cost of
+unpacking it into the private folder at the first start, as the font is. `apk.sh
 --release` copies it to `dist/apk/android` as `pianomachine-<version>-android.apk` and has
 `tools/port/apk-signer.sh` say who signed it; `tools/dist/release.sh` refuses one signed with the
 debug key, or one it finds no `apksigner` to read. The release workflow's `android` job builds it
@@ -194,6 +228,12 @@ on Ubuntu from the four `ANDROID_*` secrets, and fails without them
 **The launcher icon** is the iOS app's picture (`pm-display`'s `icon.rs`), drawn by `task icon`
 at each density's size into `src/main/res/mipmap-*`, rather than scaled from the 1024 px
 picture. They are legacy square icons with their own margin and corners; no adaptive icon yet.
+**The television's banner**, `res/drawable-xhdpi/banner.png`, 320×180 pixels (320×180 dp at
+xhdpi), is drawn by `task icon` too, with `pm-display`'s `examples/banner.rs`: the same icon at
+128 pixels on the icon's plate, and the name beside it in the icon's white and amber, the largest
+size of DejaVu Sans (`tools/port/font.sh`) that fits. A television's launcher writes no label under
+a banner, so the name is in the picture. It is drawn at xhdpi alone, as Android's television guidance
+asks, so lint's `IconMissingDensityFolder` is off (`app/lint.xml`).
 
 ## The assets and the font
 
@@ -582,6 +622,57 @@ stayed in Portuguese), and started with their five packages.
 **The one app on a phone in portrait (2026-12-12)**, the APK without flavors: it turned to
 portrait and laid itself out compact; the song list, a song in All parts and the menu were seen
 working. **Not yet seen**: the one app on a phone in landscape.
+
+## On a television
+
+**One APK for phones, tablets and televisions** ([the
+decision](../decisions/foundations.md#google-tv-is-a-device-the-same-app-played-with-its-remote)):
+the manifest's television part and the armv7 build are above. **The app tells a television apart
+with SDL's `SDL_IsTV`** (on Android, SDL asks the system's UI mode and features), read once in
+`pm_machine_core::window::start`, after SDL's video starts and before the orientations are chosen,
+and kept in `pm-machine-core`'s `tv` module: `tv::is_tv()` is what every later piece asks (the
+remote's keys, the television's layout and scale, the API's listening, the song list's button for
+the address). Nothing counts touch devices, since KaraokeMachine found a Streamer reports two it
+does not have. `--tv` on a desktop run (`form::Form::tv`) makes the answer true, to try a
+television's behavior with a keyboard; it does not scale the window yet.
+
+What a television changes so far:
+
+- **Its window turns as a tablet's**, landscape only. A Streamer is 960×540 dp, under the 600 dp
+  line `orientations_for` draws between a phone and a tablet, so the size alone would have turned
+  it to portrait too.
+- **Esc never ends the app** (`tv::esc_quits`): on the song list with nothing to close it moves the
+  app behind the others, as BACK does on a phone; on a `--tv` desktop it does nothing.
+- **Every key is logged as it arrives** (`a key on the television`, with the SDL key, scancode,
+  modifiers and repeat), before the app reads it, so a remote's keys are known: `adb logcat -s
+  pianomachine`.
+
+**On a Google TV Streamer (2026-12-13)**, Android 14, `armeabi-v7a` alone (`ro.product.cpu.abilist`
+lists no 64-bit ABI), 1920×1080, the release APK of both ABIs installed with `adb install -r`:
+
+- **On the home row**: `cmd package query-activities` lists `MainActivity` for `LEANBACK_LAUNCHER`,
+  and the app is in *Your apps*. **This launcher draws no banner**: its apps row shows each app's
+  icon cut to a circle, with the launcher's own label under it (KaraokeMachine's looks the same),
+  so the banner shows only where an older launcher or a setting uses it. The square icon reads well
+  inside the circle.
+- **It starts from there** (OK on its tile), SDL loads `lib/arm/libpm_machine_android.so`, and the
+  log says `tv=true sdl=true`. OpenGL ES, the font, a package pushed into the external `packages`
+  folder (the demo package of `tools/dev/screenshots`), the downloaded Colombo bank and AAudio
+  (48 kHz, stereo, `f32`) all open as on a phone. The song list lays out in landscape at the
+  window's own 960×540 points, whole rather than compact.
+- **A song opens and plays**: OK on the list opens the highlighted song; Space plays it, with audio
+  focus asked for. The media play/pause key arrives (`MediaPlayPause`) and does nothing yet.
+- **Which keys `adb shell input keyevent` sends**: `DPAD_CENTER` arrives as `Return`, `BACK` as
+  `AcBack`, `ESCAPE` as `Escape`, `MEDIA_PLAY_PAUSE` as `MediaPlayPause`. A real remote's may differ
+  (KaraokeMachine's BACK arrived as Esc), so they stay to be checked with one.
+- **BACK never ends it**: from a song with a panel open, BACK closed the panel, then went back to the
+  song list, then moved the app behind the launcher; started again from the home row it was the same
+  process, on the song list with *Back to the song*. Esc on the list does the same.
+- **Memory** with Colombo loaded and the bundled bank compiled in: 359 MB PSS, 431 MB RSS (294 MB
+  native heap, 47 MB graphics), and 2.06 GB of a 32-bit process's address space, as
+  KaraokeMachine's with its own bank.
+- **Not seen**: a real remote's keys, the sound through HDMI, a MIDI keyboard, the screensaver;
+  [the plan's checks](../plans/tv.md#checks-on-a-television) hold them.
 
 ## Sound on a phone
 

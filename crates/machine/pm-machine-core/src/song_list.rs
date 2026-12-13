@@ -746,11 +746,14 @@ impl SongList {
             Keycode::Escape if !self.browser.query.is_empty() => {
                 self.browser.set_query(&self.catalog, String::new());
             }
-            // A desktop quits; an iOS or Android app never ends itself. With nothing left to close,
-            // Android's BACK (which arrives as Esc) moves the app behind the others, as home does;
-            // on iOS a hardware keyboard's Esc does nothing.
-            Keycode::Escape if ON_SCREEN_KEYBOARD => crate::phone::to_back(),
-            Keycode::Escape => return false,
+            // A desktop quits; an iOS or Android app never ends itself, nor does a television's
+            // (or a desktop run as one, `--tv`). With nothing left to close, Android's BACK (which
+            // arrives as Esc, a television's remote's too) moves the app behind the others, as
+            // home does; on iOS a hardware keyboard's Esc does nothing, as on a `--tv` desktop.
+            Keycode::Escape if crate::tv::esc_quits(ON_SCREEN_KEYBOARD, crate::tv::is_tv()) => {
+                return false;
+            }
+            Keycode::Escape => crate::phone::to_back(),
             Keycode::Backspace => {
                 let all = crate::typing::erases_all(keymod);
                 self.browser.backspace(&self.catalog, all);
