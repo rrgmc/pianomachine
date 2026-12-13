@@ -498,6 +498,9 @@ pub struct DisplaySettings {
     /// Whether a staff chord lane's noteheads carry their notes' letters beside them (the View
     /// panel), apart from the note names on the falling notes. Off at first.
     pub staff_names: bool,
+    /// Whether a staff lane of notes writes each note's length as a note value (half, quarter,
+    /// eighth…) rather than a line as long as it lasts (the View panel). On at first.
+    pub staff_durations: bool,
     /// Whether a lane of chords shows a slash chord's bass under the chord where the lane does
     /// not say (the View panel). On at first: the bass is part of a slash chord.
     pub chord_bass: bool,
@@ -614,6 +617,7 @@ impl Default for DisplaySettings {
             staff_note_colors: false,
             neck_names: false,
             staff_names: false,
+            staff_durations: true,
             chord_bass: true,
             translate_instruments: true,
             song_table: false,

@@ -263,6 +263,7 @@ fn control_name(control: ControlHit) -> &'static str {
         ControlHit::StaffNoteColors => "staff-note-colors",
         ControlHit::NeckNames => "neck-names",
         ControlHit::StaffNames => "staff-names",
+        ControlHit::StaffDurations => "staff-durations",
         ControlHit::ChordBass => "chord-bass",
         ControlHit::ChordNameColors => "chord-name-colors",
         ControlHit::Seek(_) => "seek",

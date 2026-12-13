@@ -529,7 +529,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
-                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--staff-durations on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
@@ -644,6 +644,9 @@ struct Args {
     /// Whether a staff chord lane's noteheads carry their notes' letters beside them
     /// (`--staff-names`).
     staff_names: bool,
+    /// Whether a staff lane of notes writes their lengths as note values at the start
+    /// (`--staff-durations`).
+    staff_durations: bool,
     /// Whether a lane of chords shows a slash chord's bass at the start (`--chord-bass`).
     chord_bass: bool,
     /// Whether a lane of chord names writes each in its root's color at the start
@@ -870,6 +873,7 @@ fn parse_args(
         staff_note_colors: settings.display.staff_note_colors,
         neck_names: settings.display.neck_names,
         staff_names: settings.display.staff_names,
+        staff_durations: settings.display.staff_durations,
         chord_bass: settings.display.chord_bass,
         chord_name_colors: settings.display.chord_name_colors,
         chord_part: None,
@@ -1076,6 +1080,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--staff-names needs on or off"),
+                };
+            }
+            Some("--staff-durations") => {
+                args.staff_durations = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--staff-durations needs on or off"),
                 };
             }
             Some("--chord-bass") => {
@@ -1796,11 +1807,11 @@ impl Loaded {
         ): (Scheme, bool, bool, bool, bool, bool, bool),
         (held, held_drums): (u128, u128),
         drums_always: bool,
-        (note_names, repeated_names, neck_names, staff_names, auto_fit): (
+        (note_names, repeated_names, neck_names, (staff_names, staff_durations), auto_fit): (
             bool,
             bool,
             bool,
-            bool,
+            (bool, bool),
             bool,
         ),
     ) -> Shown<'a> {
@@ -1855,6 +1866,7 @@ impl Loaded {
             repeated_names,
             neck_names,
             staff_names,
+            staff_durations,
             muted: &self.derived.muted,
             solo: &self.derived.solo,
             loop_marks: [practice.loop_a, practice.loop_b],
@@ -2502,6 +2514,8 @@ struct App {
     /// panel).
     neck_names: bool,
     staff_names: bool,
+    /// Whether a staff lane of notes writes their lengths as note values (the View panel).
+    staff_durations: bool,
     /// Whether a lane of chords shows a slash chord's bass where the lane does not say (the
     /// View panel).
     chord_bass: bool,
@@ -3597,7 +3611,7 @@ impl App {
                 self.note_names,
                 self.repeated_names,
                 self.neck_names,
-                self.staff_names,
+                (self.staff_names, self.staff_durations),
                 self.auto_fit,
             ),
         ))
@@ -4907,7 +4921,7 @@ impl App {
                         self.note_names,
                         self.repeated_names,
                         self.neck_names,
-                        self.staff_names,
+                        (self.staff_names, self.staff_durations),
                         self.auto_fit,
                     ),
                     (self.lyric_chords, self.roll_chords, self.beat_lines),
@@ -5869,7 +5883,7 @@ impl App {
                     self.note_names,
                     self.repeated_names,
                     self.neck_names,
-                    self.staff_names,
+                    (self.staff_names, self.staff_durations),
                     self.auto_fit,
                 ),
             )
@@ -6323,6 +6337,7 @@ impl App {
             ControlHit::StaffNoteColors => self.toggle_staff_note_colors(),
             ControlHit::NeckNames => self.toggle_neck_names(),
             ControlHit::StaffNames => self.toggle_staff_names(),
+            ControlHit::StaffDurations => self.toggle_staff_durations(),
             ControlHit::ChordBass => self.toggle_chord_bass(),
             ControlHit::ChordNameColors => self.toggle_chord_name_colors(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
@@ -7173,6 +7188,18 @@ impl App {
             "notice-staff-names-on"
         } else {
             "notice-staff-names-off"
+        }));
+    }
+
+    /// Writes a staff lane's note lengths as note values or as lines, and remembers it.
+    fn toggle_staff_durations(&mut self) {
+        self.staff_durations = !self.staff_durations;
+        let on = self.staff_durations;
+        self.remember(|s| s.display.staff_durations = on);
+        self.notify(say(if on {
+            "notice-staff-durations-on"
+        } else {
+            "notice-staff-durations-off"
         }));
     }
 
@@ -8363,12 +8390,12 @@ impl App {
 /// are grouped.
 fn controls(
     practice: &Practice,
-    (lyrics, names, repeats, neck_names, staff_names, auto_fit): (
+    (lyrics, names, repeats, neck_names, (staff_names, staff_durations), auto_fit): (
         bool,
         bool,
         bool,
         bool,
-        bool,
+        (bool, bool),
         bool,
     ),
     (chords, roll_chords, beat_lines): (LyricChords, RollChords, bool),
@@ -8408,6 +8435,7 @@ fn controls(
         repeats,
         neck_names,
         staff_names,
+        staff_durations,
         auto_fit,
         now_us,
         playing,
@@ -8773,6 +8801,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         staff_note_colors: args.staff_note_colors,
         neck_names: args.neck_names,
         staff_names: args.staff_names,
+        staff_durations: args.staff_durations,
         chord_bass: args.chord_bass,
         reset_asked: None,
         lane_remove_asked: None,
@@ -9651,7 +9680,7 @@ mod tests {
             (Scheme::default(), false, false, false, false, false, true),
             (0, 0),
             false,
-            (true, true, false, false, false),
+            (true, true, false, (false, true), false),
         );
         assert!(shown.muted_tracks[kick] && !shown.muted_tracks[snare]);
         assert!(shown.solo_tracks[snare]);
@@ -9966,7 +9995,7 @@ mod tests {
             (Scheme::default(), false, false, false, false, false, true),
             (0, 0),
             false,
-            (false, false, false, false, false),
+            (false, false, false, (false, true), false),
         );
         assert_eq!(usize::from(shown.lanes), Letter::COUNT);
         (
