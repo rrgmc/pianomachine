@@ -173,9 +173,8 @@
 //! parts in that language or in their original English, remembered too;
 //! `--instrument-names translated|original` for a run. See [`words`].
 //!
-//! The title row's Practice, View and Settings open a panel at the side of the song, over the
-//! notes. The Lanes and Parts panels start pinned beside them, and their Pin button moves them over
-//! them; the pin and each slim panel are remembered.
+//! The title row's Lanes, Parts, Practice, View and Settings open a panel beside the notes, which
+//! narrow to make room; each slim panel is remembered.
 //! **G** shows each part's timeline in the Parts panel under its name, remembered.
 //! **Ctrl+,** opens and closes Settings, and Escape ends Arrange, or closes the panel open. `--panel
 //! lanes|slim-lanes|parts|slim|practice|view|settings|none` draws one in a screenshot, Lanes
@@ -525,7 +524,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--panel-over] [--menu] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -699,8 +698,6 @@ struct Args {
     /// Whether that panel is the slim Lanes panel (`--panel slim-lanes`), as a tablet opens it;
     /// `None` leaves the remembered setting alone.
     lanes_slim: Option<bool>,
-    /// Whether that panel lies over the notes rather than pinned beside them (`--panel-over`).
-    panel_over: bool,
     /// The page of the keys sheet open over the song given, at the start and in a screenshot,
     /// from 0 (`--keys PAGE`, from 1).
     keys_page: Option<usize>,
@@ -889,7 +886,6 @@ fn parse_args(
         menu: false,
         parts_slim: None,
         lanes_slim: None,
-        panel_over: false,
         table: false,
         song_language: None,
         song_language_list: false,
@@ -966,7 +962,6 @@ fn parse_args(
             Some("--no-api") => args.api = Some(false),
             Some("--api") => args.api = Some(true),
             Some("--language-list") => args.language_list = true,
-            Some("--panel-over") => args.panel_over = true,
             Some("--menu") => args.menu = true,
             Some("--panel") => {
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
@@ -2319,9 +2314,6 @@ struct App {
     shown_position: (u64, bool),
     screen: Screen,
     clock: Clock,
-    /// Whether the panels are pinned beside the notes rather than over them; the Parts panel's
-    /// pin sets it for all of them.
-    panels_pinned: bool,
     /// Whether the Parts panel is slim (its header's width button): names, each with a "⋯" whose
     /// list holds its Solo and Mute. Kept while the panel is closed.
     parts_slim: bool,
@@ -3050,9 +3042,6 @@ impl App {
         }
         self.close_lists();
         self.parts_color_open = None;
-        if matches!(self.side_width(), Some((_, true))) {
-            self.panel = None;
-        }
         self.arrange = Some(Arrange::default());
     }
 
@@ -4646,19 +4635,16 @@ impl App {
         }
     }
 
-    /// The panel open at the side: its width in a window as last seen, and whether it lies over
-    /// the notes.
-    fn side_width(&self) -> Option<(f32, bool)> {
+    /// The width of the panel open at the side, in a window as last seen.
+    fn side_width(&self) -> Option<f32> {
         if self.side_open() {
-            return Some((
-                SidePanelLayout::width(self.scale, self.frame_size.0),
-                self.parts_over(),
-            ));
+            return Some(SidePanelLayout::width(self.scale, self.frame_size.0));
         }
         if self.panel == Some(PanelId::Lanes) && self.loaded.is_some() {
-            return Some((
-                LanesLayout::width(self.scale, self.lanes_slim, self.frame_size.0),
-                self.parts_over(),
+            return Some(LanesLayout::width(
+                self.scale,
+                self.lanes_slim,
+                self.frame_size.0,
             ));
         }
         if self.panel != Some(PanelId::Parts) || self.loaded.is_none() {
@@ -4674,7 +4660,7 @@ impl App {
             (self.frame_size.0, body_h),
             &self.parts_view(&lines, &lanes, chord_part.as_ref()),
         );
-        Some((width, self.parts_over()))
+        Some(width)
     }
 
     /// Whether Practice, View or Settings is open at the side.
@@ -4790,7 +4776,7 @@ impl App {
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            (id, self.parts_over()),
+            id,
             &self.panel_state(),
             self.panel_scroll,
         ))
@@ -4977,11 +4963,6 @@ impl App {
         }
     }
 
-    /// Whether the panel open lies over the notes rather than beside them.
-    fn parts_over(&self) -> bool {
-        !self.panels_pinned
-    }
-
     /// The Parts panel laid out in `frame`, when it is open.
     fn parts_panel(&self, frame: &SongFrame) -> Option<PartsLayout> {
         if self.panel != Some(PanelId::Parts) || self.loaded.is_none() || self.compact() {
@@ -4995,7 +4976,6 @@ impl App {
             (self.scale, words::locale()),
             frame.body,
             &self.parts_view(&lines, &lanes, chord_part.as_ref()),
-            self.parts_over(),
             self.panel_scroll,
         ))
     }
@@ -5029,11 +5009,6 @@ impl App {
         }
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Pin => {
-                self.panels_pinned = !self.panels_pinned;
-                let pinned = self.panels_pinned;
-                self.remember(|s| s.display.panels_pinned = pinned);
-            }
             PartsHit::Timelines => self.toggle_timelines(),
             PartsHit::Slim => {
                 self.parts_slim = !self.parts_slim;
@@ -5164,7 +5139,6 @@ impl App {
             (self.scale, words::locale()),
             frame.body,
             &view,
-            self.parts_over(),
             self.panel_scroll,
         ))
     }
@@ -5208,11 +5182,6 @@ impl App {
             LanesHit::Close => self.panel = None,
             LanesHit::Views => self.open_views(),
             LanesHit::Arrange => self.toggle_arranging(),
-            LanesHit::Pin => {
-                self.panels_pinned = !self.panels_pinned;
-                let pinned = self.panels_pinned;
-                self.remember(|s| s.display.panels_pinned = pinned);
-            }
             LanesHit::Slim => {
                 self.lanes_slim = !self.lanes_slim;
                 let slim = self.lanes_slim;
@@ -8046,7 +8015,6 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.sheet = args.sheet;
             app.parts_slim = args.parts_slim.unwrap_or(app.parts_slim);
             app.lanes_slim = args.lanes_slim.unwrap_or(app.lanes_slim);
-            app.panels_pinned = !args.panel_over;
             app.keys_page = args.keys_page;
             app.color_guide = args.color_guide;
             #[cfg(feature = "midi")]
@@ -8205,7 +8173,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         shown_position: (0, false),
         screen: Screen::default(),
         clock: Clock::default(),
-        panels_pinned: settings.display.panels_pinned,
         parts_slim: settings.display.parts_slim,
         lanes_slim: settings.display.lanes_slim,
         lanes_editing: settings.display.lanes_editing,
