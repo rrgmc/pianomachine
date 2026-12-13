@@ -268,7 +268,6 @@ notice-input-keyboard-off = Your own keyboard not shown
 notice-input-size = Your keyboard: { $size }
 midi-keyboard-size = { $keys } keys, { $first } to { $last }
 notice-note-timing = Note timing { $ms } ms
-notice-notes-earlier = Notes earlier { $ms } ms
 notice-lyrics-off = Lyrics off
 notice-note-names-on = Note names on
 notice-note-names-off = Note names off

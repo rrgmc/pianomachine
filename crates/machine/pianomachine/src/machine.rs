@@ -613,28 +613,16 @@ impl App {
     }
 
     /// The number behind a stepper, with its range and step, for a client to set it to a value:
-    /// Practice's, and the notes' timings; `None` for a stepper whose words are all there is.
+    /// Practice's, and the note timing; `None` for a stepper whose words are all there is.
     fn number(&self, control: &str) -> Option<NumberDto> {
-        let (earliest, latest) = settings::NOTE_TIMING_RANGE.into_inner();
-        let (least, most) = settings::NOTES_EARLIER_RANGE.into_inner();
-        match control {
-            "note-timing" => {
-                return Some(NumberDto {
-                    value: i64::from(self.note_timing_ms),
-                    min: i64::from(earliest),
-                    max: i64::from(latest),
-                    step: i64::from(settings::NOTE_TIMING_STEP),
-                });
-            }
-            "notes-earlier" => {
-                return Some(NumberDto {
-                    value: i64::from(self.notes_earlier_ms),
-                    min: i64::from(least),
-                    max: i64::from(most),
-                    step: i64::from(settings::NOTES_EARLIER_STEP),
-                });
-            }
-            _ => {}
+        if control == "note-timing" {
+            let (earliest, latest) = settings::NOTE_TIMING_RANGE.into_inner();
+            return Some(NumberDto {
+                value: i64::from(self.note_timing_ms),
+                min: i64::from(earliest),
+                max: i64::from(latest),
+                step: i64::from(settings::NOTE_TIMING_STEP),
+            });
         }
         // With no song open, the panel shows no practice aid's value.
         self.loaded.as_ref()?;

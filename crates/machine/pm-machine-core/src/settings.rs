@@ -304,20 +304,13 @@ pub const SONG_FOLDERS_MOST: usize = 10;
 /// a pianist's hands part.
 pub const DEFAULT_CHORD_SPLIT: u8 = 60;
 
-/// The note timings the person may set, in milliseconds: wide enough for Bluetooth headphones,
-/// whose delay the device does not always report.
+/// The note timings the person may set, in milliseconds: wide enough later for Bluetooth
+/// headphones, whose delay the device does not always report, and earlier for a television's
+/// picture processing, 50 to 100 ms in game mode and up to about 200 ms out of it.
 pub const NOTE_TIMING_RANGE: std::ops::RangeInclusive<i16> = -300..=300;
 
 /// How far one step of the note timing moves it, in milliseconds: under what a player tells apart.
 pub const NOTE_TIMING_STEP: i16 = 10;
-
-/// How much earlier the falling notes may be drawn for the picture's delay, in milliseconds: a
-/// television's picture processing, 50 to 100 ms in game mode and up to about 200 ms out of it,
-/// with room to spare.
-pub const NOTES_EARLIER_RANGE: std::ops::RangeInclusive<u16> = 0..=300;
-
-/// How far one step of the notes drawn earlier moves them, in milliseconds: as the note timing's.
-pub const NOTES_EARLIER_STEP: u16 = 10;
 
 /// The keys the split may be set to: the 88 of a piano, so it cannot be put where no instrument
 /// reaches.
@@ -568,14 +561,16 @@ pub struct DisplaySettings {
     pub input_first: u8,
     /// Its highest key.
     pub input_last: u8,
-    /// How much later than the sound measured the falling notes reach the keyboard, in
-    /// milliseconds; less than none is earlier (the Settings panel). For the delays the app cannot
-    /// measure: the display's, Bluetooth headphones', and the person's own feel. 0 at first.
+    /// How much later than the sound measured the falling notes, the keys they light and the
+    /// lanes are drawn, in milliseconds; less than none is earlier (the Settings panel). For the
+    /// delays the app cannot measure: the display's (a television's picture, late while a piano
+    /// over MIDI sounds at once, wants it earlier), Bluetooth headphones', and the person's own
+    /// feel. 0 at first.
     pub note_timing_ms: i16,
-    /// How much earlier than the sound the falling notes, the lit keys and the lanes are drawn,
-    /// in milliseconds (the View panel): the picture's delay, for a screen that shows the picture
-    /// later than the sound is heard, as a television does with the song played on the piano
-    /// over MIDI. 0 at first; past [`NOTES_EARLIER_RANGE`] is read as its end.
+    /// Legacy: how much earlier the notes were drawn for the picture's delay, View's Notes earlier
+    /// for a day before it became the note timing; read only, folded into
+    /// [`Self::note_timing_ms`] as the file is read ([`Settings::read`]), and never written.
+    #[serde(skip_serializing)]
     pub notes_earlier_ms: u16,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone only): `never`,
     /// `playing` (while a song plays) or `always`.
@@ -650,11 +645,19 @@ impl Default for DisplaySettings {
 }
 
 impl DisplaySettings {
-    /// How much earlier the notes are drawn, in milliseconds, within [`NOTES_EARLIER_RANGE`]: a
-    /// file edited by hand past it is read as its end.
-    #[must_use]
-    pub fn notes_earlier(&self) -> u16 {
-        self.notes_earlier_ms.min(*NOTES_EARLIER_RANGE.end())
+    /// Folds a legacy Notes earlier ([`Self::notes_earlier_ms`]) into the note timing: as much
+    /// earlier, within [`NOTE_TIMING_RANGE`], so the adjustment a person made is kept.
+    fn fold_notes_earlier(&mut self) {
+        if self.notes_earlier_ms == 0 {
+            return;
+        }
+        let earlier = i16::try_from(self.notes_earlier_ms).unwrap_or(i16::MAX);
+        let (first, last) = NOTE_TIMING_RANGE.into_inner();
+        self.note_timing_ms = self
+            .note_timing_ms
+            .saturating_sub(earlier)
+            .clamp(first, last);
+        self.notes_earlier_ms = 0;
     }
 
     /// Where the window goes.
@@ -850,7 +853,7 @@ impl Settings {
             })
             .unwrap_or_default();
         let taken = take_pockets(ours, theirs);
-        match serde_json::from_value::<Self>(serde_json::Value::Object(taken)) {
+        match serde_json::from_value::<Self>(serde_json::Value::Object(taken)).map(Self::settled) {
             Ok(mut taken) => {
                 taken.pocket_read = true;
                 if let Err(error) = taken.write(file) {
@@ -867,25 +870,37 @@ impl Settings {
     }
 
     /// The settings in `file`; the defaults when it is missing, and when it does not parse, which
-    /// moves it aside as `settings.json.bad`.
+    /// moves it aside as `settings.json.bad`. What older builds kept another way is read into
+    /// today's shape: a Notes earlier into the note timing.
     pub fn read(file: &Path) -> Self {
         match std::fs::read_to_string(file) {
-            Ok(text) => serde_json::from_str(&text).unwrap_or_else(|error| {
-                let broken = file.with_extension("json.bad");
-                tracing::error!(
-                    %error,
-                    kept = %broken.display(),
-                    "settings.json could not be read; starting from defaults"
-                );
-                let _ = std::fs::rename(file, &broken);
-                Self::default()
-            }),
+            Ok(text) => serde_json::from_str(&text).map_or_else(
+                |error| {
+                    let broken = file.with_extension("json.bad");
+                    tracing::error!(
+                        %error,
+                        kept = %broken.display(),
+                        "settings.json could not be read; starting from defaults"
+                    );
+                    let _ = std::fs::rename(file, &broken);
+                    Self::default()
+                },
+                Self::settled,
+            ),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Self::default(),
             Err(error) => {
                 tracing::error!(%error, file = %file.display(), "settings.json could not be opened");
                 Self::default()
             }
         }
+    }
+
+    /// These settings in today's shape: a legacy Notes earlier folded into the note timing
+    /// ([`DisplaySettings::fold_notes_earlier`]).
+    #[must_use]
+    fn settled(mut self) -> Self {
+        self.display.fold_notes_earlier();
+        self
     }
 
     /// Writes the settings to this run's file, if it keeps one. A failure is logged, not fatal:
@@ -1218,13 +1233,33 @@ mod tests {
     }
 
     #[test]
-    fn the_notes_are_drawn_on_time_at_first_and_never_past_the_range() {
-        let mut display = DisplaySettings::default();
-        assert_eq!(display.notes_earlier(), 0);
-        display.notes_earlier_ms = 120;
-        assert_eq!(display.notes_earlier(), 120);
-        display.notes_earlier_ms = 5_000;
-        assert_eq!(display.notes_earlier(), *NOTES_EARLIER_RANGE.end());
+    fn notes_drawn_earlier_become_the_note_timing() {
+        let dir = folder("notes-earlier");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        std::fs::write(
+            &file,
+            r#"{"display": {"note_timing_ms": 20, "notes_earlier_ms": 120}}"#,
+        )
+        .unwrap();
+        let read = Settings::read(&file);
+        assert_eq!(read.display.note_timing_ms, -100, "earlier is less");
+        assert_eq!(read.display.notes_earlier_ms, 0);
+        read.write(&file).unwrap();
+        let written = std::fs::read_to_string(&file).unwrap();
+        assert!(!written.contains("notes_earlier"), "{written}");
+        assert_eq!(Settings::read(&file).display.note_timing_ms, -100);
+        // Past the range, the sum stops at its end.
+        std::fs::write(
+            &file,
+            r#"{"display": {"note_timing_ms": -250, "notes_earlier_ms": 5000}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            Settings::read(&file).display.note_timing_ms,
+            *NOTE_TIMING_RANGE.start()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
