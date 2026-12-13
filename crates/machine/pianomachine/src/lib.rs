@@ -1890,7 +1890,7 @@ impl Loaded {
                 lane_bass: &[pm_display::LaneBass::Auto],
                 lane_instruments: &[pm_display::LaneInstrument::Keys],
                 lane_clefs: &[pm_display::LaneClef::Auto],
-                lane_drums: &[pm_display::LaneDrums::Sounds],
+                lane_drums: &[pm_display::LaneDrums::Drums],
                 lanes_on: None,
                 every: false,
                 drums_always: kind != pm_display::PartKind::Drums && drums_always,

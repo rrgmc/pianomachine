@@ -7484,8 +7484,9 @@ mod tests {
         let strip = stage.drums(0).expect("drum tracks");
         let pad_y = size.1 - 10.0;
         let hit = |x, y| screen.pad_hit(&text, size, shown, 0, (x, y));
-        // The drums alone: a track per sound across the width, and a pad finds its drum.
-        assert!(strip.detailed && strip.width() == size.0, "{strip:?}");
+        // The drums alone: a track per drum across the width (the default), and a pad finds its
+        // drum.
+        assert!(!strip.detailed && strip.width() == size.0, "{strip:?}");
         for slot in 0..strip.slots() {
             let x = strip.slot_x(slot) + strip.track_w / 2.0;
             assert_eq!(hit(x, pad_y), Some(strip.slot_track(slot)));
@@ -8487,11 +8488,11 @@ mod tests {
         let shown =
             |played, lane, lanes, every| kept_shown(&song, &parts, played, lane, lanes, every);
 
-        // The drums alone on one lane: their tracks across the whole width.
+        // The drums alone on one lane: their tracks, one per drum, across the whole width.
         let stage = stage_of(&screen, shown(&only_drums, &[0, 0], 1, false), 1280.0);
         assert_eq!(stage.kinds, [Drums]);
         let tracks = stage.drums(0).expect("tracks");
-        assert!(tracks.detailed && (tracks.width() - 1280.0).abs() < 1e-3);
+        assert!(!tracks.detailed && (tracks.width() - 1280.0).abs() < 1e-3);
 
         // With All parts on, it takes the whole stage on its own (keys, with no drum lane beside).
         let every = shown(&only_drums, &[0, 0], 1, true);
@@ -8528,9 +8529,9 @@ mod tests {
             (1280.0, 720.0),
             shown(&both, &apart, 2, false),
             0,
-            (tracks.slot_x(6) + tracks.track_w / 2.0, 715.0),
+            (tracks.slot_x(4) + tracks.track_w / 2.0, 715.0),
         );
-        assert_eq!(hit, Some(tracks.slot_track(6)));
+        assert_eq!(hit, Some(tracks.slot_track(4)));
 
         // The drums on their own lane but not played: their empty lane is omitted.
         let mut melody_only = [false; 2];
@@ -9195,10 +9196,10 @@ mod tests {
         // A pad of the box mutes its drum as any pad does: the kick's, at the box's foot.
         let rect = cells[2].rect;
         let foot = rect.y + rect.h - Screen::grid_keys_h(rect.h) / 2.0;
-        let kick = (view::DrumSound::ALL.iter())
-            .position(|sound| sound.track() == DrumTrack::Kick)
+        let kick = (DrumTrack::ALL.iter())
+            .position(|&track| track == DrumTrack::Kick)
             .expect("a kick");
-        let tracks = view::DrumSound::ALL.len() as f32;
+        let tracks = DrumTrack::ALL.len() as f32;
         let x = rect.x + rect.w * (kick as f32 + 0.5) / tracks;
         assert_eq!(
             screen.pad_hit(&text, size, boxed, 0, (x, foot)),
@@ -10109,11 +10110,11 @@ mod tests {
         assert!(tracks.x.abs() < 1e-3 && (tracks.width() - rect.w).abs() < 1e-3);
         // A pad at the foot of the box finds its drum.
         let at = (
-            rect.x + tracks.slot_x(6) + tracks.track_w / 2.0,
+            rect.x + tracks.slot_x(4) + tracks.track_w / 2.0,
             rect.y + rect.h - 5.0,
         );
         let hit = screen.pad_hit(&Text::debug(), size, shown, 0, at);
-        assert_eq!(hit, Some(tracks.slot_track(6)));
+        assert_eq!(hit, Some(tracks.slot_track(4)));
     }
 
     #[test]

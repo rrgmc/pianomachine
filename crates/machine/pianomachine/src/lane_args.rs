@@ -82,7 +82,7 @@ pub struct LaneArgs {
     pub drawn: Vec<(Letter, LaneInstrument)>,
     /// Which clef lanes on a staff use (`--lane-clef C:bass`); `grand` on a lane of notes.
     pub clefs: Vec<(Letter, LaneClef)>,
-    /// How lanes of drums split their hits (`--lane-drums D:drums`).
+    /// How lanes of drums split their hits (`--lane-drums D:sounds`).
     pub drums: Vec<(Letter, LaneDrums)>,
     /// Lanes the player plays (`--i-play A,B`).
     pub i_play: Vec<Letter>,
@@ -142,7 +142,7 @@ fn example(option: &str) -> &'static str {
         "--lane-bass" => "C:off",
         "--lane-instrument" => "C:guitar",
         "--lane-clef" => "C:bass",
-        "--lane-drums" => "D:drums",
+        "--lane-drums" => "D:sounds",
         "--i-play" => "A,B",
         "--lane-solo" => "A",
         "--lane-hide" => "C",
@@ -236,12 +236,12 @@ pub fn lane_clef(value: Option<&str>) -> Result<(Letter, LaneClef)> {
     Ok((lane, clef))
 }
 
-/// A lane and how its drums are split from `--lane-drums`, such as `D:drums`.
+/// A lane and how its drums are split from `--lane-drums`, such as `D:sounds`.
 pub fn lane_drums(value: Option<&str>) -> Result<(Letter, LaneDrums)> {
     let needs = "a lane and sounds or drums";
     let (lane, drums) = lane_and("--lane-drums", value, needs)?;
     let drums = LaneDrums::from_name(drums)
-        .with_context(|| format!("--lane-drums needs {needs}, such as D:drums"))?;
+        .with_context(|| format!("--lane-drums needs {needs}, such as D:sounds"))?;
     Ok((lane, drums))
 }
 
@@ -560,8 +560,8 @@ mod tests {
         assert!(refused(lane_instrument(Some("C:banjo"))).contains("keys, guitar"));
         assert!(refused(lane_clef(Some("C:alto"))).contains("auto, treble, bass or grand"));
         assert_eq!(
-            lane_drums(Some("D:drums")).unwrap(),
-            (l("D"), LaneDrums::Drums)
+            lane_drums(Some("D:sounds")).unwrap(),
+            (l("D"), LaneDrums::Sounds)
         );
         assert!(refused(lane_drums(Some("D:kit"))).contains("sounds or drums"));
         for (option, given) in [

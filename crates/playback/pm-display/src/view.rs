@@ -125,19 +125,21 @@ impl DrumStrip {
     }
 }
 
-/// How a lane of drums splits its hits: a track for every sound, or one for each drum.
+/// How a lane of drums splits its hits: one track for each drum, or a track for every sound.
+/// One for each drum by default: six tracks read at a glance, and the sounds are the player's
+/// to ask for.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum LaneDrums {
-    /// A track per [`DrumSound`], thirteen: closed, pedal and open hi-hat apart, and so on.
-    #[default]
-    Sounds,
     /// A track per [`DrumTrack`], six: every hi-hat on one, every tom on one, and so on.
+    #[default]
     Drums,
+    /// A track per [`DrumSound`], thirteen: closed, pedal and open hi-hat apart, and so on.
+    Sounds,
 }
 
 impl LaneDrums {
     /// Every setting, in the order the Lanes panel offers them.
-    pub const ALL: [LaneDrums; 2] = [LaneDrums::Sounds, LaneDrums::Drums];
+    pub const ALL: [LaneDrums; 2] = [LaneDrums::Drums, LaneDrums::Sounds];
 
     /// The setting's name in the song's views and for `--lane-drums`.
     #[must_use]

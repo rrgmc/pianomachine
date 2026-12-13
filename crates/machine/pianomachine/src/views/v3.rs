@@ -463,7 +463,7 @@ fn old_lane(old: &super::OldView, c: usize) -> Option<Lane> {
         drawn: named(&old.lane_instruments, c),
         bass: named(&old.lane_bass, c),
         clef: named(&old.lane_clefs, c),
-        drums: LaneDrums::Sounds,
+        drums: LaneDrums::default(),
         i_play: false,
         solo: false,
         hidden: old.lane_hidden.get(c).copied().unwrap_or(false),
@@ -510,7 +510,7 @@ mod tests {
                 ViewLane::new(
                     letter("B"),
                     &Lane {
-                        drums: LaneDrums::Drums,
+                        drums: LaneDrums::Sounds,
                         drawn: LaneInstrument::Staff,
                         clef: LaneClef::Grand,
                         ..Lane::default()
@@ -560,7 +560,7 @@ mod tests {
         );
         assert_eq!(
             json["lanes"][1],
-            serde_json::json!({"letter": "B", "drums": "drums", "drawn": "staff", "clef": "grand"})
+            serde_json::json!({"letter": "B", "drums": "sounds", "drawn": "staff", "clef": "grand"})
         );
         assert_eq!(
             json["lanes"][2],
