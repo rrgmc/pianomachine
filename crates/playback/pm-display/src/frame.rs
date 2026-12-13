@@ -358,7 +358,7 @@ impl SongFrame {
             layer.button(
                 FRect::new(right, y, w, t),
                 (label, Some(id.glyph())),
-                Style::Plain,
+                Style::PlainAccent,
                 view.panel == Some(*id),
                 FrameHit::Panel(*id),
             );
@@ -437,7 +437,7 @@ impl SongFrame {
             layer.button(
                 FRect::new(title_x - gap, y, t, t),
                 ("", Some(glyph)),
-                Style::Plain,
+                Style::PlainAccent,
                 favorite,
                 FrameHit::Favorite,
             );

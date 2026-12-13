@@ -27,8 +27,12 @@ pub type Kind = sm_ui::Kind<Glyph>;
 /// One widget, with the app's pictures.
 pub type Widget<H> = sm_ui::Widget<H, Glyph>;
 
-/// PianoMachine's widget theme, passed to [`Layer::new`].
-pub const THEME: Theme = Theme::DARK;
+/// PianoMachine's widget theme, passed to [`Layer::new`]: `sm-ui`'s dark one with a lighter
+/// `chosen`, so a chosen segment or row stands out from the raised track and the panel under it.
+pub const THEME: Theme = Theme {
+    chosen: (78, 86, 108),
+    ..Theme::DARK
+};
 
 /// The widgets' colors, and those of the app's own meanings.
 pub mod theme {

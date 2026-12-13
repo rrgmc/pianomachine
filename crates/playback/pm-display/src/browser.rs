@@ -342,7 +342,7 @@ impl BrowserLayout {
                     t,
                 ),
                 ("", Some(glyph)),
-                Style::Plain,
+                Style::PlainAccent,
                 frame.table == table,
                 BrowserHit::Table(table),
             );
