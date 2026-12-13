@@ -173,6 +173,15 @@ grows no taller.
 > the part sounds (soloed, muted or heard), opening its Solo and Mute ([the Parts panel as the
 > configuration](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)).
 
+**The slim Parts panel's row ends in ⋯, whose list holds Solo and Mute; nothing unfolds**
+(2026-12-13; replaces the line under the row, the row's chevron and the header's open-every
+button, below and above). With only Solo and Mute left on the line, unfolding a row to reach two
+switches cost a row's height each time and shifted every row under it; a list hung from the button
+asks for nothing and moves nothing. The **⋯** is lit while the part is soloed and tinted while
+muted, so a row still says how the part sounds. Its right-click and long press still turn Solo on
+and off. The slim panel is 270 points wide with a mouse, 20 narrower now that no chevron leads
+each row, and 340 on a touch screen.
+
 **The slim panel's row carries the lane chip and a button drawn as the part's role, which
 opens its controls** (2026-12-05, amended the same day; the button first stepped through the roles
 and the name opened the line). The row ends in one button wearing the role's own picture and

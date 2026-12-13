@@ -2268,11 +2268,9 @@ struct App {
     /// Whether the panels are pinned beside the notes rather than over them; the Parts panel's
     /// pin sets it for all of them.
     panels_pinned: bool,
-    /// Whether the Parts panel is slim (its header's width button): names, each with a button
-    /// that opens its controls in place of the name. Kept while the panel is closed.
+    /// Whether the Parts panel is slim (its header's width button): names, each with a "⋯" whose
+    /// list holds its Solo and Mute. Kept while the panel is closed.
     parts_slim: bool,
-    /// The parts whose controls the slim panel shows on a line under them.
-    parts_opened: Vec<usize>,
     /// Whether the Lanes panel is slim (its header's width button): narrower, its switches
     /// pictures alone. Kept while the panel is closed.
     lanes_slim: bool,
@@ -2591,7 +2589,6 @@ impl App {
         self.loaded = Some(loaded);
         // The song's own Lyrics line decides the row the screen keeps for its lyrics.
         self.refresh_lyrics();
-        self.parts_opened.clear();
         self.lanes_opened.clear();
         self.unfold_compact_lanes();
         self.close_lists();
@@ -3255,7 +3252,7 @@ impl App {
             && parts.covers(x, y)
         {
             match parts.hit(x, y) {
-                Some(PartsHit::Open(part)) => {
+                Some(PartsHit::More(part)) => {
                     self.toggle_solo(part);
                     return true;
                 }
@@ -4860,7 +4857,6 @@ impl App {
                 (self.screen.timelines(), self.screen.progress(now))
             }),
             slim: self.parts_slim,
-            opened: &self.parts_opened,
         }
     }
 
@@ -4929,22 +4925,7 @@ impl App {
             }
             PartsHit::Solo(part) => self.toggle_solo(part),
             PartsHit::Mute(part) => self.toggle_muted(part),
-            PartsHit::Open(part) => {
-                if let Some(at) = self.parts_opened.iter().position(|&p| p == part) {
-                    self.parts_opened.remove(at);
-                } else {
-                    self.parts_opened.push(part);
-                }
-            }
-            PartsHit::OpenEvery => {
-                let count = self.loaded.as_ref().map_or(0, |l| l.parts.parts.len());
-                let every = (0..count).all(|p| self.parts_opened.contains(&p));
-                self.parts_opened = if every {
-                    Vec::new()
-                } else {
-                    (0..count).collect()
-                };
-            }
+            PartsHit::More(part) => self.open_parts_list(PartsList::More(part), list_was),
             PartsHit::Lane(part) => self.open_parts_list(PartsList::PartLane(part), list_was),
             PartsHit::PutPart { part, on } => {
                 self.put_part(part, on);
@@ -4995,9 +4976,9 @@ impl App {
         match hit {
             PartsHit::Lane(part) => self.put_on_new_lane(part),
             PartsHit::Number(part) => self.open_color_picker(part, color_was),
-            // The one button a row of the slim panel ends in: Solo is otherwise two clicks away,
-            // behind the line the button opens.
-            PartsHit::Open(part) => self.toggle_solo(part),
+            // The "⋯" a row of the slim panel ends in: Solo is otherwise two clicks away, behind
+            // the list it opens.
+            PartsHit::More(part) => self.toggle_solo(part),
             PartsHit::Solo(part) => self.toggle_solo_family(part),
             _ => {}
         }
@@ -7896,13 +7877,6 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             app.panels_pinned = !args.panel_over;
             app.keys_page = args.keys_page;
             app.color_guide = args.color_guide;
-            // The slim panel with the part in focus opened, so its controls are seen.
-            app.parts_opened = app
-                .parts_slim
-                .then(|| app.loaded.as_ref().map(Loaded::focus))
-                .flatten()
-                .into_iter()
-                .collect();
             #[cfg(feature = "midi")]
             {
                 app.screenshot_held = args.held;
@@ -8061,7 +8035,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         clock: Clock::default(),
         panels_pinned: settings.display.panels_pinned,
         parts_slim: settings.display.parts_slim,
-        parts_opened: Vec::new(),
         lanes_slim: settings.display.lanes_slim,
         lanes_editing: settings.display.lanes_editing,
         lanes_opened: Vec::new(),

@@ -717,11 +717,11 @@ changes to a denser layout, one line a part with Solo and Mute as pictures, and 
 not fit, the list scrolls with the mouse wheel or by dragging it.
 
 The double arrow beside its close button makes it **slim**, and back: a narrower panel where each
-row keeps its lane chip and ends in a button drawn as how the part sounds now (headphones while
-soloed, a struck circle while muted, a loudspeaker otherwise), which opens Solo and Mute on a line
-under the part, and again closes it. The header's pair of chevrons opens every part's line at once,
-and closes them all once all are open. On a tablet or a phone the slim panel is what a song opens
-with, since the whole one takes a third of the screen.
+row keeps its lane chip and ends in a **⋯** button, lit while the part is soloed and red while it
+is muted. It opens a small list with **Solo** and **Mute**, each ticked while on; pick one to switch
+it. Right-click the **⋯**, or long-press it on a touch screen, to turn Solo on or off at once. On a
+tablet or a phone the slim panel is what a song opens with, since the whole one takes a third of
+the screen.
 
 **G**, or the bars button beside **Pin**, shows each part's **timeline** under its name, in the
 color its notes fall in, as its number is: a bar over every stretch of the song where the part

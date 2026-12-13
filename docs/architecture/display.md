@@ -657,19 +657,16 @@ Pocket's sheet it is left of Close. Out of editing, `Rows` lays out no *Add a pa
 and no parts on no lane; the sheet's *Shape* gets a row of its own. The Parts panel's header has the title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
-`PartsView::slim` lays out the slim panel (290 or 340 points, with room for the chevron, never `Full`; `SLIM_AT_FIRST` makes
-it the first run's panel on a tablet or a phone): rows of a chevron (`Glyph::ChevronRight`, or `ChevronDown` while opened, a `Kind::Picture` carrying
-`PartsHit::Open(index)`, as the Lanes panel's cards have), number, light, name, the lane chip and
-one button drawn as what the part sounds like (`sound_face`: the headphones while soloed,
-`Glyph::Off` in `theme::OFF` while muted, `Glyph::Heard` otherwise) carrying `PartsHit::Open(index)`;
-the name is no button, so a click on it falls through to the row's own `PartsHit::Select`. Then the
-Chord part group, Reset as its picture (`Glyph::Restart`), the pin as a picture, the
-header's own buttons kept with `PartsHit::OpenEvery` added between the timelines and the pin, as the
-Lanes panel's header has it (`Glyph::Expand`, or `Glyph::Collapse`, lit, once `parts::all_opened`),
-and no By channel. Each part in `PartsView::opened` is taller by `opened_h`, a line under
-its name holding its Solo and Mute as pictures at its right; the lane
-chip is not repeated there, since it is on the row itself. A right-click on that button, or a long
-press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::Open`, and
+`PartsView::slim` lays out the slim panel (270 or 340 points, never `Full`; `SLIM_AT_FIRST` makes
+it the first run's panel on a tablet or a phone): rows of a number, light, name, the lane chip and
+a "⋯" (`Glyph::More`) styled as what the part sounds like (`sound_face`: lit while soloed,
+`Style::SegmentTint(theme::OFF)` while muted, plain otherwise) carrying `PartsHit::More(index)`,
+which opens `PartsList::More(index)`, a `ListPopup` hung from it holding Solo and Mute
+(`PartsHit::Solo`, `PartsHit::Mute`), each checked while on; every row is the same height. The
+name is no button, so a click on it falls through to the row's own `PartsHit::Select`. Then the
+Chord part group, Reset as its picture (`Glyph::Restart`), the header's own four buttons, and no
+By channel. A right-click on the "⋯", or a long
+press on it, is `App::toggle_solo` instead: `App::parts_right_click` takes `PartsHit::More`, and
 `App::long_press` asks the panel for its hit before the screen under it, so a press on any other
 row does nothing rather than reaching Show every part.
 `SidePanelLayout::new` takes `(id, over)`: the app passes the Parts panel's pin for every panel. All parts is the app's `Loaded::play_all`, a boolean toggle between the whole-song view and the selected lanes; assigning the first played part (from 0 played parts) turns `play_all` off automatically. `Loaded::shown`
