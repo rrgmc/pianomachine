@@ -3,16 +3,16 @@
 The carriers each release holds, the scripts that build them and the workflow that runs those
 scripts. Why it is this way is in [`docs/decisions/distribution.md`](../decisions/distribution.md);
 everything here is copied in shape from KaraokeMachine's `tools/platform/`, `tools/dist/` and
-`release.yml`, cut down to PianoMachine's four programs.
+`release.yml`, cut down to PianoMachine's three programs.
 
 ## Staging, then carriers
 
 Every carrier starts from **`tools/dist/bin.sh`** (`task dist:bin`), which builds the release once and
-gathers the four programs (the app, PianoMachine Pocket, the Package Builder and `pm-pack`) into `dist/bin/<platform>` and `dist/bin-console/<platform>`. A program
+gathers the three programs (the app, the Package Builder and `pm-pack`) into `dist/bin/<platform>` and `dist/bin-console/<platform>`. A program
 with a window has two forms on Windows and macOS: `bin` holds the one to double-click and
 `bin-console` the one to type. On Windows that is a GUI-subsystem executable and its `-console`
 twin; on macOS it is the `.app`, which `bin.sh` has `app-bundle.sh --no-build` make into
-`dist/macos`, and the bare executable it wraps. It decides how each is built: the app and Pocket with the `midi` feature, the
+`dist/macos`, and the bare executable it wraps. It decides how each is built: the app with the `midi` feature, the
 Package Builder with its `desktop` window on Windows and macOS (Linux has
 none: `wry` would link webkit2gtk). No carrier script builds anything else, and `--no-build` on each
 packages what is staged.
@@ -26,9 +26,8 @@ packages what is staged.
 | `tools/platform/linux/portable.sh` | the Linux portable copy, in Docker | `dist/portable/linux/...tar.gz` |
 | `tools/platform/macos/app-bundle.sh` | an `.app` per windowed program | `dist/macos/*.app` |
 | `tools/platform/macos/installer.sh` | the `.pkg` (`--notarize` for a release) | `dist/setup/macos/pianomachine-setup-<v>-macos-<arch>.pkg` |
-| `tools/port/machine/ios/build.sh --release --device-only --ipa` | the iPad app, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-<v>-ios-unsigned.ipa` |
-| `tools/port/machine/ios/build.sh --pocket --release --device-only --ipa` | PianoMachine Pocket for the iPhone, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-pocket-<v>-ios-unsigned.ipa` |
-| `tools/port/machine/android/{build,stage}.sh --release --arm64-only`, then `apk.sh --release` | both Android apps, signed with the release key (`PM_ANDROID_KEYSTORE`) | `dist/apk/android/pianomachine-<v>-android.apk`, `dist/apk/android/pianomachine-pocket-<v>-android.apk` |
+| `tools/port/machine/ios/build.sh --release --device-only --ipa` | the iOS app, for the iPhone and the iPad, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-<v>-ios-unsigned.ipa` |
+| `tools/port/machine/android/{build,stage}.sh --release --arm64-only`, then `apk.sh --release` | the Android app, for phones and tablets, signed with the release key (`PM_ANDROID_KEYSTORE`) | `dist/apk/android/pianomachine-<v>-android.apk` |
 | `tools/dist/release.sh` | fills the GitHub release from `dist/` | a draft release, with `SHA256SUMS.txt` and `update.json` |
 
 `tools/dist/common.sh` holds what they share: the version (read from `Cargo.toml`), the platform,
@@ -71,12 +70,11 @@ image's tag is a hash of its three inputs and its cargo volume is named after th
 `stage-in-container.sh` (`bin.sh`), then `deb-in-container.sh` or `tarball-in-container.sh` or
 `portable.sh --from dist/bin/linux`, all writing into the mounted checkout's `dist/`.
 
-The `.deb` is built with `dpkg-deb` from a staged tree rather than with cargo-deb (four programs, one
+The `.deb` is built with `dpkg-deb` from a staged tree rather than with cargo-deb (three programs, one
 package). Its Depends are what `dpkg-shlibdeps` reads from the binaries (glibc, libgcc, ALSA) plus
 what SDL opens with `dlopen` and shlibdeps cannot see (EGL, GL, DRM, udev) and the font the app looks
 for; the X11 and Wayland client libraries are Recommends. It installs the desktop entries and MIME
-definitions from `crates/machine/pianomachine/linux/`, `crates/machine/pm-pocket/linux/` (Pocket's
-desktop entry, with no type) and `tools/cmd/pm-package-builder/linux/`,
+definitions from `crates/machine/pianomachine/linux/` and `tools/cmd/pm-package-builder/linux/`,
 which are also what `--register` writes per user, and the
 256-pixel icons. Debian's triggers refresh the caches; there are no maintainer scripts.
 
@@ -89,16 +87,17 @@ same list the tarball's README prints) and does the same, plus `install.sh` and 
 
 ## macOS
 
-`app-bundle.sh` makes `PianoMachine.app`, `PianoMachine Pocket.app` (`Info.pocket.plist`, no
-document type) and `PM Package Builder.app` from the
+`app-bundle.sh` makes `PianoMachine.app` and `PM Package Builder.app` from the
 executables staged in `dist/bin-console/macos`, their `Info*.plist` and an `.icns` drawn from each 256-pixel PNG with `sips` and
 `iconutil`, and signs them: with `PM_SIGN_IDENTITY` (a Developer ID Application identity), with the
 hardened runtime and a timestamp, else ad hoc. `installer.sh` builds a component package per program
 plus `pm-pack` and the always-installed docs (README, `uninstall.sh`, `Uninstall
 PianoMachine.command`), with postinstall scripts that put the commands in `/usr/local/bin`, and a
 distribution (`pkg/distribution.xml`) that shows them as choices. The docs' postinstall takes away
-the PM Spec Editor an earlier version installed (its bundle, its command and its receipt), and the
-Windows setup program's `[InstallDelete]` does the same there. It expands the result and checks
+the PM Spec Editor and PianoMachine Pocket that earlier versions installed (each one's bundle,
+command and receipt; Pocket was removed on 2026-12-12, when the app took over its compact layout,
+and its settings and lanes stay for the app to read once), and the Windows setup program's
+`[InstallDelete]` does the same there. It expands the result and checks
 each bundle's signature and the app's and the Builder's document types. With `--notarize` it signs the package with the Developer
 ID Installer identity, submits it with `notarytool` (profile `PM_NOTARY_PROFILE`, default
 `pianomachine`, in `PM_NOTARY_KEYCHAIN` when set) and staples it.
@@ -137,14 +136,14 @@ template does not replace it) runs on a pushed `v*` tag:
    `ci` then runs `ci.yml` on the tag, every job and every platform: the release gate, since pull
    requests test on Linux only. A dry run skips it.
 2. `windows`, `linux` (ubuntu), `linux-arm64` (`ubuntu-24.04-arm`), `macos`, `ios` (macOS,
-   no secrets: the iPad's and the iPhone's `.ipa` are unsigned, built one after the other) and
-   `android` (ubuntu: Temurin 21, the NDK `build.gradle.kts` pins, `cargo-ndk`, one native build
-   for both APKs) build and check their carriers in parallel and upload them as artifacts.
+   no secrets: the one `.ipa`, for the iPhone and the iPad, is unsigned) and
+   `android` (ubuntu: Temurin 21, the NDK `build.gradle.kts` pins, `cargo-ndk`, the native build
+   and the APK) build and check their carriers in parallel and upload them as artifacts.
 3. `release` waits for `ci` and for every carrier, downloads the carriers back under `dist/` and runs `release.sh --upload`, which refuses a
    missing carrier, refuses an APK signed with the debug key (or one it has no `apksigner` to
    check), writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file, `SHA256SUMS.txt` and `update.json`.
 
-**`update.json`** is what the app and Pocket read to learn of a newer release
+**`update.json`** is what the app reads to learn of a newer release
 (`pm-machine-core`'s `updates`, with personal-ai-shared's `update-check`; the decision is
 [The app says when a newer release is out](../decisions/distribution.md#the-app-says-when-a-newer-release-is-out)).
 `release.sh` writes it with `jq`, in personal-ai-rules' update-manifest schema: the version and

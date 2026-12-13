@@ -179,7 +179,7 @@ tasks:
   screenshot:phone:
     desc: 'Draw the app in its compact layout at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, with its safe area (SAFE=L,T,R,B for another), into OUT (default screenshot.bmp): the song list, or with SONG the song AT seconds in, MENU=1 with the menu unfolded, LANE=L:N,N (LANE2) parts on a lane, A to C, PANEL=lanes|view|speed|transpose|metronome|sound a sheet open; options after --, such as `--search TEXT`'
     cmds:
-      - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --no-api --screenshot "{{.OUT}}" --phone {{.PHONE}} {{if .SAFE}}--safe-area {{.SAFE}}{{end}} {{if .MENU}}--menu{{end}} {{if .LANE}}--lane {{.LANE}}{{end}} {{if .LANE2}}--lane {{.LANE2}}{{end}} {{if .PANEL}}--panel {{.PANEL}}{{end}} {{.CLI_ARGS}} {{if .SONG}}--at {{.AT}} "{{.SONG}}"{{end}}
+      - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --no-api --screenshot "{{.OUT}}" --phone {{.PHONE}} {{if .SAFE}}--safe-area {{.SAFE}}{{end}} {{if .MENU}}--menu{{end}} {{if .LANE}}--lane {{.LANE}}{{end}} {{if .LANE2}}--lane {{.LANE2}}{{end}} {{if .PANEL}}--panel {{.PANEL}}{{else}}--panel none{{end}} {{.CLI_ARGS}} {{if .SONG}}--at {{.AT}} "{{.SONG}}"{{end}}
 
   screenshots:
     desc: 'Draw the README''s pictures in docs/images again, from the demo songs in tools/dev/screenshots; `-- OUT_DIR` draws them elsewhere, to compare'

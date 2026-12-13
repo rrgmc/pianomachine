@@ -55,8 +55,8 @@ Never commit a path to a bank.
 | `task midi-ports` | the MIDI outputs and inputs, as `--midi-out` and `--midi-in` match them |
 | `task screenshot SONG=… AT=30` | draws the screen 30 seconds into the song, into `screenshot.bmp` (`OUT=shot.png` for a PNG) |
 | `task screenshots` | draws the README's pictures in `docs/images` again |
-| `task run:pocket [-- --phone portrait]` | PianoMachine Pocket, release build, on the song list; `--phone portrait` or `landscape` opens it at an iPhone 15's size with the touch sizes |
-| `task screenshot:pocket [PHONE=landscape] OUT=…` | draws Pocket's song list at an iPhone 15's size, portrait unless `PHONE=landscape`, into `screenshot.bmp` (`OUT=shot.png` for a PNG); with `SONG=` All parts or, `SCREEN=stage` `LANE=A:1` `LANE2=B:2` `PANEL=lanes`, the Stage and a panel |
+| `task run -- --phone portrait` | the app at an iPhone 15's size with the touch sizes, in its compact layout; `landscape` for the other way |
+| `task screenshot:phone [PHONE=landscape] OUT=…` | draws the song list in the compact layout at an iPhone 15's size, portrait unless `PHONE=landscape`, into `screenshot.bmp` (`OUT=shot.png` for a PNG); with `SONG=` the song `AT=` seconds in, and `LANE=A:1` `LANE2=B:2` `PANEL=lanes` `MENU=1` its lanes, a sheet and the menu |
 | `task builder DIR=… -- --init` | the PM Package Builder, starting to curate a folder; `task builder` alone opens the folder opened last (`-- --pick` to choose) |
 | `task pack -- spec songs.json a.kar b.mid` | `pm-pack`, the command line over specs (also `score`, `build`, `describe`) |
 
@@ -70,47 +70,35 @@ cargo run --release -p pianomachine --features midi -- song.kar
 task run-midi SONG=song.kar -- --midi-out "Roland" --midi-in "Keystation"
 ```
 
-### PianoMachine Pocket
+### Phone-sized windows on the desktop
 
-Pocket (`crates/machine/pm-pocket`) is the second, simpler app; it is built with the workspace and
-every desktop release carrier holds it, built with `midi`. `cargo run --release -p pm-pocket` (`task run:pocket`) runs it;
-on Windows `pianomachine-pocket-console` is its twin with a console, for `--help` and the log. It
-keeps its own settings, `pocket-settings.json` beside the app's `settings.json`, each song's lanes
-in `pocket-lanes/` beside it, and reads the app's data folder. Recent and the favorites folders
-are in `song-lists.json` beside both settings files, which the two apps share; `PM_SETTINGS`
-moves it with the settings file it names, and set but empty keeps none. Built with `--features midi` it
-plays to and from MIDI ports, as the app's `midi` feature.
+The app takes `--window WxH` (points), `--touch on|off` (a finger's sizes or the mouse's) and
+`--phone portrait|landscape` (an iPhone 15's 393×852 or 852×393, touched, with its safe area), for
+a run or with `--screenshot`, which is how a screen is checked at a phone's size before a phone
+runs it. A window that small lays the app out compact: a folding menu, every panel a sheet over
+the notes, up to three lanes. That layout was PianoMachine Pocket's, a second app removed on
+2026-12-12 when the app took it over. `--safe-area L,T,R,B` fakes a phone's safe area in points
+(`--phone` keeps an iPhone 15's: 59 at the top and 34 at the bottom in portrait, 59 at either side
+and 21 at the bottom in landscape; `--safe-area 0,0,0,0` after it takes it away). The song list
+and the compact layout keep it clear so far.
 
-**Phone-sized windows on the desktop**: both apps take `--window WxH` (points), `--touch on|off`
-(a finger's sizes or the mouse's) and `--phone portrait|landscape` (an iPhone 15's 393×852 or
-852×393, touched, with its safe area), for a run or with `--screenshot`, which is how a screen is
-checked at a phone's size before a phone runs it. `--safe-area L,T,R,B` fakes a phone's safe area
-in points (`--phone` keeps an iPhone 15's: 59 at the top and 34 at the bottom in portrait, 59 at
-either side and 21 at the bottom in landscape; `--safe-area 0,0,0,0` after it takes it away). Only
-Pocket's screens keep it clear so far.
+`--play` plays a song given on the command line at once (`task run SONG=song.kar -- --phone
+landscape` plays it at a phone's size). A screenshot with a song draws it at `--at` seconds,
+`--menu` with the compact layout's menu unfolded.
 
-Pocket opens a song given on its command line in All (`--play` plays it at once:
-`task run:pocket SONG=song.kar -- --phone landscape`). A screenshot with a song draws All at
-`--at` seconds, `--menu` with the menu unfolded, `--lookahead S` showing that far ahead rather
-than what the lane's height asks, to compare.
-
-The lanes are set up from the command line too, for a run or a screenshot: `--screen stage` opens
-them, `--lane L:N,N` puts parts N (from 1, as the Lanes dialog lists them) on lane L (A, B or C) and
-shows the lanes, `--mute N,N` mutes parts (in a lane for you to play, in none off), `--lyrics
-on|off` shows the lyrics' strip under them for the run, and `--panel lanes|view|speed|
-transpose|metronome|sound` opens the Lanes dialog or a panel of the menu's. `--held 60,64,67` and
-`--held-drums` draw keys as held, as a MIDI keyboard lights them. The practice aids are the full
-app's options: `--speed`, `--transpose`, `--loop A,B`, `--metronome`, `--no-count-in`,
-`--click-volume`; with the `midi` feature, `--midi-out`, `--midi-in` and `--midi-thru`. Parts set
-up for a run are kept for the song, as the Lanes dialog's are; a screenshot keeps nothing.
+The lanes and the sheets are set up from the command line too, for a run or a screenshot: `--lane
+L:N,N` puts parts N (from 1, as the Lanes sheet lists them) on lane L, `--mute N,N` mutes parts,
+`--lyrics on|off` shows the lyrics or not, and `--panel lanes|view|speed|transpose|metronome|sound`
+opens the Lanes sheet or a sheet of the menu's. `--held 60,64,67` and `--held-drums` draw keys as
+held, as a MIDI keyboard lights them. `--help` lists the rest.
 
 ```sh
-task screenshot:pocket PHONE=portrait OUT=pocket.png -- --search bach
-task screenshot:pocket PHONE=landscape SONG=song.kar AT=40 MENU=1 OUT=all.png
-task screenshot:pocket SONG=song.kar AT=40 SAFE=0,0,0,0 OUT=all-no-inset.png
-task screenshot:pocket SONG=song.kar AT=40 LANE=A:1 LANE2=B:2 OUT=two-lanes.png -- --mute 2
-task screenshot:pocket SONG=song.kar SCREEN=stage PANEL=lanes OUT=lanes.png
-task screenshot:pocket FEATURES=midi SONG=song.kar LANE=A:1 PANEL=sound OUT=sound.png
+task screenshot:phone OUT=list.png -- --search bach
+task screenshot:phone PHONE=landscape SONG=song.kar AT=40 MENU=1 OUT=menu.png
+task screenshot:phone SONG=song.kar AT=40 SAFE=0,0,0,0 OUT=no-inset.png
+task screenshot:phone SONG=song.kar AT=40 LANE=A:1 LANE2=B:2 OUT=two-lanes.png -- --mute 2
+task screenshot:phone SONG=song.kar LANE=A:1 PANEL=lanes OUT=lanes.png
+task screenshot:phone FEATURES=midi SONG=song.kar LANE=A:1 PANEL=sound OUT=sound.png
 task screenshot SONG=song.kar OUT=phone.png -- --phone landscape
 ```
 
@@ -123,9 +111,8 @@ numbers are in [the app's notes](docs/architecture/app.md#all-measured)).
 Never try a change on the default ports (7370–7379) or with your own songs and settings: see
 [the decision](docs/decisions/repository.md#trial-runs-keep-off-the-persons-own-ports-and-data).
 `PM_DATA=local/trial` keeps the app off your data folder (its packages and downloads), as
-`PM_SETTINGS=` and `PM_VIEWS=` keep it off your settings and views; Pocket reads the same
-variables. `PM_UPDATE_URL` names the `update.json` the look for a newer release reads, so a
-`file://` copy with a higher version shows the offer without a release
+`PM_SETTINGS=` and `PM_VIEWS=` keep it off your settings and views. `PM_UPDATE_URL` names the
+`update.json` the look for a newer release reads, so a `file://` copy with a higher version shows the offer without a release
 (`tools/dist/release.sh --manifest` prints one; the release script needs `jq`).
 
 ### The README's screenshots
@@ -157,7 +144,7 @@ Rust. A push to `master` that changes the site, its pictures or the script publi
 <https://rrgmc.github.io/pianomachine/> ([`pages.yml`](.github/workflows/pages.yml)); the
 repository's Settings → Pages → Source must say "GitHub Actions", once.
 
-## The iPad app, and Pocket on the iPhone
+## The iOS app, for the iPhone and the iPad
 
 On a Mac with Xcode (not only the Command Line Tools), once:
 
@@ -168,27 +155,22 @@ brew install xcodegen
 
 | Task | Does |
 |---|---|
-| `task build:ios SIM=1` | builds the app for the iPad simulator; the app is in `ports/machine/ios/build/dd/Build/Products/Debug-iphonesimulator` |
+| `task build:ios SIM=1` | builds the app for the simulator (an iPhone's or an iPad's); the app is in `ports/machine/ios/build/dd/Build/Products/Debug-iphonesimulator` |
 | `task build:ios` | the static library for the device and the simulator, the Xcode project and an unsigned device build (`RELEASE=1`, `NOAPP=1`) |
-| `task build:ios RELEASE=1 DEVICE=1 IPA=1` | the release's unsigned `.ipa`, in `dist/ipa/ios` |
-| `task install:ios IPAD=<id>` | builds it signed and installs and starts it on an iPad; the id is in `xcrun devicectl list devices` |
-| `task build:ios:pocket SIM=1` | PianoMachine Pocket for the iPhone simulator; the app is `PianoMachinePocket.app` beside the iPad's |
-| `task build:ios:pocket` | Pocket's static library, the project and an unsigned device build, as `build:ios` (`RELEASE=1`, `NOAPP=1`) |
-| `task build:ios:pocket RELEASE=1 DEVICE=1 IPA=1` | Pocket's unsigned `.ipa`, in `dist/ipa/ios` |
-| `task install:ios:pocket IPHONE=<id>` | builds Pocket signed and installs and starts it on an iPhone |
+| `task build:ios RELEASE=1 DEVICE=1 IPA=1` | the release's unsigned `.ipa`, for the iPhone and the iPad, in `dist/ipa/ios` |
+| `task install:ios DEVICE=<id>` | builds it signed and installs and starts it on an iPhone or an iPad; the id is in `xcrun devicectl list devices` |
 
 `xcode-select` may stay on the Command Line Tools: the scripts set `DEVELOPER_DIR` themselves (`XCODE=`
-for an Xcode elsewhere). The iPad or iPhone must be paired, in developer mode and unlocked. One
-project holds both apps, the `PianoMachine` and `PianoMachinePocket` targets; it is generated from
+for an Xcode elsewhere). The iPad or iPhone must be paired, in developer mode and unlocked. The
+project has one target, `PianoMachine`, for both; it is generated from
 `ports/machine/ios/project.yml` on every build; edit that file, never the project in Xcode. Songs go
 into the app's folder in the Files app, under `packages`, or come in with Install or Open in. How it is built is in
 [`docs/architecture/ios.md`](docs/architecture/ios.md).
 
-## The Android apps
+## The Android app
 
-The Android apps are under way ([the plan](docs/plans/android.md)): the build makes a debug APK
-of each, PianoMachine Pocket for phones and the full app for tablets, to install over `adb`; they
-are not yet published. On Windows, macOS or Linux, once:
+The Android app is under way ([the plan](docs/plans/android.md)): the build makes one APK, for
+phones and tablets, to install over `adb`; it is not yet published. On Windows, macOS or Linux, once:
 
 - **The Android SDK**, from Android Studio, with SDK Platform 36. It is found through
   `ANDROID_HOME` or `ANDROID_SDK_ROOT`, else in Android Studio's default folder; no
@@ -210,14 +192,11 @@ are not yet published. On Windows, macOS or Linux, once:
 
 | Task | Does |
 |---|---|
-| `task build:android` | both apps' libraries, the font, and both APKs, in `ports/machine/android/app/build/outputs/apk/<flavor>/debug` (`RELEASE=1` for a release build, `ARM64=1` for phones only) |
-| `task build:android:pocket` | the same, packaging Pocket's APK alone (`app-pocket-debug.apk`) |
-| `task build:android:machine` | the same, packaging the full app's APK alone (`app-machine-debug.apk`) |
-| `task install:android:pocket DEVICE=<serial>` | builds Pocket, installs it over `adb` (`install -r`, which keeps its settings and songs) and starts it; the serial is in `adb devices` (an emulator's is `emulator-5554`) |
-| `task install:android:machine DEVICE=<serial>` | the same for the full app |
-| `task build:android:native` | both apps' libraries alone, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (phones) and `x86_64` (the emulator), checked and staged into `ports/machine/android/app/src/<flavor>/jniLibs` |
+| `task build:android` | the app's library, the font, and the APK, `ports/machine/android/app/build/outputs/apk/debug/app-debug.apk` (`RELEASE=1` for a release build, `ARM64=1` for devices only) |
+| `task install:android DEVICE=<serial>` | builds the app, installs it over `adb` (`install -r`, which keeps its settings and songs) and starts it; the serial is in `adb devices` (an emulator's is `emulator-5554`) |
+| `task build:android:native` | the app's library alone, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (devices) and `x86_64` (the emulator), checked and staged into `ports/machine/android/app/src/main/jniLibs` |
 | `task build:android:native RELEASE=1 ARM64=1` | the same as a release build, `arm64-v8a` only |
-| `task check:android` | the shell's unit tests and lint, for both apps; no native build needed |
+| `task check:android` | the shell's unit tests and lint; no native build needed |
 
 The first build downloads Gradle and the Android Gradle plugin, and the DejaVu Sans font (once, into
 `~/.cache/pianomachine`). A debug APK is about 120 MB, with both ABIs and unoptimized code; a phone
@@ -239,15 +218,15 @@ git ignores, with the keys `storeFile` (an absolute path), `storePassword`, `key
 
 A keystore named but missing, or without its password or alias, stops the build. Android will not
 install an APK over one signed with another key (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, which
-`install:android:pocket` and `install:android:machine` explain): moving a device from the debug key to the release key means
+`install:android` explains): moving a device from the debug key to the release key means
 uninstalling the app once, which deletes its settings and packages.
 
-The APKs' version is `Cargo.toml`'s, which `tools/port/machine/android/apk.sh` hands to Gradle as
+The APK's version is `Cargo.toml`'s, which `tools/port/machine/android/apk.sh` hands to Gradle as
 `-PappVersion`. To run Gradle yourself (Android Studio opens `ports/machine/android`), stage first
 with `task build:android:native` and `tools/port/machine/android/assets.sh`, and pass
 `-PappVersion=<version>`; without them Gradle stops and says which step is missing.
 `task check:android` checks the shell itself: its unit tests and lint with warnings as errors,
-SDL's vendored Java aside, for both apps; it needs no native build. `task check` does not run it,
+SDL's vendored Java aside; it needs no native build. `task check` does not run it,
 since CI builds no Android.
 
 The scripts are `bash`; on Windows the Taskfile runs them with Git for Windows' own. The build
@@ -261,11 +240,11 @@ task dist:bin          # dist/bin/<platform> and dist/bin-console/<platform>
 task dist:bin ZIP=1    # ...and a versioned archive of each
 ```
 
-builds the release and gathers the app, Pocket, the Package Builder and `pm-pack` into one folder, with
+builds the release and gathers the app, the Package Builder and `pm-pack` into one folder, with
 nothing to install: the instrument bank and the pages are inside them. `dist/bin` holds the ones to
 double-click and `dist/bin-console` the ones to type, which print `--help` and the log to the
 terminal. On Windows these are GUI-subsystem executables, which open no console beside their window,
-and their `-console` twins. On macOS they are the `.app` bundles and the bare executables. `NO_MIDI=1` leaves MIDI out of the app and Pocket.
+and their `-console` twins. On macOS they are the `.app` bundles and the bare executables. `NO_MIDI=1` leaves MIDI out of the app.
 
 ## The release carriers
 
@@ -275,10 +254,9 @@ The release carriers are built from those folders, with the same scripts the rel
   portable copy; needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
 - `task dist:linux`: the `.deb`, the tarball and the portable copy, built and checked in Docker.
 - `task dist:macos`: the `.pkg`, unsigned, for the Mac that built it.
-- `task build:ios RELEASE=1 DEVICE=1 IPA=1`: the iPad's unsigned `.ipa`, and
-  `task build:ios:pocket RELEASE=1 DEVICE=1 IPA=1` the iPhone's, Pocket.
-- `task build:android RELEASE=1 ARM64=1` with the release key named (above): both apps' `.apk`,
-  `arm64-v8a` only as a release has them, copied to `dist/apk/android` under their release names. `tools/dist/release.sh` refuses one the debug key
+- `task build:ios RELEASE=1 DEVICE=1 IPA=1`: the unsigned `.ipa`, for the iPhone and the iPad.
+- `task build:android RELEASE=1 ARM64=1` with the release key named (above): the `.apk`,
+  `arm64-v8a` only as a release has it, copied to `dist/apk/android` under its release name. `tools/dist/release.sh` refuses one the debug key
   signed, and says so when no `apksigner` is found in the SDK's build-tools to check with.
 
 The release workflow's `android` job reads the key from four repository secrets:

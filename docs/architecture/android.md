@@ -3,39 +3,39 @@
 > Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
 > [`docs/decisions/`](../decisions/); this file says how the thing is built.
 
-PianoMachine Pocket on Android phones, then the full app on Android tablets, from one Gradle project
-([the decision](../decisions/foundations.md#the-android-port-pocket-first-then-the-full-app)). The
+The app on Android phones and tablets, one APK from one Gradle project. The port began as
+PianoMachine Pocket on phones and the full app on tablets
+([the decision](../decisions/foundations.md#the-android-port-pocket-first-then-the-full-app));
+Pocket was removed on 2026-12-12, when the app took over its layout as its compact one. The
 work still to do is in [the Android plan](../plans/android.md). It is KaraokeMachine's Android
 machine (its `docs/architecture/android.md`), copied and cut down as [the iOS port](ios.md) was: no
 video, no television, no web pages, no 32-bit build.
 
-**What stands today is the native side and the shell**: both apps' libraries and SDL,
-cross-compiled for `arm64-v8a` (phones) and `x86_64` (the emulator), checked and staged per app, and
-the Gradle project that packages them with the font into one APK per app.
+**What stands today is the native side and the shell**: the app's library and SDL,
+cross-compiled for `arm64-v8a` (phones and tablets) and `x86_64` (the emulator), checked and staged,
+and the Gradle project that packages them with the font into the APK.
 
 ## The pieces
 
 | Where | What |
 |---|---|
-| `crates/machine/pm-machine-core` | what both apps and both mobile platforms share: `phone::run_on_phone`, `install_logging_as`, `androidctx`, `androidassets`, `folders::device_dirs` |
-| `crates/machine/pm-machine-android` | a `cdylib`, `libpm_machine_android.so`: `JNI_OnLoad` and `SDL_main` over the full app, and nothing that thinks |
-| `crates/machine/pm-pocket-android` | the same for Pocket, `libpm_pocket_android.so`, over `pm-pocket` |
+| `crates/machine/pm-machine-core` | what both mobile platforms share: `phone::run_on_phone`, `install_logging_as`, `androidctx`, `androidassets`, `folders::device_dirs` |
+| `crates/machine/pm-machine-android` | a `cdylib`, `libpm_machine_android.so`: `JNI_OnLoad` and `SDL_main` over the app, and nothing that thinks |
 | `crates/platform/pm-androidlog` | `tracing` to logcat |
 | `tools/port/ndk.sh` | finding the NDK, the SDK, adb and a JDK Gradle runs on; shared by the scripts below |
 | `tools/port/font.sh` | DejaVu Sans' pin, digests and cached fetch, shared with the iOS build |
-| `tools/port/machine/android` | `build.sh` (both libraries, both ABIs, one cargo run), `stage.sh` (SDL's libraries found, the `readelf` checks, the copy), `assets.sh` (the font and its `MANIFEST`), `apk.sh` (Gradle, with the version) and `install.sh` (adb) |
-| `ports/machine/android` | the Gradle project: one `app` module, a flavor per app, SDL's Java and `MainActivity` |
+| `tools/port/machine/android` | `build.sh` (the library, both ABIs, one cargo run), `stage.sh` (SDL's libraries found, the `readelf` checks, the copy), `assets.sh` (the font and its `MANIFEST`), `apk.sh` (Gradle, with the version) and `install.sh` (adb) |
+| `ports/machine/android` | the Gradle project: one `app` module, SDL's Java and `MainActivity` |
 
 `task build:android:native` runs `build.sh` and `stage.sh` (`RELEASE=1` for a release build,
-`ARM64=1` for `arm64-v8a` alone); `task build:android` and `task build:android:pocket` go on to
-`apk.sh`, which runs `assets.sh` and Gradle; `task install:android:pocket DEVICE=<serial>` installs
-and starts Pocket, and `task build:android:machine` and `task install:android:machine` do the same
-for the full app. [`BUILDING.md`](../../BUILDING.md) says what they need.
+`ARM64=1` for `arm64-v8a` alone); `task build:android` goes on to `apk.sh`, which runs `assets.sh`
+and Gradle; `task install:android DEVICE=<serial>` builds, installs and starts the app.
+[`BUILDING.md`](../../BUILDING.md) says what they need.
 
-## The two libraries
+## The library
 
-**A `cdylib` per app, beside the iOS `staticlib`s** and shaped like KaraokeMachine's
-`km-remote-android`. Each exports two symbols, both in `src/ffi.rs`, each catching its own panic:
+**A `cdylib`, beside the iOS `staticlib`** and shaped like KaraokeMachine's
+`km-remote-android`. It exports two symbols, both in `src/ffi.rs`, each catching its own panic:
 
 | Symbol | Called by | Does |
 |---|---|---|
@@ -45,7 +45,7 @@ for the full app. [`BUILDING.md`](../../BUILDING.md) says what they need.
 **`SDL_main` is in the crate the library is built from**, for the reason the iOS notes give: a
 `no_mangle` symbol in an upstream rlib need not reach the library, and SDL then finds no `SDL_main`
 at launch. A shim crate rather than a third crate type on the app keeps the desktop crate as it is.
-On a desktop each compiles to an empty library, since everything in it is behind
+On a desktop it compiles to an empty library, since everything in it is behind
 `cfg(target_os = "android")`, so `task check` still builds them.
 
 `Java_org_libsdl_app_*` are not exported, and that is right: they are `libSDL3.so`'s, which
@@ -72,15 +72,14 @@ are asked of SDL, and the Java VM arrives through `JNI_OnLoad`.
 **SDL is a shared library on Android and static everywhere else.** The APK loads `libSDL3.so`
 itself, from Java, before the app's library: SDL's Java side needs its natives registered, which
 its `JNI_OnLoad` does. The workspace's `sdl3` asks for `build-from-source-static`, so every crate
-that names `sdl3` (`pm-ui`, `pm-staff`, `pm-display`, `pm-machine-core`, the app, Pocket) declares
+that names `sdl3` (`pm-ui`, `pm-staff`, `pm-display`, `pm-machine-core`, the app) declares
 the split itself under `cfg(target_os = "android")`: Cargo features add up, and one crate asking for
-static SDL would undo it. `stage.sh` checks it held: `libSDL3.so` must be in each library's
+static SDL would undo it. `stage.sh` checks it held: `libSDL3.so` must be in the library's
 `DT_NEEDED`.
 
 ## The build
 
-`cargo-ndk` builds both libraries in one run per ABI, so SDL3 and SDL3_ttf are compiled once for
-both. KaraokeMachine's four build fixes are each a comment in `build.sh`:
+`cargo-ndk` builds the library in one run per ABI. KaraokeMachine's four build fixes are each a comment in `build.sh`:
 
 - **Ninja as CMake's generator**: on Windows CMake otherwise picks Visual Studio and fails inside
   MSBuild.
@@ -96,7 +95,7 @@ its own copy of bionic's internals, with no `libc.so` in `DT_NEEDED`, whose cons
 `dlopen`, before `SDL_main` and before any log. `build.sh` refuses a `-L` in `RUSTFLAGS`, and
 `stage.sh` fails unless `libc.so` is needed.
 
-**`minSdk` 29 (Android 10)** for both apps: midir's Android backend uses AMidi, which starts at 29,
+**`minSdk` 29 (Android 10)**: midir's Android backend uses AMidi, which starts at 29,
 and cpal's AAudio needs 26. cargo-ndk's own default, 21, fails at the link (`-laaudio`). The level is
 `ANDROID_PLATFORM` in `ndk.sh`, and the Gradle project's `minSdk` must say the same.
 
@@ -106,17 +105,15 @@ Gradle project will pin (`ndkVersion`) and otherwise the newest. Nothing committ
 
 ## The checks and the staging
 
-**`stage.sh` reads every library with the NDK's `llvm-readelf`** and fails the staging unless:
+**`stage.sh` reads the app's library with the NDK's `llvm-readelf`** and fails the staging unless:
 
 - `JNI_OnLoad` and `SDL_main` are in its `.dynsym`;
 - `libc.so` and `libSDL3.so` are in its `DT_NEEDED`;
 - every library it needs is either staged beside it or one of the system's (it needs `libamidi`,
   `libaaudio`, `liblog`, `libdl`, `libm` and `libc` from the system, and SDL's two).
 
-**Each app's libraries go to its own flavor's folder**, `ports/machine/android/app/src/<flavor>/jniLibs/<abi>/`
-(`machine` and `pocket`), gitignored, rather than `src/main`: an APK then carries its own app's
-library and not the other's, with SDL's two in each. ABIs the run did not build are pruned, so a
-stale library cannot ride along. `libc++_shared.so` would be staged only if something needed it;
+**The libraries go to `ports/machine/android/app/src/main/jniLibs/<abi>/`**, gitignored: the
+app's and SDL's two. ABIs the run did not build are pruned, so a stale library cannot ride along. `libc++_shared.so` would be staged only if something needed it;
 nothing does, as SDL's C++ runtime is inside `libSDL3.so`.
 
 A debug library is about 200 MB and SDL about 12 MB, per ABI; a release build is what goes on a
@@ -129,21 +126,20 @@ a version catalog, AGP 9 and its built-in Kotlin, and no library dependencies
 ([the decision](../decisions/repository.md#the-android-shell-is-kotlin-in-karaokemachines-layout)).
 Cargo builds the native side and Gradle only packages it: there is no `externalNativeBuild`.
 
-**One `app` module, a product flavor per app.** `src/main` is what both share: SDL's Java, the
-activity, the manifest and the font. Each flavor adds its name, its orientation, its launcher icon
-and its `jniLibs`:
+**One `app` module, no product flavors.** `src/main` holds it all: SDL's Java, the activity, the
+manifest, the launcher icon, the font and the staged `jniLibs`. The application id is
+`com.rrgmc.pianomachine`, the iOS bundle identifier, and the name PianoMachine. Until 2026-12-12 a
+flavor per app built PianoMachine Pocket beside it (`com.rrgmc.pianomachine.pocket`), another
+application, which a phone that has it keeps until it is uninstalled.
 
-| Flavor | Application id | Name | Orientation | Library |
-|---|---|---|---|---|
-| `pocket` | `com.rrgmc.pianomachine.pocket` | PM Pocket | portrait and both landscapes (`fullUser`) | `libpm_pocket_android.so` |
-| `machine` | `com.rrgmc.pianomachine` | PianoMachine | landscape (`userLandscape`) | `libpm_machine_android.so` |
-
-The ids are the iOS bundle identifiers, the names the iOS apps' home-screen names. The orientation
-in the manifest is only what the activity starts in: SDL sets its own from the `SDL_ORIENTATIONS`
-hint each app gives when it makes the window, with the same lists.
+**The orientation is chosen by the screen.** The manifest's `fullUser` is only what the activity
+starts in: SDL narrows it when it makes the window, from the `SDL_ORIENTATIONS` hint the app sets
+(`pm-machine-core`'s `window::orientations_for`). A screen whose shorter side is under 600 points,
+Android's `sw600dp` line between a phone and a tablet, turns to portrait and both landscapes; from
+there up it stays landscape. The window's size then picks the layout, compact or whole.
 
 **`MainActivity`**, in Kotlin, is SDL's `SDLActivity` with `getLibraries()` naming `SDL3`,
-`SDL3_ttf` and the flavor's library, from a `BuildConfig` field the flavor sets, and the methods
+`SDL3_ttf` and `pm_machine_android`, and the methods
 Rust calls (see [Rust calling the activity](#rust-calling-the-activity)): `requestAudioFocus`,
 `abandonAudioFocus`, `sendToBack`, `choosePackage`, `canPairBluetooth` and `pairBluetooth`. It also
 opens documents, which [Songs onto the phone](#songs-onto-the-phone) describes, and connects
@@ -163,15 +159,15 @@ not required. Nothing is required that would quietly filter devices off a listin
 `aapt2 dump badging` shows as `uses-implied-feature`; it shows none.
 
 **`minSdk` 29**, as `ndk.sh`'s `ANDROID_PLATFORM`. **`targetSdk` 35, `compileSdk` 36**: from
-`targetSdk` 36 Android ignores a fixed orientation on large screens, and the full app is landscape
-only. From 35 every app is drawn edge to edge, under the status and navigation bars; the shell does
+`targetSdk` 36 Android ignores a fixed orientation on large screens, and on a tablet the app is
+landscape only. From 35 every app is drawn edge to edge, under the status and navigation bars; the shell does
 not fight it, and the Rust side lays out in SDL's safe area.
 
 **The version is `Cargo.toml`'s**, passed as `-PappVersion` by `apk.sh` (as the iOS build hands
 `PM_VERSION` to xcodegen); `versionCode` is `major * 10000 + minor * 100 + patch`, so 1.8.0 is
 10800. Gradle stops with a message naming the fix when `appVersion` is missing or not a version,
-when a flavor's `jniLibs` lack its library or SDL's two for any ABI (`check<Flavor>NativeLibs`,
-before the libraries are merged), and when the assets' `MANIFEST` is missing (`checkAssets`).
+when `jniLibs` lacks the app's library or SDL's two for any ABI (`checkNativeLibs`, before the
+libraries are merged), and when the assets' `MANIFEST` is missing (`checkAssets`).
 
 **AGP strips the libraries** with the pinned NDK as it packages them, so a debug library of about
 200 MB is about 55 MB in the APK, and a debug APK with both ABIs about 120 MB. Libraries are stored
@@ -187,16 +183,16 @@ are left out. **A device holding the app signed with one key refuses the other's
 (`INSTALL_FAILED_UPDATE_INCOMPATIBLE`, which `install.sh` explains): moving a device from the debug
 key to the release key uninstalls the app once, with its settings and packages.
 
-**In a release** both APKs are `arm64-v8a` alone: each app's library holds the compiled-in
-GeneralUser GS bank, about 40 MB per ABI, so the two ABIs made an 85 MB APK and one makes 43 MB
-(Pocket) and 44 MB (the full app). `apk.sh --release` copies each to `dist/apk/android` under its
-release name and has `tools/port/apk-signer.sh` say who signed it; `tools/dist/release.sh` refuses
-one signed with the debug key, or one it finds no `apksigner` to read. The release workflow's
-`android` job builds them on Ubuntu from the four `ANDROID_*` secrets, and fails without them
+**In a release** the APK is `arm64-v8a` alone: the library holds the compiled-in GeneralUser GS
+bank, about 40 MB per ABI, so the two ABIs made an 85 MB APK and one makes 44 MB. `apk.sh
+--release` copies it to `dist/apk/android` as `pianomachine-<version>-android.apk` and has
+`tools/port/apk-signer.sh` say who signed it; `tools/dist/release.sh` refuses one signed with the
+debug key, or one it finds no `apksigner` to read. The release workflow's `android` job builds it
+on Ubuntu from the four `ANDROID_*` secrets, and fails without them
 ([releases](releases.md#the-workflow)).
 
-**The launcher icons** are the iOS apps' pictures (`pm-display`'s `icon.rs`), drawn by `task icon`
-at each density's size into each flavor's `res/mipmap-*`, rather than scaled from the 1024 px
+**The launcher icon** is the iOS app's picture (`pm-display`'s `icon.rs`), drawn by `task icon`
+at each density's size into `src/main/res/mipmap-*`, rather than scaled from the 1024 px
 picture. They are legacy square icons with their own margin and corners; no adaptive icon yet.
 
 ## The assets and the font
@@ -288,24 +284,24 @@ classes; a method on an object asks its own class. The methods are `MainActivity
 and signatures are part of the contract with Rust.
 
 **Audio focus** (`pm-machine-core`'s `audiofocus`, `AudioFocus.kt`, copied from KaraokeMachine) is
-asked for while a song plays and given back when it is paused, and on leaving the screen. Each app
+asked for while a song plays and given back when it is paused, and on leaving the screen. The app
 keeps a `Focus` and settles it once a frame, with whether the song plays: it asks
 (`requestAudioFocus`), gives back (`abandonAudioFocus`), and says what Android's last change means
 for the song. Another player taking the sound pauses the song for good; a call pauses it and plays
 it again when the call ends (the song is *owed*), unless the person played it in between; a chime
 ducks it, Android lowering the volume itself (`setWillPauseWhenDucked(false)`). The listener runs on
 the main thread, so it only stores the change in an atomic (`audiofocus::report`), through
-`Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange`, exported from each app's `cdylib` for
+`Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange`, exported from the app's `cdylib` for
 `SDL_main`'s reason. Holding focus only while playing keeps Android's cached-app freezer working
 for an app left paused in the background.
 
-**BACK** arrives from SDL as the `AC Back` key, and both apps read it as Esc
+**BACK** arrives from SDL as the `AC Back` key, and the app reads it as Esc
 (`phone::back_as_escape`), so it closes what Esc closes: a list, a panel, the song back to the
 song list (Esc with no panel open goes back on a device, where a computer asks for Shift+Esc), a search. On the song list with nothing left to close, Esc (and so BACK) calls
 `sendToBack`, which `moveTaskToBack`s the app, alive, as home does: the app never ends itself
 ([the decision](../decisions/interface.md#esc-never-ends-the-app-on-a-tablet-or-a-phone)). With the
 keyboard up, BACK is the keyboard's: SDL's `SDLDummyEdit` hides it and stops SDL's text input, and
-both apps take an unasked stop as the person leaving the search (`search_typing` cleared), or the
+the app takes an unasked stop as the person leaving the search (`search_typing` cleared), or the
 next frame would raise the keyboard again.
 
 ## Songs onto the phone
@@ -345,8 +341,8 @@ read whole when it opened. The app then copies a package into `packages` under i
 does a dropped one.
 
 **The staged path reaches Rust through a JNI call, not SDL's drop event**:
-`MainActivity.nativeOpen`, exported from each app's `cdylib` as
-`Java_com_rrgmc_pianomachine_MainActivity_nativeOpen`, queues it in `opened::hand`, and each app's
+`MainActivity.nativeOpen`, exported from the app's `cdylib` as
+`Java_com_rrgmc_pianomachine_MainActivity_nativeOpen`, queues it in `opened::hand`, and the app's
 main loop drains `opened::take_handed` once a frame into the same `open` a dropped file reaches: a
 package added, a song played. KaraokeMachine sends a drop (`onNativeDropFile`); SDL drops an event
 pushed before `SDL_Init` (its queue is not active yet), and a small `.mid` opened from a file manager
@@ -360,7 +356,7 @@ is staged in milliseconds, before the app has started. `stage.sh` checks the exp
 **midir's Android backend is the whole of USB MIDI**: it lists `MidiManager.getDevices()` and opens
 a device through AMidi, and the MIDI thread looks at the lists every second, as on the desktop, so a
 keyboard plugged in shows without the app doing anything. Android's MIDI service owns a USB MIDI
-device itself, so the app asks for no USB permission. Both apps are built with the `midi` feature.
+device itself, so the app asks for no USB permission. The app is built with the `midi` feature.
 
 **A USB MIDI keyboard plugged in offers the app**: a `USB_DEVICE_ATTACHED` filter, with
 `res/xml/usb_midi.xml` naming any device with a MIDI Streaming interface (class 1, subclass 3);
@@ -375,7 +371,7 @@ device only while something holds it open.** iOS has a system screen for it
 - **Rust asks once whether the device can**: `run_on_phone` calls `canPairBluetooth` (Bluetooth LE,
   `FEATURE_MIDI` and an adapter) and, if so, publishes `androidctx::pair_bluetooth` with
   `ioscfg::publish_bluetooth_pairing`, as the iOS shell hands down its own. The Sound panel's
-  Bluetooth MIDI row then shows in both apps, from the same `has_bluetooth_pairing` as on iOS, and
+  Bluetooth MIDI row then shows, from the same `has_bluetooth_pairing` as on iOS, and
   **Pair…** calls `pairBluetooth`.
 - **The permission first**: Nearby devices (`BLUETOOTH_SCAN`, flagged `neverForLocation`, and
   `BLUETOOTH_CONNECT`) from Android 12, Location before it, asked for only when **Pair…** is
@@ -410,9 +406,9 @@ device only while something holds it open.** iOS has a system screen for it
 time, which logcat adds). The panic logger in `phone.rs` reports through `tracing`, so a panic
 reaches logcat with its backtrace.
 
-**The tag is the app's**, passed by its `run_on_phone`: `pianomachine` for the full app and
-`pm-pocket` for Pocket, so `adb logcat -s pm-pocket` shows Pocket alone. `install_logging`, which the
-desktop's `main` and the iOS shell call, keeps the full app's tag; off Android the tag is unused.
+**The tag is `pianomachine`**, passed by the app's `run_on_phone`, so `adb logcat -s
+pianomachine` shows the app alone. `install_logging`, which the desktop's `main` and the iOS shell
+call, keeps the same tag; off Android the tag is unused.
 
 ## Where things are kept
 
@@ -421,7 +417,7 @@ asks of SDL, as KaraokeMachine's `Paths` does:
 
 | What | iOS | Android |
 |---|---|---|
-| `settings.json` (`pocket-settings.json`), `song-lists.json`, the downloaded Colombo bank | Application Support | `SDL_GetAndroidInternalStoragePath`, the app's private `files` |
+| `settings.json`, `song-lists.json`, the downloaded Colombo bank | Application Support | `SDL_GetAndroidInternalStoragePath`, the app's private `files` |
 | `packages`, `Views` | `Documents` | `SDL_GetAndroidExternalStoragePath`, `Android/data/<package>/files` |
 
 **The external files folder needs no permission** on any Android, is an ordinary path rather than a
@@ -434,17 +430,18 @@ The desktop is unchanged: there `device_dirs` is iOS's `ioscfg::dirs`, which not
 
 ## The full app's window
 
-**The full app hides the system's bars; Pocket keeps them.** From `targetSdk` 35 Android draws every
+**The app hides the system's bars.** From `targetSdk` 35 Android draws every
 window edge to edge, under the status and navigation bars, and SDL's borderless window does not hide
 them as it hides iOS's status bar. The song list kept clear of them through the safe area, but the
 song screen is laid out for a window with nothing over it, as on an iPad: its title row lay under
-the status bar and its transport under the navigation bar. So the full app makes its window full
+the status bar and its transport under the navigation bar. So the app makes its window full
 screen on Android (`HIDES_SYSTEM_BARS`), which SDL turns into immersive mode
 (`SYSTEM_UI_FLAG_IMMERSIVE_STICKY`): the bars hidden, a swipe in from an edge showing them for a
 moment. That is what [the battery decision](../decisions/interface.md#a-tablet-or-a-phone-shows-its-battery-at-the-bottom-right)
 already assumed: the app shows the battery because the system's is hidden. Android says once, the
-first time, how to bring the bars back ("Viewing full screen"). Pocket lays every screen out in the
-safe area and keeps the phone's status bar, with its battery.
+first time, how to bring the bars back ("Viewing full screen"). On a phone the compact layout keeps
+the safe area clear as well, for the camera's cutout; PianoMachine Pocket, which phones ran until
+2026-12-12, kept the status bar shown instead.
 
 **SDL's safe area on Android includes the system's gesture zones**, not only the bars and the
 cutout (`SDLSurface.onApplyWindowInsets`: `systemBars`, `systemGestures`,
@@ -457,6 +454,9 @@ the edge is the system's (from the left or right edge: BACK).
 
 ## Checked
 
+The records up to 2026-12-07 were made while phones ran PianoMachine Pocket from a flavor of its
+own; they are kept as they were seen. The one app since is in the last records.
+
 **Built (2026-12-07)**: `task build:android:native` builds both apps' libraries with MIDI for
 `arm64-v8a` and `x86_64` on Windows, and `stage.sh`'s checks pass for all four; `ndk-context` is one
 version on Android. `task build:android` writes both debug APKs with JDK 21, Gradle 9.6 and AGP
@@ -468,7 +468,7 @@ implied feature, and the merged manifest `fullUser` and `singleInstance` (the fu
 flavors. The manifest's parse, the departed files and the path check are tested on the desktop.
 
 **Pocket run on an emulator (2026-12-07)**, an x86_64 phone on Android 16 (API 36), installed with
-`task install:android:pocket`:
+the install task of the time:
 
 - it starts full screen; logcat shows the folders SDL names (`files` and
   `Android/data/<package>/files`), the font unpacked into `files/assets` on the first start and
@@ -550,7 +550,7 @@ USB (the phone saw no USB device).
 
 **The full app on a tablet (2026-12-07)**, an emulator's Pixel Tablet (x86_64, API 36.1,
 2560×1600 at 320 dpi, so 1,280×800 dp, the 16:10 shape the research found most Android tablets
-have), a release build installed with `task install:android:machine`: it starts full screen in
+have), a release build installed with the install task of the time: it starts full screen in
 landscape, with the font unpacked, OpenGL ES chosen and AAudio open; Colombo downloads; a package
 pushed into the external `packages` folder is read, and the song list's three columns of cards fit.
 A song opens and plays, audio focus is held while it plays; the song screen's grid of lanes, the
@@ -566,6 +566,8 @@ five packages (1,406 songs, CJK and Thai titles drawn), and a song opens and pla
 does not fit that height**: its filters wrap to three rows, and the first row of cards lies under the
 footer and the bank's notice. The song screen fits, but fills the window, so the camera hole lies
 over the left lane's edge in one landscape. Neither matters on a tablet; both are left as they are.
+(Since 2026-12-12 a phone's window lays the app out compact, which has not been checked in
+landscape.)
 
 **The release carriers (2026-12-07)**, the same phone: `task build:android RELEASE=1 ARM64=1` with
 the release key staged both APKs, and `release.sh --list --platforms android` read the project's
@@ -576,6 +578,10 @@ Then the first release, v1.9.0, the same day: its two APKs, downloaded from the 
 matched against `SHA256SUMS.txt`, installed with `adb install -r` over those 1.8.0 builds (a newer
 version code under the same key), kept every file under `files/` and the settings (the full app
 stayed in Portuguese), and started with their five packages.
+
+**The one app on a phone in portrait (2026-12-12)**, the APK without flavors: it turned to
+portrait and laid itself out compact; the song list, a song in All parts and the menu were seen
+working. **Not yet seen**: the one app on a phone in landscape.
 
 ## Sound on a phone
 
