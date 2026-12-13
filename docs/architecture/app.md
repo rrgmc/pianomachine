@@ -357,7 +357,8 @@ the same file has the same views in every package and loose. `views::Store` hold
 `<hash>.json` a song (`SongViews`, `serde` with every field defaulted, a file that does not parse
 moved aside as `.json.bad`, written through a temporary file) in the views folder:
 `views::folder`, which is `PM_VIEWS` when set, else `Settings::views_folder`, else
-`views::default_folder` (`PianoMachine/Views` in the documents folder); `PM_VIEWS` set and empty
+`views::default_folder` (`PianoMachine/Views` in the documents folder, or `Views` in the data
+folder `PM_DATA` names, so a trial run writes no view into the person's documents); `PM_VIEWS` set and empty
 makes `Store::keeps` false and nothing is read or written. `App::show` loads the song's views into
 `App::song_views`, and `App::open_views` loads them again (finding the view put back by its name),
 for a folder a cloud drive changes; they are written at once on every change, and a song left

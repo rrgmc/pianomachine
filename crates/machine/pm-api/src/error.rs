@@ -33,6 +33,11 @@ pub enum ApiError {
     /// host that is not this device.
     #[error("{0}")]
     Forbidden(String),
+    /// A control only the app's own screen may press: one that picks a file or a folder on the
+    /// app's machine, changes who can reach the API, or opens something on the app's screen
+    /// ([`crate::dto::only_on_the_apps_screen`]).
+    #[error("{0}")]
+    LocalOnly(String),
     /// No such route.
     #[error("{0}")]
     NotFound(String),
@@ -67,7 +72,7 @@ impl ApiError {
             Self::BadRequest(_) => StatusCode::BAD_REQUEST,
             Self::CodeNeeded | Self::WrongCode => StatusCode::UNAUTHORIZED,
             Self::TooManyTries => StatusCode::TOO_MANY_REQUESTS,
-            Self::Forbidden(_) => StatusCode::FORBIDDEN,
+            Self::Forbidden(_) | Self::LocalOnly(_) => StatusCode::FORBIDDEN,
             Self::NotFound(_) => StatusCode::NOT_FOUND,
             Self::NotTaken(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::TooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
@@ -88,6 +93,7 @@ impl ApiError {
             Self::WrongCode => "wrong_code",
             Self::TooManyTries => "too_many_tries",
             Self::Forbidden(_) => "forbidden",
+            Self::LocalOnly(_) => "local_only",
             Self::NotFound(_) => "not_found",
             Self::NotTaken(_) => "not_taken",
             Self::TooLarge(_) => "too_large",
@@ -106,6 +112,7 @@ impl ApiError {
         "wrong_code",
         "too_many_tries",
         "forbidden",
+        "local_only",
         "not_found",
         "not_taken",
         "too_large",

@@ -195,15 +195,25 @@ pub async fn get_panel(
 
 /// `POST /api/v1/panels/{panel}/controls/{control}`: sets a control, as a click on the panel
 /// would; JSON, [`SetControlDto`], or no body. Answers the panel as it is then.
+///
+/// A control only the app's own screen may press ([`crate::dto::only_on_the_apps_screen`]: one
+/// that picks a path on the app's machine, changes who can reach the API, or opens something on
+/// the app's screen) is refused, 403 `local_only`, before the app is asked, whoever sends it and
+/// from wherever.
 pub async fn set_control(
     State(state): State<ApiState>,
     RoutePath((panel, control)): RoutePath<(String, String)>,
     body: axum::body::Bytes,
 ) -> ApiResult<Json<PanelDto>> {
+    if crate::dto::only_on_the_apps_screen(&control) {
+        return Err(ApiError::LocalOnly(format!(
+            "`{control}` is set only on PianoMachine's own screen"
+        )));
+    }
     let value = value_of(&body)?;
     ask(&state, move |app| app.set_control(&panel, &control, value))
         .await
-        .map(Json)
+        .map(|panel| Json(panel.for_clients()))
 }
 
 /// A [`SetControlDto`] body's value; no body at all is a press, a switch turned over, a button
