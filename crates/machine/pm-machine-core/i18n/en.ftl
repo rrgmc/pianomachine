@@ -460,6 +460,7 @@ views-applied-missing = { $count ->
  }
 views-delete-confirm = Press Delete again (or right-click it) to delete “{ $name }”
 views-deleted = Deleted “{ $name }”
+views-renamed = Renamed the view “{ $name }”
 views-folder-now = Views folder: { $folder }
 views-exported = { $count ->
     [one] Exported the views of { $count } song to { $folder }
@@ -511,6 +512,8 @@ favorites-added = Put in “{ $name }”
 favorites-removed = Taken out of “{ $name }”
 favorites-deleted = Deleted the folder “{ $name }”
 favorites-last-folder = The last folder cannot be deleted
+favorites-made = Made the folder “{ $name }”
+favorites-renamed = Renamed the folder “{ $name }”
 favorites-exported = { $folders ->
     [one] { $folders } folder
    *[other] { $folders } folders

@@ -2843,9 +2843,14 @@ impl App {
 
     /// Opens the selected song of the browser.
     fn open_selected(&mut self) {
-        let Some(index) = self.songs.browser.selected_song() else {
-            return;
-        };
+        if let Some(index) = self.songs.browser.selected_song() {
+            let _shown = self.open_listed(index);
+        }
+    }
+
+    /// Opens song `index` of the catalog, as a click on it in the song list does; or why it
+    /// cannot be, also the song list's problem line.
+    fn open_listed(&mut self, index: usize) -> Result<(), String> {
         let song = &self.songs.catalog.songs[index];
         let (title, artist, key) = (song.title.clone(), song.artist.clone(), song.key.clone());
         match Prepared::read_listed(&self.songs.catalog, index) {
@@ -2853,8 +2858,12 @@ impl App {
                 self.show(Loaded::from(prepared), title, artist);
                 self.song_key = Some(key);
                 self.songs.opened(index);
+                Ok(())
             }
-            Err(why) => self.song_problem = Some(why),
+            Err(why) => {
+                self.song_problem = Some(why.clone());
+                Err(why)
+            }
         }
     }
 
@@ -7653,7 +7662,9 @@ impl App {
                     self.finish_rename(true);
                 }
                 match self.view_lines().get(line) {
-                    Some(&Line::View(view)) => self.apply_view(view),
+                    Some(&Line::View(view)) => {
+                        self.apply_view(view);
+                    }
                     Some(&Line::Update(view)) => self.update_view(view),
                     Some(Line::Save) => self.save_new_view(),
                     Some(Line::SaveTo) => self.want_folder(FolderFor::Export),
@@ -7755,21 +7766,28 @@ impl App {
 
     /// Writes the song's views; false, with a notice, when they cannot be.
     fn save_views(&mut self) -> bool {
-        let Some(hash) = self.loaded.as_ref().and_then(|l| l.hash.clone()) else {
+        if self.loaded.as_ref().is_none_or(|l| l.hash.is_none()) {
             return false;
-        };
-        self.song_views.title.clone_from(&self.title);
-        match self.views.save(&hash, &self.song_views) {
+        }
+        match self.write_views() {
             Ok(()) => true,
-            Err(e) => {
-                tracing::warn!(song = &*hash, "cannot save the views: {e}");
-                self.notify(say_with(
-                    "views-cannot-save",
-                    &[("error", e.to_string().into())],
-                ));
+            Err(why) => {
+                self.notify(why);
                 false
             }
         }
+    }
+
+    /// Writes the song's views, or says why they cannot be.
+    fn write_views(&mut self) -> Result<(), String> {
+        let Some(hash) = self.loaded.as_ref().and_then(|l| l.hash.clone()) else {
+            return Err(say("views-no-hash"));
+        };
+        self.song_views.title.clone_from(&self.title);
+        self.views.save(&hash, &self.song_views).map_err(|e| {
+            tracing::warn!(song = &*hash, "cannot save the views: {e}");
+            say_with("views-cannot-save", &[("error", e.to_string().into())])
+        })
     }
 
     /// The view put back, if the parts or layout options have changed since: its index.
@@ -7828,11 +7846,9 @@ impl App {
     }
 
     /// Puts view `index` back: the grouping first, which opens the song again where it was, then
-    /// the lanes and every part's lane and switches. Closes the list.
-    fn apply_view(&mut self, index: usize) {
-        let Some(view) = self.song_views.views.get(index).cloned() else {
-            return;
-        };
+    /// the lanes and every part's lane and switches. Closes the list. Returns what it said.
+    fn apply_view(&mut self, index: usize) -> Option<String> {
+        let view = self.song_views.views.get(index).cloned()?;
         let wanted = if view.by_channel {
             Grouping::ByChannel
         } else {
@@ -7846,9 +7862,7 @@ impl App {
         {
             self.set_grouping(wanted);
         }
-        let Some(loaded) = &mut self.loaded else {
-            return;
-        };
+        let loaded = self.loaded.as_mut()?;
         let missing = loaded.apply(&view);
         self.close_lists();
         self.sync_part_colors();
@@ -7856,13 +7870,15 @@ impl App {
         self.applied_view = Some(index);
         self.views_menu = None;
         let name = view.name.as_str().into();
-        self.notify(match missing {
+        let said = match missing {
             0 => say_with("views-applied", &[("name", name)]),
             n => say_with(
                 "views-applied-missing",
                 &[("name", name), ("count", n.into())],
             ),
-        });
+        };
+        self.notify(said.clone());
+        Some(said)
     }
 
     /// Ends the renaming: with `keep`, the name typed is the view's (" 2" after it when another
@@ -8506,6 +8522,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         live: Arc::new(pm_api::Live::new(pm_api::dto::AppDto {
             name: "PianoMachine".to_owned(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
+            locale: String::new(),
         })),
         live_at: Instant::now(),
         frame_size: (1280.0, 720.0),

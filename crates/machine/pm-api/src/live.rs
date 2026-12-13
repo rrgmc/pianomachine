@@ -26,6 +26,8 @@
 //! | `transport` | played, paused, sped up, jumped, and every second playing | `transport` |
 //! | `setup` | a lane or a part changed | `setup` |
 //! | `panel` | a control of a panel changed, or its words | `panel` |
+//! | `library` | a package added, a favorites folder changed, a song opened (Recent) | `library` |
+//! | `app` | the app's language changed | `app` |
 
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -33,7 +35,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tokio::sync::broadcast;
 
-use crate::dto::{AppDto, PanelDto, SongDto, StateDto, TransportDto};
+use crate::dto::{AppDto, LibraryDto, PanelDto, SongDto, StateDto, TransportDto};
 
 /// How many events a slow client may fall behind before it is sent the whole state again.
 pub const CHANNEL_CAPACITY: usize = 256;
@@ -57,6 +59,10 @@ pub struct Snapshot {
     pub setup: Option<serde_json::Value>,
     /// The panels described.
     pub panels: Vec<PanelDto>,
+    /// The song list as a whole.
+    pub library: LibraryDto,
+    /// The language the app speaks, as a tag.
+    pub locale: String,
 }
 
 /// An event as it is sent.
@@ -64,7 +70,7 @@ pub struct Snapshot {
 pub struct Published {
     /// Its version.
     pub version: u64,
-    /// Its kind: `song`, `transport`, `setup` or `panel`.
+    /// Its kind: `song`, `transport`, `setup`, `panel`, `library` or `app`.
     pub kind: &'static str,
     /// Its JSON, `version` among it.
     pub json: String,
@@ -146,6 +152,15 @@ impl Live {
     pub fn publish(&self, next: Snapshot, now: Instant) -> usize {
         let mut inner = self.lock();
         let mut sent = 0;
+        if next.locale != inner.state.app.locale {
+            inner.state.app.locale.clone_from(&next.locale);
+            let app = inner.state.app.clone();
+            self.send(&mut inner, "app", |v| Event::App {
+                version: v,
+                app: &app,
+            });
+            sent += 1;
+        }
         if next.song != inner.state.song {
             inner.state.song.clone_from(&next.song);
             self.send(&mut inner, "song", |v| Event::Song {
@@ -185,6 +200,14 @@ impl Live {
                 None => inner.state.panels.push(panel.clone()),
             }
             self.send(&mut inner, "panel", |v| Event::Panel { version: v, panel });
+            sent += 1;
+        }
+        if next.library != inner.state.library {
+            inner.state.library.clone_from(&next.library);
+            self.send(&mut inner, "library", |v| Event::Library {
+                version: v,
+                library: &next.library,
+            });
             sent += 1;
         }
         sent
@@ -231,6 +254,14 @@ enum Event<'a> {
     Panel {
         version: u64,
         panel: &'a PanelDto,
+    },
+    Library {
+        version: u64,
+        library: &'a LibraryDto,
+    },
+    App {
+        version: u64,
+        app: &'a AppDto,
     },
 }
 
@@ -283,6 +314,7 @@ mod tests {
         AppDto {
             name: "PianoMachine".into(),
             version: "1.0.0".into(),
+            locale: String::new(),
         }
     }
 
@@ -393,5 +425,28 @@ mod tests {
         assert_eq!(json["version"], 3);
         assert_eq!(json["panel"]["title"], "95%");
         assert_eq!(live.panel("practice").expect("practice").title, "95%");
+    }
+
+    #[test]
+    fn the_song_list_and_the_language_are_told_when_they_change() {
+        let live = Live::new(app());
+        let (_, mut rx) = live.subscribe();
+        let now = Instant::now();
+        let shown = Snapshot {
+            library: LibraryDto {
+                songs: 12,
+                packages: 1,
+                ..LibraryDto::default()
+            },
+            locale: "pt-BR".into(),
+            ..Snapshot::default()
+        };
+        assert_eq!(live.publish(shown.clone(), now), 2);
+        assert_eq!(kinds(&mut rx), vec![(1, "app"), (2, "library")]);
+        assert_eq!(live.publish(shown, now), 0);
+        let state = live.state();
+        assert_eq!(state.app.locale, "pt-BR");
+        assert_eq!(state.app.name, "PianoMachine", "the rest of the app kept");
+        assert_eq!(state.library.songs, 12);
     }
 }

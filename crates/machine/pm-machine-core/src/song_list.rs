@@ -1404,11 +1404,9 @@ impl SongList {
     }
 
     /// Puts song `index` of the catalog in favorites folder `folder`, or takes it out; remembers
-    /// it and says so.
-    fn file_favorite(&mut self, index: usize, folder: usize) {
-        let Some(now_in) = self.browser.toggle_favorite(&self.catalog, index, folder) else {
-            return;
-        };
+    /// it and says so. Returns what it said.
+    fn file_favorite(&mut self, index: usize, folder: usize) -> Option<String> {
+        let now_in = self.browser.toggle_favorite(&self.catalog, index, folder)?;
         let (name, shown) = {
             let folder = &self.browser.folders[folder];
             (folder.name.clone(), folder.shown_name())
@@ -1423,7 +1421,83 @@ impl SongList {
         } else {
             "favorites-removed"
         };
-        self.notify(say_with(key, &[("name", shown.into())]));
+        let said = say_with(key, &[("name", shown.into())]);
+        self.notify(said.clone());
+        Some(said)
+    }
+
+    // -- Favorites, from the API ----------------------------------------------------------------
+    //
+    // What a folder's or a song's list does, asked by a page through the app's API rather than
+    // picked on the screen: the same edits of the shared file, and the same notices on the
+    // screen, each answered with what it said. The caller checks that the folder and the song
+    // are there.
+
+    /// Puts song `index` of the catalog in favorites folder `folder` when `put`, else takes it
+    /// out, as its star's list does; says where it is now.
+    pub fn file_song(&mut self, index: usize, folder: usize, put: bool) -> String {
+        let key = self.catalog.songs[index].key.clone();
+        let is_in = self.browser.folders[folder].songs.contains(&key);
+        if is_in != put
+            && let Some(said) = self.file_favorite(index, folder)
+        {
+            return said;
+        }
+        let shown = self.browser.folders[folder].shown_name();
+        let key = if put {
+            "favorites-added"
+        } else {
+            "favorites-removed"
+        };
+        say_with(key, &[("name", shown.into())])
+    }
+
+    /// Makes a favorites folder called `name` (" 2" after it when another has it), last, as a
+    /// song's list's New Folder does; says so.
+    pub fn make_folder(&mut self, name: &str) -> String {
+        let folder = self.browser.add_folder(name);
+        let (kept, shown) = {
+            let folder = &self.browser.folders[folder];
+            (folder.name.clone(), folder.shown_name())
+        };
+        self.edit_lists(&Edit::Make { folder: kept });
+        let said = say_with("favorites-made", &[("name", shown.into())]);
+        self.notify(said.clone());
+        said
+    }
+
+    /// Renames favorites folder `folder` to `name` (" 2" after it when another has it), as its
+    /// list's Rename does; says so.
+    pub fn rename_folder_to(&mut self, folder: usize, name: &str) -> String {
+        let from = self.browser.folders[folder].name.clone();
+        if self.browser.rename_folder(folder, name) {
+            let to = self.browser.folders[folder].name.clone();
+            self.edit_lists(&Edit::Rename { from, to });
+        }
+        let shown = self.browser.folders[folder].shown_name();
+        let said = say_with("favorites-renamed", &[("name", shown.into())]);
+        self.notify(said.clone());
+        said
+    }
+
+    /// Deletes favorites folder `folder`, its songs leaving it, as its list's Delete does when
+    /// asked twice; says so, or why not: the last folder stays.
+    pub fn remove_folder(&mut self, folder: usize) -> Result<String, String> {
+        if self.browser.folders.len() < 2 {
+            return Err(say("favorites-last-folder"));
+        }
+        // A list open on the screen names its folder by its place, which this moves.
+        self.favorites_menu = None;
+        let gone = self
+            .browser
+            .delete_folder(&self.catalog, folder)
+            .ok_or_else(|| say("favorites-no-folder"))?;
+        self.edit_lists(&Edit::Delete {
+            folder: gone.name.clone(),
+        });
+        let said = say_with("favorites-deleted", &[("name", gone.shown_name().into())]);
+        self.notify(said.clone());
+        Ok(said)
     }
 
     /// Opens the favorites folders' list for song `index` of the catalog: on the folder the song
@@ -1755,7 +1829,9 @@ impl SongList {
                 self.favorites_menu = None;
                 match key.and_then(|key| self.catalog_index(&key)) {
                     // Putting the song in a folder the file lacks makes it.
-                    Some(index) => self.file_favorite(index, folder),
+                    Some(index) => {
+                        self.file_favorite(index, folder);
+                    }
                     None => {
                         let folder = self.browser.folders[folder].name.clone();
                         self.edit_lists(&Edit::Make { folder });

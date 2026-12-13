@@ -1,6 +1,6 @@
 [package]
 name = "pm-api"
-description = "The app's HTTP API, on this device or the home network"
+description = "The app's HTTP API and its admin page, on this device or the home network"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,6 +15,10 @@ workspace = true
 # The package entry a song is sent with: its parts, fixes and transpose, as a package stores them.
 pm-pkg = { workspace = true }
 sm-web-guard = { workspace = true }
+# The admin page's stylesheet and its toasts, as the Package Builder's.
+sm-web-static = { workspace = true }
+# The admin page's words, in the app's language.
+sm-locale = { workspace = true }
 # `multipart` for the routes that take files.
 axum = { workspace = true, features = ["multipart"] }
 # `fs` and `io-util` for the uploads, streamed to a file a piece at a time rather than held whole.

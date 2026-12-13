@@ -1,0 +1,82 @@
+# The admin page the app serves to a phone's, a tablet's or a computer's browser, in US English:
+# what `pm-api` says. Every other catalog holds exactly these keys (`words.rs`'s tests). The panels'
+# words are not here: the app describes its panels in its own words.
+
+## The title row
+song-none = No song open
+live-lost = Reconnecting…
+
+## The code
+login-title = The code
+login-hint = Type the six digits PianoMachine shows in Settings, under Address and code. This browser remembers them.
+login-code = Code
+login-send = Go on
+
+## The song list
+songs-send = Send songs or packages
+songs-send-hint = Packages (.pmpkg), MIDI and KAR files: pick them, or drop them on this page.
+songs-search = Search titles and artists
+songs-filter-all = Every song
+songs-filter-recent = Recent
+songs-filter-favorites = Favorites
+songs-filter-packages = Packages
+songs-language-all = Every language
+songs-none = No song matches.
+songs-more = More songs
+songs-open = Open on PianoMachine
+
+## The favorites
+star-title = Favorites folders
+folder-new = New folder
+folder-new-name = The new folder's name
+folder-rename = Rename the folder
+folder-rename-name = The folder's new name
+folder-delete = Delete the folder
+folder-delete-confirm = Delete this favorites folder? Its songs stay in the song list.
+favorites-download = Download the favorites
+favorites-add = Add a favorites file
+
+## The song's views
+views-title = Views
+views-no-song = No song is open. Open one to see its views.
+views-empty = This song has no views yet.
+views-apply = Put back
+views-update = Save changes
+views-changed = changed
+views-rename = Rename
+views-rename-name = The view's new name
+views-delete = Delete
+views-delete-confirm = Delete this view?
+views-save = Save as a new view
+views-save-name = The new view's name (leave it empty for the next number)
+views-download = Download the views
+views-add = Add a views file
+
+## The panels' switches
+switch-on = On
+switch-off = Off
+
+## The bottom bar
+bar-restart = Restart
+bar-play = Play
+bar-pause = Pause
+bar-seek = Where the song is
+
+## What the script says
+js-sending = Sending
+js-unreachable = PianoMachine did not answer. Is it still open, on the same network?
+
+## Refusals, by their code
+error-bad-request = That could not be read. Try again.
+error-code-needed = Type the code PianoMachine shows in Settings.
+error-wrong-code = That is not the code PianoMachine shows.
+error-too-many-tries = Too many wrong codes. Wait a minute and try again.
+error-forbidden = PianoMachine refused that from this page.
+error-not-found = PianoMachine does not know that.
+error-unknown = That is no longer there in PianoMachine.
+error-not-taken = Only packages (.pmpkg) and MIDI or KAR files can be sent.
+error-too-large = That file is larger than PianoMachine takes.
+error-no-song = No song is open in PianoMachine.
+error-rejected = PianoMachine could not take that.
+error-unavailable = PianoMachine cannot do that now. Try again in a moment.
+error-internal = Something went wrong in PianoMachine.

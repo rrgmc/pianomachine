@@ -1,0 +1,159 @@
+/* The admin page, over songmachine-lib's stylesheet (its palette, its buttons, its toasts): laid
+   out as the app is, a title row with the tabs, the songs with the panel a tab opens beside them,
+   and the bottom bar. At a phone's width everything stacks, the panel above the songs. */
+
+/* What the script hides stays hidden, whatever a rule below lays it out as. */
+[hidden] { display: none !important; }
+
+body { padding-bottom: 4.5rem; }
+
+label.button {
+    display: inline-block;
+    cursor: pointer;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0.3rem 0.6rem;
+    color: var(--text);
+}
+label.button:hover { border-color: var(--accent); }
+label.button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+
+.hint { color: var(--dim); }
+
+/* The title row ------------------------------------------------------------ */
+
+header.top { align-items: center; }
+header.top .song-title { flex: 1 1 14rem; display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+header.top .song-title .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+header.top nav.tabs { gap: 0.3rem; }
+header.top nav.tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+header.top .live { color: var(--warn); font-size: 0.85rem; }
+
+button.star { min-width: 2.2rem; color: var(--dim); }
+button.star.on { color: var(--star); border-color: var(--star); }
+
+/* The code ----------------------------------------------------------------- */
+
+section.login { max-width: 28rem; margin: 3rem auto; padding: 0 1rem; }
+section.login form { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+section.login input[name="code"] { font-size: 1.6rem; letter-spacing: 0.3rem; width: 10rem; }
+.said.bad { color: var(--bad); min-height: 1.2em; }
+
+/* The songs and the panel -------------------------------------------------- */
+
+main.admin {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 26rem);
+    grid-template-areas: "songs panel";
+    gap: 1rem;
+    align-items: start;
+}
+main.admin section.songs { grid-area: songs; min-width: 0; }
+main.admin section.side {
+    grid-area: panel;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.8rem;
+    position: sticky;
+    top: 4rem;
+    max-height: calc(100vh - 9rem);
+    overflow-y: auto;
+}
+main.admin:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "songs"; }
+
+@media (max-width: 760px) {
+    main.admin { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel" "songs"; }
+    main.admin section.side { position: static; max-height: none; }
+}
+
+.drop { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.6rem; border: 1px dashed var(--line); border-radius: 6px; margin-bottom: 0.8rem; }
+.drop.over { border-color: var(--accent); background: var(--panel); }
+
+.filters, .folder-tools, .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.6rem; }
+.filters input[type="search"] { flex: 1 1 14rem; min-width: 0; }
+.filters select { max-width: 16rem; }
+
+ul.rows { list-style: none; margin: 0; padding: 0; }
+ul.rows li { display: flex; gap: 0.4rem; align-items: stretch; margin-bottom: 0.3rem; }
+ul.rows li button.open {
+    flex: 1;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.45rem 0.6rem;
+    min-width: 0;
+}
+ul.rows li button.open .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.rows li button.open small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.rows li.open-now button.open { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+ul.rows li.unplayable button.open { opacity: 0.6; }
+button.more { width: 100%; margin-top: 0.4rem; }
+
+/* The panels, drawn from their descriptions ------------------------------- */
+
+section.side h2 { margin-bottom: 0.4rem; }
+section.side h3 { margin: 1rem 0 0.4rem; }
+section.side .group + .group { border-top: 1px solid var(--line); margin-top: 0.6rem; padding-top: 0.2rem; }
+section.side .row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.4rem 0.8rem;
+    padding: 0.35rem 0;
+}
+section.side .row .words { display: flex; flex-direction: column; flex: 1 1 10rem; min-width: 0; }
+section.side .row .words small { color: var(--dim); }
+.control { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
+.control .value { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
+.control button.step { min-width: 2.2rem; }
+.control button.switch.on, .control button.choice.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+
+ul.views { list-style: none; margin: 0 0 0.8rem; padding: 0; }
+ul.views li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.4rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+ul.views li.on .name { color: var(--accent); font-weight: 600; }
+ul.views li .name small { color: var(--warn); font-weight: normal; }
+ul.views li .tools { margin: 0; }
+
+/* The bottom bar ----------------------------------------------------------- */
+
+footer.transport {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.8rem;
+    padding: 0.5rem 1rem;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+}
+footer.transport button.icon { min-width: 2.6rem; font-size: 1.05rem; }
+footer.transport .time { font-variant-numeric: tabular-nums; color: var(--dim); }
+footer.transport input[type="range"] { flex: 1 1 12rem; accent-color: var(--accent); }
+footer.transport .practice { display: flex; align-items: center; gap: 0.4rem; }
+footer.transport .practice .label { color: var(--dim); font-size: 0.85rem; }
+
+/* A song's favorites folders ---------------------------------------------- */
+
+.popover {
+    position: absolute;
+    z-index: 60;
+    width: 15rem;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 0.6rem;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+.popover h3 { margin: 0 0 0.2rem; }
+.popover label { display: flex; gap: 0.5rem; align-items: center; cursor: pointer; }

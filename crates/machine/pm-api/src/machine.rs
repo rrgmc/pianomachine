@@ -9,7 +9,10 @@ use std::path::{Path, PathBuf};
 
 use pm_pkg::SongEntry;
 
-use crate::dto::{ControlValue, FolderDto, NowPlayingDto, PackageDto, PanelDto, TransportCommand};
+use crate::dto::{
+    ControlValue, FolderCommand, FolderDto, LanguageDto, NowPlayingDto, PackageDto, PanelDto,
+    SongPageDto, SongSearch, TransportCommand, ViewCommand,
+};
 
 /// Why the app did not do what it was asked.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -18,7 +21,7 @@ pub enum ControlError {
     /// takes. The sentence is the app's, in its language where a person may read it.
     #[error("{0}")]
     Rejected(String),
-    /// What the request names is not there: a panel or a control.
+    /// What the request names is not there: a panel or a control, a song, a folder or a view.
     #[error("{0}")]
     Unknown(String),
     /// No song is open, and the request is about the song open.
@@ -95,4 +98,23 @@ pub trait Controller: Send + Sync + 'static {
 
     /// Plays, pauses, restarts or seeks the song open, as the bottom bar does.
     fn transport(&self, command: TransportCommand) -> Result<(), ControlError>;
+
+    /// A page of the song list: the songs `search` finds, as the song list would show them under
+    /// its filter, from its offset on.
+    fn songs(&self, search: SongSearch) -> Result<SongPageDto, ControlError>;
+
+    /// The languages the songs are in, the most songs first.
+    fn languages(&self) -> Result<Vec<LanguageDto>, ControlError>;
+
+    /// Opens the song keyed `key` on the app's screen, as a tap on it in the song list does;
+    /// [`ControlError::Unknown`] for a key the song list does not have.
+    fn open_song(&self, key: &str) -> Result<NowPlayingDto, ControlError>;
+
+    /// Makes, renames or deletes a favorites folder, or puts a song in one or takes it out, as
+    /// the folders' lists do; answers what it did in a sentence.
+    fn favorites_folder(&self, command: FolderCommand) -> Result<String, ControlError>;
+
+    /// Saves, puts back, renames or deletes a view of the song open, as the Views list does;
+    /// answers what it did in a sentence. [`ControlError::NoSong`] with none open.
+    fn song_view(&self, command: ViewCommand) -> Result<String, ControlError>;
 }

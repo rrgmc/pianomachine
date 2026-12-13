@@ -9,7 +9,8 @@ use axum::http::{Request, StatusCode, header};
 use futures_util::StreamExt;
 use pm_api::ApiState;
 use pm_api::dto::{
-    ControlDto, ErrorDto, FolderDto, PanelDto, PlayedDto, ReportDto, StateDto, TransportCommand,
+    ControlDto, ErrorDto, FolderDto, LanguageDto, NowPlayingDto, PanelDto, PlayedDto, ReportDto,
+    SongPageDto, StateDto, TransportCommand,
 };
 use pm_api::handlers::{ENTRY_FIELD, FILE_FIELD, FOLDER_FIELD};
 use pm_api::machine::ControlError;
@@ -140,7 +141,9 @@ async fn every_route_is_served() {
         // The live channel never ends: its head is enough.
         let path = path
             .replace("{panel}", "practice")
-            .replace("{control}", "metronome");
+            .replace("{control}", "metronome")
+            .replace("{folder}", "1")
+            .replace("{view}", "0");
         let response = send(
             &machine,
             empty(method, &format!("/api/v1{path}"), From::Here),
@@ -383,6 +386,360 @@ async fn the_transport_routes_reach_the_app() {
     )
     .await;
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+// -- The song list ---------------------------------------------------------------------------
+
+/// The keys of the songs `GET path` lists.
+async fn listed(machine: &Arc<TestMachine>, path: &str) -> Vec<String> {
+    let response = send(machine, empty("GET", path, From::Here)).await;
+    assert_eq!(response.status(), StatusCode::OK, "{path}");
+    let page: SongPageDto = json(response).await;
+    assert!(page.total >= page.songs.len());
+    page.songs.into_iter().map(|s| s.key).collect()
+}
+
+#[tokio::test]
+async fn the_song_list_is_searched_and_filtered_a_page_at_a_time() {
+    let machine = Arc::new(TestMachine::default());
+    assert_eq!(listed(&machine, "/api/v1/songs").await.len(), 3);
+    assert_eq!(
+        listed(&machine, "/api/v1/songs?q=beethoven").await,
+        ["sha256:aa", "sha256:cc"]
+    );
+    assert_eq!(
+        listed(&machine, "/api/v1/songs?filter=favorites&folder=0").await,
+        ["sha256:aa"]
+    );
+    assert_eq!(
+        listed(&machine, "/api/v1/songs?language=fr").await,
+        ["sha256:bb"]
+    );
+    let page: SongPageDto = json(
+        send(
+            &machine,
+            empty("GET", "/api/v1/songs?offset=1&limit=1", From::Here),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!((page.total, page.offset, page.songs.len()), (3, 1, 1));
+    assert_eq!(page.songs[0].key, "sha256:bb");
+    let first: SongPageDto =
+        json(send(&machine, empty("GET", "/api/v1/songs", From::Here)).await).await;
+    assert_eq!(first.songs[0].folders, [0], "starred in the first folder");
+
+    for wrong in [
+        "/api/v1/songs?filter=favorites",
+        "/api/v1/songs?filter=package",
+        "/api/v1/songs?filter=nothing",
+        "/api/v1/songs?limit=many",
+    ] {
+        let response = send(&machine, empty("GET", wrong, From::Here)).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{wrong}");
+    }
+    let languages: Vec<LanguageDto> = json(
+        send(
+            &machine,
+            empty("GET", "/api/v1/songs/languages", From::Here),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(languages[0].tag, "de");
+}
+
+#[tokio::test]
+async fn a_song_of_the_list_is_opened_on_the_app_by_its_key() {
+    let machine = Arc::new(TestMachine::default());
+    let response = send(
+        &machine,
+        json_body(
+            "POST",
+            "/api/v1/songs/open",
+            From::Here,
+            r#"{"key":"sha256:bb"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let now: NowPlayingDto = json(response).await;
+    assert_eq!(now.title, "Gymnopédie No. 1");
+    let state: StateDto =
+        json(send(&machine, empty("GET", "/api/v1/state", From::Here)).await).await;
+    assert_eq!(state.song.expect("open").key.as_deref(), Some("sha256:bb"));
+    assert_eq!(state.library.recent, ["sha256:bb"]);
+    assert_eq!(
+        listed(&machine, "/api/v1/songs?filter=recent").await,
+        ["sha256:bb"]
+    );
+
+    let response = send(
+        &machine,
+        json_body(
+            "POST",
+            "/api/v1/songs/open",
+            From::Here,
+            r#"{"key":"sha256:zz"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_eq!(error_code(response).await, "unknown");
+    let response = send(
+        &machine,
+        json_body("POST", "/api/v1/songs/open", From::Here, "{}"),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn favorites_folders_are_made_renamed_filled_and_deleted_but_never_the_last() {
+    let machine = Arc::new(TestMachine::default());
+    let report = |response: axum::response::Response| async move {
+        assert_eq!(response.status(), StatusCode::OK);
+        json::<ReportDto>(response).await.report
+    };
+    let made = send(
+        &machine,
+        json_body(
+            "POST",
+            "/api/v1/favorites/folders",
+            From::Here,
+            r#"{"name":"Recital 2"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(report(made).await, "made Recital 2");
+    let renamed = send(
+        &machine,
+        json_body(
+            "PUT",
+            "/api/v1/favorites/folders/2/name",
+            From::Here,
+            r#"{"name":" Exam "}"#,
+        ),
+    )
+    .await;
+    assert_eq!(report(renamed).await, "renamed Exam", "trimmed");
+    let put = send(
+        &machine,
+        json_body(
+            "POST",
+            "/api/v1/favorites/folders/2/songs",
+            From::Here,
+            r#"{"key":"sha256:cc","put":true}"#,
+        ),
+    )
+    .await;
+    assert_eq!(report(put).await, "added");
+    assert_eq!(
+        listed(&machine, "/api/v1/songs?filter=favorites&folder=2").await,
+        ["sha256:cc"]
+    );
+    let folders: Vec<FolderDto> = json(
+        send(
+            &machine,
+            empty("GET", "/api/v1/favorites/folders", From::Here),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(folders[2].name, "Exam");
+    assert_eq!(folders[2].songs, 1);
+
+    for (method, path, body, code) in [
+        (
+            "PUT",
+            "/api/v1/favorites/folders/9/name",
+            r#"{"name":"X"}"#,
+            "unknown",
+        ),
+        (
+            "PUT",
+            "/api/v1/favorites/folders/x/name",
+            r#"{"name":"X"}"#,
+            "bad_request",
+        ),
+        (
+            "POST",
+            "/api/v1/favorites/folders",
+            r#"{"name":"  "}"#,
+            "bad_request",
+        ),
+        (
+            "POST",
+            "/api/v1/favorites/folders/0/songs",
+            r#"{"key":"sha256:zz","put":true}"#,
+            "unknown",
+        ),
+    ] {
+        let response = send(&machine, json_body(method, path, From::Here, body)).await;
+        assert_eq!(error_code(response).await, code, "{method} {path} {body}");
+    }
+
+    for _ in 0..2 {
+        let response = send(
+            &machine,
+            empty("DELETE", "/api/v1/favorites/folders/1", From::Here),
+        )
+        .await;
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+    let response = send(
+        &machine,
+        empty("DELETE", "/api/v1/favorites/folders/0", From::Here),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(error_code(response).await, "rejected");
+    let state: StateDto =
+        json(send(&machine, empty("GET", "/api/v1/state", From::Here)).await).await;
+    assert_eq!(state.library.folders.len(), 1, "the state follows");
+}
+
+#[tokio::test]
+async fn the_open_songs_views_are_saved_put_back_renamed_and_deleted() {
+    let machine = Arc::new(TestMachine::default());
+    let response = send(
+        &machine,
+        empty("POST", "/api/v1/song/views/save", From::Here),
+    )
+    .await;
+    assert_eq!(error_code(response).await, "no_song");
+
+    machine.open_song("Für Elise", r#"{"views":[]}"#);
+    let said = |response: axum::response::Response| async move {
+        assert_eq!(response.status(), StatusCode::OK);
+        json::<ReportDto>(response).await.report
+    };
+    let saved = send(
+        &machine,
+        empty("POST", "/api/v1/song/views/save", From::Here),
+    )
+    .await;
+    assert_eq!(said(saved).await, "saved View 1");
+    let saved = send(
+        &machine,
+        json_body(
+            "POST",
+            "/api/v1/song/views/save",
+            From::Here,
+            r#"{"name":"Left hand"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(said(saved).await, "saved Left hand");
+    let applied = send(
+        &machine,
+        empty("POST", "/api/v1/song/views/0/apply", From::Here),
+    )
+    .await;
+    assert_eq!(said(applied).await, "put back View 1");
+    let updated = send(
+        &machine,
+        empty("POST", "/api/v1/song/views/0/update", From::Here),
+    )
+    .await;
+    assert_eq!(said(updated).await, "updated View 1");
+    let renamed = send(
+        &machine,
+        json_body(
+            "PUT",
+            "/api/v1/song/views/0/name",
+            From::Here,
+            r#"{"name":"Both"}"#,
+        ),
+    )
+    .await;
+    assert_eq!(said(renamed).await, "renamed Both");
+    let state: StateDto =
+        json(send(&machine, empty("GET", "/api/v1/state", From::Here)).await).await;
+    let song = state.song.expect("open");
+    assert_eq!(song.views, ["Both", "Left hand"]);
+    assert_eq!(song.view, Some(0));
+    let deleted = send(
+        &machine,
+        empty("DELETE", "/api/v1/song/views/1", From::Here),
+    )
+    .await;
+    assert_eq!(said(deleted).await, "deleted Left hand");
+    let response = send(
+        &machine,
+        empty("POST", "/api/v1/song/views/5/apply", From::Here),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    assert_eq!(error_code(response).await, "unknown");
+}
+
+// -- The admin page --------------------------------------------------------------------------
+
+#[tokio::test]
+async fn the_page_and_its_files_reach_the_network_without_the_code_and_nothing_else_does() {
+    let machine = Arc::new(TestMachine::default());
+    let response = send(&machine, empty("GET", "/admin/", From::Network(None))).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(
+        response.headers()[header::CONTENT_TYPE]
+            .to_str()
+            .expect("type")
+            .starts_with("text/html")
+    );
+    let body = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("body");
+    let page = String::from_utf8(body.to_vec()).expect("text");
+    assert!(page.contains("<html lang=\"en\">"), "the app's language");
+    assert!(page.contains("/static/admin.js"));
+    for (path, kind) in [
+        ("/static/admin.js", "text/javascript"),
+        ("/static/admin.css", "text/css"),
+        ("/static/style.css", "text/css"),
+        ("/static/ui.js", "text/javascript"),
+    ] {
+        let response = send(&machine, empty("GET", path, From::Network(None))).await;
+        assert_eq!(response.status(), StatusCode::OK, "{path}");
+        assert!(
+            response.headers()[header::CONTENT_TYPE]
+                .to_str()
+                .expect("type")
+                .starts_with(kind),
+            "{path}"
+        );
+    }
+    for path in ["/", "/admin"] {
+        let response = send(&machine, empty("GET", path, From::Network(None))).await;
+        assert!(response.status().is_redirection(), "{path}");
+        assert_eq!(response.headers()[header::LOCATION], "/admin/");
+    }
+    // What the page asks for, it asks with the code.
+    let response = send(&machine, empty("GET", "/api/v1/songs", From::Network(None))).await;
+    assert_eq!(error_code(response).await, "code_needed");
+}
+
+#[tokio::test]
+async fn the_page_speaks_the_language_the_app_does() {
+    let machine = Arc::new(TestMachine::default());
+    machine.live.publish(
+        pm_api::Snapshot {
+            locale: "pt-BR".into(),
+            ..pm_api::Snapshot::default()
+        },
+        std::time::Instant::now(),
+    );
+    let body = to_bytes(
+        send(&machine, empty("GET", "/admin/", From::Here))
+            .await
+            .into_body(),
+        usize::MAX,
+    )
+    .await
+    .expect("body");
+    let page = String::from_utf8(body.to_vec()).expect("text");
+    assert!(page.contains("<html lang=\"pt-BR\">"));
+    assert!(page.contains("Restaurar"));
 }
 
 // -- The panels ------------------------------------------------------------------------------

@@ -6,8 +6,8 @@ use std::convert::Infallible;
 
 use axum::Json;
 use axum::extract::multipart::{Field, MultipartRejection};
-use axum::extract::rejection::JsonRejection;
-use axum::extract::{ConnectInfo, Multipart, Path as RoutePath, Request, State};
+use axum::extract::rejection::{JsonRejection, QueryRejection};
+use axum::extract::{ConnectInfo, Multipart, Path as RoutePath, Query, Request, State};
 use axum::http::{StatusCode, header};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
@@ -18,8 +18,9 @@ use tokio::sync::broadcast::error::RecvError;
 
 use crate::auth;
 use crate::dto::{
-    FolderDto, LoginRequest, PackageDto, PanelDto, PlayedDto, ReportDto, SeekDto, SetControlDto,
-    StateDto, TransportCommand,
+    FileSongDto, FolderCommand, FolderDto, LanguageDto, LoginRequest, NameDto, NowPlayingDto,
+    OpenSongDto, PackageDto, PanelDto, PlayedDto, ReportDto, SaveViewDto, SeekDto, SetControlDto,
+    SongFilterDto, SongPageDto, SongSearch, SongsParams, StateDto, TransportCommand, ViewCommand,
 };
 use crate::error::{ApiError, ApiResult};
 use crate::live::{Published, state_event};
@@ -490,6 +491,193 @@ fn attachment(name: &str) -> String {
         })
         .collect();
     format!("attachment; filename=\"{plain}\"; filename*=UTF-8''{encoded}")
+}
+
+/// `GET /api/v1/songs`: a page of the song list, as `km-api`'s route of the same name: the songs
+/// the search ([`SongsParams`]) finds, under one of the song list's filters and perhaps one
+/// language, in its order.
+pub async fn get_songs(
+    State(state): State<ApiState>,
+    params: Result<Query<SongsParams>, QueryRejection>,
+) -> ApiResult<Json<SongPageDto>> {
+    let Query(params) =
+        params.map_err(|e| ApiError::BadRequest(format!("the query does not read: {e}")))?;
+    let search = song_search(params)?;
+    ask(&state, move |app| app.songs(search)).await.map(Json)
+}
+
+/// The search `params` asks for, or why it cannot be read.
+fn song_search(params: SongsParams) -> ApiResult<SongSearch> {
+    let needs = |value: Option<usize>, name: &str| {
+        value.ok_or_else(|| ApiError::BadRequest(format!("this filter needs `{name}`")))
+    };
+    let filter = match params.filter.as_deref().map(str::trim) {
+        None | Some("" | "all") => SongFilterDto::All,
+        Some("recent") => SongFilterDto::Recent,
+        Some("favorites") => SongFilterDto::Favorites(needs(params.folder, "folder")?),
+        Some("package") => SongFilterDto::Package(needs(params.package, "package")?),
+        Some("files") => SongFilterDto::Files,
+        Some(other) => {
+            return Err(ApiError::BadRequest(format!(
+                "there is no filter `{other}`"
+            )));
+        }
+    };
+    Ok(SongSearch {
+        query: params.q.unwrap_or_default(),
+        filter,
+        language: params.language.filter(|l| !l.trim().is_empty()),
+        offset: params.offset.unwrap_or(0),
+        limit: params
+            .limit
+            .unwrap_or(SongSearch::PAGE)
+            .clamp(1, SongSearch::MOST),
+    })
+}
+
+/// `GET /api/v1/songs/languages`: the languages the songs are in, for `GET /songs?language=`.
+pub async fn get_languages(State(state): State<ApiState>) -> ApiResult<Json<Vec<LanguageDto>>> {
+    ask(&state, Controller::languages).await.map(Json)
+}
+
+/// `POST /api/v1/songs/open`: opens a song of the song list on the app's screen, as a tap on it;
+/// JSON, [`OpenSongDto`]. Answers the song opened.
+pub async fn open_song(
+    State(state): State<ApiState>,
+    body: Result<Json<OpenSongDto>, JsonRejection>,
+) -> ApiResult<Json<NowPlayingDto>> {
+    let Json(OpenSongDto { key }) = body.map_err(not_read)?;
+    ask(&state, move |app| app.open_song(&key)).await.map(Json)
+}
+
+/// `POST /api/v1/favorites/folders`: makes a favorites folder, last; JSON, [`NameDto`].
+pub async fn make_folder(
+    State(state): State<ApiState>,
+    body: Result<Json<NameDto>, JsonRejection>,
+) -> ApiResult<Json<ReportDto>> {
+    let Json(NameDto { name }) = body.map_err(not_read)?;
+    folder_command(&state, FolderCommand::Make(named(name)?)).await
+}
+
+/// `PUT /api/v1/favorites/folders/{folder}/name`: renames a favorites folder; JSON, [`NameDto`].
+pub async fn rename_folder(
+    State(state): State<ApiState>,
+    RoutePath(folder): RoutePath<String>,
+    body: Result<Json<NameDto>, JsonRejection>,
+) -> ApiResult<Json<ReportDto>> {
+    let folder = place(&folder, "folder")?;
+    let Json(NameDto { name }) = body.map_err(not_read)?;
+    folder_command(&state, FolderCommand::Rename(folder, named(name)?)).await
+}
+
+/// `DELETE /api/v1/favorites/folders/{folder}`: deletes a favorites folder, its songs leaving
+/// it; never the last.
+pub async fn delete_folder(
+    State(state): State<ApiState>,
+    RoutePath(folder): RoutePath<String>,
+) -> ApiResult<Json<ReportDto>> {
+    let folder = place(&folder, "folder")?;
+    folder_command(&state, FolderCommand::Delete(folder)).await
+}
+
+/// `POST /api/v1/favorites/folders/{folder}/songs`: puts a song in a favorites folder, or takes it
+/// out, as its star's list does; JSON, [`FileSongDto`].
+pub async fn file_song(
+    State(state): State<ApiState>,
+    RoutePath(folder): RoutePath<String>,
+    body: Result<Json<FileSongDto>, JsonRejection>,
+) -> ApiResult<Json<ReportDto>> {
+    let folder = place(&folder, "folder")?;
+    let Json(FileSongDto { key, put }) = body.map_err(not_read)?;
+    folder_command(&state, FolderCommand::File { folder, key, put }).await
+}
+
+/// Asks the app for `command`; answers what it said.
+async fn folder_command(state: &ApiState, command: FolderCommand) -> ApiResult<Json<ReportDto>> {
+    let report = ask(state, move |app| app.favorites_folder(command)).await?;
+    Ok(Json(ReportDto { report }))
+}
+
+/// `POST /api/v1/song/views/save`: saves the parts as they are as a new view of the song open;
+/// JSON, [`SaveViewDto`], or no body for the next "View N".
+pub async fn save_view(
+    State(state): State<ApiState>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<ReportDto>> {
+    let name = if body.iter().all(u8::is_ascii_whitespace) {
+        None
+    } else {
+        serde_json::from_slice::<SaveViewDto>(&body)
+            .map_err(|e| ApiError::BadRequest(format!("the body does not read: {e}")))?
+            .name
+            .filter(|name| !name.trim().is_empty())
+    };
+    view_command(&state, ViewCommand::Save(name)).await
+}
+
+/// `POST /api/v1/song/views/{view}/update`: saves the parts as they are into a view, keeping its
+/// name and place, as the Views list's line for the view put back and changed since.
+pub async fn update_view(
+    State(state): State<ApiState>,
+    RoutePath(view): RoutePath<String>,
+) -> ApiResult<Json<ReportDto>> {
+    let view = place(&view, "view")?;
+    view_command(&state, ViewCommand::Update(view)).await
+}
+
+/// `POST /api/v1/song/views/{view}/apply`: puts a view back.
+pub async fn apply_view(
+    State(state): State<ApiState>,
+    RoutePath(view): RoutePath<String>,
+) -> ApiResult<Json<ReportDto>> {
+    let view = place(&view, "view")?;
+    view_command(&state, ViewCommand::Apply(view)).await
+}
+
+/// `PUT /api/v1/song/views/{view}/name`: renames a view; JSON, [`NameDto`].
+pub async fn rename_view(
+    State(state): State<ApiState>,
+    RoutePath(view): RoutePath<String>,
+    body: Result<Json<NameDto>, JsonRejection>,
+) -> ApiResult<Json<ReportDto>> {
+    let view = place(&view, "view")?;
+    let Json(NameDto { name }) = body.map_err(not_read)?;
+    view_command(&state, ViewCommand::Rename(view, named(name)?)).await
+}
+
+/// `DELETE /api/v1/song/views/{view}`: deletes a view.
+pub async fn delete_view(
+    State(state): State<ApiState>,
+    RoutePath(view): RoutePath<String>,
+) -> ApiResult<Json<ReportDto>> {
+    let view = place(&view, "view")?;
+    view_command(&state, ViewCommand::Delete(view)).await
+}
+
+/// Asks the app for `command`; answers what it said.
+async fn view_command(state: &ApiState, command: ViewCommand) -> ApiResult<Json<ReportDto>> {
+    let report = ask(state, move |app| app.song_view(command)).await?;
+    Ok(Json(ReportDto { report }))
+}
+
+/// A place in a list, as a path names it: a folder or a view.
+fn place(text: &str, what: &str) -> ApiResult<usize> {
+    text.parse()
+        .map_err(|_| ApiError::BadRequest(format!("`{text}` is not a {what}'s number")))
+}
+
+/// A name given, trimmed; an empty one is refused.
+fn named(name: String) -> ApiResult<String> {
+    let name = name.trim();
+    if name.is_empty() {
+        return Err(ApiError::BadRequest("the name is empty".to_owned()));
+    }
+    Ok(name.to_owned())
+}
+
+/// A JSON body that does not read.
+fn not_read(e: JsonRejection) -> ApiError {
+    ApiError::BadRequest(format!("the body does not read: {e}"))
 }
 
 /// `POST /api/v1/admin/login`: the code, given once by the page, kept in its cookie; `km-api`'s

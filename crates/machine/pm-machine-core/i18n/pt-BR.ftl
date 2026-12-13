@@ -463,6 +463,7 @@ views-applied-missing = { $count ->
  }
 views-delete-confirm = Pressione Delete de novo (ou clique com o botão direito) para apagar “{ $name }”
 views-deleted = “{ $name }” apagada
+views-renamed = Visão renomeada: “{ $name }”
 views-folder-now = Pasta das visões: { $folder }
 views-exported = { $count ->
     [0] Visões de { $count } músicas exportadas para { $folder }
@@ -521,6 +522,8 @@ favorites-added = Posta em “{ $name }”
 favorites-removed = Tirada de “{ $name }”
 favorites-deleted = Pasta “{ $name }” apagada
 favorites-last-folder = A última pasta não pode ser apagada
+favorites-made = Pasta “{ $name }” criada
+favorites-renamed = Pasta renomeada: “{ $name }”
 favorites-exported = { $folders ->
     [0] { $folders } pastas
     [one] { $folders } pasta
