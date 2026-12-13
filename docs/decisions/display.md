@@ -252,6 +252,12 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
 - **The box of the part under the Parts panel's cursor is framed** as the cursor's lane is, in
   the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
   the keys (2026-12-04).
+- **On the Stage, the lane of the part under the cursor is framed the same way** (2026-12-13):
+  each lane stands in a box of its own, drawn as a stage of one lane, so the frame that marked the
+  cursor's lane among the others on one stage never showed there. The quiet gray frame every box
+  has turns the cursor's blue, inside the box's edges and around its keys, with more than one
+  lane shown, as the grid's boxes are; with the cursor on the Chords or Lyrics line, the lane
+  showing them is framed.
 - **The lanes can be laid out in rows of their own, as a remembered setting**
   (`--lanes-per-row N|all`, *All* at first; 2026-12-04, set with the grid picker since
   2026-12-05). Side by

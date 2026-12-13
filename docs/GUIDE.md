@@ -585,7 +585,8 @@ panel, since it is done on the Stage. A [view](#views) keeps where the lanes sta
 At its top left each lane has its letter badge, its name after it, and the pictures of the parts
 on it, each in its own part color, so you can tell them apart however you have the notes colored.
 A part's lane chip is in its lane's color too. With more than one lane shown, the lane of the part
-picked is framed where its notes fall, so you see which lane it falls on. Picking a part of drums
+picked is framed in blue, keys and all, as a box of the all-parts grid is, so you see which lane it
+falls on; so is the lane of chords or lyrics while the Chords or Lyrics line is picked. Picking a part of drums
 frames a lane only where the drums have one of their own. A lane of drums shows their tracks, as
 [Drums](#drums) says.
 
