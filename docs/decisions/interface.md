@@ -1775,6 +1775,13 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   dialog): the first press lights the button with the screen's *Sure?* words, a second within the
   same few seconds acts, and an empty lane of notes goes at once. The API does each at once:
   asking is its client's part.
+- **Nothing on the page or in the API picks a path** (2026-12-13): no control that picks, changes
+  or opens a file or a folder on the app's machine (the views folder, a bank file, a folder shown
+  in the system's file manager) is on the page or answered by the API, which refuses one sent by
+  hand, nor does anything that changes who can reach the API (*Playing from outside* is shown, not
+  set). A phone on the home network must not point the app at files or folders, nor widen the API
+  to the network or cut it off; those are set on the app's own screen. Choosing among the app's
+  own options (the default bank, a language, a MIDI port) is not a path, and stays.
 - **The page opens no browser dialog** (2026-12-13; it first named views, lanes and folders with
   `prompt()` and asked before deleting with `confirm()`): a webview with no dialogs answers them
   with nothing, so those buttons did nothing there. A name is typed in a field where it shows, as

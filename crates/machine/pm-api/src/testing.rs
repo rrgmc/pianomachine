@@ -9,8 +9,8 @@ use pm_pkg::SongEntry;
 use crate::dto::{
     AppDto, ControlDto, ControlValue, DividerDto, FolderCommand, FolderDto, GroupDto, LaneDto,
     LanguageDto, LibraryDto, NowPlayingDto, NumberDto, OptionDto, PackageDto, PanelDto, PartDto,
-    RectDto, RowDto, SongDto, SongFilterDto, SongPageDto, SongRowDto, SongSearch, StageCommand,
-    StageDto, TransportCommand, TransportDto, ViewCommand,
+    RectDto, RowDto, SectionDto, SongDto, SongFilterDto, SongPageDto, SongRowDto, SongSearch,
+    StageCommand, StageDto, TransportCommand, TransportDto, ViewCommand,
 };
 use crate::live::{Live, Snapshot};
 use crate::machine::{ControlError, Controller, FileOut};
@@ -40,6 +40,8 @@ pub struct Held {
     pub opened: Vec<String>,
     /// The song open's Stage, lanes and parts; `None` with no song open.
     pub stage: Option<StageDto>,
+    /// The Settings panel's controls the app was asked to press, by name, in order.
+    pub settings_pressed: Vec<String>,
 }
 
 /// The songs of the in-memory song list: key, title, artist, language.
@@ -169,6 +171,86 @@ impl TestMachine {
         }
     }
 
+    /// The Settings panel as this app describes it, with every control only its own screen may
+    /// press ([`crate::dto::LOCAL_ONLY_CONTROLS`]), as an app that forgot to leave them out
+    /// would: who listens, the views folder's Change and the bank's Choose…; and the instrument
+    /// names' choice, which a client may set.
+    #[must_use]
+    pub fn settings(&self) -> PanelDto {
+        let option = |id: &str, label: &str| OptionDto {
+            id: Some(id.into()),
+            label: label.into(),
+        };
+        let row = |id: &str, label: &str, control| RowDto {
+            id: Some(id.into()),
+            label: label.into(),
+            hint: None,
+            control,
+        };
+        PanelDto {
+            id: "settings".into(),
+            title: "Settings".into(),
+            groups: vec![
+                GroupDto {
+                    section: Some(SectionDto {
+                        id: "sound".into(),
+                        title: "Sound".into(),
+                        hint: "The bank".into(),
+                    }),
+                    rows: vec![row(
+                        "choose-bank",
+                        "Sound bank",
+                        ControlDto::Buttons {
+                            buttons: vec![OptionDto {
+                                id: None,
+                                label: "Choose\u{2026}".into(),
+                            }],
+                        },
+                    )],
+                },
+                GroupDto {
+                    section: Some(SectionDto {
+                        id: "general".into(),
+                        title: "General".into(),
+                        hint: "Files and playing from outside".into(),
+                    }),
+                    rows: vec![
+                        row(
+                            "instrument-names",
+                            "Instrument names",
+                            ControlDto::Choice {
+                                options: vec![
+                                    option("translated", "Translated"),
+                                    option("original", "Original"),
+                                ],
+                                chosen: Some(0),
+                            },
+                        ),
+                        row(
+                            "views-folder",
+                            "Views folder",
+                            ControlDto::Button {
+                                label: "Change".into(),
+                            },
+                        ),
+                        row(
+                            "listening",
+                            "Playing from outside",
+                            ControlDto::Choice {
+                                options: vec![
+                                    option("off", "Off"),
+                                    option("this-device", "This device"),
+                                    option("home-network", "Home network"),
+                                ],
+                                chosen: Some(2),
+                            },
+                        ),
+                    ],
+                },
+            ],
+        }
+    }
+
     fn snapshot(&self) -> Snapshot {
         let state = self.live.state();
         // Each lock taken and let go on its own: two in one expression would wait on each other.
@@ -178,7 +260,7 @@ impl TestMachine {
             transport: state.transport,
             setup: state.setup,
             stage,
-            panels: vec![self.practice()],
+            panels: vec![self.practice(), self.settings()],
             library: LibraryDto {
                 songs: SONGS.len(),
                 packages: 1,
@@ -276,6 +358,10 @@ impl Controller for TestMachine {
         control: &str,
         value: Option<ControlValue>,
     ) -> Result<PanelDto, ControlError> {
+        if panel == "settings" {
+            self.held().settings_pressed.push(control.to_owned());
+            return Ok(self.settings());
+        }
         if panel != "practice" {
             return Err(ControlError::Unknown(format!("no panel `{panel}`")));
         }

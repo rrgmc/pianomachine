@@ -131,12 +131,51 @@ pub struct TransportDto {
 /// A panel described: its groups of rows, in the app's language.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PanelDto {
-    /// Its name: `practice` or `view`.
+    /// Its name: `practice`, `view` or `settings`.
     pub id: String,
     /// Its title.
     pub title: String,
     /// Its groups, in order.
     pub groups: Vec<GroupDto>,
+}
+
+/// The controls only the app's own screen may press, never a client of the API: what picks a
+/// file or a folder on the app's machine (`views-folder`, the views folder's Change; `choose-bank`,
+/// the bank's Choose…) and what changes who can reach the API (`listening`, *Playing from
+/// outside*). `POST /panels/{panel}/controls/{control}` refuses each with `local_only`, and no
+/// panel is described with one ([`PanelDto::for_clients`]). The app leaves them out of what it
+/// describes in the first place; this holds whatever it describes.
+pub const LOCAL_ONLY_CONTROLS: [&str; 3] = ["views-folder", "choose-bank", "listening"];
+
+impl PanelDto {
+    /// The panel without a control of [`LOCAL_ONLY_CONTROLS`]: a choice of them is shown as the
+    /// option chosen, with nothing to change it; any other row of them goes, and a group left
+    /// with none.
+    #[must_use]
+    pub fn for_clients(mut self) -> Self {
+        for group in &mut self.groups {
+            group.rows.retain_mut(|row| {
+                if !row
+                    .id
+                    .as_deref()
+                    .is_some_and(|id| LOCAL_ONLY_CONTROLS.contains(&id))
+                {
+                    return true;
+                }
+                let ControlDto::Choice { options, chosen } = &row.control else {
+                    return false;
+                };
+                let value = (chosen.and_then(|at| options.get(at)))
+                    .map(|option| option.label.clone())
+                    .unwrap_or_default();
+                row.id = None;
+                row.control = ControlDto::Value { value };
+                true
+            });
+        }
+        self.groups.retain(|group| !group.rows.is_empty());
+        self
+    }
 }
 
 /// A group of rows: a section with its heading, or a group with none.

@@ -611,9 +611,11 @@ impl App {
         Ok(said)
     }
 
-    /// Panel `id` described, by the code that lays it out.
+    /// Panel `id` described, by the code that lays it out, as a client of the API may see and
+    /// set it: without a control only the app's own screen may press
+    /// ([`PanelDescription::for_clients`]), so [`App::set_control`] finds none of them either.
     fn describe(&self, id: PanelId) -> PanelDescription {
-        SidePanelLayout::describe(words::locale(), id, &self.panel_state())
+        SidePanelLayout::describe(words::locale(), id, &self.panel_state()).for_clients()
     }
 
     /// Panel `id` as the API gives it.

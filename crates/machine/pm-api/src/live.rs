@@ -152,7 +152,13 @@ impl Live {
 
     /// Takes what the app shows at `now` and sends an event for each thing that changed. Returns
     /// how many it sent.
-    pub fn publish(&self, next: Snapshot, now: Instant) -> usize {
+    ///
+    /// The panels are taken as a client may see them ([`PanelDto::for_clients`]), so no state
+    /// or event ever carries a control only the app's own screen may press.
+    pub fn publish(&self, mut next: Snapshot, now: Instant) -> usize {
+        next.panels = (std::mem::take(&mut next.panels).into_iter())
+            .map(PanelDto::for_clients)
+            .collect();
         let mut inner = self.lock();
         let mut sent = 0;
         if next.locale != inner.state.app.locale {

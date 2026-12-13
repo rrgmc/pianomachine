@@ -112,6 +112,35 @@ pub enum DescribedControl {
 }
 
 impl DescribedControl {
+    /// The control with no part only the app's own screen may press ([`SideHit::local_only`]);
+    /// `None` when nothing of it is left to show.
+    fn for_clients(self) -> Option<Self> {
+        let local = |hit: &SideHit| hit.local_only();
+        Some(match self {
+            Self::Button { hit, .. } if hit.local_only() => return None,
+            Self::Choice {
+                options,
+                chosen,
+                hits,
+            } if hits.iter().any(local) => Self::Value(
+                chosen
+                    .and_then(|at| options.get(at).cloned())
+                    .unwrap_or_default(),
+            ),
+            Self::Buttons(mut buttons) => {
+                buttons.retain(|(_, hit)| !hit.local_only());
+                if buttons.is_empty() {
+                    Self::Info
+                } else {
+                    Self::Buttons(buttons)
+                }
+            }
+            Self::Switch { hit, .. } if hit.local_only() => Self::Info,
+            Self::Stepper { down, up, .. } if down.local_only() || up.local_only() => Self::Info,
+            other => other,
+        })
+    }
+
     /// Every hit the control answers to.
     #[must_use]
     pub fn hits(&self) -> Vec<SideHit> {
@@ -126,6 +155,28 @@ impl DescribedControl {
 }
 
 impl PanelDescription {
+    /// The panel as a client of the API sees and sets it: without what only the app's own screen
+    /// may press ([`SideHit::local_only`]). A button that picks a path goes, with its row when it
+    /// was the row's only control; a choice of who can reach the API is shown as the value chosen,
+    /// with nothing to change it; a group left with no row goes.
+    ///
+    /// See [the decision](../../../../docs/decisions/interface.md#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes):
+    /// nothing on the page or in the API picks a path on the app's machine.
+    #[must_use]
+    pub fn for_clients(mut self) -> Self {
+        for group in &mut self.groups {
+            let rows = std::mem::take(&mut group.rows);
+            group.rows = (rows.into_iter())
+                .filter_map(|mut row| {
+                    row.control = row.control.for_clients()?;
+                    Some(row)
+                })
+                .collect();
+        }
+        self.groups.retain(|group| !group.rows.is_empty());
+        self
+    }
+
     /// The row whose control is named `id`.
     #[must_use]
     pub fn row(&self, id: &str) -> Option<&DescribedRow> {
@@ -157,6 +208,19 @@ impl PanelId {
 }
 
 impl SideHit {
+    /// Whether only the app's own screen may press it, never a client of the API: what picks a
+    /// file or a folder on the app's machine (the views folder's Change, the bank's Choose…, each
+    /// a system dialog) or changes who can reach the API (*Playing from outside*, which off would
+    /// cut the client's own connection, and the home network would open to every device on it).
+    /// Choosing among the app's own options (a bank it offers, a language, a MIDI port) is not.
+    #[must_use]
+    pub fn local_only(self) -> bool {
+        matches!(
+            self,
+            Self::ViewsFolder | Self::ChooseBank | Self::Listening(_)
+        )
+    }
+
     /// The name of the control this hit is a part of, the same for both buttons of a stepper and
     /// every option of a choice: what a client sets the control by.
     #[must_use]
@@ -516,6 +580,53 @@ mod tests {
             names.dedup();
             assert_eq!(names.len(), all, "{id:?}: {names:?}");
         }
+    }
+
+    #[test]
+    fn a_client_is_described_no_control_that_picks_a_path_or_who_listens() {
+        let state = PanelState {
+            views_folder: Some("Views".into()),
+            views_folder_choice: true,
+            bank_choices: crate::panels::BankChoices {
+                download: None,
+                choose: true,
+                chosen: true,
+            },
+            api: Some(crate::panels::ApiRows {
+                listening: crate::panels::Listening::HomeNetwork,
+                address: Some("http://pianomachine.local:7370".into()),
+            }),
+            ..state()
+        };
+        let whole = SidePanelLayout::describe(Locale::English, PanelId::Settings, &state);
+        let hits = |panel: &PanelDescription| -> Vec<SideHit> {
+            (panel.groups.iter())
+                .flat_map(|g| &g.rows)
+                .flat_map(|row| row.control.hits())
+                .collect()
+        };
+        assert!(
+            hits(&whole).iter().any(|hit| hit.local_only()),
+            "the screen has them"
+        );
+
+        let seen = whole.for_clients();
+        assert_eq!(hits(&seen).iter().find(|hit| hit.local_only()), None);
+        assert!(seen.row("views-folder").is_none());
+        assert!(seen.row("choose-bank").is_none());
+        // The bundled bank is still one press away, now the only button of its row.
+        assert_eq!(
+            seen.row("default-bank").map(|row| row.control.hits().len()),
+            Some(1)
+        );
+        // Who listens is said, and cannot be changed.
+        let listening = (seen.groups.iter().flat_map(|g| &g.rows))
+            .find(|row| row.control == DescribedControl::Value("Home network".into()));
+        assert!(listening.is_some(), "{seen:#?}");
+        assert!(
+            seen.row("api-card").is_some(),
+            "the card is shown on the app's screen"
+        );
     }
 
     #[test]

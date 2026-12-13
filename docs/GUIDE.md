@@ -1415,7 +1415,10 @@ screen.
   what it holds, and a new view left without one takes the next number.
 - **The tabs**, Practice, View and Settings, show the app's panels with the same rows, and each
   change works the app at once. A row that opens a list on the app (the language, the sound bank)
-  opens it on the app's screen.
+  opens it on the app's screen. Nothing on the page picks a file or a folder on the app's machine:
+  the views folder and **Choose…** for a sound bank are only on the app's own screen, and
+  **Playing from outside** is shown but changed only there, so a phone can neither cut the page
+  off nor open the app to the network.
 - **Views**, with a song open: each view with **Put back**, **Rename** and **Delete**, **Save
   changes** to the view put back once changed, **Save as a new view**, and the views taken out and
   put in as a file (**Download the views**, **Add a views file**).

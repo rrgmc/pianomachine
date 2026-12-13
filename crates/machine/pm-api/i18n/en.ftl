@@ -114,6 +114,7 @@ error-code-needed = Type the code PianoMachine shows in Settings.
 error-wrong-code = That is not the code PianoMachine shows.
 error-too-many-tries = Too many wrong codes. Wait a minute and try again.
 error-forbidden = PianoMachine refused that from this page.
+error-local-only = That is changed only on PianoMachine's own screen.
 error-not-found = PianoMachine does not know that.
 error-unknown = That is no longer there in PianoMachine.
 error-not-taken = Only packages (.pmpkg) and MIDI or KAR files can be sent.

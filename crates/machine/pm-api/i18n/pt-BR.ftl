@@ -113,6 +113,7 @@ error-code-needed = Digite o código que o PianoMachine mostra em Ajustes.
 error-wrong-code = Esse não é o código que o PianoMachine mostra.
 error-too-many-tries = Códigos errados demais. Espere um minuto e tente de novo.
 error-forbidden = O PianoMachine recusou isso a partir desta página.
+error-local-only = Isso só se muda na própria tela do PianoMachine.
 error-not-found = O PianoMachine não conhece isso.
 error-unknown = Isso não está mais no PianoMachine.
 error-not-taken = Só pacotes (.pmpkg) e arquivos MIDI ou KAR podem ser enviados.

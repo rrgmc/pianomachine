@@ -53,7 +53,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `DELETE /song/views/{view}` | Deletes it. Each of these answers `ReportDto`, 409 `no_song` with no song open, 404 `unknown` for a view the song has not; `{view}` is its index in `song.views` |
 | `GET /panels` | `[PanelDto]`: the panels described (Practice, View and Settings so far) |
 | `GET /panels/{panel}` | One panel described |
-| `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then |
+| `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then. A control only the app's own screen may press (`views-folder`, `choose-bank`, `listening`) is refused, 403 `local_only` |
 | `GET /stage` | `StageDto`: the Stage, the lanes and the parts (below); 409 `no_song` with none open |
 | `PUT /stage/every` | `{"value": true}`: All parts, or `false` the Stage, as the title row's view switch |
 | `PUT /stage/dividers/{divider}` | `{"value": 40}`: the divider's first side to that percent of its split, as a drag puts it (snapped, never under 10%) |
@@ -75,7 +75,8 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `POST /debug/play-upload` | The Package Builder's ▶. Multipart `file` (MIDI or KAR) and `entry` (a package's `SongEntry` as JSON). Plays it as the package would; `PlayedDto` |
 
 Anything else is a JSON 404. Every failure is `{"error": code, "message": sentence}`, the codes in
-`ApiError::CODES`: `bad_request` 400, `code_needed` and `wrong_code` 401, `forbidden` 403,
+`ApiError::CODES`: `bad_request` 400, `code_needed` and `wrong_code` 401, `forbidden` and
+`local_only` (a control only the app's own screen may press, [below](#nothing-picks-a-path)) 403,
 `not_found` and `unknown` (a panel or control) 404, `no_song` 409, `too_large` 413, `not_taken`
 415, `rejected` 422 (the app's own sentence, in its language), `too_many_tries` 429, `unavailable`
 503, `internal` 500. Files are limited: 16 MB a song, 256 MB a package, 4 MB a text file.
@@ -155,6 +156,27 @@ early, for a television's picture delay.
 Practice, View and Settings are described this way. A row that opens a list on the app's screen
 (Settings' Language, the bank) opens it there. Lanes and Parts are not rows: a card a lane with
 its parts, a row of switches a part, and the Stage's boxes. They are the Stage, below.
+
+### Nothing picks a path
+
+**No control that picks a file or a folder on the app's machine, or changes who can reach the API,
+is described to a client or pressed for one** (see [the
+decision](../decisions/interface.md#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes)).
+`SideHit::local_only` names them: `ViewsFolder` (the views folder's Change, a folder dialog),
+`ChooseBank` (the bank's Choose…, a file dialog) and `Listening` (*Playing from outside*: off would
+cut the client's own connection, and the home network would open the API to every device on it).
+Choosing among the app's own options stays: Default bank, the download of the recommended bank, a
+language, a MIDI port, the address card's Show.
+
+It is held in two places. The app describes every panel for the API through
+`PanelDescription::for_clients`: a button of them goes, with its row when it was the only control
+(the views folder's row), a choice of them becomes a `value` of the option chosen (*Playing from
+outside: Home network*), and a group left empty goes; `App::set_control` reads that description,
+so it finds no such row to press. And `pm-api` holds it by name, whatever an app describes:
+`dto::LOCAL_ONLY_CONTROLS` (`views-folder`, `choose-bank`, `listening`) are taken out of every
+panel `Live::publish` keeps (so `/state`, `/panels` and every `panel` event), and
+`POST /panels/{panel}/controls/{control}` answers one with 403 `local_only` before the app is
+asked, from this device as from the network.
 
 ## The Stage, the lanes and the parts
 
@@ -314,7 +336,8 @@ and in the state, its dividers set, lanes moved and stood in a layout, lanes mad
 switched, set, swapped and removed, parts put on lanes, muted, soloed, colored, regrouped, the
 chord part and Reset, a `stage` event for a change, the page and its files
 open from the network in the app's language), a described
-control set by a command and described again, the live channel's first `state` and the versions
+control set by a command and described again, the controls that pick a path or who listens
+neither described nor pressed (403 `local_only`, from here and from the network), the live channel's first `state` and the versions
 after it, the code (accepted in a header and a cookie, refused without it or wrong, counted, never
 asked from this device), another site's page and a rebound name refused; and real servers on port
 0 for each `Reach`, with a client following the channel while the server stops. `pm-display`'s
