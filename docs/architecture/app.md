@@ -324,7 +324,7 @@ events until Enter or Esc, and a click elsewhere keeps it.
 
 `lane_args` reads the lane options by letter, wired into `parse_args`: `LaneArgs::take` reads one of
 `lane_args::OPTIONS` (`--lane B:3,4`, `--lane-name`, `--lane-type` with `notes`, `chords`, `chart`,
-`detected`, `chord-part` or `lyrics`, `--lane-bass`, `--lane-instrument`, `--lane-clef`, `--i-play`,
+`detected`, `chord-part` or `lyrics`, `--lane-bass`, `--lane-instrument`, `--lane-clef`, `--lane-drums`, `--i-play`,
 `--lane-solo`, `--lane-hide`), refusing a lane given as a number with the letter form,
 `--lane-type X:parts` with `detected`, and `--lyrics-lane` with `--lane-type D:lyrics`. `--part`
 fills `LaneArgs::played`. `Loaded::switch_from` runs `lane_args::apply`, which builds them on the
@@ -358,7 +358,7 @@ for a folder a cloud drive changes; they are written at once on every change, an
 with none has no file.
 
 The files are views schema v3 (`views::v3`, `"views_version": 3`): each view's `lanes` by letter
-(`ViewLane`: name, shows, from, drawn, bass, clef, I play, solo, hidden) and its `parts`
+(`ViewLane`: name, shows, from, drawn, bass, clef, drums, I play, solo, hidden) and its `parts`
 (`v3::PartSetting`: name and channels, `lane` as `"A"` or `null`, its own `muted` and `solo`, color,
 chord part), and the drum pads; a setting at its default is left out, a name this build does not
 know reads as the default, and unknown fields are read past. `v3::View::capture` makes one from
@@ -458,7 +458,7 @@ language and the views folder), so a value changed by a key while a panel is ope
 `toggle_thin`), so a setting changed either way cannot differ. The language row opens
 `language_list` over the song; the views folder row is `want_folder(Choose)`. `--panel` opens one
 in a screenshot (`--panel slim` the slim Parts panel, `--panel slim-lanes` the slim Lanes panel, the
-part in focus opened; `--panel-over` lays it over the notes rather than pinned beside them).
+part in focus opened).
 
 The panel buttons, Tab and F3 to F7 go Lanes, Parts, Practice, View, Settings (`PanelId::ALL`).
 The Lanes and Parts panels are built each frame from `Loaded`: `App::lane_lines` (a `LaneLine` a
@@ -507,9 +507,7 @@ The Parts panel (`App::parts_panel`, a `PartsLayout`) is the open panel when `Ap
 `PanelId::Parts`, as it is when the app starts; Tab and the Parts tab open and close it
 (`App::toggle_panel`), and its width button makes it slim (`App::parts_slim`, kept while closed). Its clicks go to
 `App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. Every panel is
-docked beside the stage while `App::panels_pinned` is on (the default) and lies over it otherwise
-(`App::parts_over`), ending under its rows when they are shorter than the window; a click off it,
-beside or under it, goes to the notes. `App::side_width` gives the frame the
+docked beside the stage, which narrows for it; a click beside it goes to the notes. `App::side_width` gives the frame the
 panel's width, which depends on its density and so on the body's height.
 
 ## The audio device lost and opened again

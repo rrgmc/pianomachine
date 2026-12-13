@@ -31,6 +31,7 @@ use crate::screen::{PartKind, PartLine, TIMELINE_BINS};
 use crate::staff_lane::LaneClef;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Mode, Scale, SidePanel, Size, Style, theme};
+use crate::view::LaneDrums;
 use crate::view::falling_fill;
 
 /// The color of the note marking the part that plays the sung line, and of the lyrics' square.
@@ -82,6 +83,8 @@ pub enum LaneSetting {
     Bass,
     /// The clef of a lane of chords on a staff.
     Clef,
+    /// How a lane of notes with a drum part on it splits its hits: by sound or by drum.
+    Drums,
 }
 
 /// A lane as the Lanes panel shows it.
@@ -103,6 +106,8 @@ pub struct LaneLine {
     pub bass: LaneBass,
     /// Its clef, showing chords on a staff.
     pub clef: LaneClef,
+    /// How it splits its hits, as a lane of drums.
+    pub drums: LaneDrums,
     /// Whether the player plays its parts: they fall and are not heard.
     pub i_play: bool,
     /// Whether its parts are soloed.
@@ -155,6 +160,9 @@ pub struct LanesView<'a> {
     pub lyrics_taken: Option<Letter>,
     /// Whether the lanes are being arranged on the Stage: the header's Arrange is lit.
     pub arranging: bool,
+    /// The lane whose Remove lane was clicked once and waits for the second click that confirms
+    /// it: its row asks "Sure?".
+    pub remove_armed: Option<Letter>,
     /// Each part's timeline, by part number, and how far into the song the mark across them
     /// stands, drawn under the parts' names as the Parts panel draws them; `None` draws none.
     pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
@@ -172,8 +180,6 @@ pub struct LanesView<'a> {
 pub enum LanesHit {
     /// The header's close button.
     Close,
-    /// The header's pin button: the panel beside the notes or over them.
-    Pin,
     /// The header's width button: the slim panel, or back to the whole one.
     Slim,
     /// Unfold every lane of notes, or fold every one once all are open.
@@ -208,6 +214,8 @@ pub enum LanesHit {
     Bass(Letter, LaneBass),
     /// A lane of chords' clef, picked.
     Clef(Letter, LaneClef),
+    /// How a lane of drums splits its hits, picked.
+    Drums(Letter, LaneDrums),
     /// Start renaming a lane.
     Rename(Letter),
     /// Remove a lane; its parts, if it holds notes, go on no lane.
@@ -268,8 +276,8 @@ pub struct LanesSheet {
 /// Where the panel is laid out: the full app's side panel, or Pocket's sheet.
 #[derive(Debug, Clone, Copy)]
 enum Host<'a> {
-    /// The full app's panel, `over` the stage or beside it.
-    Panel { over: bool },
+    /// The full app's panel, beside the stage.
+    Panel,
     /// Pocket's sheet over the notes.
     Sheet(&'a LanesSheet),
 }
@@ -383,38 +391,30 @@ fn control_h(scale: Scale) -> f32 {
 
 impl LanesLayout {
     /// The panel's width, `slim` or not, in a window `width` pixels wide. The slim panel is as
-    /// wide as its header's seven buttons and its name need; the whole one only a little wider,
+    /// wide as its header's six buttons and its name need; the whole one only a little wider,
     /// for the parts' pictures, as nothing else on it needs the room.
     #[must_use]
     pub fn width(scale: Scale, slim: bool, width: f32) -> f32 {
         let points = match (slim, scale.is_touch()) {
-            (true, true) => 436.0,
-            (true, false) => 360.0,
+            (true, true) => 390.0,
+            (true, false) => 324.0,
             (false, true) => 480.0,
             (false, false) => 400.0,
         };
         scale.pt(points).min(width * 0.6)
     }
 
-    /// Lays out the Lanes panel at the right of `area`, `over` the stage or beside it, scrolled
-    /// down by `scroll` pixels.
+    /// Lays out the Lanes panel at the right of `area`, beside the stage, scrolled down by
+    /// `scroll` pixels.
     #[must_use]
     pub fn new(
         text: &Text,
         (scale, locale): (Scale, Locale),
         area: FRect,
         view: &LanesView,
-        over: bool,
         scroll: f32,
     ) -> Self {
-        Self::lay(
-            text,
-            (scale, locale),
-            area,
-            view,
-            Host::Panel { over },
-            scroll,
-        )
+        Self::lay(text, (scale, locale), area, view, Host::Panel, scroll)
     }
 
     /// Lays out the Lanes panel as PianoMachine Pocket's Lanes dialog over `area`: a sheet at its
@@ -453,7 +453,7 @@ impl LanesLayout {
         let s = scale;
         let words = crate::words::messages(locale);
         let (width, over, sheet) = match host {
-            Host::Panel { over } => (Self::width(s, view.slim, area.w), over, None),
+            Host::Panel => (Self::width(s, view.slim, area.w), false, None),
             Host::Sheet(sheet) => (s.pt(Sheet::MOST_PT).min(area.w), true, Some(sheet)),
         };
         let panel = SidePanel::at_right(area, width, s, over);
@@ -614,8 +614,8 @@ impl LanesLayout {
     }
 }
 
-/// Lays out the panel's frame and header: its name, then Arrange, Views, Open every, the pin,
-/// the width and Close, each its picture alone. Pocket's sheet has its name and Close alone.
+/// Lays out the panel's frame and header: its name, then Arrange, Views, Open every, the width
+/// and Close, each its picture alone. Pocket's sheet has its name and Close alone.
 fn lay_out_header(
     (text, words): (&Text, &Catalog),
     s: Scale,
@@ -627,26 +627,23 @@ fn lay_out_header(
     let title = PanelId::Lanes.name(words);
     let header = panel.header;
     let t = s.target();
-    let over = match host {
-        Host::Panel { over } => over,
-        Host::Sheet(_) => {
-            let gap = SidePanel::button_gap(s);
-            panel.lay_out(&mut chrome, &title, (header.w - 2.0 * t - gap).max(0.0));
-            chrome.button(
-                FRect::new(header.x + header.w - t, header.y, t, t),
-                ("", Some(Glyph::Close)),
-                Style::Plain,
-                false,
-                LanesHit::Close,
-            );
-            let edit = FRect::new(header.x + header.w - 2.0 * t - gap, header.y, t, t);
-            edit_button(&mut chrome, s, view, edit);
-            return chrome;
-        }
-    };
+    if let Host::Sheet(_) = host {
+        let gap = SidePanel::button_gap(s);
+        panel.lay_out(&mut chrome, &title, (header.w - 2.0 * t - gap).max(0.0));
+        chrome.button(
+            FRect::new(header.x + header.w - t, header.y, t, t),
+            ("", Some(Glyph::Close)),
+            Style::Plain,
+            false,
+            LanesHit::Close,
+        );
+        let edit = FRect::new(header.x + header.w - 2.0 * t - gap, header.y, t, t);
+        edit_button(&mut chrome, s, view, edit);
+        return chrome;
+    }
     // Set close together on a touch screen, so the name has room.
     let gap = SidePanel::button_gap(s);
-    let buttons_w = 7.0f32.mul_add(t, 7.0 * gap);
+    let buttons_w = 6.0f32.mul_add(t, 6.0 * gap);
     let title_w = (text.width(&title) + gap).min((header.w - buttons_w).max(0.0));
     panel.lay_out(&mut chrome, &title, title_w);
     let mut right = header.x + header.w - t;
@@ -672,15 +669,6 @@ fn lay_out_header(
         Style::Plain,
         false,
         LanesHit::Slim,
-    );
-    // The pin, lit while pinned.
-    right -= gap + t;
-    chrome.button(
-        FRect::new(right, header.y, t, t),
-        ("", Some(Glyph::Pin)),
-        Style::PlainAccent,
-        !over,
-        LanesHit::Pin,
     );
     let all_open = all_lanes_opened(view);
     right -= gap + t;
@@ -1520,13 +1508,12 @@ impl Rows<'_> {
             );
         }
         let name = ui::fit(text.small(), &part.name, name_w);
-        self.layer.label(
-            FRect::new(left, line.y, name_w, line.h),
-            &name,
-            Size::Small,
-            ink,
-            Align::Left,
-        );
+        let name_row = FRect::new(left, line.y, name_w, line.h);
+        self.layer
+            .label(name_row, &name, Size::Small, ink, Align::Left);
+        if part.off_lane {
+            ui::strike(&mut self.layer, text, name_row, &name);
+        }
         if part.sings {
             let nx = left + text.small().width(&name).min(name_w) + s.pt(4.0);
             self.notes.push(FRect::new(
@@ -1585,6 +1572,16 @@ fn bass_word(words: &Catalog, bass: LaneBass) -> String {
         .into_owned()
 }
 
+/// What a lane of drums' split `drums` says.
+fn drums_word(words: &Catalog, drums: LaneDrums) -> String {
+    words
+        .msg(match drums {
+            LaneDrums::Sounds => "lanes-drums-sounds",
+            LaneDrums::Drums => "lanes-drums-drums",
+        })
+        .into_owned()
+}
+
 /// What a lane of chords' clef `clef` says.
 fn clef_word(words: &Catalog, clef: LaneClef) -> String {
     words
@@ -1605,6 +1602,7 @@ fn setting_word(words: &Catalog, setting: LaneSetting) -> String {
             LaneSetting::Drawn => "lanes-setting-drawn",
             LaneSetting::Bass => "lanes-setting-bass",
             LaneSetting::Clef => "lanes-setting-clef",
+            LaneSetting::Drums => "lanes-setting-drums",
         })
         .into_owned()
 }
@@ -1646,9 +1644,17 @@ fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
 
 /// The settings a lane's list has a row for: what it shows, and for a lane of chords its source
 /// (with no part on it: with parts, its chords are theirs), what it is drawn as, its bass (on keys
-/// or a staff, as a shape held on strings has its bass in it) and its clef (on a staff).
-fn settings_of(lane: &LaneLine) -> Vec<LaneSetting> {
+/// or a staff, as a shape held on strings has its bass in it) and its clef (on a staff); for a
+/// lane of notes with a drum part of `parts` on it, how its drums are split.
+fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
     let mut settings = vec![LaneSetting::Shows];
+    let drums = lane
+        .parts
+        .iter()
+        .any(|&part| parts.get(part).is_some_and(|p| p.kind == PartKind::Drums));
+    if lane.shows == LaneShows::Notes && drums {
+        settings.push(LaneSetting::Drums);
+    }
     if lane.shows == LaneShows::Chords {
         if lane.parts.is_empty() {
             settings.push(LaneSetting::From);
@@ -1672,6 +1678,7 @@ fn setting_value(words: &Catalog, lane: &LaneLine, setting: LaneSetting) -> Stri
         LaneSetting::Drawn => drawn_word(words, lane.drawn),
         LaneSetting::Bass => bass_word(words, lane.bass),
         LaneSetting::Clef => clef_word(words, lane.clef),
+        LaneSetting::Drums => drums_word(words, lane.drums),
     }
 }
 
@@ -1705,7 +1712,7 @@ fn list_items(
             let Some(lane) = lane_of(letter) else {
                 return Vec::new();
             };
-            let mut items: Vec<_> = settings_of(lane)
+            let mut items: Vec<_> = settings_of(lane, view.parts)
                 .into_iter()
                 .map(|setting| {
                     ListItem::item(
@@ -1722,10 +1729,12 @@ fn list_items(
                     LanesHit::Rename(letter),
                 ));
             }
-            items.push(ListItem::item(
-                words.msg("lanes-remove"),
-                LanesHit::Remove(letter),
-            ));
+            let remove = if view.remove_armed == Some(letter) {
+                "lanes-remove-sure"
+            } else {
+                "lanes-remove"
+            };
+            items.push(ListItem::item(words.msg(remove), LanesHit::Remove(letter)));
             items
         }
         LanesList::Setting(letter, setting) => {
@@ -1769,6 +1778,10 @@ fn list_items(
                 LaneSetting::Clef => items.extend(LaneClef::ALL.map(|clef| {
                     ListItem::item(clef_word(words, clef), LanesHit::Clef(letter, clef))
                         .checked(lane.clef == clef)
+                })),
+                LaneSetting::Drums => items.extend(LaneDrums::ALL.map(|drums| {
+                    ListItem::item(drums_word(words, drums), LanesHit::Drums(letter, drums))
+                        .checked(lane.drums == drums)
                 })),
             }
             items
@@ -1930,6 +1943,7 @@ mod tests {
             drawn: LaneInstrument::Keys,
             bass: LaneBass::Auto,
             clef: LaneClef::Auto,
+            drums: LaneDrums::Sounds,
             i_play: false,
             solo: false,
             hidden: false,
@@ -1969,6 +1983,7 @@ mod tests {
             has_lyrics: false,
             lyrics_taken: None,
             arranging: false,
+            remove_armed: None,
             timelines: None,
             editing: true,
             chord_part: None,
@@ -1976,14 +1991,7 @@ mod tests {
     }
 
     fn lay_at(scale: Scale, view: &LanesView) -> LanesLayout {
-        LanesLayout::new(
-            &Text::debug(),
-            (scale, Locale::English),
-            AREA,
-            view,
-            false,
-            0.0,
-        )
+        LanesLayout::new(&Text::debug(), (scale, Locale::English), AREA, view, 0.0)
     }
 
     fn lay(view: &LanesView) -> LanesLayout {
@@ -2087,7 +2095,6 @@ mod tests {
                 (Scale::mouse(1.0), Locale::English),
                 AREA,
                 &view,
-                false,
                 scroll,
             )
         };
@@ -2122,7 +2129,6 @@ mod tests {
             &layout,
             &[
                 LanesHit::Close,
-                LanesHit::Pin,
                 LanesHit::Slim,
                 LanesHit::OpenEvery,
                 LanesHit::Views,
@@ -2534,6 +2540,18 @@ mod tests {
             ListItem::Item { words, detail: Some(d), more: true, .. }
                 if words == "Shows" && d == "Notes"
         ));
+        // Remove lane, clicked once, asks for the second click on its own row.
+        let said = |v: &LanesView| match list_items(words(), v, LanesList::Settings(a), true).pop()
+        {
+            Some(ListItem::Item { words, .. }) => words,
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(said(&v), "Remove lane");
+        let armed = LanesView {
+            remove_armed: Some(a),
+            ..v
+        };
+        assert_eq!(said(&armed), "Sure? Remove lane");
         // Chords on keys: where from, drawn as, and the bass.
         let setting = |s| LanesHit::Setting(c, s);
         assert_eq!(
@@ -2556,6 +2574,23 @@ mod tests {
         let staff = hits(&v, LanesList::Settings(c));
         assert!(staff.contains(&setting(LaneSetting::Bass)));
         assert!(staff.contains(&setting(LaneSetting::Clef)));
+        // A lane of notes offers how its drums are split only with a drum part on it.
+        let b = letter(1);
+        let drums = LanesHit::Setting(b, LaneSetting::Drums);
+        assert!(!hits(&v, LanesList::Settings(b)).contains(&drums));
+        let mut parts = parts.clone();
+        parts[2].kind = PartKind::Drums;
+        let v = view(&parts, &lanes);
+        assert!(hits(&v, LanesList::Settings(b)).contains(&drums));
+        let rows = list_items(words(), &v, LanesList::Setting(b, LaneSetting::Drums), true);
+        assert_eq!(rows[0], ListItem::heading("Drums"));
+        assert_eq!(
+            hits(&v, LanesList::Setting(b, LaneSetting::Drums)),
+            [
+                LanesHit::Drums(b, LaneDrums::Sounds),
+                LanesHit::Drums(b, LaneDrums::Drums)
+            ]
+        );
 
         // Opened, it hangs from the badge, and its rows hit.
         let layout = lay(&LanesView {
@@ -2862,7 +2897,6 @@ mod tests {
                     opened: &opened,
                     ..view(&parts, &lanes)
                 },
-                false,
                 scroll,
             )
         };
@@ -3037,7 +3071,6 @@ mod tests {
                     slim: true,
                     ..view(&parts, &[])
                 },
-                false,
                 0.0,
             );
             layout
@@ -3141,7 +3174,6 @@ mod tests {
         assert_missing(
             &layout,
             &[
-                LanesHit::Pin,
                 LanesHit::Slim,
                 LanesHit::Views,
                 LanesHit::OpenEvery,

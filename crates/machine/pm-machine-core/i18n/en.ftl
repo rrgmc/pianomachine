@@ -197,6 +197,8 @@ notice-try-again = Try again
 
 parts-reset-confirm = Click Reset again (or press R) to reset every part
 parts-reset-confirm-touch = Tap Reset again to reset every part
+lanes-remove-confirm = Click Remove lane again to remove lane { $letter } and its settings
+lanes-remove-confirm-touch = Tap Remove lane again to remove lane { $letter } and its settings
 parts-reset = Parts reset
 parts-curated = Curated parts
 parts-by-channel = Parts by channel

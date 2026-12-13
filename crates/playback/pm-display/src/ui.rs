@@ -72,6 +72,26 @@ pub mod theme {
     pub const OFF: Rgb = (214, 84, 84);
 }
 
+/// Strikes through `words`, drawn in `text`'s small size from the left of `row` and cut to its
+/// width, with a line in [`theme::OFF`] across its middle: a part's name whose notes fall
+/// somewhere other than its lane, as its lane chip's red cross says.
+pub fn strike<H: Copy>(layer: &mut Layer<H>, text: &Text, row: FRect, words: &str) {
+    let w = text.small().width(words).min(row.w);
+    if w <= 0.0 {
+        return;
+    }
+    let h = layer.scale.pt(1.5).max(1.0).round();
+    let y = (row.y + (row.h - h) / 2.0).round();
+    layer.push(
+        FRect::new(row.x, y, w, h),
+        Kind::Fill {
+            color: theme::OFF,
+            radius: 0.0,
+        },
+        None,
+    );
+}
+
 /// The width a button needs for `label` and `glyph` at `scale`, in pixels, its text in
 /// `text`'s small size.
 #[must_use]

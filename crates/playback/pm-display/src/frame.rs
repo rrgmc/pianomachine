@@ -1,5 +1,5 @@
 //! The song screen's frame: a title row at the top, a bar along the bottom, and between them the
-//! stage, where the notes fall, with a panel beside it or over it.
+//! stage, where the notes fall, with a panel beside it.
 //!
 //! - **The title row**: ‹ Songs, the song's title and artist, the MIDI ports' state, Show every
 //!   part, and the five panel buttons (Lanes, Parts, Practice, View, Settings), pictures only on a
@@ -156,9 +156,8 @@ pub struct FrameView<'a> {
     pub locale: sm_locale::Locale,
     /// Points to pixels, and whether the screen is touched.
     pub scale: Scale,
-    /// The panel at the side, when one is open: its width in pixels, and whether it lies over the
-    /// stage rather than beside it.
-    pub side: Option<(f32, bool)>,
+    /// The panel at the side, when one is open: its width in pixels, taken from the stage.
+    pub side: Option<f32>,
     /// The device's battery, at the bottom bar's right end; `None` on a computer.
     pub battery: Option<Battery>,
     /// Combined timeline of the parts on the lanes, drawn under the seek bar; `None` when hidden.
@@ -397,12 +396,23 @@ impl SongFrame {
         if two_sided {
             let w = layer.segments_width(text, &items);
             right -= w;
+            let track = FRect::new(right, y - lift, w, t + 2.0 * lift);
             layer.segments(
                 text,
-                FRect::new(right, y - lift, w, t + 2.0 * lift),
+                track,
                 (&items, Some(usize::from(!view.every))),
                 |_| Some(theme::ACCENT),
                 |i| FrameHit::Every(i == 0),
+            );
+            // Ringed in the accent, so the two sides read as one switch between two views of
+            // the lanes, not as two more buttons beside the panels'.
+            layer.push(
+                track,
+                Kind::Outline {
+                    color: theme::ACCENT,
+                    radius: s.pt(8.0),
+                },
+                None,
             );
         } else {
             right -= single_w;
@@ -433,12 +443,17 @@ impl SongFrame {
             );
             title_x += t;
         }
-        let min_title = s.pt(Self::LEAST_TITLE_PT);
+        // The tags come after the title and the artist: they take only the room those leave
+        // whole, cut short or dropped before either is.
+        let title_need = text
+            .width(view.title)
+            .max(view.artist.map_or(0.0, |a| small.width(a)))
+            .max(s.pt(Self::LEAST_TITLE_PT));
         if !view.midi.is_empty() {
             right -= gap;
             let dot = s.pt(8.0);
             let tag_pad = s.pt(16.0);
-            let room = right - (title_x + min_title) - dot - gap;
+            let room = right - (title_x + title_need + gap) - dot - gap;
             // Where they all do not fit, the last tags go first; the first, the output, which
             // opens the list of ports, stays, cut short, while it keeps a few letters.
             let mut tags: Vec<(f32, String, bool)> = view
@@ -527,8 +542,8 @@ impl SongFrame {
 
         let body = FRect::new(0.0, title_h, width, (bar_y - title_h).max(1.0));
         let stage = match view.side {
-            Some((w, false)) => FRect::new(body.x, body.y, (body.w - w).max(1.0), body.h),
-            _ => body,
+            Some(w) => FRect::new(body.x, body.y, (body.w - w).max(1.0), body.h),
+            None => body,
         };
 
         Self::finish(text, view, layer, (stage, body, None), seek.seek)
@@ -1044,23 +1059,14 @@ mod tests {
         let docked = SongFrame::new(
             &text,
             &FrameView {
-                side: Some((720.0, false)),
+                side: Some(720.0),
                 ..view(false)
             },
             size,
         );
         assert!((docked.stage.w - 1840.0).abs() < 0.01);
-        let over = SongFrame::new(
-            &text,
-            &FrameView {
-                side: Some((720.0, true)),
-                ..view(true)
-            },
-            size,
-        );
-        assert!((over.stage.w - 2560.0).abs() < 0.01);
-        assert!(over.covers(10.0, 10.0));
-        assert!(!over.covers(100.0, 800.0));
+        assert!(docked.covers(10.0, 10.0));
+        assert!(!docked.covers(100.0, 800.0));
     }
 
     #[test]
@@ -1173,7 +1179,7 @@ mod tests {
         let room = FRect::new(0.0, 59.0, 393.0, 852.0 - 59.0 - 34.0);
         let compact = FrameView {
             compact: Some(room),
-            side: Some((300.0, false)),
+            side: Some(300.0),
             ..view(true)
         };
         let frame = SongFrame::new(&text, &compact, (393.0, 852.0));
@@ -1499,10 +1505,48 @@ mod tests {
             [FrameHit::Midi(0), FrameHit::Midi(1)],
             "all fit on a wide screen"
         );
-        assert_eq!(
-            tags((1640.0, 2360.0)),
-            [FrameHit::Midi(0)],
-            "a tablet held upright keeps the output's"
+        assert!(
+            (1600..2560)
+                .step_by(10)
+                .any(|w| tags((w as f32, 1600.0)) == [FrameHit::Midi(0)]),
+            "a narrower screen keeps the output's alone"
         );
+    }
+
+    #[test]
+    fn the_midi_tags_give_way_to_the_whole_title() {
+        let text = Text::debug();
+        let midi = [
+            ("Out: Yamaha P-125 Bluetooth MIDI".to_owned(), true),
+            ("In: Yamaha P-125 Bluetooth MIDI".to_owned(), true),
+        ];
+        let v = FrameView {
+            midi: &midi,
+            ..view(false)
+        };
+        let whole = text.width(v.title);
+        let mut shown = 0;
+        for width in (1200..2600).step_by(20) {
+            let frame = SongFrame::new(&text, &v, (width as f32, 1600.0));
+            let tags = frame
+                .layer
+                .widgets
+                .iter()
+                .any(|w| matches!(w.hit, Some(FrameHit::Midi(_))));
+            let title_w = frame
+                .layer
+                .widgets
+                .iter()
+                .find_map(|w| match &w.kind {
+                    Kind::Label { text: t, .. } if t == v.title => Some(w.rect.w),
+                    _ => None,
+                })
+                .expect("the title");
+            if tags {
+                shown += 1;
+                assert!(title_w >= whole, "{width}: the title is cut for the tags");
+            }
+        }
+        assert!(shown > 0, "a wide window shows the tags");
     }
 }

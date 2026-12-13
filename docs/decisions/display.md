@@ -2034,7 +2034,10 @@ The lyrics across the top of the screen stay a View setting.
 - **One lane of lyrics at most; lanes of chords, any number** (settled 2026-12-12): there is one set
   of words, while the same chords drawn as keys and as a guitar beside each other is useful.
 - **Any lane can be removed from its settings** (settled 2026-12-12); a lane of notes removed lets
-  its parts go on no lane, where they are heard.
+  its parts go on no lane, where they are heard. **A lane with parts on it, or of chords or
+  lyrics, asks for a second click first** (2026-12-13, asked the same day): its row reads
+  *Sure? Remove lane* and a notice says to click again, as Reset does, since one click lost the
+  parts' places or the chords' settings. An empty lane of notes, which holds nothing, goes at once.
 - **A lane turned to chords in a song with no chart takes Detected** (settled 2026-12-12 while
   building phase 1), as a new lane of chords does: *Chart* would draw nothing there, and is dimmed
   in its list.
@@ -2105,3 +2108,25 @@ the row heights, and lanes as wide as their keys).
   another kind of lane, or Reset, or the song closes, so a lane made again comes back where it
   stood, as [its name and settings
   do](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter).
+
+## A lane of drums splits its hits by sound or by drum, its sounds in shades of their drum
+
+**A lane of drums has a track per drum sound (thirteen) unless its *Drums* setting says *By
+drum*, six tracks as the narrow row of pads has; in either, the sounds of one drum are shades of
+its color, lighter to darker left to right; and the row of drum pads across the foot of the
+screen gives way to a lane of drums on the Stage** (2026-12-13, asked the same day).
+
+- **Why by drum**: thirteen tracks split the hi-hat three ways and the toms three ways, which a
+  player who reads the groove rather than the kit does not need; six are wider and easier to
+  follow. It is the lane's own setting, as the clef is, since one lane of drums may be read for
+  the groove and another, in another view, for the kit. Saved with the lane (`drums` in a view,
+  left out at its default, *Every sound*), and `--lane-drums L:sounds|drums` at the start.
+- **Offered only on a lane of notes with a drum part on it**: on any other lane it would change
+  nothing.
+- **Shades, not new colors**: each drum keeps the color it has everywhere (pads, tracks, the
+  narrow row), so a sound still reads as its drum; the three hi-hats looked the same side by side,
+  so each sound is a shade of it. A drum of one sound (the kick, the other drums) keeps its color.
+- **The foot row gives way**: with *Drum pads always* on, the row showed the drums a second time
+  under a lane of drums, which has pads of its own, as [the grid's drums
+  box](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)
+  already makes it do.

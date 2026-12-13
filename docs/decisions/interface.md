@@ -137,6 +137,15 @@ full-height panel hid the notes under the empty part of it for nothing: Practice
 window's height. A pinned panel takes a lane of its own and keeps the full height, as the notes
 never fall there.
 
+**Every panel is always beside the notes; there is no pin** (2026-12-13; replaces the pin of the
+entries above, and the panel over the notes as a card). The Lanes and Parts panels lose their
+**Pin** button, `--panel-over` goes, and the setting is no longer read or written. **Why**: over
+the notes, a panel hid what it was changing, which is the point of the Lanes and Parts panels
+while a song is set up; the pin added little else, and its button took room in the header, so the
+slim Lanes panel was barely narrower than the whole one: it is now a button narrower, 324 points
+with a mouse and 390 on a touch screen, still fitting its header's six buttons and name. A phone's sheets (Pocket) still lie over
+the notes, as there is no room beside them.
+
 **A button beside the Parts panel's close makes it slim and back; Tab and the Parts tab only open
 and close it** (2026-12-02; replaces Tab stepping through whole, slim and closed, below). One key
 doing two things was found confusing in use, and a tablet needs a button anyway. The slim panel
@@ -279,8 +288,8 @@ leaves it out, with the rest of the Parts panel.
 
 **The whole Lanes panel is about as wide as the Parts panel** (2026-12-13): 400 points with a
 mouse, down from 460, and 480 on a touch screen, as before. The extra room was for the Columns
-panel's worded switches, long gone; what sets the width now is the header's seven buttons, which
-the slim panel (360 and 436) already fits, and a lane's name beside its +, I play, Solo and Hide
+panel's worded switches, long gone; what sets the width now is the header's seven buttons (six since the pin went), which
+the slim panel (360 and 436; 324 and 390 since) already fits, and a lane's name beside its +, I play, Solo and Hide
 (380, tried first, cut a name as short as *Right hand*).
 
 Where in the song a part plays is what is looked for while choosing what to play. **On at first**

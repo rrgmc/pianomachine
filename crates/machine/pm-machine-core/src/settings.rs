@@ -408,9 +408,6 @@ pub struct DisplaySettings {
     /// Whether the Lanes panel is being edited (its header's Edit): each lane's *Add a part*, *New
     /// lane* and the parts on no lane show. On at first.
     pub lanes_editing: bool,
-    /// Whether the panels are pinned beside the notes (the Parts panel's Pin button), rather than
-    /// laid over them.
-    pub panels_pinned: bool,
     /// The window's width, in window coordinates.
     ///
     /// **Written back when the app closes in a plain window**, with [`Self::height`], [`Self::x`]
@@ -542,7 +539,6 @@ impl Default for DisplaySettings {
             parts_slim: SLIM_AT_FIRST,
             lanes_slim: SLIM_AT_FIRST,
             lanes_editing: true,
-            panels_pinned: true,
             width: 1280,
             height: 720,
             // Centered until a window has been closed somewhere. New keys, so `#[serde(default)]`
@@ -926,7 +922,6 @@ mod tests {
         settings.display.parts_slim = true;
         settings.display.lanes_slim = true;
         settings.display.lanes_editing = false;
-        settings.display.panels_pinned = false;
         settings
             .display
             .set_folded_sections(&[PanelSection::MidiIn, PanelSection::Lyrics]);

@@ -318,12 +318,14 @@ lanes-no-lane = Nenhuma pista
 lanes-on-lane = Pista { $letter }
 lanes-rename = Renomear
 lanes-remove = Remover a pista
+lanes-remove-sure = Certeza? Remover a pista
 # As configurações de uma pista, cada uma uma linha da sua lista, e os valores que tomam.
 lanes-setting-shows = Mostra
 lanes-setting-from = Fonte
 lanes-setting-drawn = Desenhada como
 lanes-setting-bass = Baixo
 lanes-setting-clef = Clave
+lanes-setting-drums = Bateria
 lanes-shows-notes = Notas
 lanes-shows-chords = Acordes
 lanes-shows-lyrics = Letra
@@ -335,6 +337,8 @@ lanes-value-on = Sim
 lanes-value-off = Não
 lanes-value-treble = Sol
 lanes-value-bass = Fá
+lanes-drums-sounds = Cada som
+lanes-drums-drums = Por peça
 # O selo de uma pista de acordes: de onde vêm, e como são desenhados.
 lanes-badge-chords = { $from } · { $drawn }
 # Como uma pista de acordes é desenhada.

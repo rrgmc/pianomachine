@@ -821,20 +821,20 @@ impl SidePanelLayout {
             .min(width * 0.6)
     }
 
-    /// Lays out panel `id` at the right of `area` (between the frame's bars), over the stage,
+    /// Lays out panel `id` at the right of `area` (between the frame's bars), beside the stage,
     /// scrolled down by `scroll` pixels, its text in `text`.
     #[must_use]
     pub fn new(
         text: &Text,
         (scale, locale): (Scale, sm_locale::Locale),
         area: FRect,
-        (id, over): (PanelId, bool),
+        id: PanelId,
         state: &PanelState,
         scroll: f32,
     ) -> Self {
         let words = crate::words::messages(locale);
         let width = Self::width(scale, area.w);
-        let panel = SidePanel::at_right(area, width, scale, over);
+        let panel = SidePanel::at_right(area, width, scale, false);
         Self::lay_out(
             text,
             (scale, words),
@@ -1666,7 +1666,7 @@ mod tests {
                 sm_locale::Locale::English,
             ),
             FRect::new(0.0, 100.0, 2560.0, height),
-            (id, true),
+            id,
             &state(),
             scroll,
         )
@@ -1849,7 +1849,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
-                (PanelId::View, true),
+                PanelId::View,
                 state,
                 0.0,
             )
@@ -1890,7 +1890,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
-                (PanelId::View, true),
+                PanelId::View,
                 state,
                 0.0,
             )
@@ -1945,7 +1945,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 3000.0),
-                (PanelId::Practice, true),
+                PanelId::Practice,
                 state,
                 0.0,
             )
@@ -1971,7 +1971,7 @@ mod tests {
             &Text::debug(),
             (Scale::mouse(1.0), sm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
-            (PanelId::Settings, true),
+            PanelId::Settings,
             &state(),
             0.0,
         );
@@ -1986,7 +1986,7 @@ mod tests {
             &Text::debug(),
             (Scale::mouse(1.0), sm_locale::Locale::English),
             FRect::new(0.0, 0.0, 1280.0, 2000.0),
-            (PanelId::Settings, true),
+            PanelId::Settings,
             &PanelState {
                 midi: None,
                 ..state()
@@ -2010,30 +2010,18 @@ mod tests {
     }
 
     #[test]
-    fn over_the_notes_a_short_panel_ends_under_its_rows() {
-        let card = lay_out(PanelId::Practice, false, 4000.0, 0.0);
-        assert!(card.panel.card);
-        assert!(card.panel.rect.h < 4000.0);
-        assert_eq!(card.max_scroll(), 0.0);
-        let r = card.panel.rect;
-        assert!(!card.covers(r.x + 10.0, r.y + r.h + 10.0));
-        let pinned = SidePanelLayout::new(
-            &Text::debug(),
-            (Scale::mouse(2.0), sm_locale::Locale::English),
-            FRect::new(0.0, 100.0, 2560.0, 4000.0),
-            (PanelId::Practice, false),
-            &state(),
-            0.0,
-        );
-        assert!(!pinned.panel.card);
-        assert!((pinned.panel.rect.h - 4000.0).abs() < 0.01);
+    fn a_panel_beside_the_notes_keeps_the_full_height() {
+        let short = lay_out(PanelId::Practice, false, 4000.0, 0.0);
+        assert!(!short.panel.card);
+        assert!((short.panel.rect.h - 4000.0).abs() < 0.01);
+        assert_eq!(short.max_scroll(), 0.0);
         // A taller panel than the room keeps it all, and scrolls.
         let full = lay_out(PanelId::View, true, 1000.0, 0.0);
         assert!(!full.panel.card);
         // A scroll kept from when the rows were longer is let go.
         let kept = lay_out(PanelId::Practice, false, 4000.0, 500.0);
         let speed = SideHit::Control(ControlHit::Slower);
-        assert_eq!(find(&kept, speed), find(&card, speed));
+        assert_eq!(find(&kept, speed), find(&short, speed));
     }
 
     #[test]
@@ -2043,7 +2031,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::touch(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
-                (PanelId::Settings, true),
+                PanelId::Settings,
                 &PanelState {
                     screen_on,
                     ..state()
@@ -2066,7 +2054,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::touch(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
-                (PanelId::View, true),
+                PanelId::View,
                 &PanelState {
                     by_channel,
                     ..state()
@@ -2097,7 +2085,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::touch(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
-                (PanelId::Settings, true),
+                PanelId::Settings,
                 &PanelState {
                     views_folder_choice,
                     ..state()
@@ -2152,7 +2140,7 @@ mod tests {
                 &Text::debug(),
                 (Scale::mouse(2.0), sm_locale::Locale::English),
                 FRect::new(0.0, 100.0, 2560.0, 4000.0),
-                (id, true),
+                id,
                 &PanelState {
                     folded: vec![section],
                     ..state()
@@ -2173,7 +2161,7 @@ mod tests {
             &Text::debug(),
             (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
-            (PanelId::View, true),
+            PanelId::View,
             &PanelState {
                 folded: vec![PanelSection::Notes],
                 ..state()
@@ -2186,7 +2174,7 @@ mod tests {
             &Text::debug(),
             (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
-            (PanelId::View, true),
+            PanelId::View,
             &PanelState {
                 folded: vec![PanelSection::Sound],
                 ..state()
@@ -2212,7 +2200,7 @@ mod tests {
             &Text::debug(),
             (Scale::mouse(2.0), sm_locale::Locale::English),
             FRect::new(0.0, 100.0, 2560.0, 4000.0),
-            (PanelId::View, true),
+            PanelId::View,
             &off,
             0.0,
         );

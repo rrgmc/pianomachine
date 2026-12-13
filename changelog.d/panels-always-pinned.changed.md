@@ -1,0 +1,1 @@
+- Every panel now always sits beside the notes: the **Pin** button is gone from the Lanes and Parts panels, so they no longer lie over the notes, and the slim Lanes panel is narrower.
