@@ -5616,7 +5616,13 @@ impl App {
             SideHit::ApiCard => self.open_api_card(),
             SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
             SideHit::CheckUpdates => self.updates.check_now(&self.settings),
-            SideHit::Bluetooth => ioscfg::show_bluetooth_pairing(),
+            SideHit::Bluetooth => {
+                #[cfg(feature = "midi")]
+                if let Some(midi) = &mut self.midi {
+                    midi.begin_pairing();
+                }
+                ioscfg::show_bluetooth_pairing();
+            }
             SideHit::DownloadBank => self.start_download(),
             SideHit::ChooseBank => self.want_bank_file(),
             SideHit::DefaultBank => self.default_bank(),
