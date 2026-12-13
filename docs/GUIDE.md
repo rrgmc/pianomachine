@@ -381,7 +381,17 @@ put it on a lane of its own and leave that lane's I play off.
 place on the Stage closes up, and its letter is free. A new lane takes the lowest free letter; if
 that letter's lane has just gone and the new one is the same kind, it comes back with its name and
 settings (shown, and not soloed), until **Reset** or the song closes, so a lane taken away by
-mistake is put back by making it again. A lane of chords or lyrics stays until you remove it.
+mistake is put back by making it again. A lane of chords drawing its parts' chords goes with its
+last part too, and comes back the same way. A lane of the song's chords or of the lyrics stays
+until you remove it.
+
+**The song's chords and the lyrics have dedicated lanes.** A lane made with **Chords** or
+**Lyrics** (from **New lane**, or the rows under **Not on a lane**) holds no parts, and what it
+shows never changes: it has no **+**, no part's lane chip lists it, the number keys and **Alt**
+pass it over, and its settings have no **Shows** row. Its card says what it is: after its letter
+badge, the blue square with stacked notes or the pink square with a speech bubble, and, while it has
+no name of its own, **Song chords** or **Lyrics** in place of the dim **Lane**. For a lane of
+chords that draws the chords of your parts, turn a lane of notes to **Chords** instead.
 
 ### The Lanes panel
 
@@ -427,8 +437,8 @@ On a phone the pencil is beside close, and **Shape** stays while Edit is off.
 **A part's lane chip** is its lane's letter badge, or a dim **–** while it is on no lane, and is
 the same on the Lanes panel and the Parts panel. A click opens a list: first **No lane**, which
 takes the part off its lane so it is only heard; then the lanes, each by its badge and its name (or
-what it shows, while it has none), the part's own lane checked, and a lane of chords or lyrics
-listed dimmed, since parts do not go there; and last **New lane** with the letter it would take,
+what it shows, while it has none), the part's own lane checked, and a lane of the song's chords or
+of the lyrics left out, since parts do not go there; and last **New lane** with the letter it would take,
 which puts the part alone on a new lane (dimmed with six lanes, or while the part is already alone on its
 lane). Under a line, the list ends in **Set as chord part**, which makes the part the song's
 [chord part](#parts); it is ticked while the part is the one, and picking it then goes back to
@@ -459,8 +469,8 @@ its values in the list's place, the current one checked:
 
 | Row | Values |
 |---|---|
-| **Shows** | **Notes**, **Chords** or **Lyrics**. Notes and chords keep the lane's parts. Lyrics only for a song with lyrics, on one lane at most, and dimmed while the lane has parts. A lane of chords with no part cannot become notes, which would be empty. |
-| **From** (chords with no part) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
+| **Shows** (a lane with parts) | **Notes** or **Chords**, keeping the lane's parts. A dedicated lane, of the song's chords or of the lyrics, has no Shows row: what it shows is fixed, and a lane of lyrics is made from **New lane** alone. |
+| **From** (the song's chords) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
 | **Drawn as** (chords) | **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names** |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (chords on a staff) | **Auto**, **Treble** or **Bass** |
@@ -472,11 +482,12 @@ its values in the list's place, the current one checked:
 
 A lane of chords with parts on it draws the chords of their notes in place of the notes: turn a
 lane of the parts you play to **Chords** to see their chords. The parts sound as on a lane of
-notes, with **I play** and **Solo**, and more go on it from a part's lane chip.
+notes, with **I play** and **Solo**, and more go on it from a part's lane chip. When its last part
+leaves, it goes, as a lane of notes does.
 
-A lane of chords with no part draws the song's chords, taken from one of three places (**From**,
-offered only then). **Chords** under **Not on a lane** makes one, and a lane of chords whose last
-part leaves stays, as one:
+A lane of chords with no part is the song's chords, a dedicated lane: it takes no parts and stays a
+lane of chords (see [Lanes](#lanes)). **Chords** under **New lane** or **Not on a lane** makes one,
+and it draws the chords from one of three places (**From**, offered only on it):
 
 - **Chart**: the song's own chord chart, dimmed in the list unless the song has one.
 - **Detected**: the chords found in the notes of the song's parts, all of them together, so a bass

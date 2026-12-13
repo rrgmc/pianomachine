@@ -2033,13 +2033,16 @@ The lyrics across the top of the screen stay a View setting.
   with I play and Solo, and the lane draws the chords of their notes in place of the notes. A lane
   of chords with no part on it shows the song's chords, from its **From** (the chart, every melodic
   part together, or the chord part), offered only then; it is the lane the *Chords* row under *Not
-  on a lane* makes, and a lane of chords whose last part leaves stays, as that. **Why**: the
+  on a lane* makes. *A lane of chords whose last part leaves goes, as a lane of notes does
+  (2026-12-13, with [the dedicated lanes](#the-songs-chords-and-the-lyrics-are-dedicated-lanes);
+  it stayed, as the song's chords, before).* **Why**: the
   2026-12-12 rule took a lane's parts off when it turned to chords, with no way to turn it back,
   which confused; and a player picking Chords on the lane of the parts they play means those
   parts' chords. The song's chords are a different thing, kept apart on a lane of their own.
 - **A lane changes between notes and chords keeping its parts, never to lyrics while it has any**
-  (2026-12-13): lyrics would take them off. A lane of chords with no part cannot turn to notes,
-  which would be empty.
+  (2026-12-13): lyrics would take them off. *A lane with no part, the song's chords or the lyrics,
+  changes to nothing ([the dedicated lanes](#the-songs-chords-and-the-lyrics-are-dedicated-lanes),
+  the same day); before, the song's chords turned to lyrics and back.*
 - **Detected chords, on a lane of chords with no part, come from the song's melodic parts
   together** (settled 2026-12-12).
 - **One lane of lyrics at most; lanes of chords, any number** (settled 2026-12-12): there is one set
@@ -2057,6 +2060,37 @@ The lyrics across the top of the screen stay a View setting.
   it shows them whatever **L** says, on the lane, and the line above the notes gives its room
   back; hidden, or under All parts, which draws no lane of the player's, the words are on the line
   above the notes while **L** is on, and nowhere while it is off.
+
+## The song's chords and the lyrics are dedicated lanes
+
+**A lane made to show the song's chords or the lyrics is a dedicated lane: it holds no parts,
+what it shows never changes, and its card says what it is** (2026-12-13, asked for by the person,
+from a lane of the song's chords whose card offered a + to add a part).
+
+- **Which lanes**: a lane of chords with no part on it (the song's chords, from *New lane*'s
+  *Chords* or the row under *Not on a lane*) and the lane of lyrics. A lane of notes turned to
+  chords, which draws its parts' chords, is not one: it takes parts as a lane of notes does.
+- **It takes no part**: no + on its card, left out of every part's lane chip list (the Lanes
+  panel's and the Parts panel's) rather than listed dimmed, and passed over by the number keys,
+  **Alt** and **Alt+Shift**. **Why**: a part put on the song's chords turned the lane into its
+  parts' chords, silently swapping what it drew; a lane that cannot take one has nothing to offer
+  in those lists.
+- **What it shows is fixed**: its settings have no *Shows* row, and lyrics are made from *New lane*
+  alone, no lane turning to them. **Why**: turning the song's chords to lyrics, or the lyrics to
+  chords, is removing one lane and making another; a kind that cannot change keeps a dedicated
+  lane what it was made as.
+- **Its card says so**: after the letter badge, the square with the picture of what it shows (blue
+  with stacked notes, pink with a speech bubble), as its row under *Not on a lane* has, and while
+  unnamed *Song chords* or *Lyrics* in ink in place of the dim *Lane*. The letter badge stays, as
+  every lane is named by its letter.
+- **A lane of its parts' chords goes with its last part**, as a lane of notes does, and comes back
+  as it was on its letter, as one does. Kept with none, it would have become the song's chords, a
+  lane of another kind, locked against the part just taken off. A dedicated lane removed comes
+  back only as itself.
+- **No new kind in the saved views**: dedicated is a lane of chords with no part, or of lyrics,
+  so a view saved before keeps every lane it had; a lane of chords saved with no part opens as
+  the song's chords, which is what it drew. A new kind or a flag was weighed: it would have needed
+  a new view field, and a lane of chords with no part that is not the song's has nothing to draw.
 
 ## The lanes stand in a layout of boxes split in two
 

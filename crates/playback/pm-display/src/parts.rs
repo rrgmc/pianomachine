@@ -678,8 +678,8 @@ fn more_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
 }
 
 /// The items of part `part`'s lane chip's list: *No lane* first, checked when the part is on
-/// none; each lane there is, by its badge and label, checked when the part is on it and dimmed
-/// when it takes no parts; *New lane* with the letter it would take, dimmed with six lanes or when
+/// none; each lane taking parts, by its badge and label, checked when the part is on it (a
+/// dedicated lane, of the song's chords or the lyrics, is left out); *New lane* with the letter it would take, dimmed with six lanes or when
 /// the part is alone on its lane already; and, when the song has a chord part to choose, a line
 /// and then [*Set as chord part*](chord_part_item). `None` for a part there is not.
 fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<ListItem<PartsHit>>> {
@@ -687,12 +687,16 @@ fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
     let put = |on| PartsHit::PutPart { part, on };
     let mut items: Vec<ListItem<PartsHit>> = Vec::with_capacity(view.lanes.len() + 2);
     items.push(ListItem::item(words.msg("parts-no-lane"), put(PutOn::None)).checked(on.is_none()));
-    items.extend(view.lanes.iter().map(|lane| {
-        ListItem::item(lane.label.clone(), put(PutOn::Lane(lane.letter)))
-            .lead(Lead::Badge(lane.letter))
-            .checked(on == Some(lane.letter))
-            .enabled(lane.shows.holds_parts())
-    }));
+    items.extend(
+        view.lanes
+            .iter()
+            .filter(|lane| lane.takes_parts)
+            .map(|lane| {
+                ListItem::item(lane.label.clone(), put(PutOn::Lane(lane.letter)))
+                    .lead(Lead::Badge(lane.letter))
+                    .checked(on == Some(lane.letter))
+            }),
+    );
     let alone = on.is_some_and(|letter| {
         view.parts
             .iter()
@@ -1388,25 +1392,28 @@ mod tests {
             .collect()
     }
 
-    /// Lane A of notes, named; B of chords; C of notes, unnamed.
+    /// Lane A of notes, named; B of the song's chords, a dedicated lane; C of notes, unnamed.
     static LANES: LazyLock<Vec<LaneChoice>> = LazyLock::new(|| {
         vec![
             LaneChoice {
                 letter: letter(0),
                 name: "Right hand".into(),
                 shows: LaneShows::Notes,
+                takes_parts: true,
                 label: "Right hand".into(),
             },
             LaneChoice {
                 letter: letter(1),
                 name: String::new(),
                 shows: LaneShows::Chords,
+                takes_parts: false,
                 label: "Chart · Keys".into(),
             },
             LaneChoice {
                 letter: letter(2),
                 name: String::new(),
                 shows: LaneShows::Notes,
+                takes_parts: true,
                 label: "Notes".into(),
             },
         ]
@@ -1789,16 +1796,12 @@ mod tests {
                     put(0, PutOn::Lane(letter(0))),
                     false
                 ),
-                (
-                    "Chart · Keys".to_owned(),
-                    put(0, PutOn::Lane(letter(1))),
-                    false
-                ),
                 ("Notes".to_owned(), put(0, PutOn::Lane(letter(2))), false),
                 ("New lane".to_owned(), put(0, PutOn::New), false),
                 ("Set as chord part".to_owned(), None, false),
             ],
-            "No lane first and checked, and a part naming no chords cannot be the chord part"
+            "No lane first and checked, the song's chords left out as they take no part, and a part \
+             naming no chords cannot be the chord part"
         );
         // A line sets it apart from the lanes.
         let raw = lane_items(crate::words::messages(Locale::English), &view(&parts(4)), 0).unwrap();
@@ -1833,7 +1836,8 @@ mod tests {
                 true
             )
         );
-        // Every lane and New lane lead with their badges: A, B, C, and D for the new one.
+        // Every lane taking parts and New lane lead with their badges: A, C, and D for the new
+        // one; B, the song's chords, is left out.
         let badges: Vec<String> = layout
             .list
             .as_ref()
@@ -1850,11 +1854,11 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(badges, ["A", "B", "C", "D"]);
+        assert_eq!(badges, ["A", "C", "D"]);
         // A part on a lane: that lane checked.
         let items = list_items(&open(2));
         assert_eq!(
-            items[3],
+            items[2],
             ("Notes".to_owned(), put(2, PutOn::Lane(letter(2))), true)
         );
         assert!(!items[0].2, "No lane unchecked");
@@ -1924,7 +1928,11 @@ mod tests {
                 )
             })
             .count();
-        assert_eq!(letters, LANES.len(), "only the lanes' badges");
+        assert_eq!(
+            letters,
+            LANES.iter().filter(|l| l.takes_parts).count(),
+            "only the badges of the lanes taking parts"
+        );
     }
 
     #[test]
