@@ -23,7 +23,7 @@ use crate::color::{Rgb, text_on};
 use crate::frame::PanelId;
 use crate::fretted::LaneInstrument;
 use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
-use crate::list_popup::{Lead, ListItem, ListPopup, SHAPE_ASPECT, badge, lay_shape};
+use crate::list_popup::{Lead, ListItem, ListPopup, SHAPE_ASPECT, badge, lay_shape, new_badge};
 use crate::panels::Sheet;
 use crate::parts::{ChordPartChoice, chord_part_item, timeline};
 use crate::pictures;
@@ -1294,7 +1294,7 @@ impl Rows<'_> {
                 view.list == Some(LanesList::NewLane),
                 LanesHit::NewLane,
             );
-            badge(&mut self.layer, spot, letter);
+            new_badge(&mut self.layer, spot, letter);
             self.anchors.push((Anchor::NewLane, rect));
             theme::INK
         } else {
@@ -1903,7 +1903,7 @@ fn list_items(
                         on: PutOn::New,
                     },
                 )
-                .lead(view.free.map_or(Lead::None, Lead::Badge))
+                .lead(view.free.map_or(Lead::None, Lead::New))
                 .enabled(view.free.is_some() && !alone(view, part)),
             );
             if let Some(choice) = view.chord_part {
@@ -2797,9 +2797,26 @@ mod tests {
             &layout,
             &[with(NewLaneOf::Part(3)), with(NewLaneOf::Chords)],
         );
-        // The button shows the letter the lane would take.
+        // The button shows the lane it would make, D, as an outline in D's color with a plus:
+        // no letter, which would read as a lane there is.
         let button = rect_of(&layout, LanesHit::NewLane).unwrap();
-        assert!(says_inside(&layout, button, "D"));
+        assert!(!says_inside(&layout, button, "D"));
+        let inside = |w: &&ui::Widget<LanesHit>| {
+            w.rect.x >= button.x
+                && w.rect.y >= button.y
+                && w.rect.x + w.rect.w <= button.x + button.w
+                && w.rect.y + w.rect.h <= button.y + button.h
+        };
+        let d = letter(3).color();
+        assert!(
+            widgets(&layout)
+                .filter(inside)
+                .any(|w| matches!(w.kind, Kind::Outline { color, .. } if color == d))
+        );
+        assert!(widgets(&layout).filter(inside).any(|w| matches!(
+            w.kind,
+            Kind::Picture { glyph: Glyph::Plus, color } if color == d
+        )));
     }
 
     #[test]
@@ -2848,7 +2865,7 @@ mod tests {
         assert!(matches!(rows[1], ListItem::Item { lead: Lead::Badge(l), .. } if l == a));
         assert!(matches!(
             rows.last(),
-            Some(ListItem::Item { lead: Lead::Badge(l), .. }) if *l == letter(3)
+            Some(ListItem::Item { lead: Lead::New(l), .. }) if *l == letter(3)
         ));
         // Strings, alone on B: no new lane. Voice, on none: No lane checked.
         assert!(!items(&v, LanesList::PartLane(2)).last().unwrap().3);

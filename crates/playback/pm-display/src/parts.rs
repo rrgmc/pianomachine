@@ -699,7 +699,7 @@ fn more_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
 
 /// The items of part `part`'s lane chip's list: *No lane* first, checked when the part is on
 /// none; each lane there is, by its badge and label, checked when the part is on it and dimmed
-/// when it takes no parts; *New lane* with the letter it would take, dimmed with six lanes or when
+/// when it takes no parts; *New lane* led by [the lane it would make](Lead::New), dimmed with six lanes or when
 /// the part is alone on its lane already; and, when the song has a chord part to choose, a line
 /// and then [*Set as chord part*](chord_part_item). `None` for a part there is not.
 fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<ListItem<PartsHit>>> {
@@ -722,7 +722,7 @@ fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
     let new = ListItem::item(words.msg("parts-new-lane"), put(PutOn::New))
         .enabled(view.free.is_some() && !alone);
     items.push(match view.free {
-        Some(free) => new.lead(Lead::Badge(free)),
+        Some(free) => new.lead(Lead::New(free)),
         None => new,
     });
     if let Some(choice) = view.chord_part {
@@ -1871,7 +1871,8 @@ mod tests {
                 true
             )
         );
-        // Every lane and New lane lead with their badges: A, B, C, and D for the new one.
+        // Every lane leads with its badge, A, B and C; New lane with an outline of D's in its
+        // color and a plus, no letter, so it is not read as a lane there is.
         let badges: Vec<String> = layout
             .list
             .as_ref()
@@ -1888,7 +1889,18 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(badges, ["A", "B", "C", "D"]);
+        assert_eq!(badges, ["A", "B", "C"]);
+        let d = letter(3).color();
+        let popup = &layout.list.as_ref().unwrap().layer.widgets;
+        assert!(
+            popup
+                .iter()
+                .any(|w| matches!(w.kind, Kind::Outline { color, .. } if color == d))
+        );
+        assert!(popup.iter().any(|w| matches!(
+            w.kind,
+            Kind::Picture { glyph: Glyph::Plus, color } if color == d
+        )));
         // A part on a lane: that lane checked.
         let items = list_items(&open(2));
         assert_eq!(

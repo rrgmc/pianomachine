@@ -1854,6 +1854,9 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
 - **New lane opens a list** (settled 2026-12-12): the song's parts, then *Chords*, then *Lyrics*.
   A lane of notes exists only while a part is on it, so it is made with its first part; it shows
   the letter it would take, and is dimmed with six lanes.
+- **A lane not made yet does not look like one** (2026-12-13): *New lane*, the button and the item
+  in a lane chip's list, leads with an outline of its letter's badge, in that letter's color, with
+  a **+** in it. A filled badge read as a lane already there, listed beside the lanes that are.
 - **Rotate goes** (settled 2026-12-12), with Alt+`]` and Alt+`[`: it moved every lane's parts to the
   next lane, which lettered lanes that keep their letters no longer allow; phase 2's *Arrange*
   swaps two lanes' places instead.

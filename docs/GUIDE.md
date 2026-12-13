@@ -409,7 +409,8 @@ its color, its light, its kind of instrument's picture, its name, and its **lane
 
 After the cards come:
 
-- **New lane**, with the badge of the letter the lane would take. It opens a list: the song's
+- **New lane**, led by the lane it would make: an outlined square in that letter's color with a
+  **+** in it, not a filled badge, since the lane is not there yet. It opens a list: the song's
   parts (pick one to put it alone on a new lane of notes), then **Chords** (a lane of chords, on a
   blue square with stacked notes), then **Lyrics** (a lane of lyrics, on a pink square with a
   speech bubble, for a song with lyrics while no lane shows them). With six lanes it is dimmed.
@@ -429,7 +430,7 @@ On a phone the pencil is beside close, and **Shape** stays while Edit is off.
 the same on the Lanes panel and the Parts panel. A click opens a list: first **No lane**, which
 takes the part off its lane so it is only heard; then the lanes, each by its badge and its name (or
 what it shows, while it has none), the part's own lane checked, and a lane of chords or lyrics
-listed dimmed, since parts do not go there; and last **New lane** with the letter it would take,
+listed dimmed, since parts do not go there; and last **New lane**, led by the same outlined **+** in the color of the letter it would take,
 which puts the part alone on a new lane (dimmed with six lanes, or while the part is already alone on its
 lane). Under a line, the list ends in **Set as chord part**, which makes the part the song's
 [chord part](#parts); it is ticked while the part is the one, and picking it then goes back to

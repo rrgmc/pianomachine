@@ -27,6 +27,9 @@ pub enum Lead {
     None,
     /// A lane's letter badge.
     Badge(Letter),
+    /// A lane not made yet, the one *New lane* makes: its letter's badge as an outline in its
+    /// color with a plus in it, so it is not read as a lane there is.
+    New(Letter),
     /// A part's number on a square in its color, as the parts' rows draw it.
     Number {
         /// The number shown, from 1.
@@ -228,7 +231,7 @@ impl Metrics {
     fn lead_w(&self, text: &Text, scale: Scale, lead: &Lead) -> f32 {
         match lead {
             Lead::None => 0.0,
-            Lead::Badge(_) | Lead::Glyph { .. } => self.lead_side,
+            Lead::Badge(_) | Lead::New(_) | Lead::Glyph { .. } => self.lead_side,
             Lead::Number { number, .. } => self
                 .lead_side
                 .max(text.small().width(&number.to_string()) + scale.pt(6.0)),
@@ -314,6 +317,46 @@ pub(crate) fn lay_badge<H: Copy>(
     layer.fill(square, fill, side * 0.22);
     let size = badge_size(layer.scale, side);
     layer.label(square, &letter.char().to_string(), size, ink, Align::Center);
+}
+
+/// Lays out the badge of a lane not made yet in `rect`: [`badge`]'s rounded square as an outline
+/// in `color`, its letter's, with a plus in it in the same color, so *New lane* is not read as a
+/// lane there is.
+pub fn new_badge<H: Copy>(layer: &mut Layer<H>, rect: FRect, letter: Letter) {
+    lay_new_badge(layer, rect, letter.color());
+}
+
+/// [`new_badge`] in `color`, for one drawn dim.
+pub(crate) fn lay_new_badge<H: Copy>(layer: &mut Layer<H>, rect: FRect, color: Rgb) {
+    let side = rect.w.min(rect.h).max(0.0);
+    let square = FRect::new(
+        rect.x + (rect.w - side) / 2.0,
+        rect.y + (rect.h - side) / 2.0,
+        side,
+        side,
+    );
+    layer.push(
+        square,
+        Kind::Outline {
+            color,
+            radius: side * 0.22,
+        },
+        None,
+    );
+    let inset = side * 0.2;
+    layer.push(
+        FRect::new(
+            square.x + inset,
+            square.y + inset,
+            side - 2.0 * inset,
+            side - 2.0 * inset,
+        ),
+        Kind::Picture {
+            glyph: Glyph::Plus,
+            color,
+        },
+        None,
+    );
 }
 
 /// `color` faded toward the box's fill, for what is drawn on a disabled item.
@@ -473,6 +516,9 @@ impl<H: Copy> ListPopup<H> {
                             ink(letter.color()),
                             ink(Letter::INK),
                         ),
+                        &Lead::New(letter) => {
+                            lay_new_badge(&mut layer, lead_rect, ink(letter.color()));
+                        }
                         &Lead::Number { number, color } => {
                             layer.fill(lead_rect, ink(color), s.pt(4.0));
                             layer.label(
