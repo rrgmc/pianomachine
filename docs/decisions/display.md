@@ -252,6 +252,12 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
 - **The box of the part under the Parts panel's cursor is framed** as the cursor's lane is, in
   the same blue, inside the box's edges (the boxes have no gap of their own to frame in), down to
   the keys (2026-12-04).
+- **On the Stage, the lane of the part under the cursor is framed the same way** (2026-12-13):
+  each lane stands in a box of its own, drawn as a stage of one lane, so the frame that marked the
+  cursor's lane among the others on one stage never showed there. The quiet gray frame every box
+  has turns the cursor's blue, inside the box's edges and around its keys, with more than one
+  lane shown, as the grid's boxes are; with the cursor on the Chords or Lyrics line, the lane
+  showing them is framed.
 - **The lanes can be laid out in rows of their own, as a remembered setting**
   (`--lanes-per-row N|all`, *All* at first; 2026-12-04, set with the grid picker since
   2026-12-05). Side by
@@ -2167,6 +2173,13 @@ the row heights, and lanes as wide as their keys).
   spreadsheet, were weighed: as able, but harder to reach that shape by touch.
 - **Nobody has to arrange anything**: a new lane halves the largest box along its longer side. A
   hidden lane's box closes up and comes back where it was when shown.
+- **A new lane takes its letter's place in the reading order** (2026-12-13): before the first lane
+  with a later letter, or last. Of boxes the same size, the one beside that place is halved, so no
+  lane moves; when a larger box is elsewhere, it is halved and the lanes between it and that place
+  each move one box on. **Why**: *Shapes* offers every shape with the lanes in letter order, and a
+  new lane halved into the first box broke that: lanes A over B with C added stood A, C | B, a
+  shape the list did not have, so none of its shapes was checked. Lanes the person put out of
+  order keep their order.
 - **Arranged two ways**: *Shapes*, the shapes for the lanes there are (2 for two lanes, 6 for
   three, 22 for four), picked from a list; and *Arrange* on the Stage, where a lane dragged by its
   label onto another's edge docks there and onto its middle swaps the two. A drag works the same by
@@ -2174,10 +2187,13 @@ the row heights, and lanes as wide as their keys).
   while it is dragged, the mouse pointer is the system's two-way arrow** (2026-12-13): left-right
   for an upright one, up-down for a flat one, as a window's edge shows it can be dragged; the gap
   is thin and nothing else says it moves.
-- **A right-click on a shape in the list, or a long press, stands the lanes in it and leaves the
-  list open** (2026-12-13), on the Stage's list and the Lanes sheet's alike: with 22 shapes for
-  four lanes, trying them one after another is how one is chosen, and reopening the list for each
-  was the cost. A click still picks one and closes the list.
+- **A click on a shape in the list stands the lanes in it and leaves the list open; a right-click,
+  or a long press, stands them in it and is done** (2026-12-13), on the Stage's list and the Lanes
+  sheet's alike: with 22 shapes for four lanes, trying them one after another is how one is chosen,
+  and reopening the list for each was the cost. Trying is the common case, so it is the plain
+  click; the right-click closes the list and ends arranging as *Done* does, once the shape is the
+  one. This swaps the first cut of the same day, where the right-click tried a shape and the click
+  closed the list.
 - **Boxes of fixed size, keys stretched to fill them**: a lane as wide as its keys made the lanes
   slide sideways as auto-fit changed the keys, and made a layout impossible to plan. A box keeps
   its size; its keys fill it, capped against their height and centered, as [Pocket's

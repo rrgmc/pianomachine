@@ -6,14 +6,15 @@
 //! Each row has the part's number on a square in its color (a click picks the part out on the
 //! screen, a right-click or a long press opens [its color picker](ColorOpen)), its light, its kind
 //! picture, its name with a note after the part playing the sung line and a chord after the song's
-//! chord part, its timeline under the name (G), **Solo** and **Mute**, the part's own switches,
+//! chord part, its timeline under the name (G, or the View panel's switch), **Solo** and **Mute**, the part's own switches,
 //! and its **lane chip**: the lane's letter badge while the part is on a lane, a dim "–" while it
 //! is on none. A click on the chip opens [a list](PartsList::PartLane): *No lane*, then the lanes
 //! by letter and name (a lane of chords or lyrics listed dimmed, since parts cannot go there), then
 //! *New lane* with the letter it would take; see [the
 //! decision](../../../docs/decisions/parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it).
 //! Under the parts are By channel, the song's [chord part](PartsList::ChordPart) as a list, and
-//! Reset. The header holds the timelines button, Slim and Close. The slim panel ends each row
+//! Reset. The header holds Color by, whose [list](PartsList::Colors) picks how the notes are
+//! colored, Slim and Close. The slim panel ends each row
 //! in a "⋯" button, drawn as what the part sounds like, whose [list](PartsList::More) holds its Solo
 //! and Mute.
 //!
@@ -28,7 +29,7 @@
 use sdl3::render::{FRect, WindowCanvas};
 use sm_locale::{Catalog, Locale};
 
-use crate::color::{Rgb, behind_text, mix, text_on};
+use crate::color::{Rgb, Scheme, behind_text, mix, text_on};
 use crate::lane::{LaneChoice, Letter, PutOn};
 use crate::list_popup::{Lead, ListItem, ListPopup, badge, lay_badge};
 use crate::pictures;
@@ -42,8 +43,11 @@ use crate::view::falling_fill;
 pub enum PartsHit {
     /// The header's close button.
     Close,
-    /// The header's timelines button: each part's timeline under its name, or none (G).
-    Timelines,
+    /// The header's Color by: [its list](PartsList::Colors) of the color schemes opened under
+    /// it, or closed again.
+    ColorsOpen,
+    /// An item of Color by's list: the notes colored so.
+    Scheme(Scheme),
     /// The header's width button: the slim panel, or back to the whole one.
     Slim,
     /// A part's own Solo: while any part is soloed, only the soloed parts sound.
@@ -105,6 +109,9 @@ pub enum PartsList {
     /// A part's "⋯" in the slim panel: its Solo and Mute, each checked while on, answering
     /// [`PartsHit::Solo`] and [`PartsHit::Mute`].
     More(usize),
+    /// The header's Color by: each color scheme, the one in use checked, answering
+    /// [`PartsHit::Scheme`].
+    Colors,
 }
 
 /// The song's chord part, as the Parts panel offers it: see [the
@@ -183,6 +190,8 @@ pub struct PartsView<'a> {
     /// The slim panel (the header's width button): each part's name with its lane chip and a
     /// "⋯" whose list holds its Solo and Mute, and Reset as a picture.
     pub slim: bool,
+    /// How the notes are colored: checked in Color by's list.
+    pub scheme: Scheme,
 }
 
 /// The color picker open under a part's number, over the rows.
@@ -443,9 +452,9 @@ impl PartsLayout {
         let body = panel.body;
         // A list hangs from its button, in the panel's column of the whole area.
         let column = FRect::new(panel.rect.x, area.y, panel.rect.w, area.h);
-        let list = view
-            .list
-            .and_then(|open| list_popup(text, (s, words), (&rows, body, column), view, open));
+        let list = view.list.and_then(|open| {
+            list_popup(text, (s, words), (&rows, &chrome, body, column), view, open)
+        });
         let picker = if list.is_none() {
             view.color_open
                 .and_then(|open| color_picker(text, s, &rows, panel.rect, open, words))
@@ -614,7 +623,7 @@ impl PartsLayout {
     }
 }
 
-/// Lays out the panel's frame and header: its name, and as pictures the timelines, the width and
+/// Lays out the panel's frame and header: its name, and as pictures Color by, the width and
 /// Close.
 fn lay_out_header(
     text: &Text,
@@ -656,15 +665,26 @@ fn lay_out_header(
         PartsHit::Slim,
     );
     let next_x = right - gap - t;
-    // The timelines, for a touch screen with no G key; lit while they are shown.
+    // How the notes are colored, the View panel's Colors one list away; lit while it is open.
     chrome.button(
         FRect::new(next_x, header.y, t, t),
-        ("", Some(Glyph::Timelines)),
+        ("", Some(Glyph::Colors)),
         Style::Plain,
-        view.timelines.is_some(),
-        PartsHit::Timelines,
+        view.list == Some(PartsList::Colors),
+        PartsHit::ColorsOpen,
     );
     chrome
+}
+
+/// The items of Color by's list: each color scheme by its name, the one in use checked.
+fn colors_items(words: &Catalog, view: &PartsView) -> Vec<ListItem<PartsHit>> {
+    Scheme::ALL
+        .iter()
+        .map(|&scheme| {
+            ListItem::item(scheme.label(words), PartsHit::Scheme(scheme))
+                .checked(scheme == view.scheme)
+        })
+        .collect()
 }
 
 /// The items of part `part`'s "⋯" list: its Solo and Mute, each by its picture's words and
@@ -679,7 +699,8 @@ fn more_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
 
 /// The items of part `part`'s lane chip's list: *No lane* first, checked when the part is on
 /// none; each lane taking parts, by its badge and label, checked when the part is on it (a
-/// dedicated lane, of the song's chords or the lyrics, is left out); *New lane* with the letter it would take, dimmed with six lanes or when
+/// dedicated lane, of the song's chords or the lyrics, is left out); *New lane* led by [the lane
+/// it would make](Lead::New), dimmed with six lanes or when
 /// the part is alone on its lane already; and, when the song has a chord part to choose, a line
 /// and then [*Set as chord part*](chord_part_item). `None` for a part there is not.
 fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<ListItem<PartsHit>>> {
@@ -706,7 +727,7 @@ fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
     let new = ListItem::item(words.msg("parts-new-lane"), put(PutOn::New))
         .enabled(view.free.is_some() && !alone);
     items.push(match view.free {
-        Some(free) => new.lead(Lead::Badge(free)),
+        Some(free) => new.lead(Lead::New(free)),
         None => new,
     });
     if let Some(choice) = view.chord_part {
@@ -754,17 +775,34 @@ fn chord_part_items(words: &Catalog, choice: &ChordPartChoice) -> Vec<ListItem<P
     items
 }
 
-/// Lays the list `open` out under the button that opens it, found in `rows`, kept inside
-/// `within`: `None` while that button is scrolled out of `body`, or the list has nothing to
-/// show.
+/// Lays the list `open` out under the button that opens it, found in `rows` (or in the header,
+/// `chrome`, for Color by's), kept inside `within`: `None` while a row's button is scrolled out
+/// of `body`, or the list has nothing to show.
 fn list_popup(
     text: &Text,
     (s, words): (Scale, &Catalog),
-    (rows, body, within): (&Layer<PartsHit>, FRect, FRect),
+    (rows, chrome, body, within): (&Layer<PartsHit>, &Layer<PartsHit>, FRect, FRect),
     view: &PartsView,
     open: PartsList,
 ) -> Option<ListPopup<PartsHit>> {
+    if open == PartsList::Colors {
+        let anchor = chrome
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(PartsHit::ColorsOpen))
+            .map(|w| w.rect)?;
+        return Some(ListPopup::new(
+            text,
+            s,
+            anchor,
+            within,
+            &colors_items(words, view),
+            PartsHit::ListClose,
+            view.list_scroll,
+        ));
+    }
     let (anchor_hit, items) = match open {
+        PartsList::Colors => return None,
         PartsList::PartLane(part) => (PartsHit::Lane(part), lane_items(words, view, part)?),
         PartsList::More(part) => (PartsHit::More(part), more_items(words, view, part)?),
         PartsList::ChordPart => (
@@ -1443,6 +1481,7 @@ mod tests {
             color_open: None,
             timelines: None,
             slim: false,
+            scheme: Scheme::PitchClass,
         }
     }
 
@@ -1836,8 +1875,9 @@ mod tests {
                 true
             )
         );
-        // Every lane taking parts and New lane lead with their badges: A, C, and D for the new
-        // one; B, the song's chords, is left out.
+        // Every lane taking parts leads with its badge, A and C (B, the song's chords, is left
+        // out); New lane with an outline of D's in its color and a plus, no letter, so it is not
+        // read as a lane there is.
         let badges: Vec<String> = layout
             .list
             .as_ref()
@@ -1854,7 +1894,18 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(badges, ["A", "C", "D"]);
+        assert_eq!(badges, ["A", "C", "+"]);
+        let d = letter(3).color();
+        let popup = &layout.list.as_ref().unwrap().layer.widgets;
+        assert!(
+            popup
+                .iter()
+                .any(|w| matches!(w.kind, Kind::Outline { color, .. } if color == d))
+        );
+        assert!(popup.iter().any(|w| matches!(
+            w.kind,
+            Kind::Label { ref text, color, .. } if text == "+" && color == d
+        )));
         // A part on a lane: that lane checked.
         let items = list_items(&open(2));
         assert_eq!(
@@ -2295,10 +2346,46 @@ mod tests {
     }
 
     #[test]
+    fn color_by_lists_the_schemes_under_the_header_the_one_in_use_checked() {
+        let list = parts(6);
+        let closed = lay_out(&list, false, 720.0, 0.0);
+        assert!(!button(&closed, PartsHit::ColorsOpen).2);
+        let open = lay_out_view(
+            &PartsView {
+                list: Some(PartsList::Colors),
+                scheme: Scheme::Part,
+                ..view(&list)
+            },
+            false,
+            720.0,
+        );
+        assert!(button(&open, PartsHit::ColorsOpen).2, "lit while open");
+        let words = crate::words::messages(Locale::English);
+        assert_eq!(
+            list_items(&open),
+            Scheme::ALL
+                .iter()
+                .map(|&scheme| (
+                    scheme.label(words),
+                    Some(PartsHit::Scheme(scheme)),
+                    scheme == Scheme::Part
+                ))
+                .collect::<Vec<_>>(),
+            "every scheme, in order, the one in use checked"
+        );
+        let popup = open.list.as_ref().expect("the list hangs from the header");
+        let anchor = rect_of(&open, PartsHit::ColorsOpen);
+        assert!(
+            popup.rect.y >= anchor.y + anchor.h - 0.5,
+            "under its button"
+        );
+    }
+
+    #[test]
     fn the_header_s_buttons_are_square_pictures() {
         let list = parts(6);
         let layout = lay_out(&list, false, 720.0, 0.0);
-        for hit in [PartsHit::Close, PartsHit::Slim, PartsHit::Timelines] {
+        for hit in [PartsHit::Close, PartsHit::Slim, PartsHit::ColorsOpen] {
             assert_eq!(click(&layout, hit), Some(hit));
             let (label, glyph, _) = button(&layout, hit);
             assert!(label.is_empty() && glyph.is_some(), "{hit:?}");

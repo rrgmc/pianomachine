@@ -1402,13 +1402,19 @@ struct Derived {
 }
 
 impl Derived {
-    fn of(lanes: &Lanes, muted: &[bool], solo: &[bool]) -> Self {
+    /// What `lanes` make of `parts`, with each part's own Mute and Solo, `muted` and `solo`.
+    fn of(lanes: &Lanes, parts: &Parts, muted: &[bool], solo: &[bool]) -> Self {
+        let kinds: Vec<pm_display::PartKind> = parts
+            .parts
+            .iter()
+            .map(|part| pm_display::PartKind::of_program(part.program))
+            .collect();
         Self {
             played: lanes.played(),
             lane: lanes.lane_numbers(),
             muted: lanes.muted(muted),
             solo: lanes.soloed(solo),
-            by_letter: lanes.by_letter(),
+            by_letter: lanes.by_letter(&kinds),
             on: Letter::ALL.map(|letter| lanes.lane(letter).is_some()),
             lyrics_lane: lanes.lyrics_lane().map(|letter| letter.index() as u8),
         }
@@ -1477,7 +1483,33 @@ impl Loaded {
     /// Makes again what the screen and the audio read: after any change of the lanes or of a
     /// part's own Mute or Solo.
     fn lanes_changed(&mut self) {
-        self.derived = Derived::of(&self.lanes, &self.muted, &self.solo);
+        self.derived = Derived::of(&self.lanes, &self.parts, &self.muted, &self.solo);
+    }
+
+    /// The families of lane `letter`'s parts, in the app's language: what the lane is called
+    /// while the player has not named it, one family or two joined by "+" ("Keys+Bass"). Empty
+    /// for a lane with no part, or with parts of more than [`LANE_FAMILIES_NAMED`] families.
+    fn lane_family(&self, letter: Letter) -> String {
+        let families = &self.derived.by_letter.families[letter.index()];
+        if families.len() > LANE_FAMILIES_NAMED {
+            return String::new();
+        }
+        families
+            .iter()
+            .map(|&kind| family_word(kind))
+            .collect::<Vec<_>>()
+            .join("+")
+    }
+
+    /// What lane `letter` is called: the name the player gave it, else
+    /// [its parts' family](Loaded::lane_family); empty for neither.
+    fn lane_called(&self, letter: Letter) -> String {
+        let name = &self.derived.by_letter.names[letter.index()];
+        if name.is_empty() {
+            self.lane_family(letter)
+        } else {
+            name.clone()
+        }
     }
 
     /// Whether the song's chord marks read as a chart, for a lane of chords to show.
@@ -3278,14 +3310,15 @@ impl App {
         ))
     }
 
-    /// Stands the lanes in the shape at `index` of Arrange's list, and closes the list.
+    /// Stands the lanes in the shape at `index` of Arrange's list, closes the list and ends
+    /// arranging, as *Done* does: a right-click or a long press on a shape, once it is the one.
     fn pick_shape(&mut self, index: usize) {
         self.try_shape(index);
-        self.shapes_open = false;
+        self.end_arranging();
     }
 
-    /// Stands the lanes in the shape at `index` of Arrange's list, leaving the list open: a
-    /// right-click or a long press on a shape, to try one after another and see each on the Stage.
+    /// Stands the lanes in the shape at `index` of Arrange's list, leaving the list open: a click
+    /// on a shape, to try one after another and see each on the Stage.
     fn try_shape(&mut self, index: usize) {
         if self.compact() {
             if let Some(shape) = self.compact_shapes().into_iter().nth(index) {
@@ -3344,7 +3377,7 @@ impl App {
         }
         let frame = self.song_frame();
         if let Some(ShapesHit::Pick(index)) = self.shapes_list(&frame).and_then(|l| l.hit(x, y)) {
-            self.try_shape(index);
+            self.pick_shape(index);
             return true;
         }
         // The panel takes the press where it lies, as a right-click there does, so a press on a
@@ -4713,6 +4746,7 @@ impl App {
             .as_ref()
             .map_or_else(Controls::default, |loaded| Controls {
                 chord_name_colors: self.chord_name_colors,
+                part_timelines: self.timelines,
                 ..controls(
                     &self.practice,
                     (
@@ -4892,6 +4926,7 @@ impl App {
                 LaneLine {
                     letter,
                     name: naming.map_or_else(|| lane.name.clone(), |(_, text)| text.clone()),
+                    family: loaded.lane_family(letter),
                     naming: naming.is_some(),
                     shows: lane.shows,
                     from: lane.from,
@@ -4995,6 +5030,7 @@ impl App {
                 (self.screen.timelines(), self.screen.progress(now))
             }),
             slim: self.parts_slim,
+            scheme: self.scheme,
         }
     }
 
@@ -5044,7 +5080,8 @@ impl App {
         }
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Timelines => self.toggle_timelines(),
+            PartsHit::ColorsOpen => self.open_parts_list(PartsList::Colors, list_was),
+            PartsHit::Scheme(scheme) => self.control(ControlHit::Scheme(scheme)),
             PartsHit::Slim => {
                 self.parts_slim = !self.parts_slim;
                 let slim = self.parts_slim;
@@ -5607,15 +5644,18 @@ impl App {
         Ok(())
     }
 
-    /// The lanes' names as the screen draws them, by letter: the one being typed as typed so far.
+    /// The lanes' names as the screen draws them, by letter: what each is called, its name or its
+    /// parts' family, and the one being typed as typed so far.
     fn lane_names_shown(&self) -> Vec<String> {
         if let Some(kind) = self.loaded.as_ref().and_then(Loaded::family_shown) {
-            return vec![words::say(kind.label_key())];
+            return vec![family_word(kind)];
         }
-        let mut names = self
-            .loaded
-            .as_ref()
-            .map_or_else(Vec::new, |loaded| loaded.derived.by_letter.names.to_vec());
+        let mut names = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
+            Letter::ALL
+                .into_iter()
+                .map(|letter| loaded.lane_called(letter))
+                .collect()
+        });
         if let Some((letter, typed)) = &self.lane_naming
             && let Some(name) = names.get_mut(letter.index())
         {
@@ -5919,8 +5959,10 @@ impl App {
             return;
         };
         let name = match family {
-            Some(kind) => words::say(kind.label_key()),
-            None => words::say("screen-every-lane"),
+            Some(kind) => family_word(kind),
+            None => pm_display::words::messages(words::locale())
+                .msg("screen-every-lane")
+                .into_owned(),
         };
         self.notify(name);
     }
@@ -5967,6 +6009,7 @@ impl App {
             ControlHit::ChordNameColors => self.toggle_chord_name_colors(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
             ControlHit::DrumTracks => self.toggle_drums_always(),
+            ControlHit::PartTimelines => self.toggle_timelines(),
             #[cfg(feature = "midi")]
             ControlHit::MidiIn => self.open_port_list(pm_midi::Direction::In),
             #[cfg(feature = "midi")]
@@ -6163,13 +6206,13 @@ impl App {
             return;
         }
         let frame = self.song_frame();
-        // Arrange's list of shapes: a right-click on a shape stands the lanes in it and leaves the
-        // list open, to try the next; anywhere else on the list it does nothing.
+        // Arrange's list of shapes: a right-click on a shape stands the lanes in it and is done,
+        // closing the list and ending arranging; anywhere else on the list it does nothing.
         if let Some(shapes) = self.shapes_list(&frame)
             && shapes.covers(x, y)
         {
             if let Some(ShapesHit::Pick(index)) = shapes.hit(x, y) {
-                self.try_shape(index);
+                self.pick_shape(index);
             }
             return;
         }
@@ -6292,10 +6335,11 @@ impl App {
         {
             return self.menu_click(hit);
         }
-        // Arrange's list of shapes takes the click wherever it lands: off it, it closes.
+        // Arrange's list of shapes takes the click wherever it lands: on a shape, it tries it and
+        // stays open for the next; off it, it closes.
         if let Some(shapes) = self.shapes_list(&frame) {
             match shapes.hit(wx, wy) {
-                Some(ShapesHit::Pick(index)) => self.pick_shape(index),
+                Some(ShapesHit::Pick(index)) => self.try_shape(index),
                 Some(ShapesHit::Close) => self.shapes_open = false,
                 None => {}
             }
@@ -7937,6 +7981,7 @@ fn controls(
 ) -> Controls {
     Controls {
         chord_name_colors: false,
+        part_timelines: false,
         by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
         duration_us: loaded.song.duration_us,
         scheme,
@@ -7966,6 +8011,18 @@ fn controls(
         drums_always,
         midi: cfg!(feature = "midi"),
     }
+}
+
+/// The most families a lane is named after while the player has not named it: past two the name
+/// grows too long to read at the top of a lane, and says little.
+const LANE_FAMILIES_NAMED: usize = 2;
+
+/// The word for instrument family `kind` in the app's language, as the all-parts grid labels its
+/// boxes: the screen's catalog has it, not the app's.
+fn family_word(kind: pm_display::PartKind) -> String {
+    pm_display::words::messages(words::locale())
+        .msg(kind.label_key())
+        .into_owned()
 }
 
 /// The catalog key that names `choice` in the notice.
@@ -9258,6 +9315,39 @@ mod tests {
         // Unsoloing Keys leaves Bass soloed.
         loaded.toggle_solo_family(0);
         assert_eq!(loaded.solo, [false, false, true]);
+    }
+
+    #[test]
+    fn an_unnamed_lane_is_called_by_up_to_two_families_and_a_name_wins() {
+        let song = Song::default();
+        let part = |name: &str, program| pm_song::Part {
+            name: name.into(),
+            program: Some(program),
+            selectors: vec![],
+        };
+        let parts = Parts::new(
+            &song,
+            vec![
+                part("Acoustic Piano", 0),
+                part("Electric Bass", 33),
+                part("Strings", 48),
+            ],
+        );
+        let mut loaded = Loaded::new(song, parts);
+        let a = loaded.lanes.put_on_new(0).unwrap();
+        loaded.lanes_changed();
+        let keys = family_word(pm_display::PartKind::Keys);
+        let bass = family_word(pm_display::PartKind::Bass);
+        assert_eq!(loaded.lane_called(a), keys);
+        loaded.lanes.put(1, Some(a));
+        loaded.lanes_changed();
+        assert_eq!(loaded.lane_called(a), format!("{keys}+{bass}"));
+        loaded.lanes.put(2, Some(a));
+        loaded.lanes_changed();
+        assert_eq!(loaded.lane_called(a), "", "three families: no name");
+        loaded.lanes.edit(a, |lane| lane.name = "Band".into());
+        loaded.lanes_changed();
+        assert_eq!(loaded.lane_called(a), "Band", "the player's name wins");
     }
 
     #[test]

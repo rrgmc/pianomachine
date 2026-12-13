@@ -1384,6 +1384,14 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-seek-timeline-hint")),
             Control::Switch(state.seek_timeline, SideHit::SeekTimeline),
         );
+        rows.row(
+            &w("panel-part-timelines"),
+            Some(&w("panel-part-timelines-hint")),
+            Control::Switch(
+                c.part_timelines,
+                SideHit::Control(ControlHit::PartTimelines),
+            ),
+        );
         // Seldom wanted, so here rather than on the Parts panel: a packaged song's parts as its
         // file has them, one a MIDI channel.
         if let Some(on) = state.by_channel {

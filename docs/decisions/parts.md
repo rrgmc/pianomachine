@@ -344,3 +344,22 @@ is what the panels show of them.
   with parts heard keeps its own Mute instead; *Off* is no lane and muted. See [the lanes
   lettered](display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter) for how its
   cells become letters.
+
+## An unnamed lane is called by its parts' family
+
+**A lane the player has not named is called by the instrument families of its parts, one or two of
+them** (2026-12-13): **Keys**, **Bass**, **Strings** and so on, the kinds the parts' pictures and
+the all-parts grid's boxes already use; two are joined by a plus, in the order of the parts, as
+**Keys+Bass**. With three families or more, or no part, it has no name, as before. A name the
+player gives always wins; clearing it brings the families back.
+
+- **Two at most**: a melody with its bass, or a piano with its strings, is a common pair and reads
+  well as one name; a third family makes the name too long for the top of a lane and says little
+  more than the parts' pictures beside it.
+
+- **Why**: most lanes hold one instrument, and a bare letter said nothing of what falls on it until
+  the player stopped to type a name.
+- **It is worked out, not stored**: the lane's own name stays the player's alone, so a view saves
+  only what was typed, and the family follows as parts come and go.
+- **It shows wherever the name does**: at the top of the lane, in its box while arranging, on its
+  card in the Lanes panel, and in the lists of lanes.

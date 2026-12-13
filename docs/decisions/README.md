@@ -25,6 +25,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The Android port: Pocket first, then the full app](foundations.md#the-android-port-pocket-first-then-the-full-app)
 - [One app, laid out for the screen it is on: Pocket becomes the full app's compact mode](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode)
 - [One app on every device: the screen chooses the orientations, and Pocket is retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired)
+- [Google TV is a device: the same app, driven by its remote](foundations.md#google-tv-is-a-device-the-same-app-driven-by-its-remote)
 - [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
 - [Every program has its own icon](foundations.md#every-program-has-its-own-icon)
@@ -46,6 +47,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Clicking a part's number picks it out on the screen](parts.md#clicking-a-parts-number-picks-it-out-on-the-screen)
 - [Right-clicking a part's number changes its color, saved in views](parts.md#right-clicking-a-parts-number-changes-its-color-saved-in-views)
 - [A part goes on a lane or on none, and the lane says who plays it](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it)
+- [An unnamed lane is called by its parts' family](parts.md#an-unnamed-lane-is-called-by-its-parts-family)
 
 ## [The screen](display.md)
 
@@ -148,6 +150,8 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [On a touch screen the hints name no keys](interface.md#on-a-touch-screen-the-hints-name-no-keys)
 - [Esc never ends the app on a tablet or a phone](interface.md#esc-never-ends-the-app-on-a-tablet-or-a-phone)
 - [Esc closes a panel, Shift+Esc leaves the song](interface.md#esc-closes-a-panel-shiftesc-leaves-the-song)
+- [On a television the remote's arrows play the song, and Up reaches the controls](interface.md#on-a-television-the-remotes-arrows-play-the-song-and-up-reaches-the-controls)
+- [A television shows the tablet's layout, larger, and asks for its game mode](interface.md#a-television-shows-the-tablets-layout-larger-and-asks-for-its-game-mode)
 - [Ctrl or Alt with Backspace clears what is typed](interface.md#ctrl-or-alt-with-backspace-clears-what-is-typed)
 - [The keys for the practice aids](interface.md#the-keys-for-the-practice-aids)
 - [Shift+H shows the color guide, Shift+C picks the chord part](interface.md#shifth-shows-the-color-guide-shiftc-picks-the-chord-part)
@@ -158,6 +162,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The window title says which version is running](interface.md#the-window-title-says-which-version-is-running)
 - [The keys for MIDI](interface.md#the-keys-for-midi)
 - [The app has a control API, on the loopback address only](interface.md#the-app-has-a-control-api-on-the-loopback-address-only)
+- [The app has an API on the home network, on every platform](interface.md#the-app-has-an-api-on-the-home-network-on-every-platform)
 - [The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it)
 - [The instrument names can stay in English](interface.md#the-instrument-names-can-stay-in-english)
 - [The click that brings the window to the front also acts](interface.md#the-click-that-brings-the-window-to-the-front-also-acts)
@@ -174,6 +179,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape)
 - [The compact layout keeps Pocket's menu and sheets](interface.md#the-compact-layout-keeps-pockets-menu-and-sheets)
 - [The full app keeps the compact layout's choices, and takes Pocket's settings in once](interface.md#the-full-app-keeps-the-compact-layouts-choices-and-takes-pockets-settings-in-once)
+- [The Parts panel's header holds Color by; the part timelines are the View panel's](interface.md#the-parts-panels-header-holds-color-by-the-part-timelines-are-the-view-panels)
 
 ## [Failures](failures.md)
 
