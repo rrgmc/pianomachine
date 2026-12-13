@@ -2527,6 +2527,9 @@ struct App {
     stage_drag: Option<StageDrag>,
     /// A finger down over something that scrolls, until it is lifted: see [`touch`].
     touch: Option<touch::Press>,
+    /// Whether the current finger press started in the top or bottom system edge zone and is being
+    /// ignored so OS edge swipes (app switcher, Control Center, hidden bars) do not scroll the app.
+    edge_touch: bool,
     /// What a finger flung keeps scrolling, until it stops or a press stops it.
     fling: Option<touch::Fling>,
     /// Where a finger came down on the song screen, in the stage's pixels, and the part whose
@@ -6773,6 +6776,21 @@ impl App {
         }
     }
 
+    /// Drops any touch press, fling or drag in progress: called when the system takes a touch away
+    /// (an edge swipe, the app switcher, a notification shade) or the window loses focus.
+    fn cancel_touch(&mut self) {
+        self.touch = None;
+        self.edge_touch = false;
+        self.fling = None;
+        self.dragging = None;
+        self.end_stage_drag();
+        self.songs.scroll_grab = None;
+        if let Some(state) = &mut self.parts_color_open {
+            state.drag = None;
+        }
+        self.pointer.left();
+    }
+
     /// Whether a touch press at `at` (pixels of a frame `size`) waits to be a drag or a tap: over
     /// the song list, an open list, and the song screen, but not the seek bar, which a finger drags
     /// as it is.
@@ -8736,6 +8754,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         shapes_open: false,
         stage_drag: None,
         touch: None,
+        edge_touch: false,
         frame_at: Instant::now(),
         battery: (None, None),
         spotlight: None,
@@ -8973,6 +8992,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 // A device's app leaving the screen (another app, the home screen, the lock)
                 // pauses the song, which would otherwise play on unseen.
                 Event::AppWillEnterBackground { .. } => {
+                    app.cancel_touch();
                     app.keep_last();
                     app.pause();
                     audio_focus.leave();
@@ -9060,6 +9080,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     let at = (x * scale, y * scale);
+                    if which == touch::TOUCH_MOUSE
+                        && pm_machine_core::window::WINDOW_IS_FIXED
+                        && touch::in_system_edge(at.1, pixels.1, app.safe, app.scale.pt(1.0))
+                    {
+                        app.edge_touch = true;
+                        continue;
+                    }
+                    app.edge_touch = false;
                     app.fling = None;
                     app.hide_highlights();
                     // A finger on the song list's scroll bar drags it, as the mouse does.
@@ -9101,6 +9129,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     yrel,
                     ..
                 } => {
+                    if which == touch::TOUCH_MOUSE && app.edge_touch {
+                        continue;
+                    }
                     // A mouse moved hides a television's highlight; only an arrow shows it.
                     if xrel != 0.0 || yrel != 0.0 {
                         app.hide_highlights();
@@ -9136,6 +9167,13 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     win_event: WindowEvent::MouseLeave,
                     ..
                 } => app.pointer.left(),
+                // System gesture, app switcher, notification shade or another window taking focus
+                // cancels any touch or drag in progress.
+                Event::Window {
+                    win_event: WindowEvent::FocusLost,
+                    ..
+                }
+                | Event::FingerCanceled { .. } => app.cancel_touch(),
                 // Another copy of the app, open beside it, may have changed Recent or the favorites.
                 Event::Window {
                     win_event: WindowEvent::FocusGained,
@@ -9160,6 +9198,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 } => {
                     // A finger lifted leaves no button lit, as if a mouse rested there.
                     app.pointer.lifted(which);
+                    if which == touch::TOUCH_MOUSE && app.edge_touch {
+                        app.edge_touch = false;
+                        continue;
+                    }
                     // A touch that did not become a drag is the click it waited to be.
                     if let Some(press) = app.touch.take() {
                         if press.held {

@@ -152,6 +152,12 @@ pub fn start(title: &str, program: Program, saved: WindowRect, form: &Form) -> R
     // the same name still overrides it.
     if cfg!(target_os = "ios") {
         sdl3::hint::set("SDL_RENDER_DRIVER", "opengles2");
+        // Auto-hide the home indicator rather than deferring system edge gestures: SDL defaults
+        // borderless windows to `UIRectEdgeAll` (requiring two swipes for the app switcher or
+        // Control Center, with the first swipe scrolling the app). `"1"` sets
+        // `prefersHomeIndicatorAutoHidden = YES` and `preferredScreenEdgesDeferringSystemGestures
+        // = UIRectEdgeNone`, while keeping the status bar hidden.
+        sdl3::hint::set("SDL_IOS_HIDE_HOME_INDICATOR", "1");
     }
     // The size chosen for the run, where it was left otherwise.
     let saved = match form.size {
