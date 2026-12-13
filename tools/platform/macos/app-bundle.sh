@@ -7,7 +7,7 @@
 #   tools/platform/macos/app-bundle.sh --no-build   # bundle what dist/bin-console/macos holds
 #   tools/platform/macos/app-bundle.sh -v
 #
-#   -> dist/macos/PianoMachine.app, PianoMachine Pocket.app, PM Package Builder.app, pm-pack
+#   -> dist/macos/PianoMachine.app, PM Package Builder.app, pm-pack
 #
 # **tools/dist/bin.sh runs this with --no-build** and copies the bundles into dist/bin/macos, so
 # staging without --no-build only runs bin.sh. The bundles wrap the bare executables in
@@ -65,7 +65,6 @@ mkdir -p "$OUT"
 plist_of() { # <program>
   case "$1" in
     pianomachine) printf 'tools/platform/macos/Info.plist' ;;
-    pianomachine-pocket) printf 'tools/platform/macos/Info.pocket.plist' ;;
     pm-package-builder) printf 'tools/platform/macos/Info.package-builder.plist' ;;
   esac
 }

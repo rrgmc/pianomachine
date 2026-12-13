@@ -25,7 +25,7 @@
 #     (an App Store Connect API key, as the release workflow uses; --apple-id ... works too)
 #     and looked up in PM_NOTARY_KEYCHAIN when that is set (the release workflow's own keychain).
 #
-# Components: the three bundles (the app, Pocket and the Package Builder) in /Applications, pm-pack in /usr/local/pianomachine with a link in
+# Components: the two bundles (the app and the Package Builder) in /Applications, pm-pack in /usr/local/pianomachine with a link in
 # /usr/local/bin, and (always) the README and the uninstaller in /usr/local/pianomachine. The app's
 # and the builders' commands are shims in /usr/local/bin that run the executable in the bundle.
 
@@ -109,10 +109,9 @@ esac
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/pkgs" "$STAGE/resources"
-for comp in app pocket builder tools docs; do mkdir -p "$STAGE/root/$comp" "$STAGE/scripts/$comp"; done
+for comp in app builder tools docs; do mkdir -p "$STAGE/root/$comp" "$STAGE/scripts/$comp"; done
 
 ditto "$APPS/PianoMachine.app" "$STAGE/root/app/PianoMachine.app"
-ditto "$APPS/PianoMachine Pocket.app" "$STAGE/root/pocket/PianoMachine Pocket.app"
 ditto "$APPS/PM Package Builder.app" "$STAGE/root/builder/PM Package Builder.app"
 ditto "$APPS/pm-pack" "$STAGE/root/tools/pm-pack"
 cp tools/platform/macos/uninstall.sh "$STAGE/root/docs/uninstall.sh"
@@ -123,9 +122,8 @@ cp crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt "$STAGE/root/docs/"
 cat >"$STAGE/root/docs/README.txt" <<README
 PianoMachine $VERSION
 
-The programs are in /Applications: PianoMachine, PianoMachine Pocket and PM Package Builder.
-pm-pack, and the commands pianomachine, pianomachine-pocket and pm-package-builder, are in
-/usr/local/bin.
+The programs are in /Applications: PianoMachine and PM Package Builder. pm-pack, and the
+commands pianomachine and pm-package-builder, are in /usr/local/bin.
 
 Song packages go in ~/Library/Application Support/PianoMachine/packages; double-clicking a .pmpkg
 puts it there. To remove everything this installed, open "Uninstall PianoMachine.command" in this
@@ -144,22 +142,27 @@ exit 0
 POST
 }
 shim app pianomachine "PianoMachine"
-shim pocket pianomachine-pocket "PianoMachine Pocket"
 shim builder pm-package-builder "PM Package Builder"
-# The PM Spec Editor, which earlier versions installed, is retired: an upgrade takes away its bundle
-# and its command, and only those this package put there.
+# The PM Spec Editor and PianoMachine Pocket, which earlier versions installed, are retired (Pocket
+# on 2026-12-12, when the app took over its compact layout): an upgrade takes away their bundles
+# and their commands, and only those this package put there. Pocket's settings and lanes stay in
+# the data folder, where the app reads them once.
 cat >"$STAGE/scripts/docs/postinstall" <<'POST'
 #!/bin/sh
-bundle="/Applications/PM Spec Editor.app"
-if [ -d "$bundle" ]; then
-  case "$(plutil -extract CFBundleIdentifier raw -o - "$bundle/Contents/Info.plist" 2>/dev/null)" in
-    com.rrgmc.pianomachine*) rm -rf "$bundle" ;;
-  esac
-fi
-if grep -q "PM Spec Editor" /usr/local/bin/pm-spec-editor 2>/dev/null; then
-  rm -f /usr/local/bin/pm-spec-editor
-fi
-pkgutil --forget com.rrgmc.pianomachine.speceditor >/dev/null 2>&1 || true
+retire() { # <bundle name> <command> <component>
+  bundle="/Applications/$1.app"
+  if [ -d "$bundle" ]; then
+    case "$(plutil -extract CFBundleIdentifier raw -o - "$bundle/Contents/Info.plist" 2>/dev/null)" in
+      com.rrgmc.pianomachine*) rm -rf "$bundle" ;;
+    esac
+  fi
+  if grep -q "$1" "/usr/local/bin/$2" 2>/dev/null; then
+    rm -f "/usr/local/bin/$2"
+  fi
+  pkgutil --forget "com.rrgmc.pianomachine.$3" >/dev/null 2>&1 || true
+}
+retire "PM Spec Editor" pm-spec-editor speceditor
+retire "PianoMachine Pocket" pianomachine-pocket pocket
 exit 0
 POST
 cat >"$STAGE/scripts/tools/postinstall" <<'POST'
@@ -174,17 +177,17 @@ for script in "$STAGE"/scripts/*/postinstall; do sh -n "$script"; done
 
 location() { # <component>
   case "$1" in
-    app | pocket | builder) printf '/Applications' ;;
+    app | builder) printf '/Applications' ;;
     tools | docs) printf '/usr/local/pianomachine' ;;
   esac
 }
 
 dist_step "pkgbuild"
-for comp in app pocket builder tools docs; do
+for comp in app builder tools docs; do
   args=(--root "$STAGE/root/$comp" --identifier "com.rrgmc.pianomachine.$comp" --version "$VERSION"
     --install-location "$(location "$comp")" --ownership recommended)
   case "$comp" in
-    app | pocket | builder)
+    app | builder)
       # Installed where it is put, never moved after a copy found elsewhere: an upgrade lands in
       # /Applications even when a person once dragged the bundle somewhere else.
       plist="$STAGE/$comp.plist"
@@ -223,7 +226,7 @@ fail() {
   echo "installer: $*" >&2
   exit 1
 }
-for pair in "app:PianoMachine" "pocket:PianoMachine Pocket" "builder:PM Package Builder"; do
+for pair in "app:PianoMachine" "builder:PM Package Builder"; do
   comp="${pair%%:*}" app="${pair#*:}.app"
   bundle="$EXPANDED/pianomachine-$comp.pkg/Payload/$app"
   [ -d "$bundle" ] || fail "$app is not in the $comp component"

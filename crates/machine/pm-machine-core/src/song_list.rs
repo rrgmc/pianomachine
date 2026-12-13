@@ -135,7 +135,7 @@ pub struct SongList {
     /// its chip; or the one asking where a folder received goes.
     pub favorites_menu: Option<favorites_menu::Menu>,
     /// Whether a folder's list offers to scan a QR code into it: the app opens the camera when
-    /// told [`Told::Scan`]. The full app on a computer does; Pocket does not.
+    /// told [`Told::Scan`]. The app on a computer does.
     pub scan_offered: bool,
     /// A favorites file to ask for, which [`SongList::ask`] does with the system's dialog.
     favorites_file_wanted: Option<FileJob>,

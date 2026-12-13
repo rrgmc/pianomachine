@@ -1,10 +1,10 @@
-//! What PianoMachine and PianoMachine Pocket share: the machine under their screens.
+//! The machine under PianoMachine's screen.
 //!
-//! The full app (`pianomachine`) and Pocket each have their own screens and loop; under them is
-//! the same machine, here:
+//! The app (`pianomachine`) has its screens and loop; under them is the machine, here, made when
+//! PianoMachine Pocket was a second app over it:
 //!
 //! - **The settings** ([`settings`]): `settings.json`, what the player chose between runs; and
-//!   [`song_lists`], Recent and the favorites folders, which the two apps share.
+//!   [`song_lists`], Recent and the favorites folders.
 //! - **The folders** ([`folders`]): the data folder, its packages and banks, the loose songs.
 //! - **The bank** ([`bank`], [`fetch`]): reading a SoundFont, the bundled one when there is none,
 //!   and downloading the recommended Colombo.
@@ -76,8 +76,8 @@ pub fn install_logging() {
     install_logging_as(c"pianomachine");
 }
 
-/// [`install_logging`], with the tag the lines carry in Android's log: `pianomachine` for the full
-/// app and `pm-pocket` for Pocket, so `adb logcat -s pm-pocket` shows one app. Android points
+/// [`install_logging`], with the tag the lines carry in Android's log, `pianomachine`, so
+/// `adb logcat -s pianomachine` shows the app alone. Android points
 /// standard error at nothing, so there the log goes to logcat (`sm-androidlog`), and with it the
 /// panic logger [`phone::run_on_phone`] installs; elsewhere the tag is unused.
 pub fn install_logging_as(tag: &'static std::ffi::CStr) {

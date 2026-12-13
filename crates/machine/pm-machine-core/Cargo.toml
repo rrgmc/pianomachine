@@ -1,6 +1,6 @@
 [package]
 name = "pm-machine-core"
-description = "What PianoMachine and PianoMachine Pocket share: settings, the bank, audio, MIDI, opening songs, the song list's state, the words and the device run"
+description = "The machine under PianoMachine's screen: settings, the bank, audio, MIDI, opening songs, the song list's state, the words and the device run"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

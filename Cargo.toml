@@ -16,12 +16,11 @@ members = [
     "crates/playback/pm-bank",
     # MIDI out and in, for the app's optional `midi` feature.
     "crates/playback/pm-midi",
-    # What the two apps share: settings, the bank, audio, MIDI, opening songs, the words, the device run.
+    # What the app is made of beyond its screen: settings, the bank, audio, MIDI, opening songs, the
+    # words, the device run.
     "crates/machine/pm-machine-core",
     # The application.
     "crates/machine/pianomachine",
-    # PianoMachine Pocket: the second, simpler app for playing along, on phones and desktops.
-    "crates/machine/pm-pocket",
     # The app as an iOS application's static library, for the iPhone and the iPad, as
     # KaraokeMachine's `km-machine-ios`.
     "crates/machine/pm-machine-ios",
@@ -81,7 +80,6 @@ update-check = { git = "https://github.com/RangelReale/personal-ai-shared", tag 
 pm-api = { path = "crates/machine/pm-api" }
 pm-machine-core = { path = "crates/machine/pm-machine-core" }
 pianomachine = { path = "crates/machine/pianomachine" }
-pm-pocket = { path = "crates/machine/pm-pocket" }
 
 midly = "0.5.3"
 # Taken from a git branch rather than crates.io, as KaraokeMachine does: the fork keeps SF2

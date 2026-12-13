@@ -7,7 +7,7 @@
 #   -> dist/tarball/linux/pianomachine-<version>-<target>.tar.gz
 #
 # **The tarball is for a desktop that is not Debian's**, or a person who wants no package manager
-# involved: unpack it anywhere, run `./install.sh`, and the app, Pocket and the Package Builder are
+# involved: unpack it anywhere, run `./install.sh`, and the app and the Package Builder are
 # in the menus with their icons, with .pmpkg and .pmbuild opening in them. install.sh is the
 # programs' own `--register`, which writes under ~/.local/share and needs no root;
 # `./install.sh --uninstall` takes it back. The portable copy is the same programs without the install step.
@@ -46,7 +46,7 @@ cp crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt "$DEST/LICENSES/"
 
 cat >"$DEST/install.sh" <<'INSTALL'
 #!/bin/sh
-# Puts PianoMachine, PianoMachine Pocket and the PM Package Builder in this desktop's menus, with
+# Puts PianoMachine and the PM Package Builder in this desktop's menus, with
 # their icons, and makes .pmpkg and .pmbuild files open with them: each program's own --register,
 # under ~/.local/share. No root. `./install.sh --uninstall` takes it all back. Move the folder and run it again.
 set -eu
@@ -54,11 +54,10 @@ here=$(cd "$(dirname "$0")" && pwd)
 action=--register
 [ "${1:-}" = "--uninstall" ] && action=--unregister
 "$here/pianomachine" "$action"
-"$here/pianomachine-pocket" "$action"
 "$here/pm-package-builder" "$action"
 if [ "$action" = --register ]; then
   echo
-  echo "PianoMachine, PianoMachine Pocket and the PM Package Builder should now be in your menus."
+  echo "PianoMachine and the PM Package Builder should now be in your menus."
   echo "If they are not, log out and back in: some desktops read the menus only when a session"
   echo "starts."
 fi
@@ -75,7 +74,6 @@ anywhere and run it.
     ./pianomachine                the app: the song browser, and a song's falling notes
     ./pianomachine song.mid       play a MIDI or KAR file at once
     ./pianomachine songs.pmpkg    add a song package and list its songs
-    ./pianomachine-pocket         PianoMachine Pocket: pick a song and play along, in one lane or two
     ./pm-package-builder DIR      curate a folder of MIDI and KAR files into packages, in the browser
     ./pm-pack                     the command line over specs: build, score and describe packages
 
@@ -117,7 +115,7 @@ README
 } >"$DEST/README.txt"
 
 # The folder runs with nothing inherited from this shell.
-for program in pianomachine pianomachine-pocket pm-package-builder; do
+for program in pianomachine pm-package-builder; do
   (cd "$DEST" && env -i HOME=/tmp PATH=/usr/bin:/bin "./$program" --help >/dev/null) \
     || {
       echo "tarball: ./$program would not start from the staged folder." >&2

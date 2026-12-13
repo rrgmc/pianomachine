@@ -306,9 +306,9 @@ lanes-none = No lanes yet. Put a part on a lane to play it.
 # A lane with no name of its own, dim beside its letter's badge.
 lanes-unnamed = Lane
 lanes-new = New lane
-# Pocket's button beside New lane, opening the list of shapes its lanes stand in.
+# The compact Lanes sheet's button beside New lane, opening the list of shapes its lanes stand in.
 lanes-shape = Shape
-# The names of the shapes in Arrange's Shapes and Pocket's Shape, beside each picture. $boxes
+# The names of the shapes in Arrange's Shapes and the compact Lanes sheet's Shape, beside each picture. $boxes
 # counts the boxes in each row or column, `2 · 1`; a row split again shows its own in brackets.
 lanes-shape-whole = Whole stage
 lanes-shape-across = Side by side

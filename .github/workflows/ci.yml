@@ -115,8 +115,8 @@ jobs:
       - run: cargo pm-test
       - name: The apps with the midi feature
         run: |
-          cargo clippy -p pianomachine -p pm-pocket -p pm-machine-core --all-targets --locked --features midi -- -D warnings
-          cargo test -p pianomachine -p pm-pocket -p pm-machine-core --locked --features midi
+          cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+          cargo test -p pianomachine -p pm-machine-core --locked --features midi
 
   # Both on a full run; on a pull request, the one whose own files changed (`platforms`).
   desktop:
@@ -154,8 +154,8 @@ jobs:
       - run: cargo pm-test
       - name: The apps with the midi feature
         run: |
-          cargo clippy -p pianomachine -p pm-pocket -p pm-machine-core --all-targets --locked --features midi -- -D warnings
-          cargo test -p pianomachine -p pm-pocket -p pm-machine-core --locked --features midi
+          cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+          cargo test -p pianomachine -p pm-machine-core --locked --features midi
 
   # Fragments in changelog.d/: each is named and filled right, and CHANGELOG.md changes only in a
   # release. A missing fragment never fails it: adding one for a change people would notice is the

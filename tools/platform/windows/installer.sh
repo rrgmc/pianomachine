@@ -110,7 +110,6 @@ What is installed
 -----------------
 
     pianomachine.exe         the app: the song browser, and a song's falling notes over a keyboard
-    pianomachine-pocket.exe  PianoMachine Pocket: pick a song and play along, in one lane or two
     pm-package-builder.exe   the Package Builder: curate a folder of MIDI and KAR files into packages
     pm-pack.exe              the command line over specs: build, score and describe packages
 
@@ -186,7 +185,7 @@ fail() {
 }
 
 # Each program answers a question and exits, which proves it starts from the installed folder:
-# --help for the app and Pocket, --version for the Builder, and pm-pack's usage.
+# --help for the app, --version for the Builder, and pm-pack's usage.
 # The output is captured before it is searched: under pipefail, a `grep -q` that matches early kills
 # its producer, and the pipeline then reads as a failure.
 runs() { # <folder> <exe> [argument]
@@ -202,7 +201,6 @@ inno_install_to "$SETUP" "$full" "$(
 )" || fail "the silent install failed"
 [ -f "$full/unins000.exe" ] || fail "no uninstaller in $full -- the install did not complete"
 runs "$full" pianomachine.exe --help || fail "pianomachine.exe would not start from the installed folder"
-runs "$full" pianomachine-pocket.exe --help || fail "pianomachine-pocket.exe would not start"
 runs "$full" pm-package-builder.exe --version || fail "pm-package-builder.exe would not start"
 runs "$full" pm-pack.exe || fail "pm-pack.exe would not start"
 [ -f "$full/pianomachine-console.exe" ] && fail "a console twin was installed"
@@ -214,7 +212,6 @@ lean="$scratch_root/lean"
 inno_install_to "$SETUP" "$lean" "app" || fail "the app-only silent install failed"
 [ -f "$lean/pianomachine.exe" ] || fail "pianomachine.exe missing from an app-only install"
 [ -f "$lean/pm-package-builder.exe" ] && fail "the Builder was installed by an app-only selection"
-[ -f "$lean/pianomachine-pocket.exe" ] && fail "Pocket was installed by an app-only selection"
 [ -f "$lean/LICENSE.txt" ] || fail "the license is not installed with every selection"
 inno_uninstall_from "$lean"
 [ -d "$lean" ] && fail "the uninstaller left $lean behind"

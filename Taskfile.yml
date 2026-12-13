@@ -10,18 +10,16 @@
 #   task screenshot SONG=... -- --speed 75 --colors hand  # with practice aids and display options
 #   task screenshots                       # draw the README's pictures in docs/images again
 #   task site                              # stage the website in dist/site and check it (-- --open to look)
-#   task run:pocket -- --phone portrait    # PianoMachine Pocket, in an iPhone 15-sized window, touched
-#   task screenshot:pocket PHONE=landscape OUT=pocket.png  # Pocket's song list at an iPhone 15's size
-#   task screenshot:pocket SONG=song.kar AT=40 MENU=1 OUT=all.png  # ...or All parts, AT seconds into SONG
-#   task screenshot:pocket SONG=song.kar LANE=A:1 LANE2=B:2 PANEL=lanes OUT=stage.png  # ...or the Stage, a panel open
-#   task all-range DIR=path/to/songs LIMIT=4000  # what Pocket's All needs over a sample of songs: keys, note heights
+#   task run -- --phone portrait           # the app in an iPhone 15-sized window, touched: its compact layout
+#   task screenshot:phone SONG=song.kar AT=40 MENU=1 OUT=phone.png  # the compact layout drawn at an iPhone 15's size
+#   task all-range DIR=path/to/songs LIMIT=4000  # what All parts needs over a sample of songs: keys, note heights
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
 #   task chords DIR=path/to/songs LIMIT=5000  # score the chord detector against the files' own chord charts (CHORDS_PARTS=1: per part too)
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
-#   task icon                              # draw the app's, Pocket's and pm-pack's icons (icon/, and Android's) again
+#   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's) again
 #   task build:ios                         # the iOS app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
 #   task build:android                     # the Android APK: libraries, font, Gradle (RELEASE=1 ARM64=1; JAVA_HOME)
@@ -63,14 +61,13 @@ vars:
   PART: ''
   MUTE: ''
   OUT: 'screenshot.bmp'
-  # For `screenshot:pocket`: the iPhone 15's orientation, portrait or landscape; MENU=1 unfolds
-  # the menu; SAFE=L,T,R,B keeps that safe area (in points) rather than the iPhone's. SCREEN=stage
-  # shows the Stage, LANE=L:N,N puts parts N on lane L (A to C; LANE2 a second lane), PANEL=lanes, view,
-  # speed, transpose, metronome or sound opens the Lanes dialog or that panel.
+  # For `screenshot:phone`: the iPhone 15's orientation, portrait or landscape; MENU=1 unfolds
+  # the menu; SAFE=L,T,R,B keeps that safe area (in points) rather than the iPhone's. LANE=L:N,N puts
+  # parts N on lane L (A to C; LANE2 a second lane), PANEL=lanes, view, speed, transpose, metronome
+  # or sound opens that sheet.
   PHONE: 'portrait'
   MENU: ''
   SAFE: ''
-  SCREEN: ''
   LANE: ''
   LANE2: ''
   PANEL: ''
@@ -139,10 +136,10 @@ tasks:
       - task: check-midi
 
   check-midi:
-    desc: 'Clippy and the tests of the app, Pocket and pm-machine-core built with the `midi` feature (part of `check`; pm-midi itself is in the workspace''s)'
+    desc: 'Clippy and the tests of the app and pm-machine-core built with the `midi` feature (part of `check`; pm-midi itself is in the workspace''s)'
     cmds:
-      - cargo clippy -p pianomachine -p pm-pocket -p pm-machine-core --all-targets --locked --features midi -- -D warnings
-      - cargo test -p pianomachine -p pm-pocket -p pm-machine-core --locked --features midi
+      - cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+      - cargo test -p pianomachine -p pm-machine-core --locked --features midi
 
   run:
     desc: 'Play SONG at once (release build), playing PART (1,3) and muting MUTE; without SONG, drop a file on the window'
@@ -179,15 +176,10 @@ tasks:
     cmds:
       - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
 
-  run:pocket:
-    desc: 'Run PianoMachine Pocket (release build) on the song list, or playing SONG in All; `-- --phone portrait|landscape` opens it at an iPhone 15''s size with the touch sizes and safe area, `-- --window WxH` at any size'
+  screenshot:phone:
+    desc: 'Draw the app in its compact layout at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, with its safe area (SAFE=L,T,R,B for another), into OUT (default screenshot.bmp): the song list, or with SONG the song AT seconds in, MENU=1 with the menu unfolded, LANE=L:N,N (LANE2) parts on a lane, A to C, PANEL=lanes|view|speed|transpose|metronome|sound a sheet open; options after --, such as `--search TEXT`'
     cmds:
-      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- {{.CLI_ARGS}} {{if .SONG}}--play "{{.SONG}}"{{end}}
-
-  screenshot:pocket:
-    desc: 'Draw Pocket at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, with its safe area (SAFE=L,T,R,B for another), into OUT (default screenshot.bmp): the song list, or with SONG All parts AT seconds in, MENU=1 with the menu unfolded, SCREEN=stage the Stage, LANE=L:N,N (LANE2) parts on a lane, A to C, PANEL=lanes|view|speed|transpose|metronome|sound a panel open; options after --, such as `--search TEXT` or `--window WxH --touch off`'
-    cmds:
-      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --phone {{.PHONE}} {{if .SAFE}}--safe-area {{.SAFE}}{{end}} {{if .MENU}}--menu{{end}} {{if .SCREEN}}--screen {{.SCREEN}}{{end}} {{if .LANE}}--lane {{.LANE}}{{end}} {{if .LANE2}}--lane {{.LANE2}}{{end}} {{if .PANEL}}--panel {{.PANEL}}{{end}} {{.CLI_ARGS}} {{if .SONG}}--at {{.AT}} "{{.SONG}}"{{end}}
+      - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --no-api --screenshot "{{.OUT}}" --phone {{.PHONE}} {{if .SAFE}}--safe-area {{.SAFE}}{{end}} {{if .MENU}}--menu{{end}} {{if .LANE}}--lane {{.LANE}}{{end}} {{if .LANE2}}--lane {{.LANE2}}{{end}} {{if .PANEL}}--panel {{.PANEL}}{{end}} {{.CLI_ARGS}} {{if .SONG}}--at {{.AT}} "{{.SONG}}"{{end}}
 
   screenshots:
     desc: 'Draw the README''s pictures in docs/images again, from the demo songs in tools/dev/screenshots; `-- OUT_DIR` draws them elsewhere, to compare'
@@ -210,7 +202,7 @@ tasks:
       - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
 
   icon:
-    desc: 'Draw the app''s, Pocket''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; and the Android apps'' launcher icons'
+    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; and the Android app''s launcher icons'
     cmds:
       - cargo run -q -p pm-display --example icons -- icon ports/machine/android/app/src
 
@@ -422,7 +414,7 @@ tasks:
       - cargo run --release -q -p pm-song --example chords -- "{{.DIR}}" {{.LIMIT}}
 
   all-range:
-    desc: 'Measure what Pocket''s All needs over a sample of LIMIT (default 3000) MIDI/KAR files spread over DIR: the white keys of auto-fit''s sections, and how tall notes fall with each lookahead'
+    desc: 'Measure what All parts needs over a sample of LIMIT (default 3000) MIDI/KAR files spread over DIR: the white keys of auto-fit''s sections, and how tall notes fall with each lookahead'
     requires:
       vars: [DIR]
     cmds:

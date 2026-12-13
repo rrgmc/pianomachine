@@ -1,7 +1,7 @@
 //! Renders the icons drawn in [`pm_display::icon`] into the files the repository carries, in the
 //! folder given (the repository's `icon/`): for each program, `<program>.ico`, every size Windows
-//! draws at, which its `build.rs` puts in the executable, and `<program>-256.png`; for the app and Pocket
-//! also `<program>-1024.png`, their iOS apps' icons.
+//! draws at, which its `build.rs` puts in the executable, and `<program>-256.png`; for the app also
+//! `<program>-1024.png`, its iOS app's icon.
 //!
 //! Given a second folder, the Android project's `app/src`, it also draws the Android app's launcher
 //! icon, `main/res/mipmap-<density>/ic_launcher.png`, at every density's own size rather than
@@ -35,9 +35,8 @@ fn main() -> Result<()> {
         let name = program.name();
         let big = png::encode(256, 256, &icon::rgba(program, 256));
         std::fs::write(dir.join(format!("{name}-256.png")), &big)?;
-        // The iPad's and the iPhone's home screen icons: one 1024 px picture, which iOS scales
-        // down itself.
-        if matches!(program, Program::App | Program::Pocket) {
+        // The iOS app's home screen icon: one 1024 px picture, which iOS scales down itself.
+        if program == Program::App {
             let ios = png::encode(1024, 1024, &icon::rgba(program, 1024));
             std::fs::write(dir.join(format!("{name}-1024.png")), &ios)?;
         }

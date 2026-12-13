@@ -193,8 +193,8 @@ pub use phone::run_on_phone;
 mod views;
 mod views_menu;
 
-// What Pocket shares, in `pm-machine-core`: named here so the modules read as they did when they
-// were this crate's own.
+// The machine under the screen, in `pm-machine-core`: named here so the modules read as they did
+// when they were this crate's own.
 use pm_display::icon::Program;
 #[cfg(feature = "midi")]
 use pm_machine_core::args::held_keys;
@@ -375,8 +375,8 @@ const BATTERY_EVERY: Duration = Duration::from_secs(30);
 /// bar on a tablet. On Android a window lies under the status and navigation bars (drawn edge to
 /// edge from API 35) unless it is full screen, which SDL makes immersive: the bars hidden, a swipe
 /// in from an edge showing them for a moment. The song screen is laid out for a window with nothing
-/// over it; iOS's borderless window already hides its status bar. Not Pocket, which keeps the
-/// phone's status bar and lays out in the safe area.
+/// over it; iOS's borderless window already hides its status bar. The compact layout keeps the
+/// safe area clear as well, for a phone's cutout.
 const HIDES_SYSTEM_BARS: bool = cfg!(target_os = "android");
 
 /// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
@@ -6904,7 +6904,7 @@ impl App {
     }
 }
 
-/// The song list: [`SongList`] in `pm-machine-core`, which Pocket shows too. What it tells is done
+/// The song list: [`SongList`] in `pm-machine-core`. What it tells is done
 /// here, in [`App::heed`].
 impl App {
     /// Does what the song list told since it was last asked: notices, problems, a song to open.
@@ -8275,7 +8275,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     win_event: WindowEvent::MouseLeave,
                     ..
                 } => app.pointer.left(),
-                // Pocket, open beside it, may have changed Recent or the favorites.
+                // Another copy of the app, open beside it, may have changed Recent or the favorites.
                 Event::Window {
                     win_event: WindowEvent::FocusGained,
                     ..

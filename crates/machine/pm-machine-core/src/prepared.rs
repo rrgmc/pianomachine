@@ -4,8 +4,8 @@
 //! ([`Prepared::curated`]); a loose file, picked on its own or listed from a folder of loose
 //! files, with the parts the Package Builder would suggest ([`Prepared::suggested`]), or one per
 //! channel when those cannot be made. What a song was prepared from is kept ([`Curation`]), so
-//! the full app can prepare it again grouped the other way. Each app then keeps its own state
-//! around it: the full app's parts' switches and lanes, Pocket's one lane.
+//! the app can prepare it again grouped the other way. The app keeps its own state around it: the
+//! parts' switches and lanes.
 
 use std::path::Path;
 use std::sync::Arc;

@@ -1,7 +1,6 @@
 //! The catalog against the sources that speak from it: every key asked for is in it, and nothing in
 //! it is left unused. Here rather than in `pm-machine-core`, whose catalog it is, because the keys
-//! are asked for in both crates' sources and this crate sees both; Pocket (`pm-pocket`) speaks from
-//! the same catalog, so its sources are read too.
+//! are asked for in both crates' sources and this crate sees both.
 
 use pm_machine_core::words::messages;
 use sm_locale::Locale;
@@ -30,7 +29,6 @@ const PREFIXES: &[&str] = &[
     "settings-",
     "favorites-",
     "pick-",
-    "pocket-",
     "share-",
     "scan-",
     "update-",
@@ -63,10 +61,6 @@ fn asked() -> Vec<&'static str> {
         include_str!("../../pm-machine-core/src/song_list.rs"),
         include_str!("../../pm-machine-core/src/song_lists.rs"),
         include_str!("../../pm-machine-core/src/updates.rs"),
-        // Pocket's, which speaks from the same catalog.
-        include_str!("../../pm-pocket/src/lib.rs"),
-        include_str!("../../pm-pocket/src/all.rs"),
-        include_str!("../../pm-pocket/src/player.rs"),
     ];
     sources
         .iter()

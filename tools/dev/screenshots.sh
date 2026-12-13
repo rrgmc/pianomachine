@@ -8,7 +8,7 @@
 #   chords.png           the tune on one lane, its chords falling as keyboard diagrams on another
 #   guitar.png           the same chords as frets on a guitar's strings, onto a chord box
 #   song-list.png        the song list
-#   pocket.png           PianoMachine Pocket's two lanes, the tune and the bass, on an iPhone in portrait
+#   pocket.png           the compact layout's two lanes, the tune and the bass, on an iPhone in portrait
 #
 # The songs are tools/dev/screenshots/: public-domain tunes written for these pictures as small
 # MIDI files, and the pm-pack spec that makes them the "Demo: Classics" package. Nothing of anyone's
@@ -28,7 +28,7 @@ out=${1:-docs/images}
 target=${CARGO_TARGET_DIR:-target}
 work="$target/screenshots"
 
-cargo build --release -q -p pianomachine -p pm-pocket -p pm-pack
+cargo build --release -q -p pianomachine -p pm-pack
 
 rm -rf "$work"
 mkdir -p "$work/pkgs" "$work/data" "$out"
@@ -52,7 +52,8 @@ shot chords.png --at 15 --every off --lane A:1 --lane-type B:detected \
 shot guitar.png --at 5 --every off --lane A:1 --lane-type B:detected --lane-instrument B:guitar \
     --lane-name "A:Melody" --lane-name "B:Guitar" --panel none "$pkg"
 shot song-list.png --packages "$work/pkgs"
-# Pocket numbers the parts as its Lanes dialog does: lane A has 1, the tune, and lane B 2, the bass.
-"$target/release/pianomachine-pocket" --screenshot "$out/pocket.png" --locale en --soundfont "$bank"     --phone portrait --at 15 --lane A:1 --lane B:2 "$pkg"
+# The app at an iPhone's size, in the compact layout PianoMachine Pocket became: lane A has 1, the
+# tune, and lane B 2, the bass.
+shot pocket.png --phone portrait --at 15 --every off --lane A:1 --lane B:2 --panel none "$pkg"
 
 echo "drew song.png, practice.png, all-parts-grid.png, chords.png, guitar.png, song-list.png and pocket.png in $out"
