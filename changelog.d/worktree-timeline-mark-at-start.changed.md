@@ -1,1 +1,1 @@
-- The parts' timelines, and the timeline under the seek bar, no longer draw the line marking where the song is before it starts: at the start it stood just before each part's name, like a text cursor.
+- The line marking where the song is, on the parts' timelines and the timeline under the seek bar, is now green like the hit line instead of a gray close to the text, and is not drawn before the song starts: at the start it stood just before each part's name, like a text cursor.

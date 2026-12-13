@@ -64,6 +64,10 @@ pub mod theme {
     /// Something that went wrong.
     pub const PROBLEM: Rgb = THEME.problem;
 
+    /// The moment the song is at: the hit line, and the mark across a timeline. A green of its
+    /// own, since the screen is full of pale things (note names, labels, the line at the keys) and
+    /// a white or gray line read as one of them.
+    pub const NOW: Rgb = (110, 255, 150);
     /// The MIDI port's light while connected.
     pub const CONNECTED: Rgb = (62, 207, 110);
     /// A part shown: its notes fall as a guide. Apart from the accent, which is the part played.

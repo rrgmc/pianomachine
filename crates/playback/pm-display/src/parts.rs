@@ -1383,7 +1383,7 @@ pub(crate) fn timeline<H: Copy>(
         Kind::Bars {
             heights: bins.to_vec(),
             color,
-            mark: (at > 0.0).then(|| (at, mix(theme::STAGE, theme::INK, 0.55))),
+            mark: (at > 0.0).then_some((at, theme::NOW)),
         },
         None,
     );
@@ -2451,10 +2451,10 @@ mod tests {
     }
 
     #[test]
-    fn a_timeline_has_no_mark_before_the_song_starts() {
+    fn a_timeline_has_its_green_mark_only_once_the_song_starts() {
         let busy = [[0.5; TIMELINE_BINS]; 4];
         let list = parts(4);
-        let marks = |at: f32| -> Vec<Option<f32>> {
+        let marks = |at: f32| -> Vec<Option<(f32, Rgb)>> {
             let layout = lay_out_view(
                 &PartsView {
                     timelines: Some((&busy, at)),
@@ -2468,13 +2468,17 @@ mod tests {
                 .widgets
                 .iter()
                 .filter_map(|w| match &w.kind {
-                    Kind::Bars { mark, .. } => Some(mark.map(|(at, _)| at)),
+                    Kind::Bars { mark, .. } => Some(*mark),
                     _ => None,
                 })
                 .collect()
         };
         assert_eq!(marks(0.0), vec![None; 4], "at the start, no mark");
-        assert_eq!(marks(0.25), vec![Some(0.25); 4], "once playing, the mark");
+        assert_eq!(
+            marks(0.25),
+            vec![Some((0.25, theme::NOW)); 4],
+            "once playing, the mark, in the hit line's green"
+        );
     }
 
     #[test]
