@@ -125,6 +125,28 @@ impl LaneShows {
     pub fn holds_parts(self) -> bool {
         self != LaneShows::Lyrics
     }
+
+    /// Whether a lane of this kind, `with_parts` on it or none, takes a part: a lane of notes, and
+    /// a lane of chords drawing the chords of the parts on it. A lane of chords with no part is the
+    /// song's chords and the lane of lyrics the words: [dedicated](LaneShows::dedicated), they
+    /// take none.
+    #[must_use]
+    pub fn takes_parts(self, with_parts: bool) -> bool {
+        match self {
+            LaneShows::Notes => true,
+            LaneShows::Chords => with_parts,
+            LaneShows::Lyrics => false,
+        }
+    }
+
+    /// Whether a lane of this kind, `with_parts` on it or none, is a dedicated one: the song's
+    /// chords (a lane of chords with no part) or the lyrics. It holds no parts, and what it shows
+    /// never changes; see [the
+    /// decision](../../../docs/decisions/display.md#a-lane-shows-notes-chords-or-lyrics).
+    #[must_use]
+    pub fn dedicated(self, with_parts: bool) -> bool {
+        !self.takes_parts(with_parts)
+    }
 }
 
 /// Where a lane of chords with no part on it takes its chords from: the song's chords, rather
@@ -195,8 +217,11 @@ pub struct LaneChoice {
     pub letter: Letter,
     /// The name the player gave it; empty when unnamed.
     pub name: String,
-    /// What it shows: only a lane of notes takes parts, so the others are listed dimmed.
+    /// What it shows.
     pub shows: LaneShows,
+    /// Whether it takes parts ([`LaneShows::takes_parts`]): a dedicated lane, of the song's
+    /// chords or of the lyrics, is left out of the lists.
+    pub takes_parts: bool,
     /// What the list says after the badge: its name, or what it shows when unnamed.
     pub label: String,
 }
@@ -235,6 +260,16 @@ mod tests {
             let contrast = (luminance(letter.color()) + 0.05) / (ink + 0.05);
             assert!(contrast >= 7.0, "{letter}: {contrast}");
         }
+    }
+
+    #[test]
+    fn only_lanes_of_notes_and_of_their_parts_chords_take_parts() {
+        assert!(LaneShows::Notes.takes_parts(false));
+        assert!(LaneShows::Notes.takes_parts(true));
+        assert!(LaneShows::Chords.takes_parts(true));
+        assert!(LaneShows::Chords.dedicated(false), "the song's chords");
+        assert!(LaneShows::Lyrics.dedicated(false));
+        assert!(LaneShows::Lyrics.dedicated(true));
     }
 
     #[test]

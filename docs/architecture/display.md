@@ -519,8 +519,8 @@ the lane's letter badge (`list_popup::badge`; dimmed with `lay_badge` and struck
 while the part is `off_lane`), or a dim "–" on a plain patch while the part is on no lane. The chip
 (`PartsHit::Lane`) opens `PartsList::PartLane`, a `ListPopup` hung from it and built as the Lanes
 panel's chip list is: *No lane* first, checked when the part is on none; each lane, led by its
-badge and saying its label, checked when the part is on it and disabled when it holds no parts
-(lyrics); *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
+badge and saying its label, checked when the part is on it, a dedicated lane left out
+(`LaneChoice::takes_parts`, from `LaneLine::takes_parts`); *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
 its lane; each answering `PartsHit::PutPart { part, on: PutOn }`; and, while `PartsView::chord_part`
 is there, a `ListItem::Separator` (a thin line taking no click) and *Set as chord part*
 (`parts::chord_part_item`, which the Lanes panel's chip list ends in too, from
@@ -549,15 +549,17 @@ anywhere off its buttons is `LanesHit::ToggleOpen`), the letter's `badge` (with 
 target as tall as the header answering `LanesHit::Letter`, the anchor of `LanesList::Letter`: the
 other lanes, `Lead::Badge` and `lane_label`, headed *Swap letters with*, each answering
 `LanesHit::SwapLetters(this, that)`; ringed in the accent while it is open), a light (the `sounding`
-of its parts combined: lit if any is `Some(true)`, none while the lights are off), the name (a dim
-*Lane* when unnamed, the typed text in the accent while naming), and at the right a `Style::Chip`
+of its parts combined: lit if any is `Some(true)`, none while the lights are off), on a dedicated
+lane (`LaneLine::dedicated`) its mark, `shows_mark`'s picture on its square as the row under *Not on
+a lane* has, the name (a dim *Lane* when unnamed, *Song chords* or *Lyrics* in ink on a dedicated
+lane, `dedicated_word`; the typed text in the accent while naming), and at the right a `Style::Chip`
 saying what it shows (`badge_words`: *Notes*, *Lyrics*, or `lanes-badge-chords`, "Chart ·
 Guitar") that opens its settings, then, while `lanes::editing`, a + (`Glyph::Plus`,
 `LanesHit::AddPart`, the anchor of `LanesList::AddPart`, headed *Add a part*; a dim picture with
-no click with every part on it) on a lane that takes parts, then I play (`Glyph::Play`, in the
+no click with every part on it) on a lane that takes parts (`LaneLine::takes_parts`), then I play (`Glyph::Play`, in the
 accent while on), Solo (`Glyph::Solo`) and Hide (`Glyph::View`, lit in `theme::SHOWN` while shown),
-pictures alone, a finger's size on a touch screen. A lane with no part (lyrics, or chords with
-none) has Hide alone, besides the +, and does not unfold. An unfolded lane (`LanesView::opened`) lists its parts indented, as
+pictures alone, a finger's size on a touch screen. A dedicated lane (lyrics, or chords with no
+part) has Hide alone, no +, and does not unfold. An unfolded lane (`LanesView::opened`) lists its parts indented, as
 the Parts screen's rows (number square in the part's color, `LanesHit::PartNumber`; light; kind
 picture under a mouse and outside the slim panel; name with the sung line's note; the row itself
 `LanesHit::PartSelect`) with a lane chip at the right (the lane's `badge`, or a dim dash on no
@@ -575,16 +577,17 @@ part*, does not open) and kept inside the panel's column over the whole area, so
 short over the notes still has room for it. While it is open, `hit` asks it first, as the old
 pickers were asked: an item, nothing on a heading or a disabled item, `LanesHit::ListClose` off
 it; nothing under it lights. `list_items` builds the rows: `Settings` a row per setting
-(`settings_of`: what it shows; for a lane of chords where they come from, what they are drawn as,
+(`settings_of`: what it shows, not on a dedicated lane (`LaneLine::dedicated`, `LaneShows::dedicated`:
+chords with no part, or lyrics); for a lane of chords where they come from, what they are drawn as,
 the bass on keys or a staff, the clef on a staff), each with its value as the detail and a "›",
 then *Rename* and *Remove lane*; `Setting` that setting's values under a heading naming it, the
-current one checked, *Notes* enabled only on a lane of notes (a lane of notes is made with its
-part), *Lyrics* only for a song with lyrics and no other lane of them, *Chart* only with a chart;
+current one checked, *Shows* only *Notes* and *Chords* (no lane turns to lyrics), *Chart* only with
+a chart;
 `AddPart` the parts not on the lane (`Lead::Number` in the part's color, the lane it is on as the
 detail), each `LanesHit::PutPart` onto it; `NewLane` the parts (a part alone on its lane disabled,
 as `Lanes::put_on_new` refuses it), *Chords*, and *Lyrics* while the song has lyrics and no lane
 has them, each `LanesHit::NewLaneWith`; `PartLane` *No lane* first, then every lane (`Lead::Badge`,
-its name or what it shows, checked when the part is on it, a lane of chords or lyrics disabled),
+its name or what it shows, checked when the part is on it, a dedicated lane left out),
 then *New lane* with the free letter's badge (disabled with six lanes, or for a part alone on its lane).
 
 **The lettered lanes stand in a layout of boxes** ([the

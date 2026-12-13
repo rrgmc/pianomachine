@@ -1,8 +1,10 @@
 //! A song's lanes and which parts are on them: the model the Lanes and Parts panels set, with no
 //! drawing, for the whole layout and the compact one.
 //!
-//! A part goes on one lane, A to F, or on none; a lane of notes exists while a part is on it, a
-//! lane of chords or lyrics until it is removed. A song's lanes may be capped below six
+//! A part goes on one lane, A to F, or on none; a lane of notes, or of chords drawing its parts'
+//! chords, exists while a part is on it. A dedicated lane, of the song's chords (a lane of chords
+//! with no part) or of the lyrics, takes no part, never changes what it shows, and lasts until it
+//! is removed ([`Lanes::takes_parts`]). A song's lanes may be capped below six
 //! ([`Lanes::with_max`]): Pocket's are A to C. A lane keeps its letter while it exists and the
 //! others never renumber; a new lane takes the lowest free letter, and a lane that went comes back
 //! with its name and settings when its letter is taken again for the same kind of lane, until
@@ -74,8 +76,9 @@ impl Lane {
         self.shows.holds_parts()
     }
 
-    /// Whether it goes when its last part leaves: a lane of notes, which would show nothing. A
-    /// lane of chords stays, showing the song's chords.
+    /// Whether, kept with no part on it, it goes: a lane of notes, which would show nothing. A
+    /// lane of chords kept with none is the song's chords, a dedicated lane, and stays; one that
+    /// drew its parts' chords goes with its last part, as [`Lanes::put`] says.
     #[must_use]
     pub fn goes_when_empty(&self) -> bool {
         self.shows == LaneShows::Notes
@@ -126,8 +129,9 @@ pub struct Lanes {
     /// The lanes there are, by letter.
     lanes: [Option<Lane>; Letter::COUNT],
     /// The last of each letter's lanes that went, kept to come back when the letter is taken
-    /// again for the same kind of lane.
-    gone: [Option<Lane>; Letter::COUNT],
+    /// again for the same kind of lane, and whether it was a lane of parts (of notes, or of chords
+    /// drawing its parts'), rather than a dedicated one.
+    gone: [Option<(Lane, bool)>; Letter::COUNT],
     /// The lane each part is on, by part number.
     part: Vec<Option<Letter>>,
     /// The lane each part was last on, by part number: where the number key puts it back.
@@ -246,6 +250,21 @@ impl Lanes {
             .map(|(letter, _)| letter)
     }
 
+    /// Whether parts go on lane `letter`: a lane of notes, or of chords with parts on it already,
+    /// drawing their chords. A dedicated lane, of the song's chords or of the lyrics, takes none.
+    #[must_use]
+    pub fn takes_parts(&self, letter: Letter) -> bool {
+        self.lane(letter)
+            .is_some_and(|lane| lane.shows.takes_parts(self.part.contains(&Some(letter))))
+    }
+
+    /// Whether lane `letter` is a dedicated one: the song's chords, or the lyrics. It takes no
+    /// part, and what it shows cannot change.
+    #[must_use]
+    pub fn dedicated(&self, letter: Letter) -> bool {
+        self.lane(letter).is_some() && !self.takes_parts(letter)
+    }
+
     /// Whether a lane showing `shows` can be made: a letter is free, and for lyrics none has them.
     #[must_use]
     pub fn can_add(&self, shows: LaneShows) -> bool {
@@ -253,17 +272,21 @@ impl Lanes {
     }
 
     /// Makes a lane showing `shows` on the lowest free letter, the lane that went there coming back
-    /// when it showed the same: its name and settings, shown and not soloed. A lane of notes made
-    /// here is empty, and goes again at the next change unless a part is put on it: use
-    /// [`Lanes::put_on_new`] for one. `None` when no lane can be made ([`Lanes::can_add`]).
+    /// when it was the same kind: its name and settings, shown and not soloed. A lane of notes
+    /// made here is empty, and goes again at the next change unless a part is put on it: use
+    /// [`Lanes::put_on_new`] for one. A lane of chords or lyrics made here is a dedicated one.
+    /// `None` when no lane can be made ([`Lanes::can_add`]).
     pub fn add(&mut self, shows: LaneShows) -> Option<Letter> {
         if !self.can_add(shows) {
             return None;
         }
         let letter = self.free()?;
+        // A lane of notes is made to take a part, and a lane of parts that went comes back for
+        // it, drawing chords or notes as it did; a dedicated lane comes back only as itself.
+        let of_parts = shows == LaneShows::Notes;
         let lane = match self.gone[letter.index()].take() {
             // It comes back, in its box where it stood.
-            Some(lane) if lane.shows == shows => Lane {
+            Some((lane, held)) if held == of_parts && (held || lane.shows == shows) => Lane {
                 hidden: false,
                 solo: false,
                 ..lane
@@ -282,11 +305,12 @@ impl Lanes {
     /// Takes lane `letter` away: its parts go on no lane, and it is kept to come back, its box with
     /// it.
     pub fn remove(&mut self, letter: Letter) {
+        let held = self.takes_parts(letter);
         for part in self.parts_on(letter) {
             self.part[part] = None;
         }
         if let Some(lane) = self.lanes[letter.index()].take() {
-            self.gone[letter.index()] = Some(lane);
+            self.gone[letter.index()] = Some((lane, held));
         }
     }
 
@@ -311,16 +335,26 @@ impl Lanes {
     }
 
     /// Puts `part` on lane `to`, or on none; refused (`false`) for a lane there is not, a lane
-    /// that holds no parts, or a part there is not. A lane of notes left with no part goes.
+    /// that takes no parts ([`Lanes::takes_parts`]: a dedicated one), or a part there is not. A
+    /// lane of notes left with no part goes, and so does a lane of chords drawing its parts'
+    /// chords: kept with none it would turn into the song's chords, a lane of another kind.
     pub fn put(&mut self, part: usize, to: Option<Letter>) -> bool {
         if part >= self.part.len() {
             return false;
         }
         if let Some(letter) = to
-            && !self.lane(letter).is_some_and(Lane::sounds)
+            && self.part[part] != Some(letter)
+            && !self.takes_parts(letter)
         {
             return false;
         }
+        self.move_part(part, to);
+        true
+    }
+
+    /// Puts `part`, which there is, on lane `to` or on none, whatever `to` takes: [`Lanes::put`]
+    /// once it has said yes, and a new lane of parts.
+    fn move_part(&mut self, part: usize, to: Option<Letter>) {
         let from = self.part[part];
         if let Some(from) = from {
             self.last[part] = Some(from);
@@ -329,10 +363,12 @@ impl Lanes {
         if let Some(to) = to {
             self.last[part] = Some(to);
         }
-        if let Some(from) = from {
-            self.close_if_empty(from);
+        if let Some(from) = from
+            && !self.part.contains(&Some(from))
+            && self.lane(from).is_some_and(Lane::sounds)
+        {
+            self.gone[from.index()] = self.lanes[from.index()].take().map(|lane| (lane, true));
         }
-        true
     }
 
     /// Puts `part` alone on a new lane of notes, the lowest free letter: a part's chip's *New
@@ -348,12 +384,13 @@ impl Lanes {
             return Err(NewLaneRefused::Alone);
         }
         let letter = self.add(LaneShows::Notes).ok_or(NewLaneRefused::Full)?;
-        self.put(part, Some(letter));
+        // A lane of chords drawing its parts' that comes back takes the part as it did.
+        self.move_part(part, Some(letter));
         Ok(letter)
     }
 
     /// The number key: a part on a lane goes on none; a part on none goes back on the lane it was
-    /// last on while that still holds notes, else on a new lane (which brings back the lane that
+    /// last on while that still takes parts, else on a new lane (which brings back the lane that
     /// went, when its letter is the lowest free), else nowhere when six lanes (or the cap's) leave
     /// no room.
     /// Says whether it moved.
@@ -365,17 +402,17 @@ impl Lanes {
             return self.put(part, None);
         }
         if let Some(last) = self.last[part]
-            && self.lane(last).is_some_and(Lane::sounds)
+            && self.takes_parts(last)
         {
             return self.put(part, Some(last));
         }
         self.put_on_new(part).is_ok()
     }
 
-    /// Alt with a part's number: the part to the next lane of notes after its own, in letter
+    /// Alt with a part's number: the part to the next lane taking parts after its own, in letter
     /// order, then a new lane when it is not alone and a letter is free, and round; with `back`,
-    /// the other way. A part on no lane goes on the first lane of notes (the last, `back`), or a
-    /// new one when there is none. Says whether it moved.
+    /// the other way. A part on no lane goes on the first lane taking parts (the last, `back`), or
+    /// a new one when there is none. A dedicated lane is passed over. Says whether it moved.
     pub fn step(&mut self, part: usize, back: bool) -> bool {
         if part >= self.part.len() {
             return false;
@@ -385,8 +422,9 @@ impl Lanes {
         // `None` among the stops stands for a new lane.
         let mut stops: Vec<Option<Letter>> = self
             .iter()
-            .filter(|(_, lane)| lane.sounds())
-            .map(|(letter, _)| Some(letter))
+            .map(|(letter, _)| letter)
+            .filter(|&letter| self.takes_parts(letter))
+            .map(Some)
             .collect();
         if !alone && self.free().is_some() {
             stops.push(None);
@@ -407,20 +445,15 @@ impl Lanes {
         }
     }
 
-    /// Changes what lane `letter` shows. Notes and chords turn into each other keeping the lane's
-    /// parts; refused are a lane with parts turned to lyrics, which would take them off, a lane
-    /// with none turned to notes, which would be empty and go, and a lane turned to lyrics while
-    /// another has them. I play and Solo go off on a lane that no longer sounds. Says whether it
-    /// changed.
+    /// Changes what lane `letter` shows: a lane with parts turns between notes and chords, keeping
+    /// them. Refused are lyrics, which would take the parts off, and a dedicated lane, of the
+    /// song's chords or of the lyrics ([`Lanes::dedicated`]), which keeps what it shows. I play
+    /// and Solo go off on a lane that no longer sounds. Says whether it changed.
     pub fn set_shows(&mut self, letter: Letter, shows: LaneShows) -> bool {
         let Some(lane) = self.lane(letter) else {
             return false;
         };
-        let has_parts = !self.parts_on(letter).is_empty();
-        if lane.shows == shows
-            || (shows == LaneShows::Notes && !has_parts)
-            || (shows == LaneShows::Lyrics && (has_parts || self.lyrics_lane().is_some()))
-        {
+        if lane.shows == shows || shows == LaneShows::Lyrics || self.dedicated(letter) {
             return false;
         }
         if let Some(lane) = self.lanes[letter.index()].as_mut() {
@@ -682,7 +715,7 @@ impl Lanes {
     fn close_if_empty(&mut self, letter: Letter) {
         if self.lane(letter).is_some_and(Lane::goes_when_empty) && self.parts_on(letter).is_empty()
         {
-            self.gone[letter.index()] = self.lanes[letter.index()].take();
+            self.gone[letter.index()] = self.lanes[letter.index()].take().map(|lane| (lane, true));
         }
     }
 }
@@ -894,24 +927,104 @@ mod tests {
             lanes.lane(a).unwrap().i_play,
             "its parts still sound, or not"
         );
+        assert!(lanes.takes_parts(a) && !lanes.dedicated(a));
         // Lyrics would take the parts off: refused.
         assert!(!lanes.set_shows(a, LaneShows::Lyrics));
-        // A part goes on it as on a lane of notes; its last part leaving, it stays, showing the
-        // song's chords.
+        // A part goes on it as on a lane of notes, and back to notes it keeps them.
         assert!(lanes.put(2, Some(a)));
+        assert!(lanes.set_shows(a, LaneShows::Notes));
+        assert_eq!(lanes.parts_on(a), vec![0, 1, 2]);
+        assert!(lanes.set_shows(a, LaneShows::Chords));
+        lanes.edit(a, |lane| lane.drawn = LaneInstrument::Guitar);
+        // Its last part leaving, it goes, as a lane of notes does: kept with none it would turn
+        // into the song's chords, another kind of lane.
         for part in [0, 1, 2] {
             lanes.put(part, None);
         }
-        assert_eq!(lanes.lane(a).map(|l| l.shows), Some(LaneShows::Chords));
-        // With no part, it cannot be notes, which would be empty, but can be lyrics.
-        assert!(!lanes.set_shows(a, LaneShows::Notes), "it would be empty");
-        assert!(lanes.set_shows(a, LaneShows::Lyrics));
-        assert!(!lanes.lane(a).unwrap().i_play);
-        // Chords with parts go back to notes.
-        let b = lanes.add(LaneShows::Chords).unwrap();
-        lanes.put(0, Some(b));
-        assert!(lanes.set_shows(b, LaneShows::Notes));
-        assert_eq!(lanes.parts_on(b), vec![0]);
+        assert!(lanes.lane(a).is_none());
+        // The number key brings it back, drawing its part's chords as it did.
+        assert!(lanes.toggle(2));
+        assert_eq!(lanes.part_lane(2), Some(a));
+        let back = lanes.lane(a).unwrap();
+        assert_eq!(
+            (back.shows, back.drawn),
+            (LaneShows::Chords, LaneInstrument::Guitar)
+        );
+        assert!(lanes.takes_parts(a));
+    }
+
+    #[test]
+    fn a_dedicated_lane_takes_no_part_and_keeps_what_it_shows() {
+        let mut lanes = Lanes::new(2);
+        let a = lanes.put_on_new(0).unwrap();
+        let chords = lanes.add(LaneShows::Chords).unwrap();
+        let lyrics = lanes.add(LaneShows::Lyrics).unwrap();
+        for letter in [chords, lyrics] {
+            assert!(lanes.dedicated(letter) && !lanes.takes_parts(letter));
+            // No part goes on it, by its chip or Add a part.
+            assert!(!lanes.put(1, Some(letter)), "{letter}");
+            // Nor does what it shows change, not even to lyrics or chords.
+            for shows in LaneShows::ALL {
+                assert!(!lanes.set_shows(letter, shows), "{letter} to {shows:?}");
+            }
+        }
+        assert!(lanes.takes_parts(a) && !lanes.dedicated(a));
+        assert!(!lanes.dedicated(letter("F")), "no lane F");
+        assert_eq!(lanes.lane(chords).unwrap().shows, LaneShows::Chords);
+        assert_eq!(lanes.lane(lyrics).unwrap().shows, LaneShows::Lyrics);
+        // Alt with a number passes it over: part 0, alone on A, has nowhere to go.
+        assert!(!lanes.step(0, false));
+        assert!(!lanes.step(0, true));
+        // Part 1, on none, goes on A, the one lane taking parts, and back to a new lane after it.
+        assert!(lanes.step(1, false));
+        assert_eq!(lanes.part_lane(1), Some(a));
+        assert!(lanes.step(1, false));
+        assert_eq!(lanes.part_lane(1), Some(letter("D")));
+        // Alt+Shift and the number key make a lane of notes, never using it.
+        lanes.put(1, None);
+        assert_eq!(lanes.put_on_new(1), Ok(letter("D")));
+        assert!(lanes.toggle(1) && lanes.toggle(1));
+        assert_eq!(lanes.part_lane(1), Some(letter("D")));
+        assert!(lanes.parts_on(chords).is_empty() && lanes.parts_on(lyrics).is_empty());
+    }
+
+    #[test]
+    fn a_dedicated_lane_removed_comes_back_only_as_itself() {
+        let mut lanes = Lanes::new(1);
+        let chords = lanes.add(LaneShows::Chords).unwrap();
+        lanes.edit(chords, |lane| lane.drawn = LaneInstrument::Ukulele);
+        lanes.remove(chords);
+        // A part's new lane on its letter is a lane of notes, fresh.
+        assert_eq!(lanes.put_on_new(0), Ok(chords));
+        let notes = lanes.lane(chords).unwrap();
+        assert_eq!(
+            (notes.shows, notes.drawn),
+            (LaneShows::Notes, LaneInstrument::Keys)
+        );
+        // The song's chords again on a letter it went from bring it back.
+        lanes.remove(chords);
+        assert_eq!(lanes.add(LaneShows::Chords), Some(chords));
+        assert_eq!(lanes.lane(chords).unwrap().drawn, LaneInstrument::Keys);
+        lanes.edit(chords, |lane| lane.drawn = LaneInstrument::Ukulele);
+        lanes.remove(chords);
+        assert_eq!(lanes.add(LaneShows::Chords), Some(chords));
+        assert_eq!(lanes.lane(chords).unwrap().drawn, LaneInstrument::Ukulele);
+    }
+
+    #[test]
+    fn restore_keeps_a_saved_lane_of_chords_with_no_part_as_the_song_s() {
+        let mut lanes = Lanes::new(2);
+        lanes.restore(
+            vec![
+                (letter("A"), Lane::new(LaneShows::Chords)),
+                (letter("B"), Lane::new(LaneShows::Chords)),
+            ],
+            &[None, Some(letter("B"))],
+        );
+        assert!(lanes.dedicated(letter("A")), "the song's chords");
+        assert!(lanes.takes_parts(letter("B")), "its part's chords");
+        assert!(!lanes.put(0, Some(letter("A"))));
+        assert!(lanes.put(0, Some(letter("B"))));
     }
 
     #[test]

@@ -4,7 +4,9 @@
 //!
 //! A card has a stripe in its letter's color, a chevron, the letter's [badge], the lane's name,
 //! a badge saying what it shows that opens its settings, and I play, Solo and Hide (a lane of
-//! chords or lyrics, which makes no sound, has Hide alone). A lane of notes unfolds into the
+//! chords or lyrics, which makes no sound, has Hide alone). A dedicated lane, of the song's chords
+//! or of the lyrics ([`LaneLine::dedicated`]), takes no part: it has no +, no lane chip lists it,
+//! its settings have no *Shows*, and its header bears the picture of what it shows. A lane of notes unfolds into the
 //! parts on it, each with its lane chip, and *Add a part*. Every choice of a named value opens a
 //! [`ListPopup`] under the button that asked for it ([`LanesList`]).
 //!
@@ -119,6 +121,20 @@ pub struct LaneLine {
 }
 
 impl LaneLine {
+    /// Whether parts go on it: a lane of notes, or of chords drawing its parts'
+    /// ([`LaneShows::takes_parts`]).
+    #[must_use]
+    pub fn takes_parts(&self) -> bool {
+        self.shows.takes_parts(!self.parts.is_empty())
+    }
+
+    /// Whether it is a dedicated lane, of the song's chords or of the lyrics: it takes no part,
+    /// and what it shows cannot change ([`LaneShows::dedicated`]).
+    #[must_use]
+    pub fn dedicated(&self) -> bool {
+        !self.takes_parts()
+    }
+
     /// The lane as a list of lanes names it in `locale`, for the Parts panel's lane chips: its
     /// name, or what it shows when unnamed, as the Lanes panel's own lists say.
     #[must_use]
@@ -127,6 +143,7 @@ impl LaneLine {
             letter: self.letter,
             name: self.name.clone(),
             shows: self.shows,
+            takes_parts: self.takes_parts(),
             label: lane_label(crate::words::messages(locale), self),
         }
     }
@@ -1048,8 +1065,7 @@ impl Rows<'_> {
         let text = self.text;
         let view = self.view;
         let letter = lane.letter;
-        let holds = lane.shows.holds_parts();
-        let notes = holds && !lane.parts.is_empty();
+        let notes = lane.shows.holds_parts() && !lane.parts.is_empty();
         let ch = control_h(s);
         let cy = header.y + (header.h - ch) / 2.0;
         let gap = s.pt(4.0);
@@ -1092,8 +1108,8 @@ impl Rows<'_> {
             );
         }
         // While editing, a lane that takes parts has a + to put one on it, dim when every part
-        // already is.
-        if holds && editing(view) {
+        // already is; a dedicated lane, of the song's chords or the lyrics, has none.
+        if lane.takes_parts() && editing(view) {
             right -= gap + ch;
             let add = FRect::new(right, cy, ch, ch);
             if (0..view.parts.len()).any(|i| !lane.parts.contains(&i)) {
@@ -1183,6 +1199,30 @@ impl Rows<'_> {
             );
         }
         left += side + s.pt(8.0);
+        // A dedicated lane says so: the picture of what it shows on its square, as the row that
+        // makes it under *Not on a lane* has, before its name.
+        if lane.dedicated()
+            && let Some((glyph, color)) = shows_mark(lane.shows)
+        {
+            let mark = s.pt(20.0).min(header.h - s.pt(10.0));
+            let square = FRect::new(left, header.y + (header.h - mark) / 2.0, mark, mark);
+            self.layer.fill(square, color, s.pt(5.0));
+            let inset = mark * 0.16;
+            self.layer.push(
+                FRect::new(
+                    square.x + inset,
+                    square.y + inset,
+                    mark - 2.0 * inset,
+                    mark - 2.0 * inset,
+                ),
+                Kind::Picture {
+                    glyph,
+                    color: text_on(color),
+                },
+                None,
+            );
+            left += mark + s.pt(8.0);
+        }
         // Lit while any of its parts sounds, as each part's own light is; none with the lights
         // off (every part's `sounding` is `None`).
         let lights = lane
@@ -1229,6 +1269,10 @@ impl Rows<'_> {
         let name_w = (shows_rect.x - s.pt(6.0) - left).max(0.0);
         let (name, ink) = if lane.naming {
             (format!("{}|", lane.name), theme::ACCENT)
+        } else if lane.name.is_empty() && lane.dedicated() {
+            // Unnamed, a dedicated lane is called by what it is, in ink: Song chords, Lyrics.
+            let ink = if lane.hidden { theme::DIM } else { theme::INK };
+            (dedicated_word(self.words, lane.shows), ink)
         } else if lane.name.is_empty() {
             (self.words.msg("lanes-unnamed").into_owned(), theme::DIM)
         } else if lane.hidden {
@@ -1559,6 +1603,14 @@ fn shows_word(words: &Catalog, shows: LaneShows) -> String {
         .into_owned()
 }
 
+/// What a dedicated lane showing `shows` is called while unnamed: "Song chords", "Lyrics".
+fn dedicated_word(words: &Catalog, shows: LaneShows) -> String {
+    match shows {
+        LaneShows::Chords => words.msg("lanes-song-chords").into_owned(),
+        shows => shows_word(words, shows),
+    }
+}
+
 /// What a lane of chords taking them `from` there says.
 fn from_word(words: &Catalog, from: ChordsFrom) -> String {
     words
@@ -1664,12 +1716,16 @@ fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
     }
 }
 
-/// The settings a lane's list has a row for: what it shows, and for a lane of chords its source
-/// (with no part on it: with parts, its chords are theirs), what it is drawn as, its bass (on keys
-/// or a staff, as a shape held on strings has its bass in it) and its clef (on a staff); for a
-/// lane of notes with a drum part of `parts` on it, how its drums are split.
+/// The settings a lane's list has a row for: what it shows (not on a dedicated lane, whose kind
+/// is fixed), and for a lane of chords its source (with no part on it: with parts, its chords are
+/// theirs), what it is drawn as, its bass (on keys or a staff, as a shape held on strings has its
+/// bass in it) and its clef (on a staff); for a lane of notes with a drum part of `parts` on it,
+/// how its drums are split.
 fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
-    let mut settings = vec![LaneSetting::Shows];
+    let mut settings = Vec::new();
+    if !lane.dedicated() {
+        settings.push(LaneSetting::Shows);
+    }
     let drums = lane
         .parts
         .iter()
@@ -1765,24 +1821,17 @@ fn list_items(
             };
             let mut items = vec![ListItem::heading(setting_word(words, setting))];
             match setting {
-                LaneSetting::Shows => items.extend(LaneShows::ALL.map(|shows| {
-                    // Notes and chords keep the lane's parts. A lane of notes needs a part, so one
-                    // with none is not turned to notes; lyrics would take the parts off, so a lane
-                    // with parts is not turned to lyrics; one lane of lyrics at most.
-                    let has_parts = !lane.parts.is_empty();
-                    let enabled = match shows {
-                        LaneShows::Notes => lane.shows == LaneShows::Notes || has_parts,
-                        LaneShows::Chords => true,
-                        LaneShows::Lyrics => {
-                            !has_parts
-                                && view.has_lyrics
-                                && view.lyrics_taken.is_none_or(|l| l == letter)
-                        }
-                    };
-                    ListItem::item(shows_word(words, shows), LanesHit::Shows(letter, shows))
-                        .checked(lane.shows == shows)
-                        .enabled(enabled)
-                })),
+                // Only a lane with parts has the row: it turns between notes and chords, keeping
+                // them. Lyrics would take them off, and a dedicated lane's kind is fixed.
+                LaneSetting::Shows => items.extend(
+                    [LaneShows::Notes, LaneShows::Chords]
+                        .into_iter()
+                        .filter(|_| !lane.dedicated())
+                        .map(|shows| {
+                            ListItem::item(shows_word(words, shows), LanesHit::Shows(letter, shows))
+                                .checked(lane.shows == shows)
+                        }),
+                ),
                 LaneSetting::From => items.extend(ChordsFrom::ALL.map(|from| {
                     let enabled = from != ChordsFrom::Chart || view.has_chart || lane.from == from;
                     ListItem::item(from_word(words, from), LanesHit::From(letter, from))
@@ -1889,8 +1938,8 @@ fn list_items(
                 )
                 .checked(on.is_none()),
             );
-            items.extend(view.lanes.iter().map(|lane| {
-                // A lane of chords or lyrics holds no parts: listed, dim.
+            // A dedicated lane, of the song's chords or the lyrics, takes no part: left out.
+            items.extend(view.lanes.iter().filter(|l| l.takes_parts()).map(|lane| {
                 ListItem::item(
                     lane_label(words, lane),
                     LanesHit::PutPart {
@@ -1900,7 +1949,6 @@ fn list_items(
                 )
                 .lead(Lead::Badge(lane.letter))
                 .checked(on == Some(lane.letter))
-                .enabled(lane.shows.holds_parts())
             }));
             items.push(
                 ListItem::item(
@@ -2513,8 +2561,18 @@ mod tests {
         }));
     }
 
+    /// Whether a dedicated lane's mark, `glyph` on its square, is drawn in its card's header.
+    fn marked(layout: &LanesLayout, letter: Letter, glyph: Glyph) -> bool {
+        let header = rect_of(layout, LanesHit::Hide(letter)).unwrap();
+        layout.rows.widgets.iter().any(|w| {
+            matches!(w.kind, Kind::Picture { glyph: g, .. } if g == glyph)
+                && w.rect.y < header.y + header.h
+                && w.rect.y + w.rect.h > header.y
+        })
+    }
+
     #[test]
-    fn the_lane_of_lyrics_offers_hide_alone_and_one_of_chords_its_parts() {
+    fn a_dedicated_lane_offers_hide_alone_takes_no_part_and_says_what_it_is() {
         let (mut parts, mut lanes) = song();
         lanes[1].shows = LaneShows::Lyrics;
         lanes[1].parts.clear();
@@ -2538,18 +2596,40 @@ mod tests {
             ],
         );
         assert!(labels(&layout).iter().any(|s| s == "Lyrics"));
-        // C, of chords with no part: nothing to unfold or sound yet, and a + to take a part.
-        assert_missing(&layout, &[LanesHit::ToggleOpen(c)]);
-        assert_hits(&layout, &[LanesHit::AddPart(c)]);
-        assert_missing(&layout, &[LanesHit::IPlay(c), LanesHit::Solo(c)]);
-        // With a part on it, it sounds it, and lists it.
+        assert!(marked(&layout, b, Glyph::Lyrics));
+        // C, of the song's chords: nothing to unfold or sound, and no + either, as it takes no
+        // part; called Song chords, its mark the chords' picture.
+        assert_missing(
+            &layout,
+            &[
+                LanesHit::ToggleOpen(c),
+                LanesHit::AddPart(c),
+                LanesHit::IPlay(c),
+                LanesHit::Solo(c),
+            ],
+        );
+        assert!(labels(&layout).iter().any(|s| s == "Song chords"));
+        assert!(marked(&layout, c, Glyph::Chords));
+        // Named, it says its name, and keeps its mark.
+        lanes[2].name = "Chart".into();
+        let layout = lay_open(&parts, &lanes);
+        assert!(!labels(&layout).iter().any(|s| s == "Song chords"));
+        assert!(marked(&layout, c, Glyph::Chords));
+        // A lane of chords with parts, a lane of notes turned to chords, draws their chords: it
+        // takes parts, sounds them, lists them, and has no mark.
         parts[3] = part("Voice", Some(2));
         lanes[2].parts = vec![3];
         let layout = lay_open(&parts, &lanes);
         assert_hits(
             &layout,
-            &[LanesHit::IPlay(c), LanesHit::Solo(c), LanesHit::PartLane(3)],
+            &[
+                LanesHit::IPlay(c),
+                LanesHit::Solo(c),
+                LanesHit::PartLane(3),
+                LanesHit::AddPart(c),
+            ],
         );
+        assert!(!marked(&layout, c, Glyph::Chords));
     }
 
     #[test]
@@ -2583,12 +2663,12 @@ mod tests {
             ..v
         };
         assert_eq!(said(&armed), "Sure? Remove lane");
-        // Chords on keys: where from, drawn as, and the bass.
+        // The song's chords on keys, a dedicated lane: no Shows, as its kind is fixed; where
+        // from, drawn as, and the bass.
         let setting = |s| LanesHit::Setting(c, s);
         assert_eq!(
             hits(&v, LanesList::Settings(c)),
             [
-                setting(LaneSetting::Shows),
                 setting(LaneSetting::From),
                 setting(LaneSetting::Drawn),
                 setting(LaneSetting::Bass),
@@ -2646,8 +2726,13 @@ mod tests {
         let (parts, mut lanes) = song();
         let (a, b, c) = (letter(0), letter(1), letter(2));
         let v = view(&parts, &lanes);
-        // Shows, on a lane of notes: notes checked; no lyrics in the song.
-        let state: Vec<_> = items(&v, LanesList::Setting(a, LaneSetting::Shows))
+        // Shows, on a lane of notes: notes checked, or chords; never lyrics, which would take
+        // its parts off, even in a song with lyrics and no lane of them.
+        let with_lyrics = LanesView {
+            has_lyrics: true,
+            ..v
+        };
+        let state: Vec<_> = items(&with_lyrics, LanesList::Setting(a, LaneSetting::Shows))
             .into_iter()
             .map(|i| (i.1, i.2, i.3))
             .collect();
@@ -2656,24 +2741,11 @@ mod tests {
             [
                 (LanesHit::Shows(a, LaneShows::Notes), true, true),
                 (LanesHit::Shows(a, LaneShows::Chords), false, true),
-                (LanesHit::Shows(a, LaneShows::Lyrics), false, false),
             ]
         );
-        // A lane of chords cannot turn to notes; lyrics only while no other lane has them.
-        let with_lyrics = LanesView {
-            has_lyrics: true,
-            ..v
-        };
-        let shows = items(&with_lyrics, LanesList::Setting(c, LaneSetting::Shows));
-        assert_eq!(
-            shows.iter().map(|i| (i.2, i.3)).collect::<Vec<_>>(),
-            [(false, false), (true, true), (false, true)]
-        );
-        let taken = LanesView {
-            lyrics_taken: Some(b),
-            ..with_lyrics
-        };
-        assert!(!items(&taken, LanesList::Setting(c, LaneSetting::Shows))[2].3);
+        // The song's chords, a dedicated lane, cannot turn to anything, lyrics included.
+        assert!(items(&with_lyrics, LanesList::Setting(c, LaneSetting::Shows)).is_empty());
+        assert!(items(&with_lyrics, LanesList::Setting(b, LaneSetting::Shows)).len() == 2);
         // From: the chart only with a chart.
         let from = items(&v, LanesList::Setting(c, LaneSetting::From));
         assert_eq!(
@@ -2818,8 +2890,9 @@ mod tests {
         let (parts, lanes) = song();
         let v = view(&parts, &lanes);
         let put = |part, on| LanesHit::PutPart { part, on };
-        let (a, b, c) = (letter(0), letter(1), letter(2));
-        // Piano, on A: A checked, C (of chords) offered as well, a new lane is D.
+        let (a, b) = (letter(0), letter(1));
+        // Piano, on A: A checked, B offered, C (the song's chords, taking no part) left out, a new
+        // lane is D.
         let piano = items(&v, LanesList::PartLane(0));
         assert_eq!(
             piano
@@ -2830,7 +2903,6 @@ mod tests {
                 ("No lane", put(0, PutOn::None), false, true),
                 ("Right hand", put(0, PutOn::Lane(a)), true, true),
                 ("Notes", put(0, PutOn::Lane(b)), false, true),
-                ("Detected · Keys", put(0, PutOn::Lane(c)), false, true),
                 ("New lane", put(0, PutOn::New), false, true),
             ]
         );
