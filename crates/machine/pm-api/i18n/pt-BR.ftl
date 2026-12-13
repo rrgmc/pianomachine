@@ -56,8 +56,9 @@ views-add = Adicionar um arquivo de visões
 stage-all = Todas as partes
 stage-stage = Palco
 stage-shapes = Formatos
-stage-hint = Arraste uma pista até a borda de outra para pô-la ali, ou até o meio dela para trocar as duas; arraste o espaço entre duas caixas para mudar o tamanho delas.
-stage-every-hint = Todas as partes mostra cada parte. Escolha Palco para arrumar as pistas.
+stage-hint = Arraste uma pista até a borda de outra para encaixá-la ali, ou até o meio dela para trocar as duas; arraste o espaço entre duas pistas para mudar o tamanho delas.
+stage-every-hint = O app mostra Todas as partes; o mapa continua sendo o layout do Palco, e mover uma pista nele mostra o Palco.
+stage-empty = Nenhuma pista ainda: crie uma com Nova pista na aba Pistas.
 stage-hidden = Ocultas:
 stage-no-song = Nenhuma música aberta. Abra uma para ver suas pistas e partes.
 

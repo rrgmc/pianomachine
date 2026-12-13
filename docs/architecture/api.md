@@ -206,8 +206,11 @@ network, as the login is; every route it calls asks for the code.
 `admin.js` is a client of the routes above and nothing else: `GET /state` and `GET /events` keep it
 live (a gap in the versions fetches the state again; an `app` event of another language reloads
 it), the panels are drawn from `PanelDto` with one function per `kind`, and each control posts to
-`/panels/{panel}/controls/{control}`. The Stage is drawn by hand from `StageDto`: each lane a box
-placed by its `rect`, each divider a handle on its `gap`. A box dragged lights the half of the box
+`/panels/{panel}/controls/{control}`. The Stage is drawn by hand from `StageDto` as a small map
+(no wider than 22rem nor taller than 13rem, in the proportions of `aspect`), the same in both of
+the app's views, since `rect` and `dividers` are the Stage's whatever the screen shows: each lane
+a box placed by its `rect`, each divider a handle on its `gap`; *All parts | Stage* only sends
+`PUT /stage/every`. A box dragged lights the half of the box
 under it it would dock into (or the whole box, its middle, to swap) by the same rule as
 `Layout::drop_at`, and posts `/stage/lanes/{lane}/move` when let go; a divider dragged sends its
 percent as it moves, one request at a time, the last asked for winning, so the app's boxes follow

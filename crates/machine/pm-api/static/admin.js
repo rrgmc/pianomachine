@@ -401,12 +401,13 @@
     return box;
   }
 
-  // -- The Stage, as boxes ---------------------------------------------------------------------
+  // -- The Stage, as a map ---------------------------------------------------------------------
   //
-  // Each lane a box where the app's Stage stands it, in shares of the Stage; the room between
-  // two boxes a divider. A box dragged onto another's edge docks there, onto its middle the two
-  // swap, as Arrange does; a divider dragged resizes the two sides. All parts shows the lanes in
-  // their order, and nothing is dragged.
+  // A small map of the Stage, in the proportions of the app's screen: each lane a box where the
+  // Stage stands it, in shares of the Stage; the room between two boxes a divider. A box dragged
+  // onto another's edge docks there, onto its middle the two swap, as Arrange does; a divider
+  // dragged resizes the two sides. The map is the Stage's whichever view the app shows: All parts
+  // and Stage only switch the app's screen.
 
   const pct = (share) => share * 100 + "%";
 
@@ -417,12 +418,9 @@
     element.style.height = pct(rect.h);
   }
 
-  // The boxes as drawn: where the Stage stands each lane, or All parts' row in letter order.
+  // The boxes as drawn: where the Stage stands each lane shown.
   function boxes(stage) {
-    if (!stage.every) return stage.lanes.filter((lane) => lane.rect).map((lane) => [lane, lane.rect]);
-    const shown = stage.lanes.filter((lane) => !lane.hidden);
-    const w = 1 / Math.max(1, shown.length);
-    return shown.map((lane, at) => [lane, { x: at * w, y: 0, w, h: 1 }]);
+    return stage.lanes.filter((lane) => lane.rect).map((lane) => [lane, lane.rect]);
   }
 
   function letterBadge(lane) {
@@ -459,16 +457,24 @@
       o.selected = shape.current;
       shapes.append(o);
     }
-    shapes.parentElement.hidden = stage.every || stage.shapes.length < 2;
+    shapes.parentElement.hidden = stage.shapes.length < 2;
     const area = $("stage-area");
-    area.style.aspectRatio = String(stage.aspect || 16 / 9);
-    area.classList.toggle("every", stage.every);
+    area.style.setProperty("--aspect", String(stage.aspect || 16 / 9));
     area.textContent = "";
-    for (const [lane, rect] of boxes(stage)) {
+    const drawn = boxes(stage);
+    area.classList.toggle("empty", drawn.length === 0);
+    if (stage.lanes.length === 0) {
+      const empty = document.createElement("span");
+      empty.className = "empty-hint";
+      empty.textContent = t("stage-empty");
+      area.append(empty);
+    }
+    for (const [lane, rect] of drawn) {
       const element = document.createElement("div");
       element.className = "box";
       element.dataset.lane = lane.letter;
       element.style.borderColor = lane.color;
+      element.title = lane.letter + "  " + (lane.called || lane.badge) + "  ·  " + lane.badge;
       place(element, rect);
       const head = document.createElement("span");
       head.className = "name";
@@ -476,15 +482,9 @@
       const shows = document.createElement("small");
       shows.textContent = lane.badge;
       element.append(head, shows);
-      const names = lane.parts.map((part) => stage.parts[part] && stage.parts[part].name);
-      if (names.length) {
-        const parts = document.createElement("small");
-        parts.textContent = names.join(", ");
-        element.append(parts);
-      }
       area.append(element);
     }
-    if (!stage.every && stage.arrange) {
+    if (stage.arrange) {
       for (const divider of stage.dividers) {
         const element = document.createElement("div");
         element.className = "divider " + divider.split;
@@ -503,10 +503,12 @@
         area.append(element);
       }
     }
+    const hints = [];
+    if (stage.every) hints.push(t("stage-every-hint"));
+    if (stage.arrange && drawn.length > 1) hints.push(t("stage-hint"));
     const hidden = stage.lanes.filter((lane) => lane.hidden).map((lane) => lane.letter);
-    let hint = stage.every ? t("stage-every-hint") : stage.arrange ? t("stage-hint") : "";
-    if (hidden.length) hint = (hint ? hint + " " : "") + t("stage-hidden") + " " + hidden.join(", ");
-    $("stage-hint").textContent = hint;
+    if (hidden.length) hints.push(t("stage-hidden") + " " + hidden.join(", "));
+    $("stage-hint").textContent = hints.join(" ");
   }
 
   // Where the pointer is on the Stage, in shares of it.
@@ -583,7 +585,7 @@
 
   function stagePress(event) {
     const stage = state && state.stage;
-    if (!stage || stage.every || !stage.arrange || event.button > 0) return;
+    if (!stage || !stage.arrange || event.button > 0) return;
     const divider = event.target.closest(".divider");
     const held = event.target.closest(".box");
     if (!divider && !held) return;

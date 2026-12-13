@@ -1726,9 +1726,9 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
 - **Laid out as the app is**: a title row with the song and the tabs (Lanes, Parts, Practice,
   View, Settings), the panels as the app has them, and a bottom bar with Restart, Play/Pause, the
   time, the seek bar, Loop and the speed. Where the app draws the notes, the page draws the
-  **Stage as boxes**: each lane a box with its letter, name and what it shows, dragged to move and
-  resized at its edges, as Arrange does; All parts shows its lanes in their order. No falling
-  notes, keys, lyrics or chords on it.
+  **Stage as a small map** (amended 2026-12-13, below): each lane a box with its letter and name,
+  dragged to move and resized at its edges, as Arrange does. No falling notes, keys, lyrics or
+  chords on it.
 - **What it sets**: the lanes and the parts (a part's lane, mute, solo and color; a lane's I play,
   Solo, Hide and settings), Practice (speed, loop, transpose, metronome), View, Settings, and the song's
   views (save, put back, rename, delete), besides what [the API carried
@@ -1769,12 +1769,22 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   Lanes panel's own lists. A box dragged on the page moves on the app as it would by Arrange,
   with no Arrange to start: the page is always arranging, and the app's screen shows the Stage
   for it. A divider dragged moves the app's boxes while the finger moves, not only when it lifts,
-  since the point is to see the television change. On All parts the page shows the lanes in
-  their order and drags nothing, as the app arranges only on the Stage. Remove lane and Reset
+  since the point is to see the television change. Remove lane and Reset
   ask twice on the page as on the app's screen (2026-12-13; they first asked once, in a browser
   dialog): the first press lights the button with the screen's *Sure?* words, a second within the
   same few seconds acts, and an empty lane of notes goes at once. The API does each at once:
   asking is its client's part.
+- **The page's Stage is a small map of the Stage, and All parts only switches the app's view**
+  (2026-12-13, the person's: "the admin page don't need to show 'all parts', the buttons are just
+  to switch the view in the app"; it first drew the Stage's boxes across most of the page, and on
+  All parts the lanes side by side in letter order, which is not what the app shows and was empty
+  with no lanes). The page always draws the Stage's layout, in both views, as a map in the
+  proportions of the app's screen and no larger than a thumbnail beside the panels, each lane a
+  box with its letter and its name where it fits; *All parts | Stage* switches the app's screen and
+  nothing on the page. The map arranges in both views, as the app's own rules allow: the layout is
+  the Stage's whatever the screen shows, so a divider or a shape changes it under All parts, and a
+  lane moved switches the app to the Stage, as Arrange does. With no lanes, the map is small and
+  empty and says to add one with New lane in the Lanes tab.
 
 ## The app speaks a language chosen in it
 

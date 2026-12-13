@@ -56,8 +56,9 @@ views-add = Add a views file
 stage-all = All parts
 stage-stage = Stage
 stage-shapes = Shapes
-stage-hint = Drag a lane onto another's edge to put it there, or onto its middle to swap the two; drag the room between two boxes to resize them.
-stage-every-hint = All parts shows every part. Choose Stage to arrange the lanes.
+stage-hint = Drag a lane onto another's edge to dock it there, or onto its middle to swap the two; drag the gap between two lanes to resize them.
+stage-every-hint = The app shows All parts; the map is still the Stage's layout, and moving a lane on it shows the Stage.
+stage-empty = No lanes yet: add one with New lane in the Lanes tab.
 stage-hidden = Hidden:
 stage-no-song = No song is open. Open one to see its lanes and parts.
 

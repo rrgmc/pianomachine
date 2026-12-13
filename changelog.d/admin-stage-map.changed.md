@@ -1,0 +1,1 @@
+- On the admin page, the Stage is a small map of the app's Stage in its screen's proportions, the same whichever view the app shows: **All parts** and **Stage** only switch the app's screen, and a song with no lanes yet shows a small empty map pointing at **New lane**.
