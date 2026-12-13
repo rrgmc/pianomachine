@@ -653,6 +653,27 @@ as the default.
 - **The key it lights keeps the full color**, so what sounds now is still said, on the keys.
 - **Drum hits are left alone**: a hit is a flash, with nothing to hold.
 
+## What is being played is edged in white on every lane
+
+**On every lane, not only the falling notes, what is being played is marked as a falling note
+being played is: in white, its own color kept** (2026-12-13, asked for by the person). Until then
+only the falling notes said which note sounds now; a lane drawn as a staff, and a lane of chords
+on keys, a guitar's neck, a staff or as names, showed it only on the keys or the neck below, if at
+all, so the eye had to leave the lane to find its place.
+
+- **A staff's heads are ringed** just outside the head, so the head keeps its pitch color inside,
+  and a note's line along the staff is edged; the ring is as thick as a falling note's lit edge.
+- **A chord's card and its length are edged**: the pressed keys of a card of keys, edged as a
+  falling note is, twice over where there is room; a pixel's frame just outside each bar of its
+  length (a key's, a string's, the staff card's band, a name's bar), so a thin bar keeps its color;
+  the frame of a fret row or a staff card.
+- **Always white**: these are drawn on the dark stage, where white always shows; the dark fallback
+  of a falling note's edge is only for a fill too light for white, which a frame outside never
+  sits on.
+- **The same rules as a falling note**: not in a part that is muted or left out of a solo, and not
+  with [Darken sounding notes](#a-note-can-go-dark-once-it-sounds-so-the-next-one-stands-out) on,
+  which darkens what has started so it does not draw the eye.
+
 ## A piano roll for every melodic part, behind a view per part
 
 **Every melodic part is drawn as a piano roll in v1: notes falling over a keyboard**, whatever the
