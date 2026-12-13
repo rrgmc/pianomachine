@@ -130,9 +130,15 @@ and piano trainers do with their audio and video offsets.
   (positive) or earlier, 10 ms a step within ±300 ms, 0 at first, and remembered. One setting,
   not separate audio and video offsets: the app plays and draws both itself, so what it cannot
   measure is the sum.
-  *Amended 2026-12-13: a screen's picture delay has a setting of its own, [Notes earlier in
-  View](interface.md#a-television-shows-the-tablets-layout-larger-and-asks-for-its-game-mode),
-  added to this one, for a television whose picture is late while the piano's sound is not.*
+  *Amended 2026-12-13: a screen's picture delay had a setting of its own for a day, Notes earlier
+  in View, added to this one; it is merged back, and this one setting covers it too, set below
+  zero for [a television whose picture is late while the piano's sound is
+  not](interface.md#a-television-shows-the-tablets-layout-larger-and-asks-for-its-game-mode).
+  Two settings that move the same thing and add up left the person asking which to step, and the
+  sum is still all the app can use. A saved Notes earlier is read once into this one, as much
+  earlier (`note_timing_ms` less `notes_earlier_ms`, within ±300 ms), so no adjustment is lost.
+  The cost is that changing where the sound comes from (the piano over MIDI, or the television)
+  means stepping it again.*
 - **It moves the screen only, never the sound or the MIDI out**, which already sound when the audio
   says (see [MIDI in and out](#midi-in-and-out-are-a-build-feature)).
 
