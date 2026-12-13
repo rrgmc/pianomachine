@@ -42,6 +42,7 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/song/views/{view}/apply"),
     ("PUT", "/song/views/{view}/name"),
     ("DELETE", "/song/views/{view}"),
+    ("PUT", "/song/browsing"),
     ("GET", "/panels"),
     ("GET", "/panels/{panel}"),
     ("POST", "/panels/{panel}/controls/{control}"),
@@ -56,7 +57,6 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("PUT", "/lanes/{lane}/letter"),
     ("PUT", "/lanes/{lane}/settings/{setting}"),
     ("PUT", "/parts/{part}/settings/{setting}"),
-    ("PUT", "/parts/grouping"),
     ("PUT", "/parts/chord-part"),
     ("POST", "/parts/reset"),
     ("POST", "/transport/play"),
@@ -115,6 +115,7 @@ pub fn router(state: ApiState) -> Router {
         .route("/song/views/{view}/apply", post(handlers::apply_view))
         .route("/song/views/{view}/name", put(handlers::rename_view))
         .route("/song/views/{view}", delete(handlers::delete_view))
+        .route("/song/browsing", put(handlers::set_browsing))
         .route("/panels", get(handlers::get_panels))
         .route("/panels/{panel}", get(handlers::get_panel))
         .route(
@@ -138,7 +139,6 @@ pub fn router(state: ApiState) -> Router {
             "/parts/{part}/settings/{setting}",
             put(handlers::part_setting),
         )
-        .route("/parts/grouping", put(handlers::set_grouping))
         .route("/parts/chord-part", put(handlers::set_chord_part))
         .route("/parts/reset", post(handlers::reset_parts))
         .route("/transport/play", post(handlers::play))

@@ -23,7 +23,6 @@ use pm_display::{
     Letter, NewLaneOf, Screen, Split,
 };
 use pm_machine_core::words::{self, say, say_with};
-use pm_pkg::Grouping;
 use sdl3::render::FRect;
 
 use crate::{App, LANE_NAME_MAX};
@@ -278,13 +277,6 @@ impl App {
             shapes,
             parts,
             new_lane,
-            grouping: loaded.grouping().map(|g| {
-                match g {
-                    Grouping::Curated => "curated",
-                    Grouping::ByChannel => "by-channel",
-                }
-                .to_owned()
-            }),
             chord_part,
         })
     }
@@ -400,17 +392,6 @@ impl App {
                 setting,
                 value,
             } => self.set_part_setting(part, &setting, value)?,
-            StageCommand::Grouping(name) => {
-                let wanted = match name.as_str() {
-                    "curated" => Grouping::Curated,
-                    "by-channel" => Grouping::ByChannel,
-                    _ => return Err(wrong("grouping")),
-                };
-                if self.loaded.as_ref().and_then(|l| l.grouping()).is_none() {
-                    return Err(ControlError::Rejected(say("parts-loose-by-channel")));
-                }
-                self.set_grouping(wanted);
-            }
             StageCommand::ChordPart(part) => {
                 let choice = self
                     .chord_part_choice()

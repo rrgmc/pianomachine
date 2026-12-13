@@ -67,6 +67,31 @@ pub struct StateDto {
     /// with no song open.
     #[serde(default)]
     pub stage: Option<StageDto>,
+    /// The MIDI ports' tags the song screen's title row shows; none where the app has no MIDI
+    /// (built without it, or its MIDI not started).
+    #[serde(default)]
+    pub midi: Option<MidiDto>,
+}
+
+/// The MIDI ports as the song screen's title row shows them: a dot, lit while a port is open,
+/// and a tag for each (`Out: built-in`, `In: …`, the level, Thru), in the app's language.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiDto {
+    /// Whether a port is open: the dot is lit.
+    pub connected: bool,
+    /// The tags, in the row's order: the output first.
+    pub tags: Vec<MidiTagDto>,
+}
+
+/// One of the title row's MIDI tags.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiTagDto {
+    /// Its words.
+    pub text: String,
+    /// The Settings control a click on it presses, as the app's click does (`midi-out` or
+    /// `midi-in`, which list the ports on the app's screen); none for a tag that only tells.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opens: Option<String>,
 }
 
 /// The app's name and version.
@@ -106,6 +131,10 @@ pub struct SongDto {
     /// The favorites folders it is in, by [`FolderDto::index`]: starred when any.
     #[serde(default)]
     pub folders: Vec<usize>,
+    /// Whether the app's screen shows the song list over it, as its ‹ Songs leaves it: the song
+    /// paused and kept open, for the list's *Back to the song* to come back to.
+    #[serde(default)]
+    pub browsing: bool,
 }
 
 /// Playing or paused, where, and how fast: what the bottom bar shows.
@@ -603,10 +632,6 @@ pub struct StageDto {
     pub parts: Vec<PartDto>,
     /// What *New lane* makes a lane with: a part alone on it, chords, the lyrics.
     pub new_lane: Vec<NewLaneOptionDto>,
-    /// How the parts are grouped, `curated` or `by-channel`; none for a song with only one way
-    /// (a file opened on its own is by channel).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub grouping: Option<String>,
     /// The song's chord part, for a song with a part that names chords.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chord_part: Option<ChordPartDto>,
@@ -810,8 +835,6 @@ pub enum StageCommand {
         /// The value; none turns a switch over, and gives a color back to the part's kind.
         value: Option<ControlValue>,
     },
-    /// The parts grouped `curated` or `by-channel`.
-    Grouping(String),
     /// The chord part: a part's number, or none for Auto.
     ChordPart(Option<usize>),
     /// Every part back as the song opened.

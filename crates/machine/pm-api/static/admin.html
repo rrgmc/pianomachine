@@ -13,13 +13,19 @@
 <body>
 <div id="toasts" class="toasts"></div>
 
-<!-- The title row, as the app's: its name, the song open with its star, and the tabs. -->
+<!-- The title row, as the app's: on the song's screen ‹ Songs and the song open with its star;
+     on the song list the app's name, and Back to the song while one is open; then the tabs. -->
 <header class="top">
-  <h1>{{title}}</h1>
+  <button type="button" class="back" id="songs-back" data-t="songs-back" hidden></button>
+  <h1 id="app-name">{{title}}</h1>
   <div class="song-title" id="song-title">
-    <span class="name" id="song-name" data-t="song-none"></span>
+    <span class="name" id="song-name"></span>
     <button type="button" class="star" id="song-star" hidden></button>
+    <button type="button" id="song-back" data-t="song-back" hidden></button>
   </div>
+  <!-- The MIDI ports, as the app's title row shows them after the song: a dot lit while a port
+       is open, and its tags, the output's listing the ports on the app's screen. -->
+  <span class="midi" id="midi" hidden></span>
   <nav class="tabs" id="tabs"></nav>
   <span class="live" id="live" hidden data-t="live-lost"></span>
 </header>
@@ -36,23 +42,27 @@
   <p class="said bad" id="login-said" aria-live="polite"></p>
 </section>
 
+<!-- One screen at a time, as the app: the song's (the Stage and the panel a tab opens) or the
+     song list (with the View or Settings panel beside it). -->
 <main class="admin" id="admin" hidden>
-  <!-- The panel the tabs open, beside the songs, or above them at a phone's width. -->
+  <!-- Where the app draws the notes: a small map of the Stage, each lane a box, never a note. -->
+  <section class="stage" id="stage" hidden>
+    <div class="stage-head">
+      <span class="segmented">
+        <button type="button" id="stage-all" data-t="stage-all"></button>
+        <button type="button" id="stage-lanes" data-t="stage-stage"></button>
+      </span>
+      <label class="shapes"><span data-t="stage-shapes"></span> <select id="stage-shapes"></select></label>
+    </div>
+    <div class="stage-area" id="stage-area"></div>
+    <p class="hint" id="stage-hint"></p>
+  </section>
+
+  <!-- The panel the tabs open, beside the Stage or the songs, or above the songs at a phone's
+       width. -->
   <section class="side" id="panel" hidden></section>
 
-  <section class="songs" id="songs">
-    <!-- Where the app draws the notes: the Stage as boxes, each lane one, never a note. -->
-    <div class="stage" id="stage" hidden>
-      <div class="stage-head">
-        <span class="segmented">
-          <button type="button" id="stage-all" data-t="stage-all"></button>
-          <button type="button" id="stage-lanes" data-t="stage-stage"></button>
-        </span>
-        <label class="shapes"><span data-t="stage-shapes"></span> <select id="stage-shapes"></select></label>
-      </div>
-      <div class="stage-area" id="stage-area"></div>
-      <p class="hint" id="stage-hint"></p>
-    </div>
+  <section class="songs" id="songs" hidden>
     <div class="drop" id="drop">
       <label class="button primary">
         <span data-t="songs-send"></span>
