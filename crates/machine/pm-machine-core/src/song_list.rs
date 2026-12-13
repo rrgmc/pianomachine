@@ -301,7 +301,8 @@ impl SongList {
     // -- Drawing -------------------------------------------------------------------------------
 
     /// The song list's layout in a frame `size` (pixels) at `scale`; `table` lays the songs out a
-    /// line each, and `back` offers the way back to the song open.
+    /// line each, `back` offers the way back to the song open, and `page` offers the admin page's
+    /// QR card.
     pub fn layout(
         &self,
         text: &Text,
@@ -309,6 +310,7 @@ impl SongList {
         scale: Scale,
         table: bool,
         back: bool,
+        page: bool,
     ) -> BrowserLayout {
         let packages = self.package_names();
         let folder = self
@@ -338,7 +340,7 @@ impl SongList {
                 open_file: SONG_FILE_DIALOG,
                 open_folder: SONG_FILE_DIALOG,
                 install: install_offered(),
-                page: crate::tv::is_tv(),
+                page,
                 folder: folder.as_deref(),
                 footer: &footer,
             },

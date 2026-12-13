@@ -202,8 +202,9 @@ TV) as well, and shows on the television's home row with its banner. It is laid 
 larger: the window is drawn as 1,280 × 720 points whatever the television's size, so it reads from
 across a room. The remote finds, plays and practices a song; the parts, the lanes, the views'
 making and the settings are set up from a phone's or a computer's browser (see [Playing from
-outside](#playing-from-outside)), whose address the song list's **From a phone** shows, with its
-QR code and the code. A television with no songs shows them at once. The app asks the television
+outside](#playing-from-outside)), whose address the song list's **From a phone** and the song
+screen's QR button show, with its QR code and the code. A television with no songs shows them at
+once. The app asks the television
 for its game mode, and **Note timing** in the Settings panel, set below zero, makes up for the
 picture's delay when the song plays on your piano (see [Sound](#sound)).
 
@@ -1367,11 +1368,13 @@ in the Settings panel, says who may:
   starts here, since songs reach it no other way.
 
 On the home network, **Address and code** shows a card with the address to open, its QR code for a
-phone's camera, and a six-digit **code**. Every device on the network gives the code once; a
-program on this device never does. The code is made the first time the app starts and kept, so a
-device that has it keeps working. Esc, Enter or a click outside closes the card. On a television
-the song list's **From a phone** shows the same card, turning the setting to the home network
-first if it was not.
+phone's camera, and a six-digit **code**. The same card opens from **From a phone** in the song
+list's title row (and in a phone's folding menu) and from the QR button in the song screen's title
+row on any platform whenever **Home network** is on; on a television the remote reaches both, and
+the song list's **From a phone** stays shown even while off, turning the setting to the home
+network first if it was not. Every device on the network gives the code once; a program on this
+device never does. The code is made the first time the app starts and kept, so a device that has it
+keeps working. Esc, Enter or a click outside closes the card.
 
 The app listens on port 7370. For one run, `--api` listens on this device, `--api-network` on the
 home network, `--no-api` not at all, and `--api-port N` on another port; none of them changes the

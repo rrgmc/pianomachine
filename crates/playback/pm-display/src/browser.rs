@@ -131,7 +131,7 @@ pub struct BrowserFrame<'a> {
     /// document picker.
     pub install: bool,
     /// Whether the title row offers the card with the page's address, its QR code and the code:
-    /// on a television, which is set up from a phone's or a computer's browser.
+    /// whenever the home network is listened to, and always on a television.
     pub page: bool,
     /// What the folder's chip says: the name of the folder of loose files open. `None` leaves the
     /// chip out, as when no folder is open.
@@ -257,7 +257,12 @@ impl BrowserLayout {
         let mut placed = false;
         let buttons = [
             (back, "browser-back", Some(Glyph::Play), BrowserHit::Back),
-            (frame.page, "browser-page", None, BrowserHit::Page),
+            (
+                frame.page,
+                "browser-page",
+                Some(Glyph::Qr),
+                BrowserHit::Page,
+            ),
             (
                 frame.open_file,
                 "browser-open-file",

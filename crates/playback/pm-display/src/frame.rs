@@ -83,6 +83,9 @@ pub enum FrameHit {
     /// Views, on a television's title row: the song's saved views, to put one back
     /// ([`FrameView::views`]).
     Views,
+    /// The admin page's QR card, left of the rule when the home network is listened to
+    /// ([`FrameView::page`]).
+    Page,
     /// The view switch, left of Parts: `true` its All parts side, the whole song (F1); `false`
     /// its Stage side, the selected lanes (F2).
     Every(bool),
@@ -151,6 +154,9 @@ pub struct FrameView<'a> {
     /// Whether the title row has a Views button, left of the rule before the panels: on a
     /// television, whose remote reaches the song's saved views there.
     pub views: bool,
+    /// Whether the title row has the admin page's QR button, left of the rule before the panels:
+    /// whenever the home network is listened to.
+    pub page: bool,
     /// Whether All parts is shown instead of the Stage, the selected lanes: the switch's side lit,
     /// and the stage edged in the accent while it is on.
     pub every: bool,
@@ -324,6 +330,11 @@ impl SongFrame {
         } else {
             0.0
         };
+        let page_w = if view.page {
+            ui::button_width(text, s, "", Some(Glyph::Qr)) + s.pt(4.0)
+        } else {
+            0.0
+        };
         let names: Vec<String> = PanelId::ALL.iter().map(|id| id.name(words)).collect();
         let pictures = [("", Some(Glyph::Every)), ("", Some(Glyph::Stage))];
         let pictures_w = layer.segments_width(text, &pictures);
@@ -339,7 +350,7 @@ impl SongFrame {
                     ui::button_width(text, s, label, Some(id.glyph())) + s.pt(4.0)
                 })
                 .sum();
-            panels + separator_w + s.pt(4.0) + views_w
+            panels + separator_w + s.pt(4.0) + views_w + page_w
         };
         let left_w = |back_label: &str| {
             pad + ui::button_width(text, s, back_label, Some(Glyph::Back)) + gap * 2.0 + favorite_w
@@ -385,6 +396,20 @@ impl SongFrame {
             0.0,
         );
         right -= gap;
+        // The admin page's QR card, whenever the home network is listened to: left of the rule,
+        // as it opens a card rather than a panel.
+        if view.page {
+            let w = page_w - s.pt(4.0);
+            right -= w;
+            layer.button(
+                FRect::new(right, y, w, t),
+                ("", Some(Glyph::Qr)),
+                Style::PlainAccent,
+                false,
+                FrameHit::Page,
+            );
+            right -= s.pt(4.0);
+        }
         // Views, on a television: left of the rule, as it opens a list rather than a panel.
         if view.views {
             let w = views_w - s.pt(4.0);
@@ -1019,6 +1044,7 @@ mod tests {
             midi_connected: false,
             panel: Some(PanelId::Parts),
             views: false,
+            page: false,
             every: false,
             transport: Transport {
                 playing: false,
@@ -1086,6 +1112,50 @@ mod tests {
                 .widgets
                 .iter()
                 .all(|w| w.hit != Some(FrameHit::Views))
+        );
+    }
+
+    #[test]
+    fn the_page_qr_button_sits_left_of_the_panels_when_home_network_is_on() {
+        let text = Text::debug();
+        for (views, scale, size) in [
+            (false, Scale::mouse(1.0), (1280.0, 720.0)),
+            (true, Scale::touch(1.5), (1920.0, 1080.0)),
+        ] {
+            let view = FrameView {
+                views,
+                page: true,
+                scale,
+                ..view(true)
+            };
+            let frame = SongFrame::new(&text, &view, size);
+            let (page_x, _) = center(&frame, FrameHit::Page);
+            assert!(center(&frame, FrameHit::Every(true)).0 < page_x);
+            assert!(page_x < center(&frame, FrameHit::Panel(PanelId::Lanes)).0);
+            if views {
+                assert!(center(&frame, FrameHit::Views).0 < page_x);
+            }
+            let row: Vec<FRect> = frame
+                .layer
+                .widgets
+                .iter()
+                .filter(|w| w.hit.is_some() && w.rect.y < SongFrame::title_h(view.scale))
+                .map(|w| w.rect)
+                .collect();
+            for (i, a) in row.iter().enumerate() {
+                for b in &row[i + 1..] {
+                    let apart = a.x + a.w <= b.x + 0.01 || b.x + b.w <= a.x + 0.01;
+                    assert!(apart, "{a:?} {b:?}");
+                }
+            }
+        }
+        let frame = SongFrame::new(&text, &view(true), (1280.0, 720.0));
+        assert!(
+            frame
+                .layer
+                .widgets
+                .iter()
+                .all(|w| w.hit != Some(FrameHit::Page))
         );
     }
 

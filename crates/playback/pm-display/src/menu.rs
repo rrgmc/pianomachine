@@ -30,6 +30,8 @@ pub enum Item {
     Lanes,
     /// A panel over the notes.
     Sheet(Sheet),
+    /// The admin page's QR card, shown when the home network is listened to.
+    Page,
 }
 
 impl Item {
@@ -64,6 +66,7 @@ impl Item {
                 Self::Sheet(Sheet::Sound) => "menu-sound",
                 Self::Sheet(Sheet::Language) => "menu-language",
                 Self::Sheet(Sheet::Updates) => "menu-updates",
+                Self::Page => "browser-page",
             })
             .into_owned()
     }
@@ -80,6 +83,7 @@ impl Item {
             Self::Sheet(Sheet::Transpose) => Glyph::Expand,
             Self::Sheet(Sheet::Metronome) => Glyph::Practice,
             Self::Sheet(Sheet::Sound | Sheet::Language | Sheet::Updates) => Glyph::Settings,
+            Self::Page => Glyph::Qr,
         }
     }
 }
@@ -118,6 +122,9 @@ pub struct MenuView<'a> {
     pub scale: Scale,
     /// The language of its words.
     pub locale: sm_locale::Locale,
+    /// Whether the admin page's QR card is offered in the menu: whenever the home network is
+    /// listened to.
+    pub page: bool,
 }
 
 /// The widest the unfolded menu gets, in points, a column of it.
@@ -153,9 +160,13 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     let small = font.small().line_height();
     let head = pad + large + view.artist.map_or(0.0, |_| small) + 2.0 * pad + s.pt(1.0);
     let step = t + s.pt(4.0);
+    let mut items: Vec<Item> = Item::ALL.to_vec();
+    if view.page {
+        items.push(Item::Page);
+    }
     // Two columns where one does not fit over the button at the foot.
     let room = h - bottom - view.button.h - s.pt(8.0) - top - head;
-    let columns: usize = if room < step * Item::ALL.len() as f32 {
+    let columns: usize = if room < step * items.len() as f32 {
         2
     } else {
         1
@@ -211,9 +222,9 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     layer.fill(FRect::new(x, y, inner, s.pt(1.0)), theme::LINE, 0.0);
     y += pad;
     let first = y;
-    let per_column = Item::ALL.len().div_ceil(columns);
+    let per_column = items.len().div_ceil(columns);
     let column_w = (inner - pad * (columns - 1) as f32) / columns as f32;
-    for (n, item) in Item::ALL.into_iter().enumerate() {
+    for (n, item) in items.into_iter().enumerate() {
         let x = x + (n / per_column) as f32 * (column_w + pad);
         let y = first + (n % per_column) as f32 * step;
         let inner = column_w;
