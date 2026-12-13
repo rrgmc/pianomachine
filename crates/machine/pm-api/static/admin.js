@@ -154,8 +154,7 @@
         break;
       case "library":
         state.library = data.library;
-        drawFilters();
-        listSongs(false);
+        relist();
         break;
       case "app":
         // The app speaks another language now: the page's words are in the document.
@@ -190,8 +189,7 @@
     drawBar();
     drawBarPractice();
     if (libraryChanged) {
-      drawFilters();
-      listSongs(false);
+      relist();
     } else if (songChanged) {
       drawRowsOpen();
     }
@@ -1405,6 +1403,13 @@
   function drawRowsOpen() {
     const key = state && state.song ? state.song.key : null;
     for (const item of $("rows").children) item.classList.toggle("open-now", item.dataset.key === key);
+  }
+
+  // Draws the filters for a changed library, then lists the songs again. The list waits for the
+  // filters: they are emptied while the packages are fetched, and read then would say "all".
+  async function relist() {
+    await drawFilters();
+    listSongs(false);
   }
 
   // The filters: every song, Recent, each favorites folder, each package; and the languages.
