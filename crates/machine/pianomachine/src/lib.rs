@@ -1479,8 +1479,7 @@ impl Loaded {
     /// called while the player has not named it. Empty for a lane with no part, or with parts of
     /// more than one family.
     fn lane_family(&self, letter: Letter) -> String {
-        self.derived.by_letter.families[letter.index()]
-            .map_or_else(String::new, |kind| words::say(kind.label_key()))
+        self.derived.by_letter.families[letter.index()].map_or_else(String::new, family_word)
     }
 
     /// What lane `letter` is called: the name the player gave it, else
@@ -5624,7 +5623,7 @@ impl App {
     /// parts' family, and the one being typed as typed so far.
     fn lane_names_shown(&self) -> Vec<String> {
         if let Some(kind) = self.loaded.as_ref().and_then(Loaded::family_shown) {
-            return vec![words::say(kind.label_key())];
+            return vec![family_word(kind)];
         }
         let mut names = self.loaded.as_ref().map_or_else(Vec::new, |loaded| {
             Letter::ALL
@@ -5935,8 +5934,10 @@ impl App {
             return;
         };
         let name = match family {
-            Some(kind) => words::say(kind.label_key()),
-            None => words::say("screen-every-lane"),
+            Some(kind) => family_word(kind),
+            None => pm_display::words::messages(words::locale())
+                .msg("screen-every-lane")
+                .into_owned(),
         };
         self.notify(name);
     }
@@ -7974,6 +7975,14 @@ fn controls(
         drums_always,
         midi: cfg!(feature = "midi"),
     }
+}
+
+/// The word for instrument family `kind` in the app's language, as the all-parts grid labels its
+/// boxes: the screen's catalog has it, not the app's.
+fn family_word(kind: pm_display::PartKind) -> String {
+    pm_display::words::messages(words::locale())
+        .msg(kind.label_key())
+        .into_owned()
 }
 
 /// The catalog key that names `choice` in the notice.
