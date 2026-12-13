@@ -14,6 +14,7 @@
 
 pub mod chords;
 mod fixes;
+mod key_estimate;
 mod lyrics;
 mod parts;
 mod tempo;
@@ -28,6 +29,7 @@ pub use fixes::{
     BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CC_VOLUME, CHANNELS, FIRST_KIT_BANK, Fix,
     RECENTER_GAP_US, automatic_fixes, silent_channels, suggested_fixes,
 };
+pub use key_estimate::{MAJOR_PROFILE, MINOR_PROFILE, estimate_key};
 pub use lyrics::{
     ChordMark, LyricLine, LyricsHints, SYLLABLE_DIVIDER, Syllable, is_known_encoding,
 };
