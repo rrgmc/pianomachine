@@ -878,6 +878,11 @@
     off:
       '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' +
       '<path d="M6.4 17.6L17.6 6.4" stroke="currentColor" stroke-width="2"/>',
+    // Three sliders: a lane's settings (the page's own; the app has no such button).
+    settings:
+      '<path d="M3 6H21M3 12H21M3 18H21" stroke="currentColor" stroke-width="2"/>' +
+      '<circle cx="9" cy="6" r="2.5" fill="currentColor"/><circle cx="16" cy="12" r="2.5" fill="currentColor"/>' +
+      '<circle cx="7" cy="18" r="2.5" fill="currentColor"/>',
     // An eye: shown.
     view:
       '<path d="M2 12A10.64 10.64 0 0 1 22 12A10.64 10.64 0 0 1 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/>' +
@@ -946,13 +951,40 @@
     return act("PUT", "/lanes/" + letter + "/settings/" + setting, value === undefined ? undefined : { value });
   }
 
+  // The lanes unfolded to list their parts, by letter: kept for the next visit, as the app keeps
+  // its own.
+  const lanesOpen = new Set(JSON.parse(localStorage.getItem("pm-admin-lanes-open") || "[]"));
+  function foldLanes(letters, open) {
+    for (const letter of letters) {
+      if (open) lanesOpen.add(letter);
+      else lanesOpen.delete(letter);
+    }
+    localStorage.setItem("pm-admin-lanes-open", JSON.stringify([...lanesOpen]));
+    drawPanel();
+  }
+
+  // The lanes whose settings and tools are open, by letter; each lane is one line until its
+  // settings button opens them.
+  const lanesEditing = new Set();
+
   function drawLanes(box) {
     const title = document.createElement("h2");
     title.textContent = t("lanes-title");
     box.append(title);
     const stage = state.song ? state.stage : null;
     if (!stage) return noSong(box);
+    // One press unfolds every lane with parts, or folds them all once all are open.
+    const folding = stage.lanes.filter((lane) => lane.parts.length).map((lane) => lane.letter);
+    if (folding.length) {
+      const allOpen = folding.every((letter) => lanesOpen.has(letter));
+      const all = button(allOpen ? "⌃⌃" : "⌄⌄", () => foldLanes(folding, !allOpen), "fold-all");
+      all.title = allOpen ? t("lanes-fold-all") : t("lanes-unfold-all");
+      all.setAttribute("aria-label", all.title);
+      title.append(all);
+    }
     for (const lane of stage.lanes) {
+      const open = lane.parts.length > 0 && lanesOpen.has(lane.letter);
+      const editing = lanesEditing.has(lane.letter) || namingFor("lane " + lane.letter);
       const card = document.createElement("div");
       card.className = "lane-card";
       card.style.borderLeftColor = lane.color;
@@ -965,11 +997,19 @@
       shows.textContent = lane.badge;
       const renaming = namingFor("lane " + lane.letter);
       // What the lane shows, small, only where its own name hides it.
+      // A lane with parts folds out to list them, as the app's Lanes panel.
+      if (lane.parts.length) {
+        const fold = button(open ? "▾" : "▸", () => foldLanes([lane.letter], !open), "fold");
+        fold.title = open ? t("lane-parts-hide") : t("lane-parts-show");
+        fold.setAttribute("aria-label", fold.title);
+        fold.setAttribute("aria-expanded", String(open));
+        head.append(fold);
+      }
       if (renaming) head.append(letterBadge(lane), nameField());
       else if (lane.called) head.append(letterBadge(lane), name, shows);
       else head.append(letterBadge(lane), name);
       // Its parts on the header's line, cut short where they do not fit (whole in the tooltip).
-      if (lane.parts.length && !renaming) {
+      if (lane.parts.length && !renaming && !open) {
         const on = document.createElement("span");
         on.className = "parts-on";
         on.textContent = lane.parts.map((part) => part + 1 + " " + stage.parts[part].name).join(", ");
@@ -993,10 +1033,17 @@
       switches.append(
         glyphToggle("view", t("lane-shown"), !lane.hidden, () => setLane(lane.letter, "hide", !lane.hidden), false, "shown"),
       );
+      const more = glyphToggle("settings", t("lane-settings"), editing, () => {
+        if (editing) lanesEditing.delete(lane.letter);
+        else lanesEditing.add(lane.letter);
+        drawPanel();
+      }, false);
+      more.setAttribute("aria-expanded", String(editing));
+      switches.append(more);
       head.append(switches);
 
       // Its settings as label and list side by side, as many to a line as fit.
-      if (lane.settings.length) {
+      if (editing && lane.settings.length) {
         const settings = document.createElement("div");
         settings.className = "settings";
         for (const setting of lane.settings) {
@@ -1011,6 +1058,14 @@
           settings.append(row);
         }
         card.append(settings);
+      }
+
+      // Its parts, indented, each as on the Parts panel.
+      if (open) {
+        const parts = document.createElement("div");
+        parts.className = "lane-parts";
+        for (const at of lane.parts) parts.append(drawPartRow(stage.parts[at], at, true));
+        card.append(parts);
       }
 
       const tools = document.createElement("div");
@@ -1049,7 +1104,7 @@
           sure ? "sure" : "",
         ),
       );
-      card.append(tools);
+      if (editing) card.append(tools);
       box.append(card);
     }
 
@@ -1081,6 +1136,55 @@
     return act("PUT", "/parts/" + part + "/settings/" + setting, value === undefined ? undefined : { value });
   }
 
+  // A part's row, as the Parts panel draws it and an unfolded lane lists its parts; `slim`, in a
+  // lane, its Solo and Mute are their pictures alone, so the row fits the card's line.
+  function drawPartRow(part, at, slim) {
+    const row = document.createElement("div");
+    row.className = "part-row" + (part.chord_part ? " chords" : "");
+    // The part's number in its color, as the app's: pressed, it finds the part's notes on the
+    // screen; right-clicked or held, it opens the color to choose, which colors it as it is
+    // picked and is sent once chosen.
+    const number = document.createElement("button");
+    number.type = "button";
+    number.className = "number";
+    number.style.background = part.color;
+    number.textContent = String(at + 1);
+    number.title = t("part-find");
+    number.setAttribute("aria-label", (at + 1) + " " + part.name + ": " + t("part-find"));
+    const color = document.createElement("input");
+    color.type = "color";
+    color.className = "picker";
+    color.value = part.color;
+    color.tabIndex = -1;
+    color.setAttribute("aria-hidden", "true");
+    color.oninput = () => (number.style.background = color.value);
+    color.onchange = () => setPart(at, "color", color.value);
+    holdOrClick(
+      number,
+      () => act("POST", "/parts/" + at + "/spotlight"),
+      () => {
+        try {
+          color.showPicker();
+        } catch (_) {
+          color.click();
+        }
+      },
+    );
+    const swatch = document.createElement("span");
+    swatch.className = "swatch";
+    swatch.append(number, color);
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = part.name;
+    row.append(swatch, name);
+    row.append(choose(part.lanes, part.chosen, (option) => setPart(at, "lane", option.id)));
+    // Solo then Mute, with the app's pictures and words; Mute lit in the color of a part off.
+    row.append(glyphToggle("solo", t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo), !slim));
+    row.append(glyphToggle("off", t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted), !slim, "off"));
+    if (part.own_color) row.append(button(t("part-color-auto"), () => setPart(at, "color")));
+    return row;
+  }
+
   function drawParts(box) {
     const title = document.createElement("h2");
     title.textContent = t("parts-title");
@@ -1102,47 +1206,7 @@
     }
     box.append(top);
 
-    stage.parts.forEach((part, at) => {
-      const row = document.createElement("div");
-      row.className = "part-row" + (part.chord_part ? " chords" : "");
-      // The part's number in its color, as the app's: pressed, it opens the color to choose,
-      // which colors it as it is picked and is sent once chosen.
-      const number = document.createElement("button");
-      number.type = "button";
-      number.className = "number";
-      number.style.background = part.color;
-      number.textContent = String(at + 1);
-      number.title = t("part-color");
-      number.setAttribute("aria-label", t("part-color") + ": " + (at + 1) + " " + part.name);
-      const color = document.createElement("input");
-      color.type = "color";
-      color.className = "picker";
-      color.value = part.color;
-      color.tabIndex = -1;
-      color.setAttribute("aria-hidden", "true");
-      color.oninput = () => (number.style.background = color.value);
-      color.onchange = () => setPart(at, "color", color.value);
-      number.onclick = () => {
-        try {
-          color.showPicker();
-        } catch (_) {
-          color.click();
-        }
-      };
-      const swatch = document.createElement("span");
-      swatch.className = "swatch";
-      swatch.append(number, color);
-      const name = document.createElement("span");
-      name.className = "name";
-      name.textContent = part.name;
-      row.append(swatch, name);
-      row.append(choose(part.lanes, part.chosen, (option) => setPart(at, "lane", option.id)));
-      // Solo then Mute, with the app's pictures and words; Mute lit in the color of a part off.
-      row.append(glyphToggle("solo", t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo), true));
-      row.append(glyphToggle("off", t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted), true, "off"));
-      if (part.own_color) row.append(button(t("part-color-auto"), () => setPart(at, "color")));
-      box.append(row);
-    });
+    stage.parts.forEach((part, at) => box.append(drawPartRow(part, at)));
 
     const reset = document.createElement("div");
     reset.className = "tools";
@@ -1410,6 +1474,41 @@
   async function relist() {
     await drawFilters();
     listSongs(false);
+  }
+
+  // Wires `element` to `press` on a click, and to `hold` on a right-click or a press held half a
+  // second (a touch screen's long press). The hold is done on the finger's lift, as a color
+  // picker opens only on a press the browser counts as the person's.
+  function holdOrClick(element, press, hold) {
+    const HOLD_MS = 500;
+    let down = null;
+    let held = false;
+    element.addEventListener("pointerdown", (event) => {
+      down = event.pointerType === "mouse" ? null : performance.now();
+      held = false;
+    });
+    element.addEventListener("pointerup", () => {
+      if (down !== null && !held && performance.now() - down >= HOLD_MS) {
+        held = true;
+        hold();
+      }
+      down = null;
+    });
+    element.addEventListener("pointercancel", () => (down = null));
+    element.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      // A touch's long press says so before the finger lifts, which is when the hold is done.
+      if (held || down !== null) return;
+      held = true;
+      hold();
+    });
+    element.addEventListener("click", () => {
+      if (held) {
+        held = false;
+        return;
+      }
+      press();
+    });
   }
 
   // The filters: every song, Recent, each favorites folder, each package; and the languages.

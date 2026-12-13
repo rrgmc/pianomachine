@@ -74,6 +74,7 @@ lanes-title = Pistas
 lane-i-play = Eu toco
 lane-solo = Solo
 lane-shown = Visível
+lane-settings = Ajustes, renomear, letra e remover
 lane-rename = Renomear
 lane-rename-name = O nome da pista (deixe vazio para nenhum)
 lane-remove = Remover a pista
@@ -82,12 +83,16 @@ lane-remove-confirm = Aperte Remover a pista de novo para remover a pista e suas
 lane-letter = Trocar a letra com
 lane-new = Nova pista
 lane-new-with = O que a nova pista mostra
+lane-parts-show = Mostrar suas partes
+lane-parts-hide = Esconder suas partes
+lanes-unfold-all = Abrir todas as pistas
+lanes-fold-all = Fechar todas as pistas
 
 ## O painel Partes
 parts-title = Partes
 part-mute = Mudo
 part-solo = Solo
-part-color = Cor
+part-find = Achar suas notas; clique direito ou segure para a cor
 part-color-auto = Cor automática
 parts-chord-part = Parte dos acordes
 parts-reset = Recomeçar

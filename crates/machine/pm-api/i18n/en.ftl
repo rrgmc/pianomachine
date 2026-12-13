@@ -74,6 +74,7 @@ lanes-title = Lanes
 lane-i-play = I play
 lane-solo = Solo
 lane-shown = Shown
+lane-settings = Settings, rename, letter and remove
 lane-rename = Rename
 lane-rename-name = The lane's name (leave it empty for none)
 lane-remove = Remove lane
@@ -82,12 +83,16 @@ lane-remove-confirm = Press Remove lane again to remove the lane and its setting
 lane-letter = Swap letters with
 lane-new = New lane
 lane-new-with = What the new lane shows
+lane-parts-show = Show its parts
+lane-parts-hide = Hide its parts
+lanes-unfold-all = Unfold every lane
+lanes-fold-all = Fold every lane
 
 ## The Parts panel
 parts-title = Parts
 part-mute = Mute
 part-solo = Solo
-part-color = Color
+part-find = Find its notes; right-click or hold for its color
 part-color-auto = Automatic color
 parts-chord-part = Chord part
 parts-reset = Reset

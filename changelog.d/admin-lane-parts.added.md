@@ -1,0 +1,1 @@
+- On the admin page's Lanes panel, a lane with parts unfolds to list them, each with its lane, Solo, Mute and color, as the app's lanes do.
