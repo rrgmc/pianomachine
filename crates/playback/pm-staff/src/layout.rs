@@ -277,12 +277,33 @@ pub enum Duration {
     DottedQuarter,
     /// Quarter note (1 beat): filled notehead and stem.
     Quarter,
-    /// Eighth note (<= 0.5 beat): filled notehead, stem, and flag.
+    /// Dotted eighth note (0.75 beat): filled notehead, stem, flag, and augmentation dot.
+    DottedEighth,
+    /// Eighth note (0.5 beat): filled notehead, stem, and flag.
     Eighth,
+    /// Sixteenth note (0.25 beat): filled notehead, stem, and two flags.
+    Sixteenth,
+    /// Thirty-second note (0.125 beat): filled notehead, stem, and three flags.
+    ThirtySecond,
 }
 
 impl Duration {
-    /// Quantizes a length in quarter-note `beats` to the nearest standard written duration.
+    /// Every duration, longest first.
+    pub const ALL: [Duration; 9] = [
+        Self::Whole,
+        Self::DottedHalf,
+        Self::Half,
+        Self::DottedQuarter,
+        Self::Quarter,
+        Self::DottedEighth,
+        Self::Eighth,
+        Self::Sixteenth,
+        Self::ThirtySecond,
+    ];
+
+    /// Quantizes a length in quarter-note `beats` coarsely, to a whole, dotted half, half,
+    /// dotted quarter, quarter or eighth note: what a chord card shows, where a chord lasts a
+    /// beat or more.
     #[must_use]
     pub fn from_beats(beats: f64) -> Self {
         if beats >= 3.5 {
@@ -297,6 +318,38 @@ impl Duration {
             Self::Quarter
         } else {
             Self::Eighth
+        }
+    }
+
+    /// The duration nearest a length in quarter-note `beats`, every one of [`Duration::ALL`]
+    /// considered, by ratio: a sounded length a little short of a value (a note let go just
+    /// before the next) still reads as that value. Longer than a whole note is a whole note;
+    /// none at all a thirty-second.
+    #[must_use]
+    pub fn nearest(beats: f64) -> Self {
+        if !beats.is_finite() || beats <= 0.0 {
+            return Self::ThirtySecond;
+        }
+        let off = |d: &Duration| (beats / d.beats()).ln().abs();
+        Self::ALL
+            .into_iter()
+            .min_by(|a, b| off(a).total_cmp(&off(b)))
+            .unwrap_or(Self::Quarter)
+    }
+
+    /// How long it is, in quarter-note beats.
+    #[must_use]
+    pub const fn beats(self) -> f64 {
+        match self {
+            Self::Whole => 4.0,
+            Self::DottedHalf => 3.0,
+            Self::Half => 2.0,
+            Self::DottedQuarter => 1.5,
+            Self::Quarter => 1.0,
+            Self::DottedEighth => 0.75,
+            Self::Eighth => 0.5,
+            Self::Sixteenth => 0.25,
+            Self::ThirtySecond => 0.125,
         }
     }
 
@@ -315,13 +368,28 @@ impl Duration {
     /// Whether augmentation dots are drawn beside the noteheads.
     #[must_use]
     pub const fn is_dotted(self) -> bool {
-        matches!(self, Self::DottedHalf | Self::DottedQuarter)
+        matches!(
+            self,
+            Self::DottedHalf | Self::DottedQuarter | Self::DottedEighth
+        )
     }
 
-    /// Whether an eighth-note flag is drawn at the stem tip.
+    /// How many flags hang from the stem tip: one for an eighth, two for a sixteenth, three for
+    /// a thirty-second.
+    #[must_use]
+    pub const fn flags(self) -> u8 {
+        match self {
+            Self::DottedEighth | Self::Eighth => 1,
+            Self::Sixteenth => 2,
+            Self::ThirtySecond => 3,
+            _ => 0,
+        }
+    }
+
+    /// Whether a flag is drawn at the stem tip.
     #[must_use]
     pub const fn has_flag(self) -> bool {
-        matches!(self, Self::Eighth)
+        self.flags() > 0
     }
 }
 
@@ -336,8 +404,8 @@ pub struct Stem {
     pub tip_y: f32,
     /// `true` when the stem points upward (smaller Y).
     pub up: bool,
-    /// `true` when an eighth-note flag hangs from the stem tip.
-    pub flag: bool,
+    /// How many flags hang from the stem tip ([`Duration::flags`]).
+    pub flags: u8,
 }
 
 /// A horizontal ledger line above or below the five-line staff.
@@ -393,7 +461,7 @@ impl ClusterLayout {
         notes: &[NoteHead],
         duration: Option<Duration>,
     ) -> Self {
-        Self::lay_out(metrics, clef, center_x, notes, duration, |pitch| {
+        Self::lay_out(metrics, clef, center_x, notes, (duration, None), |pitch| {
             pitch.accidental.is_altered().then_some(pitch.accidental)
         })
     }
@@ -409,19 +477,43 @@ impl ClusterLayout {
         notes: &[NoteHead],
         key: KeySignature,
     ) -> Self {
-        Self::lay_out(metrics, clef, center_x, notes, None, |pitch| {
+        Self::lay_out(metrics, clef, center_x, notes, (None, None), |pitch| {
             key.accidental_for(pitch)
         })
     }
 
-    /// Lays out `notes` as [`ClusterLayout::layout_with_duration`] says, `written` giving the
+    /// As [`ClusterLayout::layout_in_key`], written as `duration`: its heads, stem, flags and
+    /// dots. The stem points up with `stem_up` `Some(true)`, down with `Some(false)`, and with
+    /// `None` as engraving has it (away from the middle line), so two voices starting together
+    /// on one staff can stem apart.
+    #[must_use]
+    pub fn layout_in_key_with_duration(
+        metrics: &StaffMetrics,
+        clef: Clef,
+        center_x: f32,
+        notes: &[NoteHead],
+        key: KeySignature,
+        (duration, stem_up): (Duration, Option<bool>),
+    ) -> Self {
+        Self::lay_out(
+            metrics,
+            clef,
+            center_x,
+            notes,
+            (Some(duration), stem_up),
+            |pitch| key.accidental_for(pitch),
+        )
+    }
+
+    /// Lays out `notes` as [`ClusterLayout::layout_with_duration`] says, its stem as
+    /// `stem_up` says ([`ClusterLayout::layout_in_key_with_duration`]), `written` giving the
     /// accidental drawn before each pitch, if any.
     fn lay_out(
         metrics: &StaffMetrics,
         clef: Clef,
         center_x: f32,
         notes: &[NoteHead],
-        duration: Option<Duration>,
+        (duration, stem_up): (Option<Duration>, Option<bool>),
         written: impl Fn(SpelledPitch) -> Option<Accidental>,
     ) -> Self {
         if notes.is_empty() {
@@ -554,9 +646,10 @@ impl ClusterLayout {
         // Stem and optional flag for durations shorter than a whole note.
         let stem = duration.filter(|d| d.has_stem()).map(|d| {
             // Standard engraving: stem points up when the chord's center lies below the middle
-            // staff line (`step = 4`, so `min + max < 8`), down otherwise.
-            let up = min_step + max_step < 8;
-            let stem_len = metrics.line_gap * 2.4;
+            // staff line (`step = 4`, so `min + max < 8`), down otherwise, unless asked. A stem
+            // carrying more than one flag is lengthened to make room for them.
+            let up = stem_up.unwrap_or(min_step + max_step < 8);
+            let stem_len = metrics.line_gap * (2.4 + 0.5 * f32::from(d.flags().saturating_sub(1)));
             let (x, base_y, tip_y) = if up {
                 let top_y = placed.last().map_or(0.0, |n| n.y);
                 let bot_y = placed.first().map_or(0.0, |n| n.y);
@@ -574,7 +667,7 @@ impl ClusterLayout {
                 base_y,
                 tip_y,
                 up,
-                flag: d.has_flag(),
+                flags: d.flags(),
             }
         });
 
@@ -688,6 +781,7 @@ mod tests {
         assert_eq!(Duration::from_beats(1.5), Duration::DottedQuarter);
         assert_eq!(Duration::from_beats(1.0), Duration::Quarter);
         assert_eq!(Duration::from_beats(0.5), Duration::Eighth);
+        assert_eq!(Duration::from_beats(0.1), Duration::Eighth);
 
         let m = StaffMetrics::with_line_gap(100.0, 10.0);
         // Low triad in treble (C4, E4, G4 -> steps -2, 0, 2): stem points up.
@@ -719,6 +813,59 @@ mod tests {
         );
         assert!(whole.stem.is_none());
         assert!(whole.notes.iter().all(|n| n.hollow));
+    }
+
+    #[test]
+    fn the_nearest_duration_goes_by_ratio() {
+        for d in Duration::ALL {
+            assert_eq!(Duration::nearest(d.beats()), d);
+        }
+        // A quarter let go a little early is still a quarter, an eighth held a little long an
+        // eighth.
+        assert_eq!(Duration::nearest(0.9), Duration::Quarter);
+        assert_eq!(Duration::nearest(0.55), Duration::Eighth);
+        assert_eq!(Duration::nearest(0.3), Duration::Sixteenth);
+        assert_eq!(Duration::nearest(16.0), Duration::Whole);
+        assert_eq!(Duration::nearest(0.0), Duration::ThirtySecond);
+        assert_eq!(Duration::Sixteenth.flags(), 2);
+        assert!(Duration::DottedEighth.is_dotted() && Duration::DottedEighth.has_flag());
+    }
+
+    #[test]
+    fn a_stem_can_be_asked_to_point_either_way() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        // C4 alone stems up as engraved; asked, it stems down.
+        let c4 = [head(Letter::C, Accidental::Natural, 4)];
+        let lay = |up| {
+            ClusterLayout::layout_in_key_with_duration(
+                &m,
+                Clef::Treble,
+                60.0,
+                &c4,
+                KeySignature::C,
+                (Duration::Sixteenth, up),
+            )
+        };
+        let auto = lay(None).stem.expect("a sixteenth has a stem");
+        assert!(auto.up);
+        assert_eq!(auto.flags, 2);
+        let eighth = ClusterLayout::layout_in_key_with_duration(
+            &m,
+            Clef::Treble,
+            60.0,
+            &c4,
+            KeySignature::C,
+            (Duration::Eighth, None),
+        )
+        .stem
+        .expect("an eighth has a stem");
+        assert!(
+            (auto.base_y - auto.tip_y) > (eighth.base_y - eighth.tip_y),
+            "two flags take a longer stem"
+        );
+        let down = lay(Some(false)).stem.expect("a sixteenth has a stem");
+        assert!(!down.up);
+        assert!(down.tip_y > down.base_y);
     }
 
     #[test]
