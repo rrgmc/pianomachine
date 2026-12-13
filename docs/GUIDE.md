@@ -15,7 +15,6 @@ Everything PianoMachine does, section by section. For what it is and how to inst
 - [Playing over MIDI](#playing-over-midi)
 - [Songs and packages](#songs-and-packages)
 - [Making packages](#making-packages)
-- [PianoMachine Pocket](#pianomachine-pocket)
 - [Keyboard reference](#keyboard-reference)
 
 ## Getting started
@@ -63,7 +62,7 @@ many keyboards list their sounds, and again to translated; your choice is rememb
 PianoMachine plays out of the box with the General MIDI bank that comes with it, GeneralUser GS, and
 says so on the screen. When no other bank is set, it also downloads the recommended Colombo
 SoundFont (262 MB) into its data folder and switches to it once it is ready; later starts use it at
-once. This is the same on a computer, an iPad and an Android tablet. `--no-download` turns the download off. If
+once. This is the same on a computer, a tablet and a phone. `--no-download` turns the download off. If
 the download fails, start it again with **Download** in the Settings panel.
 
 To use another General MIDI bank, pick its `.sf2` file with **Choose…** in the Settings panel;
@@ -72,7 +71,7 @@ To use another General MIDI bank, pick its `.sf2` file with **Choose…** in the
 
 The screen stays on while a song plays, and may sleep while it is paused. On a tablet, **Keep the
 screen on** in the Settings panel chooses instead: **Never**, **While a song plays** or **Always**.
-On a tablet the song also pauses when you leave the app.
+On a tablet or a phone the song also pauses when you leave the app.
 
 If the audio device changes (headphones plugged in or out), the sound moves to the new one. If no
 device opens, the song waits where it was; press **Space** to try again.
@@ -147,9 +146,13 @@ of a solo, lights no keys.
 ### On a phone or in a small window
 
 Where the title row's tabs and three lanes no longer fit (a phone, either way up, or a computer's
-window about as small as one), PianoMachine lays itself out as
-[PianoMachine Pocket](#pianomachine-pocket) does. You don't choose it: drag the window across that
-size and the layout changes, the song playing on where it was.
+window about as small as one), PianoMachine lays itself out for the small screen. You don't choose
+it: drag the window across that size and the layout changes, the song playing on where it was.
+`pianomachine --phone portrait` (or `landscape`) opens a window a phone's size, with a finger's
+sizes, to try it on a computer.
+
+On a phone PianoMachine turns with the phone, portrait or landscape; on a tablet it stays in
+landscape.
 
 - **No title row.** The bar at the foot has the menu button at its left end, then **Play**, the
   time and the seek bar. The screen keeps clear of a phone's camera and its home indicator.
@@ -157,7 +160,7 @@ size and the layout changes, the song playing on where it was.
   **Songs**, **All parts**, **Stage**, **Lanes**, **View**, **Speed and loop**, **Transpose**,
   **Metronome and count-in**, **MIDI and sound**, **Language** and **Updates**. A tap beside it, or
   **Esc**, folds it.
-- **Each panel is a sheet over the notes**, one at a time, as Pocket's are: Practice is split into
+- **Each panel is a sheet over the notes**, one at a time: Practice is split into
   Speed and loop, Transpose, and Metronome and count-in; Settings into MIDI and sound, Language,
   and Updates. There is no Parts panel: the Lanes sheet lists every part, on a lane or not, and the
   Parts key opens it. What the sheets leave out (a part's color, Solo and timeline, parts by
@@ -168,9 +171,19 @@ size and the layout changes, the song playing on where it was.
   window: lanes side by side in landscape stand one over the other in portrait. A song set up with
   more lanes in a larger window shows its first three and keeps the rest for the larger window.
 - **A song opens on the notes**, with no sheet over them; **All parts** is one lane, never the grid.
+- **A tap on All parts' notes** (or **F**, in a window of any size) shows one family of parts
+  alone (Keys, Guitars, Bass, Drums and so on) while the whole song is still heard; each tap
+  shows the next family, then every part again. A notice names the family.
 - **The lyrics go at the top or the bottom**, as **Lyrics at** in the View sheet says, and stay
   there the next time. At the bottom they lie over the bar; in landscape, one line of them shares
   the bar's row. A larger window always shows them at the top.
+
+**PianoMachine Pocket**, the second app that once did this, is now PianoMachine itself. On a
+computer, installing this version takes Pocket away, and PianoMachine takes in Pocket's settings
+and each song's lanes the first time it starts (see
+[Your switches are remembered](#your-switches-are-remembered)). On a phone, Pocket (**PM Pocket**)
+is another app, which keeps its own settings, songs and favorites: install PianoMachine, add your
+packages to it, and uninstall PM Pocket when you no longer need it.
 
 ### One part at a time
 
@@ -279,13 +292,13 @@ are kept for each song: see below.
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
 `~/Library/Application Support/PianoMachine` on macOS and `~/.config/pianomachine` on Linux;
 delete it to go back to the defaults. A switch given on the command line is for that run only.
-Recent and your favorites folders are in `song-lists.json` in the same folder, shared with
-PianoMachine Pocket; delete it to start them afresh.
+Recent and your favorites folders are in `song-lists.json` in the same folder; delete it to start
+them afresh.
 
 If you used PianoMachine Pocket on this computer, PianoMachine takes its settings in once, the
 first time it starts after an update: each one PianoMachine had not kept itself (on a computer
 that used only Pocket, all of them, its window too), and where the lyrics go on a small screen.
-After that, a change made in Pocket stays Pocket's. Pocket's own file is left where it was.
+Pocket's own file, `pocket-settings.json`, is left where it was.
 
 ### A song opens as you left it
 
@@ -306,7 +319,7 @@ change is kept as you make it. The speed, the transpose and the loop still start
 - Lanes and switches given on the command line (`--lane`, `--mute`, `--solo`…) start the song as
   new, then set what they say.
 - If you used **PianoMachine Pocket** on the same computer, a song you set up there opens with
-  Pocket's lanes the first time PianoMachine opens it; after that the two keep their own.
+  Pocket's lanes the first time PianoMachine opens it.
 
 ### Fonts
 
@@ -1064,11 +1077,10 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
   folder, the star opens the list on that folder, so picking it takes the song out, and a song
   taken out stays in view until the list changes.
 - A song opened from the list has the same star after its name in the title row, filled while it
-  is in any folder. Recent and the favorites are kept on each computer or tablet, beside your
-  other settings, and on a computer PianoMachine and PianoMachine Pocket share them: a song you
-  star or open in one is starred, or first in Recent, in the other, even with both open (it shows
-  when you go back to the song list or click into the window). On an iPhone, an iPad or Android each
-  app keeps its own. There is always a first folder, **Favorites** (**Favoritas** in Portuguese),
+  is in any folder. Recent and the favorites are kept on each computer, tablet or phone, beside
+  your other settings. Two PianoMachines open at once on a computer share them: a song you star or
+  open in one is starred, or first in Recent, in the other (it shows when you go back to the song
+  list or click into the window). There is always a first folder, **Favorites** (**Favoritas** in Portuguese),
   named in the language PianoMachine speaks, even after you change it, until you rename it. The
   songs starred before folders came are in it.
 - **Each folder has a menu of its own.** While a folder's songs are shown, its chip ends in a
@@ -1120,8 +1132,8 @@ for a `.mid`, `.midi` or `.kar` file. Before the song opens, PianoMachine shows 
 
 **Open it** plays the song, on its own, as a dropped file does; **Choose another file** shows the
 dialog again, and **Esc** or a click outside puts the scores away. The dialog starts in the folder
-of the file you chose last. On an iPad, open a file from the Files app instead; on Android, open it
-with the app from Downloads or a file manager.
+of the file you chose last. On an iPad or an iPhone, open a file from the Files app instead; on
+Android, open it with the app from Downloads or a file manager.
 
 ### Playing from a folder of files
 
@@ -1157,8 +1169,8 @@ Packages are read from:
 - the folders listed in the `PM_PACKAGES` variable.
 
 **Install** at the top right of the song list, or **Ctrl+I**, adds packages: choose one or more
-`.pmpkg` files in your system's file dialog, which starts in your downloads folder. On an iPad it
-shows the system's file browser instead, where you can choose packages from the iPad itself, iCloud
+`.pmpkg` files in your system's file dialog, which starts in your downloads folder. On an iPad or
+an iPhone it shows the system's file browser instead, where you can choose packages from the device itself, iCloud
 Drive, or any cloud drive whose app you have installed, such as Google Drive, Dropbox or OneDrive;
 on Android, the same from the device's Downloads.
 
@@ -1285,190 +1297,6 @@ pm-pack describe songs.pmpkg                   # show what a package holds
 A song's `fixes` (the same as KaraokeMachine's: mute a channel, ignore its bank select, force its
 program, recenter a stray pitch bend) and its `default_transpose` are applied when it plays.
 
-## PianoMachine Pocket
-
-PianoMachine itself now lays itself out as Pocket in a phone-sized window ([On a phone or in a
-small window](#on-a-phone-or-in-a-small-window)); Pocket stays, as below, until that layout does
-everything it does.
-
-PianoMachine Pocket is a second, simpler app for picking a song and playing along at once: the
-whole song in one lane (**All parts**), or up to three lanes of the parts you choose (the
-**Stage**), as PianoMachine's two views. It is made for a phone's
-screen and runs on the computer too, in a window you can make as small as a phone. Every installer
-puts it beside PianoMachine (as **PianoMachine Pocket** in the Start menu, Applications or your
-desktop's menus; `pianomachine-pocket` to type).
-
-![PianoMachine Pocket on a phone-sized window: the tune in lane 1 over the bass in lane 2, the lyrics and the bar](images/pocket.png)
-
-It reads the same songs as PianoMachine: the packages you added there, your folder of MIDI and KAR
-files, and the downloaded instrument bank. On a computer it shares Recent and the favorites
-folders with PianoMachine too. Its own settings (window, language, the switches below) are kept
-apart from PianoMachine's, so both can be open at once.
-
-It chooses the instrument bank as PianoMachine does: with no other bank set, it plays the bundled
-GeneralUser GS while it downloads Colombo (262 MB) into the shared data folder, and switches to it
-once it is ready, mid-song too. This is the same on a computer and on an iPhone.
-`--no-download` turns the download off; **Download** in the menu's MIDI and sound panel starts it
-again after a failure.
-
-### Its screens
-
-- **The song list** is PianoMachine's own (search, filters, the song language, **Open a file** and
-  **Folder**, Recent and Favorites), laid out for the window's width. A song you pick opens in All
-  parts.
-- **All parts** is the whole song in one lane, every pitched part in its color over keys fitted
-  to the song, and the whole song heard, on the same warm background as PianoMachine's All parts.
-  Tap or click the notes (or press **F**) to cycle through the
-  song's part families (Keys, Guitars, Bass, Drums, and so on) and back to every part. The lyrics'
-  strip sits at the top by default (configurable to top or bottom in **View**), and the bar (play
-  and pause, the time and the seek bar) sits at the foot. Play starts at once, with no count-in.
-- **The Stage** is for playing a part yourself: up to three lanes, lettered **A** to **C**, as
-  PianoMachine's [lanes](#lanes) are. A lane shows the notes of the parts on it, the song's chords,
-  or its lyrics. The lanes stand in a **shape** (side by side, stacked, or one beside two), each
-  filling its box, its keys widened to the parts' range. The shape turns with the phone: lanes
-  side by side in landscape stand one over the other in portrait. The Stage starts with no lane;
-  the Lanes dialog makes them. Each song's lanes, their settings and their shape are remembered
-  and opened again the next time.
-
-### The Lanes dialog
-
-**P** (or **C**), or **Lanes** in the menu, opens it over the Stage. It is PianoMachine's
-[Lanes panel](#the-lanes-panel) sized for a phone:
-
-- A card for each lane, its parts in it, with **I play** (its parts are not heard: you play them),
-  **Solo** and **Hide**, and **Add a part**. Tap a lane's header to fold its parts away.
-- The badge saying what a lane shows opens its settings, each a list: what it shows (notes,
-  chords, lyrics), where its chords come from and what they are drawn as (keys, guitar, ukulele,
-  a staff, names), the slash chord's bass, the clef, and **Remove lane**.
-- **New lane** makes a lane for a part, of chords, or of the lyrics; it is dim at three lanes.
-- **Shape**, beside it with two lanes or three, lists the shapes they can stand in, drawn and named
-  as the Stage would show them (**Side by side**, **Stacked**, **Rows: 2 · 1** and so on, as
-  Arrange names them), the one in use checked. Pick one and the lanes stand in it.
-- The parts on no lane are listed under **Not on a lane**. A part's lane chip lists the lanes,
-  **No lane** and **New lane**; a long press on it (or a right-click) puts the part alone on a new
-  lane.
-
-A tap beside the dialog, or **Esc**, closes it; **Esc** closes an open list first. The lyrics'
-strip is **L**, or **View** in the menu.
-
-### The menu
-
-The button at the left end of the bar (or **Tab**) unfolds the menu over the notes: the song's
-title, then **Songs**, **All parts**, **Stage**, **Lanes** (the [Lanes dialog](#the-lanes-dialog)),
-and the panels of PianoMachine's own controls, one at a time at the right:
-
-- **View** (**V**): lyrics (show, top or bottom position, two lines, chords over lyrics), falling
-  notes (note names, repeated names, color scheme, softer colors, note strength, darken struck
-  notes), chords (chords on the lanes, last chord, chord/staff note colors, neck/staff names, slash
-  chord bass), keyboard (fit to what is playing), and lanes (hit line, beat lines, all parts as a
-  grid, grid speed, drum pads always, seek bar timeline).
-- **Speed and loop**: slower and faster, the loop's start and end.
-- **Transpose**.
-- **Metronome and count-in**, and the click's volume. The count-in plays on the Stage only.
-- **MIDI and sound**: the MIDI output and input, thru, the volume sent and fewer messages, and the
-  instrument bank (choose a file, the bundled bank, or download Colombo).
-- **Language**: the language Pocket speaks, and whether General MIDI instrument names are
-  translated or kept in English.
-- **Updates**: looking for new versions on its own, and **Check now**. A newer version is offered
-  over the song list, as in PianoMachine; on a phone or tablet it opens the release page.
-
-The switches are remembered; the speed, the loop and the transpose belong to the song and start
-again with each song, as in PianoMachine.
-
-### Pocket's keys
-
-| Key | Does |
-|---|---|
-| **Space** / **Enter** | Play or pause |
-| **Home** | Go to the start |
-| **Left** / **Right** | Back or forward five seconds |
-| **1**–**9** | Put a part on a lane or take it off; with **Shift** mute it, **Ctrl** solo it, **Alt** move it to the next lane, **Alt+Shift** put it alone on a new lane; from All parts, shows the Stage |
-| **P** / **C** | The Lanes dialog |
-| **V** | View settings (colors, chords, lyrics position, note names, guides) |
-| **F** | Cycle part families on All parts (also a click or tap on the notes) |
-| **E** | Between All parts and the Stage |
-| **Tab** | Unfold or fold the menu |
-| **Ctrl+R** | Toggle portrait and landscape on desktop (on any screen) |
-| **-** / **=** | Slower, faster |
-| **Up** / **Down** | Transpose |
-| **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |
-| **M** / **Shift+M** | Metronome, count-in |
-| **[** / **]** | Click quieter, louder |
-| **L** | Show or hide the lyrics |
-| **O** / **I**, **Shift+O** / **Shift+I**, **T** | Next MIDI output, input; their lists; MIDI thru |
-| **Esc** / **Backspace** | Close what is open, then back to the song list (the song pauses) |
-| **Ctrl+L** | Choose the language (on any screen) |
-| **Ctrl+Shift+L** | Instrument names translated or in their original English |
-
-### Pocket's command line
-
-```sh
-pianomachine-pocket                      # the song list
-pianomachine-pocket --play song.kar      # open a MIDI or KAR file in All parts and play it
-pianomachine-pocket --phone portrait     # a window an iPhone's size, with a finger's sizes
-```
-
-- `SONG`: a MIDI or KAR file (or a package, its first song) to open in All parts; `--play` plays it.
-- `--packages DIR` (repeatable) and `--song-folder DIR`: other places to read songs from.
-- `--soundfont BANK.sf2`: an instrument bank for this run. `--locale pt-BR` (or `en`): a language.
-- `--window WxH`, `--touch on|off`, `--phone portrait|landscape`: the window's size and touch sizes.
-- `--speed PERCENT`, `--transpose N`, `--loop A,B`, `--metronome`, `--no-count-in`,
-  `--click-volume PERCENT`: the practice aids for the run.
-- `--lane L:N,N` puts parts N on lane L (a letter, **A** to **C**, such as `--lane A:1`) and
-  opens the Stage; `--mute N,N` mutes parts.
-- `--midi-out NAME`, `--midi-in NAME`, `--midi-thru`: the MIDI ports, by part of their names.
-- `--register` / `--unregister`: on Linux, puts Pocket in the menus (or takes it out) for a
-  tarball or a portable copy. Pocket opens no file type of its own.
-
-### Pocket on an iPhone
-
-On an iPhone Pocket is **PM Pocket** on the home screen, installed from its own `.ipa` (see the
-README). It has no **Open a file** or **Folder** there; songs come in three ways:
-
-- **Install**, at the top right of the song list, opens the system's file browser: choose `.pmpkg`
-  packages from the iPhone, iCloud Drive or any cloud drive whose app you have installed.
-- **The Files app**: Pocket's folder is under **On My iPhone**; copy packages into its
-  `packages` folder.
-- **Open in**: share a package or a MIDI or KAR file from another app (Mail, Safari, Files) to
-  PM Pocket.
-
-A package added any of these ways is copied into `packages`, as on a computer. The screen stays
-on while a song plays, and the song pauses when you leave the app.
-
-### Pocket on an Android phone
-
-On Android Pocket is **PM Pocket** in the app drawer, installed from its own `.apk` (see the
-README); the full app for an Android tablet is **PianoMachine**, from the other. Android asks once
-to allow installing apps from the browser or file manager that opened the file, and each release
-installs over the last, keeping your settings and songs. Pocket has no **Open a file** or
-**Folder**; songs come in two ways:
-
-- **Install**, at the top right of the song list, opens the system's file browser: choose `.pmpkg`
-  packages from the phone's Downloads or any cloud drive whose app you have installed. A MIDI or KAR
-  file chosen there is played.
-- **Open with**: open a package or a MIDI or KAR file from Downloads, a file manager or the
-  browser's download notification, and choose PM Pocket. Android has no type for `.pmpkg`, so Pocket
-  is offered for any file it does not know; anything but a package or a MIDI or KAR file is refused
-  with a line saying so.
-
-A package added either way is copied into Pocket's `packages` folder, as on a computer; Android
-keeps that folder from file managers, so it cannot be copied into by hand.
-
-- **Back** closes what is open, as **Esc** does: the keyboard, a search, a list or panel, then the
-  song, back to the song list. On the song list with nothing open, it puts Pocket in the
-  background, where it waits as you left it.
-- The song **pauses when you leave the app**, when another app starts playing, and for a phone
-  call, after which it plays on by itself. A notification's chime only lowers it for a moment.
-- The screen stays on while a song plays.
-- **A MIDI keyboard** plugged in over USB, or connected over Bluetooth from **Pair…** in the
-  Settings panel, lights the keys you play and can play the song
-  ([Playing over MIDI](#playing-over-midi)).
-
-### Pocket's console twin
-
-On Windows, `pianomachine-pocket-console` is the same program printing to the terminal, for
-`--help` and the log, in the portable copy. `pianomachine-pocket --help` lists every option.
-
 ## Keyboard reference
 
 | Key | Does |
@@ -1487,6 +1315,7 @@ On Windows, `pianomachine-pocket-console` is the same program printing to the te
 | **Alt+N** | Name the lane of the part picked |
 | **Page Up** / **Page Down**, **Enter** | Move the parts cursor (on the Lanes panel when it is open, else on the Parts panel), put the part under it on a lane or take it off |
 | **R** | Reset the parts and lanes (press twice to confirm) |
+| **F** | On All parts, show each family of parts alone in turn, then every part again |
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **Shift+C** | Make the part under the cursor the chord part, or give it back to the song |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
