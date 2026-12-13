@@ -1,1 +1,0 @@
-- A newer version found while a song is open waits for the song list again, instead of showing over the song where a click on it did nothing and every other click was lost.

@@ -5,6 +5,78 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.15.0] - 2026-12-13
+
+### Added
+
+- The Package Builder suggests recentering a pitch bend that a part leaves off center, which plays every later note on that channel out of tune; add it on the song's page with a click.
+- An unnamed lane is called by its parts' instrument families, such as Keys or Keys+Bass, while there are one or two of them; a name you give it still wins.
+- The Lanes panel's part rows show each part's timeline under its name, as the Parts panel does; **G** shows or hides them on both.
+- **Edit**, a pencil in the Lanes panel's header, hides each lane's **+**, **New lane** and **Not on a lane** while it is off, leaving the lanes and their parts.
+- A right-click on a shape in the list of shapes, or a long press, stands the lanes in it and keeps the list open, to try one after another.
+- The Lanes panel lists **Chords** and **Lyrics** under **Not on a lane** while no lane shows them, each on a colored square with a picture, as **New lane**'s list now leads them.
+- A part's lane chip list ends in **Set as chord part**, under a line, on the Parts and Lanes panels; picking it while ticked goes back to Auto.
+- The mouse pointer turns into a two-way arrow over the room between two lanes, which drags.
+- Clicking a lane's letter badge lists the other lanes; picking one swaps the two lanes' letters, and so their places and colors, each keeping its settings and parts.
+- Right-clicking (or long-pressing) a part's Mute in the Parts panel mutes or unmutes its whole instrument family, as Solo already did.
+- The Parts panel has a Color by button whose list picks how the notes are colored: by pitch, part or octave.
+- A lane of notes can be drawn on a staff (**Drawn as** **Staff** in its settings, or
+  `--lane-instrument A:staff`): its notes move right to left past a play line, each on the staff
+  by its pitch with a tail as long as it lasts, at the speed notes fall on the other lanes. The
+  clef and key signature stay at the left; accidentals are written against the file's key, a key
+  change marked by a double bar; bar lines cross the staff. A song that writes no key gets one
+  estimated from the lane's notes, so it is not all accidentals in C; so does one that writes only
+  C major, most often a sequencer's default rather than the song's key.
+- On a staff lane the keys held on a MIDI instrument show as hollow heads beside the play line,
+  the loop's A and B as vertical lines, and a click on a note picks its part.
+- A staff lane's **Clef** can be **Auto**, **Treble**, **Bass** or **Grand** (`--lane-clef
+  A:grand`), the grand staff split at middle C; Auto picks one for the whole song from its notes.
+- **Staff play line** in the View panel (`--staff-line 25|33|50`) stands a staff lane's play line
+  a quarter, a third or half of the way across it.
+- A part's picture in a lane's label, and in each box of All parts, is crossed out in red while the part is muted, framed in light blue while it is soloed, and dimmed while another part's solo leaves it out.
+- A lane of drums has a **Drums** setting in its settings list: **Every sound** (thirteen tracks, as before) or **By drum** (six: every hi-hat on one track, every tom on one, and so on); `--lane-drums D:drums` sets it at the start.
+
+### Changed
+
+- The song's chords and the lyrics have dedicated lanes: a lane made with Chords or Lyrics holds no
+  parts and keeps what it shows. Its card has no **+** and bears the picture of what it shows, called
+  **Song chords** or **Lyrics** until you name it; no part's lane chip lists it, and its settings
+  have no Shows row.
+- A lane of chords drawing its parts' chords goes with its last part, as a lane of notes does, and
+  comes back the same way.
+- The Windows setup program now ticks "Start PianoMachine now" on its last page.
+- A click on a shape in the Arrange list now tries it and keeps the list open; a right-click or long press picks it and finishes arranging.
+- In the Lanes panel, each part's name and timeline sit on a dark rounded backdrop, as on the Parts panel.
+- New lane now leads with an outlined + in its letter's color, so it no longer looks like a lane that is already there.
+- A part's lane chip lists **No lane** first, above the lanes and **New lane**.
+- The slim Parts panel's rows end in a **⋯** button opening Solo and Mute in a list, instead of unfolding a line under the part; the chevrons and the header's open-every button are gone.
+- **By channel** moves from the Parts panel to the View panel, as **Parts by channel** under **Lanes and grid**.
+- The Lanes panel is narrower, about as wide as the Parts panel.
+- Turning a lane with parts to **Chords** keeps its parts and shows their chords; a lane of chords with no part shows the song's chords. **Lyrics** is dimmed for a lane with parts.
+- A lane's **Add a part** is now a **+** in its header, shown while editing, in place of a line under its parts.
+- Every panel now always sits beside the notes: the **Pin** button is gone from the Lanes and Parts panels, so they no longer lie over the notes, and the slim Lanes panel is narrower.
+- The part timelines switch moved from the Parts panel header to the View panel (Lanes and grid); G still toggles it.
+- A button that is on, such as the open panel's (Lanes, Parts, Practice, View, Settings), the song
+  list's table or the favorite star, is now drawn in amber with an amber border, and a
+  chosen option or row is lighter, so what is selected is easy to see.
+- A sharp's name on a narrow black key or note keeps its letter as large as the white keys' names, with a small **#** beside or over it, instead of shrinking the whole name or stacking it.
+- The Package Builder's song page is in tabs, as KaraokeMachine's is: Details, Parts, Files, Filing and Lyrics, instead of one long page.
+- The **All parts | Stage** switch in the title row is ringed in yellow, so it reads as one switch between the two views rather than two more buttons.
+- A drum part put on a lane that already has a melody, whose notes fall in the drum row instead, has its name struck through in the Lanes and Parts panels, beside its crossed-out lane chip.
+- On a lane of drums, the sounds of one drum are shades of its color, lighter to darker left to right: the three hi-hats are all yellows, the three toms all greens.
+- With **Drum pads always** on, the row of drum pads across the foot of the screen gives way to a lane of drums, which has pads of its own, instead of showing the drums twice.
+- **Remove lane** asks for a second click when the lane has parts on it or shows chords or lyrics: its row reads **Sure? Remove lane** until you click it again.
+
+### Fixed
+
+- An unnamed lane, and the all-parts family shown alone, now say their instrument family in words instead of a catalog key.
+- On the Stage, the lane of the part picked is framed in blue again, as a box of the all-parts grid is.
+- A new lane takes its letter's place on the Stage, read left to right and top to bottom, so lanes
+  A over B with a third added stand A over B and C, one of the shapes **Shapes** offers, rather
+  than C between A and B.
+- A newer version found while a song is open waits for the song list again, instead of showing over the song where a click on it did nothing and every other click was lost.
+- A long MIDI device name at the top right no longer cuts the song's title and artist short in a narrow window: the device names are cut, then left out, first.
+
 ## [1.14.0] - 2026-12-13
 
 ### Added
