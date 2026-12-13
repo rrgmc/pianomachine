@@ -2049,3 +2049,18 @@ the one-app plan, recorded in [the app's notes](../architecture/app.md#the-compa
   run, and a change made in Pocket afterwards is Pocket's own. The marked file is written at once,
   so the mark holds even if the person changes nothing; Pocket's file is left in place, as its
   lanes are.
+
+## The Parts panel's header holds Color by; the part timelines are the View panel's
+
+**The Parts panel's header holds Color by, a palette whose list picks how the notes are colored
+(Pitch, Part, Octave), in the place the timelines button had; the part timelines are a switch in
+the View panel's Lanes and grid section** (2026-12-13). G still shows and hides them, and they stay
+on at first.
+
+- **Why Color by here**: setting up the parts is when the colors matter, Part above all, which tells
+  the parts apart on the lanes; the View panel's Colors was a panel away. A list, not a button that
+  steps through the three, as [a choice of more than two values opens a
+  list](#a-choice-of-more-than-two-values-opens-a-list).
+- **Why the timelines go**: whether the timelines show is set once and kept, a setting like the
+  View panel's others, not something reached for while working on the parts; it took header room a
+  button used often deserves.

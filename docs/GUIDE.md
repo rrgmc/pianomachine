@@ -753,8 +753,12 @@ it. Right-click the **⋯**, or long-press it on a touch screen, to turn Solo on
 tablet or a phone the slim panel is what a song opens with, since the whole one takes a third of
 the screen.
 
-**G**, or the bars button left of the double arrow, shows each part's **timeline** under its name, in the
-color its notes fall in, as its number is: a bar over every stretch of the song where the part
+**Color by**, the palette left of the double arrow, opens a list of the ways the notes can be
+colored, **Pitch**, **Part** and **Octave**, the one in use ticked: pick one to color the notes so.
+It is the View panel's **Colors**, one click away while you set the parts up.
+
+**G**, or **Part timelines** in the View panel (in **Lanes and grid**), shows each part's
+**timeline** under its name, in the color its notes fall in, as its number is: a bar over every stretch of the song where the part
 plays, as high as how busy it is there, with a line where the song is now. The buttons stay where
 they are, and every part's timeline lines up with the others. The Lanes panel's part rows show
 them too, the same way. They are on at first; press it again to hide them, on both panels.
@@ -868,7 +872,7 @@ The **View** panel has what the screen shows:
 | **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, the color guide, softer colors, note strength, darken struck notes |
 | **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, chord names in root colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
-| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar, a packaged song's parts by channel |
+| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar, the part timelines, a packaged song's parts by channel |
 
 The **Settings** panel has what you change least:
 

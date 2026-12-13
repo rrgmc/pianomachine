@@ -4725,6 +4725,7 @@ impl App {
             .as_ref()
             .map_or_else(Controls::default, |loaded| Controls {
                 chord_name_colors: self.chord_name_colors,
+                part_timelines: self.timelines,
                 ..controls(
                     &self.practice,
                     (
@@ -5007,6 +5008,7 @@ impl App {
                 (self.screen.timelines(), self.screen.progress(now))
             }),
             slim: self.parts_slim,
+            scheme: self.scheme,
         }
     }
 
@@ -5056,7 +5058,8 @@ impl App {
         }
         match hit {
             PartsHit::Close => self.panel = None,
-            PartsHit::Timelines => self.toggle_timelines(),
+            PartsHit::ColorsOpen => self.open_parts_list(PartsList::Colors, list_was),
+            PartsHit::Scheme(scheme) => self.control(ControlHit::Scheme(scheme)),
             PartsHit::Slim => {
                 self.parts_slim = !self.parts_slim;
                 let slim = self.parts_slim;
@@ -5980,6 +5983,7 @@ impl App {
             ControlHit::ChordNameColors => self.toggle_chord_name_colors(),
             ControlHit::BeatLines => self.toggle_beat_lines(),
             ControlHit::DrumTracks => self.toggle_drums_always(),
+            ControlHit::PartTimelines => self.toggle_timelines(),
             #[cfg(feature = "midi")]
             ControlHit::MidiIn => self.open_port_list(pm_midi::Direction::In),
             #[cfg(feature = "midi")]
@@ -7940,6 +7944,7 @@ fn controls(
 ) -> Controls {
     Controls {
         chord_name_colors: false,
+        part_timelines: false,
         by_channel: loaded.grouping().map(|g| g == Grouping::ByChannel),
         duration_us: loaded.song.duration_us,
         scheme,
