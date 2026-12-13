@@ -519,3 +519,96 @@ async fn a_songs_parts_are_edited_on_a_page_of_their_own_that_sends_them_to_the_
     tool.state.close();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// One channel that bends up and back, the way back squeezed into one tick in an order that ends
+/// a quarter of the way up, then plays two notes on that bend.
+fn stranded_bend_song() -> Vec<u8> {
+    let bend = |delta: u32, offset: i16| {
+        midi(
+            0,
+            delta,
+            MidiMessage::PitchBend {
+                bend: midly::PitchBend::from_int(offset),
+            },
+        )
+    };
+    let mut track = vec![
+        bend(0, 2144),
+        bend(10, 8191),
+        bend(10, 5536),
+        bend(10, 3520),
+        bend(0, 576),
+        bend(0, 0),
+        bend(0, 1792),
+    ];
+    let mut delta = 960;
+    for key in [60u8, 62] {
+        track.push(midi(
+            0,
+            delta,
+            MidiMessage::NoteOn {
+                key: u7::new(key),
+                vel: u7::new(90),
+            },
+        ));
+        track.push(midi(
+            0,
+            240,
+            MidiMessage::NoteOff {
+                key: u7::new(key),
+                vel: u7::new(0),
+            },
+        ));
+        delta = 720;
+    }
+    let smf = Smf {
+        header: Header::new(Format::SingleTrack, Timing::Metrical(u15::new(480))),
+        tracks: vec![track],
+    };
+    let mut out = Vec::new();
+    smf.write_std(&mut out).expect("write");
+    out
+}
+
+#[tokio::test]
+async fn a_bend_left_off_center_is_suggested_on_the_parts_page_and_added_with_a_click() {
+    let dir = std::env::temp_dir().join(format!("pm-builder-bend-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("Sharp Ending.mid"), stranded_bend_song()).unwrap();
+    let tool = Tool::new();
+    tool.post("/open/open", &format!("path={}&create=1", enc(&dir)))
+        .await;
+    tool.scan().await;
+    let (_, rows) = tool.get("/songs/rows?q=sharp").await;
+    let id = first_id(&rows);
+    let parts_href = format!("/songs/{id}/parts");
+
+    // Offered, not applied: no fix is in force yet.
+    let (_, page) = tool.get(&parts_href).await;
+    let offered = "Channel 1 has a bend left off center recentered";
+    let field = "name=\"fix\" value=\"";
+    let suggestion = page
+        .find(field)
+        .map(|at| &page[at + field.len()..])
+        .and_then(|rest| rest.split('"').next())
+        .expect("a suggested fix")
+        .replace("&quot;", "\"")
+        .replace("&#34;", "\"");
+    assert!(
+        page.contains(offered) && page.contains("Suggested:") && suggestion.contains("channel"),
+        "{page}"
+    );
+
+    // A click adds it, and it is offered no more.
+    let form = format!("op=add_json&fix={}", enc(Path::new(&suggestion)));
+    let (status, panel, _) = tool.post(&format!("/songs/{id}/fixes"), &form).await;
+    assert_eq!(status, StatusCode::OK, "{panel}");
+    assert!(
+        panel.contains(offered) && !panel.contains("Suggested:"),
+        "{panel}"
+    );
+
+    tool.state.close();
+    let _ = std::fs::remove_dir_all(&dir);
+}
