@@ -826,9 +826,12 @@ while the box is drawn), and a white key is capped against them (`max_white`), s
 keeps its notes falling. `draw_grid` draws the lyrics row once, then each box as a stage of its own:
 `draw_stage` in a viewport of the box with `cell_shown`, the box's parts played on one lane,
 with no lyrics or held chord, so a box gets its own keys and auto-fit from the same code as a
-lane. A box's label (`LaneLabel::chip`, from `Screen::grid_chip`) is its part's name, cut by
-`fit_name` to leave its picture room in the box's width (`LABEL_PAD`, as `draw_lane_number` lays a
-label out), or for the drums' box its kind's name (`screen-grid-drums`), and is not named by a click; `note_spots` are moved from the box's pixels to the
+lane. A box's label (`LaneLabel::chip`, from `Screen::grid_chip`) is its part's name as
+`Chip::Over`, cut by `fit_name` to leave its picture room in the box's width (`LABEL_PAD`, as
+`draw_lane_number` lays a label out), or for the drums' box its kind's name (`screen-grid-drums`)
+on a chip, and is not named by a click. `Chip::Over` has no chip: `draw_outlined` draws the words
+over a dark copy of them a pixel off each way, and the label's band is `FAINT_BAND` (100 of 255)
+rather than a lane's 190, so the notes show through; `note_spots` are moved from the box's pixels to the
 stage's, and `pad_hit` finds the box first; `box_spots` keeps each box's falling area and parts for `grid_box_hit`. The box holding `Overlay::parts_cursor` is framed by
 `draw_inner_frame`.
 

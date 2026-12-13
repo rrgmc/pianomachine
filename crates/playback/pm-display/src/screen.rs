@@ -2509,19 +2509,19 @@ impl Screen {
         }
     }
 
-    /// The words on the chip of a box of [the grid](Shown::every_grid) `width` pixels wide: the
-    /// name of its one part, cut short to leave its picture room after it, or the drums' box's
-    /// kind, which holds every part of drums.
+    /// What the label of a box of [the grid](Shown::every_grid) `width` pixels wide starts with:
+    /// the name of its one part, [over the notes](Chip::Over) and cut short to leave its picture
+    /// room after it, or the drums' box's kind on a chip, as it holds every part of drums.
     fn grid_chip(
         cell: &GridCell,
         overlay: &Overlay,
         small: &Text,
         (width, side): (f32, f32),
-    ) -> String {
+    ) -> Chip {
         let mut parts = (0..cell.parts.len()).filter(|&p| cell.parts[p]);
         match (cell.kind, parts.next(), parts.next()) {
             (PartKind::Drums, ..) | (_, None, _) | (_, Some(_), Some(_)) => {
-                overlay.words().msg(grid_name_id(cell.kind)).to_string()
+                Chip::Words(overlay.words().msg(grid_name_id(cell.kind)).to_string())
             }
             (_, Some(part), None) => {
                 let name = overlay
@@ -2531,15 +2531,15 @@ impl Screen {
                 // As `draw_lane_number` lays a label out: a margin either side, the chip's own
                 // padding, and the band of one picture with its padding.
                 let room = width - 2.0 * ROW_LANE_FRAME_WIDTH - 6.0 * LABEL_PAD - side - 1.0;
-                fit_name(small, name, room)
+                Chip::Over(fit_name(small, name, room))
             }
         }
     }
 
     /// Draws [the grid](Shown::every_grid) of `shown` into the left `grid_w` of `stage`: the lyrics
     /// row across the whole top, and under it each of `cells` as a stage of its own, one lane
-    /// with its own keys and [its part's name](Screen::grid_chip) over it. Where each box drew its notes is kept in the
-    /// stage's pixels.
+    /// with its own keys and [its part's name](Screen::grid_chip) over it. Where each box drew its
+    /// notes is kept in the stage's pixels.
     fn draw_grid(
         &self,
         canvas: &mut WindowCanvas,
@@ -2589,7 +2589,7 @@ impl Screen {
                 })
                 .collect();
             let label = LaneLabel {
-                chip: Chip::Words(Self::grid_chip(cell, overlay, text.small(), (rect.w, side))),
+                chip: Self::grid_chip(cell, overlay, text.small(), (rect.w, side)),
                 name: "",
                 typing: false,
                 color: Self::EVERY_COLOR,
@@ -5577,11 +5577,15 @@ struct LaneLabel<'a> {
 /// What a [lane's label](LaneLabel) starts with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Chip {
-    /// Words on a chip in the lane's color: a numbered lane's number, the every lane's, or a box
-    /// of the grid's part or the drums.
+    /// Words on a chip in the lane's color: a numbered lane's number, the every lane's, or the
+    /// grid's box of drums.
     Words(String),
     /// A lettered lane's letter, on its badge: never bare text, since A to F are also notes.
     Letter(Letter),
+    /// Words in the lane's color with no chip behind them, outlined in dark so they read over
+    /// the notes, and the label's band [faint](FAINT_BAND): the name of a box of the grid's part,
+    /// which can be long, and would hide the notes falling under it on a chip.
+    Over(String),
 }
 
 impl Chip {
@@ -5682,7 +5686,28 @@ fn draw_lane_number(
             draw_badge(canvas, small, badge, *letter)?;
             badge
         }
+        Chip::Over(words) => {
+            let chip = FRect::new(
+                left + pad,
+                top + pad,
+                small.width(words) + 2.0 * pad,
+                chip_h,
+            );
+            canvas.set_blend_mode(BlendMode::Blend);
+            canvas.set_draw_color(Color::RGBA(12, 12, 16, FAINT_BAND));
+            canvas.fill_rect(chip)?;
+            canvas.set_blend_mode(BlendMode::None);
+            draw_outlined(
+                canvas,
+                small,
+                words,
+                (chip.x + pad, chip.y + pad / 2.0),
+                rgb(label.color),
+            )?;
+            chip
+        }
     };
+    let faint = matches!(label.chip, Chip::Over(_));
     // The name, then the parts' pictures, on a dark band after the chip, as tall, so they read
     // over the notes.
     let room = right - pad - (chip.x + chip.w);
@@ -5702,7 +5727,8 @@ fn draw_lane_number(
     let icons_w = if shown == 0 { 0.0 } else { shown as f32 * step };
     let band = FRect::new(chip.x + chip.w, chip.y, name_w + pad + icons_w, chip.h);
     canvas.set_blend_mode(BlendMode::Blend);
-    canvas.set_draw_color(Color::RGBA(12, 12, 16, 190));
+    let alpha = if faint { FAINT_BAND } else { 190 };
+    canvas.set_draw_color(Color::RGBA(12, 12, 16, alpha));
     canvas.fill_rect(band)?;
     canvas.set_blend_mode(BlendMode::None);
     if name_w > 0.0 {
@@ -5785,6 +5811,37 @@ fn draw_sound(canvas: &mut WindowCanvas, spot: FRect, sound: Sound) -> Result<()
 
 /// The room a lane's label keeps around its chip, its name and its pictures, in pixels.
 const LABEL_PAD: f32 = 4.0;
+
+/// How dark the band behind [words over the notes](Chip::Over) is, out of 255: enough to set
+/// the words and the pictures off from the notes, little enough that the notes show through it.
+/// A lane's own band, behind a short name the player gave it, is 190.
+const FAINT_BAND: u8 = 100;
+
+/// Draws `words` in `font` with their top left at `(x, y)` in `ink`, outlined a pixel wide in
+/// the dark of a label's band, so they read over notes of any color with little or nothing
+/// behind them.
+fn draw_outlined(
+    canvas: &mut WindowCanvas,
+    font: &Text,
+    words: &str,
+    (x, y): (f32, f32),
+    ink: Color,
+) -> Result<(), sdl3::Error> {
+    let dark = Color::RGB(12, 12, 16);
+    for (dx, dy) in [
+        (-1.0, -1.0),
+        (0.0, -1.0),
+        (1.0, -1.0),
+        (-1.0, 0.0),
+        (1.0, 0.0),
+        (-1.0, 1.0),
+        (0.0, 1.0),
+        (1.0, 1.0),
+    ] {
+        font.draw(canvas, words, x + dx, y + dy, dark)?;
+    }
+    font.draw(canvas, words, x, y, ink)
+}
 
 /// `name` as it fits in `width` pixels of `font`: whole when it does, else as many of its first
 /// characters as fit with an ellipsis after them; empty when not even the ellipsis does.
@@ -9218,16 +9275,18 @@ mod tests {
         };
         assert_eq!(held(&cells[0]), [0]);
         assert_eq!(held(&cells[1]), [1]);
-        // Each box is named after its part, cut short where its box is narrow, its picture kept
-        // room after the name.
+        // Each box is named after its part, over the notes rather than on a chip that would hide
+        // them, cut short where its box is narrow, its picture kept room after the name.
         let words = overlay(3);
         let side = Screen::note_side(&text);
         let small = text.small();
         assert_eq!(
             Screen::grid_chip(&cells[0], &words, small, (1200.0, side)),
-            "Electric Grand Piano 0"
+            Chip::Over("Electric Grand Piano 0".into())
         );
-        let narrow = Screen::grid_chip(&cells[1], &words, small, (120.0, side));
+        let Chip::Over(narrow) = Screen::grid_chip(&cells[1], &words, small, (120.0, side)) else {
+            panic!("a part's name is over the notes");
+        };
         assert!(narrow.ends_with('\u{2026}'), "{narrow}");
         assert!(
             small.width(&narrow) + 6.0 * LABEL_PAD + side <= 120.0,

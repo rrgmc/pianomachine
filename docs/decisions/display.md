@@ -160,8 +160,11 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   - **The boxes stand in the Parts panel's order**: by kind, the keys first, and within a kind in
     the order the parts first play, so a family's parts stand together and still read as a
     section.
-  - **A box is named after its part**, on its chip, cut short to leave its picture room; the
-    drums' box keeps its kind's name, as it holds every part of drums.
+  - **A box is named after its part**, cut short to leave its picture room, and drawn over the
+    notes rather than on a chip: a part's name can be long, and a solid chip as long hid the
+    notes falling under it. The name is outlined in dark so it reads over a note of any color,
+    and it and the picture sit on a faint band the notes show through. The drums' box keeps its
+    kind's name on a chip, as it holds every part of drums.
   - **The drums stay one box**: their hits fall in tracks, not on keys, so parts of drums share
     them without crowding.
   - **A part with no melodic note has no box**, and a song of a single melodic part keeps the
