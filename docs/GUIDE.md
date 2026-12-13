@@ -218,7 +218,7 @@ picture's delay when the song plays on your piano (see [Sound](#sound)).
 line reaches the filters and the search: **OK** on the search brings up the television's keyboard
 (and its microphone), **OK** on a filter shows its songs, and **Down** goes back to the songs.
 
-**In a song**, with nothing highlighted:
+**In a song**, which opens on its notes with no panel open, and with nothing highlighted:
 
 - **OK** plays or pauses, as the play/pause key of a remote that has one does.
 - **Left** and **Right** go back or forward five seconds.
@@ -232,20 +232,22 @@ line reaches the filters and the search: **OK** on the search brings up the tele
   opens it too.
 - **Views** lists the song's saved views; **OK** puts one back.
 
-**Back** goes up one level at a time: it closes a list or a panel, then hides the highlight, then
-leaves the song for the song list, then clears a search, then puts the app in the background; it
-never ends the app. A mouse moved or a touch hides the highlight, and a keyboard paired with the
-television does what the remote does with its arrows, **Enter** and **Esc**: there **Up** and
-**Down** do not transpose. The hints name no keys. `pianomachine --tv` runs a computer's window as a
-television's, drawn at its scale, with the arrows, **Enter** and **Esc** for the remote.
+**Back** goes up one level at a time: it closes a list or a panel (Lanes, Parts, View or Settings
+too, when a mouse or a keyboard opened one), then hides the highlight, then leaves the song for
+the song list, then clears a search, then puts the app in the background; it never ends the app.
+A mouse moved or a touch hides the highlight, and a keyboard paired with the television does what
+the remote does with its arrows, **Enter** and **Esc**: there **Up** and **Down** do not
+transpose. The hints name no keys. `pianomachine --tv` runs a computer's window as a television's,
+drawn at its scale, with the arrows, **Enter** and **Esc** for the remote.
 
 ### One part at a time
 
 The Stage shows your [lanes](#lanes) and the parts on them. A song opened for the first time has
 no part on a lane and **All parts** on (below), so you see the whole song first, as a grid of its
 instruments across the whole window, with the [Lanes panel](#the-lanes-panel) open beside it,
-whatever panel was open over the last song. After that, [a song opens as you left
-it](#a-song-opens-as-you-left-it). **Reset** puts the parts back as the song first opened.
+whatever panel was open over the last song (on a television, with none). After that, [a song
+opens as you left it](#a-song-opens-as-you-left-it). **Reset** puts the parts back as the song
+first opened.
 Clicking a part's row in the Lanes or Parts panel, one of its falling notes, or its picture in a
 lane's label (or a box's of the grid, below), selects it. Clicking anywhere else inside a lane, or
 inside a box of the grid, selects the parts falling there one after another, a part a click.
