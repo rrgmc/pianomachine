@@ -51,6 +51,40 @@ views-save-name = O nome da nova visão (deixe vazio para o próximo número)
 views-download = Baixar as visões
 views-add = Adicionar um arquivo de visões
 
+
+## O Palco, em caixas
+stage-all = Todas as partes
+stage-stage = Palco
+stage-shapes = Formatos
+stage-hint = Arraste uma pista até a borda de outra para pô-la ali, ou até o meio dela para trocar as duas; arraste o espaço entre duas caixas para mudar o tamanho delas.
+stage-every-hint = Todas as partes mostra cada parte. Escolha Palco para arrumar as pistas.
+stage-hidden = Ocultas:
+stage-no-song = Nenhuma música aberta. Abra uma para ver suas pistas e partes.
+
+## O painel Pistas
+lanes-title = Pistas
+lane-i-play = Eu toco
+lane-solo = Solo
+lane-hide = Ocultar
+lane-rename = Renomear
+lane-rename-name = O nome da pista (deixe vazio para nenhum)
+lane-remove = Remover
+lane-remove-confirm = Remover esta pista? Suas partes ficam sem pista.
+lane-letter = Trocar a letra com
+lane-new = Nova pista
+lane-new-with = O que a nova pista mostra
+
+## O painel Partes
+parts-title = Partes
+part-mute = Mudo
+part-solo = Solo
+part-color = Cor
+part-color-auto = Cor automática
+parts-curated = Partes curadas
+parts-by-channel = Partes por canal
+parts-chord-part = Parte dos acordes
+parts-reset = Recomeçar
+parts-reset-confirm = Pôr cada parte de volta como a música abriu?
 ## Os interruptores dos painéis
 switch-on = Ligado
 switch-off = Desligado

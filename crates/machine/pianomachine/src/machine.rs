@@ -11,7 +11,9 @@
 //! [`pm_api::Live`] a [`pm_api::Snapshot`] from the main loop, and the API tells its clients what
 //! changed. The panels in it are described by the code that draws them
 //! ([`SidePanelLayout::describe`]), and a command sets a control by pressing what its row would
-//! press ([`App::set_control`]), so the API, the screen and a click cannot disagree.
+//! press ([`App::set_control`]), so the API, the screen and a click cannot disagree. The Stage,
+//! the lanes and the parts are [`stage`]'s, described from the Lanes panel's own lists and
+//! changed by the clicks Arrange and the panels run.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender};
@@ -21,8 +23,8 @@ use std::time::{Duration, Instant};
 use pm_api::dto::{
     ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto,
     NowPlayingDto, NumberDto, OptionDto, PackageDto, PanelDto, RowDto, SectionDto, SongDto,
-    SongFilterDto, SongPageDto, SongRowDto, SongSearch, TransportCommand, TransportDto,
-    ViewCommand,
+    SongFilterDto, SongPageDto, SongRowDto, SongSearch, StageCommand, StageDto, TransportCommand,
+    TransportDto, ViewCommand,
 };
 use pm_api::{ControlError, Controller, FileOut, Snapshot};
 use pm_display::{
@@ -39,6 +41,8 @@ use pm_machine_core::words::{self, say, say_with};
 
 use crate::App;
 use crate::views;
+
+mod stage;
 
 /// What the API asks the main loop to do.
 pub enum Order {
@@ -58,7 +62,8 @@ pub enum Order {
     Run(Box<dyn FnOnce(&mut App) + Send>),
 }
 
-/// The panels the API describes and sets, so far: Lanes and Parts are described in a later step.
+/// The panels the API describes as rows and sets by their controls. Lanes and Parts are the
+/// Stage's ([`App::stage_dto`]): a card a lane and a row a part, each set by its own route.
 pub const DESCRIBED: [PanelId; 3] = [PanelId::Practice, PanelId::View, PanelId::Settings];
 
 /// How long a request waits for the main loop: long enough to read a large package, short
@@ -301,6 +306,10 @@ impl Controller for Machine {
 
     fn song_view(&self, command: ViewCommand) -> Result<String, ControlError> {
         self.run(move |app| app.song_view(command))?
+    }
+
+    fn stage(&self, command: StageCommand) -> Result<StageDto, ControlError> {
+        self.run(move |app| app.stage_command(command))?
     }
 }
 
@@ -701,6 +710,7 @@ impl App {
             song,
             transport,
             setup,
+            stage: self.stage_dto(),
             panels,
             library,
             locale: words::locale().tag().to_owned(),

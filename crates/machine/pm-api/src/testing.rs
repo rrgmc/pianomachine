@@ -7,9 +7,10 @@ use std::time::Instant;
 use pm_pkg::SongEntry;
 
 use crate::dto::{
-    AppDto, ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto,
-    NowPlayingDto, NumberDto, PackageDto, PanelDto, RowDto, SongDto, SongFilterDto, SongPageDto,
-    SongRowDto, SongSearch, TransportCommand, TransportDto, ViewCommand,
+    AppDto, ControlDto, ControlValue, DividerDto, FolderCommand, FolderDto, GroupDto, LaneDto,
+    LanguageDto, LibraryDto, NowPlayingDto, NumberDto, OptionDto, PackageDto, PanelDto, PartDto,
+    RectDto, RowDto, SongDto, SongFilterDto, SongPageDto, SongRowDto, SongSearch, StageCommand,
+    StageDto, TransportCommand, TransportDto, ViewCommand,
 };
 use crate::live::{Live, Snapshot};
 use crate::machine::{ControlError, Controller, FileOut};
@@ -37,6 +38,8 @@ pub struct Held {
     pub view: Option<usize>,
     /// The songs opened through the API, by key, in order.
     pub opened: Vec<String>,
+    /// The song open's Stage, lanes and parts; `None` with no song open.
+    pub stage: Option<StageDto>,
 }
 
 /// The songs of the in-memory song list: key, title, artist, language.
@@ -93,7 +96,11 @@ impl TestMachine {
 
     /// Opens a song whose views file is `views`.
     pub fn open_song(&self, title: &str, views: &str) {
-        self.held().views = Some(views.to_owned());
+        {
+            let mut held = self.held();
+            held.views = Some(views.to_owned());
+            held.stage = Some(first_stage());
+        }
         self.live.publish(
             Snapshot {
                 song: Some(SongDto {
@@ -164,10 +171,13 @@ impl TestMachine {
 
     fn snapshot(&self) -> Snapshot {
         let state = self.live.state();
+        // Each lock taken and let go on its own: two in one expression would wait on each other.
+        let stage = self.held().stage.clone();
         Snapshot {
             song: self.song_now(),
             transport: state.transport,
             setup: state.setup,
+            stage,
             panels: vec![self.practice()],
             library: LibraryDto {
                 songs: SONGS.len(),
@@ -392,6 +402,7 @@ impl Controller for TestMachine {
             held.views = Some(r#"{"views":[]}"#.to_owned());
             held.view_names.clear();
             held.view = None;
+            held.stage = Some(first_stage());
         }
         let mut snapshot = self.snapshot();
         snapshot.song = Some(SongDto {
@@ -486,6 +497,289 @@ impl Controller for TestMachine {
         self.show();
         Ok(said)
     }
+
+    fn stage(&self, command: StageCommand) -> Result<StageDto, ControlError> {
+        {
+            let mut held = self.held();
+            let stage = held.stage.as_mut().ok_or(ControlError::NoSong)?;
+            change_stage(stage, command)?;
+        }
+        self.show();
+        Ok(self.held().stage.clone().unwrap_or_default())
+    }
+}
+
+/// The Stage of a song as it opens in the in-memory app: Piano on lane A, Bass on lane B, side by
+/// side, and Voice on no lane.
+#[must_use]
+pub fn first_stage() -> StageDto {
+    let mut stage = StageDto {
+        every: false,
+        arrange: true,
+        aspect: 2.0,
+        layout: "A|B".into(),
+        parts: ["Piano", "Bass", "Voice"]
+            .into_iter()
+            .map(|name| PartDto {
+                name: name.into(),
+                color: "#808080".into(),
+                ..PartDto::default()
+            })
+            .collect(),
+        grouping: Some("curated".into()),
+        ..StageDto::default()
+    };
+    for (part, letter) in [(0, "A"), (1, "B")] {
+        stage.lanes.push(LaneDto {
+            letter: letter.into(),
+            shows: "notes".into(),
+            sounds: true,
+            parts: vec![part],
+            ..LaneDto::default()
+        });
+        stage.parts[part].lane = Some(letter.into());
+    }
+    boxes(&mut stage);
+    stage
+}
+
+/// Stands the in-memory Stage's lanes shown side by side, its parts' lane chips with them.
+fn boxes(stage: &mut StageDto) {
+    let shown: Vec<usize> = (0..stage.lanes.len())
+        .filter(|&i| !stage.lanes[i].hidden)
+        .collect();
+    let width = 1.0 / shown.len().max(1) as f32;
+    for lane in &mut stage.lanes {
+        lane.rect = None;
+    }
+    for (at, &i) in shown.iter().enumerate() {
+        stage.lanes[i].rect = Some(RectDto {
+            x: at as f32 * width,
+            y: 0.0,
+            w: width,
+            h: 1.0,
+        });
+    }
+    let percent = stage.dividers.first().map_or(50, |d| d.percent);
+    stage.dividers = (shown.len() == 2)
+        .then(|| DividerDto {
+            id: 0,
+            split: "across".into(),
+            percent,
+            gap: RectDto {
+                x: 0.5,
+                y: 0.0,
+                w: 0.0,
+                h: 1.0,
+            },
+            span: RectDto {
+                x: 0.0,
+                y: 0.0,
+                w: 1.0,
+                h: 1.0,
+            },
+        })
+        .into_iter()
+        .collect();
+    let mut lanes = vec![OptionDto {
+        id: Some("none".into()),
+        label: "No lane".into(),
+    }];
+    lanes.extend(stage.lanes.iter().map(|l| OptionDto {
+        id: Some(l.letter.clone()),
+        label: l.letter.clone(),
+    }));
+    lanes.push(OptionDto {
+        id: Some("new".into()),
+        label: "New lane".into(),
+    });
+    for part in &mut stage.parts {
+        part.chosen = lanes
+            .iter()
+            .position(|o| o.id.as_deref() == Some(part.lane.as_deref().unwrap_or("none")));
+        part.lanes.clone_from(&lanes);
+    }
+}
+
+/// Lane `letter` of `stage`, or why not.
+fn lane_of<'a>(stage: &'a mut StageDto, letter: &str) -> Result<&'a mut LaneDto, ControlError> {
+    stage
+        .lanes
+        .iter_mut()
+        .find(|l| l.letter.eq_ignore_ascii_case(letter))
+        .ok_or_else(|| ControlError::Unknown(format!("there is no lane `{letter}`")))
+}
+
+/// A switch set to `value`, or turned over with none.
+fn switch(on: &mut bool, value: Option<ControlValue>) -> Result<(), ControlError> {
+    *on = match value {
+        None => !*on,
+        Some(ControlValue::Bool(wanted)) => wanted,
+        Some(_) => return Err(ControlError::Rejected("not a switch's value".into())),
+    };
+    Ok(())
+}
+
+/// What the in-memory app does for `command`.
+fn change_stage(stage: &mut StageDto, command: StageCommand) -> Result<(), ControlError> {
+    let wrong = |what: &str| ControlError::Rejected(format!("that is not {what}"));
+    match command {
+        StageCommand::Every(every) => stage.every = every,
+        StageCommand::Divider(id, percent) => {
+            let divider = (stage.dividers.iter_mut())
+                .find(|d| d.id == id)
+                .ok_or_else(|| ControlError::Unknown(format!("there is no divider {id}")))?;
+            divider.percent = u8::try_from(percent.clamp(10, 90)).unwrap_or(50);
+        }
+        StageCommand::Move { lane, onto, to } => {
+            if !["left", "right", "top", "bottom", "middle"].contains(&to.as_str()) {
+                return Err(wrong("a place on a box"));
+            }
+            lane_of(stage, &onto)?;
+            let lane = lane_of(stage, &lane)?.letter.clone();
+            stage.layout = format!("{onto}|{lane}");
+        }
+        StageCommand::Layout(layout) => {
+            if layout.trim().is_empty() {
+                return Err(wrong("a layout"));
+            }
+            stage.layout = layout;
+        }
+        StageCommand::NewLane(with) => {
+            if stage.lanes.len() >= 6 {
+                return Err(ControlError::Rejected("six lanes at most".into()));
+            }
+            let letter = ["A", "B", "C", "D", "E", "F"]
+                .into_iter()
+                .find(|l| !stage.lanes.iter().any(|lane| lane.letter == *l))
+                .unwrap_or("F");
+            let mut lane = LaneDto {
+                letter: letter.into(),
+                shows: with.shows.clone().unwrap_or_else(|| "notes".into()),
+                ..LaneDto::default()
+            };
+            if let Some(part) = with.part {
+                let part = stage
+                    .parts
+                    .get_mut(part)
+                    .ok_or_else(|| ControlError::Unknown("no such part".into()))?;
+                if let Some(old) = part.lane.replace(letter.into()) {
+                    for lane in &mut stage.lanes {
+                        if lane.letter == old {
+                            lane.parts.retain(|&p| Some(p) != with.part);
+                        }
+                    }
+                }
+                lane.parts.push(with.part.unwrap_or_default());
+                lane.sounds = true;
+            }
+            stage.lanes.push(lane);
+            stage.lanes.sort_by(|a, b| a.letter.cmp(&b.letter));
+        }
+        StageCommand::RemoveLane(letter) => {
+            let letter = lane_of(stage, &letter)?.letter.clone();
+            stage.lanes.retain(|l| l.letter != letter);
+            for part in &mut stage.parts {
+                if part.lane.as_deref() == Some(letter.as_str()) {
+                    part.lane = None;
+                }
+            }
+        }
+        StageCommand::RenameLane(letter, name) => lane_of(stage, &letter)?.name = name,
+        StageCommand::SwapLetters(a, b) => {
+            let a = lane_of(stage, &a)?.letter.clone();
+            let b = lane_of(stage, &b)?.letter.clone();
+            let swapped = |letter: &mut String| {
+                if *letter == a {
+                    letter.clone_from(&b);
+                } else if *letter == b {
+                    letter.clone_from(&a);
+                }
+            };
+            stage.lanes.iter_mut().for_each(|l| swapped(&mut l.letter));
+            stage
+                .parts
+                .iter_mut()
+                .filter_map(|p| p.lane.as_mut())
+                .for_each(swapped);
+            stage.lanes.sort_by(|x, y| x.letter.cmp(&y.letter));
+        }
+        StageCommand::LaneSetting {
+            lane,
+            setting,
+            value,
+        } => {
+            let lane = lane_of(stage, &lane)?;
+            match setting.as_str() {
+                "i-play" => switch(&mut lane.i_play, value)?,
+                "solo" => switch(&mut lane.solo, value)?,
+                "hide" => switch(&mut lane.hidden, value)?,
+                "shows" => match value {
+                    Some(ControlValue::Name(shows)) if shows == "notes" || shows == "chords" => {
+                        lane.shows = shows;
+                    }
+                    _ => return Err(wrong("what a lane shows")),
+                },
+                _ => return Err(ControlError::Unknown(format!("a lane has no `{setting}`"))),
+            }
+        }
+        StageCommand::PartSetting {
+            part,
+            setting,
+            value,
+        } => {
+            let letters: Vec<String> = stage.lanes.iter().map(|l| l.letter.clone()).collect();
+            let part = stage
+                .parts
+                .get_mut(part)
+                .ok_or_else(|| ControlError::Unknown(format!("there is no part {part}")))?;
+            match (setting.as_str(), value) {
+                ("mute", value) => switch(&mut part.muted, value)?,
+                ("solo", value) => switch(&mut part.solo, value)?,
+                ("lane", Some(ControlValue::Name(lane))) if lane == "none" => part.lane = None,
+                ("lane", Some(ControlValue::Name(lane))) if letters.contains(&lane) => {
+                    part.lane = Some(lane);
+                }
+                ("color", None) => {
+                    part.own_color = false;
+                    part.color = "#808080".into();
+                }
+                ("color", Some(ControlValue::Name(color)))
+                    if color.len() == 7 && color.starts_with('#') =>
+                {
+                    part.own_color = true;
+                    part.color = color;
+                }
+                ("lane" | "color", _) => return Err(wrong("a value it takes")),
+                _ => return Err(ControlError::Unknown(format!("a part has no `{setting}`"))),
+            }
+        }
+        StageCommand::Grouping(grouping) => {
+            if grouping != "curated" && grouping != "by-channel" {
+                return Err(wrong("a grouping"));
+            }
+            stage.grouping = Some(grouping);
+        }
+        StageCommand::ChordPart(part) => {
+            if part.is_some_and(|p| p >= stage.parts.len()) {
+                return Err(ControlError::Unknown("there is no such part".into()));
+            }
+            for (i, each) in stage.parts.iter_mut().enumerate() {
+                each.chord_part = Some(i) == part;
+            }
+        }
+        StageCommand::Reset => *stage = first_stage(),
+    }
+    // A part's lane and a lane's parts agree.
+    for lane in &mut stage.lanes {
+        let letter = lane.letter.clone();
+        lane.parts = (stage.parts.iter().enumerate())
+            .filter(|(_, p)| p.lane.as_deref() == Some(letter.as_str()))
+            .map(|(i, _)| i)
+            .collect();
+    }
+    boxes(stage);
+    Ok(())
 }
 
 /// Serves `machine` on this device, on a port of the system's choosing, as the app would with

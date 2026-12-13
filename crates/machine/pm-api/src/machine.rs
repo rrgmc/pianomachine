@@ -11,7 +11,7 @@ use pm_pkg::SongEntry;
 
 use crate::dto::{
     ControlValue, FolderCommand, FolderDto, LanguageDto, NowPlayingDto, PackageDto, PanelDto,
-    SongPageDto, SongSearch, TransportCommand, ViewCommand,
+    SongPageDto, SongSearch, StageCommand, StageDto, TransportCommand, ViewCommand,
 };
 
 /// Why the app did not do what it was asked.
@@ -117,4 +117,11 @@ pub trait Controller: Send + Sync + 'static {
     /// Saves, puts back, renames or deletes a view of the song open, as the Views list does;
     /// answers what it did in a sentence. [`ControlError::NoSong`] with none open.
     fn song_view(&self, command: ViewCommand) -> Result<String, ControlError>;
+
+    /// Changes the Stage, a lane or a part of the song open as `command` says, by what a click
+    /// on Arrange, the Lanes panel or the Parts panel runs, and answers the Stage as it is then.
+    /// [`ControlError::NoSong`] with none open; [`ControlError::Unknown`] for a lane, a part, a
+    /// divider or a setting the song has not; [`ControlError::Rejected`] for a value the setting
+    /// does not take, or a change the app refuses (a seventh lane).
+    fn stage(&self, command: StageCommand) -> Result<StageDto, ControlError>;
 }

@@ -25,6 +25,7 @@
 //! | `song` | a song opened or closed, its views changed | `song` |
 //! | `transport` | played, paused, sped up, jumped, and every second playing | `transport` |
 //! | `setup` | a lane or a part changed | `setup` |
+//! | `stage` | a lane, a part or a box of the Stage changed, or their words | `stage` |
 //! | `panel` | a control of a panel changed, or its words | `panel` |
 //! | `library` | a package added, a favorites folder changed, a song opened (Recent) | `library` |
 //! | `app` | the app's language changed | `app` |
@@ -35,7 +36,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tokio::sync::broadcast;
 
-use crate::dto::{AppDto, LibraryDto, PanelDto, SongDto, StateDto, TransportDto};
+use crate::dto::{AppDto, LibraryDto, PanelDto, SongDto, StageDto, StateDto, TransportDto};
 
 /// How many events a slow client may fall behind before it is sent the whole state again.
 pub const CHANNEL_CAPACITY: usize = 256;
@@ -63,6 +64,8 @@ pub struct Snapshot {
     pub library: LibraryDto,
     /// The language the app speaks, as a tag.
     pub locale: String,
+    /// The Stage and the song open's lanes and parts.
+    pub stage: Option<StageDto>,
 }
 
 /// An event as it is sent.
@@ -70,7 +73,7 @@ pub struct Snapshot {
 pub struct Published {
     /// Its version.
     pub version: u64,
-    /// Its kind: `song`, `transport`, `setup`, `panel`, `library` or `app`.
+    /// Its kind: `song`, `transport`, `setup`, `stage`, `panel`, `library` or `app`.
     pub kind: &'static str,
     /// Its JSON, `version` among it.
     pub json: String,
@@ -190,6 +193,14 @@ impl Live {
             });
             sent += 1;
         }
+        if next.stage != inner.state.stage {
+            inner.state.stage.clone_from(&next.stage);
+            self.send(&mut inner, "stage", |v| Event::Stage {
+                version: v,
+                stage: next.stage.as_ref(),
+            });
+            sent += 1;
+        }
         for panel in &next.panels {
             let same = inner.state.panels.iter().any(|p| p == panel);
             if same {
@@ -250,6 +261,10 @@ enum Event<'a> {
     Setup {
         version: u64,
         setup: Option<&'a serde_json::Value>,
+    },
+    Stage {
+        version: u64,
+        stage: Option<&'a StageDto>,
     },
     Panel {
         version: u64,

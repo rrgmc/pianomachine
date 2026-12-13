@@ -4,7 +4,7 @@
 //! `/state`, `/events`, `/packages`, `/songs`, `/transport/…`, `/admin/packages/upload`,
 //! `/admin/login` and `/debug/play-upload`; a name is set with `PUT …/name`, as `km-api` renames a
 //! singer. The favorites, the song's views and the panels have no `km-api` route, and take paths
-//! of their own. There is no `/discover`. Every route is in
+//! of their own, as do the Stage, the lanes and the parts. There is no `/discover`. Every route is in
 //! `docs/architecture/api.md`, which is the contract: **whatever a page does, a route does**, and
 //! a page uses no route that is not there.
 //!
@@ -45,6 +45,20 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("GET", "/panels"),
     ("GET", "/panels/{panel}"),
     ("POST", "/panels/{panel}/controls/{control}"),
+    ("GET", "/stage"),
+    ("PUT", "/stage/every"),
+    ("PUT", "/stage/dividers/{divider}"),
+    ("POST", "/stage/lanes/{lane}/move"),
+    ("PUT", "/stage/layout"),
+    ("POST", "/lanes"),
+    ("DELETE", "/lanes/{lane}"),
+    ("PUT", "/lanes/{lane}/name"),
+    ("PUT", "/lanes/{lane}/letter"),
+    ("PUT", "/lanes/{lane}/settings/{setting}"),
+    ("PUT", "/parts/{part}/settings/{setting}"),
+    ("PUT", "/parts/grouping"),
+    ("PUT", "/parts/chord-part"),
+    ("POST", "/parts/reset"),
     ("POST", "/transport/play"),
     ("POST", "/transport/pause"),
     ("POST", "/transport/restart"),
@@ -107,6 +121,26 @@ pub fn router(state: ApiState) -> Router {
             "/panels/{panel}/controls/{control}",
             post(handlers::set_control),
         )
+        .route("/stage", get(handlers::get_stage))
+        .route("/stage/every", put(handlers::set_every))
+        .route("/stage/dividers/{divider}", put(handlers::set_divider))
+        .route("/stage/lanes/{lane}/move", post(handlers::move_lane))
+        .route("/stage/layout", put(handlers::set_layout))
+        .route("/lanes", post(handlers::new_lane))
+        .route("/lanes/{lane}", delete(handlers::delete_lane))
+        .route("/lanes/{lane}/name", put(handlers::rename_lane))
+        .route("/lanes/{lane}/letter", put(handlers::swap_letters))
+        .route(
+            "/lanes/{lane}/settings/{setting}",
+            put(handlers::lane_setting),
+        )
+        .route(
+            "/parts/{part}/settings/{setting}",
+            put(handlers::part_setting),
+        )
+        .route("/parts/grouping", put(handlers::set_grouping))
+        .route("/parts/chord-part", put(handlers::set_chord_part))
+        .route("/parts/reset", post(handlers::reset_parts))
         .route("/transport/play", post(handlers::play))
         .route("/transport/pause", post(handlers::pause))
         .route("/transport/restart", post(handlers::restart))

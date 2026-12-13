@@ -1727,6 +1727,15 @@ plan](../plans/tv.md)).
   nothing on the server and calls only the routes beside it; a page that needs a route the API
   lacks is then a change to the one crate, with its test. The song's views (save, put back,
   rename, delete) came with the song list, as their routes are the song list's kind.
+- **The Stage's boxes and the Lanes and Parts tabs are one description, not panels of rows**
+  (2026-12-13): a lane is a card and a part a row of switches, so they do not fit the panels'
+  rows and are given as the Stage (`GET /stage`), its lanes' settings and values taken from the
+  Lanes panel's own lists. A box dragged on the page moves on the app as it would by Arrange,
+  with no Arrange to start: the page is always arranging, and the app's screen shows the Stage
+  for it. A divider dragged moves the app's boxes while the finger moves, not only when it lifts,
+  since the point is to see the television change. On All parts the page shows the lanes in
+  their order and drags nothing, as the app arranges only on the Stage. Remove lane and Reset,
+  which the app's screen asks twice, are asked once by the page and done at once by the API.
 
 ## The app speaks a language chosen in it
 

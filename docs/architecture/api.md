@@ -31,7 +31,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 
 | Route | Does |
 |---|---|
-| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, and the favorites `folders` it is in), the transport, the setup (lanes and parts), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, and the `version` they are at |
+| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, and the favorites `folders` it is in), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, and the `version` they are at |
 | `GET /events` | Server-sent events of what changes (below) |
 | `GET /songs` | `SongPageDto` `{total, offset, songs: [SongRowDto]}`: the song list as the app's search and filters show it. Query: `q` (the search), `filter` (`all`, `recent`, `favorites` with `folder`, `package` with `package`, `files`), `language` (a tag), `offset`, `limit` (100, at most 500). A row is `{key, title, artist, duration_ms, parts, package, language, folders, problem, play, sing}`; 400 for a filter it does not know or one missing its number |
 | `GET /songs/languages` | `[LanguageDto]` `{tag, name, songs}`: the languages the song list's language filter offers |
@@ -54,6 +54,20 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `GET /panels` | `[PanelDto]`: the panels described (Practice, View and Settings so far) |
 | `GET /panels/{panel}` | One panel described |
 | `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then |
+| `GET /stage` | `StageDto`: the Stage, the lanes and the parts (below); 409 `no_song` with none open |
+| `PUT /stage/every` | `{"value": true}`: All parts, or `false` the Stage, as the title row's view switch |
+| `PUT /stage/dividers/{divider}` | `{"value": 40}`: the divider's first side to that percent of its split, as a drag puts it (snapped, never under 10%) |
+| `POST /stage/lanes/{lane}/move` | `{"onto": "B", "to": "left"}`: drops the lane on another's box, as Arrange does: `left`, `right`, `top`, `bottom` docks it there, `middle` swaps the two; All parts gives way to the Stage |
+| `PUT /stage/layout` | `{"value": "A:40\|(B/C)"}`: stands the lanes as the layout's text says, as a shape of Arrange's *Shapes* (`stage.shapes` lists them) |
+| `POST /lanes` | `{"part": 2}` or `{"shows": "chords"\|"lyrics"}`: a new lane, as *New lane* makes it (`stage.new_lane` lists what it offers); 422 `rejected` with no room, in the app's words |
+| `DELETE /lanes/{lane}` | Removes the lane, its parts on no lane: the second click Remove lane asks for, given at once |
+| `PUT /lanes/{lane}/name` | `{"name"}`: names it; empty takes its name away |
+| `PUT /lanes/{lane}/letter` | `{"value": "B"}`: the two lanes swap letters, each keeping its settings and parts |
+| `PUT /lanes/{lane}/settings/{setting}` | `i-play`, `solo` (a lane that sounds) and `hide`: `{"value": true}`, or no body to turn it over; a setting of the lane's `settings` (`shows`, `from`, `drawn`, `bass`, `clef`, `drums`): `{"value": "staff"}`, an option's `id` |
+| `PUT /parts/{part}/settings/{setting}` | `lane`: `{"value": "none"\|"A"\|"new"}`, an `id` of the part's `lanes`; `mute`, `solo`: as a switch; `color`: `{"value": "#ff8000"}`, or no body for the part's own |
+| `PUT /parts/grouping` | `{"value": "curated"\|"by-channel"}`; 422 for a song with only one way |
+| `PUT /parts/chord-part` | `{"value": 2}` (a part) or `"auto"` |
+| `POST /parts/reset` | Every part back as the song opened: Reset's second press, given at once. These answer `StageDto` as it is then; `{lane}` is a letter, either case, 404 `unknown` for one the song has not, as for a part, a divider or a setting; 422 `rejected` for a value it does not take |
 | `POST /transport/play`, `/pause`, `/restart` | As the bottom bar's buttons; 204 |
 | `POST /transport/seek` | `{"position_ms": n}`; 204 |
 | `POST /admin/packages/upload` | Multipart, any number of `file` parts: `.pmpkg` packages, `.mid`/`.midi`/`.kar` songs. A package is added to the song list, a song opened, each as a file opened in the app is. `ReportDto`, a line a file in the app's words; 415 `not_taken` for anything else |
@@ -80,6 +94,7 @@ the app's card.
 | `song` | `{"version", "song"}` (`null` with none open) | a song is opened or closed, its views change |
 | `transport` | `{"version", "transport"}` | play or pause, the speed, the loop, the length change; the position jumps more than 400 ms from where it was heading; once a second while playing |
 | `setup` | `{"version", "setup"}`, a views-v3 view | a lane or a part changes |
+| `stage` | `{"version", "stage"}`, a `StageDto` (`null` with no song) | a lane, a part, a box or a divider changes, the window's shape, or their words |
 | `panel` | `{"version", "panel"}`, one `PanelDto` | a control of that panel changes: a setting, a practice aid |
 | `library` | `{"version", "library"}` | a package or a song is added, a folder made, renamed or deleted, a star given or taken, Recent changes |
 | `app` | `{"version", "app"}` | the app's language changes (a page reloads in it) |
@@ -134,8 +149,44 @@ number is pressed until it is there or moves no further. Only a control the pane
 set, so the API can do nothing the panel could not. The numbers behind Practice's steppers
 (`number`) come from `pm_machine_core::practice`'s bounds, filled in by the app.
 
-Practice, View and Settings are described and set now; Lanes and Parts follow with the Stage on
-the page. A row that opens a list on the app's screen (Settings' Language, the bank) opens it there.
+Practice, View and Settings are described this way. A row that opens a list on the app's screen
+(Settings' Language, the bank) opens it there. Lanes and Parts are not rows: a card a lane with
+its parts, a row of switches a part, and the Stage's boxes. They are the Stage, below.
+
+## The Stage, the lanes and the parts
+
+`StageDto` (`App::stage_dto`, in the app's `machine/stage.rs`) is what the Stage's boxes, the
+Lanes panel and the Parts panel show: `every` (All parts on the app's screen), `arrange` (false
+on a phone's screen, whose lanes stand in shapes only), `aspect` (the stage's width over its
+height), `layout` (its text), `lanes`, `dividers`, `shapes`, `parts`, `new_lane`, `grouping`
+(`curated`, `by-channel`, none for a loose file) and `chord_part` (`options` `auto` and each part
+that names chords, `chosen`).
+
+- **A lane**: `letter`, `name`, `called` (its name, else its parts' family, else what it shows),
+  `badge` (what it shows, worded), `shows`, `color` (its letter's), `i_play`, `solo`, `hidden`,
+  `sounds` (it has I play and Solo), `parts`, `settings` (`id`, `label`, `value` worded, `options`
+  by `id`, `chosen`), and `rect`, its box in shares of the stage from 0 to 1 (none while hidden).
+- **A divider**: `id`, `split` (`across`: side by side; `down`), `percent` (its first side's
+  share), `gap` (where it is grabbed) and `span` (the split's box, what a drag measures across),
+  in shares of the stage.
+- **A part**: `name`, `lane`, `muted`, `solo`, `color` (`#rrggbb`), `own_color`, `chord_part`, and
+  `lanes`, its lane chip's list by `id` (`none`, a letter, `new`) with `chosen`.
+
+**Described from the panel's own lists.** A lane's settings and their values, *New lane*'s list and
+each part's lane chip's come from `LanesView::describe` (`pm-display`'s `lanes.rs`), the lists
+the Lanes panel hangs from its buttons (`LanesDescription`, `DescribedLane`, `DescribedOption`
+in `described.rs`); an option's `id` is `LanesHit::option_id`, a setting's `LaneSetting::name`,
+the names a view keeps. A command finds the option and presses its hit with `App::lanes_click`,
+so the API offers what a click offers and does what it does. A lane's switches press its card's
+`IPlay`, `Solo` and `Hide`; a part's Mute, Solo and color run the Parts panel's
+`toggle_muted`, `toggle_solo` and `set_part_color`.
+
+**The boxes are Arrange's.** The rects and dividers are `Layout::rects` and `Layout::dividers` on
+the stage as the screen last laid it out (`Screen::layout_area`), divided by its size. A divider
+set to a percent is dragged by `Loaded::drag_divider` with the pointer where that share puts it,
+so it snaps and stops as a drag does; a lane moved is dropped by `Loaded::drop_lane` (`dock` or
+`swap`); a layout is `Layout::parse` stood by `Loaded::set_shape`. Remove lane and Reset, which ask
+twice on the app's screen, are done at once: a client asks its person itself, as the page does.
 
 ## The admin page
 
@@ -148,7 +199,12 @@ network, as the login is; every route it calls asks for the code.
 `admin.js` is a client of the routes above and nothing else: `GET /state` and `GET /events` keep it
 live (a gap in the versions fetches the state again; an `app` event of another language reloads
 it), the panels are drawn from `PanelDto` with one function per `kind`, and each control posts to
-`/panels/{panel}/controls/{control}`. The song list pages `GET /songs` a hundred at a time; the
+`/panels/{panel}/controls/{control}`. The Stage is drawn by hand from `StageDto`: each lane a box
+placed by its `rect`, each divider a handle on its `gap`. A box dragged lights the half of the box
+under it it would dock into (or the whole box, its middle, to swap) by the same rule as
+`Layout::drop_at`, and posts `/stage/lanes/{lane}/move` when let go; a divider dragged sends its
+percent as it moves, one request at a time, the last asked for winning, so the app's boxes follow
+the drag. The Lanes and Parts tabs are drawn from the same `StageDto`. The song list pages `GET /songs` a hundred at a time; the
 star's popover lists the folders with a box each, `POST /favorites/folders/{folder}/songs`; files
 dropped or picked go one at a time to `/admin/packages/upload`. A 401 `code_needed` shows the code
 form, `POST /admin/login`, and the cookie keeps it for a year in that browser. A refusal is said
@@ -236,12 +292,15 @@ catalog sentence; the app's own refusal is shown in its words.
 `tests/surface.rs` drives the router with `TestMachine`: every route served, each route's work
 (files in and refused, favorites into a folder, views needing a song, the transport, the song
 list searched and filtered a page at a time, a song opened by its key, folders made, renamed,
-filled and never all deleted, views saved, put back, renamed and deleted, the page and its files
+filled and never all deleted, views saved, put back, renamed and deleted, the Stage needing a song
+and in the state, its dividers set, lanes moved and stood in a layout, lanes made, named,
+switched, set, swapped and removed, parts put on lanes, muted, soloed, colored, regrouped, the
+chord part and Reset, a `stage` event for a change, the page and its files
 open from the network in the app's language), a described
 control set by a command and described again, the live channel's first `state` and the versions
 after it, the code (accepted in a header and a cookie, refused without it or wrong, counted, never
 asked from this device), another site's page and a rebound name refused; and real servers on port
 0 for each `Reach`, with a client following the channel while the server stops. `pm-display`'s
-`described.rs` tests the descriptions and pins the names; the app's `machine.rs` tests the orders
+`described.rs` tests the descriptions and pins the names, and `lanes.rs` the Lanes panel's; the app's `machine.rs` tests the orders
 and a panel's DTO; `pm-machine-core` tests the settings' listening, the code kept, and the card.
 The Builder's `app.rs` and `tests/server.rs` drive its ▶ against `testing::serve`.

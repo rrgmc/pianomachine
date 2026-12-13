@@ -16,7 +16,10 @@
   const t = (key) => (key in WORDS ? WORDS[key] : key);
   const $ = (id) => document.getElementById(id);
 
-  // The tabs that open a panel beside the songs: the panels the app describes, then the views.
+  // The tabs that open a panel beside the songs: Lanes and Parts, drawn from the Stage; the
+  // panels the app describes; then the views.
+  const LANES = "lanes";
+  const PARTS = "parts";
   const PANELS = ["practice", "view", "settings"];
   const VIEWS = "views";
 
@@ -29,6 +32,7 @@
   let songs = { total: 0, songs: [] };
   let packages = [];
   let source = null;
+  let drag = null; // a lane or a divider held on the Stage
 
   // -- Talking to the app ----------------------------------------------------------------------
 
@@ -92,7 +96,7 @@
   function follow() {
     if (source) source.close();
     source = new EventSource(API + "/events");
-    for (const kind of ["state", "song", "transport", "setup", "panel", "library", "app"]) {
+    for (const kind of ["state", "song", "transport", "setup", "stage", "panel", "library", "app"]) {
       source.addEventListener(kind, (event) => heard(kind, JSON.parse(event.data)));
     }
     source.onopen = () => ($("live").hidden = true);
@@ -124,6 +128,11 @@
         break;
       case "setup":
         state.setup = data.setup;
+        break;
+      case "stage":
+        state.stage = data.stage;
+        drawStage();
+        if (tab === LANES || tab === PARTS) drawPanel();
         break;
       case "panel": {
         const at = state.panels.findIndex((p) => p.id === data.panel.id);
@@ -168,6 +177,7 @@
     drawSong();
     drawTabs();
     drawPanel();
+    drawStage();
     drawBar();
     drawBarPractice();
     if (libraryChanged) {
@@ -235,6 +245,8 @@
       };
       nav.append(button);
     };
+    add(LANES, t("lanes-title"));
+    add(PARTS, t("parts-title"));
     for (const id of PANELS) {
       const panel = state.panels.find((p) => p.id === id);
       if (panel) add(id, panel.title);
@@ -253,6 +265,8 @@
     }
     box.hidden = false;
     if (tab === VIEWS) return drawViews(box);
+    if (tab === LANES) return drawLanes(box);
+    if (tab === PARTS) return drawParts(box);
     const panel = state.panels.find((p) => p.id === tab);
     if (!panel) {
       box.hidden = true;
@@ -385,6 +399,451 @@
         break;
     }
     return box;
+  }
+
+  // -- The Stage, as boxes ---------------------------------------------------------------------
+  //
+  // Each lane a box where the app's Stage stands it, in shares of the Stage; the room between
+  // two boxes a divider. A box dragged onto another's edge docks there, onto its middle the two
+  // swap, as Arrange does; a divider dragged resizes the two sides. All parts shows the lanes in
+  // their order, and nothing is dragged.
+
+  const pct = (share) => share * 100 + "%";
+
+  function place(element, rect) {
+    element.style.left = pct(rect.x);
+    element.style.top = pct(rect.y);
+    element.style.width = pct(rect.w);
+    element.style.height = pct(rect.h);
+  }
+
+  // The boxes as drawn: where the Stage stands each lane, or All parts' row in letter order.
+  function boxes(stage) {
+    if (!stage.every) return stage.lanes.filter((lane) => lane.rect).map((lane) => [lane, lane.rect]);
+    const shown = stage.lanes.filter((lane) => !lane.hidden);
+    const w = 1 / Math.max(1, shown.length);
+    return shown.map((lane, at) => [lane, { x: at * w, y: 0, w, h: 1 }]);
+  }
+
+  function letterBadge(lane) {
+    const badge = document.createElement("span");
+    badge.className = "letter";
+    badge.style.background = lane.color;
+    badge.textContent = lane.letter;
+    return badge;
+  }
+
+  function drawStage() {
+    const box = $("stage");
+    const stage = state && state.song ? state.stage : null;
+    box.hidden = !stage;
+    if (!stage) return;
+    // A lane held keeps its ghost: drawn again once it is let go.
+    if (drag && drag.kind === "lane") return;
+    $("stage-all").classList.toggle("on", stage.every);
+    $("stage-lanes").classList.toggle("on", !stage.every);
+    const shapes = $("stage-shapes");
+    shapes.textContent = "";
+    for (const shape of stage.shapes) {
+      const o = document.createElement("option");
+      o.value = shape.layout;
+      o.textContent = shape.name;
+      o.selected = shape.current;
+      shapes.append(o);
+    }
+    shapes.parentElement.hidden = stage.every || stage.shapes.length < 2;
+    const area = $("stage-area");
+    area.style.aspectRatio = String(stage.aspect || 16 / 9);
+    area.classList.toggle("every", stage.every);
+    area.textContent = "";
+    for (const [lane, rect] of boxes(stage)) {
+      const element = document.createElement("div");
+      element.className = "box";
+      element.dataset.lane = lane.letter;
+      element.style.borderColor = lane.color;
+      place(element, rect);
+      const head = document.createElement("span");
+      head.className = "name";
+      head.append(letterBadge(lane), lane.called || lane.badge);
+      const shows = document.createElement("small");
+      shows.textContent = lane.badge;
+      element.append(head, shows);
+      const names = lane.parts.map((part) => stage.parts[part] && stage.parts[part].name);
+      if (names.length) {
+        const parts = document.createElement("small");
+        parts.textContent = names.join(", ");
+        element.append(parts);
+      }
+      area.append(element);
+    }
+    if (!stage.every && stage.arrange) {
+      for (const divider of stage.dividers) {
+        const element = document.createElement("div");
+        element.className = "divider " + divider.split;
+        element.dataset.id = String(divider.id);
+        if (drag && drag.kind === "divider" && drag.id === divider.id) element.classList.add("held");
+        const gap = divider.gap;
+        if (divider.split === "across") {
+          element.style.left = pct(gap.x + gap.w / 2);
+          element.style.top = pct(gap.y);
+          element.style.height = pct(gap.h);
+        } else {
+          element.style.top = pct(gap.y + gap.h / 2);
+          element.style.left = pct(gap.x);
+          element.style.width = pct(gap.w);
+        }
+        area.append(element);
+      }
+    }
+    const hidden = stage.lanes.filter((lane) => lane.hidden).map((lane) => lane.letter);
+    let hint = stage.every ? t("stage-every-hint") : stage.arrange ? t("stage-hint") : "";
+    if (hidden.length) hint = (hint ? hint + " " : "") + t("stage-hidden") + " " + hidden.join(", ");
+    $("stage-hint").textContent = hint;
+  }
+
+  // Where the pointer is on the Stage, in shares of it.
+  function onStage(event) {
+    const at = $("stage-area").getBoundingClientRect();
+    return { x: (event.clientX - at.left) / at.width, y: (event.clientY - at.top) / at.height };
+  }
+
+  // The lane box under `at` other than `dragged`, and where on it: its middle (the middle 40%
+  // each way) to swap, else its nearest edge, as the app's Arrange finds it.
+  function dropAt(at, dragged) {
+    for (const [lane, r] of boxes(state.stage)) {
+      if (lane.letter === dragged) continue;
+      if (at.x < r.x || at.x > r.x + r.w || at.y < r.y || at.y > r.y + r.h) continue;
+      const x = (at.x - r.x) / r.w;
+      const y = (at.y - r.y) / r.h;
+      if (x >= 0.3 && x <= 0.7 && y >= 0.3 && y <= 0.7) return { onto: lane.letter, to: "middle", r };
+      const sides = [
+        [x, "left"],
+        [1 - x, "right"],
+        [y, "top"],
+        [1 - y, "bottom"],
+      ].sort((a, b) => a[0] - b[0]);
+      return { onto: lane.letter, to: sides[0][1], r };
+    }
+    return null;
+  }
+
+  // The part of the box a drop lights: the half it docks into, or the whole box to swap.
+  function zoneOf(drop) {
+    const r = drop.r;
+    switch (drop.to) {
+      case "left":
+        return { x: r.x, y: r.y, w: r.w / 2, h: r.h };
+      case "right":
+        return { x: r.x + r.w / 2, y: r.y, w: r.w / 2, h: r.h };
+      case "top":
+        return { x: r.x, y: r.y, w: r.w, h: r.h / 2 };
+      case "bottom":
+        return { x: r.x, y: r.y + r.h / 2, w: r.w, h: r.h / 2 };
+      default:
+        return r;
+    }
+  }
+
+  // A divider's share as the pointer at `at` puts it, in percent.
+  function dividerPercent(divider, at) {
+    const [start, length, gap, p] =
+      divider.split === "across"
+        ? [divider.span.x, divider.span.w, divider.gap.w, at.x]
+        : [divider.span.y, divider.span.h, divider.gap.h, at.y];
+    const room = length - gap;
+    if (room <= 0) return null;
+    return Math.max(10, Math.min(90, Math.round(((p - start - gap / 2) / room) * 100)));
+  }
+
+  // Sends a divider's share, one request at a time, the last asked for winning.
+  let dividerNext = null;
+  let dividerSending = false;
+  async function sendDivider(id, percent) {
+    dividerNext = { id, percent };
+    if (dividerSending) return;
+    dividerSending = true;
+    let sent = null;
+    while (dividerNext) {
+      const next = dividerNext;
+      dividerNext = null;
+      if (sent && sent.id === next.id && sent.percent === next.percent) continue;
+      await act("PUT", "/stage/dividers/" + next.id, { value: next.percent });
+      sent = next;
+    }
+    dividerSending = false;
+  }
+
+  function stagePress(event) {
+    const stage = state && state.stage;
+    if (!stage || stage.every || !stage.arrange || event.button > 0) return;
+    const divider = event.target.closest(".divider");
+    const held = event.target.closest(".box");
+    if (!divider && !held) return;
+    event.preventDefault();
+    const area = $("stage-area");
+    area.setPointerCapture(event.pointerId);
+    if (divider) {
+      drag = { kind: "divider", id: Number(divider.dataset.id), percent: null };
+      divider.classList.add("held");
+    } else {
+      drag = { kind: "lane", lane: held.dataset.lane, from: onStage(event), moved: false, drop: null };
+    }
+  }
+
+  function stageMove(event) {
+    if (!drag) return;
+    const at = onStage(event);
+    if (drag.kind === "divider") {
+      const divider = state.stage.dividers.find((d) => d.id === drag.id);
+      const percent = divider ? dividerPercent(divider, at) : null;
+      if (percent !== null && percent !== drag.percent) {
+        drag.percent = percent;
+        sendDivider(drag.id, percent);
+      }
+      return;
+    }
+    const area = $("stage-area");
+    const far = Math.hypot((at.x - drag.from.x) * area.clientWidth, (at.y - drag.from.y) * area.clientHeight);
+    if (!drag.moved && far < 6) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      const held = area.querySelector('.box[data-lane="' + drag.lane + '"]');
+      if (held) held.classList.add("dragged");
+      const lane = state.stage.lanes.find((l) => l.letter === drag.lane);
+      drag.ghost = letterBadge(lane);
+      drag.ghost.classList.add("ghost");
+      drag.zone = document.createElement("div");
+      drag.zone.className = "zone";
+      area.append(drag.ghost, drag.zone);
+    }
+    drag.ghost.style.left = pct(at.x);
+    drag.ghost.style.top = pct(at.y);
+    drag.drop = dropAt(at, drag.lane);
+    drag.zone.hidden = !drag.drop;
+    if (drag.drop) place(drag.zone, zoneOf(drag.drop));
+  }
+
+  async function stageLift() {
+    if (!drag) return;
+    const held = drag;
+    drag = null;
+    if (held.kind === "lane" && held.drop) {
+      await act("POST", "/stage/lanes/" + held.lane + "/move", { onto: held.drop.onto, to: held.drop.to });
+    }
+    drawStage();
+  }
+
+  // -- The Lanes panel -------------------------------------------------------------------------
+
+  // A switch drawn as a button, lit while on.
+  function toggle(label, on, press) {
+    const b = button(label, press, "toggle" + (on ? " on" : ""));
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+    return b;
+  }
+
+  // A select of `options` ({id, label}), `chosen` selected, calling `pick` with the id picked.
+  function choose(options, chosen, pick, placeholder) {
+    const select = document.createElement("select");
+    if (placeholder) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.textContent = placeholder;
+      o.disabled = true;
+      o.selected = chosen === undefined || chosen === null;
+      select.append(o);
+    }
+    options.forEach((option, at) => {
+      const o = document.createElement("option");
+      o.value = String(at);
+      o.textContent = option.label;
+      o.selected = chosen === at;
+      select.append(o);
+    });
+    select.onchange = () => {
+      if (select.value !== "") pick(options[Number(select.value)], Number(select.value));
+    };
+    return select;
+  }
+
+  function noSong(box) {
+    const none = document.createElement("p");
+    none.className = "hint";
+    none.textContent = t("stage-no-song");
+    box.append(none);
+  }
+
+  function setLane(letter, setting, value) {
+    return act("PUT", "/lanes/" + letter + "/settings/" + setting, value === undefined ? undefined : { value });
+  }
+
+  function drawLanes(box) {
+    const title = document.createElement("h2");
+    title.textContent = t("lanes-title");
+    box.append(title);
+    const stage = state.song ? state.stage : null;
+    if (!stage) return noSong(box);
+    for (const lane of stage.lanes) {
+      const card = document.createElement("div");
+      card.className = "lane-card";
+      card.style.borderLeftColor = lane.color;
+      const head = document.createElement("div");
+      head.className = "head";
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = lane.called || lane.badge;
+      const shows = document.createElement("small");
+      shows.textContent = lane.badge;
+      head.append(letterBadge(lane), name, shows);
+      card.append(head);
+
+      const switches = document.createElement("div");
+      switches.className = "control";
+      if (lane.sounds) {
+        switches.append(toggle(t("lane-i-play"), lane.i_play, () => setLane(lane.letter, "i-play", !lane.i_play)));
+        switches.append(toggle(t("lane-solo"), lane.solo, () => setLane(lane.letter, "solo", !lane.solo)));
+      }
+      switches.append(toggle(t("lane-hide"), lane.hidden, () => setLane(lane.letter, "hide", !lane.hidden)));
+      card.append(switches);
+
+      if (lane.parts.length) {
+        const on = document.createElement("div");
+        on.className = "parts-on";
+        on.textContent = lane.parts.map((part) => part + 1 + " " + stage.parts[part].name).join(", ");
+        card.append(on);
+      }
+      for (const setting of lane.settings) {
+        const row = document.createElement("div");
+        row.className = "row";
+        const words = document.createElement("span");
+        words.className = "words";
+        words.textContent = setting.label;
+        row.append(
+          words,
+          choose(setting.options, setting.chosen, (option) => setLane(lane.letter, setting.id, option.id)),
+        );
+        card.append(row);
+      }
+
+      const tools = document.createElement("div");
+      tools.className = "tools";
+      tools.append(
+        button(t("lane-rename"), () => {
+          const typed = prompt(t("lane-rename-name"), lane.name);
+          if (typed !== null) act("PUT", "/lanes/" + lane.letter + "/name", { name: typed.trim() });
+        }),
+      );
+      const others = stage.lanes
+        .filter((other) => other.letter !== lane.letter)
+        .map((other) => ({ id: other.letter, label: other.letter + "  " + (other.called || other.badge) }));
+      if (others.length) {
+        tools.append(
+          choose(others, null, (other) => act("PUT", "/lanes/" + lane.letter + "/letter", { value: other.id }), t("lane-letter")),
+        );
+      }
+      tools.append(
+        button(t("lane-remove"), () => {
+          if (confirm(t("lane-remove-confirm"))) act("DELETE", "/lanes/" + lane.letter);
+        }),
+      );
+      card.append(tools);
+      box.append(card);
+    }
+
+    const offered = stage.new_lane.filter((option) => option.enabled);
+    if (offered.length) {
+      const row = document.createElement("div");
+      row.className = "tools";
+      const label = document.createElement("strong");
+      label.textContent = t("lane-new");
+      row.append(
+        label,
+        choose(
+          offered,
+          null,
+          (option) => {
+            const body = option.part !== undefined && option.part !== null ? { part: option.part } : { shows: option.shows };
+            act("POST", "/lanes", body);
+          },
+          t("lane-new-with"),
+        ),
+      );
+      box.append(row);
+    }
+  }
+
+  // -- The Parts panel -------------------------------------------------------------------------
+
+  function setPart(part, setting, value) {
+    return act("PUT", "/parts/" + part + "/settings/" + setting, value === undefined ? undefined : { value });
+  }
+
+  function drawParts(box) {
+    const title = document.createElement("h2");
+    title.textContent = t("parts-title");
+    box.append(title);
+    const stage = state.song ? state.stage : null;
+    if (!stage) return noSong(box);
+    const top = document.createElement("div");
+    top.className = "tools";
+    if (stage.grouping) {
+      const grouping = document.createElement("span");
+      grouping.className = "segmented";
+      for (const [id, key] of [
+        ["curated", t("parts-curated")],
+        ["by-channel", t("parts-by-channel")],
+      ]) {
+        const b = button(key, () => act("PUT", "/parts/grouping", { value: id }));
+        b.classList.toggle("on", stage.grouping === id);
+        grouping.append(b);
+      }
+      top.append(grouping);
+    }
+    if (stage.chord_part) {
+      const label = document.createElement("span");
+      label.className = "hint";
+      label.textContent = t("parts-chord-part");
+      top.append(
+        label,
+        choose(stage.chord_part.options, stage.chord_part.chosen, (option) =>
+          act("PUT", "/parts/chord-part", { value: option.id === "auto" ? "auto" : Number(option.id) }),
+        ),
+      );
+    }
+    box.append(top);
+
+    stage.parts.forEach((part, at) => {
+      const row = document.createElement("div");
+      row.className = "part-row" + (part.chord_part ? " chords" : "");
+      const number = document.createElement("span");
+      number.className = "number";
+      number.style.background = part.color;
+      number.textContent = String(at + 1);
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = part.name;
+      row.append(number, name);
+      row.append(choose(part.lanes, part.chosen, (option) => setPart(at, "lane", option.id)));
+      row.append(toggle(t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted)));
+      row.append(toggle(t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo)));
+      const color = document.createElement("input");
+      color.type = "color";
+      color.value = part.color;
+      color.title = t("part-color");
+      color.onchange = () => setPart(at, "color", color.value);
+      row.append(color);
+      if (part.own_color) row.append(button(t("part-color-auto"), () => setPart(at, "color")));
+      box.append(row);
+    });
+
+    const reset = document.createElement("div");
+    reset.className = "tools";
+    reset.append(
+      button(t("parts-reset"), () => {
+        if (confirm(t("parts-reset-confirm"))) act("POST", "/parts/reset");
+      }),
+    );
+    box.append(reset);
   }
 
   // -- The song's views ------------------------------------------------------------------------
@@ -866,6 +1325,19 @@
       if (!list.hidden && !list.contains(event.target) && !event.target.classList.contains("star")) {
         closeStars();
       }
+    });
+    $("stage-all").addEventListener("click", () => act("PUT", "/stage/every", { value: true }));
+    $("stage-lanes").addEventListener("click", () => act("PUT", "/stage/every", { value: false }));
+    $("stage-shapes").addEventListener("change", () =>
+      act("PUT", "/stage/layout", { value: $("stage-shapes").value }),
+    );
+    const area = $("stage-area");
+    area.addEventListener("pointerdown", stagePress);
+    area.addEventListener("pointermove", stageMove);
+    area.addEventListener("pointerup", stageLift);
+    area.addEventListener("pointercancel", () => {
+      drag = null;
+      drawStage();
     });
     setInterval(tick, 250);
   }

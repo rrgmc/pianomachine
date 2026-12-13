@@ -41,6 +41,18 @@
   <section class="side" id="panel" hidden></section>
 
   <section class="songs" id="songs">
+    <!-- Where the app draws the notes: the Stage as boxes, each lane one, never a note. -->
+    <div class="stage" id="stage" hidden>
+      <div class="stage-head">
+        <span class="segmented">
+          <button type="button" id="stage-all" data-t="stage-all"></button>
+          <button type="button" id="stage-lanes" data-t="stage-stage"></button>
+        </span>
+        <label class="shapes"><span data-t="stage-shapes"></span> <select id="stage-shapes"></select></label>
+      </div>
+      <div class="stage-area" id="stage-area"></div>
+      <p class="hint" id="stage-hint"></p>
+    </div>
     <div class="drop" id="drop">
       <label class="button primary">
         <span data-t="songs-send"></span>

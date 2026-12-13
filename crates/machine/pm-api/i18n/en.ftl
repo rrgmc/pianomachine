@@ -52,6 +52,40 @@ views-save-name = The new view's name (leave it empty for the next number)
 views-download = Download the views
 views-add = Add a views file
 
+## The Stage, as boxes
+stage-all = All parts
+stage-stage = Stage
+stage-shapes = Shapes
+stage-hint = Drag a lane onto another's edge to put it there, or onto its middle to swap the two; drag the room between two boxes to resize them.
+stage-every-hint = All parts shows every part. Choose Stage to arrange the lanes.
+stage-hidden = Hidden:
+stage-no-song = No song is open. Open one to see its lanes and parts.
+
+## The Lanes panel
+lanes-title = Lanes
+lane-i-play = I play
+lane-solo = Solo
+lane-hide = Hide
+lane-rename = Rename
+lane-rename-name = The lane's name (leave it empty for none)
+lane-remove = Remove
+lane-remove-confirm = Remove this lane? Its parts go on no lane.
+lane-letter = Swap letters with
+lane-new = New lane
+lane-new-with = What the new lane shows
+
+## The Parts panel
+parts-title = Parts
+part-mute = Mute
+part-solo = Solo
+part-color = Color
+part-color-auto = Automatic color
+parts-curated = Curated parts
+parts-by-channel = Parts by channel
+parts-chord-part = Chord part
+parts-reset = Reset
+parts-reset-confirm = Put every part back as the song first opened?
+
 ## The panels' switches
 switch-on = On
 switch-off = Off

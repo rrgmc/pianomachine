@@ -63,6 +63,10 @@ pub struct StateDto {
     pub library: LibraryDto,
     /// The panels described: Practice, View and Settings.
     pub panels: Vec<PanelDto>,
+    /// The Stage and the song's lanes and parts, as the Lanes and Parts panels show them; none
+    /// with no song open.
+    #[serde(default)]
+    pub stage: Option<StageDto>,
 }
 
 /// The app's name and version.
@@ -512,4 +516,244 @@ pub enum ViewCommand {
     Rename(usize, String),
     /// Delete this view.
     Delete(usize),
+}
+
+/// The Stage and the song open's lanes and parts: what the Stage's boxes, the Lanes panel and the
+/// Parts panel show, with every word in the app's language. `GET /stage`, the state's `stage`,
+/// the `stage` event, and the answer of every route that changes it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct StageDto {
+    /// Whether the app's screen shows All parts rather than the Stage.
+    pub every: bool,
+    /// Whether the lanes' boxes can be moved and resized: not on a phone's screen, whose lanes
+    /// stand in shapes only.
+    pub arrange: bool,
+    /// The Stage's width over its height on the app's screen, for a client to draw the boxes in
+    /// the same proportions.
+    pub aspect: f32,
+    /// Where the lanes stand, as text: `A:40|(B/C)` (A on the left in 40%, B over C on the right).
+    pub layout: String,
+    /// The lanes there are, in letter order.
+    pub lanes: Vec<LaneDto>,
+    /// The room between two boxes, each a split whose divider drags.
+    pub dividers: Vec<DividerDto>,
+    /// The shapes the lanes shown can stand in, as Arrange's *Shapes* offers them.
+    pub shapes: Vec<ShapeDto>,
+    /// The song's parts, by number from 0.
+    pub parts: Vec<PartDto>,
+    /// What *New lane* makes a lane with: a part alone on it, chords, the lyrics.
+    pub new_lane: Vec<NewLaneOptionDto>,
+    /// How the parts are grouped, `curated` or `by-channel`; none for a song with only one way
+    /// (a file opened on its own is by channel).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grouping: Option<String>,
+    /// The song's chord part, for a song with a part that names chords.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chord_part: Option<ChordPartDto>,
+}
+
+/// A lane: its words, its switches, its settings and its box on the Stage.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct LaneDto {
+    /// Its letter, `A` to `F`: what the routes name it by.
+    pub letter: String,
+    /// The name the player gave it; empty for none.
+    pub name: String,
+    /// What it is called: its name, else its parts' family, else what it shows.
+    pub called: String,
+    /// What it shows, worded as its badge says it: `Notes`, `Chart · Guitar`.
+    pub badge: String,
+    /// What it shows: `notes`, `chords` or `lyrics`.
+    pub shows: String,
+    /// Its letter's color, `#rrggbb`.
+    pub color: String,
+    /// I play: its parts fall and are silent, for the player.
+    pub i_play: bool,
+    /// Soloed.
+    pub solo: bool,
+    /// Taken off the Stage, kept.
+    pub hidden: bool,
+    /// Whether it has I play and Solo, as a lane with parts to sound has; every lane has Hide.
+    pub sounds: bool,
+    /// The parts on it, by number.
+    pub parts: Vec<usize>,
+    /// Its settings, each with the values it takes.
+    pub settings: Vec<LaneSettingDto>,
+    /// Its box on the Stage, each side a share of the Stage from 0 to 1; none while hidden.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rect: Option<RectDto>,
+}
+
+/// One of a lane's settings: `shows`, `from`, `drawn`, `bass`, `clef` or `drums`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LaneSettingDto {
+    /// Its name.
+    pub id: String,
+    /// Its words.
+    pub label: String,
+    /// Its value now, worded.
+    pub value: String,
+    /// The values it takes, by name: what `PUT /lanes/{lane}/settings/{setting}` sets.
+    pub options: Vec<OptionDto>,
+    /// The place of the value it has among `options`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen: Option<usize>,
+}
+
+/// A box, or a gap between two, in shares of the Stage from 0 to 1.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct RectDto {
+    /// Its left edge.
+    pub x: f32,
+    /// Its top edge.
+    pub y: f32,
+    /// Its width.
+    pub w: f32,
+    /// Its height.
+    pub h: f32,
+}
+
+/// The divider of a split both of whose halves show a lane.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct DividerDto {
+    /// Which split, what `PUT /stage/dividers/{divider}` names it by, for as long as the layout
+    /// keeps its shape.
+    pub id: usize,
+    /// `across` (side by side: the divider is upright and drags left and right) or `down` (one
+    /// over the other).
+    pub split: String,
+    /// The first half's share of the split, in percent.
+    pub percent: u8,
+    /// The room between the halves, where the divider is grabbed.
+    pub gap: RectDto,
+    /// The split's whole box, what a drag measures the pointer across.
+    pub span: RectDto,
+}
+
+/// A shape the lanes can stand in.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ShapeDto {
+    /// The shape as layout text, what `PUT /stage/layout` takes.
+    pub layout: String,
+    /// Its name: *Side by side*, *Rows: 2 · 1*.
+    pub name: String,
+    /// Whether the lanes stand in it now, whatever its ratios.
+    pub current: bool,
+}
+
+/// A part of the song.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PartDto {
+    /// Its name.
+    pub name: String,
+    /// The lane it is on, by letter; none on no lane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lane: Option<String>,
+    /// Its own Mute.
+    pub muted: bool,
+    /// Its own Solo.
+    pub solo: bool,
+    /// Its color, `#rrggbb`: the player's, else its kind's.
+    pub color: String,
+    /// Whether the player chose its color.
+    pub own_color: bool,
+    /// Whether it is the song's chord part, chosen or found.
+    pub chord_part: bool,
+    /// Where its lane chip can put it: `none`, a lane's letter, `new`, with their words; set
+    /// with `PUT /parts/{part}/settings/lane`.
+    pub lanes: Vec<OptionDto>,
+    /// The place of the lane it is on among `lanes`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen: Option<usize>,
+}
+
+/// What *New lane* offers: a part alone on a new lane, or a lane showing chords or the lyrics.
+/// Sent back without `label` and `enabled` to `POST /lanes`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NewLaneOptionDto {
+    /// The part, by number.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<usize>,
+    /// `chords` or `lyrics`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shows: Option<String>,
+    /// Its words.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
+    /// Whether it can be made now: six lanes leave no room, and a part alone on its lane would
+    /// only move.
+    #[serde(default)]
+    pub enabled: bool,
+}
+
+/// The song's chord part: Auto, or a part that names chords.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChordPartDto {
+    /// `auto`, then each part by its number as text (`"2"`), with its words.
+    pub options: Vec<OptionDto>,
+    /// The place of the choice made among `options`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen: Option<usize>,
+}
+
+/// `POST /stage/lanes/{lane}/move`: where a lane is dropped, as Arrange drops it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MoveLaneDto {
+    /// The lane whose box it is dropped on.
+    pub onto: String,
+    /// `left`, `right`, `top` or `bottom` to dock on that edge, `middle` to swap the two.
+    pub to: String,
+}
+
+/// What the Stage's, the lanes' and the parts' routes ask the app, each answered with the Stage
+/// as it is then.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StageCommand {
+    /// All parts (`true`) or the Stage.
+    Every(bool),
+    /// Divider `.0` to `.1` percent.
+    Divider(usize, i64),
+    /// A lane dropped on another's box: `onto`'s edge, or its middle.
+    Move {
+        /// The lane dropped.
+        lane: String,
+        /// The lane dropped on.
+        onto: String,
+        /// Where on it.
+        to: String,
+    },
+    /// The lanes stood as this layout text says.
+    Layout(String),
+    /// A new lane, of a part or showing chords or the lyrics.
+    NewLane(NewLaneOptionDto),
+    /// Lane `.0` removed, its parts on no lane.
+    RemoveLane(String),
+    /// Lane `.0` named `.1`; empty takes its name away.
+    RenameLane(String, String),
+    /// Lanes `.0` and `.1` swap letters.
+    SwapLetters(String, String),
+    /// One of a lane's settings or switches.
+    LaneSetting {
+        /// The lane.
+        lane: String,
+        /// `i-play`, `solo`, `hide`, or a setting's name.
+        setting: String,
+        /// The value; none turns a switch over.
+        value: Option<ControlValue>,
+    },
+    /// One of a part's: `lane`, `mute`, `solo` or `color`.
+    PartSetting {
+        /// The part, by number.
+        part: usize,
+        /// Which.
+        setting: String,
+        /// The value; none turns a switch over, and gives a color back to the part's kind.
+        value: Option<ControlValue>,
+    },
+    /// The parts grouped `curated` or `by-channel`.
+    Grouping(String),
+    /// The chord part: a part's number, or none for Auto.
+    ChordPart(Option<usize>),
+    /// Every part back as the song opened.
+    Reset,
 }

@@ -13,6 +13,8 @@
 use crate::color::Scheme;
 use crate::controls::ControlHit;
 use crate::frame::PanelId;
+use crate::lane::Letter;
+use crate::lanes::{LaneSetting, LanesHit};
 use crate::panels::{PanelSection, SideHit};
 
 /// A panel, described.
@@ -277,6 +279,121 @@ fn control_name(control: ControlHit) -> &'static str {
     }
 }
 
+/// The Lanes panel described: each lane's words and settings, what *New lane* offers, and where
+/// each part's lane chip can put it. Made by [`crate::LanesView::describe`] from the lists the
+/// panel hangs from its buttons, so a client offers what a click there offers, and sets each by
+/// the hit it answers to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanesDescription {
+    /// The lanes there are, in letter order.
+    pub lanes: Vec<DescribedLane>,
+    /// *New lane*'s list: each part alone on a new lane, then a lane of chords, then the lyrics'.
+    pub new_lane: Vec<DescribedOption<LanesHit>>,
+    /// Each part's lane chip's list, by part number: *No lane*, the lanes that take parts, and
+    /// *New lane*.
+    pub part_lanes: Vec<Vec<DescribedOption<LanesHit>>>,
+}
+
+/// A lane described: what its card says, and its settings.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DescribedLane {
+    /// Its letter.
+    pub letter: Letter,
+    /// What it is called: its name, else its parts' family, else what it shows.
+    pub called: String,
+    /// What its badge says it shows: "Notes", "Chart · Guitar".
+    pub badge: String,
+    /// Whether it has I play and Solo: a lane with parts to sound. Every lane has Hide.
+    pub sounds: bool,
+    /// Its settings list's rows, each with its values.
+    pub settings: Vec<DescribedLaneSetting>,
+}
+
+/// A row of a lane's settings list, and the values its own list offers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DescribedLaneSetting {
+    /// Which setting.
+    pub setting: LaneSetting,
+    /// Its name, in the app's language.
+    pub label: String,
+    /// Its value now, worded.
+    pub value: String,
+    /// The values it takes, in order, the one it has checked.
+    pub options: Vec<DescribedOption<LanesHit>>,
+}
+
+/// An item of a list hung from a panel's button: its words, what a click on it hits, and whether
+/// it is the value chosen and can be picked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DescribedOption<H> {
+    /// What it says.
+    pub label: String,
+    /// What a click on it hits.
+    pub hit: H,
+    /// Whether it is the value chosen now.
+    pub checked: bool,
+    /// Whether it can be picked.
+    pub enabled: bool,
+}
+
+impl LaneSetting {
+    /// Every setting, in the order a lane's settings list has them.
+    pub const ALL: [LaneSetting; 6] = [
+        LaneSetting::Shows,
+        LaneSetting::From,
+        LaneSetting::Drawn,
+        LaneSetting::Bass,
+        LaneSetting::Clef,
+        LaneSetting::Drums,
+    ];
+
+    /// The setting's name in the API, as a view keeps it: `shows`, `from`, `drawn`, `bass`,
+    /// `clef` or `drums`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            LaneSetting::Shows => "shows",
+            LaneSetting::From => "from",
+            LaneSetting::Drawn => "drawn",
+            LaneSetting::Bass => "bass",
+            LaneSetting::Clef => "clef",
+            LaneSetting::Drums => "drums",
+        }
+    }
+
+    /// The setting named `name`, as [`LaneSetting::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.name() == name)
+    }
+}
+
+impl LanesHit {
+    /// The name of the value a lane's setting is set to by this hit, as a view keeps it
+    /// (`chords`, `guitar`, `treble`); a lane chip's place, `none`, a letter (`A`) or `new`.
+    /// `None` for any other hit.
+    #[must_use]
+    pub fn option_id(self) -> Option<&'static str> {
+        Some(match self {
+            Self::Shows(_, shows) => shows.name(),
+            Self::From(_, from) => from.name(),
+            Self::Drawn(_, drawn) => drawn.name(),
+            Self::Bass(_, bass) => bass.name(),
+            Self::Clef(_, clef) => clef.name(),
+            Self::Drums(_, drums) => drums.name(),
+            Self::PutPart { on, .. } => match on {
+                crate::PutOn::None => "none",
+                crate::PutOn::New => "new",
+                crate::PutOn::Lane(letter) => LETTERS[letter.index()],
+            },
+            _ => return None,
+        })
+    }
+}
+
+/// The letters as names, `A` to `F`.
+const LETTERS: [&str; Letter::COUNT] = ["A", "B", "C", "D", "E", "F"];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -400,5 +517,13 @@ mod tests {
         assert_eq!(PanelId::from_key("view"), Some(PanelId::View));
         assert_eq!(PanelId::Practice.key(), "practice");
         assert_eq!(PanelSection::MidiOut.name(), "midi-out");
+        let names: Vec<&str> = LaneSetting::ALL.iter().map(|s| s.name()).collect();
+        assert_eq!(names, ["shows", "from", "drawn", "bass", "clef", "drums"]);
+        assert_eq!(LaneSetting::from_name("clef"), Some(LaneSetting::Clef));
+        let put = |on| LanesHit::PutPart { part: 0, on };
+        assert_eq!(put(crate::PutOn::None).option_id(), Some("none"));
+        assert_eq!(put(crate::PutOn::New).option_id(), Some("new"));
+        assert_eq!(put(crate::PutOn::Lane(Letter::A)).option_id(), Some("A"));
+        assert_eq!(LanesHit::Close.option_id(), None);
     }
 }

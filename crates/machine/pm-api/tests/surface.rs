@@ -10,7 +10,7 @@ use futures_util::StreamExt;
 use pm_api::ApiState;
 use pm_api::dto::{
     ControlDto, ErrorDto, FolderDto, LanguageDto, NowPlayingDto, PanelDto, PlayedDto, ReportDto,
-    SongPageDto, StateDto, TransportCommand,
+    SongPageDto, StageDto, StateDto, TransportCommand,
 };
 use pm_api::handlers::{ENTRY_FIELD, FILE_FIELD, FOLDER_FIELD};
 use pm_api::machine::ControlError;
@@ -143,7 +143,11 @@ async fn every_route_is_served() {
             .replace("{panel}", "practice")
             .replace("{control}", "metronome")
             .replace("{folder}", "1")
-            .replace("{view}", "0");
+            .replace("{view}", "0")
+            .replace("{divider}", "0")
+            .replace("{lane}", "A")
+            .replace("{part}", "0")
+            .replace("{setting}", "solo");
         let response = send(
             &machine,
             empty(method, &format!("/api/v1{path}"), From::Here),
@@ -856,6 +860,270 @@ async fn an_unknown_panel_or_control_or_a_wrong_value_is_said_so() {
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
 
+// -- The Stage, the lanes and the parts --------------------------------------------------------
+
+/// Sends `body` (JSON, or none when empty) to `path` from this device, answering its status and
+/// the Stage it answered, if it answered one.
+async fn staged(
+    machine: &Arc<TestMachine>,
+    method: &str,
+    path: &str,
+    body: &str,
+) -> (StatusCode, Option<StageDto>, Option<String>) {
+    let path = format!("/api/v1{path}");
+    let request = if body.is_empty() {
+        empty(method, &path, From::Here)
+    } else {
+        json_body(method, &path, From::Here, body)
+    };
+    let response = send(machine, request).await;
+    let status = response.status();
+    if status == StatusCode::OK {
+        (status, Some(json(response).await), None)
+    } else {
+        (status, None, Some(error_code(response).await))
+    }
+}
+
+#[tokio::test]
+async fn the_stage_needs_a_song_and_follows_what_the_app_shows() {
+    let machine = Arc::new(TestMachine::default());
+    let (status, _, code) = staged(&machine, "GET", "/stage", "").await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::CONFLICT, Some("no_song"))
+    );
+    let (status, _, code) = staged(&machine, "PUT", "/lanes/A/settings/solo", "").await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::CONFLICT, Some("no_song"))
+    );
+
+    machine.open_song("Für Elise", "{}");
+    let (status, stage, _) = staged(&machine, "GET", "/stage", "").await;
+    assert_eq!(status, StatusCode::OK);
+    let stage = stage.expect("stage");
+    let letters: Vec<&str> = stage.lanes.iter().map(|l| l.letter.as_str()).collect();
+    assert_eq!(letters, ["A", "B"]);
+    assert!(
+        stage.lanes.iter().all(|l| l.rect.is_some()),
+        "each in its box"
+    );
+    let state: StateDto =
+        json(send(&machine, empty("GET", "/api/v1/state", From::Here)).await).await;
+    assert_eq!(state.stage, Some(stage), "the state carries it");
+}
+
+#[tokio::test]
+async fn the_lanes_boxes_are_resized_moved_and_stood_in_a_shape() {
+    let machine = Arc::new(TestMachine::default());
+    machine.open_song("Für Elise", "{}");
+    let (status, stage, _) = staged(&machine, "PUT", "/stage/dividers/0", r#"{"value":40}"#).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stage.expect("stage").dividers[0].percent, 40);
+    let (status, _, code) = staged(&machine, "PUT", "/stage/dividers/7", r#"{"value":40}"#).await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::NOT_FOUND, Some("unknown"))
+    );
+    let (status, _, _) = staged(&machine, "PUT", "/stage/dividers/0", r#"{"value":"wide"}"#).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let (status, stage, _) = staged(
+        &machine,
+        "POST",
+        "/stage/lanes/B/move",
+        r#"{"onto":"A","to":"left"}"#,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(stage.expect("stage").layout, "A|B");
+    let (status, _, code) = staged(
+        &machine,
+        "POST",
+        "/stage/lanes/B/move",
+        r#"{"onto":"A","to":"under"}"#,
+    )
+    .await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("rejected"))
+    );
+    let (status, _, code) = staged(
+        &machine,
+        "POST",
+        "/stage/lanes/E/move",
+        r#"{"onto":"A","to":"left"}"#,
+    )
+    .await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::NOT_FOUND, Some("unknown"))
+    );
+
+    let (_, stage, _) = staged(&machine, "PUT", "/stage/layout", r#"{"value":"A/B"}"#).await;
+    assert_eq!(stage.expect("stage").layout, "A/B");
+    let (_, stage, _) = staged(&machine, "PUT", "/stage/every", r#"{"value":true}"#).await;
+    assert!(stage.expect("stage").every, "All parts");
+    let (status, _, _) = staged(&machine, "PUT", "/stage/every", "").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "a value is needed");
+}
+
+#[tokio::test]
+async fn lanes_are_made_named_switched_set_and_removed() {
+    let machine = Arc::new(TestMachine::default());
+    machine.open_song("Für Elise", "{}");
+    let (status, stage, _) = staged(&machine, "POST", "/lanes", r#"{"part":2}"#).await;
+    assert_eq!(status, StatusCode::OK);
+    let stage = stage.expect("stage");
+    assert_eq!(stage.lanes[2].letter, "C");
+    assert_eq!(stage.parts[2].lane.as_deref(), Some("C"));
+    let (status, _, _) = staged(&machine, "POST", "/lanes", r#"{"part":2,"shows":"chords"}"#).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "one or the other");
+
+    let (_, stage, _) = staged(&machine, "PUT", "/lanes/c/name", r#"{"name":" Voice "}"#).await;
+    assert_eq!(stage.expect("stage").lanes[2].name, "Voice");
+    let (_, stage, _) = staged(&machine, "PUT", "/lanes/A/settings/i-play", "").await;
+    assert!(
+        stage.expect("stage").lanes[0].i_play,
+        "no body turns it over"
+    );
+    let (_, stage, _) = staged(
+        &machine,
+        "PUT",
+        "/lanes/A/settings/i-play",
+        r#"{"value":false}"#,
+    )
+    .await;
+    assert!(!stage.expect("stage").lanes[0].i_play);
+    let (_, stage, _) = staged(
+        &machine,
+        "PUT",
+        "/lanes/A/settings/shows",
+        r#"{"value":"chords"}"#,
+    )
+    .await;
+    assert_eq!(stage.expect("stage").lanes[0].shows, "chords");
+    let (status, _, code) = staged(
+        &machine,
+        "PUT",
+        "/lanes/A/settings/shows",
+        r#"{"value":"poems"}"#,
+    )
+    .await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("rejected"))
+    );
+    let (status, _, code) = staged(&machine, "PUT", "/lanes/A/settings/volume", "").await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::NOT_FOUND, Some("unknown"))
+    );
+
+    let (_, stage, _) = staged(&machine, "PUT", "/lanes/A/letter", r#"{"value":"B"}"#).await;
+    let stage = stage.expect("stage");
+    assert_eq!(
+        stage.parts[0].lane.as_deref(),
+        Some("B"),
+        "its parts go with it"
+    );
+    assert_eq!(stage.parts[1].lane.as_deref(), Some("A"));
+
+    let (_, stage, _) = staged(&machine, "DELETE", "/lanes/C", "").await;
+    let stage = stage.expect("stage");
+    assert_eq!(stage.lanes.len(), 2);
+    assert_eq!(stage.parts[2].lane, None, "its part on no lane");
+    let (status, _, _) = staged(&machine, "DELETE", "/lanes/C", "").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn parts_are_put_on_lanes_muted_soloed_and_colored() {
+    let machine = Arc::new(TestMachine::default());
+    machine.open_song("Für Elise", "{}");
+    let (_, stage, _) = staged(
+        &machine,
+        "PUT",
+        "/parts/2/settings/lane",
+        r#"{"value":"A"}"#,
+    )
+    .await;
+    let stage = stage.expect("stage");
+    assert_eq!(stage.lanes[0].parts, [0, 2]);
+    let (_, stage, _) = staged(
+        &machine,
+        "PUT",
+        "/parts/0/settings/lane",
+        r#"{"value":"none"}"#,
+    )
+    .await;
+    assert_eq!(stage.expect("stage").parts[0].lane, None);
+    let (status, _, code) = staged(
+        &machine,
+        "PUT",
+        "/parts/0/settings/lane",
+        r#"{"value":"Q"}"#,
+    )
+    .await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::UNPROCESSABLE_ENTITY, Some("rejected"))
+    );
+
+    let (_, stage, _) = staged(&machine, "PUT", "/parts/1/settings/mute", "").await;
+    assert!(stage.expect("stage").parts[1].muted);
+    let (_, stage, _) = staged(
+        &machine,
+        "PUT",
+        "/parts/1/settings/solo",
+        r#"{"value":true}"#,
+    )
+    .await;
+    assert!(stage.expect("stage").parts[1].solo);
+    let (_, stage, _) = staged(
+        &machine,
+        "PUT",
+        "/parts/1/settings/color",
+        r##"{"value":"#ff8000"}"##,
+    )
+    .await;
+    let part = &stage.expect("stage").parts[1];
+    assert_eq!((part.color.as_str(), part.own_color), ("#ff8000", true));
+    let (_, stage, _) = staged(&machine, "PUT", "/parts/1/settings/color", "").await;
+    assert!(
+        !stage.expect("stage").parts[1].own_color,
+        "back to its kind's"
+    );
+    let (status, _, code) = staged(&machine, "PUT", "/parts/9/settings/mute", "").await;
+    assert_eq!(
+        (status, code.as_deref()),
+        (StatusCode::NOT_FOUND, Some("unknown"))
+    );
+    let (status, _, _) = staged(&machine, "PUT", "/parts/one/settings/mute", "").await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    let (_, stage, _) = staged(
+        &machine,
+        "PUT",
+        "/parts/grouping",
+        r#"{"value":"by-channel"}"#,
+    )
+    .await;
+    assert_eq!(
+        stage.expect("stage").grouping.as_deref(),
+        Some("by-channel")
+    );
+    let (_, stage, _) = staged(&machine, "PUT", "/parts/chord-part", r#"{"value":1}"#).await;
+    assert!(stage.expect("stage").parts[1].chord_part);
+    let (_, stage, _) = staged(&machine, "PUT", "/parts/chord-part", r#"{"value":"auto"}"#).await;
+    assert!(stage.expect("stage").parts.iter().all(|p| !p.chord_part));
+    let (_, stage, _) = staged(&machine, "POST", "/parts/reset", "").await;
+    let stage = stage.expect("stage");
+    assert_eq!(stage.parts[0].lane.as_deref(), Some("A"), "as it opened");
+    assert!(!stage.parts[1].muted);
+}
+
 // -- The live channel ------------------------------------------------------------------------
 
 /// The next server-sent event of `body`: its `(event, id, data)`.
@@ -926,14 +1194,33 @@ async fn the_live_channel_starts_with_the_state_and_numbers_each_change() {
     let (event, id, data) = next_event(&mut body, &mut buffer).await;
     assert_eq!((event.as_str(), id), ("song", first + 2));
     assert_eq!(data["song"]["title"], "Ode");
+    // Its Stage with it.
+    let (event, id, data) = next_event(&mut body, &mut buffer).await;
+    assert_eq!((event.as_str(), id), ("stage", first + 3));
+    assert_eq!(data["stage"]["lanes"][0]["letter"], "A");
     send(
         &machine,
         empty("POST", "/api/v1/transport/play", From::Here),
     )
     .await;
     let (event, id, data) = next_event(&mut body, &mut buffer).await;
-    assert_eq!((event.as_str(), id), ("transport", first + 3));
+    assert_eq!((event.as_str(), id), ("transport", first + 4));
     assert_eq!(data["transport"]["playing"], true);
+
+    // A lane changed through the API is a `stage` event.
+    send(
+        &machine,
+        json_body(
+            "PUT",
+            "/api/v1/lanes/B/settings/hide",
+            From::Here,
+            r#"{"value":true}"#,
+        ),
+    )
+    .await;
+    let (event, id, data) = next_event(&mut body, &mut buffer).await;
+    assert_eq!((event.as_str(), id), ("stage", first + 5));
+    assert_eq!(data["stage"]["lanes"][1]["hidden"], true);
 }
 
 // -- Who may ---------------------------------------------------------------------------------

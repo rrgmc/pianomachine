@@ -18,9 +18,10 @@ use tokio::sync::broadcast::error::RecvError;
 
 use crate::auth;
 use crate::dto::{
-    FileSongDto, FolderCommand, FolderDto, LanguageDto, LoginRequest, NameDto, NowPlayingDto,
-    OpenSongDto, PackageDto, PanelDto, PlayedDto, ReportDto, SaveViewDto, SeekDto, SetControlDto,
-    SongFilterDto, SongPageDto, SongSearch, SongsParams, StateDto, TransportCommand, ViewCommand,
+    ControlValue, FileSongDto, FolderCommand, FolderDto, LanguageDto, LoginRequest, MoveLaneDto,
+    NameDto, NewLaneOptionDto, NowPlayingDto, OpenSongDto, PackageDto, PanelDto, PlayedDto,
+    ReportDto, SaveViewDto, SeekDto, SetControlDto, SongFilterDto, SongPageDto, SongSearch,
+    SongsParams, StageCommand, StageDto, StateDto, TransportCommand, ViewCommand,
 };
 use crate::error::{ApiError, ApiResult};
 use crate::live::{Published, state_event};
@@ -199,17 +200,234 @@ pub async fn set_control(
     RoutePath((panel, control)): RoutePath<(String, String)>,
     body: axum::body::Bytes,
 ) -> ApiResult<Json<PanelDto>> {
-    // No body at all is a press: a switch turned over, a button pressed.
-    let value = if body.iter().all(u8::is_ascii_whitespace) {
-        None
-    } else {
-        serde_json::from_slice::<SetControlDto>(&body)
-            .map_err(|e| ApiError::BadRequest(format!("the body does not read: {e}")))?
-            .value
-    };
+    let value = value_of(&body)?;
     ask(&state, move |app| app.set_control(&panel, &control, value))
         .await
         .map(Json)
+}
+
+/// A [`SetControlDto`] body's value; no body at all is a press, a switch turned over, a button
+/// pressed.
+fn value_of(body: &[u8]) -> ApiResult<Option<ControlValue>> {
+    if body.iter().all(u8::is_ascii_whitespace) {
+        return Ok(None);
+    }
+    Ok(serde_json::from_slice::<SetControlDto>(body)
+        .map_err(|e| ApiError::BadRequest(format!("the body does not read: {e}")))?
+        .value)
+}
+
+/// A [`SetControlDto`] body's value, which must be there.
+fn value_needed(body: &[u8]) -> ApiResult<ControlValue> {
+    value_of(body)?.ok_or_else(|| ApiError::BadRequest("the body has no `value`".to_owned()))
+}
+
+/// `GET /api/v1/stage`: the Stage and the song's lanes and parts; 409 `no_song` with none open.
+pub async fn get_stage(State(state): State<ApiState>) -> ApiResult<Json<StageDto>> {
+    state.live().state().stage.map(Json).ok_or(ApiError::NoSong)
+}
+
+/// `PUT /api/v1/stage/every`: All parts (`{"value": true}`) or the Stage, as the title row's
+/// view switch.
+pub async fn set_every(
+    State(state): State<ApiState>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let every = match value_needed(&body)? {
+        ControlValue::Bool(every) => every,
+        _ => return Err(ApiError::BadRequest("`value` is true or false".to_owned())),
+    };
+    stage(&state, StageCommand::Every(every)).await
+}
+
+/// `PUT /api/v1/stage/dividers/{divider}`: moves a divider to `{"value": percent}` of its split,
+/// as a drag on the room between two boxes; it snaps and stops as a drag does.
+pub async fn set_divider(
+    State(state): State<ApiState>,
+    RoutePath(divider): RoutePath<String>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let divider = place(&divider, "divider")?;
+    let percent = match value_needed(&body)? {
+        ControlValue::Number(percent) => percent,
+        _ => return Err(ApiError::BadRequest("`value` is a percent".to_owned())),
+    };
+    stage(&state, StageCommand::Divider(divider, percent)).await
+}
+
+/// `POST /api/v1/stage/lanes/{lane}/move`: drops a lane on another's box, as Arrange does: on an
+/// edge it docks there, on the middle the two swap. JSON, [`MoveLaneDto`].
+pub async fn move_lane(
+    State(state): State<ApiState>,
+    RoutePath(lane): RoutePath<String>,
+    body: Result<Json<MoveLaneDto>, JsonRejection>,
+) -> ApiResult<Json<StageDto>> {
+    let Json(MoveLaneDto { onto, to }) = body.map_err(not_read)?;
+    stage(&state, StageCommand::Move { lane, onto, to }).await
+}
+
+/// `PUT /api/v1/stage/layout`: stands the lanes as `{"value": "A|(B/C)"}` says, as a shape picked
+/// from Arrange's *Shapes*.
+pub async fn set_layout(
+    State(state): State<ApiState>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let layout = match value_needed(&body)? {
+        ControlValue::Name(layout) => layout,
+        _ => {
+            return Err(ApiError::BadRequest(
+                "`value` is a layout's text".to_owned(),
+            ));
+        }
+    };
+    stage(&state, StageCommand::Layout(layout)).await
+}
+
+/// `POST /api/v1/lanes`: a new lane, as *New lane* makes it; JSON, [`NewLaneOptionDto`] with
+/// `part` or `shows`.
+pub async fn new_lane(
+    State(state): State<ApiState>,
+    body: Result<Json<NewLaneOptionDto>, JsonRejection>,
+) -> ApiResult<Json<StageDto>> {
+    let Json(with) = body.map_err(not_read)?;
+    if with.part.is_some() == with.shows.is_some() {
+        return Err(ApiError::BadRequest(
+            "a new lane is made with a `part` or what it `shows`".to_owned(),
+        ));
+    }
+    stage(&state, StageCommand::NewLane(with)).await
+}
+
+/// `DELETE /api/v1/lanes/{lane}`: removes a lane; its parts go on no lane.
+pub async fn delete_lane(
+    State(state): State<ApiState>,
+    RoutePath(lane): RoutePath<String>,
+) -> ApiResult<Json<StageDto>> {
+    stage(&state, StageCommand::RemoveLane(lane)).await
+}
+
+/// `PUT /api/v1/lanes/{lane}/name`: names a lane; JSON, [`NameDto`], an empty name taking its
+/// name away.
+pub async fn rename_lane(
+    State(state): State<ApiState>,
+    RoutePath(lane): RoutePath<String>,
+    body: Result<Json<NameDto>, JsonRejection>,
+) -> ApiResult<Json<StageDto>> {
+    let Json(NameDto { name }) = body.map_err(not_read)?;
+    stage(
+        &state,
+        StageCommand::RenameLane(lane, name.trim().to_owned()),
+    )
+    .await
+}
+
+/// `PUT /api/v1/lanes/{lane}/letter`: the lane takes `{"value": "B"}`'s letter and B takes its,
+/// each keeping its settings and parts.
+pub async fn swap_letters(
+    State(state): State<ApiState>,
+    RoutePath(lane): RoutePath<String>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let other = match value_needed(&body)? {
+        ControlValue::Name(other) => other,
+        _ => {
+            return Err(ApiError::BadRequest(
+                "`value` is a lane's letter".to_owned(),
+            ));
+        }
+    };
+    stage(&state, StageCommand::SwapLetters(lane, other)).await
+}
+
+/// `PUT /api/v1/lanes/{lane}/settings/{setting}`: one of a lane's switches (`i-play`, `solo`,
+/// `hide`: `true`, `false`, or no body to turn it over) or settings (a value's name, as the
+/// lane's `settings` list them).
+pub async fn lane_setting(
+    State(state): State<ApiState>,
+    RoutePath((lane, setting)): RoutePath<(String, String)>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let value = value_of(&body)?;
+    stage(
+        &state,
+        StageCommand::LaneSetting {
+            lane,
+            setting,
+            value,
+        },
+    )
+    .await
+}
+
+/// `PUT /api/v1/parts/{part}/settings/{setting}`: one of a part's: `lane` (`none`, a letter or
+/// `new`), `mute` and `solo` (`true`, `false`, or no body to turn it over), `color` (`#rrggbb`,
+/// or no body for its kind's).
+pub async fn part_setting(
+    State(state): State<ApiState>,
+    RoutePath((part, setting)): RoutePath<(String, String)>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let part = place(&part, "part")?;
+    let value = value_of(&body)?;
+    stage(
+        &state,
+        StageCommand::PartSetting {
+            part,
+            setting,
+            value,
+        },
+    )
+    .await
+}
+
+/// `PUT /api/v1/parts/grouping`: the parts `{"value": "curated"}` or `"by-channel"`, as the Parts
+/// panel's By channel.
+pub async fn set_grouping(
+    State(state): State<ApiState>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let grouping = match value_needed(&body)? {
+        ControlValue::Name(grouping) => grouping,
+        _ => {
+            return Err(ApiError::BadRequest(
+                "`value` is a grouping's name".to_owned(),
+            ));
+        }
+    };
+    stage(&state, StageCommand::Grouping(grouping)).await
+}
+
+/// `PUT /api/v1/parts/chord-part`: the chord part, `{"value": 2}` (a part's number) or
+/// `{"value": "auto"}`.
+pub async fn set_chord_part(
+    State(state): State<ApiState>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let part = match value_needed(&body)? {
+        ControlValue::Name(auto) if auto == "auto" => None,
+        ControlValue::Number(part) => Some(
+            usize::try_from(part)
+                .map_err(|_| ApiError::BadRequest(format!("{part} is not a part")))?,
+        ),
+        ControlValue::Name(part) => Some(place(&part, "part")?),
+        ControlValue::Bool(_) => {
+            return Err(ApiError::BadRequest(
+                "`value` is a part or `auto`".to_owned(),
+            ));
+        }
+    };
+    stage(&state, StageCommand::ChordPart(part)).await
+}
+
+/// `POST /api/v1/parts/reset`: every part back as the song opened, as the Parts panel's Reset
+/// once confirmed.
+pub async fn reset_parts(State(state): State<ApiState>) -> ApiResult<Json<StageDto>> {
+    stage(&state, StageCommand::Reset).await
+}
+
+/// Asks the app for `command`; answers the Stage as it is then.
+async fn stage(state: &ApiState, command: StageCommand) -> ApiResult<Json<StageDto>> {
+    ask(state, move |app| app.stage(command)).await.map(Json)
 }
 
 /// `POST /api/v1/transport/play`: plays the song open, as `km-api`'s route.
