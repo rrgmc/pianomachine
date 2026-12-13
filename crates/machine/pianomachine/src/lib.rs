@@ -1475,11 +1475,19 @@ impl Loaded {
         self.derived = Derived::of(&self.lanes, &self.parts, &self.muted, &self.solo);
     }
 
-    /// The family all of lane `letter`'s parts are of, in the app's language: what the lane is
-    /// called while the player has not named it. Empty for a lane with no part, or with parts of
-    /// more than one family.
+    /// The families of lane `letter`'s parts, in the app's language: what the lane is called
+    /// while the player has not named it, one family or two joined by "+" ("Keys+Bass"). Empty
+    /// for a lane with no part, or with parts of more than [`LANE_FAMILIES_NAMED`] families.
     fn lane_family(&self, letter: Letter) -> String {
-        self.derived.by_letter.families[letter.index()].map_or_else(String::new, family_word)
+        let families = &self.derived.by_letter.families[letter.index()];
+        if families.len() > LANE_FAMILIES_NAMED {
+            return String::new();
+        }
+        families
+            .iter()
+            .map(|&kind| family_word(kind))
+            .collect::<Vec<_>>()
+            .join("+")
     }
 
     /// What lane `letter` is called: the name the player gave it, else
@@ -7977,6 +7985,10 @@ fn controls(
     }
 }
 
+/// The most families a lane is named after while the player has not named it: past two the name
+/// grows too long to read at the top of a lane, and says little.
+const LANE_FAMILIES_NAMED: usize = 2;
+
 /// The word for instrument family `kind` in the app's language, as the all-parts grid labels its
 /// boxes: the screen's catalog has it, not the app's.
 fn family_word(kind: pm_display::PartKind) -> String {
@@ -9274,6 +9286,39 @@ mod tests {
         // Unsoloing Keys leaves Bass soloed.
         loaded.toggle_solo_family(0);
         assert_eq!(loaded.solo, [false, false, true]);
+    }
+
+    #[test]
+    fn an_unnamed_lane_is_called_by_up_to_two_families_and_a_name_wins() {
+        let song = Song::default();
+        let part = |name: &str, program| pm_song::Part {
+            name: name.into(),
+            program: Some(program),
+            selectors: vec![],
+        };
+        let parts = Parts::new(
+            &song,
+            vec![
+                part("Acoustic Piano", 0),
+                part("Electric Bass", 33),
+                part("Strings", 48),
+            ],
+        );
+        let mut loaded = Loaded::new(song, parts);
+        let a = loaded.lanes.put_on_new(0).unwrap();
+        loaded.lanes_changed();
+        let keys = family_word(pm_display::PartKind::Keys);
+        let bass = family_word(pm_display::PartKind::Bass);
+        assert_eq!(loaded.lane_called(a), keys);
+        loaded.lanes.put(1, Some(a));
+        loaded.lanes_changed();
+        assert_eq!(loaded.lane_called(a), format!("{keys}+{bass}"));
+        loaded.lanes.put(2, Some(a));
+        loaded.lanes_changed();
+        assert_eq!(loaded.lane_called(a), "", "three families: no name");
+        loaded.lanes.edit(a, |lane| lane.name = "Band".into());
+        loaded.lanes_changed();
+        assert_eq!(loaded.lane_called(a), "Band", "the player's name wins");
     }
 
     #[test]

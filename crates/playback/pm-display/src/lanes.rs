@@ -94,8 +94,8 @@ pub struct LaneLine {
     pub letter: Letter,
     /// The name the player gave it (or what is typed while renaming); empty when unnamed.
     pub name: String,
-    /// What it is called while unnamed: the family all its parts are of, in the screen's
-    /// language; empty for a lane with no part, or with parts of more than one family.
+    /// What it is called while unnamed: its parts' family, or their two joined by "+", in the
+    /// app's language; empty for a lane with no part, or with parts of more than two families.
     pub family: String,
     /// Whether its name is being typed.
     pub naming: bool,

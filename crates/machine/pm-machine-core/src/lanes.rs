@@ -25,8 +25,8 @@ use pm_display::{
 /// [`Lanes`].
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lane {
-    /// The name the player gave it; empty for none, when it is called by its parts' family
-    /// ([`Lanes::family`]).
+    /// The name the player gave it; empty for none, when it is called by its parts' families
+    /// ([`Lanes::families`]).
     pub name: String,
     /// What it shows.
     pub shows: LaneShows,
@@ -497,17 +497,21 @@ impl Lanes {
             .collect()
     }
 
-    /// The family every part on lane `letter` is of, `kinds` giving each part's by part number:
-    /// what the lane is called while the player has not named it. `None` for a lane with no part,
-    /// or with parts of more than one family.
+    /// The families of the parts on lane `letter`, each once, in part order, `kinds` giving each
+    /// part's by part number: what the lane is called while the player has not named it. Empty
+    /// for a lane with no part, or with a part of no family `kinds` knows.
     #[must_use]
-    pub fn family(&self, letter: Letter, kinds: &[PartKind]) -> Option<PartKind> {
-        let mut families = self
-            .parts_on(letter)
-            .into_iter()
-            .map(|part| kinds.get(part).copied());
-        let first = families.next()??;
-        families.all(|kind| kind == Some(first)).then_some(first)
+    pub fn families(&self, letter: Letter, kinds: &[PartKind]) -> Vec<PartKind> {
+        let mut families = Vec::new();
+        for part in self.parts_on(letter) {
+            let Some(&kind) = kinds.get(part) else {
+                return Vec::new();
+            };
+            if !families.contains(&kind) {
+                families.push(kind);
+            }
+        }
+        families
     }
 
     /// Each letter's lane as the screen reads it, by letter from A, for [`pm_display::Shown`]'s
@@ -525,7 +529,7 @@ impl Lanes {
             out.clefs[i] = lane.clef;
             out.drums[i] = lane.drums;
             out.names[i].clone_from(&lane.name);
-            out.families[i] = self.family(letter, kinds);
+            out.families[i] = self.families(letter, kinds);
         }
         out
     }
@@ -721,9 +725,9 @@ pub struct ByLetter {
     pub drums: [LaneDrums; Letter::COUNT],
     /// Each lane's name, as the player gave it: empty for none.
     pub names: [String; Letter::COUNT],
-    /// The family all of each lane's parts are of ([`Lanes::family`]): what it is called while
-    /// it has no name.
-    pub families: [Option<PartKind>; Letter::COUNT],
+    /// The families of each lane's parts ([`Lanes::families`]): what it is called while it has
+    /// no name.
+    pub families: [Vec<PartKind>; Letter::COUNT],
 }
 
 #[cfg(test)]
@@ -735,25 +739,33 @@ mod tests {
     }
 
     #[test]
-    fn a_lane_is_of_a_family_while_all_its_parts_are() {
-        let kinds = [PartKind::Keys, PartKind::Bass, PartKind::Keys];
-        let mut lanes = Lanes::new(3);
+    fn a_lane_s_families_are_its_parts_each_once_in_part_order() {
+        use PartKind::{Bass, Keys, Strings};
+        let kinds = [Keys, Bass, Keys, Strings];
+        let mut lanes = Lanes::new(4);
         let a = lanes.put_on_new(0).unwrap();
-        assert_eq!(lanes.family(a, &kinds), Some(PartKind::Keys));
+        assert_eq!(lanes.families(a, &kinds), [Keys]);
         lanes.put(2, Some(a));
-        assert_eq!(lanes.family(a, &kinds), Some(PartKind::Keys), "two pianos");
+        assert_eq!(lanes.families(a, &kinds), [Keys], "two pianos");
         lanes.put(1, Some(a));
-        assert_eq!(lanes.family(a, &kinds), None, "pianos and a bass");
-        assert_eq!(lanes.by_letter(&kinds).families[a.index()], None);
-        lanes.put(0, None);
-        lanes.put(2, None);
+        assert_eq!(lanes.families(a, &kinds), [Keys, Bass], "pianos and a bass");
+        lanes.put(3, Some(a));
         assert_eq!(
             lanes.by_letter(&kinds).families[a.index()],
-            Some(PartKind::Bass)
+            [Keys, Bass, Strings]
         );
+        lanes.put(0, None);
+        lanes.put(2, None);
+        assert_eq!(lanes.by_letter(&kinds).families[a.index()], [Bass, Strings]);
         let chords = lanes.add(LaneShows::Chords).unwrap();
-        assert_eq!(lanes.family(chords, &kinds), None, "a lane with no part");
-        assert_eq!(lanes.family(a, &[]), None, "a part of no known family");
+        assert!(
+            lanes.families(chords, &kinds).is_empty(),
+            "a lane with no part"
+        );
+        assert!(
+            lanes.families(a, &[]).is_empty(),
+            "a part of no known family"
+        );
     }
 
     #[test]

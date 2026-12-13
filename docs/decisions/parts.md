@@ -347,10 +347,15 @@ is what the panels show of them.
 
 ## An unnamed lane is called by its parts' family
 
-**A lane the player has not named is called by the instrument family of its parts, while they are
-all of one** (2026-12-13): **Keys**, **Bass**, **Strings** and so on, the kinds the parts' pictures
-and the all-parts grid's boxes already use. With parts of several families, or none, it has no name,
-as before. A name the player gives always wins; clearing it brings the family back.
+**A lane the player has not named is called by the instrument families of its parts, one or two of
+them** (2026-12-13): **Keys**, **Bass**, **Strings** and so on, the kinds the parts' pictures and
+the all-parts grid's boxes already use; two are joined by a plus, in the order of the parts, as
+**Keys+Bass**. With three families or more, or no part, it has no name, as before. A name the
+player gives always wins; clearing it brings the families back.
+
+- **Two at most**: a melody with its bass, or a piano with its strings, is a common pair and reads
+  well as one name; a third family makes the name too long for the top of a lane and says little
+  more than the parts' pictures beside it.
 
 - **Why**: most lanes hold one instrument, and a bare letter said nothing of what falls on it until
   the player stopped to type a name.

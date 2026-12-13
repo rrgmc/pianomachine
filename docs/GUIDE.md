@@ -591,8 +591,9 @@ frames a lane only where the drums have one of their own. A lane of drums shows 
 [Drums](#drums) says.
 
 **A lane is named after its parts** until you name it: while every part on it is of one instrument
-family, it is called by that family, such as **Keys**, **Bass** or **Strings**, and the name follows
-as parts come and go; with parts of several families it has no name.
+family, it is called by that family, such as **Keys**, **Bass** or **Strings**; with parts of two
+families, by both, as **Keys+Bass**; with three or more it has no name. The name follows as parts
+come and go.
 **Name a lane** yourself, such as "Right hand": click its name at the top of the lane, pick
 **Rename** in its settings, or press **Alt+N** for the lane of the part picked, then type the name
 and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away, so the lane is
