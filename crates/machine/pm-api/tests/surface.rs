@@ -1396,7 +1396,13 @@ fn this_device_only_listens_on_the_loopback() {
     }
 }
 
+// The one test that listens on the home network. Listening there makes Windows (and macOS) ask
+// about the firewall for every new test binary, which each worktree's build is, so it is left
+// out of `task check` and run by Linux CI (`cargo test -p pm-api -- --ignored`). What it checks
+// end to end is also checked without a socket: `Reach::bind_address` in `connect.rs`, and the
+// code asked of a request with no peer by the router tests above.
 #[test]
+#[ignore = "listens on the home network; run by Linux CI with --ignored"]
 fn the_home_network_is_listened_to_with_the_code() {
     let server = start(pm_api::Reach::HomeNetwork);
     let loopback = std::net::IpAddr::from([127, 0, 0, 1]);
