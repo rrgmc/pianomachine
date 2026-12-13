@@ -3,8 +3,8 @@
 //! draws at, which its `build.rs` puts in the executable, and `<program>-256.png`; for the app and Pocket
 //! also `<program>-1024.png`, their iOS apps' icons.
 //!
-//! Given a second folder, the Android project's `app/src`, it also draws each Android app's launcher
-//! icon, `<flavor>/res/mipmap-<density>/ic_launcher.png`, at every density's own size rather than
+//! Given a second folder, the Android project's `app/src`, it also draws the Android app's launcher
+//! icon, `main/res/mipmap-<density>/ic_launcher.png`, at every density's own size rather than
 //! scaled from the iOS picture.
 //!
 //! ```text
@@ -73,14 +73,13 @@ const ANDROID_DENSITIES: &[(&str, u32)] = &[
     ("xxxhdpi", 192),
 ];
 
-/// Writes `program`'s Android launcher icons into its flavor's resources under `src`, if it has an
-/// Android app: the same picture as its iOS app's, which already has its own margin and corners.
+/// Writes the app's Android launcher icons into the resources under `src`: the same picture as its
+/// iOS app's, which already has its own margin and corners. The other programs have no Android app.
 fn write_android(src: &std::path::Path, program: Program) -> Result<()> {
-    let flavor = match program {
-        Program::App => "machine",
-        Program::Pocket => "pocket",
-        Program::Pack => return Ok(()),
-    };
+    if program != Program::App {
+        return Ok(());
+    }
+    let flavor = "main";
     for &(density, size) in ANDROID_DENSITIES {
         let folder = src
             .join(flavor)
@@ -91,7 +90,7 @@ fn write_android(src: &std::path::Path, program: Program) -> Result<()> {
         std::fs::write(folder.join("ic_launcher.png"), png)?;
     }
     println!(
-        "wrote {flavor}'s launcher icons in {}",
+        "wrote the launcher icons in {}",
         src.join(flavor).join("res").display()
     );
     Ok(())

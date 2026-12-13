@@ -22,16 +22,11 @@
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
 #   task icon                              # draw the app's, Pocket's and pm-pack's icons (icon/, and Android's) again
-#   task build:ios                         # the iPad app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
-#   task install:ios IPAD=<id>             # the iPad app, signed, installed and started on the iPad
-#   task build:ios:pocket                  # PianoMachine Pocket for the iPhone, the same way (SIM=1 RELEASE=1 NOAPP=1)
-#   task install:ios:pocket IPHONE=<id>    # Pocket, signed, installed and started on the iPhone
-#   task build:android                     # both Android apps' APKs: libraries, font, Gradle (RELEASE=1 ARM64=1; JAVA_HOME)
-#   task build:android:pocket              # PianoMachine Pocket's APK alone, the same way
-#   task build:android:machine             # the full app's APK alone, the same way
-#   task install:android:pocket DEVICE=<serial>  # Pocket, built, installed and started over adb
-#   task install:android:machine DEVICE=<serial> # the full app, the same way
-#   task build:android:native              # both apps' Android libraries and SDL, staged for Gradle (RELEASE=1 ARM64=1)
+#   task build:ios                         # the iOS app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
+#   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
+#   task build:android                     # the Android APK: libraries, font, Gradle (RELEASE=1 ARM64=1; JAVA_HOME)
+#   task install:android DEVICE=<serial>   # the app, built, installed and started over adb
+#   task build:android:native              # the app's Android library and SDL, staged for Gradle (RELEASE=1 ARM64=1)
 #   task check:android                     # the Android shell's unit tests and lint (JAVA_HOME)
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
@@ -222,36 +217,22 @@ tasks:
   # -- the iPad and the iPhone ----------------------------------------------------------------------
   #
   # As KaraokeMachine's `build:ios`: the scripts are in tools/port/machine/ios and need a Mac with
-  # Xcode, `xcodegen` and the two iOS Rust targets. See docs/architecture/ios.md. `build:ios` is the
-  # iPad app, and Pocket, the iPhone's, is the suffixed pair, as KaraokeMachine's remote is.
+  # Xcode, `xcodegen` and the two iOS Rust targets. See docs/architecture/ios.md. One app, for the
+  # iPhone and the iPad.
 
   build:ios:
-    desc: 'The iPad app: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1; IPA=1 with RELEASE=1 DEVICE=1 packages the release''s unsigned .ipa)'
+    desc: 'The iOS app, for the iPhone and the iPad: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1; IPA=1 with RELEASE=1 DEVICE=1 packages the release''s unsigned .ipa)'
     platforms: [darwin]
     cmds:
       - '"{{.SH}}" tools/port/machine/ios/build.sh {{if .RELEASE}}--release{{end}} {{if .SIM}}--sim-only{{end}} {{if .DEVICE}}--device-only{{end}} {{if .NOAPP}}--no-app{{end}} {{if .IPA}}--ipa{{end}} {{.CLI_ARGS}}'
 
   install:ios:
-    desc: 'The iPad app, built signed (release) and installed and started on the iPad IPAD (its id from `xcrun devicectl list devices`)'
+    desc: 'The iOS app, built signed (release) and installed and started on DEVICE, an iPhone or an iPad (its id from `xcrun devicectl list devices`)'
     platforms: [darwin]
     requires:
-      vars: [IPAD]
+      vars: [DEVICE]
     cmds:
-      - '"{{.SH}}" tools/port/machine/ios/install.sh "{{.IPAD}}" {{.CLI_ARGS}}'
-
-  build:ios:pocket:
-    desc: 'PianoMachine Pocket for the iPhone: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1; IPA=1 with RELEASE=1 DEVICE=1 packages the release''s unsigned .ipa)'
-    platforms: [darwin]
-    cmds:
-      - '"{{.SH}}" tools/port/machine/ios/build.sh --pocket {{if .RELEASE}}--release{{end}} {{if .SIM}}--sim-only{{end}} {{if .DEVICE}}--device-only{{end}} {{if .NOAPP}}--no-app{{end}} {{if .IPA}}--ipa{{end}} {{.CLI_ARGS}}'
-
-  install:ios:pocket:
-    desc: 'PianoMachine Pocket, built signed (release) and installed and started on the iPhone IPHONE (its id from `xcrun devicectl list devices`)'
-    platforms: [darwin]
-    requires:
-      vars: [IPHONE]
-    cmds:
-      - '"{{.SH}}" tools/port/machine/ios/install.sh --pocket "{{.IPHONE}}" {{.CLI_ARGS}}'
+      - '"{{.SH}}" tools/port/machine/ios/install.sh "{{.DEVICE}}" {{.CLI_ARGS}}'
 
   # -- Android ------------------------------------------------------------------------------------
   #
@@ -260,49 +241,27 @@ tasks:
   # them all). The NDK cross-compiles from any host, so this is not gated on a platform. Gradle then
   # packages what they staged (apk.sh), with Cargo.toml's version and a JDK 17 or 21 in JAVA_HOME,
   # which is checked first: the native half is minutes, and learning after it that Gradle cannot run
-  # is minutes lost. `build:android` is both apps, and Pocket is the suffixed one, as on iOS.
+  # is minutes lost. One app, for phones and tablets.
 
   build:android:
-    desc: 'Both Android apps: the native libraries, the font, and each app''s APK (RELEASE=1, ARM64=1 arm64-v8a only); needs JAVA_HOME at a JDK 17 or 21'
+    desc: 'The Android app: the native libraries, the font, and the APK (RELEASE=1, ARM64=1 arm64-v8a only); needs JAVA_HOME at a JDK 17 or 21'
     cmds:
       - task: _java-home
       - task: build:android:native
       - '"{{.SH}}" tools/port/machine/android/apk.sh {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
 
-  build:android:pocket:
-    desc: 'PianoMachine Pocket''s Android APK, the same way (RELEASE=1, ARM64=1); needs JAVA_HOME at a JDK 17 or 21'
-    cmds:
-      - task: _java-home
-      - task: build:android:native
-      - '"{{.SH}}" tools/port/machine/android/apk.sh --pocket {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
-
-  build:android:machine:
-    desc: 'The full app''s Android APK, the same way (RELEASE=1, ARM64=1); needs JAVA_HOME at a JDK 17 or 21'
-    cmds:
-      - task: _java-home
-      - task: build:android:native
-      - '"{{.SH}}" tools/port/machine/android/apk.sh --machine {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
-
   check:android:
-    desc: 'The Android shell''s own checks: its unit tests and lint, warnings as errors, for both apps (no native build); needs JAVA_HOME at a JDK 17 or 21'
+    desc: 'The Android shell''s own checks: its unit tests and lint, warnings as errors (no native build); needs JAVA_HOME at a JDK 17 or 21'
     cmds:
       - task: _java-home
       - '"{{.SH}}" tools/port/machine/android/apk.sh --check {{.CLI_ARGS}}'
 
-  install:android:pocket:
-    desc: 'PianoMachine Pocket, built (build:android:pocket) and installed and started on DEVICE, an adb serial from `adb devices` (RELEASE=1, ARM64=1)'
+  install:android:
+    desc: 'The app, built (build:android) and installed and started on DEVICE, a phone''s or a tablet''s adb serial from `adb devices` (RELEASE=1, ARM64=1)'
     requires:
       vars: [DEVICE]
     cmds:
-      - task: build:android:pocket
-      - '"{{.SH}}" tools/port/machine/android/install.sh --pocket {{if .RELEASE}}--release{{end}} "{{.DEVICE}}"'
-
-  install:android:machine:
-    desc: 'The full app, built (build:android:machine) and installed and started on DEVICE, an adb serial from `adb devices` (RELEASE=1, ARM64=1)'
-    requires:
-      vars: [DEVICE]
-    cmds:
-      - task: build:android:machine
+      - task: build:android
       - '"{{.SH}}" tools/port/machine/android/install.sh {{if .RELEASE}}--release{{end}} "{{.DEVICE}}"'
 
   _java-home:
@@ -311,7 +270,7 @@ tasks:
       - '"{{.SH}}" -c ". tools/port/ndk.sh && java_require"'
 
   build:android:native:
-    desc: 'Both apps'' Android libraries with SDL3 and SDL3_ttf, for arm64-v8a and x86_64, checked and staged into ports/machine/android''s jniLibs (RELEASE=1, ARM64=1 arm64-v8a only)'
+    desc: 'The app''s Android library with SDL3 and SDL3_ttf, for arm64-v8a and x86_64, checked and staged into ports/machine/android''s jniLibs (RELEASE=1, ARM64=1 arm64-v8a only)'
     cmds:
       - '"{{.SH}}" tools/port/machine/android/build.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}} {{.CLI_ARGS}}'
       - '"{{.SH}}" tools/port/machine/android/stage.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}}'

@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  What both apps share, adapted from the android-project template of the SDL the build compiles
-  (and from KaraokeMachine's). Each flavor's own manifest adds its orientation; its name and icon
-  are its resources. What differs from SDL's template, and why:
+  The app's manifest, adapted from the android-project template of the SDL the build compiles
+  (and from KaraokeMachine's). What differs from SDL's template, and why:
 
     * the activity is our MainActivity, which names the libraries to load;
+    * it turns every way at first: SDL then sets the orientations from the SDL_ORIENTATIONS hint
+      the app gives it when it makes the window, all but upside down on a phone and landscape
+      only on a tablet (pm-machine-core's window.rs). Lint warns that Android 16 ignores a fixed
+      orientation on large screens; that applies from targetSdk 36, and targetSdk stays at 35
+      for this reason (app/build.gradle.kts);
     * INTERNET, because the Colombo bank downloads into the app's own folder;
     * MIDI, as a feature that is not required: a keyboard over USB or Bluetooth is how a song is
       played along, and a phone without MIDI still plays songs;
@@ -90,15 +94,16 @@
         tools:ignore="UnusedAttribute">
 
         <!-- SDL's attributes, as its template has them; the ones newer than minSdk are ignored by
-             older systems, as SDL intends. The orientation is each flavor's. -->
+             older systems, as SDL intends. -->
         <activity
             android:name=".MainActivity"
+            android:screenOrientation="fullUser"
             android:alwaysRetainTaskState="true"
             android:launchMode="singleInstance"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:preferMinimalPostProcessing="true"
             android:exported="true"
-            tools:ignore="UnusedAttribute">
+            tools:ignore="UnusedAttribute,DiscouragedApi">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

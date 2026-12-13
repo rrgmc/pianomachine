@@ -12,12 +12,12 @@
 #                                                         # create the draft and upload every carrier
 #   tools/dist/release.sh --add --platforms macos         # add carriers to the existing release
 #
-# **Every release holds an `update.json`**, which the app and Pocket read to tell their people a newer
+# **Every release holds an `update.json`**, which the app reads to tell their people a newer
 # version is out (`pm-machine-core`'s `updates`; the schema is personal-ai-rules' update-manifest,
 # read by personal-ai-shared's `update-check`). It names this version, the changelog section as its
 # notes, the release page, and one download per system that has one file for everybody: the setup
 # program on Windows and the package on macOS. Linux (a .deb, a tarball or a portable copy) and the
-# phones and tablets (two apps a release) have none, so they are sent to the release page. --add
+# phones and tablets (an app each, to sign or allow) have none, so they are sent to the release page. --add
 # adds the macOS package to the update.json already there. It needs `jq`.
 #
 # **A release is a draft until a person publishes it**: --upload creates it as one, and nothing here
@@ -34,13 +34,11 @@
 #                 pianomachine-portable-<v>-linux-x86_64.tar.gz
 #   linux-arm64   the same three for arm64 / aarch64
 #   macos         pianomachine-setup-<v>-macos-<arch>.pkg, notarized (never an -unsigned one)
-#   ios           pianomachine-<v>-ios-unsigned.ipa (the iPad app) and
-#                 pianomachine-pocket-<v>-ios-unsigned.ipa (PianoMachine Pocket, the iPhone's),
+#   ios           pianomachine-<v>-ios-unsigned.ipa (the iPhone and the iPad),
 #                 unsigned on purpose: no signature this repository can make installs on a
 #                 stranger's device, so the person installing signs it with their own Apple ID
-#   android       pianomachine-<v>-android.apk (the full app, for tablets) and
-#                 pianomachine-pocket-<v>-android.apk (PianoMachine Pocket, the phone's), signed with
-#                 the project's release key; a debug-signed one is refused (see the end of the file)
+#   android       pianomachine-<v>-android.apk (phones and tablets), signed with the project's
+#                 release key; a debug-signed one is refused (see the end of the file)
 
 set -euo pipefail
 
@@ -102,12 +100,10 @@ carriers() { # <platform>
       patterns=("dist/setup/macos/pianomachine-setup-$VERSION-macos-*[0-9a-z].pkg")
       ;;
     ios)
-      patterns=("dist/ipa/ios/pianomachine-$VERSION-ios-unsigned.ipa"
-        "dist/ipa/ios/pianomachine-pocket-$VERSION-ios-unsigned.ipa")
+      patterns=("dist/ipa/ios/pianomachine-$VERSION-ios-unsigned.ipa")
       ;;
     android)
-      patterns=("dist/apk/android/pianomachine-$VERSION-android.apk"
-        "dist/apk/android/pianomachine-pocket-$VERSION-android.apk")
+      patterns=("dist/apk/android/pianomachine-$VERSION-android.apk")
       ;;
     *)
       echo "release: unknown platform $1" >&2
@@ -207,14 +203,11 @@ as your accompaniment.
 | [\`pianomachine_$VERSION-1_amd64.deb\`]($dl/pianomachine_$VERSION-1_amd64.deb) | Debian and Ubuntu |
 | [\`pianomachine_$VERSION-1_arm64.deb\`]($dl/pianomachine_$VERSION-1_arm64.deb) | Raspberry Pi OS, and Debian on arm64 |
 | [\`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\`]($dl/pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz) | Any other Linux |
-| [\`pianomachine-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-$VERSION-ios-unsigned.ipa) | iPad |
-| [\`pianomachine-pocket-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-pocket-$VERSION-ios-unsigned.ipa) | iPhone: PianoMachine Pocket |
-| [\`pianomachine-$VERSION-android.apk\`]($dl/pianomachine-$VERSION-android.apk) | Android tablet |
-| [\`pianomachine-pocket-$VERSION-android.apk\`]($dl/pianomachine-pocket-$VERSION-android.apk) | Android phone: PianoMachine Pocket |
+| [\`pianomachine-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-$VERSION-ios-unsigned.ipa) | iPhone and iPad |
+| [\`pianomachine-$VERSION-android.apk\`]($dl/pianomachine-$VERSION-android.apk) | Android phone and tablet |
 
-Each of these has PianoMachine, PianoMachine Pocket, the PM Package Builder and \`pm-pack\`; the
-iPad's and the Android tablet's have the app alone, and the iPhone's and the Android phone's
-PianoMachine Pocket alone. **Every file** below describes them, and has the portable copies.
+Each of these has PianoMachine, the PM Package Builder and \`pm-pack\`; the iPhone's, the iPad's
+and Android's have the app alone. **Every file** below describes them, and has the portable copies.
 NOTES
   if [ -n "$section" ]; then
     printf '\n## What changed\n\n%s\n' "$section"
@@ -234,10 +227,8 @@ NOTES
 | \`pianomachine-$VERSION-aarch64-unknown-linux-gnu.tar.gz\` | Any other 64-bit Linux on ARM, the same way. |
 | \`pianomachine-portable-$VERSION-linux-x86_64.tar.gz\` | Any 64-bit Linux: **a portable copy**. Unpack it anywhere and run it; nothing is installed. |
 | \`pianomachine-portable-$VERSION-linux-aarch64.tar.gz\` | Any 64-bit Linux on ARM: **a portable copy**, the same as the one above. |
-| \`pianomachine-$VERSION-ios-unsigned.ipa\` | The app on an iPad. Sign it before installing it; see **Before you install** below. |
-| \`pianomachine-pocket-$VERSION-ios-unsigned.ipa\` | PianoMachine Pocket on an iPhone, the simpler app for playing along. Sign it as the iPad's. |
-| \`pianomachine-$VERSION-android.apk\` | The app on an Android tablet, Android 10 or later, 64-bit ARM. Open it on the tablet to install it; see **Before you install** below. |
-| \`pianomachine-pocket-$VERSION-android.apk\` | PianoMachine Pocket on an Android phone, Android 10 or later, 64-bit ARM, the same way. |
+| \`pianomachine-$VERSION-ios-unsigned.ipa\` | The app on an iPhone or an iPad. Sign it before installing it; see **Before you install** below. |
+| \`pianomachine-$VERSION-android.apk\` | The app on an Android phone or tablet, Android 10 or later, 64-bit ARM. Open it on the device to install it; see **Before you install** below. |
 
 \`SHA256SUMS.txt\` holds the checksum of each file. The portable copies and the tarballs register no
 file types: run \`pianomachine --register\` and \`pm-package-builder --register\` for that.
@@ -246,12 +237,15 @@ file types: run \`pianomachine --register\` and \`pm-package-builder --register\
 
 - **Windows** shows *"Windows protected your PC"*, because the setup program is not code-signed yet.
   Click **More info**, then **Run anyway**.
-- **The iPad and iPhone \`.ipa\` files are unsigned, and you sign them yourself** with your own
+- **The \`.ipa\` file is unsigned, and you sign them yourself** with your own
   Apple ID, using a sideloading tool on a computer. An app signed with a free Apple ID stops opening after seven days
   and is signed again the same way.
-- **The Android \`.apk\` files** are not from Google Play, so Android asks once to allow installing
-  apps from the browser or file manager that opened them. Each release installs over the last and
-  keeps your settings and songs.
+- **The Android \`.apk\`** is not from Google Play, so Android asks once to allow installing apps
+  from the browser or file manager that opened it. Each release installs over the last and keeps
+  your settings and songs.
+- **PianoMachine Pocket is now the app itself**, laid out for a phone's screen, so a phone that
+  has Pocket can uninstall it once the app is installed. On a computer the app takes Pocket's
+  settings and each song's lanes in by itself; on a phone Pocket is another app, and keeps its own.
 NOTES
   case ",$ELSEWHERE," in
     *,macos,*)

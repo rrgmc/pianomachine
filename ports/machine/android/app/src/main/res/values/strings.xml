@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The shell's own words: only the Bluetooth MIDI dialog (BluetoothMidi.kt), since everything else
+  The shell's own words: the app's name, and the Bluetooth MIDI dialog (BluetoothMidi.kt), since everything else
   is drawn by the app from its catalogs. Like iOS's pairing screen, it follows the system's
   language, not the app's. Every translation (values-pt-rBR) in step with this one.
 -->
 <resources>
+    <!-- A name, never translated. -->
+    <string name="app_name" translatable="false">PianoMachine</string>
     <string name="bluetooth_midi_title">Bluetooth MIDI</string>
     <string name="bluetooth_midi_looking">Looking for Bluetooth MIDI keyboards… Turn the keyboard\'s Bluetooth MIDI on.</string>
     <string name="bluetooth_midi_location">Android also needs Location on to find them.</string>

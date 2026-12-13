@@ -61,11 +61,10 @@ class MainActivity : SDLActivity() {
 
     /**
      * The native libraries, in dependency order: `SDL3` first, since everything links against it,
-     * then `SDL3_ttf`, then the flavor's own app (`pm_pocket_android` or `pm_machine_android`, from
-     * [BuildConfig.APP_LIBRARY]). SDL registers its own natives from its `JNI_OnLoad`; the app's
-     * keeps the Java VM from its own.
+     * then `SDL3_ttf`, then the app's (`pm_machine_android`). SDL registers its own natives from its
+     * `JNI_OnLoad`; the app's keeps the Java VM from its own.
      */
-    override fun getLibraries(): Array<String> = arrayOf("SDL3", "SDL3_ttf", BuildConfig.APP_LIBRARY)
+    override fun getLibraries(): Array<String> = arrayOf("SDL3", "SDL3_ttf", "pm_machine_android")
 
     /** Asks for the sound while a song plays, and says whether it was given. Called from Rust. */
     fun requestAudioFocus(): Boolean = focus?.request() ?: true

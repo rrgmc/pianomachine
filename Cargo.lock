@@ -2915,26 +2915,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pm-pocket-android"
-version = "1.13.0"
-dependencies = [
- "pm-machine-core",
- "pm-pocket",
- "sm-android",
- "tracing",
-]
-
-[[package]]
-name = "pm-pocket-ios"
-version = "1.13.0"
-dependencies = [
- "pm-machine-core",
- "pm-pocket",
- "sm-ios",
- "tracing",
-]
-
-[[package]]
 name = "pm-song"
 version = "1.13.0"
 dependencies = [
