@@ -189,7 +189,11 @@ the stage as the screen last laid it out (`Screen::layout_area`), divided by its
 set to a percent is dragged by `Loaded::drag_divider` with the pointer where that share puts it,
 so it snaps and stops as a drag does; a lane moved is dropped by `Loaded::drop_lane` (`dock` or
 `swap`); a layout is `Layout::parse` stood by `Loaded::set_shape`. Remove lane and Reset, which ask
-twice on the app's screen, are done at once: a client asks its person itself, as the page does.
+twice on the app's screen, are done at once: a client asks its person itself. The page asks as the
+screen does, all in its script: the first press lights the button with the screen's *Sure?* words
+and a toast says what a second press does; a second within 2.5 s (`ASK_AGAIN_MS`, the app's
+`RESET_CONFIRM_FOR`) sends the route, and the button goes back after that. Like the screen, an empty
+lane of notes (`shows` `notes`, no `parts`) goes at the first press.
 
 ## The admin page
 

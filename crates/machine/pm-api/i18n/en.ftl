@@ -68,8 +68,9 @@ lane-solo = Solo
 lane-hide = Hide
 lane-rename = Rename
 lane-rename-name = The lane's name (leave it empty for none)
-lane-remove = Remove
-lane-remove-confirm = Remove this lane? Its parts go on no lane.
+lane-remove = Remove lane
+lane-remove-sure = Sure? Remove lane
+lane-remove-confirm = Press Remove lane again to remove the lane and its settings
 lane-letter = Swap letters with
 lane-new = New lane
 lane-new-with = What the new lane shows
@@ -84,7 +85,8 @@ parts-curated = Curated parts
 parts-by-channel = Parts by channel
 parts-chord-part = Chord part
 parts-reset = Reset
-parts-reset-confirm = Put every part back as the song first opened?
+parts-reset-sure = Sure?
+parts-reset-confirm = Press Reset again to reset every part
 
 ## The panels' switches
 switch-on = On
