@@ -118,6 +118,80 @@ ul.views li.on .name { color: var(--accent); font-weight: 600; }
 ul.views li .name small { color: var(--warn); font-weight: normal; }
 ul.views li .tools { margin: 0; }
 
+/* The Stage, as boxes ------------------------------------------------------ */
+
+.stage { margin-bottom: 1rem; }
+.stage-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-bottom: 0.5rem; }
+.segmented { display: inline-flex; }
+.segmented button { border-radius: 0; }
+.segmented button:first-child { border-radius: 4px 0 0 4px; }
+.segmented button:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+.segmented button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.stage-head .shapes { display: flex; gap: 0.4rem; align-items: center; color: var(--dim); }
+.stage-area {
+    position: relative;
+    width: 100%;
+    max-height: 60vh;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    touch-action: none;
+    user-select: none;
+    overflow: hidden;
+}
+.stage-area .box {
+    position: absolute;
+    box-sizing: border-box;
+    border: 2px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel-2);
+    padding: 0.4rem 0.5rem;
+    overflow: hidden;
+    cursor: grab;
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+.stage-area.every .box { cursor: default; }
+.stage-area .box.dragged { opacity: 0.45; }
+.stage-area .box .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-area .box small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.letter {
+    display: inline-block;
+    min-width: 1.5rem;
+    text-align: center;
+    border-radius: 4px;
+    font-weight: 700;
+    color: #16161c;
+    padding: 0 0.3rem;
+    margin-right: 0.4rem;
+}
+.stage-area .zone { position: absolute; background: var(--accent); opacity: 0.35; border-radius: 4px; pointer-events: none; }
+.stage-area .ghost {
+    position: absolute;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    z-index: 5;
+}
+.stage-area .divider { position: absolute; z-index: 3; }
+.stage-area .divider.across { cursor: col-resize; width: 14px; transform: translateX(-50%); }
+.stage-area .divider.down { cursor: row-resize; height: 14px; transform: translateY(-50%); }
+.stage-area .divider:hover, .stage-area .divider.held { background: var(--accent); opacity: 0.5; }
+
+/* The Lanes and Parts panels ---------------------------------------------- */
+
+.lane-card { border: 1px solid var(--line); border-left: 6px solid var(--line); border-radius: 6px; padding: 0.5rem 0.6rem; margin-bottom: 0.6rem; }
+.lane-card .head { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+.lane-card .head .name { font-weight: 600; }
+.lane-card .head small { color: var(--dim); }
+.lane-card .parts-on { color: var(--dim); margin: 0.3rem 0; }
+button.toggle.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.part-row { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+.part-row .number { display: inline-block; min-width: 1.6rem; text-align: center; border-radius: 4px; color: #16161c; font-weight: 700; }
+.part-row .name { flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.part-row.chords .name::after { content: " ♯"; color: var(--dim); }
+.part-row input[type="color"] { width: 2.2rem; height: 1.9rem; padding: 0; border: 1px solid var(--line); background: none; }
+
 /* The bottom bar ----------------------------------------------------------- */
 
 footer.transport {

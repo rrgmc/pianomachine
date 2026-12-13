@@ -56,12 +56,13 @@ checks below.
 
 ### 4. The Stage on the page
 
-- **The Stage as boxes**: each lane a box with its letter, name and what it shows; dragged to move
-  and resized at its edges, as Arrange does; All parts as its lanes in order. No notes.
-- **The Lanes and Parts panels**: a part's lane, mute, solo and color; a lane's I play, Solo, Hide
-  and settings; adding and removing a lane; curated or by channel; the chord part.
-- **The song's views**: save, put back, rename and delete.
-- Tried as milestone 3 was, with two pages open at once to see the last change win.
+Done on 2026-12-13: the Stage as boxes above the songs (each lane where the app stands it, dragged
+onto another's edge or middle, its dividers dragged, the shapes, All parts as the lanes in order),
+and the Lanes and Parts tabs (a lane's I play, Solo, Hide, settings, name, letter and removal, New
+lane; a part's lane, Mute, Solo and color, the grouping, the chord part and Reset), over the
+documented `/stage`, `/lanes` and `/parts` routes and the `stage` event; tried on a computer with
+two pages and the app's window. See [the API notes](../architecture/api.md#the-stage-the-lanes-and-the-parts).
+The page from a phone beside the remote is in the checks below.
 
 ### 5. The television's layout and its remote
 

@@ -76,7 +76,8 @@ pub use crate::color::Scheme;
 pub use crate::color_guide::ColorGuide;
 pub use crate::controls::{ControlHit, Controls};
 pub use crate::described::{
-    DescribedControl, DescribedGroup, DescribedRow, DescribedSection, PanelDescription,
+    DescribedControl, DescribedGroup, DescribedLane, DescribedLaneSetting, DescribedOption,
+    DescribedRow, DescribedSection, LanesDescription, PanelDescription,
 };
 pub use crate::frame::{Bar, BarView, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
 pub use crate::fretted::LaneInstrument;

@@ -1384,6 +1384,18 @@ screen.
   the folder** and **Delete the folder** (the last folder stays). **Download the favorites** and
   **Add a favorites file** take them out and in. Packages and MIDI or KAR files picked with **Send songs
   or packages**, or dropped on the page, go to the app as files dropped on its window do.
+- **The Stage**, with a song open, above the songs: each lane a box where the app's Stage stands
+  it, with its letter, its name and what it shows, never its notes. Drag a box onto another's edge
+  to put it on that side, or onto its middle to swap the two, as Arrange does; drag the room
+  between two boxes to resize them, and the app's boxes follow as you drag. **Shapes** stands the
+  lanes in one of the shapes Arrange offers. **All parts** and **Stage** switch the app's screen;
+  on All parts the boxes are the lanes in their order, and nothing is dragged.
+- **Lanes**: a card for each lane with its **I play**, **Solo** and **Hide**, its settings (what it
+  shows, drawn as, its clef, its chords' source…), its parts, **Rename**, a letter to swap with,
+  and **Remove**; under them **New lane**, with a part, chords or the lyrics.
+- **Parts**: each part with its lane (no lane, a lane or a new one), **Mute**, **Solo** and its
+  color (**Automatic color** puts the part's own back), the parts curated or by channel, the chord
+  part, and **Reset**, which asks once on the page.
 - **The tabs**, Practice, View and Settings, show the app's panels with the same rows, and each
   change works the app at once. A row that opens a list on the app (the language, the sound bank)
   opens it on the app's screen.
@@ -1397,8 +1409,8 @@ when two change the same thing, the last one wins.
 
 A program can do all the page does, and the same way: send packages and songs, list and search the
 songs and open one, make and fill favorites folders, take the favorites and the views out and in,
-save and put back views, play, pause, restart and seek, and read and set the Practice, View and
-Settings panels. The routes are described for programmers in the source's
+save and put back views, play, pause, restart and seek, read and set the Practice, View and
+Settings panels, and arrange the Stage and set up the lanes and the parts. The routes are described for programmers in the source's
 `docs/architecture/api.md`.
 
 ## Making packages

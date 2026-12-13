@@ -22,6 +22,7 @@ use sm_locale::{Catalog, Locale};
 
 use crate::chord_lane::LaneBass;
 use crate::color::{Rgb, text_on};
+use crate::described::{DescribedLane, DescribedLaneSetting, DescribedOption, LanesDescription};
 use crate::frame::PanelId;
 use crate::fretted::LaneInstrument;
 use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
@@ -2038,6 +2039,76 @@ fn list_items(
     }
 }
 
+/// The items of a list that can be picked, as options: headings and separators left out.
+fn options(items: Vec<ListItem<LanesHit>>) -> Vec<DescribedOption<LanesHit>> {
+    items
+        .into_iter()
+        .filter_map(|item| match item {
+            ListItem::Item {
+                words,
+                checked,
+                enabled,
+                hit,
+                ..
+            } => Some(DescribedOption {
+                label: words,
+                hit,
+                checked,
+                enabled,
+            }),
+            ListItem::Heading(_) | ListItem::Separator => None,
+        })
+        .collect()
+}
+
+impl LanesView<'_> {
+    /// The panel described rather than drawn, in `locale`: each lane's card words and its
+    /// settings with the values each takes, *New lane*'s list and each part's lane chip's, all
+    /// from the lists the panel itself hangs from its buttons, so a client offers what a click
+    /// there would.
+    #[must_use]
+    pub fn describe(&self, locale: Locale) -> LanesDescription {
+        let words = crate::words::messages(locale);
+        let lanes = self
+            .lanes
+            .iter()
+            .map(|lane| DescribedLane {
+                letter: lane.letter,
+                called: lane_label(words, lane),
+                badge: badge_words(words, lane),
+                sounds: lane.shows.holds_parts() && !lane.parts.is_empty(),
+                settings: settings_of(lane, self.parts)
+                    .into_iter()
+                    .map(|setting| DescribedLaneSetting {
+                        setting,
+                        label: setting_word(words, setting),
+                        value: setting_value(words, lane, setting),
+                        options: options(list_items(
+                            words,
+                            self,
+                            LanesList::Setting(lane.letter, setting),
+                            false,
+                        )),
+                    })
+                    .collect(),
+            })
+            .collect();
+        let part_lanes = (0..self.parts.len())
+            .map(|part| {
+                let mut chip = options(list_items(words, self, LanesList::PartLane(part), false));
+                // The chord part ends the chip's list; it is the Parts panel's own choice.
+                chip.retain(|o| matches!(o.hit, LanesHit::PutPart { .. }));
+                chip
+            })
+            .collect();
+        LanesDescription {
+            lanes,
+            new_lane: options(list_items(words, self, LanesList::NewLane, false)),
+            part_lanes,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2106,6 +2177,44 @@ mod tests {
             lane(2, LaneShows::Chords, vec![]),
         ];
         (parts, lanes)
+    }
+
+    #[test]
+    fn the_panel_is_described_from_its_own_lists() {
+        let (parts, lanes) = song();
+        let described = view(&parts, &lanes).describe(Locale::English);
+        let called: Vec<&str> = described.lanes.iter().map(|l| l.called.as_str()).collect();
+        assert_eq!(called[0], "Right hand");
+        let (a, c) = (&described.lanes[0], &described.lanes[2]);
+        assert!(a.sounds, "a lane with parts sounds");
+        assert!(!c.sounds, "a lane of the song's chords makes no sound");
+        let names = |lane: &DescribedLane| -> Vec<&str> {
+            lane.settings.iter().map(|s| s.setting.name()).collect()
+        };
+        assert_eq!(names(a), vec!["shows", "drawn"]);
+        assert_eq!(
+            names(c),
+            vec!["from", "drawn", "bass"],
+            "dedicated: no Shows"
+        );
+        let drawn = &a.settings[1];
+        assert_eq!(drawn.label, "Drawn as");
+        let ids: Vec<_> = drawn.options.iter().map(|o| o.hit.option_id()).collect();
+        assert_eq!(ids, vec![Some("keys"), Some("staff")]);
+        assert!(drawn.options[0].checked);
+        assert_eq!(
+            drawn.options[1].hit,
+            LanesHit::Drawn(letter(0), LaneInstrument::Staff)
+        );
+        // Voice may go on a new lane; Strings, alone on B, would only move.
+        let new: Vec<_> = described.new_lane.iter().map(|o| o.enabled).collect();
+        assert_eq!(new, vec![true, true, false, true, true]);
+        let chip: Vec<_> = described.part_lanes[3]
+            .iter()
+            .map(|o| o.hit.option_id())
+            .collect();
+        assert_eq!(chip, vec![Some("none"), Some("A"), Some("B"), Some("new")]);
+        assert!(described.part_lanes[3][0].checked, "Voice is on no lane");
     }
 
     #[test]
