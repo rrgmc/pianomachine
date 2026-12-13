@@ -469,6 +469,12 @@ parts' switches.
 
 ## There is no phone remote
 
+*Reversed for a screen across the room by [the admin
+page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes) (2026-12-13): a
+phone's, a tablet's or a computer's browser picks, plays and pauses a song and sets up everything
+but the notes. What still holds is the reasoning below for a screen within reach: nothing on the
+app's own screen gives way to the page, and the page is not needed to practice.*
+
 **PianoMachine is driven in its own window, and a phone remote is not part of the product**
 (2026-12-03). KaraokeMachine's remote earns its place because its screen is across the room: a
 singer picks the next song without getting up. A practice screen is a hand's reach away, and the
@@ -481,8 +487,9 @@ What follows from it:
 - **`pm-api` is not a first step toward a remote.** It was the loopback API the Package Builder's
   ▶ uses; since 2026-12-13 it is [an API on the home
   network](#the-app-has-an-api-on-the-home-network-on-every-platform), for moving songs, favorites
-  and views to a device with no other way in, a television above all. It still has no route
-  that plays, pauses or picks a song for a phone, and this entry still holds.
+  and views to a device with no other way in, a television above all. *Since [the admin
+  page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes), later the same day,
+  it also plays, pauses and picks a song, and sets the song up.*
 - **Song views were not exposed over the API**, since the remote was the reason to (2026-12-03).
   A television, which cannot read a QR code, is now the reason: the open song's views go out and
   come in over [the API](#the-app-has-an-api-on-the-home-network-on-every-platform) (2026-12-13).
@@ -1175,13 +1182,20 @@ key, so the old habit is still the way out, with a hand on Shift.
   The title's ‹ goes back everywhere, as before.
 - **Pocket is unchanged**: it is a phone app, where Esc and BACK are one key.
 
-## On a television the remote's arrows play the song, and Up reaches the controls
+## On a television the remote plays the song, and reaches Practice and the views
 
-**On a television the remote's keys drive the whole app. In a song with nothing highlighted, OK
+**On a television the remote picks a song and plays it: in a song with nothing highlighted, OK
 plays or pauses, Left and Right go back or forward five seconds, and Up puts a highlight on the
-bottom bar; while the highlight shows, the arrows move it and OK presses what it is on. BACK goes
-up one level at a time** (2026-12-13; part of [Google
-TV](foundations.md#google-tv-is-a-device-the-same-app-driven-by-its-remote)).
+bottom bar, from which the arrows reach Practice and the song's views. Everything else is set up
+from [the admin page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes) on a
+phone, a tablet or a computer. BACK goes up one level at a time** (2026-12-13; part of [Google
+TV](foundations.md#google-tv-is-a-device-the-same-app-played-with-its-remote)).
+
+Earlier the same day the remote was to reach every control, with a highlight through every panel
+and buttons on every part's row. Five keys stepping through the Lanes panel, the Parts panel,
+View and Settings work, but slowly, and placing a lane had no remote form at all: what is set up
+once per song is pointed at far faster on a phone's screen. The remote keeps what is done while
+practicing, again and again, from the piano bench.
 
 - **One press for what practice does most.** Pausing and going back are pressed again and again
   while practicing, so neither waits behind a press that first reveals the controls, as
@@ -1193,23 +1207,28 @@ TV](foundations.md#google-tv-is-a-device-the-same-app-driven-by-its-remote)).
   arrows and OK move and press the highlight. Transposing is in the Practice panel. The television
   decides it, not which device sent the key, so a keyboard paired with a television does the same.
 - **The highlight**: Up from the notes reaches the bottom bar (Restart, Play, the seek bar, Loop,
-  the speed), Up again the title row (‹ Songs and the tabs); Left and Right move along a row, and
-  Down past the bottom bar hides the highlight. On the seek bar Left and Right take larger steps.
-  OK on a tab takes the highlight into its panel, which keeps it until the panel closes, then
-  gives it back to the tab. A mouse moved or a touch hides it; only an arrow shows it.
+  the speed), Up again the title row, where it stops on **‹ Songs**, **Practice** and **Views**
+  only; Left and Right move along a row, and Down past the bottom bar hides the highlight. On the
+  seek bar Left and Right take larger steps. A mouse moved or a touch hides it; only an arrow
+  shows it.
+- **Practice in full**: speed, the loop, transpose and the metronome, each control reached by the
+  highlight and pressed with OK; a choice of values opens its list as now. The panel keeps the
+  highlight until it closes, then gives it back to its tab.
+- **The song's views**: **Views** opens the song's saved views, and OK puts one back. Saving,
+  renaming and deleting a view are the page's, as is everything a view is made of.
+- **The other tabs are passed over by the highlight**: Lanes, Parts, View and Settings are set up
+  from the page, or with a mouse paired with the television. They still show, so the screen reads
+  as on a tablet.
 - **BACK goes up one level**: it closes a list or a panel, then hides the highlight, then leaves
   the song for the song list, then clears a search, then moves the app behind the others, as
   [on Android already](#esc-never-ends-the-app-on-a-tablet-or-a-phone). On a television Esc with
   no panel open hides the highlight before it [leaves the
   song](#esc-closes-a-panel-shiftesc-leaves-the-song), as on a tablet otherwise.
-- **The song list**: the arrows move through it and OK opens a song, as now. Right on a row reaches
-  its **⋯**, which opens what a right-click or a long press does (the star, folders, rename,
-  delete). Up from the first row reaches the filters and the search field; OK on the field raises
-  the television's keyboard, which also takes a voice. A column of letters down the list's edge
-  jumps through a long list.
-- **Parts and lanes**: each part's row in the Lanes panel carries buttons for what **1**–**9** and
-  their modifiers do (on a lane, mute, solo, the next lane). Arrange's dragging has no remote
-  form; how a lane is placed without it is settled in the plan.
+- **The song list**: the arrows move through it and OK opens a song, as now. Up from the first row
+  reaches the filters and the search field; OK on the field raises the television's keyboard,
+  which also takes a voice. Favorites, folders, renaming and deleting are the page's.
+- **The page is always one press away**: a button on the song list shows the page's address, its
+  QR code and the code; an empty song list shows them at once.
 - **The hints name no keyboard keys**, as [on a touch
   screen](#on-a-touch-screen-the-hints-name-no-keys).
 
@@ -1607,12 +1626,58 @@ API](#the-app-has-a-control-api-on-the-loopback-address-only); built to [the pla
     replaced, the others added, none taken away. With no song open the page says so;
   - and what the page needs to show them: the app's name and version, its packages and folders,
     and the song open.
-- **A page served by the app**, in the app's language, in the spirit of KaraokeMachine's owner's
-  page: Songs, Favorites, and This song's views. It never shows a route or a status code.
-- **Still not a remote**: nothing on it plays, pauses, seeks or opens a song, and [there is no
-  phone remote](#there-is-no-phone-remote) holds. A route comes with a reason for it.
+- **A page served by the app**, in the app's language: *since later the same day, [the admin
+  page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes), which carries these
+  three (Songs, Favorites, This song's views) among the rest.* It never shows a route or a status
+  code.
+- ~~**Still not a remote**~~: *reversed the same day by the admin page, which plays, pauses, seeks
+  and opens a song and sets it up.* A route still comes with a reason for it.
 - **No discovery yet**: the screen shows the address and its QR code. KaraokeMachine's mDNS comes
   with a tool that looks for an app on the network.
+
+## An admin page on the home network sets up everything but the notes
+
+**The app's page on the home network is an admin page: laid out as the app is, it sets up
+everything the app's panels set, picks a song, and plays, pauses and seeks it, but never draws a
+note. The notes are only ever on the app's own screen** (2026-12-13; widens [the API on the home
+network](#the-app-has-an-api-on-the-home-network-on-every-platform)'s page, reverses [There is no
+phone remote](#there-is-no-phone-remote) for a screen across the room; built to [the
+plan](../plans/tv.md)).
+
+- **Why**: a television's remote is five keys, and a song is set up by pointing (which part on
+  which lane, where a lane stands, its clef, its colors), which a phone's or a tablet's screen does
+  in a touch and a remote in a dozen presses, and placing a lane not at all. A page that sets up
+  everything is also less to build than a highlight through every panel: the remote keeps only
+  [what practice presses again and
+  again](#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views).
+- **Laid out as the app is**: a title row with the song and the tabs (Lanes, Parts, Practice,
+  View, Settings), the panels as the app has them, and a bottom bar with Restart, Play/Pause, the
+  time, the seek bar, Loop and the speed. Where the app draws the notes, the page draws the
+  **Stage as boxes**: each lane a box with its letter, name and what it shows, dragged to move and
+  resized at its edges, as Arrange does; All parts shows its lanes in their order. No falling
+  notes, keys, lyrics or chords on it.
+- **What it sets**: the lanes and the parts (a part's lane, mute, solo and color; a lane's I play,
+  Solo, Hide and settings), Practice (speed, loop, transpose, metronome), View, Settings, and the song's
+  views (save, put back, rename, delete), besides what [the API carried
+  first](#the-app-has-an-api-on-the-home-network-on-every-platform): packages in, favorites and
+  views out and in.
+- **The song list**: search, the filters, favorites and their folders, and a tap opens the song on
+  the app's screen. Starring, folders, renaming and deleting are done here, not with the remote.
+- **The app is the one state, and the page follows it live.** The page sends each change; the app
+  applies it on its own frame, as if pressed on its screen, and pushes what changed to every page
+  open on it (server-sent events), so a change made with the remote, a mouse or another page shows
+  at once. Two pages and the app may have the same panel open; the last change wins, as with two
+  hands on one keyboard.
+- **The panels are described by the app, not drawn twice.** The app tells the page what each panel
+  holds (its sections, each control's kind, value, range or choices, and its words in the app's
+  language), and the page draws any panel from that, so a setting added to the app is on the page
+  with no page code of its own. Only the Stage's boxes, the song list and the bottom bar are drawn
+  by hand, since their layout is their point.
+- **The same listener, password and defaults** as [the API](#the-app-has-an-api-on-the-home-network-on-every-platform):
+  on by itself only on a television, the six-digit code from the network, nothing asked from this
+  device.
+- **On every platform**: a computer or an iPad on the music stand can be set up from a phone too,
+  though the app's own panels stay the way to do it within reach.
 
 ## The app speaks a language chosen in it
 
