@@ -814,8 +814,10 @@ row does nothing rather than reaching Show every part.
 sets `Shown::every` and passes no played parts while `play_all` is on, and `Screen` draws All parts alone across the whole stage, on warm backgrounds (`Screen::draw` sets `every_tint`, read by `stage_color` and `gap_color` for `EVERY_STAGE` and `EVERY_GAP`, since a grid's boxes get `every: false` from `cell_shown`; `EVERY_BACK` behind its notes is warm too) (never beside player lanes or the lyrics lane): `lanes_kept` returns no player lanes, `Place::of` sets `count = 0`, `sort_notes` puts every melodic part on the every lane, and `draw_notes` paints it in `Scheme::Part` whatever `Shown::scheme` says (as `cell_shown` does for each box of the grid), so the scheme chosen colors only the parts' own lanes.
 
 **The grid** (`Shown::every_grid`, the app's `App::every_grid`) replaces the single every lane
-across the whole stage: `Screen::grid_cells` groups the parts with notes by `PartKind` (`Screen::part_kinds`,
-from each part's program, kept by `for_song`) in `GRID_ORDER`, and `grid_rects` lays the boxes out
+across the whole stage: `Screen::grid_groups` gives each part with melodic notes a box of its own,
+in `GRID_ORDER` by `PartKind` (`Screen::part_kinds`, from each part's program, kept by `for_song`)
+and within a kind by part number, which is the Parts panel's order; `Screen::grid_cells` places
+them, and `grid_rects` lays the boxes out
 in whole pixels. `Screen::grid_layout` settles the shape in the stage width and
 then trims the width to what the boxes' keys need (`grid_box_width` against `max_white`), centering
 the grid with `GridLayout::left`; `grid_area` is the room left under the lyrics row and over the grid's
@@ -824,8 +826,12 @@ while the box is drawn), and a white key is capped against them (`max_white`), s
 keeps its notes falling. `draw_grid` draws the lyrics row once, then each box as a stage of its own:
 `draw_stage` in a viewport of the box with `cell_shown`, the box's parts played on one lane,
 with no lyrics or held chord, so a box gets its own keys and auto-fit from the same code as a
-lane. A box's label (`LaneLabel::chip`) is its kind's name
-(`screen-grid-*`) and is not named by a click; `note_spots` are moved from the box's pixels to the
+lane. A box's label (`LaneLabel::chip`, from `Screen::grid_chip`) is its part's name as
+`Chip::Over`, cut by `fit_name` to leave its picture room in the box's width (`LABEL_PAD`, as
+`draw_lane_number` lays a label out), or for the drums' box its kind's name (`screen-grid-drums`)
+on a chip, and is not named by a click. `Chip::Over` has no chip: `draw_outlined` draws the words
+over a dark copy of them a pixel off each way, and the label's band is `FAINT_BAND` (100 of 255)
+rather than a lane's 190, so the notes show through; `note_spots` are moved from the box's pixels to the
 stage's, and `pad_hit` finds the box first; `box_spots` keeps each box's falling area and parts for `grid_box_hit`. The box holding `Overlay::parts_cursor` is framed by
 `draw_inner_frame`.
 
@@ -839,9 +845,15 @@ group with no melodic keys the empty lane's octave. Two things change inside a b
 drums: its pads are drawn by `draw_pads_band` (name or picture, no stripe) rather than
 `draw_pads`, as they are as short as a box's keys; and, in a box or a row of lanes, a lane of drums
 is framed inside its edges after its pads (`draw_inner_frame`), as its tracks take the whole width
-and a frame outside them fell off the box. `grid_shows` counts the drums' box, so a melody of one
-kind and drums is a grid of two. A compact screen, and a part family shown alone,
-draw All parts with no grid (`every_grid` off), so the drums are never a box of their own there.
+and a frame outside them fell off the box. `grid_shows` counts the drums' box, so one melodic part
+and drums is a grid of two. A compact screen draws All parts with no grid (`every_grid` off), so
+the drums are never a box of their own there.
+
+**A family alone in the grid** (`Shown::grid_only`): `grid_groups` keeps only the parts it marks,
+and `grid_pads_row` draws no row of pads under them. The app sets it to the family's parts when
+`App::family_grid` says the family is drawn as a grid (see [the app's
+note](app.md)); `Screen::grid_parts_of` counts a family's parts with melodic notes for it, since a
+family of one would be a grid of one box, which the app draws as one lane instead.
 
 **Rows of lanes** (`Shown::grid`, the app's `App::lanes_grid`, read through `App::shape`) are
 the

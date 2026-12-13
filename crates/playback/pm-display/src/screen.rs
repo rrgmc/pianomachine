@@ -267,10 +267,14 @@ pub struct Shown<'a> {
     /// the whole stage (as one lane, or as [a grid](Shown::every_grid)), and the player's own
     /// lanes and lyrics lane are not drawn alongside it.
     pub every: bool,
-    /// Whether [All parts](Shown::every) is drawn as a grid instead: a box per kind of instrument
-    /// ([`PartKind`]), each with its own keys fitted to its parts. A song with a single kind keeps
-    /// the one lane.
+    /// Whether [All parts](Shown::every) is drawn as a grid instead: a box per melodic part, each
+    /// with its own keys fitted to it, in the Parts panel's order, so a family's parts stand
+    /// together. A song with a single melodic part keeps the one lane.
     pub every_grid: bool,
+    /// The parts [the grid](Shown::every_grid) has boxes for, by part number, where it shows one
+    /// family alone; `None` for every part. The grid alone honors it: where it would hold fewer
+    /// than two boxes, a family alone is drawn as a lane of its own instead.
+    pub grid_only: Option<&'a [bool]>,
     /// Whether, in [the grid](Shown::every_grid), notes fall as fast as on the whole stage: each
     /// box shows as much less of the song ahead as it is shorter. Off, every box shows the whole
     /// lookahead, and its notes fall slower the shorter it is.
@@ -2100,6 +2104,16 @@ impl Screen {
         shown.every && shown.every_grid && self.grid_groups(shown).len() >= 2
     }
 
+    /// How many boxes of melody [the grid](Shown::every_grid) would hold for the parts `only`,
+    /// by part number: those of them with melodic notes. A family with two or more is worth
+    /// [a grid of its own](Shown::grid_only).
+    #[must_use]
+    pub fn grid_parts_of(&self, only: &[bool]) -> usize {
+        (0..only.len().min(self.part_keys.len()))
+            .filter(|&part| only[part] && self.part_keys[part].is_some())
+            .count()
+    }
+
     /// The area [the grid](Shown::every_grid)'s boxes are laid out over, `width` wide in a stage
     /// `height` tall: under the lyrics row and over [the row of drum
     /// pads](Screen::grid_pads_row) where one shows.
@@ -2114,8 +2128,8 @@ impl Screen {
 
     /// How [the grid](Shown::every_grid) of `shown` is laid out in a stage `size`: its boxes'
     /// groups, how many stand across a row, how wide a box is drawn, and how wide the grid itself
-    /// is. `None` when the grid is not shown: it is off, or the song has a single kind of melodic
-    /// instrument, which the every lane shows as well.
+    /// is. `None` when the grid is not shown: it is off, or the song has a single melodic part, which
+    /// the every lane shows as well.
     ///
     /// A box is no wider than its own keys need: the keys of a box are capped against their
     /// height ([`Screen::max_white`]), so a box given more width than that would only pad its
@@ -2291,14 +2305,15 @@ impl Screen {
     /// `width` by `height` pixels: across the foot of the grid, under the boxes and under the
     /// lyrics row, as tall as its labels and pictures need. `None` where [the screen's own
     /// band](Screen::pads_band) shows instead, which spans the lanes played as well, and where
-    /// the drums [have a box of their own](Shown::grid_drums), with its own pads.
+    /// the drums [have a box of their own](Shown::grid_drums), with its own pads; nor where the
+    /// grid shows [a family alone](Shown::grid_only), which leaves the drums out.
     fn grid_pads_row(
         &self,
         text: &Text,
         shown: &Shown,
         (width, height): (f32, f32),
     ) -> Option<(DrumStrip, FRect)> {
-        if shown.drums_always || self.grid_drums_boxed(shown) {
+        if shown.drums_always || shown.grid_only.is_some() || self.grid_drums_boxed(shown) {
             return None;
         }
         let strip = self.pads_strip(width)?;
@@ -2412,33 +2427,44 @@ impl Screen {
         lit
     }
 
-    /// The parts of each kind of instrument with melodic notes in the song, in
-    /// [`Screen::GRID_ORDER`]: each kind's parts by part number. A kind with no part with melodic
-    /// notes is left out. With [`Shown::grid_drums`], the parts with drum notes and no melodic
-    /// note are the box of [`PartKind::Drums`], last, whatever kind they are named: their box is
-    /// a lane of drums, as no melody falls in it. Without, they take no box, and the drums are
-    /// [the grid's row of pads](Screen::grid_pads_row).
+    /// The boxes of [the grid](Shown::every_grid): a box per part with melodic notes in the song,
+    /// by kind of instrument in [`Screen::GRID_ORDER`], and within a kind by part number, so a
+    /// family's parts stand together in the Parts panel's order. With [`Shown::grid_drums`], the
+    /// parts with drum notes and no melodic note share the one box of [`PartKind::Drums`], last,
+    /// whatever kind they are named: their box is a lane of drums, as no melody falls in it.
+    /// Without, they take no box, and the drums are [the grid's row of pads](Screen::grid_pads_row).
+    /// Only the parts of [`Shown::grid_only`] have a box, where it is set.
     fn grid_groups(&self, shown: &Shown) -> Vec<(PartKind, Vec<bool>)> {
         let parts = self.views.len().min(self.part_kinds.len());
         let notes = |part: usize| self.part_keys.get(part).is_some_and(Option::is_some);
-        let drums = |part: usize| {
-            shown.grid_drums && self.drum_parts.get(part).copied().unwrap_or(false) && !notes(part)
+        let kept = |part: usize| {
+            shown
+                .grid_only
+                .is_none_or(|only| only.get(part).copied().unwrap_or(false))
         };
-        Self::GRID_ORDER
-            .iter()
-            .filter_map(|&kind| {
-                let on: Vec<bool> = (0..parts)
-                    .map(|part| {
-                        if kind == PartKind::Drums {
-                            drums(part)
-                        } else {
-                            self.part_kinds[part] == kind && notes(part)
-                        }
-                    })
-                    .collect();
-                on.contains(&true).then_some((kind, on))
-            })
-            .collect()
+        let drums = |part: usize| {
+            shown.grid_drums
+                && self.drum_parts.get(part).copied().unwrap_or(false)
+                && !notes(part)
+                && kept(part)
+        };
+        let alone = |part: usize| -> Vec<bool> { (0..parts).map(|p| p == part).collect() };
+        let mut groups = Vec::new();
+        for &kind in &Self::GRID_ORDER {
+            if kind == PartKind::Drums {
+                let on: Vec<bool> = (0..parts).map(drums).collect();
+                if on.contains(&true) {
+                    groups.push((kind, on));
+                }
+                continue;
+            }
+            groups.extend(
+                (0..parts)
+                    .filter(|&part| self.part_kinds[part] == kind && notes(part) && kept(part))
+                    .map(|part| (kind, alone(part))),
+            );
+        }
+        groups
     }
 
     /// Whether [the grid](Shown::every_grid) of `shown` holds a box of drums: see
@@ -2472,6 +2498,7 @@ impl Screen {
             lanes_on: None,
             every: false,
             every_grid: false,
+            grid_only: None,
             grid_speed: false,
             grid_drums: false,
             grid: Grid::default(),
@@ -2482,10 +2509,37 @@ impl Screen {
         }
     }
 
+    /// What the label of a box of [the grid](Shown::every_grid) `width` pixels wide starts with:
+    /// the name of its one part, [over the notes](Chip::Over) and cut short to leave its picture
+    /// room after it, or the drums' box's kind on a chip, as it holds every part of drums.
+    fn grid_chip(
+        cell: &GridCell,
+        overlay: &Overlay,
+        small: &Text,
+        (width, side): (f32, f32),
+    ) -> Chip {
+        let mut parts = (0..cell.parts.len()).filter(|&p| cell.parts[p]);
+        match (cell.kind, parts.next(), parts.next()) {
+            (PartKind::Drums, ..) | (_, None, _) | (_, Some(_), Some(_)) => {
+                Chip::Words(overlay.words().msg(grid_name_id(cell.kind)).to_string())
+            }
+            (_, Some(part), None) => {
+                let name = overlay
+                    .parts
+                    .get(part)
+                    .map_or("", |line| line.name.as_str());
+                // As `draw_lane_number` lays a label out: a margin either side, the chip's own
+                // padding, and the band of one picture with its padding.
+                let room = width - 2.0 * ROW_LANE_FRAME_WIDTH - 6.0 * LABEL_PAD - side - 1.0;
+                Chip::Over(fit_name(small, name, room))
+            }
+        }
+    }
+
     /// Draws [the grid](Shown::every_grid) of `shown` into the left `grid_w` of `stage`: the lyrics
     /// row across the whole top, and under it each of `cells` as a stage of its own, one lane
-    /// with its own keys and its kind's name over it. Where each box drew its notes is kept in the
-    /// stage's pixels.
+    /// with its own keys and [its part's name](Screen::grid_chip) over it. Where each box drew its
+    /// notes is kept in the stage's pixels.
     fn draw_grid(
         &self,
         canvas: &mut WindowCanvas,
@@ -2535,7 +2589,7 @@ impl Screen {
                 })
                 .collect();
             let label = LaneLabel {
-                chip: Chip::Words(overlay.words().msg(grid_name_id(cell.kind)).to_string()),
+                chip: Self::grid_chip(cell, overlay, text.small(), (rect.w, side)),
                 name: "",
                 typing: false,
                 color: Self::EVERY_COLOR,
@@ -2634,7 +2688,7 @@ impl Screen {
     }
 
     /// Draws one frame of `shown` at `now_us` into a stage `(width, height)`, from its top left,
-    /// `inside` saying whether it is the whole stage, a box of the grid labeled with its kind, or
+    /// `inside` saying whether it is the whole stage, a box of the grid labeled with its part, or
     /// [a row of lanes](Shown::grid); neither of the last two keeps a lyrics row.
     fn draw_stage(
         &self,
@@ -2922,7 +2976,7 @@ impl Screen {
                 played::draw_right(canvas, text, name, (left, right), hit_y)?;
             }
         }
-        // A box of the grid is labeled with its kind, and is not named by a click.
+        // A box of the grid is labeled with its part, and is not named by a click.
         if let Some(label) = cell {
             if let Some(board) = boards.first() {
                 let (_, icons) =
@@ -5267,14 +5321,14 @@ fn draw_ghost(
 enum Inside<'a> {
     /// The whole stage: its own lyrics row, and a label over each of its lanes.
     Stage,
-    /// A box of the grid, labeled with its kind over its one lane.
+    /// A box of the grid, labeled with its part over its one lane.
     Box(&'a LaneLabel<'a>),
     /// A row of lanes, each with its own label, under the lyrics row drawn over the rows.
     Row,
 }
 
 /// How [the grid](Shown::every_grid) is laid out: the boxes' groups (a kind of instrument and
-/// its parts), how many stand across a row, how wide one is drawn, how wide the grid is, and
+/// its part, or the drums' parts), how many stand across a row, how wide one is drawn, how wide the grid is, and
 /// where its left edge stands in the stage.
 struct GridLayout {
     groups: Vec<(PartKind, Vec<bool>)>,
@@ -5285,7 +5339,7 @@ struct GridLayout {
 }
 
 /// A box of [the grid](Shown::every_grid): where it lies in the stage, its kind of instrument,
-/// and its parts, by part number.
+/// and its parts, by part number: one, or every part of drums.
 struct GridCell {
     rect: FRect,
     kind: PartKind,
@@ -5523,11 +5577,15 @@ struct LaneLabel<'a> {
 /// What a [lane's label](LaneLabel) starts with.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Chip {
-    /// Words on a chip in the lane's color: a numbered lane's number, the every lane's, or a box
-    /// of the grid's kind.
+    /// Words on a chip in the lane's color: a numbered lane's number, the every lane's, or the
+    /// grid's box of drums.
     Words(String),
     /// A lettered lane's letter, on its badge: never bare text, since A to F are also notes.
     Letter(Letter),
+    /// Words in the lane's color with no chip behind them, outlined in dark so they read over
+    /// the notes, and the label's band [faint](FAINT_BAND): the name of a box of the grid's part,
+    /// which can be long, and would hide the notes falling under it on a chip.
+    Over(String),
 }
 
 impl Chip {
@@ -5601,7 +5659,7 @@ fn draw_lane_number(
         canvas.set_blend_mode(BlendMode::None);
     }
     let small = text.small();
-    let pad = 4.0;
+    let pad = LABEL_PAD;
     let chip_h = small.line_height() + pad;
     let chip = match &label.chip {
         Chip::Words(words) => {
@@ -5628,7 +5686,28 @@ fn draw_lane_number(
             draw_badge(canvas, small, badge, *letter)?;
             badge
         }
+        Chip::Over(words) => {
+            let chip = FRect::new(
+                left + pad,
+                top + pad,
+                small.width(words) + 2.0 * pad,
+                chip_h,
+            );
+            canvas.set_blend_mode(BlendMode::Blend);
+            canvas.set_draw_color(Color::RGBA(12, 12, 16, FAINT_BAND));
+            canvas.fill_rect(chip)?;
+            canvas.set_blend_mode(BlendMode::None);
+            draw_outlined(
+                canvas,
+                small,
+                words,
+                (chip.x + pad, chip.y + pad / 2.0),
+                rgb(label.color),
+            )?;
+            chip
+        }
     };
+    let faint = matches!(label.chip, Chip::Over(_));
     // The name, then the parts' pictures, on a dark band after the chip, as tall, so they read
     // over the notes.
     let room = right - pad - (chip.x + chip.w);
@@ -5648,7 +5727,8 @@ fn draw_lane_number(
     let icons_w = if shown == 0 { 0.0 } else { shown as f32 * step };
     let band = FRect::new(chip.x + chip.w, chip.y, name_w + pad + icons_w, chip.h);
     canvas.set_blend_mode(BlendMode::Blend);
-    canvas.set_draw_color(Color::RGBA(12, 12, 16, 190));
+    let alpha = if faint { FAINT_BAND } else { 190 };
+    canvas.set_draw_color(Color::RGBA(12, 12, 16, alpha));
     canvas.fill_rect(band)?;
     canvas.set_blend_mode(BlendMode::None);
     if name_w > 0.0 {
@@ -5727,6 +5807,40 @@ fn draw_sound(canvas: &mut WindowCanvas, spot: FRect, sound: Sound) -> Result<()
             Ok(())
         }
     }
+}
+
+/// The room a lane's label keeps around its chip, its name and its pictures, in pixels.
+const LABEL_PAD: f32 = 4.0;
+
+/// How dark the band behind [words over the notes](Chip::Over) is, out of 255: enough to set
+/// the words and the pictures off from the notes, little enough that the notes show through it.
+/// A lane's own band, behind a short name the player gave it, is 190.
+const FAINT_BAND: u8 = 100;
+
+/// Draws `words` in `font` with their top left at `(x, y)` in `ink`, outlined a pixel wide in
+/// the dark of a label's band, so they read over notes of any color with little or nothing
+/// behind them.
+fn draw_outlined(
+    canvas: &mut WindowCanvas,
+    font: &Text,
+    words: &str,
+    (x, y): (f32, f32),
+    ink: Color,
+) -> Result<(), sdl3::Error> {
+    let dark = Color::RGB(12, 12, 16);
+    for (dx, dy) in [
+        (-1.0, -1.0),
+        (0.0, -1.0),
+        (1.0, -1.0),
+        (-1.0, 0.0),
+        (1.0, 0.0),
+        (-1.0, 1.0),
+        (0.0, 1.0),
+        (1.0, 1.0),
+    ] {
+        font.draw(canvas, words, x + dx, y + dy, dark)?;
+    }
+    font.draw(canvas, words, x, y, ink)
 }
 
 /// `name` as it fits in `width` pixels of `font`: whole when it does, else as many of its first
@@ -7450,6 +7564,7 @@ mod tests {
             hit_line: false,
             staff_line: StaffLine::Quarter,
             every_grid: false,
+            grid_only: None,
             grid_speed: false,
             grid_drums: false,
             grid: Grid::default(),
@@ -7530,6 +7645,7 @@ mod tests {
             hit_line: false,
             staff_line: StaffLine::Quarter,
             every_grid: false,
+            grid_only: None,
             grid_speed: false,
             grid_drums: false,
             grid: Grid::default(),
@@ -7706,6 +7822,7 @@ mod tests {
             hit_line: false,
             staff_line: StaffLine::Quarter,
             every_grid: false,
+            grid_only: None,
             grid_speed: false,
             grid_drums: false,
             grid: Grid::of(2, 0),
@@ -7896,6 +8013,7 @@ mod tests {
             hit_line: false,
             staff_line: StaffLine::Quarter,
             every_grid: false,
+            grid_only: None,
             grid_speed: false,
             grid_drums: false,
             grid: Grid::default(),
@@ -8057,6 +8175,7 @@ mod tests {
             hit_line: false,
             staff_line: StaffLine::Quarter,
             every_grid: false,
+            grid_only: None,
             grid_speed: false,
             grid_drums: false,
             grid: Grid::of(lanes, 0),
@@ -8664,6 +8783,7 @@ mod tests {
         let alone = kept_shown(&song, &parts, &played, &lane, 1, true);
         let grid = Shown {
             every_grid: true,
+            grid_only: None,
             ..alone
         };
         // Stages shaped like a window; on a far wider, shorter one no arrangement fills the
@@ -8694,6 +8814,7 @@ mod tests {
         let beside = kept_shown(&song, &parts, &played, &lane, 3, true);
         let grid = Shown {
             every_grid: true,
+            grid_only: None,
             ..beside
         };
         for size in [(1640.0f32, 1150.0f32), (1200.0, 700.0), (820.0, 600.0)] {
@@ -8944,6 +9065,7 @@ mod tests {
         let alone = kept_shown(&song, &parts, &[false; 2], &lane, 1, true);
         let grid = Shown {
             every_grid: true,
+            grid_only: None,
             ..alone
         };
         let size = (2400.0, 900.0);
@@ -8981,7 +9103,7 @@ mod tests {
     }
 
     #[test]
-    fn the_grid_puts_each_kind_in_a_box_while_every_part_is_alone() {
+    fn the_grid_puts_each_part_in_a_box_while_every_part_is_alone() {
         // A piano, a bass and the drums.
         let song = Song {
             notes: vec![note(36, 0), note(64, 1), note(38, 9)],
@@ -8996,6 +9118,7 @@ mod tests {
         let alone = kept_shown(&song, &parts, &[false; 3], &lane, 1, true);
         let grid = Shown {
             every_grid: true,
+            grid_only: None,
             drums_always: false,
             ..alone
         };
@@ -9006,7 +9129,7 @@ mod tests {
         assert_eq!(
             kinds,
             vec![PartKind::Keys, PartKind::Bass],
-            "a box per melodic kind"
+            "a box per melodic part"
         );
         assert!(cells[0].parts[0] && cells[1].parts[1]);
         let drums = (0..3).find(|&i| screen.drum_parts[i]).expect("a drum part");
@@ -9128,8 +9251,8 @@ mod tests {
         assert!((middle[0].rect.x * 2.0 + width - size.0).abs() <= 1.0);
         assert_eq!((row.x, row.w), (middle[0].rect.x, width), "under the grid");
         assert_eq!(strip.x, row.x);
-        // A song of a single melodic kind keeps the one lane, drums or no drums: it shows the
-        // same, the keys with the drum strip beside them.
+        // Two parts of one kind are two boxes, in part order, each holding its own part alone:
+        // the pianos no longer share a keyboard.
         let pianos = Song {
             notes: vec![note(36, 0), note(64, 1), note(38, 9)],
             duration_us: 100_000,
@@ -9137,12 +9260,84 @@ mod tests {
         };
         let parts = Parts::automatic(&pianos);
         let screen = Screen::for_song(&pianos, &parts, 0);
-        let one = kept_shown(&pianos, &parts, &[false; 3], &lane, 1, true);
-        let one = Shown {
+        let two = kept_shown(&pianos, &parts, &[false; 3], &lane, 1, true);
+        let two = Shown {
             every_grid: true,
-            ..one
+            grid_only: None,
+            ..two
+        };
+        let cells = screen
+            .grid_cells(&text, &two, (1200.0, 700.0))
+            .expect("a grid");
+        assert_eq!(cells.len(), 2, "a box per piano");
+        assert!(cells.iter().all(|c| c.kind == PartKind::Keys));
+        let held = |cell: &GridCell| -> Vec<usize> {
+            (0..cell.parts.len()).filter(|&p| cell.parts[p]).collect()
+        };
+        assert_eq!(held(&cells[0]), [0]);
+        assert_eq!(held(&cells[1]), [1]);
+        // Each box is named after its part, over the notes rather than on a chip that would hide
+        // them, cut short where its box is narrow, its picture kept room after the name.
+        let words = overlay(3);
+        let side = Screen::note_side(&text);
+        let small = text.small();
+        assert_eq!(
+            Screen::grid_chip(&cells[0], &words, small, (1200.0, side)),
+            Chip::Over("Electric Grand Piano 0".into())
+        );
+        let Chip::Over(narrow) = Screen::grid_chip(&cells[1], &words, small, (120.0, side)) else {
+            panic!("a part's name is over the notes");
+        };
+        assert!(narrow.ends_with('\u{2026}'), "{narrow}");
+        assert!(
+            small.width(&narrow) + 6.0 * LABEL_PAD + side <= 120.0,
+            "{narrow}"
+        );
+        // A family alone has boxes for its own parts only: one piano is no grid at all.
+        assert_eq!(screen.grid_parts_of(&[true, true, false]), 2);
+        assert_eq!(
+            screen.grid_parts_of(&[false, true, true]),
+            1,
+            "the drums have no keys"
+        );
+        let family = [true, true, false];
+        let alone = Shown {
+            grid_only: Some(&family),
+            ..two
+        };
+        assert_eq!(
+            screen
+                .grid_cells(&text, &alone, (1200.0, 700.0))
+                .map(|c| c.len()),
+            Some(2)
+        );
+        assert_eq!(
+            screen.grid_pads_row(&text, &alone, (1200.0, 700.0)),
+            None,
+            "a family alone leaves the drums out"
+        );
+        let one = [true, false, false];
+        let one = Shown {
+            grid_only: Some(&one),
+            ..two
         };
         assert!(screen.grid_cells(&text, &one, (1200.0, 700.0)).is_none());
+        // A song of a single melodic part keeps the one lane, drums or no drums: it shows the
+        // same, the keys with the drum strip beside them.
+        let piano = Song {
+            notes: vec![note(64, 0), note(38, 9)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&piano);
+        let screen = Screen::for_song(&piano, &parts, 0);
+        let lone = kept_shown(&piano, &parts, &[false; 2], &lane[..2], 1, true);
+        let lone = Shown {
+            every_grid: true,
+            grid_only: None,
+            ..lone
+        };
+        assert!(screen.grid_cells(&text, &lone, (1200.0, 700.0)).is_none());
     }
 
     #[test]
@@ -9161,6 +9356,7 @@ mod tests {
         let alone = kept_shown(&song, &parts, &[false; 3], &lane, 1, true);
         let boxed = Shown {
             every_grid: true,
+            grid_only: None,
             grid_drums: true,
             drums_always: false,
             ..alone
@@ -9213,18 +9409,19 @@ mod tests {
         let cells = screen.grid_cells(&text, &pads, size).expect("a grid");
         assert!(cells.iter().all(|cell| cell.kind != PartKind::Drums));
         assert!(screen.grid_pads_row(&text, &pads, size).is_some());
-        // A song of one melodic kind and drums is a grid of two with the box, and the one lane
+        // A song of one melodic part and drums is a grid of two with the box, and the one lane
         // without it.
-        let pianos = Song {
-            notes: vec![note(36, 0), note(64, 1), note(38, 9)],
+        let piano = Song {
+            notes: vec![note(64, 0), note(38, 9)],
             duration_us: 100_000,
             ..Song::default()
         };
-        let parts = Parts::automatic(&pianos);
-        let screen = Screen::for_song(&pianos, &parts, 0);
-        let one = kept_shown(&pianos, &parts, &[false; 3], &lane, 1, true);
+        let parts = Parts::automatic(&piano);
+        let screen = Screen::for_song(&piano, &parts, 0);
+        let one = kept_shown(&piano, &parts, &[false; 2], &lane[..2], 1, true);
         let one = Shown {
             every_grid: true,
+            grid_only: None,
             grid_drums: true,
             ..one
         };

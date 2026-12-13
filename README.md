@@ -20,7 +20,7 @@ lane, or your parts in up to three, with a menu that folds away.
   in treble, bass or grand clef, with note values, key signature and bar lines.
 - **Chords to play**: a lane can show the chords instead of the notes, from the song's chord chart
   or found in its parts, as little keyboard diagrams or as frets on a guitar's or ukulele's strings.
-- **All parts at once**, as a grid: a box per kind of instrument, each with its own keyboard.
+- **All parts at once**, as a grid: a box per part, each with its own keyboard.
 - **Practice aids**: slow down or speed up, loop a passage, transpose, metronome and count-in.
 - **Lyrics**, karaoke style, with chords over them when the file has them.
 - **Drums** in tracks of their own, with pads to mute or solo each drum.
