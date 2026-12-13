@@ -1,1 +1,0 @@
-- A sharp's name on a narrow black key or note keeps its letter as large as the white keys' names, with a small **#** beside or over it, instead of shrinking the whole name or stacking it.
