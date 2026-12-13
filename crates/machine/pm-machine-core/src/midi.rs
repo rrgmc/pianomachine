@@ -9,6 +9,8 @@ use pm_midi::{
     format_channels, next_choice, status_tag,
 };
 
+use std::time::{Duration, Instant};
+
 use crate::words::{say, say_hint, say_with};
 
 /// The app's MIDI: the thread, what is chosen, and how each status was last seen.
@@ -24,6 +26,8 @@ pub struct MidiState {
     level: Level,
     output_follow: Follow,
     input_follow: Follow,
+    /// The watch for a device paired from the Settings panel's Pair…, while it lasts.
+    pairing: Option<Pairing>,
 }
 
 /// What the command line chose for MIDI, kept until an audio output opens and MIDI starts.
@@ -84,6 +88,50 @@ impl MidiState {
             level,
             output_follow: Follow::new(Direction::Out),
             input_follow: Follow::new(Direction::In),
+            pairing: None,
+        }
+    }
+
+    /// Starts watching for the device about to be paired (the Settings panel's Pair…): the
+    /// first device port to show up after this is chosen, as the output and as the input, for
+    /// [`Pairing::LASTS`].
+    pub fn begin_pairing(&mut self) {
+        self.pairing = Some(Pairing::new(
+            &device_ports(Midi::outputs()),
+            &device_ports(Midi::inputs()),
+            Instant::now(),
+        ));
+    }
+
+    /// Chooses the ports of a device paired since [`MidiState::begin_pairing`], looking once a
+    /// second.
+    fn follow_pairing(&mut self) {
+        let Some(pairing) = &mut self.pairing else {
+            return;
+        };
+        let now = Instant::now();
+        if !pairing.due(now) {
+            return;
+        }
+        if pairing.over(now) {
+            self.pairing = None;
+            return;
+        }
+        let found = pairing.look(
+            &device_ports(Midi::outputs()),
+            &device_ports(Midi::inputs()),
+            now,
+        );
+        if pairing.done() {
+            self.pairing = None;
+        }
+        if let Some(output) = found.output {
+            tracing::info!(port = %output, "MIDI out: the device just paired");
+            self.choose(Direction::Out, Some(output), false);
+        }
+        if let Some(input) = found.input {
+            tracing::info!(port = %input, "MIDI in: the device just paired");
+            self.choose(Direction::In, Some(input), false);
         }
     }
 
@@ -105,6 +153,7 @@ impl MidiState {
 
     /// Looks at what the MIDI thread reports; call it every frame.
     pub fn poll(&mut self) -> Changes {
+        self.follow_pairing();
         let mut changes = Changes::default();
         let status = self.midi.output_status();
         if let Some(update) = self.output_follow.update(self.output.as_deref(), &status) {
@@ -126,6 +175,7 @@ impl MidiState {
     /// the system's software ports (the list has them). Returns a notice when the choice is the
     /// built-in synthesizer; a port's comes when it opens.
     pub fn next_output(&mut self) -> Option<String> {
+        self.pairing = None;
         let ports = device_ports(Midi::outputs());
         let next = next_choice(&ports, self.output.as_deref());
         self.choose(Direction::Out, next, ports.is_empty())
@@ -134,6 +184,7 @@ impl MidiState {
     /// Chooses the next input: none, then each device's port, as [`MidiState::next_output`].
     /// Returns a notice when the choice is none.
     pub fn next_input(&mut self) -> Option<String> {
+        self.pairing = None;
         let ports = device_ports(Midi::inputs());
         let next = next_choice(&ports, self.input.as_deref());
         self.choose(Direction::In, next, ports.is_empty())
@@ -156,6 +207,7 @@ impl MidiState {
     /// Chooses what line `line` of `list` is. Returns a notice as [`MidiState::next_output`]
     /// does; a line that chooses a port and its input gives none, as both are ports.
     pub fn pick(&mut self, list: &PortList, line: usize) -> Option<String> {
+        self.pairing = None;
         match list.choice(line)? {
             Choice::Nothing => self.choose(list.direction, None, list.no_ports),
             Choice::Port(name) => self.choose(list.direction, Some(name), list.no_ports),
@@ -332,6 +384,90 @@ impl MidiState {
                 "MIDI out lateness"
             );
         }
+    }
+}
+
+/// The watch for a device being paired: the device ports listed when Pair… was pressed, and
+/// which directions still wait for a new one. A device that shows up then is the one paired, so
+/// it becomes the output and the input, without a trip to the port lists. An output with an input
+/// of the same name is one device, and its input wins over another new one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Pairing {
+    outputs: Vec<String>,
+    inputs: Vec<String>,
+    want_output: bool,
+    want_input: bool,
+    started: Instant,
+    looked: Instant,
+}
+
+/// The ports a look at the lists found for a device just paired.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Found {
+    output: Option<String>,
+    input: Option<String>,
+}
+
+impl Pairing {
+    /// How long after Pair… a new device is taken for the one paired: time to find it in the
+    /// system's list or the shell's, and to connect.
+    const LASTS: Duration = Duration::from_secs(180);
+    /// How often the port lists are read meanwhile.
+    const EVERY: Duration = Duration::from_secs(1);
+
+    fn new(outputs: &[String], inputs: &[String], now: Instant) -> Self {
+        Self {
+            outputs: outputs.to_vec(),
+            inputs: inputs.to_vec(),
+            want_output: true,
+            want_input: true,
+            started: now,
+            looked: now,
+        }
+    }
+
+    /// Whether it is time to read the port lists again.
+    fn due(&self, now: Instant) -> bool {
+        now.duration_since(self.looked) >= Self::EVERY
+    }
+
+    /// Whether the watch has run its time.
+    fn over(&self, now: Instant) -> bool {
+        now.duration_since(self.started) >= Self::LASTS
+    }
+
+    /// Whether both directions have their port.
+    fn done(&self) -> bool {
+        !self.want_output && !self.want_input
+    }
+
+    /// Looks at the device ports listed now. A port that went away is forgotten, so a device
+    /// unpaired and paired again counts as new.
+    fn look(&mut self, outputs: &[String], inputs: &[String], now: Instant) -> Found {
+        self.looked = now;
+        let new = |before: &[String], now: &[String]| {
+            now.iter().find(|port| !before.contains(port)).cloned()
+        };
+        let mut found = Found::default();
+        if self.want_output
+            && let Some(output) = new(&self.outputs, outputs)
+        {
+            if self.want_input && inputs.contains(&output) {
+                found.input = Some(output.clone());
+                self.want_input = false;
+            }
+            found.output = Some(output);
+            self.want_output = false;
+        }
+        if self.want_input
+            && let Some(input) = new(&self.inputs, inputs)
+        {
+            found.input = Some(input);
+            self.want_input = false;
+        }
+        self.outputs = outputs.to_vec();
+        self.inputs = inputs.to_vec();
+        found
     }
 }
 
@@ -601,6 +737,66 @@ mod tests {
         let mut empty = PortList::new(Direction::In, Vec::new(), None);
         empty.move_by(1);
         assert_eq!(empty.selected(), 0, "only the first line");
+    }
+
+    fn names(names: &[&str]) -> Vec<String> {
+        names.iter().map(|&name| name.to_owned()).collect()
+    }
+
+    #[test]
+    fn a_device_paired_becomes_the_output_and_the_input() {
+        let t0 = Instant::now();
+        let before = names(&["USB Keys"]);
+        let mut pairing = Pairing::new(&before, &before, t0);
+        assert!(!pairing.due(t0), "not read again at once");
+        let t1 = t0 + Pairing::EVERY;
+        assert!(pairing.due(t1));
+        assert_eq!(pairing.look(&before, &before, t1), Found::default());
+        assert!(!pairing.due(t1), "read once a second");
+
+        let now = names(&["USB Keys", "MD-BT01 Bluetooth", "Other BT"]);
+        let inputs = names(&["USB Keys", "Other BT", "MD-BT01 Bluetooth"]);
+        assert_eq!(
+            pairing.look(&now, &inputs, t1 + Pairing::EVERY),
+            Found {
+                output: Some("MD-BT01 Bluetooth".into()),
+                input: Some("MD-BT01 Bluetooth".into()),
+            },
+            "the input of the output's own name, over another new one"
+        );
+        assert!(pairing.done());
+    }
+
+    #[test]
+    fn a_device_paired_one_way_at_a_time_gets_both() {
+        let t0 = Instant::now();
+        let before = names(&["USB Keys"]);
+        let mut pairing = Pairing::new(&before, &[], t0);
+        let found = pairing.look(&names(&["USB Keys", "BT Piano"]), &[], t0);
+        assert_eq!(found.output.as_deref(), Some("BT Piano"));
+        assert_eq!(found.input, None, "its input not listed yet");
+        assert!(!pairing.done());
+        let found = pairing.look(&names(&["USB Keys", "BT Piano"]), &names(&["BT Piano"]), t0);
+        assert_eq!(
+            found,
+            Found {
+                output: None,
+                input: Some("BT Piano".into())
+            }
+        );
+        assert!(pairing.done());
+    }
+
+    #[test]
+    fn a_device_gone_and_back_counts_as_new_and_the_watch_ends() {
+        let t0 = Instant::now();
+        let keys = names(&["BT Piano"]);
+        let mut pairing = Pairing::new(&keys, &keys, t0);
+        assert_eq!(pairing.look(&[], &[], t0), Found::default());
+        let found = pairing.look(&keys, &keys, t0);
+        assert_eq!(found.output.as_deref(), Some("BT Piano"));
+        assert!(!pairing.over(t0 + Pairing::LASTS / 2));
+        assert!(pairing.over(t0 + Pairing::LASTS));
     }
 
     #[test]

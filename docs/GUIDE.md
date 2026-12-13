@@ -1158,6 +1158,8 @@ MIDI** keyboard is connected from **Pair…** under MIDI in, in the Settings pan
 iPhone that opens the system's Bluetooth MIDI screen. On Android it opens a list of the Bluetooth
 MIDI keyboards nearby (the first time, allow **Nearby devices** when asked): tap one to connect it,
 tap it again to disconnect. It stays connected while the app runs, and shows under MIDI out and in.
+A keyboard paired there within three minutes of **Pair…** is chosen as the MIDI output and the MIDI
+input at once; choose another under MIDI out or in at any time.
 
 **Unplugging.** If the output is unplugged, or is a keyboard that sends Active Sensing and is
 switched off, the song carries on with the built-in synthesizer and switches back when the device

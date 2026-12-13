@@ -32,7 +32,9 @@ says how.
    panel has a Bluetooth MIDI row (`MidiSettings::bluetooth`) whose Pair… calls it. It presents
    `CABTMIDICentralViewController` in a form sheet with a Done button over SDL's view controller,
    queued on the main queue; `CoreAudioKit` is linked for it. A device paired there is a CoreMIDI
-   port, which midir lists as any other.
+   port, which midir lists as any other. Pair… also starts `MidiState::begin_pairing`, which
+   reads midir's device ports once a second for three minutes and chooses the first new one as the
+   output and, by the same name, the input: the shell tells Rust nothing of what was paired.
 3. **`SDL_RunApp`** starts UIKit with SDL's own delegate and calls `SDL_main` on its thread.
 4. **`SDL_main`**, defined in `pm-machine-ios`, calls `pianomachine::run_on_phone`, which runs
    inside `pm_machine_core::phone::run_on_phone` (the log, the panic logger, the settings loaded),
