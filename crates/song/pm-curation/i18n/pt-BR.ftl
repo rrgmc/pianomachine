@@ -400,6 +400,11 @@ said-filed = { $count ->
 ## A página de uma música
 
 song-back = ← Músicas
+song-tab-details = Detalhes
+song-tab-parts = Partes
+song-tab-files = Arquivos
+song-tab-filing = Organização
+song-tab-lyrics = Letra
 song-the-song = A música
 song-title = Título
 song-artist = Artista

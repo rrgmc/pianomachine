@@ -225,6 +225,17 @@ what the page is for; whatever plays in the Builder stops first.
 - **The words on the page are the Builder's**: channels are numbered 1–16 as on its other pages,
   and the names a split gives ("low", "high", "from 1:23") are said in the page's language.
 
+## A song's page is in tabs, as KaraokeMachine's is
+
+**The Builder's song page shows one subject a tab: Details (the song's facts and its suitability),
+Parts (the parts, fixes and transpose, with *Edit the parts*), Files (its files and other
+versions), Filing (its favorites and packages) and Lyrics (the lyrics suitability, the sung line,
+the chords and the words); Details is the one open** (2026-12-13). Stacked down one page, the
+panels read as a sequence when they are things somebody comes to the page for one at a time, and
+the parts and the words pushed everything after them out of sight. The tabs are KaraokeMachine's
+(the shared `.songtabs` of `sm-web-static`, with the same names), and Parts is PianoMachine's own
+tab, its rule in the Builder's `parts.css`.
+
 ## The Spec Editor is retired
 
 **The PM Spec Editor is removed once the Package Builder edits a song's parts** (2026-12-01): it
