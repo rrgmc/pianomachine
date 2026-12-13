@@ -56,7 +56,9 @@ VersionInfoVersion={#Version}
 ; Per user: `lowest` makes {autopf} %LOCALAPPDATA%\Programs and {group} this user's Start menu.
 PrivilegesRequired=lowest
 DefaultDirName={autopf}\{#AppName}
-DefaultGroupName={#AppName}
+; The Start menu folder is a label in a list, so it takes the icon spelling rather than AppName --
+; see [Icons]. An upgrade keeps whatever folder the first install chose (`UsePreviousGroup`).
+DefaultGroupName=Piano Machine
 AllowNoIcons=yes
 
 ArchitecturesAllowed=x64compatible
@@ -126,13 +128,15 @@ Source: "{#Generated}\README.txt"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{userappdata}\PianoMachine\packages"; Components: app; Flags: uninsneveruninstall
 
 [Icons]
-; Each windowed program's icon is the one build.rs puts in its executable.
-Name: "{group}\PianoMachine";            Filename: "{app}\pianomachine.exe";       Components: app
+; Each windowed program's icon is the one build.rs puts in its executable. **The app's shortcuts say
+; two words, and everything else one**: a Start menu that cannot fit twelve characters cuts a single
+; word mid-word; `Under its icon the app is "Piano Machine"` in docs/decisions/foundations.md.
+Name: "{group}\Piano Machine";           Filename: "{app}\pianomachine.exe";       Components: app
 Name: "{group}\PianoMachine packages";   Filename: "{userappdata}\PianoMachine\packages"; Components: app
 Name: "{group}\PM Package Builder";      Filename: "{app}\pm-package-builder.exe"; Components: builder
 Name: "{group}\Read me first";           Filename: "{app}\README.txt"
 Name: "{group}\Uninstall {#AppName}";    Filename: "{uninstallexe}"
-Name: "{autodesktop}\PianoMachine";      Filename: "{app}\pianomachine.exe";       Components: app; Tasks: desktopicon
+Name: "{autodesktop}\Piano Machine";     Filename: "{app}\pianomachine.exe";       Components: app; Tasks: desktopicon
 
 [Run]
 ; The windowed executables register themselves, so a double-click reaches the one with no console.
@@ -165,6 +169,10 @@ Type: files; Name: "{group}\PM Spec Editor.lnk"
 ; lanes stay where they are: the app reads them once.
 Type: files; Name: "{app}\pianomachine-pocket.exe"
 Type: files; Name: "{group}\PianoMachine Pocket.lnk"
+; The app's shortcuts under the one-word spelling: Inno creates the new names and leaves an old
+; shortcut standing, so an upgrade would show the app twice.
+Type: files; Name: "{group}\PianoMachine.lnk"
+Type: files; Name: "{autodesktop}\PianoMachine.lnk"
 
 [UninstallDelete]
 ; A webview profile written beside an executable, should a program ever write one again: both name a
