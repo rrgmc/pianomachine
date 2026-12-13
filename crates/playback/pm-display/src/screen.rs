@@ -1,6 +1,6 @@
 //! Draws a frame: falling notes, the keyboard they fall onto, the parts, and text over them.
-//! Keys and falling notes carry their note's name (C, D, E...) wherever it fits; a sharp's name
-//! is left off a black key too narrow for it.
+//! Keys and falling notes carry their note's name (C, D, E...) wherever it fits; a sharp on a
+//! narrow black key keeps its letter's size, with a small sign beside or over it.
 //!
 //! **Only the parts the player plays are drawn.** Their notes fall in full color; the rest of the
 //! song is not drawn, and with no part played nothing falls at all. Whether a part

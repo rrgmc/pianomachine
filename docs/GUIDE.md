@@ -99,8 +99,9 @@ bar is hidden. On Android its navigation bar is hidden too: swipe in from the to
 see both for a moment, and from the left or right edge for **Back**. Messages, such as a sound
 problem, show at the top of the notes, with a button when there is something to do about it.
 
-Each key and each falling note is labeled with its note name (C, D, E…). Where the name is too wide,
-it is stacked (C over #). Every C on the keyboard also shows its octave number in small digits, so
+Each key and each falling note is labeled with its note name (C, D, E…). On a narrow black key or
+note, a sharp keeps its letter as large as the white keys' and writes a small # beside it or over
+it; only where even that does not fit is the name written smaller, or stacked (C over #). Every C on the keyboard also shows its octave number in small digits, so
 middle C reads C4. The number is written in that octave's color, as notes are colored by octave, a
 darker or lighter shade of it as needed to stand out on whatever color the key lights up in.
 

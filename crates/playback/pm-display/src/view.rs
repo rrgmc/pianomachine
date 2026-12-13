@@ -957,66 +957,134 @@ const LABEL_MARGIN_Y: f32 = 4.0;
 pub const WHITE_FOR_NAMES: f32 =
     (2.0 * GLYPH + LABEL_MARGIN_X + 3.0) / crate::keyboard::Keyboard::BLACK_WIDTH;
 
-/// How a label is laid out in its box: its text scale, and whether its characters are stacked one
-/// above the other.
+/// The room between a sharp's letter and the small sign set over it, in pixels.
+const SHARP_GAP_Y: f32 = 1.0;
+
+/// How a label's characters are set out in its box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Layout {
+    /// On one line, all at the label's scale.
+    Across,
+    /// A sharp's letter at the label's scale and its sign at half that, raised beside it, as a
+    /// superscript: narrower than the name on one line, so a black key's note keeps the letter at
+    /// the size a white key's has.
+    SharpBeside,
+    /// A sharp's letter at the label's scale and its sign at half that, centered just over it: for
+    /// a black key's note too narrow for the sign beside the letter.
+    SharpAbove,
+    /// One above the other, all at the label's scale.
+    Stacked,
+}
+
+/// How a label is laid out in its box: its text scale, and how its characters are set out.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct LabelFit {
     pub(crate) scale: f32,
-    pub(crate) stacked: bool,
+    pub(crate) layout: Layout,
 }
 
-/// The largest text scale, 2 or 1, at which `text` fits a box `w` by `h` on one line; failing
-/// that, its characters stacked, as a sharp's name on a narrow black key, so the whole name is
-/// always shown; `None` only when the box is too small for even that, as a very short note.
+/// A label's size at `scale` in `layout`, `chars` characters long, in pixels.
+fn label_size(chars: f32, scale: f32, layout: Layout) -> (f32, f32) {
+    let g = GLYPH * scale;
+    match layout {
+        Layout::Across => (chars * g, g),
+        Layout::SharpBeside => (g * 1.5, g),
+        Layout::SharpAbove => (g, g * 1.5 + SHARP_GAP_Y),
+        Layout::Stacked => (g, chars * g),
+    }
+}
+
+/// Whether `text` is a sharp's name, as C#: a letter and the sign.
+fn is_sharp_name(text: &str) -> bool {
+    let mut chars = text.chars();
+    matches!(
+        (chars.next(), chars.next(), chars.next()),
+        (Some(_), Some('#'), None)
+    )
+}
+
+/// The layout `text` fits a box `w` by `h` in, first of: one line at text scale 2; for a sharp's
+/// name, its letter at scale 2 with a small sign beside it, then over it; one line at scale 1; its
+/// characters stacked, at 2 then 1. So a sharp's letter is as large as a natural's as long as
+/// there is room for it, and the whole name is always shown; `None` only when the box is too small
+/// for any of them, as a very short note. The small sign is only drawn at scale 1, its least: the
+/// debug font loses strokes below it.
 pub(crate) fn label_fit(text: &str, w: f32, h: f32) -> Option<LabelFit> {
     let chars = text.chars().count() as f32;
-    let across =
-        |s: f32| chars * GLYPH * s + LABEL_MARGIN_X <= w && GLYPH * s + LABEL_MARGIN_Y <= h;
-    let stacked =
-        |s: f32| GLYPH * s + LABEL_MARGIN_X <= w && chars * GLYPH * s + LABEL_MARGIN_Y <= h;
-    let fit = |stacked| move |scale| LabelFit { scale, stacked };
-    [2.0, 1.0]
-        .into_iter()
-        .find(|s| across(*s))
-        .map(fit(false))
-        .or_else(|| [2.0, 1.0].into_iter().find(|s| stacked(*s)).map(fit(true)))
+    let sharp = is_sharp_name(text);
+    let fits = |&(scale, layout): &(f32, Layout)| {
+        let (lw, lh) = label_size(chars, scale, layout);
+        lw + LABEL_MARGIN_X <= w && lh + LABEL_MARGIN_Y <= h
+    };
+    [
+        (2.0, Layout::Across),
+        (2.0, Layout::SharpBeside),
+        (2.0, Layout::SharpAbove),
+        (1.0, Layout::Across),
+        (2.0, Layout::Stacked),
+        (1.0, Layout::Stacked),
+    ]
+    .into_iter()
+    .filter(|(_, layout)| sharp || !matches!(layout, Layout::SharpBeside | Layout::SharpAbove))
+    .find(fits)
+    .map(|(scale, layout)| LabelFit { scale, layout })
 }
 
 /// Where [`queue_label`] puts `text` in the note box `rect`, if it draws it at all: the letters
 /// alone, at the box's lower end.
 pub(crate) fn label_box(text: &str, rect: FRect) -> Option<FRect> {
-    let LabelFit { scale: s, stacked } = label_fit(text, rect.w, rect.h)?;
-    let chars = text.chars().count() as f32;
+    let LabelFit { scale, layout } = label_fit(text, rect.w, rect.h)?;
+    let (w, h) = label_size(text.chars().count() as f32, scale, layout);
     let bottom = rect.y + rect.h - LABEL_MARGIN_Y / 2.0;
-    let (w, h) = if stacked {
-        (GLYPH * s, chars * GLYPH * s)
-    } else {
-        (chars * GLYPH * s, GLYPH * s)
-    };
     Some(FRect::new(rect.x + (rect.w - w) / 2.0, bottom - h, w, h))
 }
 
 /// Adds `text` to `texts`, centered across `rect`, its last line just above `rect`'s bottom, in
-/// `color`, as large as fits, its characters stacked when it does not fit on one line; nothing if
-/// it does not fit at all.
+/// `color`, laid out as [`label_fit`] says; nothing if it does not fit at all.
 pub(crate) fn queue_label(texts: &mut DebugTexts, text: &str, rect: FRect, color: Color) {
-    let Some(LabelFit { scale: s, stacked }) = label_fit(text, rect.w, rect.h) else {
+    let Some(LabelFit { scale: s, layout }) = label_fit(text, rect.w, rect.h) else {
         return;
     };
-    let chars = text.chars().count() as f32;
-    let bottom = rect.y + rect.h - LABEL_MARGIN_Y / 2.0;
-    if stacked {
-        let x = rect.x + (rect.w - GLYPH * s) / 2.0;
-        let mut y = bottom - chars * GLYPH * s;
-        let mut buf = [0; 4];
-        for c in text.chars() {
-            texts.push(c.encode_utf8(&mut buf), x, y, s, color);
-            y += GLYPH * s;
+    let Some(place) = label_box(text, rect) else {
+        return;
+    };
+    let g = GLYPH * s;
+    let mut buf = [0; 4];
+    let mut chars = text.chars();
+    match layout {
+        Layout::Across => texts.push(text, place.x, place.y, s, color),
+        Layout::Stacked => {
+            for (i, c) in chars.enumerate() {
+                texts.push(
+                    c.encode_utf8(&mut buf),
+                    place.x,
+                    place.y + i as f32 * g,
+                    s,
+                    color,
+                );
+            }
         }
+        Layout::SharpBeside | Layout::SharpAbove => {
+            let letter = chars.next().unwrap_or(' ').encode_utf8(&mut buf);
+            let (at, sign) = sharp_places(layout, place, s);
+            texts.push(letter, at.0, at.1, s, color);
+            texts.push("#", sign.0, sign.1, s / 2.0, color);
+        }
+    }
+}
+
+/// The top left corners of a sharp's letter and of its small sign, at `scale` and half that, in
+/// `layout`, the label filling `place`: the sign level with the letter's top beside it, or
+/// centered over it.
+fn sharp_places(layout: Layout, place: FRect, scale: f32) -> ((f32, f32), (f32, f32)) {
+    let g = GLYPH * scale;
+    if layout == Layout::SharpBeside {
+        ((place.x, place.y), (place.x + g, place.y))
     } else {
-        let x = rect.x + (rect.w - chars * GLYPH * s) / 2.0;
-        let y = bottom - GLYPH * s;
-        texts.push(text, x, y, s, color);
+        (
+            (place.x, place.y + place.h - g),
+            (place.x + g / 4.0, place.y),
+        )
     }
 }
 
@@ -1030,17 +1098,15 @@ pub(crate) fn octave(key: u8) -> i8 {
 /// hue, dark or light against `fill`, the key's color ([`crate::color::octave_ink`]); nothing
 /// where there is no room.
 pub(crate) fn queue_octave(texts: &mut DebugTexts, key: u8, name: &str, rect: FRect, fill: Rgb) {
-    let Some(LabelFit {
-        scale,
-        stacked: false,
-    }) = label_fit(name, rect.w, rect.h)
-    else {
+    if label_fit(name, rect.w, rect.h).is_none_or(|fit| fit.layout == Layout::Stacked) {
+        return;
+    }
+    let Some(label) = label_box(name, rect) else {
         return;
     };
     let digits = octave(key).to_string();
     let w = digits.chars().count() as f32 * GLYPH;
-    let name_top = rect.y + rect.h - LABEL_MARGIN_Y / 2.0 - GLYPH * scale;
-    let y = name_top - GLYPH - 2.0;
+    let y = label.y - GLYPH - 2.0;
     if w + LABEL_MARGIN_X > rect.w || y < rect.y + LABEL_MARGIN_Y / 2.0 {
         return;
     }
@@ -1365,37 +1431,77 @@ mod tests {
 
     #[test]
     fn a_label_takes_the_largest_scale_that_fits() {
-        let across = |scale| {
-            Some(LabelFit {
-                scale,
-                stacked: false,
-            })
-        };
-        let stacked = |scale| {
-            Some(LabelFit {
-                scale,
-                stacked: true,
-            })
-        };
+        let fit = |scale, layout| Some(LabelFit { scale, layout });
+        let across = |scale| fit(scale, Layout::Across);
+        let stacked = |scale| fit(scale, Layout::Stacked);
         assert_eq!(label_fit("C", 60.0, 40.0), across(2.0));
-        assert_eq!(label_fit("C#", 30.0, 40.0), across(1.0), "too narrow for 2");
+        assert_eq!(label_fit("C#", 34.0, 40.0), across(2.0), "a wide black key");
         assert_eq!(label_fit("C", 60.0, 14.0), across(1.0), "too short for 2");
         assert_eq!(
-            label_fit("C#", 17.0, 40.0),
+            label_fit("C#", 12.0, 30.0),
             stacked(1.0),
-            "a sharp on a black key"
+            "a sharp on the narrowest black key"
         );
-        assert_eq!(label_fit("C#", 18.0, 40.0), across(1.0));
         assert_eq!(
-            label_fit("C#", 18.0, 60.0),
+            label_fit("C#", 18.0, 20.0),
             across(1.0),
-            "one line before a larger stack"
+            "too short for the sign over"
         );
-        assert_eq!(label_fit("C#", 12.0, 30.0), stacked(1.0));
         assert_eq!(label_fit("C#", 12.0, 12.0), None, "no room either way");
         assert_eq!(label_fit("C", 60.0, 8.0), None, "a short note");
         // At the white key's width the drum tracks leave for names, a sharp fits on one line.
         let black_note = WHITE_FOR_NAMES * 0.6 - 2.0;
-        assert_eq!(label_fit("C#", black_note, 40.0), across(1.0));
+        assert!(label_fit("C#", black_note, 40.0).is_some_and(|f| f.layout != Layout::Stacked));
+    }
+
+    #[test]
+    fn a_sharps_letter_keeps_a_naturals_size_while_there_is_room() {
+        let fit = |w, h| label_fit("C#", w, h).map(|f| (f.scale, f.layout));
+        // Too narrow for C# on one line at 2, but the letter still takes 2, the sign beside it.
+        assert_eq!(fit(30.0, 40.0), Some((2.0, Layout::SharpBeside)));
+        assert_eq!(fit(26.0, 20.0), Some((2.0, Layout::SharpBeside)));
+        // Narrower, the sign goes over the letter, which keeps its size.
+        assert_eq!(fit(25.0, 40.0), Some((2.0, Layout::SharpAbove)));
+        assert_eq!(fit(18.0, 29.0), Some((2.0, Layout::SharpAbove)));
+        // A natural's name never takes a sharp's layouts.
+        assert_eq!(
+            label_fit("CD", 30.0, 40.0).map(|f| f.layout),
+            Some(Layout::Across)
+        );
+        // Every sharp's name fits inside its box, whatever the layout.
+        for (w, h) in [(30.0, 40.0), (20.0, 40.0), (40.0, 40.0), (12.0, 40.0)] {
+            let rect = FRect::new(10.0, 10.0, w, h);
+            let place = label_box("F#", rect).expect("fits");
+            assert!(
+                place.x >= rect.x && place.x + place.w <= rect.x + rect.w,
+                "{w}x{h}"
+            );
+            assert!(
+                place.y >= rect.y && place.y + place.h <= rect.y + rect.h,
+                "{w}x{h}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_sharps_small_sign_sits_beside_or_over_its_letter() {
+        let (s, g) = (2.0, GLYPH * 2.0);
+        let sign = GLYPH * s / 2.0;
+        // Beside: the sign's top is the letter's top, its left the letter's right.
+        let place = label_box("C#", FRect::new(0.0, 0.0, 30.0, 40.0)).unwrap();
+        let (letter, at) = sharp_places(Layout::SharpBeside, place, s);
+        assert_eq!(at, (letter.0 + g, letter.1));
+        assert_eq!(at.0 + sign, place.x + place.w, "the sign ends the label");
+        assert_eq!(
+            letter.1 + g,
+            place.y + place.h,
+            "the letter sits on the label's foot"
+        );
+        // Over: the sign is centered over the letter, a gap between.
+        let place = label_box("C#", FRect::new(0.0, 0.0, 20.0, 40.0)).unwrap();
+        let (letter, at) = sharp_places(Layout::SharpAbove, place, s);
+        assert_eq!(at.0 + sign / 2.0, letter.0 + g / 2.0);
+        assert_eq!(at.1 + sign + SHARP_GAP_Y, letter.1);
+        assert_eq!(letter.1 + g, place.y + place.h);
     }
 }

@@ -430,8 +430,11 @@ frame still lights its pad; the lane skips notes that have ended.
   color; the drum pads soften their stripes and pictures the same way (`Pads::soft`). The app
   softens the Parts panel's colors in `Loaded::part_lines`, so the panel and the notes keep
   matching.
-- Keys and notes are labeled with `draw_label`: on one line at text scale 2 or 1 where it fits
-  (`label_fit`), else its characters stacked, else not at all. `Frame::names` (from
+- Keys and notes are labeled with `queue_label`, laid out by `label_fit` as the first that fits
+  of: one line at text scale 2; for a sharp's name, its letter at 2 with the # at 1 raised beside
+  it (`Layout::SharpBeside`) or centered over it (`Layout::SharpAbove`); one line at 1; its
+  characters stacked at 2, then 1; else not at all. `label_box` is the box it takes, which the
+  octave digits (`queue_octave`), the chord names' clearance and the neck's dots go by. `Frame::names` (from
   `Shown::note_names`) turns the falling notes' names off, and `Frame::repeated_names` (from
   `Shown::repeated_names`) off names only the first of a run of one key. Where runs start is
   found once per song, over all its notes, by `run_starts` (kept in `Screen::run_starts`, by note

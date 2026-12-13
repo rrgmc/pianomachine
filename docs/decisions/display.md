@@ -1046,6 +1046,17 @@ small for even the stack, a very short note or a key on a very crowded keyboard,
 **K**, or the Names button, hides the names on the falling notes, and `--note-names off` at the
 start, for a player who reads the keys by position; the keyboard's own labels stay.
 
+**A sharp's letter is as large as a natural's while there is room: the sign shrinks, not the
+letter** (2026-12-13). On an iPad a black-key note, 0.6 of a white key wide, was too narrow for
+C# at the size a white key's C is written in, so its name dropped to half that size or was
+stacked, and the player could not read it at a glance while the white notes beside it read easily.
+The letter is what says the key, and a sharp is already told by its narrow note over a black key,
+so a name too wide for its note keeps the letter at the large size and writes the # at half of it:
+raised beside the letter, as a superscript, or, where even that is too wide, centered just over
+it. Only a note too narrow or short for those falls back to the small size and then to the stack.
+The # is never smaller than the debug font's own size, which loses strokes below it, so the
+small-sign layouts are only taken at the large size.
+
 **Shift+K, or the Repeats button, names only the first note of a run of one key in a part**
 (2026-12-01), and `--repeated-names off` at the start; every note is named by default. A run is
 the key's notes in chord after chord of the part (starts within 30 ms are one chord), so a
