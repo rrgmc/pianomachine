@@ -1402,9 +1402,15 @@ screen.
   color (**Automatic color** puts the part's own back), the parts curated or by channel, the chord
   part, and **Reset**.
 
-  **Remove lane** and **Reset** ask twice, as on the app's screen: the first press lights the
-  button, which reads **Sure? Remove lane** or **Sure?**, and a second press within a few seconds
-  acts; otherwise it goes back. An empty lane of notes is removed at once.
+  **Remove lane**, **Reset**, and **Delete** for a view or a folder ask twice, as on the app's
+  screen: the first press lights the button, which reads **Sure? Remove lane**, **Sure?**, **Sure?
+  Delete** or **Sure? Delete the folder**, and a second press within a few seconds acts; otherwise
+  it goes back. An empty lane of notes is removed at once.
+
+  A name is typed where it shows: **Rename**, **New folder**, **Rename the folder** and **Save as a
+  new view** open a field in its place, the name in it chosen. **Enter** or **OK** keeps it, **Esc**
+  or **Cancel** keeps the old one. A view or a folder needs a name; a lane left without one shows
+  what it holds, and a new view left without one takes the next number.
 - **The tabs**, Practice, View and Settings, show the app's panels with the same rows, and each
   change works the app at once. A row that opens a list on the app (the language, the sound bank)
   opens it on the app's screen.
