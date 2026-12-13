@@ -259,8 +259,7 @@
   // -- The panels, drawn from their descriptions -----------------------------------------------
 
   function drawPanel() {
-    drawPanelIn();
-    focusNaming();
+    keepingNaming(drawPanelIn);
   }
 
   function drawPanelIn() {
@@ -719,7 +718,16 @@
     if (was) was.redraw();
   }
 
-  // Gives the field the keys again once it is drawn anew, if it had them.
+  // Draws with `draw`, giving the field the keys again if it had them before: taking it out of
+  // the page blurs it, so its own blur cannot tell a drawing anew from a press elsewhere.
+  function keepingNaming(draw) {
+    const had = naming !== null && document.activeElement !== null && document.activeElement.closest("form.naming") !== null;
+    draw();
+    if (naming && had) naming.focused = true;
+    focusNaming();
+  }
+
+  // Gives the field the keys once it is drawn, if it had them.
   function focusNaming() {
     const input = document.querySelector("form.naming input");
     if (!input || !naming || !naming.focused || document.activeElement === input) return;
@@ -756,10 +764,7 @@
     });
     for (const kind of ["select", "keyup", "pointerup"]) input.addEventListener(kind, remember);
     input.addEventListener("focus", () => (now.focused = true));
-    input.addEventListener("blur", () => {
-      // Taken away by a drawing anew is not let go of.
-      if (input.isConnected) now.focused = false;
-    });
+    input.addEventListener("blur", () => (now.focused = false));
     input.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -1333,12 +1338,11 @@
     const tools = $("folder-tools");
     const typing = naming !== null && naming.redraw === drawFolderTools;
     tools.classList.toggle("naming", typing);
-    const field = tools.querySelector("form.naming");
-    if (field) field.remove();
-    if (typing) {
-      tools.prepend(nameField());
-      focusNaming();
-    }
+    keepingNaming(() => {
+      const field = tools.querySelector("form.naming");
+      if (field) field.remove();
+      if (typing) tools.prepend(nameField());
+    });
   }
 
   // -- The favorites ---------------------------------------------------------------------------
