@@ -1,1 +1,0 @@
-- The admin page and the API no longer offer the views folder's Change, a sound bank's Choose…, or a change to Playing from outside: a file or folder on PianoMachine's machine, and who can reach it, are set only on its own screen. The API refuses them with `local_only`.

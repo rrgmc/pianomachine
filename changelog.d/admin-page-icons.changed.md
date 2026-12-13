@@ -1,1 +1,0 @@
-- On the admin page, a part's **Solo** and **Mute** and a lane's **I play**, **Solo** and show/hide carry the app's own pictures (headphones, a circle struck through, a triangle, an eye); the lane's are pictures alone, as in the app.

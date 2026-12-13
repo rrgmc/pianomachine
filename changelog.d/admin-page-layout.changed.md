@@ -1,1 +1,0 @@
-- On the admin page, the song's panel opens against the right edge, the Stage map grows with the room left of it, **All parts | Stage** moved to the title row in the app's yellow (the open tab outlined in yellow, as on the app), and the Lanes cards and Parts rows are compact.

@@ -1,1 +1,0 @@
-- On a television a song opens on its notes with no panel open, so the remote's highlight no longer seems to sit in the Lanes panel, which it does not reach, and the first BACK no longer goes on closing a panel nobody opened.
