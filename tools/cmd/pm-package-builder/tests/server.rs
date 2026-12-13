@@ -646,9 +646,19 @@ async fn a_bend_left_off_center_is_suggested_on_the_parts_page_and_added_with_a_
     let id = first_id(&rows);
     let parts_href = format!("/songs/{id}/parts");
 
+    // The song page names it too, with the way to the page that adds it.
+    let offered = "Channel 1 has a bend left off center recentered";
+    let (_, summary) = tool.get(&format!("/songs/{id}")).await;
+    assert!(
+        summary.contains(&format!("Suggested: {offered}"))
+            && summary.contains(&format!(
+                "<a href=\"{parts_href}\">add it in Edit the parts</a>"
+            )),
+        "{summary}"
+    );
+
     // Offered, not applied: no fix is in force yet.
     let (_, page) = tool.get(&parts_href).await;
-    let offered = "Channel 1 has a bend left off center recentered";
     let field = "name=\"fix\" value=\"";
     let suggestion = page
         .find(field)
@@ -669,6 +679,11 @@ async fn a_bend_left_off_center_is_suggested_on_the_parts_page_and_added_with_a_
     assert!(
         panel.contains(offered) && !panel.contains("Suggested:"),
         "{panel}"
+    );
+    let (_, summary) = tool.get(&format!("/songs/{id}")).await;
+    assert!(
+        summary.contains(offered) && !summary.contains("Suggested:"),
+        "{summary}"
     );
 
     tool.state.close();
