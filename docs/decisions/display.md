@@ -2052,6 +2052,10 @@ the row heights, and lanes as wide as their keys).
   three, 22 for four), picked from a list; and *Arrange* on the Stage, where a lane dragged by its
   label onto another's edge docks there and onto its middle swaps the two. A drag works the same by
   mouse and by finger. The dividers drag, snapping at ¼, ⅓, ½, ⅔ and ¾.
+- **A right-click on a shape in the list, or a long press, stands the lanes in it and leaves the
+  list open** (2026-12-13), on the Stage's list and the Lanes sheet's alike: with 22 shapes for
+  four lanes, trying them one after another is how one is chosen, and reopening the list for each
+  was the cost. A click still picks one and closes the list.
 - **Boxes of fixed size, keys stretched to fill them**: a lane as wide as its keys made the lanes
   slide sideways as auto-fit changed the keys, and made a layout impossible to plan. A box keeps
   its size; its keys fill it, capped against their height and centered, as [Pocket's

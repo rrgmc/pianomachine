@@ -167,7 +167,8 @@ landscape.
   channel, the chord part, the views folder, the control API, when the screen stays on) is in the
   panels of a larger window.
 - **Up to three lanes**, **A** to **C**, stand in a **shape** picked from the list under
-  **Shape** in the Lanes sheet; there is no Arrange and nothing to drag. The shape turns with the
+  **Shape** in the Lanes sheet (a long press on a shape tries it and keeps the list open); there is
+  no Arrange and nothing to drag. The shape turns with the
   window: lanes side by side in landscape stand one over the other in portrait. A song set up with
   more lanes in a larger window shows its first three and keeps the rest for the larger window.
 - **A song opens on the notes**, with no sheet over them; **All parts** is one lane, never the grid.
@@ -552,6 +553,8 @@ what to do:
   named beside its picture: **Side by side** and **Stacked** for one row and one column, and the
   others by their rows or columns and the boxes in each, top or left first: **Rows: 2 · 1** is two
   lanes over one. A row split again shows its own boxes in brackets, as **Columns: 1 · (1 · 2)**.
+  **Right-click** a shape, or **long-press** it on a touch screen, to stand the lanes in it and
+  keep the list open, so you can try one shape after another; a click picks one and closes it.
 - **Done**, **Arrange** again, or **Esc** ends arranging; **Esc** first closes the list of shapes
   when it is open. Arranging also ends on All parts, when fewer than two lanes are shown, and when
   the song closes.

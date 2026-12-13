@@ -3185,14 +3185,19 @@ impl App {
 
     /// Stands the lanes in the shape at `index` of Arrange's list, and closes the list.
     fn pick_shape(&mut self, index: usize) {
+        self.try_shape(index);
+        self.shapes_open = false;
+    }
+
+    /// Stands the lanes in the shape at `index` of Arrange's list, leaving the list open: a
+    /// right-click or a long press on a shape, to try one after another and see each on the Stage.
+    fn try_shape(&mut self, index: usize) {
         if self.compact() {
-            self.shapes_open = false;
             if let Some(shape) = self.compact_shapes().into_iter().nth(index) {
                 self.edit_lanes(|lanes| lanes.set_layout(shape));
             }
             return;
         }
-        self.shapes_open = false;
         let size = self.stage_size();
         if let Some(loaded) = &mut self.loaded {
             let (shapes, _) = loaded.shapes();
@@ -3233,16 +3238,20 @@ impl App {
         self.settle_arranging();
     }
 
-    /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on Show every
-    /// part, on the slim panel's button, and on a part's lane chip it is the right-click there,
-    /// and on the Lanes button in the top bar it clears or restores panels and All parts (same
-    /// as Ctrl+Tab).
+    /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on a shape in
+    /// Arrange's list, on Show every part, on the slim panel's button, and on a part's lane chip
+    /// it is the right-click there, and on the Lanes button in the top bar it clears or restores
+    /// panels and All parts (same as Ctrl+Tab).
     /// Whether it acted, so lifting the finger clicks nothing.
     fn long_press(&mut self, (x, y): (f32, f32)) -> bool {
         if self.browsing || self.list_open() || self.loaded.is_none() {
             return false;
         }
         let frame = self.song_frame();
+        if let Some(ShapesHit::Pick(index)) = self.shapes_list(&frame).and_then(|l| l.hit(x, y)) {
+            self.try_shape(index);
+            return true;
+        }
         // The panel takes the press where it lies, as a right-click there does, so a press on a
         // part's row never reaches the screen under it.
         if self.keys_page.is_none()
@@ -6002,6 +6011,16 @@ impl App {
             return;
         }
         let frame = self.song_frame();
+        // Arrange's list of shapes: a right-click on a shape stands the lanes in it and leaves the
+        // list open, to try the next; anywhere else on the list it does nothing.
+        if let Some(shapes) = self.shapes_list(&frame)
+            && shapes.covers(x, y)
+        {
+            if let Some(ShapesHit::Pick(index)) = shapes.hit(x, y) {
+                self.try_shape(index);
+            }
+            return;
+        }
         if self.keys_page.is_none()
             && self.views_menu.is_none()
             && let Some(parts) = self.parts_panel(&frame)
