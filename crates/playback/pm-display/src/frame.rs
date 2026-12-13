@@ -444,12 +444,17 @@ impl SongFrame {
             );
             title_x += t;
         }
-        let min_title = s.pt(Self::LEAST_TITLE_PT);
+        // The tags come after the title and the artist: they take only the room those leave
+        // whole, cut short or dropped before either is.
+        let title_need = text
+            .width(view.title)
+            .max(view.artist.map_or(0.0, |a| small.width(a)))
+            .max(s.pt(Self::LEAST_TITLE_PT));
         if !view.midi.is_empty() {
             right -= gap;
             let dot = s.pt(8.0);
             let tag_pad = s.pt(16.0);
-            let room = right - (title_x + min_title) - dot - gap;
+            let room = right - (title_x + title_need + gap) - dot - gap;
             // Where they all do not fit, the last tags go first; the first, the output, which
             // opens the list of ports, stays, cut short, while it keeps a few letters.
             let mut tags: Vec<(f32, String, bool)> = view
@@ -1510,10 +1515,48 @@ mod tests {
             [FrameHit::Midi(0), FrameHit::Midi(1)],
             "all fit on a wide screen"
         );
-        assert_eq!(
-            tags((1640.0, 2360.0)),
-            [FrameHit::Midi(0)],
-            "a tablet held upright keeps the output's"
+        assert!(
+            (1600..2560)
+                .step_by(10)
+                .any(|w| tags((w as f32, 1600.0)) == [FrameHit::Midi(0)]),
+            "a narrower screen keeps the output's alone"
         );
+    }
+
+    #[test]
+    fn the_midi_tags_give_way_to_the_whole_title() {
+        let text = Text::debug();
+        let midi = [
+            ("Out: Yamaha P-125 Bluetooth MIDI".to_owned(), true),
+            ("In: Yamaha P-125 Bluetooth MIDI".to_owned(), true),
+        ];
+        let v = FrameView {
+            midi: &midi,
+            ..view(false)
+        };
+        let whole = text.width(v.title);
+        let mut shown = 0;
+        for width in (1200..2600).step_by(20) {
+            let frame = SongFrame::new(&text, &v, (width as f32, 1600.0));
+            let tags = frame
+                .layer
+                .widgets
+                .iter()
+                .any(|w| matches!(w.hit, Some(FrameHit::Midi(_))));
+            let title_w = frame
+                .layer
+                .widgets
+                .iter()
+                .find_map(|w| match &w.kind {
+                    Kind::Label { text: t, .. } if t == v.title => Some(w.rect.w),
+                    _ => None,
+                })
+                .expect("the title");
+            if tags {
+                shown += 1;
+                assert!(title_w >= whole, "{width}: the title is cut for the tags");
+            }
+        }
+        assert!(shown > 0, "a wide window shows the tags");
     }
 }

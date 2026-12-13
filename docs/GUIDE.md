@@ -985,7 +985,9 @@ pianomachine --midi-out "Roland" --midi-in "Keystation" song.kar
 | **W** | Thin the MIDI stream, for slow links | `--midi-thin` |
 | **Shift+[** / **Shift+]** | Send the song quieter or louder to the device | `--midi-level PERCENT` |
 
-A device name can be given in part and in any case. The top right always says where the song plays.
+A device name can be given in part and in any case. The top right says where the song plays,
+as long as the song's title and artist keep room to show whole: in a narrow window the names are
+cut short, then the input's is left out, then the output's.
 In the device list, pick one with the arrows and **Enter**, or click it; **Esc** closes the list.
 
 **One keyboard, both ways.** In the list of outputs, a device the system also offers as an input
