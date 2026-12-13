@@ -656,10 +656,14 @@ input paths (`lanes_click`, `side_click`, `control`), and only the menu came fro
   `stage_press`, since a finger picks no part there), calls `App::cycle_family`, which notifies
   the family's name. `Loaded::next_family` goes from every part to each family in turn
   (`Loaded::family`, a `PartKind`) and back, setting `family_played` to its parts; a song of one
-  family does nothing. While `Loaded::family_shown` (a family, and All parts shown) `Loaded::shown`
-  draws one lane of it (`layout: None`, `lanes: 1`, `lanes_on: None`, `every: false`, `played:
+  family does nothing. While `Loaded::family_shown` (a family, and All parts shown), where
+  `App::family_grid` holds (the grid on, not compact, the family not the drums, and two of its
+  parts or more with melodic notes, by `Screen::grid_parts_of`) `Loaded::shown` keeps All parts and
+  its grid with `grid_only: family_played`, a box per part of the family; otherwise it draws one
+  lane of it (`layout: None`, `lanes: 1`, `lanes_on: None`, `every: false`, `played:
   family_played`, every part's lane `family_lane`), the drum pads under it unless the family is
-  Drums, no grid, and `lane_names_shown` names the family. The whole song is heard and the lanes
+  Drums, no grid, and `lane_names_shown` names the family. `layout_shown` always asks for the
+  lane: what is hit in the grid is found from where the last frame drew its boxes. The whole song is heard and the lanes
   are untouched; the Stage hides the family and a return to All parts shows it again. Reset clears
   it.
 - **The lyrics at the foot** (2026-12-12): `display.lyrics_position`, the key Pocket kept,

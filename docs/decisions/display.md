@@ -139,7 +139,7 @@ they are. A view put back keeps its own roles.
 
 ## Every part can be a grid, a box per kind of instrument
 
-*The grid of All parts holds. What this entry says of the player's own lanes (rows of lanes, the fixed 4 × 4 grid and its cell numbers, the lane picker, the row heights and Equal boxes) is replaced by [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), [what a lane shows](#a-lane-shows-notes-chords-or-lyrics) and [a layout of boxes split in two](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); until that layout was built the lanes stood in one row, each as wide as its keys (2026-12-12, as the lanes work built them; the layout since phase 2).*
+*The grid of All parts holds. What this entry says of the player's own lanes (rows of lanes, the fixed 4 × 4 grid and its cell numbers, the lane picker, the row heights and Equal boxes) is replaced by [lanes lettered A to F](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter), [what a lane shows](#a-lane-shows-notes-chords-or-lyrics) and [a layout of boxes split in two](#the-lanes-stand-in-a-layout-of-boxes-split-in-two); until that layout was built the lanes stood in one row, each as wide as its keys (2026-12-12, as the lanes work built them; the layout since phase 2). A box per kind of instrument is replaced by [a box per part](#a-box-per-part-not-per-kind) (2026-12-13).*
 
 **A switch draws Show every part as a grid: a box per kind of
 instrument, each with its own keys** (2026-12-04). On one lane every part shares one keyboard
@@ -147,12 +147,32 @@ over the whole song's range, so the bass, the pianos and the strings stack on ke
 any of them, told apart only by color. A box per kind gives each its own keyboard fitted to its
 own parts (its own auto-fit too), and its name over it, so the arrangement reads as its sections.
 
-- **A box per kind, not per part**: the kinds are those the Parts panel's pictures draw (keys,
-  mallets, guitars, bass, strings, voices, brass, winds, synths, effects), so all the pianos
-  share a box and all the basses another; a 16-channel song would otherwise be sixteen boxes too
-  small to read. A kind with no melodic note in the song has no box. A song of a single kind of
-  melodic instrument keeps the one lane, which shows the same, unless it has drums and they have
-  a box (below): then it is a grid of two.
+- <a id="a-box-per-part-not-per-kind"></a>**A box per part, not per kind** (2026-12-13; replaces
+  a box per kind of instrument, all the pianos in one box and all the basses in another, of
+  2026-12-04). A kind with many parts, five strings or three guitars, put them back on one
+  keyboard told apart only by color: the very thing the grid was made to end, moved into a box.
+  A box per kind was chosen because a 16-channel song would be sixteen boxes too small to read,
+  but the grid has since learned to live with many small boxes: a box is only as wide as its own
+  keys, which for one part are narrower than for its family, and a small box's keys shrink to a
+  strip so its notes keep the room. Most songs have few parts, and for them a box each is better
+  outright: the box says the part's name, a click in it picks that part, and a part on a lane
+  marks the one box.
+  - **The boxes stand in the Parts panel's order**: by kind, the keys first, and within a kind in
+    the order the parts first play, so a family's parts stand together and still read as a
+    section.
+  - **A box is named after its part**, on its chip, cut short to leave its picture room; the
+    drums' box keeps its kind's name, as it holds every part of drums.
+  - **The drums stay one box**: their hits fall in tracks, not on keys, so parts of drums share
+    them without crowding.
+  - **A part with no melodic note has no box**, and a song of a single melodic part keeps the
+    one lane, which shows the same, unless it has drums and they have a box (below): then it is
+    a grid of two.
+  - **A song of many parts is read a family at a time**: [one family
+    alone](interface.md#pockets-controls-desktop-rotation-part-families-lane-settings-view-panel-and-lyrics-position)
+    (F) is drawn as the grid of its own parts, each in its box with the whole stage to share,
+    where the grid is on and the family has two parts or more with melodic notes; otherwise it is
+    one lane of them, as before. The family's grid keeps no row of drum pads, as its lane kept
+    none.
 - **The drums are a box of their own, last in the grid, their hits
   falling in tracks onto pads at its foot, as on a lane of drums; a remembered switch, on at
   first, turns them back into the row of pads below** (the View panel's *Drums in the grid*,

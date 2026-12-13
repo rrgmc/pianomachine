@@ -196,7 +196,9 @@ picks it and closes the list); there is
 - **A song opens on the notes**, with no sheet over them; **All parts** is one lane, never the grid.
 - **A tap on All parts' notes** (or **F**, in a window of any size) shows one family of parts
   alone (Keys, Guitars, Bass, Drums and so on) while the whole song is still heard; each tap
-  shows the next family, then every part again. A notice names the family.
+  shows the next family, then every part again. A notice names the family. In a larger window
+  with **All parts as a grid** on, a family of two parts or more is a grid of its own, a box per
+  part.
 - **The lyrics go at the top or the bottom**, as **Lyrics at** in the View sheet says, and stay
   there the next time. At the bottom they lie over the bar; in landscape, one line of them shares
   the bar's row. A larger window always shows them at the top.
@@ -249,8 +251,9 @@ whatever panel was open over the last song (on a television, with none). After t
 opens as you left it](#a-song-opens-as-you-left-it). **Reset** puts the parts back as the song
 first opened.
 Clicking a part's row in the Lanes or Parts panel, one of its falling notes, or its picture in a
-lane's label (or a box's of the grid, below), selects it. Clicking anywhere else inside a lane, or
-inside a box of the grid, selects the parts falling there one after another, a part a click.
+lane's label (or a box's of the grid, below), selects it. Clicking anywhere else inside a lane
+selects the parts falling there one after another, a part a click; inside a box of the grid, it
+selects the box's part (in the drums' box, each drum part in turn).
 A part selected on the screen while the Lanes panel is open is selected there, its lane's card
 unfolded to show it, and Parts shows it selected when you switch to it; with any other panel open,
 or none, the Parts panel opens on it. In All parts, a part on a lane has a small square
@@ -298,10 +301,11 @@ notes by part, so you can tell the parts apart; the **Colors** you choose color 
 lanes, and All parts leaves that choice as it is.
 
 All parts can be shown as a **grid** instead: turn on **All parts as a grid** in the
-View panel, or press **Shift+A**. Each kind of melodic instrument gets a box of its own (all the
-pianos in one, all the basses in another, the guitars, the strings, the voices and so on), each
-named at its top left with its parts' pictures, and each with its own keyboard fitted to what it
-plays, so the bass and the strings are not squeezed onto one wide keyboard. A box's keyboard is
+View panel, or press **Shift+A**. Each part gets a box of its own, named at its top left with the
+part's name and picture, and with its own keyboard fitted to what it plays, so the bass, the
+pianos and the strings are not squeezed onto one wide keyboard. The boxes stand in the Parts
+panel's order, the keyboards first and the drums last, so the parts of one kind of instrument (the
+strings, say) stand together. A box's keyboard is
 shorter than the one under a lane of your own, and its falling notes narrower, so that most of
 the box is the notes coming down; where a key or a note is too small for its letter, it is drawn
 without one. In a grid of many small boxes the keyboards shrink further, down to a thin strip, so
@@ -320,9 +324,11 @@ without giving it a box. Nothing falls into them. Where the grid is wide enough,
 for each of the thirteen drum sounds; narrower, it has the six tracks. Either way, clicking a pad
 mutes that drum and right-clicking solos it, as anywhere else. The row is there whatever **Drum
 pads always** says, since it takes so little room; with that switch on the row is drawn once
-across the whole width instead. A song with a single kind of melodic instrument stays one lane,
-which shows the same, unless it has drums and they have their box: then the grid is that kind's
-box and the drums'. While the Parts panel is open, the box
+across the whole width instead. A song with a single part besides the drums stays one lane,
+which shows the same, unless the drums have their box: then the grid is that part's box and the
+drums'. A song of many parts makes a grid of many small boxes; press **F** to show one kind of
+instrument alone, its parts in boxes that share the whole screen, then the next kind, and every
+part again. While the Parts panel is open, the box
 holding the selected part is framed in blue, as a lane is, and every box is framed in gray, keys
 and all, so the boxes read apart. With **Grid at full speed**
 (the View panel; on at first, or `--grid-speed off`), notes in a box, or on
