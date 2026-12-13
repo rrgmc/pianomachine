@@ -1849,6 +1849,11 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   [a part picked on the screen](#the-keys-for-parts) already was; with any other panel or none,
   the Parts panel opens on it. Opening Parts from the Lanes panel would throw away the panel the
   song is played from for a part it already lists.
+- **The Parts panel's lane chip list ends in *Set as chord part*** (2026-12-13): checked while the
+  part is the song's chord part, when a click on it goes back to Auto; dimmed for a part that
+  names no chords. The chord part is a setting of a part, and the chip's list is where the part's
+  settings are already in reach, without going to the Chord part group at the panel's foot, which
+  stays. The Lanes panel's chip list leaves it out: the Lanes panel is for playing.
 - **Chords and lyrics no lane shows are listed under the parts on no lane** (2026-12-13): the
   chords while no lane shows them, and the lyrics for a song with them while no lane shows them,
   each with the chip a part on no lane has, a click on which makes a lane showing it. *Not on a

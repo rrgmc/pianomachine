@@ -293,6 +293,7 @@ parts-new-lane = Nova pista
 parts-chord-part = Parte dos acordes
 parts-chord-part-hint = A parte cujos acordes são os da música
 parts-chord-part-auto = Automática
+parts-set-chord-part = Usar como parte dos acordes
 
 ## The Lanes panel.
 lanes-none = Nenhuma pista ainda. Ponha uma parte numa pista para tocá-la.

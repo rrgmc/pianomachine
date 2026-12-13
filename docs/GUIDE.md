@@ -423,8 +423,10 @@ takes the part off its lane so it is only heard; then the lanes, each by its bad
 what it shows, while it has none), the part's own lane checked, and a lane of chords or lyrics
 listed dimmed, since parts do not go there; and last **New lane** with the letter it would take,
 which puts the part alone on a new lane (dimmed with six lanes, or while the part is already alone on its
-lane). **Right-click** the chip, or **long-press** it on a touch screen, to put the part alone on a
-new lane at once, on either panel.
+lane). On the Parts panel the list ends in **Set as chord part**, which makes the part the song's
+[chord part](#parts); it is ticked while the part is the one, and picking it then goes back to
+**Auto**. It is dimmed for a part that names no chords. **Right-click** the chip, or **long-press**
+it on a touch screen, to put the part alone on a new lane at once, on either panel.
 
 A lane made or filled from the Lanes panel, with **New lane**, a lane chip's list or its
 right-click, is unfolded there, so you see the part on it.

@@ -300,6 +300,8 @@ parts-new-lane = New lane
 parts-chord-part = Chord part
 parts-chord-part-hint = The part whose chords are the song's
 parts-chord-part-auto = Auto
+# In a part's lane chip list: makes the part the song's chord part, or back to Auto while it is.
+parts-set-chord-part = Set as chord part
 
 ## The Lanes panel.
 lanes-none = No lanes yet. Put a part on a lane to play it.

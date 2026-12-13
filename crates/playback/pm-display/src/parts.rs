@@ -712,7 +712,9 @@ fn more_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
 /// The items of part `part`'s lane chip's list: *No lane* first, checked when the part is on
 /// none; each lane there is, by its badge and label, checked when the part is on it and dimmed
 /// when it takes no parts; *New lane* with the letter it would take, dimmed with six lanes or when
-/// the part is alone on its lane already. `None` for a part there is not.
+/// the part is alone on its lane already; and, when the song has a chord part to choose, *Set as
+/// chord part*, checked while it is the one, a click on which then goes back to Auto, and dimmed for
+/// a part that names no chords. `None` for a part there is not.
 fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<ListItem<PartsHit>>> {
     let on = lane_of(view.parts.get(part)?);
     let put = |on| PartsHit::PutPart { part, on };
@@ -736,6 +738,18 @@ fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<List
         Some(free) => new.lead(Lead::Badge(free)),
         None => new,
     });
+    if let Some(choice) = view.chord_part {
+        let chosen = choice.chosen == Some(part);
+        let names_chords = choice.choices.iter().any(|(p, _)| *p == Some(part));
+        items.push(
+            ListItem::item(
+                words.msg("parts-set-chord-part"),
+                PartsHit::ChordPart((!chosen).then_some(part)),
+            )
+            .checked(chosen)
+            .enabled(chosen || names_chords),
+        );
+    }
     Some(items)
 }
 
@@ -1786,8 +1800,41 @@ mod tests {
                 ("Chart · Keys".to_owned(), None, false),
                 ("Notes".to_owned(), put(0, PutOn::Lane(letter(2))), false),
                 ("New lane".to_owned(), put(0, PutOn::New), false),
+                ("Set as chord part".to_owned(), None, false),
             ],
-            "No lane first and checked, a lane of chords dimmed"
+            "No lane first and checked, a lane of chords dimmed, and a part naming no chords \
+             cannot be the chord part"
+        );
+        // Set as chord part: a part naming chords becomes it; the one chosen is checked, and a
+        // click on it goes back to Auto.
+        let last = |part: usize| {
+            list_items(&lay_out_view(
+                &PartsView {
+                    list: Some(PartsList::PartLane(part)),
+                    ..view(&parts(6))
+                },
+                false,
+                720.0,
+                false,
+            ))
+            .pop()
+            .unwrap()
+        };
+        assert_eq!(
+            last(5),
+            (
+                "Set as chord part".to_owned(),
+                Some(PartsHit::ChordPart(Some(5))),
+                false
+            )
+        );
+        assert_eq!(
+            last(3),
+            (
+                "Set as chord part".to_owned(),
+                Some(PartsHit::ChordPart(None)),
+                true
+            )
         );
         // Every lane and New lane lead with their badges: A, B, C, and D for the new one.
         let badges: Vec<String> = layout
@@ -1842,7 +1889,10 @@ mod tests {
                 720.0,
                 false,
             );
-            list_items(&layout).last().cloned().unwrap()
+            list_items(&layout)
+                .into_iter()
+                .find(|item| item.0 == "New lane")
+                .unwrap()
         };
         let free = Some(letter(3));
         assert_eq!(new_lane(&list, 0, free).1, put(0, PutOn::New), "on no lane");
