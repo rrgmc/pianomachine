@@ -2354,7 +2354,10 @@ impl Screen {
                 && now_us < note.end_us.max(note.start_us + DrumTracks::FLASH_US)
             {
                 let slot = strip.slot_of_key(note.key);
-                lit.tracks[slot] = Some(crate::color::soften(track.color(), shown.soft_colors));
+                lit.tracks[slot] = Some(crate::color::soften(
+                    strip.slot_color(slot),
+                    shown.soft_colors,
+                ));
             }
         }
         lit
@@ -6248,7 +6251,7 @@ fn draw_pads_band(
         let track = strip.slot_track(slot);
         let rect = FRect::new(strip.slot_x(slot), row.y, strip.track_w, row.h);
         let muted = pads.muted[track as usize];
-        let color = crate::color::soften(track.color(), pads.soft);
+        let color = crate::color::soften(strip.slot_color(slot), pads.soft);
         // Unlit, the pad is its drum's own color held right down, so the row still reads as the
         // kit laid out in order; a hit lights it in the color the tracks use.
         let fill = pads.lit.tracks[slot].unwrap_or(shade(color, if muted { 0.12 } else { 0.22 }));
@@ -6321,7 +6324,7 @@ fn draw_pads(
         let muted = pads.muted[track as usize];
         let lit = pads.lit.tracks[slot];
         let fill = lit.unwrap_or(if muted { (26, 26, 32) } else { (48, 48, 58) });
-        let color = crate::color::soften(track.color(), pads.soft);
+        let color = crate::color::soften(strip.slot_color(slot), pads.soft);
         let stripe = if muted { shade(color, 0.35) } else { color };
         canvas.set_draw_color(rgb(fill));
         canvas.fill_rect(rect)?;

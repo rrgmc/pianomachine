@@ -772,8 +772,10 @@ quarter of the screen. Nothing falls into the pads.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
   it has the six tracks: hi-hat, snare, kick, toms, cymbals and other drums.
 - **To watch the hits coming**, give the drums a lane of their own. That lane shows no keys:
-  it is split into thirteen tracks, each always in its own color, for closed, pedal and open hi-hat,
-  side stick, snare, clap, kick, high, mid and floor tom, crash, ride and other. The hits fall down
+  it is split into thirteen tracks for closed, pedal and open hi-hat, side stick, snare, clap, kick,
+  high, mid and floor tom, crash, ride and other. Each drum has its color, and its sounds are shades
+  of it, lighter to darker left to right: the three hi-hats are all yellows, the three toms all
+  greens, so you can tell them apart and still see which drum they belong to. The hits fall down
   the tracks onto that lane's own pads. Put the drums on a lane of their own to see them like
   this beside a melody on another. Drums put on a lane that already has a melody fall in the
   drum row instead, so in the Lanes and Parts panels their lane chip is crossed out in red and

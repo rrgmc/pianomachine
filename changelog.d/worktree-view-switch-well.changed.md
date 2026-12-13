@@ -1,2 +1,3 @@
 - The **All parts | Stage** switch in the title row is ringed in yellow, so it reads as one switch between the two views rather than two more buttons.
 - A drum part put on a lane that already has a melody, whose notes fall in the drum row instead, has its name struck through in the Lanes and Parts panels, beside its crossed-out lane chip.
+- On a lane of drums, the sounds of one drum are shades of its color, lighter to darker left to right: the three hi-hats are all yellows, the three toms all greens.

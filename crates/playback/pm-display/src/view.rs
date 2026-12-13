@@ -95,7 +95,17 @@ impl DrumStrip {
         }
     }
 
-    /// The drum the track at `slot` belongs to: its color, its picture, and what muting it mutes.
+    /// The color of the track at `slot`: its sound's shade of its drum's color where the strip
+    /// is [detailed](DrumStrip::detailed), else its drum's.
+    pub fn slot_color(&self, slot: usize) -> Rgb {
+        if self.detailed {
+            DrumSound::ALL[slot].color()
+        } else {
+            DrumTrack::ALL[slot].color()
+        }
+    }
+
+    /// The drum the track at `slot` belongs to: its picture, and what muting it mutes.
     pub fn slot_track(&self, slot: usize) -> DrumTrack {
         if self.detailed {
             DrumSound::ALL[slot].track()
@@ -193,6 +203,20 @@ impl DrumSound {
             Self::HighTom | Self::MidTom | Self::LowTom => DrumTrack::Toms,
             Self::Crash | Self::Ride => DrumTrack::Cymbals,
             Self::Other => DrumTrack::Other,
+        }
+    }
+
+    /// Its color: a shade of [its drum's](DrumSound::track), so the sounds of one drum read as
+    /// one family and still apart side by side. Left to right in its drum, the first is lighter,
+    /// the middle one the drum's own color, the last darker; a drum of one sound keeps its color.
+    pub fn color(self) -> Rgb {
+        let base = self.track().color();
+        let lighter = tint(base, 0.4);
+        let darker = shade(base, 0.68);
+        match self {
+            Self::ClosedHat | Self::SideStick | Self::HighTom | Self::Crash => lighter,
+            Self::OpenHat | Self::Clap | Self::LowTom | Self::Ride => darker,
+            Self::PedalHat | Self::Snare | Self::Kick | Self::MidTom | Self::Other => base,
         }
     }
 
@@ -792,7 +816,7 @@ impl PartView for DrumTracks {
         for note in notes.iter().filter(|n| n.drums) {
             let track = DrumTrack::of_key(note.key);
             let slot = strip.slot_of_key(note.key);
-            let color = paint.coloring.soften(track.color());
+            let color = paint.coloring.soften(strip.slot_color(slot));
             let muted = paint.silent || frame.muted_tracks[track as usize];
             // A hit sounds from its start until it ends, or for the flash, whichever is longer:
             // the same moment that lights its pad.
@@ -1051,6 +1075,33 @@ pub(crate) fn queue_octave(texts: &mut DebugTexts, key: u8, name: &str, rect: FR
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sounds_of_one_drum_are_shades_of_its_color() {
+        for track in DrumTrack::ALL {
+            let shades: Vec<Rgb> = DrumSound::ALL
+                .iter()
+                .filter(|s| s.track() == track)
+                .map(|s| s.color())
+                .collect();
+            let mut apart = shades.clone();
+            apart.dedup();
+            assert_eq!(apart.len(), shades.len(), "{track:?}: {shades:?}");
+            if shades.len() == 1 {
+                assert_eq!(shades[0], track.color(), "{track:?} keeps its color");
+            }
+        }
+        let strip = DrumStrip {
+            x: 0.0,
+            track_w: 10.0,
+            detailed: false,
+        };
+        assert_eq!(
+            strip.slot_color(3),
+            DrumTrack::Toms.color(),
+            "one color a drum"
+        );
+    }
 
     #[test]
     fn each_pass_paints_its_own_keys_and_the_white_pass_comes_first() {
