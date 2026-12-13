@@ -109,7 +109,7 @@ song list, the whole song in one lane, and one or two lanes of parts the player 
 phones and on the desktops, the iPhone first** (2026-12-06). It answers what [the phone
 research](../research/phone.md) asked a phone to be for, and takes the place of the compact layout
 of the full app it proposed. Its screens are in [the interface](interface.md#pockets-screens-the-song-list-all-and-the-lanes);
-what it is built in is [the plan](../plans/pocket.md).
+it was built by a plan of its own, deleted on 2026-12-12 with its open checks moved to [the phone plan](../plans/phone.md).
 
 - **The full app is for setting a song up, and a phone is not.** Up to nine lanes, roles, lane
   types, song views and a grid of every part are worth having on a desktop or an iPad. On a phone
@@ -163,8 +163,8 @@ named "PM Pocket" under its icon** (2026-12-06).
 **The Android port is planned, and it brings both apps: PianoMachine Pocket for Android phones
 first, then the full app for Android tablets, from one Gradle project and one shell** (2026-12-07).
 It is the step [the iPad entry](#the-ipad-is-the-first-device-android-after-it) put after the iPad,
-taken now that the iPad app and Pocket on the iPhone are built. The milestones are in
-[the Android plan](../plans/android.md).
+taken now that the iPad app and Pocket on the iPhone are built. Its plan was done and deleted on
+2026-12-12; what it found is in [the Android notes](../architecture/android.md).
 
 - **Pocket first, because the device is a phone.** There is an Android phone to try it on and no
   Android tablet. A phone shows what an emulator cannot (sound, latency, USB MIDI, how touch
@@ -190,7 +190,8 @@ compact mode does what it does** (2026-12-12; replaces [Pocket as a second
 app](#pianomachine-pocket-is-a-second-app-for-playing-along), [Pocket on the iPhone as an app of
 its own](#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket) and the two apps of [the Android
 port](#the-android-port-pocket-first-then-the-full-app); weighed in [the research
-note](../research/pocket-or-one-app.md); built by [the plan](../plans/one-app.md)).
+note](../research/pocket-or-one-app.md); built in four milestones, recorded in [the app's
+notes](../architecture/app.md#the-compact-layout)).
 
 - **Why**: once [Pocket's lanes followed the full
   app's](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape),
@@ -211,6 +212,39 @@ note](../research/pocket-or-one-app.md); built by [the plan](../plans/one-app.md
 - **A song's setup is kept the same way everywhere**: [every song remembers its last
   setup](parts.md#every-song-opens-as-it-was-left-and-views-keep-setups-by-name), and named views
   stay for setups to keep or share.
+
+## One app on every device: the screen chooses the orientations, and Pocket is retired
+
+**The app is one bundle on iOS and one application on Android, for phones and tablets alike. When
+it makes its window it reads the screen: one whose shorter side is under 600 points is a phone,
+and turns to portrait and both landscapes (never upside down); from 600 up it is a tablet, and
+stays in landscape. Pocket leaves every carrier; on a computer an upgrade takes it away, and on a
+phone it stays, another application, until the person uninstalls it** (2026-12-12; the last step
+of [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode)).
+
+- **The size, not the kind of device.** Android does not say whether it is a phone, and the
+  window's size already chooses the layout; 600 points is Android's `sw600dp` line between a phone
+  and a tablet, under the smallest iPad (744) and over the largest iPhone (about 440). The screen
+  is read once, at the start: SDL takes the orientations only when it makes the window.
+- **A tablet stays landscape**, as the whole app always was there: its layout is made for a wide
+  stage, and a tablet held upright is a compact layout no one asked for. On iOS the `~ipad` keys
+  of `Info.plist` say the same. Android's `targetSdk` stays 35, since from 36 Android ignores a
+  fixed orientation on large screens.
+- **A computer's upgrade takes Pocket away**: the Windows setup program deletes its executable and
+  its Start menu link, the macOS package's postinstall removes its bundle, its command and its
+  receipt (as it does the retired Spec Editor's), and the `.deb` no longer holds it. Its settings
+  and each song's lanes are [read into the app's
+  once](interface.md#the-full-app-keeps-the-compact-layouts-choices-and-takes-pockets-settings-in-once)
+  and left in place.
+- **A phone's Pocket is left alone.** It is another application (`com.rrgmc.pianomachine.pocket`)
+  with a container of its own, which the app cannot read, and Android's backup restores only into
+  the application that made it, so nothing of Pocket's carries over on a phone: the release notes
+  say to add the packages to the app and uninstall Pocket. Uninstalling it for the person is not
+  the app's to do.
+- **What Pocket did that the app lacked comes over**: showing one part family alone on All parts
+  (**F**, or a tap on its notes on a compact screen), and fitting how far ahead the lanes show to a
+  short stage. Its desktop rotation key does not: on a computer the window's shape is the
+  orientation, and `--phone portrait|landscape` picks one for a run.
 
 ## A folder with everything in it
 

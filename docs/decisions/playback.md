@@ -53,7 +53,7 @@ the bundled bank playing with no clear reason. `--no-download` still turns the d
 Settings panel offers the same download whenever Colombo is not on the device, for a download
 that failed.
 
-- **PianoMachine Pocket follows it** (2026-12-06): it chooses the bank at the start with the same
+- **PianoMachine Pocket followed it** until it was [retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-06 to 2026-12-12): it chooses the bank at the start with the same
   code as the full app, so it downloads Colombo at once too, on the desktop and on the iPhone, and
   `--no-download` turns it off.
 

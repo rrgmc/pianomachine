@@ -118,8 +118,8 @@ Copied 2026-12-02 from KaraokeMachine at `5cb550c`. See [`ios.md`](ios.md).
 
 ### The Android app (`pm-machine-android`, `tools/port/machine/android`)
 
-Copied 2026-12-07 from KaraokeMachine at `4874361`. The plan is
-[`docs/plans/android.md`](../plans/android.md).
+Copied 2026-12-07 from KaraokeMachine at `4874361`, by the Android plan (done and deleted
+2026-12-12; what it left to check is in [`docs/plans/phone.md`](../plans/phone.md)).
 
 | PianoMachine | KaraokeMachine | Copied | Changed |
 |---|---|---|---|

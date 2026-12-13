@@ -35,12 +35,16 @@ unsigned `.ipa` is what sideloading tools take, and they sign it for the person'
 release workflow's `ios` job builds it on a macOS runner with no secret; *unsigned* is in the name
 so nobody mistakes it for an app that installs as it is.
 
+*The next paragraph is replaced 2026-12-12 by [one app on every device](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired): one `.ipa`, for the iPhone and the iPad.*
+
 **PianoMachine Pocket's iPhone app is released the same way, beside it**, as
 `pianomachine-pocket-<version>-ios-unsigned.ipa` (2026-12-06): [an app of its
 own](foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket), so a carrier of its own,
 built by the same `ios` job and signed the same way by the person installing it.
 
 ## The Android apps are signed with the project's key
+
+*One APK since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12), `pianomachine-<version>-android.apk`, for phones and tablets; the signing holds.*
 
 **Every release carries the full app and Pocket as `pianomachine-<version>-android.apk` and
 `pianomachine-pocket-<version>-android.apk`, signed with one release key the project holds**
@@ -62,6 +66,8 @@ that is an uninstall, which takes the app's settings, song lists and packages wi
 - **Not on Google Play** for now: that is a decision of its own, with its review rules.
 
 ## One carrier holds every program
+
+*Pocket left every carrier on 2026-12-12, [retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired); an upgrade takes it away, as the Spec Editor's did.*
 
 **Each carrier holds every program (the app, PianoMachine Pocket, the PM Package Builder and
 `pm-pack`); there is no product split** (2026-12-01; Pocket since 2026-12-06). KaraokeMachine ships its machine and its tools apart so a television
@@ -187,6 +193,8 @@ How each platform records it, as KaraokeMachine's programs do:
 - **Linux**: the `.deb` installs each program's desktop entry, whose `MimeType=` names its type, and
   a shared-mime-info definition of the type. `--register` writes the same files under
   `~/.local/share` for the tarball and the portable copy.
+
+*The next paragraph went with [Pocket](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) on 2026-12-12.*
 
 **On the desktops PianoMachine Pocket claims no type** (2026-12-06): `.pmpkg` stays the full
 app's, a package installed by it is listed in Pocket too (they share the data folder), and MIDI and

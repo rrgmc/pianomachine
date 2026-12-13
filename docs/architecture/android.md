@@ -7,7 +7,7 @@ The app on Android phones and tablets, one APK from one Gradle project. The port
 PianoMachine Pocket on phones and the full app on tablets
 ([the decision](../decisions/foundations.md#the-android-port-pocket-first-then-the-full-app));
 Pocket was removed on 2026-12-12, when the app took over its layout as its compact one. The
-work still to do is in [the Android plan](../plans/android.md). It is KaraokeMachine's Android
+checks still to do on a phone are in [the phone plan](../plans/phone.md). It is KaraokeMachine's Android
 machine (its `docs/architecture/android.md`), copied and cut down as [the iOS port](ios.md) was: no
 video, no television, no web pages, no 32-bit build.
 
@@ -596,4 +596,4 @@ stream's timestamps, either way.
 
 **Not yet seen**: the sound heard and its latency against the notes, a call or another app's music
 pausing a song, the landscapes and the cutout through the turns, touch as it feels, and a MIDI
-keyboard over USB or Bluetooth; milestones 3 and 5 of [the plan](../plans/android.md).
+keyboard over USB or Bluetooth; [the phone plan](../plans/phone.md) holds what is still open.

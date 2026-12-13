@@ -169,7 +169,7 @@ into the app's folder in the Files app, under `packages`, or come in with Instal
 
 ## The Android app
 
-The Android app is under way ([the plan](docs/plans/android.md)): the build makes one APK, for
+The Android app is built, with checks on a phone left ([the plan](docs/plans/phone.md)): the build makes one APK, for
 phones and tablets, to install over `adb`; it is not yet published. On Windows, macOS or Linux, once:
 
 - **The Android SDK**, from Android Studio, with SDK Platform 36. It is found through
