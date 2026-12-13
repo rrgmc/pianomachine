@@ -211,10 +211,24 @@ pub fn unwritten_key(notes: &[(u64, u64, u8)]) -> KeySignature {
     .map_or(KeySignature::C, |k| KeySignature::new(k.fifths))
 }
 
+/// Whether `signatures`, a song's, say the key it is written in: not with none, and not when
+/// every one is C major, the key a sequencer writes when nobody chose one. Over the corpus two
+/// written signatures in three are C major and the estimate agrees with only a quarter of them;
+/// where another key is written it agrees three times in four. C major beside another signature,
+/// or minor-flagged (A minor), was chosen, and stands.
+#[must_use]
+pub fn key_written(signatures: &[pm_song::KeySignature]) -> bool {
+    signatures.iter().any(|k| k.fifths != 0 || k.minor)
+}
+
 /// The key a lane is written in at `time_us`: the song's key signature there ([`Song::key_at`]),
-/// moved by `transpose` as the notes are, or `unwritten` where the song sets none.
+/// moved by `transpose` as the notes are, or `unwritten` where the song sets none, or only C
+/// major ([`key_written`]).
 #[must_use]
 pub fn key_at(song: &Song, transpose: i8, unwritten: KeySignature, time_us: u64) -> KeySignature {
+    if !key_written(&song.tempo_map.key_signatures) {
+        return unwritten;
+    }
     song.key_at(time_us).map_or(unwritten, |k| {
         KeySignature::new(k.transposed(transpose).fifths)
     })
@@ -999,6 +1013,36 @@ mod tests {
         assert_eq!(layout.key_changes, [450.0]);
         r.beat_lines = false;
         assert!(lay_out(&r, &[]).beats.is_empty());
+    }
+
+    #[test]
+    fn a_lone_c_major_is_not_a_written_key() {
+        let sig = |fifths, minor| SongKey {
+            time_us: 0,
+            fifths,
+            minor,
+        };
+        assert!(!key_written(&[]), "none");
+        assert!(!key_written(&[sig(0, false)]), "C major alone, a default");
+        assert!(
+            !key_written(&[sig(0, false), sig(0, false)]),
+            "C major written twice"
+        );
+        assert!(key_written(&[sig(0, true)]), "A minor was chosen");
+        assert!(key_written(&[sig(2, false)]), "D major");
+        assert!(
+            key_written(&[sig(0, false), sig(-1, false)]),
+            "C major beside another key"
+        );
+        // The song's C major gives way to the estimate; its D major stands.
+        let mut song = Song::default();
+        song.tempo_map.key_signatures = vec![sig(0, false)];
+        let d = KeySignature::new(2);
+        assert_eq!(key_at(&song, 0, d, 0), d);
+        song.tempo_map.key_signatures = vec![sig(2, false)];
+        assert_eq!(key_at(&song, 0, KeySignature::C, 0), d);
+        song.tempo_map.key_signatures = vec![sig(0, true)];
+        assert_eq!(key_at(&song, 0, d, 0), KeySignature::C);
     }
 
     #[test]
