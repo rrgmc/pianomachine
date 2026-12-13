@@ -459,7 +459,7 @@ The panel buttons, Tab and F3 to F7 go Lanes, Parts, Practice, View, Settings (`
 The Lanes and Parts panels are built each frame from `Loaded`: `App::lane_lines` (a `LaneLine` a
 lane, its parts and settings), `lane_choices` (`LaneLine::choice`, the lanes a part's chip lists)
 and `chord_part_choice`, into `LanesView` and `PartsView`. The app keeps what they cannot know:
-`lanes_opened` (the cards unfolded), `lanes_slim`, `lanes_editing` (remembered), `parts_opened`, `parts_slim`, the list open over
+`lanes_opened` (the cards unfolded), `lanes_slim`, `lanes_editing` (remembered), `parts_slim`, the list open over
 either panel (`lanes_list`, `parts_list`) and its scroll (`list_scroll`, which the wheel over the
 list moves, clamped by `ListPopup::max_scroll`), and the part color picker. `lanes_click` and
 `parts_click` handle every `LanesHit` and `PartsHit` through `Lanes` (`edit_lanes`, `put_part`,
@@ -498,9 +498,7 @@ with seeks, and the button's release ends it.
 
 The Parts panel (`App::parts_panel`, a `PartsLayout`) is the open panel when `App::panel` is
 `PanelId::Parts`, as it is when the app starts; Tab and the Parts tab open and close it
-(`App::toggle_panel`), and its width button makes it slim (`App::parts_slim`, kept while closed),
-with `App::parts_opened` the parts whose controls show on a line under them, cleared when a
-song is loaded. Its clicks go to
+(`App::toggle_panel`), and its width button makes it slim (`App::parts_slim`, kept while closed). Its clicks go to
 `App::parts_click`, and its scroll shares `App::panel_scroll` with the side panels. Every panel is
 docked beside the stage while `App::panels_pinned` is on (the default) and lies over it otherwise
 (`App::parts_over`), ending under its rows when they are shorter than the window; a click off it,

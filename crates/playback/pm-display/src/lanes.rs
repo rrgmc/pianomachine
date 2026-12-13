@@ -370,14 +370,15 @@ fn control_h(scale: Scale) -> f32 {
 
 impl LanesLayout {
     /// The panel's width, `slim` or not, in a window `width` pixels wide. The slim panel is as
-    /// wide as its header's seven buttons and its name need.
+    /// wide as its header's seven buttons and its name need; the whole one only a little wider,
+    /// for the parts' pictures, as nothing else on it needs the room.
     #[must_use]
     pub fn width(scale: Scale, slim: bool, width: f32) -> f32 {
         let points = match (slim, scale.is_touch()) {
             (true, true) => 436.0,
             (true, false) => 360.0,
-            (false, true) => 480.0,
-            (false, false) => 460.0,
+            (false, true) => 460.0,
+            (false, false) => 380.0,
         };
         scale.pt(points).min(width * 0.6)
     }

@@ -277,6 +277,11 @@ while putting it on a lane. The rows of a card line up with each other; a card's
 indented, so they do not line up with the parts on no lane. The compact screen's Lanes sheet
 leaves it out, with the rest of the Parts panel.
 
+**The whole Lanes panel is about as wide as the Parts panel** (2026-12-13): 380 points with a
+mouse and 460 on a touch screen, down from 460 and 480. The extra room was for the Columns panel's
+worded switches, long gone; what sets the width now is the header's seven buttons, which the slim
+panel (360 and 436) already fits, so the whole one is only wider by the parts' pictures.
+
 Where in the song a part plays is what is looked for while choosing what to play. **On at first**
 (2026-12-03): now that it hides nothing it is worth having from the first run. It is saved under a
 new key, so a settings file that saved the old one off, when it hid the roles, does not hide it;
