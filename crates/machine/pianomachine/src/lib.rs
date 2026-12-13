@@ -1578,6 +1578,17 @@ impl Loaded {
         Letter::ALL.map(|letter| self.lanes.shown(letter))
     }
 
+    /// Which way divider `id` splits, on a stage `area` as the screen laid the boxes out.
+    fn divider_split(&self, area: FRect, id: usize) -> Option<Split> {
+        let shown = self.shown_mask();
+        self.lanes
+            .layout()
+            .dividers(area, |l| shown[l.index()], Screen::BOX_GAP)
+            .into_iter()
+            .find(|d| d.id == id)
+            .map(|d| d.split)
+    }
+
     /// The divider whose room between two boxes is within `slop` of `at`, the nearest, on a stage
     /// `area` as the screen laid the boxes out ([`Screen::layout_area`]).
     fn divider_at(&self, area: FRect, at: (f32, f32), slop: f32) -> Option<usize> {
@@ -2070,6 +2081,47 @@ enum StageDrag {
     /// A lane, while arranging: dropped on another's edge it docks there, on its middle the two
     /// swap.
     Lane(Letter),
+}
+
+/// The mouse pointer's look over the stage: a resize arrow while it is over a divider between
+/// two lanes' boxes, or drags one, so the room between them shows it can be dragged.
+#[derive(Default)]
+struct StageCursor {
+    /// The system's arrow, left-right arrow and up-down arrow, made when first needed.
+    cursors: Option<[sdl3::mouse::Cursor; 3]>,
+    /// Which divider's arrow is shown: an upright one's, a flat one's, or none (the arrow).
+    shown: Option<Split>,
+}
+
+impl StageCursor {
+    /// Shows the arrow for a divider that splits `split`, or the plain arrow for none; nothing
+    /// when that is already shown, or the system has no such cursors.
+    fn show(&mut self, split: Option<Split>) {
+        use sdl3::mouse::{Cursor, SystemCursor};
+        if split == self.shown {
+            return;
+        }
+        if self.cursors.is_none() {
+            let made = [
+                SystemCursor::Arrow,
+                SystemCursor::SizeWE,
+                SystemCursor::SizeNS,
+            ]
+            .map(Cursor::from_system);
+            if let [Ok(arrow), Ok(across), Ok(down)] = made {
+                self.cursors = Some([arrow, across, down]);
+            }
+        }
+        let Some([arrow, across, down]) = &self.cursors else {
+            return;
+        };
+        match split {
+            None => arrow.set(),
+            Some(Split::Across) => across.set(),
+            Some(Split::Down) => down.set(),
+        }
+        self.shown = split;
+    }
 }
 
 /// What a click on Arrange's list of shapes hits.
@@ -3030,6 +3082,33 @@ impl App {
         let loaded = self.loaded.as_ref().filter(|l| !l.every())?;
         let area = self.screen.layout_area()?;
         loaded.divider_at(area, (x, y), self.scale.pt(Screen::DIVIDER_SLOP))
+    }
+
+    /// Which way the divider the pointer at `(x, y)`, in the window's pixels, is over or drags
+    /// splits, for [`StageCursor`]: one being dragged, else one a press there would drag, on the
+    /// stage and off its panels, frame and lists. `None` while arranging or browsing.
+    fn stage_cursor(&self, (x, y): (f32, f32)) -> Option<Split> {
+        if self.browsing || self.arrange.is_some() {
+            return None;
+        }
+        let area = self.screen.layout_area()?;
+        let loaded = self.loaded.as_ref()?;
+        if let Some(StageDrag::Divider(id)) = self.stage_drag {
+            return loaded.divider_split(area, id);
+        }
+        if self.list_open() {
+            return None;
+        }
+        let frame = self.song_frame();
+        let stage = frame.stage;
+        let over = pm_display::ui::inside(stage, x, y)
+            && frame.hit(x, y).is_none()
+            && !frame.covers(x, y)
+            && !self.on_panel(&frame, x, y);
+        let id = over
+            .then(|| self.divider_at(x - stage.x, y - stage.y))
+            .flatten()?;
+        loaded.divider_split(area, id)
     }
 
     /// Whether a press at `(x, y)` on the Stage, in its own pixels, is one [`App::stage_press`]
@@ -8256,6 +8335,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let text_input = video.text_input();
 
     let mut meter = FrameMeter::default();
+    let mut stage_cursor = StageCursor::default();
     // SDL keeps the screen on from the start; the app keeps it on as Settings chooses, by default
     // only while a song plays.
     let mut screen_kept_on = !video.is_screen_saver_enabled();
@@ -8557,6 +8637,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.songs.collect_checks();
         app.poll_fetch();
         app.poll_updates();
+        if had_events {
+            stage_cursor.show(app.pointer.at().and_then(|at| app.stage_cursor(at)));
+        }
         app.poll_battery();
         if app.take_orders() {
             // A curator pressed Play in the Builder: show them the song where it plays.
@@ -9705,6 +9788,9 @@ mod tests {
         assert_eq!(loaded.divider_at(area, (606.0, 300.0), 8.0), Some(0));
         assert_eq!(loaded.divider_at(area, (590.0, 300.0), 8.0), Some(0));
         assert_eq!(loaded.divider_at(area, (500.0, 300.0), 8.0), None);
+        // An upright divider: the pointer over it shows the left-right arrow.
+        assert_eq!(loaded.divider_split(area, 0), Some(Split::Across));
+        assert_eq!(loaded.divider_split(area, 1), None);
         // Dragged near a quarter, it snaps there.
         loaded.drag_divider(0, (310.0, 300.0), area);
         assert_eq!(loaded.lanes.layout().to_text(), "A:25|B");

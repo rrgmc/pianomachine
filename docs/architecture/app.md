@@ -287,6 +287,9 @@ within `Screen::DIVIDER_SLOP` points of a divider's gap (`Loaded::divider_at`, o
 `Layout::drag` through `Loaded::drag_divider`, and the button's release ends it
 (`App::end_stage_drag`). A finger is the mouse here: `App::touch_waits` does not hold a press the
 stage grabs (`App::stage_grabs`), so the drag starts as the finger lands, as the seek bar's does.
+After a frame's events the loop asks `App::stage_cursor` which way the divider under the pointer
+(`App::pointer`), or the one dragged, splits (`Loaded::divider_split`), and `StageCursor` sets the
+system's left-right or up-down arrow, or the plain arrow off them, only when that changes.
 
 **Arrange** is `App::arrange`, a `pm_display::Arrange` while arranging, given to the screen as
 `Shown::arrange` and to the Lanes panel as `LanesView::arranging`. `LanesHit::Arrange` calls

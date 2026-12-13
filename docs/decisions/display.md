@@ -2062,7 +2062,10 @@ the row heights, and lanes as wide as their keys).
 - **Arranged two ways**: *Shapes*, the shapes for the lanes there are (2 for two lanes, 6 for
   three, 22 for four), picked from a list; and *Arrange* on the Stage, where a lane dragged by its
   label onto another's edge docks there and onto its middle swaps the two. A drag works the same by
-  mouse and by finger. The dividers drag, snapping at ¼, ⅓, ½, ⅔ and ¾.
+  mouse and by finger. The dividers drag, snapping at ¼, ⅓, ½, ⅔ and ¾. **Over a divider, and
+  while it is dragged, the mouse pointer is the system's two-way arrow** (2026-12-13): left-right
+  for an upright one, up-down for a flat one, as a window's edge shows it can be dragged; the gap
+  is thin and nothing else says it moves.
 - **A right-click on a shape in the list, or a long press, stands the lanes in it and leaves the
   list open** (2026-12-13), on the Stage's list and the Lanes sheet's alike: with 22 shapes for
   four lanes, trying them one after another is how one is chosen, and reopening the list for each

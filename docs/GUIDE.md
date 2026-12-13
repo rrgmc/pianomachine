@@ -546,7 +546,8 @@ drums keeps its tracks and pads, stretched to fill its box as keys are.
 
 **Drag the room between two boxes** to share the room between them differently, with the mouse
 or a finger: it snaps to a quarter, a third, a half, two thirds and three quarters as it passes
-them, and keeps either side from closing up.
+them, and keeps either side from closing up. Over that room the mouse pointer turns into a
+two-way arrow.
 
 **Arrange**, the button with a box split in three in the [Lanes panel](#the-lanes-panel)'s header, turns
 the Stage into a place to rearrange the lanes (it needs two lanes shown). The notes dim, each box
