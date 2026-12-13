@@ -79,11 +79,12 @@ pub enum LaneSetting {
     Shows,
     /// Where a lane of chords takes them from.
     From,
-    /// What a lane of chords is drawn as.
+    /// What a lane is drawn as: a lane of chords' keys, strings, staff or names; a lane of
+    /// notes' keys or staff.
     Drawn,
     /// Whether a lane of chords on keys or a staff shows a slash chord's bass.
     Bass,
-    /// The clef of a lane of chords on a staff.
+    /// The clef of a lane on a staff, of chords or of notes.
     Clef,
     /// How a lane of notes with a drum part on it splits its hits: by sound or by drum.
     Drums,
@@ -102,11 +103,12 @@ pub struct LaneLine {
     pub shows: LaneShows,
     /// Where it takes its chords from, showing chords.
     pub from: ChordsFrom,
-    /// What it is drawn as, showing chords.
+    /// What it is drawn as: showing chords, any [`LaneInstrument`]; showing notes, keys or a
+    /// staff ([`LaneInstrument::for_notes`]).
     pub drawn: LaneInstrument,
     /// Whether it shows a slash chord's bass, showing chords on keys or a staff.
     pub bass: LaneBass,
-    /// Its clef, showing chords on a staff.
+    /// Its clef, on a staff; the grand staff only showing notes.
     pub clef: LaneClef,
     /// How it splits its hits, as a lane of drums.
     pub drums: LaneDrums,
@@ -225,11 +227,11 @@ pub enum LanesHit {
     Shows(Letter, LaneShows),
     /// Where a lane of chords takes them from, picked.
     From(Letter, ChordsFrom),
-    /// What a lane of chords is drawn as, picked.
+    /// What a lane is drawn as, picked.
     Drawn(Letter, LaneInstrument),
     /// Whether a lane of chords shows a slash chord's bass, picked.
     Bass(Letter, LaneBass),
-    /// A lane of chords' clef, picked.
+    /// A lane's clef on a staff, picked.
     Clef(Letter, LaneClef),
     /// How a lane of drums splits its hits, picked.
     Drums(Letter, LaneDrums),
@@ -1658,15 +1660,34 @@ fn drums_word(words: &Catalog, drums: LaneDrums) -> String {
         .into_owned()
 }
 
-/// What a lane of chords' clef `clef` says.
+/// What a lane's clef `clef` says.
 fn clef_word(words: &Catalog, clef: LaneClef) -> String {
     words
         .msg(match clef {
             LaneClef::Auto => "lanes-value-auto",
             LaneClef::Treble => "lanes-value-treble",
             LaneClef::Bass => "lanes-value-bass",
+            LaneClef::Grand => "lanes-value-grand",
         })
         .into_owned()
+}
+
+/// What `lane` is drawn as, read for what it shows: a lane of notes draws keys or a staff alone.
+fn drawn_of(lane: &LaneLine) -> LaneInstrument {
+    match lane.shows {
+        LaneShows::Notes => lane.drawn.for_notes(),
+        _ => lane.drawn,
+    }
+}
+
+/// `lane`'s clef, read for what it shows: a lane of chords has no grand staff, and reads it as
+/// Auto.
+fn clef_of(lane: &LaneLine) -> LaneClef {
+    match (lane.shows, lane.clef) {
+        (LaneShows::Notes, clef) => clef,
+        (_, LaneClef::Grand) => LaneClef::Auto,
+        (_, clef) => clef,
+    }
 }
 
 /// A lane's setting's name, in its settings list.
@@ -1705,6 +1726,12 @@ fn badge_words(words: &Catalog, lane: &LaneLine) -> String {
                 ],
             )
             .into_owned(),
+        LaneShows::Notes if drawn_of(lane) == LaneInstrument::Staff => words
+            .msg_with(
+                "lanes-badge-notes",
+                &[("drawn", drawn_word(words, LaneInstrument::Staff).into())],
+            )
+            .into_owned(),
         shows => shows_word(words, shows),
     }
 }
@@ -1721,8 +1748,8 @@ fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
 /// The settings a lane's list has a row for: what it shows (not on a dedicated lane, whose kind
 /// is fixed), and for a lane of chords its source (with no part on it: with parts, its chords are
 /// theirs), what it is drawn as, its bass (on keys or a staff, as a shape held on strings has its
-/// bass in it) and its clef (on a staff); for a lane of notes with a drum part of `parts` on it,
-/// how its drums are split.
+/// bass in it) and its clef (on a staff); for a lane of notes, what it is drawn as (keys or a
+/// staff), its clef on a staff, and with a drum part of `parts` on it, how its drums are split.
 fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
     let mut settings = Vec::new();
     if !lane.dedicated() {
@@ -1732,8 +1759,14 @@ fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
         .parts
         .iter()
         .any(|&part| parts.get(part).is_some_and(|p| p.kind == PartKind::Drums));
-    if lane.shows == LaneShows::Notes && drums {
-        settings.push(LaneSetting::Drums);
+    if lane.shows == LaneShows::Notes {
+        settings.push(LaneSetting::Drawn);
+        if drawn_of(lane) == LaneInstrument::Staff {
+            settings.push(LaneSetting::Clef);
+        }
+        if drums {
+            settings.push(LaneSetting::Drums);
+        }
     }
     if lane.shows == LaneShows::Chords {
         if lane.parts.is_empty() {
@@ -1755,9 +1788,9 @@ fn setting_value(words: &Catalog, lane: &LaneLine, setting: LaneSetting) -> Stri
     match setting {
         LaneSetting::Shows => shows_word(words, lane.shows),
         LaneSetting::From => from_word(words, lane.from),
-        LaneSetting::Drawn => drawn_word(words, lane.drawn),
+        LaneSetting::Drawn => drawn_word(words, drawn_of(lane)),
         LaneSetting::Bass => bass_word(words, lane.bass),
-        LaneSetting::Clef => clef_word(words, lane.clef),
+        LaneSetting::Clef => clef_word(words, clef_of(lane)),
         LaneSetting::Drums => drums_word(words, lane.drums),
     }
 }
@@ -1840,18 +1873,36 @@ fn list_items(
                         .checked(lane.from == from)
                         .enabled(enabled)
                 })),
-                LaneSetting::Drawn => items.extend(LaneInstrument::ALL.map(|drawn| {
-                    ListItem::item(drawn_word(words, drawn), LanesHit::Drawn(letter, drawn))
-                        .checked(lane.drawn == drawn)
-                })),
+                // A lane of notes is drawn on keys or a staff; a lane of chords on any.
+                LaneSetting::Drawn => items.extend(
+                    if lane.shows == LaneShows::Notes {
+                        &LaneInstrument::NOTES[..]
+                    } else {
+                        &LaneInstrument::ALL[..]
+                    }
+                    .iter()
+                    .map(|&drawn| {
+                        ListItem::item(drawn_word(words, drawn), LanesHit::Drawn(letter, drawn))
+                            .checked(drawn_of(lane) == drawn)
+                    }),
+                ),
                 LaneSetting::Bass => items.extend(LaneBass::ALL.map(|bass| {
                     ListItem::item(bass_word(words, bass), LanesHit::Bass(letter, bass))
                         .checked(lane.bass == bass)
                 })),
-                LaneSetting::Clef => items.extend(LaneClef::ALL.map(|clef| {
-                    ListItem::item(clef_word(words, clef), LanesHit::Clef(letter, clef))
-                        .checked(lane.clef == clef)
-                })),
+                // The grand staff only on a lane of notes: a chord card has one staff.
+                LaneSetting::Clef => items.extend(
+                    if lane.shows == LaneShows::Notes {
+                        &LaneClef::ALL[..]
+                    } else {
+                        &LaneClef::CHORDS[..]
+                    }
+                    .iter()
+                    .map(|&clef| {
+                        ListItem::item(clef_word(words, clef), LanesHit::Clef(letter, clef))
+                            .checked(clef_of(lane) == clef)
+                    }),
+                ),
                 LaneSetting::Drums => items.extend(LaneDrums::ALL.map(|drums| {
                     ListItem::item(drums_word(words, drums), LanesHit::Drums(letter, drums))
                         .checked(lane.drums == drums)
@@ -2634,6 +2685,7 @@ mod tests {
             hits(&v, LanesList::Settings(a)),
             [
                 LanesHit::Setting(a, LaneSetting::Shows),
+                LanesHit::Setting(a, LaneSetting::Drawn),
                 LanesHit::Rename(a),
                 LanesHit::Remove(a),
             ]
@@ -2712,6 +2764,54 @@ mod tests {
                 LanesHit::Rename(c),
             ],
         );
+    }
+
+    #[test]
+    fn a_lane_of_notes_is_drawn_on_keys_or_a_staff_with_a_grand_clef() {
+        let (parts, mut lanes) = song();
+        let a = letter(0);
+        let v = view(&parts, &lanes);
+        // Keys or a staff, keys checked; no clef on keys.
+        assert_eq!(
+            hits(&v, LanesList::Setting(a, LaneSetting::Drawn)),
+            [
+                LanesHit::Drawn(a, LaneInstrument::Keys),
+                LanesHit::Drawn(a, LaneInstrument::Staff)
+            ]
+        );
+        assert!(
+            !hits(&v, LanesList::Settings(a)).contains(&LanesHit::Setting(a, LaneSetting::Clef))
+        );
+        // On a staff: the clef, with the grand staff, which a lane of chords has not.
+        lanes[0].drawn = LaneInstrument::Staff;
+        lanes[0].clef = LaneClef::Grand;
+        let v = view(&parts, &lanes);
+        assert!(
+            hits(&v, LanesList::Settings(a)).contains(&LanesHit::Setting(a, LaneSetting::Clef))
+        );
+        let clefs = items(&v, LanesList::Setting(a, LaneSetting::Clef));
+        assert_eq!(clefs.len(), 4);
+        assert!(
+            clefs
+                .iter()
+                .any(|i| i.1 == LanesHit::Clef(a, LaneClef::Grand) && i.2)
+        );
+        assert_eq!(badge_words(words(), &lanes[0]), "Notes · Staff");
+        // A lane of chords on a staff keeps three clefs.
+        let c = letter(2);
+        lanes[2].drawn = LaneInstrument::Staff;
+        let v = view(&parts, &lanes);
+        assert_eq!(items(&v, LanesList::Setting(c, LaneSetting::Clef)).len(), 3);
+        // A guitar kept from a lane of chords reads as keys.
+        lanes[0].drawn = LaneInstrument::Guitar;
+        let v = view(&parts, &lanes);
+        let drawn = items(&v, LanesList::Setting(a, LaneSetting::Drawn));
+        assert!(
+            drawn
+                .iter()
+                .any(|i| i.1 == LanesHit::Drawn(a, LaneInstrument::Keys) && i.2)
+        );
+        assert_eq!(badge_words(words(), &lanes[0]), "Notes");
     }
 
     #[test]

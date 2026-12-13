@@ -234,7 +234,7 @@ use pm_display::{Arrange, ArrangeHit, Layout, Lead, ListItem, ListPopup, Split};
 use pm_display::{
     BrowserHit, BrowserLayout, ColorGuide, ControlHit, Controls, DrumTrack, DrumTracks,
     HelpSection, HelpSheet, LyricChords, LyricsPosition, LyricsView, Overlay, PartLine,
-    PlayedChords, QrMatrix, Scheme, Screen, Shown, Text,
+    PlayedChords, QrMatrix, Scheme, Screen, Shown, StaffLine, Text,
 };
 use pm_display::{
     ChoiceHit, ChordPartChoice, ChordsFrom, ColorOpen, FrameHit, FrameView, LaneChoice, LaneLine,
@@ -515,14 +515,14 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane L:N,N]... \
-                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
+                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
-                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
+                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
@@ -579,6 +579,8 @@ struct Args {
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys at the start (`--hit-line`).
     hit_line: bool,
+    /// Where the play line stands on a staff lane at the start (`--staff-line`).
+    staff_line: StaffLine,
     /// Whether All parts is a grid of a box per kind of instrument at the start
     /// (`--every-grid`).
     every_grid: bool,
@@ -836,6 +838,7 @@ fn parse_args(
         roll_chords: settings.display.roll_chords(),
         beat_lines: settings.display.beat_lines,
         hit_line: settings.display.hit_line,
+        staff_line: settings.display.staff_line(),
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
         grid_drums: settings.display.grid_drums,
@@ -1106,6 +1109,14 @@ fn parse_args(
                     Some("off") => false,
                     _ => bail!("--hit-line needs on or off"),
                 };
+            }
+            Some("--staff-line") => {
+                args.staff_line = it
+                    .next()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(StaffLine::from_name)
+                    .context("--staff-line needs 25, 33 or 50")?;
             }
             Some("--every-grid") => {
                 args.every_grid = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -1768,6 +1779,7 @@ impl Loaded {
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
+            staff_line: StaffLine::default(),
             every_grid: false,
             grid_speed: false,
             grid_drums: false,
@@ -2388,6 +2400,8 @@ struct App {
     beat_lines: bool,
     /// Whether notes are played as they cross a line above the keys (the View panel).
     hit_line: bool,
+    /// Where the play line stands on a staff lane (the View panel).
+    staff_line: StaffLine,
     /// Whether All parts is a grid of a box per kind of instrument (the View panel,
     /// Shift+A).
     every_grid: bool,
@@ -4752,6 +4766,7 @@ impl App {
                 .then(|| self.settings.display.lyrics_position()),
             last_chord: self.last_chord,
             hit_line: self.hit_line,
+            staff_line: self.staff_line,
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
             grid_drums: Some(self.grid_drums),
@@ -5398,6 +5413,7 @@ impl App {
             SideHit::LyricsPosition(position) => self.set_lyrics_position(position),
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::HitLine => self.toggle_hit_line(),
+            SideHit::StaffLine(line) => self.set_staff_line(line),
             SideHit::EveryGrid => self.toggle_every_grid(),
             SideHit::GridSpeed => self.toggle_grid_speed(),
             SideHit::GridDrums => self.toggle_grid_drums(),
@@ -5501,6 +5517,7 @@ impl App {
             roll_chords: self.roll_chords,
             beat_lines: self.beat_lines,
             hit_line: self.hit_line,
+            staff_line: self.staff_line,
             every_grid: self.every_grid,
             grid_speed: self.grid_speed,
             grid_drums: self.grid_drums,
@@ -6818,6 +6835,17 @@ impl App {
             "notice-hit-line-on"
         } else {
             "notice-hit-line-off"
+        }));
+    }
+
+    /// Where the play line stands on a staff lane (the View panel), remembered.
+    fn set_staff_line(&mut self, line: StaffLine) {
+        self.staff_line = line;
+        self.remember(|s| s.display.set_staff_line(line));
+        self.notify(say(match line {
+            StaffLine::Quarter => "notice-staff-line-quarter",
+            StaffLine::Third => "notice-staff-line-third",
+            StaffLine::Half => "notice-staff-line-half",
         }));
     }
 
@@ -8242,6 +8270,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         roll_chords: args.roll_chords,
         beat_lines: args.beat_lines,
         hit_line: args.hit_line,
+        staff_line: args.staff_line,
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
         grid_drums: args.grid_drums,

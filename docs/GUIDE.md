@@ -471,9 +471,9 @@ its values in the list's place, the current one checked:
 |---|---|
 | **Shows** (a lane with parts) | **Notes** or **Chords**, keeping the lane's parts. A dedicated lane, of the song's chords or of the lyrics, has no Shows row: what it shows is fixed, and a lane of lyrics is made from **New lane** alone. |
 | **From** (the song's chords) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
-| **Drawn as** (chords) | **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names** |
+| **Drawn as** | Chords: **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names**. Notes: **Keys** or **Staff** ([a staff lane](#a-staff-lane-of-notes)) |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
-| **Clef** (chords on a staff) | **Auto**, **Treble** or **Bass** |
+| **Clef** (on a staff) | **Auto**, **Treble** or **Bass**, and on a lane of notes **Grand** |
 | **Drums** (notes, with a drum part on the lane) | **Every sound**, a track for each of the thirteen drum sounds, or **By drum**, six: every hi-hat on one track, every tom on one, and so on |
 | **Rename** | Type the name, then **Enter** |
 | **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard. A lane with parts on it, or of chords or lyrics, asks first: the row reads **Sure? Remove lane**, and a second click removes it |
@@ -641,6 +641,46 @@ Every part, including those past 9, can be reached with the panels' cursor:
 The part under the cursor is lit and outlined, on either panel, and the panel scrolls to keep it in
 view.
 
+### A staff lane of notes
+
+A lane of notes can be drawn on a staff instead of keys (**Drawn as** **Staff**; `--lane-instrument
+A:staff`): every note of its parts sits on the staff by its pitch, and they move right to left
+past a dashed green **play line**, as notes fall on the other lanes. Play a note as its head
+crosses the line. Right of the line is what is coming, left of it what was just played. A note's
+length is a bar along its line or space, its tail; there are no written note values, rests or ties,
+so the rhythm reads as distance, as on the falling notes. Notes moving sideways move as many
+pixels a second as the notes fall on the other lanes, so every lane keeps one speed, and a staff
+lane can stand beside lanes of keys, each player reading their own.
+
+- **Clef** (`--lane-clef A:grand`): **Auto** picks the treble clef when nine notes in ten of the
+  lane's parts fit it with three ledger lines at most (F3 and up), the bass when they fit the bass
+  (G4 and down), the one nearer the middle of the notes when both do, and the **Grand** staff,
+  treble over bass joined by a brace and split at middle C, when neither does. It is chosen for
+  the whole song, so the staff never changes while it plays. **Treble**, **Bass** and **Grand** fix
+  it.
+- **The key**: the clef and the key signature stay at the left, the notes sliding under them. The
+  key is the file's key signature, moved with the song's transposition; a song with none is
+  written in C. Each note that differs from the key has its sharp, flat or natural, every time,
+  as nothing carries through the bar. Where the key changes a thin double bar crosses the staff,
+  and the signature at the left changes as the double bar reaches the play line.
+- **Bar lines** cross the staff at every bar; with **Beat lines on the lanes** in the View panel,
+  fainter ones mark the beats.
+- Notes starting within 40 ms of each other stack as one chord, so a chord played in by hand
+  reads as one. The staff is as tall as the notes of the song need, its lines no farther apart
+  than a line of text and no closer than half of one; a note past the lane's edge is cut off.
+- The heads are blue, or in the notes' colors with **Staff notes in note colors**, carry their
+  letters with **Note names on the staff**, and go dark once they sound with **Darken struck
+  notes**, as on the chord staff.
+- **Staff play line** in the View panel (`--staff-line 25|33|50`; 25% at first) stands the play
+  line a quarter, a third or half of the way across the lane, always clear of the clef and key.
+- A staff lane has no keys, so auto-fit, the lane's keyboard and the played chord's names leave it
+  out. Drum parts on it are not drawn on the staff (they light the pads); a lane with only drums
+  stays a lane of drums. A lane of chords set to a guitar, ukulele or names, turned to notes, draws
+  keys.
+
+Give a staff lane a wide box to read further ahead, such as the full width across the top of the
+layout.
+
 ### Lanes on the command line
 
 Lanes are named by their letter on the command line too:
@@ -650,9 +690,9 @@ Lanes are named by their letter on the command line too:
 | `--lane B:3,4` | Puts parts 3 and 4 on lane B |
 | `--lane-name "A:Right hand"` | Names lane A |
 | `--lane-type C:chart` | What lane C shows: `notes`, `chords` (the chart when the song has one, else detected), `chart`, `detected`, `chord-part`, or `lyrics` |
-| `--lane-instrument C:guitar` | What a lane of chords is drawn as: `keys`, `guitar`, `ukulele`, `staff` or `names` |
+| `--lane-instrument C:guitar` | What a lane is drawn as: of chords, `keys`, `guitar`, `ukulele`, `staff` or `names`; of notes, `keys` or `staff` |
 | `--lane-bass C:off` | A lane of chords' slash chord bass: `auto`, `on` or `off` |
-| `--lane-clef C:bass` | A lane of chords' clef on a staff: `auto`, `treble` or `bass` |
+| `--lane-clef C:bass` | A lane's clef on a staff: `auto`, `treble` or `bass`, and on a lane of notes `grand` |
 | `--lane-drums D:drums` | How a lane of drums splits its hits: `sounds` (a track for each sound) or `drums` (one for each drum) |
 | `--i-play A,B` | Turns I play on for lanes A and B |
 | `--lane-solo A` | Solos lane A |
@@ -872,7 +912,7 @@ The **View** panel has what the screen shows:
 | **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, the color guide, softer colors, note strength, darken struck notes |
 | **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, chord names in root colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
-| **Lanes and grid** | The hit line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar, a packaged song's parts by channel |
+| **Lanes and grid** | The hit line, the staff play line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar, a packaged song's parts by channel |
 
 The **Settings** panel has what you change least:
 
@@ -998,6 +1038,10 @@ top of the keys to a thin dashed green line a little above them: play as a note 
 when its key lights up. The note goes on falling to the keys after, so a late press still has it in sight, and so do the
 chord names and lines on the lanes. The boxes of the all-parts grid keep their notes falling all
 the way to their keys: a box is small and is not there to play from.
+
+**Staff play line** (the View panel; 25% at first, or `--staff-line 33`) stands a [staff
+lane](#a-staff-lane-of-notes)'s play line a quarter, a third or half of the way across the lane.
+The line is always shown there, drawn as the hit line is.
 
 **Beat lines on the lanes** (the View panel; off at first, or `--beat-lines on`)
 draws a faint gray line across the lanes at every beat, falling with the notes, and an amber

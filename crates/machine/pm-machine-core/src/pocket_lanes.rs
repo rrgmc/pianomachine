@@ -156,13 +156,15 @@ struct FileLane {
     /// Where a lane of chords takes them from: `chart`, `detected` or `chord-part`.
     #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
     from: ChordsFrom,
-    /// What a lane of chords is drawn as: `keys`, `guitar`, `ukulele`, `staff` or `names`.
+    /// What a lane is drawn as: of chords, `keys`, `guitar`, `ukulele`, `staff` or `names`; of
+    /// notes, `keys` or `staff`.
     #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
     drawn: LaneInstrument,
     /// Whether a lane of chords on keys shows a slash chord's bass: `auto`, `on` or `off`.
     #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
     bass: LaneBass,
-    /// Which clef a lane of chords on a staff uses: `auto`, `treble` or `bass`.
+    /// Which clef a lane on a staff uses: `auto`, `treble` or `bass`, and on a lane of notes
+    /// `grand`.
     #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
     clef: LaneClef,
     /// I play: the lane's parts fall and are silent, for the player.

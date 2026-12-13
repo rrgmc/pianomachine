@@ -1,0 +1,877 @@
+//! A lane of notes drawn on a staff that scrolls sideways: every note of the lane's parts placed
+//! on the staff by pitch and along it by time, moving right to left past a play line, with no
+//! written durations, rests or ties; see [the
+//! decision](../../../docs/decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways).
+//!
+//! **What is fixed for the song** is worked out once from the lane's notes ([`Reach::of`]): the
+//! staff Auto picks ([`Staves`]), how far the notes reach on it, and the key a song with no key
+//! signature is written in ([`unwritten_key`]). **What moves** is laid out each frame by
+//! [`lay_out`], a pure function of the notes in view, the moment, the lane's rect and its scale,
+//! tested without a window; [`draw`] puts it on the screen.
+//!
+//! A note's head stands at the moment it starts, [`Roll::play_x`] at the moment shown, and moves
+//! left as many pixels a second as the falling notes fall ([`Roll::px_per_us`]), so every lane
+//! moves at one speed. Its length is a tail along its line or space; notes starting within
+//! [`CLUSTER_US`] of each other on one staff stack as one cluster, so a played-in chord does not
+//! smear. Accidentals are written against the key ([`pm_staff::ClusterLayout::layout_in_key`]),
+//! on every note that differs from it, as nothing carries through a bar.
+
+use std::ops::RangeInclusive;
+
+use pm_song::{Song, TempoMap};
+use pm_staff::{
+    Clef, ClusterLayout, GrandStaffMetrics, KeySignature, NoteHead, SpelledPitch, StaffMetrics,
+    StaffStyle,
+};
+use sdl3::render::{FPoint, FRect, WindowCanvas};
+
+use crate::color::{Rgb, shade};
+use crate::staff_lane::LaneClef;
+use crate::text::Text;
+use crate::ui::Shapes;
+
+/// How close two notes' starts are, in microseconds, to stack as one cluster on a staff: a chord
+/// played in by hand starts its notes a little apart.
+pub const CLUSTER_US: u64 = 40_000;
+
+/// How much of a lane's notes one staff must take for Auto to pick it: nine in ten.
+const FITTING_SHARE: f64 = 0.9;
+
+/// The lowest key a treble staff takes for Auto: F3, three ledger lines under it.
+const TREBLE_LOWEST: u8 = 53;
+
+/// The highest key a bass staff takes for Auto: G4, three ledger lines over it.
+const BASS_HIGHEST: u8 = 67;
+
+/// The middle line of each staff, as a MIDI key: B4 on the treble, D3 on the bass. Auto, with
+/// both staves fitting, picks the one whose middle the lane's median note is nearer.
+const MIDDLE_LINE: [(Clef, u8); 2] = [(Clef::Treble, 71), (Clef::Bass, 50)];
+
+/// Where the play line stands on a staff lane: a share of the lane's width from its left. Right
+/// of it is what is coming, left of it what was just played.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum StaffLine {
+    /// A quarter of the way in.
+    #[default]
+    Quarter,
+    /// A third of the way in.
+    Third,
+    /// Half way.
+    Half,
+}
+
+impl StaffLine {
+    /// Every place, in the order the View panel offers them.
+    pub const ALL: [StaffLine; 3] = [StaffLine::Quarter, StaffLine::Third, StaffLine::Half];
+
+    /// The place's name in `settings.json` and for `--staff-line`: its share in percent.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            StaffLine::Quarter => "25",
+            StaffLine::Third => "33",
+            StaffLine::Half => "50",
+        }
+    }
+
+    /// The place named `name`, as [`StaffLine::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|l| l.name() == name)
+    }
+
+    /// The share of the lane's width it stands at, from its left.
+    #[must_use]
+    pub fn share(self) -> f32 {
+        match self {
+            StaffLine::Quarter => 0.25,
+            StaffLine::Third => 1.0 / 3.0,
+            StaffLine::Half => 0.5,
+        }
+    }
+
+    /// The key of the words for the place, in the View panel.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            StaffLine::Quarter => "panel-staff-line-quarter",
+            StaffLine::Third => "panel-staff-line-third",
+            StaffLine::Half => "panel-staff-line-half",
+        }
+    }
+}
+
+/// Which staves a staff lane of notes draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Staves {
+    /// One staff in this clef.
+    One(Clef),
+    /// The grand staff: treble over bass, split at middle C, joined by a brace.
+    Grand,
+}
+
+impl Staves {
+    /// The staves `clef` asks for, `auto` being what [`LaneClef::Auto`] picks.
+    #[must_use]
+    pub fn of(clef: LaneClef, auto: Staves) -> Self {
+        match clef {
+            LaneClef::Auto => auto,
+            LaneClef::Treble => Staves::One(Clef::Treble),
+            LaneClef::Bass => Staves::One(Clef::Bass),
+            LaneClef::Grand => Staves::Grand,
+        }
+    }
+}
+
+/// A lane's notes over the whole song, worked out once: what Auto picks, how far they reach,
+/// and the key to write them in where the song sets none.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reach {
+    /// The staves [`LaneClef::Auto`] picks ([`auto_staves`]).
+    pub auto: Staves,
+    /// The lowest and highest key, of every note; `None` with none.
+    pub all: Option<(u8, u8)>,
+    /// The lowest and highest key at or above middle C, the grand staff's treble.
+    pub treble: Option<(u8, u8)>,
+    /// The lowest and highest key below middle C, the grand staff's bass.
+    pub bass: Option<(u8, u8)>,
+    /// The key the notes are written in where the song sets none ([`unwritten_key`]).
+    pub unwritten: KeySignature,
+}
+
+impl Reach {
+    /// The reach of `notes`, `(start_us, end_us, key)` each, transposed.
+    #[must_use]
+    pub fn of(notes: &[(u64, u64, u8)]) -> Self {
+        let span = |keys: &mut dyn Iterator<Item = u8>| {
+            keys.fold(None, |span: Option<(u8, u8)>, k| {
+                Some(span.map_or((k, k), |(lo, hi)| (lo.min(k), hi.max(k))))
+            })
+        };
+        let keys = || notes.iter().map(|&(_, _, k)| k);
+        let middle_c = GrandStaffMetrics::MIDDLE_C;
+        Self {
+            auto: auto_staves(keys().collect()),
+            all: span(&mut keys()),
+            treble: span(&mut keys().filter(|&k| k >= middle_c)),
+            bass: span(&mut keys().filter(|&k| k < middle_c)),
+            unwritten: unwritten_key(notes),
+        }
+    }
+
+    /// The steps `clef`'s staff reaches from its bottom line over `span` keys, wide enough for
+    /// either spelling of its outermost notes; the five lines alone with none.
+    fn steps(span: Option<(u8, u8)>, clef: Clef) -> RangeInclusive<i32> {
+        span.map_or(0..=8, |(lo, hi)| {
+            SpelledPitch::from_midi_sharps(lo).staff_step(clef)
+                ..=SpelledPitch::from_midi_flats(hi).staff_step(clef)
+        })
+    }
+}
+
+/// The staves [`LaneClef::Auto`] picks for a lane whose notes are `keys`, transposed: the treble
+/// when nine in ten are at or above F3 (three ledger lines under it), the bass when nine in ten
+/// are at or below G4 (three over it), the one whose middle line the median is nearer when both
+/// hold, and the grand staff when neither does. Treble with no note.
+#[must_use]
+pub fn auto_staves(mut keys: Vec<u8>) -> Staves {
+    if keys.is_empty() {
+        return Staves::One(Clef::Treble);
+    }
+    let fits = |n: usize| n as f64 >= keys.len() as f64 * FITTING_SHARE;
+    let treble = fits(keys.iter().filter(|&&k| k >= TREBLE_LOWEST).count());
+    let bass = fits(keys.iter().filter(|&&k| k <= BASS_HIGHEST).count());
+    match (treble, bass) {
+        (true, false) => Staves::One(Clef::Treble),
+        (false, true) => Staves::One(Clef::Bass),
+        (false, false) => Staves::Grand,
+        (true, true) => {
+            let mid = keys.len() / 2;
+            let (_, &mut median, _) = keys.select_nth_unstable(mid);
+            let off = |line: u8| median.abs_diff(line);
+            MIDDLE_LINE
+                .into_iter()
+                .min_by_key(|&(_, line)| off(line))
+                .map_or(Staves::One(Clef::Treble), |(clef, _)| Staves::One(clef))
+        }
+    }
+}
+
+/// The key a lane's notes are written in where the song sets no key signature: C. This is where
+/// an estimate from the notes (`(start_us, end_us, key)` each, the whole song's) goes in.
+#[must_use]
+pub fn unwritten_key(_notes: &[(u64, u64, u8)]) -> KeySignature {
+    KeySignature::C
+}
+
+/// The key a lane is written in at `time_us`: the song's key signature there ([`Song::key_at`]),
+/// moved by `transpose` as the notes are, or `unwritten` where the song sets none.
+#[must_use]
+pub fn key_at(song: &Song, transpose: i8, unwritten: KeySignature, time_us: u64) -> KeySignature {
+    song.key_at(time_us).map_or(unwritten, |k| {
+        KeySignature::new(k.transposed(transpose).fifths)
+    })
+}
+
+/// The staff or staves laid out in a lane.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Geometry {
+    /// One staff, in its clef.
+    One(Clef, StaffMetrics),
+    /// The grand staff.
+    Grand(GrandStaffMetrics),
+}
+
+impl Geometry {
+    /// Fits `staves` in `rect` with room for the notes `reach` gives, the line gap held to
+    /// `gaps` ([`StaffMetrics::fit`]).
+    #[must_use]
+    pub fn fit(rect: FRect, staves: Staves, reach: &Reach, gaps: RangeInclusive<f32>) -> Self {
+        match staves {
+            Staves::One(clef) => {
+                let steps = Reach::steps(reach.all, clef);
+                let metrics = StaffMetrics::fit(rect, *steps.start(), *steps.end(), gaps);
+                Geometry::One(clef, metrics)
+            }
+            Staves::Grand => Geometry::Grand(GrandStaffMetrics::fit(
+                rect,
+                Reach::steps(reach.treble, Clef::Treble),
+                Reach::steps(reach.bass, Clef::Bass),
+                gaps,
+            )),
+        }
+    }
+
+    /// The staff `key` goes on, with its clef.
+    #[must_use]
+    pub fn staff_for_key(&self, key: u8) -> (Clef, &StaffMetrics) {
+        match self {
+            Geometry::One(clef, metrics) => (*clef, metrics),
+            Geometry::Grand(grand) => grand.staff_for_key(key),
+        }
+    }
+
+    /// Each staff, top to bottom, with its clef.
+    pub fn staves(&self) -> impl Iterator<Item = (Clef, &StaffMetrics)> {
+        let (first, second) = match self {
+            Geometry::One(clef, metrics) => ((*clef, metrics), None),
+            Geometry::Grand(grand) => (
+                (Clef::Treble, &grand.treble),
+                Some((Clef::Bass, &grand.bass)),
+            ),
+        };
+        std::iter::once(first).chain(second)
+    }
+
+    /// The line gap, the same on both staves of the grand staff.
+    #[must_use]
+    pub fn line_gap(&self) -> f32 {
+        match self {
+            Geometry::One(_, metrics) => metrics.line_gap,
+            Geometry::Grand(grand) => grand.treble.line_gap,
+        }
+    }
+
+    /// The top line of the highest staff and the bottom line of the lowest, where bar lines run.
+    #[must_use]
+    pub fn span_y(&self) -> (f32, f32) {
+        match self {
+            Geometry::One(_, metrics) => (metrics.top_line_y, metrics.bottom_line_y),
+            Geometry::Grand(grand) => (grand.top_y(), grand.bottom_y()),
+        }
+    }
+
+    /// How wide the fixed start of the lane is in `key`: the brace on the grand staff, the clef
+    /// and the key signature, with room either side.
+    #[must_use]
+    pub fn start_width(&self, key: KeySignature) -> f32 {
+        let gap = self.line_gap();
+        let (_, metrics) = self.staves().next().expect("a staff");
+        let brace = match self {
+            Geometry::One(..) => 0.0,
+            Geometry::Grand(grand) => grand.brace_width(),
+        };
+        gap * 0.6 + brace + metrics.clef_width() + metrics.key_signature_width(key) + gap * 0.4
+    }
+}
+
+/// A note of a staff lane to lay out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RollNote {
+    /// When it starts, in microseconds.
+    pub start_us: u64,
+    /// When it ends.
+    pub end_us: u64,
+    /// Its key, transposed.
+    pub key: u8,
+    /// Its head's color, before it darkens.
+    pub color: Rgb,
+}
+
+/// A moment of a staff lane: where it is, how fast it moves, and how its notes are written.
+#[derive(Clone, Copy)]
+pub struct Roll<'a> {
+    /// The moment shown, in microseconds: at [`Roll::play_x`].
+    pub now_us: u64,
+    /// The lane's left and right edges.
+    pub edges: (f32, f32),
+    /// The play line's x.
+    pub play_x: f32,
+    /// How many pixels a microsecond moves a note left.
+    pub px_per_us: f64,
+    /// The staves.
+    pub geometry: &'a Geometry,
+    /// The key at a moment ([`key_at`]).
+    pub key: &'a dyn Fn(u64) -> KeySignature,
+    /// The song's beats and key changes.
+    pub tempo_map: &'a TempoMap,
+    /// Whether every beat has its line, the bars' stronger; off, the bars' alone.
+    pub beat_lines: bool,
+    /// Whether a head goes dark once its note has started.
+    pub dim_sounding: bool,
+    /// Whether each head carries its note's letter.
+    pub names: bool,
+}
+
+impl Roll<'_> {
+    /// The x of the moment `time_us`.
+    #[must_use]
+    pub fn x_of(&self, time_us: u64) -> f32 {
+        let ahead = time_us as f64 - self.now_us as f64;
+        (f64::from(self.play_x) + ahead * self.px_per_us) as f32
+    }
+
+    /// The moments at the lane's left and right edges, the first no earlier than 0.
+    #[must_use]
+    pub fn in_view(&self) -> (u64, u64) {
+        let us = |px: f32| (f64::from(px.max(0.0)) / self.px_per_us.max(1e-12)) as u64;
+        let (left, right) = self.edges;
+        (
+            self.now_us.saturating_sub(us(self.play_x - left)),
+            self.now_us.saturating_add(us(right - self.play_x)),
+        )
+    }
+}
+
+/// A note's tail: a bar along its line or space as long as it lasts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tail {
+    /// Where it is drawn.
+    pub rect: FRect,
+    /// Its color.
+    pub color: Rgb,
+}
+
+/// A staff lane laid out at a moment: what [`draw`] draws, back to front.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RollLayout {
+    /// Each beat line's x, and whether it starts a bar.
+    pub beats: Vec<(f32, bool)>,
+    /// Where the key changes, a thin double bar.
+    pub key_changes: Vec<f32>,
+    /// The notes' tails.
+    pub tails: Vec<Tail>,
+    /// The clusters of heads, each on its staff, with their accidentals and ledger lines.
+    pub clusters: Vec<(Clef, ClusterLayout)>,
+}
+
+/// Lays out `notes` (by start, transposed, those in [`Roll::in_view`] or more) at `roll`'s
+/// moment: the beat lines and key changes in view, each note's tail, and its head in a cluster
+/// with those starting within [`CLUSTER_US`] of it on its staff, spelled in the key at the
+/// cluster's start and darkened once started with [`Roll::dim_sounding`].
+#[must_use]
+pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
+    let (from, until) = roll.in_view();
+    let (left, right) = roll.edges;
+    let map = roll.tempo_map;
+    let first = map.beats.partition_point(|b| b.time_us < from);
+    let beats = map.beats[first..]
+        .iter()
+        .take_while(|b| b.time_us <= until)
+        .filter(|b| b.is_downbeat() || roll.beat_lines && map.is_counted(b))
+        .map(|b| (roll.x_of(b.time_us), b.is_downbeat()))
+        .collect();
+    let key_changes = map
+        .key_signatures
+        .windows(2)
+        .filter(|w| w[0].fifths != w[1].fifths && (from..=until).contains(&w[1].time_us))
+        .map(|w| roll.x_of(w[1].time_us))
+        .collect();
+
+    let mut tails = Vec::new();
+    let mut clusters = Vec::new();
+    // The cluster open on each staff: its start, and its notes.
+    let mut open: Vec<(Clef, u64, Vec<RollNote>)> = Vec::new();
+    let close = |clusters: &mut Vec<(Clef, ClusterLayout)>,
+                 (clef, start, notes): (Clef, u64, Vec<RollNote>)| {
+        clusters.push((clef, cluster(roll, clef, start, &notes)));
+    };
+    for note in notes {
+        let (end_x, start_x) = (roll.x_of(note.end_us), roll.x_of(note.start_us));
+        if end_x < left || start_x > right {
+            continue;
+        }
+        let (clef, metrics) = roll.geometry.staff_for_key(note.key);
+        let color = tone(roll, note);
+        // Along its line or space, from its head to its end.
+        let key = (roll.key)(note.start_us);
+        let y = metrics.y_for_step(key.spell(note.key).staff_step(clef));
+        let h = (metrics.line_gap * 0.5).max(2.0);
+        tails.push(Tail {
+            rect: FRect::new(start_x, y - h * 0.5, (end_x - start_x).max(0.0), h),
+            color: shade(color, 0.55),
+        });
+        match open.iter().position(|(c, ..)| *c == clef) {
+            Some(at) if note.start_us <= open[at].1 + CLUSTER_US => open[at].2.push(*note),
+            Some(at) => {
+                let done = std::mem::replace(&mut open[at], (clef, note.start_us, vec![*note]));
+                close(&mut clusters, done);
+            }
+            None => open.push((clef, note.start_us, vec![*note])),
+        }
+    }
+    for done in open {
+        close(&mut clusters, done);
+    }
+    RollLayout {
+        beats,
+        key_changes,
+        tails,
+        clusters,
+    }
+}
+
+/// `note`'s head color at `roll`'s moment: darker once it has started, with
+/// [`Roll::dim_sounding`].
+fn tone(roll: &Roll, note: &RollNote) -> Rgb {
+    if roll.dim_sounding && note.start_us <= roll.now_us {
+        shade(note.color, 0.5)
+    } else {
+        note.color
+    }
+}
+
+/// The cluster of `notes` on `clef`'s staff starting at `start_us`, at its x, in the key there;
+/// a key twice is one head.
+fn cluster(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> ClusterLayout {
+    let key = (roll.key)(start_us);
+    let mut heads: Vec<NoteHead> = Vec::with_capacity(notes.len());
+    let mut keys: Vec<u8> = Vec::with_capacity(notes.len());
+    for note in notes {
+        if keys.contains(&note.key) {
+            continue;
+        }
+        keys.push(note.key);
+        let pitch = key.spell(note.key);
+        heads.push(NoteHead {
+            pitch,
+            color: tone(roll, note),
+            hollow: false,
+            label: roll.names.then(|| pitch.label()),
+        });
+    }
+    let metrics = match roll.geometry {
+        Geometry::One(_, metrics) => metrics,
+        Geometry::Grand(grand) => grand.staff(clef),
+    };
+    ClusterLayout::layout_in_key(metrics, clef, roll.x_of(start_us), &heads, key)
+}
+
+/// The colors a staff lane is drawn in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RollStyle {
+    /// Behind it all, and behind the fixed start.
+    pub back: Rgb,
+    /// The staff lines.
+    pub lines: Rgb,
+    /// A bar line.
+    pub bar: Rgb,
+    /// A beat line.
+    pub beat: Rgb,
+    /// The clef, brace, key signature and key changes.
+    pub ink: Rgb,
+}
+
+impl RollStyle {
+    /// The staff lane's look on `back`, the stage's color.
+    #[must_use]
+    pub fn on(back: Rgb) -> Self {
+        Self {
+            back,
+            lines: (105, 112, 130),
+            bar: (92, 98, 118),
+            beat: (44, 47, 60),
+            ink: (205, 210, 224),
+        }
+    }
+}
+
+/// Draws `layout` of `roll` in `rect`, the lane, clipped to it: the beat and bar lines, the
+/// staff lines, the key changes, the tails, the clusters and their letters; then the fixed start
+/// over the notes that have passed, on the back color: the brace, the clef or clefs and the key
+/// signature of `roll`'s moment. The play line is left to the caller, drawn as the hit line is.
+pub fn draw(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    rect: FRect,
+    (roll, layout): (&Roll, &RollLayout),
+    style: RollStyle,
+) -> Result<(), sdl3::Error> {
+    let previous = canvas.clip_rect();
+    canvas.set_clip_rect(sdl3::rect::Rect::new(
+        rect.x.floor() as i32,
+        rect.y.floor() as i32,
+        rect.w.ceil().max(1.0) as u32,
+        rect.h.ceil().max(1.0) as u32,
+    ));
+    let drawn = draw_clipped(canvas, text, rect, (roll, layout), style);
+    canvas.set_clip_rect(previous);
+    drawn
+}
+
+/// [`draw`], its clip set.
+fn draw_clipped(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    rect: FRect,
+    (roll, layout): (&Roll, &RollLayout),
+    style: RollStyle,
+) -> Result<(), sdl3::Error> {
+    let geometry = roll.geometry;
+    let (left, right) = (rect.x, rect.x + rect.w);
+    let (top_y, bottom_y) = geometry.span_y();
+    let mut pen = Shapes::default();
+    pen.rect(rect, style.back);
+    for &(x, bar) in &layout.beats {
+        let (color, w) = if bar {
+            (style.bar, 2.0)
+        } else {
+            (style.beat, 1.0)
+        };
+        pen.rect(FRect::new(x - w * 0.5, top_y, w, bottom_y - top_y), color);
+    }
+    for (_, metrics) in geometry.staves() {
+        pm_staff::draw_staff_lines(&mut pen, metrics, left, right, style.lines);
+    }
+    let gap = geometry.line_gap();
+    for &x in &layout.key_changes {
+        let w = (gap * 0.12).max(1.0);
+        for dx in [-gap * 0.2, gap * 0.2] {
+            pen.rect(
+                FRect::new(x + dx - w * 0.5, top_y, w, bottom_y - top_y),
+                style.ink,
+            );
+        }
+    }
+    for tail in &layout.tails {
+        pen.rect(tail.rect, tail.color);
+    }
+    let staff_style = StaffStyle {
+        line_color: style.lines,
+        ledger_color: style.lines,
+        clef_color: style.ink,
+        accidental_color: None,
+        stem_color: None,
+    };
+    for (clef, cluster) in &layout.clusters {
+        pm_staff::draw_cluster(&mut pen, metrics_of(geometry, *clef), cluster, &staff_style);
+    }
+    pen.draw(canvas)?;
+    if roll.names {
+        let tiny = text.tiny();
+        for (clef, cluster) in &layout.clusters {
+            pm_staff::draw_cluster_labels(
+                canvas,
+                tiny,
+                metrics_of(geometry, *clef),
+                cluster,
+                rect,
+            )?;
+        }
+    }
+
+    // The start of the staff stays, the notes sliding under it.
+    let key = (roll.key)(roll.now_us);
+    let width = geometry.start_width(key);
+    let mut start = Shapes::default();
+    start.rect(FRect::new(left, rect.y, width, rect.h), style.back);
+    let mut x = left + gap * 0.6;
+    if let Geometry::Grand(grand) = geometry {
+        x += grand.brace_width();
+        pm_staff::draw_brace(&mut start, grand, x, style.ink);
+        // A system's line joins its staves at their start.
+        let w = (gap * 0.12).max(1.0);
+        start.rect(FRect::new(x, top_y, w, bottom_y - top_y), style.ink);
+    }
+    for (clef, metrics) in geometry.staves() {
+        pm_staff::draw_staff_lines(&mut start, metrics, x, left + width, style.lines);
+        let clef_w = metrics.clef_width();
+        pm_staff::draw_clef(&mut start, metrics, clef, x + clef_w * 0.52, style.ink);
+        pm_staff::draw_key_signature(&mut start, metrics, clef, key, x + clef_w, style.ink);
+    }
+    // A faint edge, where the notes slide under.
+    start.stroke(
+        &[
+            FPoint::new(left + width, top_y),
+            FPoint::new(left + width, bottom_y),
+        ],
+        false,
+        1.0,
+        style.beat,
+    );
+    start.draw(canvas)
+}
+
+/// The metrics of `clef`'s staff in `geometry`.
+fn metrics_of(geometry: &Geometry, clef: Clef) -> &StaffMetrics {
+    match geometry {
+        Geometry::One(_, metrics) => metrics,
+        Geometry::Grand(grand) => grand.staff(clef),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pm_song::{Beat, KeySignature as SongKey};
+    use pm_staff::Accidental;
+
+    use super::*;
+
+    const BLUE: Rgb = (100, 170, 240);
+
+    fn note(start_ms: u64, end_ms: u64, key: u8) -> RollNote {
+        RollNote {
+            start_us: start_ms * 1000,
+            end_us: end_ms * 1000,
+            key,
+            color: BLUE,
+        }
+    }
+
+    fn treble() -> Geometry {
+        Geometry::One(Clef::Treble, StaffMetrics::with_line_gap(200.0, 10.0))
+    }
+
+    /// A lane from 0 to 1000 pixels, its line at 250, a pixel a millisecond, at `now_ms`.
+    fn roll<'a>(
+        now_ms: u64,
+        geometry: &'a Geometry,
+        key: &'a dyn Fn(u64) -> KeySignature,
+        map: &'a TempoMap,
+    ) -> Roll<'a> {
+        Roll {
+            now_us: now_ms * 1000,
+            edges: (0.0, 1000.0),
+            play_x: 250.0,
+            px_per_us: 0.001,
+            geometry,
+            key,
+            tempo_map: map,
+            beat_lines: true,
+            dim_sounding: false,
+            names: false,
+        }
+    }
+
+    #[test]
+    fn auto_picks_the_staff_nine_notes_in_ten_fit() {
+        // A tune around middle C and up: treble.
+        assert_eq!(
+            auto_staves(vec![60, 64, 67, 72, 76]),
+            Staves::One(Clef::Treble)
+        );
+        // A bass line: bass.
+        assert_eq!(
+            auto_staves(vec![36, 40, 43, 48, 52]),
+            Staves::One(Clef::Bass)
+        );
+        // Both fit (C4 to G4): the median is nearer the treble's middle line.
+        assert_eq!(
+            auto_staves(vec![60, 62, 64, 65, 67]),
+            Staves::One(Clef::Treble)
+        );
+        // Both fit (F3 to C4): nearer the bass's middle.
+        assert_eq!(
+            auto_staves(vec![53, 55, 57, 59, 60]),
+            Staves::One(Clef::Bass)
+        );
+        // A piano part over both: the grand staff.
+        assert_eq!(auto_staves(vec![36, 43, 48, 72, 76, 79]), Staves::Grand);
+        // One stray note in ten is let through.
+        let mut tune = vec![72; 9];
+        tune.push(40);
+        assert_eq!(auto_staves(tune), Staves::One(Clef::Treble));
+        assert_eq!(auto_staves(Vec::new()), Staves::One(Clef::Treble));
+    }
+
+    #[test]
+    fn the_setting_overrides_auto() {
+        let auto = Staves::One(Clef::Bass);
+        assert_eq!(Staves::of(LaneClef::Auto, auto), auto);
+        assert_eq!(
+            Staves::of(LaneClef::Treble, auto),
+            Staves::One(Clef::Treble)
+        );
+        assert_eq!(Staves::of(LaneClef::Grand, auto), Staves::Grand);
+    }
+
+    #[test]
+    fn the_reach_splits_at_middle_c() {
+        let reach = Reach::of(&[(0, 1, 40), (0, 1, 59), (0, 1, 60), (0, 1, 84)]);
+        assert_eq!(reach.all, Some((40, 84)));
+        assert_eq!(reach.bass, Some((40, 59)));
+        assert_eq!(reach.treble, Some((60, 84)));
+        assert_eq!(reach.unwritten, KeySignature::C);
+        // The staff is fitted over those notes: C6 is two ledger lines over the treble.
+        let rect = FRect::new(0.0, 0.0, 400.0, 400.0);
+        let g = Geometry::fit(rect, Staves::One(Clef::Treble), &reach, 4.0..=12.0);
+        let (_, m) = g.staff_for_key(84);
+        assert!(m.y_for_step(12) >= rect.y);
+    }
+
+    #[test]
+    fn a_note_moves_left_at_the_falling_speed() {
+        let g = treble();
+        let map = TempoMap::default();
+        let key = |_| KeySignature::C;
+        let notes = [note(1000, 1500, 72)];
+        // A second ahead: a thousand pixels right of the line, out of view.
+        let at = |now| lay_out(&roll(now, &g, &key, &map), &notes);
+        assert!(at(0).clusters.is_empty());
+        // Half a second ahead: 500 pixels right of the line.
+        let layout = at(500);
+        assert_eq!(layout.clusters.len(), 1);
+        let head = &layout.clusters[0].1.notes[0];
+        assert!((head.x - 750.0).abs() < 0.01);
+        // On the line as it sounds, its tail 500 pixels long behind it.
+        let layout = at(1000);
+        assert!((layout.clusters[0].1.notes[0].x - 250.0).abs() < 0.01);
+        assert!((layout.tails[0].rect.w - 500.0).abs() < 0.01);
+        // Past: left of the line, until its tail has left the lane.
+        assert_eq!(at(1200).clusters.len(), 1);
+        assert!(at(1800).clusters.is_empty());
+    }
+
+    #[test]
+    fn notes_close_together_on_a_staff_stack_as_one_cluster() {
+        let g = Geometry::Grand(GrandStaffMetrics::from_rect(
+            FRect::new(0.0, 0.0, 400.0, 300.0),
+            0..=8,
+            0..=8,
+        ));
+        let map = TempoMap::default();
+        let key = |_| KeySignature::C;
+        // A chord played in by hand, 30 ms apart, with a bass note under it and a note after.
+        let notes = [
+            note(1000, 1400, 48),
+            note(1000, 1400, 60),
+            note(1030, 1400, 64),
+            note(1030, 1400, 64),
+            note(1200, 1400, 67),
+        ];
+        let layout = lay_out(&roll(900, &g, &key, &map), &notes);
+        let sizes: Vec<(Clef, usize)> = layout
+            .clusters
+            .iter()
+            .map(|(clef, c)| (*clef, c.notes.len()))
+            .collect();
+        assert_eq!(
+            sizes,
+            [(Clef::Treble, 2), (Clef::Bass, 1), (Clef::Treble, 1)]
+        );
+        assert_eq!(layout.tails.len(), 5);
+    }
+
+    #[test]
+    fn accidentals_are_written_against_the_key_at_the_note() {
+        let g = treble();
+        let map = TempoMap::default();
+        // D major from the second second, C before it.
+        let key = |t: u64| {
+            if t >= 2_000_000 {
+                KeySignature::new(2)
+            } else {
+                KeySignature::C
+            }
+        };
+        let notes = [
+            note(1000, 1100, 66),
+            note(2000, 2100, 66),
+            note(2300, 2400, 65),
+        ];
+        // A fifth of a pixel a millisecond, so all three are in view.
+        let mut r = roll(1000, &g, &key, &map);
+        r.px_per_us = 0.0002;
+        let layout = lay_out(&r, &notes);
+        let written: Vec<Option<Accidental>> = layout
+            .clusters
+            .iter()
+            .map(|(_, c)| c.notes[0].accidental.map(|(a, _)| a))
+            .collect();
+        // F#4 in C needs a sharp; in D none; F4 in D a natural.
+        assert_eq!(
+            written,
+            [Some(Accidental::Sharp), None, Some(Accidental::Natural)]
+        );
+    }
+
+    #[test]
+    fn a_head_darkens_once_it_sounds() {
+        let g = treble();
+        let map = TempoMap::default();
+        let key = |_| KeySignature::C;
+        let notes = [note(1000, 1500, 72), note(1300, 1500, 76)];
+        let mut r = roll(1100, &g, &key, &map);
+        r.dim_sounding = true;
+        let layout = lay_out(&r, &notes);
+        let colors: Vec<Rgb> = layout
+            .clusters
+            .iter()
+            .map(|(_, c)| c.notes[0].color)
+            .collect();
+        assert_eq!(colors, [shade(BLUE, 0.5), BLUE]);
+    }
+
+    #[test]
+    fn bars_beats_and_key_changes_stand_where_they_fall() {
+        let g = treble();
+        let key = |_| KeySignature::C;
+        let beat = |ms: u64, beat: u8| Beat {
+            time_us: ms * 1000,
+            bar: 0,
+            beat,
+            beats_in_bar: 4,
+        };
+        let map = TempoMap {
+            beats: vec![beat(500, 0), beat(1000, 1), beat(1500, 2), beat(3000, 0)],
+            key_signatures: vec![
+                SongKey {
+                    time_us: 0,
+                    fifths: 0,
+                    minor: false,
+                },
+                SongKey {
+                    time_us: 1_200_000,
+                    fifths: 2,
+                    minor: false,
+                },
+            ],
+            ..TempoMap::default()
+        };
+        let mut r = roll(1000, &g, &key, &map);
+        // From 0.75 s at the left to 1.75 s at the right.
+        let layout = lay_out(&r, &[]);
+        assert_eq!(layout.beats, [(250.0, false), (750.0, false)]);
+        assert_eq!(layout.key_changes, [450.0]);
+        r.beat_lines = false;
+        assert!(lay_out(&r, &[]).beats.is_empty());
+    }
+
+    #[test]
+    fn the_staff_line_s_places_round_trip() {
+        for line in StaffLine::ALL {
+            assert_eq!(StaffLine::from_name(line.name()), Some(line));
+        }
+        assert_eq!(StaffLine::default().share(), 0.25);
+        assert_eq!(StaffLine::from_name("40"), None);
+    }
+}

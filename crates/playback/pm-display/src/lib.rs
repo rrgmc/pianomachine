@@ -56,6 +56,7 @@ pub mod roll_chords;
 pub mod screen;
 pub mod sections;
 pub mod staff_lane;
+pub mod staff_roll;
 pub mod text;
 pub mod ui;
 pub mod view;
@@ -97,6 +98,7 @@ pub use crate::screen::{
     Arrange, ArrangeHit, Overlay, PartKind, PartLine, PlayedChords, Screen, Shown,
 };
 pub use crate::staff_lane::LaneClef;
+pub use crate::staff_roll::StaffLine;
 pub use crate::text::{FontProblem, Text};
 pub use crate::view::{DrumTrack, DrumTracks, LaneDrums, PartView, PianoRoll};
 pub use sm_locale::Locale;

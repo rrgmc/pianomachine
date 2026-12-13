@@ -203,6 +203,11 @@ panel-beat-lines = Beat lines
 panel-beat-lines-hint = A line at every beat, and every bar
 panel-hit-line = Hit line
 panel-hit-line-hint = Play as notes cross a line above the keys
+panel-staff-line = Staff play line
+panel-staff-line-hint = How far into a staff lane notes are played
+panel-staff-line-quarter = 25%
+panel-staff-line-third = 33%
+panel-staff-line-half = 50%
 panel-every-grid = All parts as a grid
 panel-grid-speed = Grid at full speed
 panel-grid-speed-hint = As fast as on one lane
@@ -346,10 +351,13 @@ lanes-value-on = On
 lanes-value-off = Off
 lanes-value-treble = Treble
 lanes-value-bass = Bass
+lanes-value-grand = Grand
 lanes-drums-sounds = Every sound
 lanes-drums-drums = By drum
 # The badge of a lane of chords: where they come from, and what they are drawn as.
 lanes-badge-chords = { $from } · { $drawn }
+# The badge of a lane of notes drawn other than on keys.
+lanes-badge-notes = Notes · { $drawn }
 # What a lane of chords is drawn as.
 lanes-instrument-keys = Keys
 lanes-instrument-guitar = Guitar

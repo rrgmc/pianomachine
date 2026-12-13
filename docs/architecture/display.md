@@ -286,8 +286,12 @@ spelled note needs against it (`accidental_for`, each note by itself); `draw_key
 its sharps or flats after the clef in the standard order and places (`glyphs`), in
 `StaffMetrics::key_signature_width`; `GrandStaffMetrics` lays a treble and a bass staff out
 together, a staff or more apart, with `draw_brace`, and `clef_for_key` puts middle C and above on
-the treble. `pm-display`'s `staff_lane.rs` bridges `pm-song` to `pm-staff`: `LaneClef`
-(`Auto`, `Treble`, `Bass`; `Auto` picks bass when the lane's melodic parts' median pitch is below
+the treble. `StaffMetrics::fit` and `GrandStaffMetrics::fit` are `from_rect` with the line gap
+held to a range of the caller's, and `ClusterLayout::layout_in_key` writes each head's accidental
+against a key (naturals included) where `layout` writes the pitch's own. `pm-display`'s
+`staff_lane.rs` bridges `pm-song` to `pm-staff`: `LaneClef`
+(`Auto`, `Treble`, `Bass`, and `Grand`, offered on a lane of notes alone (`LaneClef::CHORDS` is
+the three a lane of chords offers) and resolved to `Auto` on one; `Auto` picks bass when the lane's melodic parts' median pitch is below
 middle C, else treble; on a lane of chords with no part on it, `Screen::auto_clef` takes the parts
 from the chords' own source: the chord part for `LaneType::ChordPart`, every melodic part for
 `LaneType::Detected`, none, so treble, for the chart), octave shifting (`+12` semitones for treble so chords voiced around `C3`
@@ -297,6 +301,42 @@ sevenths stack cleanly in thirds. `Shown::staff_note_colors` (`--staff-note-colo
 noteheads in the notes' colors independently of `chord_note_colors`, and `Shown::staff_names`
 (`--staff-names`) adds note letters beside the noteheads independently of `note_names` and
 `neck_names`.
+
+**A lane of notes on a staff that scrolls sideways** (`staff_roll.rs`): `Screen::lane_kinds` makes
+a lane `LaneKind::Staff` when its `Shown::lane_instruments` is `Staff` for notes
+(`LaneInstrument::for_notes`: a lane of notes keeps a guitar, ukulele or names from when it showed
+chords, and draws keys with it) and a melodic part is played on it; a lane of only drums stays
+`LaneKind::Drums`. It is not `keyed()`, so it has no keyboard, takes an even share of the row as
+a lane of lyrics does, is left out of auto-fit's glide, the octave guides, the hit line, the
+played-chord plates and the *Too narrow* warning, and `sort_notes` drops its parts' notes as it does
+a lane of chords'. `Screen::draw_staff_lanes` draws it after the keyboards, over the loop marks
+(whose horizontal lines mean nothing on a staff), from the stage's top to its foot:
+`Screen::staff_reach` works out once per set of parts (`staff_reaches`, a few kept) a `Reach` from
+`part_notes` (transposed, stray keys left out): `auto_staves` (treble when nine notes in ten are F3
+and up, bass when G4 and down, the one whose middle line the median is nearer when both, else
+`Staves::Grand`), the keys' span over all and on each side of middle C, which `Geometry::fit` turns
+into one staff or a grand staff (its line gap between 0.45 and 1.1 of the small text's line,
+under the lane's label), and `unwritten_key`, the key where the song sets none (C; the hook a key
+estimated from the notes goes into). `staff_roll::key_at` reads `Song::key_at` at a time, moved by
+`Shown::transpose` (`pm_song::KeySignature::transposed`), bridged to `pm_staff::KeySignature` by its
+fifths. A `Roll` is the moment: `px_per_us` is the stage's falling speed (`(line_y - top) /
+lookahead`, so the grid's box lookahead and the hit line move it as they move the falling notes),
+`play_x` at `Shown::staff_line`'s share of the lane (`StaffLine`, the View panel's *Staff play
+line*, `--staff-line`, `DisplaySettings::staff_line`), pushed right of the fixed start
+(`Geometry::start_width`: brace, clef, signature) by two line gaps. The visible notes come from
+`Song::notes_between` over `Roll::in_view`, as `sort_notes` finds the falling ones, filtered to the
+lane's parts and colored `CHORD_KEY` or, with `staff_note_colors`, by `Coloring`. `staff_roll::lay_out`
+is pure (tested without a window): the bars (`Beat::is_downbeat`, and the counted beats with
+`Shown::beat_lines`), a double bar at each key change in view, a tail per note
+(half a line gap high, the head's color at 0.55), and the heads in clusters of one staff starting
+within `CLUSTER_US` (40 ms) of the first, a key twice one head, each cluster spelled in the key at
+its start, `ClusterLayout::layout_in_key`, darkened once started with `dim_sounding`, lettered with
+`staff_names`. `staff_roll::draw` clips to the lane and draws them back to front (ledger lines under
+the heads, as `draw_cluster` draws them), the letters, then the fixed start on the stage color over
+whatever slid under it: the staff lines, the brace and a system line on the grand staff, the clefs,
+and the key signature at the play line's moment, so a key change reaches the start as its double
+bar reaches the line. The play line is drawn last by the screen, the hit line's color and dashes
+down the lane.
 
 **A lane of chord names**: `LaneInstrument::Names` has no keys, strings or staff. The
 `names_lane` module lays the cards out with no SDL (`place`: each span's name box and hold bar from
@@ -593,7 +633,9 @@ pickers were asked: an item, nothing on a heading or a disabled item, `LanesHit:
 it; nothing under it lights. `list_items` builds the rows: `Settings` a row per setting
 (`settings_of`: what it shows, not on a dedicated lane (`LaneLine::dedicated`, `LaneShows::dedicated`:
 chords with no part, or lyrics); for a lane of chords where they come from, what they are drawn as,
-the bass on keys or a staff, the clef on a staff), each with its value as the detail and a "›",
+the bass on keys or a staff, the clef on a staff; for a lane of notes what it is drawn as, keys or
+a staff (`LaneInstrument::NOTES`), the clef on a staff (`LaneClef::ALL`, with *Grand*), and the
+drums' split with a drum part on it), each with its value as the detail and a "›",
 then *Rename* and *Remove lane*; `Setting` that setting's values under a heading naming it, the
 current one checked, *Shows* only *Notes* and *Chords* (no lane turns to lyrics), *Chart* only with
 a chart;

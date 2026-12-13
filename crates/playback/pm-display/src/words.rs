@@ -52,6 +52,7 @@ mod tests {
             include_str!("panels.rs"),
             include_str!("parts.rs"),
             include_str!("screen.rs"),
+            include_str!("staff_roll.rs"),
             include_str!("text.rs"),
             include_str!("view.rs"),
         ];

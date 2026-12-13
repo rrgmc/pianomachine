@@ -1779,7 +1779,7 @@ the lane's foot, where the keys would be, with the next one beside it** (2026-12
 and along it by time, moving right to left past a play line, with no written durations, rests,
 ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*,
 *Treble*, *Bass* or *Grand*** (2026-12-13, asked for by the person; planned in
-[`staff-lane.md`](../plans/staff-lane.md), not built yet).
+[`staff-lane.md`](../plans/staff-lane.md), built 2026-12-13).
 
 - **Why**: it teaches reading pitch on the staff, the part of reading music that carries over to
   printed scores, on any part of any file, which the [chord

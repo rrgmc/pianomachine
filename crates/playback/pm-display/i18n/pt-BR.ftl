@@ -196,6 +196,11 @@ panel-beat-lines = Linhas de tempo
 panel-beat-lines-hint = Uma linha a cada tempo e compasso
 panel-hit-line = Linha de toque
 panel-hit-line-hint = Toque quando a nota cruza a linha
+panel-staff-line = Linha de toque na pauta
+panel-staff-line-hint = Onde, na pista de pauta, as notas são tocadas
+panel-staff-line-quarter = 25%
+panel-staff-line-third = 33%
+panel-staff-line-half = 50%
 panel-every-grid = Todas as partes em grade
 panel-grid-speed = Grade na velocidade normal
 panel-grid-speed-hint = Tão rápido quanto numa pista
@@ -339,10 +344,13 @@ lanes-value-on = Sim
 lanes-value-off = Não
 lanes-value-treble = Sol
 lanes-value-bass = Fá
+lanes-value-grand = Pauta dupla
 lanes-drums-sounds = Cada som
 lanes-drums-drums = Por peça
 # O selo de uma pista de acordes: de onde vêm, e como são desenhados.
 lanes-badge-chords = { $from } · { $drawn }
+# O selo de uma pista de notas desenhada sem ser no teclado.
+lanes-badge-notes = Notas · { $drawn }
 # Como uma pista de acordes é desenhada.
 lanes-instrument-keys = Teclado
 lanes-instrument-guitar = Violão
