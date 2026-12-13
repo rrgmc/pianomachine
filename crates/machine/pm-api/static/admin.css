@@ -186,6 +186,8 @@ ul.views li .tools { margin: 0; }
 .lane-card .head small { color: var(--dim); }
 .lane-card .parts-on { color: var(--dim); margin: 0.3rem 0; }
 button.toggle.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+/* Remove lane or Reset pressed once: lit, it waits for the second press. */
+button.sure { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .part-row { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; align-items: center; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
 .part-row .number { display: inline-block; min-width: 1.6rem; text-align: center; border-radius: 4px; color: #16161c; font-weight: 700; }
 .part-row .name { flex: 1 1 8rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

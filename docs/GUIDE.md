@@ -1393,10 +1393,14 @@ screen.
   on All parts the boxes are the lanes in their order, and nothing is dragged.
 - **Lanes**: a card for each lane with its **I play**, **Solo** and **Hide**, its settings (what it
   shows, drawn as, its clef, its chords' source…), its parts, **Rename**, a letter to swap with,
-  and **Remove**; under them **New lane**, with a part, chords or the lyrics.
+  and **Remove lane**; under them **New lane**, with a part, chords or the lyrics.
 - **Parts**: each part with its lane (no lane, a lane or a new one), **Mute**, **Solo** and its
   color (**Automatic color** puts the part's own back), the parts curated or by channel, the chord
-  part, and **Reset**, which asks once on the page.
+  part, and **Reset**.
+
+  **Remove lane** and **Reset** ask twice, as on the app's screen: the first press lights the
+  button, which reads **Sure? Remove lane** or **Sure?**, and a second press within a few seconds
+  acts; otherwise it goes back. An empty lane of notes is removed at once.
 - **The tabs**, Practice, View and Settings, show the app's panels with the same rows, and each
   change works the app at once. A row that opens a list on the app (the language, the sound bank)
   opens it on the app's screen.

@@ -1762,8 +1762,11 @@ plan](../plans/tv.md)).
   with no Arrange to start: the page is always arranging, and the app's screen shows the Stage
   for it. A divider dragged moves the app's boxes while the finger moves, not only when it lifts,
   since the point is to see the television change. On All parts the page shows the lanes in
-  their order and drags nothing, as the app arranges only on the Stage. Remove lane and Reset,
-  which the app's screen asks twice, are asked once by the page and done at once by the API.
+  their order and drags nothing, as the app arranges only on the Stage. Remove lane and Reset
+  ask twice on the page as on the app's screen (2026-12-13; they first asked once, in a browser
+  dialog): the first press lights the button with the screen's *Sure?* words, a second within the
+  same few seconds acts, and an empty lane of notes goes at once. The API does each at once:
+  asking is its client's part.
 
 ## The app speaks a language chosen in it
 
