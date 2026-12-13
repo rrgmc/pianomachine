@@ -457,6 +457,68 @@ async fn the_play_button_sends_a_song_to_the_pianomachine_app_when_settings_say_
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// Every tab on the song page has the four parts a tab is made of, and they agree about its name:
+/// a radio, a label pointing at it, a pane, and a stylesheet arm showing the pane. A pane is
+/// `display: none` until its arm shows it, so a name that agrees in three of the four is a tab
+/// that takes the click and shows nothing. Every radio also comes before every pane, because the
+/// arms are `:checked ~ .pane`, and `~` only reaches forward.
+#[tokio::test]
+async fn every_song_page_tab_has_a_radio_a_label_a_pane_and_a_rule() {
+    let root = corpus("song-tabs");
+    let tool = Tool::new();
+    tool.post("/open/open", &format!("path={}&create=1", enc(&root)))
+        .await;
+    tool.scan().await;
+    let (_, rows) = tool.get("/songs/rows?q=bohem").await;
+    let id = first_id(&rows);
+    let (status, html) = tool.get(&format!("/songs/{id}")).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, style) = tool.get("/static/style.css").await;
+    let (_, parts) = tool.get("/static/parts.css").await;
+    let css = format!("{style}\n{parts}");
+    for tab in ["details", "parts", "files", "filing", "lyrics"] {
+        assert!(
+            html.contains(&format!(r#"id="song-tab-{tab}""#)),
+            "no radio for {tab}"
+        );
+        assert!(
+            html.contains(&format!(r#"for="song-tab-{tab}""#)),
+            "no label for {tab}"
+        );
+        assert!(
+            html.contains(&format!(r#"class="pane {tab}""#)),
+            "no pane for {tab}"
+        );
+        assert!(
+            css.contains(&format!("#song-tab-{tab}:checked ~ .pane.{tab}")),
+            "nothing shows the {tab} pane"
+        );
+        assert!(
+            css.contains(&format!(
+                r#"#song-tab-{tab}:checked ~ .tabstrip label[for="song-tab-{tab}"]"#
+            )),
+            "the {tab} tab is not underlined when open"
+        );
+        assert!(
+            css.contains(&format!(
+                r#"#song-tab-{tab}:focus-visible ~ .tabstrip label[for="song-tab-{tab}"]"#
+            )),
+            "the {tab} tab takes no focus ring"
+        );
+    }
+    let last_radio = html.rfind(r#"name="song-tab""#).expect("a radio");
+    let first_pane = html.find(r#"class="pane "#).expect("a pane");
+    assert!(
+        last_radio < first_pane,
+        "a pane before a radio is one nothing can show"
+    );
+    // The message every tab's buttons answer into sits outside the panes, so it shows from any.
+    assert!(html.find(r#"id="action-result""#).expect("the message") < first_pane);
+
+    tool.state.close();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[tokio::test]
 async fn a_songs_parts_are_edited_on_a_page_of_their_own_that_sends_them_to_the_app() {
     let root = corpus("parts-page");

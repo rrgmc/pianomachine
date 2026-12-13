@@ -49,6 +49,7 @@ The binary container (`container.rs`), fixes JSON (`fixes.rs`), and package nami
 |---|---|---|---|---|
 | `crates/song/pm-curation` (849d374, 2026-12-01) | `crates/song/km-curation` | The database split (`db/sql.rs`, `filter.rs`, `favorites.rs`, `packages.rs`, `dupes.rs`), the scan (a song is the SHA-256 of its bytes), `workspace.rs`, `recent.rs`, `words.rs` | No volume, held-number or video columns. Adds parts, fixes, the suitability's components and a fingerprint. KaraokeMachine's lyrics and sync columns came back as the lyrics suitability (schema 2). One `Filter` instead of `Filter` and `FilterQuery`. A package is one file | `schema.sql` 414 of 245 / 1,042; `db/filter.rs` 1,554 of 396 / 1,324 |
 | `tools/cmd/pm-package-builder` (3711359, 2026-12-01) | `tools/cmd/km-package-builder` | Server routes, handlers, views, templates (filter bar, A–Z, tabs, pages), `main.rs` (guards moved to `sm-web-guard`, shared static assets to `sm-web-static`, folder listing to `sm-folders`) | One open folder. No machine to reach, no video or CDG, no volumes | — |
+| `pm-package-builder/templates/song.html`'s tabs (2026-12-13) | `km-package-builder/templates/song.html`'s `.songtabs`, and its tab test | The hidden radios, strip and panes, with the shared stylesheet's names (`song-tab-details`, `-files`, `-filing`, `-lyrics`) | A Parts tab of PianoMachine's own, its rule in `parts.css`; no Advanced tab | — |
 
 ### The app's API (`pm-api`, the app, the Builder)
 

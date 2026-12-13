@@ -1,0 +1,1 @@
+- In the Lanes panel, each part's name and timeline sit on a dark rounded backdrop, as on the Parts panel.

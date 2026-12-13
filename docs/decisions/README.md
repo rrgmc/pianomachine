@@ -91,6 +91,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Pocket's lanes stretch to fill their width](display.md#pockets-lanes-stretch-to-fill-their-width)
 - [The lanes are lettered A to F, and a lane keeps its letter](display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter)
 - [A lane shows notes, chords or lyrics](display.md#a-lane-shows-notes-chords-or-lyrics)
+- [The song's chords and the lyrics are dedicated lanes](display.md#the-songs-chords-and-the-lyrics-are-dedicated-lanes)
 - [The lanes stand in a layout of boxes split in two](display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two)
 - [A lane of drums splits its hits by sound or by drum, its sounds in shades of their drum](display.md#a-lane-of-drums-splits-its-hits-by-sound-or-by-drum-its-sounds-in-shades-of-their-drum)
 

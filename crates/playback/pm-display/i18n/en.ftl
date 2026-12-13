@@ -309,6 +309,8 @@ parts-set-chord-part = Set as chord part
 lanes-none = No lanes yet. Put a part on a lane to play it.
 # A lane with no name of its own, dim beside its letter's badge.
 lanes-unnamed = Lane
+# What a dedicated lane of the song's chords is called while unnamed, beside its letter's badge.
+lanes-song-chords = Song chords
 lanes-new = New lane
 # The compact Lanes sheet's button beside New lane, opening the list of shapes its lanes stand in.
 lanes-shape = Shape
