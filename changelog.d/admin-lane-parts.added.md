@@ -1,1 +1,1 @@
-- The admin page's Lanes panel shows each lane on one line, its settings, Rename, letter and Remove lane behind a settings button; a lane with parts unfolds to list them, each with its lane, Solo, Mute and color, as the app's lanes do.
+- The admin page's Lanes and Parts panels are laid out as the app's: each lane on one line, its settings behind what it shows, with + to put a part on it, a fold-out list of its parts, and the parts on no lane under the lanes; each part's lane is its letter chip.

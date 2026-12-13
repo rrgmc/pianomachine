@@ -878,11 +878,6 @@
     off:
       '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' +
       '<path d="M6.4 17.6L17.6 6.4" stroke="currentColor" stroke-width="2"/>',
-    // Three sliders: a lane's settings (the page's own; the app has no such button).
-    settings:
-      '<path d="M3 6H21M3 12H21M3 18H21" stroke="currentColor" stroke-width="2"/>' +
-      '<circle cx="9" cy="6" r="2.5" fill="currentColor"/><circle cx="16" cy="12" r="2.5" fill="currentColor"/>' +
-      '<circle cx="7" cy="18" r="2.5" fill="currentColor"/>',
     // An eye: shown.
     view:
       '<path d="M2 12A10.64 10.64 0 0 1 22 12A10.64 10.64 0 0 1 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/>' +
@@ -988,41 +983,47 @@
       const card = document.createElement("div");
       card.className = "lane-card";
       card.style.borderLeftColor = lane.color;
+      // One line, as the app's: the fold, the letter, the name, what it shows (pressed, its
+      // settings and tools open under it), then + to put a part on it, I play, Solo and the eye.
       const head = document.createElement("div");
       head.className = "head";
-      const name = document.createElement("span");
-      name.className = "name";
-      name.textContent = lane.called || lane.badge;
-      const shows = document.createElement("small");
-      shows.textContent = lane.badge;
       const renaming = namingFor("lane " + lane.letter);
-      // What the lane shows, small, only where its own name hides it.
-      // A lane with parts folds out to list them, as the app's Lanes panel.
-      if (lane.parts.length) {
-        const fold = button(open ? "▾" : "▸", () => foldLanes([lane.letter], !open), "fold");
-        fold.title = open ? t("lane-parts-hide") : t("lane-parts-show");
-        fold.setAttribute("aria-label", fold.title);
-        fold.setAttribute("aria-expanded", String(open));
-        head.append(fold);
+      const fold = button(open ? "▾" : "▸", () => foldLanes([lane.letter], !open), "fold");
+      fold.title = open ? t("lane-parts-hide") : t("lane-parts-show");
+      fold.setAttribute("aria-label", fold.title);
+      fold.setAttribute("aria-expanded", String(open));
+      fold.disabled = lane.parts.length === 0;
+      head.append(fold, letterBadge(lane));
+      if (renaming) {
+        head.append(nameField());
+      } else {
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = lane.called || lane.badge;
+        name.title = lane.parts.map((part) => part + 1 + " " + stage.parts[part].name).join(", ");
+        head.append(name);
       }
-      if (renaming) head.append(letterBadge(lane), nameField());
-      else if (lane.called) head.append(letterBadge(lane), name, shows);
-      else head.append(letterBadge(lane), name);
-      // Its parts on the header's line, cut short where they do not fit (whole in the tooltip).
-      if (lane.parts.length && !renaming && !open) {
-        const on = document.createElement("span");
-        on.className = "parts-on";
-        on.textContent = lane.parts.map((part) => part + 1 + " " + stage.parts[part].name).join(", ");
-        on.title = on.textContent;
-        head.append(on);
-      }
-      card.append(head);
-
       const switches = document.createElement("div");
       switches.className = "control";
-      // The app's pictures alone, as its lane's header has them: I play, Solo, and the eye, lit
-      // while the lane is shown.
+      const shows = toggle(lane.badge, editing, () => {
+        if (editing) lanesEditing.delete(lane.letter);
+        else lanesEditing.add(lane.letter);
+        drawPanel();
+      });
+      shows.classList.add("shows");
+      shows.title = t("lane-settings");
+      shows.setAttribute("aria-expanded", String(editing));
+      switches.append(shows);
       if (lane.sounds) {
+        const others = stage.parts
+          .map((part, at) => ({ id: String(at), label: at + 1 + " " + part.name, at, part }))
+          .filter((option) => option.part.lane !== lane.letter);
+        const add = choose(others, null, (option) => setPart(option.at, "lane", lane.letter), "+");
+        add.classList.add("add-part");
+        add.title = t("lane-add-part");
+        add.setAttribute("aria-label", add.title);
+        add.disabled = others.length === 0;
+        switches.append(add);
         switches.append(
           glyphToggle("play", t("lane-i-play"), lane.i_play, () => setLane(lane.letter, "i-play", !lane.i_play), false),
         );
@@ -1033,14 +1034,8 @@
       switches.append(
         glyphToggle("view", t("lane-shown"), !lane.hidden, () => setLane(lane.letter, "hide", !lane.hidden), false, "shown"),
       );
-      const more = glyphToggle("settings", t("lane-settings"), editing, () => {
-        if (editing) lanesEditing.delete(lane.letter);
-        else lanesEditing.add(lane.letter);
-        drawPanel();
-      }, false);
-      more.setAttribute("aria-expanded", String(editing));
-      switches.append(more);
       head.append(switches);
+      card.append(head);
 
       // Its settings as label and list side by side, as many to a line as fit.
       if (editing && lane.settings.length) {
@@ -1064,7 +1059,7 @@
       if (open) {
         const parts = document.createElement("div");
         parts.className = "lane-parts";
-        for (const at of lane.parts) parts.append(drawPartRow(stage.parts[at], at, true));
+        for (const at of lane.parts) parts.append(drawPartRow(stage.parts[at], at));
         card.append(parts);
       }
 
@@ -1108,25 +1103,41 @@
       box.append(card);
     }
 
+    // New lane, as the app's button: a list of what the new lane can show.
     const offered = stage.new_lane.filter((option) => option.enabled);
+    const made = (option) =>
+      act("POST", "/lanes", option.part !== undefined && option.part !== null ? { part: option.part } : { shows: option.shows });
     if (offered.length) {
       const row = document.createElement("div");
       row.className = "tools";
-      const label = document.createElement("strong");
-      label.textContent = t("lane-new");
-      row.append(
-        label,
-        choose(
-          offered,
-          null,
-          (option) => {
-            const body = option.part !== undefined && option.part !== null ? { part: option.part } : { shows: option.shows };
-            act("POST", "/lanes", body);
-          },
-          t("lane-new-with"),
-        ),
-      );
+      const add = choose(offered, null, made, "+ " + t("lane-new"));
+      add.classList.add("new-lane");
+      add.title = t("lane-new-with");
+      row.append(add);
       box.append(row);
+    }
+
+    // Not on a lane: each part on none, with its lane chip, then the chords and the lyrics while
+    // no lane shows them, each with + to give it a lane, as in the app.
+    const off = stage.parts.map((part, at) => [part, at]).filter(([part]) => !part.lane);
+    const shown = stage.new_lane.filter((option) => option.enabled && option.shows);
+    if (off.length || shown.length) {
+      const heading = document.createElement("h3");
+      heading.className = "off-lanes";
+      heading.textContent = t("lanes-off");
+      box.append(heading);
+      for (const [part, at] of off) box.append(drawPartRow(part, at));
+      for (const option of shown) {
+        const row = document.createElement("div");
+        row.className = "part-row";
+        const name = document.createElement("span");
+        name.className = "name";
+        name.textContent = option.label;
+        const add = button("+", () => made(option), "add-shows");
+        add.title = t("lane-new-with");
+        row.append(name, add);
+        box.append(row);
+      }
     }
   }
 
@@ -1136,9 +1147,35 @@
     return act("PUT", "/parts/" + part + "/settings/" + setting, value === undefined ? undefined : { value });
   }
 
-  // A part's row, as the Parts panel draws it and an unfolded lane lists its parts; `slim`, in a
-  // lane, its Solo and Mute are their pictures alone, so the row fits the card's line.
-  function drawPartRow(part, at, slim) {
+  // A part's lane chip, as the app's: its lane's letter in the lane's color ("–" on no lane), the
+  // lanes' names only while its list is open, so the row stays short.
+  function laneChip(part, at) {
+    const select = choose(part.lanes, part.chosen, (option) => setPart(at, "lane", option.id));
+    select.classList.add("lane-chip");
+    const options = [...select.options];
+    const short = (option) => (option.id === "none" ? "–" : option.id === "new" ? "+" : option.id);
+    const shorten = () => options.forEach((o, i) => (o.textContent = short(part.lanes[i])));
+    const long = (option) => (option.id === "none" || option.id === "new" ? option.label : option.id + "  " + option.label);
+    const lengthen = () => options.forEach((o, i) => (o.textContent = long(part.lanes[i])));
+    shorten();
+    const chosen = part.chosen !== undefined && part.chosen !== null ? part.lanes[part.chosen] : null;
+    const lane = chosen && state.stage.lanes.find((l) => l.letter === chosen.id);
+    if (lane) {
+      select.style.background = lane.color;
+      select.classList.add("on");
+    }
+    select.title = chosen ? long(chosen) : "";
+    select.setAttribute("aria-label", select.title);
+    select.addEventListener("pointerdown", lengthen);
+    select.addEventListener("keydown", lengthen);
+    select.addEventListener("change", shorten);
+    select.addEventListener("blur", shorten);
+    return select;
+  }
+
+  // A part's row, as the app's: its number, its name, Solo and Mute in the app's pictures, and its
+  // lane chip; on the Parts panel, under a lane unfolded, and not on a lane.
+  function drawPartRow(part, at) {
     const row = document.createElement("div");
     row.className = "part-row" + (part.chord_part ? " chords" : "");
     // The part's number in its color, as the app's: pressed, it finds the part's notes on the
@@ -1177,11 +1214,17 @@
     name.className = "name";
     name.textContent = part.name;
     row.append(swatch, name);
-    row.append(choose(part.lanes, part.chosen, (option) => setPart(at, "lane", option.id)));
-    // Solo then Mute, with the app's pictures and words; Mute lit in the color of a part off.
-    row.append(glyphToggle("solo", t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo), !slim));
-    row.append(glyphToggle("off", t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted), !slim, "off"));
-    if (part.own_color) row.append(button(t("part-color-auto"), () => setPart(at, "color")));
+    // A color of its own can be given back: a small ↺ before Solo.
+    if (part.own_color) {
+      const auto = button("↺", () => setPart(at, "color"), "auto-color");
+      auto.title = t("part-color-auto");
+      auto.setAttribute("aria-label", auto.title);
+      row.append(auto);
+    }
+    // Solo then Mute; Mute lit in the color of a part off.
+    row.append(glyphToggle("solo", t("part-solo"), part.solo, () => setPart(at, "solo", !part.solo), false));
+    row.append(glyphToggle("off", t("part-mute"), part.muted, () => setPart(at, "mute", !part.muted), false, "off"));
+    row.append(laneChip(part, at));
     return row;
   }
 
@@ -1191,8 +1234,10 @@
     box.append(title);
     const stage = state.song ? state.stage : null;
     if (!stage) return noSong(box);
+    stage.parts.forEach((part, at) => box.append(drawPartRow(part, at)));
+
     const top = document.createElement("div");
-    top.className = "tools";
+    top.className = "tools chord-part";
     if (stage.chord_part) {
       const label = document.createElement("span");
       label.className = "hint";
@@ -1205,8 +1250,6 @@
       );
     }
     box.append(top);
-
-    stage.parts.forEach((part, at) => box.append(drawPartRow(part, at)));
 
     const reset = document.createElement("div");
     reset.className = "tools";

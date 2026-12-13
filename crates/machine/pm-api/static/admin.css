@@ -248,7 +248,6 @@ ul.views li .tools { margin: 0; }
 .lane-card .head .letter { margin-right: 0.1rem; }
 .lane-card .head .name { font-weight: 600; white-space: nowrap; }
 .lane-card .head small { color: var(--dim); white-space: nowrap; }
-.lane-card .parts-on { color: var(--dim); font-size: 0.85rem; flex: 1 1 4rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lane-card .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.25rem 0.6rem; }
 .lane-card .setting { display: flex; align-items: center; gap: 0.35rem; min-width: 0; font-size: 0.85rem; color: var(--dim); }
 .lane-card .setting span { flex: none; white-space: nowrap; }
@@ -265,7 +264,16 @@ button.glyphed:not(:has(span)) { padding-left: 0.4rem; padding-right: 0.4rem; }
 button.toggle.off.on { background: #d65454; border-color: #d65454; color: #fff; }
 button.toggle.shown.on { background: #4a90f0; border-color: #4a90f0; color: #fff; }
 .lane-card .head .control { margin-left: auto; }
-.lane-card .head button.fold { min-width: 1.9rem; padding: 0.12rem 0.3rem; }
+.lane-card .head .name { flex: 1 1 3rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.lane-card .head button.fold { min-width: 1.6rem; padding: 0.12rem 0.2rem; border-color: transparent; background: transparent; }
+.lane-card .head button.fold:disabled { visibility: hidden; }
+.lane-card .head button.shows { border-radius: 999px; padding: 0.12rem 0.7rem; }
+.lane-card .head select.add-part { width: 2.1rem; padding: 0.12rem 0.2rem; text-align: center; font-weight: 700; }
+select.new-lane { border-radius: 999px; padding: 0.15rem 0.7rem; }
+h3.off-lanes { text-transform: none; letter-spacing: normal; margin: 0.7rem 0 0.2rem; font-size: 0.85rem; font-weight: 400; color: var(--dim); }
+.part-row button.auto-color { padding: 0.12rem 0.35rem; }
+.part-row button.add-shows { margin-left: auto; min-width: 2.6rem; font-weight: 700; }
+.tools.chord-part { margin-top: 0.5rem; }
 .lane-parts { margin-left: 1.2rem; }
 .lane-parts .part-row:last-child { border-bottom: 0; }
 h2 button.fold-all { margin-left: 0.5rem; padding: 0.05rem 0.4rem; font-size: 0.8rem; vertical-align: middle; }
@@ -289,6 +297,10 @@ button.sure { background: var(--accent); color: var(--accent-ink); border-color:
 }
 .part-row .number:hover, .part-row .number:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .part-row .picker { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; }
+.part-row select.lane-chip, .lane-card .head select.add-part { appearance: none; -webkit-appearance: none; background-image: none; cursor: pointer; }
+.part-row select.lane-chip { width: 2.1rem; padding: 0.12rem 0.2rem; text-align: center; font-weight: 700; }
+.part-row select.lane-chip.on { color: #16161c; border-color: transparent; }
+.part-row select.lane-chip option { background: var(--panel); color: var(--text); font-weight: 400; }
 .part-row .name { flex: 1 1 5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part-row.chords .name::after { content: " ♯"; color: var(--dim); }
 
