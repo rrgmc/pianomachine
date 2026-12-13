@@ -517,9 +517,9 @@ picture, its name with the sung note and the chord part's mark, the part's own S
 the lane's letter badge (`list_popup::badge`; dimmed with `lay_badge` and struck with a cross
 while the part is `off_lane`), or a dim "–" on a plain patch while the part is on no lane. The chip
 (`PartsHit::Lane`) opens `PartsList::PartLane`, a `ListPopup` hung from it and built as the Lanes
-panel's chip list is: each lane, led by its badge and saying its label, checked when the part is on
-it and disabled when it holds no parts (chords, lyrics); *No lane*, checked when the part is on
-none; *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
+panel's chip list is: *No lane* first, checked when the part is on none; each lane, led by its
+badge and saying its label, checked when the part is on it and disabled when it holds no parts
+(chords, lyrics); *New lane*, led by the free letter's badge, disabled with six lanes or for a part alone on
 its lane; each answering `PartsHit::PutPart { part, on: PutOn }`. Under the rows are By channel (a
 switch in a group of its own), the **Chord part** group, whose button says
 `ChordPartChoice::label` and opens `PartsList::ChordPart` (a plain *Auto* unless the choices hold
@@ -572,9 +572,9 @@ part), *Lyrics* only for a song with lyrics and no other lane of them, *Chart* o
 `AddPart` the parts not on the lane (`Lead::Number` in the part's color, the lane it is on as the
 detail), each `LanesHit::PutPart` onto it; `NewLane` the parts (a part alone on its lane disabled,
 as `Lanes::put_on_new` refuses it), *Chords*, and *Lyrics* while the song has lyrics and no lane
-has them, each `LanesHit::NewLaneWith`; `PartLane` every lane (`Lead::Badge`, its name or what it
-shows, checked when the part is on it, a lane of chords or lyrics disabled), *No lane* and *New
-lane* with the free letter's badge (disabled with six lanes, or for a part alone on its lane).
+has them, each `LanesHit::NewLaneWith`; `PartLane` *No lane* first, then every lane (`Lead::Badge`,
+its name or what it shows, checked when the part is on it, a lane of chords or lyrics disabled),
+then *New lane* with the free letter's badge (disabled with six lanes, or for a part alone on its lane).
 
 **The lettered lanes stand in a layout of boxes** ([the
 decision](../decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two)).

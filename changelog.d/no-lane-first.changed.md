@@ -1,0 +1,1 @@
+- A part's lane chip lists **No lane** first, above the lanes and **New lane**.

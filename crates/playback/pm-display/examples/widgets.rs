@@ -211,6 +211,7 @@ fn main() -> Result<()> {
     let letter = |i| Letter::from_index(i).unwrap_or(Letter::A);
     let items = [
         ListItem::heading("Lanes"),
+        ListItem::item("No lane", Hit),
         ListItem::item("Right hand", Hit)
             .lead(Lead::Badge(letter(0)))
             .detail("Notes"),
@@ -221,7 +222,6 @@ fn main() -> Result<()> {
             .lead(Lead::Badge(letter(2)))
             .detail("Chart · Guitar")
             .enabled(false),
-        ListItem::item("No lane", Hit),
         ListItem::item("New lane", Hit).lead(Lead::Badge(letter(3))),
         ListItem::heading("Parts"),
         ListItem::item("Piano", Hit).lead(Lead::Number {

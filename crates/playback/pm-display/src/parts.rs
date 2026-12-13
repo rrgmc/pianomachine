@@ -8,8 +8,8 @@
 //! picture, its name with a note after the part playing the sung line and a chord after the song's
 //! chord part, its timeline under the name (G), **Solo** and **Mute**, the part's own switches,
 //! and its **lane chip**: the lane's letter badge while the part is on a lane, a dim "–" while it
-//! is on none. A click on the chip opens [a list](PartsList::PartLane) of the lanes by letter and
-//! name (a lane of chords or lyrics listed dimmed, since parts cannot go there), *No lane* and
+//! is on none. A click on the chip opens [a list](PartsList::PartLane): *No lane*, then the lanes
+//! by letter and name (a lane of chords or lyrics listed dimmed, since parts cannot go there), then
 //! *New lane* with the letter it would take; see [the
 //! decision](../../../docs/decisions/parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it).
 //! Under the parts are By channel, the song's [chord part](PartsList::ChordPart) as a list, and
@@ -100,7 +100,7 @@ pub enum PartsHit {
 /// The list open over the Parts panel, hung under the button that opened it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PartsList {
-    /// A part's lane chip's: each lane there is, *No lane* and *New lane*, answering
+    /// A part's lane chip's: *No lane*, each lane there is and *New lane*, answering
     /// [`PartsHit::PutPart`].
     PartLane(usize),
     /// The Chord part button's: Auto and each part that names chords, answering
@@ -738,24 +738,21 @@ pub fn all_opened(view: &PartsView) -> bool {
     !view.parts.is_empty() && (0..view.parts.len()).all(|i| view.opened.contains(&i))
 }
 
-/// The items of part `part`'s lane chip's list: each lane there is, by its badge and label,
-/// checked when the part is on it and dimmed when it takes no parts; *No lane*, checked when the
-/// part is on none; *New lane* with the letter it would take, dimmed with six lanes or when the
-/// part is alone on its lane already. `None` for a part there is not.
+/// The items of part `part`'s lane chip's list: *No lane* first, checked when the part is on
+/// none; each lane there is, by its badge and label, checked when the part is on it and dimmed
+/// when it takes no parts; *New lane* with the letter it would take, dimmed with six lanes or when
+/// the part is alone on its lane already. `None` for a part there is not.
 fn lane_items(words: &Catalog, view: &PartsView, part: usize) -> Option<Vec<ListItem<PartsHit>>> {
     let on = lane_of(view.parts.get(part)?);
     let put = |on| PartsHit::PutPart { part, on };
-    let mut items: Vec<ListItem<PartsHit>> = view
-        .lanes
-        .iter()
-        .map(|lane| {
-            ListItem::item(lane.label.clone(), put(PutOn::Lane(lane.letter)))
-                .lead(Lead::Badge(lane.letter))
-                .checked(on == Some(lane.letter))
-                .enabled(lane.shows.holds_parts())
-        })
-        .collect();
+    let mut items: Vec<ListItem<PartsHit>> = Vec::with_capacity(view.lanes.len() + 2);
     items.push(ListItem::item(words.msg("parts-no-lane"), put(PutOn::None)).checked(on.is_none()));
+    items.extend(view.lanes.iter().map(|lane| {
+        ListItem::item(lane.label.clone(), put(PutOn::Lane(lane.letter)))
+            .lead(Lead::Badge(lane.letter))
+            .checked(on == Some(lane.letter))
+            .enabled(lane.shows.holds_parts())
+    }));
     let alone = on.is_some_and(|letter| {
         view.parts
             .iter()
@@ -1800,7 +1797,7 @@ mod tests {
     }
 
     #[test]
-    fn the_chip_s_list_offers_the_lanes_no_lane_and_new_lane() {
+    fn the_chip_s_list_offers_no_lane_the_lanes_and_new_lane() {
         let list = parts(4);
         let open = |part: usize| {
             lay_out_view(
@@ -1818,6 +1815,7 @@ mod tests {
         assert_eq!(
             list_items(&layout),
             vec![
+                ("No lane".to_owned(), put(0, PutOn::None), true),
                 (
                     "Right hand".to_owned(),
                     put(0, PutOn::Lane(letter(0))),
@@ -1825,10 +1823,9 @@ mod tests {
                 ),
                 ("Chart · Keys".to_owned(), None, false),
                 ("Notes".to_owned(), put(0, PutOn::Lane(letter(2))), false),
-                ("No lane".to_owned(), put(0, PutOn::None), true),
                 ("New lane".to_owned(), put(0, PutOn::New), false),
             ],
-            "a lane of chords dimmed, No lane checked"
+            "No lane first and checked, a lane of chords dimmed"
         );
         // Every lane and New lane lead with their badges: A, B, C, and D for the new one.
         let badges: Vec<String> = layout
@@ -1851,10 +1848,10 @@ mod tests {
         // A part on a lane: that lane checked.
         let items = list_items(&open(2));
         assert_eq!(
-            items[2],
+            items[3],
             ("Notes".to_owned(), put(2, PutOn::Lane(letter(2))), true)
         );
-        assert!(!items[3].2, "No lane unchecked");
+        assert!(!items[0].2, "No lane unchecked");
         // Each item answers its click.
         let layout = open(0);
         for hit in [

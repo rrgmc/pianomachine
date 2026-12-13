@@ -47,7 +47,7 @@ pub enum LanesList {
     AddPart(Letter),
     /// *New lane*'s list: the song's parts, then Chords, then Lyrics.
     NewLane,
-    /// A part's lane chip's list: the lanes, *No lane* and *New lane*.
+    /// A part's lane chip's list: *No lane*, the lanes and *New lane*.
     PartLane(usize),
 }
 
@@ -1573,23 +1573,8 @@ fn list_items(
         }
         LanesList::PartLane(part) => {
             let on = view.parts.get(part).and_then(on_lane);
-            let mut items: Vec<_> = view
-                .lanes
-                .iter()
-                .map(|lane| {
-                    // A lane of chords or lyrics holds no parts: listed, dim.
-                    ListItem::item(
-                        lane_label(words, lane),
-                        LanesHit::PutPart {
-                            part,
-                            on: PutOn::Lane(lane.letter),
-                        },
-                    )
-                    .lead(Lead::Badge(lane.letter))
-                    .checked(on == Some(lane.letter))
-                    .enabled(lane.shows.holds_parts())
-                })
-                .collect();
+            // No lane first, then the lanes, then New lane.
+            let mut items = Vec::with_capacity(view.lanes.len() + 2);
             items.push(
                 ListItem::item(
                     words.msg("lanes-no-lane"),
@@ -1600,6 +1585,19 @@ fn list_items(
                 )
                 .checked(on.is_none()),
             );
+            items.extend(view.lanes.iter().map(|lane| {
+                // A lane of chords or lyrics holds no parts: listed, dim.
+                ListItem::item(
+                    lane_label(words, lane),
+                    LanesHit::PutPart {
+                        part,
+                        on: PutOn::Lane(lane.letter),
+                    },
+                )
+                .lead(Lead::Badge(lane.letter))
+                .checked(on == Some(lane.letter))
+                .enabled(lane.shows.holds_parts())
+            }));
             items.push(
                 ListItem::item(
                     words.msg("lanes-new"),
@@ -2213,7 +2211,7 @@ mod tests {
     }
 
     #[test]
-    fn a_chip_lists_the_lanes_no_lane_and_new_lane() {
+    fn a_chip_lists_no_lane_the_lanes_and_new_lane() {
         let (parts, lanes) = song();
         let v = view(&parts, &lanes);
         let put = |part, on| LanesHit::PutPart { part, on };
@@ -2226,15 +2224,22 @@ mod tests {
                 .map(|i| (i.0.as_str(), i.1, i.2, i.3))
                 .collect::<Vec<_>>(),
             [
+                ("No lane", put(0, PutOn::None), false, true),
                 ("Right hand", put(0, PutOn::Lane(a)), true, true),
                 ("Notes", put(0, PutOn::Lane(b)), false, true),
                 ("Detected · Keys", put(0, PutOn::Lane(c)), false, false),
-                ("No lane", put(0, PutOn::None), false, true),
                 ("New lane", put(0, PutOn::New), false, true),
             ]
         );
         let rows = list_items(words(), &v, LanesList::PartLane(0), true);
-        assert!(matches!(rows[0], ListItem::Item { lead: Lead::Badge(l), .. } if l == a));
+        assert!(matches!(
+            rows[0],
+            ListItem::Item {
+                lead: Lead::None,
+                ..
+            }
+        ));
+        assert!(matches!(rows[1], ListItem::Item { lead: Lead::Badge(l), .. } if l == a));
         assert!(matches!(
             rows.last(),
             Some(ListItem::Item { lead: Lead::Badge(l), .. }) if *l == letter(3)
@@ -2242,7 +2247,7 @@ mod tests {
         // Strings, alone on B: no new lane. Voice, on none: No lane checked.
         assert!(!items(&v, LanesList::PartLane(2)).last().unwrap().3);
         let voice = items(&v, LanesList::PartLane(3));
-        assert!(voice[3].2);
+        assert!(voice[0].2);
         assert_eq!(voice.iter().filter(|i| i.2).count(), 1);
 
         let layout = lay(&LanesView {

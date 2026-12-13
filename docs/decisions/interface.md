@@ -1819,8 +1819,10 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   shows.
 - **A lane reads as a lane**: a stripe and a badge in its color, its parts indented inside the card
   and drawn as the Parts screen's rows are, so which parts are on which lane is plain.
-- **A part's lane chip opens the lanes by letter and name**, *No lane*, and *New lane* with the
+- **A part's lane chip opens *No lane*, the lanes by letter and name, and *New lane*** with the
   letter it would take; a lane of chords or lyrics is listed dimmed, since parts cannot go there.
+  *No lane* comes first (settled 2026-12-13), so it stays in the same place however many lanes
+  there are, rather than moving down as lanes are made.
 - **New lane opens a list** (settled 2026-12-12): the song's parts, then *Chords*, then *Lyrics*.
   A lane of notes exists only while a part is on it, so it is made with its first part; it shows
   the letter it would take, and is dimmed with six lanes.

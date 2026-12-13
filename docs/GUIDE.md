@@ -409,11 +409,11 @@ After the cards come:
 With no lane yet, the panel says so, above New lane.
 
 **A part's lane chip** is its lane's letter badge, or a dim **–** while it is on no lane, and is
-the same on the Lanes panel and the Parts panel. A click opens a list of the lanes, each by its
-badge and its name (or what it shows, while it has none), the part's own lane checked; a lane of
-chords or lyrics is listed dimmed, since parts do not go there. Then come **No lane**, which takes
-the part off its lane so it is only heard, and **New lane** with the letter it would take, which
-puts the part alone on a new lane (dimmed with six lanes, or while the part is already alone on its
+the same on the Lanes panel and the Parts panel. A click opens a list: first **No lane**, which
+takes the part off its lane so it is only heard; then the lanes, each by its badge and its name (or
+what it shows, while it has none), the part's own lane checked, and a lane of chords or lyrics
+listed dimmed, since parts do not go there; and last **New lane** with the letter it would take,
+which puts the part alone on a new lane (dimmed with six lanes, or while the part is already alone on its
 lane). **Right-click** the chip, or **long-press** it on a touch screen, to put the part alone on a
 new lane at once, on either panel.
 
