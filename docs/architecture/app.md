@@ -324,7 +324,7 @@ events until Enter or Esc, and a click elsewhere keeps it.
 
 `lane_args` reads the lane options by letter, wired into `parse_args`: `LaneArgs::take` reads one of
 `lane_args::OPTIONS` (`--lane B:3,4`, `--lane-name`, `--lane-type` with `notes`, `chords`, `chart`,
-`detected`, `chord-part` or `lyrics`, `--lane-bass`, `--lane-instrument`, `--lane-clef`, `--i-play`,
+`detected`, `chord-part` or `lyrics`, `--lane-bass`, `--lane-instrument`, `--lane-clef`, `--lane-drums`, `--i-play`,
 `--lane-solo`, `--lane-hide`), refusing a lane given as a number with the letter form,
 `--lane-type X:parts` with `detected`, and `--lyrics-lane` with `--lane-type D:lyrics`. `--part`
 fills `LaneArgs::played`. `Loaded::switch_from` runs `lane_args::apply`, which builds them on the
@@ -358,7 +358,7 @@ for a folder a cloud drive changes; they are written at once on every change, an
 with none has no file.
 
 The files are views schema v3 (`views::v3`, `"views_version": 3`): each view's `lanes` by letter
-(`ViewLane`: name, shows, from, drawn, bass, clef, I play, solo, hidden) and its `parts`
+(`ViewLane`: name, shows, from, drawn, bass, clef, drums, I play, solo, hidden) and its `parts`
 (`v3::PartSetting`: name and channels, `lane` as `"A"` or `null`, its own `muted` and `solo`, color,
 chord part), and the drum pads; a setting at its default is left out, a name this build does not
 know reads as the default, and unknown fields are read past. `v3::View::capture` makes one from

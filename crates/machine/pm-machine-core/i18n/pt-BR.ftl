@@ -201,6 +201,8 @@ notice-try-again = Tentar de novo
 
 parts-reset-confirm = Clique em Zerar de novo (ou aperte R) para zerar todas as partes
 parts-reset-confirm-touch = Toque em Recomeçar de novo para zerar todas as partes
+lanes-remove-confirm = Clique em Remover a pista de novo para remover a pista { $letter } e suas configurações
+lanes-remove-confirm-touch = Toque em Remover a pista de novo para remover a pista { $letter } e suas configurações
 parts-reset = Partes zeradas
 parts-curated = Partes curadas
 parts-by-channel = Partes por canal

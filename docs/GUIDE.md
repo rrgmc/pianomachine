@@ -200,7 +200,9 @@ A part selected on the screen while the Lanes panel is open is selected there, i
 unfolded to show it, and Parts shows it selected when you switch to it; with any other panel open,
 or none, the Parts panel opens on it. In All parts, a part on a lane has a small square
 in its picture's corner, in its lane's color, with the lane's letter where it fits, so you can see
-which parts are on the Stage and where.
+which parts are on the Stage and where. A part's picture in a label also shows how it is switched
+in the Parts panel: crossed out in red while it is muted, framed in light blue while it is soloed,
+and dimmed while another part's solo leaves it out.
 **Right-click** a part's picture in a lane's label
 to solo it, or unsolo it, as its Solo button does. To keep another
 part in view, put it on [another lane](#lanes), beside the one you learn. Every song
@@ -225,8 +227,8 @@ KaraokeMachine's). Songs where it cannot tell show no note.
 
 The screen has two views, switched in the title row with **All parts | Stage**, left of **Parts**
 past a thin rule, or with **F1** and **F2**. **All parts** shows every part of the song falling at
-once; the **Stage** shows your own lanes, the parts you play and show. The side showing is lit
-in yellow, and while All parts shows the whole screen is edged in yellow on a warm brown
+once; the **Stage** shows your own lanes, the parts you play and show. The two sit together in
+one yellow-ringed switch, the side showing lit in yellow, and while All parts shows the whole screen is edged in yellow on a warm brown
 background, where the Stage is a cool dark blue-gray, so you can tell them apart at a glance.
 Where the window is narrow the switch drops its pictures (four squares for All parts, a box over a
 row of keys for the Stage), then its words, and in the narrowest window it is the four squares
@@ -463,8 +465,9 @@ its values in the list's place, the current one checked:
 | **Drawn as** (chords) | **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names** |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (chords on a staff) | **Auto**, **Treble** or **Bass** |
+| **Drums** (notes, with a drum part on the lane) | **Every sound**, a track for each of the thirteen drum sounds, or **By drum**, six: every hi-hat on one track, every tom on one, and so on |
 | **Rename** | Type the name, then **Enter** |
-| **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard |
+| **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard. A lane with parts on it, or of chords or lyrics, asks first: the row reads **Sure? Remove lane**, and a second click removes it |
 
 ### Lanes of chords
 
@@ -640,6 +643,7 @@ Lanes are named by their letter on the command line too:
 | `--lane-instrument C:guitar` | What a lane of chords is drawn as: `keys`, `guitar`, `ukulele`, `staff` or `names` |
 | `--lane-bass C:off` | A lane of chords' slash chord bass: `auto`, `on` or `off` |
 | `--lane-clef C:bass` | A lane of chords' clef on a staff: `auto`, `treble` or `bass` |
+| `--lane-drums D:drums` | How a lane of drums splits its hits: `sounds` (a track for each sound) or `drums` (one for each drum) |
 | `--i-play A,B` | Turns I play on for lanes A and B |
 | `--lane-solo A` | Solos lane A |
 | `--lane-hide C` | Hides lane C |
@@ -788,16 +792,22 @@ quarter of the screen. Nothing falls into the pads.
   falling as on a lane of drums, and no row of pads shows under it; with **Drums in the grid** off
   (**Shift+D**), they are the row of pads under the grid instead, because it costs the boxes
   almost no room. **D** (or `--drums`) keeps the row shown whenever the song has drums and no
-  drums' box shows them already, with the drums of parts you are not playing lighting it, to keep
+  drums' box or lane of drums shows them already, with the drums of parts you are not playing lighting it, to keep
   time by. With the grid and **Drum pads always** both on, the row is drawn once across the whole
   width, never twice.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
   it has the six tracks: hi-hat, snare, kick, toms, cymbals and other drums.
 - **To watch the hits coming**, give the drums a lane of their own. That lane shows no keys:
-  it is split into thirteen tracks, each always in its own color, for closed, pedal and open hi-hat,
-  side stick, snare, clap, kick, high, mid and floor tom, crash, ride and other. The hits fall down
+  it is split into thirteen tracks for closed, pedal and open hi-hat, side stick, snare, clap, kick,
+  high, mid and floor tom, crash, ride and other. Each drum has its color, and its sounds are shades
+  of it, lighter to darker left to right: the three hi-hats are all yellows, the three toms all
+  greens, so you can tell them apart and still see which drum they belong to. The lane's
+  **Drums** setting (or `--lane-drums D:drums`) folds them into six tracks instead, one for each
+  drum: hi-hat, snare, kick, toms, cymbals and other. The hits fall down
   the tracks onto that lane's own pads. Put the drums on a lane of their own to see them like
-  this beside a melody on another. When the drums are the only thing
+  this beside a melody on another. Drums put on a lane that already has a melody fall in the
+  drum row instead, so in the Lanes and Parts panels their lane chip is crossed out in red and
+  their name struck through. When the drums are the only thing
   on the screen, they take the whole width.
 - A falling hit is edged in white while it sounds, its box waiting at the hit line until it stops,
   and its pad lights at the same moment. A strong hit falls lighter, with a white triangle pointing
@@ -1009,7 +1019,9 @@ pianomachine --midi-out "Roland" --midi-in "Keystation" song.kar
 | **W** | Thin the MIDI stream, for slow links | `--midi-thin` |
 | **Shift+[** / **Shift+]** | Send the song quieter or louder to the device | `--midi-level PERCENT` |
 
-A device name can be given in part and in any case. The top right always says where the song plays.
+A device name can be given in part and in any case. The top right says where the song plays,
+as long as the song's title and artist keep room to show whole: in a narrow window the names are
+cut short, then the input's is left out, then the output's.
 In the device list, pick one with the arrows and **Enter**, or click it; **Esc** closes the list.
 
 **One keyboard, both ways.** In the list of outputs, a device the system also offers as an input

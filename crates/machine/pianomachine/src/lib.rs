@@ -516,14 +516,14 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane L:N,N]... \
-                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
+                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
-                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
+                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--panel-over] [--menu] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
@@ -1789,6 +1789,7 @@ impl Loaded {
             lane_bass: &lanes.bass,
             lane_instruments: &lanes.instruments,
             lane_clefs: &lanes.clefs,
+            lane_drums: &lanes.drums,
             lane_own: &[],
             lanes_on: Some(&self.derived.on),
             every: self.play_all,
@@ -1820,6 +1821,7 @@ impl Loaded {
                 lane_bass: &[pm_display::LaneBass::Auto],
                 lane_instruments: &[pm_display::LaneInstrument::Keys],
                 lane_clefs: &[pm_display::LaneClef::Auto],
+                lane_drums: &[pm_display::LaneDrums::Sounds],
                 lanes_on: None,
                 every: false,
                 drums_always: kind != pm_display::PartKind::Drums && drums_always,
@@ -2449,6 +2451,9 @@ struct App {
     /// When Reset (its button, or **R**) was asked for once, waiting [`RESET_CONFIRM_FOR`] for the
     /// second that confirms it.
     reset_asked: Option<Instant>,
+    /// The lane whose Remove lane was asked for once, and when, waiting [`RESET_CONFIRM_FOR`] for
+    /// the second that confirms it; asked only of a lane with parts or of chords or lyrics.
+    lane_remove_asked: Option<(Letter, Instant)>,
     /// The switches as the person last set them in the app, which [`App::remember`] writes. Not
     /// this run's: a command line switch changes the run and not these.
     settings: Settings,
@@ -3497,6 +3502,25 @@ impl App {
         let shown = self.layout_shown()?;
         let (now_us, _) = self.shown_position;
         self.screen.pad_hit(&self.text, size, shown, now_us, (x, y))
+    }
+
+    /// Whether removing lane `letter` asks for a second click first: it has parts on it, or it
+    /// shows chords or lyrics, whose settings would go with it. An empty lane of notes goes at
+    /// once.
+    fn lane_remove_asks(&self, letter: Letter) -> bool {
+        let Some(loaded) = &self.loaded else {
+            return false;
+        };
+        loaded.lanes.lane(letter).is_some_and(|lane| {
+            lane.shows != LaneShows::Notes || !loaded.lanes.parts_on(letter).is_empty()
+        })
+    }
+
+    /// The lane whose Remove lane waits for the second click that confirms it.
+    fn lane_remove_armed(&self) -> Option<Letter> {
+        self.lane_remove_asked
+            .filter(|(_, at)| at.elapsed() < RESET_CONFIRM_FOR)
+            .map(|(letter, _)| letter)
     }
 
     /// Whether Reset waits for the second click that confirms it.
@@ -4853,6 +4877,7 @@ impl App {
                     drawn: lane.drawn,
                     bass: lane.bass,
                     clef: lane.clef,
+                    drums: lane.drums,
                     i_play: lane.i_play,
                     solo: lane.solo,
                     hidden: lane.hidden,
@@ -5097,6 +5122,7 @@ impl App {
             has_lyrics: loaded.has_lyrics(),
             lyrics_taken: loaded.lanes.lyrics_lane(),
             arranging: self.arrange.is_some(),
+            remove_armed: self.lane_remove_armed(),
             // The parts' timelines, shown or hidden with the Parts panel's (G).
             timelines: self.timelines.then(|| {
                 let (now, _) = self.shown_position;
@@ -5261,10 +5287,25 @@ impl App {
             LanesHit::Clef(letter, clef) => {
                 self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.clef = clef));
             }
+            LanesHit::Drums(letter, drums) => {
+                self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.drums = drums));
+            }
             LanesHit::Rename(letter) => self.start_lane_naming(letter),
             LanesHit::Remove(letter) => {
-                self.edit_lanes(|lanes| lanes.remove(letter));
-                self.lanes_opened.retain(|&l| l != letter);
+                if self.lane_remove_asks(letter) && self.lane_remove_armed() != Some(letter) {
+                    // Asked once: the list stays open on its row, which now asks "Sure?".
+                    self.lane_remove_asked = Some((letter, Instant::now()));
+                    self.lanes_list = list_was;
+                    self.notify(say_hint_with(
+                        "lanes-remove-confirm",
+                        "lanes-remove-confirm-touch",
+                        &[("letter", letter.to_string().into())],
+                    ));
+                } else {
+                    self.lane_remove_asked = None;
+                    self.edit_lanes(|lanes| lanes.remove(letter));
+                    self.lanes_opened.retain(|&l| l != letter);
+                }
             }
             LanesHit::AddPart(letter) => {
                 self.open_lanes_list(LanesList::AddPart(letter), list_was);
@@ -8238,6 +8279,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         staff_names: args.staff_names,
         chord_bass: args.chord_bass,
         reset_asked: None,
+        lane_remove_asked: None,
         settings,
         #[cfg(feature = "midi")]
         midi: None,

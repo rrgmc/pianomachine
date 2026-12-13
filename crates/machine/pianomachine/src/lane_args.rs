@@ -1,6 +1,6 @@
 //! The command line's lane options: lanes named by their letter, A to F, as the Lanes panel names
 //! them. `--lane B:3,4` puts parts 3 and 4 on lane B; `--lane-name`, `--lane-type`,
-//! `--lane-bass`, `--lane-instrument` and `--lane-clef` set a lane's settings; `--i-play`,
+//! `--lane-bass`, `--lane-instrument`, `--lane-clef` and `--lane-drums` set a lane's settings; `--i-play`,
 //! `--lane-solo` and `--lane-hide` its switches; `--layout` where the lanes stand, as the layout's
 //! text (`A:40|(B/C)`, see [`Layout::parse`]). A lane given as a number, as before the letters,
 //! is refused with the letter form, and so is `--lyrics-lane`, which a lane of lyrics replaced.
@@ -14,19 +14,21 @@ use std::ffi::OsString;
 
 use anyhow::{Context, Result, anyhow, bail};
 use pm_display::{
-    ChordsFrom, LaneBass, LaneClef, LaneInstrument, LaneShows, Layout, LayoutError, Letter,
+    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, Layout, LayoutError,
+    Letter,
 };
 use pm_machine_core::args::part_numbers;
 use pm_machine_core::lanes::{Lane, Lanes};
 
 /// Every option [`LaneArgs::take`] reads.
-pub const OPTIONS: [&str; 11] = [
+pub const OPTIONS: [&str; 12] = [
     "--lane",
     "--lane-name",
     "--lane-type",
     "--lane-bass",
     "--lane-instrument",
     "--lane-clef",
+    "--lane-drums",
     "--i-play",
     "--lane-solo",
     "--lane-hide",
@@ -79,6 +81,8 @@ pub struct LaneArgs {
     pub drawn: Vec<(Letter, LaneInstrument)>,
     /// Which clef lanes of chords on a staff use (`--lane-clef C:bass`).
     pub clefs: Vec<(Letter, LaneClef)>,
+    /// How lanes of drums split their hits (`--lane-drums D:drums`).
+    pub drums: Vec<(Letter, LaneDrums)>,
     /// Lanes the player plays (`--i-play A,B`).
     pub i_play: Vec<Letter>,
     /// Lanes soloed (`--lane-solo A`).
@@ -100,6 +104,7 @@ impl LaneArgs {
             "--lane-bass" => self.bass.push(lane_bass(value)?),
             "--lane-instrument" => self.drawn.push(lane_instrument(value)?),
             "--lane-clef" => self.clefs.push(lane_clef(value)?),
+            "--lane-drums" => self.drums.push(lane_drums(value)?),
             "--i-play" => self.i_play.extend(letters(option, value)?),
             "--lane-solo" => self.solo.extend(letters(option, value)?),
             "--lane-hide" => self.hide.extend(letters(option, value)?),
@@ -120,6 +125,7 @@ impl LaneArgs {
             && self.bass.is_empty()
             && self.drawn.is_empty()
             && self.clefs.is_empty()
+            && self.drums.is_empty()
             && self.i_play.is_empty()
             && self.solo.is_empty()
             && self.hide.is_empty()
@@ -135,6 +141,7 @@ fn example(option: &str) -> &'static str {
         "--lane-bass" => "C:off",
         "--lane-instrument" => "C:guitar",
         "--lane-clef" => "C:bass",
+        "--lane-drums" => "D:drums",
         "--i-play" => "A,B",
         "--lane-solo" => "A",
         "--lane-hide" => "C",
@@ -224,6 +231,15 @@ pub fn lane_clef(value: Option<&str>) -> Result<(Letter, LaneClef)> {
     let clef = LaneClef::from_name(clef)
         .with_context(|| format!("--lane-clef needs {needs}, such as C:bass"))?;
     Ok((lane, clef))
+}
+
+/// A lane and how its drums are split from `--lane-drums`, such as `D:drums`.
+pub fn lane_drums(value: Option<&str>) -> Result<(Letter, LaneDrums)> {
+    let needs = "a lane and sounds or drums";
+    let (lane, drums) = lane_and("--lane-drums", value, needs)?;
+    let drums = LaneDrums::from_name(drums)
+        .with_context(|| format!("--lane-drums needs {needs}, such as D:drums"))?;
+    Ok((lane, drums))
 }
 
 /// The lanes of a `--i-play`, `--lane-solo` or `--lane-hide` list, such as `A,B`.
@@ -418,6 +434,9 @@ pub fn apply(
     for &(letter, clef) in &args.clefs {
         standing(&mut built, &part, letter, "--lane-clef")?.clef = clef;
     }
+    for &(letter, drums) in &args.drums {
+        standing(&mut built, &part, letter, "--lane-drums")?.drums = drums;
+    }
     for (option, list) in [("--i-play", &args.i_play), ("--lane-solo", &args.solo)] {
         for &letter in list {
             let lane = standing(&mut built, &part, letter, option)?;
@@ -533,6 +552,11 @@ mod tests {
         assert!(refused(lane_bass(Some("C:loud"))).contains("auto, on or off"));
         assert!(refused(lane_instrument(Some("C:banjo"))).contains("keys, guitar"));
         assert!(refused(lane_clef(Some("C:alto"))).contains("auto, treble or bass"));
+        assert_eq!(
+            lane_drums(Some("D:drums")).unwrap(),
+            (l("D"), LaneDrums::Drums)
+        );
+        assert!(refused(lane_drums(Some("D:kit"))).contains("sounds or drums"));
         for (option, given) in [
             ("--lane-bass", lane_bass(Some("2:off")).map(|_| ())),
             (

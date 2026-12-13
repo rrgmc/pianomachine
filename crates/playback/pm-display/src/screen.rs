@@ -62,8 +62,8 @@ use crate::staff_lane::{self, LaneClef};
 use crate::text::Text;
 use crate::ui::{DebugTexts, Shapes, outline_rect};
 use crate::view::{
-    self, DrumStrip, DrumTrack, DrumTracks, Frame, Keys, Lit, Paint, PartView, PianoRoll,
-    label_box, pass_boxes, queue_label, queue_octave, rgb, run_starts,
+    self, DrumStrip, DrumTrack, DrumTracks, Frame, Keys, LaneDrums, Lit, Paint, PartView,
+    PianoRoll, label_box, pass_boxes, queue_label, queue_octave, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -246,6 +246,9 @@ pub struct Shown<'a> {
     /// Which clef each staff chord lane uses, by lane number from 0, read as
     /// [`Shown::lane_types`] is; a lane past the list uses [`LaneClef::Auto`].
     pub lane_clefs: &'a [LaneClef],
+    /// How each lane of drums splits its hits, by lane number from 0, read as
+    /// [`Shown::lane_types`] is; a lane past the list has a track per sound.
+    pub lane_drums: &'a [LaneDrums],
     /// Each lane's own number, from 0, by its place among the lanes drawn, once only some are
     /// [kept](Screen::lanes_kept): how [`Shown::lane_types`] is read. Empty while every lane is
     /// its own.
@@ -2222,7 +2225,8 @@ impl Screen {
     /// across the foot of the grid instead, which leaves the lanes played their full height.
     /// `None` where the song has no drum note, and where the grid shows with [the drums in a box
     /// of their own](Shown::grid_drums): the box already shows the drums, even with
-    /// [`Shown::drums_always`], so a band would show them twice.
+    /// [`Shown::drums_always`], so a band would show them twice; so does [a lane of
+    /// drums](Screen::drum_lane_shows) where no grid shows, with pads of its own.
     fn pads_band(
         &self,
         text: &Text,
@@ -2230,12 +2234,24 @@ impl Screen {
         (width, height): (f32, f32),
         grid: bool,
     ) -> Option<(DrumStrip, FRect)> {
-        if !(shown.drums_always || shown.every && !grid) || grid && self.grid_drums_boxed(shown) {
+        if !(shown.drums_always || shown.every && !grid)
+            || grid && self.grid_drums_boxed(shown)
+            || !grid && self.drum_lane_shows(shown)
+        {
             return None;
         }
         let strip = self.pads_strip(width)?;
         let h = Self::pads_h(text).min(height);
         Some((strip, FRect::new(0.0, height - h, width, h)))
+    }
+
+    /// Whether the lanes of `shown`, [kept](Screen::lanes_kept) as the stage draws them, include
+    /// [a lane of drums](LaneKind::Drums): its hits fall in tracks onto pads of its own.
+    fn drum_lane_shows(&self, shown: &Shown) -> bool {
+        let (lane, numbers) = self.lanes_kept(shown);
+        let played = Self::kept_played(shown, &numbers);
+        let kept = self.kept_shown(*shown, &played, &lane, &numbers);
+        self.lane_kinds(&kept).contains(&LaneKind::Drums)
     }
 
     /// [The grid's own row of drum pads](Screen::pads_strip) and where it is drawn in a grid
@@ -2354,7 +2370,10 @@ impl Screen {
                 && now_us < note.end_us.max(note.start_us + DrumTracks::FLASH_US)
             {
                 let slot = strip.slot_of_key(note.key);
-                lit.tracks[slot] = Some(crate::color::soften(track.color(), shown.soft_colors));
+                lit.tracks[slot] = Some(crate::color::soften(
+                    strip.slot_color(slot),
+                    shown.soft_colors,
+                ));
             }
         }
         lit
@@ -2413,6 +2432,7 @@ impl Screen {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             // The box is a lane of its own: none of the player's lanes, hidden or lettered, is it.
             lane_hidden: &[],
@@ -2477,7 +2497,8 @@ impl Screen {
                 .filter(|&(i, _)| cell.parts.get(i).copied().unwrap_or(false))
                 .map(|(i, part)| {
                     let corner = on_lane(part, shown.lanes, shown.lanes_on.is_some());
-                    (i, part.kind, part.icon_color, corner)
+                    let sound = Sound::of(part, &overlay.parts);
+                    (i, part.kind, part.icon_color, sound, corner)
                 })
                 .collect();
             let label = LaneLabel {
@@ -2627,7 +2648,9 @@ impl Screen {
             Some(s) => self.stage(s, (room, height), now_us),
             None => Stage::bare(self.range, room, keys_h),
         };
-        let Stage { kinds, boards, fit } = &stage;
+        let Stage {
+            kinds, boards, fit, ..
+        } = &stage;
         // The lanes whose keys are drawn; a lane of drums has tracks instead.
         let drawn: Vec<&Keyboard> = boards
             .iter()
@@ -2976,8 +2999,20 @@ impl Screen {
         let side = Self::note_side(text);
         // A lane the lyrics have to themselves shows their picture, which picks no part; so does a
         // standalone Chart chord lane with no parts on it.
-        let lyrics_icon = [(LYRICS_ICON, PartKind::Lyrics, LYRICS_INK, None)];
-        let chart_icon = [(LYRICS_ICON, PartKind::Chords, LYRICS_INK, None)];
+        let lyrics_icon = [(
+            LYRICS_ICON,
+            PartKind::Lyrics,
+            LYRICS_INK,
+            Sound::Heard,
+            None,
+        )];
+        let chart_icon = [(
+            LYRICS_ICON,
+            PartKind::Chords,
+            LYRICS_INK,
+            Sound::Heard,
+            None,
+        )];
         // The every lane first, numbered 0 and never named; then the parts' own lanes.
         let numbers = every
             .then_some(None)
@@ -3232,7 +3267,31 @@ impl Screen {
                 lay_out(&self.lane_ranges(shown.played, Place::of(&shown), shown.of_row.is_none()))
             }
         };
-        Stage { kinds, boards, fit }
+        let every = usize::from(Place::of(&shown).every);
+        let detailed = (0..kinds.len())
+            .map(|lane| {
+                lane.checked_sub(every)
+                    .is_none_or(|own| Self::lane_drums(&shown, own).detailed())
+            })
+            .collect();
+        Stage {
+            kinds,
+            boards,
+            fit,
+            detailed,
+        }
+    }
+
+    /// How the lane of drums `lane` of `shown`, read as [`Screen::lane_type`] reads it, splits
+    /// its hits.
+    fn lane_drums(shown: &Shown, lane: usize) -> LaneDrums {
+        let own = if shown.lane_own.is_empty() {
+            Some(lane)
+        } else {
+            shown.lane_own.get(lane).map(|&n| usize::from(n))
+        };
+        own.and_then(|own| shown.lane_drums.get(own).copied())
+            .unwrap_or_default()
     }
 
     /// What each lane of `shown` shows, its lanes already [kept](Screen::lanes_kept), the
@@ -4147,7 +4206,8 @@ impl Screen {
             .filter(|&(i, _)| self.part_keys.get(i).is_some_and(Option::is_some))
             .map(|(i, part)| {
                 let ink = part.color.unwrap_or((200, 200, 212));
-                (i, part.kind, ink, on_lane(part, lanes, lettered))
+                let sound = Sound::of(part, parts);
+                (i, part.kind, ink, sound, on_lane(part, lanes, lettered))
             })
             .collect()
     }
@@ -4171,7 +4231,7 @@ impl Screen {
             .enumerate()
             .filter(|&(i, part)| melodic(i) && part.played)
         {
-            icons[at(part)].push((i, part.kind, ink(part), None));
+            icons[at(part)].push((i, part.kind, ink(part), Sound::of(part, parts), None));
         }
         // The lanes of drums, where no melodic part is played.
         let melody: Vec<bool> = icons.iter().map(|icons| !icons.is_empty()).collect();
@@ -4180,7 +4240,7 @@ impl Screen {
             .enumerate()
             .filter(|&(i, part)| drums(i) && part.played && !melody[at(part)])
         {
-            icons[at(part)].push((i, part.kind, ink(part), None));
+            icons[at(part)].push((i, part.kind, ink(part), Sound::of(part, parts), None));
         }
         icons
     }
@@ -4757,6 +4817,9 @@ struct Stage {
     boards: Vec<Keyboard>,
     /// Auto-fit's glide at the moment laid out, when it is on.
     fit: Option<FitNow>,
+    /// Whether each lane, of drums, has a track per drum sound rather than one per drum
+    /// ([`LaneDrums`]); the every lane always has.
+    detailed: Vec<bool>,
 }
 
 impl Stage {
@@ -4768,6 +4831,7 @@ impl Stage {
             kinds,
             boards,
             fit: None,
+            detailed: vec![true],
         }
     }
 
@@ -4778,10 +4842,16 @@ impl Stage {
         match self.kinds.get(lane) {
             Some(LaneKind::Drums) => {
                 let (left, right) = self.boards[lane].edges();
+                let detailed = self.detailed.get(lane).copied().unwrap_or(true);
+                let slots = if detailed {
+                    view::DrumSound::ALL.len()
+                } else {
+                    DrumTrack::ALL.len()
+                };
                 Some(DrumStrip {
                     x: left,
-                    track_w: (right - left) / view::DrumSound::ALL.len() as f32,
-                    detailed: true,
+                    track_w: (right - left) / slots as f32,
+                    detailed,
                 })
             }
             _ => None,
@@ -5069,9 +5139,40 @@ fn grid_rects_across(count: usize, across: usize, area: FRect, gap: f32, most: f
     rects
 }
 
-/// A part's picture in a lane's label: the part's number, its kind, its ink, and the mark in its
-/// corner, if any: in All parts, the lane the part is on.
-type Icon = (usize, PartKind, Rgb, Option<Corner>);
+/// A part's picture in a lane's label: the part's number, its kind, its ink, how it sounds, and
+/// the mark in its corner, if any: in All parts, the lane the part is on.
+type Icon = (usize, PartKind, Rgb, Sound, Option<Corner>);
+
+/// How a part sounds as switched in the Parts panel, as its picture in a lane's label shows it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sound {
+    /// Heard: the picture as it is.
+    Heard,
+    /// Soloed: framed in the Solo color, as a soloed drum's pad is.
+    Soloed,
+    /// Muted: dimmed and crossed out in the Mute button's red.
+    Muted,
+    /// Left out of another part's solo: dimmed.
+    LeftOut,
+}
+
+impl Sound {
+    /// How `part` sounds, out of `parts`: muted wins over soloed, as the player has it.
+    fn of(part: &PartLine, parts: &[PartLine]) -> Self {
+        if part.muted {
+            Sound::Muted
+        } else if part.solo {
+            Sound::Soloed
+        } else if parts.iter().any(|p| p.solo) {
+            Sound::LeftOut
+        } else {
+            Sound::Heard
+        }
+    }
+}
+
+/// The Solo color: the frame of a soloed drum's pad and of a soloed part's picture.
+const SOLO_COLOR: Color = Color::RGB(110, 190, 250);
 
 /// The mark in the corner of a part's picture in All parts: a small square in the color of the
 /// lane the part is on, and that lane's letter in it where the lanes are lettered and the square
@@ -5308,10 +5409,15 @@ fn draw_lane_number(
     }
     let y = chip.y + (chip.h - label.side) / 2.0;
     let mut spots = Vec::with_capacity(shown);
-    for (n, &(part, kind, ink, mark)) in label.icons[..shown].iter().enumerate() {
+    for (n, &(part, kind, ink, sound, mark)) in label.icons[..shown].iter().enumerate() {
         let x = band.x + name_w + pad + n as f32 * step;
         let spot = FRect::new(x, y, label.side, label.side);
+        let ink = match sound {
+            Sound::Heard | Sound::Soloed => ink,
+            Sound::Muted | Sound::LeftOut => shade(ink, 0.45),
+        };
         pictures::kind(canvas, spot, kind, ink)?;
+        draw_sound(canvas, spot, sound)?;
         // A part on a lane: a small square in the lane's color at the picture's lower right,
         // edged in the band's dark so it reads over the picture, with the lane's letter in it
         // where it fits.
@@ -5334,6 +5440,36 @@ fn draw_lane_number(
         ));
     }
     Ok((FRect::new(chip.x, chip.y, chip.w + band.w, chip.h), spots))
+}
+
+/// Marks a part's picture at `spot` with how it `sound`s, as the Parts panel switches it: a muted
+/// part's crossed out in the Mute button's red, edged in the band's dark so it reads over the
+/// picture; a soloed part's framed in [`SOLO_COLOR`].
+fn draw_sound(canvas: &mut WindowCanvas, spot: FRect, sound: Sound) -> Result<(), sdl3::Error> {
+    match sound {
+        Sound::Heard | Sound::LeftOut => Ok(()),
+        Sound::Muted => {
+            let inset = (spot.w * 0.08).round();
+            let (l, r) = (spot.x + inset, spot.x + spot.w - inset);
+            let (t, b) = (spot.y + inset, spot.y + spot.h - inset);
+            let width = (spot.w * 0.12).max(1.5);
+            let mut pen = Shapes::default();
+            for (color, w) in [((12, 12, 16), width + 2.0), (crate::ui::theme::OFF, width)] {
+                pen.stroke(&[FPoint::new(l, t), FPoint::new(r, b)], false, w, color);
+                pen.stroke(&[FPoint::new(r, t), FPoint::new(l, b)], false, w, color);
+            }
+            pen.draw(canvas)
+        }
+        Sound::Soloed => {
+            canvas.set_draw_color(SOLO_COLOR);
+            for out in [1.0, 2.0] {
+                let side = spot.w + 2.0 * out;
+                let frame = FRect::new(spot.x - out, spot.y - out, side, spot.h + 2.0 * out);
+                outline_rect(canvas, frame)?;
+            }
+            Ok(())
+        }
+    }
 }
 
 /// `name` as it fits in `width` pixels of `font`: whole when it does, else as many of its first
@@ -6184,7 +6320,7 @@ fn draw_pads_band(
         let track = strip.slot_track(slot);
         let rect = FRect::new(strip.slot_x(slot), row.y, strip.track_w, row.h);
         let muted = pads.muted[track as usize];
-        let color = crate::color::soften(track.color(), pads.soft);
+        let color = crate::color::soften(strip.slot_color(slot), pads.soft);
         // Unlit, the pad is its drum's own color held right down, so the row still reads as the
         // kit laid out in order; a hit lights it in the color the tracks use.
         let fill = pads.lit.tracks[slot].unwrap_or(shade(color, if muted { 0.12 } else { 0.22 }));
@@ -6217,7 +6353,7 @@ fn draw_pads_band(
             draw_held(canvas, rect, fill)?;
         }
         if pads.solo[track as usize] {
-            canvas.set_draw_color(Color::RGB(110, 190, 250));
+            canvas.set_draw_color(SOLO_COLOR);
             for inset in [1.0, 2.0] {
                 let w = rect.w - 2.0 * inset;
                 let frame = FRect::new(rect.x + inset, rect.y + inset, w, rect.h - 2.0 * inset);
@@ -6257,7 +6393,7 @@ fn draw_pads(
         let muted = pads.muted[track as usize];
         let lit = pads.lit.tracks[slot];
         let fill = lit.unwrap_or(if muted { (26, 26, 32) } else { (48, 48, 58) });
-        let color = crate::color::soften(track.color(), pads.soft);
+        let color = crate::color::soften(strip.slot_color(slot), pads.soft);
         let stripe = if muted { shade(color, 0.35) } else { color };
         canvas.set_draw_color(rgb(fill));
         canvas.fill_rect(rect)?;
@@ -6298,7 +6434,7 @@ fn draw_pads(
             draw_held(canvas, rect, fill)?;
         }
         if pads.solo[track as usize] {
-            canvas.set_draw_color(Color::RGB(110, 190, 250));
+            canvas.set_draw_color(SOLO_COLOR);
             for inset in [1.0, 2.0, 3.0] {
                 let w = rect.w - 2.0 * inset;
                 let frame = FRect::new(rect.x + inset, rect.y + inset, w, rect.h - 2.0 * inset);
@@ -6781,6 +6917,27 @@ mod tests {
             screen.grid_pads_row(&text, &asked, size).is_none(),
             "the grid's own row gives way to the screen's"
         );
+        // Asked for, the band still gives way to a lane of drums on the Stage, which has pads
+        // of its own; drums sharing a lane with the melody have none, and keep the band.
+        let mut apart = [0u8; 2];
+        apart[drums] = 1;
+        let own_lane = Shown {
+            drums_always: true,
+            ..kept_shown(&song, &parts, &on, &apart, 2, false)
+        };
+        let shared = Shown {
+            drums_always: true,
+            ..kept_shown(&song, &parts, &on, &[0, 0], 2, false)
+        };
+        assert!(screen.drum_lane_shows(&own_lane));
+        assert!(
+            screen.pads_band(&text, &own_lane, size, false).is_none(),
+            "a lane of drums shows them"
+        );
+        assert!(
+            screen.pads_band(&text, &shared, size, false).is_some(),
+            "drums beside the melody fall nowhere but the band"
+        );
     }
 
     #[test]
@@ -6999,6 +7156,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             note_names: true,
@@ -7075,6 +7233,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             note_names: true,
@@ -7247,6 +7406,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             every: true,
@@ -7435,6 +7595,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             note_names: true,
@@ -7592,6 +7753,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_drums: &[],
             lane_own: &[],
             lanes_on: None,
             every,
@@ -7906,6 +8068,7 @@ mod tests {
         let shown = Shown {
             lane_instruments: &instruments,
             lane_clefs: &clefs,
+            lane_drums: &[],
             ..kept_shown(&song, &parts, &[true], &[0], 2, false)
         };
         assert_eq!(Screen::lane_instrument(&shown, 1), LaneInstrument::Guitar);
@@ -8897,7 +9060,7 @@ mod tests {
         assert!(icons[0].is_empty(), "{icons:?}");
         let expected: Vec<Icon> = (0..count)
             .filter(|&i| i != drums && i != 1)
-            .map(|i| (i, kinds[i], (200, 100, 50), None))
+            .map(|i| (i, kinds[i], (200, 100, 50), Sound::Heard, None))
             .collect();
         assert_eq!(
             icons[1], expected,
@@ -8941,6 +9104,23 @@ mod tests {
         let corner = on_lane(&lines[1], 3, false).expect("on a lane");
         assert_eq!(corner.color, Screen::lane_color(2, 3));
         assert_eq!(corner.letter, None, "numbered lanes have no letter");
+    }
+
+    #[test]
+    fn a_parts_picture_says_whether_it_is_muted_soloed_or_left_out() {
+        let mut lines = overlay(3).parts;
+        assert_eq!(Sound::of(&lines[0], &lines), Sound::Heard);
+        lines[0].muted = true;
+        lines[1].solo = true;
+        assert_eq!(Sound::of(&lines[0], &lines), Sound::Muted);
+        assert_eq!(Sound::of(&lines[1], &lines), Sound::Soloed);
+        assert_eq!(Sound::of(&lines[2], &lines), Sound::LeftOut);
+        lines[0].solo = true;
+        assert_eq!(
+            Sound::of(&lines[0], &lines),
+            Sound::Muted,
+            "a muted part stays silent when soloed"
+        );
     }
 
     #[test]

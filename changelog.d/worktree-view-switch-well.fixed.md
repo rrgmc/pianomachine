@@ -1,0 +1,1 @@
+- A long MIDI device name at the top right no longer cuts the song's title and artist short in a narrow window: the device names are cut, then left out, first.
