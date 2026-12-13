@@ -5,6 +5,44 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.0] - 2026-12-13
+
+### Added
+
+- The admin page's title row shows the MIDI ports as the app's does (the dot and **Out: built-in** or the device), live; a click on it opens the page's Settings at that device's list.
+- A staff lane of notes writes each note as its note value (whole, half, quarter, eighth,
+  sixteenth, thirty-second, dotted where it is) instead of a line as long as it lasts. **Note
+  values on the staff** in the View panel, or `--staff-durations off`, brings the lines back.
+- A song's Parts tab in the Package Builder shows the fixes it suggests, such as recentering a stuck pitch bend, with a link to the parts page that adds them; it used to say only "None."
+- A page in any browser on the home network sets PianoMachine up: the song list with its search, filters, favorites folders and stars, a tap to open a song on the app, Practice, View and Settings as the app's panels, the song's views, and the bottom bar. It asks for the app's code once, speaks the app's language, follows every change made on the app at once, and never shows the notes. Programs can do all of it through the same documented routes.
+- **Playing from outside** in Settings is now Off, This device or Home network. On the home network a card shows the address, its QR code and a six-digit code that every other device gives once; a television starts there. `--api-network` listens on the home network for one run.
+- Over the API a device can send packages and MIDI or KAR files, take favorites and the open song's views out and put them in, play, pause, restart and seek, read and set the Practice and View panels, and follow every change live.
+- On a television the remote plays the song: OK plays or pauses, Left and Right go back or forward, and Up shows a highlight that reaches the bottom bar, Practice and the song's saved views. Up from the song list's first line reaches its search and filters, and **From a phone** shows the page's address, QR code and code. A television is drawn as a tablet, larger: 1,280 × 720 points whatever its size.
+- The Android app installs on Google TV (a Google TV Streamer or a Chromecast with Google TV): it carries the 32-bit library televisions load and is listed on the home screen. The remote's Back never ends it.
+
+### Changed
+
+- On the admin page, **Remove lane** and **Reset** ask twice as the app's screen does: the first press reads **Sure?**, and a second within a few seconds acts.
+- On the admin page, a part's **Solo** and **Mute** and a lane's **I play**, **Solo** and show/hide carry the app's own pictures (headphones, a circle struck through, a triangle, an eye); the lane's are pictures alone, as in the app.
+- On the admin page, the song's panel opens against the right edge, the Stage map grows with the room left of it, **All parts | Stage** moved to the title row in the app's yellow (the open tab outlined in yellow, as on the app), and the Lanes cards and Parts rows are compact.
+- The admin page shows one screen at a time, as the app does: the song list, or the open song's screen with **‹ Songs**, which takes the app back to its list too (the song paused and kept open); **Back to the song ▶** returns to it.
+- On the admin page's Parts tab, a part's color is chosen by pressing its colored number, rather than with a separate color box.
+- The admin page's Parts tab no longer has Curated parts / Parts by channel: as in the app, **Parts by channel** is in the View tab. `PUT /parts/grouping` and the Stage's `grouping` are gone from the API; set it with `POST /panels/view/controls/by-channel`.
+- On the admin page, the Stage is a small map of the app's Stage in its screen's proportions, the same whichever view the app shows: **All parts** and **Stage** only switch the app's screen, and a song with no lanes yet shows a small empty map pointing at **New lane**.
+- The admin page and the API no longer offer the views folder's Change, a sound bank's Choose…, or a change to Playing from outside: a file or folder on PianoMachine's machine, and who can reach it, are set only on its own screen. The API refuses them with `local_only`.
+- A Bluetooth MIDI keyboard paired from **Pair…** in the Settings panel is chosen as the MIDI output and input at once, with no trip to the port lists.
+- **Note timing** in Settings also makes up for a television's or a projector's picture delay: set below zero, it draws the falling notes, the keys they light and the lanes earlier, for a song played on your piano while the screen shows it late. It is set from the admin page as well.
+- An empty song list on a computer no longer shows the packages folder's path: it says to click Install or drop a package, MIDI or KAR file on the window.
+- Under its icon the app is now called **Piano Machine**, in two words, so a narrow launcher label breaks between them instead of mid-word: the Start menu, the Dock and Launchpad (`Piano Machine.app`), a Linux menu, and the iPhone, iPad and Android home screens. An upgrade removes the old one-word shortcuts and Mac bundle.
+- The line marking where the song is, on the parts' timelines and the timeline under the seek bar, is now a faint green instead of a gray that read as the part's name, and is not drawn before the song starts: at the start it stood just before each part's name, like a text cursor.
+
+### Fixed
+
+- On the admin page, naming a view, a lane or a favorites folder works in every browser, including those that show no dialogs: the name is typed in a field in its place (Enter or OK keeps it, Esc or Cancel drops it), and deleting a view or a folder asks twice, as Remove lane does.
+- On the admin page, the language and MIDI out and in are picked from a list on the page; they no longer open the app's own list on its screen. The address card, the color guide, Bluetooth pairing and Check now are no longer offered on the page.
+- A run given its own data folder (`PM_DATA`, for trying a change) keeps its song views and the songs' last setups in that folder, not in your Documents.
+- On a television a song opens on its notes with no panel open, so the remote's highlight no longer seems to sit in the Lanes panel, which it does not reach, and the first BACK no longer goes on closing a panel nobody opened.
+
 ## [1.15.0] - 2026-12-13
 
 ### Added

@@ -1,1 +1,0 @@
-- The Android app installs on Google TV (a Google TV Streamer or a Chromecast with Google TV): it carries the 32-bit library televisions load and is listed on the home screen. The remote's Back never ends it.

@@ -1,1 +1,0 @@
-- On the admin page, **Remove lane** and **Reset** ask twice as the app's screen does: the first press reads **Sure?**, and a second within a few seconds acts.

@@ -1,1 +1,0 @@
-- A song's Parts tab in the Package Builder shows the fixes it suggests, such as recentering a stuck pitch bend, with a link to the parts page that adds them; it used to say only "None."

@@ -1,1 +1,0 @@
-- The admin page's title row shows the MIDI ports as the app's does (the dot and **Out: built-in** or the device), live; a click on it opens the page's Settings at that device's list.

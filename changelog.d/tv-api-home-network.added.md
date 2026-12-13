@@ -1,2 +1,0 @@
-- **Playing from outside** in Settings is now Off, This device or Home network. On the home network a card shows the address, its QR code and a six-digit code that every other device gives once; a television starts there. `--api-network` listens on the home network for one run.
-- Over the API a device can send packages and MIDI or KAR files, take favorites and the open song's views out and put them in, play, pause, restart and seek, read and set the Practice and View panels, and follow every change live.
