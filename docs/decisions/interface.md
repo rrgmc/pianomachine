@@ -1650,7 +1650,8 @@ KaraokeMachine's other routes come as PianoMachine needs them.
 home network when turned on, behind a password the app gives itself and shows on its own screen,
 with a page on it for a phone's or a computer's browser. Its first routes bring packages in, and
 take favorites and the open song's views out and in** (2026-12-13; widens [the loopback
-API](#the-app-has-a-control-api-on-the-loopback-address-only); built to [the plan](../plans/tv.md)).
+API](#the-app-has-a-control-api-on-the-loopback-address-only); built the same day, see [the API
+notes](../architecture/api.md)).
 
 - **Why**: a television cannot be handed a file (no file manager, no file picker, no Downloads)
   and cannot read a QR code (no camera), so the network is its only way in. Once the app listens
@@ -1706,8 +1707,8 @@ API](#the-app-has-a-control-api-on-the-loopback-address-only); built to [the pla
 everything the app's panels set, picks a song, and plays, pauses and seeks it, but never draws a
 note. The notes are only ever on the app's own screen** (2026-12-13; widens [the API on the home
 network](#the-app-has-an-api-on-the-home-network-on-every-platform)'s page, reverses [There is no
-phone remote](#there-is-no-phone-remote) for a screen across the room; built to [the
-plan](../plans/tv.md)).
+phone remote](#there-is-no-phone-remote) for a screen across the room; built the same day, see
+[the API notes](../architecture/api.md#the-admin-page)).
 
 - **Why**: a television's remote is five keys, and a song is set up by pointing (which part on
   which lane, where a lane stands, its clef, its colors), which a phone's or a tablet's screen does
