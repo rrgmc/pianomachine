@@ -195,13 +195,6 @@ picks it and closes the list); there is
   there the next time. At the bottom they lie over the bar; in landscape, one line of them shares
   the bar's row. A larger window always shows them at the top.
 
-**PianoMachine Pocket**, the second app that once did this, is now PianoMachine itself. On a
-computer, installing this version takes Pocket away, and PianoMachine takes in Pocket's settings
-and each song's lanes the first time it starts (see
-[Your switches are remembered](#your-switches-are-remembered)). On a phone, Pocket (**PM Pocket**)
-is another app, which keeps its own settings, songs and favorites: install PianoMachine, add your
-packages to it, and uninstall PM Pocket when you no longer need it.
-
 ### On a television
 
 The Android app installs on a Google TV device (a Google TV Streamer or a Chromecast with Google
@@ -353,11 +346,6 @@ delete it to go back to the defaults. A switch given on the command line is for 
 Recent and your favorites folders are in `song-lists.json` in the same folder; delete it to start
 them afresh.
 
-If you used PianoMachine Pocket on this computer, PianoMachine takes its settings in once, the
-first time it starts after an update: each one PianoMachine had not kept itself (on a computer
-that used only Pocket, all of them, its window too), and where the lyrics go on a small screen.
-Pocket's own file, `pocket-settings.json`, is left where it was.
-
 ### A song opens as you left it
 
 Each song opens with the parts as you last left them: its lanes, their names and settings, where
@@ -376,8 +364,6 @@ change is kept as you make it. The speed, the transpose and the loop still start
   never exported or imported with your views.
 - Lanes and switches given on the command line (`--lane`, `--mute`, `--solo`…) start the song as
   new, then set what they say.
-- If you used **PianoMachine Pocket** on the same computer, a song you set up there opens with
-  Pocket's lanes the first time PianoMachine opens it.
 
 ### Fonts
 
@@ -712,9 +698,9 @@ view.
 A lane of notes can be drawn on a staff instead of keys (**Drawn as** **Staff**; `--lane-instrument
 A:staff`): every note of its parts sits on the staff by its pitch, and they move right to left
 past a dashed green **play line**, as notes fall on the other lanes. Play a note as its head
-crosses the line. Right of the line is what is coming, left of it what was just played. A note's
-length is a bar along its line or space, its tail; there are no written note values, rests or ties,
-so the rhythm reads as distance, as on the falling notes. Notes moving sideways move as many
+crosses the line. Right of the line is what is coming, left of it what was just played. Where a
+note stands says when it is played, so the rhythm reads as distance, as on the falling notes, and
+its note value says how long it lasts (below). Notes moving sideways move as many
 pixels a second as the notes fall on the other lanes, so every lane keeps one speed, and a staff
 lane can stand beside lanes of keys, each player reading their own.
 
@@ -738,6 +724,15 @@ lane can stand beside lanes of keys, each player reading their own.
 - Notes starting within 40 ms of each other stack as one chord, so a chord played in by hand
   reads as one. The staff is as tall as the notes of the song need, its lines no farther apart
   than a line of text and no closer than half of one; a note past the lane's edge is cut off.
+- **Note values on the staff** in the View panel (`--staff-durations on|off`; on at first)
+  writes each note as a whole, half, quarter, eighth, sixteenth or thirty-second note, dotted where
+  it is, from how long it lasts in the song's beats. A note played up to the next one, or held a
+  little into it, takes the value of the time to the next note on its staff; a note held well over
+  the next ones, or let go well before, takes the value of how long it sounds. Notes of one chord
+  with different values are written as voices, the highest stemmed up and the others down. There
+  are no rests, ties or beams. The values are as good as the file's timing: a file played in by
+  hand without a click track has beats that do not match the music, and odd values. Off, a note's
+  length is a bar along its line or space, its tail.
 - The heads are blue, or in the notes' colors with **Staff notes in note colors**, carry their
   letters with **Note names on the staff**, and go dark once they sound with **Darken struck
   notes**, as on the chord staff.
@@ -880,7 +875,7 @@ It is the View panel's **Colors**, one click away while you set the parts up.
 
 **G**, or **Part timelines** in the View panel (in **Lanes and grid**), shows each part's
 **timeline** under its name, in the color its notes fall in, as its number is: a bar over every stretch of the song where the part
-plays, as high as how busy it is there, with a line where the song is now. The buttons stay where
+plays, as high as how busy it is there, with a faint green line where the song is now, once it has started. The buttons stay where
 they are, and every part's timeline lines up with the others. The Lanes panel's part rows show
 them too, the same way. They are on at first; press it again to hide them, on both panels.
 PianoMachine remembers which you chose.
@@ -1123,6 +1118,10 @@ the way to their keys: a box is small and is not there to play from.
 **Staff play line** (the View panel; 25% at first, or `--staff-line 33`) stands a [staff
 lane](#a-staff-lane-of-notes)'s play line a quarter, a third or half of the way across the lane.
 The line is always shown there, drawn as the hit line is.
+
+**Note values on the staff** (the View panel; on at first, or `--staff-durations off`) writes a
+[staff lane](#a-staff-lane-of-notes)'s notes as half, quarter, eighth notes and so on; off, each
+note's length is a line along the staff as long as it lasts.
 
 **Beat lines on the lanes** (the View panel; off at first, or `--beat-lines on`)
 draws a faint gray line across the lanes at every beat, falling with the notes, and an amber

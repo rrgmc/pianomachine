@@ -593,6 +593,12 @@ the song screen, as KaraokeMachine's F10 does: the quickest way to put a package
 out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows
 a folder; the iPad's packages are in the Files app.
 
+**The empty song list never shows a folder's path** (2026-12-13). On a computer it says to click
+Install or drop a package, MIDI or KAR file on the window, which put a package in the packages
+folder themselves ([Opening a package adds it](distribution.md#opening-a-package-adds-it)). A raw
+path, deep in the data folder and with mixed separators on Windows, told the person where to copy
+by hand and was the hardest of the ways in; F10 still opens the folder for whoever wants it.
+
 ## Recent and Favorites are kept on each device, and shared by the app and Pocket
 
 *Since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12) there is one app: the file and the rest hold, and two copies of the app open at once on a computer still share it.*
@@ -2316,6 +2322,10 @@ the one-app plan, recorded in [the app's notes](../architecture/app.md#the-compa
   panel it would open; Esc folds the menu before it closes anything else.
 
 ## The full app keeps the compact layout's choices, and takes Pocket's settings in once
+
+*Pocket's settings are no longer read since [nothing of Pocket's is carried
+over](foundations.md#nothing-of-pockets-is-carried-over-no-upgrade-from-it) (2026-12-13); the
+compact layout's choices hold.*
 
 **The compact layout's own choices are keys of `settings.json`: the lyrics' place
 (`display.lyrics_position`, Pocket's key, offered in the View sheet on a compact screen only) and

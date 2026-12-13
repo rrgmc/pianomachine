@@ -28,7 +28,7 @@ lane, or your parts in up to three, with a menu that folds away.
   make them. Any loose MIDI or KAR file plays too.
 - **English and Brazilian Portuguese.**
 - **On computers, tablets and phones**, laid out for each screen: on a phone it turns either way,
-  with up to three lanes of the parts you choose. It was PianoMachine Pocket, a second app, before.
+  with up to three lanes of the parts you choose.
 
 ![All parts as a grid: keys, bass, strings, winds and drums, each in its own box, the drums' hits falling onto their pads](docs/images/all-parts-grid.png)
 
@@ -72,10 +72,6 @@ phones alike.
 
 Double-click a `.pmpkg` package to add it to PianoMachine. The portable copies and the tarball
 register no file types: run `pianomachine --register` and `pm-package-builder --register` for that.
-
-If you used PianoMachine Pocket: on a computer, installing this version takes it away, and
-PianoMachine takes in its settings. On a phone, PM Pocket stays until you uninstall it; add your
-packages to PianoMachine first.
 
 ## Using it
 

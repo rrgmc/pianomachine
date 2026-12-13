@@ -1,7 +1,6 @@
 # XcodeGen spec for the iOS applications, copied from KaraokeMachine's
 # `ports/machine/ios/project.yml`: **one target**, `PianoMachine`, for the iPhone and the iPad. The
-# shell, `PianoMachine/main.m`, starts the static library's app (`pm_machine.h`). PianoMachine
-# Pocket's iPhone target was removed on 2026-12-12, when the app took over its compact layout.
+# shell, `PianoMachine/main.m`, starts the static library's app (`pm_machine.h`).
 #
 # **Generate the project with `tools/port/machine/ios/build.sh`** (`task build:ios`), which builds
 # the Rust static library first: the app cannot compile without the xcframework it makes, nor run

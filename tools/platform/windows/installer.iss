@@ -165,10 +165,6 @@ Filename: "{app}\pm-package-builder.exe"; Parameters: "--unregister"; Tasks: ass
 ; The PM Spec Editor, which earlier versions installed, is retired: an upgrade takes it away.
 Type: files; Name: "{app}\pm-spec-editor.exe"
 Type: files; Name: "{group}\PM Spec Editor.lnk"
-; So is PianoMachine Pocket, whose compact layout the app now has (2026-12-12). Its settings and
-; lanes stay where they are: the app reads them once.
-Type: files; Name: "{app}\pianomachine-pocket.exe"
-Type: files; Name: "{group}\PianoMachine Pocket.lnk"
 ; The app's shortcuts under the one-word spelling: Inno creates the new names and leaves an old
 ; shortcut standing, so an upgrade would show the app twice.
 Type: files; Name: "{group}\PianoMachine.lnk"

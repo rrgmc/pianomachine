@@ -86,7 +86,7 @@ songs-count = { $shown } of { $total ->
  }
 songs-unplayable = ({ $count } unplayable)
 songs-back = Tab back to the song
-songs-none-in = No songs yet: put .pmpkg packages in { $folder }, or drop a MIDI or KAR file here
+songs-none-computer = No songs yet: click Install, or drop a .pmpkg package or a MIDI or KAR file here
 songs-none = No songs yet: drop a MIDI or KAR file here
 songs-subtitle = { $songs ->
     [one] { $songs } song
@@ -288,6 +288,8 @@ notice-neck-names-on = Note names on the neck
 notice-neck-names-off = No note names on the neck
 notice-staff-names-on = Note names on the staff
 notice-staff-names-off = No note names on the staff
+notice-staff-durations-on = Note values on the staff
+notice-staff-durations-off = Note lengths as lines on the staff
 notice-staff-note-colors-on = Staff notes in note colors
 notice-staff-note-colors-off = Staff notes in blue
 notice-chord-bass-on = Chord bass keys shown

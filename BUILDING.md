@@ -76,8 +76,7 @@ The app takes `--window WxH` (points), `--touch on|off` (a finger's sizes or the
 `--phone portrait|landscape` (an iPhone 15's 393×852 or 852×393, touched, with its safe area), for
 a run or with `--screenshot`, which is how a screen is checked at a phone's size before a phone
 runs it. A window that small lays the app out compact: a folding menu, every panel a sheet over
-the notes, up to three lanes. That layout was PianoMachine Pocket's, a second app removed on
-2026-12-12 when the app took it over. `--safe-area L,T,R,B` fakes a phone's safe area in points
+the notes, up to three lanes. `--safe-area L,T,R,B` fakes a phone's safe area in points
 (`--phone` keeps an iPhone 15's: 59 at the top and 34 at the bottom in portrait, 59 at either side
 and 21 at the bottom in landscape; `--safe-area 0,0,0,0` after it takes it away). The song list
 and the compact layout keep it clear so far. `--tv` makes a run a television's, as SDL's

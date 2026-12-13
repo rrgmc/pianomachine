@@ -4,7 +4,7 @@
  * The palette is the app's own, so the page frames its screenshots in the colors they were drawn
  * in. The surfaces and the writing are `sm_ui::Theme::DARK`, the theme `pm-display`'s `ui.rs` passes
  * every widget; amber is that theme's `accent`, the part you play, and the icon's amber key. Teal is
- * the plate of PianoMachine Pocket's old icon, lifted so it reads as writing, and here the phone's; blue is `theme::SHOWN`, a part whose notes fall
+ * `WHITE_NOTES`' B, lifted so it reads as writing, and here the phone's; blue is `theme::SHOWN`, a part whose notes fall
  * as a guide, and here the Package Builder's. The seven note colors are `color.rs`'s `WHITE_NOTES`,
  * C to B, which is how a note is colored by pitch on the screen.
  *
@@ -28,7 +28,7 @@
   --plate:   #1D2238;   /* icon.rs PLATE, the app icon's ground */
   --amber:   #F5B301;   /* Theme::DARK.accent  — the part you play, the app */
   --on-amber:#111111;   /* Theme::DARK.on_accent */
-  --teal:    #2DB9AA;   /* WHITE_NOTES' B, the teal of Pocket's old plate lifted to read — the phone */
+  --teal:    #2DB9AA;   /* WHITE_NOTES' B, lifted to read — the phone */
   --blue:    #4A90F0;   /* theme::SHOWN        — the Package Builder */
 
   /* WHITE_NOTES, C D E F G A B. */

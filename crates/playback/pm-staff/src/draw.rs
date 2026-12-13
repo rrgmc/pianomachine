@@ -374,14 +374,16 @@ pub fn draw_cluster(
             sw,
             stem_color,
         );
-        if stem.flag {
-            let g = metrics.line_gap;
-            let dir = if stem.up { 1.0 } else { -1.0 };
+        // Each flag hangs from the tip, the next half a gap further toward the heads.
+        let g = metrics.line_gap;
+        let dir = if stem.up { 1.0 } else { -1.0 };
+        for i in 0..stem.flags {
+            let y = stem.tip_y + dir * g * 0.5 * f32::from(i);
             let flag: [FPoint; 4] = [
-                FPoint::new(stem.x, stem.tip_y),
-                FPoint::new(stem.x + g * 0.55, stem.tip_y + dir * g * 0.55),
-                FPoint::new(stem.x + g * 0.72, stem.tip_y + dir * g * 1.15),
-                FPoint::new(stem.x + g * 0.42, stem.tip_y + dir * g * 1.65),
+                FPoint::new(stem.x, y),
+                FPoint::new(stem.x + g * 0.55, y + dir * g * 0.55),
+                FPoint::new(stem.x + g * 0.72, y + dir * g * 1.15),
+                FPoint::new(stem.x + g * 0.42, y + dir * g * 1.65),
             ];
             pen.stroke(&flag, false, (sw * 1.15).max(1.5), stem_color);
         }

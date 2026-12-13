@@ -44,6 +44,8 @@ pub struct Controls {
     pub neck_names: bool,
     /// Whether a staff chord lane's noteheads carry their notes' letters beside them.
     pub staff_names: bool,
+    /// Whether a staff lane of notes writes their lengths as note values, not tails.
+    pub staff_durations: bool,
     /// Whether a lane of chords shows a slash chord's bass, where the lane does not say.
     pub chord_bass: bool,
     /// Whether a lane of chord names writes each in its root's pitch color.
@@ -126,6 +128,9 @@ pub enum ControlHit {
     NeckNames,
     /// A staff chord lane's noteheads lettered with their notes, or not, as the View panel's line.
     StaffNames,
+    /// A staff lane of notes writing their lengths as note values, or as tails, as the View
+    /// panel's line.
+    StaffDurations,
     /// A lane of chords showing a slash chord's bass, or not, as the View panel's line.
     ChordBass,
     /// A lane of chord names writing each in its root's pitch color, or in blue, as the View

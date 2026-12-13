@@ -10,13 +10,6 @@
 //! line switch applies to its run only and is not written. `PM_SETTINGS` names another file for
 //! this run, and set but empty keeps none, so tests and trial runs leave a person's settings alone.
 //! Recent and the favorites are not here, but in `song-lists.json` beside it (`crate::song_lists`).
-//!
-//! **The app reads PianoMachine Pocket's file into its own once** ([`Settings::read_taking_pocket`]):
-//! Pocket, removed when the app took over its compact layout, kept the same shape in
-//! `pocket-settings.json` beside this one. Each key of Pocket's that `settings.json` does not hold
-//! is taken, and so is the lyrics' place, which the app offered no choice of before; every other
-//! key stays the app's. The result is written at once, marked `pocket_read`, so the file is not
-//! read again. Pocket's file is left in place.
 
 use std::path::{Path, PathBuf};
 
@@ -67,16 +60,16 @@ pub struct Settings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub soundfont: Option<String>,
     /// The songs opened from the song list, most recent first, by their catalog key
-    /// (`pm_pkg::CatalogSong::key`), as kept before the app and Pocket shared them: read only, to
-    /// move into the shared file (`crate::song_lists`), and never written again.
+    /// (`pm_pkg::CatalogSong::key`), as kept before they had a file of their own: read only, to
+    /// move into that file (`crate::song_lists`), and never written again.
     #[serde(skip_serializing)]
     pub recent: Vec<String>,
     /// The songs starred before favorites had folders, by their catalog key: read only, to
     /// become the first folder's ([`Settings::take_favorites`]), and never written again.
     #[serde(skip_serializing)]
     pub favorites: Vec<String>,
-    /// The favorites' folders, as kept before the app and Pocket shared them: read only, to move
-    /// into the shared file (`crate::song_lists`), and never written again.
+    /// The favorites' folders, as kept before they had a file of their own: read only, to move
+    /// into that file (`crate::song_lists`), and never written again.
     #[serde(skip_serializing)]
     pub favorite_folders: Vec<FavoriteFolder>,
     /// The only language whose songs the song list shows (`pt`), chosen with its language chip;
@@ -92,11 +85,6 @@ pub struct Settings {
     /// again; the rest are offered in the folders list. Empty means no folder is open.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub song_folders: Vec<String>,
-    /// Whether Pocket's settings, `pocket-settings.json` beside this file, have been read into
-    /// these ([`Settings::read_taking_pocket`]): once, by the first run of a build that does it.
-    /// Written only once true.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    pub pocket_read: bool,
 }
 
 /// The API: who it listens to (*Playing from outside* in Settings), and the code the home network
@@ -354,7 +342,6 @@ impl Default for Settings {
             song_language: None,
             song_folder: None,
             song_folders: Vec::new(),
-            pocket_read: false,
         }
     }
 }
@@ -374,8 +361,8 @@ impl Settings {
         folders
     }
 
-    /// Whether this file still holds Recent or favorites, from before the app and Pocket shared
-    /// them (`crate::song_lists`).
+    /// Whether this file still holds Recent or favorites, from before they had a file of their
+    /// own (`crate::song_lists`).
     pub fn holds_song_lists(&self) -> bool {
         !(self.recent.is_empty() && self.favorites.is_empty() && self.favorite_folders.is_empty())
     }
@@ -498,6 +485,9 @@ pub struct DisplaySettings {
     /// Whether a staff chord lane's noteheads carry their notes' letters beside them (the View
     /// panel), apart from the note names on the falling notes. Off at first.
     pub staff_names: bool,
+    /// Whether a staff lane of notes writes each note's length as a note value (half, quarter,
+    /// eighth…) rather than a line as long as it lasts (the View panel). On at first.
+    pub staff_durations: bool,
     /// Whether a lane of chords shows a slash chord's bass under the chord where the lane does
     /// not say (the View panel). On at first: the bass is part of a slash chord.
     pub chord_bass: bool,
@@ -614,6 +604,7 @@ impl Default for DisplaySettings {
             staff_note_colors: false,
             neck_names: false,
             staff_names: false,
+            staff_durations: true,
             chord_bass: true,
             translate_instruments: true,
             song_table: false,
@@ -768,24 +759,6 @@ fn scheme_name(scheme: Scheme) -> &'static str {
     }
 }
 
-/// Pocket's settings file, beside the full app's: read into it once
-/// ([`Settings::read_taking_pocket`]).
-pub const POCKET_FILE_NAME: &str = "pocket-settings.json";
-
-/// The keys of Pocket's file never taken into the app's: the shape's stamp, the mark itself, and
-/// the song lists kept there before both apps shared `song-lists.json` (Pocket moved its own).
-const NOT_TAKEN: [&str; 5] = [
-    "settings_version",
-    "pocket_read",
-    "recent",
-    "favorites",
-    "favorite_folders",
-];
-
-/// The compact layout's own choices, which the full app offered none of before Pocket's file was
-/// read into it: Pocket's value wins over the default the app's file holds, by section and key.
-const POCKETS_OWN: [(&str, &str); 1] = [("display", "lyrics_position")];
-
 /// The settings file's name.
 const FILE_NAME: &str = "settings.json";
 
@@ -809,64 +782,9 @@ pub fn file() -> Option<PathBuf> {
 }
 
 impl Settings {
-    /// This run's settings: the file's, or the defaults when there is none, with Pocket's taken in
-    /// the first time ([`Self::read_taking_pocket`]).
+    /// This run's settings: the file's, or the defaults when there is none.
     pub fn load() -> Self {
-        let Some(file) = file() else {
-            return Self::default();
-        };
-        Self::read_taking_pocket(&file, &file.with_file_name(POCKET_FILE_NAME))
-    }
-
-    /// The settings in `file`, with Pocket's, in `pocket`, read into them unless that was done
-    /// before ([`Self::pocket_read`]): each key of Pocket's that `file` does not hold, section by
-    /// section, and the compact layout's own choices ([`POCKETS_OWN`]); never the song lists
-    /// ([`NOT_TAKEN`]). Taken, they are written to `file` at once, marked read. With no Pocket
-    /// file, they are marked read for the next write: Pocket's from then on are not the app's.
-    /// A Pocket file that does not read leaves the app's as they are, and is not looked at again.
-    pub fn read_taking_pocket(file: &Path, pocket: &Path) -> Self {
-        let mut settings = Self::read(file);
-        if settings.pocket_read || file == pocket {
-            return settings;
-        }
-        settings.pocket_read = true;
-        let theirs = match std::fs::read_to_string(pocket) {
-            Ok(text) => text,
-            Err(error) => {
-                if error.kind() != std::io::ErrorKind::NotFound {
-                    tracing::warn!(%error, file = %pocket.display(), "Pocket's settings could not be opened");
-                }
-                return settings;
-            }
-        };
-        let Ok(serde_json::Value::Object(theirs)) = serde_json::from_str(&theirs) else {
-            tracing::warn!(file = %pocket.display(), "Pocket's settings could not be read; the app's are kept");
-            return settings;
-        };
-        // The app's file as written, to tell a key it holds from one its shape fills in.
-        let ours = std::fs::read_to_string(file)
-            .ok()
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .and_then(|value| match value {
-                serde_json::Value::Object(map) => Some(map),
-                _ => None,
-            })
-            .unwrap_or_default();
-        let taken = take_pockets(ours, theirs);
-        match serde_json::from_value::<Self>(serde_json::Value::Object(taken)).map(Self::settled) {
-            Ok(mut taken) => {
-                taken.pocket_read = true;
-                if let Err(error) = taken.write(file) {
-                    tracing::warn!(%error, file = %file.display(), "cannot remember Pocket's settings taken in");
-                }
-                tracing::info!(from = %pocket.display(), "Pocket's settings read into the app's");
-                taken
-            }
-            Err(error) => {
-                tracing::warn!(%error, "Pocket's settings do not fit the app's; the app's are kept");
-                settings
-            }
-        }
+        file().map_or_else(Self::default, |file| Self::read(&file))
     }
 
     /// The settings in `file`; the defaults when it is missing, and when it does not parse, which
@@ -929,53 +847,6 @@ impl Settings {
         let temporary = file.with_extension("json.tmp");
         std::fs::write(&temporary, text)?;
         std::fs::rename(&temporary, file)
-    }
-}
-
-/// The app's file `ours` with Pocket's `theirs` read into it: see [`Settings::read_taking_pocket`].
-fn take_pockets(
-    mut ours: serde_json::Map<String, serde_json::Value>,
-    mut theirs: serde_json::Map<String, serde_json::Value>,
-) -> serde_json::Map<String, serde_json::Value> {
-    for (section, key) in POCKETS_OWN {
-        let value = theirs
-            .get_mut(section)
-            .and_then(serde_json::Value::as_object_mut)
-            .and_then(|their| their.remove(key));
-        if let (Some(value), Some(our)) = (
-            value,
-            ours.entry(section)
-                .or_insert_with(|| serde_json::Value::Object(serde_json::Map::new()))
-                .as_object_mut(),
-        ) {
-            our.insert(key.to_owned(), value);
-        }
-    }
-    for (key, value) in theirs {
-        if !NOT_TAKEN.contains(&key.as_str()) {
-            fill(&mut ours, key, value);
-        }
-    }
-    ours
-}
-
-/// Puts `theirs` at `key` in `ours` where `ours` holds nothing there, and, where both are
-/// sections, each of its keys the same way.
-fn fill(
-    ours: &mut serde_json::Map<String, serde_json::Value>,
-    key: String,
-    theirs: serde_json::Value,
-) {
-    match (ours.get_mut(&key), theirs) {
-        (None, theirs) => {
-            ours.insert(key, theirs);
-        }
-        (Some(serde_json::Value::Object(our)), serde_json::Value::Object(their)) => {
-            for (key, value) in their {
-                fill(our, key, value);
-            }
-        }
-        _ => {}
     }
 }
 
@@ -1292,128 +1163,6 @@ mod tests {
         display.set_window_rect(rect);
         assert_eq!((display.x, display.y), (Some(-1600), Some(120)));
         assert_eq!(display.window_rect(), rect);
-    }
-
-    /// Pocket's file and the app's in a folder of their own.
-    fn both(name: &str, ours: Option<&str>, theirs: Option<&str>) -> (PathBuf, PathBuf, PathBuf) {
-        let dir = folder(name);
-        std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("settings.json");
-        let pocket = dir.join(POCKET_FILE_NAME);
-        if let Some(ours) = ours {
-            std::fs::write(&file, ours).unwrap();
-        }
-        if let Some(theirs) = theirs {
-            std::fs::write(&pocket, theirs).unwrap();
-        }
-        (dir, file, pocket)
-    }
-
-    const POCKETS: &str = r#"{
-        "settings_version": 1,
-        "practice": {"metronome": true, "click_volume": 40},
-        "display": {"width": 393, "height": 852, "x": 5, "y": 6,
-                    "lyrics_position": "bottom", "every_grid": false},
-        "locale": "pt-BR",
-        "recent": ["a"],
-        "favorites": ["b"]
-    }"#;
-
-    #[test]
-    fn pockets_settings_fill_what_the_app_has_none_of_once() {
-        let ours = r#"{
-            "settings_version": 1,
-            "practice": {"metronome": false},
-            "display": {"width": 1600, "height": 900, "x": null, "y": null,
-                        "lyrics_position": "top", "every_grid": true}
-        }"#;
-        let (dir, file, pocket) = both("take-pocket", Some(ours), Some(POCKETS));
-        let taken = Settings::read_taking_pocket(&file, &pocket);
-        // The app's own win, the window with them.
-        assert!(!taken.practice.metronome);
-        assert!(taken.display.every_grid);
-        assert_eq!(
-            (taken.display.width, taken.display.x),
-            (1600, None),
-            "the app's window"
-        );
-        // What it held none of is Pocket's, and so is the lyrics' place, a choice it never had.
-        assert_eq!(taken.practice.click_volume, 40);
-        assert_eq!(taken.locale.as_deref(), Some("pt-BR"));
-        assert_eq!(taken.display.lyrics_position(), LyricsPosition::Bottom);
-        // The song lists are shared elsewhere, and not taken.
-        assert!(!taken.holds_song_lists());
-        // Written at once, marked: a change in Pocket's file later is not taken.
-        assert!(taken.pocket_read);
-        assert_eq!(Settings::read(&file), taken);
-        std::fs::write(
-            &pocket,
-            r#"{"locale": "en", "display": {"lyrics_position": "top"}}"#,
-        )
-        .unwrap();
-        assert_eq!(Settings::read_taking_pocket(&file, &pocket), taken);
-        assert!(pocket.exists(), "Pocket's file is left in place");
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn with_no_settings_of_the_app_s_pocket_s_are_taken_whole() {
-        let (dir, file, pocket) = both("only-pocket", None, Some(POCKETS));
-        let taken = Settings::read_taking_pocket(&file, &pocket);
-        assert!(taken.practice.metronome);
-        assert!(!taken.display.every_grid);
-        assert_eq!(
-            taken.display.window_rect(),
-            WindowRect {
-                position: Some((5, 6)),
-                width: 393,
-                height: 852
-            },
-            "Pocket's window, so the app opens as Pocket was left"
-        );
-        assert!(file.exists());
-        let _ = std::fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn without_pockets_settings_nothing_is_written_and_none_are_taken_later() {
-        let (dir, file, pocket) = both("no-pocket", None, None);
-        let settings = Settings::read_taking_pocket(&file, &pocket);
-        assert!(settings.pocket_read, "marked for the next write");
-        assert!(!file.exists(), "nothing written at the start");
-        settings.write(&file).unwrap();
-        std::fs::write(&pocket, POCKETS).unwrap();
-        assert!(
-            !Settings::read_taking_pocket(&file, &pocket)
-                .practice
-                .metronome
-        );
-        // A file that does not read changes nothing either.
-        let (dir2, file2, pocket2) = both("bad-pocket", Some("{}"), Some("{ not json"));
-        assert_eq!(
-            Settings::read_taking_pocket(&file2, &pocket2),
-            Settings {
-                pocket_read: true,
-                ..Settings::default()
-            }
-        );
-        let _ = std::fs::remove_dir_all(&dir);
-        let _ = std::fs::remove_dir_all(&dir2);
-    }
-
-    #[test]
-    fn the_mark_is_written_only_once_set() {
-        let text = serde_json::to_string(&Settings::default()).unwrap();
-        assert!(!text.contains("pocket_read"), "{text}");
-        let marked = Settings {
-            pocket_read: true,
-            ..Settings::default()
-        };
-        assert!(
-            serde_json::to_string(&marked)
-                .unwrap()
-                .contains("\"pocket_read\":true")
-        );
     }
 
     #[test]

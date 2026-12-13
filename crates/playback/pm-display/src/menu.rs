@@ -1,5 +1,5 @@
 //! The folding menu at the left of All parts and of the Stage, on a compact screen (the app's
-//! compact layout, once PianoMachine Pocket's): everything that is not the notes.
+//! compact layout): everything that is not the notes.
 //!
 //! **Folded, it is one button** at the left end of the bar, and the screen is the notes'.
 //! **Unfolded, it lies over the notes** from the left edge, the song's title at its top and an item

@@ -542,6 +542,12 @@ the Play heading could show every part, the option was removed (the Play all but
   a dense drum part does not flatten the rest; a stretch with only held notes is a low bar. An
   on-or-off bar drew a held chord and a run of quick notes alike; notes started per stretch is
   what a player feels as busy, where time sounding would favor long held notes.
+- **The line across a timeline at the current moment is a faint green, and is not drawn before
+  the song starts** (2026-12-13; on the parts' timelines and the one under the seek bar). It was
+  a gray, which beside a part's name read as the text, and at the start stood just before the
+  name like a text cursor. The green is the hit line's, which already means *now* on the stage,
+  but mixed toward the background as far as the gray was: the hit line's full green was too loud
+  for a panel.
 - The focus changes only what is drawn, never what sounds or which parts are played.
 
 ## Each part's kind of instrument is drawn before its name
@@ -1782,16 +1788,19 @@ the lane's foot, where the keys would be, with the next one beside it** (2026-12
 ## A lane of notes can be drawn on a staff that scrolls sideways
 
 **A lane of notes can be drawn as a staff: every note of its parts placed on the staff by pitch
-and along it by time, moving right to left past a play line, with no written durations, rests,
-ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*,
-*Treble*, *Bass* or *Grand*** (2026-12-13, asked for by the person; built 2026-12-13).
+and along it by time, moving right to left past a play line, each written as its note value,
+with no rests, ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on a staff, its
+*Clef* is *Auto*, *Treble*, *Bass* or *Grand*** (2026-12-13, asked for by the person; built
+2026-12-13; note values 2026-12-13).
 
 - **Why**: it teaches reading pitch on the staff, the part of reading music that carries over to
   printed scores, on any part of any file, which the [chord
   staff](#a-lane-of-chords-can-be-drawn-on-a-musical-staff) cannot do. It is the proportional
   notation of [the staff view research](../research/staff-view.md#the-middle-ground-proportional-notation):
   rhythm is read as distance, as on the falling notes, so it needs none of the transcription
-  (quantizing, written durations, voices) that makes sheet music from MIDI files wrong.
+  (quantizing onsets, rests, ties, beams) that makes sheet music from MIDI files wrong. Note
+  values are the one piece of transcription it takes on (below), since a time is still read where
+  the note stands.
 - **Sideways, beside lanes that fall**: notation is read left to right, so the staff cannot fall.
   Two directions on one screen are not a problem, since the lanes are for several people playing
   at once, each reading their own lane and instrument (the person, 2026-12-13). It is therefore a
@@ -1805,11 +1814,30 @@ ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on a staff, its *C
   coming; left of it, what was just played, as the hit line keeps a note in sight after it.
 - **One speed for every lane**: notes move as many pixels a second sideways as they fall on the
   other lanes, so the screen's speed setting means the same on a staff.
-- **A note's length is a tail**, a bar along its line or space as long as it lasts, as the
-  falling notes and the chord staff's hold band show length. A notehead is always filled.
+- **A note's length is written as its note value, on at first; a tail is the other choice**
+  (2026-12-13, asked for by the person, replacing the tail alone, the default once it worked well):
+  a View switch, *Note values on the staff* (`--staff-durations on|off`). A player learning to
+  read wants the symbols printed music uses; a line says how long but not what the score would
+  write.
+  - **The value nearest the length, by ratio**, from a whole note to a thirty-second, dotted
+    halves, quarters and eighths included, in quarter-note beats of the tempo where the note
+    starts. No triplets or double dots: they are rare, and a near value reads.
+  - **The length is the time to the next note on the staff when the note sounds ¾ to 2 times
+    that**: a performer plays legato, holding a note into the next, or lets go a little early,
+    and either way the score writes the beat it takes. Held longer (a note under moving ones) or
+    let go sooner (a rest after it), its own length.
+  - **Notes of a chord with different values are voices**: one stack a value, all at the chord's
+    moment, the one reaching highest stemmed up and the others down, as two voices on a staff are
+    engraved. A key in two of them is one head, of the longer value.
+  - **No rests, ties or beams**: the time a note is played is where it stands, so a rest adds
+    nothing a gap does not say; each note keeps its own flag.
+  - **As good as the file's timing**: a file played in without a click has beats that do not
+    match the music, and its values are odd; the tail is there for those.
+  - The tail, off: a bar along its line or space as long as it lasts, as the falling notes and
+    the chord staff's hold band show length, every head filled.
 - **Accidentals against the key, on every note that differs from it**: the file's key signature
   where it has one, else a key estimated from the notes. Not carried through the bar, as printed
-  music does: with no written rhythm, each note reads by itself.
+  music does: with bars that do not group the notes, each note reads by itself.
 - **A song whose only key signature is C major is read as writing none** (2026-12-13): the staff
   takes the estimated key. Over 5,000 corpus files two written signatures in three are C major,
   and the estimate agrees with only a quarter of them, where it agrees with three in four of the

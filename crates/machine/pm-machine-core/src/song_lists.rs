@@ -1,24 +1,23 @@
 //! `song-lists.json`: Recent and the favorites folders, kept apart from the settings.
 //!
-//! **One file beside `settings.json`** in the settings folder (which `PM_SETTINGS` moves), made
-//! when the full app and PianoMachine Pocket were two programs sharing it (`Recent and Favorites
-//! are kept on each device, and shared by the app and Pocket` in `docs/decisions/interface.md`);
-//! Pocket is the app's compact layout now, and the file stays where both left it.
+//! **One file beside `settings.json`** in the settings folder (which `PM_SETTINGS` moves), kept
+//! on each device and shared by every copy of the app open there (`Recent and Favorites are kept
+//! on each device` in `docs/decisions/interface.md`).
 //!
 //! **Two copies of the app may be open at once, so the file is never written from a stale copy.** Every change
 //! is one [`Edit`], by song key and folder name rather than by place, applied to a fresh read of
 //! the file under a lock (`song-lists.json.lock`, held for the read, the edit and the write), and
-//! written through a temporary file and a rename ([`SongLists::apply`]). Each app notices the
-//! other's changes by reading the file again and comparing it with what it last read or wrote
-//! ([`SongLists::reload`]), which the apps do when the song list is shown and when the window
+//! written through a temporary file and a rename ([`SongLists::apply`]). Each copy notices the
+//! others' changes by reading the file again and comparing it with what it last read or wrote
+//! ([`SongLists::reload`]), which it does when the song list is shown and when the window
 //! gains focus. The file's modified time and length would not do: two writes of the same length
 //! within one tick of the file system's clock look the same.
 //!
 //! **The settings files held the lists before** (`recent`, `favorite_folders`, and `favorites`
 //! before that). At the start ([`SongLists::open`]) they move here: into a new file when there is
-//! none, or merged into the one the other app made, and then taken out of the settings file. The
+//! none, or merged into the one another copy made, and then taken out of the settings file. The
 //! merge unites favorites folders of the same name, case aside, with no song twice, and puts this
-//! app's Recent first and the other's songs not in it after, to [`RECENT_MOST`]. A file that does
+//! copy's Recent first and the other's songs not in it after, to [`RECENT_MOST`]. A file that does
 //! not parse is kept as `song-lists.json.bad`, and the app goes on with none.
 //!
 //! **The first favorites folder is kept unnamed** until the person renames it, and said in the
@@ -312,8 +311,8 @@ impl SongLists {
         &self.lists.folders
     }
 
-    /// Makes `edit` on a fresh read of the file and writes it, so that whatever the other app
-    /// changed meanwhile is kept; afterwards [`Self::recent`] and [`Self::folders`] are the
+    /// Makes `edit` on a fresh read of the file and writes it, so that whatever another copy of the
+    /// app changed meanwhile is kept; afterwards [`Self::recent`] and [`Self::folders`] are the
     /// file's. Without a file, or in a run that writes nothing, the change is made here only.
     pub fn apply(&mut self, edit: &Edit) {
         let Some(file) = self.file.clone().filter(|_| self.writes) else {
@@ -334,7 +333,7 @@ impl SongLists {
         if let Some((before, text)) = before
             && before == self.lists
         {
-            // The change was made already, here or in the other app.
+            // The change was made already, here or in another copy of the app.
             self.seen = Some(text);
         } else {
             self.write(&file);
@@ -510,7 +509,7 @@ fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
 /// system without locks, an app stuck holding it), the change goes ahead without it.
 struct Lock(Option<File>);
 
-/// How long to wait for the other app to finish its change.
+/// How long to wait for another copy of the app to finish its change.
 const LOCK_WAIT: Duration = Duration::from_secs(1);
 
 impl Lock {
@@ -625,8 +624,8 @@ mod tests {
     }
 
     #[test]
-    fn pockets_oldest_favorites_make_the_file() {
-        let dir = folder("from-pocket");
+    fn the_oldest_favorites_make_the_file() {
+        let dir = folder("from-oldest");
         let file = dir.join(FILE_NAME);
         let mut settings: Settings =
             serde_json::from_str(r#"{"favorites": ["a", "b"], "recent": ["b"]}"#).unwrap();
@@ -667,13 +666,13 @@ mod tests {
         )
         .unwrap();
         SongLists::open_at(Some(file.clone()), &mut app);
-        let mut pocket: Settings = serde_json::from_str(
+        let mut other: Settings = serde_json::from_str(
             r#"{"recent": ["z", "w"],
                 "favorite_folders": [{"name": "favorites", "songs": ["b", "d"]},
                                      {"name": "Jazz", "songs": ["e"]}]}"#,
         )
         .unwrap();
-        let lists = SongLists::open_at(Some(file.clone()), &mut pocket);
+        let lists = SongLists::open_at(Some(file.clone()), &mut other);
         let want = [
             first(&["a", "b", "d"]),
             named("Bach", &["c"]),
@@ -690,8 +689,8 @@ mod tests {
             "this app's first, then the other's"
         );
         assert_eq!(stored(&file).favorite_folders, want);
-        assert!(!pocket.holds_song_lists());
-        let again = SongLists::open_at(Some(file.clone()), &mut pocket);
+        assert!(!other.holds_song_lists());
+        let again = SongLists::open_at(Some(file.clone()), &mut other);
         assert_eq!(again.folders(), want, "merged once");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -716,11 +715,11 @@ mod tests {
         let dir = folder("two");
         let file = dir.join(FILE_NAME);
         let mut app = open(&file);
-        let mut pocket = open(&file);
+        let mut other = open(&file);
         app.apply(&put("", "a"));
-        // Pocket has not reloaded: its copy has no "a", and its change keeps it all the same.
-        pocket.apply(&put("", "b"));
-        pocket.apply(&Edit::Make {
+        // The other has not reloaded: its copy has no "a", and its change keeps it all the same.
+        other.apply(&put("", "b"));
+        other.apply(&Edit::Make {
             folder: "Jazz".into(),
         });
         app.apply(&put("Jazz", "c"));
@@ -728,22 +727,22 @@ mod tests {
             from: String::new(),
             to: "Mine".into(),
         });
-        pocket.apply(&Edit::File {
+        other.apply(&Edit::File {
             folder: "Mine".into(),
             song: "a".into(),
             put: false,
         });
         app.apply(&opened("s1"));
-        pocket.apply(&opened("s2"));
+        other.apply(&opened("s2"));
         // Already first in this app's copy, but not in the file.
         app.apply(&opened("s1"));
         let want = [named("Mine", &["b"]), named("Jazz", &["c"])];
         assert_eq!(stored(&file).favorite_folders, want);
         assert_eq!(stored(&file).recent, ["s1", "s2"]);
         assert_eq!(app.folders(), want, "the last to write has the file's");
-        assert!(pocket.reload(), "the other's changes read");
-        assert_eq!(pocket.folders(), want);
-        assert_eq!(pocket.recent(), ["s1", "s2"]);
+        assert!(other.reload(), "the other's changes read");
+        assert_eq!(other.folders(), want);
+        assert_eq!(other.recent(), ["s1", "s2"]);
         app.apply(&Edit::Delete {
             folder: "Jazz".into(),
         });
@@ -820,8 +819,8 @@ mod tests {
         let dir = folder("import");
         let file = dir.join(FILE_NAME);
         let mut app = open(&file);
-        let mut pocket = open(&file);
-        pocket.apply(&put("", "a"));
+        let mut other = open(&file);
+        other.apply(&put("", "a"));
         app.apply(&Edit::Import(document_of(&[
             first(&["b"]),
             named("Jazz", &["c"]),
