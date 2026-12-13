@@ -113,6 +113,10 @@ jobs:
       # No separate build: `clippy --all-targets` type-checks every target and `cargo test` links them.
       - run: cargo pm-lint
       - run: cargo pm-test
+      # Tests that listen on the home network, left out of `task check` so a desktop's firewall
+      # does not ask about each new test binary; nothing asks on a Linux runner.
+      - name: The tests that listen on the home network
+        run: cargo test -p pm-api --locked --test surface -- --ignored
       - name: The apps with the midi feature
         run: |
           cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
