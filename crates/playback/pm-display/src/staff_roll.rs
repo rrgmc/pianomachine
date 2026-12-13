@@ -196,11 +196,18 @@ pub fn auto_staves(mut keys: Vec<u8>) -> Staves {
     }
 }
 
-/// The key a lane's notes are written in where the song sets no key signature: C. This is where
-/// an estimate from the notes (`(start_us, end_us, key)` each, the whole song's) goes in.
+/// The key a lane's notes are written in where the song sets no key signature: the key estimated
+/// from them ([`pm_song::estimate_key`], each weighted by how long it sounds), its relative
+/// major's signature for a minor key; C when they name none. `notes` are `(start_us, end_us,
+/// key)` each, the whole song's, transposed, so the estimate follows the transposition.
 #[must_use]
-pub fn unwritten_key(_notes: &[(u64, u64, u8)]) -> KeySignature {
-    KeySignature::C
+pub fn unwritten_key(notes: &[(u64, u64, u8)]) -> KeySignature {
+    pm_song::estimate_key(
+        notes
+            .iter()
+            .map(|&(start, end, key)| (key, end.saturating_sub(start))),
+    )
+    .map_or(KeySignature::C, |k| KeySignature::new(k.fifths))
 }
 
 /// The key a lane is written in at `time_us`: the song's key signature there ([`Song::key_at`]),
@@ -715,12 +722,29 @@ mod tests {
     }
 
     #[test]
+    fn the_unwritten_key_is_estimated_from_the_notes() {
+        // A D major scale, the tonic held: two sharps.
+        let mut notes: Vec<(u64, u64, u8)> = [62, 64, 66, 67, 69, 71, 73, 74]
+            .iter()
+            .enumerate()
+            .map(|(i, &k)| (i as u64 * 500, i as u64 * 500 + 400, k))
+            .collect();
+        notes.push((4_000, 6_000, 62));
+        assert_eq!(unwritten_key(&notes), KeySignature::new(2));
+        assert_eq!(Reach::of(&notes).unwritten, KeySignature::new(2));
+        // Transposed up a tone, in E: four sharps.
+        let up: Vec<_> = notes.iter().map(|&(s, e, k)| (s, e, k + 2)).collect();
+        assert_eq!(unwritten_key(&up), KeySignature::new(4));
+        // No notes name no key: C.
+        assert_eq!(unwritten_key(&[]), KeySignature::C);
+    }
+
+    #[test]
     fn the_reach_splits_at_middle_c() {
         let reach = Reach::of(&[(0, 1, 40), (0, 1, 59), (0, 1, 60), (0, 1, 84)]);
         assert_eq!(reach.all, Some((40, 84)));
         assert_eq!(reach.bass, Some((40, 59)));
         assert_eq!(reach.treble, Some((60, 84)));
-        assert_eq!(reach.unwritten, KeySignature::C);
         // The staff is fitted over those notes: C6 is two ledger lines over the treble.
         let rect = FRect::new(0.0, 0.0, 400.0, 400.0);
         let g = Geometry::fit(rect, Staves::One(Clef::Treble), &reach, 4.0..=12.0);

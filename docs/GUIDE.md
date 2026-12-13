@@ -659,8 +659,11 @@ lane can stand beside lanes of keys, each player reading their own.
   the whole song, so the staff never changes while it plays. **Treble**, **Bass** and **Grand** fix
   it.
 - **The key**: the clef and the key signature stay at the left, the notes sliding under them. The
-  key is the file's key signature, moved with the song's transposition; a song with none is
-  written in C. Each note that differs from the key has its sharp, flat or natural, every time,
+  key is the file's key signature, moved with the song's transposition. Most files played in by
+  hand write none (or write C whatever the key); for a song with none the key is worked out once
+  from the lane's notes over the whole song, so a song in D gets two sharps rather than a sharp on
+  every F and C. A minor key is written with its relative major's signature, as printed music is.
+  It is an estimate: where the notes name no key, the staff is in C. Each note that differs from the key has its sharp, flat or natural, every time,
   as nothing carries through the bar. Where the key changes a thin double bar crosses the staff,
   and the signature at the left changes as the double bar reaches the play line.
 - **Bar lines** cross the staff at every bar; with **Beat lines on the lanes** in the View panel,

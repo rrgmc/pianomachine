@@ -316,8 +316,10 @@ a lane of chords'. `Screen::draw_staff_lanes` draws it after the keyboards, over
 and up, bass when G4 and down, the one whose middle line the median is nearer when both, else
 `Staves::Grand`), the keys' span over all and on each side of middle C, which `Geometry::fit` turns
 into one staff or a grand staff (its line gap between 0.45 and 1.1 of the small text's line,
-under the lane's label), and `unwritten_key`, the key where the song sets none (C; the hook a key
-estimated from the notes goes into). `staff_roll::key_at` reads `Song::key_at` at a time, moved by
+under the lane's label), and `unwritten_key`, the key where the song sets none: `pm_song::estimate_key` over the lane's notes
+(each weighted by its length), the signature's fifths taken, C when it names none. It is worked out
+from the lane's parts, not the whole song, and only once per set of parts, as the rest of the
+reach is; the notes are transposed, so the estimate follows the transposition. `staff_roll::key_at` reads `Song::key_at` at a time, moved by
 `Shown::transpose` (`pm_song::KeySignature::transposed`), bridged to `pm_staff::KeySignature` by its
 fifths. A `Roll` is the moment: `px_per_us` is the stage's falling speed (`(line_y - top) /
 lookahead`, so the grid's box lookahead and the hit line move it as they move the falling notes),

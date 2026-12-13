@@ -39,6 +39,25 @@ flats held to −7..=7, minor), one per time, the last in track order winning; a
 an empty list, so `Song::key_at` (the last at or before a time, else the first) says `None` and a
 caller can tell a written key from a guessed one.
 
+**A key can be estimated from notes** (`estimate_key`, module `key_estimate`), for a song that
+writes none: Krumhansl–Schmuckler, each note's pitch class weighted by how long it sounds,
+correlated (Pearson) with the Krumhansl–Kessler profiles of the 24 major and minor keys. It gives
+a `KeySignature` at time 0, a minor key with its relative major's sharps or flats, written with
+five flats to six sharps as `transposed` writes them; `None` with no notes or a histogram that
+does not vary. Measured with `task keys` over 5,000 files sampled across the local corpus
+(2026-12-13), the estimate over every melodic note:
+
+- 64% of the files read write a key signature; 6% of those change key. Two in three of the
+  written ones are C major (2,143 of 3,179), most of them a sequencer's default rather than the
+  key: the estimate agrees with only a quarter of them.
+- Where a file writes a key other than C major (1,036 files), the estimate has the same signature
+  in 74%, the same key and mode in 59%, and is a fifth away in 13% (the usual confusion of a key
+  with its dominant or subdominant). Of the 93 written minor, 68% get the same signature.
+- KAR files that write a key in their words (`B=#####`, which `sm-lyrics` strips from the first
+  line) are too rare to read for it: about 2 in 20,000 files, one of them writing two keys. And
+  `sm-lyrics` only finds where such an annotation ends, not which key it names, so the staff does
+  not read them.
+
 **The words are read too** (`Song::lyrics`, module `lyrics`): lines of timed syllables
 (`LyricLine`, `Syllable`, in microseconds), copied and much reduced from KaraokeMachine's
 `km-song`. The conventions are tried in KM's order: Soft Karaoke (a `@KMIDI KARAOKE FILE` text
