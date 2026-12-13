@@ -1805,7 +1805,7 @@ impl Loaded {
             chord_bass,
         ): (Scheme, bool, bool, bool, bool, bool, bool),
         (held, held_drums): (u128, u128),
-        drums_always: bool,
+        (drums_always, family_grid): (bool, bool),
         (note_names, repeated_names, neck_names, (staff_names, staff_durations), auto_fit): (
             bool,
             bool,
@@ -1834,6 +1834,7 @@ impl Loaded {
             hit_line: false,
             staff_line: StaffLine::default(),
             every_grid: false,
+            grid_only: None,
             grid_speed: false,
             grid_drums: false,
             grid: LaneGrid::default(),
@@ -1877,9 +1878,14 @@ impl Loaded {
             muted_tracks: DrumTrack::ALL.map(|track| !self.drum_audible(track)),
             solo_tracks: self.drum_solo,
         };
-        // A family alone on All parts: one lane of its parts, as the Stage draws a lane, with
-        // the drum pads under it unless the family is the drums.
+        // A family alone on All parts: the grid of its parts where `family_grid` says it has
+        // one, else one lane of its parts, as the Stage draws a lane, with the drum pads under it
+        // unless the family is the drums.
         match self.family_shown() {
+            Some(_) if family_grid => Shown {
+                grid_only: Some(&self.family_played),
+                ..shown
+            },
             Some(kind) => Shown {
                 layout: None,
                 played: &self.family_played,
@@ -3598,7 +3604,8 @@ impl App {
                 self.chord_bass,
             ),
             (0, 0),
-            self.drums_always,
+            // A family's grid is laid out as it draws, from where each box was drawn.
+            (self.drums_always, false),
             (
                 self.note_names,
                 self.repeated_names,
@@ -5857,6 +5864,7 @@ impl App {
         let spotlight = self.spotlight.and_then(|(part, since)| {
             pm_display::view::spotlight_strength(since.elapsed()).map(|strength| (part, strength))
         });
+        let family_grid = self.family_grid();
         if spotlight.is_none() {
             self.spotlight = None;
         }
@@ -5890,7 +5898,7 @@ impl App {
                     self.chord_bass,
                 ),
                 held,
-                self.drums_always,
+                (self.drums_always, family_grid),
                 (
                     self.note_names,
                     self.repeated_names,
@@ -5901,17 +5909,24 @@ impl App {
             )
         });
         let compact_layout = self.compact_layout();
-        let family = self.loaded.as_ref().and_then(Loaded::family_shown);
+        // A family alone on All parts that is not its grid is one lane.
+        let lane = self
+            .loaded
+            .as_ref()
+            .and_then(Loaded::family_shown)
+            .is_some()
+            && !family_grid;
         let shown = shown.map(|shown| Shown {
-            // A family alone on All parts is one lane, in no layout of the lanes'.
-            layout: if family.is_some() {
+            // A family alone on one lane stands in no layout of the lanes'.
+            layout: if lane {
                 None
             } else {
                 compact_layout.as_ref().or(shown.layout)
             },
-            // A compact screen's All parts is one lane, never the grid; nor is a family alone.
-            every_grid: shown.every_grid && !self.compact() && family.is_none(),
-            grid_speed: shown.grid_speed && family.is_none(),
+            // A compact screen's All parts is one lane, never the grid; nor is a family alone
+            // on its lane.
+            every_grid: shown.every_grid && !self.compact() && !lane,
+            grid_speed: shown.grid_speed && !lane,
             ..shown
         });
         let frame = self.song_frame_with(
@@ -5958,6 +5973,20 @@ impl App {
             )?;
         }
         Ok(())
+    }
+
+    /// Whether the family All parts shows alone is drawn as the grid of its parts, a box each:
+    /// the grid is on, the screen is not compact, and the family is not the drums and has two
+    /// parts or more with melodic notes. Otherwise it is one lane of its parts.
+    fn family_grid(&self) -> bool {
+        self.every_grid
+            && !self.compact()
+            && self.loaded.as_ref().is_some_and(|loaded| {
+                loaded
+                    .family_shown()
+                    .is_some_and(|kind| kind != pm_display::PartKind::Drums)
+                    && self.screen.grid_parts_of(&loaded.family_played) >= 2
+            })
     }
 
     /// The lanes' names as the screen draws them, by letter: what each is called, its name or its
@@ -9762,7 +9791,7 @@ mod tests {
             None,
             (Scheme::default(), false, false, false, false, false, true),
             (0, 0),
-            false,
+            (false, false),
             (true, true, false, (false, true), false),
         );
         assert!(shown.muted_tracks[kick] && !shown.muted_tracks[snare]);
@@ -10001,6 +10030,28 @@ mod tests {
 
         assert_eq!(loaded.next_family(), Some(Some(PartKind::Keys)));
         assert_eq!(loaded.family_played, [true, false, true]);
+        // Drawn as the grid of its parts, it stays All parts with the grid kept to the family;
+        // otherwise it is one lane of them.
+        let family = |grid: bool| {
+            let shown = loaded.shown(
+                &Practice::default(),
+                None,
+                (Scheme::default(), false, false, false, false, false, true),
+                (0, 0),
+                (false, grid),
+                (false, false, false, (false, true), false),
+            );
+            (
+                shown.every,
+                shown.lanes,
+                shown.grid_only.map(<[bool]>::to_vec),
+            )
+        };
+        assert_eq!(
+            family(true),
+            (true, Letter::COUNT as u8, Some(vec![true, false, true]))
+        );
+        assert_eq!(family(false), (false, 1, None));
         assert_eq!(loaded.next_family(), Some(Some(PartKind::Bass)));
         assert_eq!(loaded.family_played, [false, true, false]);
         assert_eq!(loaded.next_family(), Some(None));
@@ -10077,7 +10128,7 @@ mod tests {
             None,
             (Scheme::default(), false, false, false, false, false, true),
             (0, 0),
-            false,
+            (false, false),
             (false, false, false, (false, true), false),
         );
         assert_eq!(usize::from(shown.lanes), Letter::COUNT);
