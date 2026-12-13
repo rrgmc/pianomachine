@@ -7789,7 +7789,10 @@ mod tests {
         };
         let stage = stage_of(&screen, shown, 1280.0);
         assert_eq!(stage.kinds, [Keys, Chords]);
-        assert!(screen.lane_voicing(shown, 1).is_none(), "its part's chords, not the chart's");
+        assert!(
+            screen.lane_voicing(shown, 1).is_none(),
+            "its part's chords, not the chart's"
+        );
         let (kept_lane, numbers) = screen.lanes_kept(&shown);
         let played = Screen::kept_played(&shown, &numbers);
         let kept = screen.kept_shown(shown, &played, &kept_lane, &numbers);
