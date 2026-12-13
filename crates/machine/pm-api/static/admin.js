@@ -236,7 +236,8 @@
   }
 
   // The MIDI ports' tags, on the song's screen as on the app's: a click on one that lists ports
-  // presses its Settings row, which lists them on the app's screen, as the app's click does.
+  // opens the page's Settings at that row, whose list of ports is the page's own; nothing opens
+  // on the app's screen.
   function drawMidi() {
     const box = $("midi");
     const midi = state.midi;
@@ -248,7 +249,7 @@
     box.append(dot);
     for (const tag of midi.tags) {
       if (tag.opens) {
-        box.append(button(tag.text, () => set("settings", tag.opens), "tag"));
+        box.append(button(tag.text, () => showRow("settings", tag.opens), "tag"));
       } else {
         const said = document.createElement("span");
         said.className = "tag";
@@ -349,10 +350,26 @@
     }
   }
 
+  // Opens `panel`'s tab at the row whose control is `control`, and puts the focus on it.
+  function showRow(panel, control) {
+    if (tab !== panel) {
+      tab = panel;
+      localStorage.setItem("pm-admin-tab", tab);
+      drawTabs();
+      drawPanel();
+    }
+    const line = $("panel").querySelector('[data-control="' + control + '"]');
+    if (!line) return;
+    line.scrollIntoView({ block: "center" });
+    const field = line.querySelector("select, button");
+    if (field) field.focus();
+  }
+
   // A row: its words, and its control drawn by its kind.
   function drawRow(panel, row) {
     const line = document.createElement("div");
     line.className = "row";
+    if (row.id) line.dataset.control = row.id;
     const words = document.createElement("div");
     words.className = "words";
     const label = document.createElement("span");

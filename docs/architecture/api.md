@@ -263,9 +263,10 @@ song* while a song is open, and only the View and Settings tabs); ‹ Songs and 
 send `PUT /song/browsing`, and the app going there by itself (its window, a remote) comes back as
 a `song` event. The song's title row shows the MIDI ports as the app's does, from `midi`
 (`MidiDto`: `connected`, the dot lit, and `tags`, each `{text, opens}` in the app's words, from
-`App::midi_dto` over `Midi::tags`): a tag with `opens` is a button that presses that Settings
-control (`midi-out` or `midi-in`, `POST /panels/settings/controls/{opens}`), which lists the
-ports on the app's screen as a click on the app's tag does; with no MIDI (a build without the
+`App::midi_dto` over `Midi::tags`): a tag with `opens` is a button that opens the page's Settings
+tab at that control's row (`midi-out` or `midi-in`, a `choice` of the ports, [set
+directly](#nothing-opens-on-the-apps-screen)) and puts the focus on its list; nothing opens on
+the app's screen (2026-12-13; it first pressed the control, which listed the ports there); with no MIDI (a build without the
 `midi` feature) it is hidden, as on the app. `GET /state` and `GET /events` keep it
 live (a gap in the versions fetches the state again; an `app` event of another language reloads
 it), the panels are drawn from `PanelDto` with one function per `kind`, and each control posts to
