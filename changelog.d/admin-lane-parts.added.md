@@ -1,1 +1,1 @@
-- On the admin page's Lanes panel, a lane with parts unfolds to list them, each with its lane, Solo, Mute and color, as the app's lanes do.
+- The admin page's Lanes panel shows each lane on one line, its settings, Rename, letter and Remove lane behind a settings button; a lane with parts unfolds to list them, each with its lane, Solo, Mute and color, as the app's lanes do.
