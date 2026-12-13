@@ -444,6 +444,14 @@
     $("stage-lanes").classList.toggle("on", !stage.every);
     const shapes = $("stage-shapes");
     shapes.textContent = "";
+    // Lanes stood in none of the shapes (moved by hand) select nothing.
+    if (!stage.shapes.some((shape) => shape.current)) {
+      const o = document.createElement("option");
+      o.value = "";
+      o.disabled = true;
+      o.selected = true;
+      shapes.append(o);
+    }
     for (const shape of stage.shapes) {
       const o = document.createElement("option");
       o.value = shape.layout;
