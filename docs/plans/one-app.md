@@ -63,6 +63,12 @@ the compact layout has not been tried on the phone.*
 
 ## 3. One settings file
 
+*Built 2026-12-12: the View sheet's Lyrics at and the compact frame's strip at the foot,
+`Settings::read_taking_pocket` marked by `pocket_read`; see [the app's
+note](../architecture/app.md#the-compact-layout) and
+[the decision](../decisions/interface.md#the-full-app-keeps-the-compact-layouts-choices-and-takes-pockets-settings-in-once).
+The window stays one rect, not one a layout.*
+
 - The compact mode's own choices (the lyrics position, the window) become keys of `settings.json`.
 - `pocket-settings.json` read once into it, where the full app has no value of its own.
 

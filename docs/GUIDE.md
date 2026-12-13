@@ -168,6 +168,9 @@ size and the layout changes, the song playing on where it was.
   window: lanes side by side in landscape stand one over the other in portrait. A song set up with
   more lanes in a larger window shows its first three and keeps the rest for the larger window.
 - **A song opens on the notes**, with no sheet over them; **All parts** is one lane, never the grid.
+- **The lyrics go at the top or the bottom**, as **Lyrics at** in the View sheet says, and stay
+  there the next time. At the bottom they lie over the bar; in landscape, one line of them shares
+  the bar's row. A larger window always shows them at the top.
 
 ### One part at a time
 
@@ -278,6 +281,11 @@ They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
 delete it to go back to the defaults. A switch given on the command line is for that run only.
 Recent and your favorites folders are in `song-lists.json` in the same folder, shared with
 PianoMachine Pocket; delete it to start them afresh.
+
+If you used PianoMachine Pocket on this computer, PianoMachine takes its settings in once, the
+first time it starts after an update: each one PianoMachine had not kept itself (on a computer
+that used only Pocket, all of them, its window too), and where the lyrics go on a small screen.
+After that, a change made in Pocket stays Pocket's. Pocket's own file is left where it was.
 
 ### A song opens as you left it
 
