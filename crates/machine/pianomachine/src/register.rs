@@ -11,7 +11,7 @@ use sm_register::{FileType, Icon, Program};
 /// The app, as the platform's file associations name it.
 const PROGRAM: Program = Program {
     id: "pianomachine",
-    bundle: "PianoMachine",
+    bundle: "Piano Machine",
     desktop_entry: include_str!("../linux/pianomachine.desktop"),
     mime_info: Some((
         "pianomachine-package.xml",

@@ -87,7 +87,7 @@ same list the tarball's README prints) and does the same, plus `install.sh` and 
 
 ## macOS
 
-`app-bundle.sh` makes `PianoMachine.app` and `PM Package Builder.app` from the
+`app-bundle.sh` makes `Piano Machine.app` and `PM Package Builder.app` from the
 executables staged in `dist/bin-console/macos`, their `Info*.plist` and an `.icns` drawn from each 256-pixel PNG with `sips` and
 `iconutil`, and signs them: with `PM_SIGN_IDENTITY` (a Developer ID Application identity), with the
 hardened runtime and a timestamp, else ad hoc. `installer.sh` builds a component package per program

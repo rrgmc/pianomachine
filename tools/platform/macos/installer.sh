@@ -100,7 +100,7 @@ bash tools/platform/macos/app-bundle.sh "${args[@]+"${args[@]}"}"
 APPS="dist/macos"
 VERSION="$(dist_version)"
 ARCH="$(dist_arch)"
-case "$(lipo -archs "$APPS/PianoMachine.app/Contents/MacOS/pianomachine")" in
+case "$(lipo -archs "$APPS/Piano Machine.app/Contents/MacOS/pianomachine")" in
   *x86_64*arm64* | *arm64*x86_64*) ARCHS="x86_64,arm64" ;;
   *arm64*) ARCHS="arm64" ;;
   *) ARCHS="x86_64" ;;
@@ -111,7 +111,7 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/pkgs" "$STAGE/resources"
 for comp in app builder tools docs; do mkdir -p "$STAGE/root/$comp" "$STAGE/scripts/$comp"; done
 
-ditto "$APPS/PianoMachine.app" "$STAGE/root/app/PianoMachine.app"
+ditto "$APPS/Piano Machine.app" "$STAGE/root/app/Piano Machine.app"
 ditto "$APPS/PM Package Builder.app" "$STAGE/root/builder/PM Package Builder.app"
 ditto "$APPS/pm-pack" "$STAGE/root/tools/pm-pack"
 cp tools/platform/macos/uninstall.sh "$STAGE/root/docs/uninstall.sh"
@@ -122,7 +122,7 @@ cp crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt "$STAGE/root/docs/"
 cat >"$STAGE/root/docs/README.txt" <<README
 PianoMachine $VERSION
 
-The programs are in /Applications: PianoMachine and PM Package Builder. pm-pack, and the
+The programs are in /Applications: Piano Machine and PM Package Builder. pm-pack, and the
 commands pianomachine and pm-package-builder, are in /usr/local/bin.
 
 Song packages go in ~/Library/Application Support/PianoMachine/packages; double-clicking a .pmpkg
@@ -138,11 +138,23 @@ set -eu
 mkdir -p /usr/local/bin
 printf '#!/bin/sh\nexec "/Applications/$3.app/Contents/MacOS/$2" "\$@"\n' >/usr/local/bin/$2
 chmod 755 /usr/local/bin/$2
-exit 0
 POST
 }
-shim app pianomachine "PianoMachine"
+shim app pianomachine "Piano Machine"
+# **The bundle under its one-word name is this component's, and an upgrade takes it.** Installer
+# places the new name and leaves the old one standing, so /Applications would hold two apps sharing
+# one identifier. Taken only when the identifier inside is the app's, as uninstall.sh tests.
+cat >>"$STAGE/scripts/app/postinstall" <<'POST'
+old=/Applications/PianoMachine.app
+if [ -d "$old" ]; then
+  case "$(plutil -extract CFBundleIdentifier raw -o - "$old/Contents/Info.plist" 2>/dev/null || true)" in
+    com.rrgmc.pianomachine) rm -rf "$old" ;;
+  esac
+fi
+exit 0
+POST
 shim builder pm-package-builder "PM Package Builder"
+echo 'exit 0' >>"$STAGE/scripts/builder/postinstall"
 # The PM Spec Editor and PianoMachine Pocket, which earlier versions installed, are retired (Pocket
 # on 2026-12-12, when the app took over its compact layout): an upgrade takes away their bundles
 # and their commands, and only those this package put there. Pocket's settings and lanes stay in
@@ -226,14 +238,14 @@ fail() {
   echo "installer: $*" >&2
   exit 1
 }
-for pair in "app:PianoMachine" "builder:PM Package Builder"; do
+for pair in "app:Piano Machine" "builder:PM Package Builder"; do
   comp="${pair%%:*}" app="${pair#*:}.app"
   bundle="$EXPANDED/pianomachine-$comp.pkg/Payload/$app"
   [ -d "$bundle" ] || fail "$app is not in the $comp component"
   codesign --verify --deep --strict "$bundle" || fail "$app's signature does not hold"
 done
-grep -q "com.rrgmc.pianomachine.pmpkg" "$EXPANDED/pianomachine-app.pkg/Payload/PianoMachine.app/Contents/Info.plist" \
-  || fail "PianoMachine.app declares no .pmpkg type"
+grep -q "com.rrgmc.pianomachine.pmpkg" "$EXPANDED/pianomachine-app.pkg/Payload/Piano Machine.app/Contents/Info.plist" \
+  || fail "Piano Machine.app declares no .pmpkg type"
 grep -q "com.rrgmc.pianomachine.pmbuild" \
   "$EXPANDED/pianomachine-builder.pkg/Payload/PM Package Builder.app/Contents/Info.plist" \
   || fail "PM Package Builder.app declares no .pmbuild type"

@@ -5,8 +5,14 @@
   language, not the app's. Every translation (values-pt-rBR) in step with this one.
 -->
 <resources>
-    <!-- A name, never translated. -->
+    <!-- A name, never translated, in two spellings, and the manifest decides which shows where.
+         `app_name` is the application's label: Settings > Apps, the task switcher, anywhere Android
+         has room for a line. `app_name_launcher` is on the `<activity>`, and a launcher reads the
+         activity's label before the application's, so it is the text under the icon and nowhere
+         else: two words, because a launcher that cannot fit twelve characters cuts a single word
+         mid-word. See `Under its icon the app is "Piano Machine"` in docs/decisions/foundations.md. -->
     <string name="app_name" translatable="false">PianoMachine</string>
+    <string name="app_name_launcher" translatable="false">Piano Machine</string>
     <string name="bluetooth_midi_title">Bluetooth MIDI</string>
     <string name="bluetooth_midi_looking">Looking for Bluetooth MIDI keyboards… Turn the keyboard\'s Bluetooth MIDI on.</string>
     <string name="bluetooth_midi_location">Android also needs Location on to find them.</string>

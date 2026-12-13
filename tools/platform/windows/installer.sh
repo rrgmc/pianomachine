@@ -113,7 +113,7 @@ What is installed
     pm-package-builder.exe   the Package Builder: curate a folder of MIDI and KAR files into packages
     pm-pack.exe              the command line over specs: build, score and describe packages
 
-Each is in the Start menu under PianoMachine, apart from pm-pack, which is typed: the installer
+Each is in the Start menu under Piano Machine, apart from pm-pack, which is typed: the installer
 adds this folder to your PATH when that box is ticked. Only the programs you ticked are here.
 
 Your files

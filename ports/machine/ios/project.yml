@@ -92,8 +92,11 @@ targets:
     info:
       path: PianoMachine/Info.plist
       properties:
-        CFBundleDisplayName: PianoMachine
-        CFBundleName: PianoMachine
+        # The home-screen label, and the name Spotlight and Settings fall back to. Two words, because
+        # a home screen that cannot fit twelve characters cuts a single word mid-word -- `Under its
+        # icon the app is "Piano Machine"` in docs/decisions/foundations.md.
+        CFBundleDisplayName: Piano Machine
+        CFBundleName: Piano Machine
         # **Cargo.toml's version, never a copy**: build.sh exports `PM_VERSION` from
         # `[workspace.package]` and xcodegen expands it, so a release bumps one file. Generate the
         # project through build.sh, never with a bare `xcodegen`. CFBundleVersion is the build

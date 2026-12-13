@@ -44,6 +44,10 @@ lists every command-line option.
 On a computer the window's title bar says **PianoMachine** and the version you are running, such as
 **PianoMachine 0.11.0**, which is what to quote when you report a problem.
 
+Under its icon, in the Start menu, the Dock, Launchpad, a desktop's menu or a phone's home screen,
+the app is called **Piano Machine**, in two words, so a narrow label breaks between them rather than
+in the middle of a word. On a Mac that is also its name in Applications, `Piano Machine.app`.
+
 ### Language
 
 PianoMachine speaks English and Brazilian Portuguese. It starts in your system's language when it
