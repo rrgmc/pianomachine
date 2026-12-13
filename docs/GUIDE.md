@@ -308,7 +308,7 @@ without one. In a grid of many small boxes the keyboards shrink further, down to
 that the notes keep the room. A box is only as wide as its own keys, and the grid only as wide as
 its boxes, centered on the stage, arranged to fill the width without packing boxes so tightly that
 they lose the notes coming over their keys. The drums are a box of their own, last in the grid:
-the hits fall down thirteen tracks, one per drum sound, as on [a lane of drums](#drums), onto a row
+the hits fall down six tracks, one per drum, as on [a lane of drums](#drums), onto a row
 of pads at the foot of the box, so a drummer can read the groove coming as a pianist reads the
 keys. A pad shows its drum's name, or the drum's picture where the name would not fit. While the
 drums have their box, there is no other row of drum pads under the grid, even with **Drum pads
@@ -524,7 +524,7 @@ its values in the list's place, the current one checked:
 | **Drawn as** | Chords: **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names**. Notes: **Keys** or **Staff** ([a staff lane](#a-staff-lane-of-notes)) |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (on a staff) | **Auto**, **Treble** or **Bass**, and on a lane of notes **Grand** |
-| **Drums** (notes, with a drum part on the lane) | **Every sound**, a track for each of the thirteen drum sounds, or **By drum**, six: every hi-hat on one track, every tom on one, and so on |
+| **Drums** (notes, with a drum part on the lane) | **By drum** (the default), six tracks: every hi-hat on one, every tom on one, and so on; or **Every sound**, a track for each of the thirteen drum sounds |
 | **Rename** | Type the name, then **Enter** |
 | **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard. A lane with parts on it, or of chords or lyrics, asks first: the row reads **Sure? Remove lane**, and a second click removes it |
 
@@ -777,7 +777,7 @@ Lanes are named by their letter on the command line too:
 | `--lane-instrument C:guitar` | What a lane is drawn as: of chords, `keys`, `guitar`, `ukulele`, `staff` or `names`; of notes, `keys` or `staff` |
 | `--lane-bass C:off` | A lane of chords' slash chord bass: `auto`, `on` or `off` |
 | `--lane-clef C:bass` | A lane's clef on a staff: `auto`, `treble` or `bass`, and on a lane of notes `grand` |
-| `--lane-drums D:drums` | How a lane of drums splits its hits: `sounds` (a track for each sound) or `drums` (one for each drum) |
+| `--lane-drums D:sounds` | How a lane of drums splits its hits: `drums` (one for each drum, the default) or `sounds` (a track for each sound) |
 | `--i-play A,B` | Turns I play on for lanes A and B |
 | `--lane-solo A` | Solos lane A |
 | `--lane-hide C` | Hides lane C |
@@ -938,12 +938,12 @@ quarter of the screen. Nothing falls into the pads.
 - Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
   it has the six tracks: hi-hat, snare, kick, toms, cymbals and other drums.
 - **To watch the hits coming**, give the drums a lane of their own. That lane shows no keys:
-  it is split into thirteen tracks for closed, pedal and open hi-hat, side stick, snare, clap, kick,
-  high, mid and floor tom, crash, ride and other. Each drum has its color, and its sounds are shades
-  of it, lighter to darker left to right: the three hi-hats are all yellows, the three toms all
-  greens, so you can tell them apart and still see which drum they belong to. The lane's
-  **Drums** setting (or `--lane-drums D:drums`) folds them into six tracks instead, one for each
-  drum: hi-hat, snare, kick, toms, cymbals and other. The hits fall down
+  it is split into six tracks, one for each drum: hi-hat, snare, kick, toms, cymbals and other.
+  The lane's **Drums** setting (or `--lane-drums D:sounds`) splits them into thirteen tracks
+  instead, for closed, pedal and open hi-hat, side stick, snare, clap, kick, high, mid and floor
+  tom, crash, ride and other. Each drum has its color, and its sounds are shades of it, lighter
+  to darker left to right: the three hi-hats are all yellows, the three toms all greens, so you
+  can tell them apart and still see which drum they belong to. The hits fall down
   the tracks onto that lane's own pads. Put the drums on a lane of their own to see them like
   this beside a melody on another. Drums put on a lane that already has a melody fall in the
   drum row instead, so in the Lanes and Parts panels their lane chip is crossed out in red and

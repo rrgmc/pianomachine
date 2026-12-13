@@ -2154,7 +2154,7 @@ mod tests {
             drawn: LaneInstrument::Keys,
             bass: LaneBass::Auto,
             clef: LaneClef::Auto,
-            drums: LaneDrums::Sounds,
+            drums: LaneDrums::Drums,
             i_play: false,
             solo: false,
             hidden: false,
@@ -2887,8 +2887,8 @@ mod tests {
         assert_eq!(
             hits(&v, LanesList::Setting(b, LaneSetting::Drums)),
             [
-                LanesHit::Drums(b, LaneDrums::Sounds),
-                LanesHit::Drums(b, LaneDrums::Drums)
+                LanesHit::Drums(b, LaneDrums::Drums),
+                LanesHit::Drums(b, LaneDrums::Sounds)
             ]
         );
 

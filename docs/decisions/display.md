@@ -2302,8 +2302,8 @@ the row heights, and lanes as wide as their keys).
 
 ## A lane of drums splits its hits by sound or by drum, its sounds in shades of their drum
 
-**A lane of drums has a track per drum sound (thirteen) unless its *Drums* setting says *By
-drum*, six tracks as the narrow row of pads has; in either, the sounds of one drum are shades of
+**A lane of drums has a track per drum (six, as the narrow row of pads has) unless its *Drums*
+setting says *Every sound*, a track per drum sound (thirteen); in either, the sounds of one drum are shades of
 its color, lighter to darker left to right; and the row of drum pads across the foot of the
 screen gives way to a lane of drums on the Stage** (2026-12-13, asked the same day).
 
@@ -2311,7 +2311,11 @@ screen gives way to a lane of drums on the Stage** (2026-12-13, asked the same d
   player who reads the groove rather than the kit does not need; six are wider and easier to
   follow. It is the lane's own setting, as the clef is, since one lane of drums may be read for
   the groove and another, in another view, for the kit. Saved with the lane (`drums` in a view,
-  left out at its default, *Every sound*), and `--lane-drums L:sounds|drums` at the start.
+  left out at its default), and `--lane-drums L:sounds|drums` at the start.
+- **By drum is the default** (2026-12-13, asked the same day): one of each drum is what most
+  players read, and the thirteen sounds are there for the one who asks. A view saved before
+  that, with the old default left out, now shows its drums by drum too, and so does the grid's
+  drums box, which has no setting of its own.
 - **Offered only on a lane of notes with a drum part on it**: on any other lane it would change
   nothing.
 - **Shades, not new colors**: each drum keeps the color it has everywhere (pads, tracks, the
