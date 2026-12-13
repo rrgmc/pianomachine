@@ -1269,6 +1269,26 @@ mode, and a setting draws the falling notes earlier by the picture's delay** (20
   ahead. It is 0 at first, and on every platform, since a projector or a computer on a television
   is late the same way.
 
+Settled while building it (2026-12-13):
+
+- **Notes earlier, in View's Falling notes**: milliseconds, 0 to 300 in steps of 10, under the
+  name `notes-earlier`, with `--notes-earlier MS` for one run. It moves everything drawn from the
+  song's time (the falling notes, the keys they light, every lane, the bottom bar's time), never
+  the sound or MIDI out, as [the note timing](playback.md#a-note-reaches-the-keys-when-it-is-heard)
+  does, and the two add up. They are kept apart, though either could stand for the other, because
+  they follow different things: the note timing the sound's path and the player's feel, either way;
+  this one the screen's, only earlier, set once for a screen and left alone whatever plays the
+  sound. It is KaraokeMachine's lyric offset for the notes, its picture's lag kept apart from the
+  sound's in the same way.
+- **Game mode is asked on every Android device**, not only on a television: Android 11 and up, as
+  the window's preference, which a display without a game mode ignores; a phone on an HDMI cable
+  gets it too. What Android says of the display (`isMinimalPostProcessingSupported`) is logged; the
+  app shows nothing of it, since whether the television switched is seen on the television.
+- **The delay is measured by ear, with the setting itself**: a song played on the piano over MIDI
+  while the setting is stepped from the admin page, until the notes meet the keys as they sound.
+  No measuring screen: a flash answered with a key press measures the player's reaction as well,
+  which is larger than the delay, and Android reports no television's picture delay.
+
 ## Ctrl or Alt with Backspace clears what is typed
 
 **Backspace takes the last letter of a search or a name; with Ctrl, Alt or Command held it takes

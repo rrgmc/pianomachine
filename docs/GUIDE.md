@@ -82,6 +82,16 @@ display's or some Bluetooth headphones'. If the notes still seem to land before 
 move **Note timing** in the Settings panel, 10 ms a step: later if the notes arrive first, earlier
 if the sound does. It is remembered; `--note-timing MS` sets it for one run.
 
+A television or a projector shows its picture late, often by 50 to 100 ms and more. When the sound
+comes through it too, the two stay together and there is nothing to set. When the song plays on
+your piano over MIDI, or from speakers of its own, the notes reach the keys after you hear them:
+move **Notes earlier** in the View panel (**Falling notes**), 10 ms a step up to 300 ms, until
+they meet. The easiest way to find it is to play a song and step it while you listen, from [the
+page in a browser](#the-page-in-a-browser) if the screen is across the room. It is remembered;
+`--notes-earlier MS` sets it for one run. On Android 11 and later the app also asks the screen for
+its game mode, which on most televisions shortens the delay; set **Notes earlier** after it has
+switched.
+
 ## The screen
 
 The song fills the window between two bars. The **title row** at the top has **‹ Songs** (back to
@@ -195,7 +205,9 @@ larger: the window is drawn as 1,280 × 720 points whatever the television's siz
 across a room. The remote finds, plays and practices a song; the parts, the lanes, the views'
 making and the settings are set up from a phone's or a computer's browser (see [Playing from
 outside](#playing-from-outside)), whose address the song list's **From a phone** shows, with its
-QR code and the code. A television with no songs shows them at once.
+QR code and the code. A television with no songs shows them at once. The app asks the television
+for its game mode, and **Notes earlier** in the View panel makes up for the picture's delay when
+the song plays on your piano (see [Sound](#sound)).
 
 **On the song list** the arrows move through the songs and **OK** opens one. **Up** from the first
 line reaches the filters and the search: **OK** on the search brings up the television's keyboard
@@ -971,7 +983,7 @@ The **View** panel has what the screen shows:
 | Section | Holds |
 |---|---|
 | **Lyrics** | Show the lyrics, two lines above the notes, chords over the lyrics (off, the chart or the chord part) |
-| **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, the color guide, softer colors, note strength, darken struck notes |
+| **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, the color guide, softer colors, note strength, darken struck notes, and **Notes earlier** for a screen that shows the picture late |
 | **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, chord names in root colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
 | **Lanes and grid** | The hit line, the staff play line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar, the part timelines, a packaged song's parts by channel |

@@ -645,6 +645,13 @@ What a television changes:
   it to portrait too.
 - **Esc never ends the app** (`tv::esc_quits`): on the song list with nothing to close it moves the
   app behind the others, as BACK does on a phone; on a `--tv` desktop it does nothing.
+- **Game mode is asked for** by the shell, on every device though for a television's sake
+  (`MainActivity.askForGameMode`, from `onCreate`): Android 11 and up,
+  `window.setPreferMinimalPostProcessing(true)`, and what the display says of it
+  (`Display.isMinimalPostProcessingSupported`) logged under `PianoMachine` as `game mode: …`.
+  The rest of the picture's delay is View's **Notes earlier** (`display.notes_earlier_ms`), on
+  every platform ([the
+  decision](../decisions/interface.md#a-television-shows-the-tablets-layout-larger-and-asks-for-its-game-mode)).
 - **Every key is logged as it arrives** (`a key on the television`, with the SDL key, scancode,
   modifiers and repeat), before the app reads it, so a remote's keys are known: `adb logcat -s
   pianomachine`.
@@ -695,6 +702,14 @@ lists no 64-bit ABI), 1920×1080, the release APK of both ABIs installed with `a
 - **Memory** with Colombo loaded and the bundled bank compiled in: 359 MB PSS, 431 MB RSS (294 MB
   native heap, 47 MB graphics), and 2.06 GB of a 32-bit process's address space, as
   KaraokeMachine's with its own bank.
+- **Game mode** (milestone 6, the same day): the log says `game mode: asked; the display says
+  it has one: true`, and `dumpsys display` shows what Android did with it. The HDMI sink there
+  (an AV receiver before the television) reports no ALLM (`allmSupported false`) but the game
+  content type (`gameContentTypeSupported true`), and Android asked for both
+  (`mAllmRequested=true`, `mGameContentTypeRequested=true`,
+  `mRequestedMinimalPostProcessing=true`). Whether the television switched its picture mode is
+  only seen on it. **Notes earlier** set to 120 ms over the API (through `adb forward` to the
+  app's loopback port) showed its notice on the television and its row in View at once.
 - **Not seen**: a real remote's keys, the sound through HDMI, a MIDI keyboard, the screensaver;
   [the plan's checks](../plans/tv.md#checks-on-a-television) hold them.
 

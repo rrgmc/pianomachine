@@ -311,6 +311,14 @@ pub const NOTE_TIMING_RANGE: std::ops::RangeInclusive<i16> = -300..=300;
 /// How far one step of the note timing moves it, in milliseconds: under what a player tells apart.
 pub const NOTE_TIMING_STEP: i16 = 10;
 
+/// How much earlier the falling notes may be drawn for the picture's delay, in milliseconds: a
+/// television's picture processing, 50 to 100 ms in game mode and up to about 200 ms out of it,
+/// with room to spare.
+pub const NOTES_EARLIER_RANGE: std::ops::RangeInclusive<u16> = 0..=300;
+
+/// How far one step of the notes drawn earlier moves them, in milliseconds: as the note timing's.
+pub const NOTES_EARLIER_STEP: u16 = 10;
+
 /// The keys the split may be set to: the 88 of a piano, so it cannot be put where no instrument
 /// reaches.
 pub const CHORD_SPLIT_RANGE: std::ops::RangeInclusive<u8> = 21..=108;
@@ -564,6 +572,11 @@ pub struct DisplaySettings {
     /// milliseconds; less than none is earlier (the Settings panel). For the delays the app cannot
     /// measure: the display's, Bluetooth headphones', and the person's own feel. 0 at first.
     pub note_timing_ms: i16,
+    /// How much earlier than the sound the falling notes, the lit keys and the lanes are drawn,
+    /// in milliseconds (the View panel): the picture's delay, for a screen that shows the picture
+    /// later than the sound is heard, as a television does with the song played on the piano
+    /// over MIDI. 0 at first; past [`NOTES_EARLIER_RANGE`] is read as its end.
+    pub notes_earlier_ms: u16,
     /// When the screen is kept from sleeping (Settings, on a tablet or a phone only): `never`,
     /// `playing` (while a song plays) or `always`.
     pub screen_on: String,
@@ -629,6 +642,7 @@ impl Default for DisplaySettings {
             input_first: DEFAULT_INPUT_FIRST,
             input_last: DEFAULT_INPUT_LAST,
             note_timing_ms: 0,
+            notes_earlier_ms: 0,
             screen_on: ScreenOn::default().name().to_owned(),
             folded_sections: Vec::new(),
         }
@@ -636,6 +650,13 @@ impl Default for DisplaySettings {
 }
 
 impl DisplaySettings {
+    /// How much earlier the notes are drawn, in milliseconds, within [`NOTES_EARLIER_RANGE`]: a
+    /// file edited by hand past it is read as its end.
+    #[must_use]
+    pub fn notes_earlier(&self) -> u16 {
+        self.notes_earlier_ms.min(*NOTES_EARLIER_RANGE.end())
+    }
+
     /// Where the window goes.
     ///
     /// A position is a pair or nothing: a file holding only `x` centers the window rather than
@@ -1194,6 +1215,16 @@ mod tests {
         std::fs::write(&file, r#"{"display": {}, "unknown": 3}"#).unwrap();
         assert_eq!(Settings::read(&file), Settings::default());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_notes_are_drawn_on_time_at_first_and_never_past_the_range() {
+        let mut display = DisplaySettings::default();
+        assert_eq!(display.notes_earlier(), 0);
+        display.notes_earlier_ms = 120;
+        assert_eq!(display.notes_earlier(), 120);
+        display.notes_earlier_ms = 5_000;
+        assert_eq!(display.notes_earlier(), *NOTES_EARLIER_RANGE.end());
     }
 
     #[test]
