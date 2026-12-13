@@ -193,8 +193,8 @@ pub use phone::run_on_phone;
 mod views;
 mod views_menu;
 
-// What Pocket shares, in `pm-machine-core`: named here so the modules read as they did when they
-// were this crate's own.
+// The machine under the screen, in `pm-machine-core`: named here so the modules read as they did
+// when they were this crate's own.
 use pm_display::icon::Program;
 #[cfg(feature = "midi")]
 use pm_machine_core::args::held_keys;
@@ -375,8 +375,8 @@ const BATTERY_EVERY: Duration = Duration::from_secs(30);
 /// bar on a tablet. On Android a window lies under the status and navigation bars (drawn edge to
 /// edge from API 35) unless it is full screen, which SDL makes immersive: the bars hidden, a swipe
 /// in from an edge showing them for a moment. The song screen is laid out for a window with nothing
-/// over it; iOS's borderless window already hides its status bar. Not Pocket, which keeps the
-/// phone's status bar and lays out in the safe area.
+/// over it; iOS's borderless window already hides its status bar. The compact layout keeps the
+/// safe area clear as well, for a phone's cutout.
 const HIDES_SYSTEM_BARS: bool = cfg!(target_os = "android");
 
 /// Whether F10 opens the packages folder in a file manager, as KaraokeMachine's `FILE_MANAGER`:
@@ -1335,6 +1335,15 @@ struct Loaded {
     /// Whether All parts is shown instead of the lanes: the lanes keep what they are, and can be
     /// changed while it is on. Making lanes never turns it off.
     play_all: bool,
+    /// The part family All parts shows alone, cycled by F or a tap on its notes on a compact
+    /// screen ([`Loaded::next_family`]); `None` shows every part. The whole song is heard either
+    /// way, and the lanes are not touched.
+    family: Option<pm_display::PartKind>,
+    /// Which parts belong to [`Self::family`], by part number: All parts' one lane while a family
+    /// is shown.
+    family_played: Vec<bool>,
+    /// Every part's lane while a family is shown: the one, the first.
+    family_lane: Vec<u8>,
     /// Each part's own Mute (the Parts panel's), by part number; a lane's I play silences its
     /// parts too. After a change, [`Loaded::lanes_changed`].
     muted: Vec<bool>,
@@ -1423,6 +1432,9 @@ impl Loaded {
             // first, then the lanes the player makes.
             lanes: Lanes::new(count),
             play_all: true,
+            family: None,
+            family_played: vec![false; count],
+            family_lane: vec![0; count],
             muted: vec![false; count],
             solo: vec![false; count],
             part_color: vec![None; count],
@@ -1443,6 +1455,8 @@ impl Loaded {
     /// every drum track sounding. The cursor and the scroll stay.
     fn reset(&mut self) {
         self.set_every(true);
+        self.family = None;
+        self.family_played.fill(false);
         self.lanes.reset();
         for switches in [&mut self.muted, &mut self.solo] {
             switches.fill(false);
@@ -1510,6 +1524,45 @@ impl Loaded {
     /// Turns All parts on or off.
     fn set_every(&mut self, every: bool) {
         self.play_all = every;
+    }
+
+    /// The part families the song has, in the order its parts first show them.
+    fn families(&self) -> Vec<pm_display::PartKind> {
+        let mut families = Vec::new();
+        for part in &self.parts.parts {
+            let kind = pm_display::PartKind::of_program(part.program);
+            if !families.contains(&kind) {
+                families.push(kind);
+            }
+        }
+        families
+    }
+
+    /// Shows the next part family alone on All parts: every part, then each family in turn, and
+    /// every part again. The family now shown, or `None` when the song has fewer than two
+    /// families to switch between.
+    fn next_family(&mut self) -> Option<Option<pm_display::PartKind>> {
+        let families = self.families();
+        if families.len() <= 1 {
+            return None;
+        }
+        let next = match self.family {
+            None => Some(families[0]),
+            Some(current) => families
+                .iter()
+                .position(|&kind| kind == current)
+                .and_then(|i| families.get(i + 1).copied()),
+        };
+        self.family = next;
+        for (played, part) in self.family_played.iter_mut().zip(&self.parts.parts) {
+            *played = Some(pm_display::PartKind::of_program(part.program)) == next;
+        }
+        Some(next)
+    }
+
+    /// The part family All parts shows alone now: none while the Stage is shown.
+    fn family_shown(&self) -> Option<pm_display::PartKind> {
+        self.family.filter(|_| self.play_all)
     }
 
     /// The lanes standing on the Stage, shown, in letter order: what Arrange arranges.
@@ -1684,7 +1737,7 @@ impl Loaded {
         ),
     ) -> Shown<'a> {
         let lanes = &self.derived.by_letter;
-        Shown {
+        let shown = Shown {
             spotlight: None,
             // The screen stands the lettered lanes in their boxes; All parts keeps its own grid.
             layout: Some(self.lanes.layout()),
@@ -1742,6 +1795,26 @@ impl Loaded {
             auto_fit,
             muted_tracks: DrumTrack::ALL.map(|track| !self.drum_audible(track)),
             solo_tracks: self.drum_solo,
+        };
+        // A family alone on All parts: one lane of its parts, as the Stage draws a lane, with
+        // the drum pads under it unless the family is the drums.
+        match self.family_shown() {
+            Some(kind) => Shown {
+                layout: None,
+                played: &self.family_played,
+                lane: &self.family_lane,
+                lanes: 1,
+                lane_hidden: &[false],
+                lane_types: &[LaneType::Notes],
+                lane_bass: &[pm_display::LaneBass::Auto],
+                lane_instruments: &[pm_display::LaneInstrument::Keys],
+                lane_clefs: &[pm_display::LaneClef::Auto],
+                lanes_on: None,
+                every: false,
+                drums_always: kind != pm_display::PartKind::Drums && drums_always,
+                ..shown
+            },
+            None => shown,
         }
     }
 
@@ -2397,6 +2470,9 @@ struct App {
     safe: Insets,
     /// How the window lays the app out ([`Fit::of`]), as last seen: whole, or compact as Pocket.
     fit: Fit,
+    /// Whether the window's size has been read yet ([`App::set_frame`]): a song opened from the
+    /// command line is shown before it is, as on a whole screen.
+    fit_known: bool,
     /// Whether the folding menu is unfolded, on a compact screen.
     menu_open: bool,
     /// The menu's panel open over the notes on a compact screen: a part of [`App::panel`]'s
@@ -2748,6 +2824,27 @@ impl App {
         if let Some(loaded) = &mut self.loaded {
             loaded.lanes.sync_layout(size);
         }
+    }
+
+    /// How far ahead a compact screen shows: as far as its shortest lane keeps its notes tall
+    /// ([`pm_machine_core::compact::lookahead_for`]), All parts' one lane the whole stage, as
+    /// Pocket's did; `None` on the whole layout, which shows [`Screen::LOOKAHEAD_US`].
+    fn compact_lookahead(&self) -> Option<u64> {
+        let layout = self.compact_layout()?;
+        let loaded = self.loaded.as_ref()?;
+        let stage = self.stage();
+        let shortest = if loaded.every() {
+            stage.h
+        } else {
+            layout
+                .rects(stage, |letter| loaded.lanes.shown(letter), Screen::BOX_GAP)
+                .iter()
+                .map(|(_, rect)| rect.h)
+                .fold(stage.h, f32::min)
+        };
+        Some(pm_machine_core::compact::lookahead_for(
+            shortest / self.scale.px.max(1.0),
+        ))
     }
 
     /// The layout the Stage stands in on a compact screen: the first three lanes by letter, the
@@ -4135,9 +4232,15 @@ impl App {
         self.safe = pm_machine_core::window::safe_area_pixels(canvas, self.faked_safe_area);
         let room = self.room();
         let fit = Fit::of(&self.text, (room.w, room.h), self.scale);
+        let first = !std::mem::replace(&mut self.fit_known, true);
         if fit != self.fit {
             self.fit = fit;
             self.fit_changed();
+            // A song shown before the window was first laid out opened as on a whole screen,
+            // with the Lanes panel: on a compact one it opens on the notes ([`App::show`]).
+            if first && self.compact() && self.panel == Some(OPENING_PANEL) {
+                self.panel = None;
+            }
         }
     }
 
@@ -5237,6 +5340,8 @@ impl App {
     fn draw_song(&mut self, canvas: &mut WindowCanvas, now_us: u64) -> Result<(), sdl3::Error> {
         // A view put back, Reset or a key may have left nothing to arrange.
         self.settle_arranging();
+        let ahead = self.compact_lookahead().unwrap_or(Screen::LOOKAHEAD_US);
+        self.screen.set_lookahead(ahead);
         let overlay = self.overlay();
         let held = self.held();
         self.name_played_chord(held.0);
@@ -5289,10 +5394,17 @@ impl App {
             )
         });
         let compact_layout = self.compact_layout();
+        let family = self.loaded.as_ref().and_then(Loaded::family_shown);
         let shown = shown.map(|shown| Shown {
-            layout: compact_layout.as_ref().or(shown.layout),
-            // A compact screen's All parts is one lane, never the grid.
-            every_grid: shown.every_grid && !self.compact(),
+            // A family alone on All parts is one lane, in no layout of the lanes'.
+            layout: if family.is_some() {
+                None
+            } else {
+                compact_layout.as_ref().or(shown.layout)
+            },
+            // A compact screen's All parts is one lane, never the grid; nor is a family alone.
+            every_grid: shown.every_grid && !self.compact() && family.is_none(),
+            grid_speed: shown.grid_speed && family.is_none(),
             ..shown
         });
         let frame = self.song_frame_with(
@@ -5338,6 +5450,9 @@ impl App {
 
     /// The lanes' names as the screen draws them, by letter: the one being typed as typed so far.
     fn lane_names_shown(&self) -> Vec<String> {
+        if let Some(kind) = self.loaded.as_ref().and_then(Loaded::family_shown) {
+            return vec![words::say(kind.label_key())];
+        }
         let mut names = self
             .loaded
             .as_ref()
@@ -5585,6 +5700,7 @@ impl App {
             Keycode::F6 => self.toggle_panel(PanelId::View),
             Keycode::F7 => self.toggle_panel(PanelId::Settings),
             Keycode::R => self.reset_parts(),
+            Keycode::F => self.cycle_family(),
             Keycode::C if shift => self.toggle_chord_part(),
             Keycode::C => self.toggle_grouping(),
             Keycode::V => self.control(ControlHit::Views),
@@ -5632,6 +5748,22 @@ impl App {
                 }
             }
         }
+    }
+
+    /// Shows the next part family alone on All parts, and says which: on the Stage, or with one
+    /// family in the song, nothing.
+    fn cycle_family(&mut self) {
+        let Some(loaded) = self.loaded.as_mut().filter(|l| l.every()) else {
+            return;
+        };
+        let Some(family) = loaded.next_family() else {
+            return;
+        };
+        let name = match family {
+            Some(kind) => words::say(kind.label_key()),
+            None => words::say("screen-every-lane"),
+        };
+        self.notify(name);
     }
 
     /// Pauses the song, if it plays.
@@ -6033,6 +6165,12 @@ impl App {
             self.close_lists();
         }
         if frame.covers(wx, wy) {
+            return;
+        }
+        // On a compact screen a tap on All parts' notes shows the next part family alone, as
+        // Pocket's did: a finger picks no part there.
+        if self.compact() && self.loaded.as_ref().is_some_and(Loaded::every) {
+            self.cycle_family();
             return;
         }
         // While arranging the Stage is Arrange's; else a press by a divider drags it.
@@ -6904,7 +7042,7 @@ impl App {
     }
 }
 
-/// The song list: [`SongList`] in `pm-machine-core`, which Pocket shows too. What it tells is done
+/// The song list: [`SongList`] in `pm-machine-core`. What it tells is done
 /// here, in [`App::heed`].
 impl App {
     /// Does what the song list told since it was last asked: notices, problems, a song to open.
@@ -7858,8 +7996,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         Program::App,
         settings.display.window_rect(),
         &args.form,
-        // Landscape only on a device, to begin with: the screen is laid out for a wide window.
-        "LandscapeLeft LandscapeRight",
     )?;
     let video = started.video;
     let mut canvas = started.canvas;
@@ -8006,6 +8142,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         frame_size: (1280.0, 720.0),
         safe: Insets::default(),
         fit: Fit::Whole,
+        fit_known: false,
         menu_open: false,
         sheet: None,
         views,
@@ -8277,7 +8414,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     win_event: WindowEvent::MouseLeave,
                     ..
                 } => app.pointer.left(),
-                // Pocket, open beside it, may have changed Recent or the favorites.
+                // Another copy of the app, open beside it, may have changed Recent or the favorites.
                 Event::Window {
                     win_event: WindowEvent::FocusGained,
                     ..
@@ -8936,6 +9073,46 @@ mod tests {
         // Unsoloing Keys leaves Bass soloed.
         loaded.toggle_solo_family(0);
         assert_eq!(loaded.solo, [false, false, true]);
+    }
+
+    #[test]
+    fn all_parts_shows_each_family_alone_in_turn_and_every_part_again() {
+        use pm_display::PartKind;
+        let song = Song::default();
+        let part = |name: &str, program| pm_song::Part {
+            name: name.into(),
+            program: Some(program),
+            selectors: vec![],
+        };
+        let parts = Parts::new(
+            &song,
+            vec![
+                part("Acoustic Piano", 0),
+                part("Electric Bass", 33),
+                part("Hammond Organ", 16),
+            ],
+        );
+        let mut loaded = Loaded::new(song, parts);
+        assert_eq!(loaded.family_shown(), None);
+
+        assert_eq!(loaded.next_family(), Some(Some(PartKind::Keys)));
+        assert_eq!(loaded.family_played, [true, false, true]);
+        assert_eq!(loaded.next_family(), Some(Some(PartKind::Bass)));
+        assert_eq!(loaded.family_played, [false, true, false]);
+        assert_eq!(loaded.next_family(), Some(None));
+        assert_eq!(loaded.family_played, [false, false, false]);
+
+        // The Stage shows no family; Reset forgets the one chosen.
+        loaded.next_family();
+        loaded.set_every(false);
+        assert_eq!(loaded.family_shown(), None);
+        loaded.reset();
+        assert_eq!(loaded.family_shown(), None);
+
+        // One family has nothing to switch between.
+        let song = Song::default();
+        let parts = Parts::new(&song, vec![part("Acoustic Piano", 0)]);
+        assert_eq!(Loaded::new(song, parts).next_family(), None);
     }
 
     #[test]

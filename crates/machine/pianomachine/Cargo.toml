@@ -35,7 +35,7 @@ path = "src/bin/pianomachine-console.rs"
 midi = ["dep:pm-midi", "pm-machine-core/midi"]
 
 [dependencies]
-# What Pocket shares: settings, the bank, audio, MIDI, opening songs, the words, the device run.
+# The machine under the screen: settings, the bank, audio, MIDI, opening songs, the words, the device run.
 pm-machine-core = { workspace = true }
 pm-midi = { workspace = true, optional = true }
 pm-song = { workspace = true }

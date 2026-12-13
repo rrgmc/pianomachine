@@ -30,6 +30,25 @@ use sdl3::render::FRect;
 /// lookahead) over keys taking a ninth of the lane.
 pub const LEAST_LANE_PT: (f32, f32) = (231.0, 220.0);
 
+/// The least a note falls each second on a compact screen, in points, before the lanes show less
+/// ahead: a sixteenth at 120 beats a minute, 125 ms, is then at least 16 points tall.
+pub const FALL_PT_PER_S: f32 = 130.0;
+
+/// The shortest a compact screen shows ahead, in microseconds.
+pub const LOOKAHEAD_LEAST_US: u64 = 1_500_000;
+
+/// How far ahead a compact screen's lane `lane_pt` points tall shows: what falls at
+/// [`FALL_PT_PER_S`], between [`LOOKAHEAD_LEAST_US`] and the whole layout's
+/// [`pm_display::Screen::LOOKAHEAD_US`], to a tenth of a second. A phone's short stage keeps its
+/// notes tall this way ([the
+/// decision](../../../docs/decisions/display.md#pockets-all-keeps-its-notes-tall-and-its-keys-narrow-in-portrait)).
+#[must_use]
+pub fn lookahead_for(lane_pt: f32) -> u64 {
+    let seconds = (lane_pt / FALL_PT_PER_S).max(0.0);
+    let us = (f64::from(seconds) * 10.0).round() as u64 * 100_000;
+    us.clamp(LOOKAHEAD_LEAST_US, pm_display::Screen::LOOKAHEAD_US)
+}
+
 /// How the app is laid out in a window.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Fit {
@@ -81,6 +100,16 @@ fn three_lanes_fit(size: (f32, f32), scale: Scale) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_short_lane_shows_less_ahead_between_a_second_and_a_half_and_three() {
+        // A phone's landscape stage, about 200 points: the shortest.
+        assert_eq!(lookahead_for(150.0), LOOKAHEAD_LEAST_US);
+        // 260 points fall in two seconds at 130 a second.
+        assert_eq!(lookahead_for(260.0), 2_000_000);
+        // A tall portrait stage shows no more than the whole layout does.
+        assert_eq!(lookahead_for(700.0), pm_display::Screen::LOOKAHEAD_US);
+    }
+
     use super::*;
 
     fn fit(points: (f32, f32), touch: bool) -> Fit {

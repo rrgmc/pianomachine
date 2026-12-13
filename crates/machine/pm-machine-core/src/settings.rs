@@ -9,15 +9,14 @@
 //! The file is written when the person changes a setting in the app, not at the start. A command
 //! line switch applies to its run only and is not written. `PM_SETTINGS` names another file for
 //! this run, and set but empty keeps none, so tests and trial runs leave a person's settings alone.
-//! PianoMachine Pocket keeps the same shape in a file of its own, `pocket-settings.json` beside
-//! this one ([`use_file_name`]). Recent and the favorites are in neither: the two apps share them,
-//! in `song-lists.json` beside these (`crate::song_lists`).
+//! Recent and the favorites are not here, but in `song-lists.json` beside it (`crate::song_lists`).
 //!
-//! **The full app reads Pocket's file into its own once** ([`Settings::read_taking_pocket`]), as
-//! Pocket becomes its compact layout: each key of Pocket's that `settings.json` does not hold is
-//! taken, and so is the lyrics' place, which the full app offered no choice of before; every other
-//! key stays the app's. The result is written at once, marked `pocket_read`, so a later change in
-//! Pocket's file is not taken again. Pocket's file is left in place.
+//! **The app reads PianoMachine Pocket's file into its own once** ([`Settings::read_taking_pocket`]):
+//! Pocket, removed when the app took over its compact layout, kept the same shape in
+//! `pocket-settings.json` beside this one. Each key of Pocket's that `settings.json` does not hold
+//! is taken, and so is the lyrics' place, which the app offered no choice of before; every other
+//! key stays the app's. The result is written at once, marked `pocket_read`, so the file is not
+//! read again. Pocket's file is left in place.
 
 use std::path::{Path, PathBuf};
 
@@ -377,7 +376,7 @@ impl Default for MidiSettings {
 pub struct DisplaySettings {
     /// Whether the lyrics are shown (L).
     pub lyrics: bool,
-    /// Where the lyrics' strip sits in Pocket: `top` (default) or `bottom`.
+    /// Where the lyrics' strip sits in the compact layout: `top` (default) or `bottom`.
     pub lyrics_position: String,
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one
     /// line side by side (the View panel).
@@ -686,7 +685,7 @@ fn scheme_name(scheme: Scheme) -> &'static str {
 pub const POCKET_FILE_NAME: &str = "pocket-settings.json";
 
 /// The keys of Pocket's file never taken into the app's: the shape's stamp, the mark itself, and
-/// the song lists kept there before both apps shared `song-lists.json` (Pocket moves its own).
+/// the song lists kept there before both apps shared `song-lists.json` (Pocket moved its own).
 const NOT_TAKEN: [&str; 5] = [
     "settings_version",
     "pocket_read",
@@ -699,20 +698,8 @@ const NOT_TAKEN: [&str; 5] = [
 /// read into it: Pocket's value wins over the default the app's file holds, by section and key.
 const POCKETS_OWN: [(&str, &str); 1] = [("display", "lyrics_position")];
 
-/// The settings file's name, which an app other than the full one chooses with [`use_file_name`].
-static FILE_NAME: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
-
-/// Keeps this run's settings in a file of `name` beside `settings.json`, rather than in it: Pocket
-/// keeps its own (`pocket-settings.json`). Called once, before the settings are first read; a
-/// later call changes nothing.
-pub fn use_file_name(name: &'static str) {
-    let _ = FILE_NAME.set(name);
-}
-
-/// The settings file's name: `settings.json` unless the app chose another.
-fn file_name() -> &'static str {
-    FILE_NAME.get().copied().unwrap_or("settings.json")
-}
+/// The settings file's name.
+const FILE_NAME: &str = "settings.json";
 
 /// The settings file, or `None` when this run keeps none.
 pub fn file() -> Option<PathBuf> {
@@ -723,26 +710,23 @@ pub fn file() -> Option<PathBuf> {
         return None;
     }
     if let Some(dirs) = crate::folders::device_dirs() {
-        return Some(dirs.support.join(file_name()));
+        return Some(dirs.support.join(FILE_NAME));
     }
     let name = if cfg!(any(windows, target_os = "macos")) {
         "PianoMachine"
     } else {
         "pianomachine"
     };
-    directories::BaseDirs::new().map(|dirs| dirs.config_dir().join(name).join(file_name()))
+    directories::BaseDirs::new().map(|dirs| dirs.config_dir().join(name).join(FILE_NAME))
 }
 
 impl Settings {
-    /// This run's settings: the file's, or the defaults when there is none. The full app's take
-    /// Pocket's in, the first time ([`Self::read_taking_pocket`]); Pocket's are its file's alone.
+    /// This run's settings: the file's, or the defaults when there is none, with Pocket's taken in
+    /// the first time ([`Self::read_taking_pocket`]).
     pub fn load() -> Self {
         let Some(file) = file() else {
             return Self::default();
         };
-        if FILE_NAME.get().is_some() {
-            return Self::read(&file);
-        }
         Self::read_taking_pocket(&file, &file.with_file_name(POCKET_FILE_NAME))
     }
 

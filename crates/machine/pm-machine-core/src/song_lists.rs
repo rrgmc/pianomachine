@@ -1,12 +1,11 @@
-//! `song-lists.json`: Recent and the favorites folders, which the full app and Pocket share.
+//! `song-lists.json`: Recent and the favorites folders, kept apart from the settings.
 //!
-//! **One file both apps use**, beside `settings.json` in the settings folder (which `PM_SETTINGS`
-//! moves): a song starred in one is starred in the other, and a song opened in one is first in
-//! the other's Recent. Every other setting stays each app's own. On an iPhone or an iPad each
-//! app's container is its own, so there each keeps its own file. See `Recent and Favorites are
-//! kept on each device, and shared by the app and Pocket` in `docs/decisions/interface.md`.
+//! **One file beside `settings.json`** in the settings folder (which `PM_SETTINGS` moves), made
+//! when the full app and PianoMachine Pocket were two programs sharing it (`Recent and Favorites
+//! are kept on each device, and shared by the app and Pocket` in `docs/decisions/interface.md`);
+//! Pocket is the app's compact layout now, and the file stays where both left it.
 //!
-//! **Two apps may be open at once, so the file is never written from a stale copy.** Every change
+//! **Two copies of the app may be open at once, so the file is never written from a stale copy.** Every change
 //! is one [`Edit`], by song key and folder name rather than by place, applied to a fresh read of
 //! the file under a lock (`song-lists.json.lock`, held for the read, the edit and the write), and
 //! written through a temporary file and a rename ([`SongLists::apply`]). Each app notices the

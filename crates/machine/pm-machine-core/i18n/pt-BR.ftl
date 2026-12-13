@@ -576,7 +576,6 @@ favorites-received-none-here = Nenhuma música desse código QR está neste apar
 share-done = Pronto
 share-scan-hint = Num iPad ou num iPhone, leia-o com o app Câmera e toque no link
 share-damaged = Esse código QR não pôde ser lido inteiro: nada foi somado
-share-no-views = O PianoMachine Pocket não guarda visões de músicas: abra esse código QR no PianoMachine
 
 # Reading a code off the computer's camera, from the favorites list and the Views list.
 scan-open = Ler um código QR com a câmera…
@@ -589,11 +588,3 @@ scan-hint-unreadable = Esse código não pode ser lido inteiro: de um PianoMachi
 scan-no-camera = Nenhuma câmera foi encontrada
 scan-camera-failed = A câmera não pode ser aberta: { $error }
 scan-refused = O PianoMachine não pode usar a câmera: permita nas configurações de privacidade do sistema
-
-## PianoMachine Pocket
-
-# What a key or a button just did.
-pocket-notice-speed = Velocidade { $percent }%
-pocket-notice-transpose = Transposição { $semitones }
-pocket-notice-portrait = Retrato
-pocket-notice-landscape = Paisagem

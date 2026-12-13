@@ -92,7 +92,6 @@ Name: "custom"; Description: "Choose what to install"; Flags: iscustom
 
 [Components]
 Name: "app"; Description: "PianoMachine -- learn to play songs from MIDI and KAR files"; Types: full app custom; Flags: checkablealone
-Name: "pocket"; Description: "PianoMachine Pocket -- pick a song and play along, in one lane or two"; Types: full
 Name: "builder"; Description: "PM Package Builder -- curate a folder of songs into packages"; Types: full
 Name: "tools"; Description: "pm-pack -- the command line over specs and packages"; Types: full
 
@@ -111,7 +110,6 @@ Name: "desktopicon"; Description: "Create a desktop shortcut for PianoMachine"; 
 [Files]
 ; -- the programs, one per component; no console twins, see the header ----------------------------
 Source: "{#Payload}\pianomachine.exe";       DestDir: "{app}"; Components: app;        Flags: ignoreversion
-Source: "{#Payload}\pianomachine-pocket.exe";  DestDir: "{app}"; Components: pocket;     Flags: ignoreversion
 Source: "{#Payload}\pm-package-builder.exe"; DestDir: "{app}"; Components: builder;    Flags: ignoreversion
 Source: "{#Payload}\pm-pack.exe";            DestDir: "{app}"; Components: tools;      Flags: ignoreversion
 
@@ -124,15 +122,13 @@ Source: "{#Generated}\README.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Dirs]
 ; The packages folder, so the Start menu entry below points at something before the first start.
-; Under {userappdata}: the owner's own files, which survive the uninstall. Pocket reads the same
-; folder.
-Name: "{userappdata}\PianoMachine\packages"; Components: app pocket; Flags: uninsneveruninstall
+; Under {userappdata}: the owner's own files, which survive the uninstall.
+Name: "{userappdata}\PianoMachine\packages"; Components: app; Flags: uninsneveruninstall
 
 [Icons]
 ; Each windowed program's icon is the one build.rs puts in its executable.
 Name: "{group}\PianoMachine";            Filename: "{app}\pianomachine.exe";       Components: app
 Name: "{group}\PianoMachine packages";   Filename: "{userappdata}\PianoMachine\packages"; Components: app
-Name: "{group}\PianoMachine Pocket";     Filename: "{app}\pianomachine-pocket.exe"; Components: pocket
 Name: "{group}\PM Package Builder";      Filename: "{app}\pm-package-builder.exe"; Components: builder
 Name: "{group}\Read me first";           Filename: "{app}\README.txt"
 Name: "{group}\Uninstall {#AppName}";    Filename: "{uninstallexe}"
@@ -164,6 +160,10 @@ Filename: "{app}\pm-package-builder.exe"; Parameters: "--unregister"; Tasks: ass
 ; The PM Spec Editor, which earlier versions installed, is retired: an upgrade takes it away.
 Type: files; Name: "{app}\pm-spec-editor.exe"
 Type: files; Name: "{group}\PM Spec Editor.lnk"
+; So is PianoMachine Pocket, whose compact layout the app now has (2026-12-12). Its settings and
+; lanes stay where they are: the app reads them once.
+Type: files; Name: "{app}\pianomachine-pocket.exe"
+Type: files; Name: "{group}\PianoMachine Pocket.lnk"
 
 [UninstallDelete]
 ; A webview profile written beside an executable, should a program ever write one again: both name a

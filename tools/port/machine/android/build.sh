@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 #
-# Cross-compiles both apps' native libraries for Android: `libpm_machine_android.so` (the full app)
-# and `libpm_pocket_android.so` (PianoMachine Pocket), with `libSDL3.so` and `libSDL3_ttf.so` built
-# from source beside them. Copied from KaraokeMachine's tools/port/machine/android/build.sh, without
+# Cross-compiles the app's native library for Android, `libpm_machine_android.so`, with `libSDL3.so`
+# and `libSDL3_ttf.so` built from source beside it. Copied from KaraokeMachine's tools/port/machine/android/build.sh, without
 # its ffmpeg, its armv7 and its television.
 #
 #   tools/port/machine/android/build.sh                 # arm64-v8a + x86_64, debug
@@ -96,21 +95,20 @@ fi
 
 # -- Build ----------------------------------------------------------------------------------------
 
-features="pm-machine-android/midi,pm-pocket-android/midi"
+features="pm-machine-android/midi"
 [ "$MIDI" = "1" ] || features=""
 
 target_args=()
 for abi in "${ABIS[@]}"; do target_args+=(-t "$abi"); done
 
-dist_step "building both apps for ${ABIS[*]} (android-$ANDROID_PLATFORM)"
+dist_step "building the app for ${ABIS[*]} (android-$ANDROID_PLATFORM)"
 dist_detail "NDK: $ANDROID_NDK_HOME"
 dist_detail "generator: $CMAKE_GENERATOR"
 dist_detail "features: ${features:-<none>}"
 
-# `--lib`: the APK loads libraries; Android runs no executable. Both packages in one cargo run, so
-# SDL3 and SDL3_ttf are built once per ABI for both.
+# `--lib`: the APK loads libraries; Android runs no executable.
 cargo ndk "${target_args[@]}" -P "$ANDROID_PLATFORM" build --locked \
-  -p pm-machine-android -p pm-pocket-android --lib \
+  -p pm-machine-android --lib \
   ${features:+--features "$features"} ${CARGO_ARGS+"${CARGO_ARGS[@]}"}
 
 # -- Report ---------------------------------------------------------------------------------------
@@ -124,7 +122,7 @@ echo
 dist_step "built"
 for abi in "${ABIS[@]}"; do
   triple="$(ndk_triple "$abi")"
-  for lib in libpm_machine_android.so libpm_pocket_android.so; do
+  for lib in libpm_machine_android.so; do
     path="$target_dir/$triple/$profile/$lib"
     if [ ! -f "$path" ]; then
       echo "$DIST_SCRIPT: $abi produced no $lib at $path" >&2

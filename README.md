@@ -5,8 +5,8 @@ Learn to play songs from MIDI and KAR files, on any instrument.
 Notes fall toward an on-screen keyboard in time with the music. Pick the parts you play yourself;
 the rest of the song plays along as your accompaniment.
 
-**PianoMachine Pocket** comes with it: a simpler app for picking a song and playing along at once,
-the whole song in one lane or your parts in one lane or two, made for a phone's screen.
+On a phone, or in a small window, it lays itself out for the small screen: the whole song in one
+lane, or your parts in up to three, with a menu that folds away.
 
 ![A song with two lanes, lyrics and the Parts panel](docs/images/song.png)
 
@@ -27,8 +27,8 @@ the whole song in one lane or your parts in one lane or two, made for a phone's 
 - **Song packages** (`.pmpkg`), with parts chosen by a curator, and the **PM Package Builder** to
   make them. Any loose MIDI or KAR file plays too.
 - **English and Brazilian Portuguese.**
-- **PianoMachine Pocket**, the simpler app: the song list, the whole song in one lane, and up to
-  three lanes of the parts you choose, with the same practice aids and MIDI, in a phone-sized window.
+- **On computers, tablets and phones**, laid out for each screen: on a phone it turns either way,
+  with up to three lanes of the parts you choose. It was PianoMachine Pocket, a second app, before.
 
 ![All parts as a grid: keys, bass, strings, winds and drums, each in its own box, the drums' hits falling onto their pads](docs/images/all-parts-grid.png)
 
@@ -57,9 +57,9 @@ the whole song in one lane or your parts in one lane or two, made for a phone's 
 ## Installing
 
 Download the file for your platform from the
-[release page](https://github.com/rrgmc/pianomachine/releases). Each has PianoMachine,
-PianoMachine Pocket, the PM Package Builder and `pm-pack`; the iPad's and the Android tablet's have
-the app alone, and the iPhone's and the Android phone's PianoMachine Pocket alone.
+[release page](https://github.com/rrgmc/pianomachine/releases). Each computer's has PianoMachine,
+the PM Package Builder and `pm-pack`; the iOS and Android files have the app alone, for tablets and
+phones alike.
 
 | Platform | File |
 |---|---|
@@ -67,18 +67,15 @@ the app alone, and the iPhone's and the Android phone's PianoMachine Pocket alon
 | macOS | `pianomachine-setup-<version>-macos-<arch>.pkg` |
 | Debian, Ubuntu | `pianomachine_<version>-1_amd64.deb` (or `_arm64`): `sudo apt install ./pianomachine_<version>-1_amd64.deb` |
 | Other Linux | `pianomachine-<version>-x86_64-unknown-linux-gnu.tar.gz` (run `./install.sh`) or `pianomachine-portable-<version>-linux-x86_64.tar.gz` (or `aarch64`) |
-| iPad | `pianomachine-<version>-ios-unsigned.ipa`: sign it with your own Apple ID, using a sideloading tool on a computer, to install it |
-| iPhone | `pianomachine-pocket-<version>-ios-unsigned.ipa`, PianoMachine Pocket ("PM Pocket" on the home screen): sign it with your own Apple ID, using a sideloading tool on a computer, to install it |
-| Android tablet | `pianomachine-<version>-android.apk`, Android 10 or later: open it on the tablet, and allow installing apps from the browser or file manager when asked |
-| Android phone | `pianomachine-pocket-<version>-android.apk`, PianoMachine Pocket ("PM Pocket" in the app drawer), the same way |
+| iPad, iPhone | `pianomachine-<version>-ios-unsigned.ipa`: sign it with your own Apple ID, using a sideloading tool on a computer, to install it |
+| Android tablet or phone | `pianomachine-<version>-android.apk`, Android 10 or later: open it on the device, and allow installing apps from the browser or file manager when asked |
 
 Double-click a `.pmpkg` package to add it to PianoMachine. The portable copies and the tarball
 register no file types: run `pianomachine --register` and `pm-package-builder --register` for that.
 
-PianoMachine Pocket is in every desktop file: a component of its own in the Windows and macOS
-installers (ticked unless you leave it out), `pianomachine-pocket` in the `.deb`, the tarball and
-the portable copies. On Linux, `pianomachine-pocket --register` puts a portable copy in your menus;
-the tarball's `./install.sh` does it for you.
+If you used PianoMachine Pocket: on a computer, installing this version takes it away, and
+PianoMachine takes in its settings. On a phone, PM Pocket stays until you uninstall it; add your
+packages to PianoMachine first.
 
 ## Using it
 
@@ -100,10 +97,9 @@ pianomachine song.kar
 | **Shift+Esc** | Back to the song list |
 | **Esc** | Close the panel at the right |
 
-`pianomachine --help` lists the command-line options. PianoMachine Pocket is
-`pianomachine-pocket`, or **PianoMachine Pocket** in your menus. **The [user guide](docs/GUIDE.md) covers
+`pianomachine --help` lists the command-line options. **The [user guide](docs/GUIDE.md) covers
 everything**: parts, lanes and views, drums, practicing, lyrics and chords, MIDI, packages
-and the Package Builder, PianoMachine Pocket, and every key.
+and the Package Builder, phones and small windows, and every key.
 
 ## Related apps
 

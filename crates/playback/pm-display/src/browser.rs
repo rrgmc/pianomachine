@@ -1432,7 +1432,7 @@ mod tests {
         let empty =
             "No songs yet: copy .pmpkg packages into the PianoMachine folder in the Files app";
         let view = BrowserView {
-            product: "PianoMachine Pocket",
+            product: "PianoMachine",
             query: "",
             typing: false,
             filter: SongFilter::All,

@@ -10,28 +10,21 @@
 #   task screenshot SONG=... -- --speed 75 --colors hand  # with practice aids and display options
 #   task screenshots                       # draw the README's pictures in docs/images again
 #   task site                              # stage the website in dist/site and check it (-- --open to look)
-#   task run:pocket -- --phone portrait    # PianoMachine Pocket, in an iPhone 15-sized window, touched
-#   task screenshot:pocket PHONE=landscape OUT=pocket.png  # Pocket's song list at an iPhone 15's size
-#   task screenshot:pocket SONG=song.kar AT=40 MENU=1 OUT=all.png  # ...or All parts, AT seconds into SONG
-#   task screenshot:pocket SONG=song.kar LANE=A:1 LANE2=B:2 PANEL=lanes OUT=stage.png  # ...or the Stage, a panel open
-#   task all-range DIR=path/to/songs LIMIT=4000  # what Pocket's All needs over a sample of songs: keys, note heights
+#   task run -- --phone portrait           # the app in an iPhone 15-sized window, touched: its compact layout
+#   task screenshot:phone SONG=song.kar AT=40 MENU=1 OUT=phone.png  # the compact layout drawn at an iPhone 15's size
+#   task all-range DIR=path/to/songs LIMIT=4000  # what All parts needs over a sample of songs: keys, note heights
 #   task survey DIR=path/to/songs LIMIT=5000  # read every MIDI/KAR under DIR and count failures
 #   task roll-fit DIR=path/to/songs LIMIT=5000  # compare ways of resizing the roll's keys as a song plays
 #   task score-survey DIR=path/to/songs LIMIT=500  # suggest parts and score every file under DIR
 #   task chords DIR=path/to/songs LIMIT=5000  # score the chord detector against the files' own chord charts (CHORDS_PARTS=1: per part too)
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
-#   task icon                              # draw the app's, Pocket's and pm-pack's icons (icon/, and Android's) again
-#   task build:ios                         # the iPad app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
-#   task install:ios IPAD=<id>             # the iPad app, signed, installed and started on the iPad
-#   task build:ios:pocket                  # PianoMachine Pocket for the iPhone, the same way (SIM=1 RELEASE=1 NOAPP=1)
-#   task install:ios:pocket IPHONE=<id>    # Pocket, signed, installed and started on the iPhone
-#   task build:android                     # both Android apps' APKs: libraries, font, Gradle (RELEASE=1 ARM64=1; JAVA_HOME)
-#   task build:android:pocket              # PianoMachine Pocket's APK alone, the same way
-#   task build:android:machine             # the full app's APK alone, the same way
-#   task install:android:pocket DEVICE=<serial>  # Pocket, built, installed and started over adb
-#   task install:android:machine DEVICE=<serial> # the full app, the same way
-#   task build:android:native              # both apps' Android libraries and SDL, staged for Gradle (RELEASE=1 ARM64=1)
+#   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's) again
+#   task build:ios                         # the iOS app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
+#   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
+#   task build:android                     # the Android APK: libraries, font, Gradle (RELEASE=1 ARM64=1; JAVA_HOME)
+#   task install:android DEVICE=<serial>   # the app, built, installed and started over adb
+#   task build:android:native              # the app's Android library and SDL, staged for Gradle (RELEASE=1 ARM64=1)
 #   task check:android                     # the Android shell's unit tests and lint (JAVA_HOME)
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
@@ -68,14 +61,13 @@ vars:
   PART: ''
   MUTE: ''
   OUT: 'screenshot.bmp'
-  # For `screenshot:pocket`: the iPhone 15's orientation, portrait or landscape; MENU=1 unfolds
-  # the menu; SAFE=L,T,R,B keeps that safe area (in points) rather than the iPhone's. SCREEN=stage
-  # shows the Stage, LANE=L:N,N puts parts N on lane L (A to C; LANE2 a second lane), PANEL=lanes, view,
-  # speed, transpose, metronome or sound opens the Lanes dialog or that panel.
+  # For `screenshot:phone`: the iPhone 15's orientation, portrait or landscape; MENU=1 unfolds
+  # the menu; SAFE=L,T,R,B keeps that safe area (in points) rather than the iPhone's. LANE=L:N,N puts
+  # parts N on lane L (A to C; LANE2 a second lane), PANEL=lanes, view, speed, transpose, metronome
+  # or sound opens that sheet.
   PHONE: 'portrait'
   MENU: ''
   SAFE: ''
-  SCREEN: ''
   LANE: ''
   LANE2: ''
   PANEL: ''
@@ -144,10 +136,10 @@ tasks:
       - task: check-midi
 
   check-midi:
-    desc: 'Clippy and the tests of the app, Pocket and pm-machine-core built with the `midi` feature (part of `check`; pm-midi itself is in the workspace''s)'
+    desc: 'Clippy and the tests of the app and pm-machine-core built with the `midi` feature (part of `check`; pm-midi itself is in the workspace''s)'
     cmds:
-      - cargo clippy -p pianomachine -p pm-pocket -p pm-machine-core --all-targets --locked --features midi -- -D warnings
-      - cargo test -p pianomachine -p pm-pocket -p pm-machine-core --locked --features midi
+      - cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
+      - cargo test -p pianomachine -p pm-machine-core --locked --features midi
 
   run:
     desc: 'Play SONG at once (release build), playing PART (1,3) and muting MUTE; without SONG, drop a file on the window'
@@ -184,15 +176,10 @@ tasks:
     cmds:
       - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --at {{.AT}} {{if .PART}}--part {{.PART}}{{end}} {{if .MUTE}}--mute {{.MUTE}}{{end}} {{.CLI_ARGS}} "{{.SONG}}"
 
-  run:pocket:
-    desc: 'Run PianoMachine Pocket (release build) on the song list, or playing SONG in All; `-- --phone portrait|landscape` opens it at an iPhone 15''s size with the touch sizes and safe area, `-- --window WxH` at any size'
+  screenshot:phone:
+    desc: 'Draw the app in its compact layout at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, with its safe area (SAFE=L,T,R,B for another), into OUT (default screenshot.bmp): the song list, or with SONG the song AT seconds in, MENU=1 with the menu unfolded, LANE=L:N,N (LANE2) parts on a lane, A to C, PANEL=lanes|view|speed|transpose|metronome|sound a sheet open; options after --, such as `--search TEXT`'
     cmds:
-      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- {{.CLI_ARGS}} {{if .SONG}}--play "{{.SONG}}"{{end}}
-
-  screenshot:pocket:
-    desc: 'Draw Pocket at an iPhone 15''s size, PHONE=portrait (default) or landscape, touched, with its safe area (SAFE=L,T,R,B for another), into OUT (default screenshot.bmp): the song list, or with SONG All parts AT seconds in, MENU=1 with the menu unfolded, SCREEN=stage the Stage, LANE=L:N,N (LANE2) parts on a lane, A to C, PANEL=lanes|view|speed|transpose|metronome|sound a panel open; options after --, such as `--search TEXT` or `--window WxH --touch off`'
-    cmds:
-      - cargo run --release -p pm-pocket {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --screenshot "{{.OUT}}" --phone {{.PHONE}} {{if .SAFE}}--safe-area {{.SAFE}}{{end}} {{if .MENU}}--menu{{end}} {{if .SCREEN}}--screen {{.SCREEN}}{{end}} {{if .LANE}}--lane {{.LANE}}{{end}} {{if .LANE2}}--lane {{.LANE2}}{{end}} {{if .PANEL}}--panel {{.PANEL}}{{end}} {{.CLI_ARGS}} {{if .SONG}}--at {{.AT}} "{{.SONG}}"{{end}}
+      - cargo run --release -p pianomachine {{if .FEATURES}}--features {{.FEATURES}}{{end}} -- --no-api --screenshot "{{.OUT}}" --phone {{.PHONE}} {{if .SAFE}}--safe-area {{.SAFE}}{{end}} {{if .MENU}}--menu{{end}} {{if .LANE}}--lane {{.LANE}}{{end}} {{if .LANE2}}--lane {{.LANE2}}{{end}} {{if .PANEL}}--panel {{.PANEL}}{{else}}--panel none{{end}} {{.CLI_ARGS}} {{if .SONG}}--at {{.AT}} "{{.SONG}}"{{end}}
 
   screenshots:
     desc: 'Draw the README''s pictures in docs/images again, from the demo songs in tools/dev/screenshots; `-- OUT_DIR` draws them elsewhere, to compare'
@@ -215,43 +202,29 @@ tasks:
       - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
 
   icon:
-    desc: 'Draw the app''s, Pocket''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; and the Android apps'' launcher icons'
+    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; and the Android app''s launcher icons'
     cmds:
       - cargo run -q -p pm-display --example icons -- icon ports/machine/android/app/src
 
   # -- the iPad and the iPhone ----------------------------------------------------------------------
   #
   # As KaraokeMachine's `build:ios`: the scripts are in tools/port/machine/ios and need a Mac with
-  # Xcode, `xcodegen` and the two iOS Rust targets. See docs/architecture/ios.md. `build:ios` is the
-  # iPad app, and Pocket, the iPhone's, is the suffixed pair, as KaraokeMachine's remote is.
+  # Xcode, `xcodegen` and the two iOS Rust targets. See docs/architecture/ios.md. One app, for the
+  # iPhone and the iPad.
 
   build:ios:
-    desc: 'The iPad app: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1; IPA=1 with RELEASE=1 DEVICE=1 packages the release''s unsigned .ipa)'
+    desc: 'The iOS app, for the iPhone and the iPad: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1; IPA=1 with RELEASE=1 DEVICE=1 packages the release''s unsigned .ipa)'
     platforms: [darwin]
     cmds:
       - '"{{.SH}}" tools/port/machine/ios/build.sh {{if .RELEASE}}--release{{end}} {{if .SIM}}--sim-only{{end}} {{if .DEVICE}}--device-only{{end}} {{if .NOAPP}}--no-app{{end}} {{if .IPA}}--ipa{{end}} {{.CLI_ARGS}}'
 
   install:ios:
-    desc: 'The iPad app, built signed (release) and installed and started on the iPad IPAD (its id from `xcrun devicectl list devices`)'
+    desc: 'The iOS app, built signed (release) and installed and started on DEVICE, an iPhone or an iPad (its id from `xcrun devicectl list devices`)'
     platforms: [darwin]
     requires:
-      vars: [IPAD]
+      vars: [DEVICE]
     cmds:
-      - '"{{.SH}}" tools/port/machine/ios/install.sh "{{.IPAD}}" {{.CLI_ARGS}}'
-
-  build:ios:pocket:
-    desc: 'PianoMachine Pocket for the iPhone: the static library, the xcframework, the Xcode project and an unsigned app (SIM=1 simulator only, DEVICE=1 device only, RELEASE=1, NOAPP=1; IPA=1 with RELEASE=1 DEVICE=1 packages the release''s unsigned .ipa)'
-    platforms: [darwin]
-    cmds:
-      - '"{{.SH}}" tools/port/machine/ios/build.sh --pocket {{if .RELEASE}}--release{{end}} {{if .SIM}}--sim-only{{end}} {{if .DEVICE}}--device-only{{end}} {{if .NOAPP}}--no-app{{end}} {{if .IPA}}--ipa{{end}} {{.CLI_ARGS}}'
-
-  install:ios:pocket:
-    desc: 'PianoMachine Pocket, built signed (release) and installed and started on the iPhone IPHONE (its id from `xcrun devicectl list devices`)'
-    platforms: [darwin]
-    requires:
-      vars: [IPHONE]
-    cmds:
-      - '"{{.SH}}" tools/port/machine/ios/install.sh --pocket "{{.IPHONE}}" {{.CLI_ARGS}}'
+      - '"{{.SH}}" tools/port/machine/ios/install.sh "{{.DEVICE}}" {{.CLI_ARGS}}'
 
   # -- Android ------------------------------------------------------------------------------------
   #
@@ -260,49 +233,27 @@ tasks:
   # them all). The NDK cross-compiles from any host, so this is not gated on a platform. Gradle then
   # packages what they staged (apk.sh), with Cargo.toml's version and a JDK 17 or 21 in JAVA_HOME,
   # which is checked first: the native half is minutes, and learning after it that Gradle cannot run
-  # is minutes lost. `build:android` is both apps, and Pocket is the suffixed one, as on iOS.
+  # is minutes lost. One app, for phones and tablets.
 
   build:android:
-    desc: 'Both Android apps: the native libraries, the font, and each app''s APK (RELEASE=1, ARM64=1 arm64-v8a only); needs JAVA_HOME at a JDK 17 or 21'
+    desc: 'The Android app: the native libraries, the font, and the APK (RELEASE=1, ARM64=1 arm64-v8a only); needs JAVA_HOME at a JDK 17 or 21'
     cmds:
       - task: _java-home
       - task: build:android:native
       - '"{{.SH}}" tools/port/machine/android/apk.sh {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
 
-  build:android:pocket:
-    desc: 'PianoMachine Pocket''s Android APK, the same way (RELEASE=1, ARM64=1); needs JAVA_HOME at a JDK 17 or 21'
-    cmds:
-      - task: _java-home
-      - task: build:android:native
-      - '"{{.SH}}" tools/port/machine/android/apk.sh --pocket {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
-
-  build:android:machine:
-    desc: 'The full app''s Android APK, the same way (RELEASE=1, ARM64=1); needs JAVA_HOME at a JDK 17 or 21'
-    cmds:
-      - task: _java-home
-      - task: build:android:native
-      - '"{{.SH}}" tools/port/machine/android/apk.sh --machine {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
-
   check:android:
-    desc: 'The Android shell''s own checks: its unit tests and lint, warnings as errors, for both apps (no native build); needs JAVA_HOME at a JDK 17 or 21'
+    desc: 'The Android shell''s own checks: its unit tests and lint, warnings as errors (no native build); needs JAVA_HOME at a JDK 17 or 21'
     cmds:
       - task: _java-home
       - '"{{.SH}}" tools/port/machine/android/apk.sh --check {{.CLI_ARGS}}'
 
-  install:android:pocket:
-    desc: 'PianoMachine Pocket, built (build:android:pocket) and installed and started on DEVICE, an adb serial from `adb devices` (RELEASE=1, ARM64=1)'
+  install:android:
+    desc: 'The app, built (build:android) and installed and started on DEVICE, a phone''s or a tablet''s adb serial from `adb devices` (RELEASE=1, ARM64=1)'
     requires:
       vars: [DEVICE]
     cmds:
-      - task: build:android:pocket
-      - '"{{.SH}}" tools/port/machine/android/install.sh --pocket {{if .RELEASE}}--release{{end}} "{{.DEVICE}}"'
-
-  install:android:machine:
-    desc: 'The full app, built (build:android:machine) and installed and started on DEVICE, an adb serial from `adb devices` (RELEASE=1, ARM64=1)'
-    requires:
-      vars: [DEVICE]
-    cmds:
-      - task: build:android:machine
+      - task: build:android
       - '"{{.SH}}" tools/port/machine/android/install.sh {{if .RELEASE}}--release{{end}} "{{.DEVICE}}"'
 
   _java-home:
@@ -311,7 +262,7 @@ tasks:
       - '"{{.SH}}" -c ". tools/port/ndk.sh && java_require"'
 
   build:android:native:
-    desc: 'Both apps'' Android libraries with SDL3 and SDL3_ttf, for arm64-v8a and x86_64, checked and staged into ports/machine/android''s jniLibs (RELEASE=1, ARM64=1 arm64-v8a only)'
+    desc: 'The app''s Android library with SDL3 and SDL3_ttf, for arm64-v8a and x86_64, checked and staged into ports/machine/android''s jniLibs (RELEASE=1, ARM64=1 arm64-v8a only)'
     cmds:
       - '"{{.SH}}" tools/port/machine/android/build.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}} {{.CLI_ARGS}}'
       - '"{{.SH}}" tools/port/machine/android/stage.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}}'
@@ -463,7 +414,7 @@ tasks:
       - cargo run --release -q -p pm-song --example chords -- "{{.DIR}}" {{.LIMIT}}
 
   all-range:
-    desc: 'Measure what Pocket''s All needs over a sample of LIMIT (default 3000) MIDI/KAR files spread over DIR: the white keys of auto-fit''s sections, and how tall notes fall with each lookahead'
+    desc: 'Measure what All parts needs over a sample of LIMIT (default 3000) MIDI/KAR files spread over DIR: the white keys of auto-fit''s sections, and how tall notes fall with each lookahead'
     requires:
       vars: [DIR]
     cmds:

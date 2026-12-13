@@ -11,8 +11,8 @@
 //! **The safe area can be faked** for a run: `--safe-area L,T,R,B` keeps that many points clear at
 //! each edge, as a phone's notch, Dynamic Island and home indicator do, and `--phone` keeps an
 //! iPhone 15's ([`IPHONE_15_PORTRAIT_INSETS`], [`IPHONE_15_LANDSCAPE_INSETS`]); `--safe-area 0,0,0,0`
-//! after it takes them away. Only a screen that reads the safe area keeps it clear: both apps'
-//! song lists and Pocket's All do; the full app's song screen does not yet.
+//! after it takes them away. Only a screen that reads the safe area keeps it clear: the song list
+//! and the compact layout do.
 
 use std::ffi::OsString;
 

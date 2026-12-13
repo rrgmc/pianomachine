@@ -20,11 +20,11 @@ Two neighbors worth knowing before you start:
 | [`display.md`](architecture/display.md) | `pm-display`: the falling-notes screen, part views, the keyboard, colors and note names, the song frame and side panels, the Parts panel, the song list; `pm-staff`, staves, clefs, note clusters and vector drawing (widgets, text and QR come from `songmachine-lib`'s `sm-ui`, `sm-text`, `sm-qr`) |
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
-| [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line; `pm-machine-core`, what it shares with Pocket; `pm-pocket`, Pocket's screens and loop |
+| [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line; `pm-machine-core`, the machine under it; the compact layout a small screen gets |
 | [`api.md`](architecture/api.md) | `pm-api`: the app's loopback HTTP API, KaraokeMachine's `km-api` in shape; how the app and the Builder use it |
 | [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages, song editing and translations |
-| [`ios.md`](architecture/ios.md) | The iPad app and Pocket on the iPhone: `pm-machine-ios`, `pm-pocket-ios`, the Xcode shell, the container's folders, the bundled font, the build and what the screen needed |
-| [`android.md`](architecture/android.md) | The Android apps' native side: `pm-machine-android`, `pm-pocket-android`, SDL shared, the NDK build and its `readelf` checks, `androidctx` and the `ndk-context` pin, logcat, the folders SDL names |
+| [`ios.md`](architecture/ios.md) | The app on the iPhone and the iPad: `pm-machine-ios`, the Xcode shell, the container's folders, the bundled font, the build and what the screen needed |
+| [`android.md`](architecture/android.md) | The Android app's native side: `pm-machine-android`, SDL shared, the NDK build and its `readelf` checks, `androidctx` and the `ndk-context` pin, logcat, the folders SDL names |
 | [`from-karaokemachine.md`](architecture/from-karaokemachine.md) | What was copied from KaraokeMachine, what changed since, and what could be shared |
 | [`releases.md`](architecture/releases.md) | The release carriers (setup programs, `.pkg`, `.deb`, tarball, portable copies), their scripts and `release.yml`; `pm-register`, the file associations |
 
@@ -41,25 +41,21 @@ crates/playback/pm-display      the screen and the browser, with SDL3    -> pm-s
 crates/playback/pm-midi         MIDI out and in, with midir (`midi`)     -> pm-audio
 crates/playback/pm-bank         the bundled GM bank, GeneralUser GS
 crates/machine/pm-api           the app's HTTP API (axum)                 -> pm-pkg
-crates/machine/pm-machine-core  what the two apps share: settings, bank,  -> pm-audio, pm-display, pm-pkg,
+crates/machine/pm-machine-core  under the screens: settings, bank,        -> pm-audio, pm-display, pm-pkg,
                                 audio, MIDI, the song list, words, the      pm-bank, sm-locale, pm-midi,
                                 window, the device run, update checks       update-check
 crates/machine/pianomachine     the app                                  -> pm-machine-core, all of the above
-crates/machine/pm-pocket        PianoMachine Pocket                      -> pm-machine-core, pm-display
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
 crates/machine/pm-machine-ios   the iOS app's static library            -> pianomachine, pm-machine-core
-crates/machine/pm-pocket-ios    Pocket's iPhone static library          -> pm-pocket, pm-machine-core
 crates/machine/pm-machine-android  the Android app's library (cdylib)    -> pianomachine, pm-machine-core
-crates/machine/pm-pocket-android   Pocket's Android library (cdylib)      -> pm-pocket, pm-machine-core
 tools/cmd/pm-package-builder    the Package Builder                      -> pm-curation, pm-audio, pm-bank, pm-api
 ```
 
 **Song crates know nothing of sound or screens**, so parsing, parts and packages are tested without
 a device. **Playback crates know nothing of packages**: they take a `Song` and its `Parts`, from a
-package or a loose file alike. Only the machine crates join them: `pm-machine-core` holds what
-any app over them needs (settings, the bank, audio, MIDI, opening songs, the song list, the
-words, the window, the run on a device), `pianomachine` adds the full app's screens and loop, and
-`pm-pocket` PianoMachine Pocket's.
+package or a loose file alike. Only the machine crates join them: `pm-machine-core` holds the
+machine under the screens (settings, the bank, audio, MIDI, opening songs, the song list, the
+words, the window, the run on a device), and `pianomachine` adds the app's screens and loop.
 
 The layout follows KaraokeMachine's (`crates/song`, `crates/playback`, `crates/machine`), and code
 taken from it is copied into the `pm-*` crates, not shared; see

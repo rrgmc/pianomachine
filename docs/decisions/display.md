@@ -1892,6 +1892,8 @@ widgets.
 
 ## Pocket's All keeps its notes tall, and its keys narrow in portrait
 
+*Holds for the compact layout since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12): `compact::lookahead_for`, from All parts' stage or the Stage's shortest lane.*
+
 **On Pocket's All, how far ahead the lane shows follows the stage's height: the stage's height in
 points over 130 points a second, between 1.5 and 3 seconds. Portrait's narrow keys are kept: the
 lane keeps auto-fit's sections and the player turns the phone for wider keys** (2026-12-06). The

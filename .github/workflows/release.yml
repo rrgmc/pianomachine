@@ -13,8 +13,8 @@ name: Release
 # | linux       | ubuntu, Docker          | the .deb, the tarball, the portable copy (x86_64)         |
 # | linux-arm64 | ubuntu on arm64, Docker | the same three for arm64                                  |
 # | macos       | macos                   | the notarized .pkg, or nothing without the secrets        |
-# | ios         | macos                   | the unsigned .ipa of the iPad app and of Pocket (iPhone)  |
-# | android     | ubuntu                  | the signed .apk of the full app and of Pocket             |
+# | ios         | macos                   | the unsigned .ipa, for the iPhone and the iPad            |
+# | android     | ubuntu                  | the signed .apk, for phones and tablets                   |
 #
 # **The macOS package is published notarized or not at all.** Notarizing takes two Developer ID
 # certificates and an Apple account, which reach the `macos` job as secrets. Without them that job
@@ -332,10 +332,8 @@ jobs:
           rustup toolchain install --no-self-update
           rustup target add aarch64-apple-ios
           brew install xcodegen
-      # The iPad app, then PianoMachine Pocket for the iPhone: two targets of the one project, each
-      # build leaving the other's xcframework and .ipa in place.
+      # One app, for the iPhone and the iPad.
       - run: bash tools/port/machine/ios/build.sh --release --device-only --ipa
-      - run: bash tools/port/machine/ios/build.sh --pocket --release --device-only --ipa
       - uses: actions/upload-artifact@v7
         with:
           name: ios
@@ -346,8 +344,8 @@ jobs:
   # that installs over no release and that no later release installs over. See `The Android apps are
   # signed with the project's key` in docs/decisions/distribution.md. The secrets are decoded into
   # the PM_ANDROID_* variables app/build.gradle.kts reads, and the keystore into a file deleted with
-  # the runner. One native build serves both apps: build.sh compiles both libraries, and apk.sh
-  # packages both flavors and stages them under their release names in dist/apk/android/.
+  # the runner. build.sh compiles the library, and apk.sh packages it and stages the APK under its
+  # release name in dist/apk/android/.
   android:
     needs: tag
     runs-on: ubuntu-latest
@@ -395,7 +393,7 @@ jobs:
           rustup target add aarch64-linux-android x86_64-linux-android
           cargo install cargo-ndk --locked
 
-      # arm64-v8a alone: every phone and tablet the APKs are for, at half the download. The library
+      # arm64-v8a alone: every phone and tablet the APK is for, at half the download. The library
       # holds the instrument bank, about 40 MB per ABI, and x86_64 would only serve an emulator.
       - run: bash tools/port/machine/android/build.sh --release --arm64-only
       - run: bash tools/port/machine/android/stage.sh --release --arm64-only

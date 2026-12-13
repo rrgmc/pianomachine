@@ -1,5 +1,5 @@
-//! Measures what PianoMachine Pocket's All needs over a folder of MIDI and KAR files: one lane of
-//! every pitched part with auto-fit's keys, on a phone.
+//! Measures what the compact layout's All parts needs over a folder of MIDI and KAR files: one lane
+//! of every pitched part with auto-fit's keys, on a phone.
 //!
 //! - **The range**: the white keys of each auto-fit section ([`Sections`], as the screen fits a
 //!   lane alone), weighted by how long each lasts, and the widest section of each song; and so how

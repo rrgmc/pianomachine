@@ -556,6 +556,8 @@ a folder; the iPad's packages are in the Files app.
 
 ## Recent and Favorites are kept on each device, and shared by the app and Pocket
 
+*Since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12) there is one app: the file and the rest hold, and two copies of the app open at once on a computer still share it.*
+
 **The songs opened last and the songs starred are kept on each computer or tablet, and do not
 follow the song views' folder** (2026-12-02; in `settings.json` until 2026-12-06, when they moved
 to a file the two apps share, below). Each is kept by the song's content hash, so a song keeps its
@@ -1618,6 +1620,8 @@ by the same code, and a person who uses both apps should meet one name for each.
 
 ## Pocket's All: the lane over the pads, the lyrics and the bar, the menu at the bar's end
 
+*Holds as the compact layout's All parts since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12).*
+
 **All is the every lane on the stage, and under it, in order, the drums' pads, a strip of the
 lyrics one line tall and the full app's bar (play, the time, the seek bar), the folding menu's
 button at the bar's left end; in landscape the lyrics stand beside the bar. The window's safe area
@@ -1749,7 +1753,7 @@ favorites folders** (2026-12-06).
 ## Pocket's controls: desktop rotation, part families, lane settings, View panel, and lyrics position
 
 *Its Lane settings dialog becomes part of [one Lanes dialog](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape),
-each setting a list (2026-12-12); C opens that dialog, and the rest holds.*
+each setting a list (2026-12-12); C opens that dialog, and the rest holds. When [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12) the part families came to the app as **F** and a tap on a compact All parts; the desktop rotation key did not.*
 
 **Pocket gains desktop orientation toggling, part-family cycling on All, a Lane settings dialog, the
 full View panel, and top-by-default lyrics positioning** (2026-12-06; amends Pocket's All and
@@ -1865,6 +1869,8 @@ button stepping through named values, so nothing else changed there (settled 202
 
 ## Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape
 
+*Holds as the compact layout's since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12).*
+
 **Pocket takes the full app's lanes: parts on lanes A to C or none, I play on the lane, lanes of
 notes, chords or lyrics, in one Lanes dialog with the parts in their lanes and *Not on a lane*
 under them; the lanes stand in a shape picked from a list, turned with the phone, with no
@@ -1923,7 +1929,7 @@ screen](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-t
 the full app has Pocket's folding menu in place of the title row, with Pocket's items, and each
 item opens what Pocket's opened, as a sheet over the notes; what Pocket's menu did not hold is
 left out there, and stays in a larger window's panels** (2026-12-12; built in milestone 2 of
-[the one-app plan](../plans/one-app.md)).
+the one-app plan, recorded in [the app's notes](../architecture/app.md#the-compact-layout)).
 
 - **The threshold is measured**: compact where the window, less its safe area, is narrower than
   the title row's least (every tab and both sides of the view switch as pictures, the star, ‹ Songs
@@ -1955,7 +1961,7 @@ left out there, and stays in a larger window's panels** (2026-12-12; built in mi
 the window, which stays the one rect the app already keeps. `pocket-settings.json` is read into
 `settings.json` once, where the app holds no value of its own; the lyrics' place is Pocket's
 whatever the app's file says** (2026-12-12; built in milestone 3 of
-[the one-app plan](../plans/one-app.md)).
+the one-app plan, recorded in [the app's notes](../architecture/app.md#the-compact-layout)).
 
 - **The lyrics at the bottom are the compact screen's**: a larger window shows them at the top, in
   the screen's row, as before; the choice is kept and comes back when the window is small again.

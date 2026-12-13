@@ -4,15 +4,11 @@
 # xcframework holding them, the Xcode project, and the app. Copied from KaraokeMachine's
 # tools/port/machine/ios/build.sh, without its video decoder.
 #
-#   tools/port/machine/ios/build.sh [--pocket] [--release] [--device-only | --sim-only] [--no-app]
-#                                   [--no-midi]
-#   tools/port/machine/ios/build.sh [--pocket] --release --device-only --ipa
-#                                   # ...and dist/ipa/ios/pianomachine-<version>-ios-unsigned.ipa,
-#                                   # or with --pocket pianomachine-pocket-<version>-ios-unsigned.ipa
+#   tools/port/machine/ios/build.sh [--release] [--device-only | --sim-only] [--no-app] [--no-midi]
+#   tools/port/machine/ios/build.sh --release --device-only --ipa
+#                                   # ...and dist/ipa/ios/pianomachine-<version>-ios-unsigned.ipa
 #
-# --pocket       builds PianoMachine Pocket, the iPhone app (`pm-pocket-ios`, the Xcode target
-#                PianoMachinePocket), rather than the iPad app (`pm-machine-ios`, PianoMachine).
-#                Both are targets of the one project; each build leaves the other's xcframework be.
+# The app is one, for the iPhone and the iPad (`pm-machine-ios`, the Xcode target PianoMachine).
 # --device-only  skips the simulator's slice (a whole second SDL build)
 # --sim-only     skips the device's slice, and compiles the app for the simulator
 # --no-app       stops after generating the project
@@ -44,7 +40,7 @@ export CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}"
 
 PORT=ports/machine/ios
 OUT=$PORT/Frameworks
-# Both libraries export this header's functions, so the one main.m starts either app.
+# The library exports this header's functions, which main.m calls.
 HEADER=crates/machine/pm-machine-ios/include/pm_machine.h
 
 SLICES=("device" "sim")
@@ -52,10 +48,8 @@ APP=1
 MIDI=1
 IPA=0
 CARGO_ARGS=()
-POCKET=0
 for arg in "$@"; do
   case "$arg" in
-    --pocket) POCKET=1 ;;
     --device-only) SLICES=("device") ;;
     --sim-only) SLICES=("sim") ;;
     --no-app) APP=0 ;;
@@ -65,22 +59,12 @@ for arg in "$@"; do
   esac
 done
 
-# What differs between the two apps; everything else is the same build.
-if [ "$POCKET" = "1" ]; then
-  CRATE=pm-pocket-ios
-  XCF=PmPocket
-  TARGET=PianoMachinePocket
-  ICON=icon/pianomachine-pocket-1024.png
-  ICON_SET=$PORT/Pocket/Assets.xcassets/AppIcon.appiconset
-  CARRIER=pianomachine-pocket
-else
-  CRATE=pm-machine-ios
-  XCF=PmMachine
-  TARGET=PianoMachine
-  ICON=icon/pianomachine-1024.png
-  ICON_SET=$PORT/PianoMachine/Assets.xcassets/AppIcon.appiconset
-  CARRIER=pianomachine
-fi
+CRATE=pm-machine-ios
+XCF=PmMachine
+TARGET=PianoMachine
+ICON=icon/pianomachine-1024.png
+ICON_SET=$PORT/PianoMachine/Assets.xcassets/AppIcon.appiconset
+CARRIER=pianomachine
 ARCHIVE="lib${CRATE//-/_}.a"
 BUILD=$PORT/build/lib/$CRATE
 
@@ -165,8 +149,7 @@ done
 
 target_dir="$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')"
 
-# `-create-xcframework` refuses an output that exists. Only this app's: the other app's stays, so
-# the project generated below still finds it.
+# `-create-xcframework` refuses an output that exists.
 rm -rf "$OUT/$XCF.xcframework" "$BUILD"
 mkdir -p "$OUT"
 

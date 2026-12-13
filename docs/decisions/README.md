@@ -24,6 +24,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Pocket on the iPhone is an app of its own, "PM Pocket"](foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket)
 - [The Android port: Pocket first, then the full app](foundations.md#the-android-port-pocket-first-then-the-full-app)
 - [One app, laid out for the screen it is on: Pocket becomes the full app's compact mode](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode)
+- [One app on every device: the screen chooses the orientations, and Pocket is retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired)
 - [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
 - [Every program has its own icon](foundations.md#every-program-has-its-own-icon)

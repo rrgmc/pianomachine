@@ -84,7 +84,7 @@ impl std::fmt::Debug for Checker {
 }
 
 impl Checker {
-    /// The checker of the program called `product` (`pianomachine`, `pianomachine-pocket`), as the
+    /// The checker of the program called `product` (`pianomachine`), as the
     /// request's User-Agent names it, started at `now`: its first automatic look waits
     /// [`FIRST_DELAY`]. [`URL_ENV`] names another file to read.
     pub fn new(product: &str, now: Instant) -> Self {

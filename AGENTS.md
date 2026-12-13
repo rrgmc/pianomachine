@@ -47,12 +47,11 @@ and never copy it into a tracked file.
   and the catalog), `crates/playback/pm-audio` (sequencer, player, cpal output),
   `crates/playback/pm-display` (SDL3 screen and song browser), `crates/playback/pm-midi` (MIDI
   out and in, for the app's `midi` feature), `crates/playback/pm-bank` (the bundled GM bank,
-  GeneralUser GS), `crates/machine/pm-machine-core` (what the
-  app and Pocket share: settings, bank, audio, MIDI, the song list, words, the window, the device run),
-  `crates/machine/pianomachine` (the app), `crates/machine/pm-pocket` (PianoMachine Pocket,
-  `pianomachine-pocket`), `crates/machine/pm-machine-ios` (the iOS app's static
-  library; the shell is `ports/machine/ios`), `crates/machine/pm-pocket-ios` (Pocket's iPhone
-  static library, the same shell), `crates/machine/pm-api` (the app's
+  GeneralUser GS), `crates/machine/pm-machine-core` (the
+  machine under the app's screen: settings, bank, audio, MIDI, the song list, words, the window, the
+  device run), `crates/machine/pianomachine` (the app), `crates/machine/pm-machine-ios` (the iOS
+  app's static library, for the iPhone and the iPad; the shell is `ports/machine/ios`),
+  `crates/machine/pm-api` (the app's
   loopback HTTP API, `km-api`'s shape), `crates/machine/pm-pack` (the
   command line over specs), `crates/song/pm-curation` (the Package Builder's database, scan and words),
   `tools/cmd/pm-package-builder` (the

@@ -1,0 +1,2 @@
+- PianoMachine on iPhones and Android phones, from the same `.ipa` and `.apk` as on tablets. On a phone it turns with the phone, portrait or landscape; on a tablet it stays in landscape.
+- **F** on All parts, or a tap on its notes on a small screen, shows one family of parts alone (Keys, Guitars, Bass, Drums and so on) while the whole song is still heard; again shows the next family, then every part.

@@ -1,5 +1,5 @@
 //! A song's lanes and which parts are on them: the model the Lanes and Parts panels set, with no
-//! drawing, shared by the app and (from its own lanes' phase) Pocket.
+//! drawing, for the whole layout and the compact one.
 //!
 //! A part goes on one lane, A to F, or on none; a lane of notes exists while a part is on it, a
 //! lane of chords or lyrics until it is removed. A song's lanes may be capped below six

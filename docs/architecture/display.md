@@ -138,7 +138,7 @@ keyboard and the text.
   (`Shown::lanes_on`, by `Letter::index` for the full app's lettered lanes; `Shown::lanes` is then
   `Letter::COUNT` and every per-lane list is by letter): `lanes_kept` keeps exactly those that
   exist and are not hidden, in letter order, a lane of chords or of the lyrics with no part on it
-  included. With `lanes_on` `None`, as Pocket's All parts passes it for its one lane, it infers them as before
+  included. With `lanes_on` `None`, as All parts passes it for a part family shown alone in one lane, it infers them as before
   (`lanes_occupied`: a part played on it, the lyrics alone, or a chart's lane while the song has a
   chart). With no lane at all one lane stands empty, and is not labeled. `lanes_kept` renumbers
   the parts' lanes over the ones kept, and everything after works on that `Shown`, while the labels and the Parts panel
@@ -455,8 +455,8 @@ a `FrameHit`; `SongFrame::seek_at(x)` gives the bar's position at any `x`, clamp
 for a drag that leaves it. **The bar's widgets are `frame::Bar::lay_out`**, into any
 `Layer<FrameHit>` across a rectangle, from a `BarView` (the `Transport`, whether it starts with
 Restart, whether Loop and the speed are at its end, the battery, the seek timeline); it returns a
-`Bar`, whose `seek_at` is the frame's. The frame's bar is one call of it, and Pocket's All parts lays out
-its own (no Restart, no Loop or speed) after its menu's button. The view switch, left of Parts, is
+`Bar`, whose `seek_at` is the frame's. The frame's bar is one call of it, and a compact screen's frame
+another (no Restart, no Loop or speed) after its menu's button, below. The view switch, left of Parts, is
 `Layer::segments` of All parts (`Glyph::Every`, `FrameHit::Every(true)`, filled in the accent
 while `FrameView::every`) and Stage (`Glyph::Stage`, `FrameHit::Every(false)`, filled in
 the accent otherwise too), 2 points taller than a button so each side is a whole target: with
@@ -468,7 +468,7 @@ stage in the accent, 2 points on each side. The stage is the room between the ba
 
 **A compact screen's frame** (`FrameView::compact`, the room to lay out in: the window less its
 safe area) has no title row: `SongFrame::new` hands it to `SongFrame::compact`, which lays out
-Pocket's bar at the room's foot, its background to the window's edges, `Bar::lay_out` without
+the bar at the room's foot, as Pocket's was, its background to the window's edges, `Bar::lay_out` without
 Restart, Loop or speed after the folding menu's button (`SongFrame::menu_button`, which the menu
 draws and hits). Its stage is the room over the bar, whatever `side` says: a compact screen's
 panels are sheets over the notes. `SongFrame::least_width` is the title row's least room at a
@@ -536,7 +536,7 @@ panel.
 ([the decision](../decisions/interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)):
 a card per lane there is (`LaneLine`, by its `Letter`), then *New lane*, then the parts on no lane
 under *Not on a lane*. A part is on lane `Letter::from_index(lane)` while its `PartLine::played`,
-on none otherwise, so the panel reads `PartLine` as Pocket builds it. A card's fill and the stripe
+on none otherwise, so the panel reads `PartLine` as the app builds it. A card's fill and the stripe
 down its left edge in `Letter::color` are laid out as tall as its header and stretched once its
 parts are, since the layer draws in order. Its header is a chevron (a lane of notes only: a click
 anywhere off its buttons is `LanesHit::ToggleOpen`), the letter's `badge`, a light (the `sounding`
@@ -593,7 +593,7 @@ lettered mode (`lanes_on`) off All parts, `Screen::lane_boxes` lays the lanes sh
 `rects` over `boxes_area` (the stage under the lyrics row, and under Arrange's bar),
 `Screen::BOX_GAP` apart, and `draw_boxes` draws each box as a row of that one lane
 (`box_shown`, a `row_shown` with no layout of its own), its keys stretched to fill the box
-(`box_stretch`, capped against their height and centered, as Pocket's), one lyrics row across the
+(`box_stretch`, capped against their height and centered, as Pocket's were), one lyrics row across the
 top. A lane is shown when `lanes_on` has it and it is not hidden, the app's `Lanes::shown`, so the
 boxes are the ones the app arranges and fits the lookahead to; not `lanes_kept`'s lanes, which
 with no lane shown keep lane A standing empty, drawn on its own in no box (it once got a box
@@ -611,15 +611,16 @@ badge following the pointer (`draw_ghost`). `Screen::arrange_hit` answers a pres
 was drawn, to hang the list of shapes from. That list is a `ListPopup` whose items lead with
 `list_popup::Lead::Shape`, a small picture of the boxes in unit rects in their letters' colors.
 
-**Pocket's Lanes dialog is the same panel laid out as a sheet** (`LanesLayout::sheet`, beside
+**A compact screen's Lanes sheet is the same panel laid out as a sheet** (`LanesLayout::sheet`, beside
 `LanesLayout::new`; both are `LanesLayout::lay` over a private `Host`). The sheet is at the right
 of the area, as wide as `Sheet::MOST_PT` or the area, always over the notes; its header is the
 name and Close alone (`lay_out_header` returns early for it); `list_items` leaves out *Rename*
 there; and a `LanesSheet` with a shape (`Layout::picture`, the layout's boxes in unit rects) puts a
 *Shape* chip at the right of *New lane*'s row, its word and the shape drawn by `list_popup`'s
 `lay_shape`, answering `LanesHit::Arrange`. `LanesLayout::shape_button` is where it lies, for
-Pocket to hang its own list of shapes from: Pocket keeps that list, and the panel adds no hit
-for it, so the full app's `match` over `LanesHit` and its `LanesView` stay as they were.
+the app to hang its list of shapes from (`App::compact_shapes_list`): the app keeps that list,
+and the panel adds no hit for it, so the app's `match` over `LanesHit` and its `LanesView` stay
+as they were.
 
 **Rows of lanes take shares of the height.** `Grid` holds a share a row in percent (all 0 while
 even, which is how it starts and what it is saved as), kept to `MIN_SHARE` and summing to 100;
@@ -696,8 +697,8 @@ drums: its pads are drawn by `draw_pads_band` (name or picture, no stripe) rathe
 `draw_pads`, as they are as short as a box's keys; and, in a box or a row of lanes, a lane of drums
 is framed inside its edges after its pads (`draw_inner_frame`), as its tracks take the whole width
 and a frame outside them fell off the box. `grid_shows` counts the drums' box, so a melody of one
-kind and drums is a grid of two. Pocket passes `false`: its All parts keeps the pads under the lane, and
-its View panel has no switch (`PanelState::grid_drums` is `None`).
+kind and drums is a grid of two. A compact screen, and a part family shown alone,
+draw All parts with no grid (`every_grid` off), so the drums are never a box of their own there.
 
 **Rows of lanes** (`Shown::grid`, the app's `App::lanes_grid`, read through `App::shape`) are
 the
@@ -739,8 +740,8 @@ and 16 under a mouse) on a `theme::RAISED` box hung under the chip and kept insi
 `Screen::MAX_LANES = 16`). `Grid::from_active(&[u8])` (and `Grid::from_mask(u16)`) builds the
 compacted row counts directly from the active cell indices `0..15`, omitting empty rows so sparse
 cells behave identically to packed cells in the same rows (`[0, 3]` → `[2]`, `[0, 12]` → `[1, 1]`).
-`Grid::of(count, across)` stays for PianoMachine Pocket's All parts, one lane. The app and Pocket's
-Stage pass `Grid::default()` with `lanes = Letter::COUNT`, `lanes_on` and their layout, so the
+`Grid::of(count, across)` stays for the screen's tests. The app's
+Stage passes `Grid::default()` with `lanes = Letter::COUNT`, `lanes_on` and their layout, so the
 screen stands the lanes in their boxes; with no layout (`None`) they would stand side by side on
 one row, each as wide as its keys. It no longer keeps row heights or Equal boxes (their settings fields are
 gone, and an old settings file that has them still loads). The app knows `Grid` as `LaneGrid`,
@@ -769,9 +770,9 @@ color schemes, the keys sheet's footer, the browser's search hint and unplayable
 loaded (`FontProblem::said`). The crate holds no locale: `Overlay::locale`, `BrowserView::locale`
 and `HelpSheet::locale` say which catalog a frame is drawn in, and everything else arrives already
 worded by the app. A width measured for a layout is measured on the words drawn, so a longer
-translation moves the layout with it. Pocket's Lanes dialog is the Lanes panel's own code
-(`LanesLayout::sheet`), so its words are this catalog's with nothing of Pocket's to read; its
-`lanes-shape` names the *Shape* button.
+translation moves the layout with it. A compact screen's Lanes sheet is the Lanes panel's own code
+(`LanesLayout::sheet`), so its words are this catalog's; its `lanes-shape` names the *Shape*
+button.
 
 ## The list to pick from
 
@@ -847,7 +848,6 @@ its scheme's label and marked in the accent where it is the scheme in use, then 
 `color` as the notes' do, through `color::soften`, so it matches the screen. The app
 opens it (Shift+H, the View panel's button), closes it on Esc, H or a click, and swallows other keys
 while it is open; `--color-guide` opens it over the song given, at the start and in a screenshot.
-Pocket passes none.
 
 ## Text
 

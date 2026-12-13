@@ -1,7 +1,7 @@
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
-// PianoMachine's Android shell: one module, two apps. Cargo builds the native side and this only
+// PianoMachine's Android shell: one module, one app, for phones and tablets. Cargo builds the native side and this only
 // packages it (no externalNativeBuild); see docs/architecture/android.md. Adapted from
 // KaraokeMachine's ports/machine/android/app/build.gradle, in Kotlin DSL.
 //
@@ -19,7 +19,7 @@ plugins {
 val appVersion: String = providers.gradleProperty("appVersion").orNull
     ?: throw GradleException(
         "appVersion is not set. It is Cargo.toml's workspace version, which " +
-            "tools/port/machine/android/apk.sh passes (task build:android:pocket); by hand, " +
+            "tools/port/machine/android/apk.sh passes (task build:android); by hand, " +
             "add -PappVersion=X.Y.Z.",
     )
 val appVersionCode: Int = Regex("""(\d+)\.(\d+)\.(\d+)(-.*)?""").matchEntire(appVersion)
@@ -65,9 +65,6 @@ val releaseKey: ReleaseKey? = run {
     ReleaseKey(store, storePassword, need("keyAlias"), read("keyPassword") ?: storePassword)
 }
 
-// Each flavor's native library, as `MainActivity` loads it and stage.sh stages it.
-val appLibraries = mapOf("pocket" to "pm_pocket_android", "machine" to "pm_machine_android")
-
 android {
     namespace = "com.rrgmc.pianomachine"
     compileSdk = 36
@@ -79,30 +76,17 @@ android {
         // **29, as `ANDROID_PLATFORM` in tools/port/ndk.sh**: midir's AMidi starts at 29, and the
         // libraries are linked against that level.
         minSdk = 29
-        // 35, not 36: from 36 Android ignores a fixed orientation on large screens, and the full app
-        // is landscape only. 35 already draws edge to edge, which the Rust side lays out for.
+        // 35, not 36: from 36 Android ignores a fixed orientation on large screens, and the app is
+        // landscape only on a tablet. 35 already draws edge to edge, which the Rust side lays out
+        // for.
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersion
     }
 
-    // **Two apps from one project, and `src/main` is what they share**: SDL's Java, the activity and
-    // the font. Each flavor's `jniLibs` holds its own app's library and SDL's two, so an APK never
-    // carries the other app.
-    flavorDimensions += "app"
-    productFlavors {
-        create("pocket") {
-            dimension = "app"
-            // The iPhone app's bundle identifier.
-            applicationIdSuffix = ".pocket"
-            buildConfigField("String", "APP_LIBRARY", "\"${appLibraries.getValue("pocket")}\"")
-        }
-        create("machine") {
-            dimension = "app"
-            // The iPad app's bundle identifier, which is the namespace.
-            buildConfigField("String", "APP_LIBRARY", "\"${appLibraries.getValue("machine")}\"")
-        }
-    }
+    // **One app since PianoMachine Pocket's flavor was removed** (2026-12-12): the application id is
+    // the namespace, the iOS app's bundle identifier. Pocket, `com.rrgmc.pianomachine.pocket`, was
+    // another application, and a phone that has it keeps it until it is uninstalled.
 
     signingConfigs {
         if (releaseKey != null) {
@@ -134,10 +118,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures {
-        buildConfig = true
-    }
-
     lint {
         // The versions are pinned on purpose, and these checks look versions up online.
         disable += setOf("OldTargetApi", "GradleDependency", "AndroidGradlePluginVersion", "NewerVersionAvailable")
@@ -158,27 +138,24 @@ dependencies {
 
 // **Fail early and readably** rather than package an APK with no native library in it, whose only
 // symptom is an `UnsatisfiedLinkError` at launch, or with no font, which draws no text.
-for ((flavor, library) in appLibraries) {
-    val name = flavor.replaceFirstChar { it.uppercase() }
-    val jniLibs = layout.projectDirectory.dir("src/$flavor/jniLibs").asFile
-    val wanted = listOf("lib$library.so", "libSDL3.so", "libSDL3_ttf.so")
-    val check = tasks.register("check${name}NativeLibs") {
-        doLast {
-            val abis = jniLibs.listFiles { file -> file.isDirectory }.orEmpty()
-            val missing = abis.flatMap { abi -> wanted.filterNot { File(abi, it).isFile }.map { "${abi.name}/$it" } }
-            if (abis.isEmpty() || missing.isNotEmpty()) {
-                throw GradleException(
-                    "the $flavor app's native libraries are not staged in $jniLibs" +
-                        (if (missing.isEmpty()) "" else " (missing: ${missing.joinToString()})") +
-                        ".\nBuild and stage them first: task build:android:native",
-                )
-            }
+val jniLibs = layout.projectDirectory.dir("src/main/jniLibs").asFile
+val checkNativeLibs = tasks.register("checkNativeLibs") {
+    doLast {
+        val wanted = listOf("libpm_machine_android.so", "libSDL3.so", "libSDL3_ttf.so")
+        val abis = jniLibs.listFiles { file -> file.isDirectory }.orEmpty()
+        val missing = abis.flatMap { abi -> wanted.filterNot { File(abi, it).isFile }.map { "${abi.name}/$it" } }
+        if (abis.isEmpty() || missing.isNotEmpty()) {
+            throw GradleException(
+                "the app's native libraries are not staged in $jniLibs" +
+                    (if (missing.isEmpty()) "" else " (missing: ${missing.joinToString()})") +
+                    ".\nBuild and stage them first: task build:android:native",
+            )
         }
     }
-    tasks.configureEach {
-        if (this.name.startsWith("merge$name") && this.name.endsWith("JniLibFolders")) {
-            dependsOn(check)
-        }
+}
+tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("JniLibFolders")) {
+        dependsOn(checkNativeLibs)
     }
 }
 
