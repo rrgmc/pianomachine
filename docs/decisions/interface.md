@@ -478,10 +478,14 @@ doing the same thing in the window.
 
 What follows from it:
 
-- **`pm-api` stays what it is**: the loopback API the Package Builder's ▶ uses, and whatever a
-  later tool of the same kind needs. It is not a first step toward a remote; see
-  [The app has a control API](#the-app-has-a-control-api-on-the-loopback-address-only).
-- **Song views are not exposed over the API**, since the remote was the reason to.
+- **`pm-api` is not a first step toward a remote.** It was the loopback API the Package Builder's
+  ▶ uses; since 2026-12-13 it is [an API on the home
+  network](#the-app-has-an-api-on-the-home-network-on-every-platform), for moving songs, favorites
+  and views to a device with no other way in, a television above all. It still has no route
+  that plays, pauses or picks a song for a phone, and this entry still holds.
+- **Song views were not exposed over the API**, since the remote was the reason to (2026-12-03).
+  A television, which cannot read a QR code, is now the reason: the open song's views go out and
+  come in over [the API](#the-app-has-an-api-on-the-home-network-on-every-platform) (2026-12-13).
 
 ## The song list is one list, searched as you type
 
@@ -1171,6 +1175,62 @@ key, so the old habit is still the way out, with a hand on Shift.
   The title's ‹ goes back everywhere, as before.
 - **Pocket is unchanged**: it is a phone app, where Esc and BACK are one key.
 
+## On a television the remote's arrows play the song, and Up reaches the controls
+
+**On a television the remote's keys drive the whole app. In a song with nothing highlighted, OK
+plays or pauses, Left and Right go back or forward five seconds, and Up puts a highlight on the
+bottom bar; while the highlight shows, the arrows move it and OK presses what it is on. BACK goes
+up one level at a time** (2026-12-13; part of [Google
+TV](foundations.md#google-tv-is-a-device-the-same-app-driven-by-its-remote)).
+
+- **One press for what practice does most.** Pausing and going back are pressed again and again
+  while practicing, so neither waits behind a press that first reveals the controls, as
+  KaraokeMachine's strip does, where a song mostly plays to its end untouched.
+- **What a remote has**: the four arrows, OK, and BACK, which arrives as Esc (measured by
+  KaraokeMachine on a Streamer: not as `AC_BACK`). Home and the volume are the television's. There
+  are no letters, digits, F-keys or modifiers, so everything the keys do has to be on the screen.
+- **On a television Up and Down do not transpose, and Enter does not work the parts cursor**: the
+  arrows and OK move and press the highlight. Transposing is in the Practice panel. The television
+  decides it, not which device sent the key, so a keyboard paired with a television does the same.
+- **The highlight**: Up from the notes reaches the bottom bar (Restart, Play, the seek bar, Loop,
+  the speed), Up again the title row (‹ Songs and the tabs); Left and Right move along a row, and
+  Down past the bottom bar hides the highlight. On the seek bar Left and Right take larger steps.
+  OK on a tab takes the highlight into its panel, which keeps it until the panel closes, then
+  gives it back to the tab. A mouse moved or a touch hides it; only an arrow shows it.
+- **BACK goes up one level**: it closes a list or a panel, then hides the highlight, then leaves
+  the song for the song list, then clears a search, then moves the app behind the others, as
+  [on Android already](#esc-never-ends-the-app-on-a-tablet-or-a-phone). On a television Esc with
+  no panel open hides the highlight before it [leaves the
+  song](#esc-closes-a-panel-shiftesc-leaves-the-song), as on a tablet otherwise.
+- **The song list**: the arrows move through it and OK opens a song, as now. Right on a row reaches
+  its **⋯**, which opens what a right-click or a long press does (the star, folders, rename,
+  delete). Up from the first row reaches the filters and the search field; OK on the field raises
+  the television's keyboard, which also takes a voice. A column of letters down the list's edge
+  jumps through a long list.
+- **Parts and lanes**: each part's row in the Lanes panel carries buttons for what **1**–**9** and
+  their modifiers do (on a lane, mute, solo, the next lane). Arrange's dragging has no remote
+  form; how a lane is placed without it is settled in the plan.
+- **The hints name no keyboard keys**, as [on a touch
+  screen](#on-a-touch-screen-the-hints-name-no-keys).
+
+## A television shows the tablet's layout, larger, and asks for its game mode
+
+**A television lays the app out as a tablet in landscape, at a scale that makes its window about
+1,280×720 points, so text and targets read from across a room. It asks the television for its game
+mode, and a setting draws the falling notes earlier by the picture's delay** (2026-12-13).
+
+- **Larger, not a new layout.** A 1080p screen seen from three meters needs one and a half to two
+  times a desktop's sizes. At 1,280×720 the window is the desktop's default size, laid out as on a
+  tablet, whose finger-sized targets are also easy to see under a highlight. A 4K television is
+  drawn at the same size. A television is never the compact layout, and never turns.
+- **Game mode**: Android's `setPreferMinimalPostProcessing` (Android 11 and up) asks the television
+  to skip the picture processing that makes the picture late, often by 50 to 100 ms.
+- **Notes drawn earlier.** A song played through the television is late in sound and picture alike,
+  so the two agree. A song played on the piano over MIDI, or keys lit by the piano's MIDI input,
+  sounds at once while the picture is late; a setting, in milliseconds, draws the notes that much
+  ahead. It is 0 at first, and on every platform, since a projector or a computer on a television
+  is late the same way.
+
 ## Ctrl or Alt with Backspace clears what is typed
 
 **Backspace takes the last letter of a search or a name; with Ctrl, Alt or Command held it takes
@@ -1479,6 +1539,9 @@ strip is shown, that is while a drum part is played (or always, with D); otherwi
 
 ## The app has a control API, on the loopback address only
 
+*Widened by [an API on the home network](#the-app-has-an-api-on-the-home-network-on-every-platform)
+(2026-12-13): the loopback rules below hold for this computer's callers; the network has a password.*
+
 **The app serves an HTTP API, KaraokeMachine's `km-api` in shape and paths, at
 `127.0.0.1:7370`** (2026-12-01); `--api-port` moves it and `--no-api` turns it off. It takes a song
 to play (`POST /api/v1/debug/play-upload`), which is what the Package Builder's ▶ needs;
@@ -1504,6 +1567,52 @@ KaraokeMachine's other routes come as PianoMachine needs them.
   not that reason; see [There is no phone remote](#there-is-no-phone-remote).
 - **A port in use is not fatal**: another PianoMachine may hold it, so the app starts without the
   API and says so in a notice.
+
+## The app has an API on the home network, on every platform
+
+**`pm-api` becomes the app's API in KaraokeMachine's shape: on every platform, reachable from the
+home network when turned on, behind a password the app gives itself and shows on its own screen,
+with a page on it for a phone's or a computer's browser. Its first routes bring packages in, and
+take favorites and the open song's views out and in** (2026-12-13; widens [the loopback
+API](#the-app-has-a-control-api-on-the-loopback-address-only); built to [the plan](../plans/tv.md)).
+
+- **Why**: a television cannot be handed a file (no file manager, no file picker, no Downloads)
+  and cannot read a QR code (no camera), so the network is its only way in. Once the app listens
+  for a television, the same routes serve every device: an iPad's favorites to a computer, a
+  computer's views to the television. An API rather than a page for one job, so later tools (the
+  Package Builder sending to a television, one PianoMachine syncing with another) have somewhere
+  to go.
+- **On every platform; on by itself only on a television.** Elsewhere *Playing from outside* in
+  Settings becomes a choice of off, this device only, or the home network, off at first as now. A
+  television starts on the home network, since without it no song reaches it; its empty song list
+  says how to add songs. A tablet and a phone gain the Settings row they lacked.
+- **Port 7370, as now**: one listener, on the loopback address or on every address.
+- **One password, and nothing more to the permissions.** The app makes a six-digit code at its
+  first start and shows it on its own screen with the page's address and a QR code of it (in
+  Settings, and on a television's empty song list); the page asks for it once in each browser.
+  Reading it means being in the room, which is the trust a home network gets. It guards against
+  another device on the network writing to a television that listens from its first start, not
+  against anyone in the room.
+- **From the network everything needs the code; from this device nothing does**, so the Package
+  Builder's ▶ works as before, with the loopback rules (the `Host` and `Origin` checks) kept for
+  it. There are no levels or roles: KaraokeMachine's exist for guests' phones, and this is an app
+  for one person's practice. The paths are `km-api`'s wherever it has the route.
+- **What it carries first**:
+  - **packages, and MIDI or KAR files, in**, added as [an opened package
+    is](distribution.md#opening-a-package-adds-it);
+  - **favorites out and in**: out as the file the favorites list exports, in as [a received QR
+    code is](#a-favorites-folder-or-a-songs-views-go-to-another-device-by-qr-code), adding only,
+    the page asking which folder a received folder's songs go into;
+  - **the open song's views out and in**, received as a QR code's are: views of the same name
+    replaced, the others added, none taken away. With no song open the page says so;
+  - and what the page needs to show them: the app's name and version, its packages and folders,
+    and the song open.
+- **A page served by the app**, in the app's language, in the spirit of KaraokeMachine's owner's
+  page: Songs, Favorites, and This song's views. It never shows a route or a status code.
+- **Still not a remote**: nothing on it plays, pauses, seeks or opens a song, and [there is no
+  phone remote](#there-is-no-phone-remote) holds. A route comes with a reason for it.
+- **No discovery yet**: the screen shows the address and its QR code. KaraokeMachine's mDNS comes
+  with a tool that looks for an app on the network.
 
 ## The app speaks a language chosen in it
 
