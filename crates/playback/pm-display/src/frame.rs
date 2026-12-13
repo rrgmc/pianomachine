@@ -80,6 +80,9 @@ pub enum FrameHit {
     Back,
     /// A panel's button: open it, or close it when open.
     Panel(PanelId),
+    /// Views, on a television's title row: the song's saved views, to put one back
+    /// ([`FrameView::views`]).
+    Views,
     /// The view switch, left of Parts: `true` its All parts side, the whole song (F1); `false`
     /// its Stage side, the selected lanes (F2).
     Every(bool),
@@ -145,6 +148,9 @@ pub struct FrameView<'a> {
     pub midi_connected: bool,
     /// The panel open, its button lit.
     pub panel: Option<PanelId>,
+    /// Whether the title row has a Views button, left of the rule before the panels: on a
+    /// television, whose remote reaches the song's saved views there.
+    pub views: bool,
     /// Whether All parts is shown instead of the Stage, the selected lanes: the switch's side lit,
     /// and the stage edged in the accent while it is on.
     pub every: bool,
@@ -312,6 +318,12 @@ impl SongFrame {
         // so nothing on the row lies over anything else.
         // The rule between the view switch and the panel buttons: it is a switch, not a panel.
         let separator_w = gap * 2.0 + s.pt(1.0);
+        let views_words = words.msg("frame-views");
+        let views_w = if view.views {
+            ui::button_width(text, s, &views_words, Some(Glyph::Views)) + s.pt(4.0)
+        } else {
+            0.0
+        };
         let names: Vec<String> = PanelId::ALL.iter().map(|id| id.name(words)).collect();
         let pictures = [("", Some(Glyph::Every)), ("", Some(Glyph::Stage))];
         let pictures_w = layer.segments_width(text, &pictures);
@@ -327,7 +339,7 @@ impl SongFrame {
                     ui::button_width(text, s, label, Some(id.glyph())) + s.pt(4.0)
                 })
                 .sum();
-            panels + separator_w + s.pt(4.0)
+            panels + separator_w + s.pt(4.0) + views_w
         };
         let left_w = |back_label: &str| {
             pad + ui::button_width(text, s, back_label, Some(Glyph::Back)) + gap * 2.0 + favorite_w
@@ -373,6 +385,19 @@ impl SongFrame {
             0.0,
         );
         right -= gap;
+        // Views, on a television: left of the rule, as it opens a list rather than a panel.
+        if view.views {
+            let w = views_w - s.pt(4.0);
+            right -= w;
+            layer.button(
+                FRect::new(right, y, w, t),
+                (views_words.as_ref(), Some(Glyph::Views)),
+                Style::PlainAccent,
+                false,
+                FrameHit::Views,
+            );
+            right -= s.pt(4.0);
+        }
         // The view switch, left of Lanes: All parts, the whole song, beside Stage, the selected
         // lanes, the side shown lit in the accent, in the order of F1, F2, and Lanes'
         // F3 after them. With their words and pictures wherever the title keeps its room, even
@@ -991,6 +1016,7 @@ mod tests {
             midi: &[],
             midi_connected: false,
             panel: Some(PanelId::Parts),
+            views: false,
             every: false,
             transport: Transport {
                 playing: false,
@@ -1013,6 +1039,52 @@ mod tests {
             compact: None,
             lyrics_foot: None,
         }
+    }
+
+    #[test]
+    fn a_television_has_views_between_the_view_switch_and_the_panels() {
+        let text = Text::debug();
+        // A television's window: 1,280 × 720 points at 1.5 pixels a point, laid out as a tablet.
+        for locale in [
+            sm_locale::Locale::English,
+            sm_locale::Locale::BrazilianPortuguese,
+        ] {
+            let view = FrameView {
+                locale,
+                views: true,
+                scale: Scale::touch(1.5),
+                ..view(true)
+            };
+            let frame = SongFrame::new(&text, &view, (1920.0, 1080.0));
+            let (views, _) = center(&frame, FrameHit::Views);
+            assert!(
+                center(&frame, FrameHit::Every(true)).0 < views,
+                "{locale:?}"
+            );
+            assert!(views < center(&frame, FrameHit::Panel(PanelId::Lanes)).0);
+            let row: Vec<FRect> = frame
+                .layer
+                .widgets
+                .iter()
+                .filter(|w| w.hit.is_some() && w.rect.y < SongFrame::title_h(view.scale))
+                .map(|w| w.rect)
+                .collect();
+            for (i, a) in row.iter().enumerate() {
+                for b in &row[i + 1..] {
+                    let apart = a.x + a.w <= b.x + 0.01 || b.x + b.w <= a.x + 0.01;
+                    assert!(apart, "{locale:?}: {a:?} {b:?}");
+                }
+            }
+        }
+        // Elsewhere there is none.
+        let frame = SongFrame::new(&text, &view(true), (1920.0, 1080.0));
+        assert!(
+            frame
+                .layer
+                .widgets
+                .iter()
+                .all(|w| w.hit != Some(FrameHit::Views))
+        );
     }
 
     fn center(frame: &SongFrame, hit: FrameHit) -> (f32, f32) {

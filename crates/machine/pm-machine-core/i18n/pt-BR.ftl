@@ -111,6 +111,7 @@ songs-subtitle-both = { $songs ->
  } e uma pasta
 songs-none-files = Nenhuma música ainda: copie pacotes .pmpkg para a pasta PianoMachine no app Arquivos
 songs-none-install = Nenhuma música ainda: toque em Instalar, ou abra um pacote .pmpkg de Downloads
+songs-none-tv = Nenhuma música ainda: envie-as de um celular ou de um computador, no endereço que Pelo celular mostra
 songs-no-match = Nenhuma música encontrada.
 songs-no-recent = As músicas que você abrir aparecem aqui.
 songs-no-favorites = Marque uma música com a estrela para achá-la aqui.
@@ -423,6 +424,8 @@ views-hint-empty = Enter ou clique escolhe   Esc fecha
 views-hint-empty-touch = Toque escolhe   Toque fora fecha
 views-hint = Enter ou clique aplica   1–9 aplicam   F2 renomeia   Delete ou botão direito apaga   Esc fecha
 views-hint-touch = Toque aplica a visão   Toque fora fecha
+views-hint-tv = A visão escolhida volta   As visões se fazem e se mudam pelo celular ou pelo computador
+views-hint-empty-tv = Nenhuma visão salva ainda: elas se fazem pelo celular ou pelo computador, com Pelo celular na lista de músicas
 views-moving-title = { $count ->
     [0] A pasta antiga tem visões de { $count } músicas
     [one] A pasta antiga tem visões de { $count } música

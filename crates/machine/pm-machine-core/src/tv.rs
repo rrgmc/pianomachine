@@ -9,9 +9,11 @@
 //! what a television does with a keyboard's arrows, Enter and Esc standing in for the remote.
 //!
 //! What a television changes: Esc (the remote's BACK) never ends the app ([`esc_quits`]), its
-//! window turns as a tablet's, and its keys are logged as they arrive, so a remote's are known.
-//! The layout, the remote's keys on the song screen and the API's listening ask it later (the
-//! plan, `docs/plans/tv.md`).
+//! window turns as a tablet's, its keys are logged as they arrive, so a remote's are known, and it
+//! is drawn at its own scale ([`scale`]): the tablet's layout, larger. The remote's keys on the
+//! song screen and the song list are the app's (`pianomachine`'s `remote` module), and the API
+//! listens on the home network ([the
+//! decision](../../../docs/decisions/interface.md#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views)).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -35,6 +37,21 @@ pub(crate) fn settle(forced: bool) -> bool {
     tv
 }
 
+/// The window a television is drawn as, in points: the desktop's default window, so text and
+/// targets read from across a room ([the
+/// decision](../../../docs/decisions/interface.md#a-television-shows-the-tablets-layout-larger-and-asks-for-its-game-mode)).
+pub const POINTS: (f32, f32) = (1280.0, 720.0);
+
+/// The pixels a point on a television whose window is `pixels` wide and tall: as many as make the
+/// window [`POINTS`], whatever the system's density says (a Google TV Streamer's 320 dpi would
+/// make it 960 × 540), and never under one. A 4K window is drawn at the same size as a 1080p one.
+#[must_use]
+pub fn scale(pixels: (u32, u32)) -> f32 {
+    let (w, h) = (pixels.0 as f32, pixels.1 as f32);
+    // The shorter way across decides, so a window of another shape still fits the whole layout.
+    (w / POINTS.0).min(h / POINTS.1).max(1.0)
+}
+
 /// Whether Esc, with nothing left to close on the song list, ends the app: on a computer, but
 /// never on a tablet, a phone or a television, where it is BACK and moves the app behind the
 /// others instead ([`crate::phone::to_back`]; [the
@@ -55,7 +72,7 @@ fn sdl_is_tv() -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::esc_quits;
+    use super::{esc_quits, scale};
 
     #[test]
     fn esc_ends_the_app_only_on_a_computer_that_is_not_a_television() {
@@ -63,5 +80,17 @@ mod tests {
         assert!(!esc_quits(false, true));
         assert!(!esc_quits(true, false));
         assert!(!esc_quits(true, true));
+    }
+
+    #[test]
+    fn a_television_is_drawn_as_a_window_of_1280_by_720_points() {
+        // A Google TV Streamer's 1080p window, and a 4K one, drawn at the same size.
+        assert!((scale((1920, 1080)) - 1.5).abs() < 1e-6);
+        assert!((scale((3840, 2160)) - 3.0).abs() < 1e-6);
+        // A desktop run as a television (`--tv`) in a window of the desktop's default size.
+        assert!((scale((1280, 720)) - 1.0).abs() < 1e-6);
+        // A window of another shape: the shorter way decides; never under one.
+        assert!((scale((2560, 1080)) - 1.5).abs() < 1e-6);
+        assert!((scale((640, 360)) - 1.0).abs() < 1e-6);
     }
 }

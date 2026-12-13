@@ -300,6 +300,10 @@ impl Menu {
                 } else if let Some(view) = self.delete_armed() {
                     let name = views.views.get(view).map_or("", |v| v.name.as_str());
                     say_with("views-hint-delete", &[("name", name.into())])
+                } else if pm_machine_core::tv::is_tv() && views.views.is_empty() {
+                    say("views-hint-empty-tv")
+                } else if pm_machine_core::tv::is_tv() {
+                    say("views-hint-tv")
                 } else if views.views.is_empty() {
                     say_hint("views-hint-empty", "views-hint-empty-touch")
                 } else {
@@ -385,6 +389,11 @@ impl Menu {
 /// view put back when `changed` names it, and saving a new one; importing and exporting; with
 /// views to show, showing them as a QR code; and, where the app scans, reading one off the camera.
 pub fn lines(views: usize, changed: Option<usize>) -> Vec<Line> {
+    // A television's remote puts a view back; making, sharing and bringing them in are the
+    // page's, on a phone or a computer.
+    if pm_machine_core::tv::is_tv() {
+        return (0..views).map(Line::View).collect();
+    }
     (0..views)
         .map(Line::View)
         .chain(changed.map(Line::Update))
