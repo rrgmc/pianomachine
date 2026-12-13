@@ -21,7 +21,7 @@ Two neighbors worth knowing before you start:
 | [`suitability.md`](architecture/suitability.md) | `pm-suitability`: the 0–10 score of how well a song and its parts suit PianoMachine |
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line; `pm-machine-core`, the machine under it; the compact layout a small screen gets |
-| [`api.md`](architecture/api.md) | `pm-api`: the app's loopback HTTP API, KaraokeMachine's `km-api` in shape; how the app and the Builder use it |
+| [`api.md`](architecture/api.md) | `pm-api`: the app's HTTP API on this device or the home network, KaraokeMachine's `km-api` in shape: every route, the live channel, the panels described, the code |
 | [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages, song editing and translations |
 | [`ios.md`](architecture/ios.md) | The app on the iPhone and the iPad: `pm-machine-ios`, the Xcode shell, the container's folders, the bundled font, the build and what the screen needed |
 | [`android.md`](architecture/android.md) | The Android app's native side: `pm-machine-android`, SDL shared, the NDK build and its `readelf` checks, `androidctx` and the `ndk-context` pin, logcat, the folders SDL names |
@@ -81,9 +81,10 @@ and the mutes.
   thread fills while the song goes to MIDI and sends each message when it falls due, and looks at
   the port lists every second. An input's callback runs on `midir`'s own thread. See
   [`midi.md`](architecture/midi.md).
-- **The API threads** (`pm-api`) serve HTTP on the loopback address. A song sent there is prepared
-  on one of them and handed to the UI thread on a channel it reads once a frame; nothing there
-  waits on the UI thread. See [`api.md`](architecture/api.md).
+- **The API threads** (`pm-api`) serve HTTP on the loopback address, or on the home network. A
+  request's work is handed to the UI thread on a channel it reads once a frame, and the request
+  waits for the answer (at most 20 seconds); the UI thread never waits on them, and publishes what
+  it shows to `pm_api::Live`, which the event stream reads. See [`api.md`](architecture/api.md).
 
 ## Context
 

@@ -574,6 +574,14 @@ the click volume, the lanes' names, the bank, the MIDI settings (`None` without 
 feature), the language and the views folder, each already worded by the app. A click is a
 `SideHit`; a practice aid or switch is `SideHit::Control(ControlHit)`, what its key does.
 
+**A panel can be described instead of drawn** (`described.rs`, 2026-12-13), for the API:
+`SidePanelLayout::describe(locale, id, state)` runs the same row functions with `Rows.described`
+set, so `row`, `section`, `begin` and `end` record each row (its words, and its `Control` with the
+`SideHit` of each part) and draw nothing, every section open. The result, `PanelDescription`, is
+what the API gives a client, with each control named by `SideHit::control_id` and each option by
+`SideHit::option_id`; the app sets a control by pressing those hits. See
+[the API notes](api.md#the-panels-described).
+
 `parts::PartsLayout` lays out the Parts panel, the song's configuration
 ([the decision](../decisions/interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)),
 in the same place, from a `PartsView`: the parts (`PartLine`; a part is on lane

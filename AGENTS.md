@@ -52,7 +52,7 @@ and never copy it into a tracked file.
   device run), `crates/machine/pianomachine` (the app), `crates/machine/pm-machine-ios` (the iOS
   app's static library, for the iPhone and the iPad; the shell is `ports/machine/ios`),
   `crates/machine/pm-api` (the app's
-  loopback HTTP API, `km-api`'s shape), `crates/machine/pm-pack` (the
+  HTTP API, on this device or the home network, `km-api`'s shape), `crates/machine/pm-pack` (the
   command line over specs), `crates/song/pm-curation` (the Package Builder's database, scan and words),
   `tools/cmd/pm-package-builder` (the
   Package Builder). Platform (`sm-locale`, `sm-osopen`, `sm-androidlog`, `sm-register`, `sm-android`, `sm-ios`), song (`sm-pkg`, `sm-fixes`, `sm-melody`, `sm-lyrics`), audio

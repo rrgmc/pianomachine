@@ -50,28 +50,16 @@ would notice.
 
 ### 2. The API on the home network
 
-On every platform, built and tried on a computer first.
+Built and tried on a computer (2026-12-13): the listening choice, the code and its card, the
+first routes, the live channel and Practice and View described; see [the API
+notes](../architecture/api.md). Left:
 
-- **Listening**: *Playing from outside* becomes off, this device only, or the home network; old
-  settings read as before. On a television it starts on the home network. Port 7370 as now. Trial
-  runs use this checkout's hundred and bind the loopback unless the network is what is being
-  tried.
-- **The code**: six digits made at the first start, kept in the settings, shown with the address
-  and its QR code (`sm-qr`) in Settings, on a television's empty song list and behind the song
-  list's button for it. Every request from the network needs it, none from this device does, and
-  the Host/Origin checks stay for this device's callers, so the Builder's ▶ keeps working.
-- **The first routes**, `km-api`'s paths where it has the route: packages and MIDI/KAR files in
-  (through the same path as an opened package); favorites out (the exported file) and in (adding
-  only, into a folder chosen); the open song's views out and in (replacing views of the same
-  name); the app's name, version, packages, folders and the open song.
-- **The live channel**: server-sent events carrying what changed in the app (the song opened,
-  playing or paused, the time, a setting, a lane or a part), each with a version number, so a page
-  that missed one asks for the whole state again. Changes come in as commands that the app applies
-  on its own frame, as a key or a click would.
-- **The panels described**: a route that gives each panel's description (sections, controls with
-  their kind, value, range or choices, and their words in the app's language), made from the same
-  code that draws the panel in the app, so the two cannot drift. Start with Practice and View;
-  the rest come in milestone 3.
+- **The television's default**: `ApiSettings::listening(television)` starts a television on the
+  home network, but the app passes `false` at the one call site marked `TV (milestone 1)` in
+  `run()` until milestone 1's flag is in `pm-machine-core`. Pass the flag there, then try a route
+  against a Streamer with the code.
+- **The card elsewhere**: on a television's empty song list and behind the song list's button
+  for it (milestone 5), with `pm_machine_core::api_card::card`.
 
 ### 3. The admin page
 
