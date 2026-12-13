@@ -1388,8 +1388,8 @@ to its song list too, the song paused and still open, and the list's **Back to t
 returns to it; when the app goes back to its list from its own window or a remote, the page
 follows. On the song list, the **View** and **Settings** tabs open their panels beside it. In a
 build with MIDI, the song's title row shows the MIDI ports as the app's does: the dot, green
-while a port is open, and **Out: built-in** or the device's name; a click on it lists the ports
-on the app's screen, to choose there.
+while a port is open, and **Out: built-in** or the device's name; a click on it opens the
+page's Settings at that device's list, to choose it there.
 
 - **The song list**: search, All songs, Recent, each favorites folder and each package, and the
   language. A tap on a song opens it on the app's screen. Its ☆ lists the favorites folders, each

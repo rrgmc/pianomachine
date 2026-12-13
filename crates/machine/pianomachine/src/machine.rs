@@ -836,7 +836,7 @@ impl App {
                 tags: (midi.tags().into_iter())
                     .map(|(text, direction)| pm_api::dto::MidiTagDto {
                         text,
-                        // The Settings row that lists the same ports, by its control's name.
+                        // The Settings row that chooses the same ports, by its control's name.
                         opens: direction.map(|direction| {
                             match direction {
                                 pm_midi::Direction::Out => SideHit::MidiOut,

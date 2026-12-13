@@ -88,8 +88,9 @@ pub struct MidiDto {
 pub struct MidiTagDto {
     /// Its words.
     pub text: String,
-    /// The Settings control a click on it presses, as the app's click does (`midi-out` or
-    /// `midi-in`, which list the ports on the app's screen); none for a tag that only tells.
+    /// The Settings control that chooses its ports (`midi-out` or `midi-in`, a `choice` of the
+    /// ports), which a click on it shows, as the app's click lists them; none for a tag that only
+    /// tells.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opens: Option<String>,
 }
