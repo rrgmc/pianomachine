@@ -64,7 +64,33 @@ What was built, for milestone 2:
 - Unit tests for spelling in every key, accidentals against the key, and the grand staff's
   placement. No change a user sees.
 
-### 2. The staff lane
+### 2. The staff lane: *done* 2026-12-13
+
+What was built, for milestones 3 and 4 (the detail is in
+[`architecture/display.md`](../architecture/display.md#chords-on-the-lanes)):
+
+- **The key hook**: `staff_roll::unwritten_key(notes)` gives the key where the song sets none, `C`
+  for now. It is called once per set of parts, from `Reach::of` (kept by `Screen::staff_reach`),
+  with the lane's notes over the whole song as `(start_us, end_us, key)`, transposed: where the
+  Krumhansl–Schmuckler estimate goes, unchanged elsewhere. `staff_roll::key_at(song, transpose,
+  unwritten, time)` takes it wherever `Song::key_at` is `None`. A KAR annotation's key needs the
+  song too: give `unwritten_key` the `&Song`, or read it in `Screen::staff_reach`.
+- **Held keys**: `Shown::held` (a `u128` of keys) reaches `Screen::draw_staff_lanes`. Each held key
+  can be a `pm_staff::NoteHead { hollow: true, .. }` in the held-key color, spelled with the key at
+  `now_us`, laid out with `ClusterLayout::layout_in_key` at `Roll::play_x` on the staff
+  `Geometry::staff_for_key` gives, and drawn with `draw_cluster` after `staff_roll::draw` and before
+  the play line. A cluster's heads are placed by step alone, so a held note and the note to play
+  on one step overlap: offset the held cluster a head's width left.
+- **Loop marks**: `Roll::x_of(time_us)` gives a time's x; `RollLayout` could take
+  `loop_marks: Vec<f32>` from `Shown::loop_marks` in `lay_out` (as `key_changes` is) and `draw`
+  a vertical line in the loop color across `Geometry::span_y`. The falling lanes' marks
+  (`draw_loop_marks`) are horizontal across the whole stage; the staff lane covers them, so they
+  stay off it until then.
+- **Found building it**: the tests that every catalog key is asked for read only quoted keys of
+  lowercase letters and dashes, so the play line's values are `panel-staff-line-quarter` and so
+  on, not `-25`. The ledger lines are drawn under the heads (`draw_cluster`'s order), not over
+  them as the list below says. Bar lines are always drawn; beat lines only with *Beat lines on the
+  lanes*, so the staff is not crowded by default.
 
 - **The setting**: the Lanes panel's *Drawn* row shows on a lane of notes too, offering *Keys*
   and *Staff* only (`settings_of` in `pm-display/src/lanes.rs`). On a staff, the *Clef* row:
