@@ -132,13 +132,27 @@ What was built, for milestones 3 and 4 (the detail is in
 - **Docs in the same change**: the guide, `architecture/display.md`, a changelog fragment, and
   the decision's "built" date.
 
-### 3. A key when the file has none
+### 3. A key when the file has none: *done* 2026-12-13
 
-- When a song has no key signature (most played-in files): a KAR lyric annotation's key where
-  present, else the key estimated from the lane's notes over the song (Krumhansl–Schmuckler
-  profiles), else C. Chosen once per song.
-- Tested on the corpus: how many files have a key signature, and how often the estimate agrees
-  with one where both exist.
+What was built and found (the detail is in
+[`architecture/song.md`](../architecture/song.md) and
+[`architecture/display.md`](../architecture/display.md#chords-on-the-lanes)):
+
+- **`pm_song::estimate_key(notes)`** (`key_estimate.rs`): Krumhansl–Schmuckler, `(key,
+  duration_us)` in, a `KeySignature` at time 0 out (a minor key with its relative major's
+  fifths, `minor` set), `None` with no notes or a flat histogram. Unit tests: every major scale,
+  minor scales, a melody in two keys, octaves, no notes.
+- **`staff_roll::unwritten_key`** calls it over the lane's notes (transposed, so it follows the
+  transposition), C when it names none; it is still called once per set of parts from
+  `Reach::of`, kept by `Screen::staff_reach`.
+- **The KAR lyric annotation is not read**: `sm-lyrics`' `key_annotation_end` only says where a
+  `B=#####` annotation ends so the first line can drop it; it does not give the key, and the form
+  is about 2 in 20,000 corpus files (one of them writing two keys). Not worth reading.
+- **`task keys DIR=… LIMIT=…`** scores the estimate against written signatures. Over 5,000 files
+  sampled across the corpus: 64% write a key signature, 6% of those change key, and two in three
+  written are C major, mostly a default (the estimate agrees with a quarter of them). Where a key
+  other than C major is written, the estimate has the same signature 74% of the time, key and mode
+  59%, a fifth away 13%.
 
 ### 4. Reading against the player
 
