@@ -1,0 +1,1 @@
+- Right-clicking (or long-pressing) a part's Mute in the Parts panel mutes or unmutes its whole instrument family, as Solo already did.

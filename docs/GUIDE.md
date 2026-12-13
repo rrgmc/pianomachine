@@ -726,7 +726,9 @@ part has a row with:
   [chord part](#lyrics) while something shows its chords;
 - **Solo** and **Mute**, the part's own switches: Solo makes only the soloed parts heard, Mute
   silences it. They are for finding which part makes a sound, or hearing one alone; whether you
-  play a lane's parts yourself is the lane's **I play**;
+  play a lane's parts yourself is the lane's **I play**. Right-click either one, or long-press it
+  on a touch screen, to switch it for the part's whole instrument family (every guitar, say): on
+  for them all, or off for them all when every one of them was already on;
 - its **lane chip**, which opens the same list of lanes as on the [Lanes
   panel](#the-lanes-panel).
 

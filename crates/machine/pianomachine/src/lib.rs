@@ -1668,32 +1668,40 @@ impl Loaded {
 
     /// Solos or unsolos, on their own, every part in the same instrument family as `part`: if all
     /// parts in that family are soloed, unsolos them all; otherwise solos them all. Parts in other
-    /// families are left alone.
+    /// families are left alone. A right-click on a part's Solo.
     fn toggle_solo_family(&mut self, part: usize) {
-        let Some(kind) = self
-            .parts
-            .parts
-            .get(part)
-            .map(|p| pm_display::PartKind::of_program(p.program))
-        else {
+        Self::toggle_family(&self.parts, &mut self.solo, part);
+        self.lanes_changed();
+    }
+
+    /// Mutes or unmutes every part in the same instrument family as `part`, as
+    /// [`Self::toggle_solo_family`] does Solo. A right-click on a part's Mute.
+    fn toggle_muted_family(&mut self, part: usize) {
+        Self::toggle_family(&self.parts, &mut self.muted, part);
+        self.lanes_changed();
+    }
+
+    /// Switches `flags` of every part in `part`'s instrument family: off if all are on, otherwise
+    /// on.
+    fn toggle_family(parts: &Parts, flags: &mut [bool], part: usize) {
+        let kind = |p: &pm_song::Part| pm_display::PartKind::of_program(p.program);
+        let Some(family) = parts.parts.get(part).map(kind) else {
             return;
         };
-        let all_solo = self
-            .parts
-            .parts
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| pm_display::PartKind::of_program(p.program) == kind)
-            .all(|(i, _)| self.solo.get(i).copied().unwrap_or(false));
-        let solo = !all_solo;
-        for (i, p) in self.parts.parts.iter().enumerate() {
-            if pm_display::PartKind::of_program(p.program) == kind
-                && let Some(slot) = self.solo.get_mut(i)
-            {
-                *slot = solo;
+        let members = || {
+            parts
+                .parts
+                .iter()
+                .enumerate()
+                .filter(move |(_, p)| kind(p) == family)
+                .map(|(i, _)| i)
+        };
+        let on = !members().all(|i| flags.get(i).copied().unwrap_or(false));
+        for i in members() {
+            if let Some(slot) = flags.get_mut(i) {
+                *slot = on;
             }
         }
-        self.lanes_changed();
     }
 
     /// Puts the cursor on `part`, and nothing more: a click on a part's name.
@@ -3348,6 +3356,10 @@ impl App {
                     self.toggle_solo_family(part);
                     return true;
                 }
+                Some(PartsHit::Mute(part)) => {
+                    self.toggle_muted_family(part);
+                    return true;
+                }
                 Some(PartsHit::Number(part)) => {
                     self.close_lists();
                     let color_was = self.parts_color_open.take().map(|s| s.part);
@@ -3418,6 +3430,14 @@ impl App {
     fn toggle_solo_family(&mut self, part: usize) {
         if let Some(loaded) = &mut self.loaded {
             loaded.toggle_solo_family(part);
+        }
+        self.lanes_changed();
+    }
+
+    /// Mutes or unmutes every part in `part`'s instrument family. Right-click on its Mute.
+    fn toggle_muted_family(&mut self, part: usize) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.toggle_muted_family(part);
         }
         self.lanes_changed();
     }
@@ -5055,9 +5075,9 @@ impl App {
     }
 
     /// A right-click on the Parts panel's `hit`: on a part's lane chip, puts it alone on a new
-    /// lane; on a part's number, opens its color picker; on a part's Solo button, solos or
-    /// unsolos every part in the same instrument family; on the slim panel's button, toggles
-    /// Solo.
+    /// lane; on a part's number, opens its color picker; on a part's Solo or Mute button, solos
+    /// or unsolos, or mutes or unmutes, every part in the same instrument family; on the slim
+    /// panel's button, toggles Solo.
     fn parts_right_click(&mut self, hit: PartsHit) {
         self.close_lists();
         let color_was = self.parts_color_open.take().map(|s| s.part);
@@ -5071,6 +5091,7 @@ impl App {
             // the list it opens.
             PartsHit::More(part) => self.toggle_solo(part),
             PartsHit::Solo(part) => self.toggle_solo_family(part),
+            PartsHit::Mute(part) => self.toggle_muted_family(part),
             _ => {}
         }
     }
@@ -9199,6 +9220,35 @@ mod tests {
         // Unsoloing Keys leaves Bass soloed.
         loaded.toggle_solo_family(0);
         assert_eq!(loaded.solo, [false, false, true]);
+    }
+
+    #[test]
+    fn toggle_muted_family_mutes_and_unmutes_all_parts_of_the_same_family() {
+        let song = Song::default();
+        let part = |name: &str, program| pm_song::Part {
+            name: name.into(),
+            program: Some(program),
+            selectors: vec![],
+        };
+        let parts = Parts::new(
+            &song,
+            vec![
+                part("Acoustic Piano", 0), // Keys
+                part("Electric Bass", 33), // Bass
+                part("Hammond Organ", 16), // Keys
+            ],
+        );
+        let mut loaded = Loaded::new(song, parts);
+
+        // Some of the family muted -> mutes it all, leaving Bass alone.
+        loaded.muted[2] = true;
+        loaded.toggle_muted_family(0);
+        assert_eq!(loaded.muted, [true, false, true]);
+
+        // All of it muted -> unmutes it all; Solo is untouched.
+        loaded.toggle_muted_family(2);
+        assert_eq!(loaded.muted, [false, false, false]);
+        assert_eq!(loaded.solo, [false, false, false]);
     }
 
     #[test]
