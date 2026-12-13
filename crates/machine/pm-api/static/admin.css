@@ -159,6 +159,7 @@ ul.views li .tools { margin: 0; }
     overflow: hidden;
     font-size: 0.8rem;
 }
+.stage-area.empty { width: min(100%, 15rem, calc(9rem * var(--aspect))); }
 .stage-area .empty-hint {
     position: absolute;
     inset: 0;
