@@ -5021,13 +5021,19 @@ impl App {
             has_lyrics: loaded.has_lyrics(),
             lyrics_taken: loaded.lanes.lyrics_lane(),
             arranging: self.arrange.is_some(),
+            // The parts' timelines, shown or hidden with the Parts panel's (G).
+            timelines: self.timelines.then(|| {
+                let (now, _) = self.shown_position;
+                (self.screen.timelines(), self.screen.progress(now))
+            }),
         };
         if self.compact() {
-            // Pocket's sheet: no cursor, every card at its full width.
+            // Pocket's sheet: no cursor, every card at its full width, no timelines.
             let view = LanesView {
                 cursor: None,
                 slim: false,
                 arranging: false,
+                timelines: None,
                 ..view
             };
             let shape = (loaded.lanes.count() >= 2)

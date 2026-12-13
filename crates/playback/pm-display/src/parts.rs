@@ -1342,34 +1342,16 @@ impl RowLayout<'_> {
         // The timeline, in the color the part's notes fall in, the same as its number's square
         // (dimmer for a part muted), under the name from where it starts to the buttons. Every
         // row's starts and ends at the same place, so the parts' timelines line up.
-        if let Some((all, at)) = self.timelines {
-            // Low in the line, the tallest bar under the top of the name's letters.
-            let inset = s.pt(3.0);
-            let h = (line.h - 2.0 * inset) * 0.7;
-            let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
-            // A part with no color of its own keeps a faint gray, out of the name's way.
-            let color = match (color, part.muted) {
-                (Some(fill), false) => fill,
-                (Some(fill), true) => mix(theme::STAGE, fill, 0.5),
-                (None, false) => mix(theme::STAGE, theme::DIM, 0.28),
-                (None, true) => mix(theme::STAGE, theme::DIM, 0.14),
-            };
-            // The name is drawn over the bars, so the color is dimmed toward the panel until the
-            // name reads over it: a pale part color, mint or peach, would swallow the letters.
-            let color = behind_text(color, theme::STAGE, ink);
-            layer.push(
-                FRect::new(
-                    left,
-                    line.y + line.h - inset - h,
-                    (right - left).max(0.0),
-                    h,
+        if let Some(timelines) = self.timelines {
+            timeline(
+                layer,
+                s,
+                (
+                    FRect::new(left, line.y, (right - left).max(0.0), line.h),
+                    ink,
                 ),
-                Kind::Bars {
-                    heights: bins.to_vec(),
-                    color,
-                    mark: Some((at, mix(theme::STAGE, theme::INK, 0.55))),
-                },
-                None,
+                timelines,
+                (index, part),
             );
         }
         let name = ui::fit(self.text.small(), &part.name, name_w);
@@ -1396,6 +1378,42 @@ impl RowLayout<'_> {
             }
         }
     }
+}
+
+/// Lays out part `index`'s timeline across `line`, under its name, which is drawn over it in
+/// `ink`: the bars in the color the part's notes fall in (dimmer for a part muted), with the mark
+/// across them at `at` of `all`'s `(bins, at)`. The Parts panel and the Lanes panel both draw it,
+/// so a part's row reads the same on either.
+pub(crate) fn timeline<H: Copy>(
+    layer: &mut Layer<H>,
+    s: Scale,
+    (line, ink): (FRect, Rgb),
+    (all, at): (&[[f32; TIMELINE_BINS]], f32),
+    (index, part): (usize, &PartLine),
+) {
+    // Low in the line, the tallest bar under the top of the name's letters.
+    let inset = s.pt(3.0);
+    let h = (line.h - 2.0 * inset) * 0.7;
+    let bins = all.get(index).copied().unwrap_or([0.0; TIMELINE_BINS]);
+    // A part with no color of its own keeps a faint gray, out of the name's way.
+    let color = match (part.color.map(falling_fill), part.muted) {
+        (Some(fill), false) => fill,
+        (Some(fill), true) => mix(theme::STAGE, fill, 0.5),
+        (None, false) => mix(theme::STAGE, theme::DIM, 0.28),
+        (None, true) => mix(theme::STAGE, theme::DIM, 0.14),
+    };
+    // The name is drawn over the bars, so the color is dimmed toward the panel until the name
+    // reads over it: a pale part color, mint or peach, would swallow the letters.
+    let color = behind_text(color, theme::STAGE, ink);
+    layer.push(
+        FRect::new(line.x, line.y + line.h - inset - h, line.w, h),
+        Kind::Bars {
+            heights: bins.to_vec(),
+            color,
+            mark: Some((at, mix(theme::STAGE, theme::INK, 0.55))),
+        },
+        None,
+    );
 }
 
 #[cfg(test)]

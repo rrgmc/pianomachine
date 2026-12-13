@@ -720,8 +720,9 @@ with, since the whole one takes a third of the screen.
 **G**, or the bars button beside **Pin**, shows each part's **timeline** under its name, in the
 color its notes fall in, as its number is: a bar over every stretch of the song where the part
 plays, as high as how busy it is there, with a line where the song is now. The buttons stay where
-they are, and every part's timeline lines up with the others. They are on at first; press it again
-to hide them. PianoMachine remembers which you chose.
+they are, and every part's timeline lines up with the others. The Lanes panel's part rows show
+them too, the same way. They are on at first; press it again to hide them, on both panels.
+PianoMachine remembers which you chose.
 
 Under the parts are **By channel**, which switches to the parts by channel (see below), **Chord
 part**, a list of the parts that play chords with **Auto** first (see [the chord part](#lyrics)),

@@ -647,7 +647,9 @@ never more than 60% of the window), so the panel keeps its width as parts come a
 `PartsView::timelines` (G) each row lays its part's timeline (`Screen::timelines`, 96 stretches of
 how busily it plays) under the name as a `Kind::Bars` widget, pushed before the name's label so the
 layer draws the name over it: from where the name starts to the left of the row's buttons, the
-part's color mixed toward `theme::STAGE`, dimmer for a part muted. The Views button is on the Lanes
+part's color mixed toward `theme::STAGE`, dimmer for a part muted (`parts::timeline`, which the
+Lanes panel's rows call too, from `LanesView::timelines`, from the name to the lane chip; `None` on
+Pocket's sheet). The Views button is on the Lanes
 panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its picture
 (`Glyph::Views`) alone. The Parts panel's header has the title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.

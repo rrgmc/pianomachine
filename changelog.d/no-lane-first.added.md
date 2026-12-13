@@ -1,0 +1,1 @@
+- The Lanes panel's part rows show each part's timeline under its name, as the Parts panel does; **G** shows or hides them on both.

@@ -25,8 +25,9 @@ use crate::fretted::LaneInstrument;
 use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
 use crate::list_popup::{Lead, ListItem, ListPopup, SHAPE_ASPECT, badge, lay_shape};
 use crate::panels::Sheet;
+use crate::parts::timeline;
 use crate::pictures;
-use crate::screen::{PartKind, PartLine};
+use crate::screen::{PartKind, PartLine, TIMELINE_BINS};
 use crate::staff_lane::LaneClef;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Mode, Scale, SidePanel, Size, Style, theme};
@@ -137,6 +138,9 @@ pub struct LanesView<'a> {
     pub lyrics_taken: Option<Letter>,
     /// Whether the lanes are being arranged on the Stage: the header's Arrange is lit.
     pub arranging: bool,
+    /// Each part's timeline, by part number, and how far into the song the mark across them
+    /// stands, drawn under the parts' names as the Parts panel draws them; `None` draws none.
+    pub timelines: Option<(&'a [[f32; TIMELINE_BINS]], f32)>,
 }
 
 /// What a click on the Lanes panel hit.
@@ -1150,7 +1154,7 @@ impl Rows<'_> {
     }
 
     /// Lays out part `index`'s row in `rect`: its number on its color, its light, its kind, its
-    /// name with the sung line's note, and its lane chip at the right.
+    /// timeline when shown, its name with the sung line's note, and its lane chip at the right.
     fn part_row(&mut self, rect: FRect, index: usize) {
         let s = self.s;
         let text = self.text;
@@ -1283,6 +1287,20 @@ impl Rows<'_> {
         } else {
             theme::INK
         };
+        // The timeline under the name, from where it starts to the chip, as on the Parts panel:
+        // every row's ends at the same place, so the parts' timelines line up.
+        if let Some(timelines) = view.timelines {
+            timeline(
+                &mut self.layer,
+                s,
+                (
+                    FRect::new(left, line.y, (right - s.pt(6.0) - left).max(0.0), line.h),
+                    ink,
+                ),
+                timelines,
+                (index, part),
+            );
+        }
         let name = ui::fit(text.small(), &part.name, name_w);
         self.layer.label(
             FRect::new(left, line.y, name_w, line.h),
@@ -1696,6 +1714,7 @@ mod tests {
             has_lyrics: false,
             lyrics_taken: None,
             arranging: false,
+            timelines: None,
         }
     }
 
@@ -1905,6 +1924,51 @@ mod tests {
             &w.kind,
             Kind::Label { text, color, .. } if text == "B" && *color == Letter::INK
         )));
+    }
+
+    #[test]
+    fn with_timelines_a_part_s_row_has_its_timeline_under_its_name() {
+        let (parts, lanes) = song();
+        let opened = [letter(0)];
+        let busy = [[0.5; TIMELINE_BINS]; 4];
+        let bars = |layout: &LanesLayout| -> Vec<FRect> {
+            widgets(layout)
+                .filter(|w| matches!(w.kind, Kind::Bars { .. }))
+                .map(|w| w.rect)
+                .collect()
+        };
+        let plain = LanesView {
+            opened: &opened,
+            ..view(&parts, &lanes)
+        };
+        assert!(bars(&lay(&plain)).is_empty(), "none while hidden");
+        let layout = lay(&LanesView {
+            timelines: Some((&busy, 0.25)),
+            ..plain
+        });
+        let bars = bars(&layout);
+        // A's two parts and the part on no lane: a timeline in each row, left of its chip.
+        let shown: Vec<usize> = (0..parts.len())
+            .filter(|&i| rect_of(&layout, LanesHit::PartSelect(i)).is_some())
+            .collect();
+        assert_eq!(bars.len(), shown.len());
+        let row_bar = |i: usize| {
+            let row = rect_of(&layout, LanesHit::PartSelect(i)).unwrap();
+            let bar = *bars
+                .iter()
+                .find(|b| ui::inside(row, b.x + b.w / 2.0, b.y + b.h / 2.0))
+                .unwrap_or_else(|| panic!("part {i}: a timeline in its row"));
+            (row, bar)
+        };
+        for &i in &shown {
+            let (_, bar) = row_bar(i);
+            let chip = rect_of(&layout, LanesHit::PartLane(i)).unwrap();
+            assert!(bar.x + bar.w <= chip.x, "part {i}: left of its chip");
+        }
+        // The rows of one card line up: their timelines start and end at the same place.
+        let (a0, a1) = (row_bar(0), row_bar(1));
+        assert!((a0.0.x - a1.0.x).abs() < 0.5, "both on A");
+        assert!((a0.1.x - a1.1.x).abs() < 0.5 && (a0.1.w - a1.1.w).abs() < 0.5);
     }
 
     #[test]

@@ -262,7 +262,11 @@ of the part's color that still leaves the contrast WCAG asks for between it and 
 the bar for text of an ordinary size. A fixed amount left the pale colors, mint and peach among
 them, bright enough to swallow the letters. Every
 row's starts and ends at the same place, so the parts' timelines line up. It shows in every layout,
-the slim panel's included.
+the slim panel's included. **The Lanes panel's part rows show it too, with the same switch**
+(2026-12-13): a part's row reads the same on either panel, and where a part plays is as useful
+while putting it on a lane. The rows of a card line up with each other; a card's rows are
+indented, so they do not line up with the parts on no lane. The compact screen's Lanes sheet
+leaves it out, with the rest of the Parts panel.
 
 Where in the song a part plays is what is looked for while choosing what to play. **On at first**
 (2026-12-03): now that it hides nothing it is worth having from the first run. It is saved under a
