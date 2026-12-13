@@ -8,7 +8,7 @@ use sdl3::render::{FPoint, FRect, WindowCanvas};
 use sm_ui::{Rgb, Shapes, Text};
 
 use crate::key::KeySignature;
-use crate::layout::{ClusterLayout, GrandStaffMetrics, StaffMetrics};
+use crate::layout::{Beam, ClusterLayout, GrandStaffMetrics, StaffMetrics};
 use crate::pitch::{Accidental, Clef};
 
 /// Colors used to draw a staff and its symbols.
@@ -408,6 +408,25 @@ pub fn draw_cluster(
         for &(dx, dy) in &layout.dots {
             pen.circle((dx, dy), dot_r, stem_color);
         }
+    }
+}
+
+/// Draws `beams` ([`crate::beam`]), each a bar as thick as it says measured upright, in its
+/// color or the style's stem color.
+pub fn draw_beams(pen: &mut Shapes, beams: &[Beam], style: &StaffStyle) {
+    for beam in beams {
+        let color = style.stem_color.unwrap_or(beam.color);
+        let h = beam.thickness * 0.5;
+        let ((x0, y0), (x1, y1)) = (beam.from, beam.to);
+        pen.convex(
+            &[
+                FPoint::new(x0, y0 - h),
+                FPoint::new(x1, y1 - h),
+                FPoint::new(x1, y1 + h),
+                FPoint::new(x0, y0 + h),
+            ],
+            color,
+        );
     }
 }
 

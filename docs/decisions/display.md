@@ -1789,9 +1789,9 @@ the lane's foot, where the keys would be, with the next one beside it** (2026-12
 
 **A lane of notes can be drawn as a staff: every note of its parts placed on the staff by pitch
 and along it by time, moving right to left past a play line, each written as its note value,
-with no rests, ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on a staff, its
-*Clef* is *Auto*, *Treble*, *Bass* or *Grand*** (2026-12-13, asked for by the person; built
-2026-12-13; note values 2026-12-13).
+short notes of one beat beamed, with no rests or ties. Its *Drawn* setting offers *Keys* and
+*Staff*; on a staff, its *Clef* is *Auto*, *Treble*, *Bass* or *Grand*** (2026-12-13, asked for
+by the person; built 2026-12-13; note values 2026-12-13; beams 2026-12-13).
 
 - **Why**: it teaches reading pitch on the staff, the part of reading music that carries over to
   printed scores, on any part of any file, which the [chord
@@ -1829,8 +1829,18 @@ with no rests, ties or beams. Its *Drawn* setting offers *Keys* and *Staff*; on 
   - **Notes of a chord with different values are voices**: one stack a value, all at the chord's
     moment, the one reaching highest stemmed up and the others down, as two voices on a staff are
     engraved. A key in two of them is one head, of the longer value.
-  - **No rests, ties or beams**: the time a note is played is where it stands, so a rest adds
-    nothing a gap does not say; each note keeps its own flag.
+  - **No rests or ties**: the time a note is played is where it stands, so a rest adds nothing a
+    gap does not say.
+  - **Short notes in one beat are beamed** (2026-12-13, asked for by the person, replacing a flag
+    on every note): a run of eighths and shorter on one staff, each the only value at its moment,
+    starting in the same counted beat (a dotted beat in a compound meter, a note up to 20 ms
+    early counted in the beat it leads into), is joined by beams, one for each flag they share
+    and a stub for a lone extra one, as printed music writes them. A row of flags, each pointing
+    its own way, was hard to read where several short notes come in a row. The stems of a beamed
+    run all point one way, as the note farthest from the middle line says; the beam leans with
+    the run by a line gap at most. A note alone in its beat, or written beside another value
+    (voices), keeps its flag. The beat stands in for the beaming a score would choose: it is all
+    the file says, and it is right for most of what is played.
   - **As good as the file's timing**: a file played in without a click has beats that do not
     match the music, and its values are odd; the tail is there for those.
   - The tail, off: a bar along its line or space as long as it lasts, as the falling notes and

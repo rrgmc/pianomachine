@@ -730,8 +730,9 @@ lane can stand beside lanes of keys, each player reading their own.
   it is, from how long it lasts in the song's beats. A note played up to the next one, or held a
   little into it, takes the value of the time to the next note on its staff; a note held well over
   the next ones, or let go well before, takes the value of how long it sounds. Notes of one chord
-  with different values are written as voices, the highest stemmed up and the others down. There
-  are no rests, ties or beams. The values are as good as the file's timing: a file played in by
+  with different values are written as voices, the highest stemmed up and the others down. Eighths
+  and shorter in one beat are joined by beams, as printed music writes them; a short note alone
+  in its beat keeps its flag. There are no rests or ties. The values are as good as the file's timing: a file played in by
   hand without a click track has beats that do not match the music, and odd values. Off, a note's
   length is a bar along its line or space, its tail.
 - The heads are blue, or in the notes' colors with **Staff notes in note colors**, carry their

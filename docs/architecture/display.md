@@ -350,7 +350,20 @@ written end (`written_end`: the next start on its staff past the cluster window 
 sounds ¾ to 2 times that gap, else its own end), as `pm_staff::Duration::nearest` of its beats at
 `TempoMap::tempo_at` its start; one stack a value, `ClusterLayout::layout_in_key_with_duration`, its
 stem forced up for the stack reaching highest and down for the others when there are several,
-left to engraving's rule for one; a key twice keeps its longer value. The screen fetches the notes
+left to engraving's rule for one; a key twice keeps its longer value. A written cluster of one
+value with a flag joins the run open on its staff when it starts in the same beat
+(`staff_roll::beat_of`: the index of the last counted beat at or before its start plus 20 ms,
+`TempoMap::is_counted`; with no beats, the quarter by the tempo), else ends it and starts its own;
+anything else on the staff ends it (`staff_roll::Written`). A run of two or more is beamed by
+`pm_staff::beam`: every stem turned one way (`ClusterLayout::point_stem`, away from the middle
+from the note farthest from it), one line across the natural tips leaning as the first and last
+do, by a line gap at most, moved out until no stem is shorter, each stem brought to it and its
+flags dropped; a beam per shared flag level between neighbors, a stub (1.1 gaps, at most half the
+way) on a note with more than both neighbors, right from the first note and left otherwise. The
+beams (`RollLayout::beams`) are drawn after the clusters (`pm_staff::draw_beams`, filled
+parallelograms in the left note's color). With durations the notes past the right edge are laid
+out too, as far as the screen fetches them, so a run reaching past it leans in view as it will
+when whole; only the notes in the lane get spots. The screen fetches the notes
 as far again past the right edge with durations, so a note near the edge finds the next one.
 `Duration::from_beats`, coarse (quarter to whole, eighth below), stays the chord cards'; the loop marks in the lane (`Roll::loop_marks`, from `Shown::loop_marks`, by
 `Roll::x_of`); the keys held (`Roll::held`, `Shown::held`), hollow `NoteHead`s in

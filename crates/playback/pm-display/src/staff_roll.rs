@@ -1,6 +1,6 @@
 //! A lane of notes drawn on a staff that scrolls sideways: every note of the lane's parts placed
-//! on the staff by pitch and along it by time, moving right to left past a play line, with no
-//! rests or ties; see [the
+//! on the staff by pitch and along it by time, moving right to left past a play line, short notes
+//! of one beat beamed ([`beat_of`]), with no rests or ties; see [the
 //! decision](../../../docs/decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways).
 //!
 //! **What is fixed for the song** is worked out once from the lane's notes ([`Reach::of`]): the
@@ -21,7 +21,7 @@ use std::ops::RangeInclusive;
 
 use pm_song::{Song, TempoMap};
 use pm_staff::{
-    Clef, ClusterLayout, Duration, GrandStaffMetrics, KeySignature, NoteHead, SpelledPitch,
+    Beam, Clef, ClusterLayout, Duration, GrandStaffMetrics, KeySignature, NoteHead, SpelledPitch,
     StaffMetrics, StaffStyle,
 };
 use sdl3::render::{FPoint, FRect, WindowCanvas};
@@ -407,6 +407,8 @@ pub struct RollLayout {
     pub tails: Vec<Tail>,
     /// The clusters of heads, each on its staff, with their accidentals and ledger lines.
     pub clusters: Vec<(Clef, ClusterLayout)>,
+    /// The beams joining short notes in one beat ([`beat_of`]).
+    pub beams: Vec<Beam>,
     /// The loop's marks in the lane: each one's x and letter.
     pub loop_marks: Vec<(f32, &'static str)>,
     /// The keys held on the player's instrument, hollow heads just left of the play line, one
@@ -452,21 +454,15 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
 
     let mut tails = Vec::new();
     let mut spots = Vec::new();
-    let mut clusters = Vec::new();
+    let mut written_out = Written::default();
     // The cluster open on each staff: its start, and its notes.
     let mut open: Vec<(Clef, u64, Vec<RollNote>)> = Vec::new();
-    let close = |clusters: &mut Vec<(Clef, ClusterLayout)>,
-                 (clef, start, notes): (Clef, u64, Vec<RollNote>)| {
-        let laid = if roll.durations {
-            written(roll, clef, start, &notes)
-        } else {
-            vec![cluster(roll, clef, start, &notes)]
-        };
-        clusters.extend(laid.into_iter().map(|c| (clef, c)));
-    };
     for (at, note) in notes.iter().enumerate() {
         let (end_x, start_x) = (roll.x_of(note.end_us), roll.x_of(note.start_us));
-        if end_x < left || start_x > right {
+        let in_lane = end_x >= left && start_x <= right;
+        // With durations, the notes past the right edge too, as far as they are given: a beam
+        // reaching past the edge leans as it will when it is all in view.
+        if !in_lane && !(roll.durations && end_x >= left) {
             continue;
         }
         // Written as long as it is read, with durations.
@@ -496,30 +492,125 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
             (start_x - rx).max(left),
             (end_x.max(start_x + rx)).min(right),
         );
-        spots.push((
-            FRect::new(x0, y - ry, (x1 - x0).max(0.0), ry * 2.0),
-            note.part,
-        ));
+        if in_lane {
+            spots.push((
+                FRect::new(x0, y - ry, (x1 - x0).max(0.0), ry * 2.0),
+                note.part,
+            ));
+        }
         match open.iter().position(|(c, ..)| *c == clef) {
             Some(at) if note.start_us <= open[at].1 + CLUSTER_US => open[at].2.push(*note),
             Some(at) => {
                 let done = std::mem::replace(&mut open[at], (clef, note.start_us, vec![*note]));
-                close(&mut clusters, done);
+                written_out.close(roll, done);
             }
             None => open.push((clef, note.start_us, vec![*note])),
         }
     }
     for done in open {
-        close(&mut clusters, done);
+        written_out.close(roll, done);
     }
+    let Written {
+        clusters, beams, ..
+    } = written_out.finish(roll);
     RollLayout {
         beats,
         key_changes,
         tails,
         clusters,
+        beams,
         loop_marks,
         held: held(roll),
         spots,
+    }
+}
+
+/// How far after a beat a note may start and still be counted in the beat before it, in
+/// microseconds: a note played a little early is not split from the notes it belongs with.
+const BEAT_EARLY_US: u64 = 20_000;
+
+/// The beat a note starting at `start_us` is in, to beam it with the notes in the same one: the
+/// last beat a player counts ([`TempoMap::is_counted`], so a dotted beat in a compound meter) at
+/// or before it, by index; with no beats in the map, the quarter note it is in by the tempo.
+#[must_use]
+pub fn beat_of(map: &TempoMap, start_us: u64) -> u64 {
+    if map.beats.is_empty() {
+        let us_per_q = u64::from(map.tempo_at(start_us).us_per_quarter.max(1));
+        return (start_us + BEAT_EARLY_US) / us_per_q;
+    }
+    let past = map
+        .beats
+        .partition_point(|b| b.time_us <= start_us + BEAT_EARLY_US);
+    map.beats[..past]
+        .iter()
+        .rposition(|b| map.is_counted(b))
+        .map_or(u64::MAX, |i| i as u64)
+}
+
+/// The clusters of a lane laid out so far, and the beams across them: a run of short notes open
+/// on each staff, waiting for the note that ends it.
+#[derive(Default)]
+struct Written {
+    /// The clusters, each on its staff.
+    clusters: Vec<(Clef, ClusterLayout)>,
+    /// The beams of the runs closed.
+    beams: Vec<Beam>,
+    /// The run open on each staff: the beat it is in, and where its clusters are.
+    runs: Vec<(Clef, u64, Vec<usize>)>,
+}
+
+impl Written {
+    /// Lays out the cluster `notes` on `clef`'s staff starting at `start`: written as note
+    /// values with [`Roll::durations`], where one value alone with a flag joins the run of its
+    /// beat on the staff, or starts one; anything else ends the run.
+    fn close(&mut self, roll: &Roll, (clef, start, notes): (Clef, u64, Vec<RollNote>)) {
+        let laid = if roll.durations {
+            written(roll, clef, start, &notes)
+        } else {
+            vec![cluster(roll, clef, start, &notes)]
+        };
+        let short = roll.durations && laid.len() == 1 && laid[0].stem.is_some_and(|s| s.flags > 0);
+        let beat = short.then(|| beat_of(roll.tempo_map, start));
+        let run = self.runs.iter().position(|(c, ..)| *c == clef);
+        match (beat, run) {
+            (Some(beat), Some(at)) if self.runs[at].1 == beat => {
+                self.runs[at].2.push(self.clusters.len());
+            }
+            (Some(beat), run) => {
+                if let Some(at) = run {
+                    let done = self.runs.swap_remove(at);
+                    self.beam(roll, done);
+                }
+                self.runs.push((clef, beat, vec![self.clusters.len()]));
+            }
+            (None, Some(at)) => {
+                let done = self.runs.swap_remove(at);
+                self.beam(roll, done);
+            }
+            (None, None) => {}
+        }
+        self.clusters.extend(laid.into_iter().map(|c| (clef, c)));
+    }
+
+    /// Beams the run `at` on `clef`'s staff ([`pm_staff::beam`]), two notes or more.
+    fn beam(&mut self, roll: &Roll, (clef, _, at): (Clef, u64, Vec<usize>)) {
+        if at.len() < 2 {
+            return;
+        }
+        let mut run: Vec<ClusterLayout> = at.iter().map(|&i| self.clusters[i].1.clone()).collect();
+        let beams = pm_staff::beam(metrics_of(roll.geometry, clef), &mut run);
+        for (&i, cluster) in at.iter().zip(run) {
+            self.clusters[i].1 = cluster;
+        }
+        self.beams.extend(beams);
+    }
+
+    /// Beams the runs still open.
+    fn finish(mut self, roll: &Roll) -> Self {
+        for run in std::mem::take(&mut self.runs) {
+            self.beam(roll, run);
+        }
+        self
     }
 }
 
@@ -782,6 +873,7 @@ fn draw_clipped(
     for (clef, cluster) in &layout.clusters {
         pm_staff::draw_cluster(&mut pen, metrics_of(geometry, *clef), cluster, &staff_style);
     }
+    pm_staff::draw_beams(&mut pen, &layout.beams, &staff_style);
     for &(x, _) in &layout.loop_marks {
         pen.rect(FRect::new(x - 1.0, rect.y, 2.0, rect.h), style.loop_mark);
     }
@@ -1258,10 +1350,12 @@ mod tests {
                 )
             })
             .collect();
+        // The dotted eighth and the sixteenth share a beat: beamed, their flags a beam and a stub.
         assert_eq!(
             written,
-            [(true, 0, 0), (false, 0, 0), (false, 1, 1), (false, 2, 0)]
+            [(true, 0, 0), (false, 0, 0), (false, 0, 1), (false, 0, 0)]
         );
+        assert_eq!(layout.beams.len(), 2);
         assert!(layout.clusters.iter().all(|(_, c)| c.stem.is_some()));
         // A spot is the head alone.
         let rx = g.staff_for_key(72).1.note_rx;
@@ -1326,6 +1420,81 @@ mod tests {
         let layout = lay_out(&r, &notes[1..3]);
         assert_eq!(layout.clusters.len(), 1);
         assert!(!layout.clusters[0].1.stem.expect("stemmed").up);
+    }
+
+    #[test]
+    fn short_notes_in_one_beat_are_beamed() {
+        let g = treble();
+        // 120 beats a minute, a beat every half second.
+        let beat = |i: u64| Beat {
+            time_us: i * 500_000,
+            bar: (i / 4) as u32,
+            beat: (i % 4) as u8,
+            beats_in_bar: 4,
+        };
+        let map = TempoMap {
+            tempos: vec![pm_song::Tempo {
+                time_us: 0,
+                us_per_quarter: 500_000,
+            }],
+            beats: (0..8).map(beat).collect(),
+            ..TempoMap::default()
+        };
+        let key = |_| KeySignature::C;
+        let mut notes: Vec<RollNote> = Vec::new();
+        // Beat 2: four sixteenths. Beat 3: two eighths, the first a little early.
+        for i in 0..4 {
+            notes.push(note(1000 + i * 125, 1000 + (i + 1) * 125, 69));
+        }
+        notes.push(note(1490, 1750, 71));
+        notes.push(note(1750, 2000, 72));
+        // Beat 4: a quarter, then beat 5 an eighth alone and one more in beat 6.
+        notes.push(note(2000, 2500, 72));
+        notes.push(note(2500, 2750, 74));
+        notes.push(note(3000, 3250, 76));
+        notes.push(note(3250, 4000, 76));
+        let mut r = roll(900, &g, &key, &map);
+        r.px_per_us = 0.0002;
+        r.durations = true;
+        let layout = lay_out(&r, &notes);
+        let flags: Vec<u8> = layout
+            .clusters
+            .iter()
+            .map(|(_, c)| c.stem.map_or(0, |s| s.flags))
+            .collect();
+        // The beamed ones lose their flags; the eighth alone keeps its own.
+        assert_eq!(flags, [0, 0, 0, 0, 0, 0, 0, 1, 1, 0]);
+        // Two beams across four sixteenths, three pieces each, and one across the eighths.
+        assert_eq!(layout.beams.len(), 7);
+        // Off, no values, no beams.
+        r.durations = false;
+        assert!(lay_out(&r, &notes).beams.is_empty());
+    }
+
+    #[test]
+    fn a_compound_meter_beams_by_the_dotted_beat() {
+        let mut map = TempoMap::default();
+        map.time_signatures = vec![pm_song::TimeSignature {
+            time_us: 0,
+            bar: 0,
+            numerator: 6,
+            denominator: 8,
+        }];
+        map.beats = (0..6)
+            .map(|i| Beat {
+                time_us: i * 250_000,
+                bar: 0,
+                beat: i as u8,
+                beats_in_bar: 6,
+            })
+            .collect();
+        // Six eighths in 6/8: the first three one group, the next three another.
+        let beats: Vec<u64> = (0..6).map(|i| beat_of(&map, i * 250_000)).collect();
+        assert_eq!(beats, [0, 0, 0, 3, 3, 3]);
+        // With no beats, the quarter note by the tempo.
+        let none = TempoMap::default();
+        assert_eq!(beat_of(&none, 0), beat_of(&none, 400_000));
+        assert_ne!(beat_of(&none, 0), beat_of(&none, 600_000));
     }
 
     #[test]
