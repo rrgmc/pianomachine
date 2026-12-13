@@ -269,6 +269,14 @@ const LYRICS_SCALE: f32 = 1.6;
 /// The panel a new song opens with: the Lanes panel, where its lanes are made.
 const OPENING_PANEL: PanelId = PanelId::Lanes;
 
+/// The panel a new song opens with on a screen `compact` or not, a television or not: the Lanes
+/// panel on a whole screen; none on a compact one, where a sheet would hide most of the notes, or
+/// on a television, whose remote does not reach the Lanes panel (it is set up from the page), so
+/// the song opens on its notes with nothing in the way of the remote.
+fn opening_panel(compact: bool, tv: bool) -> Option<PanelId> {
+    (!compact && !tv).then_some(OPENING_PANEL)
+}
+
 /// The most characters a lane's name takes.
 const LANE_NAME_MAX: usize = 40;
 
@@ -2686,8 +2694,9 @@ impl App {
             self.applied_view = None;
             // A new song opens on All parts with the Lanes panel open, whatever was open over the
             // last one: where its lanes are made. A compact screen opens it on the notes alone,
-            // since a sheet would hide most of them.
-            self.panel = (!self.compact()).then_some(OPENING_PANEL);
+            // since a sheet would hide most of them; so does a television, whose remote does not
+            // reach the Lanes panel ([`opening_panel`]).
+            self.panel = opening_panel(self.compact(), pm_machine_core::tv::is_tv());
             self.menu_open = false;
             self.sheet = None;
             self.panel_scroll = 0.0;
@@ -6093,22 +6102,30 @@ impl App {
             // Arrange's list of shapes closes next, and then Arrange ends, before any panel.
             Keycode::Escape if self.shapes_open => self.shapes_open = false,
             Keycode::Escape if self.arrange.is_some() => self.end_arranging(),
-            // On a television the seek bar taken lets go, and Practice closes, giving the
-            // highlight back to its tab.
-            Keycode::Escape if self.highlight == Some(remote::Highlight::Seeking) => {
-                self.highlight = Some(remote::Highlight::Frame(FrameHit::Seek));
+            // Then one level a press ([`remote::back`]): on a television the seek bar taken lets
+            // go and Practice closes, giving the highlight back to its tab; then any panel
+            // closes, one the remote does not reach included; then the highlight hides, before
+            // the song is left.
+            Keycode::Escape => {
+                let leaves = ON_SCREEN_KEYBOARD || pm_machine_core::tv::is_tv();
+                match remote::back(self.highlight, self.panel, leaves) {
+                    remote::Back::LetGo => {
+                        self.highlight = Some(remote::Highlight::Frame(FrameHit::Seek));
+                    }
+                    remote::Back::ClosePractice => {
+                        self.panel = None;
+                        self.highlight = Some(remote::Highlight::PRACTICE_TAB);
+                    }
+                    remote::Back::ClosePanel => {
+                        if let Some(id) = self.panel {
+                            self.toggle_panel(id);
+                        }
+                    }
+                    remote::Back::Hide => self.highlight = None,
+                    remote::Back::Leave => self.back_to_browser(),
+                    remote::Back::Nothing => {}
+                }
             }
-            Keycode::Escape if matches!(self.highlight, Some(remote::Highlight::Practice(_))) => {
-                self.panel = None;
-                self.highlight = Some(remote::Highlight::PRACTICE_TAB);
-            }
-            Keycode::Escape if let Some(id) = self.panel => self.toggle_panel(id),
-            // Then the highlight hides, before the song is left.
-            Keycode::Escape if self.highlight.is_some() => self.highlight = None,
-            Keycode::Escape if ON_SCREEN_KEYBOARD || pm_machine_core::tv::is_tv() => {
-                self.back_to_browser();
-            }
-            Keycode::Escape => {}
             Keycode::Space => self.control(ControlHit::PlayPause),
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
             Keycode::Right => self.send(Command::Seek(now + SEEK_STEP_US)),
@@ -9928,6 +9945,17 @@ mod tests {
         assert_eq!(loaded.lanes.count(), 0);
         assert_eq!(loaded.derived.played, [false, false]);
         assert_eq!(OPENING_PANEL, PanelId::Lanes);
+        assert_eq!(opening_panel(false, false), Some(PanelId::Lanes));
+        assert_eq!(
+            opening_panel(true, false),
+            None,
+            "a compact screen's notes alone"
+        );
+        assert_eq!(
+            opening_panel(false, true),
+            None,
+            "a television's remote does not reach the Lanes panel"
+        );
         assert_eq!(
             args_of(&[]).panel,
             Some(PanelId::Lanes),

@@ -403,6 +403,25 @@ mod tests {
         )
     }
 
+    /// A checker whose looks do not finish until the test sends on the returned gate, one send per
+    /// look: a look runs on its own thread, so without a gate it may be done before the next line
+    /// of the test runs.
+    fn gated_checker(
+        outcome: Outcome,
+        seen: &Arc<Mutex<Vec<(Trigger, bool)>>>,
+        at: Instant,
+    ) -> (Checker, std::sync::mpsc::Sender<()>) {
+        let (open, gate) = channel::<()>();
+        let gate = Mutex::new(gate);
+        let answer = runner(outcome, Arc::clone(seen));
+        let run: Runner = Arc::new(move |options, state, trigger| {
+            let _ = gate.lock().unwrap().recv();
+            answer(options, state, trigger)
+        });
+        let checker = Checker::with_runner(Options::new("t", "1.0.0", "file:///none"), run, at);
+        (checker, open)
+    }
+
     /// Settings kept nowhere, so a test writes no file.
     fn settings() -> Settings {
         Settings::default()
@@ -445,8 +464,16 @@ mod tests {
         // The next automatic look waits for RECHECK.
         assert_eq!(c.poll(start + FIRST_DELAY * 2, &mut s), None);
         assert!(c.job.is_none());
-        assert!(c.poll(start + FIRST_DELAY + RECHECK, &mut s).is_none());
-        assert!(c.job.is_some(), "and then looks again");
+        // Waited for rather than caught running: the look is a thread that may finish before the
+        // poll that started it asks for its answer.
+        assert!(
+            matches!(
+                settle(&mut c, start + FIRST_DELAY + RECHECK, &mut s),
+                Some(Found::Update { asked: false, .. })
+            ),
+            "and then looks again"
+        );
+        assert_eq!(seen.lock().unwrap().len(), 2);
     }
 
     #[test]
@@ -502,11 +529,13 @@ mod tests {
     fn check_now_during_an_automatic_look_is_answered_as_check_now() {
         let start = Instant::now();
         let seen = Arc::default();
-        let mut c = checker(Outcome::UpToDate, &seen, start);
+        // Gated, so the automatic look is still running when Check now is pressed.
+        let (mut c, open) = gated_checker(Outcome::UpToDate, &seen, start);
         let mut s = settings();
         assert_eq!(c.poll(start + FIRST_DELAY, &mut s), None);
         c.check_now(&s);
         assert!(c.checking());
+        open.send(()).unwrap();
         assert!(matches!(
             settle(&mut c, start + FIRST_DELAY, &mut s),
             Some(Found::Notice(_))

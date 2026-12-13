@@ -1250,6 +1250,13 @@ Settled while building it (2026-12-13):
   from the remote. The empty list shows the card once a run, so BACK closes it for good.
 - **A pointer hides the highlight** when it moves or presses; a mouse event with no movement does
   not, so a television that reports pointers it does not have keeps it.
+- **A song opens with no panel on a television** (2026-12-13), where elsewhere it opens with the
+  Lanes panel: the remote does not reach Lanes, and an open Lanes panel's lit part row read as
+  the highlight sitting in it, with BACK spent closing a panel the person never opened. So the
+  panel never takes the highlight, rather than BACK closing it first. A panel the remote does not
+  reach that is open all the same (Lanes, Parts, View or Settings, from a mouse or a paired
+  keyboard) still closes on BACK before the highlight hides, as the ladder says: it is a level
+  on the screen, and BACK is how a remote alone gets rid of it.
 
 ## A television shows the tablet's layout, larger, and asks for its game mode
 
@@ -1768,6 +1775,11 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   dialog): the first press lights the button with the screen's *Sure?* words, a second within the
   same few seconds acts, and an empty lane of notes goes at once. The API does each at once:
   asking is its client's part.
+- **The page opens no browser dialog** (2026-12-13; it first named views, lanes and folders with
+  `prompt()` and asked before deleting with `confirm()`): a webview with no dialogs answers them
+  with nothing, so those buttons did nothing there. A name is typed in a field where it shows, as
+  the app's lists rename a row (Enter keeps it, Esc drops it), and a view's or a folder's Delete
+  asks twice, as Remove lane does.
 
 ## The app speaks a language chosen in it
 

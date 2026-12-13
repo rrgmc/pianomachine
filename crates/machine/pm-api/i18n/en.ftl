@@ -32,7 +32,8 @@ folder-new-name = The new folder's name
 folder-rename = Rename the folder
 folder-rename-name = The folder's new name
 folder-delete = Delete the folder
-folder-delete-confirm = Delete this favorites folder? Its songs stay in the song list.
+folder-delete-sure = Sure? Delete the folder
+folder-delete-confirm = Press Delete the folder again to delete it. Its songs stay in the song list.
 favorites-download = Download the favorites
 favorites-add = Add a favorites file
 
@@ -46,11 +47,16 @@ views-changed = changed
 views-rename = Rename
 views-rename-name = The view's new name
 views-delete = Delete
-views-delete-confirm = Delete this view?
+views-delete-sure = Sure? Delete
+views-delete-confirm = Press Delete again to delete the view
 views-save = Save as a new view
 views-save-name = The new view's name (leave it empty for the next number)
 views-download = Download the views
 views-add = Add a views file
+
+## A name typed in place
+name-keep = OK
+name-cancel = Cancel
 
 ## The Stage, as boxes
 stage-all = All parts

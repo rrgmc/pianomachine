@@ -240,6 +240,8 @@
         // The tab open closes its panel, as the app's tabs do.
         tab = tab === id ? null : id;
         localStorage.setItem("pm-admin-tab", tab || "none");
+        // A name half typed in the panel closed is dropped, as Esc would.
+        if (naming && naming.redraw === drawPanel) naming = null;
         drawTabs();
         drawPanel();
       };
@@ -257,6 +259,10 @@
   // -- The panels, drawn from their descriptions -----------------------------------------------
 
   function drawPanel() {
+    keepingNaming(drawPanelIn);
+  }
+
+  function drawPanelIn() {
     const box = $("panel");
     box.textContent = "";
     if (!tab) {
@@ -643,10 +649,11 @@
 
   // -- Asking twice ----------------------------------------------------------------------------
 
-  // Remove lane and Reset ask twice, as the app's own screen does: the first press lights the
-  // button, which asks "Sure?", and says what a second press does; a second press within
-  // ASK_AGAIN_MS (as long as the app's notice shows) acts, and after that the button goes back.
-  // The routes themselves act at once: asking is the client's part.
+  // Remove lane, Reset and the deletes ask twice, as the app's own screen does: the first press
+  // lights the button, which asks "Sure?", and says what a second press does; a second press
+  // within ASK_AGAIN_MS (as long as the app's notice shows) acts, and after that the button goes
+  // back. The routes themselves act at once: asking is the client's part. No browser dialog asks:
+  // a webview may have none, and its confirm() then answers no without showing anything.
   const ASK_AGAIN_MS = 2500;
   let asked = null; // what waits for its second press ("reset", "lane A"), and its timer
 
@@ -654,24 +661,126 @@
     return asked !== null && asked.what === what;
   }
 
+  // Draws again what can wait for a second press: the panel, and the folder's Delete.
+  function drawAsked() {
+    drawPanel();
+    drawFolderTools();
+  }
+
   function askTwice(what, hint, then) {
     const again = askedFor(what);
     if (asked) clearTimeout(asked.timer);
     asked = null;
     if (again) {
-      drawPanel();
+      drawAsked();
       then();
       return;
     }
     const timer = setTimeout(() => {
       if (asked && asked.timer === timer) {
         asked = null;
-        drawPanel();
+        drawAsked();
       }
     }, ASK_AGAIN_MS);
     asked = { what, timer };
     toast(hint, false);
-    drawPanel();
+    drawAsked();
+  }
+
+  // -- Naming in place -------------------------------------------------------------------------
+
+  // A name is typed where it shows, as the app's own lists rename a row: a field in its place,
+  // the name in it selected; Enter or OK keeps it, Esc or Cancel drops it. No browser dialog: a
+  // webview may have none, and its prompt() then answers nothing without showing anything.
+  //
+  // One name at a time is typed. It lives here rather than in the field, so a panel drawn again
+  // by the live channel draws the field again with what was typed, the caret where it was.
+  let naming = null; // {what, value, start, end, hint, empty, keep, redraw, focused}
+
+  function namingFor(what) {
+    return naming !== null && naming.what === what;
+  }
+
+  // Opens the field for `what` ("view 2", "lane A", "folder new"…) with `value` in it: `hint`
+  // says what to type, `empty` lets an empty name through (it means something there), `keep`
+  // takes the name, and `redraw` draws wherever the field goes.
+  function startNaming(what, value, hint, empty, keep, redraw) {
+    const before = naming;
+    naming = { what, value, start: 0, end: value.length, hint, empty, keep, redraw, focused: true };
+    if (before && before.redraw !== redraw) before.redraw();
+    redraw();
+    focusNaming();
+  }
+
+  function stopNaming() {
+    const was = naming;
+    naming = null;
+    if (was) was.redraw();
+  }
+
+  // Draws with `draw`, giving the field the keys again if it had them before: taking it out of
+  // the page blurs it, so its own blur cannot tell a drawing anew from a press elsewhere.
+  function keepingNaming(draw) {
+    const had = naming !== null && document.activeElement !== null && document.activeElement.closest("form.naming") !== null;
+    draw();
+    if (naming && had) naming.focused = true;
+    focusNaming();
+  }
+
+  // Gives the field the keys once it is drawn, if it had them.
+  function focusNaming() {
+    const input = document.querySelector("form.naming input");
+    if (!input || !naming || !naming.focused || document.activeElement === input) return;
+    input.focus();
+    input.setSelectionRange(naming.start, naming.end);
+  }
+
+  // The field for the name being typed, drawn by `naming.redraw` where the name shows.
+  function nameField() {
+    const now = naming;
+    const form = document.createElement("form");
+    form.className = "naming";
+    const input = document.createElement("input");
+    input.type = "text";
+    input.value = now.value;
+    input.placeholder = now.hint;
+    input.setAttribute("aria-label", now.hint);
+    input.autocomplete = "off";
+    input.enterKeyHint = "done";
+    const ok = button(t("name-keep"), null, "primary");
+    ok.type = "submit";
+    const cancel = button(t("name-cancel"), stopNaming);
+    // An empty name is refused where it would mean nothing: OK stays off, and Enter does nothing.
+    const allowed = () => now.empty || input.value.trim() !== "";
+    ok.disabled = !allowed();
+    const remember = () => {
+      now.value = input.value;
+      now.start = input.selectionStart || 0;
+      now.end = input.selectionEnd || 0;
+    };
+    input.addEventListener("input", () => {
+      remember();
+      ok.disabled = !allowed();
+    });
+    for (const kind of ["select", "keyup", "pointerup"]) input.addEventListener(kind, remember);
+    input.addEventListener("focus", () => (now.focused = true));
+    input.addEventListener("blur", () => (now.focused = false));
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        stopNaming();
+      }
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!allowed()) return;
+      const name = input.value.trim();
+      stopNaming();
+      now.keep(name);
+    });
+    form.append(input, ok, cancel);
+    return form;
   }
 
   // -- The Lanes panel -------------------------------------------------------------------------
@@ -735,7 +844,9 @@
       name.textContent = lane.called || lane.badge;
       const shows = document.createElement("small");
       shows.textContent = lane.badge;
-      head.append(letterBadge(lane), name, shows);
+      const renaming = namingFor("lane " + lane.letter);
+      if (renaming) head.append(letterBadge(lane), nameField());
+      else head.append(letterBadge(lane), name, shows);
       card.append(head);
 
       const switches = document.createElement("div");
@@ -768,12 +879,15 @@
 
       const tools = document.createElement("div");
       tools.className = "tools";
-      tools.append(
-        button(t("lane-rename"), () => {
-          const typed = prompt(t("lane-rename-name"), lane.name);
-          if (typed !== null) act("PUT", "/lanes/" + lane.letter + "/name", { name: typed.trim() });
-        }),
-      );
+      // An empty name takes the lane's name away, so it is let through.
+      if (!renaming) {
+        tools.append(
+          button(t("lane-rename"), () =>
+            startNaming("lane " + lane.letter, lane.name, t("lane-rename-name"), true, (typed) =>
+              act("PUT", "/lanes/" + lane.letter + "/name", { name: typed }), drawPanel),
+          ),
+        );
+      }
       const others = stage.lanes
         .filter((other) => other.letter !== lane.letter)
         .map((other) => ({ id: other.letter, label: other.letter + "  " + (other.called || other.badge) }));
@@ -936,6 +1050,11 @@
           label.append(" ", changed);
         }
       }
+      if (namingFor("view " + at)) {
+        item.append(nameField());
+        list.append(item);
+        return;
+      }
       item.append(label);
       const tools = document.createElement("span");
       tools.className = "tools";
@@ -944,15 +1063,18 @@
         tools.append(button(t("views-update"), () => act("POST", "/song/views/" + at + "/update")));
       }
       tools.append(
-        button(t("views-rename"), () => {
-          const typed = prompt(t("views-rename-name"), name);
-          if (typed && typed.trim()) act("PUT", "/song/views/" + at + "/name", { name: typed.trim() });
-        }),
+        button(t("views-rename"), () =>
+          startNaming("view " + at, name, t("views-rename-name"), false, (typed) =>
+            act("PUT", "/song/views/" + at + "/name", { name: typed }), drawPanel),
+        ),
       );
+      const sure = askedFor("view " + at);
       tools.append(
-        button(t("views-delete"), () => {
-          if (confirm(t("views-delete-confirm") + "\n" + name)) act("DELETE", "/song/views/" + at);
-        }),
+        button(
+          sure ? t("views-delete-sure") : t("views-delete"),
+          () => askTwice("view " + at, t("views-delete-confirm"), () => act("DELETE", "/song/views/" + at)),
+          sure ? "sure" : "",
+        ),
       );
       item.append(tools);
       list.append(item);
@@ -960,17 +1082,20 @@
     box.append(list);
     const save = document.createElement("div");
     save.className = "tools";
-    save.append(
-      button(
-        t("views-save"),
-        () => {
-          const typed = prompt(t("views-save-name"), "");
-          if (typed === null) return;
-          act("POST", "/song/views/save", typed.trim() ? { name: typed.trim() } : {});
-        },
-        "primary",
-      ),
-    );
+    // An empty name saves it under the app's next number, so it is let through.
+    if (namingFor("view new")) {
+      save.append(nameField());
+    } else {
+      save.append(
+        button(
+          t("views-save"),
+          () =>
+            startNaming("view new", "", t("views-save-name"), true, (typed) =>
+              act("POST", "/song/views/save", typed ? { name: typed } : {}), drawPanel),
+          "primary",
+        ),
+      );
+    }
     const download = document.createElement("a");
     download.className = "button";
     download.href = API + "/song/views";
@@ -1200,10 +1325,24 @@
     return filter === "favorites" ? Number(which) : null;
   }
 
+  // The folder buttons under the filters; while a folder's name is typed, its field alone.
   function drawFolderTools() {
+    if (!state) return;
     const folder = folderShown();
     $("folder-rename").hidden = folder === null;
-    $("folder-delete").hidden = folder === null || state.library.folders.length < 2;
+    const remove = $("folder-delete");
+    remove.hidden = folder === null || state.library.folders.length < 2;
+    const sure = askedFor("folder " + folder);
+    remove.textContent = sure ? t("folder-delete-sure") : t("folder-delete");
+    remove.classList.toggle("sure", sure);
+    const tools = $("folder-tools");
+    const typing = naming !== null && naming.redraw === drawFolderTools;
+    tools.classList.toggle("naming", typing);
+    keepingNaming(() => {
+      const field = tools.querySelector("form.naming");
+      if (field) field.remove();
+      if (typing) tools.prepend(nameField());
+    });
   }
 
   // -- The favorites ---------------------------------------------------------------------------
@@ -1212,6 +1351,8 @@
   function openStars(anchor, key, inFolders) {
     const list = $("star-list");
     list.textContent = "";
+    // A name typed for another song's star is dropped.
+    if (naming && naming.what.startsWith("star new ") && naming.what !== "star new " + key) naming = null;
     const head = document.createElement("h3");
     head.textContent = t("star-title");
     list.append(head);
@@ -1229,20 +1370,26 @@
       line.append(box, name);
       list.append(line);
     }
-    list.append(
-      button(t("folder-new"), async () => {
-        const name = prompt(t("folder-new-name"), "");
-        if (!name || !name.trim()) return;
-        const made = await act("POST", "/favorites/folders", { name: name.trim() });
-        if (made) {
-          // The new folder is the last.
-          const folders = await api("GET", "/favorites/folders");
-          const last = folders[folders.length - 1];
-          if (last) await act("POST", "/favorites/folders/" + last.index + "/songs", { key, put: true });
-        }
-        closeStars();
-      }),
-    );
+    // A new folder, named in the list, and the song put in it.
+    const redraw = () => openStars(anchor, key, inFolders);
+    if (namingFor("star new " + key)) {
+      list.append(nameField());
+    } else {
+      list.append(
+        button(t("folder-new"), () => {
+          startNaming("star new " + key, "", t("folder-new-name"), false, async (name) => {
+            const made = await act("POST", "/favorites/folders", { name });
+            if (made) {
+              // The new folder is the last.
+              const folders = await api("GET", "/favorites/folders");
+              const last = folders[folders.length - 1];
+              if (last) await act("POST", "/favorites/folders/" + last.index + "/songs", { key, put: true });
+            }
+            closeStars();
+          }, redraw);
+        }),
+      );
+    }
     const at = anchor.getBoundingClientRect();
     list.style.top = window.scrollY + at.bottom + 4 + "px";
     list.style.left = Math.max(8, Math.min(at.left, window.innerWidth - 260)) + "px";
@@ -1251,29 +1398,33 @@
 
   function closeStars() {
     $("star-list").hidden = true;
+    if (naming && naming.what.startsWith("star new ")) naming = null;
   }
 
-  async function newFolder() {
-    const name = prompt(t("folder-new-name"), "");
-    if (name && name.trim()) await act("POST", "/favorites/folders", { name: name.trim() });
+  function newFolder() {
+    startNaming("folder new", "", t("folder-new-name"), false, (name) =>
+      act("POST", "/favorites/folders", { name }), drawFolderTools);
   }
 
-  async function renameFolder() {
+  function renameFolder() {
     const folder = folderShown();
     const shown = state.library.folders.find((f) => f.index === folder);
     if (!shown) return;
-    const name = prompt(t("folder-rename-name"), shown.name);
-    if (name && name.trim()) await act("PUT", "/favorites/folders/" + folder + "/name", { name: name.trim() });
+    startNaming("folder " + folder, shown.name, t("folder-rename-name"), false, (name) =>
+      act("PUT", "/favorites/folders/" + folder + "/name", { name }), drawFolderTools);
   }
 
-  async function deleteFolder() {
+  function deleteFolder() {
     const folder = folderShown();
     const shown = state.library.folders.find((f) => f.index === folder);
-    if (!shown || !confirm(t("folder-delete-confirm") + "\n" + shown.name)) return;
-    if (await act("DELETE", "/favorites/folders/" + folder)) {
-      $("filter").value = "all";
-      localStorage.setItem("pm-admin-filter", "all");
-    }
+    if (!shown) return;
+    askTwice("folder " + folder, t("folder-delete-confirm"), async () => {
+      if (await act("DELETE", "/favorites/folders/" + folder)) {
+        $("filter").value = "all";
+        localStorage.setItem("pm-admin-filter", "all");
+        drawFolderTools();
+      }
+    });
   }
 
   async function addFavorites(file) {
@@ -1377,7 +1528,9 @@
     });
     document.addEventListener("click", (event) => {
       const list = $("star-list");
-      if (!list.hidden && !list.contains(event.target) && !event.target.classList.contains("star")) {
+      // A press that drew the list anew (its New folder, its Cancel) is no longer in the page.
+      const gone = !event.target.isConnected;
+      if (!list.hidden && !gone && !list.contains(event.target) && !event.target.classList.contains("star")) {
         closeStars();
       }
     });
