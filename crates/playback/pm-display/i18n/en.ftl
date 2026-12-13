@@ -318,6 +318,7 @@ lanes-shape-down = Stacked
 lanes-shape-rows = Rows: { $boxes }
 lanes-shape-columns = Columns: { $boxes }
 lanes-add-part = Add a part
+lanes-swap-with = Swap letters with
 lanes-not-on = Not on a lane
 lanes-no-lane = No lane
 # Which lane a part is on, after its name in a list; $letter is A to F.

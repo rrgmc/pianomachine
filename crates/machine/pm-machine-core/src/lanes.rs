@@ -288,6 +288,26 @@ impl Lanes {
         }
     }
 
+    /// Swaps the letters of lanes `a` and `b`: each takes the other's letter, keeping its name,
+    /// settings and parts, and so stands where the other stood, as the layout keeps the boxes by
+    /// letter. Refused (`false`) unless both lanes are there and differ.
+    pub fn swap(&mut self, a: Letter, b: Letter) -> bool {
+        if a == b || self.lane(a).is_none() || self.lane(b).is_none() {
+            return false;
+        }
+        self.lanes.swap(a.index(), b.index());
+        let other = |on: &mut Option<Letter>| {
+            if *on == Some(a) {
+                *on = Some(b);
+            } else if *on == Some(b) {
+                *on = Some(a);
+            }
+        };
+        self.part.iter_mut().for_each(other);
+        self.last.iter_mut().for_each(other);
+        true
+    }
+
     /// Puts `part` on lane `to`, or on none; refused (`false`) for a lane there is not, a lane
     /// that holds no parts, or a part there is not. A lane of notes left with no part goes.
     pub fn put(&mut self, part: usize, to: Option<Letter>) -> bool {
@@ -887,6 +907,33 @@ mod tests {
         lanes.put(0, Some(b));
         assert!(lanes.set_shows(b, LaneShows::Notes));
         assert_eq!(lanes.parts_on(b), vec![0]);
+    }
+
+    #[test]
+    fn two_lanes_swap_letters_with_their_settings_and_parts() {
+        let mut lanes = Lanes::new(3);
+        let a = lanes.put_on_new(0).unwrap();
+        lanes.put(1, Some(a));
+        let b = lanes.put_on_new(2).unwrap();
+        lanes.edit(a, |lane| {
+            lane.name = "Melody".into();
+            lane.i_play = true;
+        });
+        lanes.sync_layout((1200.0, 600.0));
+        let layout = lanes.layout().to_text();
+        assert!(lanes.swap(a, b));
+        let now_b = lanes.lane(b).unwrap();
+        assert_eq!((now_b.name.as_str(), now_b.i_play), ("Melody", true));
+        assert_eq!(lanes.parts_on(b), vec![0, 1]);
+        assert_eq!(lanes.parts_on(a), vec![2]);
+        // The number key puts a part back on its lane's new letter.
+        lanes.toggle(2);
+        lanes.toggle(2);
+        assert_eq!(lanes.part_lane(2), Some(a));
+        // The boxes stay by letter: each lane now stands where the other stood.
+        assert_eq!(lanes.layout().to_text(), layout);
+        assert!(!lanes.swap(a, a));
+        assert!(!lanes.swap(a, letter("D")), "no lane D");
     }
 
     #[test]

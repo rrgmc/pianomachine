@@ -5267,6 +5267,23 @@ impl App {
             LanesHit::AddPart(letter) => {
                 self.open_lanes_list(LanesList::AddPart(letter), list_was);
             }
+            LanesHit::Letter(letter) => {
+                self.open_lanes_list(LanesList::Letter(letter), list_was);
+            }
+            LanesHit::SwapLetters(a, b) => {
+                // A name being typed is kept on the lane it was typed for.
+                self.finish_lane_naming(true);
+                if self.edit_lanes(|lanes| lanes.swap(a, b)) == Some(true) {
+                    // Unfolded stays with the lane, as its settings do.
+                    for opened in &mut self.lanes_opened {
+                        if *opened == a {
+                            *opened = b;
+                        } else if *opened == b {
+                            *opened = a;
+                        }
+                    }
+                }
+            }
             LanesHit::NewLane => self.open_lanes_list(LanesList::NewLane, list_was),
             LanesHit::NewLaneWith(NewLaneOf::Part(part)) => {
                 self.put_on_new_lane(part);

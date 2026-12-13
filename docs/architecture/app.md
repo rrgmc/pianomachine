@@ -472,7 +472,9 @@ list moves, clamped by `ListPopup::max_scroll`), and the part color picker. `lan
 them from the chart when the song has one, else detected (`Loaded::chords_from`), and a new lane
 unfolds. `PartsHit::Solo` and `Mute` are the part's own switches, `ChordPart` the song's chord part.
 A right-click (or long press) on a part's lane chip in either panel puts the part alone on a new
-lane.
+lane. `LanesHit::SwapLetters` is `Lanes::swap`, which trades the two lanes' slots and every part's
+lane and last lane between the letters, leaving the layout, whose boxes are by letter; the app
+trades the letters in `lanes_opened`, and ends a name being typed first.
 
 ## The practice aids
 

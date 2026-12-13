@@ -545,7 +545,10 @@ under *Not on a lane*. A part is on lane `Letter::from_index(lane)` while its `P
 on none otherwise, so the panel reads `PartLine` as the app builds it. A card's fill and the stripe
 down its left edge in `Letter::color` are laid out as tall as its header and stretched once its
 parts are, since the layer draws in order. Its header is a chevron (a lane of notes only: a click
-anywhere off its buttons is `LanesHit::ToggleOpen`), the letter's `badge`, a light (the `sounding`
+anywhere off its buttons is `LanesHit::ToggleOpen`), the letter's `badge` (with another lane, over a
+target as tall as the header answering `LanesHit::Letter`, the anchor of `LanesList::Letter`: the
+other lanes, `Lead::Badge` and `lane_label`, headed *Swap letters with*, each answering
+`LanesHit::SwapLetters(this, that)`; ringed in the accent while it is open), a light (the `sounding`
 of its parts combined: lit if any is `Some(true)`, none while the lights are off), the name (a dim
 *Lane* when unnamed, the typed text in the accent while naming), and at the right a `Style::Chip`
 saying what it shows (`badge_words`: *Notes*, *Lyrics*, or `lanes-badge-chords`, "Chart ·

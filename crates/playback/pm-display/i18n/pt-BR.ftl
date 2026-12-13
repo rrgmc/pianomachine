@@ -311,6 +311,7 @@ lanes-shape-down = Empilhadas
 lanes-shape-rows = Linhas: { $boxes }
 lanes-shape-columns = Colunas: { $boxes }
 lanes-add-part = Pôr uma parte
+lanes-swap-with = Trocar letra com
 lanes-not-on = Fora das pistas
 lanes-no-lane = Nenhuma pista
 # Em que pista uma parte está, depois do seu nome numa lista; $letter é de A a F.

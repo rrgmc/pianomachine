@@ -387,14 +387,19 @@ mistake is put back by making it again. A lane of chords or lyrics stays until y
 closes it; so do **Tab** and **F3**. A song opens with it open. It is where a song is played:
 every lane is a card, and under the cards are the parts on no lane.
 
-A lane's card has, from the left: a stripe in the lane's color down its edge; on a lane of notes, a
-chevron (**>**) that unfolds the card to show the parts on it, and folds them away again; the
-lane's letter badge, and a light lit while any part on it sounds; its name, or a dim **Lane**
+A lane's card has, from the left: a stripe in the lane's color down its edge; on a lane with parts,
+a chevron (**>**) that unfolds the card to show them, and folds them away again; the lane's letter
+badge, and a light lit while any part on it sounds; its name, or a dim **Lane**
 while it has none; a badge saying what it shows, such as **Notes**, **Chart · Guitar**,
 **Detected · Keys** or **Lyrics**, which opens [the lane's settings](#a-lanes-settings); and its
 switches, **I play**, **Solo** and **Hide**. While **Edit** (below) is on, a **+** before the
 switches opens a list of the parts not on the lane; pick one to put it there. It is dimmed when
 every part is on the lane already.
+
+Click a lane's letter badge to give it another lane's letter: a list of the other lanes opens, and
+picking one swaps the two letters. Each lane keeps its name, settings and parts and takes the
+other's color and place on the stage, so picking **C** for lane **A** moves it to where C stood,
+and what was C becomes A, where A stood.
 
 Unfolded, a lane with parts lists them, indented, each drawn as on the Parts panel: its number in
 its color, its light, its kind of instrument's picture, its name, and its **lane chip**.

@@ -1880,6 +1880,12 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   is made only from there. On at first, so a new player sees how lanes are made, and remembered.
   The slim panel is wider by a button to keep it; Pocket's sheet has it beside Close, and keeps
   *Shape* on a row of its own while it is off, as the shape makes no lane.
+- **A lane's letter badge swaps its letter with another lane's** (2026-12-13): a click opens a
+  list of the other lanes, headed *Swap letters with*; the one picked and this one trade letters,
+  each keeping its name, settings, parts and unfolding, and so trade places on the stage, whose
+  boxes are by letter, and colors. **Why**: the letter is what places a lane and colors it, so
+  it is how a lane is moved to where another stands without arranging the boxes again. Offered
+  with two lanes or more, editing or not, as it makes nothing.
 - **A lane's *Add a part* is a + in its header, while editing** (2026-12-13; it was a line under
   its parts): left of I play, a picture alone, opening the same list, which is headed *Add a part*
   to say what it does. A part goes on a lane without unfolding it, and an unfolded card is its

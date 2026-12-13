@@ -61,6 +61,8 @@ pub enum LanesList {
     Setting(Letter, LaneSetting),
     /// The parts not on this lane, from its *Add a part*.
     AddPart(Letter),
+    /// The other lanes, from a lane's letter badge: one picked swaps letters with it.
+    Letter(Letter),
     /// *New lane*'s list: the song's parts, then Chords, then Lyrics.
     NewLane,
     /// A part's lane chip's list: *No lane*, the lanes and *New lane*.
@@ -212,6 +214,12 @@ pub enum LanesHit {
     Remove(Letter),
     /// A lane's +, while editing: opens or closes [`LanesList::AddPart`].
     AddPart(Letter),
+    /// A lane's letter badge, with another lane to swap with: opens or closes
+    /// [`LanesList::Letter`].
+    Letter(Letter),
+    /// An item of [`LanesList::Letter`]: the two lanes swap letters, each taking the other's
+    /// place and keeping its settings and parts.
+    SwapLetters(Letter, Letter),
     /// *New lane*: opens or closes [`LanesList::NewLane`].
     NewLane,
     /// An item of *New lane*'s list: what the new lane is made with.
@@ -767,6 +775,8 @@ enum Anchor {
     Shows(Letter),
     /// A lane's +.
     Add(Letter),
+    /// A lane's letter badge.
+    Letter(Letter),
     /// *New lane*.
     NewLane,
     /// A part's lane chip.
@@ -780,7 +790,8 @@ impl Anchor {
     fn opens(self, list: LanesList) -> bool {
         match (self, list) {
             (Self::Shows(a), LanesList::Settings(b) | LanesList::Setting(b, _))
-            | (Self::Add(a), LanesList::AddPart(b)) => a == b,
+            | (Self::Add(a), LanesList::AddPart(b))
+            | (Self::Letter(a), LanesList::Letter(b)) => a == b,
             (Self::NewLane, LanesList::NewLane) => true,
             (Self::Chip(a), LanesList::PartLane(b)) => a == b,
             _ => false,
@@ -1129,11 +1140,38 @@ impl Rows<'_> {
         }
         left += chevron + s.pt(6.0);
         let side = s.pt(24.0).min(header.h - s.pt(8.0));
-        badge(
-            &mut self.layer,
-            FRect::new(left, header.y + (header.h - side) / 2.0, side, side),
-            letter,
-        );
+        let badge_rect = FRect::new(left, header.y + (header.h - side) / 2.0, side, side);
+        // With another lane to swap with, the badge opens the list of them: a target as tall
+        // as the header, under the badge, outlined while its list is open.
+        if view.lanes.len() > 1 {
+            let target = FRect::new(left - s.pt(3.0), header.y, side + s.pt(6.0), header.h);
+            self.layer.push(
+                target,
+                Kind::Fill {
+                    color: theme::STAGE,
+                    radius: 0.0,
+                },
+                Some(LanesHit::Letter(letter)),
+            );
+            self.anchors.push((Anchor::Letter(letter), badge_rect));
+        }
+        badge(&mut self.layer, badge_rect, letter);
+        if view.list == Some(LanesList::Letter(letter)) {
+            let ring = s.pt(2.0);
+            self.layer.push(
+                FRect::new(
+                    badge_rect.x - ring,
+                    badge_rect.y - ring,
+                    side + 2.0 * ring,
+                    side + 2.0 * ring,
+                ),
+                Kind::Outline {
+                    color: theme::ACCENT,
+                    radius: side * 0.3,
+                },
+                None,
+            );
+        }
         left += side + s.pt(8.0);
         // Lit while any of its parts sounds, as each part's own light is; none with the lights
         // off (every part's `sounding` is `None`).
@@ -1759,6 +1797,17 @@ fn list_items(
             );
             items
         }
+        LanesList::Letter(letter) => {
+            let mut items = vec![ListItem::heading(words.msg("lanes-swap-with"))];
+            items.extend(view.lanes.iter().filter(|l| l.letter != letter).map(|l| {
+                ListItem::item(
+                    lane_label(words, l),
+                    LanesHit::SwapLetters(letter, l.letter),
+                )
+                .lead(Lead::Badge(l.letter))
+            }));
+            items
+        }
         LanesList::NewLane => {
             let room = view.free.is_some();
             let mut items: Vec<_> = view
@@ -2131,6 +2180,39 @@ mod tests {
             &w.kind,
             Kind::Label { text, color, .. } if text == "B" && *color == Letter::INK
         )));
+    }
+
+    #[test]
+    fn a_lane_s_badge_lists_the_other_lanes_to_swap_letters_with() {
+        let (parts, lanes) = song();
+        let (a, b, c) = (letter(0), letter(1), letter(2));
+        let v = view(&parts, &lanes);
+        assert_eq!(
+            items(&v, LanesList::Letter(a)),
+            [
+                ("Notes".to_owned(), LanesHit::SwapLetters(a, b), false, true),
+                (
+                    "Detected · Keys".to_owned(),
+                    LanesHit::SwapLetters(a, c),
+                    false,
+                    true
+                ),
+            ]
+        );
+        let rows = list_items(words(), &v, LanesList::Letter(a), true);
+        assert_eq!(rows[0], ListItem::heading("Swap letters with"));
+        assert!(matches!(rows[1], ListItem::Item { lead: Lead::Badge(l), .. } if l == b));
+        // The badge opens it, and it hangs from the badge.
+        let layout = lay(&v);
+        assert_hits(&layout, &[LanesHit::Letter(a), LanesHit::Letter(c)]);
+        let open = lay(&LanesView {
+            list: Some(LanesList::Letter(a)),
+            ..v
+        });
+        assert_hits(&open, &[LanesHit::SwapLetters(a, c)]);
+        // With one lane, there is none to swap with.
+        let one = lay(&view(&parts, &lanes[..1]));
+        assert_missing(&one, &[LanesHit::Letter(a)]);
     }
 
     #[test]
