@@ -133,6 +133,15 @@ impl TempoMap {
         self.key_signatures.get(i.saturating_sub(1)).copied()
     }
 
+    /// The time signature in effect at `time_us`: the last one at or before it, or the first
+    /// when it comes later; `None` with none at all.
+    pub fn time_signature_at(&self, time_us: u64) -> Option<TimeSignature> {
+        let i = self
+            .time_signatures
+            .partition_point(|s| s.time_us <= time_us);
+        self.time_signatures.get(i.saturating_sub(1)).copied()
+    }
+
     /// Moves every key signature by `semitones` ([`KeySignature::transposed`]).
     pub fn transpose(&mut self, semitones: i8) {
         for key in &mut self.key_signatures {

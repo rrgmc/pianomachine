@@ -303,17 +303,24 @@ impl Geometry {
         }
     }
 
-    /// How wide the fixed start of the lane is in `key`: the brace on the grand staff, the clef
-    /// and the key signature, with room either side.
+    /// How wide the fixed start of the lane is in `key` and `meter` (a time signature's upper
+    /// and lower numbers, if any): the brace on the grand staff, the clef, the key signature and
+    /// the time signature, with room either side.
     #[must_use]
-    pub fn start_width(&self, key: KeySignature) -> f32 {
+    pub fn start_width(&self, key: KeySignature, meter: Option<(u8, u8)>) -> f32 {
         let gap = self.line_gap();
         let (_, metrics) = self.staves().next().expect("a staff");
         let brace = match self {
             Geometry::One(..) => 0.0,
             Geometry::Grand(grand) => grand.brace_width(),
         };
-        gap * 0.6 + brace + metrics.clef_width() + metrics.key_signature_width(key) + gap * 0.4
+        let time = meter.map_or(0.0, |(n, d)| metrics.time_signature_width(n, d));
+        gap * 0.6
+            + brace
+            + metrics.clef_width()
+            + metrics.key_signature_width(key)
+            + time
+            + gap * 0.4
     }
 }
 
@@ -955,7 +962,8 @@ fn draw_clipped(
 
     // The start of the staff stays, the notes sliding under it.
     let key = (roll.key)(roll.now_us);
-    let width = geometry.start_width(key);
+    let meter = meter_at(roll.tempo_map, roll.now_us);
+    let width = geometry.start_width(key, meter);
     let mut start = Shapes::default();
     start.rect(FRect::new(left, rect.y, width, rect.h), style.back);
     let mut x = left + gap * 0.6;
@@ -971,6 +979,10 @@ fn draw_clipped(
         let clef_w = metrics.clef_width();
         pm_staff::draw_clef(&mut start, metrics, clef, x + clef_w * 0.52, style.ink);
         pm_staff::draw_key_signature(&mut start, metrics, clef, key, x + clef_w, style.ink);
+        if let Some(meter) = meter {
+            let x0 = x + clef_w + metrics.key_signature_width(key) + gap * 0.2;
+            pm_staff::draw_time_signature(&mut start, metrics, meter, x0, style.ink);
+        }
     }
     // A faint edge, where the notes slide under.
     start.stroke(
@@ -992,6 +1004,14 @@ fn draw_clipped(
         );
     }
     start.draw(canvas)
+}
+
+/// The time signature at `time_us` in `map`, as its upper and lower numbers: what the lane's
+/// fixed start shows after the key signature. `None` with none set.
+#[must_use]
+pub fn meter_at(map: &TempoMap, time_us: u64) -> Option<(u8, u8)> {
+    map.time_signature_at(time_us)
+        .map(|s| (s.numerator, s.denominator))
 }
 
 /// The metrics of `clef`'s staff in `geometry`.

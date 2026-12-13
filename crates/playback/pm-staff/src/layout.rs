@@ -137,6 +137,29 @@ impl StaffMetrics {
             n => n as f32 * self.key_glyph_width() + self.line_gap * 0.5,
         }
     }
+
+    /// How wide one digit of a time signature is: two line gaps tall, this wide.
+    #[must_use]
+    pub fn time_digit_width(&self) -> f32 {
+        self.line_gap * 1.4
+    }
+
+    /// How wide `digits` digits of a time signature are, side by side.
+    #[must_use]
+    pub fn time_number_width(&self, digits: usize) -> f32 {
+        match digits {
+            0 => 0.0,
+            n => n as f32 * self.time_digit_width() + (n - 1) as f32 * self.line_gap * 0.15,
+        }
+    }
+
+    /// Horizontal room a time signature of `numerator` over `denominator` takes after the key
+    /// signature: its wider number and room after it.
+    #[must_use]
+    pub fn time_signature_width(&self, numerator: u8, denominator: u8) -> f32 {
+        let digits = |n: u8| n.to_string().len();
+        self.time_number_width(digits(numerator).max(digits(denominator))) + self.line_gap * 0.6
+    }
 }
 
 /// A grand staff: a treble staff over a bass staff at one line gap, a staff's height or more
