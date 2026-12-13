@@ -1376,13 +1376,11 @@ impl RowLayout<'_> {
             );
         }
         let name = ui::fit(self.text.small(), &part.name, name_w);
-        layer.label(
-            FRect::new(left, line.y, name_w, line.h),
-            &name,
-            Size::Small,
-            ink,
-            Align::Left,
-        );
+        let name_row = FRect::new(left, line.y, name_w, line.h);
+        layer.label(name_row, &name, Size::Small, ink, Align::Left);
+        if part.off_lane {
+            ui::strike(layer, self.text, name_row, &name);
+        }
         let mut after = left + self.text.small().width(&name) + s.pt(4.0);
         for (on, chord) in [(part.sings, false), (part.chords, true)] {
             if on {
@@ -1797,6 +1795,27 @@ mod tests {
                 ..
             }
         ) && inside_of(off, w.rect)));
+        // Its name is struck through in the cross's red too; no other name is.
+        let strikes: Vec<FRect> = layout
+            .rows
+            .widgets
+            .iter()
+            .filter(|w| matches!(w.kind, Kind::Fill { color, .. } if color == theme::OFF))
+            .map(|w| w.rect)
+            .collect();
+        let name_y = |i: usize| {
+            layout
+                .rows
+                .widgets
+                .iter()
+                .find(|w| matches!(&w.kind, Kind::Label { text, .. } if *text == list[i].name))
+                .map(|w| w.rect)
+                .expect("the part's name")
+        };
+        assert_eq!(strikes.len(), 1, "{strikes:?}");
+        let name = name_y(2);
+        assert!(strikes[0].y > name.y && strikes[0].y < name.y + name.h);
+        assert!((strikes[0].x - name.x).abs() < 0.5);
     }
 
     #[test]

@@ -775,7 +775,9 @@ quarter of the screen. Nothing falls into the pads.
   it is split into thirteen tracks, each always in its own color, for closed, pedal and open hi-hat,
   side stick, snare, clap, kick, high, mid and floor tom, crash, ride and other. The hits fall down
   the tracks onto that lane's own pads. Put the drums on a lane of their own to see them like
-  this beside a melody on another. When the drums are the only thing
+  this beside a melody on another. Drums put on a lane that already has a melody fall in the
+  drum row instead, so in the Lanes and Parts panels their lane chip is crossed out in red and
+  their name struck through. When the drums are the only thing
   on the screen, they take the whole width.
 - A falling hit is edged in white while it sounds, its box waiting at the hit line until it stops,
   and its pad lights at the same moment. A strong hit falls lighter, with a white triangle pointing

@@ -1284,13 +1284,12 @@ impl Rows<'_> {
             theme::INK
         };
         let name = ui::fit(text.small(), &part.name, name_w);
-        self.layer.label(
-            FRect::new(left, line.y, name_w, line.h),
-            &name,
-            Size::Small,
-            ink,
-            Align::Left,
-        );
+        let name_row = FRect::new(left, line.y, name_w, line.h);
+        self.layer
+            .label(name_row, &name, Size::Small, ink, Align::Left);
+        if part.off_lane {
+            ui::strike(&mut self.layer, text, name_row, &name);
+        }
         if part.sings {
             let nx = left + text.small().width(&name).min(name_w) + s.pt(4.0);
             self.notes.push(FRect::new(
