@@ -1373,7 +1373,8 @@ song, the file has a chart, detection agrees with the chart, shown under half of
 find songs to play chords along with. It is only shown, and changes no score.
 
 **Editing a song's parts.** The parts are what a package plays of the song, and what a player picks
-from. A song's page shows its parts, fixes and transpose as they stand; **Edit the parts** there, or
+from. A song's page shows its parts, fixes and transpose as they stand, and any fix the Builder suggests
+for it; **Edit the parts** there, or
 ♫ in the song list, opens its parts page, where you can:
 
 - rename a part, or give it another instrument;

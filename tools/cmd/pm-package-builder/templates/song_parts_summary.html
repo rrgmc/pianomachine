@@ -57,7 +57,8 @@
   <dl class="facts" style="margin-top:0.75rem">
     <dt>{{ "parts-fixes"|t }}</dt>
     <dd>{% if p.fixes.is_empty() %}<span class="dim">{{ "parts-no-fixes"|t }}</span>{% endif %}
-      {% for f in p.fixes %}<div>{{ f.said }}{% if f.automatic %} <span class="tag" title="{{ "parts-fix-automatic-title"|t }}">{{ "parts-fix-automatic"|t }}</span>{% endif %}</div>{% endfor %}</dd>
+      {% for f in p.fixes %}<div>{{ f.said }}{% if f.automatic %} <span class="tag" title="{{ "parts-fix-automatic-title"|t }}">{{ "parts-fix-automatic"|t }}</span>{% endif %}</div>{% endfor %}
+      {% for (_, what) in p.missing_fixes %}<div class="dim">{{ "parts-fix-suggested"|t }} {{ what }} · <a href="/songs/{{ p.id }}/parts">{{ "parts-fix-suggested-add"|t }}</a></div>{% endfor %}</dd>
     <dt>{{ "parts-transpose"|t }}</dt>
     <dd>{% if p.transpose == 0 %}<span class="dim">{{ "parts-no-transpose"|t }}</span>{% else %}{% if p.transpose > 0 %}+{% endif %}{{ p.transpose }} {{ "parts-semitones"|t }}{% endif %}</dd>
   </dl>

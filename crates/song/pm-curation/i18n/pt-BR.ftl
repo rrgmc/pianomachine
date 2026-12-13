@@ -552,6 +552,7 @@ parts-no-fixes = Nenhuma.
 parts-fix-automatic = do arquivo
 parts-fix-automatic-title = O próprio arquivo pede esta correção
 parts-fix-suggested = Sugerida:
+parts-fix-suggested-add = adicione em Editar as partes
 parts-fix-kind = O que a correção faz
 parts-fix-kind-mute = Silenciar um canal
 parts-fix-kind-program = Tocar um canal como um instrumento

@@ -528,6 +528,7 @@ parts-no-fixes = None.
 parts-fix-automatic = from the file
 parts-fix-automatic-title = The file calls for this fix by itself
 parts-fix-suggested = Suggested:
+parts-fix-suggested-add = add it in Edit the parts
 parts-fix-kind = What the fix does
 parts-fix-kind-mute = Silence a channel
 parts-fix-kind-program = Play a channel as an instrument
