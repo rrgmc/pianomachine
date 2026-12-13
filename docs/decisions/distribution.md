@@ -62,7 +62,10 @@ that is an uninstall, which takes the app's settings, song lists and packages wi
 - **v3 signatures**, so a later change of key is a rotation rather than an uninstall for everyone.
 - **64-bit ARM only** (`arm64-v8a`, 2026-12-07): every phone and tablet the apps are for. Each app's
   library carries the instrument bank, about 40 MB per ABI, so an `x86_64` library as well would
-  double the download for the emulator's sake; a build from source still makes both.
+  double the download for the emulator's sake; a build from source still makes both. *Amended
+  2026-12-13 by [Google TV](foundations.md#google-tv-is-a-device-the-same-app-played-with-its-remote):
+  `armeabi-v7a` too, which every Google TV device loads alone, for an APK of 89 MB in place of 48;
+  `x86_64` stays out.*
 - **Not on Google Play** for now: that is a decision of its own, with its review rules.
 
 ## One carrier holds every program

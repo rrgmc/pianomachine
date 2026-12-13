@@ -187,6 +187,15 @@ and each song's lanes the first time it starts (see
 is another app, which keeps its own settings, songs and favorites: install PianoMachine, add your
 packages to it, and uninstall PM Pocket when you no longer need it.
 
+### On a television
+
+The Android app installs on a Google TV device (a Google TV Streamer or a Chromecast with Google
+TV) as well, and shows on the television's home row with its banner. Playing it with the remote
+alone, and setting it up from a phone's browser, are still being built. So far the remote's
+**Back** closes what **Esc** closes, and on the song list it puts the app in the background, as on
+a phone; it never ends the app. `pianomachine --tv` runs a computer's window as a television's,
+where **Esc** on the song list does nothing.
+
 ### One part at a time
 
 The Stage shows your [lanes](#lanes) and the parts on them. A song opened for the first time has
@@ -1165,8 +1174,9 @@ title, the artist, the two scores, the length and the parts. PianoMachine rememb
 
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the
-  search; with no search, **Esc** quits on a computer, does nothing on an iPad or an iPhone, and on
-  Android puts the app in the background, as **Back** does. **Backspace** takes the last letter
+  search; with no search, **Esc** quits on a computer, does nothing on an iPad, an iPhone or a
+  computer run with `--tv`, and on Android (a television too) puts the app in the background, as
+  **Back** does. **Backspace** takes the last letter
   off; **Ctrl+Backspace** or **Alt+Backspace** (**Cmd+Backspace** on a Mac) takes the whole
   search, and the same keys clear a name being typed: a favorites folder's, a lane's, a view's.
 - The filters under the search show **All** the songs, the **Recent** ones (the songs you opened

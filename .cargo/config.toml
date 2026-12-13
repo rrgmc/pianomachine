@@ -9,3 +9,12 @@ pm = "run -p pianomachine --"
 [env]
 # SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
 CMAKE_POLICY_VERSION_MINIMUM = "3.5"
+
+# 32-bit ARM Android, the ABI a television loads, needs the `LIBC_N` symbol version node declared:
+# without it the `cdylib`'s link fails with `symbol __aeabi_memcpy8@@LIBC_N has undefined version
+# LIBC_N`. tools/port/libc_n.map declares it, and says why; copied from KaraokeMachine. The path is
+# relative to the workspace root, where cargo runs rustc and so its linker. A string, not an array:
+# a worktree under `.claude/worktrees` reads the main checkout's configuration too, and cargo joins
+# arrays from both, while a string takes the nearest.
+[target.armv7-linux-androideabi]
+rustflags = "-C link-arg=-Wl,--version-script=tools/port/libc_n.map"

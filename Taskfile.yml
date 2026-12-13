@@ -20,12 +20,12 @@
 #   task keys DIR=path/to/songs LIMIT=3000  # score the key estimate against the key signatures files write
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
-#   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's) again
+#   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's icons and banner) again
 #   task build:ios                         # the iOS app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
-#   task build:android                     # the Android APK: libraries, font, Gradle (RELEASE=1 ARM64=1; JAVA_HOME)
+#   task build:android                     # the Android APK: libraries, font, Gradle (RELEASE=1 ARM64=1 ARMV7=1 EMULATOR=1; JAVA_HOME)
 #   task install:android DEVICE=<serial>   # the app, built, installed and started over adb
-#   task build:android:native              # the app's Android library and SDL, staged for Gradle (RELEASE=1 ARM64=1)
+#   task build:android:native              # the app's Android library and SDL, staged for Gradle (RELEASE=1 ARM64=1 ARMV7=1 EMULATOR=1)
 #   task check:android                     # the Android shell's unit tests and lint (JAVA_HOME)
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
@@ -203,9 +203,10 @@ tasks:
       - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
 
   icon:
-    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; and the Android app''s launcher icons'
+    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; and the Android app''s launcher icons and its television banner (examples/banner.rs, in the DejaVu Sans the apps carry)'
     cmds:
       - cargo run -q -p pm-display --example icons -- icon ports/machine/android/app/src
+      - '"{{.SH}}" -c ". tools/port/font.sh && font_fetch && cargo run -q -p pm-display --example banner -- ports/machine/android/app/src \"\$FONT_FILE\""'
 
   # -- the iPad and the iPhone ----------------------------------------------------------------------
   #
@@ -230,14 +231,16 @@ tasks:
   # -- Android ------------------------------------------------------------------------------------
   #
   # As KaraokeMachine's `build:android:native`: the scripts are in tools/port/machine/android and
-  # need an Android NDK, `cargo-ndk`, Ninja, CMake and the two Android Rust targets (build.sh checks
+  # need an Android NDK, `cargo-ndk`, Ninja, CMake and the Android Rust targets (build.sh checks
   # them all). The NDK cross-compiles from any host, so this is not gated on a platform. Gradle then
   # packages what they staged (apk.sh), with Cargo.toml's version and a JDK 17 or 21 in JAVA_HOME,
   # which is checked first: the native half is minutes, and learning after it that Gradle cannot run
-  # is minutes lost. One app, for phones and tablets.
+  # is minutes lost. One app, for phones, tablets and televisions: `arm64-v8a` and `armeabi-v7a` (a
+  # television's) by default, as a release; ARM64=1 or ARMV7=1 builds one of them, EMULATOR=1 adds
+  # `x86_64`.
 
   build:android:
-    desc: 'The Android app: the native libraries, the font, and the APK (RELEASE=1, ARM64=1 arm64-v8a only); needs JAVA_HOME at a JDK 17 or 21'
+    desc: 'The Android app: the native libraries, the font, and the APK (RELEASE=1, ARM64=1 arm64-v8a only, ARMV7=1 armeabi-v7a only, EMULATOR=1 x86_64 too); needs JAVA_HOME at a JDK 17 or 21'
     cmds:
       - task: _java-home
       - task: build:android:native
@@ -250,7 +253,7 @@ tasks:
       - '"{{.SH}}" tools/port/machine/android/apk.sh --check {{.CLI_ARGS}}'
 
   install:android:
-    desc: 'The app, built (build:android) and installed and started on DEVICE, a phone''s or a tablet''s adb serial from `adb devices` (RELEASE=1, ARM64=1)'
+    desc: 'The app, built (build:android) and installed and started on DEVICE, a phone''s, a tablet''s or a television''s adb serial from `adb devices` (RELEASE=1, ARM64=1, ARMV7=1, EMULATOR=1)'
     requires:
       vars: [DEVICE]
     cmds:
@@ -263,10 +266,10 @@ tasks:
       - '"{{.SH}}" -c ". tools/port/ndk.sh && java_require"'
 
   build:android:native:
-    desc: 'The app''s Android library with SDL3 and SDL3_ttf, for arm64-v8a and x86_64, checked and staged into ports/machine/android''s jniLibs (RELEASE=1, ARM64=1 arm64-v8a only)'
+    desc: 'The app''s Android library with SDL3 and SDL3_ttf, for arm64-v8a and armeabi-v7a, checked and staged into ports/machine/android''s jniLibs (RELEASE=1, ARM64=1 arm64-v8a only, ARMV7=1 armeabi-v7a only, EMULATOR=1 x86_64 too)'
     cmds:
-      - '"{{.SH}}" tools/port/machine/android/build.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}} {{.CLI_ARGS}}'
-      - '"{{.SH}}" tools/port/machine/android/stage.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}}'
+      - '"{{.SH}}" tools/port/machine/android/build.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}} {{if .ARMV7}}--armv7-only{{end}} {{if .EMULATOR}}--emulator{{end}} {{.CLI_ARGS}}'
+      - '"{{.SH}}" tools/port/machine/android/stage.sh {{if .RELEASE}}--release{{end}} {{if .ARM64}}--arm64-only{{end}} {{if .ARMV7}}--armv7-only{{end}} {{if .EMULATOR}}--emulator{{end}}'
 
   # -- staging ------------------------------------------------------------------------------------
   #

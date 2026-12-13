@@ -3,9 +3,14 @@
   SDL's Java is vendored verbatim and never edited (see src/main/java/org/libsdl/app), so lint does
   not judge it: what it would ask for is a change to SDL, made upstream or not at all. Everything
   else is checked, with warnings as errors (app/build.gradle.kts).
+
+  The television's banner is drawn once, at xhdpi (res/drawable-xhdpi/banner.png, 320 by 180 dp),
+  as Android's TV guidance asks: televisions are xhdpi, and anything else scales that one. So
+  drawable-xhdpi is the only drawable density folder, which IconMissingDensityFolder would refuse.
 -->
 <lint>
     <issue id="all">
         <ignore path="src/main/java/org/libsdl/**" />
     </issue>
+    <issue id="IconMissingDensityFolder" severity="ignore" />
 </lint>
