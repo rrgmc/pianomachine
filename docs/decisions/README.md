@@ -29,6 +29,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A folder with everything in it](foundations.md#a-folder-with-everything-in-it)
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
 - [Every program has its own icon](foundations.md#every-program-has-its-own-icon)
+- [Under its icon the app is "Piano Machine"](foundations.md#under-its-icon-the-app-is-piano-machine)
 - [Code from KaraokeMachine is copied, not shared](foundations.md#code-from-karaokemachine-is-copied-not-shared)
 - [No grading of the player](foundations.md#no-grading-of-the-player)
 
