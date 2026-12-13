@@ -984,7 +984,8 @@ impl Bar {
                     heights: heights.to_vec(),
                     color: over(theme::ACCENT, theme::PANEL, 0.55),
                     // None before the song starts, as on the parts' timelines.
-                    mark: (progress > 0.0).then_some((progress, theme::NOW)),
+                    mark: (progress > 0.0)
+                        .then_some((progress, crate::parts::mark_color(theme::PANEL))),
                 },
                 None,
             );

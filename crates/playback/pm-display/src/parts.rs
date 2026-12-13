@@ -1352,6 +1352,13 @@ impl RowLayout<'_> {
     }
 }
 
+/// The color of the mark across a timeline drawn on `ground`: the hit line's green
+/// ([`theme::NOW`]), but faint, as bright as a gray little more than halfway to the text. A gray
+/// read as the text it stands beside; the hit line's full green was too loud for a panel.
+pub(crate) fn mark_color(ground: Rgb) -> Rgb {
+    mix(ground, theme::NOW, 0.55)
+}
+
 /// Lays out part `index`'s timeline across `line`, under its name, which is drawn over it in
 /// `ink`: the bars in the color the part's notes fall in (dimmer for a part muted), with the mark
 /// across them at `at` of `all`'s `(bins, at)`. The Parts panel and the Lanes panel both draw it,
@@ -1383,7 +1390,7 @@ pub(crate) fn timeline<H: Copy>(
         Kind::Bars {
             heights: bins.to_vec(),
             color,
-            mark: (at > 0.0).then_some((at, theme::NOW)),
+            mark: (at > 0.0).then_some((at, mark_color(theme::STAGE))),
         },
         None,
     );
@@ -2476,8 +2483,8 @@ mod tests {
         assert_eq!(marks(0.0), vec![None; 4], "at the start, no mark");
         assert_eq!(
             marks(0.25),
-            vec![Some((0.25, theme::NOW)); 4],
-            "once playing, the mark, in the hit line's green"
+            vec![Some((0.25, mark_color(theme::STAGE))); 4],
+            "once playing, the mark, in a faint green"
         );
     }
 

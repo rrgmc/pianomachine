@@ -542,10 +542,12 @@ the Play heading could show every part, the option was removed (the Play all but
   a dense drum part does not flatten the rest; a stretch with only held notes is a low bar. An
   on-or-off bar drew a held chord and a run of quick notes alike; notes started per stretch is
   what a player feels as busy, where time sounding would favor long held notes.
-- **The line across a timeline at the current moment is the hit line's green, and is not drawn
-  before the song starts** (2026-12-13; on the parts' timelines and the one under the seek bar).
-  It was a pale gray, close to the text: at the start it stood at the timeline's left end, just
-  before each part's name, and read as a text cursor. Green already means *now* on the stage.
+- **The line across a timeline at the current moment is a faint green, and is not drawn before
+  the song starts** (2026-12-13; on the parts' timelines and the one under the seek bar). It was
+  a gray, which beside a part's name read as the text, and at the start stood just before the
+  name like a text cursor. The green is the hit line's, which already means *now* on the stage,
+  but mixed toward the background as far as the gray was: the hit line's full green was too loud
+  for a panel.
 - The focus changes only what is drawn, never what sounds or which parts are played.
 
 ## Each part's kind of instrument is drawn before its name

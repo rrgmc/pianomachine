@@ -5440,7 +5440,7 @@ const LYRICS_INK: Rgb = (255, 193, 7);
 /// list's cursor.
 /// The hit line's color: [`NOW`], a green of its own, since the stage is full of pale things (the
 /// line at the keys, the note names, the edge of a hit that sounds) and a white line read as one
-/// of them. The timelines' mark is drawn in it too.
+/// of them. The timelines' mark is drawn in it too, faintly ([`crate::parts::mark_color`]).
 const HIT_LINE_COLOR: Color = {
     use crate::ui::theme::NOW;
     Color::RGBA(NOW.0, NOW.1, NOW.2, 245)
