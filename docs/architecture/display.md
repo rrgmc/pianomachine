@@ -549,14 +549,16 @@ anywhere off its buttons is `LanesHit::ToggleOpen`), the letter's `badge`, a lig
 of its parts combined: lit if any is `Some(true)`, none while the lights are off), the name (a dim
 *Lane* when unnamed, the typed text in the accent while naming), and at the right a `Style::Chip`
 saying what it shows (`badge_words`: *Notes*, *Lyrics*, or `lanes-badge-chords`, "Chart ·
-Guitar") that opens its settings, then I play (`Glyph::Play`, in the accent while on), Solo
-(`Glyph::Solo`) and Hide (`Glyph::View`, lit in `theme::SHOWN` while shown), pictures alone, a
-finger's size on a touch screen. A lane of chords or lyrics, which makes no sound, has Hide alone
-and does not unfold. An unfolded lane of notes (`LanesView::opened`) lists its parts indented, as
+Guitar") that opens its settings, then, while `lanes::editing`, a + (`Glyph::Plus`,
+`LanesHit::AddPart`, the anchor of `LanesList::AddPart`, headed *Add a part*; a dim picture with
+no click with every part on it) on a lane that takes parts, then I play (`Glyph::Play`, in the
+accent while on), Solo (`Glyph::Solo`) and Hide (`Glyph::View`, lit in `theme::SHOWN` while shown),
+pictures alone, a finger's size on a touch screen. A lane with no part (lyrics, or chords with
+none) has Hide alone, besides the +, and does not unfold. An unfolded lane (`LanesView::opened`) lists its parts indented, as
 the Parts screen's rows (number square in the part's color, `LanesHit::PartNumber`; light; kind
 picture under a mouse and outside the slim panel; name with the sung line's note; the row itself
 `LanesHit::PartSelect`) with a lane chip at the right (the lane's `badge`, or a dim dash on no
-lane; `LanesHit::PartLane`), then *Add a part* (`Glyph::Plus`; disabled with every part on it).
+lane; `LanesHit::PartLane`).
 *New lane* shows the badge of the letter it would take (`LanesView::free`), and is drawn disabled,
 taking no click, with six lanes. With no lane, a line says to put a part on one. The Layout bar,
 its row heights and Equal boxes, and the 4 × 4 picker are gone from the panel. Its header has
@@ -659,7 +661,7 @@ Pocket's sheet). The Views button is on the Lanes
 panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its picture
 (`Glyph::Views`) alone. Left of Views is Edit (`LanesHit::Edit`, `Glyph::Rename`, lit while
 `LanesView::editing`; a dim picture with no lane, when `lanes::editing` holds anyway), and on
-Pocket's sheet it is left of Close. Out of editing, `Rows` lays out no *Add a part*, no *New lane*
+Pocket's sheet it is left of Close. Out of editing, `Rows` lays out no lane's +, no *New lane*
 and no parts on no lane; the sheet's *Shape* gets a row of its own. After the parts on no lane,
 `Rows::shows_row` lays a row for each of `lanes::unshown` (the chords while no lane shows them,
 the lyrics while the song has them and no lane does): `shows_mark`'s square and picture

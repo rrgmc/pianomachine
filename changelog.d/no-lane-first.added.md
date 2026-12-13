@@ -1,5 +1,5 @@
 - The Lanes panel's part rows show each part's timeline under its name, as the Parts panel does; **G** shows or hides them on both.
-- **Edit**, a pencil in the Lanes panel's header, hides **Add a part**, **New lane** and **Not on a lane** while it is off, leaving the lanes and their parts.
+- **Edit**, a pencil in the Lanes panel's header, hides each lane's **+**, **New lane** and **Not on a lane** while it is off, leaving the lanes and their parts.
 - A right-click on a shape in the list of shapes, or a long press, stands the lanes in it and keeps the list open, to try one after another.
 - The Lanes panel lists **Chords** and **Lyrics** under **Not on a lane** while no lane shows them, each on a colored square with a picture, as **New lane**'s list now leads them.
 - A part's lane chip list ends in **Set as chord part**, under a line, on the Parts and Lanes panels; picking it while ticked goes back to Auto.

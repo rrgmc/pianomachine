@@ -392,11 +392,12 @@ chevron (**>**) that unfolds the card to show the parts on it, and folds them aw
 lane's letter badge, and a light lit while any part on it sounds; its name, or a dim **Lane**
 while it has none; a badge saying what it shows, such as **Notes**, **Chart · Guitar**,
 **Detected · Keys** or **Lyrics**, which opens [the lane's settings](#a-lanes-settings); and its
-switches, **I play**, **Solo** and **Hide**.
+switches, **I play**, **Solo** and **Hide**. While **Edit** (below) is on, a **+** before the
+switches opens a list of the parts not on the lane; pick one to put it there. It is dimmed when
+every part is on the lane already.
 
-Unfolded, a lane of notes lists the parts on it, indented, each drawn as on the Parts panel: its
-number in its color, its light, its kind of instrument's picture, its name, and its **lane chip**.
-Under them, **Add a part** opens a list of the parts not on this lane; pick one to put it there.
+Unfolded, a lane with parts lists them, indented, each drawn as on the Parts panel: its number in
+its color, its light, its kind of instrument's picture, its name, and its **lane chip**.
 
 After the cards come:
 
@@ -411,8 +412,7 @@ After the cards come:
 
 With no lane yet, the panel says so, above New lane.
 
-**Edit**, the pencil in the panel's header, shows or hides what makes and fills lanes: each lane's
-**Add a part**, **New lane** and **Not on a lane**. Lit, they show; off, the panel holds the lanes
+**Edit**, the pencil in the panel's header, shows or hides what makes and fills lanes: each lane's **+**, **New lane** and **Not on a lane**. Lit, they show; off, the panel holds the lanes
 and their parts alone, for playing. A part's lane chip still moves it. With no lane yet they show
 whatever Edit says, since there is nothing else to do. It is on at first, and the app remembers it.
 On a phone the pencil is beside close, and **Shape** stays while Edit is off.

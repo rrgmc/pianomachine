@@ -210,7 +210,7 @@ pub enum LanesHit {
     Rename(Letter),
     /// Remove a lane; its parts, if it holds notes, go on no lane.
     Remove(Letter),
-    /// A lane's *Add a part*: opens or closes [`LanesList::AddPart`].
+    /// A lane's +, while editing: opens or closes [`LanesList::AddPart`].
     AddPart(Letter),
     /// *New lane*: opens or closes [`LanesList::NewLane`].
     NewLane,
@@ -382,8 +382,8 @@ impl LanesLayout {
         let points = match (slim, scale.is_touch()) {
             (true, true) => 436.0,
             (true, false) => 360.0,
-            (false, true) => 460.0,
-            (false, false) => 380.0,
+            (false, true) => 480.0,
+            (false, false) => 400.0,
         };
         scale.pt(points).min(width * 0.6)
     }
@@ -765,7 +765,7 @@ fn edit_button(chrome: &mut Layer<LanesHit>, s: Scale, view: &LanesView, rect: F
 enum Anchor {
     /// A lane's badge saying what it shows.
     Shows(Letter),
-    /// A lane's *Add a part*.
+    /// A lane's +.
     Add(Letter),
     /// *New lane*.
     NewLane,
@@ -960,7 +960,8 @@ impl Rows<'_> {
         let s = self.s;
         let view = self.view;
         let letter = lane.letter;
-        let notes = lane.shows.holds_parts();
+        // Only a lane with parts unfolds: what it would unfold to is its parts.
+        let notes = lane.shows.holds_parts() && !lane.parts.is_empty();
         let open = notes && view.opened.contains(&letter);
         let hh = header_row_h(s);
         let radius = s.pt(10.0);
@@ -1026,13 +1027,14 @@ impl Rows<'_> {
         let text = self.text;
         let view = self.view;
         let letter = lane.letter;
-        let notes = lane.shows.holds_parts();
+        let holds = lane.shows.holds_parts();
+        let notes = holds && !lane.parts.is_empty();
         let ch = control_h(s);
         let cy = header.y + (header.h - ch) / 2.0;
         let gap = s.pt(4.0);
 
         // The switches, from the right: Hide, then Solo and I play on a lane with parts to sound.
-        let sounds = notes && !lane.parts.is_empty();
+        let sounds = notes;
         let mut right = header.x + header.w - s.pt(8.0) - ch;
         let shown = !lane.hidden;
         self.layer.button(
@@ -1067,6 +1069,38 @@ impl Rows<'_> {
                 lane.i_play,
                 LanesHit::IPlay(letter),
             );
+        }
+        // While editing, a lane that takes parts has a + to put one on it, dim when every part
+        // already is.
+        if holds && editing(view) {
+            right -= gap + ch;
+            let add = FRect::new(right, cy, ch, ch);
+            if (0..view.parts.len()).any(|i| !lane.parts.contains(&i)) {
+                let listed = view.list == Some(LanesList::AddPart(letter));
+                self.layer.button(
+                    add,
+                    ("", Some(Glyph::Plus)),
+                    Style::Mini,
+                    listed,
+                    LanesHit::AddPart(letter),
+                );
+                self.anchors.push((Anchor::Add(letter), add));
+            } else {
+                let side = ch * 0.6;
+                self.layer.push(
+                    FRect::new(
+                        add.x + (ch - side) / 2.0,
+                        add.y + (ch - side) / 2.0,
+                        side,
+                        side,
+                    ),
+                    Kind::Picture {
+                        glyph: Glyph::Plus,
+                        color: theme::LINE,
+                    },
+                    None,
+                );
+            }
         }
         right -= s.pt(8.0);
 
@@ -1163,8 +1197,8 @@ impl Rows<'_> {
         );
     }
 
-    /// Lays out an unfolded lane's parts under its header at `(x, y)`, indented, then its *Add a
-    /// part*. How tall they are.
+    /// Lays out an unfolded lane's parts under its header at `(x, y)`, indented. How tall they
+    /// are.
     fn card_parts(&mut self, (x, y, w): (f32, f32, f32), lane: &LaneLine) -> f32 {
         let s = self.s;
         let view = self.view;
@@ -1185,38 +1219,7 @@ impl Rows<'_> {
             }
         }
 
-        // Out of editing, the parts alone.
-        if !editing(view) {
-            return py + s.pt(3.0) - y;
-        }
-        // Add a part, while there is a part not on it.
-        let ch = control_h(s);
-        let words = self.words.msg("lanes-add-part");
-        let add_w = ui::button_width(self.text, s, &words, Some(Glyph::Plus)).min(iw);
-        let add = FRect::new(ix, py + s.pt(2.0), add_w, ch);
-        if (0..view.parts.len()).any(|i| !lane.parts.contains(&i)) {
-            let listed = view.list == Some(LanesList::AddPart(lane.letter));
-            self.layer.button(
-                add,
-                (&words, Some(Glyph::Plus)),
-                Style::Plain,
-                listed,
-                LanesHit::AddPart(lane.letter),
-            );
-            self.anchors.push((Anchor::Add(lane.letter), add));
-        } else {
-            self.layer.push(
-                add,
-                Kind::Button {
-                    label: words.into_owned(),
-                    glyph: Some(Glyph::Plus),
-                    style: Style::ChipDisabled,
-                    on: false,
-                },
-                None,
-            );
-        }
-        add.y + add.h + pad - y
+        py + s.pt(3.0) - y
     }
 
     /// Lays out *New lane* at the top of `(x, y, w)`: the free letter's badge and the words, dim
@@ -1736,21 +1739,25 @@ fn list_items(
             let Some(lane) = lane_of(letter) else {
                 return Vec::new();
             };
-            view.parts
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| !lane.parts.contains(i))
-                .map(|(i, part)| {
-                    part_item(
-                        words,
-                        (i, part),
-                        LanesHit::PutPart {
-                            part: i,
-                            on: PutOn::Lane(letter),
-                        },
-                    )
-                })
-                .collect()
+            // Headed with what it does, as the + it hangs from says nothing.
+            let mut items = vec![ListItem::heading(words.msg("lanes-add-part"))];
+            items.extend(
+                view.parts
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| !lane.parts.contains(i))
+                    .map(|(i, part)| {
+                        part_item(
+                            words,
+                            (i, part),
+                            LanesHit::PutPart {
+                                part: i,
+                                on: PutOn::Lane(letter),
+                            },
+                        )
+                    }),
+            );
+            items
         }
         LanesList::NewLane => {
             let room = view.free.is_some();
@@ -1956,11 +1963,15 @@ mod tests {
         (r.x + r.w / 2.0, r.y + r.h / 2.0)
     }
 
-    /// Asserts each of `hits` is laid out, and a click on its middle hits it.
+    /// Asserts each of `hits` is laid out, and a click on its middle hits it; a card's header,
+    /// whose middle its buttons may cover, at its chevron.
     fn assert_hits(layout: &LanesLayout, hits: &[LanesHit]) {
         for &hit in hits {
             let rect = rect_of(layout, hit).unwrap_or_else(|| panic!("missing {hit:?}"));
-            let (x, y) = center(rect);
+            let (mut x, y) = center(rect);
+            if matches!(hit, LanesHit::ToggleOpen(_)) {
+                x = rect.x + 16.0;
+            }
             assert_eq!(layout.hit(x, y), Some(hit), "{rect:?}");
         }
     }
@@ -2071,6 +2082,8 @@ mod tests {
                 LanesHit::Solo(a),
                 LanesHit::Hide(a),
                 LanesHit::Settings(a),
+                // The +, in the header, folded or not.
+                LanesHit::AddPart(a),
                 LanesHit::Settings(c),
                 LanesHit::Hide(c),
                 LanesHit::NewLane,
@@ -2081,14 +2094,7 @@ mod tests {
             ],
         );
         // Folded: the parts on a lane are inside it, not shown.
-        assert_missing(
-            &layout,
-            &[
-                LanesHit::PartNumber(0),
-                LanesHit::PartLane(0),
-                LanesHit::AddPart(a),
-            ],
-        );
+        assert_missing(&layout, &[LanesHit::PartNumber(0), LanesHit::PartLane(0)]);
         let said = labels(&layout);
         for words in [
             "Right hand",
@@ -2368,10 +2374,7 @@ mod tests {
             ],
         );
         // B stays folded.
-        assert_missing(
-            &layout,
-            &[LanesHit::PartLane(2), LanesHit::AddPart(letter(1))],
-        );
+        assert_missing(&layout, &[LanesHit::PartLane(2)]);
         assert!(layout.content_h > folded.content_h);
         // Indented inside the card, under its header.
         let header = rect_of(&layout, LanesHit::ToggleOpen(a)).unwrap();
@@ -2416,8 +2419,8 @@ mod tests {
             ],
         );
         assert!(labels(&layout).iter().any(|s| s == "Lyrics"));
-        // C, of chords with no part: it unfolds to take one, with nothing to sound yet.
-        assert!(rect_of(&layout, LanesHit::ToggleOpen(c)).is_some());
+        // C, of chords with no part: nothing to unfold or sound yet, and a + to take a part.
+        assert_missing(&layout, &[LanesHit::ToggleOpen(c)]);
         assert_hits(&layout, &[LanesHit::AddPart(c)]);
         assert_missing(&layout, &[LanesHit::IPlay(c), LanesHit::Solo(c)]);
         // With a part on it, it sounds it, and lists it.
@@ -2579,13 +2582,16 @@ mod tests {
         };
         assert_eq!(hits(&v, LanesList::AddPart(b)), [put(0), put(1), put(3)]);
         // Each led by its number on its color, its lane after its name.
+        // Under a heading saying what it does; each led by its number on its color, its lane
+        // after its name.
         let rows = list_items(words(), &v, LanesList::AddPart(b), true);
+        assert_eq!(rows[0], ListItem::heading("Add a part"));
         assert!(matches!(
-            &rows[0],
+            &rows[1],
             ListItem::Item { lead: Lead::Number { number: 1, .. }, detail: Some(d), .. }
                 if d == "Lane A"
         ));
-        assert!(matches!(&rows[2], ListItem::Item { detail: None, .. }));
+        assert!(matches!(&rows[3], ListItem::Item { detail: None, .. }));
 
         let opened = [b];
         let layout = lay(&LanesView {
@@ -2726,9 +2732,10 @@ mod tests {
         let (x, y) = center(layout.list.as_ref().unwrap().rect);
         assert!(layout.covers(x, y));
         assert_eq!(layout.hit(5.0, AREA.y + 5.0), Some(LanesHit::ListClose));
-        // A list whose button is not laid out (a folded lane's Add a part) is not opened.
+        // A list whose button is not laid out (a lane's +, out of editing) is not opened.
         let folded = lay(&LanesView {
             list: Some(LanesList::AddPart(a)),
+            editing: false,
             ..view(&parts, &lanes)
         });
         assert!(folded.list.is_none());

@@ -277,10 +277,11 @@ while putting it on a lane. The rows of a card line up with each other; a card's
 indented, so they do not line up with the parts on no lane. The compact screen's Lanes sheet
 leaves it out, with the rest of the Parts panel.
 
-**The whole Lanes panel is about as wide as the Parts panel** (2026-12-13): 380 points with a
-mouse and 460 on a touch screen, down from 460 and 480. The extra room was for the Columns panel's
-worded switches, long gone; what sets the width now is the header's seven buttons, which the slim
-panel (360 and 436) already fits, so the whole one is only wider by the parts' pictures.
+**The whole Lanes panel is about as wide as the Parts panel** (2026-12-13): 400 points with a
+mouse, down from 460, and 480 on a touch screen, as before. The extra room was for the Columns
+panel's worded switches, long gone; what sets the width now is the header's seven buttons, which
+the slim panel (360 and 436) already fits, and a lane's name beside its +, I play, Solo and Hide
+(380, tried first, cut a name as short as *Right hand*).
 
 Where in the song a part plays is what is looked for while choosing what to play. **On at first**
 (2026-12-03): now that it hides nothing it is worth having from the first run. It is saved under a
@@ -1873,12 +1874,17 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   heads for the chords (the chords' blue), pink with a speech bubble for the lyrics (the sung
   line's note), as do *Chords* and *Lyrics* in *New lane*'s list, which led with nothing.
 - **Edit, a pencil in the header, shows or hides what makes and fills lanes** (2026-12-13): each
-  lane's *Add a part*, *New lane* and *Not on a lane*. Off, the panel is the lanes and their parts
+  lane's + (*Add a part*, below), *New lane* and *Not on a lane*. Off, the panel is the lanes and their parts
   alone, which is what a player looks at once the lanes are set up; a part's lane chip still
   moves it. With no lane yet the panel is edited whatever Edit says, and Edit is dim, since a lane
   is made only from there. On at first, so a new player sees how lanes are made, and remembered.
   The slim panel is wider by a button to keep it; Pocket's sheet has it beside Close, and keeps
   *Shape* on a row of its own while it is off, as the shape makes no lane.
+- **A lane's *Add a part* is a + in its header, while editing** (2026-12-13; it was a line under
+  its parts): left of I play, a picture alone, opening the same list, which is headed *Add a part*
+  to say what it does. A part goes on a lane without unfolding it, and an unfolded card is its
+  parts alone, a line shorter. Dim with every part on the lane. A lane of chords with no part has
+  it too, and no chevron: it unfolds only to its parts.
 - **A lane made or filled from the panel unfolds** (settled 2026-12-12 while building phase 1):
   *New lane* with a part, a lane chip's choice and its right-click unfold the part's lane's card,
   so the part is seen where it went.
