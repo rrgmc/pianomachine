@@ -76,12 +76,12 @@ what only a real remote settles is in the checks below.
 
 ### 6. The picture's delay
 
-- **Game mode**: `setPreferMinimalPostProcessing` on the activity's window, Android 11 and up.
-- **Notes drawn earlier**: a setting in milliseconds, 0 at first, on every platform; the falling
-  notes, the lit keys and the lanes move by it, and the sound does not. It is in View, so the
-  admin page sets it too.
-- **Measured** on a television with a song played on the piano over MIDI: the delay with and
-  without game mode, and the setting that makes notes meet the keys.
+Done on 2026-12-13: game mode asked for by the shell (`MainActivity.askForGameMode`), and
+**Notes earlier** in View's Falling notes (`display.notes_earlier_ms`, the API's
+`notes-earlier`), tried on a computer and on a Google TV Streamer; see [the
+decision](../decisions/interface.md#a-television-shows-the-tablets-layout-larger-and-asks-for-its-game-mode)
+and [the Android notes](../architecture/android.md#on-a-television). Measuring the delay is in the
+checks below.
 
 ## Checks on a television
 
@@ -102,6 +102,12 @@ Only a real remote settles these; `adb` and an emulator do not.
   raised from the search with the remote.
 - **The API from the network on a television**: it starts on the home network
   (`pm_machine_core::tv::is_tv()`), and a route answers another device that gives the code.
+- **The picture's delay**, by eye and ear, on a television over HDMI with a song played on the
+  piano over MIDI: whether the television switches to its game mode when the app starts (its
+  picture mode, or its own latency readout), the **Notes earlier** that makes the notes meet the
+  keys with game mode and without it (a different picture mode on the television), and that with
+  the sound through the television instead 0 keeps sound and notes together. The values found go
+  into the guide as a starting point.
 - **The page from a phone** while the remote is in use: both at once, each change shown on the
   other.
 

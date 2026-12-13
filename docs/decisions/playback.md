@@ -130,6 +130,9 @@ and piano trainers do with their audio and video offsets.
   (positive) or earlier, 10 ms a step within ±300 ms, 0 at first, and remembered. One setting,
   not separate audio and video offsets: the app plays and draws both itself, so what it cannot
   measure is the sum.
+  *Amended 2026-12-13: a screen's picture delay has a setting of its own, [Notes earlier in
+  View](interface.md#a-television-shows-the-tablets-layout-larger-and-asks-for-its-game-mode),
+  added to this one, for a television whose picture is late while the piano's sound is not.*
 - **It moves the screen only, never the sound or the MIDI out**, which already sound when the audio
   says (see [MIDI in and out](#midi-in-and-out-are-a-build-feature)).
 

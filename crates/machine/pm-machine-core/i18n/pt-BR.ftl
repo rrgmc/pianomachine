@@ -272,6 +272,7 @@ notice-input-keyboard-off = O seu teclado não mostrado
 notice-input-size = O seu teclado: { $size }
 midi-keyboard-size = { $keys } teclas, de { $first } a { $last }
 notice-note-timing = Tempo das notas { $ms } ms
+notice-notes-earlier = Notas adiantadas { $ms } ms
 notice-lyrics-off = Letra desligada
 notice-note-names-on = Nomes das notas ligados
 notice-note-names-off = Nomes das notas desligados

@@ -79,7 +79,8 @@ first report rather than running ahead of the music, and it is read once per fra
 frame's start, so how long the events took does not move it.
 
 **The clock's target is what is heard**: the reports less `heard_lag_us` and the person's note
-timing (`display.note_timing_ms`), scaled by the speed. Without it the notes reached the keys
+timing (`display.note_timing_ms`), plus the picture's delay (`display.notes_earlier_ms`, View's
+**Notes earlier**, which may put the target ahead of the reports), scaled by the speed. Without it the notes reached the keys
 about 40 ms before they were heard on a desktop (`task latency`: 32 ms of output latency, 42 ms of
 lag at 48 kHz). After Play the clock starts where the song stopped and steering takes it behind
 the reports, so nothing moves back; on pause it shows the reports again, a jump of the lag forward.
