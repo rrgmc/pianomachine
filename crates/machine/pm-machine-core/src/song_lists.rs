@@ -7,17 +7,17 @@
 //! **Two copies of the app may be open at once, so the file is never written from a stale copy.** Every change
 //! is one [`Edit`], by song key and folder name rather than by place, applied to a fresh read of
 //! the file under a lock (`song-lists.json.lock`, held for the read, the edit and the write), and
-//! written through a temporary file and a rename ([`SongLists::apply`]). Each app notices the
-//! other's changes by reading the file again and comparing it with what it last read or wrote
-//! ([`SongLists::reload`]), which the apps do when the song list is shown and when the window
+//! written through a temporary file and a rename ([`SongLists::apply`]). Each copy notices the
+//! others' changes by reading the file again and comparing it with what it last read or wrote
+//! ([`SongLists::reload`]), which it does when the song list is shown and when the window
 //! gains focus. The file's modified time and length would not do: two writes of the same length
 //! within one tick of the file system's clock look the same.
 //!
 //! **The settings files held the lists before** (`recent`, `favorite_folders`, and `favorites`
 //! before that). At the start ([`SongLists::open`]) they move here: into a new file when there is
-//! none, or merged into the one the other app made, and then taken out of the settings file. The
+//! none, or merged into the one another copy made, and then taken out of the settings file. The
 //! merge unites favorites folders of the same name, case aside, with no song twice, and puts this
-//! app's Recent first and the other's songs not in it after, to [`RECENT_MOST`]. A file that does
+//! copy's Recent first and the other's songs not in it after, to [`RECENT_MOST`]. A file that does
 //! not parse is kept as `song-lists.json.bad`, and the app goes on with none.
 //!
 //! **The first favorites folder is kept unnamed** until the person renames it, and said in the
@@ -311,8 +311,8 @@ impl SongLists {
         &self.lists.folders
     }
 
-    /// Makes `edit` on a fresh read of the file and writes it, so that whatever the other app
-    /// changed meanwhile is kept; afterwards [`Self::recent`] and [`Self::folders`] are the
+    /// Makes `edit` on a fresh read of the file and writes it, so that whatever another copy of the
+    /// app changed meanwhile is kept; afterwards [`Self::recent`] and [`Self::folders`] are the
     /// file's. Without a file, or in a run that writes nothing, the change is made here only.
     pub fn apply(&mut self, edit: &Edit) {
         let Some(file) = self.file.clone().filter(|_| self.writes) else {
@@ -333,7 +333,7 @@ impl SongLists {
         if let Some((before, text)) = before
             && before == self.lists
         {
-            // The change was made already, here or in the other app.
+            // The change was made already, here or in another copy of the app.
             self.seen = Some(text);
         } else {
             self.write(&file);
@@ -509,7 +509,7 @@ fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
 /// system without locks, an app stuck holding it), the change goes ahead without it.
 struct Lock(Option<File>);
 
-/// How long to wait for the other app to finish its change.
+/// How long to wait for another copy of the app to finish its change.
 const LOCK_WAIT: Duration = Duration::from_secs(1);
 
 impl Lock {

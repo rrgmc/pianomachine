@@ -169,7 +169,7 @@ pub struct FrameView<'a> {
     /// Combined timeline of the parts on the lanes, drawn under the seek bar; `None` when hidden.
     pub seek_timeline: Option<&'a [f32]>,
     /// On a compact screen, the room to lay out in, in pixels (the window less its safe area):
-    /// no title row, and Pocket's bar at the foot, the folding menu's button at its left end
+    /// no title row, and the compact bar at the foot, the folding menu's button at its left end
     /// ([`SongFrame::new`]). `None` lays out the whole frame.
     pub compact: Option<FRect>,
     /// On a compact screen, the height in pixels of the lyrics' strip kept at the foot, over the
@@ -575,13 +575,13 @@ impl SongFrame {
     }
 
     /// Lays out the frame of a compact screen, `size` pixels, in `room` ([`FrameView::compact`]):
-    /// no title row, as Pocket's All parts has none; the bar at the foot of the room, its
-    /// background to the window's edges, the folding menu's button at its left end, and play, the
-    /// time and the seek bar after it. Its stage is the room over the bar, with no panel beside
-    /// it: a compact screen's panels are sheets over the notes. A strip of lyrics at the foot
-    /// ([`FrameView::lyrics_foot`]) goes as Pocket's: in landscape, one no taller than the bar
-    /// takes the bar's right part, the bar keeping 45% of the room (320 points at least); else it
-    /// lies across the room over the bar, and the stage ends above it.
+    /// no title row; the bar at the foot of the room, its background to the window's edges, the
+    /// folding menu's button at its left end, and play, the time and the seek bar after it. Its
+    /// stage is the room over the bar, with no panel beside it: a compact screen's panels are
+    /// sheets over the notes. A strip of lyrics at the foot ([`FrameView::lyrics_foot`]): in
+    /// landscape, one no taller than the bar takes the bar's right part, the bar keeping 45% of the
+    /// room (320 points at least); else it lies across the room over the bar, and the stage ends
+    /// above it.
     fn compact(text: &Text, view: &FrameView, size: (f32, f32), room: FRect) -> Self {
         let s = view.scale;
         let words = crate::words::messages(view.locale);
@@ -1261,7 +1261,7 @@ mod tests {
         assert!(has(FrameHit::PlayPause) && has(FrameHit::Seek));
         assert!(
             !has(FrameHit::Restart) && !has(FrameHit::Speed),
-            "Pocket's bar"
+            "the compact bar"
         );
         // The stage is the room over the bar, a panel beside it or not: sheets lie over it.
         assert_eq!(frame.stage, frame.body);

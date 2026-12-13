@@ -432,8 +432,8 @@ pub struct PanelState {
     pub lyrics_position: Option<LyricsPosition>,
     /// Whether the chord that last reached the keys is named.
     pub last_chord: bool,
-    /// Whether the song has a chord part, so the lyrics can show its chords; `false` where none
-    /// can be chosen (Pocket). The chord part itself is chosen on the Parts panel.
+    /// Whether the song has a chord part, so the lyrics can show its chords. The chord part itself
+    /// is chosen on the Parts panel.
     pub has_chord_part: bool,
     /// Whether the View panel offers the color guide.
     pub color_guide: bool,
@@ -448,9 +448,8 @@ pub struct PanelState {
     pub every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage.
     pub grid_speed: bool,
-    /// Whether the drums are a box of their own in the grid, rather than a row of pads; `None`
-    /// where the drums' row is always under the grid (Pocket).
-    pub grid_drums: Option<bool>,
+    /// Whether the drums are a box of their own in the grid, rather than a row of pads.
+    pub grid_drums: bool,
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar.
     pub seek_timeline: bool,
     /// Whether the chord held on a MIDI instrument is named above the keys, and the split that
@@ -490,8 +489,8 @@ pub struct PanelState {
     pub folded: Vec<PanelSection>,
 }
 
-/// A piece of a panel shown on its own: Pocket's panels, one at a time over the notes, each the
-/// full app's rows for what its menu item names.
+/// A piece of a panel shown on its own: a compact screen's panels, one at a time over the notes,
+/// each the whole layout's rows for what its menu item names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sheet {
     /// The speed, and the loop: the Practice panel's.
@@ -511,7 +510,7 @@ pub enum Sheet {
 }
 
 impl Sheet {
-    /// Every sheet, in the order Pocket's menu lists them.
+    /// Every sheet, in the order the compact menu lists them.
     pub const ALL: [Self; 7] = [
         Self::SpeedLoop,
         Self::Transpose,
@@ -1021,8 +1020,8 @@ impl SidePanelLayout {
 
     /// Lays out `sheet`, a piece of a panel on its own, titled `title`, over `area` (the room
     /// between the window's safe edges), as wide as a phone's screen and no wider than
-    /// [`Sheet::MOST_PT`], at its right, scrolled down by `scroll` pixels: Pocket's panels, one
-    /// at a time over the notes.
+    /// [`Sheet::MOST_PT`], at its right, scrolled down by `scroll` pixels: a compact screen's
+    /// panels, one at a time over the notes.
     #[must_use]
     pub fn sheet(
         text: &Text,
@@ -1532,13 +1531,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-grid-speed-hint")),
             Control::Switch(state.grid_speed, SideHit::GridSpeed),
         );
-        if let Some(on) = state.grid_drums {
-            rows.row(
-                &w("panel-grid-drums"),
-                Some(&w("panel-grid-drums-hint")),
-                Control::Switch(on, SideHit::GridDrums),
-            );
-        }
+        rows.row(
+            &w("panel-grid-drums"),
+            Some(&w("panel-grid-drums-hint")),
+            Control::Switch(state.grid_drums, SideHit::GridDrums),
+        );
         rows.row(
             &w("panel-drum-tracks"),
             Some(&w("panel-drum-tracks-hint")),

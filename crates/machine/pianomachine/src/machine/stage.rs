@@ -126,7 +126,7 @@ impl App {
             .unwrap_or(FRect::new(0.0, 0.0, stage.w.max(1.0), stage.h.max(1.0)))
     }
 
-    /// The layout the Stage stands in: Pocket's shape on a compact screen, else the lanes' own.
+    /// The layout the Stage stands in: the compact shape on a compact screen, else the lanes' own.
     fn stage_layout(&self) -> Option<Layout> {
         let loaded = self.loaded.as_ref()?;
         self.compact_layout()

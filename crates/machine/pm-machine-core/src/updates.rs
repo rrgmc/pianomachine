@@ -322,7 +322,7 @@ impl Offer {
     }
 }
 
-/// Does what a look `found`, the same in both apps: a newer release is offered on `songs`, the
+/// Does what a look `found`: a newer release is offered on `songs`, the
 /// song list, and the notice to say now is returned. Check now's find, made while a song is open
 /// (`browsing` false), says where the offer waits; an automatic one says nothing until the song
 /// list shows it.

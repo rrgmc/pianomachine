@@ -1,6 +1,6 @@
 //! A song made ready to play: read from its package or its file, its notes grouped into parts.
 //!
-//! **Both apps open a song the same way.** A song of a package is prepared with its curated parts
+//! **Every song opens the same way.** A song of a package is prepared with its curated parts
 //! ([`Prepared::curated`]); a loose file, picked on its own or listed from a folder of loose
 //! files, with the parts the Package Builder would suggest ([`Prepared::suggested`]), or one per
 //! channel when those cannot be made. What a song was prepared from is kept ([`Curation`]), so
