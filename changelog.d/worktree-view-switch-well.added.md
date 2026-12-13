@@ -1,0 +1,1 @@
+- A part's picture in a lane's label, and in each box of All parts, is crossed out in red while the part is muted, framed in light blue while it is soloed, and dimmed while another part's solo leaves it out.

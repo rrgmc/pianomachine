@@ -199,7 +199,9 @@ A part selected on the screen while the Lanes panel is open is selected there, i
 unfolded to show it, and Parts shows it selected when you switch to it; with any other panel open,
 or none, the Parts panel opens on it. In All parts, a part on a lane has a small square
 in its picture's corner, in its lane's color, with the lane's letter where it fits, so you can see
-which parts are on the Stage and where.
+which parts are on the Stage and where. A part's picture in a label also shows how it is switched
+in the Parts panel: crossed out in red while it is muted, framed in light blue while it is soloed,
+and dimmed while another part's solo leaves it out.
 **Right-click** a part's picture in a lane's label
 to solo it, or unsolo it, as its Solo button does. To keep another
 part in view, put it on [another lane](#lanes), beside the one you learn. Every song
