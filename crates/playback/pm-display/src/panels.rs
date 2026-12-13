@@ -319,8 +319,6 @@ pub enum SideHit {
     InputSize(bool),
     /// The falling notes a step later (`true`) or earlier against the sound.
     NoteTiming(bool),
-    /// The falling notes drawn a step earlier (`true`) or less early, for the picture's delay.
-    NotesEarlier(bool),
     /// When the screen is kept from sleeping.
     ScreenOn(ScreenOn),
     /// The chords the lanes show.
@@ -467,9 +465,6 @@ pub struct PanelState {
     pub bank: String,
     /// How much later than the sound the falling notes land, in milliseconds.
     pub note_timing_ms: i16,
-    /// How much earlier than the sound the falling notes are drawn, in milliseconds: the
-    /// picture's delay (the View panel).
-    pub notes_earlier_ms: u16,
     /// How the recommended bank's download is going, while it downloads.
     pub bank_status: Option<String>,
     /// What can be done with the bank.
@@ -1391,22 +1386,7 @@ fn view(rows: &mut Rows, state: &PanelState) {
                 Some(&w("panel-color-guide-hint")),
                 Control::Button(w("panel-color-guide-open"), SideHit::ColorGuide),
             );
-        } // The picture's delay: what a television adds to the notes and not to the piano's sound.
-        let earlier = words
-            .msg_with(
-                "panel-notes-earlier-value",
-                &[("ms", state.notes_earlier_ms.to_string().into())],
-            )
-            .into_owned();
-        rows.row(
-            &w("panel-notes-earlier"),
-            Some(&w("panel-notes-earlier-hint")),
-            Control::Stepper(
-                earlier,
-                SideHit::NotesEarlier(false),
-                SideHit::NotesEarlier(true),
-            ),
-        );
+        }
     });
     rows.section(PanelSection::Chords, |rows| {
         let sources: Vec<String> = RollChords::ALL

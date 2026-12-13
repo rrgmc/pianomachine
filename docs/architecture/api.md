@@ -148,9 +148,9 @@ and presses its hit through `App::side_click`, the panel's own click handler. A 
 number is pressed until it is there or moves no further. Only a control the panel shows now can be
 set, so the API can do nothing the panel could not. The numbers behind Practice's steppers
 (`number`) come from `pm_machine_core::practice`'s bounds, filled in by the app (`App::number`),
-and so do the notes' two timings, song or none: Settings' `note-timing` (−300 to 300 ms) and
-View's `notes-earlier` (0 to 300 ms, the picture's delay), both in steps of 10, so
-`{"value": 120}` to `POST /panels/view/controls/notes-earlier` draws the notes 120 ms early.
+and so does the note timing, song or none: Settings' `note-timing`, −300 to 300 ms in steps of
+10, so `{"value": -120}` to `POST /panels/settings/controls/note-timing` draws the notes 120 ms
+early, for a television's picture delay.
 
 Practice, View and Settings are described this way. A row that opens a list on the app's screen
 (Settings' Language, the bank) opens it there. Lanes and Parts are not rows: a card a lane with

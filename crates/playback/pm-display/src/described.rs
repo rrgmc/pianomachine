@@ -181,7 +181,6 @@ impl SideHit {
             Self::InputKeyboard => "input-keyboard",
             Self::InputSize(_) => "input-size",
             Self::NoteTiming(_) => "note-timing",
-            Self::NotesEarlier(_) => "notes-earlier",
             Self::ScreenOn(_) => "screen-on",
             Self::RollChords(_) => "roll-chords",
             Self::LyricChords(_) => "lyric-chords",
@@ -226,7 +225,6 @@ impl SideHit {
             | Self::ChordSplit(up)
             | Self::InputSize(up)
             | Self::NoteTiming(up)
-            | Self::NotesEarlier(up)
             | Self::MidiLevel(up) => step(up),
             Self::LyricsPosition(position) => Some(position.name()),
             Self::StaffLine(line) => Some(line.name()),
@@ -413,7 +411,7 @@ mod tests {
                 ..Controls::default()
             },
             click_volume: 100,
-            notes_earlier_ms: 120,
+            note_timing_ms: -120,
             // Folded sections are described all the same.
             folded: vec![PanelSection::Lyrics, PanelSection::Notes],
             ..PanelState::default()
@@ -487,13 +485,18 @@ mod tests {
         assert_eq!(*chosen, Some(0));
         assert_eq!(hits[1].option_id(), Some("part"));
         assert!(view.row("speed").is_none(), "Practice's");
-        let earlier = view.row("notes-earlier").expect("the picture's delay");
+    }
+
+    #[test]
+    fn the_note_timing_is_described_with_its_sign() {
+        let settings = SidePanelLayout::describe(Locale::English, PanelId::Settings, &state());
+        let timing = settings.row("note-timing").expect("the note timing");
         assert_eq!(
-            earlier.control,
+            timing.control,
             DescribedControl::Stepper {
-                value: "120 ms".into(),
-                down: SideHit::NotesEarlier(false),
-                up: SideHit::NotesEarlier(true),
+                value: "-120 ms".into(),
+                down: SideHit::NoteTiming(false),
+                up: SideHit::NoteTiming(true),
             }
         );
     }
@@ -526,8 +529,8 @@ mod tests {
         );
         assert_eq!(SideHit::Control(ControlHit::LoopB).option_id(), Some("end"));
         assert_eq!(SideHit::HitLine.option_id(), None);
-        assert_eq!(SideHit::NotesEarlier(true).control_id(), "notes-earlier");
-        assert_eq!(SideHit::NotesEarlier(false).option_id(), Some("down"));
+        assert_eq!(SideHit::NoteTiming(true).control_id(), "note-timing");
+        assert_eq!(SideHit::NoteTiming(false).option_id(), Some("down"));
         assert_eq!(PanelId::from_key("view"), Some(PanelId::View));
         assert_eq!(PanelId::Practice.key(), "practice");
         assert_eq!(PanelSection::MidiOut.name(), "midi-out");

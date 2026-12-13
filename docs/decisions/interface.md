@@ -1255,7 +1255,7 @@ Settled while building it (2026-12-13):
 
 **A television lays the app out as a tablet in landscape, at a scale that makes its window about
 1,280×720 points, so text and targets read from across a room. It asks the television for its game
-mode, and a setting draws the falling notes earlier by the picture's delay** (2026-12-13).
+mode, and the note timing draws the falling notes earlier by the picture's delay** (2026-12-13).
 
 - **Larger, not a new layout.** A 1080p screen seen from three meters needs one and a half to two
   times a desktop's sizes. At 1,280×720 the window is the desktop's default size, laid out as on a
@@ -1267,26 +1267,34 @@ mode, and a setting draws the falling notes earlier by the picture's delay** (20
   so the two agree. A song played on the piano over MIDI, or keys lit by the piano's MIDI input,
   sounds at once while the picture is late; a setting, in milliseconds, draws the notes that much
   ahead. It is 0 at first, and on every platform, since a projector or a computer on a television
-  is late the same way.
+  is late the same way. *Amended 2026-12-13: the setting is [the note
+  timing](playback.md#a-note-reaches-the-keys-when-it-is-heard), set below zero; see below.*
 
 Settled while building it (2026-12-13):
 
-- **Notes earlier, in View's Falling notes**: milliseconds, 0 to 300 in steps of 10, under the
-  name `notes-earlier`, with `--notes-earlier MS` for one run. It moves everything drawn from the
-  song's time (the falling notes, the keys they light, every lane, the bottom bar's time), never
-  the sound or MIDI out, as [the note timing](playback.md#a-note-reaches-the-keys-when-it-is-heard)
-  does, and the two add up. They are kept apart, though either could stand for the other, because
-  they follow different things: the note timing the sound's path and the player's feel, either way;
-  this one the screen's, only earlier, set once for a screen and left alone whatever plays the
-  sound. It is KaraokeMachine's lyric offset for the notes, its picture's lag kept apart from the
-  sound's in the same way.
+- **The note timing is the one setting for it**, in Settings' Sound, −300 to 300 ms in steps of
+  10, the API's `note-timing`: below zero it draws the notes earlier. It moves everything drawn
+  from the song's time (the falling notes, the keys they light, every lane, the bottom bar's
+  time), never the sound or MIDI out. *Amended 2026-12-13, the same day:* it was first a setting
+  of its own, **Notes earlier** in View's Falling notes (0 to 300 ms, `notes-earlier`,
+  `--notes-earlier MS`), added to the note timing and kept apart from it as KaraokeMachine keeps
+  its picture's lag apart from the sound's, so that it could be set once for a screen whatever
+  plays the sound. The person asked for one: two steppers that move the same notes and add up
+  leave a player asking which to step, the note timing's range already reaches 300 ms earlier, and
+  a television's delay is one more of the delays [the note
+  timing](playback.md#a-note-reaches-the-keys-when-it-is-heard) was made for. It stays in Settings
+  rather than moving to View: both are set up from the admin page on a television, and on a
+  computer or a tablet it is set once with the sound's other choices. A saved
+  `display.notes_earlier_ms` is read into it once, as much earlier and within its range; the flag
+  is gone, never having been in a release. Changing where the sound comes from (the piano over
+  MIDI, or the television) now means stepping it again.
 - **Game mode is asked on every Android device**, not only on a television: Android 11 and up, as
   the window's preference, which a display without a game mode ignores; a phone on an HDMI cable
   gets it too. What Android says of the display (`isMinimalPostProcessingSupported`) is logged; the
   app shows nothing of it, since whether the television switched is seen on the television.
-- **The delay is measured by ear, with the setting itself**: a song played on the piano over MIDI
-  while the setting is stepped from the admin page, until the notes meet the keys as they sound.
-  No measuring screen: a flash answered with a key press measures the player's reaction as well,
+- **The delay is measured by ear, with the note timing itself**: a song played on the piano over
+  MIDI while the setting is stepped from the admin page, until the notes meet the keys as they
+  sound. No measuring screen: a flash answered with a key press measures the player's reaction as well,
   which is larger than the delay, and Android reports no television's picture delay.
 
 ## Ctrl or Alt with Backspace clears what is typed

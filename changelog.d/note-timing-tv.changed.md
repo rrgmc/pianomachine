@@ -1,0 +1,1 @@
+- **Note timing** in Settings also makes up for a television's or a projector's picture delay: set below zero, it draws the falling notes, the keys they light and the lanes earlier, for a song played on your piano while the screen shows it late. It is set from the admin page as well.
