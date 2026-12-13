@@ -1423,14 +1423,22 @@ the map, on a phone).
   **Stage**, in the title row, only switch the app's screen: the map stays the Stage's either way, and moving a lane
   on it while the app shows All parts switches the app to the Stage, as Arrange does. With no
   lanes yet, the map says to add one with **New lane** in the Lanes tab.
-- **Lanes**: a compact card for each lane, its parts on its first line, with the app's pictures for **I play** (a triangle), **Solo**
-  (headphones) and the eye, lit while the lane is shown and pressed to hide it, its settings (what it
-  shows, drawn as, its clef, its chords' source…), its parts, **Rename**, a letter to swap with,
-  and **Remove lane**; under them **New lane**, with a part, chords or the lyrics.
-- **Parts**: each part with its lane (no lane, a lane or a new one), **Solo** and **Mute** with
-  the app's pictures (headphones, a circle struck through), and its color, chosen by pressing the
-  part's number, which shows it (**Automatic color** puts the part's own back); the chord part,
-  and **Reset**. **Parts by channel** is in the View tab, as in the app.
+- **Lanes**: laid out as the app's Lanes panel. A line for each lane: the arrow that unfolds it to
+  list its parts, its letter, its name, what it shows (**Notes**, pressed to open the lane's
+  settings, **Rename**, a letter to swap with and **Remove lane** under it, and pressed again to
+  close them), **+** to put a part on it, and the app's pictures for **I play** (a triangle),
+  **Solo** (headphones) and the eye, lit while the lane is shown and pressed to hide it. An
+  unfolded lane lists its parts, indented, each as on the Parts panel; the double chevron by the
+  title unfolds every lane, or folds them all once all are open, and the page remembers which are
+  open. Under the lanes come **+ New lane**, with a part, chords or the lyrics, and **Not on a
+  lane**: each part on no lane, then **Chords** and **Lyrics** while no lane shows them, each with
+  **+** to give it a lane.
+- **Parts**: laid out as the app's Parts panel. Each part's number, in its color: pressed, it
+  [finds the part's notes](#parts) on the screen for two seconds, as in the app; right-clicked or
+  held, it opens the color to choose, and **↺** then puts the part's own back. Then its name,
+  **Solo** and **Mute** in the app's pictures (headphones, a circle struck through), and its
+  [lane chip](#lanes): its lane's letter in its color, or **–** on no lane, whose list names the
+  lanes by letter (no lane, a lane or a new one). Under the parts, the chord part and **Reset**. **Parts by channel** is in the View tab, as in the app.
 
   **Remove lane**, **Reset**, and **Delete** for a view or a folder ask twice, as on the app's
   screen: the first press lights the button, which reads **Sure? Remove lane**, **Sure?**, **Sure?

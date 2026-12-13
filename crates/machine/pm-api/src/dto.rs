@@ -838,6 +838,8 @@ pub enum StageCommand {
     },
     /// The chord part: a part's number, or none for Auto.
     ChordPart(Option<usize>),
+    /// Part `.0`'s notes found on the screen, for two seconds, as pressing its number in the app.
+    Spotlight(usize),
     /// Every part back as the song opened.
     Reset,
 }

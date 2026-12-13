@@ -871,6 +871,11 @@ fn change_stage(stage: &mut StageDto, command: StageCommand) -> Result<(), Contr
                 each.chord_part = Some(i) == part;
             }
         }
+        StageCommand::Spotlight(part) => {
+            if part >= stage.parts.len() {
+                return Err(ControlError::Unknown("there is no such part".into()));
+            }
+        }
         StageCommand::Reset => *stage = first_stage(),
     }
     // A part's lane and a lane's parts agree.

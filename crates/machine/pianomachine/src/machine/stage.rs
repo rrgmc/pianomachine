@@ -404,6 +404,16 @@ impl App {
                 }
                 self.set_chord_part(part);
             }
+            StageCommand::Spotlight(part) => {
+                let loaded = self.loaded.as_mut().ok_or(ControlError::NoSong)?;
+                if part >= loaded.parts.parts.len() {
+                    return Err(ControlError::Unknown(format!(
+                        "the song has no part {part}"
+                    )));
+                }
+                loaded.pick(part);
+                self.spotlight = Some((part, std::time::Instant::now()));
+            }
             StageCommand::Reset => {
                 // The second press Reset asks for, given at once.
                 self.reset_asked = Some(std::time::Instant::now());

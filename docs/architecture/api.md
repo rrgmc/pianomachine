@@ -67,6 +67,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `PUT /lanes/{lane}/settings/{setting}` | `i-play`, `solo` (a lane that sounds) and `hide`: `{"value": true}`, or no body to turn it over; a setting of the lane's `settings` (`shows`, `from`, `drawn`, `bass`, `clef`, `drums`): `{"value": "staff"}`, an option's `id` |
 | `PUT /parts/{part}/settings/{setting}` | `lane`: `{"value": "none"\|"A"\|"new"}`, an `id` of the part's `lanes`; `mute`, `solo`: as a switch; `color`: `{"value": "#ff8000"}`, or no body for the part's own |
 | `PUT /parts/chord-part` | `{"value": 2}` (a part) or `"auto"` |
+| `POST /parts/{part}/spotlight` | Finds the part's notes on the screen for two seconds and picks it, as pressing its number in the app's Parts panel |
 | `POST /parts/reset` | Every part back as the song opened: Reset's second press, given at once. These answer `StageDto` as it is then; `{lane}` is a letter, either case, 404 `unknown` for one the song has not, as for a part, a divider or a setting; 422 `rejected` for a value it does not take |
 | `POST /transport/play`, `/pause`, `/restart` | As the bottom bar's buttons; 204 |
 | `POST /transport/seek` | `{"position_ms": n}`; 204 |

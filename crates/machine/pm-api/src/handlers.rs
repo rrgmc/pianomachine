@@ -427,6 +427,16 @@ pub async fn set_chord_part(
     stage(&state, StageCommand::ChordPart(part)).await
 }
 
+/// `POST /api/v1/parts/{part}/spotlight`: finds the part's notes on the screen for two seconds,
+/// as pressing its number in the app's Parts panel; picks the part too.
+pub async fn spotlight_part(
+    State(state): State<ApiState>,
+    RoutePath(part): RoutePath<String>,
+) -> ApiResult<Json<StageDto>> {
+    let part = place(&part, "part")?;
+    stage(&state, StageCommand::Spotlight(part)).await
+}
+
 /// `POST /api/v1/parts/reset`: every part back as the song opened, as the Parts panel's Reset
 /// once confirmed.
 pub async fn reset_parts(State(state): State<ApiState>) -> ApiResult<Json<StageDto>> {
