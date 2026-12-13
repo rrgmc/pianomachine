@@ -1232,6 +1232,25 @@ practicing, again and again, from the piano bench.
 - **The hints name no keyboard keys**, as [on a touch
   screen](#on-a-touch-screen-the-hints-name-no-keys).
 
+Settled while building it (2026-12-13):
+
+- **OK takes the seek bar, and the larger steps are fifteen seconds.** The bar is one row, the seek
+  bar between Play and the loop: had Left and Right always seeked there, the loop and the speed
+  past it would have been reached only round by the title row, and the loop is what practice
+  presses most after Play. So the highlight passes along the seek bar as along any button; OK takes
+  it, Left and Right then go back or forward fifteen seconds (three of the five-second steps), and
+  OK, Up, Down or BACK let it go. The ring is heavier while it is taken.
+- **Views sits on the title row left of the rule**, beside the view switch, on a television only:
+  it opens a list, not a panel. Its list holds the song's views alone; when there are none it
+  says they are made from a phone or a computer.
+- **Up on the song list lands on the filter shown**, else the search, so a press of OK there
+  changes nothing by surprise.
+- **From a phone turns the API to the home network** where it was not, before showing the card:
+  the page is how a television is set up, and with the API off nothing could turn it on again
+  from the remote. The empty list shows the card once a run, so BACK closes it for good.
+- **A pointer hides the highlight** when it moves or presses; a mouse event with no movement does
+  not, so a television that reports pointers it does not have keeps it.
+
 ## A television shows the tablet's layout, larger, and asks for its game mode
 
 **A television lays the app out as a tablet in landscape, at a scale that makes its window about
@@ -1547,6 +1566,14 @@ only once an app has paired it, unlike a computer, which pairs in its own settin
 (`CABTMIDICentralViewController`) is what other music apps show, so it is familiar, and it costs
 the app nothing to draw. Once paired the keyboard is a port as any other, chosen under MIDI out and
 in; the row is left out where the system pairs on its own.
+
+**A keyboard paired from Pair… becomes the MIDI output and the MIDI input at once** (2026-12-13).
+Whoever pairs a keyboard means to play along on it, so the trip to Change under MIDI out and again
+under MIDI in was two more steps every time. The pairing is the shell's or the system's, which
+tells the app nothing, so for three minutes after Pair… the app reads the port lists once a second
+and takes the first device port that was not there before: the output, and the input of the same
+name (else the first new input). Choosing a port by hand meanwhile ends the watch, so nothing
+changes under the player's feet; a device that is only an output or only an input gets that one.
 
 **Keys held on the instrument are marked, not filled** (2026-11-30): an outline and a bar over the
 key's own color, dark on light keys and light on dark ones. The key's fill already says which note

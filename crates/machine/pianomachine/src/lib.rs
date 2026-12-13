@@ -184,6 +184,7 @@ mod bank;
 mod lane_args;
 mod machine;
 mod register;
+mod remote;
 // The phones' entry point is `phone.rs`, which only Android and iOS compile.
 #[cfg(any(target_os = "android", target_os = "ios"))]
 mod phone;
@@ -2577,6 +2578,18 @@ struct App {
     /// The card with that address, its QR code and the code, while it is open: over either
     /// screen, as a list is.
     api_card: Option<ChoiceList>,
+    /// Whether a television's empty song list has shown the card once: BACK closes it, and it
+    /// stays closed.
+    empty_card_shown: bool,
+    /// Where a television's highlight is on the song screen; `None` while it is hidden
+    /// ([`remote`]).
+    highlight: Option<remote::Highlight>,
+    /// Where it was drawn last, its middle in pixels: the highlight goes to the button nearest it
+    /// when the one it was on has gone.
+    highlight_at: (f32, f32),
+    /// Where a television's highlight is above the song list's songs: the search, a filter, a
+    /// title row button; `None` while it is on the songs.
+    songs_highlight: Option<BrowserHit>,
     /// What the app shows the API's clients, published from the main loop ([`App::publish_live`]).
     live: Arc<pm_api::Live>,
     /// When it was last published.
@@ -2913,6 +2926,7 @@ impl App {
 
     /// Back to the browser, pausing the song.
     fn back_to_browser(&mut self) {
+        self.highlight = None;
         self.send(Command::Pause);
         self.browsing = true;
         self.songs.reload_lists();
@@ -4313,6 +4327,15 @@ impl App {
         }
     }
 
+    /// A television's From a phone: the card for the page, the API first turned to the home
+    /// network where it is not, since the page is how a television is set up.
+    fn open_page_card(&mut self) {
+        if self.api_address.is_none() {
+            self.choose_listening(Listening::HomeNetwork);
+        }
+        self.open_api_card();
+    }
+
     /// Opens the card with the page's address, its QR code and the code, while the home network
     /// is listened to.
     fn open_api_card(&mut self) {
@@ -4515,7 +4538,12 @@ impl App {
         self.frame_size = (w as f32, h as f32);
         self.safe = pm_machine_core::window::safe_area_pixels(canvas, self.faked_safe_area);
         let room = self.room();
-        let fit = Fit::of(&self.text, (room.w, room.h), self.scale);
+        // A television is never compact: its window is always the whole layout's.
+        let fit = if pm_machine_core::tv::is_tv() {
+            Fit::Whole
+        } else {
+            Fit::of(&self.text, (room.w, room.h), self.scale)
+        };
         let first = !std::mem::replace(&mut self.fit_known, true);
         if fit != self.fit {
             self.fit = fit;
@@ -4696,6 +4724,7 @@ impl App {
             midi: &tags,
             midi_connected: connected,
             panel: self.panel,
+            views: pm_machine_core::tv::is_tv(),
             every: self.loaded.as_ref().is_some_and(Loaded::every),
             transport: Transport {
                 playing,
@@ -4738,6 +4767,7 @@ impl App {
         match hit {
             FrameHit::Back => self.back_to_browser(),
             FrameHit::Panel(id) => self.toggle_panel(id),
+            FrameHit::Views => self.open_views(),
             FrameHit::Every(on) => self.every_click(on),
             FrameHit::Midi(index) => self.midi_tag_click(index),
             FrameHit::Favorite => self.toggle_song_favorite(),
@@ -5625,7 +5655,13 @@ impl App {
             SideHit::ApiCard => self.open_api_card(),
             SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
             SideHit::CheckUpdates => self.updates.check_now(&self.settings),
-            SideHit::Bluetooth => ioscfg::show_bluetooth_pairing(),
+            SideHit::Bluetooth => {
+                #[cfg(feature = "midi")]
+                if let Some(midi) = &mut self.midi {
+                    midi.begin_pairing();
+                }
+                ioscfg::show_bluetooth_pairing();
+            }
             SideHit::DownloadBank => self.start_download(),
             SideHit::ChooseBank => self.want_bank_file(),
             SideHit::DefaultBank => self.default_bank(),
@@ -5650,6 +5686,128 @@ impl App {
 
     /// Draws the song's screen at `now_us` into `canvas`: the stage, the frame around it, the
     /// notices, and any list or the keys sheet over all of it.
+    /// Hides a television's highlight, on either screen: a mouse moved or a touch, which point
+    /// at what they press.
+    fn hide_highlights(&mut self) {
+        if self.highlight.is_some() || self.songs_highlight.is_some() {
+            tracing::debug!("a pointer hid the highlight");
+        }
+        self.highlight = None;
+        self.songs_highlight = None;
+    }
+
+    /// Does what a television's remote asked on the song screen ([`remote::song_key`]).
+    fn remote_act(&mut self, act: remote::SongAct) {
+        use remote::{Highlight, SongAct};
+        match act {
+            SongAct::PlayPause => self.control(ControlHit::PlayPause),
+            SongAct::SeekBy(by) => {
+                let (now, _) = self.position();
+                self.send(Command::Seek(now.saturating_add_signed(by)));
+            }
+            SongAct::Show => self.highlight = Some(Highlight::SHOWN),
+            SongAct::LetGo => self.highlight = Some(Highlight::Frame(FrameHit::Seek)),
+            SongAct::Nothing => {}
+            SongAct::Move(direction) => self.move_highlight(direction),
+            SongAct::Press => self.press_highlight(),
+        }
+    }
+
+    /// Moves the song screen's highlight one step `direction`: along the title row and the bottom
+    /// bar, or through Practice, which keeps it. Down past the bottom bar hides it.
+    fn move_highlight(&mut self, direction: pm_display::ui::Direction) {
+        use pm_display::highlight::step;
+        use remote::Highlight;
+        let frame = self.song_frame();
+        match self.highlight {
+            Some(Highlight::Frame(from)) => {
+                match step(
+                    &[&frame.layer],
+                    None,
+                    from,
+                    direction,
+                    remote::reaches_frame,
+                ) {
+                    Some(to) => self.highlight = Some(Highlight::Frame(to)),
+                    None if direction == pm_display::ui::Direction::Down => self.highlight = None,
+                    None => {}
+                }
+            }
+            Some(Highlight::Practice(from)) => {
+                if let Some(side) = self.side_panel(&frame)
+                    && let Some(to) =
+                        step(&[&side.chrome, &side.rows], None, from, direction, |_| true)
+                {
+                    self.highlight = Some(Highlight::Practice(to));
+                }
+            }
+            Some(Highlight::Seeking) | None => {}
+        }
+    }
+
+    /// Presses what the song screen's highlight is on, as a click would: the seek bar is taken,
+    /// Practice and the speed open Practice with the highlight in it, and a press that closes
+    /// Practice gives the highlight back to its tab.
+    fn press_highlight(&mut self) {
+        use remote::Highlight;
+        match self.highlight {
+            Some(Highlight::Frame(FrameHit::Seek)) => self.highlight = Some(Highlight::Seeking),
+            Some(Highlight::Frame(FrameHit::Panel(PanelId::Practice) | FrameHit::Speed)) => {
+                if self.panel != Some(PanelId::Practice) {
+                    self.toggle_panel(PanelId::Practice);
+                }
+                self.highlight = Some(Highlight::Practice(SideHit::Control(ControlHit::Slower)));
+            }
+            Some(Highlight::Frame(FrameHit::Back)) => self.back_to_browser(),
+            Some(Highlight::Frame(hit)) => {
+                let frame = self.song_frame();
+                self.frame_click(hit, &frame, 0.0);
+            }
+            Some(Highlight::Practice(hit)) => {
+                self.side_click(hit);
+                if self.panel != Some(PanelId::Practice) {
+                    self.highlight = Some(Highlight::PRACTICE_TAB);
+                }
+            }
+            Some(Highlight::Seeking) | None => {}
+        }
+    }
+
+    /// Keeps the song screen's highlight on a button that is there, `frame` laid out as drawn:
+    /// back on Practice's tab once Practice has closed, else on the button nearest where it was
+    /// when its own has gone (the loop's Start becoming End). Returns where it lies, to ring it.
+    fn settle_highlight(&mut self, frame: &SongFrame) -> Option<FRect> {
+        use pm_display::highlight::{nearest, rect_of};
+        use remote::Highlight;
+        if matches!(self.highlight, Some(Highlight::Practice(_)))
+            && self.panel != Some(PanelId::Practice)
+        {
+            self.highlight = Some(Highlight::PRACTICE_TAB);
+        }
+        let rect = match self.highlight? {
+            Highlight::Frame(hit) => rect_of(&[&frame.layer], hit).or_else(|| {
+                let to = nearest(&[&frame.layer], self.highlight_at, remote::reaches_frame)?;
+                self.highlight = Some(Highlight::Frame(to));
+                rect_of(&[&frame.layer], to)
+            }),
+            Highlight::Seeking => rect_of(&[&frame.layer], FrameHit::Seek),
+            Highlight::Practice(hit) => {
+                let side = self.side_panel(frame)?;
+                let layers = [&side.chrome, &side.rows];
+                rect_of(&layers, hit).or_else(|| {
+                    let to = nearest(&layers, self.highlight_at, |_| true)?;
+                    self.highlight = Some(Highlight::Practice(to));
+                    rect_of(&layers, to)
+                })
+            }
+        };
+        match rect {
+            Some(r) => self.highlight_at = (r.x + r.w / 2.0, r.y + r.h / 2.0),
+            None => self.highlight = None,
+        }
+        rect
+    }
+
     fn draw_song(&mut self, canvas: &mut WindowCanvas, now_us: u64) -> Result<(), sdl3::Error> {
         // A view put back, Reset or a key may have left nothing to arrange.
         self.settle_arranging();
@@ -5747,6 +5905,11 @@ impl App {
         }
         if let Some(shapes) = self.shapes_list(&frame) {
             shapes.draw(canvas, &self.text, self.pointer.at())?;
+        }
+        // A television's highlight, over the frame and the panel it is on.
+        if let Some(rect) = self.settle_highlight(&frame) {
+            let taken = self.highlight == Some(remote::Highlight::Seeking);
+            pm_display::highlight::draw(canvas, rect, self.scale, taken)?;
         }
         self.screen
             .draw_over(canvas, &self.text, &overlay, frame.stage)?;
@@ -5947,6 +6110,13 @@ impl App {
             self.port_list_key(key);
             return;
         }
+        // A television's remote: OK, the arrows and the highlight ([`remote`]).
+        if pm_machine_core::tv::is_tv()
+            && let Some(act) = remote::song_key(self.highlight, key)
+        {
+            self.remote_act(act);
+            return;
+        }
         let (now, _) = self.position();
         match key {
             Keycode::H if shift => self.color_guide = true,
@@ -5965,8 +6135,21 @@ impl App {
             // Arrange's list of shapes closes next, and then Arrange ends, before any panel.
             Keycode::Escape if self.shapes_open => self.shapes_open = false,
             Keycode::Escape if self.arrange.is_some() => self.end_arranging(),
+            // On a television the seek bar taken lets go, and Practice closes, giving the
+            // highlight back to its tab.
+            Keycode::Escape if self.highlight == Some(remote::Highlight::Seeking) => {
+                self.highlight = Some(remote::Highlight::Frame(FrameHit::Seek));
+            }
+            Keycode::Escape if matches!(self.highlight, Some(remote::Highlight::Practice(_))) => {
+                self.panel = None;
+                self.highlight = Some(remote::Highlight::PRACTICE_TAB);
+            }
             Keycode::Escape if let Some(id) = self.panel => self.toggle_panel(id),
-            Keycode::Escape if ON_SCREEN_KEYBOARD => self.back_to_browser(),
+            // Then the highlight hides, before the song is left.
+            Keycode::Escape if self.highlight.is_some() => self.highlight = None,
+            Keycode::Escape if ON_SCREEN_KEYBOARD || pm_machine_core::tv::is_tv() => {
+                self.back_to_browser();
+            }
             Keycode::Escape => {}
             Keycode::Space => self.control(ControlHit::PlayPause),
             Keycode::Left => self.send(Command::Seek(now.saturating_sub(SEEK_STEP_US))),
@@ -7412,6 +7595,7 @@ impl App {
                 Told::Open => self.open_selected(),
                 Told::Load(path) => self.load(&path),
                 Told::Scan(folder) => self.open_scanner(Some(folder)),
+                Told::Page => self.open_page_card(),
             }
         }
     }
@@ -7487,8 +7671,17 @@ impl App {
         // Drawn in its room; the clear still fills the whole window, so the safe area's edges are
         // the list's background.
         let room = self.songs_rect(canvas);
+        // A television's highlight above the songs, while no list is open over them.
+        let highlight = self
+            .songs_highlight
+            .filter(|_| self.choices().is_none())
+            .and_then(|hit| pm_display::highlight::rect_of(&[layout.chrome()], hit));
         pm_machine_core::window::draw_in(canvas, room, |canvas| {
-            self.songs.draw(canvas, &self.text, &layout, shown)
+            self.songs.draw(canvas, &self.text, &layout, shown)?;
+            match highlight {
+                Some(rect) => pm_display::highlight::draw(canvas, rect, self.scale, false),
+                None => Ok(()),
+            }
         })
     }
 
@@ -7500,11 +7693,72 @@ impl App {
     }
 
     /// A key pressed in the song list, with `keymod` held. Returns `false` to quit.
-    fn browser_key(&mut self, key: Keycode, keymod: Mod, grid: Grid) -> bool {
+    fn browser_key(
+        &mut self,
+        key: Keycode,
+        keymod: Mod,
+        grid: Grid,
+        canvas: &WindowCanvas,
+    ) -> bool {
+        if pm_machine_core::tv::is_tv() && !self.songs.list_open() {
+            // BACK takes the highlight back to the songs first, then clears a search.
+            if key == Keycode::Escape && self.songs_highlight.is_some() {
+                self.songs_highlight = None;
+                return true;
+            }
+            if self.songs_remote_key(key, grid, canvas) {
+                return true;
+            }
+        }
         let back = self.loaded.is_some();
         let going = self.songs.key(key, keymod, grid, back, &mut self.settings);
         self.heed();
         going
+    }
+
+    /// A television's remote on the song list ([`remote::songs_key`]): Up from the first line
+    /// reaches the search and the filters, the arrows move over them, OK presses one as a click
+    /// does, and Down from them gives the highlight back to the songs. Returns whether it took
+    /// `key`.
+    fn songs_remote_key(&mut self, key: Keycode, grid: Grid, canvas: &WindowCanvas) -> bool {
+        use pm_display::highlight::{rect_of, step};
+        use remote::SongsAct;
+        let first_line = self.songs.browser.selected < grid.cols.max(1);
+        let Some(act) = remote::songs_key(self.songs_highlight, first_line, key) else {
+            return false;
+        };
+        let layout = self.browser_layout(canvas);
+        let chrome = [layout.chrome()];
+        match (act, self.songs_highlight) {
+            (SongsAct::Up, _) => {
+                // On the filter shown, else the search.
+                let filter = BrowserHit::Filter(self.songs.browser.filter);
+                self.songs_highlight = Some(if rect_of(&chrome, filter).is_some() {
+                    filter
+                } else {
+                    BrowserHit::Search
+                });
+            }
+            (SongsAct::Move(direction), Some(from)) => {
+                match step(&chrome, None, from, direction, remote::reaches_songs) {
+                    Some(to) => self.songs_highlight = Some(to),
+                    None if direction == pm_display::ui::Direction::Down => {
+                        self.songs_highlight = None;
+                    }
+                    None => {}
+                }
+            }
+            (SongsAct::Press, Some(hit)) => {
+                if let Some(r) = rect_of(&chrome, hit) {
+                    self.browser_click(&layout, r.x + r.w / 2.0, r.y + r.h / 2.0);
+                }
+                if hit == BrowserHit::Back {
+                    self.songs_highlight = None;
+                }
+            }
+            (SongsAct::Move(_) | SongsAct::Press, None) => return false,
+        }
+        true
     }
 
     /// Adds the package at `path` to the song list, and shows it.
@@ -8373,7 +8627,17 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         tracing::warn!(%error, "the window would not go full screen; the system's bars stay");
     }
     let mut events = started.events;
-    let scale = started.scale;
+    // A television is drawn at its own scale, the tablet's layout about 1,280 × 720 points
+    // whatever the system's density ([`pm_machine_core::tv::scale`]); elsewhere at the display's.
+    let tv = pm_machine_core::tv::is_tv();
+    let scale = match canvas.output_size() {
+        Ok(pixels) if tv => {
+            let scale = pm_machine_core::tv::scale(pixels);
+            tracing::info!(?pixels, scale, "the television's scale");
+            scale
+        }
+        _ => started.scale,
+    };
     // The rect the window opened at, and the one written down at close; kept up to date as the
     // window is moved and resized.
     let mut windowed = started.windowed;
@@ -8439,7 +8703,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         songs,
         browsing: true,
         text,
-        scale: if args.form.touch() {
+        // A television is laid out as a tablet: its targets are as easy to see under a highlight
+        // as to touch.
+        scale: if args.form.touch() || tv {
             pm_display::ui::Scale::touch(scale)
         } else {
             pm_display::ui::Scale::mouse(scale)
@@ -8519,6 +8785,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         api_code,
         api_address: None,
         api_card: None,
+        empty_card_shown: false,
+        highlight: None,
+        highlight_at: (0.0, 0.0),
+        songs_highlight: None,
         live: Arc::new(pm_api::Live::new(pm_api::dto::AppDto {
             name: "PianoMachine".to_owned(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -8649,6 +8919,17 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         if !app.browsing {
             app.songs.search_typing = false;
         }
+        // A television's empty song list shows how to reach its page at once, as that is the only
+        // way songs come to it; once, so BACK closes it.
+        if pm_machine_core::tv::is_tv()
+            && app.browsing
+            && !app.empty_card_shown
+            && app.api_address.is_some()
+            && app.songs.catalog.songs.is_empty()
+        {
+            app.empty_card_shown = true;
+            app.open_api_card();
+        }
         let wants_text = app.wants_text();
         if wants_text != text_input.is_active(canvas.window()) {
             tracing::debug!(wants_text, "text input");
@@ -8689,7 +8970,17 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                     // Android's BACK closes what Esc closes, wherever it is pressed.
                     let key = pm_machine_core::phone::back_as_escape(key);
-                    if app.scanner_key(key) {
+                    // OK held on a television repeats: it pressed once, and plays or pauses once.
+                    let ok = matches!(
+                        key,
+                        Keycode::Return
+                            | Keycode::KpEnter
+                            | Keycode::Select
+                            | Keycode::MediaPlayPause
+                    );
+                    if repeat && ok && pm_machine_core::tv::is_tv() {
+                        // Held.
+                    } else if app.scanner_key(key) {
                         // The camera took it.
                     } else if app.api_card_key(key) {
                         // The API's card took it.
@@ -8700,7 +8991,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     } else if key == Keycode::F10 && FILE_MANAGER {
                         app.open_packages_folder();
                     } else if app.browsing {
-                        if !app.browser_key(key, keymod, grid) {
+                        if !app.browser_key(key, keymod, grid, &canvas) {
                             break 'running;
                         }
                     } else {
@@ -8748,6 +9039,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let scale = pixels.0 / points_w.max(1) as f32;
                     let at = (x * scale, y * scale);
                     app.fling = None;
+                    app.hide_highlights();
                     // A finger on the song list's scroll bar drags it, as the mouse does.
                     let on_bar = app.browsing && !app.list_open() && {
                         let (x, y) = app.in_songs(&canvas, at);
@@ -8779,7 +9071,18 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.browser_right_click(&canvas, (x * scale, y * scale));
                 }
-                Event::MouseMotion { which, x, y, .. } => {
+                Event::MouseMotion {
+                    which,
+                    x,
+                    y,
+                    xrel,
+                    yrel,
+                    ..
+                } => {
+                    // A mouse moved hides a television's highlight; only an arrow shows it.
+                    if xrel != 0.0 || yrel != 0.0 {
+                        app.hide_highlights();
+                    }
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.pointer.moved((x * scale, y * scale));

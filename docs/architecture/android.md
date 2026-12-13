@@ -422,7 +422,9 @@ device only while something holds it open.** iOS has a system screen for it
   `MidiManager.openBluetoothDevice`, and **the `MidiDevice` is kept open** until a second tap, the
   device going away (`onDeviceRemoved`), or the activity ending. While it is open, `getDevices` lists
   it to every client, midir among them, and it shows under MIDI out and in like a USB one; the
-  shell hands Rust nothing.
+  shell hands Rust nothing. Rust finds it itself: **Pair…** starts `MidiState::begin_pairing`, which
+  reads midir's device ports once a second for three minutes and chooses the first new one as the
+  output and the input, as on iOS.
 - **Android has 32 LE scanners for every app together**, and an app that registers them and never
   gives them back fills the table: the scan then fails with
   `SCAN_FAILED_APPLICATION_REGISTRATION_FAILED` (`max client reached:32` in the log) for every app,
@@ -634,9 +636,9 @@ and kept in `pm-machine-core`'s `tv` module: `tv::is_tv()` is what every later p
 remote's keys, the television's layout and scale, the API's listening, the song list's button for
 the address). Nothing counts touch devices, since KaraokeMachine found a Streamer reports two it
 does not have. `--tv` on a desktop run (`form::Form::tv`) makes the answer true, to try a
-television's behavior with a keyboard; it does not scale the window yet.
+television's behavior with a keyboard, drawn at the television's scale.
 
-What a television changes so far:
+What a television changes:
 
 - **Its window turns as a tablet's**, landscape only. A Streamer is 960×540 dp, under the 600 dp
   line `orientations_for` draws between a phone and a tablet, so the size alone would have turned
@@ -646,6 +648,28 @@ What a television changes so far:
 - **Every key is logged as it arrives** (`a key on the television`, with the SDL key, scancode,
   modifiers and repeat), before the app reads it, so a remote's keys are known: `adb logcat -s
   pianomachine`.
+- **Its own scale** (`tv::scale`, [the
+  decision](../decisions/interface.md#a-television-shows-the-tablets-layout-larger-and-asks-for-its-game-mode)):
+  the window's pixels over 1,280 × 720 points, the shorter way deciding, never under one, so a
+  Streamer's 1920×1080 window is drawn at 1.5 pixels a point where its 320 dpi would say 2 (960 ×
+  540 points), and a 4K one at 3. The app's `Scale` is a touch screen's at that factor (the
+  tablet's layout and targets), the text is sized by it, and `Fit` is always `Whole`: a television
+  is never compact.
+- **The remote** (`pianomachine`'s `remote` module, [the
+  decision](../decisions/interface.md#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views)):
+  what a key does is worked out from where the highlight is (`remote::song_key`,
+  `remote::songs_key`), and the app does it. The highlight is a hit, not an index
+  (`remote::Highlight`: a `FrameHit`, the seek bar taken, or a `SideHit` in Practice; a
+  `BrowserHit` above the songs), so it outlives each frame's layout; it moves with `sm-ui`'s
+  `Layer::move_focus` over the buttons the remote reaches (`pm_display::highlight::step`, over a
+  layer of those alone), is put on the nearest button when its own goes (`highlight::nearest`,
+  the loop's Start becoming End), and is ringed by `highlight::draw` over any widget, since
+  `sm-ui` draws no focus on a fill or an outline (the seek bar, the search field). A pointer that
+  moves or presses hides it. The title row gains **Views** (`FrameView::views`,
+  `FrameHit::Views`), the song list **From a phone** (`BrowserFrame::page`, `BrowserHit::Page`,
+  `Told::Page`), and the Views list holds only the views (`views_menu::lines`).
+- **An empty song list shows the card** for the page at once, once a run (`App::empty_card_shown`),
+  and the hints name no keys (`words::keys_to_name`), a `--tv` desktop's included.
 
 **On a Google TV Streamer (2026-12-13)**, Android 14, `armeabi-v7a` alone (`ro.product.cpu.abilist`
 lists no 64-bit ABI), 1920×1080, the release APK of both ABIs installed with `adb install -r`:
