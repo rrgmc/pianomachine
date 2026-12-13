@@ -1184,6 +1184,8 @@ MIDI** keyboard is connected from **Pair…** under MIDI in, in the Settings pan
 iPhone that opens the system's Bluetooth MIDI screen. On Android it opens a list of the Bluetooth
 MIDI keyboards nearby (the first time, allow **Nearby devices** when asked): tap one to connect it,
 tap it again to disconnect. It stays connected while the app runs, and shows under MIDI out and in.
+A keyboard paired there within three minutes of **Pair…** is chosen as the MIDI output and the MIDI
+input at once; choose another under MIDI out or in at any time.
 
 **Unplugging.** If the output is unplugged, or is a keyboard that sends Active Sensing and is
 switched off, the song carries on with the built-in synthesizer and switches back when the device
@@ -1429,7 +1431,8 @@ song, the file has a chart, detection agrees with the chart, shown under half of
 find songs to play chords along with. It is only shown, and changes no score.
 
 **Editing a song's parts.** The parts are what a package plays of the song, and what a player picks
-from. A song's page shows its parts, fixes and transpose as they stand; **Edit the parts** there, or
+from. A song's page shows its parts, fixes and transpose as they stand, and any fix the Builder suggests
+for it; **Edit the parts** there, or
 ♫ in the song list, opens its parts page, where you can:
 
 - rename a part, or give it another instrument;

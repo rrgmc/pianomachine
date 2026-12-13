@@ -1,0 +1,1 @@
+- A Bluetooth MIDI keyboard paired from **Pair…** in the Settings panel is chosen as the MIDI output and input at once, with no trip to the port lists.

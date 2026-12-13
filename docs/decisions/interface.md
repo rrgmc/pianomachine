@@ -1567,6 +1567,14 @@ only once an app has paired it, unlike a computer, which pairs in its own settin
 the app nothing to draw. Once paired the keyboard is a port as any other, chosen under MIDI out and
 in; the row is left out where the system pairs on its own.
 
+**A keyboard paired from Pair… becomes the MIDI output and the MIDI input at once** (2026-12-13).
+Whoever pairs a keyboard means to play along on it, so the trip to Change under MIDI out and again
+under MIDI in was two more steps every time. The pairing is the shell's or the system's, which
+tells the app nothing, so for three minutes after Pair… the app reads the port lists once a second
+and takes the first device port that was not there before: the output, and the input of the same
+name (else the first new input). Choosing a port by hand meanwhile ends the watch, so nothing
+changes under the player's feet; a device that is only an output or only an input gets that one.
+
 **Keys held on the instrument are marked, not filled** (2026-11-30): an outline and a bar over the
 key's own color, dark on light keys and light on dark ones. The key's fill already says which note
 the song plays there; the mark says what the player is pressing, so where the two agree both show.

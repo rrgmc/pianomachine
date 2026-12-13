@@ -422,7 +422,9 @@ device only while something holds it open.** iOS has a system screen for it
   `MidiManager.openBluetoothDevice`, and **the `MidiDevice` is kept open** until a second tap, the
   device going away (`onDeviceRemoved`), or the activity ending. While it is open, `getDevices` lists
   it to every client, midir among them, and it shows under MIDI out and in like a USB one; the
-  shell hands Rust nothing.
+  shell hands Rust nothing. Rust finds it itself: **Pair…** starts `MidiState::begin_pairing`, which
+  reads midir's device ports once a second for three minutes and chooses the first new one as the
+  output and the input, as on iOS.
 - **Android has 32 LE scanners for every app together**, and an app that registers them and never
   gives them back fills the table: the scan then fails with
   `SCAN_FAILED_APPLICATION_REGISTRATION_FAILED` (`max client reached:32` in the log) for every app,
