@@ -748,6 +748,10 @@ the admin page in a computer's browser.
   ladder is `remote::back`, which still closes a panel a mouse or a keyboard opened before it
   hides the highlight ([the
   decision](../decisions/interface.md#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views)).
+  Seen on the Streamer with the fix: OK on the list opened a song on its notes, no panel; Tab
+  (`adb`'s `TAB`, a paired keyboard's) opened Lanes, Up put the highlight on Play and not in the
+  panel, and BACK closed Lanes, then hid the highlight, then left the song. A song left with Lanes
+  open (Shift+Esc), the next one opened with no panel, and one BACK left it.
 
 ## Checked by hand on a television
 
