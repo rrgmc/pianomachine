@@ -4,10 +4,12 @@ use std::net::{IpAddr, SocketAddr, TcpListener};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
+use axum::extract::connect_info::Connected;
 use axum::extract::{ConnectInfo, Request, State};
 use axum::http::{HeaderMap, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use axum::serve::{IncomingStream, Listener};
 use tokio::sync::watch;
 
 use crate::auth::{self, Tries};
@@ -192,6 +194,57 @@ impl Server {
         live: Arc<Live>,
     ) -> std::io::Result<Self> {
         let listener = TcpListener::bind(SocketAddr::from((reach.bind_address(), port)))?;
+        Self::serve(listener, reach, code, controller, live, |listener| listener)
+    }
+
+    /// A test's home network: listens on the loopback address only, on a port of the system's
+    /// choosing, and sees each connection as coming from the address `peer` holds when it is
+    /// accepted, so the guard, the code, the cookie and the wrong codes counted run over a real
+    /// socket with no address but the loopback listened on, and no firewall asked.
+    ///
+    /// Only a test can have one: it exists with the `testing` feature, which no release builds,
+    /// and the peer is the test's own value, never anything a client sends.
+    ///
+    /// # Errors
+    ///
+    /// When no port can be had.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn start_seen_from(
+        peer: &crate::testing::Peer,
+        code: &str,
+        controller: Arc<dyn Controller>,
+        live: Arc<Live>,
+    ) -> std::io::Result<Self> {
+        use axum::serve::ListenerExt as _;
+        let listener = TcpListener::bind(SocketAddr::from((Reach::ThisDevice.bind_address(), 0)))?;
+        let peer = peer.clone();
+        Self::serve(
+            listener,
+            Reach::HomeNetwork,
+            code,
+            controller,
+            live,
+            // A tap that does nothing: axum gives the address a listener accepts with as the
+            // connection's `ConnectInfo` for a `TapIo` of any listener, and otherwise for its
+            // own listeners only.
+            move |listener| crate::testing::SeenFrom::new(listener, peer).tap_io(|_| {}),
+        )
+    }
+
+    /// Serves `controller` on `listener`, already bound, through what `wrap` makes of it: the
+    /// listener itself but for a test's home network.
+    fn serve<L>(
+        listener: TcpListener,
+        reach: Reach,
+        code: &str,
+        controller: Arc<dyn Controller>,
+        live: Arc<Live>,
+        wrap: impl FnOnce(tokio::net::TcpListener) -> L + Send + 'static,
+    ) -> std::io::Result<Self>
+    where
+        L: Listener<Addr = SocketAddr>,
+        for<'a> SocketAddr: Connected<IncomingStream<'a, L>>,
+    {
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -207,7 +260,7 @@ impl Server {
             .spawn(move || {
                 runtime.block_on(async move {
                     let listener = match tokio::net::TcpListener::from_std(listener) {
-                        Ok(listener) => listener,
+                        Ok(listener) => wrap(listener),
                         Err(e) => {
                             tracing::error!("the API cannot listen: {e}");
                             return;
