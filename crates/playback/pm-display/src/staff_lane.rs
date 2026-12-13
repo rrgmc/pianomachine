@@ -82,12 +82,14 @@ pub fn auto_clef(song: &Song, parts: &Parts, on: &[usize], transpose: i8) -> Cle
     if on.is_empty() {
         return Clef::Treble;
     }
+    // Once, not for each note: `Song::drum_channels` reads every event of the song.
+    let drums = song.drum_channels();
     let mut keys: Vec<u8> = song
         .notes
         .iter()
         .enumerate()
         .filter(|(i, n)| {
-            !song.is_drums(n.channel)
+            !pm_song::is_drums(drums, n.channel)
                 && parts
                     .note_part
                     .get(*i)

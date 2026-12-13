@@ -559,6 +559,10 @@ pub struct Screen {
     /// The notes of a set of parts on [a staff lane](LaneKind::Staff) over the whole song (by
     /// part number, in order), worked out once for the last few sets asked for.
     staff_reaches: RefCell<Vec<(Vec<usize>, Rc<Reach>)>>,
+    /// The clef [`LaneClef::Auto`] picks for a staff lane of chords, by the set of parts it
+    /// reads (by part number, in order) and the transposition, for the last few asked for: it
+    /// reads every note of the song, too much to do each frame.
+    chord_clefs: RefCell<Vec<PartsClef>>,
     /// How each chord is held on each fretted instrument, found once; `None` for a chord with
     /// no shape found.
     fingerings: RefCell<Fingerings>,
@@ -576,6 +580,9 @@ impl Default for Screen {
 
 /// A set of parts, by part number in order, and the chords of their notes together, voiced.
 type PartsVoicing = (Vec<usize>, Option<Rc<Voicing>>);
+
+/// A set of parts, by part number in order, and a transposition, with the clef their notes pick.
+type PartsClef = ((Vec<usize>, i8), Clef);
 
 /// The sections of auto-fit for one choice of parts.
 #[derive(Debug)]
@@ -863,6 +870,7 @@ impl Screen {
             chart_voicing: None,
             lane_voicings: RefCell::new(Vec::new()),
             staff_reaches: RefCell::new(Vec::new()),
+            chord_clefs: RefCell::new(Vec::new()),
             fingerings: RefCell::new(HashMap::new()),
             note_part: Vec::new(),
             transpose: 0,
@@ -3502,7 +3510,19 @@ impl Screen {
         } else {
             on.to_vec()
         };
-        staff_lane::auto_clef(shown.song, shown.parts, &from, shown.transpose)
+        /// How many sets of parts are kept: a few staff lanes of chords, and a part or two moved.
+        const KEPT: usize = 8;
+        let key = (from, shown.transpose);
+        let mut kept = self.chord_clefs.borrow_mut();
+        if let Some(&(_, clef)) = kept.iter().find(|(k, _)| *k == key) {
+            return clef;
+        }
+        let clef = staff_lane::auto_clef(shown.song, shown.parts, &key.0, key.1);
+        if kept.len() >= KEPT {
+            kept.remove(0);
+        }
+        kept.push((key, clef));
+        clef
     }
 
     /// The notes of `parts` over the whole song, for [a staff lane](LaneKind::Staff) they are on:
