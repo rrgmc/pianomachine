@@ -601,8 +601,10 @@ then *New lane* with the free letter's badge (disabled with six lanes, or for a 
 decision](../decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two)).
 `layout::Layout` (`layout.rs`, pure, no SDL) is a tree: a leaf is a lane's `Letter`, a split two
 nodes `Across` (`|`, side by side) or `Down` (`/`, one over the other) at a ratio. `add` halves the
-largest shown box along its longer side (ties to the first in reading order, the new lane
-second), `remove` lets the sibling take the parent's place, `rects` lays it out over an area with
+largest box along its longer side (ties to the box just before the new lane's place in reading
+order, then the one just after, then the first), then `relabel`s the leaves in the old reading
+order with the new letter inserted before the first later letter, so letter order stays letter
+order and only lanes between the box halved and that place move, `remove` lets the sibling take the parent's place, `rects` lays it out over an area with
 a box that shows no lane closed up (so a hidden lane, and a gone one the tree keeps, come back
 where they were), `dividers` gives each split that shows a lane on both sides (ids in preorder,
 stable while the tree keeps its shape), `drag` sets a ratio from the pointer snapped to `SNAPS`

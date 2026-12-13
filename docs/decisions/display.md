@@ -2113,6 +2113,13 @@ the row heights, and lanes as wide as their keys).
   spreadsheet, were weighed: as able, but harder to reach that shape by touch.
 - **Nobody has to arrange anything**: a new lane halves the largest box along its longer side. A
   hidden lane's box closes up and comes back where it was when shown.
+- **A new lane takes its letter's place in the reading order** (2026-12-13): before the first lane
+  with a later letter, or last. Of boxes the same size, the one beside that place is halved, so no
+  lane moves; when a larger box is elsewhere, it is halved and the lanes between it and that place
+  each move one box on. **Why**: *Shapes* offers every shape with the lanes in letter order, and a
+  new lane halved into the first box broke that: lanes A over B with C added stood A, C | B, a
+  shape the list did not have, so none of its shapes was checked. Lanes the person put out of
+  order keep their order.
 - **Arranged two ways**: *Shapes*, the shapes for the lanes there are (2 for two lanes, 6 for
   three, 22 for four), picked from a list; and *Arrange* on the Stage, where a lane dragged by its
   label onto another's edge docks there and onto its middle swaps the two. A drag works the same by
