@@ -1,2 +1,0 @@
-- The Lanes panel scrolls to keep the part under the cursor in view, as the Parts panel does.
-- With lane A gone (its last part taken off) and every other lane hidden, the Stage no longer draws a box for lane A: the one empty lane stands as it does with no lanes.
