@@ -190,11 +190,37 @@ packages to it, and uninstall PM Pocket when you no longer need it.
 ### On a television
 
 The Android app installs on a Google TV device (a Google TV Streamer or a Chromecast with Google
-TV) as well, and shows on the television's home row with its banner. Playing it with the remote
-alone, and setting it up from a phone's browser, are still being built. So far the remote's
-**Back** closes what **Esc** closes, and on the song list it puts the app in the background, as on
-a phone; it never ends the app. `pianomachine --tv` runs a computer's window as a television's,
-where **Esc** on the song list does nothing.
+TV) as well, and shows on the television's home row with its banner. It is laid out as on a tablet,
+larger: the window is drawn as 1,280 × 720 points whatever the television's size, so it reads from
+across a room. The remote finds, plays and practices a song; the parts, the lanes, the views'
+making and the settings are set up from a phone's or a computer's browser (see [Playing from
+outside](#playing-from-outside)), whose address the song list's **From a phone** shows, with its
+QR code and the code. A television with no songs shows them at once.
+
+**On the song list** the arrows move through the songs and **OK** opens one. **Up** from the first
+line reaches the filters and the search: **OK** on the search brings up the television's keyboard
+(and its microphone), **OK** on a filter shows its songs, and **Down** goes back to the songs.
+
+**In a song**, with nothing highlighted:
+
+- **OK** plays or pauses, as the play/pause key of a remote that has one does.
+- **Left** and **Right** go back or forward five seconds.
+- **Up** shows a highlight on the bottom bar. The arrows move it along the bar (back to the start,
+  play, the seek bar, the loop, the speed) and up to the title row, where it stops on **‹ Songs**,
+  **Practice** and **Views** only; **OK** presses what it is on, and **Down** under the bar hides
+  it. **OK** on the seek bar takes it: **Left** and **Right** then go back or forward fifteen
+  seconds, until **OK**, **Up**, **Down** or **Back** lets it go.
+- **Practice** keeps the highlight while it is open: speed, transpose, the metronome, the
+  count-in, the click's volume and the loop, each pressed with **OK**. The speed on the bottom bar
+  opens it too.
+- **Views** lists the song's saved views; **OK** puts one back.
+
+**Back** goes up one level at a time: it closes a list or a panel, then hides the highlight, then
+leaves the song for the song list, then clears a search, then puts the app in the background; it
+never ends the app. A mouse moved or a touch hides the highlight, and a keyboard paired with the
+television does what the remote does with its arrows, **Enter** and **Esc**: there **Up** and
+**Down** do not transpose. The hints name no keys. `pianomachine --tv` runs a computer's window as a
+television's, drawn at its scale, with the arrows, **Enter** and **Esc** for the remote.
 
 ### One part at a time
 
@@ -1323,7 +1349,9 @@ in the Settings panel, says who may:
 On the home network, **Address and code** shows a card with the address to open, its QR code for a
 phone's camera, and a six-digit **code**. Every device on the network gives the code once; a
 program on this device never does. The code is made the first time the app starts and kept, so a
-device that has it keeps working. Esc, Enter or a click outside closes the card.
+device that has it keeps working. Esc, Enter or a click outside closes the card. On a television
+the song list's **From a phone** shows the same card, turning the setting to the home network
+first if it was not.
 
 The app listens on port 7370. For one run, `--api` listens on this device, `--api-network` on the
 home network, `--no-api` not at all, and `--api-port N` on another port; none of them changes the
