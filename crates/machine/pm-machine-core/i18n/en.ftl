@@ -86,7 +86,7 @@ songs-count = { $shown } of { $total ->
  }
 songs-unplayable = ({ $count } unplayable)
 songs-back = Tab back to the song
-songs-none-in = No songs yet: put .pmpkg packages in { $folder }, or drop a MIDI or KAR file here
+songs-none-computer = No songs yet: click Install, or drop a .pmpkg package or a MIDI or KAR file here
 songs-none = No songs yet: drop a MIDI or KAR file here
 songs-subtitle = { $songs ->
     [one] { $songs } song

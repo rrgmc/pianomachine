@@ -83,7 +83,7 @@ songs-unplayable = ({ $count ->
    *[other] { $count } não tocam
  })
 songs-back = Tab volta à música
-songs-none-in = Nenhuma música ainda: ponha pacotes .pmpkg em { $folder }, ou solte aqui um arquivo MIDI ou KAR
+songs-none-computer = Nenhuma música ainda: clique em Instalar, ou solte aqui um pacote .pmpkg ou um arquivo MIDI ou KAR
 songs-none = Nenhuma música ainda: solte aqui um arquivo MIDI ou KAR
 songs-subtitle = { $songs ->
     [0] { $songs } músicas
