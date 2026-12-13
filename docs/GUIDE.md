@@ -401,11 +401,13 @@ Under them, **Add a part** opens a list of the parts not on this lane; pick one 
 After the cards come:
 
 - **New lane**, with the badge of the letter the lane would take. It opens a list: the song's
-  parts (pick one to put it alone on a new lane of notes), then **Chords** (a lane of chords), then
-  **Lyrics** (a lane of lyrics, for a song with lyrics while no lane shows them). With six lanes it
-  is dimmed.
+  parts (pick one to put it alone on a new lane of notes), then **Chords** (a lane of chords, on a
+  blue square with stacked notes), then **Lyrics** (a lane of lyrics, on a pink square with a
+  speech bubble, for a song with lyrics while no lane shows them). With six lanes it is dimmed.
 - **Not on a lane**, a row for each part on no lane, with its lane chip, so any part goes on a lane
-  without leaving the panel.
+  without leaving the panel. Under the parts come **Chords** while no lane shows them, and
+  **Lyrics** for a song with lyrics while no lane shows them, each on its square; the **–** at the
+  right of either makes a lane showing it.
 
 With no lane yet, the panel says so, above New lane.
 

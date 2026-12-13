@@ -654,7 +654,11 @@ panel, `lanes.rs`, as `LanesHit::Views` in the header left of Open every, its pi
 (`Glyph::Views`) alone. Left of Views is Edit (`LanesHit::Edit`, `Glyph::Rename`, lit while
 `LanesView::editing`; a dim picture with no lane, when `lanes::editing` holds anyway), and on
 Pocket's sheet it is left of Close. Out of editing, `Rows` lays out no *Add a part*, no *New lane*
-and no parts on no lane; the sheet's *Shape* gets a row of its own. The Parts panel's header has the title, the timelines
+and no parts on no lane; the sheet's *Shape* gets a row of its own. After the parts on no lane,
+`Rows::shows_row` lays a row for each of `lanes::unshown` (the chords while no lane shows them,
+the lyrics while the song has them and no lane does): `shows_mark`'s square and picture
+(`Glyph::Chords` on `CHORD_BLUE`, `Glyph::Lyrics` on `NOTE_INK`), the word, and a chip answering
+`LanesHit::NewLaneWith`. *New lane*'s list leads the same two with `Lead::Glyph`. The Parts panel's header has the title, the timelines
 button (`PartsHit::Timelines`, `Glyph::Timelines`), a Pin chip and Close.
 A width button (`PartsHit::Slim`, `Glyph::Narrower` or `Glyph::Wider`) sits beside Close.
 `PartsView::slim` lays out the slim panel (270 or 340 points, never `Full`; `SLIM_AT_FIRST` makes

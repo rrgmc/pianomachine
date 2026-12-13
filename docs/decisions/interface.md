@@ -1849,6 +1849,13 @@ the lanes work; replaces [a lane's settings inside it, unfolded](#a-lanes-settin
   [a part picked on the screen](#the-keys-for-parts) already was; with any other panel or none,
   the Parts panel opens on it. Opening Parts from the Lanes panel would throw away the panel the
   song is played from for a part it already lists.
+- **Chords and lyrics no lane shows are listed under the parts on no lane** (2026-12-13): the
+  chords while no lane shows them, and the lyrics for a song with them while no lane shows them,
+  each with the chip a part on no lane has, a click on which makes a lane showing it. *Not on a
+  lane* then says everything the song has that the Stage does not show, not only its parts. Where
+  a part has its number, each has a square in a color with a picture: blue with stacked note
+  heads for the chords (the chords' blue), pink with a speech bubble for the lyrics (the sung
+  line's note), as do *Chords* and *Lyrics* in *New lane*'s list, which led with nothing.
 - **Edit, a pencil in the header, shows or hides what makes and fills lanes** (2026-12-13): each
   lane's *Add a part*, *New lane* and *Not on a lane*. Off, the panel is the lanes and their parts
   alone, which is what a player looks at once the lanes are set up; a part's lane chip still

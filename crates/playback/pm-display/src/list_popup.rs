@@ -34,6 +34,14 @@ pub enum Lead {
         /// The square's color.
         color: Rgb,
     },
+    /// A picture on a square in a color, as a part's number is: what a lane of chords or of
+    /// lyrics shows, where a part would have its number.
+    Glyph {
+        /// The picture, drawn in the ink that reads on `color`.
+        glyph: Glyph,
+        /// The square's color.
+        color: Rgb,
+    },
     /// A small picture of lanes' boxes, as a shape of [the layout](crate::Layout) stands them:
     /// each box given in unit rects (0 to 1 across the picture), filled in its letter's color
     /// with the letter on it where it fits, a thin gap between.
@@ -208,7 +216,7 @@ impl Metrics {
     fn lead_w(&self, text: &Text, scale: Scale, lead: &Lead) -> f32 {
         match lead {
             Lead::None => 0.0,
-            Lead::Badge(_) => self.lead_side,
+            Lead::Badge(_) | Lead::Glyph { .. } => self.lead_side,
             Lead::Number { number, .. } => self
                 .lead_side
                 .max(text.small().width(&number.to_string()) + scale.pt(6.0)),
@@ -446,6 +454,23 @@ impl<H: Copy> ListPopup<H> {
                                 Size::Small,
                                 ink(text_on(color)),
                                 Align::Center,
+                            );
+                        }
+                        &Lead::Glyph { glyph, color } => {
+                            layer.fill(lead_rect, ink(color), s.pt(4.0));
+                            let inset = lead_rect.h * 0.16;
+                            layer.push(
+                                FRect::new(
+                                    lead_rect.x + inset,
+                                    lead_rect.y + inset,
+                                    lead_rect.w - 2.0 * inset,
+                                    lead_rect.h - 2.0 * inset,
+                                ),
+                                Kind::Picture {
+                                    glyph,
+                                    color: ink(text_on(color)),
+                                },
+                                None,
                             );
                         }
                         Lead::Shape(boxes) => {

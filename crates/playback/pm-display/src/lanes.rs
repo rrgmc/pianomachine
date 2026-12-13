@@ -33,8 +33,23 @@ use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Mode, Scale, SidePanel, Size, Style, theme};
 use crate::view::falling_fill;
 
-/// The color of the note marking the part that plays the sung line.
+/// The color of the note marking the part that plays the sung line, and of the lyrics' square.
 const NOTE_INK: Rgb = (240, 150, 200);
+
+/// The picture and the square's color standing for what a lane of chords or lyrics shows, where a
+/// part has its number; `None` for notes, whose parts have their own.
+fn shows_mark(shows: LaneShows) -> Option<(Glyph, Rgb)> {
+    match shows {
+        LaneShows::Notes => None,
+        LaneShows::Chords => Some((Glyph::Chords, crate::color_guide::CHORD_BLUE)),
+        LaneShows::Lyrics => Some((Glyph::Lyrics, NOTE_INK)),
+    }
+}
+
+/// [`shows_mark`] as a list's lead.
+fn shows_lead(shows: LaneShows) -> Lead {
+    shows_mark(shows).map_or(Lead::None, |(glyph, color)| Lead::Glyph { glyph, color })
+}
 
 /// The list open over the Lanes panel, if any: which button opened it, and so what it holds.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -291,6 +306,19 @@ fn on_lane(part: &PartLine) -> Option<Letter> {
 /// Whether `view` shows what makes and fills lanes: being edited, or with no lane yet.
 fn editing(view: &LanesView) -> bool {
     view.editing || view.lanes.is_empty()
+}
+
+/// What no lane shows that one could, listed under the parts on no lane: the chords while no lane
+/// shows them, and the lyrics, for a song with lyrics, while no lane shows them.
+fn unshown(view: &LanesView) -> Vec<LaneShows> {
+    let mut unshown = Vec::new();
+    if !view.lanes.iter().any(|l| l.shows == LaneShows::Chords) {
+        unshown.push(LaneShows::Chords);
+    }
+    if view.has_lyrics && view.lyrics_taken.is_none() {
+        unshown.push(LaneShows::Lyrics);
+    }
+    unshown
 }
 
 /// Whether part `index` is alone on its lane, so a new lane would only move it.
@@ -808,7 +836,8 @@ impl Rows<'_> {
         let off: Vec<usize> = (0..view.parts.len())
             .filter(|&i| on_lane(&view.parts[i]).is_none())
             .collect();
-        if !off.is_empty() {
+        let unshown = unshown(view);
+        if !off.is_empty() || !unshown.is_empty() {
             let heading_h = self.text.small().line_height() + s.pt(8.0);
             self.layer.label(
                 FRect::new(x + s.pt(8.0), y, (w - s.pt(16.0)).max(0.0), heading_h),
@@ -823,8 +852,82 @@ impl Rows<'_> {
                 self.part_row(FRect::new(x, y, w, row_h), index);
                 y += row_h + s.pt(3.0);
             }
+            for shows in unshown {
+                self.shows_row(FRect::new(x, y, w, row_h), shows);
+                y += row_h + s.pt(3.0);
+            }
         }
         y
+    }
+
+    /// Lays out the row of the chords or the lyrics, which no lane shows, in `rect`: its square
+    /// with its picture, its name, and a chip at the right as a part on no lane has, a click on
+    /// which makes a lane showing it (dim with six lanes).
+    fn shows_row(&mut self, rect: FRect, shows: LaneShows) {
+        let s = self.s;
+        let Some((glyph, color)) = shows_mark(shows) else {
+            return;
+        };
+        let radius = s.pt(8.0);
+        self.layer.fill(rect, theme::PANEL, radius);
+        let pad = s.pt(6.0);
+        let line = FRect::new(rect.x + pad, rect.y, (rect.w - 2.0 * pad).max(0.0), rect.h);
+        let ch = control_h(s).min(line.h);
+        let chip = FRect::new(line.x + line.w - ch, line.y + (line.h - ch) / 2.0, ch, ch);
+        let of = match shows {
+            LaneShows::Lyrics => NewLaneOf::Lyrics,
+            _ => NewLaneOf::Chords,
+        };
+        if self.view.free.is_some() {
+            self.layer.button(
+                chip,
+                ("", None),
+                Style::Mini,
+                false,
+                LanesHit::NewLaneWith(of),
+            );
+        } else {
+            self.layer.push(
+                chip,
+                Kind::Button {
+                    label: String::new(),
+                    glyph: None,
+                    style: Style::ChipDisabled,
+                    on: false,
+                },
+                None,
+            );
+        }
+        self.layer
+            .label(chip, "\u{2013}", Size::Small, theme::DIM, Align::Center);
+        // Where a part has its number: the picture on its square.
+        let side = s.pt(22.0).min(line.h);
+        let square = FRect::new(line.x, line.y + (line.h - side) / 2.0, side, side);
+        self.layer.fill(square, color, s.pt(6.0));
+        let inset = side * 0.16;
+        self.layer.push(
+            FRect::new(
+                square.x + inset,
+                square.y + inset,
+                side - 2.0 * inset,
+                side - 2.0 * inset,
+            ),
+            Kind::Picture {
+                glyph,
+                color: text_on(color),
+            },
+            None,
+        );
+        let left = square.x + side + s.pt(8.0);
+        let name_w = (chip.x - s.pt(6.0) - left).max(0.0);
+        let name = ui::fit(self.text.small(), &shows_word(self.words, shows), name_w);
+        self.layer.label(
+            FRect::new(left, line.y, name_w, line.h),
+            &name,
+            Size::Small,
+            theme::INK,
+            Align::Left,
+        );
     }
 
     /// Moves everything laid out by `dy` pixels: the rows scrolled.
@@ -1638,6 +1741,7 @@ fn list_items(
                     shows_word(words, LaneShows::Chords),
                     LanesHit::NewLaneWith(NewLaneOf::Chords),
                 )
+                .lead(shows_lead(LaneShows::Chords))
                 .enabled(room),
             );
             if view.has_lyrics && view.lyrics_taken.is_none() {
@@ -1646,6 +1750,7 @@ fn list_items(
                         shows_word(words, LaneShows::Lyrics),
                         LanesHit::NewLaneWith(NewLaneOf::Lyrics),
                     )
+                    .lead(shows_lead(LaneShows::Lyrics))
                     .enabled(room),
                 );
             }
@@ -1987,6 +2092,74 @@ mod tests {
             &w.kind,
             Kind::Label { text, color, .. } if text == "B" && *color == Letter::INK
         )));
+    }
+
+    #[test]
+    fn chords_and_lyrics_no_lane_shows_are_listed_with_the_parts_on_none() {
+        let (parts, lanes) = song();
+        // `song` has a lane of chords: only the lyrics, for a song with them, are listed.
+        let lyrical = LanesView {
+            has_lyrics: true,
+            ..view(&parts, &lanes)
+        };
+        let chords = LanesHit::NewLaneWith(NewLaneOf::Chords);
+        let lyrics = LanesHit::NewLaneWith(NewLaneOf::Lyrics);
+        let with = lay(&lyrical);
+        assert_hits(&with, &[lyrics]);
+        assert!(rect_of(&with, chords).is_none(), "a lane shows the chords");
+        assert!(labels(&with).iter().any(|l| l == "Lyrics"));
+        // Under the part on no lane, a square in its color first, as a part's number is.
+        let voice = rect_of(&with, LanesHit::PartSelect(3)).unwrap();
+        let chip = rect_of(&with, lyrics).unwrap();
+        assert!(chip.y > voice.y + voice.h);
+        assert!(widgets(&with).any(|w| matches!(
+            w.kind,
+            Kind::Picture {
+                glyph: Glyph::Lyrics,
+                ..
+            }
+        )));
+        // With no lane of chords, they are listed too; with the lyrics taken, they are not.
+        let notes_only: Vec<LaneLine> = lanes
+            .iter()
+            .filter(|l| l.shows == LaneShows::Notes)
+            .cloned()
+            .collect();
+        let taken = lay(&LanesView {
+            lyrics_taken: Some(letter(5)),
+            ..view(&parts, &notes_only)
+        });
+        assert_hits(&taken, &[chords]);
+        assert!(rect_of(&taken, lyrics).is_none());
+        // With six lanes there is no room: the chip takes no click.
+        let full = lay(&LanesView {
+            free: None,
+            ..lyrical
+        });
+        assert!(rect_of(&full, lyrics).is_none());
+        assert!(labels(&full).iter().any(|l| l == "Lyrics"));
+        // New lane's list leads Chords and Lyrics with the same squares.
+        let rows = list_items(words(), &lyrical, LanesList::NewLane, true);
+        let lead_of = |hit| {
+            rows.iter().find_map(|r| match r {
+                ListItem::Item { hit: h, lead, .. } if *h == hit => Some(lead.clone()),
+                _ => None,
+            })
+        };
+        assert!(matches!(
+            lead_of(chords),
+            Some(Lead::Glyph {
+                glyph: Glyph::Chords,
+                ..
+            })
+        ));
+        assert!(matches!(
+            lead_of(lyrics),
+            Some(Lead::Glyph {
+                glyph: Glyph::Lyrics,
+                ..
+            })
+        ));
     }
 
     #[test]
