@@ -520,7 +520,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--notes-earlier MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
@@ -610,6 +610,9 @@ struct Args {
     input_last: u8,
     /// How much later than the sound the falling notes land, in milliseconds (`--note-timing`).
     note_timing_ms: i16,
+    /// How much earlier than the sound the falling notes are drawn, for the picture's delay, in
+    /// milliseconds (`--notes-earlier`).
+    notes_earlier_ms: u16,
     /// Whether falling notes carry their names at the start.
     note_names: bool,
     /// Whether every note of a run of one key is named at the start, not only the first.
@@ -851,6 +854,7 @@ fn parse_args(
         input_first: settings.display.input_first,
         input_last: settings.display.input_last,
         note_timing_ms: settings.display.note_timing_ms,
+        notes_earlier_ms: settings.display.notes_earlier(),
         note_names: settings.display.note_names,
         repeated_names: settings.display.repeated_names,
         auto_fit: settings.display.auto_fit,
@@ -1252,6 +1256,16 @@ fn parse_args(
                     .filter(|ms| settings::NOTE_TIMING_RANGE.contains(ms))
                     .with_context(|| {
                         format!("--note-timing needs milliseconds from {first} to {last}")
+                    })?;
+            }
+            Some("--notes-earlier") => {
+                let (first, last) = settings::NOTES_EARLIER_RANGE.into_inner();
+                args.notes_earlier_ms = it
+                    .next()
+                    .and_then(|s| s.to_str()?.trim_end_matches("ms").parse().ok())
+                    .filter(|ms| settings::NOTES_EARLIER_RANGE.contains(ms))
+                    .with_context(|| {
+                        format!("--notes-earlier needs milliseconds from {first} to {last}")
                     })?;
             }
             #[cfg(feature = "midi")]
@@ -2467,6 +2481,9 @@ struct App {
     /// How much later than the sound measured the falling notes land, in milliseconds (the
     /// Settings panel): see [`Clock`].
     note_timing_ms: i16,
+    /// How much earlier than the sound the falling notes are drawn, in milliseconds: the
+    /// picture's delay (the View panel), added to the note timing the other way: see [`Clock`].
+    notes_earlier_ms: u16,
     /// The chords last named for the left and right hands, kept so a frame draws strings it does
     /// not allocate.
     played_chord_names: (Option<String>, Option<String>),
@@ -3732,10 +3749,11 @@ impl App {
         let reported = shared.position_us.load(Ordering::Acquire);
         // During a count-in the song waits: nothing to carry forward.
         let moving = playing && shared.counting_in.load(Ordering::Acquire) == 0;
-        // What is shown is what is heard: behind the reports by the lag the audio measures, and
-        // the person's note timing.
+        // What is shown is what is heard: behind the reports by the lag the audio measures and
+        // the person's note timing, less the picture's delay, which shows it all that much later.
         let heard_lag = shared.heard_lag_us.load(Ordering::Relaxed) as i64;
-        let behind = heard_lag + i64::from(self.note_timing_ms) * 1_000;
+        let behind = heard_lag + i64::from(self.note_timing_ms) * 1_000
+            - i64::from(self.notes_earlier_ms) * 1_000;
         let now = self
             .clock
             .now_at(reported, moving, self.practice.speed, behind, self.frame_at);
@@ -4954,6 +4972,7 @@ impl App {
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
             bank: self.banks.name.clone(),
             note_timing_ms: self.note_timing_ms,
+            notes_earlier_ms: self.notes_earlier_ms,
             bank_status: self.banks.status(),
             bank_choices: self.bank_choices(),
             midi,
@@ -5607,6 +5626,7 @@ impl App {
             SideHit::InputSize(larger) => self.step_input_size(larger),
             SideHit::ChordSplit(up) => self.step_chord_split(up),
             SideHit::NoteTiming(later) => self.step_note_timing(later),
+            SideHit::NotesEarlier(more) => self.step_notes_earlier(more),
             SideHit::ScreenOn(choice) => self.choose_screen_on(choice),
             SideHit::LyricChords(chords) => self.choose_lyric_chords(chords),
             SideHit::ColorGuide => self.color_guide = true,
@@ -6944,6 +6964,26 @@ impl App {
         self.notify(say_with(
             "notice-chord-split",
             &[("key", split_name(key).into())],
+        ));
+    }
+
+    /// The falling notes drawn a step earlier for the picture's delay, or less early (the View
+    /// panel), remembered.
+    fn step_notes_earlier(&mut self, more: bool) {
+        let (first, last) = settings::NOTES_EARLIER_RANGE.into_inner();
+        let ms = if more {
+            self.notes_earlier_ms
+                .saturating_add(settings::NOTES_EARLIER_STEP)
+        } else {
+            self.notes_earlier_ms
+                .saturating_sub(settings::NOTES_EARLIER_STEP)
+        }
+        .clamp(first, last);
+        self.notes_earlier_ms = ms;
+        self.remember(|s| s.display.notes_earlier_ms = ms);
+        self.notify(say_with(
+            "notice-notes-earlier",
+            &[("ms", ms.to_string().into())],
         ));
     }
 
@@ -8744,6 +8784,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         input_last: args.input_last,
         chord_split: args.chord_split,
         note_timing_ms: args.note_timing_ms,
+        notes_earlier_ms: args.notes_earlier_ms,
         played_chord_names: (None, None),
         note_names: args.note_names,
         repeated_names: args.repeated_names,

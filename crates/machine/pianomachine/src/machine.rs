@@ -34,6 +34,7 @@ use pm_machine_core::practice::{
 use pm_pkg::{LoadedSong, Playable, SongEntry};
 
 use pm_machine_core::browser;
+use pm_machine_core::settings;
 use pm_machine_core::song_language;
 use pm_machine_core::words::{self, say, say_with};
 
@@ -611,9 +612,30 @@ impl App {
         panel_dto(&self.describe(id), |control| self.number(control))
     }
 
-    /// The number behind a stepper of the Practice panel, with its range and step, for a client
-    /// to set it to a value; `None` for a stepper whose words are all there is.
+    /// The number behind a stepper, with its range and step, for a client to set it to a value:
+    /// Practice's, and the notes' timings; `None` for a stepper whose words are all there is.
     fn number(&self, control: &str) -> Option<NumberDto> {
+        let (earliest, latest) = settings::NOTE_TIMING_RANGE.into_inner();
+        let (least, most) = settings::NOTES_EARLIER_RANGE.into_inner();
+        match control {
+            "note-timing" => {
+                return Some(NumberDto {
+                    value: i64::from(self.note_timing_ms),
+                    min: i64::from(earliest),
+                    max: i64::from(latest),
+                    step: i64::from(settings::NOTE_TIMING_STEP),
+                });
+            }
+            "notes-earlier" => {
+                return Some(NumberDto {
+                    value: i64::from(self.notes_earlier_ms),
+                    min: i64::from(least),
+                    max: i64::from(most),
+                    step: i64::from(settings::NOTES_EARLIER_STEP),
+                });
+            }
+            _ => {}
+        }
         // With no song open, the panel shows no practice aid's value.
         self.loaded.as_ref()?;
         let practice = &self.practice;
