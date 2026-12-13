@@ -1580,7 +1580,9 @@ KaraokeMachine's other routes come as PianoMachine needs them.
 
 - **Only this computer, and no web page**, since there is no password yet: it listens on the
   loopback address and refuses a request whose `Host` is not the loopback (a DNS name rebound to it)
-  or that carries an `Origin` (a page posting a form or fetching). Passwords, access rules and
+  or that carries an `Origin` (a page posting a form or fetching). *Since 2026-12-13, an `Origin`
+  naming the request's own `Host` is let through, for the app's own page; another site's still is
+  not.* Passwords, access rules and
   discovery on the network, as KaraokeMachine has them, come with a reason to reach the app from
   elsewhere, such as one PianoMachine syncing with another over the home network. A phone remote is
   not that reason; see [There is no phone remote](#there-is-no-phone-remote).
@@ -1634,6 +1636,14 @@ API](#the-app-has-a-control-api-on-the-loopback-address-only); built to [the pla
   and opens a song and sets it up.* A route still comes with a reason for it.
 - **No discovery yet**: the screen shows the address and its QR code. KaraokeMachine's mDNS comes
   with a tool that looks for an app on the network.
+- **Wrong codes are counted** (2026-12-13): five wrong from one address, or twenty from all of
+  them, within a minute, and every code is refused for the rest of it, so six digits cannot be
+  tried through. A page gives the code once and keeps it in a cookie; a program sends it in a
+  header.
+- **The choice is named for who may**, *Off*, *This device*, *Home network* (2026-12-13), and the
+  home network's row shows the address, its QR code and the code on a card, as the language list
+  shows over either screen. `--api-network` listens on the home network for one run, as `--api`
+  does on this device.
 
 ## An admin page on the home network sets up everything but the notes
 
@@ -1676,6 +1686,13 @@ plan](../plans/tv.md)).
 - **The same listener, password and defaults** as [the API](#the-app-has-an-api-on-the-home-network-on-every-platform):
   on by itself only on a television, the six-digit code from the network, nothing asked from this
   device.
+- **Everything the page does is an API route; the page is one client of it** (2026-12-13). The
+  page uses no private route and posts no form of its own past the API, and nothing it can do is
+  page-only: each command and each panel's description is a documented route, with a stable path
+  and JSON in and out, listed in [the API notes](../architecture/api.md), except where an API makes
+  no sense (the page's own files and words). A script, the Package Builder or another app can then
+  do whatever the page does, and the page cannot grow a feature the API lacks. The names a client
+  keeps (a panel's, a control's, an option's, an event's kind) are part of that contract.
 - **On every platform**: a computer or an iPad on the music stand can be set up from a phone too,
   though the app's own panels stay the way to do it within reach.
 

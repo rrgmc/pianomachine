@@ -1,6 +1,6 @@
 [package]
 name = "pm-api"
-description = "The app's HTTP control API, on the loopback address"
+description = "The app's HTTP API, on this device or the home network"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,13 +15,20 @@ workspace = true
 # The package entry a song is sent with: its parts, fixes and transpose, as a package stores them.
 pm-pkg = { workspace = true }
 sm-web-guard = { workspace = true }
-# `multipart` for `POST /debug/play-upload`, whose body is the song file and its entry.
+# `multipart` for the routes that take files.
 axum = { workspace = true, features = ["multipart"] }
-tokio = { workspace = true }
+# `fs` and `io-util` for the uploads, streamed to a file a piece at a time rather than held whole.
+tokio = { workspace = true, features = ["fs", "io-util"] }
+# The live channel's stream of events (`live`).
+futures-util = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
+# The six-digit code made at the first start (`auth`).
+getrandom = { workspace = true }
+# The address the home network reaches the app at (`connect`).
+if-addrs = { workspace = true }
 
 [features]
 # An in-memory machine implementing the `machine` trait, so the HTTP surface can be driven with no
@@ -32,4 +39,5 @@ testing = []
 tower = { workspace = true, features = ["util"] }
 # Itself with the in-memory machine, so `cargo test` drives the surface with no feature named.
 pm-api = { workspace = true, features = ["testing"] }
-tokio = { workspace = true }
+# `time` for the live channel's tests, which wait for an event a while at most.
+tokio = { workspace = true, features = ["time"] }

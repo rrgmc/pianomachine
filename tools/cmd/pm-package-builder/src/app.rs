@@ -10,7 +10,7 @@
 
 use std::time::Duration;
 
-use pm_api::dto::{ErrorDto, StateDto};
+use pm_api::dto::{ErrorDto, PlayedDto};
 use pm_api::handlers::{ENTRY_FIELD, FILE_FIELD};
 use pm_curation::words::Said;
 use pm_pkg::SongEntry;
@@ -106,8 +106,8 @@ impl Client {
             .send()
             .await
             .map_err(|source| self.unreachable(source))?;
-        let state: StateDto = self.decode(response).await?;
-        Ok(state.now_playing.map(|now| now.title).unwrap_or_default())
+        let played: PlayedDto = self.decode(response).await?;
+        Ok(played.now_playing.map(|now| now.title).unwrap_or_default())
     }
 
     fn unreachable(&self, source: reqwest::Error) -> AppError {
@@ -179,8 +179,7 @@ mod tests {
     #[tokio::test]
     async fn a_song_reaches_the_app_with_its_entry() {
         let machine = Arc::new(TestMachine::default());
-        let server = pm_api::Server::start(0, Arc::clone(&machine) as Arc<dyn pm_api::Controller>)
-            .expect("server");
+        let server = pm_api::testing::serve(&machine).expect("server");
         let client = Client::new(&pm_api::connect::loopback_url(server.port()));
 
         let title = client
@@ -201,7 +200,7 @@ mod tests {
             refuse: Some(pm_api::ControlError::Rejected("cannot play Ode".to_owned())),
             ..TestMachine::default()
         };
-        let server = pm_api::Server::start(0, Arc::new(machine)).expect("server");
+        let server = pm_api::testing::serve(&Arc::new(machine)).expect("server");
         let client = Client::new(&pm_api::connect::loopback_url(server.port()));
         let refused = client.play_upload(b"MThd".to_vec(), &entry()).await;
         assert!(matches!(refused, Err(AppError::Refused(why)) if why == "cannot play Ode"));

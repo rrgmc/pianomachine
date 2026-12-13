@@ -1,27 +1,47 @@
 //! The shared state, the guard, binding and serving.
 
-use std::net::{Ipv4Addr, SocketAddr, TcpListener};
+use std::net::{IpAddr, SocketAddr, TcpListener};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use axum::extract::Request;
-use axum::http::header;
+use axum::extract::{ConnectInfo, Request, State};
+use axum::http::{HeaderMap, Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
+use tokio::sync::watch;
 
+use crate::auth::{self, Tries};
+use crate::connect::{API_PATH, Reach};
 use crate::error::ApiError;
+use crate::live::Live;
 use crate::machine::Controller;
 
-/// What every request shares: the app.
+/// What every request shares: the app, what it shows, its code and the wrong codes counted.
 #[derive(Clone)]
 pub struct ApiState {
     controller: Arc<dyn Controller>,
+    live: Arc<Live>,
+    code: Arc<str>,
+    tries: Arc<Tries>,
+    stopping: watch::Receiver<bool>,
 }
 
 impl ApiState {
-    /// The state for `controller`.
-    pub fn new(controller: Arc<dyn Controller>) -> Self {
-        Self { controller }
+    /// The state for `controller`, showing `live`, whose code the network is asked for is `code`.
+    /// `stopping` turns true when the server stops, which ends the live channel's streams.
+    pub fn new(
+        controller: Arc<dyn Controller>,
+        live: Arc<Live>,
+        code: &str,
+        stopping: watch::Receiver<bool>,
+    ) -> Self {
+        Self {
+            controller,
+            live,
+            code: code.into(),
+            tries: Arc::new(Tries::default()),
+            stopping,
+        }
     }
 
     /// The app.
@@ -29,27 +49,123 @@ impl ApiState {
     pub fn controller(&self) -> Arc<dyn Controller> {
         Arc::clone(&self.controller)
     }
-}
 
-/// Refuses what did not come from a program on this computer.
-///
-/// The listener is on the loopback address, so nothing on the network reaches it; what remains is a
-/// page in a browser on this computer. A `Host` that is not the loopback is a DNS name rebound to it,
-/// and an `Origin` is a page posting a form or a script fetching: neither is a client of this API,
-/// which never sends one.
-pub async fn guard(request: Request, next: Next) -> Response {
-    let headers = request.headers();
-    if let Some(host) = headers.get(header::HOST) {
-        let loopback = host.to_str().is_ok_and(is_loopback_host);
-        if !loopback {
-            return ApiError::Forbidden("only this computer may use this API".to_owned())
-                .into_response();
+    /// What the app shows.
+    #[must_use]
+    pub fn live(&self) -> Arc<Live> {
+        Arc::clone(&self.live)
+    }
+
+    /// Turns true when the server stops.
+    #[must_use]
+    pub fn stopping(&self) -> watch::Receiver<bool> {
+        self.stopping.clone()
+    }
+
+    /// Checks `given` from `from`: `Ok` when it is the code, else why not, with the wrong code
+    /// counted. Refused before it is compared while `from`, or everyone, has spent the budget.
+    pub fn check_code(&self, from: Option<IpAddr>, given: &str) -> Result<(), ApiError> {
+        // A request with no peer, which only a test driving the router builds, counts as one.
+        let from = from.unwrap_or(IpAddr::from([0, 0, 0, 0]));
+        if !self.tries.may_try(from) {
+            return Err(ApiError::TooManyTries);
+        }
+        if auth::matches(&self.code, given) {
+            self.tries.right(from);
+            Ok(())
+        } else {
+            tracing::info!(%from, "a wrong code");
+            self.tries.wrong(from);
+            Err(ApiError::WrongCode)
         }
     }
-    if headers.contains_key(header::ORIGIN) {
-        return ApiError::Forbidden("a web page may not use this API".to_owned()).into_response();
+}
+
+/// The route that takes the code itself, which the network reaches without it.
+pub const LOGIN_PATH: &str = "/api/v1/admin/login";
+
+/// The paths the network reaches without the code: only the route that takes it. (The page, in
+/// a later change, adds itself and its files.)
+fn open_path(path: &str) -> bool {
+    path == LOGIN_PATH
+}
+
+/// The code a request gives: in [`auth::HEADER`], from a program, or in [`auth::COOKIE`], from
+/// a page.
+fn given_code(headers: &HeaderMap) -> Option<String> {
+    headers
+        .get(auth::HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned)
+        .or_else(|| auth::read_cookie(headers, auth::COOKIE))
+}
+
+/// Whether a request comes from another site's page: a write it did not make here (a form or a
+/// fetch, which [`sm_web_guard::is_cross_site_headers`] finds by `Sec-Fetch-Site` and `Origin`),
+/// or a script of another site reading, which sends an `Origin` naming it.
+fn from_another_site(method: &Method, headers: &HeaderMap) -> bool {
+    if sm_web_guard::is_cross_site_headers(method, headers) {
+        return true;
     }
-    next.run(request).await
+    let Some(origin) = headers.get(header::ORIGIN) else {
+        return false;
+    };
+    let host = headers
+        .get(header::HOST)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    let origin = origin.to_str().unwrap_or_default();
+    origin
+        .strip_prefix("http://")
+        .or_else(|| origin.strip_prefix("https://"))
+        != Some(host)
+}
+
+/// Lets in what this device sends, and what the network sends with the code.
+///
+/// - **From another site's page, never**: its `Origin` or `Sec-Fetch-Site` names another site.
+///   A page the app serves sends its own, and a program sends neither.
+/// - **From this device (the loopback address) with no code**, as the Package Builder's ▶ needs,
+///   unless the `Host` is not the loopback: a DNS name rebound to it, which a page elsewhere can
+///   make a browser here send.
+/// - **From the network, with the code**, in a header or a page's cookie, but for the route that
+///   takes it ([`LOGIN_PATH`]). A wrong code is counted ([`Tries`]), and too many lately are
+///   refused before they are compared.
+///
+/// The peer is the connection's, which [`Server`] records; a request with none (only a test
+/// driving the router builds one) counts as from the network.
+pub async fn guard(State(state): State<ApiState>, request: Request, next: Next) -> Response {
+    let headers = request.headers();
+    if from_another_site(request.method(), headers) {
+        return ApiError::Forbidden("a page of another site may not use this API".to_owned())
+            .into_response();
+    }
+    let peer = request
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|info| info.0.ip());
+    let here = peer.is_some_and(|ip| ip.is_loopback());
+    if here {
+        if let Some(host) = headers.get(header::HOST)
+            && !host.to_str().is_ok_and(is_loopback_host)
+        {
+            return ApiError::Forbidden(
+                "only this device may use this API without the code".to_owned(),
+            )
+            .into_response();
+        }
+        return next.run(request).await;
+    }
+    if open_path(request.uri().path()) {
+        return next.run(request).await;
+    }
+    match given_code(headers) {
+        Some(given) => match state.check_code(peer, &given) {
+            Ok(()) => next.run(request).await,
+            Err(refused) => refused.into_response(),
+        },
+        None => ApiError::CodeNeeded.into_response(),
+    }
 }
 
 pub use sm_web_guard::is_loopback_host;
@@ -57,16 +173,25 @@ pub use sm_web_guard::is_loopback_host;
 /// The API, served on a thread of its own until dropped.
 pub struct Server {
     port: u16,
+    reach: Reach,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
+    stopping: watch::Sender<bool>,
     thread: Option<JoinHandle<()>>,
 }
 
 impl Server {
-    /// Listens on `127.0.0.1:port` (0 for any free port) and serves `controller` there.
+    /// Listens on `port` (0 for any free port) as far as `reach` says, and serves `controller`
+    /// there, showing `live`, asking the network for `code`.
     ///
     /// Binds before it returns, so a port in use is an error here rather than a log line later.
-    pub fn start(port: u16, controller: Arc<dyn Controller>) -> std::io::Result<Self> {
-        let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))?;
+    pub fn start(
+        port: u16,
+        reach: Reach,
+        code: &str,
+        controller: Arc<dyn Controller>,
+        live: Arc<Live>,
+    ) -> std::io::Result<Self> {
+        let listener = TcpListener::bind(SocketAddr::from((reach.bind_address(), port)))?;
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
         let runtime = tokio::runtime::Builder::new_multi_thread()
@@ -75,7 +200,8 @@ impl Server {
             .enable_all()
             .build()?;
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
-        let router = crate::routes::router(ApiState::new(controller));
+        let (stopping, stopping_seen) = watch::channel(false);
+        let router = crate::routes::router(ApiState::new(controller, live, code, stopping_seen));
         let thread = std::thread::Builder::new()
             .name("api".to_owned())
             .spawn(move || {
@@ -87,20 +213,25 @@ impl Server {
                             return;
                         }
                     };
-                    let served = axum::serve(listener, router)
-                        .with_graceful_shutdown(async {
-                            let _ = stopped.await;
-                        })
-                        .await;
+                    let served = axum::serve(
+                        listener,
+                        router.into_make_service_with_connect_info::<SocketAddr>(),
+                    )
+                    .with_graceful_shutdown(async {
+                        let _ = stopped.await;
+                    })
+                    .await;
                     if let Err(e) = served {
                         tracing::error!("the API stopped: {e}");
                     }
                 });
             })?;
-        tracing::info!(port, "API listening on 127.0.0.1");
+        tracing::info!(port, ?reach, "API listening at {API_PATH}");
         Ok(Self {
             port,
+            reach,
             stop: Some(stop),
+            stopping,
             thread: Some(thread),
         })
     }
@@ -110,10 +241,19 @@ impl Server {
     pub fn port(&self) -> u16 {
         self.port
     }
+
+    /// Who it listens to.
+    #[must_use]
+    pub fn reach(&self) -> Reach {
+        self.reach
+    }
 }
 
 impl Drop for Server {
     fn drop(&mut self) {
+        // The live channel's streams end first, so the graceful stop has no open stream to wait
+        // for.
+        let _ = self.stopping.send(true);
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
         }
@@ -149,6 +289,19 @@ mod tests {
             "[fe80::1]:7370",
         ] {
             assert!(!is_loopback_host(host), "{host}");
+        }
+    }
+
+    #[test]
+    fn only_the_way_to_give_the_code_is_open() {
+        assert!(open_path("/api/v1/admin/login"));
+        for path in [
+            "/",
+            "/api/v1/state",
+            "/api/v1/admin/packages/upload",
+            "/api/v1/events",
+        ] {
+            assert!(!open_path(path), "{path}");
         }
     }
 }

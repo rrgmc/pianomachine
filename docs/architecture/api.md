@@ -3,77 +3,200 @@
 > Part of the [architecture notes](../ARCHITECTURE.md). Product decisions live in
 > [`docs/decisions/`](../decisions/); this file says how the thing is built.
 
-`crates/machine/pm-api` is the app's HTTP control API: KaraokeMachine's `km-api`, cut to what
-PianoMachine needs so far, with its module names and route paths so a piece moves between the two
-with the least translation.
+`crates/machine/pm-api` is the app's HTTP API: KaraokeMachine's `km-api` in shape, with its module
+names and route paths so a piece moves between the two with the least translation. **It is the
+contract every client keeps**: the Package Builder's ▶, the admin page, a script. The admin page
+is one client of it and uses no route of its own
+([the decision](../decisions/interface.md#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes)),
+so everything below is documented here, stable, and JSON in and out.
 
 | Module | What | `km-api` |
 |---|---|---|
-| `routes` | every path, and the router | the same |
-| `machine` | `Controller`, the seam the app implements; `ControlError` | the same |
-| `dto` | the wire format: `StateDto`, `NowPlayingDto`, `ErrorDto` | the same |
+| `routes` | every path (`ROUTES`), and the router | the same |
+| `machine` | `Controller`, the seam the app implements; `ControlError`, `FileOut` | the same |
+| `dto` | the wire format | the same |
 | `handlers` | one function per route; the multipart field names | the same |
-| `error` | `ApiError`, and the one JSON error shape | the same |
+| `live` | `Live`: what the app shows, its versions, and the event channel | none |
+| `error` | `ApiError`, the one JSON error shape, and its `CODES` | the same |
+| `auth` | the code: made, compared, counted, kept in a cookie | `auth` (the PIN) |
 | `server` | `ApiState`, the guard, `Server` (bind and serve on a thread) | the same |
-| `connect` | `DEFAULT_PORT` (7370), `API_PATH` and `loopback_url` | the same, with `discover`'s path |
-| `testing` | `TestMachine`, an in-memory app (`testing` feature) | the same |
+| `connect` | `DEFAULT_PORT` (7370), `Reach`, the home network's address | the same |
+| `testing` | `TestMachine`, an in-memory app, and `serve` (`testing` feature) | the same |
 
 ## Routes
 
+Every path is under `/api/v1`. A request from the network gives the code (below).
+
 | Route | Does |
 |---|---|
-| `POST /api/v1/debug/play-upload` | Multipart: `file` (the MIDI or KAR bytes) and `entry` (a package's `SongEntry` as JSON). Plays it; answers `StateDto` |
+| `GET /state` | `StateDto`: the app's name and version, the song open, the transport, the setup (lanes and parts), the panels described, and the `version` they are at |
+| `GET /events` | Server-sent events of what changes (below) |
+| `GET /packages` | `[PackageDto]`: each package the song list reads, with its song count |
+| `GET /favorites/folders` | `[FolderDto]`: the favorites folders, by `index` |
+| `GET /favorites` | The favorites as the file the favorites list exports (`attachment`) |
+| `POST /favorites` | Multipart `file` (that file), optional `folder` (an `index`): adds its songs, into that folder or as the file's folders; takes nothing away. `ReportDto` |
+| `GET /song/views` | The open song's views file (`attachment`); 409 `no_song` with none open |
+| `POST /song/views` | Multipart `file` (a views file): adds its views to the open song, a view of the same name replaced, as a QR code's are. `ReportDto` |
+| `GET /panels` | `[PanelDto]`: the panels described (Practice and View so far) |
+| `GET /panels/{panel}` | One panel described |
+| `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then |
+| `POST /transport/play`, `/pause`, `/restart` | As the bottom bar's buttons; 204 |
+| `POST /transport/seek` | `{"position_ms": n}`; 204 |
+| `POST /admin/packages/upload` | Multipart, any number of `file` parts: `.pmpkg` packages, `.mid`/`.midi`/`.kar` songs. A package is added to the song list, a song opened, each as a file opened in the app is. `ReportDto`, a line a file in the app's words; 415 `not_taken` for anything else |
+| `POST /admin/login` | `{"code": "482913"}`: sets the `pm_code` cookie (HttpOnly, SameSite=Strict, a year) for a page; open without the code; 204 |
+| `POST /debug/play-upload` | The Package Builder's ▶. Multipart `file` (MIDI or KAR) and `entry` (a package's `SongEntry` as JSON). Plays it as the package would; `PlayedDto` |
 
-Anything else under the address is a JSON 404. Every failure is `{"error": code, "message":
-sentence}` with a status: 400 for a request that does not read, 403 for the guard, 413 past 16 MB,
-422 when the app refuses (its own sentence), 503 when it cannot now.
+Anything else is a JSON 404. Every failure is `{"error": code, "message": sentence}`, the codes in
+`ApiError::CODES`: `bad_request` 400, `code_needed` and `wrong_code` 401, `forbidden` 403,
+`not_found` and `unknown` (a panel or control) 404, `no_song` 409, `too_large` 413, `not_taken`
+415, `rejected` 422 (the app's own sentence, in its language), `too_many_tries` 429, `unavailable`
+503, `internal` 500. Files are limited: 16 MB a song, 256 MB a package, 4 MB a text file.
 
-There is no `discover`: `km-api` has one so a remote can find a machine on the network, and the
-Builder reaches this app at the loopback address on a port it is given. `Discovery`, and the
-`Controller` methods that fed it (`name`, `song_count`), went with it.
+There is no `discover`: `km-api` has one so a remote finds a machine, and here the address is on
+the app's card.
 
-## Off unless asked for
+## The live channel
 
-The app does not listen until the person turns it on, since the Package Builder is the only client.
-`Settings.api.on` in `settings.json` remembers the Settings switch; `--api` and `--api-port N` turn
-it on for a run and `--no-api` off, over the setting. `App::start_api` and `App::stop_api` start and
-drop the `Server` while the app runs, and `App::toggle_api` writes what actually happened: a port
-already in use leaves the setting off, with a notice. On a tablet there is no switch (`API_CHOICE`).
+`GET /events` is `text/event-stream`. Each event's `event:` is its kind, `id:` its version, and
+`data:` one JSON object carrying `version` and what changed:
 
-## The guard
+| Kind | `data` | Sent when |
+|---|---|---|
+| `state` | the whole `StateDto` | first, on connecting; and again after a client fell behind |
+| `song` | `{"version", "song"}` (`null` with none open) | a song is opened or closed, its views change |
+| `transport` | `{"version", "transport"}` | play or pause, the speed, the loop, the length change; the position jumps more than 400 ms from where it was heading; once a second while playing |
+| `setup` | `{"version", "setup"}`, a views-v3 view | a lane or a part changes |
+| `panel` | `{"version", "panel"}`, one `PanelDto` | a control of that panel changes: a setting, a practice aid |
 
-The listener is bound to `127.0.0.1`, so nothing on the network reaches it. `server::guard`, a
-middleware around every route, refuses (403) a `Host` that is not the loopback and any request with
-an `Origin`; `reqwest` and `curl` send none, and a browser always sends one with a cross-origin
-POST, so a page cannot make the app play a song.
+**Versions count every change**, one each, so a client that sees a gap knows it missed one and
+asks `GET /state` again (or reconnects, which starts with `state`). A client that falls more than
+256 events behind gets `state` again in place of what it missed. The position is not sent every
+frame: a client moves its clock on from the last `transport` while `playing`.
+
+How it is made: `pm_api::Live` holds the last `StateDto`. The app calls `App::publish_live` from
+its main loop (at once after an event or an order, else every 100 ms, and only while the API
+listens) with a `Snapshot` of what it shows; `Live::publish` compares it with the last, raises the
+version once for each part that changed, keeps it and sends it on a `tokio::broadcast` channel.
+`Live::subscribe` hands a new client the state and the receiver under one lock, so no event falls
+between them. The stream ends when the server stops.
+
+## The panels described
+
+A panel's description is made by **the code that lays it out**: `SidePanelLayout::describe`
+(`pm-display`) runs the panel's own row functions with `Rows.described` set, so `row`, `section`,
+`begin` and `end` record each row's words and its `Control` instead of drawing, with every
+section open. A row added to a panel is in the API with nothing else to change, and the two cannot
+drift. `pm_display::PanelDescription` holds the result: groups (a section, or Practice's unnamed
+groups), rows with the label and hint in the app's language, and each control with the `SideHit`
+each of its parts answers to.
+
+The API gives it as `PanelDto`: `{id, title, groups: [{section: {id, title, hint}, rows: [{id,
+label, hint, control}]}]}`, the control tagged by `kind`:
+
+| `kind` | Fields | Set with `value` |
+|---|---|---|
+| `switch` | `on` | `true`/`false`, or no body to turn it over |
+| `stepper` | `value` (as shown), `number` (`value`, `min`, `max`, `step`) where it is a number | `"up"`/`"down"`, or a number to step to |
+| `choice` | `options` (`id`, `label`), `chosen` | an option's `id`, or its index |
+| `button` | `label` | no body |
+| `buttons` | `buttons` (`id`, `label`) | a button's `id`; no body when there is one |
+| `value`, `info` | `value` | nothing |
+
+**The names are the contract.** A panel is `lanes`, `parts`, `practice`, `view` or `settings`
+(`PanelId::key`); a section `lyrics`, `notes`, `chords`, `keyboard`, `lanes`, `sound`, `midi-out`,
+`midi-in`, `language`, `general` or `updates` (`PanelSection::name`, the names the settings keep folded sections by); a control is
+`SideHit::control_id` (`speed`, `transpose`, `metronome`, `count-in`, `click-volume`, `loop`,
+`colors`, `lyrics`, `note-names`, `hit-line`, `staff-line`, …) and an option or button
+`SideHit::option_id` (`up`, `down`, `pitch`, `part`, `octave`, `start`, `end`, `clear`, an
+enum's own `name()`). They are written out once, in `pm-display`'s `described.rs`, and a test pins
+them; renaming one breaks clients, so it is a change of the contract.
+
+**A command presses what a click would.** `POST /panels/{panel}/controls/{control}` reaches the
+main loop as an order (below); `App::set_control` describes the panel as it is, finds the row,
+and presses its hit through `App::side_click`, the panel's own click handler. A stepper set to a
+number is pressed until it is there or moves no further. Only a control the panel shows now can be
+set, so the API can do nothing the panel could not. The numbers behind Practice's steppers
+(`number`) come from `pm_machine_core::practice`'s bounds, filled in by the app.
+
+Practice and View are described and set now; Settings, Lanes and Parts follow with the admin page.
+
+## Who may: the code and the guard
+
+`server::guard`, around every route:
+
+- **Another site's page, never** (403): its `Origin` names a host other than the request's `Host`,
+  or `Sec-Fetch-Site` says cross-site (`sm_web_guard`). A program sends neither; a page the app
+  serves sends its own.
+- **This device, with no code**: a request from the loopback address passes, as the Package
+  Builder's ▶ needs, unless its `Host` is not the loopback (403): a DNS name rebound to
+  `127.0.0.1`, which a page elsewhere can make a browser send.
+- **The network, with the code**: in `x-pm-code` from a program, or the `pm_code` cookie from a
+  page; 401 `code_needed` without it and `wrong_code` with another. Only `/admin/login` is open.
+  Wrong codes are counted (`auth::Tries`): five from one address, or twenty in all, in a minute,
+  and every code is refused (429) until it passes, so six digits cannot be tried through. The
+  comparison takes the same time whatever it matches.
+
+The code is six digits, never starting with 0 (`auth::new_code`, from `getrandom`), made at the
+first start and kept in `settings.json` (`api.code`, `ApiSettings::code_or`); a run that keeps no
+settings makes one for the run. The peer's address comes from `ConnectInfo`.
+
+## Listening
+
+*Playing from outside* is `Listening`: `off`, `this-device` or `home-network` (`pm-display`'s
+`panels.rs`, shown as a choice in Settings' General section). `Reach::bind_address` binds
+`127.0.0.1` for this device and `0.0.0.0` for the home network. `ApiSettings::listening(television)`
+reads it: an explicit `reach` wins; else the old `on` switch means this device, as before; else a
+television starts on the home network and anything else off. `App::choose_listening` restarts the
+server for the choice and writes what actually happened: a port in use leaves it off, with a
+notice. `--api` and `--api-port N` listen on this device for a run, `--api-network` on the home
+network, `--no-api` nowhere; none is written.
+
+`run()` asks it with `pm_machine_core::tv::is_tv()`, after the window has opened and settled the
+answer, so a television (or a run with `--tv`) starts on the home network.
+
+While the home network is listened to, Settings has an *Address and code* row whose Show opens the
+card: `pm_machine_core::api_card::card(address, code)`, a `ChoiceList` with the address's QR code
+(`sm-qr`), the address and the code spaced `482 913`, shown over either screen as the language list
+is, closed by Esc, Enter or a click outside. The address is `connect::page_url`, the best of the
+machine's addresses (`connect::rank`: a home Wi-Fi or Ethernet address before a virtual adapter's
+or a tunnel's).
 
 ## Serving
 
-`Server::start(port, controller)` binds synchronously (a port in use is its error, not a log line
-later), then runs a two-worker `tokio` runtime on a thread named `api`. Dropping the `Server` stops
-it gracefully and joins the thread. The app holds it in `App::api` while the switch is on.
+`Server::start(port, reach, code, controller, live)` binds synchronously (a port in use is its
+error, not a log line later), then runs a two-worker `tokio` runtime on a thread named `api`,
+serving with `ConnectInfo`. Dropping the `Server` tells the event streams to end, stops it
+gracefully and joins the thread. The app holds it in `App::api` while it listens.
 
 ## The app's side
 
-`pianomachine::machine::Machine` implements `Controller`. `play_upload` runs on a blocking thread
-(`spawn_blocking`): it calls `pm_pkg::prepare`, the same preparation a package's song gets (fixes,
-parts, transpose), so a file that does not read is refused in the reply, then sends an `Order::Play`
-down an `mpsc` channel, with the MIDI and the entry beside the song so the app can prepare it again
-by channel. The main loop's `App::take_orders`, once a frame, shows the song through
-`App::show`, sends `Play`, and raises the window. The API never waits on the main loop.
+`pianomachine::machine::Machine` implements `Controller`. The server calls it on a blocking thread
+(`spawn_blocking`). `play_upload` prepares the song there (`pm_pkg::prepare`, so a file that does
+not read is refused in the reply) and sends an `Order::Play`. Everything else is an `Order::Run`:
+a closure the main loop's `App::take_orders` runs with the app once a frame, answering through a
+channel the request waits on for at most 20 seconds. So a command runs on the app's own frame, by
+the code a key or a click runs: `App::open`'s path for a file sent (`SongList::add_package` for a
+package, `App::load` for a song), `SongList::import_favorites_text` for favorites,
+`App::take_views` (what a views QR code runs) for views, `App::control` for the transport. A file
+sent is written to a folder of the app's in the system's temporary folder while it arrives, under
+its own name, and removed once the app has answered.
 
 ## The Builder's side
 
 `pm_package_builder::app::Client` (KaraokeMachine's `km-package-builder::app`) is `reqwest` with no
 TLS and a five-second timeout: `play_upload` alone, taking the field names and the DTOs
 from `pm-api` so both ends agree. Settings keeps the app's port (`app_port` in the folder's
-database), and the client is built for `loopback_url(port)`. `AppError` says each failure as a catalog sentence; the app's own
-refusal is shown in its words.
+database), and the client is built for `loopback_url(port)`. `AppError` says each failure as a
+catalog sentence; the app's own refusal is shown in its words.
 
 ## Testing
 
-`tests/surface.rs` drives the router with `TestMachine` (a play with its entry, missing or
-unreadable parts, the app's refusal, the guard, a 404) and starts a real `Server` on port 0. The
-app's `machine.rs` tests a play reaching the main loop's channel, a refused file, and a closed loop;
-the Builder's `app.rs` tests its client against a `Server`, and its `tests/server.rs` drives the ▶
-against one from Settings.
+`tests/surface.rs` drives the router with `TestMachine`: every route served, each route's work
+(files in and refused, favorites into a folder, views needing a song, the transport), a described
+control set by a command and described again, the live channel's first `state` and the versions
+after it, the code (accepted in a header and a cookie, refused without it or wrong, counted, never
+asked from this device), another site's page and a rebound name refused; and real servers on port
+0 for each `Reach`, with a client following the channel while the server stops. `pm-display`'s
+`described.rs` tests the descriptions and pins the names; the app's `machine.rs` tests the orders
+and a panel's DTO; `pm-machine-core` tests the settings' listening, the code kept, and the card.
+The Builder's `app.rs` and `tests/server.rs` drive its ▶ against `testing::serve`.

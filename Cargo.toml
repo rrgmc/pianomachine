@@ -122,6 +122,12 @@ rxing = { version = "0.9.4", default-features = false, features = ["qrcode", "de
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 sha2 = "0.11.0"
+# The code the app's API asks of the home network, made at the first start (`pm-api`'s `auth`), at
+# KaraokeMachine's version.
+getrandom = "0.4.3"
+# The machine's addresses, to show the one a phone on the home network reaches the API at
+# (`pm-api`'s `connect`), at KaraokeMachine's version.
+if-addrs = "0.15.0"
 anyhow = "1.0.104"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
@@ -129,6 +135,9 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 axum = "0.8.9"
 tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "net", "signal", "sync"] }
 tower = "0.5.3"
+# The app's live channel (`pm-api`'s `live`): a stream of server-sent events out of a broadcast
+# channel, at the version `axum` already brings.
+futures-util = { version = "0.3.34", default-features = false }
 # The Package Builder's client for the app's API, at KaraokeMachine's version: plain HTTP to the
 # loopback, so no TLS.
 reqwest = { version = "0.13.4", default-features = false, features = ["json"] }

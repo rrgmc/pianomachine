@@ -1,9 +1,9 @@
-//! HTTP control API for the PianoMachine app.
+//! HTTP API for the PianoMachine app.
 //!
-//! KaraokeMachine's `km-api`, cut to what PianoMachine needs so far: `axum` over `tokio`, JSON in
-//! and out, laid out with `km-api`'s modules and paths so a route moves between the two with the
-//! least translation. The crate never touches the window, the player or the catalog, only the trait
-//! in [`machine`], so the whole surface is testable without them; the `testing` feature supplies an
+//! KaraokeMachine's `km-api`, cut to what PianoMachine needs: `axum` over `tokio`, JSON in and
+//! out, laid out with `km-api`'s modules and paths so a route moves between the two with the least
+//! translation. The crate never touches the window, the player or the catalog, only the trait in
+//! [`machine`], so the whole surface is testable without them; the `testing` feature supplies an
 //! in-memory machine.
 //!
 //! Where to look:
@@ -13,16 +13,25 @@
 //! * [`dto`] — the wire format, in one place.
 //! * [`handlers`] — one function per route.
 //! * [`server`] — the shared state, the guard, binding and serving.
+//! * [`live`] — what the app shows a client, and the live channel of what changed.
+//! * [`auth`] — the code the home network is asked for.
+//! * [`connect`] — the address the app listens on, and the one the home network reaches.
 //!
-//! **Loopback only, for now.** The app binds `127.0.0.1`, and [`server`] refuses a request whose
-//! `Host` is not the loopback or that carries an `Origin`, so neither a machine on the network nor a
-//! page in a browser can reach it. KaraokeMachine's passwords, access list and discovery over mDNS
-//! come when the app is meant to be reached from elsewhere.
+//! **On this device, or the home network behind a code.** The app listens on the loopback address,
+//! or on every address when the person chooses the home network ([`connect::Reach`]). From this
+//! device nothing is asked, but the `Host` must be the loopback; from the network every request
+//! gives the six-digit code the app shows on its screen; from another site's page, nothing is
+//! taken ([`server::guard`]).
+//!
+//! **Everything a page does is a route here**: a page is one client of this API, with no route,
+//! form or channel of its own. `docs/architecture/api.md` lists them.
 
+pub mod auth;
 pub mod connect;
 pub mod dto;
 pub mod error;
 pub mod handlers;
+pub mod live;
 pub mod machine;
 pub mod routes;
 pub mod server;
@@ -30,7 +39,8 @@ pub mod server;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use crate::connect::{API_PATH, DEFAULT_PORT};
+pub use crate::connect::{API_PATH, DEFAULT_PORT, Reach};
 pub use crate::error::{ApiError, ApiResult};
-pub use crate::machine::{ControlError, Controller};
+pub use crate::live::{Live, Snapshot};
+pub use crate::machine::{ControlError, Controller, FileOut};
 pub use crate::server::{ApiState, Server};

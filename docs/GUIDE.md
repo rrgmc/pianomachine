@@ -164,7 +164,7 @@ landscape.
   Speed and loop, Transpose, and Metronome and count-in; Settings into MIDI and sound, Language,
   and Updates. There is no Parts panel: the Lanes sheet lists every part, on a lane or not, and the
   Parts key opens it. What the sheets leave out (a part's color, Solo and timeline, parts by
-  channel, the chord part, the views folder, the control API, when the screen stays on) is in the
+  channel, the chord part, the views folder, playing from outside, when the screen stays on) is in the
   panels of a larger window.
 - **Up to three lanes**, **A** to **C**, stand in a **shape** picked from the list under
   **Shape** in the Lanes sheet (a tap on a shape tries it and keeps the list open; a long press
@@ -958,7 +958,7 @@ The **Settings** panel has what you change least:
 | **MIDI out** | The device the song is sent to (**Change** opens the list), the volume sent, and fewer messages for a slow link |
 | **MIDI in** | The device you play on, the channels heard, MIDI thru, and Bluetooth MIDI pairing on a tablet or phone |
 | **Language** | The language, and the instrument names translated or in their original English |
-| **General** | Keep the screen on (on a tablet or phone), the views folder, and **Package Builder control**, which lets the PM Package Builder play songs here (off until you switch it on; neither row is on a tablet) |
+| **General** | Keep the screen on (on a tablet or phone), the views folder (not on a tablet), and **Playing from outside**: off, this device, or the home network, with the address and code ([Playing from outside](#playing-from-outside)) |
 | **Updates** | **Look for new versions** on its own (on until you switch it off), and **Check now**, under the version you have |
 
 **A newer version** is offered over the song list, a few seconds after PianoMachine starts and at
@@ -1308,6 +1308,34 @@ Android, open with the app) is copied into the `packages` folder, named after th
 newer version of a package you already have replaces the older one. A file that is neither a
 package nor a MIDI or KAR file is refused by its name.
 
+### Playing from outside
+
+Another device can send PianoMachine songs and work it: the PM Package Builder's ▶ on the same
+computer, and a browser or a program on your home network. **Playing from outside**, under General
+in the Settings panel, says who may:
+
+- **Off**: nothing reaches the app. This is where it starts, except on a television.
+- **This device**: programs on the same computer or tablet, such as the Package Builder. They need
+  no code.
+- **Home network**: also phones, tablets and computers on your Wi-Fi or network. A television
+  starts here, since songs reach it no other way.
+
+On the home network, **Address and code** shows a card with the address to open, its QR code for a
+phone's camera, and a six-digit **code**. Every device on the network gives the code once; a
+program on this device never does. The code is made the first time the app starts and kept, so a
+device that has it keeps working. Esc, Enter or a click outside closes the card.
+
+The app listens on port 7370. For one run, `--api` listens on this device, `--api-network` on the
+home network, `--no-api` not at all, and `--api-port N` on another port; none of them changes the
+setting.
+
+What a device can do there, for now: send packages (added to the song list) and MIDI or KAR files
+(opened, as one dropped on the window is); take the favorites out as a file and put favorites in,
+into a folder chosen, taking nothing away; take the open song's views out and put views in (a view
+of the same name is replaced); play, pause, restart and seek; and read and set the Practice and View
+panels. Everything it changes shows on the app's screen at once, as a click would. The routes are
+described for programmers in the source's `docs/architecture/api.md`.
+
 ## Making packages
 
 A package holds songs together with their parts, as its curator defined them. There are two ways to
@@ -1402,9 +1430,10 @@ parts were edited; a scan never undoes an edit.
 PianoMachine instead of playing it in the page. PianoMachine opens it with its parts, fixes and
 transpose, so you hear it exactly as it will be played. The header shows which is chosen (▶ here,
 or ▶ PianoMachine). **PianoMachine does not listen until you turn it on**: in its Settings panel,
-switch on **Package Builder control** (under General), which it remembers. It then listens on `127.0.0.1:7370`, from
-this computer only; `--api-port N` moves it (type that port in Settings' "PianoMachine's port"),
-`--api` turns it on for one run and `--no-api` off.
+set **Playing from outside** (under General) to **This device** or **Home network**, which it
+remembers ([Playing from outside](#playing-from-outside)). It listens on port 7370; `--api-port N`
+moves it (type that port in Settings' "PianoMachine's port"), `--api` turns it on for one run and
+`--no-api` off.
 
 **Importing from KaraokeMachine.** Settings can import the song names, languages, notes and chosen
 favorites from KaraokeMachine's Package Builder (its `.kmbuild` file). An imported favorite is named

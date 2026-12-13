@@ -1,12 +1,29 @@
 //! One function per route.
 
-use axum::Json;
-use axum::extract::multipart::MultipartRejection;
-use axum::extract::{Multipart, State};
-use pm_pkg::SongEntry;
+use std::path::{Path, PathBuf};
 
-use crate::dto::StateDto;
+use std::convert::Infallible;
+
+use axum::Json;
+use axum::extract::multipart::{Field, MultipartRejection};
+use axum::extract::rejection::JsonRejection;
+use axum::extract::{ConnectInfo, Multipart, Path as RoutePath, Request, State};
+use axum::http::{StatusCode, header};
+use axum::response::sse::{Event, KeepAlive, Sse};
+use axum::response::{IntoResponse, Response};
+use futures_util::Stream;
+use pm_pkg::SongEntry;
+use tokio::io::AsyncWriteExt;
+use tokio::sync::broadcast::error::RecvError;
+
+use crate::auth;
+use crate::dto::{
+    FolderDto, LoginRequest, PackageDto, PanelDto, PlayedDto, ReportDto, SeekDto, SetControlDto,
+    StateDto, TransportCommand,
+};
 use crate::error::{ApiError, ApiResult};
+use crate::live::{Published, state_event};
+use crate::machine::{ControlError, Controller, FileOut};
 use crate::server::ApiState;
 
 /// The largest song `POST /debug/play-upload` takes, with its entry.
@@ -14,7 +31,15 @@ use crate::server::ApiState;
 /// A MIDI file is kilobytes; the largest in a corpus of half a million is a few megabytes.
 pub const MAX_UPLOAD_BYTES: usize = 16 * 1024 * 1024;
 
-/// The multipart field carrying the song's MIDI or KAR file, as in `km-api`.
+/// The most `POST /admin/packages/upload` takes in one request: a package of thousands of songs
+/// is tens of megabytes, and the files are written to disk as they arrive, never held whole.
+pub const MAX_PACKAGE_BYTES: usize = 256 * 1024 * 1024;
+
+/// The largest favorites or views file taken: either is kilobytes of JSON.
+pub const MAX_TEXT_BYTES: usize = 4 * 1024 * 1024;
+
+/// The multipart field carrying a file: the song's MIDI or KAR file, a package, a favorites or a
+/// views file, as in `km-api`.
 pub const FILE_FIELD: &str = "file";
 
 /// The multipart field carrying the song's package entry, as JSON: its parts, fixes and transpose.
@@ -22,6 +47,25 @@ pub const FILE_FIELD: &str = "file";
 /// The same [`SongEntry`] a package's manifest holds, so a song sent here plays exactly as it would
 /// from the package being built.
 pub const ENTRY_FIELD: &str = "entry";
+
+/// The multipart field of `POST /favorites` naming the folder every song goes into, by its
+/// [`FolderDto::index`]; left out or empty, the folders go in as they are in the file.
+pub const FOLDER_FIELD: &str = "folder";
+
+/// What `POST /admin/packages/upload` takes, by extension: a package, or a MIDI or KAR file.
+pub const FILE_EXTENSIONS: [&str; 4] = ["pmpkg", "mid", "midi", "kar"];
+
+/// Runs `ask` against the app off the async runtime, since the app may wait for its main loop.
+pub(crate) async fn ask<T: Send + 'static>(
+    state: &ApiState,
+    ask: impl FnOnce(&dyn Controller) -> Result<T, ControlError> + Send + 'static,
+) -> ApiResult<T> {
+    let controller = state.controller();
+    tokio::task::spawn_blocking(move || ask(controller.as_ref()))
+        .await
+        .map_err(|e| ApiError::Internal(format!("the request stopped: {e}")))?
+        .map_err(ApiError::from)
+}
 
 /// `POST /api/v1/debug/play-upload`
 ///
@@ -31,28 +75,28 @@ pub const ENTRY_FIELD: &str = "entry";
 pub async fn play_upload(
     State(state): State<ApiState>,
     form: Result<Multipart, MultipartRejection>,
-) -> ApiResult<Json<StateDto>> {
+) -> ApiResult<Json<PlayedDto>> {
     let mut form = form.map_err(|e| ApiError::BadRequest(format!("not a multipart form: {e}")))?;
     let mut midi = None;
     let mut entry = None;
     while let Some(field) = form
         .next_field()
         .await
-        .map_err(|e| read_failed(&e.to_string(), e.status()))?
+        .map_err(|e| read_failed(&e.to_string(), e.status(), MAX_UPLOAD_BYTES))?
     {
         match field.name() {
             Some(FILE_FIELD) => {
                 let bytes = field
                     .bytes()
                     .await
-                    .map_err(|e| read_failed(&e.to_string(), e.status()))?;
+                    .map_err(|e| read_failed(&e.to_string(), e.status(), MAX_UPLOAD_BYTES))?;
                 midi = Some(bytes.to_vec());
             }
             Some(ENTRY_FIELD) => {
                 let text = field
                     .text()
                     .await
-                    .map_err(|e| read_failed(&e.to_string(), e.status()))?;
+                    .map_err(|e| read_failed(&e.to_string(), e.status(), MAX_UPLOAD_BYTES))?;
                 let parsed: SongEntry = serde_json::from_str(&text)
                     .map_err(|e| ApiError::BadRequest(format!("the entry does not read: {e}")))?;
                 entry = Some(parsed);
@@ -68,25 +112,445 @@ pub async fn play_upload(
     }
 
     let title = entry.title.clone();
-    let controller = state.controller();
-    // Off the runtime: the app parses the file before it answers.
-    let now = tokio::task::spawn_blocking(move || controller.play_upload(midi, entry))
-        .await
-        .map_err(|e| ApiError::Internal(format!("the play stopped: {e}")))??;
+    let now = ask(&state, move |app| app.play_upload(midi, entry)).await?;
     tracing::info!(title, "playing a song sent to the API");
-    Ok(Json(StateDto {
+    Ok(Json(PlayedDto {
         now_playing: Some(now),
     }))
 }
 
-/// A body that stopped being readable: too large, or broken off.
-fn read_failed(why: &str, status: axum::http::StatusCode) -> ApiError {
-    if status == axum::http::StatusCode::PAYLOAD_TOO_LARGE {
+/// `GET /api/v1/state`: everything the app shows a client, at its version: its name and version,
+/// the song open, the transport, the song's lanes and parts, and the panels described. As
+/// `km-api`'s route of the same name says what its machine is doing.
+pub async fn get_state(State(state): State<ApiState>) -> Json<StateDto> {
+    Json(state.live().state())
+}
+
+/// `GET /api/v1/events`: the live channel, as server-sent events. The whole state first, as a
+/// `state` event, then an event for each change, each with the next version; a client that falls
+/// behind is sent the whole state again. See [`crate::live`].
+pub async fn events(
+    State(state): State<ApiState>,
+) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    let live = state.live();
+    let (first, receiver) = live.subscribe();
+    let stopping = state.stopping();
+    let start = (Some(state_event(&first)), receiver, live, stopping);
+    let stream = futures_util::stream::unfold(
+        start,
+        |(first, mut receiver, live, mut stopping)| async move {
+            if let Some(first) = first {
+                return Some((Ok(sse(&first)), (None, receiver, live, stopping)));
+            }
+            if *stopping.borrow() {
+                return None;
+            }
+            let next = tokio::select! {
+                next = receiver.recv() => next,
+                _ = stopping.changed() => return None,
+            };
+            match next {
+                Ok(published) => Some((Ok(sse(&published)), (None, receiver, live, stopping))),
+                Err(RecvError::Lagged(missed)) => {
+                    tracing::debug!(missed, "a client fell behind; sending it the whole state");
+                    let (now, receiver) = live.subscribe();
+                    Some((
+                        Ok(sse(&state_event(&now))),
+                        (None, receiver, live, stopping),
+                    ))
+                }
+                Err(RecvError::Closed) => None,
+            }
+        },
+    );
+    Sse::new(stream).keep_alive(KeepAlive::default())
+}
+
+/// An event as server-sent: its kind, its version as its id, and its JSON.
+fn sse(published: &Published) -> Event {
+    Event::default()
+        .event(published.kind)
+        .id(published.version.to_string())
+        .data(published.json.as_str())
+}
+
+/// `GET /api/v1/panels`: the panels described, each whole.
+pub async fn get_panels(State(state): State<ApiState>) -> Json<Vec<PanelDto>> {
+    Json(state.live().state().panels)
+}
+
+/// `GET /api/v1/panels/{panel}`: one panel described.
+pub async fn get_panel(
+    State(state): State<ApiState>,
+    RoutePath(panel): RoutePath<String>,
+) -> ApiResult<Json<PanelDto>> {
+    state
+        .live()
+        .panel(&panel)
+        .map(Json)
+        .ok_or_else(|| ApiError::Unknown(format!("no panel `{panel}` is described")))
+}
+
+/// `POST /api/v1/panels/{panel}/controls/{control}`: sets a control, as a click on the panel
+/// would; JSON, [`SetControlDto`], or no body. Answers the panel as it is then.
+pub async fn set_control(
+    State(state): State<ApiState>,
+    RoutePath((panel, control)): RoutePath<(String, String)>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<PanelDto>> {
+    // No body at all is a press: a switch turned over, a button pressed.
+    let value = if body.iter().all(u8::is_ascii_whitespace) {
+        None
+    } else {
+        serde_json::from_slice::<SetControlDto>(&body)
+            .map_err(|e| ApiError::BadRequest(format!("the body does not read: {e}")))?
+            .value
+    };
+    ask(&state, move |app| app.set_control(&panel, &control, value))
+        .await
+        .map(Json)
+}
+
+/// `POST /api/v1/transport/play`: plays the song open, as `km-api`'s route.
+pub async fn play(State(state): State<ApiState>) -> ApiResult<StatusCode> {
+    transport(&state, TransportCommand::Play).await
+}
+
+/// `POST /api/v1/transport/pause`: pauses it.
+pub async fn pause(State(state): State<ApiState>) -> ApiResult<StatusCode> {
+    transport(&state, TransportCommand::Pause).await
+}
+
+/// `POST /api/v1/transport/restart`: back to its start, or the loop's, as the bottom bar's
+/// Restart.
+pub async fn restart(State(state): State<ApiState>) -> ApiResult<StatusCode> {
+    transport(&state, TransportCommand::Restart).await
+}
+
+/// `POST /api/v1/transport/seek`: to a position; JSON, [`SeekDto`].
+pub async fn seek(
+    State(state): State<ApiState>,
+    body: Result<Json<SeekDto>, JsonRejection>,
+) -> ApiResult<StatusCode> {
+    let Json(SeekDto { position_ms }) =
+        body.map_err(|e| ApiError::BadRequest(format!("the body is not a position: {e}")))?;
+    transport(&state, TransportCommand::Seek(position_ms)).await
+}
+
+/// Asks the app for `command`; answers 204.
+async fn transport(state: &ApiState, command: TransportCommand) -> ApiResult<StatusCode> {
+    ask(state, move |app| app.transport(command)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// `GET /api/v1/packages`: the packages the song list reads, as `km-api`'s.
+pub async fn get_packages(State(state): State<ApiState>) -> ApiResult<Json<Vec<PackageDto>>> {
+    ask(&state, Controller::packages).await.map(Json)
+}
+
+/// `GET /api/v1/favorites/folders`: the favorites folders, which `POST /favorites` names one of.
+pub async fn get_folders(State(state): State<ApiState>) -> ApiResult<Json<Vec<FolderDto>>> {
+    ask(&state, Controller::folders).await.map(Json)
+}
+
+/// `POST /api/v1/admin/packages/upload`: packages, and MIDI or KAR files, sent to the app, as
+/// `km-api`'s route of the same name sends packages to its machine.
+///
+/// Multipart, any number of [`FILE_FIELD`] parts, each named by its file's name, which says what it
+/// is ([`FILE_EXTENSIONS`]). Each is written to the app's own folder as it arrives, then taken as a
+/// file opened in the app is; the answer says what came of each, in the app's words.
+pub async fn upload_files(
+    State(state): State<ApiState>,
+    form: Result<Multipart, MultipartRejection>,
+) -> ApiResult<Json<ReportDto>> {
+    let mut form = form.map_err(|e| ApiError::BadRequest(format!("not a multipart form: {e}")))?;
+    let dir = state
+        .controller()
+        .upload_dir()
+        .join(format!("upload-{}", random_name()));
+    let received = receive_files(&mut form, &dir).await;
+    let report = match received {
+        Ok(files) if files.is_empty() => {
+            Err(ApiError::BadRequest(format!("no `{FILE_FIELD}` part")))
+        }
+        Ok(files) => add_files(&state, files).await,
+        Err(e) => Err(e),
+    };
+    let _ = tokio::fs::remove_dir_all(&dir).await;
+    // And the app's folder, unless another request is using it: nothing is left behind.
+    if let Some(parent) = dir.parent() {
+        let _ = tokio::fs::remove_dir(parent).await;
+    }
+    report.map(|report| Json(ReportDto { report }))
+}
+
+/// Writes every file of `form` into `dir`, in the order sent: each one's path and the name it was
+/// sent as.
+async fn receive_files(form: &mut Multipart, dir: &Path) -> ApiResult<Vec<(PathBuf, String)>> {
+    let mut files = Vec::new();
+    while let Some(field) = form
+        .next_field()
+        .await
+        .map_err(|e| read_failed(&e.to_string(), e.status(), MAX_PACKAGE_BYTES))?
+    {
+        if field.name() != Some(FILE_FIELD) {
+            continue;
+        }
+        let name = field
+            .file_name()
+            .map(safe_name)
+            .filter(|name| !name.is_empty())
+            .ok_or_else(|| ApiError::BadRequest("a file was sent with no name".to_owned()))?;
+        if !takes(&name) {
+            return Err(ApiError::NotTaken(format!(
+                "{name} is not a package or a MIDI or KAR file"
+            )));
+        }
+        // Two files of one name in a request each keep their own folder, and their name.
+        let path = dir.join((files.len() + 1).to_string()).join(&name);
+        write_field(field, &path).await?;
+        files.push((path, name));
+    }
+    Ok(files)
+}
+
+/// Adds each file received, in order, and joins what the app said of each.
+async fn add_files(state: &ApiState, files: Vec<(PathBuf, String)>) -> ApiResult<String> {
+    ask(state, move |app| {
+        let said: Result<Vec<String>, ControlError> = files
+            .iter()
+            .map(|(path, name)| app.add_file(path, name))
+            .collect();
+        said.map(|said| said.join("\n"))
+    })
+    .await
+}
+
+/// Whether `name` is a file `POST /admin/packages/upload` takes, by its extension.
+fn takes(name: &str) -> bool {
+    Path::new(name)
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| FILE_EXTENSIONS.iter().any(|k| e.eq_ignore_ascii_case(k)))
+}
+
+/// A file's name as sent, cut to its last part and rid of what a file's name may not hold, so it
+/// can name a file in the app's folder.
+fn safe_name(sent: &str) -> String {
+    let last = sent.rsplit(['/', '\\']).next().unwrap_or_default();
+    let cleaned: String = last
+        .chars()
+        .map(|c| match c {
+            ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+            c if c.is_control() => '_',
+            c => c,
+        })
+        .collect();
+    cleaned.trim().trim_start_matches('.').to_owned()
+}
+
+/// Sixteen random hex digits, to name a request's own folder.
+fn random_name() -> String {
+    let mut bytes = [0_u8; 8];
+    let _ = getrandom::fill(&mut bytes);
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Writes `field` into a new file at `path`, a piece at a time.
+async fn write_field(mut field: Field<'_>, path: &Path) -> ApiResult<()> {
+    let cannot = |e: std::io::Error| ApiError::Internal(format!("the file cannot be kept: {e}"));
+    if let Some(dir) = path.parent() {
+        tokio::fs::create_dir_all(dir).await.map_err(cannot)?;
+    }
+    let mut file = tokio::fs::File::create(path).await.map_err(cannot)?;
+    while let Some(piece) = field
+        .chunk()
+        .await
+        .map_err(|e| read_failed(&e.to_string(), e.status(), MAX_PACKAGE_BYTES))?
+    {
+        file.write_all(&piece).await.map_err(cannot)?;
+    }
+    file.flush().await.map_err(cannot)
+}
+
+/// `GET /api/v1/favorites`: the favorites, as the file the favorites list exports.
+pub async fn get_favorites(State(state): State<ApiState>) -> ApiResult<Response> {
+    ask(&state, Controller::favorites).await.map(file_response)
+}
+
+/// `POST /api/v1/favorites`: a favorites file added, taking nothing away. Multipart: the file in
+/// [`FILE_FIELD`], and the folder its songs go into in [`FOLDER_FIELD`].
+pub async fn post_favorites(
+    State(state): State<ApiState>,
+    form: Result<Multipart, MultipartRejection>,
+) -> ApiResult<Json<ReportDto>> {
+    let (text, name, folder) = read_text_form(form).await?;
+    let into = match folder.as_deref().map(str::trim) {
+        None | Some("") => None,
+        Some(index) => Some(index.parse::<usize>().map_err(|_| {
+            ApiError::BadRequest(format!("`{FOLDER_FIELD}` is not a folder's number"))
+        })?),
+    };
+    let report = ask(&state, move |app| app.add_favorites(&text, &name, into)).await?;
+    Ok(Json(ReportDto { report }))
+}
+
+/// `GET /api/v1/song/views`: the song open's views, as a file.
+pub async fn get_song_views(State(state): State<ApiState>) -> ApiResult<Response> {
+    ask(&state, Controller::song_views).await.map(file_response)
+}
+
+/// `POST /api/v1/song/views`: views added to the song open, as views read off a QR code are: those
+/// of a name it has replace its own, the others are added, none is taken away. Multipart, the file
+/// in [`FILE_FIELD`].
+pub async fn post_song_views(
+    State(state): State<ApiState>,
+    form: Result<Multipart, MultipartRejection>,
+) -> ApiResult<Json<ReportDto>> {
+    let (text, _, _) = read_text_form(form).await?;
+    let report = ask(&state, move |app| app.add_song_views(&text)).await?;
+    Ok(Json(ReportDto { report }))
+}
+
+/// A form of one text file in [`FILE_FIELD`], and perhaps a [`FOLDER_FIELD`]: the file's text, the
+/// name it was sent as, and the folder.
+async fn read_text_form(
+    form: Result<Multipart, MultipartRejection>,
+) -> ApiResult<(String, String, Option<String>)> {
+    let mut form = form.map_err(|e| ApiError::BadRequest(format!("not a multipart form: {e}")))?;
+    let mut text = None;
+    let mut name = String::new();
+    let mut folder = None;
+    while let Some(field) = form
+        .next_field()
+        .await
+        .map_err(|e| read_failed(&e.to_string(), e.status(), MAX_TEXT_BYTES))?
+    {
+        match field.name() {
+            Some(FILE_FIELD) => {
+                name = field.file_name().map(safe_name).unwrap_or_default();
+                let bytes = field
+                    .bytes()
+                    .await
+                    .map_err(|e| read_failed(&e.to_string(), e.status(), MAX_TEXT_BYTES))?;
+                // A file that is not text is the app's to call damaged, in its own words.
+                text = Some(String::from_utf8_lossy(&bytes).into_owned());
+            }
+            Some(FOLDER_FIELD) => {
+                folder = Some(
+                    field
+                        .text()
+                        .await
+                        .map_err(|e| read_failed(&e.to_string(), e.status(), MAX_TEXT_BYTES))?,
+                );
+            }
+            _ => {}
+        }
+    }
+    let text = text.ok_or_else(|| ApiError::BadRequest(format!("no `{FILE_FIELD}` part")))?;
+    Ok((text, name, folder))
+}
+
+/// A file given out: JSON, saved under its name.
+fn file_response(file: FileOut) -> Response {
+    (
+        [
+            (
+                header::CONTENT_TYPE,
+                "application/json; charset=utf-8".to_owned(),
+            ),
+            (header::CONTENT_DISPOSITION, attachment(&file.name)),
+        ],
+        file.bytes,
+    )
+        .into_response()
+}
+
+/// `attachment` with `name`: plainly for an old browser, its letters outside ASCII as `_`, and
+/// whole as `filename*` for every other.
+fn attachment(name: &str) -> String {
+    let plain: String = name
+        .chars()
+        .map(|c| {
+            if c.is_ascii_graphic() && c != '"' && c != '\\' || c == ' ' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let encoded: String = name
+        .bytes()
+        .map(|b| {
+            if b.is_ascii_alphanumeric() || b"-._~".contains(&b) {
+                char::from(b).to_string()
+            } else {
+                format!("%{b:02X}")
+            }
+        })
+        .collect();
+    format!("attachment; filename=\"{plain}\"; filename*=UTF-8''{encoded}")
+}
+
+/// `POST /api/v1/admin/login`: the code, given once by the page, kept in its cookie; `km-api`'s
+/// route of the same name. JSON, [`LoginRequest`]. A wrong code is counted, as every one is.
+pub async fn login(State(state): State<ApiState>, request: Request) -> ApiResult<Response> {
+    let peer = request
+        .extensions()
+        .get::<ConnectInfo<std::net::SocketAddr>>()
+        .map(|info| info.0.ip());
+    let body = axum::body::to_bytes(request.into_body(), 4096)
+        .await
+        .map_err(|e| ApiError::BadRequest(format!("the body does not read: {e}")))?;
+    let LoginRequest { code } = serde_json::from_slice(&body)
+        .map_err(|e| ApiError::BadRequest(format!("the body is not a code: {e}")))?;
+    state.check_code(peer, &code)?;
+    Ok((
+        StatusCode::NO_CONTENT,
+        [(header::SET_COOKIE, auth::set_cookie(code.trim()))],
+    )
+        .into_response())
+}
+
+/// A body that stopped being readable: larger than `limit`, or broken off.
+fn read_failed(why: &str, status: StatusCode, limit: usize) -> ApiError {
+    if status == StatusCode::PAYLOAD_TOO_LARGE {
         ApiError::TooLarge(format!(
-            "the song is larger than {} MB",
-            MAX_UPLOAD_BYTES / 1024 / 1024
+            "that is larger than this app takes: {} MB",
+            limit / 1024 / 1024
         ))
     } else {
         ApiError::BadRequest(format!("the form does not read: {why}"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sent_name_keeps_its_last_part_and_nothing_a_file_may_not_hold() {
+        assert_eq!(safe_name("C:\\songs\\Für Elise.mid"), "Für Elise.mid");
+        assert_eq!(safe_name("../../etc/passwd"), "passwd");
+        assert_eq!(safe_name("a:b?.kar"), "a_b_.kar");
+        assert_eq!(safe_name("..."), "");
+    }
+
+    #[test]
+    fn only_packages_and_songs_are_taken() {
+        assert!(takes("Bach.pmpkg"));
+        assert!(takes("song.MID"));
+        assert!(takes("song.kar"));
+        assert!(!takes("song.mp3"));
+        assert!(!takes("pmpkg"));
+    }
+
+    #[test]
+    fn a_name_is_saved_plainly_and_whole() {
+        assert_eq!(
+            attachment("Für Elise views.json"),
+            "attachment; filename=\"F_r Elise views.json\"; \
+             filename*=UTF-8''F%C3%BCr%20Elise%20views.json"
+        );
     }
 }

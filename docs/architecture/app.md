@@ -77,7 +77,7 @@ audio and MIDI opened in `run` (`App::open_audio`, with MIDI's queues), the rest
 1. Parse the command line (`--soundfont`, `--packages`, `--play`, `--part`, `--mute`, `--solo`, `--lane`,
    `--drums`, `--speed`,
    `--transpose`, `--loop`, `--metronome`, `--no-count-in`, `--click-volume`, `--lyrics`, `--note-names`, `--colors`, `--screenshot`,
-   `--search`, `--at`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
+   `--search`, `--at`, `--api`, `--api-network`, `--api-port`, `--no-api`, a song; with the `midi` feature also `--midi-out`, `--midi-in`,
    `--midi-thru`, `--held` and `--port-list`; `--locale` and `--language-list`). `PM_SOUNDFONT` and
    `PM_PACKAGES` fill in what is not given. Then the language is set (below), before any word is
    said.
@@ -104,10 +104,12 @@ audio and MIDI opened in `run` (`App::open_audio`, with MIDI's queues), the rest
    (`AudioOutput::open_with_midi`) and the MIDI thread is started on them, choosing the ports
    given. Problems from any step are kept and shown, not fatal; no device leaves the song waiting
    for Play to try again (below).
-5. Start the API (`pm_api::Server`) on `127.0.0.1:7370`, or the `--api-port` given, with a
-   `machine::Machine` over the catalog's song count; `App::orders` keeps the channel it sends on.
-   A port that will not bind leaves the API off, with a notice. Not with `--no-api` or a
-   screenshot. See [`api.md`](api.md).
+5. Start the API (`pm_api::Server`) on port 7370, or the `--api-port` given, listening as
+   *Playing from outside* or this run's switch says (`App::start_api`), with a `machine::Machine`
+   and the app's `pm_api::Live`; `App::orders` keeps the channel the requests' work comes down,
+   and the main loop publishes what it shows to `Live` (`App::publish_live`). The code the network
+   gives is made here at the first start and saved. A port that will not bind leaves the API off,
+   with a notice. Not for a screenshot. See [`api.md`](api.md).
 6. Open the file given, if any, as a dropped one is opened (`App::open`, `opened.rs`): a `.pmpkg`
    is added (copied into the packages folder unless a folder the catalog reads holds it already,
    named by `PackageMeta::file_stem`, replacing an older version of the same package and removing

@@ -230,17 +230,18 @@ use pm_display::battery::Battery;
 use pm_display::layout::Drop as LaneDrop;
 use pm_display::menu::{self, Item as MenuItem, MenuHit, MenuView};
 use pm_display::ui::Layer;
+use pm_display::{
+    ApiRows, ChoiceHit, ChoiceList, ChordPartChoice, ChordsFrom, ColorOpen, FrameHit, FrameView,
+    LaneChoice, LaneLine, LaneShows, LaneType, LanesHit, LanesLayout, LanesList, LanesSheet,
+    LanesView, Letter, Listening, NewLaneOf, Notice, PanelId, PanelSection, PanelState, PartsHit,
+    PartsLayout, PartsList, PartsView, PutOn, RollChords, ScreenOn, SideHit, SidePanelLayout,
+    SongFrame, Transport,
+};
 use pm_display::{Arrange, ArrangeHit, Layout, Lead, ListItem, ListPopup, Split};
 use pm_display::{
     BrowserHit, BrowserLayout, ColorGuide, ControlHit, Controls, DrumTrack, DrumTracks,
     HelpSection, HelpSheet, LyricChords, LyricsPosition, LyricsView, Overlay, PartLine,
     PlayedChords, QrMatrix, Scheme, Screen, Shown, StaffLine, Text,
-};
-use pm_display::{
-    ChoiceHit, ChordPartChoice, ChordsFrom, ColorOpen, FrameHit, FrameView, LaneChoice, LaneLine,
-    LaneShows, LaneType, LanesHit, LanesLayout, LanesList, LanesSheet, LanesView, Letter,
-    NewLaneOf, Notice, PanelId, PanelSection, PanelState, PartsHit, PartsLayout, PartsList,
-    PartsView, PutOn, RollChords, ScreenOn, SideHit, SidePanelLayout, SongFrame, Transport,
 };
 use pm_machine_core::compact::Fit;
 use pm_machine_core::lanes::{ByLetter, Lane, Lanes, NewLaneRefused};
@@ -519,7 +520,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
-                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-port N | --no-api] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
@@ -642,12 +643,11 @@ struct Args {
     /// The song's chord part in a screenshot, by its number from 1 (`--chord-part`); `None`
     /// leaves it to the song.
     chord_part: Option<usize>,
-    /// The port the API listens on, on the loopback address (`--api-port`); `None` takes
-    /// [`pm_api::DEFAULT_PORT`].
+    /// The port the API listens on (`--api-port`); `None` takes [`pm_api::DEFAULT_PORT`].
     api_port: Option<u16>,
-    /// Whether this run serves the API, whatever the settings say: `--api` and `--api-port` turn
-    /// it on, `--no-api` off. `None` follows the setting.
-    api: Option<bool>,
+    /// Who this run's API listens to, whatever the settings say: `--api` and `--api-port` this
+    /// device, `--api-network` the home network, `--no-api` nothing. `None` follows the setting.
+    api: Option<Listening>,
     /// The language for this run (`--locale TAG`), over the one chosen in the app.
     locale: Option<String>,
     /// The MIDI output (`--midi-out`), by name or part of one.
@@ -962,8 +962,9 @@ fn parse_args(
             Some("--no-timelines") => args.timelines = false,
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
-            Some("--no-api") => args.api = Some(false),
-            Some("--api") => args.api = Some(true),
+            Some("--no-api") => args.api = Some(Listening::Off),
+            Some("--api") => args.api = Some(Listening::ThisDevice),
+            Some("--api-network") => args.api = Some(Listening::HomeNetwork),
             Some("--language-list") => args.language_list = true,
             Some("--menu") => args.menu = true,
             Some("--panel") => {
@@ -1008,7 +1009,8 @@ fn parse_args(
                     .and_then(|s| s.to_str()?.parse().ok())
                     .context("--api-port needs a port number")?;
                 args.api_port = Some(port);
-                args.api = Some(true);
+                // A port asks for the API, on this device unless the network is asked for.
+                args.api.get_or_insert(Listening::ThisDevice);
             }
             Some("--colors" | "--colours") => {
                 args.scheme = it
@@ -2568,6 +2570,17 @@ struct App {
     api: Option<pm_api::Server>,
     /// The port the API listens on when it is turned on.
     api_port: u16,
+    /// The code the home network gives the API, made at the first start and kept in the settings.
+    api_code: String,
+    /// The page's address on the home network while the API listens there, found when it starts.
+    api_address: Option<String>,
+    /// The card with that address, its QR code and the code, while it is open: over either
+    /// screen, as a list is.
+    api_card: Option<ChoiceList>,
+    /// What the app shows the API's clients, published from the main loop ([`App::publish_live`]).
+    live: Arc<pm_api::Live>,
+    /// When it was last published.
+    live_at: Instant,
     /// The window's size in pixels as last seen, to tell whether another lane has room.
     frame_size: (f32, f32),
     /// The window's safe area as last seen, in pixels: a compact screen lays out inside it.
@@ -2845,10 +2858,11 @@ impl App {
         }
     }
 
-    /// Does what the API asked since the last frame; says whether a song was sent, so the window
-    /// can come forward.
-    fn take_orders(&mut self) -> bool {
-        let mut shown = false;
+    /// Does what the API asked since the last frame, as a key or a click would; says whether it
+    /// asked anything (`None` when not), and whether a song was sent, so the window can come
+    /// forward.
+    fn take_orders(&mut self) -> Option<bool> {
+        let mut shown = None;
         while let Some(order) = self.orders.as_ref().and_then(|o| o.try_recv().ok()) {
             match order {
                 machine::Order::Play {
@@ -2859,14 +2873,18 @@ impl App {
                 } => {
                     tracing::info!(title, "playing a song sent to the API");
                     let loaded = Loaded::from(Prepared::from_package(
-                        loaded,
+                        *loaded,
                         midi,
                         entry,
                         Grouping::Curated,
                     ));
                     self.show(loaded, title, None);
                     self.send(Command::Play);
-                    shown = true;
+                    shown = Some(true);
+                }
+                machine::Order::Run(run) => {
+                    run(self);
+                    shown.get_or_insert(false);
                 }
             }
         }
@@ -3976,6 +3994,9 @@ impl App {
         if let Some(scanner) = &self.scanner {
             return Some(scanner.view());
         }
+        if let Some(card) = &self.api_card {
+            return Some(card.clone());
+        }
         if let Some(list) = &self.language_list {
             return Some(list.view());
         }
@@ -4000,7 +4021,7 @@ impl App {
     /// Down do. Returns whether a list was open to take it; a view being renamed takes it and
     /// stays put.
     fn choices_wheel(&mut self, steps: isize) -> bool {
-        if self.scanner.is_some() {
+        if self.scanner.is_some() || self.api_card.is_some() {
             return true;
         }
         let by = -steps;
@@ -4086,9 +4107,46 @@ impl App {
             return false;
         };
         let view = scanner.view();
-        let hit = if self.browsing {
+        if matches!(
+            self.choice_hit(&view, room, x, y),
+            ChoiceHit::Item(_) | ChoiceHit::Outside
+        ) {
+            self.scanner = None;
+        }
+        true
+    }
+
+    /// A key pressed on either screen while the API's card may be open: Esc or Enter closes it.
+    /// Returns whether the key was taken: the open card takes every key.
+    fn api_card_key(&mut self, key: Keycode) -> bool {
+        if self.api_card.is_none() {
+            return false;
+        }
+        if matches!(key, Keycode::Escape | Keycode::Return | Keycode::KpEnter) {
+            self.api_card = None;
+        }
+        true
+    }
+
+    /// A left click while the API's card is open, at `(x, y)` in the window's pixels, with `room`
+    /// the song list's ([`App::songs_rect`]): outside closes it. Returns whether the card was open
+    /// to take it.
+    fn api_card_click(&mut self, room: FRect, x: f32, y: f32) -> bool {
+        let Some(card) = &self.api_card else {
+            return false;
+        };
+        if self.choice_hit(card, room, x, y) == ChoiceHit::Outside {
+            self.api_card = None;
+        }
+        true
+    }
+
+    /// What a click at `(x, y)` in the window's pixels hits of `view`, a list drawn over either
+    /// screen, with `room` the song list's ([`App::songs_rect`]).
+    fn choice_hit(&self, view: &ChoiceList, room: FRect, x: f32, y: f32) -> ChoiceHit {
+        if self.browsing {
             let size = ((room.w, room.h), self.scale);
-            pm_display::browser_choice_hit(&self.text, size, &view, x - room.x, y - room.y)
+            pm_display::browser_choice_hit(&self.text, size, view, x - room.x, y - room.y)
         } else {
             let overlay = self.overlay();
             let stage = self.stage();
@@ -4101,11 +4159,7 @@ impl App {
                     y - stage.y,
                 )
                 .unwrap_or(ChoiceHit::Outside)
-        };
-        if matches!(hit, ChoiceHit::Item(_) | ChoiceHit::Outside) {
-            self.scanner = None;
         }
-        true
     }
 
     /// A key pressed on either screen while the language list may be open, or Ctrl+L to open it.
@@ -4156,17 +4210,32 @@ impl App {
         }));
     }
 
-    /// Starts the API and says whether it listens.
+    /// Starts the API, listening as `listening` says, and says whether it listens: off listens
+    /// nowhere, and says no.
     ///
     /// A port in use is another PianoMachine holding it: the app says so and works without the
     /// API, as it does when the API was never asked for.
-    fn start_api(&mut self) -> bool {
-        if self.api.is_some() {
+    fn start_api(&mut self, listening: Listening) -> bool {
+        let reach = match listening {
+            Listening::Off => return false,
+            Listening::ThisDevice => pm_api::Reach::ThisDevice,
+            Listening::HomeNetwork => pm_api::Reach::HomeNetwork,
+        };
+        if self.api.as_ref().is_some_and(|api| api.reach() == reach) {
             return true;
         }
+        self.stop_api();
         let (machine, orders) = machine::Machine::new();
-        match pm_api::Server::start(self.api_port, Arc::new(machine)) {
+        match pm_api::Server::start(
+            self.api_port,
+            reach,
+            &self.api_code,
+            Arc::new(machine),
+            Arc::clone(&self.live),
+        ) {
             Ok(server) => {
+                self.api_address = (reach == pm_api::Reach::HomeNetwork)
+                    .then(|| pm_api::connect::page_url(reach, server.port()));
                 self.orders = Some(orders);
                 self.api = Some(server);
                 true
@@ -4186,26 +4255,62 @@ impl App {
     fn stop_api(&mut self) {
         self.api = None;
         self.orders = None;
+        self.api_address = None;
+        self.api_card = None;
     }
 
-    /// The Settings switch: starts or stops the API, and remembers how it was left.
-    ///
-    /// A port in use leaves the setting off, so the switch shows what is true rather than what was
-    /// asked for; `start_api` has already said why.
-    fn toggle_api(&mut self) {
-        let was_on = self.api.is_some();
-        let on = if was_on {
-            self.stop_api();
-            false
-        } else {
-            self.start_api()
-        };
-        self.remember(|s| s.api.on = on);
-        if on {
-            self.notify(say_with("notice-api-on", &[("port", self.api_port.into())]));
-        } else if was_on {
-            self.notify(say("notice-api-off"));
+    /// Who the API listens to now.
+    fn listening(&self) -> Listening {
+        match self.api.as_ref().map(pm_api::Server::reach) {
+            None => Listening::Off,
+            Some(pm_api::Reach::ThisDevice) => Listening::ThisDevice,
+            Some(pm_api::Reach::HomeNetwork) => Listening::HomeNetwork,
         }
+    }
+
+    /// *Playing from outside* in Settings: listens as `listening` says, and remembers how it was
+    /// left.
+    ///
+    /// A port in use leaves the setting off, so the choice shows what is true rather than what was
+    /// asked for; `start_api` has already said why.
+    fn choose_listening(&mut self, listening: Listening) {
+        if listening == self.listening() {
+            return;
+        }
+        let was_on = self.api.is_some();
+        self.stop_api();
+        let now = if self.start_api(listening) {
+            listening
+        } else {
+            Listening::Off
+        };
+        self.remember(|s| s.api.choose(now));
+        match now {
+            Listening::ThisDevice => {
+                self.notify(say_with(
+                    "notice-api-this-device",
+                    &[("port", self.api_port.into())],
+                ));
+            }
+            Listening::HomeNetwork => {
+                let address = self.api_address.clone().unwrap_or_default();
+                self.notify(say_with(
+                    "notice-api-home-network",
+                    &[("address", address.into())],
+                ));
+            }
+            Listening::Off if was_on => self.notify(say("notice-api-off")),
+            Listening::Off => {}
+        }
+    }
+
+    /// Opens the card with the page's address, its QR code and the code, while the home network
+    /// is listened to.
+    fn open_api_card(&mut self) {
+        self.api_card = self
+            .api_address
+            .as_deref()
+            .map(|address| pm_machine_core::api_card::card(address, &self.api_code));
     }
 
     /// A left click while the language list is open, at `(x, y)` in the window's pixels, with
@@ -4817,7 +4922,10 @@ impl App {
             translate_instruments: self.settings.display.translate_instruments,
             views_folder: self.views_folder().map(|f| views::short_path(&f)),
             views_folder_choice: VIEWS_FOLDER_CHOICE,
-            api: API_CHOICE.then(|| self.api.is_some()),
+            api: Some(ApiRows {
+                listening: self.listening(),
+                address: self.api_address.clone(),
+            }),
             updates: Some(pm_display::UpdateRows {
                 auto: self.settings.updates.auto,
                 status: pm_machine_core::updates::status(&self.updates),
@@ -5504,7 +5612,8 @@ impl App {
                 }
             }
             SideHit::ViewsFolder => self.want_folder(FolderFor::Choose),
-            SideHit::Api => self.toggle_api(),
+            SideHit::Listening(listening) => self.choose_listening(listening),
+            SideHit::ApiCard => self.open_api_card(),
             SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
             SideHit::CheckUpdates => self.updates.check_now(&self.settings),
             SideHit::Bluetooth => ioscfg::show_bluetooth_pairing(),
@@ -6510,6 +6619,7 @@ impl App {
             return true;
         }
         self.scanner.is_some()
+            || self.api_card.is_some()
             || self.language_list.is_some()
             || (self.songs_lists_shown() && self.songs.list_open())
             || self.views_menu.is_some()
@@ -7390,7 +7500,8 @@ impl App {
 
     /// Adds the package at `path` to the song list, and shows it.
     fn add_package(&mut self, path: &Path) {
-        self.songs.add_package(path, &self.settings);
+        // What it said is shown by `heed`, from the song list.
+        let _said = self.songs.add_package(path, &self.settings);
         self.heed();
     }
 
@@ -7591,31 +7702,39 @@ impl App {
     /// Takes a song's views read off a QR code (see `share`): each replaces the view of its name
     /// here or is added, and none here is taken away; then says what changed.
     fn receive_views(&mut self, code: &share::ViewsCode) {
-        let Some(theirs) = serde_json::from_str::<views::SongViews>(&code.json).ok() else {
-            return self.notify(say("share-damaged"));
+        let (Ok(said) | Err(said)) = self.take_views(&code.song, &code.json);
+        self.notify(said);
+    }
+
+    /// Adds the views of `json`, a song's views file, to the views kept for the song whose id is
+    /// `song`, as [`App::receive_views`] does a QR code's: a view of a name the song has replaces
+    /// it, the others are added. Returns what it said, or why nothing was kept.
+    fn take_views(&mut self, song: &str, json: &str) -> Result<String, String> {
+        let Some(theirs) = serde_json::from_str::<views::SongViews>(json).ok() else {
+            return Err(say("share-damaged"));
         };
         if !self.views.keeps() {
-            return self.notify(say("views-none-kept"));
+            return Err(say("views-none-kept"));
         }
-        let done = match self.views.receive(&code.song, &theirs) {
+        let done = match self.views.receive(song, &theirs) {
             Ok(done) => done,
             Err(e) => {
-                tracing::warn!(song = &*code.song, "cannot keep the views received: {e}");
-                return self.notify(say_with(
+                tracing::warn!(song, "cannot keep the views received: {e}");
+                return Err(say_with(
                     "views-cannot-save",
                     &[("error", e.to_string().into())],
                 ));
             }
         };
-        let open = self.loaded.as_ref().and_then(|l| l.hash.as_deref()) == Some(&code.song);
+        let open = self.loaded.as_ref().and_then(|l| l.hash.as_deref()) == Some(song);
         if open && done.changed() {
-            self.song_views = self.views.load(&code.song);
+            self.song_views = self.views.load(song);
         }
-        let listed = (self.songs.catalog.songs.iter())
-            .find(|s| share::key_hash(&s.key) == Some(code.song.as_str()));
+        let listed =
+            (self.songs.catalog.songs.iter()).find(|s| share::key_hash(&s.key) == Some(song));
         let title = listed.map_or_else(|| theirs.title.clone(), |s| s.title.clone());
         let count = done.added + done.replaced;
-        self.notify(if !done.changed() {
+        Ok(if !done.changed() {
             say_with("views-received-same", &[("title", title.into())])
         } else if listed.is_none() && !open {
             say_with("views-received-kept", &[("count", count.into())])
@@ -7624,7 +7743,7 @@ impl App {
                 "views-received",
                 &[("count", count.into()), ("title", title.into())],
             )
-        });
+        })
     }
 
     /// Text typed while a view is renamed.
@@ -8188,6 +8307,8 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
     let room = app.songs_rect(canvas);
     if app.scanner_click(room, x, y) {
         // The camera took it.
+    } else if app.api_card_click(room, x, y) {
+        // The API's card took it.
     } else if app.language_click(room, x, y) {
         // The language list took it.
     } else if app.favorites_click(room, x, y) {
@@ -8216,10 +8337,6 @@ const SCREEN_ON_CHOICE: bool = cfg!(any(target_os = "android", target_os = "ios"
 /// Whether Settings offers to change the views folder: not on a tablet or a phone, whose app keeps
 /// its files in a folder of its own that no other place would serve better.
 const VIEWS_FOLDER_CHOICE: bool = !cfg!(any(target_os = "android", target_os = "ios"));
-
-/// Whether Settings offers the control API: not on a tablet or a phone, where the only client, a
-/// Package Builder on the same computer, cannot be.
-const API_CHOICE: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
 /// Runs the app with `settings` and the switches in `args`, until it is closed.
 fn run(mut settings: Settings, args: Args) -> Result<()> {
@@ -8266,6 +8383,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));
     let views = views::Store::open(settings.views_folder.as_deref());
+    // The code the home network gives the API: made at the first start, and kept. A screenshot
+    // writes no settings.
+    let (api_code, made) = settings.api.code_or(pm_api::auth::new_code);
+    if made && args.screenshot.is_none() {
+        settings.save();
+    }
     let mut app = App {
         audio: None,
         device: Device::Open,
@@ -8377,6 +8500,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         orders: None,
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
+        api_code,
+        api_address: None,
+        api_card: None,
+        live: Arc::new(pm_api::Live::new(pm_api::dto::AppDto {
+            name: "PianoMachine".to_owned(),
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+        })),
+        live_at: Instant::now(),
         frame_size: (1280.0, 720.0),
         safe: Insets::default(),
         fit: Fit::Whole,
@@ -8423,11 +8554,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     }
 
     app.songs.check_songs();
-    // The API, on the loopback address: a Builder on this computer sends songs to it. Off unless
-    // the setting or this run's switches ask for it, since the Builder is its only client.
-    if args.api.unwrap_or(app.settings.api.on) {
-        app.start_api();
-    }
+    // The API: off unless the setting or this run's switches ask for it, but on a television,
+    // which starts on the home network since no song reaches it otherwise.
+    let listening = args
+        .api
+        .unwrap_or_else(|| app.settings.api.listening(pm_machine_core::tv::is_tv()));
+    app.start_api(listening);
     if let Err(e) = app.open_audio() {
         tracing::error!("no audio: {e}");
         app.device = Device::never_opened(e);
@@ -8542,6 +8674,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let key = pm_machine_core::phone::back_as_escape(key);
                     if app.scanner_key(key) {
                         // The camera took it.
+                    } else if app.api_card_key(key) {
+                        // The API's card took it.
                     } else if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
                     } else if app.favorites_key(key, keymod) {
@@ -8791,10 +8925,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             stage_cursor.show(app.pointer.at().and_then(|at| app.stage_cursor(at)));
         }
         app.poll_battery();
-        if app.take_orders() {
+        let ordered = app.take_orders();
+        if ordered == Some(true) {
             // A curator pressed Play in the Builder: show them the song where it plays.
             canvas.window_mut().raise();
         }
+        app.publish_live(had_events || ordered.is_some());
         if let Some(audio) = &mut app.audio {
             audio.collect_retired();
             if let Some(reason) = audio.failure().map(str::to_owned) {
@@ -8805,6 +8941,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         // Nothing new to show: rest instead of drawing the same picture again.
         // The camera's picture moves on its own.
         let busy = had_events
+            || ordered.is_some()
             || app.fling.is_some()
             || app.touch.is_some()
             || app.spotlight.is_some()
@@ -8916,17 +9053,24 @@ mod tests {
         };
         let off = Settings::default();
         let mut on = Settings::default();
-        on.api.on = true;
+        on.api.choose(Listening::HomeNetwork);
 
-        // Nothing said: the setting decides, and it starts off.
+        // Nothing said: the setting decides, and it starts off away from a television.
         assert_eq!(args(&off, &[]).api, None);
-        assert!(!off.api.on);
+        assert_eq!(off.api.listening(false), Listening::Off);
         // The switches win over it, either way.
-        assert_eq!(args(&on, &["--no-api"]).api, Some(false));
-        assert_eq!(args(&off, &["--api"]).api, Some(true));
-        // A port names where to listen, and asks for it.
+        assert_eq!(args(&on, &["--no-api"]).api, Some(Listening::Off));
+        assert_eq!(args(&off, &["--api"]).api, Some(Listening::ThisDevice));
+        assert_eq!(
+            args(&off, &["--api-network"]).api,
+            Some(Listening::HomeNetwork)
+        );
+        // A port names where to listen, and asks for it, on this device unless said otherwise.
         let moved = args(&off, &["--api-port", "7570"]);
-        assert_eq!(moved.api, Some(true));
+        assert_eq!(moved.api, Some(Listening::ThisDevice));
+        assert_eq!(moved.api_port, Some(7570));
+        let moved = args(&off, &["--api-network", "--api-port", "7570"]);
+        assert_eq!(moved.api, Some(Listening::HomeNetwork));
         assert_eq!(moved.api_port, Some(7570));
     }
 
