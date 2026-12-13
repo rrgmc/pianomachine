@@ -53,10 +53,29 @@ or window. They leave 100% of SDL3 drawing, `sm-text`, `Theme`, and headless lay
 - **Text editing (`cosmic-text`, `parley`, `ropey`)**: `cosmic-text` provides an all-in-one
   multi-line text buffer and shaper; `parley` (Linebender) provides modular rich-text layout with
   an editing helper; `ropey` is a rope buffer for large documents (verified). All three are
-  **overkill for a single-line search field** (inferred): `cosmic-text` and `parley` pull in
-  full text shaping (HarfBuzz / `harfrust`, font discovery), whereas this workspace deliberately
+  **overkill for a single-line search or name field** (inferred): `cosmic-text` and `parley` pull
+  in full text shaping (HarfBuzz / `harfrust`, font discovery), whereas this workspace deliberately
   keeps HarfBuzz off and already has `unicode-segmentation` and `unicode-width`. A small
   single-line `TextInput` inside `sm-ui` is cheaper and cleaner.
+
+  State of text input in this stack (verified from `pm-machine-core` and `sm-ui` `v0.8.1`):
+  - **PianoMachine today (`songmachine-lib` `v0.7.3`)**: plain `String` + `pm_machine_core::typing`
+    (append at end, Backspace pops one character, Ctrl/Alt/Cmd+Backspace clears all; no cursor,
+    click-to-place, selection, or clipboard).
+  - **`sm-ui::TextInput` (`songmachine-lib` `v0.8.1`)**: already has a real UTF-8 cursor,
+    click-in-the-middle placement (`set_cursor_at_x`), Backspace / Delete / Ctrl+Backspace (delete
+    word backward), Left / Right / Ctrl+Left / Ctrl+Right, Home / End, `max_chars`, caret blink
+    timing (`next_blink_in()` for on-demand rendering), and `SDL_StartTextInput` / OS keyboard
+    lifecycle (`TextInputHost`).
+  - **Still missing from `sm-ui::TextInput`**: text selection (`Shift+arrows`, `Ctrl/Cmd+A`, mouse
+    drag-to-select, double-click word select, replacing the selection on edit), Copy / Cut / Paste
+    (`Ctrl/Cmd+C/X/V` — SDL3 already provides cross-platform clipboard access via
+    `video.clipboard()`), horizontal scrolling when text exceeds the field width, macOS `Command`
+    modifiers (`handle_key` currently checks only `Ctrl`), and IME pre-edit composition
+    (`Event::TextEditing`).
+  - **Cost to close the gap (inferred)**: adding a selection anchor (`anchor: Option<usize>`), SDL3
+    clipboard support, macOS `Cmd` handling, and a `scroll_x` offset inside `sm-ui::TextInput` and
+    `Layer::text_field` is roughly 150–250 lines of Rust and benefits both apps with no new crate.
 - **TV D-pad focus**: General-purpose Rust UI crates target mouse and keyboard first; few treat
   directional arrow navigation, OK/Back handling, popup focus trapping, and scroll-into-view as
   first-class (inferred). Having `sm-ui` compute focus directly over the laid-out rects is simpler
@@ -69,10 +88,27 @@ The trade-off is not all-or-nothing:
 1. **Keep `sm-ui` as the shared widget, drawing, and D-pad focus layer** (inferred). The hard
    visual, platform, and TV-navigation constraints are already solved there, and no full Rust UI
    framework matches them without fighting the library.
-2. **If manual rect math becomes the bottleneck, adopt `taffy` inside `sm-ui`** (inferred). That
-   replaces hand-rolled geometry with pure-Rust Flexbox/Grid, adds zero C dependencies, keeps
-   headless tests and PianoMachine's exact look intact, and benefits both apps through
-   `songmachine-lib`.
+2. **Do not adopt `taffy` proactively while both apps' native UIs are already working** (inferred):
+   - The native SDL3 UI surface is intentionally lean (stage plus title bar, transport bar, song
+     list, structured side panels, and popups), while heavier configuration and management UIs
+     (Package Builder, TV admin page) live in the browser where real CSS already exists.
+   - Rewriting working `pm-display` layouts (`panels.rs`, `parts.rs`, `browser.rs`, `frame.rs`,
+     `list_popup.rs`) would be churn, and `layout.rs` (the binary split tree for lanes) is domain
+     logic that `taffy` would not replace.
+   - Adopting `taffy` only for new screens would leave `sm-ui` with two parallel layout models, and
+     making `TaffyTree` ergonomic requires a `Scale`-aware facade plus wiring `sm-text` into
+     `compute_layout_with_measure` for wrapped labels and buttons.
+   - `taffy` only replaces rect math, not interaction plumbing (drag capture, scroll physics,
+     hover/tooltip timers, click-outside popup dismissal, D-pad scroll-into-view).
+3. **Prefer small shared helpers in `sm-ui` first** (inferred). Extracting recurring layout cursors
+   (row/stack/left-right split helpers, side-panel row scaffolds), shared interaction plumbing, and
+   the remaining `TextInput` features (selection, SDL3 clipboard, horizontal scroll) solves the
+   actual duplication between PianoMachine and KaraokeMachine with zero new dependencies.
+4. **Revisit `taffy` only if a genuinely new, reflow-heavy native UI arrives** (inferred) — such as
+   multi-column grids or complex Mouse / Touch / TV reflow in KaraokeMachine or a future
+   `songmachine-lib` app. If so, build a minimal `Scale`-aware facade in `sm-ui` against that first
+   real screen and feed its rects into `sm_ui::Layer` incrementally rather than rewriting existing
+   screens.
 
 ## Sources
 
