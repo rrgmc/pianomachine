@@ -299,9 +299,19 @@ notice-chord-name-colors-on = Nomes de acordes na cor da tônica
 notice-chord-name-colors-off = Nomes de acordes em azul
 notice-instruments-translated = Nomes dos instrumentos em português
 notice-instruments-original = Nomes dos instrumentos no original, em inglês
-notice-api-port-busy = Controle pelo Package Builder está desligado: a porta { $port } está em uso
-notice-api-on = Controle pelo Package Builder está ligado, na porta { $port }
-notice-api-off = Controle pelo Package Builder está desligado
+notice-api-port-busy = Tocar de fora está desligado: a porta { $port } está em uso
+notice-api-this-device = Tocar de fora: este aparelho, na porta { $port }
+notice-api-home-network = Tocar de fora: a rede de casa, em { $address }
+notice-api-off = Tocar de fora está desligado
+# A MIDI or KAR file sent from another device, opened.
+api-song-opened = Aberto: { $file }
+
+## The card that says how to reach the app from the home network
+
+api-card-title = Abra o PianoMachine num celular ou num computador
+# The code the page asks for, in two groups of three digits.
+api-card-code = Código: { $code }
+api-card-hint = Na mesma rede, abra o endereço, ou aponte a câmera do celular para ele; a página pede o código uma vez
 
 ## O idioma
 
@@ -561,6 +571,7 @@ favorites-received = { $songs ->
  } em “{ $name }”
 favorites-received-nothing = “{ $name }” já tem todas as músicas desse código QR
 favorites-imported-nothing-into = “{ $name }” já tem todas as músicas desse arquivo
+favorites-no-folder = Essa pasta de favoritos não está mais aqui
 folder-title = Pasta “{ $name }”
 folder-share = Mostrar como código QR
 folder-scan = Ler um código QR para esta pasta…

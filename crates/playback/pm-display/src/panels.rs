@@ -18,6 +18,9 @@ use sm_locale::Catalog;
 
 use crate::color::Scheme;
 use crate::controls::{ControlHit, Controls};
+use crate::described::{
+    DescribedControl, DescribedGroup, DescribedRow, DescribedSection, PanelDescription,
+};
 use crate::frame::{PanelId, clock};
 use crate::lyrics::LyricChords;
 use crate::roll_chords::RollChords;
@@ -110,6 +113,66 @@ impl ScreenOn {
             ScreenOn::Always => "panel-screen-on-always",
         }
     }
+}
+
+/// Who the app's API listens to: *Playing from outside* in Settings.
+///
+/// Off, programs on this device only (the Package Builder's ▶), or the home network too, behind
+/// the code the app shows. See `The app has an API on the home network` in
+/// `docs/decisions/interface.md`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Listening {
+    /// Not at all: no socket is open.
+    #[default]
+    Off,
+    /// Programs on this device, on the loopback address.
+    ThisDevice,
+    /// The home network too, every request from it with the code.
+    HomeNetwork,
+}
+
+impl Listening {
+    /// Every choice, in the order Settings shows them.
+    pub const ALL: [Listening; 3] = [
+        Listening::Off,
+        Listening::ThisDevice,
+        Listening::HomeNetwork,
+    ];
+
+    /// The choice's name in `settings.json` and in the API.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Listening::Off => "off",
+            Listening::ThisDevice => "this-device",
+            Listening::HomeNetwork => "home-network",
+        }
+    }
+
+    /// The choice named `name`, as [`Listening::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|l| l.name() == name)
+    }
+
+    /// The key of the words for the choice.
+    fn key(self) -> &'static str {
+        match self {
+            Listening::Off => "panel-api-off",
+            Listening::ThisDevice => "panel-api-this-device",
+            Listening::HomeNetwork => "panel-api-home-network",
+        }
+    }
+}
+
+/// The *Playing from outside* rows, as the Settings panel shows them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ApiRows {
+    /// Who the API listens to.
+    pub listening: Listening,
+    /// The page's address on the home network, while the app listens there: the row that shows
+    /// it with its QR code and the code.
+    pub address: Option<String>,
 }
 
 /// A foldable section of the View or Settings panel: a group of related rows under a heading.
@@ -280,8 +343,10 @@ pub enum SideHit {
     InstrumentNames(bool),
     /// Ask for another views folder.
     ViewsFolder,
-    /// The control API on or off.
-    Api,
+    /// Who the API listens to.
+    Listening(Listening),
+    /// The card with the page's address, its QR code and the code.
+    ApiCard,
     /// Show the system's Bluetooth MIDI pairing.
     Bluetooth,
     /// Download the recommended bank.
@@ -417,9 +482,8 @@ pub struct PanelState {
     pub views_folder_choice: bool,
     /// When the screen is kept from sleeping; `None` where there is no choice of it (a computer).
     pub screen_on: Option<ScreenOn>,
-    /// Whether the control API is listening; `None` where there is no choice of it (a tablet or a
-    /// phone, which no Package Builder can reach).
-    pub api: Option<bool>,
+    /// Who the API listens to, and where the home network reaches it; `None` leaves the rows out.
+    pub api: Option<ApiRows>,
     /// Looking for a newer release; `None` leaves its rows out.
     pub updates: Option<UpdateRows>,
     /// The sections folded to their heading; every other is open.
@@ -526,6 +590,9 @@ struct Rows<'a> {
     folded: &'a [PanelSection],
     /// The sections laid out so far, open or folded.
     sections: Vec<PanelSection>,
+    /// The groups described so far, when the rows are described rather than laid out
+    /// ([`SidePanelLayout::describe`]): then nothing is drawn, and every section is open.
+    described: Option<Vec<DescribedGroup>>,
 }
 
 /// A row's control at the right.
@@ -539,12 +606,38 @@ enum Control<'a> {
     Value(&'a str),
 }
 
+impl Control<'_> {
+    /// The control as [`SidePanelLayout::describe`] gives it.
+    fn described(self) -> DescribedControl {
+        match self {
+            Control::Nothing => DescribedControl::Info,
+            Control::Switch(on, hit) => DescribedControl::Switch { on, hit },
+            Control::Stepper(value, down, up) => DescribedControl::Stepper { value, down, up },
+            Control::Choice(options, chosen, hits) => DescribedControl::Choice {
+                options,
+                chosen,
+                hits,
+            },
+            Control::Button(label, hit) => DescribedControl::Button { label, hit },
+            Control::Buttons(buttons) => DescribedControl::Buttons(buttons),
+            Control::Value(value) => DescribedControl::Value(value.to_owned()),
+        }
+    }
+}
+
 impl Rows<'_> {
     fn s(&self) -> Scale {
         self.layer.scale
     }
 
     fn begin(&mut self) {
+        if let Some(groups) = &mut self.described {
+            groups.push(DescribedGroup {
+                section: None,
+                rows: Vec::new(),
+            });
+            return;
+        }
         let index = self.layer.widgets.len();
         let rect = FRect::new(self.x, self.y, self.w, 0.0);
         self.layer.fill(rect, theme::STAGE, self.s().pt(10.0));
@@ -552,6 +645,9 @@ impl Rows<'_> {
     }
 
     fn end(&mut self) {
+        if self.described.is_some() {
+            return;
+        }
         if let Some((index, top)) = self.group.take() {
             self.layer.widgets[index].rect.h = self.y - top;
             self.trail = self.s().pt(12.0);
@@ -562,6 +658,20 @@ impl Rows<'_> {
     /// A section: a heading (a chevron, the section's name and what it holds) that folds it with a
     /// click, and, unless it is folded, the rows `body` lays out under it, all on one group's fill.
     fn section(&mut self, section: PanelSection, body: impl FnOnce(&mut Self)) {
+        if let Some(groups) = &mut self.described {
+            let (title, hint) = section.keys();
+            groups.push(DescribedGroup {
+                section: Some(DescribedSection {
+                    section,
+                    title: self.words.msg(title).into_owned(),
+                    hint: self.words.msg(hint).into_owned(),
+                }),
+                rows: Vec::new(),
+            });
+            self.sections.push(section);
+            body(self);
+            return;
+        }
         let open = !self.folded.contains(&section);
         self.sections.push(section);
         self.begin();
@@ -624,6 +734,21 @@ impl Rows<'_> {
     /// label is a line of news (the bank's download) and wraps onto as many lines as it takes,
     /// so a phone's narrow panel shows all of it.
     fn row(&mut self, label: &str, hint: Option<&str>, control: Control) {
+        if let Some(groups) = &mut self.described {
+            let row = DescribedRow {
+                label: label.to_owned(),
+                hint: hint.map(str::to_owned),
+                control: control.described(),
+            };
+            match groups.last_mut() {
+                Some(group) => group.rows.push(row),
+                None => groups.push(DescribedGroup {
+                    section: None,
+                    rows: vec![row],
+                }),
+            }
+            return;
+        }
         let s = self.s();
         let small = self.text.small();
         let pad = s.pt(12.0);
@@ -855,6 +980,45 @@ impl SidePanelLayout {
         )
     }
 
+    /// Describes panel `id` as [`SidePanelLayout::new`] would lay it out, its words in `locale`:
+    /// every row of every section, folded or not, with its control and the hits it answers to.
+    /// Practice, View and Settings; the Lanes and Parts panels are laid out elsewhere, and are
+    /// described as empty.
+    #[must_use]
+    pub fn describe(
+        locale: sm_locale::Locale,
+        id: PanelId,
+        state: &PanelState,
+    ) -> PanelDescription {
+        let words = crate::words::messages(locale);
+        let text = Text::debug();
+        let mut layer = Layer::new(Scale::mouse(1.0), crate::ui::THEME);
+        let mut rows = Rows {
+            layer: &mut layer,
+            text: &text,
+            words,
+            x: 0.0,
+            w: 0.0,
+            y: 0.0,
+            group: None,
+            trail: 0.0,
+            folded: &[],
+            sections: Vec::new(),
+            described: Some(Vec::new()),
+        };
+        match id {
+            PanelId::Practice => practice(&mut rows, state),
+            PanelId::View => view(&mut rows, state),
+            PanelId::Settings => settings(&mut rows, state),
+            PanelId::Parts | PanelId::Lanes => {}
+        }
+        PanelDescription {
+            id,
+            title: id.name(words),
+            groups: rows.described.unwrap_or_default(),
+        }
+    }
+
     /// Lays out `sheet`, a piece of a panel on its own, titled `title`, over `area` (the room
     /// between the window's safe edges), as wide as a phone's screen and no wider than
     /// [`Sheet::MOST_PT`], at its right, scrolled down by `scroll` pixels: Pocket's panels, one
@@ -908,6 +1072,7 @@ impl SidePanelLayout {
             trail: 0.0,
             folded: &state.folded,
             sections: Vec::new(),
+            described: None,
         };
         fill(&mut rows);
         // What the rows hold: the room after the last group left out.
@@ -1623,12 +1788,26 @@ fn general_section(rows: &mut Rows, state: &PanelState) {
                 Control::Button(w("panel-change"), SideHit::ViewsFolder),
             );
         }
-        if let Some(on) = state.api {
+        if let Some(api) = &state.api {
             rows.row(
                 &w("panel-api"),
                 Some(&w("panel-api-hint")),
-                Control::Switch(on, SideHit::Api),
+                Control::Choice(
+                    Listening::ALL.iter().map(|&l| w(l.key())).collect(),
+                    Listening::ALL.iter().position(|&l| l == api.listening),
+                    Listening::ALL
+                        .iter()
+                        .map(|&l| SideHit::Listening(l))
+                        .collect(),
+                ),
             );
+            if let Some(address) = &api.address {
+                rows.row(
+                    &w("panel-api-address"),
+                    Some(address),
+                    Control::Button(w("panel-api-show"), SideHit::ApiCard),
+                );
+            }
         }
     });
 }
@@ -1671,7 +1850,7 @@ mod tests {
             views_folder: Some("~/Dropbox/PianoMachine".into()),
             views_folder_choice: true,
             screen_on: Some(ScreenOn::Playing),
-            api: Some(false),
+            api: Some(ApiRows::default()),
             updates: Some(UpdateRows {
                 auto: true,
                 status: "This is version 1.0.0".into(),
@@ -2147,7 +2326,11 @@ mod tests {
             (PanelId::View, PanelSection::Chords, SideHit::LastChord),
             (PanelId::Settings, PanelSection::Sound, SideHit::ChooseBank),
             (PanelId::Settings, PanelSection::MidiIn, SideHit::MidiIn),
-            (PanelId::Settings, PanelSection::General, SideHit::Api),
+            (
+                PanelId::Settings,
+                PanelSection::General,
+                SideHit::Listening(Listening::Off),
+            ),
             (
                 PanelId::Settings,
                 PanelSection::Updates,

@@ -19,6 +19,8 @@
 //!   list itself, which both apps show: what a click, a key or a dialog's answer does there.
 //! - **The words** ([`words`], [`language`]): the catalogs, the language spoken and its list.
 //! - **A newer release** ([`updates`]): looking for one, and offering it over the song list.
+//! - **The API's card** ([`api_card`]): the page's address, its QR code and the code, to reach the
+//!   app from the home network.
 //! - **The window and the device** ([`window`], [`form`], [`touch`], [`pacing`], [`ioscfg`],
 //!   [`androidctx`], [`androidassets`], [`phone`]): the window opened and remembered, its size and
 //!   touch sizes chosen at run time, touch gestures, when to draw, the iOS container's folders,
@@ -29,6 +31,7 @@
 
 pub mod androidassets;
 pub mod androidctx;
+pub mod api_card;
 pub mod args;
 pub mod audio;
 pub use sm_android::audiofocus;

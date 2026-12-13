@@ -415,8 +415,7 @@ async fn the_play_button_sends_a_song_to_the_pianomachine_app_when_settings_say_
 
     // The app, in memory, on a port of its own.
     let machine = Arc::new(pm_api::testing::TestMachine::default());
-    let server =
-        pm_api::Server::start(0, Arc::clone(&machine) as Arc<dyn pm_api::Controller>).expect("app");
+    let server = pm_api::testing::serve(&machine).expect("app");
     let port = server.port();
     let (status, said, headers) = tool
         .post("/settings/play", &format!("play_on=app&app_port={port}"))
@@ -558,8 +557,7 @@ async fn a_songs_parts_are_edited_on_a_page_of_their_own_that_sends_them_to_the_
 
     // Settings say ▶ plays here, yet the page sends to the app, with the edit.
     let machine = Arc::new(pm_api::testing::TestMachine::default());
-    let server =
-        pm_api::Server::start(0, Arc::clone(&machine) as Arc<dyn pm_api::Controller>).expect("app");
+    let server = pm_api::testing::serve(&machine).expect("app");
     tool.post(
         "/settings/play",
         &format!("play_on=here&app_port={}", server.port()),

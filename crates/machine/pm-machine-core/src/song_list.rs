@@ -1186,8 +1186,9 @@ impl SongList {
     }
 
     /// Adds the package at `path` (copying it into the packages folder unless the catalog reads it
-    /// already), reads the catalog again and shows the list.
-    pub fn add_package(&mut self, path: &Path, settings: &Settings) {
+    /// already), reads the catalog again and shows the list. Returns what it said: how many songs
+    /// came, or why none did.
+    pub fn add_package(&mut self, path: &Path, settings: &Settings) -> Result<String, String> {
         self.tell(Told::Browse);
         match opened::place_package(path, &self.package_dirs, self.packages_dir.as_deref()) {
             Ok((package, placed)) => {
@@ -1205,18 +1206,21 @@ impl SongList {
                 );
                 self.check_songs();
                 let songs = package.manifest.songs.len();
-                self.added = Some(say_with(
+                let said = say_with(
                     "songs-added",
                     &[
                         ("package", package.manifest.package.name.as_str().into()),
                         ("count", songs.into()),
                     ],
-                ));
+                );
+                self.added = Some(said.clone());
                 self.tell(Told::Fine);
+                Ok(said)
             }
             Err(why) => {
                 tracing::warn!(package = %path.display(), "{why}");
-                self.fail(why);
+                self.fail(why.clone());
+                Err(why)
             }
         }
     }
@@ -1383,7 +1387,7 @@ impl SongList {
     /// Adds every package chosen with Install since the last frame.
     fn poll_opened_packages(&mut self, settings: &Settings) {
         for path in opened::take_opened() {
-            self.add_package(&path, settings);
+            let _said = self.add_package(&path, settings);
         }
     }
 
@@ -1847,6 +1851,22 @@ impl SongList {
         }
     }
 
+    /// Every favorites folder as the file Export writes, with the name it is saved under: what the
+    /// API gives out.
+    pub fn favorites_file(&mut self) -> (String, String) {
+        // With whatever the other app changed.
+        self.reload_lists();
+        let document = backup::Document::of(&self.browser.folders, &self.catalog);
+        (document.filename(None), document.to_json())
+    }
+
+    /// The favorites folders as they are kept, with whatever the other app changed: what the API
+    /// lists for a received file to go into.
+    pub fn favorite_folders(&mut self) -> &[FavoriteFolder] {
+        self.reload_lists();
+        &self.browser.folders
+    }
+
     /// Writes the favorites folder kept as `folder`, or with `None` every folder, into the file
     /// at `path` (`.json` added when it has no extension), and says so.
     fn export_favorites(&mut self, path: &Path, folder: Option<&str>) {
@@ -1889,8 +1909,8 @@ impl SongList {
     /// as they are in it.
     fn import_favorites(&mut self, path: &Path, into: Option<&str>) {
         let file = short_path(path);
-        let document = match std::fs::read_to_string(path) {
-            Ok(text) => backup::read(&text),
+        let text = match std::fs::read_to_string(path) {
+            Ok(text) => text,
             Err(e) => {
                 tracing::warn!(file = %path.display(), "cannot read the favorites: {e}");
                 return self.notify(say_with(
@@ -1899,43 +1919,63 @@ impl SongList {
                 ));
             }
         };
-        let document = match document {
+        // Listed as the other app may have left them.
+        self.reload_lists();
+        let into = match into {
+            Some(kept) => match self.kept_folder(kept) {
+                Some((at, _)) => Some(at),
+                // The folder went while the dialog was open.
+                None => return,
+            },
+            None => None,
+        };
+        let (Ok(said) | Err(said)) = self.import_favorites_text(&text, &file, into);
+        self.notify(said);
+    }
+
+    /// Adds the favorites of `text`, a favorites file called `file`, to this device's, taking
+    /// nothing away: every song of it into folder `into` (by its place in the list), or with
+    /// `None` its folders as they are in it. Returns what it said, or why nothing was added.
+    pub fn import_favorites_text(
+        &mut self,
+        text: &str,
+        file: &str,
+        into: Option<usize>,
+    ) -> Result<String, String> {
+        let document = match backup::read(text) {
             Ok(document) => document,
             Err(backup::ReadError::NotOurs) => {
-                return self.notify(say_with("favorites-not-ours", &[("file", file.into())]));
+                return Err(say_with("favorites-not-ours", &[("file", file.into())]));
             }
             Err(backup::ReadError::Damaged) => {
-                return self.notify(say_with("favorites-damaged", &[("file", file.into())]));
+                return Err(say_with("favorites-damaged", &[("file", file.into())]));
             }
         };
-        if let Some(kept) = into {
-            // Listed as the other app may have left them.
-            self.reload_lists();
-            let Some((_, folder)) = self.kept_folder(kept) else {
-                return;
+        // Counted against the folders as the other app may have left them.
+        self.reload_lists();
+        if let Some(at) = into {
+            let Some(folder) = self.browser.folders.get(at) else {
+                return Err(say("favorites-no-folder"));
             };
             let (name, first) = (folder.shown_name(), folder.is_first());
             let document = document.into_folder(name.clone(), first);
-            let said = self.add_to_folder(document, &name, "favorites-imported-nothing-into");
-            return self.notify(said);
+            return Ok(self.add_to_folder(document, &name, "favorites-imported-nothing-into"));
         }
-        // Counted against the folders as the other app may have left them.
-        self.reload_lists();
         let merged = backup::merge(&mut self.browser.folders, &document);
         if merged == backup::Merged::default() {
-            return self.notify(say("favorites-nothing-imported"));
+            return Ok(say("favorites-nothing-imported"));
         }
         self.edit_lists(&Edit::Import(document));
         // A folder showing may have gained songs.
         let filter = self.browser.filter;
         self.browser.set_filter(&self.catalog, filter);
-        self.notify(say_with(
+        Ok(say_with(
             "favorites-imported",
             &[
                 ("folders", merged.folders.into()),
                 ("songs", merged.songs.into()),
             ],
-        ));
+        ))
     }
 
     /// Deletes the favorites folder whose list is open on the second ask within the list's

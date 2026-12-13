@@ -1,31 +1,98 @@
 //! The seam between the API and the app: what a request can ask the app to do.
 //!
 //! As in `km-api`, the crate knows nothing of the window, the player or the catalog; the app
-//! implements [`Controller`] and the `testing` feature supplies one in memory.
+//! implements [`Controller`] and the `testing` feature supplies one in memory. What the app shows
+//! (the song, the transport, the panels) is not asked here but read from [`crate::live::Live`],
+//! which the app keeps up to date on its own frame.
+
+use std::path::{Path, PathBuf};
 
 use pm_pkg::SongEntry;
 
-use crate::dto::NowPlayingDto;
+use crate::dto::{ControlValue, FolderDto, NowPlayingDto, PackageDto, PanelDto, TransportCommand};
 
 /// Why the app did not do what it was asked.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ControlError {
-    /// What was sent cannot be played: the file does not read, or the entry is wrong.
+    /// What was sent cannot be taken: the file does not read, a value is not one the control
+    /// takes. The sentence is the app's, in its language where a person may read it.
     #[error("{0}")]
     Rejected(String),
+    /// What the request names is not there: a panel or a control.
+    #[error("{0}")]
+    Unknown(String),
+    /// No song is open, and the request is about the song open.
+    #[error("no song is open")]
+    NoSong,
     /// The app cannot do it now: it is shutting down, or its window is gone.
     #[error("{0}")]
     Unavailable(String),
 }
 
+/// A file the app gives out: its name, for the browser to save it under, and its bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileOut {
+    /// The name to save it under.
+    pub name: String,
+    /// What it holds: JSON, for every file the API gives out so far.
+    pub bytes: Vec<u8>,
+}
+
 /// What the API can ask of the app.
 ///
-/// Called from the server's threads, never from the app's own: an implementation hands the work
-/// to its main loop and must not block on it for long.
+/// Called from the server's threads, never from the app's own, and off the async runtime, so a
+/// method may wait a moment for the app's main loop to do it on its frame, as a key or a click
+/// would; it must not wait on it for long.
 pub trait Controller: Send + Sync + 'static {
     /// Opens `midi` as `entry` describes it (its parts, fixes and transpose, as a package stores
     /// them) and plays it from the start, in place of whatever was shown.
-    ///
-    /// Called off the async runtime, so it may parse the file before it answers.
     fn play_upload(&self, midi: Vec<u8>, entry: SongEntry) -> Result<NowPlayingDto, ControlError>;
+
+    /// The packages the song list reads.
+    fn packages(&self) -> Result<Vec<PackageDto>, ControlError>;
+
+    /// The favorites folders.
+    fn folders(&self) -> Result<Vec<FolderDto>, ControlError>;
+
+    /// A folder of the app's own where a file sent is put while it arrives; the route removes
+    /// what it put there once [`Controller::add_file`] has answered.
+    fn upload_dir(&self) -> PathBuf;
+
+    /// Takes the package, or the MIDI or KAR file, at `path`, which was sent as `name`, as one
+    /// opened in the app is: a package is added to the song list, a song file opened. Answers
+    /// what came of it, in a sentence.
+    fn add_file(&self, path: &Path, name: &str) -> Result<String, ControlError>;
+
+    /// The favorites, as the file the favorites list exports.
+    fn favorites(&self) -> Result<FileOut, ControlError>;
+
+    /// Adds the favorites in `text`, a file the favorites list exports sent as `name`, taking
+    /// nothing away: every song into folder `into` (by [`FolderDto::index`]), or with `None` the
+    /// folders as they are in the file. Answers what it did in a sentence.
+    fn add_favorites(
+        &self,
+        text: &str,
+        name: &str,
+        into: Option<usize>,
+    ) -> Result<String, ControlError>;
+
+    /// The song open's views, as a file; [`ControlError::NoSong`] with none open.
+    fn song_views(&self) -> Result<FileOut, ControlError>;
+
+    /// Adds the views in `text` to the song open, as views read off a QR code are: a view of a
+    /// name the song has replaces it, the others are added, none is taken away. Answers what it
+    /// did in a sentence; [`ControlError::NoSong`] with none open.
+    fn add_song_views(&self, text: &str) -> Result<String, ControlError>;
+
+    /// Sets control `control` of panel `panel` to `value` (or, with none, turns a switch over and
+    /// presses a button), as a click on the panel would, and answers the panel as it is then.
+    fn set_control(
+        &self,
+        panel: &str,
+        control: &str,
+        value: Option<ControlValue>,
+    ) -> Result<PanelDto, ControlError>;
+
+    /// Plays, pauses, restarts or seeks the song open, as the bottom bar does.
+    fn transport(&self, command: TransportCommand) -> Result<(), ControlError>;
 }

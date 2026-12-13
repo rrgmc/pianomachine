@@ -21,7 +21,7 @@
 use std::path::{Path, PathBuf};
 
 use pm_display::{
-    LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn, StaffLine,
+    Listening, LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn, StaffLine,
 };
 use serde::{Deserialize, Serialize};
 
@@ -51,7 +51,7 @@ pub struct Settings {
     /// What MIDI out remembers. Kept whether or not this build has the `midi` feature, so a
     /// build without it does not drop what a build with it wrote.
     pub midi: MidiSettings,
-    /// The control API the Package Builder plays through, off until it is turned on.
+    /// The API: who it listens to, and the code the home network gives.
     pub api: ApiSettings,
     /// Whether the app looks for a newer release, and what it remembers of the last look.
     pub updates: UpdateSettings,
@@ -99,16 +99,64 @@ pub struct Settings {
     pub pocket_read: bool,
 }
 
-/// The control API: whether the app listens for the Package Builder.
+/// The API: who it listens to (*Playing from outside* in Settings), and the code the home network
+/// is asked for.
 ///
-/// **Off unless the person turns it on**, because the only client is the PM Package Builder on this
-/// computer and almost nobody curating is also playing: a listening socket nobody uses is not worth
-/// opening. See `The app has a control API` in `docs/decisions/interface.md`.
+/// **Off until the person chooses otherwise, but on a television**, which starts on the home
+/// network since no song reaches it any other way ([`ApiSettings::listening`]). See `The app has an
+/// API on the home network` in `docs/decisions/interface.md`.
+///
+/// **Older files read as before**: a file from before the choice has only `on`, the switch that
+/// listened on this device, so `on` alone reads as [`Listening::ThisDevice`]. `on` is still
+/// written, true unless off, so an older build reads a newer file as near as it can.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ApiSettings {
-    /// Whether the app listens, as the Settings panel's switch leaves it.
+    /// Whether the app listens: the old switch, read when [`ApiSettings::reach`] is unset, and
+    /// written beside it.
     pub on: bool,
+    /// Who the app listens to, by [`Listening::name`], once chosen in Settings; unset follows
+    /// `on`, and the device's default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reach: Option<String>,
+    /// The six digits the home network gives, made at the first start and kept for good.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}
+
+impl ApiSettings {
+    /// Who the app listens to: the choice made in Settings; else the old switch, on this device;
+    /// else nothing, but the home network on a `television`.
+    #[must_use]
+    pub fn listening(&self, television: bool) -> Listening {
+        match self.reach.as_deref().and_then(Listening::from_name) {
+            Some(chosen) => chosen,
+            None if self.on => Listening::ThisDevice,
+            None if television => Listening::HomeNetwork,
+            None => Listening::Off,
+        }
+    }
+
+    /// Remembers `listening` as chosen in Settings, and the old switch with it.
+    pub fn choose(&mut self, listening: Listening) {
+        self.reach = Some(listening.name().to_owned());
+        self.on = listening != Listening::Off;
+    }
+
+    /// The code, made with `make` when there is none or what is kept is not six digits. Says
+    /// whether it was made, so the settings are written.
+    pub fn code_or(&mut self, make: impl FnOnce() -> String) -> (String, bool) {
+        if let Some(code) = self
+            .code
+            .as_ref()
+            .filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_digit()))
+        {
+            return (code.clone(), false);
+        }
+        let code = make();
+        self.code = Some(code.clone());
+        (code, true)
+    }
 }
 
 /// Looking for a newer release: the state `update-check` takes and gives back (`crate::updates`).
@@ -922,6 +970,49 @@ mod tests {
         std::fs::write(&file, r#"{"display": {"part_timelines": false}}"#).unwrap();
         assert!(Settings::read(&file).display.part_timelines_under_names);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn playing_from_outside_reads_old_files_as_before_and_a_television_starts_on_the_network() {
+        let read = |json: &str| {
+            serde_json::from_str::<Settings>(json)
+                .expect("settings")
+                .api
+        };
+        let off = read("{}");
+        assert_eq!(off.listening(false), Listening::Off);
+        assert_eq!(off.listening(true), Listening::HomeNetwork, "a television");
+        let old_on = read(r#"{"api": {"on": true}}"#);
+        assert_eq!(old_on.listening(false), Listening::ThisDevice);
+        assert_eq!(
+            old_on.listening(true),
+            Listening::ThisDevice,
+            "as it was left"
+        );
+
+        let mut chosen = ApiSettings::default();
+        chosen.choose(Listening::Off);
+        assert_eq!(chosen.listening(true), Listening::Off, "a choice wins");
+        chosen.choose(Listening::HomeNetwork);
+        let written = serde_json::to_value(&chosen).expect("json");
+        assert_eq!(written["on"], true, "an older build listens on this device");
+        assert_eq!(written["reach"], "home-network");
+        let back: ApiSettings = serde_json::from_value(written).expect("read");
+        assert_eq!(back.listening(false), Listening::HomeNetwork);
+    }
+
+    #[test]
+    fn the_code_is_made_once_and_kept() {
+        let mut api = ApiSettings::default();
+        let (code, made) = api.code_or(|| "482913".to_owned());
+        assert_eq!((code.as_str(), made), ("482913", true));
+        let (again, made) = api.code_or(|| "111111".to_owned());
+        assert_eq!((again.as_str(), made), ("482913", false));
+        api.code = Some("12ab".to_owned());
+        assert_eq!(
+            api.code_or(|| "222222".to_owned()),
+            ("222222".to_owned(), true)
+        );
     }
 
     #[test]

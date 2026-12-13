@@ -34,6 +34,7 @@ pub mod chord_lane;
 pub mod color;
 pub mod color_guide;
 pub mod controls;
+pub mod described;
 pub mod frame;
 pub mod fretted;
 pub mod grid;
@@ -72,6 +73,9 @@ pub use crate::chord_lane::{LaneBass, LaneType};
 pub use crate::color::Scheme;
 pub use crate::color_guide::ColorGuide;
 pub use crate::controls::{ControlHit, Controls};
+pub use crate::described::{
+    DescribedControl, DescribedGroup, DescribedRow, DescribedSection, PanelDescription,
+};
 pub use crate::frame::{Bar, BarView, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
 pub use crate::fretted::LaneInstrument;
 pub use crate::grid::{GRID_SIDE, Grid, SHARE_STEP};
@@ -86,8 +90,8 @@ pub use crate::layout::{Divider, Edge, Layout, LayoutError, Split};
 pub use crate::list_popup::{Lead, ListItem, ListPopup, badge};
 pub use crate::lyrics::{LyricChords, LyricsView};
 pub use crate::panels::{
-    BankChoices, LyricsPosition, MidiSettings, PanelSection, PanelState, ScreenOn, Sheet, SideHit,
-    SidePanelLayout, UpdateRows, signed_ms,
+    ApiRows, BankChoices, Listening, LyricsPosition, MidiSettings, PanelSection, PanelState,
+    ScreenOn, Sheet, SideHit, SidePanelLayout, UpdateRows, signed_ms,
 };
 pub use crate::parts::{
     ChordPartChoice, ColorOpen, Density, PartsHit, PartsLayout, PartsList, PartsView, Picker,
