@@ -1,0 +1,1 @@
+- The Package Builder suggests recentering a pitch bend that a part leaves off center, which plays every later note on that channel out of tune; add it on the song's page with a click.

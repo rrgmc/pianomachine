@@ -481,6 +481,7 @@ fn fill(panel: &mut PartsPanel, detail: &SongDetail, edits: &SongEdits, raw: &So
     let present: Vec<serde_json::Value> = edits.fixes.iter().map(pm_pkg::fixes::to_json).collect();
     panel.missing_fixes = automatic
         .into_iter()
+        .chain(seen.suggested_fixes.iter().cloned())
         .filter(|f| !present.contains(f))
         .filter_map(|f| {
             let fix = pm_pkg::fixes::from_json(f.clone()).ok()?;

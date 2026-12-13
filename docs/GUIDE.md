@@ -1250,7 +1250,9 @@ from. A song's page shows its parts, fixes and transpose as they stand; **Edit t
 - go back to the suggested parts with **Suggest again**, or with **Back to the suggestion**, which
   also restores the automatic fixes;
 - edit the song's **fixes** (such as silencing a channel or playing it as another instrument) and
-  its **transpose**;
+  its **transpose**. The page also suggests fixes the file seems to need, each added with a click:
+  such as recentering a pitch bend a part leaves off center, which would play every later note on
+  that channel out of tune;
 - copy the parts of a near-identical version of the song.
 
 A table shows what each channel and track of the file plays and which part takes it, and marks the

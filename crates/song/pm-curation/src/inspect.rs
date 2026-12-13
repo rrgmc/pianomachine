@@ -8,7 +8,9 @@
 use std::collections::BTreeMap;
 
 use pm_pkg::{PartRecord, fixes::to_json};
-use pm_song::{CHANNELS, Fix, NO_PART, Part, Parts, Song, automatic_fixes, is_drums};
+use pm_song::{
+    CHANNELS, Fix, NO_PART, Part, Parts, Song, automatic_fixes, is_drums, suggested_fixes,
+};
 use pm_suitability::Suitability;
 
 use crate::words::Said;
@@ -30,6 +32,8 @@ pub struct Inspection {
     pub channels: Vec<ChannelRow>,
     /// The fixes the file calls for by itself, as JSON.
     pub automatic_fixes: Vec<serde_json::Value>,
+    /// The fixes the file is offered, which wait for somebody to agree, as JSON.
+    pub suggested_fixes: Vec<serde_json::Value>,
 }
 
 /// What a part takes.
@@ -124,6 +128,7 @@ pub fn inspect(
         unassigned,
         channels: channels(&song, &assigned),
         automatic_fixes: automatic_fixes(raw).iter().map(to_json).collect(),
+        suggested_fixes: suggested_fixes(raw).iter().map(to_json).collect(),
     }
 }
 
