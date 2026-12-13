@@ -5,8 +5,8 @@
 use pm_song::{Chord, ChordKind, Parts, Song};
 use pm_staff::{Clef, Letter, SpelledPitch};
 
-/// Which clef a staff chord lane uses: chosen automatically from the lane's parts, or fixed to
-/// treble or bass.
+/// Which clef a lane on a staff uses: chosen automatically from the lane's parts, or fixed to
+/// treble, bass, or (on a lane of notes, [`crate::staff_roll`]) the grand staff.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum LaneClef {
     /// Picked from the lane's melodic parts' median pitch (below middle C: bass; at or above, or
@@ -17,11 +17,22 @@ pub enum LaneClef {
     Treble,
     /// Bass (F) clef, chords voiced around C3..B3.
     Bass,
+    /// Treble over bass, joined by a brace, split at middle C: on a lane of notes only. A lane
+    /// of chords takes it as [`LaneClef::Auto`].
+    Grand,
 }
 
 impl LaneClef {
-    /// Every clef setting, in the order the Lanes panel offers them.
-    pub const ALL: [LaneClef; 3] = [LaneClef::Auto, LaneClef::Treble, LaneClef::Bass];
+    /// Every clef setting, in the order the Lanes panel offers them on a lane of notes.
+    pub const ALL: [LaneClef; 4] = [
+        LaneClef::Auto,
+        LaneClef::Treble,
+        LaneClef::Bass,
+        LaneClef::Grand,
+    ];
+
+    /// The clef settings a lane of chords offers: no grand staff, as a chord card has one staff.
+    pub const CHORDS: [LaneClef; 3] = [LaneClef::Auto, LaneClef::Treble, LaneClef::Bass];
 
     /// The setting's name in the song's views and for `--lane-clef`.
     #[must_use]
@@ -30,6 +41,7 @@ impl LaneClef {
             LaneClef::Auto => "auto",
             LaneClef::Treble => "treble",
             LaneClef::Bass => "bass",
+            LaneClef::Grand => "grand",
         }
     }
 
@@ -39,11 +51,12 @@ impl LaneClef {
         Self::ALL.into_iter().find(|c| c.name() == name)
     }
 
-    /// Resolves `self` to a concrete [`Clef`], using `auto` when `self` is [`LaneClef::Auto`].
+    /// Resolves `self` to a concrete [`Clef`] for a lane of chords, using `auto` when `self` is
+    /// [`LaneClef::Auto`] or [`LaneClef::Grand`], which a chord card cannot draw.
     #[must_use]
     pub fn resolve(self, auto: Clef) -> Clef {
         match self {
-            LaneClef::Auto => auto,
+            LaneClef::Auto | LaneClef::Grand => auto,
             LaneClef::Treble => Clef::Treble,
             LaneClef::Bass => Clef::Bass,
         }
@@ -285,5 +298,9 @@ mod tests {
         assert_eq!(LaneClef::Auto.resolve(Clef::Bass), Clef::Bass);
         assert_eq!(LaneClef::Treble.resolve(Clef::Bass), Clef::Treble);
         assert_eq!(LaneClef::Bass.resolve(Clef::Treble), Clef::Bass);
+        // A lane of chords draws no grand staff: Grand is Auto there.
+        assert_eq!(LaneClef::Grand.resolve(Clef::Bass), Clef::Bass);
+        assert_eq!(LaneClef::from_name("grand"), Some(LaneClef::Grand));
+        assert!(!LaneClef::CHORDS.contains(&LaneClef::Grand));
     }
 }

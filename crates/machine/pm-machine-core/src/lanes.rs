@@ -34,11 +34,12 @@ pub struct Lane {
     pub shows: LaneShows,
     /// Where a lane of chords takes its chords from.
     pub from: ChordsFrom,
-    /// What a lane of chords is drawn as.
+    /// What it is drawn as: a lane of chords any instrument, a lane of notes keys or a staff
+    /// (any other draws keys, kept for when it shows chords again).
     pub drawn: LaneInstrument,
     /// Whether a lane of chords drawn as keys shows a slash chord's bass.
     pub bass: LaneBass,
-    /// Which clef a lane of chords on a staff uses.
+    /// Which clef it uses on a staff; the grand staff only on a lane of notes.
     pub clef: LaneClef,
     /// How a lane of drums splits its hits: a track per sound or per drum.
     pub drums: LaneDrums,
@@ -750,7 +751,7 @@ pub struct ByLetter {
     pub hidden: [bool; Letter::COUNT],
     /// Each lane of chords' bass.
     pub bass: [LaneBass; Letter::COUNT],
-    /// What each lane of chords is drawn as.
+    /// What each lane is drawn as.
     pub instruments: [LaneInstrument; Letter::COUNT],
     /// Each staff lane's clef.
     pub clefs: [LaneClef; Letter::COUNT],

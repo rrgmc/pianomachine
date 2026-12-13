@@ -20,7 +20,9 @@
 
 use std::path::{Path, PathBuf};
 
-use pm_display::{LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn};
+use pm_display::{
+    LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn, StaffLine,
+};
 use serde::{Deserialize, Serialize};
 
 /// The environment variable naming the file this run's settings live in.
@@ -473,6 +475,9 @@ pub struct DisplaySettings {
     /// Whether notes are played as they cross a line a little above the keys, falling on to them
     /// after (the View panel), rather than as they reach the keys. Off at first.
     pub hit_line: bool,
+    /// Where the play line stands on a staff lane, in percent of its width from its left (the
+    /// View panel), as `--staff-line` names it: `25` (default), `33` or `50`.
+    pub staff_line: String,
     /// Whether All parts, alone, is a grid of a box per kind of instrument (the View panel),
     /// rather than one lane. On at first.
     pub every_grid: bool,
@@ -562,6 +567,7 @@ impl Default for DisplaySettings {
             roll_chords: RollChords::Off.name().to_owned(),
             beat_lines: false,
             hit_line: false,
+            staff_line: StaffLine::default().name().to_owned(),
             every_grid: true,
             grid_speed: true,
             grid_drums: true,
@@ -641,6 +647,16 @@ impl DisplaySettings {
     /// Sets where the lyrics' strip sits.
     pub fn set_lyrics_position(&mut self, position: LyricsPosition) {
         position.name().clone_into(&mut self.lyrics_position);
+    }
+
+    /// Where the play line stands on a staff lane; an unknown name is the default (`25`).
+    pub fn staff_line(&self) -> StaffLine {
+        StaffLine::from_name(&self.staff_line).unwrap_or_default()
+    }
+
+    /// Sets where the play line stands on a staff lane.
+    pub fn set_staff_line(&mut self, line: StaffLine) {
+        line.name().clone_into(&mut self.staff_line);
     }
 
     /// When the screen is kept from sleeping; an unknown name is the default.
@@ -1241,5 +1257,17 @@ mod tests {
                 .unwrap()
                 .contains("\"pocket_read\":true")
         );
+    }
+
+    #[test]
+    fn the_staff_play_line_is_kept_by_its_percent() {
+        let mut display = DisplaySettings::default();
+        assert_eq!(display.staff_line(), StaffLine::Quarter);
+        display.set_staff_line(StaffLine::Half);
+        assert_eq!(display.staff_line, "50");
+        let read: DisplaySettings = serde_json::from_str(r#"{"staff_line": "33"}"#).unwrap();
+        assert_eq!(read.staff_line(), StaffLine::Third);
+        let unknown: DisplaySettings = serde_json::from_str(r#"{"staff_line": "90"}"#).unwrap();
+        assert_eq!(unknown.staff_line(), StaffLine::Quarter);
     }
 }

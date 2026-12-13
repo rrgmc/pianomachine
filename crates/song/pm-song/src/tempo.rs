@@ -1,5 +1,5 @@
-//! The song's tempo map: its tempo changes, its time signatures, and every beat and bar, in
-//! microseconds.
+//! The song's tempo map: its tempo changes, its time and key signatures, and every beat and bar,
+//! in microseconds.
 //!
 //! Ticks are converted once, at load, like everything else in a [`crate::Song`]; the beats are
 //! worked out then too, so the sequencer clicks a metronome by walking a sorted list, as it walks
@@ -50,6 +50,34 @@ impl TimeSignature {
     }
 }
 
+/// A key signature, from where it takes effect.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct KeySignature {
+    /// When it takes effect, in microseconds from the start.
+    pub time_us: u64,
+    /// Its sharps (above 0) or flats (below 0), −7..=7.
+    pub fifths: i8,
+    /// Whether the file calls the key minor.
+    pub minor: bool,
+}
+
+impl KeySignature {
+    /// The same signature, its key moved by `semitones`: seven fifths a semitone, written with
+    /// five flats to six sharps (D♭ rather than C♯, F♯ rather than G♭). Whole octaves keep it
+    /// as it is.
+    #[must_use]
+    pub fn transposed(self, semitones: i8) -> Self {
+        if semitones % 12 == 0 {
+            return self;
+        }
+        let fifths = (i32::from(self.fifths) + 7 * i32::from(semitones) + 5).rem_euclid(12) - 5;
+        Self {
+            fifths: fifths as i8,
+            ..self
+        }
+    }
+}
+
 /// One beat of the song.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Beat {
@@ -77,6 +105,8 @@ pub struct TempoMap {
     pub tempos: Vec<Tempo>,
     /// Time signatures by time; the first is at 0. Empty only for a song built in code.
     pub time_signatures: Vec<TimeSignature>,
+    /// Key signatures by time, one per time; empty when the file sets none.
+    pub key_signatures: Vec<KeySignature>,
     /// Every beat from the start to the end of the song, by time.
     pub beats: Vec<Beat>,
 }
@@ -92,6 +122,22 @@ impl TempoMap {
                 time_us: 0,
                 us_per_quarter: DEFAULT_US_PER_QUARTER,
             })
+    }
+
+    /// The key signature in effect at `time_us`: the last one at or before it, or the first
+    /// when it comes later; `None` when the file sets none.
+    pub fn key_at(&self, time_us: u64) -> Option<KeySignature> {
+        let i = self
+            .key_signatures
+            .partition_point(|k| k.time_us <= time_us);
+        self.key_signatures.get(i.saturating_sub(1)).copied()
+    }
+
+    /// Moves every key signature by `semitones` ([`KeySignature::transposed`]).
+    pub fn transpose(&mut self, semitones: i8) {
+        for key in &mut self.key_signatures {
+            *key = key.transposed(semitones);
+        }
     }
 
     /// Whether `beat` is one a player counts: every beat, but in a compound meter
@@ -234,8 +280,39 @@ fn signature_changes(smf: &Smf) -> Vec<(u64, u8, u8)> {
     out
 }
 
+/// Every key signature of a file, by time, one per time (the last in track order wins), its
+/// sharps or flats held to −7..=7.
+fn key_signatures(smf: &Smf, clock: &TickClock) -> Vec<KeySignature> {
+    let mut changes = Vec::new();
+    for track in &smf.tracks {
+        let mut tick = 0u64;
+        for event in track {
+            tick += u64::from(event.delta.as_int());
+            if let TrackEventKind::Meta(MetaMessage::KeySignature(fifths, minor)) = event.kind {
+                changes.push((tick, fifths.clamp(-7, 7), minor));
+            }
+        }
+    }
+    // Stable: at one tick, the last in track order wins.
+    changes.sort_by_key(|(tick, _, _)| *tick);
+    let mut out: Vec<KeySignature> = Vec::new();
+    for (tick, fifths, minor) in changes {
+        let key = KeySignature {
+            time_us: clock.micros(tick),
+            fifths,
+            minor,
+        };
+        match out.last_mut() {
+            Some(last) if last.time_us == key.time_us => *last = key,
+            _ => out.push(key),
+        }
+    }
+    out
+}
+
 /// The tempo map of `smf`, with beats up to `duration_us`.
 pub(crate) fn read(smf: &Smf, clock: &TickClock, duration_us: u64) -> TempoMap {
+    let key_signatures = key_signatures(smf, clock);
     let Some(ppq) = clock.ppq else {
         // SMPTE time has no beats; count 4/4 at 120 beats per minute so the metronome still
         // keeps a pulse.
@@ -261,6 +338,7 @@ pub(crate) fn read(smf: &Smf, clock: &TickClock, duration_us: u64) -> TempoMap {
                 numerator: 4,
                 denominator: 4,
             }],
+            key_signatures,
             beats,
         };
     };
@@ -321,6 +399,7 @@ pub(crate) fn read(smf: &Smf, clock: &TickClock, duration_us: u64) -> TempoMap {
     TempoMap {
         tempos,
         time_signatures,
+        key_signatures,
         beats,
     }
 }

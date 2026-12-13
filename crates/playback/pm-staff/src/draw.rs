@@ -7,7 +7,8 @@ use sdl3::pixels::Color;
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 use sm_ui::{Rgb, Shapes, Text};
 
-use crate::layout::{ClusterLayout, StaffMetrics};
+use crate::key::KeySignature;
+use crate::layout::{ClusterLayout, GrandStaffMetrics, StaffMetrics};
 use crate::pitch::{Accidental, Clef};
 
 /// Colors used to draw a staff and its symbols.
@@ -260,6 +261,62 @@ pub fn draw_accidental(
                 color,
             );
         }
+    }
+}
+
+/// Draws `key`'s sharps or flats on `clef`'s staff, the first centered half a glyph right of `x0`
+/// (where the clef ends), in the standard order and places ([`KeySignature::glyphs`]). It takes
+/// [`StaffMetrics::key_signature_width`] from `x0`.
+pub fn draw_key_signature(
+    pen: &mut Shapes,
+    metrics: &StaffMetrics,
+    clef: Clef,
+    key: KeySignature,
+    x0: f32,
+    color: Rgb,
+) {
+    let w = metrics.key_glyph_width();
+    for (i, (acc, step)) in key.glyphs(clef).enumerate() {
+        let cx = x0 + w * (i as f32 + 0.5);
+        draw_accidental(pen, acc, cx, metrics.y_for_step(step), metrics, color);
+    }
+}
+
+/// Draws a grand staff's brace, from the treble's top line to the bass's bottom line, in the
+/// [`GrandStaffMetrics::brace_width`] left of `x1` (where the staves start).
+pub fn draw_brace(pen: &mut Shapes, grand: &GrandStaffMetrics, x1: f32, color: Rgb) {
+    const N: usize = 48;
+    let top = grand.top_y();
+    let bottom = grand.bottom_y();
+    let h = bottom - top;
+    if h <= 0.0 {
+        return;
+    }
+    let bw = grand.brace_width() * 0.8;
+    let x_left = x1 - grand.brace_width();
+    let thick = bw * 0.42;
+    let thin = (grand.treble.line_w * 0.8).max(1.0);
+    // Along the brace, `s` runs from 0 at its middle point to 1 at either tip: the curve leaves
+    // the point quickly, runs straight, and turns right at the tips; it is thickest between.
+    let edge = |i: usize| {
+        let t = i as f32 / N as f32;
+        let s = (2.0 * t - 1.0).abs();
+        let reach = (s / 0.2).min(1.0) * std::f32::consts::FRAC_PI_2;
+        let x = x_left + bw * (0.55 * reach.sin() + 0.45 * ((s - 0.6).max(0.0) / 0.4).powi(2));
+        let w = thin + (thick - thin) * (std::f32::consts::PI * s).sin().max(0.0).powf(0.6);
+        (x, top + h * t, w * 0.5)
+    };
+    let mut prev = edge(0);
+    for i in 1..=N {
+        let next = edge(i);
+        let quad = [
+            FPoint::new(prev.0 - prev.2, prev.1),
+            FPoint::new(prev.0 + prev.2, prev.1),
+            FPoint::new(next.0 + next.2, next.1),
+            FPoint::new(next.0 - next.2, next.1),
+        ];
+        pen.convex(&quad, color);
+        prev = next;
     }
 }
 

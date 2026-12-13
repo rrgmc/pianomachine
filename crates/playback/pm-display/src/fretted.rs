@@ -41,6 +41,20 @@ impl LaneInstrument {
         LaneInstrument::Names,
     ];
 
+    /// What a lane of notes can be drawn as: keys, or a staff that scrolls sideways
+    /// ([`crate::staff_roll`]). A lane of notes set to anything else draws keys.
+    pub const NOTES: [LaneInstrument; 2] = [LaneInstrument::Keys, LaneInstrument::Staff];
+
+    /// What a lane of notes set to `self` is drawn as: itself on [`LaneInstrument::NOTES`], keys
+    /// otherwise, as a lane of chords drawn on a guitar keeps that setting when turned to notes.
+    pub fn for_notes(self) -> Self {
+        if Self::NOTES.contains(&self) {
+            self
+        } else {
+            LaneInstrument::Keys
+        }
+    }
+
     /// The instrument's name in the song's views and for `--lane-instrument`.
     pub fn name(self) -> &'static str {
         match self {

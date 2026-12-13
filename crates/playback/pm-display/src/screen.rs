@@ -59,6 +59,7 @@ use crate::played;
 use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections};
 use crate::staff_lane::{self, LaneClef};
+use crate::staff_roll::{self, Reach, StaffLine};
 use crate::text::Text;
 use crate::ui::{DebugTexts, Shapes, outline_rect};
 use crate::view::{
@@ -348,6 +349,9 @@ pub struct Shown<'a> {
     /// fall), rather than the keys' top edge: a note crosses it as it sounds and falls on to the
     /// keys.
     pub hit_line: bool,
+    /// Where the play line stands on [a staff lane](LaneKind::Staff): a share of its width from
+    /// its left.
+    pub staff_line: StaffLine,
     /// Whether, with [`Shown::roll_chords`], the chord that last reached the keyboard is named in
     /// each lane's top-right corner.
     pub last_chord: bool,
@@ -552,6 +556,9 @@ pub struct Screen {
     /// transposed, for the last few sets of parts asked for (by part number, in order); `None`
     /// for a set that names none.
     lane_voicings: RefCell<Vec<PartsVoicing>>,
+    /// The notes of a set of parts on [a staff lane](LaneKind::Staff) over the whole song (by
+    /// part number, in order), worked out once for the last few sets asked for.
+    staff_reaches: RefCell<Vec<(Vec<usize>, Rc<Reach>)>>,
     /// How each chord is held on each fretted instrument, found once; `None` for a chord with
     /// no shape found.
     fingerings: RefCell<Fingerings>,
@@ -856,6 +863,7 @@ impl Screen {
             part_chord_marks: Vec::new(),
             chart_voicing: None,
             lane_voicings: RefCell::new(Vec::new()),
+            staff_reaches: RefCell::new(Vec::new()),
             fingerings: RefCell::new(HashMap::new()),
             note_part: Vec::new(),
             transpose: 0,
@@ -2889,6 +2897,16 @@ impl Screen {
                 }
             }
         }
+        // A staff lane: its staff from its top to the foot of the stage, where its keys would be.
+        if let Some(s) = shown {
+            self.draw_staff_lanes(
+                canvas,
+                text,
+                s,
+                (boards, kinds),
+                (now_us, top, height, line_y),
+            )?;
+        }
         // What the player is holding, over the left and right ends of the keys: once, whatever
         // the lanes, since one pair of hands plays one instrument.
         if let Some(chords) = shown.and_then(|s| s.played_chords) {
@@ -3330,8 +3348,9 @@ impl Screen {
 
     /// What each lane of `shown` shows, its lanes already [kept](Screen::lanes_kept), the
     /// every lane first when it shows: [drums](LaneKind::Drums) when the only parts falling on
-    /// it are drum parts, [chords](LaneKind::Chords) on a lane set to show them, [keys](LaneKind::Keys)
-    /// otherwise, an empty lane's included.
+    /// it are drum parts, [chords](LaneKind::Chords) on a lane set to show them, [a
+    /// staff](LaneKind::Staff) on a lane of notes drawn as one with a melodic part on it,
+    /// [keys](LaneKind::Keys) otherwise, an empty lane's included.
     fn lane_kinds(&self, shown: &Shown) -> Vec<LaneKind> {
         let place = Place::of(shown);
         let parts = self.views.len().min(self.drum_parts.len());
@@ -3360,6 +3379,12 @@ impl Screen {
                     LaneKind::Drums
                 } else if own.is_some_and(|own| Self::lane_type(shown, own).chords()) {
                     LaneKind::Chords
+                } else if melody
+                    && own.is_some_and(|own| {
+                        Self::lane_instrument(shown, own).for_notes() == LaneInstrument::Staff
+                    })
+                {
+                    LaneKind::Staff
                 } else {
                     LaneKind::Keys
                 }
@@ -3492,6 +3517,154 @@ impl Screen {
             on.to_vec()
         };
         staff_lane::auto_clef(shown.song, shown.parts, &from, shown.transpose)
+    }
+
+    /// The notes of `parts` over the whole song, for [a staff lane](LaneKind::Staff) they are on:
+    /// what its Auto clef picks, how far its staff reaches, and the key it is written in where
+    /// the song sets none; worked out once for each set of parts.
+    fn staff_reach(&self, parts: &[usize]) -> Rc<Reach> {
+        /// How many sets of parts are kept: a few staff lanes, and a part or two moved.
+        const KEPT: usize = 8;
+        let mut kept = self.staff_reaches.borrow_mut();
+        if let Some((_, reach)) = kept.iter().find(|(set, _)| set == parts) {
+            return Rc::clone(reach);
+        }
+        let notes: Vec<(u64, u64, u8)> = parts
+            .iter()
+            .filter_map(|&part| self.part_notes.get(part))
+            .flatten()
+            .copied()
+            .collect();
+        let reach = Rc::new(Reach::of(&notes));
+        if kept.len() >= KEPT {
+            kept.remove(0);
+        }
+        kept.push((parts.to_vec(), Rc::clone(&reach)));
+        reach
+    }
+
+    /// Draws each [staff lane](LaneKind::Staff) of `kinds` across its board's edges, from `top`
+    /// to the foot of the stage `height` tall, at `now_us`: its parts' melodic notes on a staff,
+    /// laid out and drawn by [`staff_roll`], and its play line over them, drawn as the hit line
+    /// is, at [`Shown::staff_line`] of its width. Its notes move as many pixels a second as the
+    /// notes fall on the other lanes, from `top` to `line_y` in the stage's lookahead, so every
+    /// lane moves at one speed.
+    fn draw_staff_lanes(
+        &self,
+        canvas: &mut WindowCanvas,
+        text: &Text,
+        shown: Shown,
+        (boards, kinds): (&[Keyboard], &[LaneKind]),
+        (now_us, top, height, line_y): (u64, f32, f32, f32),
+    ) -> Result<(), sdl3::Error> {
+        if !kinds.contains(&LaneKind::Staff) {
+            return Ok(());
+        }
+        let parts = self.lane_parts(shown.played, Place::of(&shown));
+        let px_per_us = f64::from((line_y - top).max(1.0)) / self.lookahead().max(1) as f64;
+        // The staff's line gap goes with the text, which says how large a pixel reads: no larger
+        // than a line, so a narrow range draws no huge staff, and no smaller than half of one,
+        // so a wide range keeps heads that read.
+        let line_h = text.small().line_height();
+        let least = (line_h * 0.45).max(StaffMetrics::MIN_LINE_GAP);
+        let gaps = least..=(line_h * 1.1).max(least);
+        let style = staff_roll::RollStyle::on(self.stage_color());
+        for (lane, (board, kind)) in boards.iter().zip(kinds).enumerate() {
+            if *kind != LaneKind::Staff {
+                continue;
+            }
+            let Some(own) = lane.checked_sub(usize::from(shown.every)) else {
+                continue;
+            };
+            let on = parts.get(lane).map_or(&[][..], Vec::as_slice);
+            let reach = self.staff_reach(on);
+            let staves = staff_roll::Staves::of(Self::lane_clef(&shown, own), reach.auto);
+            let (left, right) = board.edges();
+            let rect = FRect::new(left, top, right - left, (height - top).max(1.0));
+            // Under the lane's label, at its top left.
+            let label = line_h * 1.8;
+            let inner = FRect::new(
+                left,
+                top + label,
+                rect.w,
+                (rect.h - label - line_h * 0.4).max(1.0),
+            );
+            let geometry = staff_roll::Geometry::fit(inner, staves, &reach, gaps.clone());
+            let key = |t: u64| staff_roll::key_at(shown.song, shown.transpose, reach.unwritten, t);
+            // The line stands clear of the clef and key signature, however narrow the lane, with
+            // room before it for the keys held and their accidentals.
+            let start = left + geometry.start_width(key(now_us));
+            let play_x = (left + rect.w * shown.staff_line.share())
+                .max(start + geometry.line_gap() * 4.0)
+                .min(right);
+            let roll = staff_roll::Roll {
+                now_us,
+                edges: (left, right),
+                play_x,
+                px_per_us,
+                geometry: &geometry,
+                key: &key,
+                tempo_map: &shown.song.tempo_map,
+                beat_lines: shown.beat_lines,
+                dim_sounding: shown.dim_sounding,
+                names: shown.staff_names,
+                held: shown.held,
+                held_color: held_mark(style.back),
+                loop_marks: shown.loop_marks,
+            };
+            let (from, until) = roll.in_view();
+            // Blue, or in the notes' colors as the falling notes are colored.
+            let color = |part: usize, key: u8| {
+                if shown.staff_note_colors {
+                    Coloring {
+                        scheme: shown.scheme,
+                        soft: shown.soft_colors,
+                        part_color: self.part_colors.get(part).copied(),
+                    }
+                    .of(key)
+                } else {
+                    CHORD_KEY
+                }
+            };
+            let notes: Vec<staff_roll::RollNote> = shown
+                .song
+                .notes_between(from, until.saturating_add(1))
+                .filter_map(|(i, note)| {
+                    let part =
+                        usize::from(shown.parts.note_part.get(i).copied().unwrap_or(NO_PART));
+                    if note.drums || !on.contains(&part) {
+                        return None;
+                    }
+                    let key =
+                        (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
+                    Some(staff_roll::RollNote {
+                        start_us: note.start_us,
+                        end_us: note.end_us,
+                        key,
+                        color: color(part, key),
+                        part,
+                    })
+                })
+                .collect();
+            let layout = staff_roll::lay_out(&roll, &notes);
+            staff_roll::draw(canvas, text, rect, (&roll, &layout), style)?;
+            // A click on a note picks its part, as on a falling note.
+            self.note_spots.borrow_mut().extend(
+                layout
+                    .spots
+                    .iter()
+                    .filter(|&&(_, part)| part < self.views.len())
+                    .copied(),
+            );
+            // The play line, always shown, as the hit line is drawn across a lane of keys.
+            canvas.set_blend_mode(BlendMode::Blend);
+            canvas.set_draw_color(HIT_LINE_COLOR);
+            for (y, h) in hit_line_dashes(rect.y, rect.y + rect.h) {
+                canvas.fill_rect(FRect::new(play_x - 1.0, y, 2.0, h))?;
+            }
+            canvas.set_blend_mode(BlendMode::None);
+        }
+        Ok(())
     }
 
     /// The chords of the notes of `parts` together, voiced, made once for each set of parts. Two
@@ -4574,7 +4747,13 @@ impl Screen {
     ) -> [Falling; 2] {
         let place = Place::of(&shown);
         let drum_lane = |part: usize| kinds.get(place.lane(part)) == Some(&LaneKind::Drums);
-        let chord_lane = |part: usize| kinds.get(place.lane(part)) == Some(&LaneKind::Chords);
+        // A lane of chords and a staff lane draw their own, and nothing falls on them.
+        let chord_lane = |part: usize| {
+            matches!(
+                kinds.get(place.lane(part)),
+                Some(LaneKind::Chords | LaneKind::Staff)
+            )
+        };
         let [mut every, mut by_part] = std::array::from_fn(|_| Falling::new(self.views.len() + 1));
         let until = now_us + self.lookahead();
         // From a moment back, so a drum hit shorter than a frame still lights its pad, and a note
@@ -4833,6 +5012,9 @@ enum LaneKind {
     /// Keys, with the song's chords falling onto them in place of its parts' notes: a lane
     /// [set to show chords](LaneType), unless only drums fall on it or the lyrics have it.
     Chords,
+    /// A staff its parts' melodic notes move along, right to left past a play line
+    /// ([`staff_roll`]): a lane of notes drawn as a staff with a melodic part on it. No keys.
+    Staff,
 }
 
 impl LaneKind {
@@ -6587,6 +6769,9 @@ fn draw_chevron(
     Ok(())
 }
 
+/// The color of the loop's A and B marks, on the falling notes and on a staff lane.
+pub(crate) const LOOP_MARK: Rgb = (255, 220, 120);
+
 /// The loop's A and B, as lines across the falling area at their moment, labeled at the left.
 fn draw_loop_marks(
     canvas: &mut WindowCanvas,
@@ -6600,7 +6785,8 @@ fn draw_loop_marks(
             continue;
         };
         let y = frame.y_of(at);
-        canvas.set_draw_color(Color::RGB(255, 220, 120));
+        let (r, g, b) = LOOP_MARK;
+        canvas.set_draw_color(Color::RGB(r, g, b));
         canvas.fill_rect(FRect::new(0.0, y - 1.0, width, 2.0))?;
         crate::ui::draw_debug_text_scaled(canvas, label, 8.0, y - 20.0, 2.0)?;
     }
@@ -7205,6 +7391,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
+            staff_line: StaffLine::Quarter,
             every_grid: false,
             grid_speed: false,
             grid_drums: false,
@@ -7282,6 +7469,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
+            staff_line: StaffLine::Quarter,
             every_grid: false,
             grid_speed: false,
             grid_drums: false,
@@ -7456,6 +7644,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
+            staff_line: StaffLine::Quarter,
             every_grid: false,
             grid_speed: false,
             grid_drums: false,
@@ -7644,6 +7833,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
+            staff_line: StaffLine::Quarter,
             every_grid: false,
             grid_speed: false,
             grid_drums: false,
@@ -7803,6 +7993,7 @@ mod tests {
             roll_chords: RollChords::Off,
             beat_lines: false,
             hit_line: false,
+            staff_line: StaffLine::Quarter,
             every_grid: false,
             grid_speed: false,
             grid_drums: false,
@@ -9650,6 +9841,53 @@ mod tests {
         let played = Screen::kept_played(&shown, &numbers);
         let kept = alone.kept_shown(shown, &played, &lane, &numbers);
         assert!(alone.lane_voicing(kept, 0).is_none());
+    }
+
+    #[test]
+    fn a_lane_of_notes_on_a_staff_draws_its_notes_there_and_none_fall() {
+        // A tune, a bass and drums, each a part of its own.
+        let song = Song {
+            notes: vec![note(72, 0), note(40, 1), note(36, DRUM_CHANNEL)],
+            duration_us: 100_000,
+            ..Song::default()
+        };
+        let parts = Parts::automatic(&song);
+        let part = |i: usize| usize::from(parts.note_part[i]);
+        let (tune, bass, drums) = (part(0), part(1), part(2));
+        let screen = Screen::for_song(&song, &parts, 0);
+        // The tune on A, drawn on a staff; the bass on B, on keys; the drums alone on C, set to
+        // a staff, which they cannot be drawn on.
+        let mut lane = vec![0u8; parts.parts.len()];
+        lane[bass] = 1;
+        lane[drums] = 2;
+        let played = vec![true; parts.parts.len()];
+        let instruments = [
+            LaneInstrument::Staff,
+            LaneInstrument::Keys,
+            LaneInstrument::Staff,
+        ];
+        let shown = Shown {
+            lane_instruments: &instruments,
+            ..kept_shown(&song, &parts, &played, &lane, 3, false)
+        };
+        let kinds = screen.lane_kinds(&shown);
+        assert_eq!(kinds, [LaneKind::Staff, LaneKind::Keys, LaneKind::Drums]);
+        assert!(!LaneKind::Staff.keyed());
+        // Nothing falls on the staff lane: its notes are drawn on the staff.
+        let [_, falling] = screen.sort_notes(shown, &kinds, 0, 0);
+        assert!(falling.notes[tune].is_empty());
+        assert_eq!(falling.notes[bass].len(), 1);
+        // A guitar kept from a lane of chords turned to notes draws keys.
+        let guitar = [LaneInstrument::Guitar];
+        let shown = Shown {
+            lane_instruments: &guitar,
+            ..kept_shown(&song, &parts, &played, &[0, 0, 0], 1, false)
+        };
+        assert_eq!(screen.lane_kinds(&shown), [LaneKind::Keys]);
+        // The staff's reach is the tune's, worked out once.
+        let reach = screen.staff_reach(&[tune]);
+        assert_eq!(reach.all, Some((72, 72)));
+        assert!(Rc::ptr_eq(&reach, &screen.staff_reach(&[tune])));
     }
 
     /// The stage a lane's box of the layout draws, `rect` big, as [`Screen::draw_boxes`] lays

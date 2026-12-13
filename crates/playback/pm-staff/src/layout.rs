@@ -1,9 +1,12 @@
 //! Pure-math layout for five-line staves, note clusters, second-interval offsets, accidental
 //! staggering, and ledger lines. No SDL window is required, so layout is unit-tested directly.
 
+use std::ops::RangeInclusive;
+
 use sdl3::render::FRect;
 use sm_ui::Rgb;
 
+use crate::key::KeySignature;
 use crate::pitch::{Accidental, Clef, SpelledPitch};
 
 /// A note to place on a staff.
@@ -73,19 +76,30 @@ impl StaffMetrics {
     /// `step_min..=step_max` (always keeping at least the five lines `0..=8` plus clef margin).
     #[must_use]
     pub fn from_rect(rect: FRect, step_min: i32, step_max: i32) -> Self {
+        Self::fit(
+            rect,
+            step_min,
+            step_max,
+            Self::MIN_LINE_GAP..=Self::MAX_LINE_GAP,
+        )
+    }
+
+    /// As [`StaffMetrics::from_rect`], its line gap held to `gaps`: a staff over a narrow range
+    /// in a tall `rect` stays no larger than `gaps`' end, and one over a wide range keeps at
+    /// least its start, centered on `rect`, its outermost notes then past `rect`'s edges.
+    #[must_use]
+    pub fn fit(rect: FRect, step_min: i32, step_max: i32, gaps: RangeInclusive<f32>) -> Self {
         let lo = step_min.min(0);
         let hi = step_max.max(8);
         // Reserve ~1.45 line gaps above and below for clef curls, ledger lines and notehead radii.
         let pad_gaps = 1.45;
         let span_gaps = (hi - lo) as f32 * 0.5 + 2.0 * pad_gaps;
-        let line_gap = (rect.h / span_gaps).clamp(Self::MIN_LINE_GAP, Self::MAX_LINE_GAP);
-        let content_h = (hi - lo) as f32 * 0.5 * line_gap;
+        let line_gap = (rect.h / span_gaps).clamp(*gaps.start(), gaps.end().max(*gaps.start()));
         let center_y = rect.y + rect.h * 0.5;
         // Midpoint of [lo..=hi] sits at `center_y`:
         // y(step) = bottom_line_y - step * (line_gap / 2)
         // => bottom_line_y = center_y + ((lo + hi) / 2) * (line_gap / 2)
         let mid_step = (lo + hi) as f32 * 0.5;
-        let _ = content_h;
         let bottom_line_y = center_y + mid_step * (line_gap * 0.5);
         Self::with_line_gap(bottom_line_y, line_gap)
     }
@@ -106,6 +120,126 @@ impl StaffMetrics {
     #[must_use]
     pub fn accidental_width(&self) -> f32 {
         self.line_gap * 0.95
+    }
+
+    /// Horizontal room between two sharps or flats of a key signature.
+    #[must_use]
+    pub fn key_glyph_width(&self) -> f32 {
+        self.line_gap * 0.9
+    }
+
+    /// Horizontal width `key`'s signature takes after the clef, with a little room after it;
+    /// `0` for C.
+    #[must_use]
+    pub fn key_signature_width(&self, key: KeySignature) -> f32 {
+        match key.count() {
+            0 => 0.0,
+            n => n as f32 * self.key_glyph_width() + self.line_gap * 0.5,
+        }
+    }
+}
+
+/// A grand staff: a treble staff over a bass staff at one line gap, a staff's height or more
+/// apart, joined by a brace.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GrandStaffMetrics {
+    /// The upper staff, in the treble clef.
+    pub treble: StaffMetrics,
+    /// The lower staff, in the bass clef.
+    pub bass: StaffMetrics,
+}
+
+impl GrandStaffMetrics {
+    /// The lowest MIDI key the treble staff takes: middle C.
+    pub const MIDDLE_C: u8 = 60;
+
+    /// The clef of the staff `key` goes on: the treble at or above middle C, the bass below.
+    #[must_use]
+    pub const fn clef_for_key(key: u8) -> Clef {
+        if key >= Self::MIDDLE_C {
+            Clef::Treble
+        } else {
+            Clef::Bass
+        }
+    }
+
+    /// Fits both staves inside `rect` with room for notes on `treble` and `bass` steps (each from
+    /// its own bottom line). The gap between them is one staff (four line gaps), or more when the
+    /// notes below the treble and above the bass need it.
+    #[must_use]
+    pub fn from_rect(rect: FRect, treble: RangeInclusive<i32>, bass: RangeInclusive<i32>) -> Self {
+        Self::fit(
+            rect,
+            treble,
+            bass,
+            StaffMetrics::MIN_LINE_GAP..=StaffMetrics::MAX_LINE_GAP,
+        )
+    }
+
+    /// As [`GrandStaffMetrics::from_rect`], the line gap held to `gaps`, as
+    /// [`StaffMetrics::fit`] holds it.
+    #[must_use]
+    pub fn fit(
+        rect: FRect,
+        treble: RangeInclusive<i32>,
+        bass: RangeInclusive<i32>,
+        gaps: RangeInclusive<f32>,
+    ) -> Self {
+        let treble_hi = (*treble.end()).max(8);
+        let treble_lo = (*treble.start()).min(0);
+        let bass_hi = (*bass.end()).max(8);
+        let bass_lo = (*bass.start()).min(0);
+        // Steps from the treble's bottom line down to the bass's top line.
+        let gap_steps = 8.max(-treble_lo + (bass_hi - 8) + 3);
+        // Both staves and the gap, in steps, from the bass's lowest note to the treble's highest.
+        let span_steps = treble_hi + gap_steps + 8 - bass_lo;
+        let pad_gaps = 1.45;
+        let line_gap = (rect.h / (span_steps as f32 * 0.5 + 2.0 * pad_gaps))
+            .clamp(*gaps.start(), gaps.end().max(*gaps.start()));
+        let half = line_gap * 0.5;
+        // The treble's bottom line sits where the middle of the whole span meets `rect`'s middle.
+        let center_y = rect.y + rect.h * 0.5;
+        let mid_from_treble_bottom = (treble_hi + (bass_lo - 8 - gap_steps)) as f32 * 0.5;
+        let treble_bottom = center_y + mid_from_treble_bottom * half;
+        let bass_bottom = treble_bottom + (gap_steps + 8) as f32 * half;
+        Self {
+            treble: StaffMetrics::with_line_gap(treble_bottom, line_gap),
+            bass: StaffMetrics::with_line_gap(bass_bottom, line_gap),
+        }
+    }
+
+    /// The metrics of `clef`'s staff.
+    #[must_use]
+    pub fn staff(&self, clef: Clef) -> &StaffMetrics {
+        match clef {
+            Clef::Treble => &self.treble,
+            Clef::Bass => &self.bass,
+        }
+    }
+
+    /// The metrics of the staff `key` goes on, with its clef ([`Self::clef_for_key`]).
+    #[must_use]
+    pub fn staff_for_key(&self, key: u8) -> (Clef, &StaffMetrics) {
+        let clef = Self::clef_for_key(key);
+        (clef, self.staff(clef))
+    }
+
+    /// Y coordinate of the treble's top line, where the brace starts.
+    #[must_use]
+    pub fn top_y(&self) -> f32 {
+        self.treble.top_line_y
+    }
+
+    /// Y coordinate of the bass's bottom line, where the brace ends.
+    #[must_use]
+    pub fn bottom_y(&self) -> f32 {
+        self.bass.bottom_line_y
+    }
+
+    /// Horizontal width a brace takes left of the staves.
+    #[must_use]
+    pub fn brace_width(&self) -> f32 {
+        self.treble.line_gap * 1.3
     }
 }
 
@@ -259,6 +393,37 @@ impl ClusterLayout {
         notes: &[NoteHead],
         duration: Option<Duration>,
     ) -> Self {
+        Self::lay_out(metrics, clef, center_x, notes, duration, |pitch| {
+            pitch.accidental.is_altered().then_some(pitch.accidental)
+        })
+    }
+
+    /// As [`ClusterLayout::layout`], on a staff in `key`: each note's accidental is the one it
+    /// needs against the key ([`KeySignature::accidental_for`]), a natural on a letter the key
+    /// alters included, and none where the key gives it.
+    #[must_use]
+    pub fn layout_in_key(
+        metrics: &StaffMetrics,
+        clef: Clef,
+        center_x: f32,
+        notes: &[NoteHead],
+        key: KeySignature,
+    ) -> Self {
+        Self::lay_out(metrics, clef, center_x, notes, None, |pitch| {
+            key.accidental_for(pitch)
+        })
+    }
+
+    /// Lays out `notes` as [`ClusterLayout::layout_with_duration`] says, `written` giving the
+    /// accidental drawn before each pitch, if any.
+    fn lay_out(
+        metrics: &StaffMetrics,
+        clef: Clef,
+        center_x: f32,
+        notes: &[NoteHead],
+        duration: Option<Duration>,
+        written: impl Fn(SpelledPitch) -> Option<Accidental>,
+    ) -> Self {
         if notes.is_empty() {
             return Self {
                 notes: Vec::new(),
@@ -311,21 +476,27 @@ impl ClusterLayout {
         let first_acc_x = center_x - metrics.note_rx - acc_step * 0.72;
         let mut col_steps: Vec<Vec<i32>> = Vec::new();
         // Collect accidentals aligned with `placed`.
-        let mut sorted_accs: Vec<(i32, Accidental)> = notes
+        let mut sorted_accs: Vec<(i32, Accidental, Option<Accidental>)> = notes
             .iter()
-            .map(|n| (n.pitch.staff_step(clef), n.pitch.accidental))
+            .map(|n| {
+                (
+                    n.pitch.staff_step(clef),
+                    n.pitch.accidental,
+                    written(n.pitch),
+                )
+            })
             .collect();
-        sorted_accs.sort_by_key(|&(step, acc)| (step, acc));
+        sorted_accs.sort_by_key(|&(step, acc, _)| (step, acc));
 
         let mut min_x = center_x - metrics.note_rx;
         let mut max_x = center_x + metrics.note_rx;
 
-        for (p, &(_, acc)) in placed.iter_mut().zip(&sorted_accs).rev() {
+        for (p, &(_, _, acc)) in placed.iter_mut().zip(&sorted_accs).rev() {
             max_x = max_x.max(p.x + metrics.note_rx);
             min_x = min_x.min(p.x - metrics.note_rx);
-            if !acc.is_altered() {
+            let Some(acc) = acc else {
                 continue;
-            }
+            };
             let col = col_steps
                 .iter()
                 .position(|used| used.iter().all(|&s| (s - p.step).abs() >= 5))
@@ -558,5 +729,101 @@ mod tests {
         assert!(m.bottom_line_y <= rect.y + rect.h);
         assert!(m.y_for_step(10) >= rect.y);
         assert!(m.y_for_step(-2) <= rect.y + rect.h);
+    }
+
+    #[test]
+    fn key_signatures_reserve_room_for_their_glyphs() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        assert_eq!(m.key_signature_width(KeySignature::C), 0.0);
+        let one = m.key_signature_width(KeySignature::new(1));
+        let seven = m.key_signature_width(KeySignature::new(-7));
+        assert!(one >= m.key_glyph_width());
+        assert!(seven >= 7.0 * m.key_glyph_width());
+        assert_eq!(seven - one, 6.0 * m.key_glyph_width());
+    }
+
+    #[test]
+    fn grand_staff_stands_treble_over_bass_a_staff_apart() {
+        let rect = FRect::new(0.0, 0.0, 400.0, 200.0);
+        let g = GrandStaffMetrics::from_rect(rect, -2..=8, 0..=9);
+        assert_eq!(g.treble.line_gap, g.bass.line_gap);
+        let gap = g.treble.line_gap;
+        // The bass's top line is at least a staff (four line gaps) under the treble's bottom.
+        assert!(g.bass.top_line_y - g.treble.bottom_line_y >= 4.0 * gap - 0.01);
+        assert!(g.top_y() >= rect.y && g.bottom_y() <= rect.y + rect.h);
+        // Middle C's ledger line under the treble sits above B3's place over the bass.
+        let c4 = SpelledPitch::new(crate::pitch::Letter::C, Accidental::Natural, 4);
+        let b3 = SpelledPitch::new(crate::pitch::Letter::B, Accidental::Natural, 3);
+        let c4_y = g.treble.y_for_step(c4.staff_step(Clef::Treble));
+        let b3_y = g.bass.y_for_step(b3.staff_step(Clef::Bass));
+        assert!(c4_y < b3_y);
+
+        // Notes far below the treble and above the bass widen the gap.
+        let wide = GrandStaffMetrics::from_rect(rect, -8..=8, 0..=16);
+        let wide_gap = (wide.bass.top_line_y - wide.treble.bottom_line_y) / wide.treble.line_gap;
+        assert!(wide_gap > 4.0);
+        assert!(wide.top_y() >= rect.y && wide.bottom_y() <= rect.y + rect.h);
+    }
+
+    #[test]
+    fn middle_c_and_above_go_on_the_treble() {
+        assert_eq!(GrandStaffMetrics::clef_for_key(60), Clef::Treble);
+        assert_eq!(GrandStaffMetrics::clef_for_key(108), Clef::Treble);
+        assert_eq!(GrandStaffMetrics::clef_for_key(59), Clef::Bass);
+        assert_eq!(GrandStaffMetrics::clef_for_key(21), Clef::Bass);
+        let g = GrandStaffMetrics::from_rect(FRect::new(0.0, 0.0, 100.0, 120.0), 0..=8, 0..=8);
+        assert_eq!(g.staff_for_key(64), (Clef::Treble, &g.treble));
+        assert_eq!(g.staff_for_key(43), (Clef::Bass, &g.bass));
+    }
+
+    #[test]
+    fn fit_holds_the_line_gap_to_its_range() {
+        // A narrow range in a tall rect stays as small as the range's end, centered.
+        let tall = FRect::new(0.0, 0.0, 200.0, 600.0);
+        let m = StaffMetrics::fit(tall, 0, 8, 4.0..=12.0);
+        assert_eq!(m.line_gap, 12.0);
+        let middle = m.y_for_step(4);
+        assert!((middle - 300.0).abs() < 0.01);
+        // A wide range in a short rect keeps the range's start, its notes past the edges.
+        let short = FRect::new(0.0, 0.0, 200.0, 60.0);
+        let m = StaffMetrics::fit(short, -12, 20, 6.0..=12.0);
+        assert_eq!(m.line_gap, 6.0);
+        assert!(m.y_for_step(20) < short.y);
+        // The grand staff alike.
+        let g = GrandStaffMetrics::fit(tall, 0..=8, 0..=8, 4.0..=10.0);
+        assert_eq!((g.treble.line_gap, g.bass.line_gap), (10.0, 10.0));
+    }
+
+    #[test]
+    fn a_cluster_in_a_key_writes_accidentals_against_it() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        let d = KeySignature::new(2);
+        // F#4 in D needs none; F4 needs a natural; G#4 a sharp.
+        let notes = [
+            head(Letter::F, Accidental::Sharp, 4),
+            head(Letter::F, Accidental::Natural, 5),
+            head(Letter::G, Accidental::Sharp, 4),
+        ];
+        let c = ClusterLayout::layout_in_key(&m, Clef::Treble, 50.0, &notes, d);
+        let acc: Vec<Option<Accidental>> = c
+            .notes
+            .iter()
+            .map(|n| n.accidental.map(|(a, _)| a))
+            .collect();
+        assert_eq!(
+            acc,
+            [None, Some(Accidental::Sharp), Some(Accidental::Natural)]
+        );
+        // Without a key, only the altered notes are written.
+        let plain = ClusterLayout::layout(&m, Clef::Treble, 50.0, &notes);
+        let acc: Vec<Option<Accidental>> = plain
+            .notes
+            .iter()
+            .map(|n| n.accidental.map(|(a, _)| a))
+            .collect();
+        assert_eq!(
+            acc,
+            [Some(Accidental::Sharp), Some(Accidental::Sharp), None]
+        );
     }
 }

@@ -21,6 +21,7 @@ use crate::controls::{ControlHit, Controls};
 use crate::frame::{PanelId, clock};
 use crate::lyrics::LyricChords;
 use crate::roll_chords::RollChords;
+use crate::staff_roll::StaffLine;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
 
@@ -235,6 +236,8 @@ pub enum SideHit {
     LastChord,
     /// The hit line above the keys on or off.
     HitLine,
+    /// Where the play line stands on a staff lane.
+    StaffLine(StaffLine),
     /// All parts, alone, as a grid of a box per kind of instrument, or as one lane.
     EveryGrid,
     /// The grid's boxes falling as fast as the whole stage, or each at the whole lookahead.
@@ -374,6 +377,8 @@ pub struct PanelState {
     pub by_channel: Option<bool>,
     /// Whether notes are played as they cross a line above the keys.
     pub hit_line: bool,
+    /// Where the play line stands on a staff lane.
+    pub staff_line: StaffLine,
     /// Whether All parts, alone, is a grid of a box per kind of instrument.
     pub every_grid: bool,
     /// Whether the grid's boxes fall as fast as the whole stage.
@@ -1333,6 +1338,19 @@ fn view(rows: &mut Rows, state: &PanelState) {
             &w("panel-hit-line"),
             Some(&w("panel-hit-line-hint")),
             Control::Switch(state.hit_line, SideHit::HitLine),
+        );
+        let places: Vec<String> = StaffLine::ALL.iter().map(|&l| w(l.key())).collect();
+        rows.row(
+            &w("panel-staff-line"),
+            Some(&w("panel-staff-line-hint")),
+            Control::Choice(
+                places,
+                StaffLine::ALL.iter().position(|&l| l == state.staff_line),
+                StaffLine::ALL
+                    .iter()
+                    .map(|&l| SideHit::StaffLine(l))
+                    .collect(),
+            ),
         );
         rows.row(
             &w("panel-beat-lines"),

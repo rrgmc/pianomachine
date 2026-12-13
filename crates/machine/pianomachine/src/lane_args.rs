@@ -77,9 +77,10 @@ pub struct LaneArgs {
     pub kinds: Vec<(Letter, LaneKind)>,
     /// Whether lanes of chords show a slash chord's bass (`--lane-bass C:off`).
     pub bass: Vec<(Letter, LaneBass)>,
-    /// What lanes of chords are drawn as (`--lane-instrument C:guitar`).
+    /// What lanes are drawn as (`--lane-instrument C:guitar`): a lane of chords any instrument,
+    /// a lane of notes keys or a staff (`A:staff`).
     pub drawn: Vec<(Letter, LaneInstrument)>,
-    /// Which clef lanes of chords on a staff use (`--lane-clef C:bass`).
+    /// Which clef lanes on a staff use (`--lane-clef C:bass`); `grand` on a lane of notes.
     pub clefs: Vec<(Letter, LaneClef)>,
     /// How lanes of drums split their hits (`--lane-drums D:drums`).
     pub drums: Vec<(Letter, LaneDrums)>,
@@ -215,7 +216,8 @@ pub fn lane_bass(value: Option<&str>) -> Result<(Letter, LaneBass)> {
     Ok((lane, bass))
 }
 
-/// A lane and what its chords are drawn as from `--lane-instrument`, such as `C:guitar`.
+/// A lane and what it is drawn as from `--lane-instrument`, such as `C:guitar`, or `A:staff` for
+/// a lane of notes on a staff (a lane of notes drawn as anything but keys or a staff draws keys).
 pub fn lane_instrument(value: Option<&str>) -> Result<(Letter, LaneInstrument)> {
     let needs = "a lane and keys, guitar, ukulele, staff or names";
     let (lane, drawn) = lane_and("--lane-instrument", value, needs)?;
@@ -224,9 +226,10 @@ pub fn lane_instrument(value: Option<&str>) -> Result<(Letter, LaneInstrument)> 
     Ok((lane, drawn))
 }
 
-/// A lane and which clef its chords use on a staff from `--lane-clef`, such as `C:bass`.
+/// A lane and which clef it uses on a staff from `--lane-clef`, such as `C:bass`; `grand`, the
+/// grand staff, on a lane of notes (a lane of chords takes it as `auto`).
 pub fn lane_clef(value: Option<&str>) -> Result<(Letter, LaneClef)> {
-    let needs = "a lane and auto, treble or bass";
+    let needs = "a lane and auto, treble, bass or grand";
     let (lane, clef) = lane_and("--lane-clef", value, needs)?;
     let clef = LaneClef::from_name(clef)
         .with_context(|| format!("--lane-clef needs {needs}, such as C:bass"))?;
@@ -549,9 +552,13 @@ mod tests {
             (l("D"), LaneInstrument::Ukulele)
         );
         assert_eq!(lane_clef(Some("e:bass")).unwrap(), (l("E"), LaneClef::Bass));
+        assert_eq!(
+            lane_clef(Some("A:grand")).unwrap(),
+            (l("A"), LaneClef::Grand)
+        );
         assert!(refused(lane_bass(Some("C:loud"))).contains("auto, on or off"));
         assert!(refused(lane_instrument(Some("C:banjo"))).contains("keys, guitar"));
-        assert!(refused(lane_clef(Some("C:alto"))).contains("auto, treble or bass"));
+        assert!(refused(lane_clef(Some("C:alto"))).contains("auto, treble, bass or grand"));
         assert_eq!(
             lane_drums(Some("D:drums")).unwrap(),
             (l("D"), LaneDrums::Drums)

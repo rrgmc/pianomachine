@@ -14,6 +14,7 @@
 
 pub mod chords;
 mod fixes;
+mod key_estimate;
 mod lyrics;
 mod parts;
 mod tempo;
@@ -28,13 +29,14 @@ pub use fixes::{
     BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CC_VOLUME, CHANNELS, FIRST_KIT_BANK, Fix,
     RECENTER_GAP_US, automatic_fixes, silent_channels, suggested_fixes,
 };
+pub use key_estimate::{MAJOR_PROFILE, MINOR_PROFILE, estimate_key};
 pub use lyrics::{
     ChordMark, LyricLine, LyricsHints, SYLLABLE_DIVIDER, Syllable, is_known_encoding,
 };
 pub use parts::{
     GM_PROGRAMS, MAX_PARTS, NO_PART, Part, Parts, Selector, family_order, suggest_parts,
 };
-pub use tempo::{Beat, DEFAULT_US_PER_QUARTER, Tempo, TempoMap, TimeSignature};
+pub use tempo::{Beat, DEFAULT_US_PER_QUARTER, KeySignature, Tempo, TempoMap, TimeSignature};
 
 use midly::{MidiMessage, Smf, TrackEventKind};
 
@@ -483,13 +485,14 @@ impl Song {
     /// The fewest semitones between stray keys and the rest: an octave.
     pub const STRAY_GAP: u8 = 12;
 
-    /// Shifts every melodic (non-drum) note by `semitones`, clamping keys to 0–127. Events and notes
-    /// keep their indices, so [`Parts`] worked out before (on the file's own keys, which selectors
-    /// name) stay valid.
+    /// Shifts every melodic (non-drum) note by `semitones`, clamping keys to 0–127, and the key
+    /// signatures with them. Events and notes keep their indices, so [`Parts`] worked out before
+    /// (on the file's own keys, which selectors name) stay valid.
     pub fn transpose(&mut self, semitones: i8) {
         if semitones == 0 {
             return;
         }
+        self.tempo_map.transpose(semitones);
         let shift = |key: u8| (i16::from(key) + i16::from(semitones)).clamp(0, 127) as u8;
         let drums = self.drum_channels();
         for e in &mut self.events {
@@ -502,6 +505,12 @@ impl Song {
                 n.key = shift(n.key);
             }
         }
+    }
+
+    /// The key signature in effect at `time_us` ([`TempoMap::key_at`]); `None` when the file
+    /// sets none.
+    pub fn key_at(&self, time_us: u64) -> Option<KeySignature> {
+        self.tempo_map.key_at(time_us)
     }
 
     /// The channels that are drum parts, one bit per channel ([`is_drums`]): [`DRUM_CHANNEL`]
@@ -669,6 +678,13 @@ mod tests {
                 24,
                 8,
             )),
+        }
+    }
+
+    fn key(delta: u32, fifths: i8, minor: bool) -> TrackEvent<'static> {
+        TrackEvent {
+            delta: u28::new(delta),
+            kind: TrackEventKind::Meta(MetaMessage::KeySignature(fifths, minor)),
         }
     }
 
@@ -1037,6 +1053,72 @@ mod tests {
             .map(|b| b.beat)
             .collect();
         assert_eq!(counted, [0, 3]);
+    }
+
+    #[test]
+    fn keeps_key_signatures_and_their_changes() {
+        // G major from the start, E flat minor after a bar at 120 bpm, then out of range.
+        let song = Song::from_bytes(&bytes(vec![
+            vec![
+                tempo(0, 500_000),
+                key(0, 1, false),
+                key(1920, -6, true),
+                key(1920, 9, false),
+            ],
+            vec![on(0, 0, 60), off(0, 1920 * 3, 60)],
+        ]))
+        .expect("song");
+        let keys = &song.tempo_map.key_signatures;
+        assert_eq!(
+            keys.iter()
+                .map(|k| (k.time_us, k.fifths, k.minor))
+                .collect::<Vec<_>>(),
+            [(0, 1, false), (2_000_000, -6, true), (4_000_000, 7, false)]
+        );
+        assert_eq!(song.key_at(0).map(|k| k.fifths), Some(1));
+        assert_eq!(song.key_at(1_999_999).map(|k| k.fifths), Some(1));
+        assert_eq!(song.key_at(2_000_000).map(|k| k.fifths), Some(-6));
+        assert_eq!(song.key_at(9_000_000).map(|k| k.fifths), Some(7));
+    }
+
+    #[test]
+    fn a_file_without_a_key_signature_has_none() {
+        let song =
+            Song::from_bytes(&bytes(vec![vec![on(0, 0, 60), off(0, 1920, 60)]])).expect("song");
+        assert!(song.tempo_map.key_signatures.is_empty());
+        assert_eq!(song.key_at(0), None);
+    }
+
+    #[test]
+    fn a_late_key_signature_stands_from_the_start() {
+        let song = Song::from_bytes(&bytes(vec![
+            vec![key(480, -2, false)],
+            vec![on(0, 0, 60), off(0, 1920, 60)],
+        ]))
+        .expect("song");
+        assert_eq!(song.key_at(0).map(|k| k.fifths), Some(-2));
+    }
+
+    #[test]
+    fn transposing_moves_the_key_signature() {
+        let mut song = Song::from_bytes(&bytes(vec![
+            vec![key(0, 0, false)],
+            vec![on(0, 0, 60), off(0, 1920, 60)],
+        ]))
+        .expect("song");
+        song.transpose(2);
+        assert_eq!(song.key_at(0).map(|k| k.fifths), Some(2), "C up to D");
+        song.transpose(-3);
+        assert_eq!(song.key_at(0).map(|k| k.fifths), Some(5), "D down to B");
+        let k = |fifths| KeySignature {
+            time_us: 0,
+            fifths,
+            minor: false,
+        };
+        assert_eq!(k(0).transposed(1).fifths, -5, "C up to D flat");
+        assert_eq!(k(0).transposed(6).fifths, 6, "C up to F sharp");
+        assert_eq!(k(7).transposed(12).fifths, 7, "an octave keeps C sharp");
+        assert_eq!(k(-1).transposed(-5).fifths, 0, "F down to C");
     }
 
     #[test]
