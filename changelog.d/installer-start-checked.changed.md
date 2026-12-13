@@ -1,0 +1,1 @@
+- The Windows setup program now ticks "Start PianoMachine now" on its last page.

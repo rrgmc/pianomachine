@@ -93,6 +93,10 @@ It fetches Microsoft's WebView2 bootstrapper only when the Package Builder is ti
 runtime is missing; a failed download is not a failed install, since it then opens its pages in the
 browser.
 
+Its last page offers to start PianoMachine, **ticked by default** (2026-12-13): whoever has just
+installed the app most likely wants to open it, and the box is one click to clear. A silent install
+never starts it.
+
 The Windows carriers are not code-signed yet. KaraokeMachine signs its through SignPath when a token
 is set; that is to be copied once PianoMachine has a signing project.
 
