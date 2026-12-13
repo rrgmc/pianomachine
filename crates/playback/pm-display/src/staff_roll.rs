@@ -430,13 +430,13 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
     let (left, right) = roll.edges;
     let map = roll.tempo_map;
     let first = map.beats.partition_point(|b| b.time_us < from);
-    let beats = map.beats[first..]
+    let beats: Vec<(f32, bool)> = map.beats[first..]
         .iter()
         .take_while(|b| b.time_us <= until)
         .filter(|b| b.is_downbeat() || roll.beat_lines && map.is_counted(b))
         .map(|b| (roll.x_of(b.time_us), b.is_downbeat()))
         .collect();
-    let key_changes = map
+    let key_changes: Vec<f32> = map
         .key_signatures
         .windows(2)
         .filter(|w| w[0].fifths != w[1].fifths && (from..=until).contains(&w[1].time_us))
@@ -513,6 +513,20 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
     let Written {
         clusters, beams, ..
     } = written_out.finish(roll);
+    // Bar, beat and key-change lines in the gap between the notes either side, clear of both.
+    let early_px = (BEAT_EARLY_US as f64 * roll.px_per_us) as f32;
+    let gap = roll.geometry.line_gap();
+    let clear =
+        |x: f32, half: f32| clear_of(x, &clusters, early_px, gap * LINE_CLEARANCE_GAPS + half);
+    let beats = beats
+        .into_iter()
+        .map(|(x, bar)| (clear(x, 1.0), bar))
+        .collect();
+    // A key change's double bar is two thin lines a fifth of a gap either side of it.
+    let key_changes = key_changes
+        .into_iter()
+        .map(|x| clear(x, gap * 0.3))
+        .collect();
     RollLayout {
         beats,
         key_changes,
@@ -522,6 +536,43 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         loop_marks,
         held: held(roll),
         spots,
+    }
+}
+
+/// How much room, in line gaps, a bar or beat line keeps from the notes either side of it.
+const LINE_CLEARANCE_GAPS: f32 = 0.5;
+
+/// Where a bar, beat or key-change line meant for `x` is drawn, its middle `half_room` from any
+/// note (half its width and the room it keeps): at `x` when that is clear of the notes, else moved into
+/// the gap between the last notes before it and the first after it, as engraving has it (a note
+/// never sits on a bar line); in the middle of the gap when the gap is too narrow for the room.
+/// The notes after it are those starting no more than `early_px` before it, so a note played a
+/// little early stays in its bar. Every note keeps its place, so the timing read off it holds.
+#[must_use]
+fn clear_of(x: f32, clusters: &[(Clef, ClusterLayout)], early_px: f32, half_room: f32) -> f32 {
+    let (mut before, mut after) = (f32::NEG_INFINITY, f32::INFINITY);
+    for (_, cluster) in clusters {
+        // The lowest head is never moved aside for a second: where the cluster stands.
+        let Some(anchor) = cluster.notes.first().map(|n| n.x) else {
+            continue;
+        };
+        let (x0, x1) = cluster
+            .ledgers
+            .iter()
+            .fold((cluster.min_x, cluster.max_x), |(a, b), l| {
+                (a.min(l.x0), b.max(l.x1))
+            });
+        if anchor < x - early_px {
+            before = before.max(x1);
+        } else {
+            after = after.min(x0);
+        }
+    }
+    let (lo, hi) = (before + half_room, after - half_room);
+    if lo <= hi {
+        x.clamp(lo, hi)
+    } else {
+        (before + after) * 0.5
     }
 }
 
@@ -1209,6 +1260,67 @@ mod tests {
         assert_eq!(layout.key_changes, [450.0]);
         r.beat_lines = false;
         assert!(lay_out(&r, &[]).beats.is_empty());
+    }
+
+    #[test]
+    fn a_bar_line_stands_in_the_gap_never_on_a_note() {
+        let g = treble();
+        let key = |_| KeySignature::C;
+        let map = TempoMap {
+            beats: vec![Beat {
+                time_us: 1_000_000,
+                bar: 1,
+                beat: 0,
+                beats_in_bar: 4,
+            }],
+            ..TempoMap::default()
+        };
+        let r = roll(1000, &g, &key, &map);
+        let edges = |layout: &RollLayout| -> Vec<(f32, f32)> {
+            layout
+                .clusters
+                .iter()
+                .map(|(_, c)| (c.min_x, c.max_x))
+                .collect()
+        };
+        // A note on the downbeat, at 250, and one a tenth of a second before: the bar moves
+        // left of the downbeat's head, still right of the note before.
+        let layout = lay_out(&r, &[note(900, 1000, 64), note(1000, 1400, 64)]);
+        let [(_, before), (after, _)] = edges(&layout)[..] else {
+            panic!("two clusters");
+        };
+        let (bar, true) = layout.beats[0] else {
+            panic!("a bar line");
+        };
+        assert!(
+            bar < 250.0 && bar - 1.0 > before && bar + 1.0 < after,
+            "{bar}"
+        );
+        // Clear of every note already, it stays where it falls.
+        let layout = lay_out(&r, &[note(500, 900, 64), note(1300, 1400, 64)]);
+        assert_eq!(layout.beats[0], (250.0, true));
+        // A downbeat played a little early is still the bar's: the line goes before it.
+        let layout = lay_out(&r, &[note(990, 1400, 64)]);
+        let (bar, _) = layout.beats[0];
+        assert!(bar + 1.0 < layout.clusters[0].1.min_x, "{bar}");
+    }
+
+    #[test]
+    fn a_gap_too_narrow_for_the_room_takes_the_line_in_its_middle() {
+        let m = StaffMetrics::with_line_gap(200.0, 10.0);
+        let head = |x: f32| {
+            let heads = [NoteHead::filled(KeySignature::C.spell(64), BLUE)];
+            (
+                Clef::Treble,
+                ClusterLayout::layout(&m, Clef::Treble, x, &heads),
+            )
+        };
+        let clusters = [head(100.0), head(130.0)];
+        let (before, after) = (clusters[0].1.max_x, clusters[1].1.min_x);
+        // Ten pixels of room either side do not fit in the gap: its middle, touching neither.
+        let x = clear_of(130.0, &clusters, 0.0, 10.0);
+        assert!((x - (before + after) * 0.5).abs() < 0.01, "{x}");
+        assert!(x > before && x < after);
     }
 
     #[test]
