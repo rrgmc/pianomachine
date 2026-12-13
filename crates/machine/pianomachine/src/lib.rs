@@ -2470,6 +2470,9 @@ struct App {
     safe: Insets,
     /// How the window lays the app out ([`Fit::of`]), as last seen: whole, or compact as Pocket.
     fit: Fit,
+    /// Whether the window's size has been read yet ([`App::set_frame`]): a song opened from the
+    /// command line is shown before it is, as on a whole screen.
+    fit_known: bool,
     /// Whether the folding menu is unfolded, on a compact screen.
     menu_open: bool,
     /// The menu's panel open over the notes on a compact screen: a part of [`App::panel`]'s
@@ -2821,6 +2824,27 @@ impl App {
         if let Some(loaded) = &mut self.loaded {
             loaded.lanes.sync_layout(size);
         }
+    }
+
+    /// How far ahead a compact screen shows: as far as its shortest lane keeps its notes tall
+    /// ([`pm_machine_core::compact::lookahead_for`]), All parts' one lane the whole stage, as
+    /// Pocket's did; `None` on the whole layout, which shows [`Screen::LOOKAHEAD_US`].
+    fn compact_lookahead(&self) -> Option<u64> {
+        let layout = self.compact_layout()?;
+        let loaded = self.loaded.as_ref()?;
+        let stage = self.stage();
+        let shortest = if loaded.every() {
+            stage.h
+        } else {
+            layout
+                .rects(stage, |letter| loaded.lanes.shown(letter), Screen::BOX_GAP)
+                .iter()
+                .map(|(_, rect)| rect.h)
+                .fold(stage.h, f32::min)
+        };
+        Some(pm_machine_core::compact::lookahead_for(
+            shortest / self.scale.px.max(1.0),
+        ))
     }
 
     /// The layout the Stage stands in on a compact screen: the first three lanes by letter, the
@@ -4208,9 +4232,15 @@ impl App {
         self.safe = pm_machine_core::window::safe_area_pixels(canvas, self.faked_safe_area);
         let room = self.room();
         let fit = Fit::of(&self.text, (room.w, room.h), self.scale);
+        let first = !std::mem::replace(&mut self.fit_known, true);
         if fit != self.fit {
             self.fit = fit;
             self.fit_changed();
+            // A song shown before the window was first laid out opened as on a whole screen,
+            // with the Lanes panel: on a compact one it opens on the notes ([`App::show`]).
+            if first && self.compact() && self.panel == Some(OPENING_PANEL) {
+                self.panel = None;
+            }
         }
     }
 
@@ -5310,6 +5340,8 @@ impl App {
     fn draw_song(&mut self, canvas: &mut WindowCanvas, now_us: u64) -> Result<(), sdl3::Error> {
         // A view put back, Reset or a key may have left nothing to arrange.
         self.settle_arranging();
+        let ahead = self.compact_lookahead().unwrap_or(Screen::LOOKAHEAD_US);
+        self.screen.set_lookahead(ahead);
         let overlay = self.overlay();
         let held = self.held();
         self.name_played_chord(held.0);
@@ -8110,6 +8142,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         frame_size: (1280.0, 720.0),
         safe: Insets::default(),
         fit: Fit::Whole,
+        fit_known: false,
         menu_open: false,
         sheet: None,
         views,
