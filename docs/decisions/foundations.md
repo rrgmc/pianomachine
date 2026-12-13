@@ -25,8 +25,10 @@ Not in v1:
 - **Instrument views** other than the piano roll and the drum tracks: a fretboard, a pitch track and
   chord boxes come next; see
   [After v1, a fretboard, a pitch track and chord boxes](display.md#after-v1-a-fretboard-a-pitch-track-and-chord-boxes).
-- **Android, TV and headset ports**; the iPad port is under way beside v1
-  ([the entry](#the-ipad-port-runs-the-whole-app-and-starts-now)).
+- **A headset port**. The iPad, Android and Google TV ports go beside v1
+  ([the iPad](#the-ipad-port-runs-the-whole-app-and-starts-now),
+  [Android](#the-android-port-pocket-first-then-the-full-app),
+  [Google TV](#google-tv-is-a-device-the-same-app-driven-by-its-remote)).
 - **Importing favorites or user ratings** from KaraokeMachine's Package Builder (a later version).
 - **A crate repository shared with KaraokeMachine**; see
   [Code from KaraokeMachine is copied](#code-from-karaokemachine-is-copied-not-shared).
@@ -158,7 +160,7 @@ named "PM Pocket" under its icon** (2026-12-06).
 
 ## The Android port: Pocket first, then the full app
 
-*Its two applications become one by [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode) (2026-12-12): *PianoMachine*, portrait on a phone, landscape on a tablet; the rest holds.*
+*Its two applications become one by [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode) (2026-12-12): *PianoMachine*, portrait on a phone, landscape on a tablet; the rest holds. "64-bit ARM only" is amended by [Google TV](#google-tv-is-a-device-the-same-app-driven-by-its-remote) (2026-12-13): the application carries 32-bit ARM too, for televisions.*
 
 **The Android port is planned, and it brings both apps: PianoMachine Pocket for Android phones
 first, then the full app for Android tablets, from one Gradle project and one shell** (2026-12-07).
@@ -245,6 +247,39 @@ of [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-p
   (**F**, or a tap on its notes on a compact screen), and fitting how far ahead the lanes show to a
   short stage. Its desktop rotation key does not: on a computer the window's shape is the
   orientation, and `--phone portrait|landscape` picks one for a run.
+
+## Google TV is a device: the same app, driven by its remote
+
+**PianoMachine runs on Google TV (a Google TV Streamer or a Chromecast with Google TV) as the same
+Android application as on phones and tablets, listed on the television's home screen, and is used
+with the television's remote alone** (2026-12-13; built to [the plan](../plans/tv.md)). A
+television is a practice screen too: on the wall over a piano, or across the room from one, larger
+than a tablet on the music stand and already in the room.
+
+- **The same application, not a third one**: the screen chooses the layout on a phone and a tablet
+  ([one app on every device](#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired)),
+  and a television is one more screen. It is told apart by SDL's `SDL_IsTV`, the only test that
+  works there: KaraokeMachine found a Streamer reports two touch devices it does not have.
+- **32-bit ARM as well as 64-bit**, in the one APK. Both Google TV devices run a 32-bit system and
+  load only `armeabi-v7a`, so no television can run an arm64-only build (measured by
+  KaraokeMachine on a Streamer). This amends [the Android port](#the-android-port-pocket-first-then-the-full-app)'s
+  64-bit only; KaraokeMachine's linker fix for armv7 is copied. What the second library costs in
+  the APK's size is measured in the plan.
+- **On the home row**: the manifest declares the leanback launcher and a banner, and neither a
+  touch screen nor leanback is required, so one APK still installs on a phone and on a television.
+- **The remote alone, with no second device to start playing**: how its five keys drive the app is
+  [its own entry](interface.md#on-a-television-the-remotes-arrows-play-the-song-and-up-reaches-the-controls).
+  A keyboard and a mouse paired with the television work as on a computer.
+- **Songs, favorites and views come over the home network**, since a television has no file
+  manager and no camera to read a QR code with: through [the app's API and its
+  page](interface.md#the-app-has-an-api-on-the-home-network-on-every-platform), which a
+  television turns on by itself.
+- **Any Google TV device, tried on whichever is at hand.** Only a real remote pressed on a real
+  television settles how a key arrives; KaraokeMachine's BACK arriving as Esc, not as `AC_BACK`,
+  was found no other way.
+- **Not part of it, for now: the piano as a remote.** An arranger keyboard's Start/Stop button or a
+  footswitch could play and pause over MIDI; whether the person's keyboard sends either is checked
+  first, apart from this port.
 
 ## A folder with everything in it
 
