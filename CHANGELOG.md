@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.16.1] - 2026-12-13
+
+### Added
+
+- Show the admin page QR button on the song list, the song screen title row (including via the Android TV remote), and the compact menu on every platform whenever **Home network** is enabled.
+
+### Fixed
+
+- Paused playback and released audio focus immediately when leaving the app on Android, instead of continuing to play in the background.
+- On iOS and Android, swipes from the top or bottom edge now go to the system (app switcher, Control Center, hidden bars) instead of scrolling the song list or panels.
+
 ## [1.16.0] - 2026-12-13
 
 ### Added
