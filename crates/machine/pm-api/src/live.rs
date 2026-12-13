@@ -29,6 +29,7 @@
 //! | `panel` | a control of a panel changed, or its words | `panel` |
 //! | `library` | a package added, a favorites folder changed, a song opened (Recent) | `library` |
 //! | `midi` | a MIDI port opened, closed or changed, its level, Thru, or their words | `midi` |
+//! | `sounding` | a part started or stopped sounding, as the app's lights show it (told as often as the app publishes, ten times a second at most) | `sounding` |
 //! | `app` | the app's language changed | `app` |
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -71,6 +72,8 @@ pub struct Snapshot {
     pub stage: Option<StageDto>,
     /// The MIDI ports' tags; none without MIDI.
     pub midi: Option<MidiDto>,
+    /// The parts sounding now, by number.
+    pub sounding: Vec<usize>,
 }
 
 /// An event as it is sent.
@@ -78,7 +81,8 @@ pub struct Snapshot {
 pub struct Published {
     /// Its version.
     pub version: u64,
-    /// Its kind: `song`, `transport`, `setup`, `stage`, `panel`, `library`, `midi` or `app`.
+    /// Its kind: `song`, `transport`, `setup`, `stage`, `panel`, `library`, `midi`, `sounding`
+    /// or `app`.
     pub kind: &'static str,
     /// Its JSON, `version` among it.
     pub json: String,
@@ -232,6 +236,14 @@ impl Live {
             });
             sent += 1;
         }
+        if next.sounding != inner.state.sounding {
+            inner.state.sounding.clone_from(&next.sounding);
+            self.send(&mut inner, "sounding", |v| Event::Sounding {
+                version: v,
+                sounding: &next.sounding,
+            });
+            sent += 1;
+        }
         if next.library != inner.state.library {
             inner.state.library.clone_from(&next.library);
             self.send(&mut inner, "library", |v| Event::Library {
@@ -300,6 +312,10 @@ enum Event<'a> {
     App {
         version: u64,
         app: &'a AppDto,
+    },
+    Sounding {
+        version: u64,
+        sounding: &'a [usize],
     },
 }
 
@@ -490,6 +506,26 @@ mod tests {
         assert_eq!(midi.tags[0].text, "Out: Piano");
         live.publish(Snapshot::default(), now);
         assert_eq!(live.state().midi, None, "no MIDI, no tags");
+    }
+
+    #[test]
+    fn the_parts_sounding_are_told_when_one_starts_or_stops() {
+        let live = Live::new(app());
+        let (_, mut rx) = live.subscribe();
+        let now = Instant::now();
+        let sounding = |parts: &[usize]| Snapshot {
+            sounding: parts.to_vec(),
+            ..Snapshot::default()
+        };
+        assert_eq!(live.publish(sounding(&[1]), now), 1);
+        assert_eq!(live.publish(sounding(&[1]), now), 0, "still sounding");
+        assert_eq!(live.publish(sounding(&[0, 1]), now), 1);
+        assert_eq!(live.publish(sounding(&[]), now), 1);
+        assert_eq!(
+            kinds(&mut rx),
+            vec![(1, "sounding"), (2, "sounding"), (3, "sounding")]
+        );
+        assert!(live.state().sounding.is_empty());
     }
 
     #[test]

@@ -301,6 +301,8 @@ button.sure { background: var(--accent); color: var(--accent-ink); border-color:
 .part-row select.lane-chip { width: 2.1rem; padding: 0.12rem 0.2rem; text-align: center; font-weight: 700; }
 .part-row select.lane-chip.on { color: #16161c; border-color: transparent; }
 .part-row select.lane-chip option { background: var(--panel); color: var(--text); font-weight: 400; }
+.light { flex: none; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--line); }
+.light.on { background: #3ecf6e; }
 .part-row .name { flex: 1 1 5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part-row.chords .name::after { content: " ♯"; color: var(--dim); }
 

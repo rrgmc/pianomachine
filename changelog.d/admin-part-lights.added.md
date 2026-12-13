@@ -1,0 +1,1 @@
+- The admin page's Lanes and Parts panels light a dot beside each part and lane while it sounds, as the app's do, so the part you hear is easy to find.

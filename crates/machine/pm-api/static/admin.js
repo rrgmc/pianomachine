@@ -156,6 +156,10 @@
         state.library = data.library;
         relist();
         break;
+      case "sounding":
+        state.sounding = data.sounding;
+        drawLights();
+        break;
       case "app":
         // The app speaks another language now: the page's words are in the document.
         if (data.app.locale && data.app.locale !== document.documentElement.lang) location.reload();
@@ -312,6 +316,7 @@
 
   function drawPanel() {
     keepingNaming(drawPanelIn);
+    drawLights();
   }
 
   function drawPanelIn() {
@@ -994,6 +999,7 @@
       fold.setAttribute("aria-expanded", String(open));
       fold.disabled = lane.parts.length === 0;
       head.append(fold, letterBadge(lane));
+      if (lane.parts.length) head.append(light(lane.parts));
       if (renaming) {
         head.append(nameField());
       } else {
@@ -1147,6 +1153,24 @@
     return act("PUT", "/parts/" + part + "/settings/" + setting, value === undefined ? undefined : { value });
   }
 
+  // A light, as the app's beside a part's or a lane's name: lit while a note of `parts` sounds.
+  // Only the lights change as the song plays (drawLights), never the rows around them.
+  function light(parts) {
+    const dot = document.createElement("span");
+    dot.className = "light";
+    dot.dataset.parts = parts.join(",");
+    dot.setAttribute("aria-hidden", "true");
+    return dot;
+  }
+
+  function drawLights() {
+    const sounding = new Set((state && state.sounding) || []);
+    for (const dot of document.querySelectorAll(".light[data-parts]")) {
+      const parts = dot.dataset.parts ? dot.dataset.parts.split(",").map(Number) : [];
+      dot.classList.toggle("on", parts.some((part) => sounding.has(part)));
+    }
+  }
+
   // A part's lane chip, as the app's: its lane's letter in the lane's color ("–" on no lane), the
   // lanes' names only while its list is open, so the row stays short.
   function laneChip(part, at) {
@@ -1213,7 +1237,7 @@
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = part.name;
-    row.append(swatch, name);
+    row.append(swatch, light([at]), name);
     // A color of its own can be given back: a small ↺ before Solo.
     if (part.own_color) {
       const auto = button("↺", () => setPart(at, "color"), "auto-color");
