@@ -1,0 +1,1 @@
+- The **All parts | Stage** switch in the title row is ringed in yellow, so it reads as one switch between the two views rather than two more buttons.

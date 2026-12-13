@@ -397,12 +397,23 @@ impl SongFrame {
         if two_sided {
             let w = layer.segments_width(text, &items);
             right -= w;
+            let track = FRect::new(right, y - lift, w, t + 2.0 * lift);
             layer.segments(
                 text,
-                FRect::new(right, y - lift, w, t + 2.0 * lift),
+                track,
                 (&items, Some(usize::from(!view.every))),
                 |_| Some(theme::ACCENT),
                 |i| FrameHit::Every(i == 0),
+            );
+            // Ringed in the accent, so the two sides read as one switch between two views of
+            // the lanes, not as two more buttons beside the panels'.
+            layer.push(
+                track,
+                Kind::Outline {
+                    color: theme::ACCENT,
+                    radius: s.pt(8.0),
+                },
+                None,
             );
         } else {
             right -= single_w;
