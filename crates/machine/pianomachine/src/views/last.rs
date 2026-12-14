@@ -7,7 +7,8 @@
 //!
 //! **One file a song, `<hash>.json`, in the `Last` folder beside the views folder**, in the views'
 //! v3 form without a name ([`File`]: `views_version`, the song's `title` for a person reading the
-//! folder, the setup as a [`View`] under `last`, and its `speed`, which no view keeps). The folder is the device's own: beside the
+//! folder, the setup as a [`View`] under `last`, and its `speed` and `wait_mode`, which no view
+//! keeps; `wait_mode` is left out while off). The folder is the device's own: beside the
 //! views folder that is used when the person has chosen none (`PianoMachine/Last` in their
 //! documents, `Last` in a device's), whichever views folder they chose, so it is never moved,
 //! exported or imported with the views. `PM_VIEWS` names the views folder for a run, and the
@@ -41,6 +42,10 @@ pub struct File {
     /// The speed it was left at, in percent: a file written before it was kept plays at full speed.
     #[serde(default = "full_speed")]
     pub speed: u16,
+    /// Whether it was left in wait mode; left out while off, and off in a file written before it
+    /// was kept.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub wait_mode: bool,
 }
 
 /// The speed of a file that names none.
@@ -48,13 +53,15 @@ fn full_speed() -> u16 {
     SPEED_FULL
 }
 
-/// A song's last setup as it comes back: its parts, and the speed it was left at.
+/// A song's last setup as it comes back: its parts, and the speed and wait mode it was left at.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Last {
     /// The parts, a view with no name.
     pub setup: View,
     /// The speed, in percent, within the speeds the player reaches.
     pub speed: u16,
+    /// Whether it was left in wait mode.
+    pub wait_mode: bool,
 }
 
 /// The folder of the songs' last setups, or none.
@@ -130,6 +137,7 @@ impl Store {
             Ok(read) if read.views_version == CURRENT_VIEWS_VERSION => Some(Last {
                 setup: read.last,
                 speed: read.speed.clamp(SPEED_MIN, SPEED_MAX),
+                wait_mode: read.wait_mode,
             }),
             Ok(read) => {
                 tracing::info!(
@@ -146,10 +154,17 @@ impl Store {
         }
     }
 
-    /// Keeps `last` as the song `hash`'s setup, titled `title`, played at `speed` percent: a
-    /// temporary file and then a rename, so an interrupted write cannot leave half a file. Its name
-    /// is not written.
-    pub fn save(&self, hash: &str, title: &str, last: &View, speed: u16) -> std::io::Result<()> {
+    /// Keeps `last` as the song `hash`'s setup, titled `title`, played at `speed` percent and in
+    /// wait mode or not (`wait_mode`): a temporary file and then a rename, so an interrupted write
+    /// cannot leave half a file. Its name is not written.
+    pub fn save(
+        &self,
+        hash: &str,
+        title: &str,
+        last: &View,
+        speed: u16,
+        wait_mode: bool,
+    ) -> std::io::Result<()> {
         let Some(file) = self.file(hash) else {
             return Ok(());
         };
@@ -164,6 +179,7 @@ impl Store {
                 ..last.clone()
             },
             speed,
+            wait_mode,
         };
         let mut text = serde_json::to_string_pretty(&kept)
             .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
@@ -216,12 +232,14 @@ mod tests {
         let dir = folder("back");
         let store = Store::at(dir.clone());
         assert_eq!(store.load(A), None, "nothing kept yet");
-        store.save(A, "A song", &setup(), 75).unwrap();
+        store.save(A, "A song", &setup(), 75, true).unwrap();
         let text = std::fs::read_to_string(dir.join(format!("{A}.json"))).unwrap();
         assert!(!text.contains("ignored"), "no name written: {text}");
         assert!(text.contains("\"views_version\": 3"), "{text}");
         assert!(text.contains("\"title\": \"A song\""), "{text}");
         assert!(text.contains("\"speed\": 75"), "{text}");
+        assert!(text.contains("\"wait_mode\": true"), "{text}");
+        assert!(text.contains("\"wait_lane\": \"A\""), "{text}");
         let back = store.load(A).unwrap();
         assert_eq!(
             back,
@@ -231,9 +249,35 @@ mod tests {
                     ..setup()
                 },
                 speed: 75,
+                wait_mode: true,
             }
         );
         assert_eq!(store.load(B), None, "kept by song");
+        // Wait mode off is left out.
+        store.save(A, "A song", &setup(), 75, false).unwrap();
+        let text = std::fs::read_to_string(dir.join(format!("{A}.json"))).unwrap();
+        assert!(!text.contains("wait_mode"), "{text}");
+        assert_eq!(store.load(A).map(|l| l.wait_mode), Some(false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_kept_before_wait_mode_opens_without_it_on_its_lowest_lane_of_notes() {
+        let dir = folder("wait");
+        let store = Store::at(dir.clone());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(format!("{A}.json")),
+            r#"{"views_version": 3, "last": {"lanes": [{"letter": "A", "shows": "chords"},
+                {"letter": "B"}], "parts": [{"name": "Piano", "lane": "B"}]}, "speed": 80}"#,
+        )
+        .unwrap();
+        let last = store.load(A).unwrap();
+        assert!(!last.wait_mode);
+        assert_eq!(last.setup.wait_lane, None);
+        let mut lanes = pm_machine_core::lanes::Lanes::new(1);
+        last.setup.restore(&[Some(0)], &mut lanes);
+        assert_eq!(lanes.wait(), Letter::parse("B"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -277,7 +321,7 @@ mod tests {
     #[test]
     fn a_run_without_a_folder_keeps_nothing() {
         let store = Store::none();
-        store.save(A, "A song", &setup(), SPEED_FULL).unwrap();
+        store.save(A, "A song", &setup(), SPEED_FULL, false).unwrap();
         assert_eq!(store.load(A), None);
     }
 

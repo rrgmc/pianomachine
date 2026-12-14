@@ -2197,7 +2197,7 @@ impl Loaded {
 enum Left {
     /// Nothing kept: it opens as new.
     New,
-    /// Its last setup, and the speed it was left at.
+    /// Its last setup, and the speed and wait mode it was left at.
     Last(views::last::Last),
 }
 
@@ -2761,9 +2761,9 @@ struct App {
     applied_view: Option<usize>,
     /// Where each song's last setup is kept ([`views::last`]).
     last: views::last::Store,
-    /// The song open's setup and speed as last read or written, to tell when they have changed;
-    /// `None` to write them at the next look.
-    last_kept: Option<(views::View, u16)>,
+    /// The song open's setup, speed and wait mode as last read or written, to tell when they have
+    /// changed; `None` to write them at the next look.
+    last_kept: Option<(views::View, u16, bool)>,
     /// When the song's setup was last looked at ([`LAST_EVERY`]).
     last_looked: Instant,
     /// The Views list, or the question an import asks, while it is open.
@@ -2831,12 +2831,12 @@ impl App {
         self.song_key = None;
         // A song plays at the speed it was left at, or its own; the same song regrouped keeps
         // the speed it plays at.
-        let speed = match &left {
-            _ if same_song => self.practice.speed,
-            Left::Last(last) => last.speed,
-            Left::New => practice::SPEED_FULL,
+        let (speed, wait) = match &left {
+            _ if same_song => (self.practice.speed, self.practice.wait),
+            Left::Last(last) => (last.speed, last.wait_mode),
+            Left::New => (practice::SPEED_FULL, false),
         };
-        self.practice.for_new_song(speed);
+        self.practice.for_new_song(speed, wait);
         self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0);
         self.device.seek(0);
         if let Some(audio) = &mut self.audio {
@@ -2929,8 +2929,8 @@ impl App {
         }
         self.sync_part_colors();
         self.lanes_changed();
-        let speed = self.practice.speed;
-        self.last_kept = (self.loaded.as_ref()).map(|l| (l.capture(String::new()), speed));
+        let (speed, wait) = (self.practice.speed, self.practice.wait);
+        self.last_kept = (self.loaded.as_ref()).map(|l| (l.capture(String::new()), speed, wait));
         self.last_looked = Instant::now();
     }
 
@@ -2946,11 +2946,15 @@ impl App {
         if self.last.dir().is_none() {
             return;
         }
-        let now = (loaded.capture(String::new()), self.practice.speed);
+        let now = (
+            loaded.capture(String::new()),
+            self.practice.speed,
+            self.practice.wait,
+        );
         if self.last_kept.as_ref() == Some(&now) {
             return;
         }
-        if let Err(e) = self.last.save(hash, &self.title, &now.0, now.1) {
+        if let Err(e) = self.last.save(hash, &self.title, &now.0, now.1, now.2) {
             tracing::warn!(song = hash, "cannot keep the song's last setup: {e}");
         }
         self.last_kept = Some(now);
@@ -11312,7 +11316,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let store = views::last::Store::at(dir.clone());
         let hash = pm_machine_core::prepared::song_hash(b"two parts");
-        store.save(&hash, "Two parts", &left, 80).expect("kept");
+        store.save(&hash, "Two parts", &left, 80, false).expect("kept");
         let read = store.load(&hash).expect("read");
         let _ = std::fs::remove_dir_all(&dir);
 

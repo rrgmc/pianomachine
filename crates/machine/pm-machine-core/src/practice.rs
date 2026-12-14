@@ -40,6 +40,9 @@ pub struct Practice {
     pub count_in: bool,
     /// How loud the metronome's and count-in's clicks are, in percent of their own level.
     pub click_volume: u16,
+    /// Wait mode: the song stops at each note of the wait lane until the player strikes it. The
+    /// song's own, kept beside its speed.
+    pub wait: bool,
 }
 
 impl Default for Practice {
@@ -52,6 +55,7 @@ impl Default for Practice {
             metronome: false,
             count_in: true,
             click_volume: 100,
+            wait: false,
         }
     }
 }
@@ -65,10 +69,12 @@ pub enum LoopSet {
 }
 
 impl Practice {
-    /// What a newly opened song starts with: the loop and the transpose are the song's, and so is
-    /// the speed, `speed` (what it was left at, or [`SPEED_FULL`]); the rest carries over.
-    pub fn for_new_song(&mut self, speed: u16) {
+    /// What a newly opened song starts with: the loop and the transpose are the song's, and so are
+    /// the speed, `speed` (what it was left at, or [`SPEED_FULL`]), and wait mode, `wait` (as it
+    /// was left, or off); the rest carries over.
+    pub fn for_new_song(&mut self, speed: u16, wait: bool) {
         self.speed = speed.clamp(SPEED_MIN, SPEED_MAX);
+        self.wait = wait;
         self.loop_a = None;
         self.loop_b = None;
         self.transpose = 0;
@@ -352,7 +358,7 @@ mod tests {
             practice.step_click_volume(true);
         }
         assert_eq!(practice.click_volume, 200);
-        practice.for_new_song(SPEED_FULL);
+        practice.for_new_song(SPEED_FULL, false);
         assert_eq!(practice.click_volume, 200);
         assert!(matches!(practice.lasting()[3], Command::ClickVolume(200)));
     }
@@ -380,7 +386,7 @@ mod tests {
         }
         assert_eq!(practice.transpose, -TRANSPOSE_MAX);
         assert!(practice.step_transpose(false).is_none());
-        practice.for_new_song(SPEED_FULL);
+        practice.for_new_song(SPEED_FULL, false);
         assert_eq!(practice.transpose, 0);
     }
 
@@ -389,15 +395,25 @@ mod tests {
         let mut practice = Practice::default();
         practice.step_speed(false);
         practice.metronome = true;
-        practice.for_new_song(70);
+        practice.for_new_song(70, false);
         assert_eq!(
             practice.speed, 70,
             "the song's own speed, not the last song's"
         );
         assert!(practice.metronome, "the player's switches carry over");
-        practice.for_new_song(5);
+        practice.for_new_song(5, false);
         assert_eq!(practice.speed, SPEED_MIN);
-        practice.for_new_song(SPEED_FULL);
+        practice.for_new_song(SPEED_FULL, false);
         assert_eq!(practice.speed, SPEED_FULL);
+    }
+
+    #[test]
+    fn wait_mode_starts_off_and_is_the_song_s_own() {
+        let mut practice = Practice::default();
+        assert!(!practice.wait, "off by default");
+        practice.for_new_song(SPEED_FULL, true);
+        assert!(practice.wait, "a song left waiting opens waiting");
+        practice.for_new_song(SPEED_FULL, false);
+        assert!(!practice.wait, "not carried to the next song");
     }
 }

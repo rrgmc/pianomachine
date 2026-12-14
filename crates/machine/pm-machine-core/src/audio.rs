@@ -243,6 +243,7 @@ mod tests {
             metronome: true,
             count_in: false,
             click_volume: 60,
+            wait: false,
         };
         let commands = restore_commands(&practice, Some(song()), true);
         let names: Vec<String> = commands.iter().map(describe).collect();
