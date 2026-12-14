@@ -1195,6 +1195,10 @@ const LABEL_MARGIN_Y: f32 = 4.0;
 pub const WHITE_FOR_NAMES: f32 =
     (2.0 * GLYPH + LABEL_MARGIN_X + 3.0) / crate::keyboard::Keyboard::BLACK_WIDTH;
 
+/// The white key's width at which its falling note's letter is drawn at its largest
+/// ([`label_fit`]): the letter, the room beside it, and the pixel each side of the note's box.
+pub const WHITE_FOR_LETTER: f32 = 2.0 * GLYPH + LABEL_MARGIN_X + 2.0;
+
 /// The room between a sharp's letter and the small sign set over it, in pixels.
 const SHARP_GAP_Y: f32 = 1.0;
 
