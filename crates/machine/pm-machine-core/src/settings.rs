@@ -21,8 +21,9 @@ use serde::{Deserialize, Serialize};
 /// The environment variable naming the file this run's settings live in.
 pub const ENV: &str = "PM_SETTINGS";
 
-/// The settings shape this build writes.
-pub const CURRENT_SETTINGS_VERSION: u32 = 1;
+/// The settings shape this build writes. 2: Chord keys in note colors on at first, an older
+/// file's off read as on once ([`Settings::settled`]).
+pub const CURRENT_SETTINGS_VERSION: u32 = 2;
 
 fn current_settings_version() -> u32 {
     CURRENT_SETTINGS_VERSION
@@ -473,8 +474,9 @@ pub struct DisplaySettings {
     /// Whether a falling note goes dark once it starts sounding, so the notes still to play
     /// stand out (the View panel). Off at first.
     pub dim_sounding: bool,
-    /// Whether a lane of chords lights its keys in the notes' colors rather than in blue (the
-    /// View panel). Off at first.
+    /// Whether a lane of chords lights its keys in the notes' colors, by the scheme the notes
+    /// are colored by, rather than in blue (the View panel). On at first: a file without the key
+    /// reads it on, and so does one of settings version 1, when it was off at first, once.
     pub chord_note_colors: bool,
     /// Whether a staff chord lane colors its noteheads in the notes' colors rather than in blue
     /// (the View panel). Off at first.
@@ -600,7 +602,7 @@ impl Default for DisplaySettings {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
-            chord_note_colors: false,
+            chord_note_colors: true,
             staff_note_colors: false,
             neck_names: false,
             staff_names: false,
@@ -814,10 +816,14 @@ impl Settings {
     }
 
     /// These settings in today's shape: a legacy Notes earlier folded into the note timing
-    /// ([`DisplaySettings::fold_notes_earlier`]).
+    /// ([`DisplaySettings::fold_notes_earlier`]); a file from before Chord keys in note colors
+    /// was on at first (settings version 1) has it on, as its off was the old default.
     #[must_use]
     fn settled(mut self) -> Self {
         self.display.fold_notes_earlier();
+        if self.settings_version < 2 {
+            self.display.chord_note_colors = true;
+        }
         self
     }
 
@@ -866,6 +872,35 @@ mod tests {
         assert_eq!(Settings::default().display.scheme(), Scheme::default());
         let missing = folder("missing").join("settings.json");
         assert!(Settings::read(&missing).display.auto_fit);
+    }
+
+    #[test]
+    fn chord_keys_are_in_the_note_colors_at_first() {
+        assert!(Settings::default().display.chord_note_colors);
+        let unset: Settings =
+            serde_json::from_str(r#"{"display": {"soft_colors": true}}"#).unwrap();
+        assert!(unset.display.chord_note_colors, "a file without the key");
+        // Off in a file of today's shape is the person's choice, and stays.
+        let dir = folder("chord-note-colors");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("settings.json");
+        let off = r#"{"settings_version": 2, "display": {"chord_note_colors": false}}"#;
+        std::fs::write(&file, off).unwrap();
+        assert!(
+            !Settings::read(&file).display.chord_note_colors,
+            "chosen off"
+        );
+        // Off in an older file was the old default: read as on, and written so.
+        let old = r#"{"settings_version": 1, "display": {"chord_note_colors": false}}"#;
+        std::fs::write(&file, old).unwrap();
+        let read = Settings::read(&file);
+        assert!(read.display.chord_note_colors, "the old default");
+        read.write(&file).unwrap();
+        assert!(
+            Settings::read(&file).display.chord_note_colors,
+            "written on"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

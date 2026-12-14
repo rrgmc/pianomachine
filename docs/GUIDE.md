@@ -549,12 +549,17 @@ and it draws the chords from one of three places (**From**, offered only on it):
   line under a tune is enough. A song where it finds none says *No chords*.
 - **Chord part**: the chords of the song's [chord part](#lyrics).
 
-Each chord falls as a little keyboard diagram of just the keys around it, its keys lit in blue and
-its name over it, lined up with the keys below; it falls on into the keys as a note does, and as
-it reaches them those keys light in blue until the next chord. A thin bar rises from each lit key
-of a diagram, as long as the chord lasts, like a held note. **Chord keys in note colors** in the
-View panel (`--chord-note-colors on`) lights them in the notes' colors instead of blue. With note
-names on, each lit key of a diagram carries its letter. The chords sit in the octave under middle
+Each chord falls as a little keyboard diagram of just the keys around it, its keys lit and its
+name over it, lined up with the keys below; it falls on into the keys as a note does, and as it
+reaches them those keys light until the next chord. A thin bar rises from each lit key of a
+diagram, as long as the chord lasts, like a held note. The keys are lit in the notes' colors, by
+whichever way the notes are colored (Shift+F1, Shift+F2, Shift+F4: by pitch, by part, the lane's
+first part's, or by octave) and softer with Softer colors, so each key matches the same key's
+notes on the other lanes. Turn off **Chord keys in note colors** in the View panel
+(`--chord-note-colors off`; on at first) to light every chord key in one blue instead. With note
+names on, each lit key of a diagram carries its letter, larger than a falling note's where the
+diagram has room for it: the taller the diagram and the wider its keys, the larger, all of one
+chord's letters at one size. The chords sit in the octave under middle
 C, each in the inversion nearest the one before, so the hand moves as little as it can. A chord
 over another bass (`E/B`, E with B in the bass) has that bass as one more key under the chord. To
 light only the chord's own keys, turn off **Slash chord bass** in the View panel (`--chord-bass

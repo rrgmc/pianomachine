@@ -127,7 +127,8 @@
 //! `--dim-sounding on|off`, draws a note dark once it starts sounding, so the notes still to
 //! play are the brightest on the screen; the key it lights keeps the note's full color. The
 //! View panel's Chord keys in note colors, or `--chord-note-colors on|off`, has a lane of chords
-//! light its keys in the notes' colors rather than in blue. The View panel's Note names on the
+//! light its keys in the notes' colors, by the scheme above, rather than in blue (on at first).
+//! The View panel's Note names on the
 //! neck, or `--neck-names on|off`, letters the dots and open-string rings on a guitar or
 //! ukulele lane's neck with their notes, apart from the note names on the falling notes (off at
 //! first). The View panel's Chord bass key, or
