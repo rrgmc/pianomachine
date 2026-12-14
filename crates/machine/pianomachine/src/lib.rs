@@ -9813,9 +9813,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             }
         }
         // A file the shell handed over, as a dropped one: on Android a document opened in the app
-        // or chosen with Install, staged by the shell. Nothing elsewhere.
+        // or chosen with Install, staged by the shell, or a QR code's link the camera opened,
+        // handed over as it is. Nothing elsewhere.
         for path in opened::take_handed() {
-            app.open(&path);
+            match path.to_str().and_then(|text| app.songs.take_link(text)) {
+                None => app.open(&path),
+                Some(Some(views)) => app.receive_views(&views),
+                Some(None) => {}
+            }
         }
         app.poll_scanner();
 

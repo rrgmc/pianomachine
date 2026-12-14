@@ -169,6 +169,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" android:mimeType="application/octet-stream" />
             </intent-filter>
+            <!-- The link a QR code holds (pm-machine-core's share): pianomachine://f/… for a
+                 favorites folder, pianomachine://v/… for a song's views. The camera offers it to
+                 the app that claims the scheme, and BROWSABLE is what lets a camera or a browser
+                 hand it over. MainActivity passes it to Rust as it is, not staged. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pianomachine" />
+            </intent-filter>
         </activity>
     </application>
 
