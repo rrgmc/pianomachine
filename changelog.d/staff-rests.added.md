@@ -1,1 +1,0 @@
-- A staff lane writes its silences as rests, split at the bar lines, when it shows note values.
