@@ -779,7 +779,8 @@ lane can stand beside lanes of keys, each player reading their own.
   has its sharp, flat or natural, every time, as nothing carries through the bar. Where the key changes a thin double bar crosses the staff,
   and the signature at the left changes as the double bar reaches the play line.
 - **The time signature** (4/4, 3/4, 6/8…) stands after the key signature, and changes as the
-  song's does when it reaches the play line.
+  song's does when it reaches the play line. Where the play line stands near the left of the lane,
+  its numbers are drawn smaller, down to half their size, so the line stays where you put it.
 - **Bar lines** cross the staff at every bar; with **Beat lines on the lanes** in the View panel,
   fainter ones mark the beats. As in printed music a line never crosses a note: where the bar's
   first note would sit on it, the line stands in the gap just before that note. The notes keep

@@ -305,41 +305,46 @@ pub fn draw_key_signature(
     }
 }
 
-/// Draws a time signature, `numerator` over `denominator`, on `metrics`' staff from `x0`: the
-/// upper number between the top and middle lines, the lower between the middle and bottom
-/// lines, each centered on the wider. It takes [`StaffMetrics::time_signature_width`] from `x0`.
+/// Draws a time signature, `numerator` over `denominator`, on `metrics`' staff from `x0`, at
+/// `scale` of its full size ([`StaffMetrics::MIN_TIME_SCALE`] to 1): the upper number centered
+/// between the top and middle lines, the lower between the middle and bottom lines, each
+/// centered on the wider; at full size each fills its two spaces. It takes
+/// [`StaffMetrics::time_signature_width`] from `x0`.
 pub fn draw_time_signature(
     pen: &mut Shapes,
     metrics: &StaffMetrics,
     (numerator, denominator): (u8, u8),
     x0: f32,
+    scale: f32,
     color: Rgb,
 ) {
+    let s = scale.clamp(StaffMetrics::MIN_TIME_SCALE, 1.0);
     let (upper, lower) = (numerator.to_string(), denominator.to_string());
-    let wide = metrics.time_number_width(upper.len().max(lower.len()));
-    for (number, top_step) in [(upper, 8), (lower, 4)] {
-        let left = x0 + (wide - metrics.time_number_width(number.len())) * 0.5;
-        let top = metrics.y_for_step(top_step);
+    let wide = metrics.time_number_width(upper.len().max(lower.len())) * s;
+    for (number, middle_step) in [(upper, 6), (lower, 2)] {
+        let left = x0 + (wide - metrics.time_number_width(number.len()) * s) * 0.5;
+        let top = metrics.y_for_step(middle_step) - metrics.line_gap * s;
         for (i, digit) in number.bytes().enumerate() {
-            let dx = i as f32 * (metrics.time_digit_width() + metrics.line_gap * 0.15);
-            draw_time_digit(pen, metrics, digit - b'0', (left + dx, top), color);
+            let dx = i as f32 * (metrics.time_digit_width() + metrics.line_gap * 0.15) * s;
+            draw_time_digit(pen, metrics, digit - b'0', (left + dx, top), s, color);
         }
     }
 }
 
-/// Draws `digit`, 0 to 9, as a time signature has it: bold, two line gaps tall, a
-/// [`StaffMetrics::time_digit_width`] wide, its top left at `(x, y)`.
+/// Draws `digit`, 0 to 9, as a time signature has it: bold, two line gaps tall and a
+/// [`StaffMetrics::time_digit_width`] wide at `scale` 1, its top left at `(x, y)`.
 fn draw_time_digit(
     pen: &mut Shapes,
     metrics: &StaffMetrics,
     digit: u8,
     (x, y): (f32, f32),
+    scale: f32,
     color: Rgb,
 ) {
-    let g = metrics.line_gap;
+    let g = metrics.line_gap * scale;
     let thick = (g * 0.34).max(1.5);
     // The strokes' middles stay inside the box by half their thickness.
-    let (w, h) = (metrics.time_digit_width() - thick, g * 2.0 - thick);
+    let (w, h) = (metrics.time_digit_width() * scale - thick, g * 2.0 - thick);
     let (x, y) = (x + thick * 0.5, y + thick * 0.5);
     let at = |(u, v): (f32, f32)| FPoint::new(x + u * w, y + v * h);
     for (points, closed) in time_digit_strokes(digit) {
@@ -816,8 +821,24 @@ mod tests {
     #[test]
     fn a_time_signature_is_as_wide_as_its_wider_number() {
         let m = StaffMetrics::with_line_gap(100.0, 10.0);
-        assert_eq!(m.time_signature_width(4, 4), m.time_signature_width(6, 8));
-        assert!(m.time_signature_width(12, 8) > m.time_signature_width(6, 8));
-        assert_eq!(m.time_signature_width(3, 16), m.time_signature_width(12, 8));
+        assert_eq!(
+            m.time_signature_width(4, 4, 1.0),
+            m.time_signature_width(6, 8, 1.0)
+        );
+        assert!(m.time_signature_width(12, 8, 1.0) > m.time_signature_width(6, 8, 1.0));
+        assert_eq!(
+            m.time_signature_width(3, 16, 1.0),
+            m.time_signature_width(12, 8, 1.0)
+        );
+    }
+
+    #[test]
+    fn a_smaller_time_signature_takes_less_room_down_to_its_least() {
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        let full = m.time_signature_width(4, 4, 1.0);
+        assert!((m.time_signature_width(4, 4, 0.75) - full * 0.75).abs() < 0.01);
+        let least = m.time_signature_width(4, 4, StaffMetrics::MIN_TIME_SCALE);
+        assert_eq!(m.time_signature_width(4, 4, 0.1), least);
+        assert_eq!(m.time_signature_width(4, 4, 2.0), full);
     }
 }
