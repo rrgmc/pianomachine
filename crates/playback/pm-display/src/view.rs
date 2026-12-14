@@ -393,8 +393,8 @@ pub fn spotlight_strength(since: std::time::Duration) -> Option<f32> {
 
 /// How far into the stage behind them the other parts' notes fade at full strength: far enough
 /// that the part picked out is what is left to look at, near enough that the song is still
-/// readable.
-const SPOTLIGHT_FADE: f32 = 0.85;
+/// readable. The parts band's lines fade by as much.
+pub(crate) const SPOTLIGHT_FADE: f32 = 0.85;
 
 /// Fades `rects` back into the stage behind them, by `strength` of [`SPOTLIGHT_FADE`], while
 /// another part is being found on the screen. Only the other parts are touched: the part picked

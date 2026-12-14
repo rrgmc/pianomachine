@@ -22,7 +22,7 @@ use crate::lane::Letter;
 use crate::screen::PartLine;
 use crate::text::Text;
 use crate::ui::{Align, Layer, Scale, Shapes, Size, Style, theme};
-use crate::view::rgb;
+use crate::view::{SPOTLIGHT_FADE, rgb};
 
 /// How far back a row shows, in microseconds: enough to see what just played.
 pub const PAST_US: u64 = 1_500_000;
@@ -163,6 +163,10 @@ pub struct BandView<'a> {
     pub cursor: Option<usize>,
     /// The part held to sound alone, whose row is framed in the Solo color.
     pub held: Option<usize>,
+    /// The part picked out by a click on its number, and how far the other parts are faded
+    /// ([`crate::view::spotlight_strength`]): their rows' lines fade into the band as the Stage's
+    /// notes do.
+    pub spotlight: Option<(usize, f32)>,
     /// Where the song is, in microseconds.
     pub now_us: u64,
     /// Points to pixels.
@@ -427,6 +431,12 @@ impl PartsBand {
         } else {
             (color, shade(color, 0.45))
         };
+        // While another part is picked out, this one's lines fade into the band.
+        let fade = view
+            .spotlight
+            .filter(|&(picked, _)| picked != part)
+            .map_or(0.0, |(_, strength)| strength * SPOTLIGHT_FADE);
+        let (bright, dark) = (toward(bright, BACK, fade), toward(dark, BACK, fade));
         let least = s.pt(2.0).max(2.0);
         canvas.set_blend_mode(BlendMode::None);
         for &(start, end, key) in notes {
@@ -448,6 +458,13 @@ impl PartsBand {
         }
         Ok(now_x)
     }
+}
+
+/// `color` moved `t` (0 to 1) of the way to `to`.
+fn toward(color: Rgb, to: Rgb, t: f32) -> Rgb {
+    let t = t.clamp(0.0, 1.0);
+    let mix = |a: u8, b: u8| (f32::from(a) + (f32::from(b) - f32::from(a)) * t).round() as u8;
+    (mix(color.0, to.0), mix(color.1, to.1), mix(color.2, to.2))
 }
 
 /// Draws the *now* line at `x`, dashed in the hit line's green, from `top` down `height` pixels.
@@ -508,6 +525,15 @@ mod tests {
 
     fn shape(count: usize, size: (f32, f32)) -> BandShape {
         BandShape::of(count, size, LINE, Scale::default()).unwrap()
+    }
+
+    #[test]
+    fn a_faded_line_moves_toward_the_band() {
+        let color = (200, 100, 50);
+        assert_eq!(toward(color, BACK, 0.0), color);
+        assert_eq!(toward(color, BACK, 1.0), BACK);
+        let (r, g, b) = toward(color, BACK, SPOTLIGHT_FADE);
+        assert!(r < 200 && r > BACK.0 && g < 100 && b < 50);
     }
 
     #[test]

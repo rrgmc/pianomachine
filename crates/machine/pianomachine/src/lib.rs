@@ -6188,6 +6188,7 @@ impl App {
                 parts: &overlay.parts,
                 cursor: overlay.parts_cursor,
                 held: self.band_press.filter(|p| p.held).map(|p| p.part),
+                spotlight,
                 now_us,
                 scale: self.scale,
             };

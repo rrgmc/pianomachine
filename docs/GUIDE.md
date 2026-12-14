@@ -911,8 +911,8 @@ lane it is on. **Parts**, beside Lanes in the title row, opens and closes it, as
 part has a row with:
 
 - its **number** on a square in the part's color. Click it to find the part's notes on the
-  screen: for two seconds every other part's notes fade back into the background, on every lane,
-  while this part's are left exactly as they are. Right-click it (or **long-press** it on a touch
+  screen: for two seconds every other part's notes fade back into the background, on every lane
+  and in the parts band's lines, while this part's are left exactly as they are. Right-click it (or **long-press** it on a touch
   screen) to open a color picker and choose another color for that part, or **Default** to put
   back its automatic color; custom colors are saved in [views](#views) and cleared by **Reset**;
 - a **light**, lit while the part sounds (see [below](#activity-lights-and-colors));
