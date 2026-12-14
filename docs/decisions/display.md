@@ -2544,6 +2544,25 @@ lanes](#pockets-lanes-stretch-to-fill-their-width) had.
   is now about half the width, centered. Pocket's lanes filled the phone so each note was wider;
   that is now traded for notes that stand apart, the same rule on every screen.
 
+## A falling note's letter grows with its lane's keys
+
+**A falling note's letter is drawn at the largest whole text scale, from 2 up to 4, that fits
+across a white key's note in its lane; a short note, or a black key's, takes a smaller one where
+it has no room. The keys' own letters stay at 2** (2026-12-14).
+
+- **Why**: the letter stopped at scale 2, 16 pixels, whatever the note's width. Once [stretched
+  keys stopped at 0.4 of their height](#stretched-keys-stop-at-04-of-their-height-so-the-notes-are-not-fat),
+  the person read the letters as smaller than before: the letter was the same, but on a large
+  screen a note about 40 pixels wide held a letter well under half its width, hard to read at
+  the keyboard from a step back.
+- **By the lane's keys, not each note's box**: every white key's note in a lane with the room
+  takes the one size, so the letters do not jump between notes; a lane too narrow for more keeps
+  2, as before. Only a note too short for it, or a black key's narrower note, steps down.
+- **Up to 4, as the chord cards**: 4 is the largest the chord cards' letters already take, so a
+  lane's notes and its cards read alike.
+- **The color is unchanged**: a letter is a dark shade of its note's own color on a light note,
+  light gray on a dark one, as since note names came (2026-11-30); never plain black.
+
 ## A lane of notes can simplify them: repeats merged, one octave
 
 **A lane of notes has a *Simplify* setting, *As written* by default or *Repeats and octaves

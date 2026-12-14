@@ -297,7 +297,7 @@ its lower edge at `Frame::y_unclamped` the chord's start (past the hit line, so 
 the keys, cut at `Frame::hit_y`) and its height from `chord_lane::card_heights` (no SDL), with the
 name over it and, with note names on, each lit key's letter (`queue_label_up_to`, at the one
 scale `card_letter_scale` finds the card's keys have room for: up to `CARD_LETTERS_LARGEST`, a
-white key's letter under the black keys, never under a falling note's 2); `draw_chord_length`
+white key's letter under the black keys, never under 2, a falling note's least); `draw_chord_length`
 draws a bar up from each of its keys, from the card's top to `CHORD_GAP` under its end at
 `Frame::y_unclamped`; the chord sounding lights its keys. The keys are `CHORD_KEY`, or with
 `Shown::chord_note_colors` the lane's `Coloring::of` each key. A `Voiced` keeps a slash chord's
@@ -582,7 +582,11 @@ frame still lights its pad; the lane skips notes that have ended.
   of: one line at text scale 2; for a sharp's name, its letter at 2 with the # at 1 raised beside
   it (`Layout::SharpBeside`) or centered over it (`Layout::SharpAbove`); one line at 1; its
   characters stacked at 2, then 1; else not at all. `label_box` is the box it takes, which the
-  octave digits (`queue_octave`), the chord names' clearance and the neck's dots go by. `Frame::names` (from
+  octave digits (`queue_octave`), the chord names' clearance and the neck's dots go by. A falling
+  note's letter (`PianoRoll`, `draw_bent`) is laid out by `label_fit_up_to`, trying first the
+  whole scales above 2 up to `view::note_letter_largest` of the lane's white key width (at most
+  `NOTE_LETTERS_LARGEST`, 4, which `CARD_LETTERS_LARGEST` shares), and `under_chord_label` asks
+  `label_box_up_to` with the same largest; the keys' own letters stay at 2. `Frame::names` (from
   `Shown::note_names`) turns the falling notes' names off, and `Frame::repeated_names` (from
   `Shown::repeated_names`) off names only the first of a run of one key. Where runs start is
   found once per song, over all its notes, by `run_starts` (kept in `Screen::run_starts`, by note

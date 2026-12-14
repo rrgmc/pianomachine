@@ -683,7 +683,14 @@ impl PartView for PianoRoll {
             // The note's name at its lower end, the end that reaches the keys first; not where a
             // chord's name is drawn over it.
             if frame.names && *named && !under_chord_label(frame, note_name(note.key), rect) {
-                queue_label(&mut names, note_name(note.key), rect, rgb(text_on(fill)));
+                let largest = note_letter_largest(frame.keyboard.white_width());
+                queue_label_up_to(
+                    &mut names,
+                    note_name(note.key),
+                    rect,
+                    rgb(text_on(fill)),
+                    largest,
+                );
             }
         }
         // The keys a bend takes a note to: a box of its own on each, in that key's color, from
@@ -741,7 +748,8 @@ impl PartView for PianoRoll {
 /// only the letter's own corner of the box is asked about, so a long note crossing a name keeps
 /// its letter when the letter itself is clear of it.
 fn under_chord_label(frame: &Frame, text: &str, rect: FRect) -> bool {
-    let Some(label) = label_box(text, rect) else {
+    let largest = note_letter_largest(frame.keyboard.white_width());
+    let Some(label) = label_box_up_to(text, rect, largest) else {
         return false;
     };
     frame.chord_labels.iter().any(|c| {
@@ -890,6 +898,7 @@ fn draw_bent(
     let color = paint.coloring.of(place.key);
     let (fill, edge) = note_colors(paint, color, note.velocity, sounding, dimmed);
     let rect = place.rect;
+    let largest = note_letter_largest(frame.keyboard.white_width());
     let lines = if sounding && !dimmed && rect.w > 4.0 && rect.h > 4.0 {
         2.0
     } else {
@@ -913,13 +922,25 @@ fn draw_bent(
         // Its name in the half of its own key that is all its color.
         let own = FRect::new(rect.x, rect.y, rect.w, rect.h * 0.5);
         if frame.names && !under_chord_label(frame, note_name(place.key), own) {
-            queue_label(names, note_name(place.key), own, rgb(text_on(fill)));
+            queue_label_up_to(
+                names,
+                note_name(place.key),
+                own,
+                rgb(text_on(fill)),
+                largest,
+            );
         }
         return;
     }
     pen.framed(rect, fill, edge, lines);
     if frame.names && !under_chord_label(frame, note_name(place.key), rect) {
-        queue_label(names, note_name(place.key), rect, rgb(text_on(fill)));
+        queue_label_up_to(
+            names,
+            note_name(place.key),
+            rect,
+            rgb(text_on(fill)),
+            largest,
+        );
     }
     if let Some((tail, tip)) = place.arrow {
         let faded = |c: Rgb| {
@@ -1501,6 +1522,21 @@ pub const WHITE_FOR_NAMES: f32 =
 /// ([`label_fit`]): the letter, the room beside it, and the pixel each side of the note's box.
 pub const WHITE_FOR_LETTER: f32 = 2.0 * GLYPH + LABEL_MARGIN_X + 2.0;
 
+/// The largest text scale a falling note's letter takes, on keys wide enough for it: twice its
+/// least room's, as a chord card's letters.
+pub(crate) const NOTE_LETTERS_LARGEST: f32 = 4.0;
+
+/// The text scale a falling note's letter is drawn at, at most, on a lane whose white keys are
+/// `white` pixels wide: the largest whole scale, from 2 up to [`NOTE_LETTERS_LARGEST`], whose
+/// letter fits across a white key's note ([`label_fit_up_to`]). So a lane's letters grow with its
+/// keys rather than stopping at a size that suits the narrowest, and are one size on every white
+/// key's note with the room; a short note, or a black key's, takes a smaller one.
+pub(crate) fn note_letter_largest(white: f32) -> f32 {
+    ((white - LABEL_MARGIN_X - 2.0) / GLYPH)
+        .floor()
+        .clamp(2.0, NOTE_LETTERS_LARGEST)
+}
+
 /// The room between a sharp's letter and the small sign set over it, in pixels.
 const SHARP_GAP_Y: f32 = 1.0;
 
@@ -1565,8 +1601,8 @@ pub(crate) fn label_fit(text: &str, w: f32, h: f32) -> Option<LabelFit> {
 }
 
 /// As [`label_fit`], but trying first the whole text scales above 2 up to `largest`, largest first,
-/// on one line or, for a sharp's name, with its sign beside then over the letter: for a label with
-/// more room than a falling note's, as a chord card's keys can have.
+/// on one line or, for a sharp's name, with its sign beside then over the letter: for a falling
+/// note on wide keys ([`note_letter_largest`]), or a chord card's keys.
 pub(crate) fn label_fit_up_to(text: &str, w: f32, h: f32, largest: f32) -> Option<LabelFit> {
     let chars = text.chars().count() as f32;
     let sharp = is_sharp_name(text);
@@ -2172,6 +2208,27 @@ mod tests {
         // At the white key's width the drum tracks leave for names, a sharp fits on one line.
         let black_note = WHITE_FOR_NAMES * 0.6 - 2.0;
         assert!(label_fit("C#", black_note, 40.0).is_some_and(|f| f.layout != Layout::Stacked));
+    }
+
+    #[test]
+    fn a_falling_notes_letter_grows_with_its_keys() {
+        // Keys too narrow for more keep a note's letter at 2, the size it always had.
+        assert_eq!(note_letter_largest(10.0), 2.0);
+        assert_eq!(note_letter_largest(WHITE_FOR_LETTER), 2.0);
+        assert_eq!(note_letter_largest(27.9), 2.0);
+        assert_eq!(note_letter_largest(28.0), 3.0);
+        assert_eq!(note_letter_largest(36.0), 4.0);
+        assert_eq!(note_letter_largest(200.0), NOTE_LETTERS_LARGEST);
+        // At the largest a lane allows, its white keys' notes take it, their box a key's less the
+        // pixel each side.
+        for white in [WHITE_FOR_LETTER, 28.0, 36.0, 64.0] {
+            let largest = note_letter_largest(white);
+            let fit = label_fit_up_to("C", white - 2.0, 80.0, largest).unwrap();
+            assert_eq!(fit.scale, largest, "a white key {white} wide");
+        }
+        // A short note keeps a smaller letter rather than none.
+        let short = label_fit_up_to("C", 34.0, 24.0, note_letter_largest(36.0)).unwrap();
+        assert_eq!(short.scale, 2.0);
     }
 
     #[test]
