@@ -118,6 +118,20 @@ letter a capital, per syllable.
 to draw as the current one: the first that has not ended. The `survey` example counts files with
 lyrics, and lists them with `SURVEY_LYRICS` set.
 
+**Each note carries its `Bend`** (the `bend` module): how its channel's pitch bend moves it while
+it sounds, as up to `Bend::POINTS` (4) `BendPoint`s (`at_us` after the note's start, `cents` from
+its key) joined by straight lines, or `Bend::NONE`. `bend_notes` runs at load and again after
+`Fix::RecenterBend`: it follows each channel's bend through the song in cents, the wheel read
+through the channel's bend range (registered parameter 0 set by data entry, CC 6 and 38; 200
+cents until set; Reset All Controllers recenters it), takes the bend in force at the note's start
+(a bend at its own tick counts, as bends sort before the tick's note-ons) and each change while it
+sounds, and keeps a curve only for a note that bends `Bend::SHOWN_CENTS` (50) or more. Each
+message is a held step; a drift of under 15 cents from the step before is that step; the curve is
+cut to where the pitch leaves the key (10 cents) and comes back, and simplified, keeping the point
+farthest off the line until none is 15 cents off it or four are kept. `cents_at` reads it at a
+moment, `widest_cents` its farthest. Drum notes never bend. A `Note` is copied with its bend, so
+every view the notes go through has it.
+
 `melodic_key_range` gives the lowest and highest key outside the drum parts, which the screen fits
 its keyboard to. `notes_between` gives the notes sounding in a window, with their index, so the
 screen can look up each note's part.

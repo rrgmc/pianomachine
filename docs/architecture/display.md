@@ -99,6 +99,16 @@ keyboard and the text.
   panel, or on one of its notes (`lane_note_hit`), brings the part into focus (`Loaded::cursor`).
   Every layer of notes is drawn with `Look::Dim`: a part's notes fall in one color, played or not.
 - Keys a note is sounding on are lit in its color (`Lit`).
+- **A bent note** (`Note::bend`, with `Paint::bends` from the View panel's Show bends) is drawn on
+  the piano roll with a ribbon under its box: `bend_path` gives the pitch's middle at each point
+  of the curve (`pitch_x`, between two keys' middles for a pitch between them), cut to the moments
+  between the keys and the top of the falling area, and `bend_ribbon` strokes it in the box's edge
+  and then its fill, `BEND_RIBBON` (0.4) of the key's width. The box is drawn after it, so the
+  ribbon comes out of its side. While the note sounds, `light_bent_key` lights the key the bend
+  has reached (rounded to a semitone) at `BENT_KEY_LIGHT` (0.55) from the key's own color
+  (`WHITE_KEY`, `BLACK_KEY`) to the note's, unless another note lights it. A faded part's ribbon
+  is mixed toward the stage as the fade shades the box. The other views (the staff, the chord
+  lanes) draw notes as written.
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
   input) are marked over whatever color the key has: a thick outline just inside the key and a
   bar across it above its name, near black on a light fill and near white on a dark one (`held_mark`), so

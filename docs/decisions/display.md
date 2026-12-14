@@ -768,6 +768,31 @@ as the default.
 - **The key it lights keeps the full color**, so what sounds now is still said, on the keys.
 - **Drum hits are left alone**: a hit is a flash, with nothing to hold.
 
+## A bent note keeps its box on the key struck, and a ribbon follows its pitch
+
+**A note its channel's pitch bend moves half a semitone or more is drawn with a ribbon: the box
+stays on the key struck, for as long as the note is held, and a ribbon under it comes out of its
+side, follows the pitch to the keys it bends to and back; while the note sounds, the key it has
+bent to lights in a softer shade (0.55 of the way from the key's own color to the note's). The
+View panel's Show bends, or `--bends on|off`, turns it off; on at first, remembered as the other
+switches are** (2026-12-14). A saxophone's B in a pop song bent at once to C sounded as C and
+fell as B: the screen named a note that is barely heard. The sound already followed the bend.
+
+- **The box stays on the key struck**: it is the key to press, and on a keyboard with a
+  pitch-bend wheel the ribbon is what the wheel does while it is held. Moving the box to the key
+  it sounds as would ask for a key that plays the wrong note.
+- **Half a semitone or more** (`Bend::SHOWN_CENTS`, 50 cents): where the pitch is nearer another
+  key than its own. A file's expressive wobble is mostly a few cents to a fifth of a semitone (116
+  of the 159 notes of that saxophone part), and drawing it would mark nearly every note.
+- **The curve keeps four points** (`Bend::POINTS`), enough for a bend up and back or a scoop and a
+  fall; a drift of under 15 cents from a step is the same step. A bend is a held step until the
+  next message, so a bend held still and then moved is not drawn as a slow glide.
+- **The bend range is the channel's own** (registered parameter 0, two semitones until a file
+  sets it), as the synthesizer reads it.
+- **Under the box, not over it**: over it, the ribbon crossed the note's letter and doubled the
+  box's edge. The ribbon's look is a first one, to be tuned.
+- **On at first**: what is drawn is what is heard, and a song without bends draws nothing new.
+
 ## What is being played is edged in white on every lane
 
 **On every lane, not only the falling notes, what is being played is marked as a falling note

@@ -1,0 +1,1 @@
+- Show bends, in the View panel (or `--bends on|off`), draws how a song bends a note's pitch: the note stays on the key you strike, and a ribbon follows the pitch to the keys it bends to and back, lighting the key it reaches while it sounds. On at first.

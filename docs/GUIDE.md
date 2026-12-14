@@ -160,6 +160,14 @@ lane of names. With **Darken sounding notes** on, nothing is edged, as on the fa
   until it has fallen out of sight. The notes still to play are then the brightest on the
   screen, so the next one is easy to find, even while a long note is held. The dark note still
   shows how long to hold it, and the key it lights keeps the full color. Off at first; start with `--dim-sounding on` to have it on.
+- **Show bends** in the View panel draws how a note's pitch bends, where the song bends it (a
+  saxophone sliding up a semitone, a guitar bending a string a tone and back). The note's box
+  stays on the key you strike, and a ribbon comes out of its side, runs up the keys the pitch
+  bends to for as long as it is there, and comes back. While the note sounds, the key it has bent
+  to lights too, in a softer shade than the key you hold. On a keyboard with a pitch-bend wheel,
+  hold the note and roll the wheel along the ribbon. Only bends of half a semitone or more are
+  drawn; the small wobble a song adds for expression is left out. On at first; start with
+  `--bends off` to have it off.
 - **Timeline under the seek bar** in the View panel draws a combined activity chart of all parts on the
   lanes directly under the seek slider in the bottom bar, aligned with the playhead and loop
   markers, so you can see where your parts play even with the Parts panel closed. Clicking or
