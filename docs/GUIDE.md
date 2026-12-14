@@ -1485,7 +1485,8 @@ the map, on a phone).
   on it while the app shows All parts switches the app to the Stage, as Arrange does. With no
   lanes yet, the map says to add one with **New lane** in the Lanes tab.
 - **Lanes**: laid out as the app's Lanes panel. A line for each lane: the arrow that unfolds it to
-  list its parts, its letter, its light (lit while any of its parts sounds), its name, what it shows (**Notes**, pressed to open the lane's
+  list its parts, its letter (pressed, it finds the lane's notes on the app's screen as a part's
+  number does: for two seconds every part on other lanes fades), its light (lit while any of its parts sounds), its name, what it shows (**Notes**, pressed to open the lane's
   settings, **Rename**, a letter to swap with and **Remove lane** under it, and pressed again to
   close them), **+** to put a part on it, and the app's pictures for **I play** (a triangle),
   **Solo** (headphones) and the eye, lit while the lane is shown and pressed to hide it. An

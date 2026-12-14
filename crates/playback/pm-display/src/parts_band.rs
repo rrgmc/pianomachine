@@ -163,10 +163,10 @@ pub struct BandView<'a> {
     pub cursor: Option<usize>,
     /// The part held to sound alone, whose row is framed in the Solo color.
     pub held: Option<usize>,
-    /// The part picked out by a click on its number, and how far the other parts are faded
-    /// ([`crate::view::spotlight_strength`]): their rows' lines fade into the band as the Stage's
-    /// notes do.
-    pub spotlight: Option<(usize, f32)>,
+    /// The parts picked out by a click on a part's number or a lane's letter, and how far the
+    /// other parts are faded ([`crate::view::spotlight_strength`]): their rows' lines fade into
+    /// the band as the Stage's notes do.
+    pub spotlight: Option<(crate::view::Spotlit, f32)>,
     /// Where the song is, in microseconds.
     pub now_us: u64,
     /// Points to pixels.
@@ -434,7 +434,7 @@ impl PartsBand {
         // While another part is picked out, this one's lines fade into the band.
         let fade = view
             .spotlight
-            .filter(|&(picked, _)| picked != part)
+            .filter(|(lit, _)| !lit.lights(part))
             .map_or(0.0, |(_, strength)| strength * SPOTLIGHT_FADE);
         let (bright, dark) = (toward(bright, BACK, fade), toward(dark, BACK, fade));
         let least = s.pt(2.0).max(2.0);

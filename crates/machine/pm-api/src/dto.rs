@@ -850,6 +850,8 @@ pub enum StageCommand {
     ChordPart(Option<usize>),
     /// Part `.0`'s notes found on the screen, for two seconds, as pressing its number in the app.
     Spotlight(usize),
+    /// Lane `.0`'s parts found on the screen, for two seconds, every other part fading back.
+    SpotlightLane(String),
     /// Every part back as the song opened.
     Reset,
 }
