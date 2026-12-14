@@ -10,6 +10,10 @@
 //! grid, lanes a row) is kept: an old view has no layout, and its lanes take the default shape, as
 //! do a view's whose layout cannot be read. See [the
 //! decision](../../../../docs/decisions/parts.md#a-songs-parts-can-be-saved-as-views-kept-by-the-player).
+//!
+//! The wait lane is kept as `wait_lane`, its letter, while there is one; a view saved before it
+//! was kept, or naming a lane that cannot wait, leaves the lanes' own choice: the lowest letter
+//! that can wait ([`Lanes::wait`]).
 
 use pm_display::color::Rgb;
 use pm_display::{
@@ -245,6 +249,10 @@ pub struct View {
     /// shape.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout: Option<String>,
+    /// The wait lane, `"A"` to `"F"`; left out when there is none. A view without it, or naming
+    /// a lane that cannot wait, waits on the lowest letter that can ([`Lanes::restore`]).
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "opt_letter")]
+    pub wait_lane: Option<Letter>,
     /// Each part's settings, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
@@ -292,6 +300,7 @@ impl View {
                 .map(|(letter, lane)| ViewLane::new(letter, lane))
                 .collect(),
             layout: layout_text(now.lanes),
+            wait_lane: now.lanes.wait(),
             parts: now
                 .parts
                 .iter()
@@ -355,11 +364,14 @@ impl View {
 
     /// Puts `lanes` as the view has them, its parts found by `found` ([`super::match_parts`]):
     /// [`Lanes::restore`] with [`View::lanes`] and [`View::song_lanes`], then the view's layout
-    /// ([`Lanes::set_layout`]). The lanes it leaves out, or all of them when it has none, get
-    /// their boxes at the next [`Lanes::sync_layout`].
+    /// ([`Lanes::set_layout`]) and its wait lane ([`Lanes::set_wait`]). The lanes it leaves out,
+    /// or all of them when it has none, get their boxes at the next [`Lanes::sync_layout`].
     pub fn restore(&self, found: &[Option<usize>], lanes: &mut Lanes) {
         let parts = self.song_lanes(found, lanes.parts());
         lanes.restore(self.lanes(), &parts);
+        if let Some(wait) = self.wait_lane {
+            lanes.set_wait(wait);
+        }
         if let Some(layout) = self.layout() {
             lanes.set_layout(layout);
         }
@@ -411,6 +423,7 @@ impl View {
                 .map(|(letter, lane)| ViewLane::new(letter, lane))
                 .collect(),
             layout: None,
+            wait_lane: lanes.wait(),
             parts: old
                 .parts
                 .iter()
@@ -537,6 +550,7 @@ mod tests {
                 ),
             ],
             layout: Some("A:40|C".into()),
+            wait_lane: Some(letter("B")),
             parts: vec![
                 PartSetting {
                     name: "Piano".into(),
@@ -591,6 +605,7 @@ mod tests {
         );
         assert!(json.get("by_channel").is_none());
         assert_eq!(json["layout"], "A:40|C");
+        assert_eq!(json["wait_lane"], "B");
         assert_eq!(json["drum_solo"], serde_json::json!([false, false]));
         assert_eq!(json["drum_muted"], serde_json::json!([false, true]));
     }
@@ -656,6 +671,70 @@ mod tests {
         assert_eq!(back.part_lane(1), Some(a));
         assert_eq!(back.lane(a), lanes.lane(a));
         assert_eq!(back.lane(chords), lanes.lane(chords));
+    }
+
+    #[test]
+    fn a_view_keeps_the_wait_lane_and_an_older_one_waits_on_the_lowest_letter() {
+        let song = [part("Piano", &[0]), part("Bass", &[1]), part("Pad", &[2])];
+        let mut lanes = Lanes::new(3);
+        lanes.add(LaneShows::Chords).unwrap();
+        for p in 0..3 {
+            lanes.put_on_new(p).unwrap();
+        }
+        assert!(lanes.set_wait(letter("C")));
+        let view = View::capture(
+            "Waits".into(),
+            &Capture {
+                by_channel: true,
+                parts: &song,
+                lanes: &lanes,
+                muted: &[],
+                solo: &[],
+                colors: &[],
+                chord_part: None,
+                drum_muted: &[],
+                drum_solo: &[],
+            },
+        );
+        assert_eq!(view.wait_lane, Some(letter("C")));
+        let text = serde_json::to_string(&view).unwrap();
+        let read: View = serde_json::from_str(&text).unwrap();
+        assert_eq!(read, view);
+        let found = crate::views::match_parts(&read.parts, &song);
+        let mut back = Lanes::new(3);
+        read.restore(&found, &mut back);
+        assert_eq!(back.wait(), Some(letter("C")));
+
+        // Saved before the wait lane was kept: the lowest letter that can wait, not the chords.
+        let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        json.as_object_mut().unwrap().remove("wait_lane");
+        let older: View = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(older.wait_lane, None);
+        let mut back = Lanes::new(3);
+        older.restore(&found, &mut back);
+        assert_eq!(back.wait(), Some(letter("B")));
+
+        // Naming a lane that cannot wait, or none there is, likewise.
+        for named in ["A", "F", "Z"] {
+            json["wait_lane"] = named.into();
+            let view: View = serde_json::from_value(json.clone()).unwrap();
+            let mut back = Lanes::new(3);
+            view.restore(&found, &mut back);
+            assert_eq!(back.wait(), Some(letter("B")), "{named}");
+        }
+
+        // No lane that can wait, none written.
+        let mut chords = Lanes::new(3);
+        chords.add(LaneShows::Chords).unwrap();
+        let none = captured(&song, &chords);
+        assert_eq!(none.wait_lane, None);
+        assert!(!serde_json::to_string(&none).unwrap().contains("wait_lane"));
+    }
+
+    #[test]
+    fn an_old_view_waits_on_its_lowest_lane_of_notes() {
+        let view = first_view(V2);
+        assert_eq!(view.wait_lane, Some(letter("A")));
     }
 
     /// A v2 file as the app's capture wrote it: Play, View, Hear and Off parts on cells 0, 2

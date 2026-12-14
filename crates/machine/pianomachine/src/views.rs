@@ -817,6 +817,7 @@ mod tests {
             by_channel: false,
             lanes: vec![v3::ViewLane::new(Letter::A, &Lane::new(LaneShows::Notes))],
             layout: None,
+            wait_lane: None,
             parts: vec![setting("Piano", &[0])],
             drum_muted: Vec::new(),
             drum_solo: Vec::new(),

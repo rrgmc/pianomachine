@@ -2334,6 +2334,8 @@ struct Switches {
     chord_part: Option<usize>,
     /// Where the lanes stand, as a view writes it ([`views::v3::layout_text`]); empty for none.
     layout: String,
+    /// The wait lane.
+    wait: Option<Letter>,
 }
 
 impl Switches {
@@ -2357,6 +2359,7 @@ impl Switches {
             drums,
             chord_part,
             layout: views::v3::layout_text(lanes).unwrap_or_default(),
+            wait: lanes.wait(),
         }
     }
 }

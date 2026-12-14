@@ -196,6 +196,7 @@ mod tests {
             by_channel: true,
             lanes: vec![ViewLane::new(Letter::A, &Lane::new(LaneShows::Notes))],
             layout: Some("A".into()),
+            wait_lane: Some(Letter::A),
             parts: vec![PartSetting {
                 name: "Piano".into(),
                 channels: vec![0],
