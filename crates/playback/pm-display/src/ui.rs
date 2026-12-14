@@ -199,6 +199,8 @@ pub enum Glyph {
     Colors,
     /// A small QR code: three corner squares and modules in the fourth: the admin page's QR card.
     Qr,
+    /// An hourglass, sand in its lower bulb: the lane wait mode waits on.
+    Hourglass,
 }
 
 impl Glyph {
@@ -252,7 +254,8 @@ impl Glyph {
             | Self::Chords
             | Self::Lyrics
             | Self::Colors
-            | Self::Qr => return None,
+            | Self::Qr
+            | Self::Hourglass => return None,
         })
     }
 }
@@ -460,6 +463,37 @@ impl Picture for Glyph {
                     );
                 }
             }
+            Self::Hourglass => {
+                // A bar across the top and the foot, two bulbs meeting at the waist between, and
+                // the sand heaped in the lower one.
+                pen.stroke(&[p(5.0, 3.5), p(19.0, 3.5)], false, w, color);
+                pen.stroke(&[p(5.0, 20.5), p(19.0, 20.5)], false, w, color);
+                pen.stroke(
+                    &[
+                        p(7.0, 3.5),
+                        p(7.0, 7.0),
+                        p(11.0, 12.0),
+                        p(7.0, 17.0),
+                        p(7.0, 20.5),
+                    ],
+                    false,
+                    w,
+                    color,
+                );
+                pen.stroke(
+                    &[
+                        p(17.0, 3.5),
+                        p(17.0, 7.0),
+                        p(13.0, 12.0),
+                        p(17.0, 17.0),
+                        p(17.0, 20.5),
+                    ],
+                    false,
+                    w,
+                    color,
+                );
+                pen.convex(&[p(12.0, 15.5), p(16.0, 19.5), p(8.0, 19.5)], color);
+            }
             _ => unreachable!("{self:?} is drawn as a sm-ui shape"),
         }
     }
@@ -469,7 +503,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 46] = [
+    const ALL: [Glyph; 47] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -516,6 +550,7 @@ mod tests {
         Glyph::Lyrics,
         Glyph::Colors,
         Glyph::Qr,
+        Glyph::Hourglass,
     ];
 
     #[test]

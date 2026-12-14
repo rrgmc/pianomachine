@@ -20,6 +20,11 @@ pub struct Controls {
     pub metronome: bool,
     /// Whether the count-in is on.
     pub count_in: bool,
+    /// Whether wait mode is on: the song stops at each note of the wait lane until it is played.
+    pub wait: bool,
+    /// Whether a MIDI input is connected, for wait mode to hear the notes played on: without one
+    /// its switch is greyed out.
+    pub wait_input: bool,
     /// Whether the lyrics are shown.
     pub lyrics: bool,
     /// Whether falling notes carry their note's name.
@@ -169,4 +174,6 @@ pub enum ControlHit {
     MidiIn,
     /// The list of MIDI outputs, as Shift+O.
     MidiOut,
+    /// Wait mode on or off, as Shift+W.
+    Wait,
 }

@@ -17,6 +17,13 @@
 //! box, closed up on the stage; so does a lane that went, until its letter is taken by another kind
 //! of lane or [`Lanes::reset`], so that when it comes back it stands where it stood. See [the
 //! decision](../../../docs/decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two).
+//!
+//! One lane that [can wait](Lanes::can_wait), a lane of notes (of keys, a staff or drums), is the
+//! wait lane while there is one ([`Lanes::wait`]): the song stops at its notes in wait mode. The
+//! lanes hold that through every change: the first such lane made takes it, and when it goes or
+//! turns to chords the lowest letter that can wait takes over; a lane coming back does not take
+//! it back. See [the
+//! decision](../../../docs/decisions/playback.md#the-song-can-wait-for-the-players-notes-on-one-lane).
 
 use pm_display::{
     ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify, LaneType,
@@ -147,6 +154,8 @@ pub struct Lanes {
     layout: Layout,
     /// How many lanes there may be, 1 to six: only the letters below it are used.
     max: usize,
+    /// The wait lane: one that [can wait](Lanes::can_wait) while there is one, else none.
+    wait: Option<Letter>,
 }
 
 impl Default for Lanes {
@@ -175,7 +184,44 @@ impl Lanes {
             last: vec![None; parts],
             layout: Layout::default(),
             max: max.clamp(1, Letter::COUNT),
+            wait: None,
         }
+    }
+
+    /// The wait lane: the lane the song waits on in wait mode, while a lane that
+    /// [can wait](Lanes::can_wait) exists; `None` while none does.
+    #[must_use]
+    pub fn wait(&self) -> Option<Letter> {
+        self.wait
+    }
+
+    /// Whether lane `letter` can be the wait lane: it exists and shows notes (keys, a staff or a
+    /// lane of drums). A lane of chords or of lyrics never can.
+    #[must_use]
+    pub fn can_wait(&self, letter: Letter) -> bool {
+        self.lane(letter)
+            .is_some_and(|lane| lane.shows == LaneShows::Notes)
+    }
+
+    /// Makes lane `letter` the wait lane; refused (`false`) for a lane that
+    /// [cannot wait](Lanes::can_wait).
+    pub fn set_wait(&mut self, letter: Letter) -> bool {
+        if !self.can_wait(letter) {
+            return false;
+        }
+        self.wait = Some(letter);
+        true
+    }
+
+    /// Holds the wait lane after a change: kept while it can still wait, else the lowest letter
+    /// that can, else none. After every change of the lanes.
+    fn hold_wait(&mut self) {
+        if self.wait.is_some_and(|letter| self.can_wait(letter)) {
+            return;
+        }
+        self.wait = Letter::ALL
+            .into_iter()
+            .find(|&letter| self.can_wait(letter));
     }
 
     /// How many lanes there may be: six, or the cap [`Lanes::with_max`] was given.
@@ -305,6 +351,7 @@ impl Lanes {
             }
         };
         self.lanes[letter.index()] = Some(lane);
+        self.hold_wait();
         Some(letter)
     }
 
@@ -318,6 +365,7 @@ impl Lanes {
         if let Some(lane) = self.lanes[letter.index()].take() {
             self.gone[letter.index()] = Some((lane, held));
         }
+        self.hold_wait();
     }
 
     /// Swaps the letters of lanes `a` and `b`: each takes the other's letter, keeping its name,
@@ -337,6 +385,8 @@ impl Lanes {
         };
         self.part.iter_mut().for_each(other);
         self.last.iter_mut().for_each(other);
+        // The wait stays with its lane.
+        other(&mut self.wait);
         true
     }
 
@@ -375,6 +425,7 @@ impl Lanes {
         {
             self.gone[from.index()] = self.lanes[from.index()].take().map(|lane| (lane, true));
         }
+        self.hold_wait();
     }
 
     /// Puts `part` alone on a new lane of notes, the lowest free letter: a part's chip's *New
@@ -469,6 +520,7 @@ impl Lanes {
                 lane.solo = false;
             }
         }
+        self.hold_wait();
         true
     }
 
@@ -654,6 +706,7 @@ impl Lanes {
                 out.lanes[letter.index()] = None;
             }
         }
+        out.hold_wait();
         (out, muted)
     }
 
@@ -661,7 +714,8 @@ impl Lanes {
     /// lane there is not, or one that holds no parts, goes on none, and a lane of notes with no
     /// part is not made; nor is a lane past the cap ([`Lanes::with_max`]), its parts going on
     /// none. The layout is left empty: [`Lanes::set_layout`] puts a saved one back, and
-    /// [`Lanes::sync_layout`] gives the lanes the default shape.
+    /// [`Lanes::sync_layout`] gives the lanes the default shape. The wait lane is the lowest letter
+    /// that can wait: [`Lanes::set_wait`] puts a saved one back.
     pub fn restore(&mut self, lanes: Vec<(Letter, Lane)>, part: &[Option<Letter>]) {
         self.reset();
         for (letter, lane) in lanes {
@@ -680,6 +734,7 @@ impl Lanes {
         for letter in Letter::ALL {
             self.close_if_empty(letter);
         }
+        self.hold_wait();
     }
 
     /// Where the lanes stand.
@@ -1351,5 +1406,116 @@ mod tests {
         lanes.layout_mut().add(letter("F"), STAGE);
         lanes.sync_layout(STAGE);
         assert!(!lanes.layout().contains(letter("F")));
+    }
+
+    #[test]
+    fn the_first_lane_of_notes_made_is_the_wait_lane() {
+        let mut lanes = Lanes::new(3);
+        assert_eq!(lanes.wait(), None, "no lane");
+        lanes.add(LaneShows::Chords).unwrap();
+        lanes.add(LaneShows::Lyrics).unwrap();
+        assert_eq!(lanes.wait(), None, "chords and lyrics never wait");
+        let c = lanes.put_on_new(0).unwrap();
+        assert_eq!(lanes.wait(), Some(c));
+        let d = lanes.put_on_new(1).unwrap();
+        assert_eq!(lanes.wait(), Some(c), "a later lane does not take it");
+        assert!(lanes.can_wait(d) && !lanes.can_wait(letter("A")) && !lanes.can_wait(letter("F")));
+    }
+
+    #[test]
+    fn the_wait_lane_is_set_only_on_a_lane_that_can_wait() {
+        let mut lanes = Lanes::new(2);
+        let a = lanes.put_on_new(0).unwrap();
+        let b = lanes.put_on_new(1).unwrap();
+        let chords = lanes.add(LaneShows::Chords).unwrap();
+        assert!(lanes.set_wait(b));
+        assert_eq!(lanes.wait(), Some(b));
+        assert!(!lanes.set_wait(chords));
+        assert!(!lanes.set_wait(letter("F")), "no lane F");
+        assert_eq!(lanes.wait(), Some(b));
+        assert!(lanes.set_wait(a));
+        assert_eq!(lanes.wait(), Some(a));
+    }
+
+    #[test]
+    fn when_the_wait_lane_goes_the_lowest_letter_that_can_wait_takes_over() {
+        let mut lanes = Lanes::new(4);
+        let chords = lanes.add(LaneShows::Chords).unwrap();
+        let b = lanes.put_on_new(0).unwrap();
+        let c = lanes.put_on_new(1).unwrap();
+        let d = lanes.put_on_new(2).unwrap();
+        assert!(lanes.set_wait(d));
+        // Emptied, it goes: B, the lowest that can wait, not the chords on A.
+        lanes.put(2, None);
+        assert_eq!(lanes.wait(), Some(b));
+        // Coming back, it does not take it back.
+        assert!(lanes.toggle(2));
+        assert_eq!(lanes.part_lane(2), Some(d));
+        assert_eq!(lanes.wait(), Some(b));
+        // Removed.
+        lanes.remove(b);
+        assert_eq!(lanes.wait(), Some(c));
+        // Turned to chords: it can wait no more.
+        assert!(lanes.set_shows(c, LaneShows::Chords));
+        assert_eq!(lanes.wait(), Some(d));
+        // Back to notes, it waits again only when chosen.
+        assert!(lanes.set_shows(c, LaneShows::Notes));
+        assert_eq!(lanes.wait(), Some(d));
+        // C's part moved to D: C goes, and D keeps the wait.
+        lanes.put(1, Some(d));
+        assert!(lanes.lane(c).is_none());
+        assert_eq!(lanes.wait(), Some(d));
+        // The last lane that can wait goes: none, whatever chords stay.
+        lanes.put(1, None);
+        lanes.put(2, None);
+        assert!(lanes.lane(chords).is_some());
+        assert_eq!(lanes.wait(), None);
+        // The next lane of notes made takes it.
+        assert_eq!(lanes.put_on_new(3), Ok(b));
+        assert_eq!(lanes.wait(), Some(b));
+    }
+
+    #[test]
+    fn the_wait_stays_with_its_lane_when_letters_swap() {
+        let mut lanes = Lanes::new(2);
+        let a = lanes.put_on_new(0).unwrap();
+        let b = lanes.put_on_new(1).unwrap();
+        assert_eq!(lanes.wait(), Some(a));
+        assert!(lanes.swap(a, b));
+        assert_eq!(lanes.parts_on(b), [0]);
+        assert_eq!(lanes.wait(), Some(b), "part 0's lane, now B");
+    }
+
+    #[test]
+    fn reset_restore_and_old_views_hold_the_wait_lane() {
+        let mut lanes = Lanes::new(3);
+        lanes.put_on_new(0).unwrap();
+        lanes.reset();
+        assert_eq!(lanes.wait(), None);
+        // Restored, the lowest letter that can wait; a saved one is set after.
+        lanes.restore(
+            vec![
+                (letter("A"), Lane::new(LaneShows::Chords)),
+                (letter("B"), Lane::new(LaneShows::Notes)),
+                (letter("C"), Lane::new(LaneShows::Notes)),
+                (letter("D"), Lane::new(LaneShows::Notes)),
+            ],
+            &[Some(letter("B")), Some(letter("C")), None],
+        );
+        assert_eq!(lanes.wait(), Some(letter("B")), "D, empty, is not made");
+        assert!(lanes.set_wait(letter("C")));
+        assert!(!lanes.set_wait(letter("D")));
+        // Capped: the lanes past the cap are not made, nor wait.
+        let mut capped = Lanes::with_max(2, 1);
+        capped.restore(
+            vec![(letter("B"), Lane::new(LaneShows::Notes))],
+            &[Some(letter("B")), None],
+        );
+        assert_eq!(capped.wait(), None);
+        // An old view's lanes.
+        let roles = [OldRole::View, OldRole::View];
+        let chart = Lane::new(LaneShows::Chords);
+        let (old, _) = Lanes::from_old(&[0, 3], &roles, &[(0, chart)]);
+        assert_eq!(old.wait(), Some(letter("B")));
     }
 }

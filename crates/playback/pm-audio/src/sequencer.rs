@@ -9,6 +9,8 @@
 //!   to the synthesizer, so no part's mute or the song's own drums change them.
 //! * **A–B loop**: when the position reaches B it goes back to A, as a seek does, so nothing is
 //!   left sounding.
+//! * **Wait mode**: the position stops on the next wait point until its keys are struck
+//!   ([`crate::wait`]); what was sent before the point rings on, and the beats stop with it.
 
 use std::sync::Arc;
 
@@ -16,6 +18,7 @@ use pm_song::{NO_PART, Parts, Song, is_drums};
 
 use crate::chase::Chase;
 use crate::mutes::Mutes;
+use crate::wait::{Awaited, Gate, LAG_TOLERANCE_US, Presses, WaitPoints};
 
 /// Where the sequencer sends MIDI.
 pub trait MidiSink {
@@ -76,10 +79,19 @@ pub struct Sequencer {
     /// What a seek sends, built in place on each seek. Held inline, not boxed: the player makes
     /// a sequencer on the audio thread when a song is loaded, where nothing may allocate.
     chase: Chase,
+    /// Whether the events at the position have been sent: after an advance they have; after a
+    /// seek, or a stop at a wait point, they have not.
+    position_sent: bool,
+    /// Wait mode's points and where the sequencer is among them; `None` while it is off.
+    wait: Option<Gate>,
+    /// How far the sound runs behind the position, in real microseconds
+    /// ([`crate::Shared::heard_lag_us`]): keys struck this long (and [`LAG_TOLERANCE_US`]) after
+    /// a stop let the song go on as though it had never stopped.
+    heard_lag_us: u64,
 }
 
 /// `key` shifted by `semitones`, clamped to 0–127.
-fn transposed(key: u8, semitones: i8) -> u8 {
+pub(crate) fn transposed(key: u8, semitones: i8) -> u8 {
     (i16::from(key) + i16::from(semitones)).clamp(0, 127) as u8
 }
 
@@ -105,7 +117,47 @@ impl Sequencer {
             next_beat: 0,
             count_in: None,
             chase: Chase::default(),
+            position_sent: false,
+            wait: None,
+            heard_lag_us: 0,
         }
+    }
+
+    /// Waits at `points` from now on, counting the keys struck in `presses`, or with `None`
+    /// stops waiting (a song stopped at a point goes on). The next point is the first not yet
+    /// passed, and keys count from now. Returns the points replaced, to be dropped elsewhere.
+    pub fn set_wait(
+        &mut self,
+        points: Option<Arc<WaitPoints>>,
+        presses: &Arc<Presses>,
+    ) -> Option<Arc<WaitPoints>> {
+        let old = self.take_wait();
+        self.wait = points.map(|points| {
+            let next = if self.position_sent {
+                points.first_after(self.position_us)
+            } else {
+                points.first_from(self.position_us)
+            };
+            Gate::new(points, Arc::clone(presses), next)
+        });
+        old
+    }
+
+    /// Stops waiting and hands back the points, to be dropped elsewhere.
+    pub fn take_wait(&mut self) -> Option<Arc<WaitPoints>> {
+        self.wait.take().map(Gate::into_points)
+    }
+
+    /// Says how far the sound runs behind the position, in real microseconds.
+    pub fn set_heard_lag(&mut self, lag_us: u64) {
+        self.heard_lag_us = lag_us;
+    }
+
+    /// While the position is stopped at a wait point: the keys awaited there and those struck.
+    pub fn waiting(&self) -> Option<Awaited> {
+        let gate = self.wait.as_ref()?;
+        gate.waited_us?;
+        gate.awaited(self.transpose)
     }
 
     /// Clicks on every beat while playing, or stops.
@@ -196,6 +248,11 @@ impl Sequencer {
         self.speed_percent as u16
     }
 
+    /// How much real time the song takes to move `song_us`, at the speed.
+    fn unscale(&self, song_us: u64) -> u64 {
+        song_us.saturating_mul(100) / u64::from(self.speed_percent)
+    }
+
     /// How far the song moves in `elapsed_us` of real time, at the speed.
     fn scale(&mut self, elapsed_us: u64) -> u64 {
         if self.speed_percent == 100 {
@@ -228,8 +285,12 @@ impl Sequencer {
 
     /// Moves forward by `elapsed_us` of real time, scaled by the speed, sending every event up to
     /// the new position except the note-ons of muted parts. Reaching the loop's B seeks to A and
-    /// goes on from there with the time left over.
+    /// goes on from there with the time left over. In wait mode, reaching a wait point whose keys
+    /// have not all been struck stops the position on it until they are.
     pub fn advance(&mut self, elapsed_us: u64, mutes: &Mutes, sink: &mut impl MidiSink) {
+        let Some(elapsed_us) = self.hold(elapsed_us) else {
+            return;
+        };
         let song_us = self.scale(elapsed_us);
         let Some(song_us) = self.count(song_us, sink) else {
             return;
@@ -240,13 +301,84 @@ impl Sequencer {
             && target >= b
         {
             // What starts at B is not played: the loop is [A, B).
+            if self.stop_at_point(b - 1, target, mutes, sink) {
+                return;
+            }
             self.send_until(b - 1, mutes, sink);
             let overshoot = (target - b) % (b - a);
             self.seek(a, sink);
             target = a + overshoot;
         }
+        if self.stop_at_point(target, target, mutes, sink) {
+            return;
+        }
         self.send_until(target, mutes, sink);
         self.position_us = target;
+        self.position_sent = true;
+    }
+
+    /// While stopped at a wait point, holds the song: returns `None` until every key of the point
+    /// has been struck, counting the time waited. Then passes the point and returns the real time
+    /// to move by: what was waited as well, as though the song had never stopped, when the keys
+    /// came within the lag to the sound (and [`LAG_TOLERANCE_US`]); only `elapsed_us`, from the
+    /// point, when they came later.
+    fn hold(&mut self, elapsed_us: u64) -> Option<u64> {
+        let allowance = self.heard_lag_us.saturating_add(LAG_TOLERANCE_US);
+        let transpose = self.transpose;
+        let Some(gate) = &mut self.wait else {
+            return Some(elapsed_us);
+        };
+        let Some(waited_us) = gate.waited_us else {
+            return Some(elapsed_us);
+        };
+        if !gate.complete(transpose) {
+            gate.waited_us = Some(waited_us.saturating_add(elapsed_us));
+            return None;
+        }
+        gate.pass();
+        if waited_us <= allowance {
+            Some(waited_us.saturating_add(elapsed_us))
+        } else {
+            Some(elapsed_us)
+        }
+    }
+
+    /// Passes the wait points up to `limit` whose keys have all been struck; at the first that
+    /// has not, sends what is before it, stops the position on it and returns `true`. `target`
+    /// is where the position would have gone, to count the time since it reached the point.
+    fn stop_at_point(
+        &mut self,
+        limit: u64,
+        target: u64,
+        mutes: &Mutes,
+        sink: &mut impl MidiSink,
+    ) -> bool {
+        let transpose = self.transpose;
+        let Some(gate) = &mut self.wait else {
+            return false;
+        };
+        let at = loop {
+            let Some(point) = gate.next_point() else {
+                return false;
+            };
+            if point.time_us > limit {
+                return false;
+            }
+            if !gate.complete(transpose) {
+                break point.time_us;
+            }
+            gate.pass();
+        };
+        let waited_us = self.unscale(target.saturating_sub(at));
+        if let Some(gate) = &mut self.wait {
+            gate.waited_us = Some(waited_us);
+        }
+        if let Some(before) = at.checked_sub(1) {
+            self.send_until(before, mutes, sink);
+        }
+        self.position_us = at;
+        self.position_sent = false;
+        true
     }
 
     /// Sends every event due at or before `until_us`, except the note-ons of muted parts.
@@ -331,12 +463,17 @@ impl Sequencer {
         self.next_beat = self.song.tempo_map.next_beat(position_us);
         self.count_in = None;
         self.position_us = position_us;
+        self.position_sent = false;
+        if let Some(gate) = &mut self.wait {
+            gate.rewind(position_us);
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::wait::{Presses, WaitPoints};
     use pm_song::{DRUM_CHANNEL, Event, Part, Selector};
 
     #[derive(Default)]
@@ -843,5 +980,358 @@ mod tests {
         seq.seek(500, &mut sink);
         seq.advance(600, &mutes, &mut sink);
         assert_eq!(sink.clicks, vec![false], "from the beat after the seek");
+    }
+
+    /// A song for wait mode, on channel 0 unless said: a chord of 60 and 64 at 0; 62 at 0.2 s
+    /// and again at 0.4 s; a drum 36 at 0.6 s; a beat every 0.1 s.
+    fn wait_song() -> Arc<Song> {
+        let note = |channel, time_us, key| {
+            [
+                on(channel, time_us, 0x90, key, 100),
+                on(channel, time_us + 50_000, 0x80, key, 0),
+            ]
+        };
+        let events = [
+            note(0, 0, 60),
+            note(0, 0, 64),
+            note(0, 200_000, 62),
+            note(0, 400_000, 62),
+            note(DRUM_CHANNEL, 600_000, 36),
+        ]
+        .concat();
+        let mut events = events;
+        events.sort_by_key(|e| e.time_us);
+        let mut song = Song {
+            events,
+            duration_us: 1_000_000,
+            ..Song::default()
+        };
+        song.tempo_map.beats = (0..10)
+            .map(|i| pm_song::Beat {
+                time_us: i * 100_000,
+                bar: i as u32 / 4,
+                beat: (i % 4) as u8,
+                beats_in_bar: 4,
+            })
+            .collect();
+        Arc::new(song)
+    }
+
+    /// A sequencer on [`wait_song`] waiting at `notes`, `(time_us, key, drum)`, and the presses
+    /// it waits for.
+    fn waiting_sequencer(notes: &[(u64, u8, bool)]) -> (Sequencer, Arc<Presses>) {
+        let song = wait_song();
+        let parts = Arc::new(Parts::automatic(&song));
+        let mut seq = Sequencer::new(song, parts);
+        let presses = Arc::new(Presses::default());
+        let old = seq.set_wait(
+            Some(Arc::new(WaitPoints::new(notes.iter().copied()))),
+            &presses,
+        );
+        assert!(old.is_none());
+        (seq, presses)
+    }
+
+    fn keys(list: &[u8]) -> u128 {
+        list.iter().fold(0, |all, key| all | (1u128 << key))
+    }
+
+    /// The note-ons sent, as `(channel, key)`.
+    fn note_ons(sink: &Recorder) -> Vec<(u8, u8)> {
+        sink.full
+            .iter()
+            .filter(|m| m[1] == 0x90)
+            .map(|m| (m[0], m[2]))
+            .collect()
+    }
+
+    #[test]
+    fn a_chord_waits_for_every_key() {
+        let (mut seq, presses) = waiting_sequencer(&[(0, 60, false), (0, 64, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.advance(10_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 0);
+        assert!(
+            sink.full.is_empty(),
+            "the chord is not sent before it is played"
+        );
+        let awaited = seq.waiting().expect("waiting");
+        assert_eq!((awaited.keys, awaited.drums), (keys(&[60, 64]), 0));
+        assert_eq!(awaited.struck_keys, 0);
+        presses.press(60, false);
+        seq.advance(10_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 0, "one key of the two");
+        assert_eq!(seq.waiting().unwrap().struck_keys, keys(&[60]));
+        presses.press(64, false);
+        seq.advance(10_000, &mutes, &mut sink);
+        assert!(seq.waiting().is_none());
+        assert_eq!(note_ons(&sink), [(0, 60), (0, 64)]);
+        assert!(seq.position_us() > 0);
+    }
+
+    #[test]
+    fn a_repeated_key_needs_a_strike_each_time() {
+        let (mut seq, presses) = waiting_sequencer(&[(200_000, 62, false), (400_000, 62, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        presses.press(62, false);
+        seq.advance(300_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 300_000, "struck early: no stop");
+        assert!(seq.waiting().is_none());
+        seq.advance(200_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 400_000, "the strike counted once");
+        assert!(seq.waiting().is_some());
+        presses.press(62, false);
+        seq.advance(1_000, &mutes, &mut sink);
+        assert!(seq.waiting().is_none());
+    }
+
+    #[test]
+    fn a_key_held_from_before_must_be_struck_again() {
+        let song = wait_song();
+        let parts = Arc::new(Parts::automatic(&song));
+        let mut seq = Sequencer::new(song, parts);
+        let presses = Arc::new(Presses::default());
+        // 60 goes down, and stays down, before wait mode is on.
+        presses.press(60, false);
+        let points = WaitPoints::new([(0, 60, false)]);
+        seq.set_wait(Some(Arc::new(points)), &presses);
+        let mut sink = Recorder::default();
+        seq.advance(1_000, &Mutes::default(), &mut sink);
+        assert_eq!(seq.waiting().map(|a| a.struck_keys), Some(0));
+        presses.press(60, false);
+        seq.advance(1_000, &Mutes::default(), &mut sink);
+        assert!(seq.waiting().is_none());
+    }
+
+    #[test]
+    fn a_key_struck_early_never_stops_the_song() {
+        let (mut seq, presses) = waiting_sequencer(&[(0, 60, false), (200_000, 62, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        presses.press(60, false);
+        seq.advance(100_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 100_000);
+        presses.press(62, false);
+        seq.advance(150_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 250_000);
+        assert!(seq.waiting().is_none());
+        assert_eq!(note_ons(&sink), [(0, 60), (0, 64), (0, 62)]);
+    }
+
+    #[test]
+    fn keys_struck_within_the_lag_lose_no_time() {
+        let (mut seq, presses) = waiting_sequencer(&[(200_000, 62, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.set_heard_lag(35_000);
+        seq.advance(250_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 200_000, "stopped on the point");
+        seq.advance(20_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 200_000);
+        presses.press(62, false);
+        sink.full.clear();
+        seq.advance(10_000, &mutes, &mut sink);
+        assert_eq!(
+            seq.position_us(),
+            280_000,
+            "where it would be had it never stopped"
+        );
+        assert_eq!(note_ons(&sink), [(0, 62)], "the point's notes go at once");
+    }
+
+    #[test]
+    fn keys_within_the_lag_lose_no_time_at_any_speed() {
+        let (mut seq, presses) = waiting_sequencer(&[(200_000, 62, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.set_speed(50);
+        // 0.42 s at half speed: 10 ms of the song past the point, 20 ms of real time.
+        seq.advance(420_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 200_000);
+        presses.press(62, false);
+        seq.advance(20_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 220_000, "0.44 s at half speed");
+    }
+
+    #[test]
+    fn keys_struck_after_a_long_wait_play_on_from_the_point() {
+        let (mut seq, presses) = waiting_sequencer(&[(200_000, 62, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.set_heard_lag(35_000);
+        seq.advance(250_000, &mutes, &mut sink);
+        seq.advance(LAG_TOLERANCE_US, &mutes, &mut sink);
+        presses.press(62, false);
+        seq.advance(10_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 210_000);
+        assert_eq!(note_ons(&sink).last(), Some(&(0, 62)));
+    }
+
+    #[test]
+    fn wrong_keys_are_ignored() {
+        let (mut seq, presses) = waiting_sequencer(&[(0, 60, false)]);
+        let mut sink = Recorder::default();
+        seq.advance(1_000, &Mutes::default(), &mut sink);
+        presses.press(61, false);
+        presses.press(60, true);
+        seq.advance(1_000, &Mutes::default(), &mut sink);
+        assert_eq!(seq.position_us(), 0);
+        assert_eq!(seq.waiting().map(|a| a.struck_keys), Some(0));
+    }
+
+    #[test]
+    fn what_sounds_rings_on_and_the_beats_stop_while_waiting() {
+        let (mut seq, presses) = waiting_sequencer(&[(150_000, 64, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.set_metronome(true);
+        seq.advance(40_000, &mutes, &mut sink);
+        seq.advance(300_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 150_000);
+        assert_eq!(sink.clicks, [true, false], "the beats at 0 and 0.1 s");
+        assert_eq!(
+            sink.full.iter().filter(|m| m[1] == 0x80).count(),
+            2,
+            "the chord ends at 50 ms as the song has it, and nothing more is cut"
+        );
+        let sent = sink.full.len();
+        seq.advance(500_000, &mutes, &mut sink);
+        assert_eq!(sink.full.len(), sent, "nothing new is sent");
+        assert_eq!(sink.clicks.len(), 2);
+        presses.press(64, false);
+        seq.advance(60_000, &mutes, &mut sink);
+        assert_eq!(sink.clicks, [true, false, false], "the beat at 0.2 s");
+    }
+
+    #[test]
+    fn a_seek_waits_again_with_keys_counted_afresh() {
+        let (mut seq, presses) = waiting_sequencer(&[(0, 60, false), (400_000, 62, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.advance(1_000, &mutes, &mut sink);
+        presses.press(60, false);
+        seq.seek(0, &mut sink);
+        assert!(seq.waiting().is_none(), "a seek is not a stop");
+        seq.advance(1_000, &mutes, &mut sink);
+        assert_eq!(
+            seq.position_us(),
+            0,
+            "the strike before the seek does not count"
+        );
+        seq.seek(300_000, &mut sink);
+        seq.advance(150_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 400_000, "the next point after the seek");
+    }
+
+    #[test]
+    fn the_loop_waits_again_at_a() {
+        let (mut seq, presses) = waiting_sequencer(&[(0, 60, false), (200_000, 62, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.set_loop(Some((0, 300_000)));
+        presses.press(60, false);
+        seq.advance(100_000, &mutes, &mut sink);
+        presses.press(62, false);
+        seq.advance(250_000, &mutes, &mut sink);
+        assert_eq!(sink.resets, 1, "back to A");
+        assert_eq!(seq.position_us(), 0, "and waiting at its first note");
+        assert!(seq.waiting().is_some());
+        presses.press(60, false);
+        seq.advance(10_000, &mutes, &mut sink);
+        assert!(seq.waiting().is_none());
+    }
+
+    #[test]
+    fn a_point_before_b_stops_the_song_before_the_loop_goes_back() {
+        let (mut seq, _presses) = waiting_sequencer(&[(200_000, 62, false)]);
+        let mut sink = Recorder::default();
+        seq.set_loop(Some((0, 300_000)));
+        seq.advance(350_000, &Mutes::default(), &mut sink);
+        assert_eq!(sink.resets, 0);
+        assert_eq!(seq.position_us(), 200_000);
+    }
+
+    #[test]
+    fn transposed_keys_are_awaited_as_they_are_sent() {
+        let (mut seq, presses) = waiting_sequencer(&[(0, 60, false), (600_000, 36, true)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.set_transpose(2, &mut sink);
+        seq.advance(1_000, &mutes, &mut sink);
+        assert_eq!(seq.waiting().map(|a| a.keys), Some(keys(&[62])));
+        presses.press(60, false);
+        seq.advance(1_000, &mutes, &mut sink);
+        assert_eq!(
+            seq.position_us(),
+            0,
+            "the song's own key is not the one sounding"
+        );
+        presses.press(62, false);
+        seq.advance(1_000, &mutes, &mut sink);
+        assert!(seq.waiting().is_none());
+        seq.advance(700_000, &mutes, &mut sink);
+        let awaited = seq.waiting().unwrap();
+        assert_eq!(
+            (awaited.keys, awaited.drums),
+            (0, keys(&[36])),
+            "drums stay"
+        );
+    }
+
+    #[test]
+    fn drums_wait_for_drum_keys_struck_on_any_channel() {
+        let (mut seq, presses) = waiting_sequencer(&[(600_000, 36, true)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        // Muting changes nothing: the song still waits for the player.
+        mutes.set_drum_key(36, true);
+        seq.advance(700_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 600_000);
+        presses.press(37, true);
+        seq.advance(1_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 600_000, "another drum is not this one");
+        // A keyboard read on its hands' channels plays the kit as keys.
+        presses.press(36, false);
+        seq.advance(1_000, &mutes, &mut sink);
+        assert!(seq.waiting().is_none());
+        assert!(
+            !note_ons(&sink).contains(&(DRUM_CHANNEL, 36)),
+            "muted, it is still not sent"
+        );
+    }
+
+    #[test]
+    fn turning_wait_off_lets_a_waiting_song_go_on() {
+        let (mut seq, presses) = waiting_sequencer(&[(200_000, 62, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.advance(300_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 200_000);
+        let old = seq.set_wait(None, &presses);
+        assert_eq!(old.map(|p| p.points().len()), Some(1), "handed back");
+        assert!(seq.waiting().is_none());
+        seq.advance(10_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 210_000);
+        assert_eq!(note_ons(&sink).last(), Some(&(0, 62)));
+    }
+
+    #[test]
+    fn wait_set_mid_song_starts_from_the_next_point_not_passed() {
+        let song = wait_song();
+        let parts = Arc::new(Parts::automatic(&song));
+        let mut seq = Sequencer::new(song, parts);
+        let presses = Arc::new(Presses::default());
+        let mut sink = Recorder::default();
+        seq.advance(200_000, &Mutes::default(), &mut sink);
+        let points = WaitPoints::new([(200_000, 62, false), (400_000, 62, false)]);
+        seq.set_wait(Some(Arc::new(points)), &presses);
+        seq.advance(300_000, &Mutes::default(), &mut sink);
+        assert_eq!(
+            seq.position_us(),
+            400_000,
+            "the note at 0.2 s was already sent"
+        );
     }
 }

@@ -105,11 +105,13 @@ pub use crate::parts_band::{BandShape, BandView, PartsBand};
 pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{
-    Arrange, ArrangeHit, Overlay, PartKind, PartLine, PlayedChords, Screen, Shown,
+    Arrange, ArrangeHit, Awaited, Overlay, PartKind, PartLine, PlayedChords, Screen, Shown,
 };
 pub use crate::staff_lane::LaneClef;
 pub use crate::staff_roll::StaffLine;
 pub use crate::text::{FontProblem, Text};
-pub use crate::view::{DrumTrack, DrumTracks, LaneDrums, LaneSimplify, PartView, PianoRoll};
+pub use crate::view::{
+    DrumTrack, DrumTracks, LaneDrums, LaneSimplify, PartView, PianoRoll, simplified_strikes,
+};
 pub use sm_locale::Locale;
 pub use sm_qr::{EcLevel, QrMatrix};

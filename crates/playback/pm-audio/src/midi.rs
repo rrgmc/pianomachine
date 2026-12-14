@@ -14,7 +14,10 @@
 //! None of this needs `midir`; a player with no queues ([`crate::Player::new`] alone) behaves as
 //! before.
 
+use std::sync::Arc;
 use std::time::Instant;
+
+use crate::wait::Presses;
 
 /// How many messages the queue to the MIDI thread holds. A seek sends the instruments of the new
 /// position at once, a few dozen messages per channel ([`crate::chase`]), or, in the rare song it
@@ -94,29 +97,40 @@ pub type MidiEvents = rtrb::Consumer<MidiEvent>;
 /// goes.
 pub type Thru = rtrb::Producer<[u8; 3]>;
 
-/// The ends of the two queues that are not the player's, for the MIDI thread and the MIDI input.
+/// The ends of the two queues that are not the player's, for the MIDI thread and the MIDI input,
+/// and the input's key presses, which the player's wait mode reads.
 pub struct MidiQueues {
     /// What the player sends to the port.
     pub events: MidiEvents,
     /// Where the input's notes go to be played.
     pub thru: Thru,
+    /// Where the input counts the keys struck.
+    pub presses: Arc<Presses>,
 }
 
-/// The player's ends of the two queues, made by [`queues`].
+/// The player's ends of the two queues, and the presses, made by [`queues`].
 pub struct PlayerQueues {
     pub(crate) events: rtrb::Producer<MidiEvent>,
     pub(crate) thru: rtrb::Consumer<[u8; 3]>,
+    pub(crate) presses: Arc<Presses>,
 }
 
-/// Makes the two queues: the player's ends, for [`crate::Player::with_midi`], and the others.
+/// Makes the two queues and the presses: the player's ends, for [`crate::Player::with_midi`], and
+/// the others.
 pub fn queues() -> (PlayerQueues, MidiQueues) {
     let (events, events_rx) = rtrb::RingBuffer::new(MIDI_QUEUE_CAPACITY);
     let (thru_tx, thru) = rtrb::RingBuffer::new(THRU_QUEUE_CAPACITY);
+    let presses = Arc::new(Presses::default());
     (
-        PlayerQueues { events, thru },
+        PlayerQueues {
+            events,
+            thru,
+            presses: Arc::clone(&presses),
+        },
         MidiQueues {
             events: events_rx,
             thru: thru_tx,
+            presses,
         },
     )
 }

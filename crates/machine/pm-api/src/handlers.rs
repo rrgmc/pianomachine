@@ -384,8 +384,8 @@ pub async fn swap_letters(
 }
 
 /// `PUT /api/v1/lanes/{lane}/settings/{setting}`: one of a lane's switches (`i-play`, `solo`,
-/// `hide`: `true`, `false`, or no body to turn it over) or settings (a value's name, as the
-/// lane's `settings` list them).
+/// `hide`: `true`, `false`, or no body to turn it over), `wait` (`true`, or no body: wait mode
+/// waits on this lane of notes), or settings (a value's name, as the lane's `settings` list them).
 pub async fn lane_setting(
     State(state): State<ApiState>,
     RoutePath((lane, setting)): RoutePath<(String, String)>,

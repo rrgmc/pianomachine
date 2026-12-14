@@ -28,7 +28,7 @@ thread never touches either.
 
 When the audio output fails and the app opens another, `Midi::replace_queues` hands the thread
 the new player's queue (what the old one held is sent first) and swaps the thru queue's producer
-under the mutex the input's callback uses; the ports stay open. `Midi::notes_off`, sent when the
+and the key presses under the mutex the input's callback uses; the ports stay open. `Midi::notes_off`, sent when the
 old output is dropped, ends what the dead player left sounding on the port, as a pause does.
 
 Each turn it: takes requests; every second looks at the port lists; drains the audio thread's
@@ -157,6 +157,11 @@ was listed as "Digital Keyboard".
   Part" SysEx, or a reset, of its own) goes into two `AtomicU64`s that `Midi::held`
   reads each frame with no lock; the drum channels' keys into two more, read by
   `Midi::held_drums`, which mark the drum pads.
+- **Key presses**: each note-on with a velocity, on a channel read, bumps the key's count in
+  `pm-audio`'s `Presses`, the drum channels' (by the `HeldKeys` rule above) apart, for
+  [wait mode](audio.md#wait-mode). A key sounding on several channels at once (an arranger's
+  layered voices) counts once per channel, which the gate takes as one strike; a note-off
+  counts nothing.
 - **Connections are numbered**; the callback of one being closed is ignored, and closing clears
   the keys, so a lost input never leaves keys lit.
 - **Channels read** (`channels`): `Tap::hear` drops what `passes` refuses for the channels
@@ -169,9 +174,10 @@ was listed as "Digital Keyboard".
   still ends what it let through before. `Midi::thru_held` gives the app its tag and notice.
 - **Thru**: `ThruFilter` lets note-ons and the sustain pedal through while thru is on, and
   whatever ends a note or pedal it let through even after thru is off, so nothing hangs. They go
-  into `pm-audio`'s thru queue, which the player plays where the song goes. The queue's producer
-  and the filter share one mutex (`ThruOut`), locked by the callback for each message, by the
-  thread when it closes the input, and by `replace_queues`; never by the audio thread. The input
+  into `pm-audio`'s thru queue, which the player plays where the song goes. The queue's producer,
+  the filter and the presses share one mutex (`ToPlayer`), locked by the callback for each
+  message, by the thread when it closes the input, and by `replace_queues`; never by the audio
+  thread, which reads the presses' atomics. The input
   ignores SysEx and clock; Active Sensing goes to the watch below and nowhere else.
 - **An input closed** (lost, or another chosen) ends what thru let through and is still down:
   `ThruFilter::release` gives a note-off for each key and the pedal up for each channel, pushed
@@ -217,7 +223,7 @@ The pure parts are tested on their own: port matching, numbering and cycling (`p
 open/keep/lost decisions over fake port lists (`link`), the Active Sensing verdicts over
 fake times (`liveness`), the fallback and its notices (`follow`),
 ordering, late drops, reset and pause messages (`schedule`), the level's scaling (`level`),
-held keys and thru (`held`), and in
+held keys, thru and the presses counted (`held`, `worker`), and in
 `pm-audio` the order of what the player queues on a seek, a mute, a pause and a switch. The thread
 is tested against a port that is not there. The `play` example checks the rest on real ports: with
 `--in` on a loopback port it checks MIDI in end to end.

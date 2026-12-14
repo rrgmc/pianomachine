@@ -286,6 +286,39 @@ back; `Lanes::shown` (there and not hidden) is what the boxes close up by. Views
 text (`v3::View::layout`, `"layout"`), and `--layout` (`lane_args`, letters only, each a lane the
 other options made) sets it after the lanes are built.
 
+**So does the wait lane** (`Lanes::wait`, the [decision](../decisions/playback.md#the-song-can-wait-for-the-players-notes-on-one-lane)):
+`Lanes` holds it through every change (`hold_wait`, after `add`, `remove`, `put`, `set_shows`,
+`restore` and `from_old`; `swap` carries it with its lane): kept while it `can_wait` (a lane of
+notes, which is of keys, a staff or drums by the parts on it; never chords or lyrics), else the
+lowest letter that can, else none. `Lanes::set_wait` refuses a lane that cannot wait. A lane
+set to chords with only drums on it draws as drums but cannot wait: `Lanes` knows no part kinds.
+`pm_machine_core::wait::wait_notes` gives the notes the song waits for, `(time_us, key, drums)`
+sorted: the wait lane's parts' melodic notes on the keyboard's range (`Song::shown_key_range`),
+or on a lane where only drum notes fall, its hits; with Simplify on, only the strikes
+`pm_display::simplified_strikes` keeps, the merge the lane is drawn with. Wait mode itself is
+`Practice::wait`, the song's own, set by `Practice::for_new_song` with its speed.
+
+**One hook keeps the notes waited for**: `App::wait_changed` recomputes `App::wait_notes`
+(empty with wait mode off) whenever anything they depend on changes. `App::lanes_changed` ends
+in it, and every change to the lanes ends there: the wait lane moved (`App::set_wait_lane`, from
+the Lanes panel's `LanesHit::Wait`, the stage's `lane_wait_hit` or the API's `wait` lane
+setting), a part put on or off a lane, a lane's Simplify, a view applied, Reset, and a song shown
+(`App::set_up_as_left`); `App::show` calls it for the same song regrouped, `App::toggle_wait` when
+wait mode is switched (the Practice panel's switch, **Shift+W**), and `--wait` after the song
+named opens. `toggle_wait` turns it on only with a MIDI input connected (`App::wait_input`,
+`MidiState::input_open`); `--wait` sets it as asked, since the input opens with the audio output,
+later. The hook ends in `App::send_wait`, which hands the player `Command::Wait` with
+`pm_audio::WaitPoints` built from the notes, or `None` while wait mode is off, there is nothing to
+wait on or no MIDI input is connected; it is sent again after a song's `Command::Load` (which
+clears it: `show` reaches the hook after the load), when an output opens again (`open_audio`), and
+when the input comes or goes (`App::poll_midi` watches `input_open`). An input lost while the song
+stands at a point pauses it with a notice (`App::wait_input_changed`), rather than leaving it
+waiting. The screen's lit keys come from `App::awaited`, the one place that feeds
+`Shown::awaited`: the wait lane, and the keys awaited and struck from `pm_audio::Shared::awaited`
+while the song stands at a point, pulsing at `WAIT_PULSE_HZ`. While it stands there the clock is
+held at the point (`Clock::hold`): what is shown runs on to it, as heard, and stops, rather than
+being carried past it.
+
 **The Stage drags its dividers.** A press on the stage, after the lists, the frame and the panels
 have passed on it, goes to `App::stage_press`, in the stage's own pixels: off All parts, a press
 within `Screen::DIVIDER_SLOP` points of a divider's gap (`Loaded::divider_at`, over
@@ -366,7 +399,9 @@ for a folder a cloud drive changes; they are written at once on every change, an
 with none has no file.
 
 The files are views schema v3 (`views::v3`, `"views_version": 3`): each view's `lanes` by letter
-(`ViewLane`: name, shows, from, drawn, bass, clef, drums, I play, solo, hidden) and its `parts`
+(`ViewLane`: name, shows, from, drawn, bass, clef, drums, simplify, I play, solo, hidden), the
+`wait_lane` (`"A"` to `"F"`, left out with none; a view without it, or naming a lane that cannot
+wait, waits on the lowest letter that can, as `Lanes::restore` leaves it) and its `parts`
 (`v3::PartSetting`: name and channels, `lane` as `"A"` or `null`, its own `muted` and `solo`, color,
 chord part), and the drum pads; a setting at its default is left out, a name this build does not
 know reads as the default, and unknown fields are read past. `v3::View::capture` makes one from
@@ -413,8 +448,9 @@ the same hash, grouped the other way, keeps `App::applied_view`.
 folder: beside `PM_VIEWS` when it is set (set and empty keeps none), else beside
 `views::default_folder`, whatever `Settings::views_folder` says, so it stays on the device and is
 never exported, imported or moved with the views. A file is `last::File`: `views_version` 3, the
-title, and the setup under `last` as a `v3::View` whose name is empty and left out (`View::name` is
-`serde(default)`, skipped when empty). A file that does not read, or of another `views_version`,
+title, the setup under `last` as a `v3::View` whose name is empty and left out (`View::name` is
+`serde(default)`, skipped when empty), its `speed` (full speed when missing) and `wait_mode`
+(left out while off, and off when missing), which no view keeps. A file that does not read, or of another `views_version`,
 loads as `None`: the song opens as new. A screenshot's run uses `Store::none`.
 
 `App::show` calls `App::keep_last` first, so the song leaving writes its setup, then for a new song

@@ -1,0 +1,215 @@
+//! The notes wait mode waits for: the note-ons of the parts on the wait lane ([`Lanes::wait`]),
+//! as that lane draws them. See [the
+//! decision](../../../docs/decisions/playback.md#the-song-can-wait-for-the-players-notes-on-one-lane).
+//!
+//! **What the lane draws, no more**: a lane of notes with a melodic part on it draws its parts'
+//! melodic notes, and their drum notes fall in the strip beside the keys, so only the melodic
+//! notes are waited for; a lane where only drum notes fall is a lane of drums, and its hits are.
+//! A stray key the keyboard is not fitted to ([`Song::shown_key_range`]) is drawn on no key, so
+//! it is not waited for either, and it does not make a lane of drums one of keys. On a lane set
+//! to simplify its notes, only the strikes it draws are waited for
+//! ([`pm_display::simplified_strikes`], the merge the lane is drawn with).
+
+use pm_display::{LaneShows, LaneSimplify};
+use pm_song::{Note, Parts, Song};
+
+use crate::lanes::Lanes;
+
+/// A note wait mode waits for: when it starts, in microseconds; its key as the song has it,
+/// untransposed; and whether it is a drum hit (its key a drum sound) rather than a pitch.
+pub type WaitNote = (u64, u8, bool);
+
+/// The notes the song waits for on `lanes`' wait lane, `song`'s notes grouped by `parts`, sorted
+/// by time, then key, then drums, each once; none when there is no wait lane.
+#[must_use]
+pub fn wait_notes(song: &Song, parts: &Parts, lanes: &Lanes) -> Vec<WaitNote> {
+    let Some(letter) = lanes.wait() else {
+        return Vec::new();
+    };
+    let Some(lane) = lanes.lane(letter).filter(|l| l.shows == LaneShows::Notes) else {
+        return Vec::new();
+    };
+    let on = lanes.parts_on(letter);
+    let shown = song.shown_key_range();
+    let melodic =
+        |note: &Note| !note.drums && shown.is_some_and(|(lo, hi)| (lo..=hi).contains(&note.key));
+    let notes = || {
+        song.notes.iter().enumerate().filter(|&(i, _)| {
+            parts
+                .note_part
+                .get(i)
+                .is_some_and(|&part| on.contains(&usize::from(part)))
+        })
+    };
+    let drums = !notes().any(|(_, note)| melodic(note));
+    let struck = (lane.simplify == LaneSimplify::On && !drums)
+        .then(|| pm_display::simplified_strikes(&song.notes, &parts.note_part));
+    let mut out: Vec<WaitNote> = notes()
+        .filter(|&(i, note)| {
+            if drums {
+                note.drums
+            } else {
+                melodic(note)
+                    && struck
+                        .as_ref()
+                        .is_none_or(|struck| struck.get(i).copied().unwrap_or(true))
+            }
+        })
+        .map(|(_, note)| (note.start_us, note.key, note.drums))
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pm_display::Letter;
+    use pm_song::Part;
+
+    /// A note of `key` from `start_ms` for 200 ms, a drum hit when `drums`.
+    fn note(start_ms: u64, key: u8, drums: bool) -> Note {
+        Note {
+            start_us: start_ms * 1000,
+            end_us: start_ms * 1000 + 200_000,
+            key,
+            velocity: 100,
+            channel: if drums { 9 } else { 0 },
+            track: 0,
+            drums,
+            bend: pm_song::Bend::NONE,
+        }
+    }
+
+    /// A song of `notes` (each with its part), in start order, and its parts.
+    fn song(notes: &[(Note, u8)], count: usize) -> (Song, Parts) {
+        let mut notes = notes.to_vec();
+        notes.sort_by_key(|(note, _)| note.start_us);
+        let song = Song {
+            notes: notes.iter().map(|&(note, _)| note).collect(),
+            ..Song::default()
+        };
+        let parts = Parts {
+            parts: (0..count)
+                .map(|i| Part {
+                    name: format!("Part {i}"),
+                    program: Some(0),
+                    selectors: Vec::new(),
+                })
+                .collect(),
+            event_part: Vec::new(),
+            note_part: notes.iter().map(|&(_, part)| part).collect(),
+        };
+        (song, parts)
+    }
+
+    /// Melody on part 0 (a strummed G twice, with G an octave up), bass on part 1, drums on part 2.
+    fn band() -> (Song, Parts) {
+        song(
+            &[
+                (note(0, 55, false), 0),
+                (note(0, 59, false), 0),
+                (note(0, 67, false), 0),
+                (note(250, 55, false), 0),
+                (note(250, 59, false), 0),
+                (note(250, 67, false), 0),
+                (note(1000, 60, false), 0),
+                (note(0, 40, false), 1),
+                (note(500, 43, false), 1),
+                (note(0, 36, true), 2),
+                (note(500, 38, true), 2),
+                (note(500, 42, true), 2),
+            ],
+            3,
+        )
+    }
+
+    #[test]
+    fn no_wait_lane_waits_for_nothing() {
+        let (song, parts) = band();
+        let mut lanes = Lanes::new(3);
+        assert!(wait_notes(&song, &parts, &lanes).is_empty());
+        lanes.add(LaneShows::Chords).unwrap();
+        assert!(
+            wait_notes(&song, &parts, &lanes).is_empty(),
+            "chords never wait"
+        );
+    }
+
+    #[test]
+    fn a_lane_of_notes_waits_for_its_parts_melodic_notes_in_order() {
+        let (song, parts) = band();
+        let mut lanes = Lanes::new(3);
+        let a = lanes.put_on_new(1).unwrap();
+        lanes.put(0, Some(a));
+        // The drums beside the melody fall in the strip, not on the lane: not waited for.
+        lanes.put(2, Some(a));
+        assert_eq!(lanes.wait(), Some(a));
+        assert_eq!(
+            wait_notes(&song, &parts, &lanes),
+            [
+                (0, 40, false),
+                (0, 55, false),
+                (0, 59, false),
+                (0, 67, false),
+                (250_000, 55, false),
+                (250_000, 59, false),
+                (250_000, 67, false),
+                (500_000, 43, false),
+                (1_000_000, 60, false),
+            ]
+        );
+        // Another lane chosen, its own parts' only.
+        lanes.put(1, None);
+        let b = lanes.put_on_new(1).unwrap();
+        assert!(lanes.set_wait(b));
+        assert_eq!(
+            wait_notes(&song, &parts, &lanes),
+            [(0, 40, false), (500_000, 43, false)]
+        );
+    }
+
+    #[test]
+    fn a_simplified_lane_waits_for_what_it_draws() {
+        let (song, parts) = band();
+        let mut lanes = Lanes::new(3);
+        let a = lanes.put_on_new(0).unwrap();
+        lanes.edit(a, |lane| lane.simplify = LaneSimplify::On);
+        // The strum again merged into the first, the G an octave up folded.
+        assert_eq!(
+            wait_notes(&song, &parts, &lanes),
+            [(0, 55, false), (0, 59, false), (1_000_000, 60, false)]
+        );
+    }
+
+    #[test]
+    fn a_lane_of_drums_waits_for_its_hits() {
+        let (song, parts) = band();
+        let mut lanes = Lanes::new(3);
+        let a = lanes.put_on_new(2).unwrap();
+        // Simplify leaves drums as they are.
+        lanes.edit(a, |lane| lane.simplify = LaneSimplify::On);
+        assert_eq!(lanes.wait(), Some(a));
+        assert_eq!(
+            wait_notes(&song, &parts, &lanes),
+            [(0, 36, true), (500_000, 38, true), (500_000, 42, true)]
+        );
+    }
+
+    #[test]
+    fn a_stray_key_is_not_waited_for_and_leaves_a_lane_of_drums_one() {
+        // Part 0 plays two octaves of a tune, 120 notes; part 1, drums, has one stray key-0 note.
+        let mut notes: Vec<(Note, u8)> = (0..120u64)
+            .map(|i| (note(i * 100, 60 + (i % 24) as u8, false), 0))
+            .collect();
+        notes.push((note(0, 36, true), 1));
+        notes.push((note(100, 0, false), 1));
+        let (song, parts) = song(&notes, 2);
+        assert!(song.shown_key_range().is_some_and(|(lo, _)| lo > 0));
+        let mut lanes = Lanes::new(2);
+        lanes.put_on_new(1).unwrap();
+        assert_eq!(lanes.wait(), Letter::parse("A"));
+        assert_eq!(wait_notes(&song, &parts, &lanes), [(0, 36, true)]);
+    }
+}

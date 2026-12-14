@@ -1396,6 +1396,11 @@ is confirmed briefly on the screen, and the status line says when the metronome 
 count-in off, and counts the count-in down. `--metronome` and `--no-count-in` set them at the
 start.
 
+**`Shift+W` turns [wait mode](playback.md#the-song-can-wait-for-the-players-notes-on-one-lane) on
+and off** (2026-12-14), in an app built with MIDI. `W` alone is thinning for a slow link, also a
+MIDI setting, and W says *wait*. A change is confirmed in a notice; with no MIDI input connected
+the key says that one is needed and changes nothing. `--wait` starts the song named with it on.
+
 **`[` and `]` make the click quieter and louder, in 10% steps from 10% to 200% of its own
 level** (2026-11-30). The metronome's click is generated over the song, so how it sits against the
 song depends on the bank and the speakers; a player who finds it too loud or lost in the mix needs

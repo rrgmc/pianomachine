@@ -416,7 +416,7 @@ Each song opens with the parts as you last left them: its lanes, their names and
 they stand on the Stage, which lane each part is on, which parts are muted or soloed and their
 colors, curated or by channel, the chord part, and the drum tracks muted or soloed. It plays at
 the speed you left it at, and a song you never slowed down at its own tempo, whatever speed the
-song before it played at. Every song opens on the Stage, with All parts off. Nothing needs saving:
+song before it played at; and in wait mode if you left it in wait mode. Every song opens on the Stage, with All parts off. Nothing needs saving:
 a change is kept as you make it. The transpose and the loop still start afresh.
 
 - **Reset** (**R**) starts the song again as it first opened, and that is what the next opening
@@ -1070,11 +1070,38 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and s
 - **Metronome**: clicks every beat, the first of each bar higher. The metronome and count-in follow
   the song's own tempo and time signature, at the speed you set.
 
+### Wait mode
+
+With a MIDI keyboard connected as the input, the song can wait for you: at each note of one lane
+it stops until you play that note, then goes on. Turn it on with **Wait for me** in the Practice
+panel, or **Shift+W**; `--wait` opens the song named with it on. Each song keeps its own, as it
+keeps its speed. It needs a MIDI input ([Playing over MIDI](#playing-over-midi)): with none, the
+switch is greyed and says so, and **Shift+W** says one is needed and changes nothing. A copy of
+PianoMachine built without MIDI has no switch at all.
+
+- **The lane it waits on.** While wait mode is on, every lane of notes has a small hourglass after
+  its letter, on the Stage and in the Lanes panel's cards. It is lit, in the lane's color, on the
+  lane the song waits on, and dim on the others: click or tap a dim one to wait on that lane
+  instead. One lane of notes is always the one waited on, the first one unless you pick another;
+  lanes of chords and lyrics never are. A view keeps the lane it waited on, and so does the song's
+  last setup.
+- **Which notes.** The notes of the lane's parts, as the lane shows them: with **Simplify** on,
+  only the notes it keeps. A lane of drums waits for its hits, on the pads.
+- **The keys it waits for** pulse in the lane's color on that lane's keyboard, or on its drum
+  pads, and turn solid as you strike them.
+- **How it waits.** At a chord, every note of it must be struck; a key still held from the note
+  before must be struck again. Wrong keys are ignored: the song just keeps waiting. What was
+  already sounding rings on while it waits, and the metronome and lyrics wait with it.
+- **Playing in time, it never stops.** A note struck as it reaches the keys, or a little early,
+  lets the song go straight on, so you can play along and it waits only where you hesitate.
+- **If the MIDI input goes** while the song waits, the song pauses and says so; with no input it
+  plays through, and waits again once one is connected.
+
 ### The panels
 
 The **Practice** panel has the same aids: speed and transpose − and + (right-click, or long-press
-on a touch screen, speed − or + to step by 10% instead of 5%), the metronome, the
-count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
+on a touch screen, speed − or + to step by 10% instead of 5%), **Wait for me** (with MIDI only),
+the metronome, the count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
 The bottom bar's **Loop** button does the same three steps.
 
 The **View** and **Settings** panels are in sections, each headed by its name and a line saying
@@ -1257,6 +1284,7 @@ pianomachine --midi-out "Roland" --midi-in "Keystation" song.kar
 | **Shift+O** / **Shift+I** | Open a list of outputs or inputs (or click "Out:" or "In:" at the top right) | |
 | **T** | Turn thru on or off | `--midi-thru` |
 | **W** | Thin the MIDI stream, for slow links | `--midi-thin` |
+| **Shift+W** | Wait mode: the song waits for your notes ([Wait mode](#wait-mode)) | `--wait` |
 | **Shift+[** / **Shift+]** | Send the song quieter or louder to the device | `--midi-level PERCENT` |
 
 A device name can be given in part and in any case. The top right says where the song plays,
@@ -1746,5 +1774,6 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Shift+O** / **Shift+I** | List of MIDI outputs, inputs |
 | **T** | MIDI thru |
 | **W** | Thin the MIDI stream |
+| **Shift+W** | Wait mode on or off (with a MIDI input) |
 | **Shift+[** / **Shift+]** | The song quieter, louder on the MIDI device |
 | **Ctrl+Backspace** / **Alt+Backspace** | While typing a search or a name, clear it all |

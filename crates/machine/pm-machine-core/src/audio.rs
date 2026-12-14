@@ -243,6 +243,7 @@ mod tests {
             metronome: true,
             count_in: false,
             click_volume: 60,
+            wait: false,
         };
         let commands = restore_commands(&practice, Some(song()), true);
         let names: Vec<String> = commands.iter().map(describe).collect();
@@ -345,6 +346,7 @@ mod tests {
             Command::CountIn(on) => format!("CountIn {on}"),
             Command::ClickVolume(percent) => format!("ClickVolume {percent}"),
             Command::MidiOut(on) => format!("MidiOut {on}"),
+            Command::Wait(points) => format!("Wait {}", points.is_some()),
         }
     }
 }

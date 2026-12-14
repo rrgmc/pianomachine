@@ -69,6 +69,7 @@ keys-next-port = próxima saída / entrada MIDI
 keys-list-ports = listar as saídas / entradas
 keys-thru = thru
 keys-thin = enxugar para uma ligação lenta
+keys-wait = esperar por mim: a música espera suas notas
 keys-midi-level = música mais baixa / mais alta no dispositivo
 
 ## A lista de músicas
@@ -239,6 +240,12 @@ notice-metronome-on = Metrônomo ligado
 notice-metronome-off = Metrônomo desligado
 notice-count-in-on = Contagem ligada
 notice-count-in-off = Contagem desligada
+notice-wait-on = Esperando por você na pista { $lane }
+notice-wait-off = Sem esperar
+notice-wait-needs-input = Esperar por você precisa de uma entrada MIDI
+notice-wait-no-lane = Esperando por você: nenhuma pista de notas para esperar
+notice-wait-lane = A música espera na pista { $lane }
+notice-wait-input-lost = A entrada MIDI sumiu: pausado onde a música esperava
 notice-no-lyrics = Esta música não tem letra
 notice-lyrics-on = Letra ligada
 notice-lyrics-two-lines-on = Letra em duas linhas ligada

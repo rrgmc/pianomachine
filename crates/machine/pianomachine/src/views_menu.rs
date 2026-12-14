@@ -422,6 +422,7 @@ mod tests {
                     by_channel: false,
                     lanes: Vec::new(),
                     layout: None,
+                    wait_lane: None,
                     parts: Vec::new(),
                     drum_muted: Vec::new(),
                     drum_solo: Vec::new(),

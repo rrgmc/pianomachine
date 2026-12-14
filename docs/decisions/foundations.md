@@ -21,7 +21,9 @@ packages come before anything that listens to the player (2026-11-30).
 
 Not in v1:
 
-- **MIDI-input practice** (a wait mode that holds the song until the right key is pressed).
+- ~~**MIDI-input practice** (a wait mode that holds the song until the right key is pressed).~~
+  Taken up on 2026-12-14: [the song can wait for the player's notes on one
+  lane](playback.md#the-song-can-wait-for-the-players-notes-on-one-lane).
 - **Instrument views** other than the piano roll and the drum tracks: a fretboard, a pitch track and
   chord boxes come next; see
   [After v1, a fretboard, a pitch track and chord boxes](display.md#after-v1-a-fretboard-a-pitch-track-and-chord-boxes).

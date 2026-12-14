@@ -12,6 +12,7 @@ use crate::click::{CLICK_NOTES, Click, DRUM_CHANNEL};
 use crate::midi::{MidiEvent, MidiMessage, PlayerQueues};
 use crate::mutes::Mutes;
 use crate::sequencer::{MidiSink, Sequencer};
+use crate::wait::{AtomicKeys, Awaited, Presses, WaitPoints};
 
 /// Frames rendered between two looks at the sequencer: events land at most this late.
 const BLOCK_FRAMES: usize = 64;
@@ -50,6 +51,9 @@ pub enum Command {
     /// silenced and the one taken is brought to the song's position as a seek does. Ignored by
     /// a player with no MIDI queue ([`Player::with_midi`]).
     MidiOut(bool),
+    /// Wait at these points for the MIDI input's keys ([`crate::wait`]), or with `None` stop
+    /// waiting. The points replaced are handed back. A new song does not wait: send its own.
+    Wait(Option<Arc<WaitPoints>>),
 }
 
 /// Something the player replaced, handed back so it is dropped off the audio thread.
@@ -58,6 +62,8 @@ pub enum Retired {
     Song(Arc<Song>, Arc<Parts>),
     /// A synthesizer no longer used.
     Synth(Box<Synthesizer>),
+    /// Wait points no longer waited at.
+    Wait(Arc<WaitPoints>),
 }
 
 /// What the player tells the UI thread, without locks.
@@ -82,9 +88,25 @@ pub struct Shared {
     /// microseconds of the wall clock: what is left of the buffer just rendered, plus the output
     /// latency. The screen runs this far behind the reports to show what is heard.
     pub heard_lag_us: AtomicU64,
+    /// How much later than [`Shared::heard_lag_us`] a player in time strikes, in microseconds,
+    /// set by the UI thread: the person's note timing when it is later (above zero), for what
+    /// the device does not report. Wait mode allows for it as for the lag
+    /// ([`crate::Sequencer::set_heard_lag`]).
+    pub strikes_later_us: AtomicU64,
     /// Set from outside the UI thread (SDL's background event watch) to pause the player on its
     /// next block without touching the single-producer command queue. Cleared when taken.
     pub pause_requested: AtomicBool,
+    /// Whether the song is stopped at a wait point for the player's keys ([`Command::Wait`]).
+    /// The position does not move meanwhile. False while paused.
+    pub waiting: AtomicBool,
+    /// While waiting: the melodic keys awaited, transposed as the song sends them.
+    pub awaited_keys: AtomicKeys,
+    /// While waiting: the drum keys awaited.
+    pub awaited_drums: AtomicKeys,
+    /// While waiting: the melodic keys awaited that have been struck since the song stopped.
+    pub struck_keys: AtomicKeys,
+    /// While waiting: the drum keys awaited that have been struck.
+    pub struck_drums: AtomicKeys,
 }
 
 impl Shared {
@@ -94,6 +116,26 @@ impl Shared {
     /// the app's own thread is being parked.
     pub fn request_pause(&self) {
         self.pause_requested.store(true, Ordering::Release);
+    }
+
+    /// While the song waits for the player's keys, the keys awaited and those struck.
+    pub fn awaited(&self) -> Option<Awaited> {
+        self.waiting.load(Ordering::Acquire).then(|| Awaited {
+            keys: self.awaited_keys.load(),
+            drums: self.awaited_drums.load(),
+            struck_keys: self.struck_keys.load(),
+            struck_drums: self.struck_drums.load(),
+        })
+    }
+
+    /// Says whether the song waits, and for what.
+    fn store_awaited(&self, awaited: Option<Awaited>) {
+        let a = awaited.unwrap_or_default();
+        self.awaited_keys.store(a.keys);
+        self.awaited_drums.store(a.drums);
+        self.struck_keys.store(a.struck_keys);
+        self.struck_drums.store(a.struck_drums);
+        self.waiting.store(awaited.is_some(), Ordering::Release);
     }
 }
 
@@ -119,6 +161,9 @@ pub struct Player {
     count_in: bool,
     /// When the first frame of the next [`Player::render`] will be heard, if the output said.
     heard_at: Option<Instant>,
+    /// The MIDI input's key presses, which wait mode waits for: the queues' ([`Player::with_midi`]),
+    /// or counts nothing bumps.
+    presses: Arc<Presses>,
     /// Sub-microsecond remainder carried between blocks, so time does not drift.
     remainder: u64,
     left: Vec<f32>,
@@ -151,6 +196,7 @@ impl Player {
             metronome: false,
             count_in: false,
             heard_at: None,
+            presses: Arc::new(Presses::default()),
             remainder: 0,
             left: vec![0.0; BLOCK_FRAMES],
             right: vec![0.0; BLOCK_FRAMES],
@@ -167,6 +213,7 @@ impl Player {
             active: false,
             due: Instant::now(),
         });
+        self.presses = queues.presses;
         self
     }
 
@@ -253,7 +300,13 @@ impl Player {
         self.remainder = scaled % sample_rate;
         let elapsed = scaled / sample_rate;
         let mut sink = self.out.sink(&self.shared);
+        // A player in time strikes when the note is heard, and later still by the note timing
+        // the person set for what the device does not report.
+        let lag = self.shared.heard_lag_us.load(Ordering::Relaxed);
+        let late = self.shared.strikes_later_us.load(Ordering::Relaxed);
+        sequencer.set_heard_lag(lag.saturating_add(late));
         sequencer.advance(elapsed, &self.shared.mutes, &mut sink);
+        self.shared.store_awaited(sequencer.waiting());
         self.shared
             .counting_in
             .store(sequencer.counting_in(), Ordering::Release);
@@ -265,6 +318,7 @@ impl Player {
             // A song can end with a pedal down, or with notes the file never ends.
             self.playing = false;
             self.shared.playing.store(false, Ordering::Release);
+            self.shared.store_awaited(None);
             self.out.notes_off(&self.shared);
         }
     }
@@ -304,6 +358,8 @@ impl Player {
         }
         self.shared.counting_in.store(0, Ordering::Release);
         self.shared.playing.store(false, Ordering::Release);
+        // Playing on seeks where the song is, which waits at the point afresh.
+        self.shared.store_awaited(None);
         self.out.notes_off(&self.shared);
         self.lifted = true;
     }
@@ -315,11 +371,16 @@ impl Player {
                     let mut sequencer = Sequencer::new(song, parts);
                     sequencer.set_speed(self.speed);
                     sequencer.set_metronome(self.metronome);
-                    if let Some(old) = self.sequencer.replace(sequencer) {
+                    if let Some(mut old) = self.sequencer.replace(sequencer) {
                         let (song, parts) = (Arc::clone(old.song()), Arc::clone(old.parts()));
+                        let wait = old.take_wait();
                         drop(old);
                         self.retire(Retired::Song(song, parts));
+                        if let Some(points) = wait {
+                            self.retire(Retired::Wait(points));
+                        }
                     }
+                    self.shared.store_awaited(None);
                     self.out.sink(&self.shared).song_reset();
                     self.playing = false;
                     self.lifted = false;
@@ -368,8 +429,23 @@ impl Player {
                     }
                 }
                 Command::MidiOut(on) => self.midi_out(on),
+                Command::Wait(points) => self.wait(points),
             }
         }
+    }
+
+    /// Waits at `points` from now on, or stops waiting.
+    fn wait(&mut self, points: Option<Arc<WaitPoints>>) {
+        let old = match &mut self.sequencer {
+            Some(sequencer) => sequencer.set_wait(points, &self.presses),
+            // No song: nothing to wait in; a song loaded after waits only when told.
+            None => points,
+        };
+        if let Some(old) = old {
+            self.retire(Retired::Wait(old));
+        }
+        let awaited = self.sequencer.as_ref().and_then(Sequencer::waiting);
+        self.shared.store_awaited(awaited.filter(|_| self.playing));
     }
 
     /// Starts or resumes playing, counting a bar in from the start or the loop's A.
@@ -432,6 +508,7 @@ impl Player {
         sequencer.seek(position_us, &mut sink);
         self.lifted = false;
         self.shared.counting_in.store(0, Ordering::Release);
+        self.shared.store_awaited(None);
         self.remainder = 0;
         self.shared
             .position_us
@@ -582,6 +659,7 @@ impl MidiSink for Sink<'_> {
 mod tests {
     use super::*;
     use crate::midi::{MidiEvents, MidiQueues, Thru};
+    use crate::wait::{Presses, WaitPoints};
     use pm_song::{Event, Part, Selector};
 
     fn load(song: Arc<Song>, number: u64) -> Command {
@@ -619,7 +697,7 @@ mod tests {
     /// A player with MIDI queues, sending to the port.
     fn midi_player() -> (Player, Producer<Command>, MidiEvents, Thru) {
         let (mut player, mut commands, _retired, _shared) = player();
-        let (ours, MidiQueues { events, thru }) = crate::midi::queues();
+        let (ours, MidiQueues { events, thru, .. }) = crate::midi::queues();
         player = player.with_midi(ours);
         commands.push(Command::MidiOut(true)).ok();
         (player, commands, events, thru)
@@ -1061,5 +1139,144 @@ mod tests {
         commands.push(Command::Play).ok();
         player.render(&mut [0.0; 128], 2);
         assert!(shared.playing.load(Ordering::Acquire));
+    }
+
+    /// A player whose song waits for 60 at 0.2 s, with MIDI queues for the presses, and those
+    /// presses. The song is a note of 60 at 0.2 s on a second long song.
+    fn waiting_player() -> (
+        Player,
+        Producer<Command>,
+        Consumer<Retired>,
+        Arc<Shared>,
+        Arc<Presses>,
+    ) {
+        let (player, mut commands, retired, shared) = player();
+        let (ours, queues) = crate::midi::queues();
+        let player = player.with_midi(ours);
+        let event = |time_us, command, data2| Event {
+            time_us,
+            channel: 0,
+            command,
+            data1: 60,
+            data2,
+            track: 0,
+        };
+        let song = Arc::new(Song {
+            events: vec![event(200_000, 0x90, 100), event(300_000, 0x80, 0)],
+            duration_us: 1_000_000,
+            ..Song::default()
+        });
+        commands.push(load(song, 1)).ok();
+        let points = WaitPoints::new([(200_000, 60, false)]);
+        commands.push(Command::Wait(Some(Arc::new(points)))).ok();
+        (player, commands, retired, shared, queues.presses)
+    }
+
+    /// Renders `ms` milliseconds at 48 kHz.
+    fn render_ms(player: &mut Player, ms: usize) {
+        player.render(&mut vec![0.0; 48 * ms * 2], 2);
+    }
+
+    #[test]
+    fn the_song_waits_for_the_keys_and_says_so() {
+        let (mut player, mut commands, _retired, shared, presses) = waiting_player();
+        commands.push(Command::Play).ok();
+        render_ms(&mut player, 300);
+        assert_eq!(shared.position_us.load(Ordering::Acquire), 200_000);
+        let awaited = shared.awaited().expect("waiting");
+        assert_eq!(awaited.keys, 1 << 60);
+        assert_eq!(awaited.struck_keys, 0);
+        assert!(
+            shared.playing.load(Ordering::Acquire),
+            "waiting is still playing"
+        );
+        presses.press(60, false);
+        render_ms(&mut player, 10);
+        assert!(shared.awaited().is_none());
+        assert!(!shared.waiting.load(Ordering::Acquire));
+        assert!(shared.position_us.load(Ordering::Acquire) > 200_000);
+    }
+
+    #[test]
+    fn pausing_while_waiting_waits_again_on_playing() {
+        let (mut player, mut commands, _retired, shared, presses) = waiting_player();
+        commands.push(Command::Play).ok();
+        render_ms(&mut player, 300);
+        assert!(shared.awaited().is_some());
+        commands.push(Command::Pause).ok();
+        render_ms(&mut player, 10);
+        assert!(shared.awaited().is_none(), "paused, not waiting");
+        // A key struck during the pause does not count: playing on counts afresh.
+        presses.press(60, false);
+        commands.push(Command::Play).ok();
+        render_ms(&mut player, 10);
+        assert_eq!(shared.position_us.load(Ordering::Acquire), 200_000);
+        assert!(shared.awaited().is_some());
+        presses.press(60, false);
+        render_ms(&mut player, 10);
+        assert!(shared.awaited().is_none());
+    }
+
+    #[test]
+    fn wait_off_mid_wait_lets_the_song_go_on_and_hands_the_points_back() {
+        let (mut player, mut commands, mut retired, shared, _presses) = waiting_player();
+        commands.push(Command::Play).ok();
+        render_ms(&mut player, 300);
+        assert!(shared.awaited().is_some());
+        commands.push(Command::Wait(None)).ok();
+        render_ms(&mut player, 10);
+        assert!(shared.awaited().is_none());
+        assert!(shared.position_us.load(Ordering::Acquire) > 200_000);
+        assert!(matches!(retired.pop(), Ok(Retired::Wait(_))));
+    }
+
+    #[test]
+    fn a_new_song_does_not_wait_and_hands_the_points_back() {
+        let (mut player, mut commands, mut retired, shared, _presses) = waiting_player();
+        commands.push(Command::Play).ok();
+        render_ms(&mut player, 300);
+        commands.push(load(song(), 2)).ok();
+        commands.push(Command::Play).ok();
+        render_ms(&mut player, 10);
+        assert!(shared.awaited().is_none());
+        assert!(matches!(retired.pop(), Ok(Retired::Song(..))));
+        assert!(matches!(retired.pop(), Ok(Retired::Wait(_))));
+        render_ms(&mut player, 300);
+        assert!(shared.position_us.load(Ordering::Acquire) > 300_000);
+    }
+
+    #[test]
+    fn a_count_in_clicks_before_the_song_waits() {
+        let (mut player, mut commands, _retired, shared, presses) = waiting_player();
+        commands.push(Command::CountIn(true)).ok();
+        commands.push(Command::Play).ok();
+        // Four beats of half a second, then 0.2 s to the point.
+        render_ms(&mut player, 2_000);
+        assert!(shared.awaited().is_none());
+        render_ms(&mut player, 300);
+        assert_eq!(shared.counting_in.load(Ordering::Acquire), 0);
+        assert_eq!(shared.position_us.load(Ordering::Acquire), 200_000);
+        assert!(shared.awaited().is_some());
+        presses.press(60, false);
+        render_ms(&mut player, 10);
+        assert!(shared.awaited().is_none());
+    }
+
+    #[test]
+    fn the_heard_lag_lets_a_key_in_time_lose_nothing() {
+        let (mut player, mut commands, _retired, shared, presses) = waiting_player();
+        commands.push(Command::Play).ok();
+        // Without the device's timestamps the lag is the buffer: 10 ms renders, 10 ms of lag.
+        for _ in 0..21 {
+            render_ms(&mut player, 10);
+        }
+        assert_eq!(shared.position_us.load(Ordering::Acquire), 200_000);
+        presses.press(60, false);
+        render_ms(&mut player, 10);
+        assert_eq!(
+            shared.position_us.load(Ordering::Acquire),
+            220_000,
+            "on time, as though it never stopped"
+        );
     }
 }
