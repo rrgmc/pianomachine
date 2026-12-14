@@ -33,9 +33,9 @@ lane, or your parts in up to three, with a menu that folds away.
   way with up to three lanes, and on a television or the home network any browser can set up songs,
   lanes and practice options from its own page.
 
-![All parts as a grid: keys, bass, strings, winds and drums, each in its own box, the drums' hits falling onto their pads](docs/images/all-parts-grid.png)
+![All parts as a grid: the piano, the bass, the strings, the flute and the drums, each in a box of its own named after it, the drums' hits falling onto their pads](docs/images/all-parts-grid.png)
 
-*Every part at once: a box per kind of instrument, each with its own keyboard.*
+*Every part at once: a box per part, each with its own keyboard.*
 
 ![A lane of chords: each chord falls as a little keyboard of its keys, beside the tune](docs/images/chords.png)
 
