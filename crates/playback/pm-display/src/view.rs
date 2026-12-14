@@ -2171,6 +2171,7 @@ mod tests {
             names: false,
             repeated_names: false,
             chord_labels: &[],
+            corner_clear: 0.0,
         }
     }
 
