@@ -645,6 +645,8 @@ pub fn first_stage() -> StageDto {
             letter: letter.into(),
             shows: "notes".into(),
             sounds: true,
+            wait: letter == "A",
+            can_wait: true,
             parts: vec![part],
             ..LaneDto::default()
         });
@@ -826,6 +828,26 @@ fn change_stage(stage: &mut StageDto, command: StageCommand) -> Result<(), Contr
             setting,
             value,
         } => {
+            if setting == "wait" {
+                let lane = lane_of(stage, &lane)?;
+                let (letter, can, on) = (lane.letter.clone(), lane.can_wait, lane.wait);
+                match value {
+                    _ if !can => return Err(wrong("a lane of notes")),
+                    None | Some(ControlValue::Bool(true)) => {
+                        for lane in &mut stage.lanes {
+                            lane.wait = lane.letter == letter;
+                        }
+                    }
+                    Some(ControlValue::Bool(false)) if on => {
+                        return Err(ControlError::Rejected(
+                            "make another lane the one waited on".into(),
+                        ));
+                    }
+                    Some(ControlValue::Bool(false)) => {}
+                    Some(_) => return Err(wrong("a switch's value")),
+                }
+                return Ok(());
+            }
             let lane = lane_of(stage, &lane)?;
             match setting.as_str() {
                 "i-play" => switch(&mut lane.i_play, value)?,

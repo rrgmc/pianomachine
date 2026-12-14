@@ -77,6 +77,7 @@ lanes-title = Pistas
 lane-find = Achar as notas das suas partes
 lane-i-play = Eu toco
 lane-solo = Solo
+lane-wait = A pista em que o modo de espera espera
 lane-shown = Visível
 lane-settings = Seus ajustes, nome, letra e Remover a pista
 lane-add-part = Pôr uma parte nesta pista

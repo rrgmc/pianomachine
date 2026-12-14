@@ -161,6 +161,8 @@ impl App {
                     solo: kept.solo,
                     hidden: kept.hidden,
                     sounds: lane.sounds,
+                    wait: loaded.lanes.wait() == Some(letter),
+                    can_wait: loaded.lanes.can_wait(letter),
                     parts: loaded.lanes.parts_on(letter),
                     settings: lane
                         .settings
@@ -490,6 +492,27 @@ impl App {
             .and_then(|l| l.lanes.lane(letter))
             .cloned()
             .ok_or(ControlError::NoSong)?;
+        if setting == "wait" {
+            let can = (self.loaded.as_ref()).is_some_and(|l| l.lanes.can_wait(letter));
+            let on = (self.loaded.as_ref()).is_some_and(|l| l.lanes.wait() == Some(letter));
+            return match value {
+                _ if !can => Err(ControlError::Unknown(format!(
+                    "lane {letter} has no `wait`: only a lane of notes is waited on"
+                ))),
+                None | Some(ControlValue::Bool(true)) => {
+                    if !on {
+                        self.lanes_click(LanesHit::Wait(letter));
+                    }
+                    Ok(())
+                }
+                // One lane of notes is always the one waited on: another is made it instead.
+                Some(ControlValue::Bool(false)) if on => Err(ControlError::Rejected(format!(
+                    "lane {letter} stays the one waited on until another is made it"
+                ))),
+                Some(ControlValue::Bool(false)) => Ok(()),
+                Some(_) => Err(wrong(setting)),
+            };
+        }
         let switch = match setting {
             "i-play" if card.sounds => Some((kept.i_play, LanesHit::IPlay(letter))),
             "solo" if card.sounds => Some((kept.solo, LanesHit::Solo(letter))),

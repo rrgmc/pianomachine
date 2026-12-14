@@ -670,6 +670,13 @@ pub struct LaneDto {
     pub hidden: bool,
     /// Whether it has I play and Solo, as a lane with parts to sound has; every lane has Hide.
     pub sounds: bool,
+    /// Whether wait mode waits on it: one lane of notes always is, while the song has one. Its
+    /// `wait` setting, `true`, makes another lane it; wait mode itself is the Practice panel's.
+    #[serde(default)]
+    pub wait: bool,
+    /// Whether it can be the lane wait mode waits on: a lane of notes.
+    #[serde(default)]
+    pub can_wait: bool,
     /// The parts on it, by number.
     pub parts: Vec<usize>,
     /// Its settings, each with the values it takes.

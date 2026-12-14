@@ -77,6 +77,7 @@ lanes-title = Lanes
 lane-find = Find its parts' notes
 lane-i-play = I play
 lane-solo = Solo
+lane-wait = The lane wait mode waits on
 lane-shown = Shown
 lane-settings = Its settings, name, letter and Remove lane
 lane-add-part = Put a part on this lane

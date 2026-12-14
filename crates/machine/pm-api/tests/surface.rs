@@ -1144,6 +1144,22 @@ async fn lanes_are_made_named_switched_set_and_removed() {
     )
     .await;
     assert!(!stage.expect("stage").lanes[0].i_play);
+    // Wait mode waits on one lane of notes: another is made it, never none.
+    let (_, stage, _) = staged(&machine, "PUT", "/lanes/B/settings/wait", "").await;
+    let stage = stage.expect("stage");
+    assert!(stage.lanes[1].wait && !stage.lanes[0].wait, "B waited on");
+    let (status, _, _) = staged(
+        &machine,
+        "PUT",
+        "/lanes/B/settings/wait",
+        r#"{"value":false}"#,
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "another lane is made it"
+    );
     let (_, stage, _) = staged(
         &machine,
         "PUT",
