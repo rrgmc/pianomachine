@@ -1,0 +1,1 @@
+- The Stage can show a parts band across its top: a thin row per part with its notes over the last second and a half and the next six seconds. Click a row to pick the part, hold it to hear the part alone, or right-click it to put the part on a new lane. It always shows while the Stage has no lane; P or the View panel turns it off otherwise.

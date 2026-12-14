@@ -238,6 +238,7 @@ use pm_display::{
     SongFrame, Transport,
 };
 use pm_display::{Arrange, ArrangeHit, Layout, Lead, ListItem, ListPopup, Split};
+use pm_display::{BandView, PartsBand};
 use pm_display::{
     BrowserHit, BrowserLayout, ColorGuide, ControlHit, Controls, DrumTrack, DrumTracks,
     HelpSection, HelpSheet, LyricChords, LyricsPosition, LyricsView, Overlay, PartLine,
@@ -482,6 +483,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
                 ("Shift+F1 / F2 / F4", "keys-colors"),
                 ("Shift+F3", "keys-soft-colors"),
                 ("G", "keys-part-timelines"),
+                ("P", "keys-parts-band"),
                 ("Shift+A", "keys-every-grid"),
                 ("D", "keys-drums-always"),
                 ("Shift+D", "keys-grid-drums"),
@@ -527,7 +529,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--parts-band on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--staff-durations on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
@@ -600,6 +602,9 @@ struct Args {
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar at the
     /// start (`--seek-timeline`).
     seek_timeline: bool,
+    /// Whether the parts band shows over the Stage while it has lanes, at the start
+    /// (`--parts-band`).
+    parts_band: bool,
     /// Whether the chord that last reached the keyboard is named in each lane's corner at the
     /// start (`--last-chord`).
     last_chord: bool,
@@ -854,6 +859,7 @@ fn parse_args(
         grid_speed: settings.display.grid_speed,
         grid_drums: settings.display.grid_drums,
         seek_timeline: settings.display.seek_timeline,
+        parts_band: settings.display.parts_band,
         last_chord: settings.display.last_chord,
         played_chord: settings.display.played_chord,
         chord_split: settings.display.chord_split,
@@ -1160,6 +1166,13 @@ fn parse_args(
                     _ => bail!("--grid-drums needs on or off"),
                 };
             }
+            Some("--parts-band") => {
+                args.parts_band = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--parts-band needs on or off"),
+                };
+            }
             Some("--seek-timeline") => {
                 args.seek_timeline = match it.next().as_ref().and_then(|s| s.to_str()) {
                     Some("on") => true,
@@ -1400,6 +1413,8 @@ struct Loaded {
     /// What the screen and the audio read of the lanes and the switches, kept by
     /// [`Loaded::lanes_changed`].
     derived: Derived,
+    /// The parts band over the Stage: each part's range of keys, and where its rows were drawn.
+    band: PartsBand,
 }
 
 /// The lanes and the parts' switches as the screen and the audio read them: copies
@@ -1457,6 +1472,7 @@ impl Loaded {
         let count = parts.parts.len();
         let busiest = busiest_part(&song, &parts);
         let sings = singing_parts(&song, &parts);
+        let band = PartsBand::for_song(&song, &parts.note_part, count);
         let mut loaded = Self {
             song: Arc::new(song),
             parts: Arc::new(parts),
@@ -1479,6 +1495,7 @@ impl Loaded {
             hash: None,
             chord_part: None,
             derived: Derived::default(),
+            band,
         };
         loaded.lanes_changed();
         loaded
@@ -2321,6 +2338,19 @@ fn toggle_hidden_panel(open: &mut Option<PanelId>, hidden: &mut Option<PanelId>)
     }
 }
 
+/// A press on a row of [the parts band](pm_display::parts_band): its part, when it came down,
+/// and whether it has been held long enough to sound the part alone.
+#[derive(Clone, Copy, Debug)]
+struct BandPress {
+    part: usize,
+    at: Instant,
+    held: bool,
+}
+
+/// How long a press on a row of the parts band is held before its part sounds alone: longer
+/// than a click, short enough not to wait for.
+const BAND_HOLD: std::time::Duration = std::time::Duration::from_millis(350);
+
 /// What Ctrl+Tab closed (a side panel and/or All parts) so the next Ctrl+Tab restores it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct ClearedStage {
@@ -2484,6 +2514,12 @@ struct App {
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar (the
     /// View panel).
     seek_timeline: bool,
+    /// Whether the parts band shows over the Stage while it has lanes (the View panel, P); with
+    /// no lane it shows whatever this says.
+    parts_band: bool,
+    /// A press on a row of the parts band, not yet let go: a click picks its part when it is let
+    /// go, and held a moment it sounds the part alone until then.
+    band_press: Option<BandPress>,
     /// Whether the chord that last reached the keyboard is named in each lane's corner (the View
     /// panel).
     last_chord: bool,
@@ -3442,6 +3478,16 @@ impl App {
             self.pick_shape(index);
             return true;
         }
+        // A finger held on a row of the parts band sounds its part alone until it lifts.
+        if let Some(part) = self.band_hit(&frame, x, y) {
+            self.band_press = Some(BandPress {
+                part,
+                at: Instant::now(),
+                held: true,
+            });
+            self.sync_mutes();
+            return true;
+        }
         // The panel takes the press where it lies, as a right-click there does, so a press on a
         // part's row never reaches the screen under it.
         if self.keys_page.is_none()
@@ -3557,7 +3603,23 @@ impl App {
     /// player plays, and while a part is soloed, every part not soloed and the notes in no part.
     fn sync_mutes(&self) {
         if let (Some(loaded), Some(audio)) = (&self.loaded, &self.audio) {
-            set_mutes(&audio.shared().mutes, loaded);
+            // A row of the parts band held down: its part sounds alone, whatever is switched,
+            // and nothing of it is kept.
+            let held = self
+                .band_press
+                .filter(|p| p.held && p.part < loaded.parts.parts.len())
+                .map(|p| p.part);
+            if let Some(part) = held {
+                let count = loaded.parts.parts.len();
+                let solo: Vec<bool> = (0..count).map(|i| i == part).collect();
+                pm_machine_core::audio::set_mutes(
+                    &audio.shared().mutes,
+                    (&vec![false; count], &solo),
+                    |_| true,
+                );
+            } else {
+                set_mutes(&audio.shared().mutes, loaded);
+            }
         }
     }
 
@@ -4775,6 +4837,7 @@ impl App {
             seek_timeline: seek_timeline.as_deref(),
             compact: self.compact().then(|| self.room()),
             lyrics_foot: self.lyrics_foot(lyrics_have_lane),
+            parts_band: self.parts_band_rows(),
         };
         SongFrame::new(&self.text, &view, self.frame_size)
     }
@@ -4979,6 +5042,7 @@ impl App {
             grid_speed: self.grid_speed,
             grid_drums: self.grid_drums,
             seek_timeline: self.seek_timeline,
+            parts_band: self.parts_band,
             played_chord: self.played_chord_setting(),
             input_keyboard: self.input_keyboard_setting(),
             screen_on: SCREEN_ON_CHOICE.then_some(self.screen_on),
@@ -5632,6 +5696,7 @@ impl App {
             SideHit::GridSpeed => self.toggle_grid_speed(),
             SideHit::GridDrums => self.toggle_grid_drums(),
             SideHit::SeekTimeline => self.toggle_seek_timeline(),
+            SideHit::PartsBand => self.toggle_parts_band(),
             SideHit::PlayedChord => self.toggle_played_chord(),
             SideHit::InputKeyboard => self.toggle_input_keyboard(),
             SideHit::InputSize(larger) => self.step_input_size(larger),
@@ -5936,6 +6001,19 @@ impl App {
         );
         self.screen
             .draw(canvas, &self.text, shown, now_us, &overlay, frame.stage)?;
+        if let (Some((rect, shape)), Some(loaded)) = (frame.parts_band, &self.loaded) {
+            canvas.set_viewport(None);
+            let view = BandView {
+                song: &loaded.song,
+                note_part: &loaded.parts.note_part,
+                parts: &overlay.parts,
+                cursor: overlay.parts_cursor,
+                held: self.band_press.filter(|p| p.held).map(|p| p.part),
+                now_us,
+                scale: self.scale,
+            };
+            loaded.band.draw(canvas, &self.text, &view, rect, shape)?;
+        }
         frame.draw(canvas, &self.text, self.pointer.at())?;
         if let (Some(strip), Some(view), Some(loaded)) =
             (frame.lyrics, self.lyrics_view(), &self.loaded)
@@ -6310,6 +6388,7 @@ impl App {
                 }
             }
             Keycode::G => self.toggle_timelines(),
+            Keycode::P => self.toggle_parts_band(),
             Keycode::D if shift => self.toggle_grid_drums(),
             Keycode::D => self.toggle_drums_always(),
             Keycode::Minus | Keycode::KpMinus => self.control(ControlHit::Slower),
@@ -6610,6 +6689,11 @@ impl App {
             }
             return;
         }
+        // A row of the parts band: the part alone on a new lane.
+        if let Some(part) = self.band_hit(&frame, x, y) {
+            self.put_on_new_lane(part);
+            return;
+        }
         if frame.covers(x, y) {
             return;
         }
@@ -6751,6 +6835,15 @@ impl App {
             }
             self.close_lists();
         }
+        // A row of the parts band: let go, the click picks its part; held, it sounds alone.
+        if let Some(part) = self.band_hit(&frame, wx, wy) {
+            self.band_press = Some(BandPress {
+                part,
+                at: Instant::now(),
+                held: false,
+            });
+            return;
+        }
         if frame.covers(wx, wy) {
             return;
         }
@@ -6837,12 +6930,21 @@ impl App {
         if self.on_panel(&frame, x, y) {
             let line = self.text.small().line_height() * 3.0;
             self.scroll_panel(-(steps as f32) * line);
+            return;
+        }
+        if let (Some((band, shape)), Some(loaded)) = (frame.parts_band, &self.loaded)
+            && pm_display::ui::inside(band, x, y)
+        {
+            loaded.band.scroll_by(-steps, shape);
         }
     }
 
     /// Drops any touch press, fling or drag in progress: called when the system takes a touch away
     /// (an edge swipe, the app switcher, a notification shade) or the window loses focus.
     fn cancel_touch(&mut self) {
+        if self.band_press.take().is_some_and(|p| p.held) {
+            self.sync_mutes();
+        }
         self.touch = None;
         self.edge_touch = false;
         self.fling = None;
@@ -7460,6 +7562,61 @@ impl App {
         } else {
             "notice-seek-timeline-off"
         }));
+    }
+
+    /// The parts band over the Stage while it has lanes, or not (the View panel, P), remembered.
+    /// With no lane the band shows either way.
+    fn toggle_parts_band(&mut self) {
+        self.parts_band = !self.parts_band;
+        let on = self.parts_band;
+        self.remember(|s| s.display.parts_band = on);
+        self.notify(say(if on {
+            "notice-parts-band-on"
+        } else {
+            "notice-parts-band-off"
+        }));
+    }
+
+    /// How many rows the parts band has, where it shows: on the Stage, not on a compact screen,
+    /// while [the switch](App::parts_band) is on or the Stage has no lane. `None` where it does
+    /// not show.
+    fn parts_band_rows(&self) -> Option<usize> {
+        let loaded = self.loaded.as_ref()?;
+        if self.compact() || loaded.every() {
+            return None;
+        }
+        let no_lane = !loaded.derived.on.contains(&true);
+        (self.parts_band || no_lane).then_some(loaded.parts.parts.len())
+    }
+
+    /// The part whose row of the parts band `frame` shows at `(x, y)`, in the window's pixels.
+    fn band_hit(&self, frame: &SongFrame, x: f32, y: f32) -> Option<usize> {
+        frame.parts_band?;
+        self.loaded.as_ref()?.band.hit(x, y)
+    }
+
+    /// A press held on a row of the parts band long enough, at `now`: its part sounds alone.
+    fn band_hold(&mut self, now: Instant) {
+        if let Some(press) = &mut self.band_press
+            && !press.held
+            && now.duration_since(press.at) >= BAND_HOLD
+        {
+            press.held = true;
+            self.sync_mutes();
+        }
+    }
+
+    /// A press on the parts band let go: held, its part goes back to sounding as switched; a
+    /// click picks it.
+    fn end_band_press(&mut self) {
+        let Some(press) = self.band_press.take() else {
+            return;
+        };
+        if press.held {
+            self.sync_mutes();
+        } else {
+            self.pick_from_stage(press.part);
+        }
     }
 
     /// Folds a section of the View or Settings panel to its heading, or unfolds it, remembered.
@@ -8841,6 +8998,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         grid_speed: args.grid_speed,
         grid_drums: args.grid_drums,
         seek_timeline: args.seek_timeline,
+        parts_band: args.parts_band,
+        band_press: None,
         last_chord: args.last_chord,
         played_chord: args.played_chord,
         input_keyboard: args.input_keyboard,
@@ -9309,6 +9468,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                     app.dragging = None;
                     app.end_stage_drag();
+                    app.end_band_press();
                     app.songs.scroll_grab = None;
                     if let Some(state) = &mut app.parts_color_open {
                         state.drag = None;
@@ -9346,6 +9506,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             );
             app.folder_pick = Some((purpose, answered));
         }
+        app.band_hold(Instant::now());
         // A finger held still long enough is a long press, acting while it is still down.
         if let Some(start) = app
             .touch

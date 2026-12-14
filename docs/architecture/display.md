@@ -593,6 +593,25 @@ whose click turns the view over. While `FrameView::every` is on, the frame's lay
 stage in the accent, 2 points on each side. The stage is the room between the bars, less a panel docked beside it
 (`FrameView::side`: its width, and whether it lies over the stage instead).
 
+**The parts band** (`parts_band`) is taken off the top of that stage, which then ends under it:
+`FrameView::parts_band` is how many rows it has, and `SongFrame::parts_band` is its rectangle with
+its `BandShape`. Every hit test of the screen still takes the stage's own pixels, and the stage
+simply starts lower. `BandShape::of` lays the rows out under `SHARE` (a quarter) of the stage:
+one column of rows at 1.35 lines of small text while they fit, then up to `MAX_COLUMNS`, each at
+least 20 lines wide, then rows thinner down to a line, and only then a band that scrolls (the
+wheel over it; a thin bar at its right says where it is). `PartsBand` is one song's band, kept
+in the app's `Loaded`. It holds each part's lowest and highest key (a note's height in its row is
+its pitch within them), the rows' places for `PartsBand::hit` in the window's pixels, and the
+scroll. `PartsBand::draw` reads the notes sounding from `PAST_US` behind to `AHEAD_US` ahead with
+`Song::notes_between`, once a frame for every row, and draws each row from the `PartLine`s
+`Overlay` already has: the light, the kind picture, the name cut to fit, the lane's badge while
+the part is on one, and the dashes, those already past and those of a part that is not heard
+drawn darker. The *now* line is the hit line's green, dashed. The app shows it on the Stage
+(not All parts, not a compact screen) while its switch is on or no lane exists. A click on a row
+picks the part when it is let go. Held for `BAND_HOLD` (350 ms; for a finger, the long press),
+`App::sync_mutes` sets the audio's mutes to that part alone without touching `Loaded::solo`, and
+letting go syncs them back. A right-click puts the part alone on a new lane.
+
 **A compact screen's frame** (`FrameView::compact`, the room to lay out in: the window less its
 safe area) has no title row: `SongFrame::new` hands it to `SongFrame::compact`, which lays out
 the bar at the room's foot, as Pocket's was, its background to the window's edges, `Bar::lay_out` without

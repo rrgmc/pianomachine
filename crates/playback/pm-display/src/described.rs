@@ -286,6 +286,7 @@ impl SideHit {
             Self::GridSpeed => "grid-speed",
             Self::GridDrums => "grid-drums",
             Self::SeekTimeline => "seek-timeline",
+            Self::PartsBand => "parts-band",
             Self::PlayedChord => "played-chord",
             Self::ChordSplit(_) => "chord-split",
             Self::InputKeyboard => "input-keyboard",

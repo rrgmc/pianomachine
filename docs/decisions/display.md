@@ -62,6 +62,48 @@ whole stage.
 - **No lyrics lane beside All parts** (2026-12-07; amends the lyrics entry below): while All parts
   is on, it takes the whole stage on its own, and the lyrics lane appears only on the lanes view
   (lyrics still draw in the row above the stage when shown).
+- **The parts band is not All parts beside the lanes** (2026-12-14): see [the parts
+  band](#the-stage-can-show-a-parts-band-a-row-per-part-a-few-seconds-long). It has no keys
+  and no falling notes, and its height is capped. It picks parts out, and nobody plays from it.
+
+## The Stage can show a parts band, a row per part, a few seconds long
+
+**A strip across the top of the Stage, the parts band, has a thin row per part of the song: a
+light, the part's picture and name, the lane it is on, and its notes over the last 1.5 seconds
+and the next 6, scrolling toward a *now* line** (2026-12-14). All parts was mostly used to find
+which part plays what the player hears, but while it shows, the Stage is hidden, so putting a part
+on a lane showed nothing of what that did. All parts beside the lanes was taken away because it
+crowded the screen ([above](#all-parts-toggles-between-the-whole-song-and-the-selected-lanes)).
+The band is much smaller: finding a part asks only who plays now, who comes in next and the shape
+of their notes, not a keyboard.
+
+- **No piano roll.** A note is a short dash as long as the note, set higher or lower in its row
+  by its pitch within the part's own range, so a tune still rises and falls while a pad holds
+  and a drum part ticks. Time runs across rather than down, so the band never passes for a lane,
+  and each row has room for its name.
+- **It shows the moment, not the song.** The parts' timelines in the Parts and Lanes panels
+  already show the whole song. The band is the few seconds around now that the timelines cannot
+  show.
+- **The rows keep the parts' order** (the Parts panel's), never sorted by what plays: a row that
+  moved would move what the player is about to click. A part silent for the whole window keeps
+  its row, its name dimmed.
+- **Its height is capped, at a quarter of the Stage, and a song of many parts takes columns
+  first** (the player's choice, 2026-12-14). One column of rows while they fit, then two, then
+  three, as long as a column keeps room for a name and a timeline. Then the rows thin down to a
+  line of text, and only then does the band scroll. Width is cheap on a computer's screen, and
+  height is what the Stage plays in.
+- **A click on a row picks the part**, as its notes do on All parts, so the Lanes panel opens on
+  it and it can go on a lane while the Stage shows. **A right-click puts it alone on a new lane.**
+  **Holding the button or a finger on a row sounds that part alone until it is let go**: hearing
+  it settles which part it is faster than reading the band. Nothing of that solo is kept, and the
+  parts' own Solo and Mute are left as they were.
+- **It shows whenever the Stage has no lane, whatever the switch says** (the player's choice,
+  2026-12-14). With no lane the Stage is empty and the band is the only way to choose from it.
+  With lanes, a remembered switch (*Parts band* in the View panel, **P**, `--parts-band`), on at
+  first, decides. If it were off at first, the band would vanish the moment the first part went
+  on a lane, in the middle of picking several.
+- **Not on All parts**, which shows every part already, and **not on a compact screen** (Pocket),
+  which has no room for it.
 
 ## The two views are All parts and the Stage, and All parts looks warm
 

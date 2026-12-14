@@ -57,6 +57,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A part is no longer hidden](display.md#a-part-is-no-longer-hidden)
 - [With no part played, nothing falls](display.md#with-no-part-played-nothing-falls)
 - [All parts toggles between the whole song and the selected lanes](display.md#all-parts-toggles-between-the-whole-song-and-the-selected-lanes)
+- [The Stage can show a parts band, a row per part, a few seconds long](display.md#the-stage-can-show-a-parts-band-a-row-per-part-a-few-seconds-long)
 - [Every part can be a grid, a box per kind of instrument](display.md#every-part-can-be-a-grid-a-box-per-kind-of-instrument) (its lanes replaced 2026-12-12; a box per part since 2026-12-13)
 - [One part on the screen, the rest on a timeline](display.md#one-part-on-the-screen-the-rest-on-a-timeline)
 - [Each part's kind of instrument is drawn before its name](display.md#each-parts-kind-of-instrument-is-drawn-before-its-name)

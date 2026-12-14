@@ -300,6 +300,26 @@ A song opens on **All parts**, and putting parts on lanes never closes it: put a
 notes by part, so you can tell the parts apart; the **Colors** you choose color only your own
 lanes, and All parts leaves that choice as it is.
 
+To find a part without leaving the Stage, use the **parts band** across its top. It has a thin row
+for each part of the song: a light that is lit while the part sounds, its picture and name, the
+letter of the lane it is on, and its notes over the last second and a half and the next six
+seconds, moving left toward a dashed green line where the song is now. A note is a short dash as
+long as the note, higher or lower in its row as its pitch is, so a tune rises and falls, a pad
+holds and the drums tick. Notes already played, and those of a part you don't hear, are darker.
+
+- **Click a row** to pick its part, as clicking its notes does: the Lanes panel opens on it, so
+  you can put it on a lane and see the Stage change at once.
+- **Hold the button down on a row** (or a finger, on a touch screen) to hear that part alone
+  until you let go. Your own Solo and Mute are left as they were.
+- **Right-click a row** to put its part alone on a new lane.
+
+The band always shows while the Stage has no lane, since there is nothing else to pick from.
+Once there are lanes, **Parts band** in the View panel (**P**, or `--parts-band off` to start
+without it) decides; it is on at first. It never takes more than a quarter of the Stage's
+height: a song with many parts stands its rows in two or three columns, then makes the rows
+thinner, and only then scrolls (with the mouse wheel over the band). All parts has no band, as it
+shows every part already.
+
 All parts can be shown as a **grid** instead: turn on **All parts as a grid** in the
 View panel, or press **Shift+A**. Each part gets a box of its own, named at its top left with the
 part's name and picture, and with its own keyboard fitted to what it plays, so the bass, the
@@ -1011,7 +1031,7 @@ The **View** panel has what the screen shows:
 | **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, the color guide, softer colors, note strength, darken struck notes |
 | **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, chord names in root colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
-| **Lanes and grid** | The hit line, the staff play line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the timeline under the seek bar, the part timelines, a packaged song's parts by channel |
+| **Lanes and grid** | The hit line, the staff play line, beat lines, all parts as a grid, the grid at full speed, the drums in the grid as a box, the drum pads always, the parts band, the timeline under the seek bar, the part timelines, a packaged song's parts by channel |
 
 The **Settings** panel has what you change least:
 
@@ -1637,6 +1657,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Tab** | Open or close the Lanes panel |
 | **Ctrl+Tab** | Hide or restore open panels and All parts, leaving only your lanes |
 | **G** | The parts' timelines under their names, or none |
+| **P** | The parts band over the Stage, while it has lanes (it always shows with none) |
 | **D** | Always show the drum pads |
 | **Shift+D** | The drums in the all-parts grid as a box with their hits falling, or as a row of pads |
 | **-** / **=** | Slower, faster |

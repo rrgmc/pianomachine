@@ -309,6 +309,8 @@ pub enum SideHit {
     GridDrums,
     /// Combined timeline of the parts on the lanes under the seek bar, on or off.
     SeekTimeline,
+    /// [The parts band](crate::parts_band) across the top of the Stage, on or off.
+    PartsBand,
     /// The chord played on a MIDI instrument named or not.
     PlayedChord,
     /// The split that says which keys are the left hand, up (`true`) or down a semitone.
@@ -460,6 +462,9 @@ pub struct PanelState {
     pub grid_drums: bool,
     /// Whether the combined timeline of the parts on the lanes is shown under the seek bar.
     pub seek_timeline: bool,
+    /// Whether [the parts band](crate::parts_band) shows across the top of the Stage while it
+    /// has lanes (with none it always shows).
+    pub parts_band: bool,
     /// Whether the chord held on a MIDI instrument is named above the keys, and the split that
     /// says which keys are the left hand, by its name (`C4`). `None` for a build without MIDI,
     /// which has no instrument to hold a chord on.
@@ -1556,6 +1561,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
             &w("panel-drum-tracks"),
             Some(&w("panel-drum-tracks-hint")),
             Control::Switch(c.drums_always, SideHit::Control(ControlHit::DrumTracks)),
+        );
+        rows.row(
+            &w("panel-parts-band"),
+            Some(&w("panel-parts-band-hint")),
+            Control::Switch(state.parts_band, SideHit::PartsBand),
         );
         rows.row(
             &w("panel-seek-timeline"),

@@ -18,6 +18,7 @@ use sm_locale::Catalog;
 
 use crate::battery::{self, Battery};
 use crate::color::Rgb;
+use crate::parts_band::BandShape;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, Size, Style, theme};
 
@@ -182,6 +183,9 @@ pub struct FrameView<'a> {
     /// bar or beside it ([`SongFrame::lyrics`]); `None` keeps none, as when the lyrics are off or
     /// sit at the top, in the screen's own row.
     pub lyrics_foot: Option<f32>,
+    /// How many parts [the parts band](crate::parts_band) has rows for, across the top of the
+    /// stage; `None` shows no band. A compact screen never shows one.
+    pub parts_band: Option<usize>,
 }
 
 /// The frame laid out.
@@ -202,6 +206,9 @@ pub struct SongFrame {
     /// the bar in landscape when it is no taller than the bar, else across the room over it, the
     /// stage ending above it. The app draws the lyrics in it.
     pub lyrics: Option<FRect>,
+    /// [The parts band](crate::parts_band) across the top of the stage, which ends under it,
+    /// and how its rows stand: see [`FrameView::parts_band`].
+    pub parts_band: Option<(FRect, BandShape)>,
     /// The seek bar's track, for [`SongFrame::seek_at`].
     seek: FRect,
     /// The song's length, in microseconds.
@@ -595,8 +602,21 @@ impl SongFrame {
             Some(w) => FRect::new(body.x, body.y, (body.w - w).max(1.0), body.h),
             None => body,
         };
+        // The parts band takes its rows off the top of the stage, which ends under it.
+        let parts_band = view.parts_band.and_then(|count| {
+            let shape = BandShape::of(count, (stage.w, stage.h), text.small().line_height(), s)?;
+            let h = shape.height().min(stage.h - 1.0).max(0.0).round();
+            Some((FRect::new(stage.x, stage.y, stage.w, h), shape))
+        });
+        let stage = match parts_band {
+            Some((band, _)) => FRect::new(stage.x, stage.y + band.h, stage.w, stage.h - band.h),
+            None => stage,
+        };
 
-        Self::finish(text, view, layer, (stage, body, None), seek.seek)
+        Self {
+            parts_band,
+            ..Self::finish(text, view, layer, (stage, body, None), seek.seek)
+        }
     }
 
     /// Lays out the frame of a compact screen, `size` pixels, in `room` ([`FrameView::compact`]):
@@ -767,6 +787,7 @@ impl SongFrame {
             body,
             menu_button,
             lyrics: None,
+            parts_band: None,
             seek,
             duration_us: view.transport.duration_us,
         }
@@ -1066,7 +1087,35 @@ mod tests {
             seek_timeline: None,
             compact: None,
             lyrics_foot: None,
+            parts_band: None,
         }
+    }
+
+    #[test]
+    fn the_parts_band_takes_the_top_of_the_stage() {
+        let text = crate::text::debug();
+        let size = (2400.0, 1400.0);
+        let plain = SongFrame::new(&text, &view(false), size);
+        let banded = SongFrame::new(
+            &text,
+            &FrameView {
+                parts_band: Some(8),
+                ..view(false)
+            },
+            size,
+        );
+        let (band, shape) = banded.parts_band.expect("a band");
+        assert_eq!(shape.columns, 1);
+        assert_eq!(
+            (band.x, band.y, band.w),
+            (plain.stage.x, plain.stage.y, plain.stage.w)
+        );
+        assert_eq!(banded.stage.y, band.y + band.h);
+        assert_eq!(
+            banded.stage.y + banded.stage.h,
+            plain.stage.y + plain.stage.h
+        );
+        assert!(band.h <= plain.stage.h * crate::parts_band::SHARE + 0.5);
     }
 
     #[test]
