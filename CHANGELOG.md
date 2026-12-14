@@ -5,6 +5,55 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.20.0] - 2026-12-14
+
+### Added
+
+- The admin page's Views panel has **Clear all lanes**: pressed twice, it takes every part off its
+  lane, as **0** does in the app, for a clean start to a new view.
+- A right-click on All parts or Lanes (a long press on a touch screen) hides the open panel and All
+  parts to show the whole Stage, and the next one brings them back, as Ctrl+Tab does.
+- On the admin page's Lanes panel, pressing a lane's letter finds its notes on the app's screen:
+  for two seconds every part on other lanes fades, on the Stage and in the parts band, as a part's
+  number does for one part.
+- A lane of notes can simplify them (its Simplify setting, `--lane-simplify A:on`): a key struck
+  again and again in the same chord falls as one long note, cut across at each strike, and of a
+  chord's keys of one letter only the lowest is drawn, so a strummed or octave-doubled
+  accompaniment reads as its chords. The sound is unchanged.
+- A staff lane names the chords along its top, each where it starts, in the colors of the chords
+  over the lyrics: its own parts' chords with Chords on the lanes on, or else the chords over the
+  lyrics, so a staff of the melody alone still names what the band plays.
+
+### Changed
+
+- On the admin page's Lanes panel, folding a lane also folds its settings and tools, and the
+  double chevron folds every lane, settings included, while any is unfolded.
+- On the admin page's Stage map, the gap between two lanes is grabbed from up to a fingertip's
+  width either side of it, and a short grip marks each gap, so resizing lanes no longer needs a
+  precise press.
+- A click on a part's number fades the other parts' lines in the parts band too, as it fades
+  their notes on the Stage, for the same two seconds.
+- A staff lane's time signature is drawn smaller where room is short, down to half its size, so
+  the play line stays where you put it instead of moving right to make room for the numbers.
+
+### Removed
+
+- The admin page's Stage map no longer drags lanes onto each other to dock or swap them: Shapes,
+  and the app's Arrange, stand them.
+
+### Fixed
+
+- On the admin page, a panel's own scroll reaches its last line on a tablet or a phone: the panel
+  now stops above the bottom bar and the browser's own bars, so the page no longer has to be
+  scrolled too to see the last parts.
+- On Android, a favorites folder's or a song's views' QR code read with the camera opens in
+  PianoMachine; the camera said no app was registered for the link.
+- A list's heading too long for the screen, such as the question where a received favorites
+  folder goes on a phone, wraps onto more lines instead of being cut off at the right edge.
+- The song list reads on a phone: in portrait the table shows each song on two lines, the whole
+  title over the artist, the length and the parts, and in landscape the search moves into the
+  title row, so three songs show where one did.
+
 ## [1.19.0] - 2026-12-14
 
 ### Added
