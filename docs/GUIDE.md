@@ -1477,9 +1477,10 @@ the map, on a phone).
   or packages**, or dropped on the page, go to the app as files dropped on its window do.
 - **The Stage**, with a song open: a small map of the app's Stage, in its screen's proportions,
   each lane a box where the Stage stands it, with its letter and its name where they fit, never
-  its notes. Drag a box onto another's edge to put it on that side, or onto its middle to swap the
-  two, as Arrange does; drag the gap between two boxes to resize them, and the app's boxes follow
-  as you drag. The map grows with the room the panel leaves, to about half of it and more on a
+  its notes. Drag the gap between two boxes to resize them, and the app's boxes follow as you drag:
+  a press up to a fingertip's width either side of the gap grabs it, and a short grip marks each
+  one. Boxes are not dragged on the map: **Shapes** stands them, and the app's Arrange moves them
+  one by one. The map grows with the room the panel leaves, to about half of it and more on a
   large screen. **Shapes** stands the lanes in one of the shapes Arrange offers. **All parts** and
   **Stage**, in the title row, only switch the app's screen: the map stays the Stage's either way, and moving a lane
   on it while the app shows All parts switches the app to the Stage, as Arrange does. With no

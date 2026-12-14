@@ -212,13 +212,11 @@ ul.views li .tools { margin: 0; }
     background: var(--panel-2);
     padding: 0.15rem 0.3rem;
     overflow: hidden;
-    cursor: grab;
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
     min-width: 0;
 }
-.stage-area .box.dragged { opacity: 0.45; }
 .stage-area .box .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stage-area .box small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7rem; }
 .stage-area .box .letter { margin-right: 0.25rem; min-width: 1.1rem; padding: 0 0.15rem; }
@@ -232,17 +230,16 @@ ul.views li .tools { margin: 0; }
     padding: 0 0.3rem;
     margin-right: 0.4rem;
 }
-.stage-area .zone { position: absolute; background: var(--accent); opacity: 0.35; border-radius: 4px; pointer-events: none; }
-.stage-area .ghost {
-    position: absolute;
-    pointer-events: none;
-    transform: translate(-50%, -50%);
-    z-index: 5;
-}
-.stage-area .divider { position: absolute; z-index: 3; }
-.stage-area .divider.across { cursor: col-resize; width: 12px; transform: translateX(-50%); }
-.stage-area .divider.down { cursor: row-resize; height: 12px; transform: translateY(-50%); }
-.stage-area .divider:hover, .stage-area .divider.held { background: var(--accent); opacity: 0.5; }
+/* A divider shows as a short grip in its gap; a press anywhere near it grabs it (admin.js's
+   `dividerNear`), so the grip is only where to look. */
+.stage-area .divider { position: absolute; z-index: 3; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.stage-area .divider::after { content: ""; background: var(--dim); border-radius: 2px; opacity: 0.7; }
+.stage-area .divider.across { width: 12px; transform: translateX(-50%); }
+.stage-area .divider.across::after { width: 4px; height: min(3rem, 60%); }
+.stage-area .divider.down { height: 12px; transform: translateY(-50%); }
+.stage-area .divider.down::after { height: 4px; width: min(3rem, 60%); }
+.stage-area .divider.held::after { background: var(--accent); opacity: 1; }
+.stage-area .divider.held { background: var(--accent); opacity: 0.5; }
 
 /* The Lanes and Parts panels ---------------------------------------------- */
 

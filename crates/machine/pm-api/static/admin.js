@@ -487,10 +487,10 @@
   // -- The Stage, as a map ---------------------------------------------------------------------
   //
   // A small map of the Stage, in the proportions of the app's screen: each lane a box where the
-  // Stage stands it, in shares of the Stage; the room between two boxes a divider. A box dragged
-  // onto another's edge docks there, onto its middle the two swap, as Arrange does; a divider
-  // dragged resizes the two sides. The map is the Stage's whichever view the app shows: All parts
-  // and Stage only switch the app's screen.
+  // Stage stands it, in shares of the Stage; the room between two boxes a divider, dragged to
+  // resize the two sides, and grabbed from anywhere near it ([`dividerNear`]), as the gap itself
+  // is thin and a finger is not. Lanes are not dragged on it: Shapes stands them. The map is the
+  // Stage's whichever view the app shows: All parts and Stage only switch the app's screen.
 
   const pct = (share) => share * 100 + "%";
 
@@ -521,8 +521,6 @@
     $("stage-switch").hidden = !stage;
     $("stage-rule").hidden = !stage;
     if (!stage) return;
-    // A lane held keeps its ghost: drawn again once it is let go.
-    if (drag && drag.kind === "lane") return;
     $("stage-all").classList.toggle("on", stage.every);
     $("stage-band").classList.toggle("on", stage.band);
     const shapes = $("stage-shapes");
@@ -602,41 +600,28 @@
     return { x: (event.clientX - at.left) / at.width, y: (event.clientY - at.top) / at.height };
   }
 
-  // The lane box under `at` other than `dragged`, and where on it: its middle (the middle 40%
-  // each way) to swap, else its nearest edge, as the app's Arrange finds it.
-  function dropAt(at, dragged) {
-    for (const [lane, r] of boxes(state.stage)) {
-      if (lane.letter === dragged) continue;
-      if (at.x < r.x || at.x > r.x + r.w || at.y < r.y || at.y > r.y + r.h) continue;
-      const x = (at.x - r.x) / r.w;
-      const y = (at.y - r.y) / r.h;
-      if (x >= 0.3 && x <= 0.7 && y >= 0.3 && y <= 0.7) return { onto: lane.letter, to: "middle", r };
-      const sides = [
-        [x, "left"],
-        [1 - x, "right"],
-        [y, "top"],
-        [1 - y, "bottom"],
-      ].sort((a, b) => a[0] - b[0]);
-      return { onto: lane.letter, to: sides[0][1], r };
-    }
-    return null;
-  }
+  // How far from a divider's line a press still grabs it, in CSS pixels: a fingertip's width.
+  const DIVIDER_REACH_PX = 24;
 
-  // The part of the box a drop lights: the half it docks into, or the whole box to swap.
-  function zoneOf(drop) {
-    const r = drop.r;
-    switch (drop.to) {
-      case "left":
-        return { x: r.x, y: r.y, w: r.w / 2, h: r.h };
-      case "right":
-        return { x: r.x + r.w / 2, y: r.y, w: r.w / 2, h: r.h };
-      case "top":
-        return { x: r.x, y: r.y, w: r.w, h: r.h / 2 };
-      case "bottom":
-        return { x: r.x, y: r.y + r.h / 2, w: r.w, h: r.h / 2 };
-      default:
-        return r;
+  // The divider whose line is nearest `at` (in shares of the Stage) within DIVIDER_REACH_PX,
+  // along the stretch it runs, or none.
+  function dividerNear(at) {
+    const stage = state && state.stage;
+    if (!stage || !stage.arrange) return null;
+    const area = $("stage-area");
+    const w = area.clientWidth;
+    const h = area.clientHeight;
+    let best = null;
+    for (const divider of stage.dividers) {
+      const g = divider.gap;
+      const far =
+        divider.split === "across"
+          ? at.y >= g.y && at.y <= g.y + g.h && Math.abs(at.x - (g.x + g.w / 2)) * w
+          : at.x >= g.x && at.x <= g.x + g.w && Math.abs(at.y - (g.y + g.h / 2)) * h;
+      if (far === false || far > DIVIDER_REACH_PX) continue;
+      if (!best || far < best.far) best = { divider, far };
     }
+    return best && best.divider;
   }
 
   // A divider's share as the pointer at `at` puts it, in percent.
@@ -669,62 +654,36 @@
   }
 
   function stagePress(event) {
-    const stage = state && state.stage;
-    if (!stage || !stage.arrange || event.button > 0) return;
-    const divider = event.target.closest(".divider");
-    const held = event.target.closest(".box");
-    if (!divider && !held) return;
+    if (event.button > 0) return;
+    // No press on the map selects text, even one dragged off it.
     event.preventDefault();
-    const area = $("stage-area");
-    area.setPointerCapture(event.pointerId);
-    if (divider) {
-      drag = { kind: "divider", id: Number(divider.dataset.id), percent: null };
-      divider.classList.add("held");
-    } else {
-      drag = { kind: "lane", lane: held.dataset.lane, from: onStage(event), moved: false, drop: null };
-    }
+    const divider = dividerNear(onStage(event));
+    if (!divider) return;
+    $("stage-area").setPointerCapture(event.pointerId);
+    drag = { kind: "divider", id: divider.id, percent: null };
+    const element = $("stage-area").querySelector('.divider[data-id="' + divider.id + '"]');
+    if (element) element.classList.add("held");
   }
 
   function stageMove(event) {
-    if (!drag) return;
     const at = onStage(event);
-    if (drag.kind === "divider") {
-      const divider = state.stage.dividers.find((d) => d.id === drag.id);
-      const percent = divider ? dividerPercent(divider, at) : null;
-      if (percent !== null && percent !== drag.percent) {
-        drag.percent = percent;
-        sendDivider(drag.id, percent);
-      }
+    if (!drag) {
+      // The resize arrows wherever a press would grab a divider.
+      const near = dividerNear(at);
+      $("stage-area").style.cursor = near ? (near.split === "across" ? "col-resize" : "row-resize") : "";
       return;
     }
-    const area = $("stage-area");
-    const far = Math.hypot((at.x - drag.from.x) * area.clientWidth, (at.y - drag.from.y) * area.clientHeight);
-    if (!drag.moved && far < 6) return;
-    if (!drag.moved) {
-      drag.moved = true;
-      const held = area.querySelector('.box[data-lane="' + drag.lane + '"]');
-      if (held) held.classList.add("dragged");
-      const lane = state.stage.lanes.find((l) => l.letter === drag.lane);
-      drag.ghost = letterBadge(lane);
-      drag.ghost.classList.add("ghost");
-      drag.zone = document.createElement("div");
-      drag.zone.className = "zone";
-      area.append(drag.ghost, drag.zone);
+    const divider = state.stage.dividers.find((d) => d.id === drag.id);
+    const percent = divider ? dividerPercent(divider, at) : null;
+    if (percent !== null && percent !== drag.percent) {
+      drag.percent = percent;
+      sendDivider(drag.id, percent);
     }
-    drag.ghost.style.left = pct(at.x);
-    drag.ghost.style.top = pct(at.y);
-    drag.drop = dropAt(at, drag.lane);
-    drag.zone.hidden = !drag.drop;
-    if (drag.drop) place(drag.zone, zoneOf(drag.drop));
   }
 
-  async function stageLift() {
+  function stageLift() {
     if (!drag) return;
-    const held = drag;
     drag = null;
-    if (held.kind === "lane" && held.drop) {
-      await act("POST", "/stage/lanes/" + held.lane + "/move", { onto: held.drop.onto, to: held.drop.to });
-    }
     drawStage();
   }
 
