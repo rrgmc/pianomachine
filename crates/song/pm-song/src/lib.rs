@@ -10,8 +10,10 @@
 //! know about ticks or tempo; the tempo map is kept as beats and bars for the metronome, and a
 //! KAR or MIDI file's words as timed [`LyricLine`]s. [`Parts`] split a song into what the player
 //! toggles; [`Fix`]es and [`Song::transpose`] are a package's corrections, applied in memory when
-//! a song is loaded.
+//! a song is loaded. Each note carries its [`Bend`], how its channel's pitch bend moves it while
+//! it sounds.
 
+mod bend;
 pub mod chords;
 mod fixes;
 mod key_estimate;
@@ -21,6 +23,7 @@ mod tempo;
 
 use std::path::Path;
 
+pub use bend::{Bend, BendPoint};
 pub use chords::{
     Agreement, Chord, ChordKind, ChordSpan, ChordSymbol, Detector, Gate, Windows, agreement,
     chord_at, detect_parts, name_held, read_chart, read_symbol, struck_parts,
@@ -268,6 +271,9 @@ pub struct Note {
     /// Whether the note is a drum sound rather than a pitch: it is on a drum part
     /// ([`Song::drum_channels`]).
     pub drums: bool,
+    /// How its pitch bends while it sounds, from its channel's pitch bend: [`Bend::NONE`] for a
+    /// note played as written, and for every drum note.
+    pub bend: Bend,
 }
 
 /// A MIDI file read into a timeline.
@@ -403,7 +409,8 @@ impl Song {
         keep_drum_part_changes(&mut events);
         events.shrink_to_fit();
 
-        let notes = pair_notes(&events, drum_channels(&events));
+        let mut notes = pair_notes(&events, drum_channels(&events));
+        bend::bend_notes(&events, &mut notes);
         if notes.is_empty() {
             return Err(SongError::NoNotes);
         }
@@ -604,6 +611,7 @@ fn pair_notes(events: &[Event], drums: u16) -> Vec<Note> {
                     channel: channel as u8,
                     track,
                     drums: is_drums(drums, channel as u8),
+                    bend: Bend::NONE,
                 });
             }
         }
@@ -621,6 +629,7 @@ fn note(start: u64, end: u64, e: &Event, velocity: u8, track: u16, drums: u16) -
         channel: e.channel,
         track,
         drums: is_drums(drums, e.channel),
+        bend: Bend::NONE,
     }
 }
 

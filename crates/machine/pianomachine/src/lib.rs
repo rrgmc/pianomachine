@@ -658,6 +658,8 @@ struct Args {
     note_strength: bool,
     /// Whether a note goes dark once it starts sounding at the start (`--dim-sounding`).
     dim_sounding: bool,
+    /// Whether a bent note carries a ribbon following its pitch at the start (`--bends`).
+    bends: bool,
     /// Whether a lane of chords lights its keys in the notes' colors at the start
     /// (`--chord-note-colors`).
     chord_note_colors: bool,
@@ -896,6 +898,7 @@ fn parse_args(
         soft_colors: settings.display.soft_colors,
         note_strength: settings.display.note_strength,
         dim_sounding: settings.display.dim_sounding,
+        bends: settings.display.bends,
         chord_note_colors: settings.display.chord_note_colors,
         staff_note_colors: settings.display.staff_note_colors,
         neck_names: settings.display.neck_names,
@@ -1079,6 +1082,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--dim-sounding needs on or off"),
+                };
+            }
+            Some("--bends") => {
+                args.bends = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--bends needs on or off"),
                 };
             }
             Some("--chord-note-colors") => {
@@ -1844,10 +1854,11 @@ impl Loaded {
             soft_colors,
             note_strength,
             dim_sounding,
+            bends,
             chord_note_colors,
             staff_note_colors,
             chord_bass,
-        ): (Scheme, bool, bool, bool, bool, bool, bool),
+        ): (Scheme, bool, bool, bool, bool, bool, bool, bool),
         (held, held_drums): (u128, u128),
         (drums_always, family_grid): (bool, bool),
         (note_names, repeated_names, neck_names, (staff_names, staff_durations), auto_fit): (
@@ -1871,6 +1882,7 @@ impl Loaded {
             soft_colors,
             note_strength,
             dim_sounding,
+            bends,
             chord_note_colors,
             staff_note_colors,
             chord_bass,
@@ -2590,6 +2602,9 @@ struct App {
     /// Whether a note goes dark once it starts sounding, so the notes still to play stand out
     /// (the View panel).
     dim_sounding: bool,
+    /// Whether a note its channel bends carries a ribbon following its pitch, and lights the key
+    /// it is bent to as it sounds (the View panel).
+    bends: bool,
     /// Whether a lane of chords lights its keys in the notes' colors (the View panel).
     chord_note_colors: bool,
     /// Whether a staff chord lane colors its noteheads in the notes' colors
@@ -3731,6 +3746,7 @@ impl App {
                 self.soft_colors,
                 self.note_strength,
                 self.dim_sounding,
+                self.bends,
                 self.chord_note_colors,
                 self.staff_note_colors,
                 self.chord_bass,
@@ -5105,6 +5121,7 @@ impl App {
                         self.soft_colors,
                         self.note_strength,
                         self.dim_sounding,
+                        self.bends,
                         self.chord_note_colors,
                         self.staff_note_colors,
                         self.chord_bass,
@@ -6147,6 +6164,7 @@ impl App {
                     self.soft_colors,
                     self.note_strength,
                     self.dim_sounding,
+                    self.bends,
                     self.chord_note_colors,
                     self.staff_note_colors,
                     self.chord_bass,
@@ -6655,6 +6673,7 @@ impl App {
             ControlHit::SoftColors => self.toggle_soft_colors(),
             ControlHit::NoteStrength => self.toggle_note_strength(),
             ControlHit::DimSounding => self.toggle_dim_sounding(),
+            ControlHit::Bends => self.toggle_bends(),
             ControlHit::ChordNoteColors => self.toggle_chord_note_colors(),
             ControlHit::StaffNoteColors => self.toggle_staff_note_colors(),
             ControlHit::NeckNames => self.toggle_neck_names(),
@@ -7527,6 +7546,18 @@ impl App {
             "notice-note-strength-on"
         } else {
             "notice-note-strength-off"
+        }));
+    }
+
+    /// Turns the bends' ribbons on or off, and remembers it.
+    fn toggle_bends(&mut self) {
+        self.bends = !self.bends;
+        let on = self.bends;
+        self.remember(|s| s.display.bends = on);
+        self.notify(say(if on {
+            "notice-bends-on"
+        } else {
+            "notice-bends-off"
         }));
     }
 
@@ -8952,10 +8983,11 @@ fn controls(
         soft_colors,
         note_strength,
         dim_sounding,
+        bends,
         chord_note_colors,
         staff_note_colors,
         chord_bass,
-    ): (Scheme, bool, bool, bool, bool, bool, bool),
+    ): (Scheme, bool, bool, bool, bool, bool, bool, bool),
     (now_us, playing): (u64, bool),
     loaded: &Loaded,
 ) -> Controls {
@@ -8968,6 +9000,7 @@ fn controls(
         soft_colors,
         note_strength,
         dim_sounding,
+        bends,
         chord_note_colors,
         staff_note_colors,
         chord_bass,
@@ -9357,6 +9390,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         soft_colors: args.soft_colors,
         note_strength: args.note_strength,
         dim_sounding: args.dim_sounding,
+        bends: args.bends,
         chord_note_colors: args.chord_note_colors,
         staff_note_colors: args.staff_note_colors,
         neck_names: args.neck_names,
@@ -10086,6 +10120,7 @@ mod tests {
             channel,
             track,
             drums: false,
+            bend: pm_song::Bend::NONE,
         };
         let mut notes: Vec<pm_song::Note> = (0..64u64)
             .map(|b| note(3, b, 62 + (b % 5) as u8 * 2, 0))
@@ -10287,7 +10322,16 @@ mod tests {
         let shown = loaded.shown(
             &Practice::default(),
             None,
-            (Scheme::default(), false, false, false, false, false, true),
+            (
+                Scheme::default(),
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                true,
+            ),
             (0, 0),
             (false, false),
             (true, true, false, (false, true), false),
@@ -10556,7 +10600,16 @@ mod tests {
             let shown = loaded.shown(
                 &Practice::default(),
                 None,
-                (Scheme::default(), false, false, false, false, false, true),
+                (
+                    Scheme::default(),
+                    false,
+                    false,
+                    false,
+                    true,
+                    false,
+                    false,
+                    true,
+                ),
                 (0, 0),
                 (false, grid),
                 (false, false, false, (false, true), false),
@@ -10646,7 +10699,16 @@ mod tests {
         let shown = loaded.shown(
             &Practice::default(),
             None,
-            (Scheme::default(), false, false, false, false, false, true),
+            (
+                Scheme::default(),
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                true,
+            ),
             (0, 0),
             (false, false),
             (false, false, false, (false, true), false),

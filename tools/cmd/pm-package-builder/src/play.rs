@@ -334,6 +334,7 @@ mod tests {
             channel,
             track: 0,
             drums: channel == pm_song::DRUM_CHANNEL,
+            bend: pm_song::Bend::NONE,
         };
         let song = Song {
             events: vec![program, on(0, 0), on(1, 0), off(0, 10), off(1, 10)],

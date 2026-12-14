@@ -1146,6 +1146,7 @@ mod tests {
                 channel,
                 track: 0,
                 drums: false,
+                bend: crate::Bend::NONE,
             })
             .collect();
         notes.sort_by_key(|n| n.start_us);
@@ -1365,6 +1366,7 @@ mod tests {
             channel: 0,
             track: 0,
             drums: false,
+            bend: crate::Bend::NONE,
         });
         song.notes.sort_by_key(|n| n.start_us);
         let spans = Detector::PART.detect(&song, |_, _| true);
@@ -1383,6 +1385,7 @@ mod tests {
             channel: 0,
             track: 0,
             drums: false,
+            bend: crate::Bend::NONE,
         };
         let mut song = song(&block(0, 8, &[48]));
         song.notes = [50, 57, 62]
@@ -1538,6 +1541,7 @@ mod tests {
             channel: 0,
             track: 0,
             drums: false,
+            bend: crate::Bend::NONE,
         };
         let push = 4 * BEAT - BEAT / 2;
         let late = 8 * BEAT + BEAT / 4;

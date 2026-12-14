@@ -1387,6 +1387,11 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-dim-sounding-hint")),
             Control::Switch(c.dim_sounding, SideHit::Control(ControlHit::DimSounding)),
         );
+        rows.row(
+            &w("panel-bends"),
+            Some(&w("panel-bends-hint")),
+            Control::Switch(c.bends, SideHit::Control(ControlHit::Bends)),
+        );
         if state.color_guide {
             rows.row(
                 &w("panel-color-guide"),
