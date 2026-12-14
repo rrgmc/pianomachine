@@ -1829,6 +1829,75 @@ fn part_item(
     }
 }
 
+/// The menu a right-click on a lane on the Stage opens, hung from `anchor` (where the pointer
+/// was) inside `within`: with `list` a lane's [`LanesList::Settings`], the lane named in a
+/// heading, its switches (I play and Solo on a lane with parts to sound, then Hide), and under a
+/// line its settings as the Lanes panel lists them; with a [`LanesList::Setting`], that
+/// setting's values. Its clicks are the panel's [`LanesHit`]s, so the app answers them as it
+/// answers the panel's. `None` for any other list, or a lane `view` does not have.
+#[must_use]
+pub fn lane_menu(
+    text: &Text,
+    (scale, locale): (Scale, Locale),
+    view: &LanesView,
+    list: LanesList,
+    (anchor, within): (FRect, FRect),
+    rename: bool,
+) -> Option<ListPopup<LanesHit>> {
+    let words = crate::words::messages(locale);
+    let items = match list {
+        LanesList::Settings(letter) => {
+            let lane = view.lanes.iter().find(|l| l.letter == letter)?;
+            let mut items = lane_menu_switches(words, lane);
+            items.push(ListItem::separator());
+            items.extend(list_items(words, view, list, rename));
+            items
+        }
+        LanesList::Setting(letter, _) => {
+            view.lanes.iter().find(|l| l.letter == letter)?;
+            list_items(words, view, list, rename)
+        }
+        _ => return None,
+    };
+    Some(ListPopup::new(
+        text,
+        scale,
+        anchor,
+        within,
+        &items,
+        LanesHit::ListClose,
+        view.list_scroll,
+    ))
+}
+
+/// The top of [`lane_menu`]: the lane named, as its card names it, then its switches.
+fn lane_menu_switches(words: &Catalog, lane: &LaneLine) -> Vec<ListItem<LanesHit>> {
+    let letter = lane.letter;
+    let heading = words.msg_with(
+        "lanes-menu-heading",
+        &[
+            ("letter", letter.char().to_string().into()),
+            ("name", lane_label(words, lane).into()),
+        ],
+    );
+    let mut items = vec![ListItem::heading(heading)];
+    // As on the card: a lane of chords or of lyrics makes no sound, so it has Hide alone.
+    if lane.shows.holds_parts() && !lane.parts.is_empty() {
+        items.push(
+            ListItem::item(words.msg("lanes-switch-i-play"), LanesHit::IPlay(letter))
+                .checked(lane.i_play),
+        );
+        items.push(
+            ListItem::item(words.msg("lanes-switch-solo"), LanesHit::Solo(letter))
+                .checked(lane.solo),
+        );
+    }
+    items.push(
+        ListItem::item(words.msg("lanes-switch-hide"), LanesHit::Hide(letter)).checked(lane.hidden),
+    );
+    items
+}
+
 /// The rows of `list`, over `view`; a lane's settings list has Rename only with `rename`.
 fn list_items(
     words: &Catalog,
@@ -2344,6 +2413,91 @@ mod tests {
 
     fn hits(view: &LanesView, list: LanesList) -> Vec<LanesHit> {
         items(view, list).into_iter().map(|i| i.1).collect()
+    }
+
+    /// The clicks of the menu a right-click on `list`'s lane on the Stage opens, top to bottom.
+    fn menu_hits(view: &LanesView, list: LanesList) -> Option<Vec<LanesHit>> {
+        let anchor = FRect::new(100.0, 100.0, 0.0, 0.0);
+        let menu = lane_menu(
+            &Text::debug(),
+            (Scale::mouse(1.0), Locale::English),
+            view,
+            list,
+            (anchor, AREA),
+            true,
+        )?;
+        Some(menu.layer.widgets.iter().filter_map(|w| w.hit).collect())
+    }
+
+    #[test]
+    fn a_lane_s_menu_has_its_switches_then_its_settings() {
+        let (parts, lanes) = song();
+        let view = view(&parts, &lanes);
+        let a = letter(0);
+        let hits = menu_hits(&view, LanesList::Settings(a)).expect("lane A's menu");
+        // The switches the card has, then the rows of its settings list, as the panel has them.
+        let mut want = vec![LanesHit::IPlay(a), LanesHit::Solo(a), LanesHit::Hide(a)];
+        want.extend(hits_of_settings(&view, a));
+        assert_eq!(hits, want);
+        // A lane of the song's chords makes no sound: Hide alone, as on its card.
+        let c = letter(2);
+        let hits = menu_hits(&view, LanesList::Settings(c)).expect("lane C's menu");
+        assert_eq!(hits[0], LanesHit::Hide(c));
+        assert!(
+            !hits
+                .iter()
+                .any(|h| matches!(h, LanesHit::IPlay(_) | LanesHit::Solo(_))),
+            "no I play or Solo on a lane that makes no sound"
+        );
+    }
+
+    fn hits_of_settings(view: &LanesView, letter: Letter) -> Vec<LanesHit> {
+        hits(view, LanesList::Settings(letter))
+    }
+
+    #[test]
+    fn a_lane_s_menu_opens_a_setting_s_values_and_nothing_else() {
+        let (parts, lanes) = song();
+        let view = view(&parts, &lanes);
+        let a = letter(0);
+        let list = LanesList::Setting(a, LaneSetting::Shows);
+        assert_eq!(menu_hits(&view, list), Some(hits(&view, list)));
+        assert_eq!(
+            menu_hits(&view, LanesList::NewLane),
+            None,
+            "only a lane's own lists"
+        );
+        assert_eq!(
+            menu_hits(&view, LanesList::Settings(letter(5))),
+            None,
+            "no menu for a lane that is not there"
+        );
+    }
+
+    #[test]
+    fn a_lane_s_menu_stays_inside_the_stage() {
+        let (parts, lanes) = song();
+        let view = view(&parts, &lanes);
+        // Opened at the stage's bottom right corner, it turns up and left to stay in it.
+        let corner = FRect::new(AREA.x + AREA.w - 1.0, AREA.y + AREA.h - 1.0, 0.0, 0.0);
+        let menu = lane_menu(
+            &Text::debug(),
+            (Scale::mouse(1.0), Locale::English),
+            &view,
+            LanesList::Settings(letter(0)),
+            (corner, AREA),
+            true,
+        )
+        .expect("menu");
+        let r = menu.rect;
+        assert!(
+            r.x >= AREA.x - 0.5 && r.x + r.w <= AREA.x + AREA.w + 0.5,
+            "{r:?}"
+        );
+        assert!(
+            r.y >= AREA.y - 0.5 && r.y + r.h <= AREA.y + AREA.h + 0.5,
+            "{r:?}"
+        );
     }
 
     #[test]

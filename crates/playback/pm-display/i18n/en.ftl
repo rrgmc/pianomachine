@@ -344,6 +344,12 @@ lanes-on-lane = Lane { $letter }
 lanes-rename = Rename
 lanes-remove = Remove lane
 lanes-remove-sure = Sure? Remove lane
+# The menu a right-click on a lane on the Stage opens: its heading, $letter A to F and $name
+# what the lane's card calls it; then its switches, ticked while on.
+lanes-menu-heading = Lane { $letter } · { $name }
+lanes-switch-i-play = I play
+lanes-switch-solo = Solo
+lanes-switch-hide = Hide lane
 # A lane's settings, each a row of its list, and the values they take.
 lanes-setting-shows = Shows
 lanes-setting-from = From

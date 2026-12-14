@@ -2418,6 +2418,10 @@ struct App {
     /// The list open over the Lanes panel, if any: a lane's settings, its parts to add, a part's
     /// lanes, or what a new lane shows. Never kept past the song or the panel.
     lanes_list: Option<LanesList>,
+    /// The menu a right-click (or a long press) on a lane on the Stage opened, if any: the lane's
+    /// settings, or one setting's values, and where in the window it hangs from. Never kept past
+    /// the song.
+    lane_menu: Option<(LanesList, (f32, f32))>,
     /// The list open over the Parts panel, if any: a part's lanes, or the chord part. Never kept
     /// past the song or the panel.
     parts_list: Option<PartsList>,
@@ -3127,9 +3131,10 @@ impl App {
         });
     }
 
-    /// Closes the list open over the Lanes or the Parts panel.
+    /// Closes the list open over the Lanes or the Parts panel, and a lane's menu on the Stage.
     fn close_lists(&mut self) {
         self.lanes_list = None;
+        self.lane_menu = None;
         self.parts_list = None;
         self.list_scroll = 0.0;
     }
@@ -3501,8 +3506,38 @@ impl App {
                 self.clear_stage();
                 true
             }
-            _ => false,
+            Some(_) => false,
+            None => self.stage_long_press(&frame, (x, y)),
         }
+    }
+
+    /// A long press at `(x, y)`, in the window's pixels, on the Stage: on a lane, it opens the
+    /// lane's menu, as a right-click does. Whether it acted.
+    fn stage_long_press(&mut self, frame: &SongFrame, (x, y): (f32, f32)) -> bool {
+        if self.lane_menu.is_some()
+            || self.keys_page.is_some()
+            || self.views_menu.is_some()
+            || self.songs.favorites_menu.is_some()
+            || self.menu_open
+            || self.arrange.is_some()
+            || self.shapes_list(frame).is_some()
+            || frame.covers(x, y)
+            || self.on_panel(frame, x, y)
+            || !pm_display::ui::inside(frame.stage, x, y)
+        {
+            return false;
+        }
+        let stage = frame.stage;
+        let Some(letter) = self
+            .screen
+            .lane_area_hit(x - stage.x, y - stage.y)
+            .and_then(|lane| Letter::from_index(usize::from(lane)))
+        else {
+            return false;
+        };
+        self.finish_lane_naming(true);
+        self.open_lane_menu(letter, (x, y));
+        true
     }
 
     /// Mutes or unmutes `part`.
@@ -5330,6 +5365,11 @@ impl App {
         if self.panel != Some(PanelId::Lanes) {
             return None;
         }
+        self.with_lanes_view(|view| self.lay_lanes_panel(frame, view))
+    }
+
+    /// `f` given the Lanes panel's view of the song's lanes and parts; `None` with no song.
+    fn with_lanes_view<R>(&self, f: impl FnOnce(&LanesView) -> R) -> Option<R> {
         let loaded = self.loaded.as_ref()?;
         let lines = self.parts_lines();
         let lanes = self.lane_lines();
@@ -5356,6 +5396,11 @@ impl App {
             editing: self.lanes_editing,
             chord_part: chord_part.as_ref(),
         };
+        Some(f(&view))
+    }
+
+    /// The Lanes panel laid out in `frame` over `view`: its compact sheet on a compact screen.
+    fn lay_lanes_panel(&self, frame: &SongFrame, view: &LanesView) -> LanesLayout {
         if self.compact() {
             // The compact sheet: no cursor, every card at its full width, no timelines and no chord
             // part, which a compact screen leaves out.
@@ -5365,9 +5410,9 @@ impl App {
                 arranging: false,
                 timelines: None,
                 chord_part: None,
-                ..view
+                ..*view
             };
-            let shape = (loaded.lanes.count() >= 2)
+            let shape = (view.lanes.len() >= 2)
                 .then(|| self.compact_layout())
                 .flatten()
                 .map(|layout| layout.picture());
@@ -5375,22 +5420,22 @@ impl App {
                 shape,
                 shapes_open: self.shapes_open,
             };
-            return Some(LanesLayout::sheet(
+            return LanesLayout::sheet(
                 &self.text,
                 (self.scale, words::locale()),
                 frame.body,
                 &view,
                 &sheet,
                 self.panel_scroll,
-            ));
+            );
         }
-        Some(LanesLayout::new(
+        LanesLayout::new(
             &self.text,
             (self.scale, words::locale()),
             frame.body,
-            &view,
+            view,
             self.panel_scroll,
-        ))
+        )
     }
 
     /// Unfolds lane `letter` in the Lanes panel.
@@ -5581,6 +5626,78 @@ impl App {
                 }
             }
         }
+    }
+
+    /// The menu of a lane on the Stage, laid out in `frame` hung from where it was opened; `None`
+    /// while none is open, or its lane has gone.
+    fn lane_menu_popup(&self, frame: &SongFrame) -> Option<ListPopup<LanesHit>> {
+        let (list, (x, y)) = self.lane_menu?;
+        let anchor = FRect::new(x, y, 0.0, 0.0);
+        // A compact screen names no lanes.
+        let rename = !self.compact();
+        self.with_lanes_view(|view| {
+            pm_display::lane_menu(
+                &self.text,
+                (self.scale, words::locale()),
+                view,
+                list,
+                (anchor, frame.stage),
+                rename,
+            )
+        })
+        .flatten()
+    }
+
+    /// Opens lane `letter`'s menu hung from `at`, in the window's pixels: a right-click or a long
+    /// press on the lane on the Stage.
+    fn open_lane_menu(&mut self, letter: Letter, at: (f32, f32)) {
+        self.close_lists();
+        self.shapes_open = false;
+        self.parts_color_open = None;
+        self.lane_menu = Some((LanesList::Settings(letter), at));
+    }
+
+    /// A click on the menu of a lane on the Stage, `hit`: answered as on the Lanes panel, a row
+    /// with a "›" opening its values in the menu's place, and anything else closing it.
+    fn lane_menu_click(&mut self, hit: LanesHit) {
+        let Some((list, at)) = self.lane_menu.take() else {
+            return;
+        };
+        match hit {
+            LanesHit::Setting(letter, setting) => {
+                self.list_scroll = 0.0;
+                self.lane_menu = Some((LanesList::Setting(letter, setting), at));
+            }
+            LanesHit::ListClose => {}
+            LanesHit::Remove(letter) => {
+                self.lanes_click(hit);
+                // Asked once: the menu stays open on its row, which now asks "Sure?".
+                if self.lane_remove_armed() == Some(letter) {
+                    self.lane_menu = Some((list, at));
+                }
+            }
+            hit => self.lanes_click(hit),
+        }
+    }
+
+    /// Whether the finger down came down on a lane's menu on the Stage.
+    fn pressed_on_lane_menu(&self) -> bool {
+        let frame = self.song_frame();
+        self.touch
+            .zip(self.lane_menu_popup(&frame))
+            .is_some_and(|(press, menu)| {
+                let (x, y) = press.start;
+                menu.covers(x, y)
+            })
+    }
+
+    /// Scrolls the menu of a lane on the Stage by `pixels`, down when positive.
+    fn scroll_lane_menu(&mut self, pixels: f32) {
+        let frame = self.song_frame();
+        let most = self
+            .lane_menu_popup(&frame)
+            .map_or(0.0, |menu| menu.max_scroll());
+        self.list_scroll = (self.list_scroll + pixels).clamp(0.0, most);
     }
 
     /// A right-click (or a long press) on the Lanes panel's `hit`: on a part's lane chip, puts
@@ -5956,6 +6073,9 @@ impl App {
         if let Some(shapes) = self.shapes_list(&frame) {
             shapes.draw(canvas, &self.text, self.pointer.at())?;
         }
+        if let Some(menu) = self.lane_menu_popup(&frame) {
+            menu.draw(canvas, &self.text, self.pointer.at())?;
+        }
         // A television's highlight, over the frame and the panel it is on.
         if let Some(rect) = self.settle_highlight(&frame) {
             let taken = self.highlight == Some(remote::Highlight::Seeking);
@@ -6193,7 +6313,11 @@ impl App {
             // The menu unfolded folds first, as a tap beside it does.
             Keycode::Escape if self.menu_open => self.menu_open = false,
             // A list open over a panel closes first, as any other popup does.
-            Keycode::Escape if self.lanes_list.is_some() || self.parts_list.is_some() => {
+            Keycode::Escape
+                if self.lanes_list.is_some()
+                    || self.parts_list.is_some()
+                    || self.lane_menu.is_some() =>
+            {
                 self.close_lists();
             }
             // Arrange's list of shapes closes next, and then Arrange ends, before any panel.
@@ -6580,6 +6704,15 @@ impl App {
             return;
         }
         let frame = self.song_frame();
+        // A lane's menu takes a right-click on it; one off it closes it, and goes on to open
+        // another where it lands, as a context menu does.
+        if let Some(menu) = self.lane_menu_popup(&frame)
+            && menu.covers(x, y)
+        {
+            return;
+        }
+        self.lane_menu = None;
+        let (wx, wy) = (x, y);
         // Arrange's list of shapes: a right-click on a shape stands the lanes in it and is done,
         // closing the list and ending arranging; anywhere else on the list it does nothing.
         if let Some(shapes) = self.shapes_list(&frame)
@@ -6656,6 +6789,15 @@ impl App {
         }
         if let Some(track) = self.pad_hit(size, x, y) {
             self.toggle_drum_solo(track);
+            return;
+        }
+        // Anywhere else on a lane opens its menu: its switches and settings.
+        if let Some(letter) = self
+            .screen
+            .lane_area_hit(x, y)
+            .and_then(|lane| Letter::from_index(usize::from(lane)))
+        {
+            self.open_lane_menu(letter, (wx, wy));
         }
     }
 
@@ -6716,6 +6858,13 @@ impl App {
                 Some(ShapesHit::Pick(index)) => self.try_shape(index),
                 Some(ShapesHit::Close) => self.shapes_open = false,
                 None => {}
+            }
+            return;
+        }
+        // A lane's menu takes the click wherever it lands: off it, it only closes.
+        if let Some(menu) = self.lane_menu_popup(&frame) {
+            if let Some(hit) = menu.hit(wx, wy) {
+                self.lane_menu_click(hit);
             }
             return;
         }
@@ -6821,8 +6970,8 @@ impl App {
             return self.scroll_shapes(-(steps as f32) * line);
         }
         let list = self
-            .lanes_panel(&frame)
-            .and_then(|lanes| lanes.list)
+            .lane_menu_popup(&frame)
+            .or_else(|| self.lanes_panel(&frame).and_then(|lanes| lanes.list))
             .map(|list| (list.covers(x, y), list.max_scroll()))
             .or_else(|| {
                 self.parts_panel(&frame)
@@ -6868,7 +7017,10 @@ impl App {
         let on_shapes = self
             .shapes_list(&frame)
             .is_some_and(|shapes| shapes.covers(x, y));
-        self.drag_on_panel = self.on_panel(&frame, x, y) || on_shapes;
+        let on_menu = self
+            .lane_menu_popup(&frame)
+            .is_some_and(|menu| menu.covers(x, y));
+        self.drag_on_panel = self.on_panel(&frame, x, y) || on_shapes || on_menu;
         let on_color_drag = self
             .parts_panel(&frame)
             .and_then(|parts| parts.hit(x, y))
@@ -6937,6 +7089,8 @@ impl App {
             self.songs.browser.scroll_by(-lines, grid);
         } else if self.drag_on_panel && self.pressed_on_shapes() {
             self.scroll_shapes(-(lines as f32));
+        } else if self.drag_on_panel && self.pressed_on_lane_menu() {
+            self.scroll_lane_menu(-(lines as f32));
         } else if self.drag_on_panel {
             self.scroll_panel(-(lines as f32));
         }
@@ -8790,6 +8944,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         lanes_editing: settings.display.lanes_editing,
         lanes_opened: Vec::new(),
         lanes_list: None,
+        lane_menu: None,
         parts_list: None,
         list_scroll: 0.0,
         parts_color_open: None,
