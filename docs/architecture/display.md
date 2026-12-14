@@ -143,7 +143,9 @@ keyboard and the text.
   `draw_more_button`: a translucent dark square with `Glyph::More`'s dots, as tall as the chip),
   the label stopping short of it; its spot, a little larger than drawn for a finger, is kept in
   `Screen::lane_more` for `lane_more_hit`, which the app checks before the label and opens the
-  lane's menu from. A lane too narrow for it beside the chip has none. Likewise
+  lane's menu from. A lane too narrow for it beside the chip has none. The last chord named in
+  the corner (`roll_chords::draw_last`) ends short of it: `draw_stage` gives each lane's `Frame` a
+  `corner_clear`, the button's room (`more_button_room`) where it shows (`shows_more`), else 0. Likewise
   `draw_notes` keeps every melodic note box of a part in `Screen::note_spots`, with the part, pass
   by pass (`view::pass_boxes`) in the order drawn, so `lane_note_hit` takes the last one under the
   point, the note on top. `lane_note_hit_near` is the same with a slop in pixels for a finger:

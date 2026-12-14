@@ -2869,15 +2869,23 @@ impl Screen {
                 names: shown.note_names,
                 repeated_names: shown.repeated_names,
                 chord_labels: &[],
+                corner_clear: 0.0,
             };
             // A lane's drums fall in its own tracks when it is a lane of drums; on a lane of
-            // keys they fall nowhere, and are [a row of pads](Screen::pads_strip) instead.
+            // keys they fall nowhere, and are [a row of pads](Screen::pads_strip) instead. A
+            // lane with a "⋯" button keeps its top right clear for it.
+            let more = more_button_room(text);
             let plain: Vec<Frame> = boards
                 .iter()
                 .enumerate()
                 .map(|(lane, keyboard)| Frame {
                     keyboard,
                     drums: stage.drums(lane),
+                    corner_clear: if cell.is_none() && shows_more(&shown, lane) {
+                        more
+                    } else {
+                        0.0
+                    },
                     ..frame
                 })
                 .collect();
@@ -3170,7 +3178,8 @@ impl Screen {
             .then_some(None)
             .into_iter()
             .chain(numbers.iter().map(|&n| Some(n)));
-        for (((board, empty), number), kind) in boards.iter().zip(empty).zip(numbers).zip(kinds) {
+        let drawn = boards.iter().zip(empty).zip(numbers).zip(kinds).enumerate();
+        for (lane, (((board, empty), number), kind)) in drawn {
             // The every lane beside the others is framed in its own color down to the line its
             // notes reach, so it is told from them at a glance: the keys stay unframed.
             if number.is_none() && boards.len() > 1 {
@@ -3226,9 +3235,7 @@ impl Screen {
                     parts,
                 ));
             }
-            // A lane of the player's has its menu at a tap on its "⋯", but not while arranging,
-            // where the boxes are moved and not opened.
-            let more = number.is_some() && shown.is_none_or(|s| s.arrange.is_none());
+            let more = shown.is_some_and(|s| shows_more(&s, lane));
             let (spot, icons, button) =
                 draw_lane_number(canvas, text, board, &label, (*empty, more), (top, height))?;
             self.icon_spots
@@ -6016,6 +6023,21 @@ fn draw_lane_number(
     ))
 }
 
+/// Whether the lane drawn `lane`th, from 0, has a "⋯" button, in a stage not a box of the grid:
+/// a lane of the player's has its menu at a tap on it, but All parts, drawn first when it shows,
+/// has no menu, and nothing has one while arranging, where the boxes are moved and not opened.
+fn shows_more(shown: &Shown, lane: usize) -> bool {
+    shown.arrange.is_none() && !(shown.every && lane == 0)
+}
+
+/// How much of a lane's top right its "⋯" button takes, in pixels from the lane's right edge, as
+/// [`more_button`] places it: the square, as tall as a label's chip in `text`'s small size, and
+/// its inset from the edge.
+fn more_button_room(text: &Text) -> f32 {
+    let chip_h = text.small().line_height() + LABEL_PAD;
+    chip_h + LABEL_PAD
+}
+
 /// Where a lane's "⋯" button goes, beside its label's `chip`, in a lane whose right edge is
 /// `right`: a square as tall as the chip, [`LABEL_PAD`] in from the top right corner, as the chip
 /// is from the top left. Returns the square drawn, and the spot a click finds it in, reaching
@@ -7363,6 +7385,7 @@ mod tests {
             names: true,
             repeated_names: true,
             chord_labels: &[],
+            corner_clear: 0.0,
         };
         assert_eq!(frame.past_us(), 250_000);
         assert_eq!(frame.y_of(1_000_000), 400.0, "now is at the line");
@@ -7484,6 +7507,19 @@ mod tests {
     }
 
     #[test]
+    fn a_lane_s_corner_is_kept_clear_as_far_as_its_more_button_reaches() {
+        let text = Text::debug();
+        let chip_h = text.small().line_height() + LABEL_PAD;
+        let chip = FRect::new(LABEL_PAD, LABEL_PAD, 20.0, chip_h);
+        let (drawn, _) = more_button(chip, 300.0).expect("room for it");
+        assert_eq!(
+            300.0 - more_button_room(&text),
+            drawn.x,
+            "the room kept is the button and its inset"
+        );
+    }
+
+    #[test]
     fn a_lane_s_more_button_is_found_where_its_box_moved() {
         let screen = Screen::default();
         screen
@@ -7527,6 +7563,7 @@ mod tests {
             names: true,
             repeated_names: true,
             chord_labels: &[],
+            corner_clear: 0.0,
         };
         let note = |key, start_us, end_us| Note {
             start_us,

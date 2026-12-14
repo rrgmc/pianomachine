@@ -240,25 +240,32 @@ pub(crate) fn last_passed<S: AsRef<str>>(
         .filter(|name| !name.is_empty())
 }
 
-/// Draws `name` in the top-right corner of `frame`'s lane, in `text`'s size, on a [`PLATE`]; not
-/// on a lane too narrow for it.
+/// Draws `name` in the top-right corner of `frame`'s lane, in `text`'s size, on a [`PLATE`],
+/// ending short of [`Frame::corner_clear`] (the lane's "⋯" button); not on a lane too narrow for
+/// it.
 pub(crate) fn draw_last(
     canvas: &mut WindowCanvas,
     text: &Text,
     frame: &Frame,
     name: &str,
 ) -> Result<(), sdl3::Error> {
-    let (left, right) = frame.keyboard.edges();
-    let (w, h) = (text.width(name), text.line_height());
-    let plate = FRect::new(right - w - 3.0 * PAD, frame.top + PAD, w + 2.0 * PAD, h);
-    if plate.x < left + PAD {
+    let Some(plate) = last_plate(frame, (text.width(name), text.line_height())) else {
         return Ok(());
-    }
+    };
     canvas.set_blend_mode(BlendMode::Blend);
     canvas.set_draw_color(PLATE);
     canvas.fill_rect(plate)?;
     canvas.set_blend_mode(BlendMode::None);
     text.draw_scaled(canvas, name, plate.x + PAD, plate.y, LAST, 1.0)
+}
+
+/// Where [`draw_last`] puts the plate of a name `(w, h)` in size: at the top right of `frame`'s
+/// lane, ending [`PAD`] short of [`Frame::corner_clear`]. `None` where the lane is too narrow.
+fn last_plate(frame: &Frame, (w, h): (f32, f32)) -> Option<FRect> {
+    let (left, right) = frame.keyboard.edges();
+    let right = right - frame.corner_clear;
+    let plate = FRect::new(right - w - 3.0 * PAD, frame.top + PAD, w + 2.0 * PAD, h);
+    (plate.x >= left + PAD).then_some(plate)
 }
 
 /// Where the names of `marks` (by time, as `(start, end, name)`) go along the top of a staff
@@ -544,6 +551,7 @@ mod tests {
             names: true,
             repeated_names: true,
             chord_labels: &[],
+            corner_clear: 0.0,
         };
         let marks = [
             (600_000u64, 700_000, "C"),
@@ -567,6 +575,59 @@ mod tests {
         };
         let shown: Vec<_> = shown_marks(&plain, &marks, &map);
         assert_eq!(shown, [(1_500_000, "G", true)]);
+    }
+
+    #[test]
+    fn the_last_chord_ends_short_of_the_lanes_more_button() {
+        use crate::keyboard::{KeyRange, Keyboard};
+        use crate::view::DrumTrack;
+        let keyboard = Keyboard::within(
+            KeyRange {
+                first: 48,
+                last: 72,
+            },
+            0.0,
+            300.0,
+        );
+        let frame = Frame {
+            keyboard: &keyboard,
+            top: 0.0,
+            hit_y: 500.0,
+            line_y: 500.0,
+            now_us: 0,
+            lookahead_us: 1_000_000,
+            drums: None,
+            muted_tracks: [false; DrumTrack::ALL.len()],
+            names: false,
+            repeated_names: false,
+            chord_labels: &[],
+            corner_clear: 0.0,
+        };
+        let right = keyboard.edges().1;
+        let plate = last_plate(&frame, (40.0, 20.0)).expect("room for it");
+        assert_eq!(
+            plate.x + plate.w,
+            right - PAD,
+            "in the corner, with no button"
+        );
+        let cleared = Frame {
+            corner_clear: 30.0,
+            ..frame
+        };
+        let plate = last_plate(&cleared, (40.0, 20.0)).expect("room for it");
+        assert_eq!(
+            plate.x + plate.w,
+            right - 30.0 - PAD,
+            "short of the button, as far from it as from the edge"
+        );
+        let narrow = Frame {
+            corner_clear: right - 50.0,
+            ..frame
+        };
+        assert!(
+            last_plate(&narrow, (40.0, 20.0)).is_none(),
+            "a lane with no room beside the button has none"
+        );
     }
 
     #[test]

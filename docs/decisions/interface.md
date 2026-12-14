@@ -2345,7 +2345,8 @@ and nothing on the lane said it was there; a button is seen, and a tap is quicke
 stands at the right, across the lane from its label, so it covers no more of the notes than a
 corner: a dark square the notes show through, three light dots on it, as tall as the label's chip.
 The label stops short of it, and a lane too narrow for both keeps its label and has no button, the
-right-click and the long press still opening the menu. It is shown on desktops too, as the same
+right-click and the long press still opening the menu. The last chord, where it is named in that
+corner, moves left to end short of the button rather than under it. It is shown on desktops too, as the same
 screen runs there and a button is easier to find than a right-click; not while arranging, where a
 box is moved and not opened, and not on All parts, which has no menu. A button beside the lane's
 name was weighed and turned down: the name and the parts' pictures after it change length, so the
