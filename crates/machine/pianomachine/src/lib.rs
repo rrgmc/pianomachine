@@ -7036,6 +7036,14 @@ impl App {
         if let Some(hit) = self
             .menu_layer(&frame)
             .and_then(|menu| menu::hit(&menu, wx, wy))
+            // Folded, its button takes a press anywhere in the bar under it.
+            .or_else(|| {
+                (!self.menu_open
+                    && frame
+                        .menu_reach
+                        .is_some_and(|reach| pm_display::ui::inside(reach, wx, wy)))
+                .then_some(MenuHit::Toggle)
+            })
         {
             return self.menu_click(hit);
         }
