@@ -23,6 +23,7 @@ keys-color-guide = o guia de cores
 keys-language = idioma
 keys-settings = configurações
 keys-packages-folder = a pasta de pacotes
+keys-admin-page = a página no navegador
 keys-play-part = uma parte na pista ou fora dela
 keys-mute-part = silenciar uma parte
 keys-solo-part = solo numa parte
@@ -169,6 +170,9 @@ open-no-folder = Não foi possível adicionar { $name }: este sistema não tem p
 open-name-taken = Não foi possível adicionar { $name }: { $folder } já tem 32 arquivos de outros pacotes com o nome dele
 open-cannot-copy = Não foi possível adicionar { $name } a { $folder }: { $error }
 folder-cannot-open = Não foi possível abrir { $folder }: { $error }
+# F11 com Tocar de fora desligado: não há página para abrir.
+api-page-off = Nenhuma página para abrir: Tocar de fora está desligado
+api-page-cannot-open = Não foi possível abrir { $address }: { $error }
 songs-cannot-play = Não foi possível tocar { $name }: { $error }
 open-not-song = Não foi possível abrir { $name }: não é um pacote nem uma música
 

@@ -391,6 +391,20 @@ const HIDES_SYSTEM_BARS: bool = cfg!(target_os = "android");
 /// nothing on iOS or Android takes a folder and shows it (`sm-osopen` would answer `NotFound`).
 const FILE_MANAGER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
 
+/// Whether F11 opens the admin page in the system's browser, as KaraokeMachine's `WEB_BROWSER`
+/// opens its remote: on iOS and Android the browser would cover the app, on the one screen where
+/// the page and the app are the same screen.
+const WEB_BROWSER: bool = !cfg!(any(target_os = "android", target_os = "ios"));
+
+/// How the keys sheet names the admin page's key. **Ctrl+F11 on macOS**, as KaraokeMachine's:
+/// the window server takes a bare F11 for Show Desktop before the app is offered it. Both
+/// spellings open the page everywhere; only what the sheet says differs.
+const ADMIN_PAGE_KEY: &str = if cfg!(target_os = "macos") {
+    "Ctrl+F11"
+} else {
+    "F11"
+};
+
 /// The keys sheet, open on page `page`: every key of the song screen, by what it is for. A key
 /// named in words (`keys-key-…`, such as Space or Up / Down) is said in the language; the others
 /// are written as the keyboard prints them.
@@ -493,6 +507,11 @@ fn keys_sheet(page: usize) -> HelpSheet {
         sections[0]
             .keys
             .push(("F10".into(), say("keys-packages-folder")));
+    }
+    if WEB_BROWSER {
+        sections[0]
+            .keys
+            .push((ADMIN_PAGE_KEY.into(), say("keys-admin-page")));
     }
     #[cfg(feature = "midi")]
     sections.push(section(
@@ -4012,6 +4031,38 @@ impl App {
                     "folder-cannot-open",
                     &[
                         ("folder", dir.display().to_string().into()),
+                        ("error", error.to_string().into()),
+                    ],
+                ));
+            }
+        }
+    }
+
+    /// Opens the admin page in the system's browser (F11, on either screen), as KaraokeMachine's
+    /// F11 opens its remote, for whoever sits at the computer rather than holding a phone. At the
+    /// loopback address, which the listener answers whichever reach is chosen and where the page
+    /// asks no code. With *Playing from outside* off there is no page, and the failure line says
+    /// so.
+    ///
+    /// SDL's opener, as the update offer's, rather than `sm-osopen`: it hands the address over and
+    /// returns at once on every desktop, so the event loop never waits on a browser starting.
+    fn open_admin_page(&mut self) {
+        let Some(api) = &self.api else {
+            return self.say_failure(say("api-page-off"));
+        };
+        let address = format!(
+            "{}{}",
+            pm_api::connect::loopback_url(api.port()),
+            pm_api::page::PAGE_PATH
+        );
+        match sdl3::url::open_url(&address) {
+            Ok(()) => tracing::debug!(address, "opened the admin page"),
+            Err(error) => {
+                tracing::warn!(address, %error, "cannot open the admin page");
+                self.say_failure(say_with(
+                    "api-page-cannot-open",
+                    &[
+                        ("address", address.into()),
                         ("error", error.to_string().into()),
                     ],
                 ));
@@ -9126,6 +9177,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         // The favorites folders' list took it.
                     } else if key == Keycode::F10 && FILE_MANAGER {
                         app.open_packages_folder();
+                    } else if key == Keycode::F11 && WEB_BROWSER {
+                        app.open_admin_page();
                     } else if app.browsing {
                         if !app.browser_key(key, keymod, grid, &canvas) {
                             break 'running;
