@@ -1,1 +1,0 @@
-- The note or chord being played is edged in white on every lane, as on the falling notes: ringed on a staff, and edged on a lane of chords drawn as keys, a guitar's or a ukulele's neck, a staff or names.

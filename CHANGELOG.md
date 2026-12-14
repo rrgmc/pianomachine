@@ -5,6 +5,32 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.17.0] - 2026-12-14
+
+### Added
+
+- The admin page's Lanes and Parts panels are laid out as the app's: each lane on one line, its settings behind what it shows, with + to put a part on it, a fold-out list of its parts, and the parts on no lane under the lanes; each part's lane is its letter chip.
+- The admin page's Lanes and Parts panels light a dot beside each part and lane while it sounds, as the app's do, so the part you hear is easy to find.
+- On the admin page's Parts panel, pressing a part's number finds its notes on the screen, as in the app; right-click it or hold it for its color.
+- A staff shows the song's time signature (4/4, 6/8…) after the key signature.
+- The note or chord being played is edged in white on every lane, as on the falling notes: ringed on a staff, and edged on a lane of chords drawn as keys, a guitar's or a ukulele's neck, a staff or names.
+
+### Changed
+
+- All parts as a grid gives each part a box of its own, named after it, instead of a box per kind
+  of instrument, so parts of one kind are no longer squeezed onto one keyboard. **F** shows one
+  kind of instrument alone as a grid of its parts.
+- On a staff with note values, eighths and shorter in one beat are joined by beams, as printed
+  music writes them, rather than each carrying its own flag.
+- A lane of drums shows one track per drum (hi-hat, snare, kick, toms, cymbals, other) by default; **Every sound** in its Drums setting splits it into the thirteen sounds.
+
+### Fixed
+
+- The admin page's song list stays on the favorites folder it shows when you come back from a song.
+- A lane of chords drawn as a staff no longer slows the app to a crawl, on phones and TVs most of all.
+- On a staff, bar and beat lines no longer run through the bar's first note: they stand in the
+  gap just before it.
+
 ## [1.16.1] - 2026-12-13
 
 ### Added

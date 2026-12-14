@@ -1,1 +1,0 @@
-- The admin page's song list stays on the favorites folder it shows when you come back from a song.

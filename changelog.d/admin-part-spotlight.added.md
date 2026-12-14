@@ -1,1 +1,0 @@
-- On the admin page's Parts panel, pressing a part's number finds its notes on the screen, as in the app; right-click it or hold it for its color.

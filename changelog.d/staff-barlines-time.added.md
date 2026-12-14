@@ -1,1 +1,0 @@
-- A staff shows the song's time signature (4/4, 6/8…) after the key signature.
