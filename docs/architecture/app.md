@@ -307,7 +307,17 @@ setting), a part put on or off a lane, a lane's Simplify, a view applied, Reset,
 wait mode is switched (the Practice panel's switch, **Shift+W**), and `--wait` after the song
 named opens. `toggle_wait` turns it on only with a MIDI input connected (`App::wait_input`,
 `MidiState::input_open`); `--wait` sets it as asked, since the input opens with the audio output,
-later. The screen's lit keys come from `App::awaited`, the one place that feeds `Shown::awaited`.
+later. The hook ends in `App::send_wait`, which hands the player `Command::Wait` with
+`pm_audio::WaitPoints` built from the notes, or `None` while wait mode is off, there is nothing to
+wait on or no MIDI input is connected; it is sent again after a song's `Command::Load` (which
+clears it: `show` reaches the hook after the load), when an output opens again (`open_audio`), and
+when the input comes or goes (`App::poll_midi` watches `input_open`). An input lost while the song
+stands at a point pauses it with a notice (`App::wait_input_changed`), rather than leaving it
+waiting. The screen's lit keys come from `App::awaited`, the one place that feeds
+`Shown::awaited`: the wait lane, and the keys awaited and struck from `pm_audio::Shared::awaited`
+while the song stands at a point, pulsing at `WAIT_PULSE_HZ`. While it stands there the clock is
+held at the point (`Clock::hold`): what is shown runs on to it, as heard, and stops, rather than
+being carried past it.
 
 **The Stage drags its dividers.** A press on the stage, after the lists, the frame and the panels
 have passed on it, goes to `App::stage_press`, in the stage's own pixels: off All parts, a press

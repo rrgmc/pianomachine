@@ -33,6 +33,9 @@ pub struct Clock {
     /// Whether the last report went back from the one before: a seek or a loop, which is the
     /// only thing that moves what is shown back.
     went_back: bool,
+    /// Where the song stands stopped at a wait point ([`Clock::hold`]): what is shown runs on to
+    /// it and stops there.
+    hold_us: Option<u64>,
 }
 
 /// How much of the gap between what is shown and the reports is closed each frame.
@@ -52,6 +55,14 @@ const SNAP_US: i64 = 150_000;
 const CARRY_US: u64 = 250_000;
 
 impl Clock {
+    /// Holds what is shown at `at_us` while the song stands stopped there in wait mode, or lets
+    /// it go with `None`. The song stops on the point before it is heard, so what is shown keeps
+    /// running on to it, as the sound does, rather than snapping to it; and does not run past it,
+    /// as it would carrying the time on from the reports.
+    pub fn hold(&mut self, at_us: Option<u64>) {
+        self.hold_us = at_us;
+    }
+
     /// The time to show at `now`, from the last report: `reported_us`, while `playing` at `speed`
     /// percent, `behind_us` of the wall clock behind the reports (less than none is ahead).
     pub fn now_at(
@@ -104,6 +115,12 @@ impl Clock {
                 }
             }
             None => reported_us,
+        };
+        // Held at a wait point: up to it, never past it, and never back.
+        let shown = match (self.hold_us, self.shown) {
+            (Some(hold), Some((before, _))) if shown > hold => hold.max(before),
+            (Some(hold), None) if shown > hold => hold,
+            _ => shown,
         };
         self.shown = Some((shown, now));
         // The first two seconds, frame by frame, at trace level: what jumps when a song starts.
@@ -304,6 +321,39 @@ mod tests {
             last = clock.now_at(frame * 8_000, true, 50, 40_000, at(frame * 16));
         }
         assert!(last.abs_diff(200 * 8_000 - 20_000) < 5_000, "{last}");
+    }
+
+    #[test]
+    fn the_clock_runs_on_to_a_wait_point_and_stops_there() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut clock = Clock::default();
+        clock.now_at(0, true, 100, 40_000, at(0));
+        // Playing, reported every 16 ms, until the song stops at a point at 1 s.
+        let mut last = 0;
+        for frame in 1..=62u64 {
+            last = clock.now_at(frame * 16_000, true, 100, 40_000, at(frame * 16));
+        }
+        assert!(last < 960_000, "behind the reports by the lag: {last}");
+        // Stopped at 1 s for half a second: what is shown runs on to it and stops.
+        clock.hold(Some(1_000_000));
+        let mut shown = Vec::new();
+        for frame in 63..=94u64 {
+            shown.push(clock.now_at(1_000_000, true, 100, 40_000, at(frame * 16)));
+        }
+        assert!(shown.windows(2).all(|w| w[1] >= w[0]), "never back");
+        assert!(shown.iter().all(|&us| us <= 1_000_000), "never past the point");
+        assert_eq!(shown.last(), Some(&1_000_000), "and reaches it: {shown:?}");
+        // Struck: it goes on from the point, never back.
+        clock.hold(None);
+        let mut before = 1_000_000;
+        for frame in 95..=200u64 {
+            let reported = 1_000_000 + (frame - 94) * 16_000;
+            let now = clock.now_at(reported, true, 100, 40_000, at(frame * 16));
+            assert!(now >= before, "never back, frame {frame}");
+            before = now;
+        }
+        assert!(before > 1_000_000 + 1_000_000, "and moves on: {before}");
     }
 
     #[test]

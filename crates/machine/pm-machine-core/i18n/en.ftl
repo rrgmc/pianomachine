@@ -241,6 +241,7 @@ notice-wait-off = Not waiting
 notice-wait-needs-input = Waiting for you needs a MIDI input
 notice-wait-no-lane = Waiting for you: no lane of notes to wait on
 notice-wait-lane = The song waits on lane { $lane }
+notice-wait-input-lost = The MIDI input is gone: paused where the song waited
 notice-no-lyrics = This song has no lyrics
 notice-lyrics-on = Lyrics on
 notice-lyrics-two-lines-on = Two-line lyrics on

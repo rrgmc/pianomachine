@@ -1086,6 +1086,13 @@ PianoMachine built without MIDI has no switch at all.
   only the notes it keeps. A lane of drums waits for its hits, on the pads.
 - **The keys it waits for** pulse in the lane's color on that lane's keyboard, or on its drum
   pads, and turn solid as you strike them.
+- **How it waits.** At a chord, every note of it must be struck; a key still held from the note
+  before must be struck again. Wrong keys are ignored: the song just keeps waiting. What was
+  already sounding rings on while it waits, and the metronome and lyrics wait with it.
+- **Playing in time, it never stops.** A note struck as it reaches the keys, or a little early,
+  lets the song go straight on, so you can play along and it waits only where you hesitate.
+- **If the MIDI input goes** while the song waits, the song pauses and says so; with no input it
+  plays through, and waits again once one is connected.
 
 ### The panels
 

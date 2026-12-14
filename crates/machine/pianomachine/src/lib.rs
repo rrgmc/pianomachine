@@ -226,7 +226,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use pm_audio::{AudioOutput, Command};
+use pm_audio::{AudioOutput, Command, WaitPoints};
 use pm_display::Awaited;
 use pm_display::Grid as LaneGrid;
 use pm_display::Sheet;
@@ -282,6 +282,10 @@ const NOTICE_FOR: Duration = Duration::from_millis(2_500);
 /// How often the song's setup is looked at, to be written as its last when it has changed
 /// ([`App::poll_last`]).
 const LAST_EVERY: Duration = Duration::from_secs(1);
+
+/// How often the keys wait mode waits for pulse, a little under once a second: steady enough not
+/// to hurry the player, quick enough to catch the eye.
+const WAIT_PULSE_HZ: f32 = 0.8;
 
 /// How many lanes a compact screen shows and makes, A to C: three still fit a phone, and more
 /// would leave keys too narrow to play.
@@ -2779,6 +2783,10 @@ struct App {
     /// The notes wait mode stops for, on the wait lane ([`wait::wait_notes`]): kept by
     /// [`App::wait_changed`], empty while wait mode is off.
     wait_notes: Vec<WaitNote>,
+    /// Whether a MIDI input was connected at the last look ([`App::poll_midi`]), to send the
+    /// player its wait points again when one comes or goes.
+    #[cfg(feature = "midi")]
+    wait_input_was: bool,
     /// When the song's setup was last looked at ([`LAST_EVERY`]).
     last_looked: Instant,
     /// The Views list, or the question an import asks, while it is open.
@@ -3117,6 +3125,21 @@ impl App {
             }
             _ => Vec::new(),
         };
+        self.send_wait();
+    }
+
+    /// Hands the player the points to wait at, from [`App::wait_notes`]: none while wait mode is
+    /// off, there is no lane to wait on, or no MIDI input is connected, so a song never waits for
+    /// keys that cannot come. Sent again whenever the player needs it: after the hook, after a
+    /// song is loaded (a load clears it), when an output opens again, and when the input comes
+    /// or goes.
+    fn send_wait(&mut self) {
+        if self.loaded.is_none() {
+            return;
+        }
+        let points = (self.practice.wait && self.wait_input() && !self.wait_notes.is_empty())
+            .then(|| Arc::new(WaitPoints::new(self.wait_notes.iter().copied())));
+        self.send(Command::Wait(points));
     }
 
     /// Whether a MIDI input is connected, which wait mode needs: the player's notes come from it.
@@ -3179,19 +3202,37 @@ impl App {
     /// The keys wait mode waits for, for the screen to light on the wait lane.
     ///
     /// **Fed from here alone.** The lane is the wait lane while wait mode is on; the keys awaited
-    /// and struck are none until the player's engine says which it stands waiting at (its
-    /// shared state, through the audio output), and the pulse with them.
+    /// and struck are the player's while the song stands waiting at a point (as sent, so
+    /// transposed as the keyboard is), none otherwise; the pulse runs on the frame's time, a
+    /// little under once a second.
     fn awaited(&self) -> Awaited {
+        let lane = self
+            .loaded
+            .as_ref()
+            .filter(|_| self.practice.wait)
+            .and_then(|loaded| loaded.lanes.wait())
+            .map(|letter| letter.index() as u8);
+        let waiting = self
+            .audio
+            .as_ref()
+            .map(AudioOutput::shared)
+            .filter(|shared| shared.song.load(Ordering::Acquire) == self.song_number)
+            .and_then(pm_audio::Shared::awaited)
+            .filter(|_| lane.is_some());
+        let Some(at) = waiting else {
+            return Awaited {
+                lane,
+                ..Awaited::default()
+            };
+        };
+        static EPOCH: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
+        let epoch = *EPOCH.get_or_init(|| self.frame_at);
+        let seconds = self.frame_at.saturating_duration_since(epoch).as_secs_f32();
         Awaited {
-            lane: self
-                .loaded
-                .as_ref()
-                .filter(|_| self.practice.wait)
-                .and_then(|loaded| loaded.lanes.wait())
-                .map(|letter| letter.index() as u8),
-            keys: (0, 0),
-            struck: (0, 0),
-            pulse: 0.0,
+            lane,
+            keys: (at.keys, at.drums),
+            struck: (at.struck_keys, at.struck_drums),
+            pulse: 0.5 - 0.5 * (seconds * std::f32::consts::TAU * WAIT_PULSE_HZ).cos(),
         }
     }
 
@@ -4038,6 +4079,9 @@ impl App {
         let reported = shared.position_us.load(Ordering::Acquire);
         // During a count-in the song waits: nothing to carry forward.
         let moving = playing && shared.counting_in.load(Ordering::Acquire) == 0;
+        // Stopped at a wait point, the notes run on to it, as heard, and stop there.
+        self.clock
+            .hold(shared.waiting.load(Ordering::Acquire).then_some(reported));
         // What is shown is what is heard: behind the reports by the lag the audio measures and
         // the person's note timing, which is less than none (ahead) for a picture shown late.
         let heard_lag = shared.heard_lag_us.load(Ordering::Relaxed) as i64;
@@ -4110,6 +4154,7 @@ impl App {
         }
         self.background_audio.set(audio.shared_handle());
         self.audio = Some(audio);
+        self.send_wait();
         Ok(())
     }
 
@@ -4269,12 +4314,34 @@ impl App {
             return;
         };
         let changes = midi.poll();
+        let input = midi.input_open();
         if let Some(command) = changes.command {
             self.send(command);
         }
         for notice in changes.notices {
             self.notify(notice);
         }
+        if input != self.wait_input_was {
+            self.wait_input_was = input;
+            self.wait_input_changed(input);
+        }
+    }
+
+    /// The MIDI input came or went: wait mode waits only while one is connected. A song standing
+    /// at a wait point when it goes is paused, with a notice, rather than left waiting for keys
+    /// that cannot come, or playing on past them.
+    #[cfg(feature = "midi")]
+    fn wait_input_changed(&mut self, input: bool) {
+        let waiting = self.audio.as_ref().is_some_and(|audio| {
+            let shared = audio.shared();
+            shared.song.load(Ordering::Acquire) == self.song_number
+                && shared.waiting.load(Ordering::Acquire)
+        });
+        if !input && waiting {
+            self.send(Command::Pause);
+            self.notify(say("notice-wait-input-lost"));
+        }
+        self.send_wait();
     }
 
     /// Shows the packages folder in the system's file manager (F10, on either screen), made first
@@ -9711,6 +9778,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         },
         last_kept: None,
         wait_notes: Vec::new(),
+        #[cfg(feature = "midi")]
+        wait_input_was: false,
         last_looked: Instant::now(),
         views_menu: None,
         lane_naming: None,
