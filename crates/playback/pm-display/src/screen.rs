@@ -805,11 +805,10 @@ impl Screen {
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
     /// A white key's widest in a stretched box of [the layout](Shown::layout), against the
-    /// keyboard's height: three times [`Screen::MAX_WHITE_SHARE`]. On a phone it never binds (an octave
-    /// across a portrait iPhone, the narrowest range a lane beside another is given, has keys
-    /// about 0.8 of their height wide); it only keeps a window far wider than tall from drawing
-    /// keys like paving stones.
-    const STRETCH_WHITE_SHARE: f32 = 1.05;
+    /// keyboard's height, the keyboard centered in the room left over: a little over
+    /// [`Screen::MAX_WHITE_SHARE`]. A note falls as wide as its key, so keys any wider make fat
+    /// notes, and the notes of a chord of three or more run into one wall of color.
+    const STRETCH_WHITE_SHARE: f32 = 0.4;
     /// A stage's share of its height the keys take on a tall screen; see [`Screen::keys_h_at`].
     const KEYS_SHARE: f32 = 0.18;
     /// A stage's share of its height the keys take on a short screen; see [`Screen::keys_h_at`].
@@ -1323,9 +1322,12 @@ impl Screen {
     }
 
     /// The widest a white key gets in a stretched box of [the layout](Shown::layout) under keys
-    /// `keys_h` pixels tall: [`Screen::STRETCH_WHITE_SHARE`] of their height.
+    /// `keys_h` pixels tall: [`Screen::STRETCH_WHITE_SHARE`] of their height, but never so
+    /// narrow that a white key's note loses the size of its letter ([`view::WHITE_FOR_LETTER`]).
     fn stretched_white(keys_h: f32) -> f32 {
-        (keys_h * Self::STRETCH_WHITE_SHARE).max(NARROW_WHITE)
+        (keys_h * Self::STRETCH_WHITE_SHARE)
+            .max(view::WHITE_FOR_LETTER)
+            .max(NARROW_WHITE)
     }
 
     /// The height the keys take in the stage being drawn, `height` pixels tall: [what it is told
@@ -9173,24 +9175,26 @@ mod tests {
         // Keys 60 tall: the full app's cap would hold the octave to 21 a white key.
         let capped = lay_out_lanes(&[narrow], &keys, 0.0, 400.0, Screen::max_white(60.0));
         assert!(width(&capped[0]) < 200.0, "the full app's lane is centered");
+        // Keys 200 tall: an octave may stretch to 80 a white key, past half the width.
         let boards = lay_out_stretched(
             &[narrow, wide],
             &keys,
             1016.0,
-            Screen::stretched_white(60.0),
+            Screen::stretched_white(200.0),
         );
         assert!((width(&boards[0]) - 500.0).abs() < 0.5, "half the width");
         assert!((width(&boards[1]) - 500.0).abs() < 0.5, "however many keys");
         assert_eq!(boards[0].range(), narrow, "no keys outside the range");
         assert_eq!(boards[1].range(), wide);
-        // An octave across a portrait phone, the narrowest a lane gets there, fills it.
-        let phone = lay_out_stretched(&[narrow], &keys, 393.0, Screen::stretched_white(58.0));
-        assert!((width(&phone[0]) - 393.0).abs() < 0.5);
-        // Only a window far wider than its keys are tall holds them, centered.
+        // A lane wider than its keys are tall holds them to 0.4 of it, centered, so its notes,
+        // as wide as the keys, are not fat.
         let wide_window =
             lay_out_stretched(&[narrow], &keys, 2000.0, Screen::stretched_white(60.0));
-        assert!((wide_window[0].white_width() - 63.0).abs() < 0.5);
-        assert!((wide_window[0].edges().0 - (2000.0 - 8.0 * 63.0) / 2.0).abs() < 0.5);
+        assert!((wide_window[0].white_width() - 24.0).abs() < 0.5);
+        assert!((wide_window[0].edges().0 - (2000.0 - 8.0 * 24.0) / 2.0).abs() < 0.5);
+        // However short the keys, a white key keeps room for its note's letter at its largest.
+        let short = lay_out_stretched(&[narrow], &keys, 2000.0, Screen::stretched_white(20.0));
+        assert_eq!(short[0].white_width(), view::WHITE_FOR_LETTER);
     }
 
     #[test]

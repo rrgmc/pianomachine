@@ -785,7 +785,7 @@ lettered mode (`lanes_on`) off All parts, `Screen::lane_boxes` lays the lanes sh
 `rects` over `boxes_area` (the stage under the lyrics row, and under Arrange's bar),
 `Screen::BOX_GAP` apart, and `draw_boxes` draws each box as a row of that one lane
 (`box_shown`, a `row_shown` with no layout of its own), its keys stretched to fill the box
-(`box_stretch`, capped against their height and centered, as Pocket's were), one lyrics row across the
+(`box_stretch`, capped at `STRETCH_WHITE_SHARE` of their height, never under `view::WHITE_FOR_LETTER`, and centered, as Pocket's were), one lyrics row across the
 top. A lane is shown when `lanes_on` has it and it is not hidden, the app's `Lanes::shown`, so the
 boxes are the ones the app arranges and fits the lookahead to; not `lanes_kept`'s lanes, which
 with no lane shown keep lane A standing empty, drawn on its own in no box (it once got a box

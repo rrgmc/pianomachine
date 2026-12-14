@@ -671,9 +671,11 @@ right and top to bottom, as the shapes in **Shapes** stand the lanes. A hidden l
 and the others take its room; shown again, it comes back where it was. A lane that goes keeps its
 place too, for when it comes back.
 
-A box keeps its size while the song plays. Its lane's keys stretch to fill its width, as far as
-they still look like keys for the box's height, and are centered in it, so auto-fit changing the
-keys never slides the lanes about. Each lane shows only the keys of the parts on it. If a lane's
+A box keeps its size while the song plays. Its lane's keys stretch to fill its width, until a
+white key is a little under half as wide as the keys are tall: the notes fall as wide as their
+keys, and wider ones would run into each other, a chord's notes one block of color. Past that the
+keys are centered in the box, dark on either side, so auto-fit changing the keys never slides the
+lanes about. However short the keys, a note stays wide enough for its letter. Each lane shows only the keys of the parts on it. If a lane's
 keys get too narrow to read, it says **Too narrow** across its top until you widen the window,
 widen its box, or put parts on fewer lanes (the **All parts** side skips the warning). A lane of
 drums keeps its tracks and pads, stretched to fill its box as keys are.

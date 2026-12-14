@@ -1,0 +1,1 @@
+- A lane's keys no longer stretch wider than 0.4 of their height, so the notes falling onto them are not fat and a chord's notes stand apart; past that the keys are centered, dark on either side, and a note always keeps room for its letter.

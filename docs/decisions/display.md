@@ -2270,7 +2270,9 @@ all-range`; the numbers are in [the app's notes](../architecture/app.md#all-meas
 
 *Since [Pocket's lanes follow the full app's](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape)
 (2026-12-12), each lane fills its box of the shape picked, the shapes' boxes split evenly; the
-rest holds.*
+rest holds. Since [stretched keys stop at 0.4 of their
+height](#stretched-keys-stop-at-04-of-their-height-so-the-notes-are-not-fat) (2026-12-14), the
+cap is 0.4, not 1.05, and binds on a phone too.*
 
 **On Pocket's lanes, each lane fills its whole cell: its keys are the part's range, widened, not
 capped against their height and centered. Two lanes side by side share the width evenly; a white
@@ -2491,6 +2493,31 @@ the row heights, and lanes as wide as their keys).
   another kind of lane, or Reset, or the song closes, so a lane made again comes back where it
   stood, as [its name and settings
   do](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter).
+
+## Stretched keys stop at 0.4 of their height, so the notes are not fat
+
+**A lane's keys stretch to fill its box only until a white key is 0.4 of the keys' height wide;
+past that the keyboard is centered, dark on either side. The notes fall as wide as their keys, as
+everywhere. A white key is never held narrower than its note's letter needs at its largest**
+(2026-12-14). This replaces the cap of 1.05 that [the
+boxes](#the-lanes-stand-in-a-layout-of-boxes-split-in-two) and [Pocket's
+lanes](#pockets-lanes-stretch-to-fill-their-width) had.
+
+- **Why**: keys stretched up to 1.05 of their height dropped notes as wide as they are: on an iPad
+  in landscape a chord of three or more read as one wall of color, the notes touching and the gaps
+  between them gone.
+- **Narrower keys, not narrower notes**: a cap on the notes alone, centered on keys still
+  stretched, was built first and turned down the same day. The notes at the keys must be as wide
+  as the keys they fall onto, or where a note lands no longer reads; dark beside the keys is the
+  smaller cost.
+- **0.4, a little over the full app's 0.35 cap on keys**: the person judged a lane with keys about
+  0.39 of their height wide good as it was. At 0.4 such a lane is untouched.
+- **The letter comes first**: a note's letter is what is read while playing, so however short the
+  keys, a white key stays wide enough for its note's letter at its largest (`WHITE_FOR_LETTER`). A
+  lane with no room for that is as narrow as its room makes it.
+- **Phones too**: an octave across a portrait iPhone, keys about 0.8 of their height wide before,
+  is now about half the width, centered. Pocket's lanes filled the phone so each note was wider;
+  that is now traded for notes that stand apart, the same rule on every screen.
 
 ## A lane of notes can simplify them: repeats merged, one octave
 
