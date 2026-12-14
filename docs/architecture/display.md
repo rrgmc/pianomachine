@@ -520,8 +520,7 @@ instead (`Screen::grid_pads_placed` centers them under it by `GridLayout::left`)
 once the drums have a box of the grid with pads of its own (`Screen::grid_drums_boxed`), so the
 pads are drawn once. `Screen::pads_lit` lights a pad from every drum note of the song sounding now, whatever
 part it is in and whether or not it is played; a silenced part's hits and a muted track's light
-nothing. The pads are `detailed` (a track per `DrumSound`, 13) where each would be at least
-`PAD_W` wide, else one per `DrumTrack` (6). `draw_pads_band` draws them: a dark shade of each
+nothing. The pads are one per `DrumTrack` (6), never `detailed`, however wide the row. `draw_pads_band` draws them: a dark shade of each
 drum's color until a hit lights it, its name across it at `PAD_NAME` of its size or better and
 its picture where that does not fit.
 
