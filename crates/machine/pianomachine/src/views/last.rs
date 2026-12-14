@@ -321,7 +321,9 @@ mod tests {
     #[test]
     fn a_run_without_a_folder_keeps_nothing() {
         let store = Store::none();
-        store.save(A, "A song", &setup(), SPEED_FULL, false).unwrap();
+        store
+            .save(A, "A song", &setup(), SPEED_FULL, false)
+            .unwrap();
         assert_eq!(store.load(A), None);
     }
 

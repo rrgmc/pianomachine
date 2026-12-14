@@ -11316,7 +11316,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let store = views::last::Store::at(dir.clone());
         let hash = pm_machine_core::prepared::song_hash(b"two parts");
-        store.save(&hash, "Two parts", &left, 80, false).expect("kept");
+        store
+            .save(&hash, "Two parts", &left, 80, false)
+            .expect("kept");
         let read = store.load(&hash).expect("read");
         let _ = std::fs::remove_dir_all(&dir);
 

@@ -131,7 +131,10 @@ mod tests {
         let mut lanes = Lanes::new(3);
         assert!(wait_notes(&song, &parts, &lanes).is_empty());
         lanes.add(LaneShows::Chords).unwrap();
-        assert!(wait_notes(&song, &parts, &lanes).is_empty(), "chords never wait");
+        assert!(
+            wait_notes(&song, &parts, &lanes).is_empty(),
+            "chords never wait"
+        );
     }
 
     #[test]
