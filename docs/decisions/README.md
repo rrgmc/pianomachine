@@ -100,6 +100,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A lane shows notes, chords or lyrics](display.md#a-lane-shows-notes-chords-or-lyrics)
 - [The song's chords and the lyrics are dedicated lanes](display.md#the-songs-chords-and-the-lyrics-are-dedicated-lanes)
 - [The lanes stand in a layout of boxes split in two](display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two)
+- [A lane of notes can simplify them: repeats merged, one octave](display.md#a-lane-of-notes-can-simplify-them-repeats-merged-one-octave)
 - [A lane of drums splits its hits by sound or by drum, its sounds in shades of their drum](display.md#a-lane-of-drums-splits-its-hits-by-sound-or-by-drum-its-sounds-in-shades-of-their-drum)
 
 ## [Playback](playback.md)

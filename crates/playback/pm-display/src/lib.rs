@@ -110,6 +110,6 @@ pub use crate::screen::{
 pub use crate::staff_lane::LaneClef;
 pub use crate::staff_roll::StaffLine;
 pub use crate::text::{FontProblem, Text};
-pub use crate::view::{DrumTrack, DrumTracks, LaneDrums, PartView, PianoRoll};
+pub use crate::view::{DrumTrack, DrumTracks, LaneDrums, LaneSimplify, PartView, PianoRoll};
 pub use sm_locale::Locale;
 pub use sm_qr::{EcLevel, QrMatrix};

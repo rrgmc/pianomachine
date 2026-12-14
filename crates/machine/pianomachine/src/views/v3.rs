@@ -13,7 +13,8 @@
 
 use pm_display::color::Rgb;
 use pm_display::{
-    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneType, Layout, Letter,
+    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify, LaneType,
+    Layout, Letter,
 };
 use pm_machine_core::lanes::{Lane, Lanes, OldRole};
 use pm_song::Part;
@@ -47,7 +48,8 @@ named!(
     LaneInstrument,
     LaneBass,
     LaneClef,
-    LaneDrums
+    LaneDrums,
+    LaneSimplify
 );
 
 /// Serializes a [`Named`] setting as its name.
@@ -134,6 +136,9 @@ pub struct ViewLane {
     /// How a lane of drums splits its hits: `sounds` (a track per sound) or `drums` (per drum).
     #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
     pub drums: LaneDrums,
+    /// Whether a lane of notes draws them simplified: `off` (as written) or `on`.
+    #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
+    pub simplify: LaneSimplify,
     /// I play: the lane's parts fall and are silent, for the player.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub i_play: bool,
@@ -158,6 +163,7 @@ impl ViewLane {
             bass: lane.bass,
             clef: lane.clef,
             drums: lane.drums,
+            simplify: lane.simplify,
             i_play: lane.i_play,
             solo: lane.solo,
             hidden: lane.hidden,
@@ -175,6 +181,7 @@ impl ViewLane {
             bass: self.bass,
             clef: self.clef,
             drums: self.drums,
+            simplify: self.simplify,
             i_play: self.i_play,
             solo: self.solo,
             hidden: self.hidden,
@@ -464,6 +471,7 @@ fn old_lane(old: &super::OldView, c: usize) -> Option<Lane> {
         bass: named(&old.lane_bass, c),
         clef: named(&old.lane_clefs, c),
         drums: LaneDrums::default(),
+        simplify: LaneSimplify::default(),
         i_play: false,
         solo: false,
         hidden: old.lane_hidden.get(c).copied().unwrap_or(false),
@@ -511,6 +519,7 @@ mod tests {
                     letter("B"),
                     &Lane {
                         drums: LaneDrums::Sounds,
+                        simplify: LaneSimplify::On,
                         drawn: LaneInstrument::Staff,
                         clef: LaneClef::Grand,
                         ..Lane::default()
@@ -560,7 +569,7 @@ mod tests {
         );
         assert_eq!(
             json["lanes"][1],
-            serde_json::json!({"letter": "B", "drums": "sounds", "drawn": "staff", "clef": "grand"})
+            serde_json::json!({"letter": "B", "drums": "sounds", "simplify": "on", "drawn": "staff", "clef": "grand"})
         );
         assert_eq!(
             json["lanes"][2],

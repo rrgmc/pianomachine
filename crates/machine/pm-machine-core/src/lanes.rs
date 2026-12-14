@@ -19,8 +19,8 @@
 //! decision](../../../docs/decisions/display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two).
 
 use pm_display::{
-    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneType, Layout, Letter,
-    PartKind,
+    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify, LaneType,
+    Layout, Letter, PartKind,
 };
 
 /// One lane: its name, what it shows and its switches. Its letter is where it is kept in
@@ -43,6 +43,9 @@ pub struct Lane {
     pub clef: LaneClef,
     /// How a lane of drums splits its hits: a track per sound or per drum.
     pub drums: LaneDrums,
+    /// Whether a lane of notes draws them simplified: a strummed chord's repeated keys as one
+    /// note, its letters in one octave.
+    pub simplify: LaneSimplify,
     /// I play: the lane's parts fall and are silent, for the player to carry. A lane of notes'
     /// only.
     pub i_play: bool,
@@ -562,6 +565,7 @@ impl Lanes {
             out.instruments[i] = lane.drawn;
             out.clefs[i] = lane.clef;
             out.drums[i] = lane.drums;
+            out.simplify[i] = lane.simplify;
             out.names[i].clone_from(&lane.name);
             out.families[i] = self.families(letter, kinds);
         }
@@ -757,6 +761,8 @@ pub struct ByLetter {
     pub clefs: [LaneClef; Letter::COUNT],
     /// How each lane of drums splits its hits.
     pub drums: [LaneDrums; Letter::COUNT],
+    /// Whether each lane of notes draws them simplified.
+    pub simplify: [LaneSimplify; Letter::COUNT],
     /// Each lane's name, as the player gave it: empty for none.
     pub names: [String; Letter::COUNT],
     /// The families of each lane's parts ([`Lanes::families`]): what it is called while it has
