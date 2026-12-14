@@ -1,13 +1,13 @@
 //! Each song's last setup: the parts as the player left them, put back when the song opens again.
 //!
 //! **A song opens as it was left**: its lanes, where they stand, each part's lane and switches,
-//! its colors and chord part, and the drum tracks, kept without a name by the song's hash, as its
-//! views are. See [the
+//! its colors and chord part, the drum tracks, and the speed it played at, kept without a name by
+//! the song's hash, as its views are. See [the
 //! decision](../../../../docs/decisions/parts.md#every-song-opens-as-it-was-left-and-views-keep-setups-by-name).
 //!
 //! **One file a song, `<hash>.json`, in the `Last` folder beside the views folder**, in the views'
 //! v3 form without a name ([`File`]: `views_version`, the song's `title` for a person reading the
-//! folder, and the setup as a [`View`] under `last`). The folder is the device's own: beside the
+//! folder, the setup as a [`View`] under `last`, and its `speed`, which no view keeps). The folder is the device's own: beside the
 //! views folder that is used when the person has chosen none (`PianoMachine/Last` in their
 //! documents, `Last` in a device's), whichever views folder they chose, so it is never moved,
 //! exported or imported with the views. `PM_VIEWS` names the views folder for a run, and the
@@ -20,6 +20,8 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+use pm_machine_core::practice::{SPEED_FULL, SPEED_MAX, SPEED_MIN};
 
 use super::{CURRENT_VIEWS_VERSION, View};
 
@@ -36,6 +38,23 @@ pub struct File {
     pub title: String,
     /// The setup, a view with no name.
     pub last: View,
+    /// The speed it was left at, in percent: a file written before it was kept plays at full speed.
+    #[serde(default = "full_speed")]
+    pub speed: u16,
+}
+
+/// The speed of a file that names none.
+fn full_speed() -> u16 {
+    SPEED_FULL
+}
+
+/// A song's last setup as it comes back: its parts, and the speed it was left at.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Last {
+    /// The parts, a view with no name.
+    pub setup: View,
+    /// The speed, in percent, within the speeds the player reaches.
+    pub speed: u16,
 }
 
 /// The folder of the songs' last setups, or none.
@@ -97,7 +116,7 @@ impl Store {
     /// The last setup of the song `hash`; `None` when it has none, or its file does not read
     /// (logged: the song opens as new, and its next change writes the file again).
     #[must_use]
-    pub fn load(&self, hash: &str) -> Option<View> {
+    pub fn load(&self, hash: &str) -> Option<Last> {
         let file = self.file(hash)?;
         let text = match std::fs::read_to_string(&file) {
             Ok(text) => text,
@@ -108,7 +127,10 @@ impl Store {
             }
         };
         match serde_json::from_str::<File>(&text) {
-            Ok(read) if read.views_version == CURRENT_VIEWS_VERSION => Some(read.last),
+            Ok(read) if read.views_version == CURRENT_VIEWS_VERSION => Some(Last {
+                setup: read.last,
+                speed: read.speed.clamp(SPEED_MIN, SPEED_MAX),
+            }),
             Ok(read) => {
                 tracing::info!(
                     file = %file.display(),
@@ -124,9 +146,10 @@ impl Store {
         }
     }
 
-    /// Keeps `last` as the song `hash`'s setup, titled `title`: a temporary file and then a
-    /// rename, so an interrupted write cannot leave half a file. Its name is not written.
-    pub fn save(&self, hash: &str, title: &str, last: &View) -> std::io::Result<()> {
+    /// Keeps `last` as the song `hash`'s setup, titled `title`, played at `speed` percent: a
+    /// temporary file and then a rename, so an interrupted write cannot leave half a file. Its name
+    /// is not written.
+    pub fn save(&self, hash: &str, title: &str, last: &View, speed: u16) -> std::io::Result<()> {
         let Some(file) = self.file(hash) else {
             return Ok(());
         };
@@ -140,6 +163,7 @@ impl Store {
                 name: String::new(),
                 ..last.clone()
             },
+            speed,
         };
         let mut text = serde_json::to_string_pretty(&kept)
             .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
@@ -191,20 +215,44 @@ mod tests {
         let dir = folder("back");
         let store = Store::at(dir.clone());
         assert_eq!(store.load(A), None, "nothing kept yet");
-        store.save(A, "A song", &setup()).unwrap();
+        store.save(A, "A song", &setup(), 75).unwrap();
         let text = std::fs::read_to_string(dir.join(format!("{A}.json"))).unwrap();
         assert!(!text.contains("ignored"), "no name written: {text}");
         assert!(text.contains("\"views_version\": 3"), "{text}");
         assert!(text.contains("\"title\": \"A song\""), "{text}");
+        assert!(text.contains("\"speed\": 75"), "{text}");
         let back = store.load(A).unwrap();
         assert_eq!(
             back,
-            View {
-                name: String::new(),
-                ..setup()
+            Last {
+                setup: View {
+                    name: String::new(),
+                    ..setup()
+                },
+                speed: 75,
             }
         );
         assert_eq!(store.load(B), None, "kept by song");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_kept_before_the_speed_plays_at_full_speed_and_a_wild_one_is_held_in_range() {
+        let dir = folder("speed");
+        let store = Store::at(dir.clone());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(format!("{A}.json")),
+            r#"{"views_version": 3, "last": {"parts": []}}"#,
+        )
+        .unwrap();
+        assert_eq!(store.load(A).map(|l| l.speed), Some(SPEED_FULL));
+        std::fs::write(
+            dir.join(format!("{A}.json")),
+            r#"{"views_version": 3, "last": {"parts": []}, "speed": 5}"#,
+        )
+        .unwrap();
+        assert_eq!(store.load(A).map(|l| l.speed), Some(SPEED_MIN));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -228,7 +276,7 @@ mod tests {
     #[test]
     fn a_run_without_a_folder_keeps_nothing() {
         let store = Store::none();
-        store.save(A, "A song", &setup()).unwrap();
+        store.save(A, "A song", &setup(), SPEED_FULL).unwrap();
         assert_eq!(store.load(A), None);
     }
 

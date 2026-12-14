@@ -1559,7 +1559,9 @@ repeated names, auto-fit, the drum tracks always shown (D), the drum tracks kept
 the color scheme** (2026-12-01; the drum tracks added the same day, being how the player
 likes to see every song). Those that belong to the song open
 are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
-lanes, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
+lanes, which follow the song's parts. The speed and the parts are kept with the song instead,
+[as it was left](parts.md#every-song-opens-as-it-was-left-and-views-keep-setups-by-name)
+(2026-12-14 for the speed). A player who turns the lyrics off, or auto-fit on, means it
 for every song, and setting them again at every start is the chore; a speed or a loop set for one
 hard passage would be wrong for the next song.
 
