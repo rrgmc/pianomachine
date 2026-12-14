@@ -9677,14 +9677,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     let at = (x * scale, y * scale);
-                    if which == touch::TOUCH_MOUSE
+                    // A finger by the top or bottom edge may be the system's swipe: it waits, and
+                    // taps only if it lifts where it came down.
+                    app.edge_touch = which == touch::TOUCH_MOUSE
                         && pm_machine_core::window::WINDOW_IS_FIXED
-                        && touch::in_system_edge(at.1, pixels.1, app.safe, app.scale.pt(1.0))
-                    {
-                        app.edge_touch = true;
-                        continue;
-                    }
-                    app.edge_touch = false;
+                        && touch::in_system_edge(at.1, pixels.1, app.safe, app.scale.pt(1.0));
                     app.fling = None;
                     app.hide_highlights();
                     // A finger on the song list's scroll bar drags it, as the mouse does.
@@ -9692,7 +9689,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         let (x, y) = app.in_songs(&canvas, at);
                         app.browser_layout(&canvas).hit(0, x, y) == Some(BrowserHit::Scrollbar)
                     };
-                    if which == touch::TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at) {
+                    let waits =
+                        which == touch::TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at);
+                    if waits || app.edge_touch {
                         app.touch = Some(touch::Press::new(at, Instant::now()));
                     } else {
                         left_press(&mut app, &canvas, pixels, at);
@@ -9726,15 +9725,21 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     yrel,
                     ..
                 } => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    // A finger from the edge scrolls and drags nothing: moved, it is the system's
+                    // swipe, and lifted it clicks nothing.
                     if which == touch::TOUCH_MOUSE && app.edge_touch {
+                        let slop = touch::SLOP_POINTS * scale;
+                        if let Some(press) = &mut app.touch {
+                            press.moved(which, y * scale, Instant::now(), f32::MAX, slop);
+                        }
                         continue;
                     }
                     // A mouse moved hides a television's highlight; only an arrow shows it.
                     if xrel != 0.0 || yrel != 0.0 {
                         app.hide_highlights();
                     }
-                    let (points_w, _) = canvas.window().size();
-                    let scale = pixels.0 / points_w.max(1) as f32;
                     app.pointer.moved((x * scale, y * scale));
                     let line = app.drag_line(&app.browser_layout(&canvas));
                     let slop = touch::SLOP_POINTS * scale;
@@ -9795,14 +9800,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 } => {
                     // A finger lifted leaves no button lit, as if a mouse rested there.
                     app.pointer.lifted(which);
-                    if which == touch::TOUCH_MOUSE && app.edge_touch {
-                        app.edge_touch = false;
-                        continue;
-                    }
+                    let from_edge =
+                        which == touch::TOUCH_MOUSE && std::mem::take(&mut app.edge_touch);
+                    // The system took the touch away (a swipe, a gesture): SDL lets the finger go
+                    // before it says so, and that is no tap.
+                    let taken = which == touch::TOUCH_MOUSE && touch::cancel_waiting();
                     // A touch that did not become a drag is the click it waited to be.
                     if let Some(press) = app.touch.take() {
-                        if press.held {
-                            // A long press already acted.
+                        if press.held || taken || (press.dragged && from_edge) {
+                            // A long press already acted, or the touch was the system's, which
+                            // scrolled nothing to fling.
                         } else if press.dragged {
                             let line = app.drag_line(&app.browser_layout(&canvas));
                             app.fling = press.fling(Instant::now(), line, app.scale.pt(1.0));
