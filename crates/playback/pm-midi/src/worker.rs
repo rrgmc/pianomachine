@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use midir::{Ignore, MidiInput, MidiInputConnection, MidiOutput, MidiOutputConnection};
 use pm_audio::midi::message_len;
-use pm_audio::{MidiEvent, MidiEvents, MidiMessage, Thru};
+use pm_audio::{MidiEvent, MidiEvents, MidiMessage, Presses, Thru};
 use pm_song::{DrumPartChange, GM_DRUM_CHANNELS, drum_part_sysex, is_drums};
 
 use sm_midi_io::link::{Link, LinkAction as Action};
@@ -69,10 +69,11 @@ pub(crate) struct Tap {
     /// Whether thru is held back because the input is the output's own port: the instrument
     /// already sounds what is played on it ([`thru_held_back`]).
     pub(crate) thru_held: AtomicBool,
-    /// Where they go, and what was let through. Locked by the callback for each message, by the
-    /// thread when it closes the input, and by the app when a new audio output replaces the
-    /// queue; never by the audio thread, which holds the other end of the queue.
-    pub(crate) thru: Mutex<ThruOut>,
+    /// Where thru's notes go, what was let through, and where key presses are counted. Locked by
+    /// the callback for each message, by the thread when it closes the input, and by the app when
+    /// a new audio output replaces the queues; never by the audio thread, which holds the other
+    /// end of the queue and reads the presses' atomics.
+    pub(crate) to_player: Mutex<ToPlayer>,
     /// The number of the connection whose messages count; 0 for none. A callback of a connection
     /// being closed may still run; it is ignored.
     current: AtomicU64,
@@ -91,15 +92,16 @@ pub(crate) struct Tap {
 const NOT_CHOSEN: u32 = u32::MAX;
 
 impl Tap {
-    pub(crate) fn new(thru: Thru) -> Self {
+    pub(crate) fn new(thru: Thru, presses: Arc<Presses>) -> Self {
         Self {
             held: SharedKeys::default(),
             held_drums: SharedKeys::default(),
             thru_on: AtomicBool::new(false),
             thru_held: AtomicBool::new(false),
-            thru: Mutex::new(ThruOut {
+            to_player: Mutex::new(ToPlayer {
                 queue: thru,
                 filter: ThruFilter::default(),
+                presses,
             }),
             current: AtomicU64::new(0),
             sensing_id: AtomicU64::new(0),
@@ -162,7 +164,15 @@ impl Tap {
             self.held_drums.store(held.drums());
         }
         let on = self.thru_on.load(Ordering::Acquire) && !self.thru_held.load(Ordering::Acquire);
-        let mut thru = lock(&self.thru);
+        let mut thru = lock(&self.to_player);
+        // A key struck, for wait mode: every note-on, also of a key already down on another
+        // channel, apart on the drum channels as the keys held are.
+        if let [status, key, velocity, ..] = *message
+            && status & 0xF0 == 0x90
+            && velocity > 0
+        {
+            thru.presses.press(key, held.is_drum_channel(status & 0x0F));
+        }
         if let Some(bytes) = thru.filter.pass(on, message)
             && thru.queue.push(bytes).is_err()
         {
@@ -173,8 +183,8 @@ impl Tap {
     /// Ends the notes and pedals thru let through that are still down: the input that would
     /// have ended them is gone.
     fn end_thru(&self) {
-        let mut thru = lock(&self.thru);
-        let ThruOut { queue, filter } = &mut *thru;
+        let mut thru = lock(&self.to_player);
+        let ToPlayer { queue, filter, .. } = &mut *thru;
         filter.release(|bytes| {
             if queue.push(bytes).is_err() {
                 tracing::debug!("MIDI in: the thru queue is full; dropped {bytes:?}");
@@ -183,12 +193,16 @@ impl Tap {
     }
 }
 
-/// The thru queue and the filter that says what goes into it, behind one mutex.
-pub(crate) struct ThruOut {
+/// What the input hands the player: the thru queue and the filter that says what goes into it,
+/// and the key presses wait mode reads; behind one mutex, replaced together with a new audio
+/// output's queues.
+pub(crate) struct ToPlayer {
     /// The player's thru queue.
     pub(crate) queue: Thru,
     /// What thru let through and has not ended yet.
     filter: ThruFilter,
+    /// The keys struck, counted.
+    pub(crate) presses: Arc<Presses>,
 }
 
 /// How late the messages sent to the output went: from when each was due (when the audio it
@@ -1016,6 +1030,64 @@ mod tests {
         midi.tap.current.store(7, Ordering::Release);
         midi.tap.hear(7, &mut held, &[0x90, 64, 90]);
         assert_eq!(thru_rx.pop(), Ok([0x90, 64, 90]));
+        assert_eq!(
+            queues.2.count(64, false),
+            1,
+            "and its presses are counted there"
+        );
+    }
+
+    #[test]
+    fn note_ons_are_counted_on_the_channels_read_and_drums_apart() {
+        let (thru, _thru_rx) = rtrb::RingBuffer::new(16);
+        let presses = Arc::new(Presses::default());
+        let tap = Tap::new(thru, Arc::clone(&presses));
+        tap.current.store(1, Ordering::Release);
+        let mut held = HeldKeys::default();
+        for message in [
+            &[0x90, 60, 100][..],
+            &[0x80, 60, 0],
+            &[0x90, 60, 0],
+            &[0x91, 60, 80],
+            &[0x99, 36, 100],
+            &[0xB0, 64, 127],
+        ] {
+            tap.hear(1, &mut held, message);
+        }
+        assert_eq!(
+            presses.count(60, false),
+            2,
+            "struck on two channels; a release is not"
+        );
+        assert_eq!(presses.count(36, true), 1);
+        assert_eq!(presses.count(36, false), 0);
+        // A connection being closed is not heard.
+        tap.hear(2, &mut held, &[0x90, 60, 100]);
+        assert_eq!(presses.count(60, false), 2);
+        // Channels left out are not read.
+        tap.set_chosen_channels(Some(0b1));
+        tap.hear(1, &mut held, &[0x91, 60, 100]);
+        assert_eq!(presses.count(60, false), 2);
+        tap.hear(1, &mut held, &[0x90, 60, 100]);
+        assert_eq!(presses.count(60, false), 3);
+    }
+
+    #[test]
+    fn a_gs_rhythm_part_makes_its_presses_drums() {
+        let (thru, _thru_rx) = rtrb::RingBuffer::new(16);
+        let presses = Arc::new(Presses::default());
+        let tap = Tap::new(thru, Arc::clone(&presses));
+        tap.current.store(1, Ordering::Release);
+        let mut held = HeldKeys::default();
+        // Part 11 (channel 11) to drum map 1.
+        let part_11_drums = [
+            0xF0, 0x41, 0x10, 0x42, 0x12, 0x40, 0x1A, 0x15, 0x01, 0x10, 0xF7,
+        ];
+        tap.hear(1, &mut held, &part_11_drums);
+        tap.hear(1, &mut held, &[0x9A, 38, 100]);
+        tap.hear(1, &mut held, &[0x99, 38, 100]);
+        assert_eq!(presses.count(38, true), 2);
+        assert_eq!(presses.count(38, false), 0);
     }
 
     #[test]
@@ -1032,7 +1104,7 @@ mod tests {
     #[test]
     fn held_back_thru_passes_nothing_new_but_ends_what_it_let_through() {
         let (thru, mut thru_rx) = rtrb::RingBuffer::new(16);
-        let tap = Tap::new(thru);
+        let tap = Tap::new(thru, Arc::default());
         tap.thru_on.store(true, Ordering::Release);
         tap.current.store(1, Ordering::Release);
         let mut held = HeldKeys::default();
@@ -1055,7 +1127,7 @@ mod tests {
     #[test]
     fn closing_the_input_ends_the_thru_notes_still_down() {
         let (thru, mut thru_rx) = rtrb::RingBuffer::new(16);
-        let tap = Tap::new(thru);
+        let tap = Tap::new(thru, Arc::default());
         tap.thru_on.store(true, Ordering::Release);
         tap.current.store(1, Ordering::Release);
         let mut held = HeldKeys::default();
@@ -1074,21 +1146,24 @@ mod tests {
         assert!(thru_rx.pop().is_err(), "only once");
     }
 
+    /// The queues for the MIDI thread, the thru queue's receiving end and the presses.
+    type TheirEnds = (pm_audio::MidiQueues, rtrb::Consumer<[u8; 3]>, Arc<Presses>);
+
     /// A queue like the audio thread's and the thru queue, with the ends the test keeps.
-    fn queues_with_thru() -> (
-        rtrb::Producer<MidiEvent>,
-        (pm_audio::MidiQueues, rtrb::Consumer<[u8; 3]>),
-    ) {
+    fn queues_with_thru() -> (rtrb::Producer<MidiEvent>, TheirEnds) {
         let (events, events_rx) = rtrb::RingBuffer::new(pm_audio::midi::MIDI_QUEUE_CAPACITY);
         let (thru, thru_rx) = rtrb::RingBuffer::new(16);
+        let presses = Arc::new(Presses::default());
         (
             events,
             (
                 pm_audio::MidiQueues {
                     events: events_rx,
                     thru,
+                    presses: Arc::clone(&presses),
                 },
                 thru_rx,
+                presses,
             ),
         )
     }
@@ -1102,6 +1177,7 @@ mod tests {
             pm_audio::MidiQueues {
                 events: events_rx,
                 thru,
+                presses: Arc::default(),
             },
         )
     }

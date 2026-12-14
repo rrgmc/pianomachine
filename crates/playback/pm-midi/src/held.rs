@@ -77,6 +77,11 @@ impl HeldKeys {
         self.on_channels(|channel| is_drums(self.drums, channel))
     }
 
+    /// Whether `channel` (0–15) is a drum part: 10, unless the input said otherwise.
+    pub fn is_drum_channel(&self, channel: u8) -> bool {
+        is_drums(self.drums, channel)
+    }
+
     fn on_channels(&self, take: impl Fn(u8) -> bool) -> u128 {
         (0..16u8)
             .zip(self.keys)

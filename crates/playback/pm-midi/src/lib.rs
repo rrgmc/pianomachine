@@ -9,8 +9,9 @@
 //!   A reset or a pause from the player becomes the messages that silence the port and put its
 //!   channels back ([`schedule`]).
 //! * **In**: the chosen input's callback keeps the keys held ([`HeldKeys`]), which
-//!   [`Midi::held`] reads without a lock, and, while thru is on, pushes notes into the thru queue
-//!   for the player.
+//!   [`Midi::held`] reads without a lock; counts each key struck in the player's
+//!   [`pm_audio::Presses`], which wait mode waits for; and, while thru is on, pushes notes into
+//!   the thru queue for the player.
 //! * **Ports come and go**: every second the thread looks at the port lists. A chosen port that
 //!   is listed is opened; an open one no longer listed, or one a send fails on, is closed and
 //!   looked for again ([`sm_midi_io::Link`]). [`Midi::output_status`] and [`Midi::input_status`]
@@ -89,7 +90,7 @@ impl Midi {
         let (control, requests) = mpsc::channel();
         let output = Arc::new(Mutex::new(Status::Off));
         let input = Arc::new(Mutex::new(Status::Off));
-        let tap = Arc::new(Tap::new(queues.thru));
+        let tap = Arc::new(Tap::new(queues.thru, queues.presses));
         let lateness = Arc::new(Mutex::new(Lateness::default()));
         let worker = Worker::new(
             requests,
@@ -129,9 +130,13 @@ impl Midi {
 
     /// Takes the queues of a new audio output, opened after the old one failed
     /// ([`pm_audio::AudioOutput::open_with_midi`]): the thread drains the new queue, and the
-    /// input's thru goes to the new player. The ports stay as they are.
+    /// input's thru and key presses go to the new player. The ports stay as they are.
     pub fn replace_queues(&self, queues: MidiQueues) {
-        lock(&self.tap.thru).queue = queues.thru;
+        {
+            let mut to_player = lock(&self.tap.to_player);
+            to_player.queue = queues.thru;
+            to_player.presses = queues.presses;
+        }
         let _ = self.control.send(Control::Events(queues.events));
     }
 
