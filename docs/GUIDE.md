@@ -320,9 +320,8 @@ always** on. With
 **Drums in the grid** off (the View panel, **Shift+D**, or `--grid-drums off`), the drums take no
 box and no tracks: they are a row of **drum pads** across the foot of the grid, a band one line of
 text tall, each pad lighting up while its drum is being hit, so you can see what the kit is doing
-without giving it a box. Nothing falls into them. Where the grid is wide enough, that row has a pad
-for each of the thirteen drum sounds; narrower, it has the six tracks. Either way, clicking a pad
-mutes that drum and right-clicking solos it, as anywhere else. The row is there whatever **Drum
+without giving it a box. Nothing falls into them. The row has a pad for each of the six tracks,
+however wide the grid is. Clicking a pad mutes that drum and right-clicking solos it, as anywhere else. The row is there whatever **Drum
 pads always** says, since it takes so little room; with that switch on the row is drawn once
 across the whole width instead. A song with a single part besides the drums stays one lane,
 which shows the same, unless the drums have their box: then the grid is that part's box and the
@@ -946,8 +945,8 @@ quarter of the screen. Nothing falls into the pads.
   drums' box or lane of drums shows them already, with the drums of parts you are not playing lighting it, to keep
   time by. With the grid and **Drum pads always** both on, the row is drawn once across the whole
   width, never twice.
-- Where the screen is wide enough, the row has a pad for each of the thirteen drum sounds; narrower,
-  it has the six tracks: hi-hat, snare, kick, toms, cymbals and other drums.
+- The row has a pad for each of the six tracks, however wide the screen: hi-hat, snare, kick, toms,
+  cymbals and other drums.
 - **To watch the hits coming**, give the drums a lane of their own. That lane shows no keys:
   it is split into six tracks, one for each drum: hi-hat, snare, kick, toms, cymbals and other.
   The lane's **Drums** setting (or `--lane-drums D:sounds`) splits them into thirteen tracks

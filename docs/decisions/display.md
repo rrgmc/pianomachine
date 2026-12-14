@@ -226,10 +226,12 @@ own parts (its own auto-fit too), and its name over it, so the arrangement reads
   - **At the foot, not the head**: pads sit under what falls into them everywhere else in the
     app, so the eye finds them where it expects them, and the boxes' own keyboards are the same
     kind of thing on the same line.
-  - **A pad per drum sound where each is wide enough to read, otherwise the six tracks**: the row
-    has the whole width of the grid, which beside a player's lanes is still enough for the
-    thirteen a lane of drums shows; narrow, it falls back to the six drums those sounds group
-    into. A pad mutes or solos its drum with a click, as any pad does.
+  - **A pad per drum, the six tracks, however wide the row** (2026-12-14; it was a pad per drum
+    sound, thirteen, wherever each was wide enough to read): thirteen pads one line tall split the
+    hi-hat and the toms three ways each into names too close to tell apart at a glance, while the
+    row is there to show what the kit is doing, which the six drums do. It is what a lane of drums
+    and the drums' box show unless asked for every sound. A pad mutes or solos its drum with a
+    click, as any pad does.
   - **The row is there whatever *Drum pads: always* says** (2026-12-04): a grid that hid the
     drums entirely would be read as a song without them, and a band of pads costs the boxes one
     line of text. Asked for by that switch, [the screen's own row](#drums-are-a-row-of-pads-and-fall-in-tracks-only-on-a-lane-of-their-own)
@@ -999,8 +1001,8 @@ keyboard; where no lane of drums shows them, no drum note falls at all.
   same way.
 - **Six drums, thirteen sounds**: General MIDI's 47 drum sounds group into six drums (hi-hat,
   snare, kick, toms, cymbals, other), hi-hat to cymbals roughly as a kit is laid out from the
-  drummer's seat, and those six into the thirteen sounds a lane of drums and a wide row of pads
-  show. Six keeps a narrow row readable; a track per sound would be too many to follow.
+  drummer's seat, and those six into the thirteen sounds a lane of drums set to every sound
+  shows. Six keeps a row of pads readable; a track per sound would be too many to follow.
 - Each track has its own color, in every scheme (2026-12-01; until then drums took their part's
   color in the color-per-part scheme). The tracks already set the drums apart from the keyboard's
   parts, and one part color over every track hid which drum is which, the colors also tying each

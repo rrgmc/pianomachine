@@ -638,9 +638,6 @@ impl Screen {
     /// The width against the height a box of [the grid](Shown::every_grid) is laid out nearest
     /// to: wider than tall, as keys are.
     const GRID_SHAPE: f32 = 1.6;
-    /// The least width a pad of [the grid's row of drum pads](Screen::pads_strip) needs for its
-    /// drum to read: under it the row shows the six tracks rather than every drum sound.
-    const PAD_W: f32 = 56.0;
     /// The room [the grid's row of drum pads](Screen::pads_strip) keeps above and below a line of
     /// its labels, in pixels: the band is that line and a little more, and no taller.
     const PADS_ROOM: f32 = 9.0;
@@ -2240,24 +2237,16 @@ impl Screen {
     /// the song has and when they play, in a band as tall as a label, and leave the height to the
     /// parts the player reads.
     ///
-    /// A pad per drum sound, as a lane of drums shows them, where each is
-    /// [`Screen::PAD_W`] wide; otherwise one per [`DrumTrack`], the six drums the sounds group
-    /// into.
+    /// A pad per [`DrumTrack`], the six drums the sounds group into, however wide the row is: as
+    /// a lane of drums and the drums' box of the grid show them unless asked for every sound.
     fn pads_strip(&self, width: f32) -> Option<DrumStrip> {
         if !self.has_drums {
             return None;
         }
-        let sounds = view::DrumSound::ALL.len();
-        let detailed = width / sounds as f32 >= Self::PAD_W;
-        let slots = if detailed {
-            sounds
-        } else {
-            DrumTrack::ALL.len()
-        };
         Some(DrumStrip {
             x: 0.0,
-            track_w: width / slots as f32,
-            detailed,
+            track_w: width / DrumTrack::ALL.len() as f32,
+            detailed: false,
         })
     }
 
@@ -9143,8 +9132,8 @@ mod tests {
             row.h <= text.small().line_height() + Screen::PADS_ROOM,
             "a band one line of text tall"
         );
-        assert!(pads.detailed, "a pad per drum sound where there is room");
-        assert_eq!(pads.slots(), view::DrumSound::ALL.len());
+        assert!(!pads.detailed, "the six tracks, however wide");
+        assert_eq!(pads.slots(), DrumTrack::ALL.len());
         assert_eq!(cells[0].rect.x, 0.0, "no strip at the left");
         for cell in &cells {
             assert!(
@@ -9153,7 +9142,7 @@ mod tests {
                 cell.rect
             );
         }
-        // Narrow, the row falls back to the six drums the sounds group into.
+        // Narrow, it is the same six drums.
         let (few, _) = screen
             .grid_pads_row(&text, &grid, (400.0, 700.0))
             .expect("a row of pads");
@@ -9225,7 +9214,7 @@ mod tests {
             screen.grid_width(&text, &grid, (1200.0, 700.0)),
             "same width whether parts are played or not"
         );
-        // Narrower width narrows the row of pads to the six tracks.
+        // Narrower, the row of pads narrows with the grid.
         let (narrow, row) = screen
             .grid_pads_row(&text, &grid, (600.0, 700.0))
             .expect("a row of pads");
@@ -9234,7 +9223,7 @@ mod tests {
             (0.0, 600.0),
             "across the grid, not the stage"
         );
-        assert!(!narrow.detailed, "the six tracks in half the width");
+        assert!(!narrow.detailed, "the six tracks in half the width too");
         // On a stage wider than its boxes need, the grid stands in the middle of it, and
         // its row of pads under it.
         let size = (2400.0, 700.0);
