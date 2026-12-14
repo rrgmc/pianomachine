@@ -343,9 +343,12 @@ pub struct Shown<'a> {
     /// Whether a note is drawn dark once it starts sounding, to the end of its fall, so the notes
     /// still to play are the brightest on the stage; the key it lights keeps its full color.
     pub dim_sounding: bool,
-    /// Whether a note its channel bends carries a ribbon following its pitch, and lights the key
-    /// it is bent to as it sounds ([`pm_song::Bend`]).
+    /// Whether a note its channel bends shows the key it is bent to, and lights that key as it
+    /// sounds ([`pm_song::Bend`]).
     pub bends: bool,
+    /// Whether a bend to the next key joins the two notes in one box cut corner to corner,
+    /// rather than an arrow.
+    pub bend_join: bool,
     /// Whether a lane of chords lights its chords' keys in the notes' colors, as
     /// [`Shown::scheme`] colors them, rather than all in one blue.
     pub chord_note_colors: bool,
@@ -4835,6 +4838,7 @@ impl Screen {
                 strength: shown.note_strength,
                 dim_sounding: shown.dim_sounding,
                 bends: shown.bends,
+                bend_join: shown.bend_join,
                 // The last list is the notes in no part, so it is never the part picked out.
                 faded: match shown.spotlight {
                     Some((lit, strength)) if !lit.lights(part) => strength,
@@ -7873,6 +7877,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             bends: true,
+            bend_join: false,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -7957,6 +7962,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             bends: true,
+            bend_join: false,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -8138,6 +8144,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             bends: true,
+            bend_join: false,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -8332,6 +8339,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             bends: true,
+            bend_join: false,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -8497,6 +8505,7 @@ mod tests {
             note_strength: false,
             dim_sounding: false,
             bends: true,
+            bend_join: false,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,

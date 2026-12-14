@@ -658,8 +658,11 @@ struct Args {
     note_strength: bool,
     /// Whether a note goes dark once it starts sounding at the start (`--dim-sounding`).
     dim_sounding: bool,
-    /// Whether a bent note carries a ribbon following its pitch at the start (`--bends`).
+    /// Whether a bent note shows the key it bends to at the start (`--bends`).
     bends: bool,
+    /// Whether a bend to the next key joins the two notes in one box cut corner to corner,
+    /// rather than an arrow, at the start (`--bend-join`).
+    bend_join: bool,
     /// Whether a lane of chords lights its keys in the notes' colors at the start
     /// (`--chord-note-colors`).
     chord_note_colors: bool,
@@ -899,6 +902,7 @@ fn parse_args(
         note_strength: settings.display.note_strength,
         dim_sounding: settings.display.dim_sounding,
         bends: settings.display.bends,
+        bend_join: settings.display.bend_join,
         chord_note_colors: settings.display.chord_note_colors,
         staff_note_colors: settings.display.staff_note_colors,
         neck_names: settings.display.neck_names,
@@ -1089,6 +1093,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--bends needs on or off"),
+                };
+            }
+            Some("--bend-join") => {
+                args.bend_join = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--bend-join needs on or off"),
                 };
             }
             Some("--chord-note-colors") => {
@@ -1862,11 +1873,11 @@ impl Loaded {
             soft_colors,
             note_strength,
             dim_sounding,
-            bends,
+            (bends, bend_join),
             chord_note_colors,
             staff_note_colors,
             chord_bass,
-        ): (Scheme, bool, bool, bool, bool, bool, bool, bool),
+        ): (Scheme, bool, bool, bool, (bool, bool), bool, bool, bool),
         (held, held_drums): (u128, u128),
         (drums_always, family_grid): (bool, bool),
         (note_names, repeated_names, neck_names, (staff_names, staff_durations), auto_fit): (
@@ -1891,6 +1902,7 @@ impl Loaded {
             note_strength,
             dim_sounding,
             bends,
+            bend_join,
             chord_note_colors,
             staff_note_colors,
             chord_bass,
@@ -2610,9 +2622,12 @@ struct App {
     /// Whether a note goes dark once it starts sounding, so the notes still to play stand out
     /// (the View panel).
     dim_sounding: bool,
-    /// Whether a note its channel bends carries a ribbon following its pitch, and lights the key
-    /// it is bent to as it sounds (the View panel).
+    /// Whether a note its channel bends shows the key it is bent to, and lights that key as it
+    /// sounds (the View panel).
     bends: bool,
+    /// Whether a bend to the next key joins the two notes in one box cut corner to corner,
+    /// rather than an arrow (the View panel).
+    bend_join: bool,
     /// Whether a lane of chords lights its keys in the notes' colors (the View panel).
     chord_note_colors: bool,
     /// Whether a staff chord lane colors its noteheads in the notes' colors
@@ -3763,7 +3778,7 @@ impl App {
                 self.soft_colors,
                 self.note_strength,
                 self.dim_sounding,
-                self.bends,
+                (self.bends, self.bend_join),
                 self.chord_note_colors,
                 self.staff_note_colors,
                 self.chord_bass,
@@ -5138,7 +5153,7 @@ impl App {
                         self.soft_colors,
                         self.note_strength,
                         self.dim_sounding,
-                        self.bends,
+                        (self.bends, self.bend_join),
                         self.chord_note_colors,
                         self.staff_note_colors,
                         self.chord_bass,
@@ -6181,7 +6196,7 @@ impl App {
                     self.soft_colors,
                     self.note_strength,
                     self.dim_sounding,
-                    self.bends,
+                    (self.bends, self.bend_join),
                     self.chord_note_colors,
                     self.staff_note_colors,
                     self.chord_bass,
@@ -6691,6 +6706,7 @@ impl App {
             ControlHit::NoteStrength => self.toggle_note_strength(),
             ControlHit::DimSounding => self.toggle_dim_sounding(),
             ControlHit::Bends => self.toggle_bends(),
+            ControlHit::BendJoin => self.toggle_bend_join(),
             ControlHit::ChordNoteColors => self.toggle_chord_note_colors(),
             ControlHit::StaffNoteColors => self.toggle_staff_note_colors(),
             ControlHit::NeckNames => self.toggle_neck_names(),
@@ -7566,7 +7582,7 @@ impl App {
         }));
     }
 
-    /// Turns the bends' ribbons on or off, and remembers it.
+    /// Turns the bent-to notes on or off, and remembers it.
     fn toggle_bends(&mut self) {
         self.bends = !self.bends;
         let on = self.bends;
@@ -7575,6 +7591,18 @@ impl App {
             "notice-bends-on"
         } else {
             "notice-bends-off"
+        }));
+    }
+
+    /// Turns the joining of a note and the key it bends to on or off, and remembers it.
+    fn toggle_bend_join(&mut self) {
+        self.bend_join = !self.bend_join;
+        let on = self.bend_join;
+        self.remember(|s| s.display.bend_join = on);
+        self.notify(say(if on {
+            "notice-bend-join-on"
+        } else {
+            "notice-bend-join-off"
         }));
     }
 
@@ -9000,11 +9028,11 @@ fn controls(
         soft_colors,
         note_strength,
         dim_sounding,
-        bends,
+        (bends, bend_join),
         chord_note_colors,
         staff_note_colors,
         chord_bass,
-    ): (Scheme, bool, bool, bool, bool, bool, bool, bool),
+    ): (Scheme, bool, bool, bool, (bool, bool), bool, bool, bool),
     (now_us, playing): (u64, bool),
     loaded: &Loaded,
 ) -> Controls {
@@ -9018,6 +9046,7 @@ fn controls(
         note_strength,
         dim_sounding,
         bends,
+        bend_join,
         chord_note_colors,
         staff_note_colors,
         chord_bass,
@@ -9408,6 +9437,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         note_strength: args.note_strength,
         dim_sounding: args.dim_sounding,
         bends: args.bends,
+        bend_join: args.bend_join,
         chord_note_colors: args.chord_note_colors,
         staff_note_colors: args.staff_note_colors,
         neck_names: args.neck_names,
@@ -10356,7 +10386,7 @@ mod tests {
                 false,
                 false,
                 false,
-                true,
+                (true, false),
                 false,
                 false,
                 true,
@@ -10651,7 +10681,7 @@ mod tests {
                     false,
                     false,
                     false,
-                    true,
+                    (true, false),
                     false,
                     false,
                     true,
@@ -10750,7 +10780,7 @@ mod tests {
                 false,
                 false,
                 false,
-                true,
+                (true, false),
                 false,
                 false,
                 true,
