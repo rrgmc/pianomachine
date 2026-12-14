@@ -346,6 +346,7 @@ mod tests {
             Command::CountIn(on) => format!("CountIn {on}"),
             Command::ClickVolume(percent) => format!("ClickVolume {percent}"),
             Command::MidiOut(on) => format!("MidiOut {on}"),
+            Command::Wait(points) => format!("Wait {}", points.is_some()),
         }
     }
 }
