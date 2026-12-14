@@ -140,6 +140,14 @@ by note, with the accompaniment coming in only as each note is found.
   milliseconds of each other are one chord, since a file recorded from playing never starts a
   chord's notes together. Any one key of the chord was weighed: easier, but the chord is not what
   gets learned.
+- **A simplified lane waits for what it draws**: on a lane of notes set to [repeats and octaves
+  merged](display.md#a-lane-of-notes-can-simplify-them-repeats-merged-one-octave), a merged note
+  is one strike, at its start, and of a chord's keys of one letter only the lowest drawn is
+  awaited. What the player reads is what the song asks for; waiting for the file's every repeat
+  and double would stop the song on notes the lane never showed.
+- **The keys awaited light on the screen's keyboard**: in the lane's color, pulsing, each turning
+  solid once struck, until the chord is complete and the song goes on. The falling notes stopped
+  on the keys show where; the keyboard shows what is still missing.
 - **Wrong keys are ignored**: the song keeps waiting, with nothing marked. Marking them on the
   keyboard can come later.
 - **What sounds rings on while the song waits**: notes already struck keep sounding until the song

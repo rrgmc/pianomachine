@@ -2571,8 +2571,8 @@ add notes and octave doubles to sound richer were hard to read).
   its default), `--lane-simplify L:on|off` at the start, and `simplify` among a lane's settings in
   the API, which the admin page shows with the others.
 - **What is drawn only**: the sound is the file's, and the parts band, the every lane and the
-  keyboard's fit are unchanged. Nothing waits for the player's notes, so nothing else has to
-  agree with it.
+  keyboard's fit are unchanged. [Wait mode](playback.md#the-song-can-wait-for-the-players-notes-on-one-lane)
+  is the exception (2026-12-14): on a simplified wait lane it waits for the notes as drawn.
 - **Not decided yet**: the keyboard fitting a simplified lane's notes rather than all of them;
   merging the same key across parts on one lane.
 

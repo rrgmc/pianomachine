@@ -70,10 +70,11 @@ once a frame, and the song would overshoot the note by up to a buffer.
 3. **On a device**: played with a keyboard on the desktop over USB and Bluetooth MIDI, and on the
    iPad, to set the chord window and the lag tolerance by feel.
 
-## Open questions
+## Settled while planning
 
-- **A simplified lane**: does it wait for the notes as the file has them, or as the lane draws
-  them (a strummed chord's repeats merged)? Waiting for what is drawn is the likelier answer,
-  since that is what the player reads.
-- **The keys awaited on the screen's keyboard**: a color of their own, or the falling note held on
-  the keys; to settle when building milestone 2.
+- **A simplified lane waits for what it draws** (2026-12-14): the wait points are built from the
+  lane's simplified notes (the same merge `pm-display` draws, so the two cannot disagree) when its
+  Simplify is on, rebuilt when the setting changes.
+- **The keys awaited** light on the screen's keyboard in the lane's color, pulsing, each turning
+  solid once struck (2026-12-14). The keys struck since the stop come with the keys awaited in
+  `Shared`, so the screen needs no counts of its own.
