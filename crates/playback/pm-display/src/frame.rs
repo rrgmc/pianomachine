@@ -207,6 +207,9 @@ pub struct SongFrame {
     /// The folding menu's button at the bar's left end, on a compact screen
     /// ([`FrameView::compact`]); the menu ([`crate::menu`]) draws it and finds its clicks.
     pub menu_button: Option<FRect>,
+    /// Where a press takes the menu's button: the bar's whole height under it, to the window's
+    /// foot, and halfway to play. A thumb lands low, and the button is smaller than the bar.
+    pub menu_reach: Option<FRect>,
     /// The lyrics' strip at the foot of a compact screen ([`FrameView::lyrics_foot`]): beside
     /// the bar in landscape when it is no taller than the bar, else across the room over it, the
     /// stage ending above it. The app draws the lyrics in it.
@@ -689,8 +692,15 @@ impl SongFrame {
             }
             _ => body,
         };
+        let menu_reach = FRect::new(
+            0.0,
+            bar_y,
+            start - s.gap() * 0.75,
+            (height - bar_y).max(bar_h),
+        );
         Self {
             lyrics,
+            menu_reach: Some(menu_reach),
             ..Self::finish(
                 text,
                 view,
@@ -790,6 +800,7 @@ impl SongFrame {
             stage,
             body,
             menu_button,
+            menu_reach: None,
             lyrics: None,
             parts_band: None,
             seek,
@@ -1396,6 +1407,18 @@ mod tests {
         assert!((frame.stage.y + frame.stage.h - bar_top).abs() < 0.01);
         let button = frame.menu_button.expect("the menu's button");
         assert!(button.x < room.x + compact.scale.target() && button.y > bar_top);
+        // A press anywhere in the bar under it takes it, down to the window's foot, short of play.
+        let reach = frame.menu_reach.expect("the button's reach");
+        let play = frame
+            .layer
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(FrameHit::PlayPause))
+            .expect("play")
+            .rect;
+        assert!((reach.y - bar_top).abs() < 0.01 && (reach.y + reach.h - 852.0).abs() < 0.01);
+        assert!(reach.x <= button.x && reach.x + reach.w >= button.x + button.w);
+        assert!(reach.x + reach.w <= play.x, "short of play");
         assert!(
             SongFrame::new(&text, &view(true), (393.0, 852.0))
                 .menu_button

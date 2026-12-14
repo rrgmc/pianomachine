@@ -480,8 +480,15 @@ fling the screen.
   is the system's swipe and clicks nothing. Ignored outright, it took the lower part of Play and
   Pause and the top of the title row's buttons with it on an iPad, whose layout runs to the
   window's edges, and a song took several taps to pause.
-- **A touch the system takes is no tap** (2026-12-14): SDL reports it as the finger let go and then
-  the cancel, so a let go with a cancel waiting behind it in SDL's queue clicks nothing.
+- **A touch the system takes is no tap** (2026-12-14): the finger's cancel ends the press with no
+  click and no fling.
+- **A tap follows one finger, and a phantom finger is nothing** (2026-12-14): a noisy screen (an
+  iPad charging on a cable) reports short phantom fingers beside the real one, which moved taps to
+  another button (speed down opened Parts) and lost others. A finger leads the press once it has
+  stayed 40 ms, longer than any phantom seen (25 ms) and shorter than any real tap (70 ms); one
+  that lifts sooner while another finger is down is ignored, and the next finger leads. Only the
+  leading finger moves, lifts or cancels the press. A quick tap alone on the screen still taps;
+  a press begins 40 ms after the finger lands, too short to notice.
 
 ## Songs are picked in the app's own window
 

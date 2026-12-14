@@ -130,6 +130,9 @@ pub fn start(title: &str, program: Program, saved: WindowRect, form: &Form) -> R
     // desktop (Windows, macOS, X11 and Wayland), so a button clicked while another window was in
     // front did nothing the first time.
     sdl3::hint::set("SDL_MOUSE_FOCUS_CLICKTHROUGH", "1");
+    // The app makes a finger's mouse itself (`touch::Fingers`): SDL's makes the first finger down
+    // the mouse, a noisy screen's phantom finger included.
+    sdl3::hint::set("SDL_TOUCH_MOUSE_EVENTS", "0");
     let sdl = sdl3::init().context("starting SDL")?;
     let video = sdl.video().context("starting SDL video")?;
     sdl3::hint::set("SDL_RENDER_VSYNC", "1");
