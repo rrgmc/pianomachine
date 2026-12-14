@@ -6294,14 +6294,14 @@ fn draw_chord_card(
 /// How far down a chord card's black keys reach, as a share of the card's height.
 const CARD_BLACK: f32 = 0.6;
 
-/// The largest text scale a chord card's letters take, where its keys leave room for it: twice a
-/// falling note's.
-const CARD_LETTERS_LARGEST: f32 = 4.0;
+/// The largest text scale a chord card's letters take, where its keys leave room for it: a
+/// falling note's largest.
+const CARD_LETTERS_LARGEST: f32 = view::NOTE_LETTERS_LARGEST;
 
 /// The text scale of the letters on a chord card `h` tall, one for every pressed key of `keys`
 /// in `range` so they read as one chord: the largest, up to [`CARD_LETTERS_LARGEST`], at which
 /// each pressed key's letter fits it whole, a white key's under the black keys; never under a
-/// falling note's 2, a key with no room for that keeping its own smaller letter.
+/// falling note's least, 2, a key with no room for that keeping its own smaller letter.
 fn card_letter_scale(keyboard: &Keyboard, range: KeyRange, keys: &[u8], h: f32) -> f32 {
     keys.iter()
         .filter(|&&key| (range.first..=range.last).contains(&key))

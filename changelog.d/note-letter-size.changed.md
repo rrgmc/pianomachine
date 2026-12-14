@@ -1,0 +1,1 @@
+- A falling note's letter grows with its lane's keys, up to twice its old size, so it reads from a step back on a large screen, and a sharp's # beside a larger letter is larger too; narrow lanes keep the size they had.

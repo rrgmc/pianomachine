@@ -117,7 +117,10 @@ problem, show at the top of the notes, with a button when there is something to 
 
 Each key and each falling note is labeled with its note name (C, D, E…). On a narrow black key or
 note, a sharp keeps its letter as large as the white keys' and writes a small # beside it or over
-it; only where even that does not fit is the name written smaller, or stacked (C over #). Every C on the keyboard also shows its octave number in small digits, so
+it; only where even that does not fit is the name written smaller, or stacked (C over #). The
+falling notes' letters grow with their lane's keys: on a large screen, where the notes are wide,
+they are drawn up to twice the size, and a note too short for that takes a smaller letter. A
+letter is a dark shade of its note's color, or light gray on a dark note. Every C on the keyboard also shows its octave number in small digits, so
 middle C reads C4. The number is written in that octave's color, as notes are colored by octave, a
 darker or lighter shade of it as needed to stand out on whatever color the key lights up in.
 

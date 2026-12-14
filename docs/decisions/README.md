@@ -103,6 +103,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The song's chords and the lyrics are dedicated lanes](display.md#the-songs-chords-and-the-lyrics-are-dedicated-lanes)
 - [The lanes stand in a layout of boxes split in two](display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two)
 - [Stretched keys stop at 0.4 of their height, so the notes are not fat](display.md#stretched-keys-stop-at-04-of-their-height-so-the-notes-are-not-fat)
+- [A falling note's letter grows with its lane's keys](display.md#a-falling-notes-letter-grows-with-its-lanes-keys)
 - [A lane of notes can simplify them: repeats merged, one octave](display.md#a-lane-of-notes-can-simplify-them-repeats-merged-one-octave)
 - [A lane of drums splits its hits by sound or by drum, its sounds in shades of their drum](display.md#a-lane-of-drums-splits-its-hits-by-sound-or-by-drum-its-sounds-in-shades-of-their-drum)
 
