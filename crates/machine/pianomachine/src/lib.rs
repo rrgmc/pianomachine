@@ -2354,14 +2354,10 @@ fn refusal(why: NewLaneRefused, part: usize, max: usize) -> String {
     }
 }
 
-/// Closes the side panel `open`, keeping it in `hidden`; with none open, opens the one `hidden`
-/// keeps; with neither, does nothing: what a click on the view already showing does.
-fn toggle_hidden_panel(open: &mut Option<PanelId>, hidden: &mut Option<PanelId>) {
-    if let Some(panel) = open.take() {
-        *hidden = Some(panel);
-    } else if let Some(panel) = hidden.take() {
-        *open = Some(panel);
-    }
+/// Whether a right-click or a long press on the title row's `hit` clears the screen, as Ctrl+Tab
+/// does: on Lanes, and on All parts, whose click only turns it on and off.
+fn clears_stage(hit: FrameHit) -> bool {
+    matches!(hit, FrameHit::Panel(PanelId::Lanes) | FrameHit::Every(_))
 }
 
 /// A press on a row of [the parts band](pm_display::parts_band): its part, when it came down,
@@ -2522,8 +2518,6 @@ struct App {
     chord_name_colors: bool,
     /// Whether the color guide is open over the screen.
     color_guide: bool,
-    /// The panel a click on the view already showing closed, to open again on the next.
-    hidden_panel: Option<PanelId>,
     /// Which chords the lanes show (the View panel).
     roll_chords: RollChords,
     /// Whether a line falls across the lanes at every beat (the View panel).
@@ -2827,7 +2821,6 @@ impl App {
             self.sheet = None;
             self.panel_scroll = 0.0;
             self.cleared_stage = None;
-            self.hidden_panel = None;
         }
         self.views_menu = None;
         let mut loaded = loaded;
@@ -3506,8 +3499,8 @@ impl App {
 
     /// A finger held down at `(x, y)`, in pixels, long enough to be a long press: on a shape in
     /// Arrange's list, on Show every part, on the slim panel's button, and on a part's lane chip
-    /// it is the right-click there, and on the Lanes button in the top bar it clears or restores
-    /// panels and All parts (same as Ctrl+Tab).
+    /// it is the right-click there, and on the Lanes or the All parts button in the title row it
+    /// clears or restores panels and All parts (same as Ctrl+Tab).
     /// Whether it acted, so lifting the finger clicks nothing.
     fn long_press(&mut self, (x, y): (f32, f32)) -> bool {
         if self.browsing || self.list_open() || self.loaded.is_none() {
@@ -3577,14 +3570,21 @@ impl App {
             return side.hit(x, y).is_some_and(|hit| self.side_right_click(hit));
         }
         match frame.hit(x, y) {
-            Some(FrameHit::Panel(PanelId::Lanes)) => {
-                self.finish_lane_naming(true);
-                self.clear_stage();
-                true
-            }
-            Some(_) => false,
+            Some(hit) => self.frame_right_click(hit),
             None => self.stage_long_press(&frame, (x, y)),
         }
+    }
+
+    /// A right-click, or a long press, on the title row's `hit`: on Lanes or on All parts it clears
+    /// the screen of panels and All parts, or restores them, as Ctrl+Tab does, so a touch screen
+    /// can have the whole Stage and back. Whether it acted.
+    fn frame_right_click(&mut self, hit: FrameHit) -> bool {
+        if !clears_stage(hit) {
+            return false;
+        }
+        self.finish_lane_naming(true);
+        self.clear_stage();
+        true
     }
 
     /// A long press at `(x, y)`, in the window's pixels, on the Stage: on a lane, it opens the
@@ -4959,7 +4959,7 @@ impl App {
             FrameHit::Panel(id) => self.toggle_panel(id),
             FrameHit::Views => self.open_views(),
             FrameHit::Page => self.open_api_card(),
-            FrameHit::Every(on) => self.every_click(on),
+            FrameHit::Every(on) => self.set_every(on),
             FrameHit::Band => self.band_click(),
             FrameHit::Midi(index) => self.midi_tag_click(index),
             FrameHit::Favorite => self.toggle_song_favorite(),
@@ -6895,6 +6895,12 @@ impl App {
             return;
         }
         if frame.covers(x, y) {
+            if self.keys_page.is_none()
+                && self.views_menu.is_none()
+                && let Some(hit) = frame.hit(x, y)
+            {
+                self.frame_right_click(hit);
+            }
             return;
         }
         if self.keys_page.is_none()
@@ -8081,18 +8087,6 @@ impl App {
         } else {
             "notice-chord-name-colors-off"
         }));
-    }
-
-    /// A click on the All parts | Stage switch: the other side shows that view; the side already
-    /// showing closes the side panel open, and opens it again on the next click, so the view can
-    /// be had whole and back without reaching for the panel's own button.
-    fn every_click(&mut self, every: bool) {
-        let showing = self.loaded.as_ref().map(|l| l.play_all);
-        if showing != Some(every) {
-            self.set_every(every);
-            return;
-        }
-        toggle_hidden_panel(&mut self.panel, &mut self.hidden_panel);
     }
 
     /// When the screen is kept from sleeping (Settings), remembered.
@@ -9318,7 +9312,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         lyric_chords: args.chords,
         chord_name_colors: args.chord_name_colors,
         color_guide: false,
-        hidden_panel: None,
         roll_chords: args.roll_chords,
         beat_lines: args.beat_lines,
         hit_line: args.hit_line,
@@ -10143,18 +10136,6 @@ mod tests {
     }
 
     #[test]
-    fn a_click_on_the_view_showing_closes_the_panel_and_the_next_opens_it_again() {
-        let (mut open, mut hidden) = (Some(PanelId::View), None);
-        toggle_hidden_panel(&mut open, &mut hidden);
-        assert_eq!((open, hidden), (None, Some(PanelId::View)));
-        toggle_hidden_panel(&mut open, &mut hidden);
-        assert_eq!((open, hidden), (Some(PanelId::View), None));
-        let (mut open, mut hidden) = (None, None);
-        toggle_hidden_panel(&mut open, &mut hidden);
-        assert_eq!((open, hidden), (None, None), "nothing to close or open");
-    }
-
-    #[test]
     fn a_view_keeps_the_chord_part_and_reset_forgets_it() {
         let mut loaded = two_parts();
         // A view with no lane puts the busiest part on one, so make one to compare like for like.
@@ -10331,6 +10312,27 @@ mod tests {
         assert!(!loaded.shows(&view));
         loaded.set_part_color(0, Some(custom));
         assert!(loaded.shows(&view));
+    }
+
+    #[test]
+    fn a_long_press_on_lanes_or_all_parts_clears_the_stage_as_ctrl_tab_does() {
+        // All parts' tap only turns it on and off, so its long press is the touch screen's way to
+        // have the whole Stage and back, whichever way the button is lit.
+        for hit in [
+            FrameHit::Panel(PanelId::Lanes),
+            FrameHit::Every(true),
+            FrameHit::Every(false),
+        ] {
+            assert!(clears_stage(hit), "{hit:?}");
+        }
+        for hit in [
+            FrameHit::Panel(PanelId::Parts),
+            FrameHit::Panel(PanelId::Settings),
+            FrameHit::Band,
+            FrameHit::Back,
+        ] {
+            assert!(!clears_stage(hit), "{hit:?}");
+        }
     }
 
     #[test]

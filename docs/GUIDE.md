@@ -293,6 +293,10 @@ title row, left of **Lanes** past a thin rule, change it, each lit in yellow whi
   where the Stage is a cool dark blue-gray, so you can tell them apart at a glance. Press it again
   to go back to the Stage.
 
+To see the Stage across the whole screen, **right-click All parts** (a **long press** on a touch
+screen), or **Lanes**: the panel open closes and All parts turns off. Do it again to bring back
+what it closed. **Ctrl+Tab** does the same.
+
 Where the window is narrow, Parts band drops its word first, then All parts drops its own, and in
 the narrowest window only All parts' picture is left (F1 still works).
 
@@ -727,7 +731,7 @@ The keys work with the panels closed too:
 | **R**, or **Reset** in the Parts panel | Put everything back as the song opened: All parts, no lanes (of chords and lyrics too), nothing muted or soloed, every part in its automatic color, the chord part back to the song, every drum sounding. Press or click it twice: the first asks "Sure?" |
 | **Tab** (or **F3**) | Open or close the Lanes panel |
 | **F4** | Open or close the Parts panel |
-| **Ctrl+Tab**, or **long-press Lanes** on a touch screen | Hide any open panel and All parts so only the Stage remains, or restore what the previous one closed (opens the Lanes panel if none) |
+| **Ctrl+Tab**, or **right-click Lanes or All parts** (a long press on a touch screen) | Hide any open panel and All parts so only the Stage remains, or restore what the previous one closed (opens the Lanes panel if none) |
 
 Lanes have no keys of their own: a lane's switches are one click on its card. **Alt+0**, **Alt+[**
 and **Alt+]** do nothing.
