@@ -7,8 +7,9 @@
 //! - **The folders** ([`folders`]): the data folder, its packages and banks, the loose songs.
 //! - **The bank** ([`bank`], [`fetch`]): reading a SoundFont, the bundled one when there is none,
 //!   and downloading the recommended Colombo.
-//! - **The sound** ([`audio`], [`practice`], [`clock`]): the device lost and found again, the
-//!   practice aids as orders to the player, and the song's time for the screen.
+//! - **The sound** ([`audio`], [`practice`], [`clock`], [`wait`]): the device lost and found
+//!   again, the practice aids as orders to the player, the song's time for the screen, and the
+//!   notes wait mode waits for.
 //! - **MIDI** (`midi`, with the `midi` feature): the ports, thru and what the keys hold.
 //! - **Opening songs** ([`opened`], [`pick`], [`song_folder`], [`prepared`]): packages added from
 //!   outside, a file picked and scored, the folders of loose MIDI and KAR files, and a song read
@@ -68,6 +69,7 @@ pub mod touch;
 pub mod tv;
 pub mod typing;
 pub mod updates;
+pub mod wait;
 pub mod window;
 pub mod words;
 

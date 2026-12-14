@@ -1140,6 +1140,19 @@ pub(crate) fn simplified(notes: &[Note], note_part: &[u8]) -> Vec<Fate> {
     fates
 }
 
+/// Whether each of `notes`, a song's in start order, is a strike a lane that simplifies its notes
+/// draws, each part read by itself (by `note_part`), as [`simplified`] decides for the drawing: a
+/// note kept, at its start; not a strike again merged into the note before, nor a key folded into
+/// a lower one of its letter in its chord. Drum notes are all kept. What wait mode waits for on a
+/// simplified lane, so that it cannot disagree with what the lane draws.
+#[must_use]
+pub fn simplified_strikes(notes: &[Note], note_part: &[u8]) -> Vec<bool> {
+    simplified(notes, note_part)
+        .into_iter()
+        .map(|fate| matches!(fate, Fate::Kept(_)))
+        .collect()
+}
+
 /// How long a key rests before the same key again starts a new run, in microseconds: after a
 /// rest that long, the name of the note before is too far up to read.
 const REST_US: u64 = 1_000_000;
@@ -1847,6 +1860,25 @@ mod tests {
         ];
         let fates = simplified(&notes, &[0; 4]);
         assert_eq!(fates[2], Fate::Kept(1_200_000));
+    }
+
+    #[test]
+    fn the_strikes_of_a_simplified_lane_are_the_notes_it_keeps() {
+        // G struck twice with B, the G an octave up folded, and a drum hit kept as it is.
+        let mut drum = simple_note(0, 100, 36);
+        drum.drums = true;
+        let notes = [
+            simple_note(0, 200, 55),
+            simple_note(0, 200, 59),
+            simple_note(0, 200, 67),
+            drum,
+            simple_note(250, 450, 55),
+            simple_note(250, 450, 59),
+        ];
+        assert_eq!(
+            simplified_strikes(&notes, &[0; 6]),
+            [true, true, false, true, false, false]
+        );
     }
 
     #[test]
