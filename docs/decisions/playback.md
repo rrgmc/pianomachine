@@ -115,6 +115,54 @@ together.
   Its volume is the player's to set, 10%–200% of its own level (2026-11-30;
   [the keys](interface.md#the-keys-for-the-practice-aids)).
 
+## The song can wait for the player's notes on one lane
+
+**With wait mode on, the song stops at each note of one lane, the wait lane, until the player
+strikes it on a MIDI instrument, then goes on** (2026-12-14; replaces wait mode being [left out of
+v1](foundations.md#what-the-first-version-does-and-does-not)). Playing the song through at a slow
+speed showed the person that a song is learned faster when it waits: a hard passage is found note
+by note, with the accompaniment coming in only as each note is found.
+
+- **One lane waits, chosen apart from I play**: wait mode is a switch in the Practice panel, and
+  which lane it waits on is a setting of the lanes. While a lane of notes or of drums exists, one of
+  them is always the wait lane; lanes of chords and of lyrics never are. The first such lane made
+  becomes it; when the wait lane goes away, the one with the lowest letter that can wait takes
+  over. Waiting on the lanes marked I play was weighed and turned down: the person wants to learn
+  one hand while the other lane, also theirs, is only watched; and a lane with I play off can wait
+  too, its own note then sounding from the song as the player strikes it, as a guide.
+- **An hourglass beside a lane's letter marks the wait lane, only while wait mode is on**: lit on
+  the wait lane, dim on every other lane that can wait; clicking a dim one moves the wait there.
+  Off, nothing is drawn, so lanes look as they always have. An hourglass reads as waiting and is
+  used nowhere else in the app; a pause sign would be taken for the transport's.
+- **Every note of a chord must be struck**: the song goes on once every key starting at that point
+  has been struck since the song last went on. A key still held from before must be struck again,
+  so a repeated note is played twice. Notes of the lane starting within a few tens of
+  milliseconds of each other are one chord, since a file recorded from playing never starts a
+  chord's notes together. Any one key of the chord was weighed: easier, but the chord is not what
+  gets learned.
+- **Wrong keys are ignored**: the song keeps waiting, with nothing marked. Marking them on the
+  keyboard can come later.
+- **What sounds rings on while the song waits**: notes already struck keep sounding until the song
+  moves on and they end as the file says; nothing is cut, so a stop is not a gap in the sound. The
+  metronome, the lyrics and the falling notes stop with the song. A long wait can leave a chord
+  held, which was accepted over a cut at every stop.
+- **Playing in time never stops the song**: a key struck early counts, and the song allows for
+  the output's lag (as [the notes reaching the keys when heard](#a-note-reaches-the-keys-when-it-is-heard)
+  does), so a note struck when it reaches the keys on the screen lets the song go on as if it had
+  never waited. Without that, the 30 to 40 ms by which the sound leads what is heard would hold
+  up every note, and a fluent player would feel the song drag.
+- **The wait lane is kept with the lanes**: in the song's last setup and in its views, as a lane's
+  other settings are. **Wait mode itself is kept per song**, in the song's last setup beside its
+  speed and not in its views: a song being learned opens waiting, one already known plays through.
+- **It needs a MIDI input**: with none connected the switch is shown greyed out, with a hint that
+  it needs one; an input lost while the song waits pauses the song with a notice, rather than
+  leaving it waiting for keys that cannot come. A build without the `midi` feature has no switch.
+- **The keys**: `Shift+W` turns it on and off, and `--wait` starts a song with it on
+  ([the keys](interface.md#the-keys-for-the-practice-aids)).
+- **Not decided yet**: marking wrong keys; matching a key in any octave, for an instrument whose
+  range differs from the song's; a touch keyboard on the screen as the input, for a tablet with no
+  MIDI instrument.
+
 ## A note reaches the keys when it is heard
 
 **The falling notes follow what is heard, not what the synthesizer has rendered** (2026-12-03). A
