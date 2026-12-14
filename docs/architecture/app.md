@@ -275,7 +275,7 @@ for the screen, which letters are on, and the lane of lyrics' index. `Loaded::sh
 `lanes = Letter::COUNT`, `lanes_on`, `lane`, `played` (empty while All parts is on), the per-lane
 lists, `lyrics_lane`, `grid: Grid::default()`, and `layout`, the lanes' own; the audio's mutes
 (`set_mutes`) are the same effective arrays. A song opens with no lane, on the Stage (`play_all`
-false, the parts band over it) with the Lanes panel open (`OPENING_PANEL`); a setup restored opens
+false, the parts band over it) with no panel open (`App::show`); a setup restored opens
 on the Stage too, and making lanes never turns All parts off.
 
 **Where the lanes stand lives in `Lanes`** (`Lanes::layout`, a `pm_display::Layout`, see [the
@@ -624,10 +624,6 @@ input paths (`lanes_click`, `side_click`, `control`), and only the menu came fro
   sets `App::fit`; a change runs `App::fit_changed`: the menu folds, lists close, arranging ends,
   Parts becomes Lanes, the lanes take the new cap (`Lanes::set_max`: 3 compact, 6 whole, the lanes
   past it kept) and the layout is synced. The song, the lanes and the time are untouched.
-- **The first layout closes the opening panel.** A song opened from the command line is shown
-  before the window's size is read (`App::fit_known` false), so it opens as on a whole screen, with
-  the Lanes panel; at the first `set_frame`, if the layout turns compact and that panel is still
-  the one open, it closes, so the song opens on the notes as one picked from the list does.
 - **The frame** is `FrameView::compact` (the room): no title row, a bar at the room's foot as
   Pocket's was, and the menu's button. `App::menu_layer` lays out `pm_display::menu` over it,
   with the screen showing and the panel open lit; it takes clicks first, `Tab` and `Esc` fold it.

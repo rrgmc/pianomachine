@@ -139,6 +139,10 @@ band's, and a song opens where it is played.
   shows on the Stage.
 - **A song opens on the Stage whatever its last setup was**, with or without lanes: with none,
   the band is over it.
+- **A song opens with no panel open** (the player's choice, 2026-12-14; it opened with the Lanes
+  panel since 2026-12-12): the band is where a new song's parts are found and put on lanes, so
+  the Lanes panel beside it only narrowed the Stage. A click on a band's row still opens the
+  Lanes panel on its part, and Tab opens it.
 - **Narrow windows drop the band's words, then both words, then the band's button**: F1 still
   shows or hides the band, and All parts' picture stays.
 - **A click on the lit side no longer puts the side panel away**: that came with the switch
@@ -208,7 +212,7 @@ the marks too.
 
 ## A song opens on the whole song
 
-*It opens with no part on a lane, and with [the Lanes panel](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) open beside All parts rather than no panel (2026-12-12, as the lanes work built it), and `0` no longer acts on the cursor's part but [takes every part off its lane](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it); the rest holds.*
+*It opens with no part on a lane, and with [the Lanes panel](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration) open beside All parts rather than no panel (2026-12-12, as the lanes work built it; with no panel again since 2026-12-14, [over the Stage](#all-parts-is-an-onoff-button-beside-the-parts-bands-and-a-song-opens-on-the-stage)), and `0` no longer acts on the cursor's part but [takes every part off its lane](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it); the rest holds.*
 
 **A song opens with no part played, Show every part on beside the lanes, and so the grid**
 (2026-12-04; replaces opening with the busiest part played, below). Opening a song is mostly

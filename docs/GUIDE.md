@@ -312,7 +312,7 @@ Where the window is narrow, Parts band drops its word first, then All parts drop
 the narrowest window only All parts' picture is left (F1 still works).
 
 While All parts shows, your own lanes are hidden, kept as they are for when you turn it off.
-A song always opens on the Stage, with All parts off. Putting parts on lanes never closes All
+A song always opens on the Stage, with All parts off and no panel open. Putting parts on lanes never closes All
 parts: put as many as you like, then turn it off when you are ready. All parts always colors its
 notes by part, so you can tell the parts apart; the **Colors** you choose color only your own
 lanes, and All parts leaves that choice as it is.
@@ -494,7 +494,9 @@ chords that draws the chords of your parts, turn a lane of notes to **Chords** i
 ### The Lanes panel
 
 **Lanes**, the first panel in the title row, opens the Lanes panel at the right of the falling notes, and
-closes it; so do **Tab** and **F3**. A song opens with it open. It is where a song is played:
+closes it; so do **Tab** and **F3**. A song opens with no panel open, so the Stage and its
+[parts band](#the-parts-band) have the whole screen; clicking a row of the band opens this panel on
+its part. It is where a song is played:
 every lane is a card, and under the cards are the parts on no lane.
 
 A lane's card has, from the left: a stripe in the lane's color down its edge; on a lane with parts,
@@ -959,7 +961,7 @@ The double arrow beside its close button makes it **slim**, and back: a narrower
 row keeps its lane chip and ends in a **⋯** button, lit while the part is soloed and red while it
 is muted. It opens a small list with **Solo** and **Mute**, each ticked while on; pick one to switch
 it. Right-click the **⋯**, or long-press it on a touch screen, to turn Solo on or off at once. On a
-tablet or a phone the slim panel is what a song opens with, since the whole one takes a third of
+tablet or a phone the slim panel is the one that opens, since the whole one takes a third of
 the screen.
 
 **Color by**, the palette left of the double arrow, opens a list of the ways the notes can be

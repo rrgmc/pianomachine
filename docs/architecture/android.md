@@ -760,7 +760,7 @@ the admin page in a computer's browser.
   panel, as on a tablet, whose part row under the parts cursor, lit and outlined, read as the
   highlight sitting in a panel the remote never reaches; BACK closed the panel, and the next BACK
   left the song, there being no highlight to hide. **Fixed the same day**: a television opens a
-  new song with no panel (`opening_panel`), so the remote's way in is the bottom bar alone; BACK's
+  new song with no panel (as every screen has since 2026-12-14), so the remote's way in is the bottom bar alone; BACK's
   ladder is `remote::back`, which still closes a panel a mouse or a keyboard opened before it
   hides the highlight ([the
   decision](../decisions/interface.md#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views)).

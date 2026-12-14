@@ -2221,6 +2221,10 @@ the iPhone 15's size in portrait, and where it was left after that.
 
 ## The Lanes panel is where a song is played; Parts is its configuration
 
+*A song opens with no panel open since 2026-12-14, the parts band over the Stage being where its
+parts are found ([the decision](display.md#all-parts-is-an-onoff-button-beside-the-parts-bands-and-a-song-opens-on-the-stage)).
+The rest holds.*
+
 **The Lanes panel comes first: in the title row, on Tab, and open when a song opens (over All
 parts, as today). Each lane is a card (its letter badge, its name, a badge for what it shows
 that opens its settings, I play, Solo and Hide, its parts inside it, and *Add a part*), then
@@ -2445,7 +2449,8 @@ the one-app plan, recorded in [the app's notes](../architecture/app.md#the-compa
   (Parts); the views folder, the control API and when the screen stays on (Settings); Views (the Lanes panel's bookmark); and Arrange, whose place on the
   Lanes sheet is *Shape*.
 - **A song opens on the notes, with no sheet over it**, as in Pocket: on a phone the Lanes sheet
-  would hide most of them. In a larger window it opens with the Lanes panel, as before.
+  would hide most of them. In a larger window it opened with the Lanes panel until 2026-12-14,
+  and with no panel since.
 - **Tab folds and unfolds the menu** there, as in Pocket, since there is no title row whose first
   panel it would open; Esc folds the menu before it closes anything else.
 
