@@ -884,6 +884,9 @@ fn change_stage(stage: &mut StageDto, command: StageCommand) -> Result<(), Contr
                 return Err(ControlError::Unknown("there is no such part".into()));
             }
         }
+        StageCommand::SpotlightLane(letter) => {
+            lane_of(stage, &letter)?;
+        }
         StageCommand::Reset => *stage = first_stage(),
     }
     // A part's lane and a lane's parts agree.

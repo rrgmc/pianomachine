@@ -74,6 +74,7 @@ stage-no-song = Nenhuma música aberta. Abra uma para ver suas pistas e partes.
 
 ## O painel Pistas
 lanes-title = Pistas
+lane-find = Achar as notas das suas partes
 lane-i-play = Eu toco
 lane-solo = Solo
 lane-shown = Visível

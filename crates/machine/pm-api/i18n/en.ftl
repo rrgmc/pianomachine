@@ -74,6 +74,7 @@ stage-no-song = No song is open. Open one to see its lanes and parts.
 
 ## The Lanes panel
 lanes-title = Lanes
+lane-find = Find its parts' notes
 lane-i-play = I play
 lane-solo = Solo
 lane-shown = Shown

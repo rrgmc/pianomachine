@@ -248,6 +248,9 @@ ul.views li .tools { margin: 0; }
 .lane-card { border: 1px solid var(--line); border-left: 5px solid var(--line); border-radius: 6px; padding: 0.3rem 0.45rem; margin-bottom: 0.4rem; display: flex; flex-direction: column; gap: 0.3rem; }
 .lane-card .head { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
 .lane-card .head .letter { margin-right: 0.1rem; }
+/* The letter pressed to find the lane's notes: a button that still reads as the badge. */
+button.letter { border: none; font: inherit; font-weight: 700; color: #16161c; line-height: inherit; cursor: pointer; }
+button.letter:hover { outline: 2px solid var(--accent); outline-offset: 1px; }
 .lane-card .head .name { font-weight: 600; white-space: nowrap; }
 .lane-card .head small { color: var(--dim); white-space: nowrap; }
 .lane-card .settings { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.25rem 0.6rem; }

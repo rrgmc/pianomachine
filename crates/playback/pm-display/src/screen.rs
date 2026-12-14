@@ -399,10 +399,11 @@ pub struct Shown<'a> {
     pub muted_tracks: [bool; DrumTrack::ALL.len()],
     /// The drum tracks soloed, in [`DrumTrack::ALL`]'s order: their pads are framed.
     pub solo_tracks: [bool; DrumTrack::ALL.len()],
-    /// The part picked out on the screen, on every lane its notes fall on, and how far back
-    /// every other part is now, from 0 to 1 ([`crate::view::spotlight_strength`]); `None` while
-    /// none is. The part picked out is drawn as it always is.
-    pub spotlight: Option<(usize, f32)>,
+    /// The parts picked out on the screen (a part, or a lane's), on every lane their notes fall
+    /// on, and how far back every other part is now, from 0 to 1
+    /// ([`crate::view::spotlight_strength`]); `None` while none is. The parts picked out are
+    /// drawn as they always are.
+    pub spotlight: Option<(crate::view::Spotlit, f32)>,
     /// Where the lettered lanes stand: each lane drawn stands in its own box of the layout,
     /// [laid out](Layout::rects) over [the stage under the lyrics row](Screen::layout_area),
     /// [`Screen::BOX_GAP`] apart, its keys stretched to fill the box's width. Only while the lanes
@@ -4741,7 +4742,7 @@ impl Screen {
                 dim_sounding: shown.dim_sounding,
                 // The last list is the notes in no part, so it is never the part picked out.
                 faded: match shown.spotlight {
-                    Some((picked, strength)) if picked != part => strength,
+                    Some((lit, strength)) if !lit.lights(part) => strength,
                     _ => 0.0,
                 },
             };
