@@ -1,0 +1,1 @@
+- On an iPad or a phone, a tap no longer lands on another button or goes unanswered when the screen reports a stray touch beside the finger, as an iPad charging on a cable does: tapping the speed's minus could open Parts, and buttons sometimes took several taps.

@@ -216,6 +216,7 @@ use pm_machine_core::{
 };
 use pm_machine_core::{install_logging, ioscfg};
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
 use crate::words::{say, say_hint, say_hint_with, say_with};
@@ -2642,6 +2643,8 @@ struct App {
     /// Whether the current finger press started in the top or bottom system edge zone and is being
     /// ignored so OS edge swipes (app switcher, Control Center, hidden bars) do not scroll the app.
     edge_touch: bool,
+    /// The fingers on the screen, which make the touch mouse ([`touch::Fingers`]).
+    fingers: touch::Fingers,
     /// What a finger flung keeps scrolling, until it stops or a press stops it.
     fling: Option<touch::Fling>,
     /// Where a finger came down on the song screen, in the stage's pixels, and the part whose
@@ -7213,6 +7216,7 @@ impl App {
         }
         self.touch = None;
         self.edge_touch = false;
+        self.fingers.clear();
         self.fling = None;
         self.dragging = None;
         self.end_stage_drag();
@@ -9181,6 +9185,78 @@ pub fn main() -> Result<()> {
 
 // -- Android and iOS ----------------------------------------------------------------------------
 
+/// Whether touch device `touch_id` is a screen's fingers: SDL also reports a mouse and a pen as
+/// touches, and those make their own mouse.
+fn is_finger(touch_id: u64) -> bool {
+    touch_id != sdl3::sys::touch::SDL_MOUSE_TOUCHID.0
+        && touch_id != sdl3::sys::pen::SDL_PEN_TOUCHID.0
+}
+
+/// A finger's place, `x` and `y` across the window from 0 to 1, in the window points the mouse's
+/// events give.
+fn finger_points(canvas: &WindowCanvas, x: f32, y: f32) -> (f32, f32) {
+    let (w, h) = canvas.window().size();
+    (x * w as f32, y * h as f32)
+}
+
+/// Queues the touch mouse's events for what the fingers did (`touches`), as SDL's own touch mouse
+/// sent them: a move to the finger before its button goes down or up. `at` is where the touch mouse
+/// is. A cancel acts at once, as nothing of the fingers' waits in `queue` while an event of SDL's
+/// is handled.
+fn queue_touch_mouse(
+    app: &mut App,
+    touches: Vec<touch::Touch>,
+    window_id: u32,
+    at: &mut (f32, f32),
+    queue: &mut VecDeque<Event>,
+) {
+    let mut move_to = |to: (f32, f32), held: bool, queue: &mut VecDeque<Event>| {
+        if to != *at {
+            queue.push_back(Event::MouseMotion {
+                timestamp: 0,
+                window_id,
+                which: touch::TOUCH_MOUSE,
+                mousestate: sdl3::mouse::MouseState::from_sdl_state(u32::from(held)),
+                x: to.0,
+                y: to.1,
+                xrel: to.0 - at.0,
+                yrel: to.1 - at.1,
+            });
+            *at = to;
+        }
+    };
+    for touch in touches {
+        match touch {
+            touch::Touch::Down(to) => {
+                move_to(to, false, queue);
+                queue.push_back(Event::MouseButtonDown {
+                    timestamp: 0,
+                    window_id,
+                    which: touch::TOUCH_MOUSE,
+                    mouse_btn: MouseButton::Left,
+                    clicks: 1,
+                    x: to.0,
+                    y: to.1,
+                });
+            }
+            touch::Touch::Moved(to) => move_to(to, true, queue),
+            touch::Touch::Up(to) => {
+                move_to(to, true, queue);
+                queue.push_back(Event::MouseButtonUp {
+                    timestamp: 0,
+                    window_id,
+                    which: touch::TOUCH_MOUSE,
+                    mouse_btn: MouseButton::Left,
+                    clicks: 1,
+                    x: to.0,
+                    y: to.1,
+                });
+            }
+            touch::Touch::Cancel => app.cancel_touch(),
+        }
+    }
+}
+
 /// A left click, or a tap, at `at` in pixels of a frame `size`.
 fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
     let room = app.songs_rect(canvas);
@@ -9336,6 +9412,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         stage_drag: None,
         touch: None,
         edge_touch: false,
+        fingers: touch::Fingers::default(),
         frame_at: Instant::now(),
         battery: (None, None),
         spotlight: None,
@@ -9563,6 +9640,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     // Whether the app last started text input, to tell the system closing the keyboard from the
     // app closing it.
     let mut text_on = false;
+    // Where the touch mouse is, in window points: where its last event put it.
+    let mut touch_at = (0.0, 0.0);
     'running: loop {
         let frame_start = Instant::now();
         app.frame_at = frame_start;
@@ -9597,7 +9676,19 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             text_on = wants_text;
         }
         let mut had_events = false;
-        for event in events.poll_iter() {
+        // The touch mouse's events, from the fingers: each handled before SDL's next event, so
+        // they keep the fingers' order.
+        let window_id = canvas.window().id();
+        let mut touch_mouse = VecDeque::new();
+        let settled = app.fingers.settle(Instant::now());
+        queue_touch_mouse(
+            &mut app,
+            settled,
+            window_id,
+            &mut touch_at,
+            &mut touch_mouse,
+        );
+        while let Some(event) = touch_mouse.pop_front().or_else(|| events.poll_event()) {
             had_events = true;
             let grid = app.grid(&canvas);
             app.set_frame(&canvas);
@@ -9791,13 +9882,80 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     win_event: WindowEvent::MouseLeave,
                     ..
                 } => app.pointer.left(),
-                // System gesture, app switcher, notification shade or another window taking focus
+                // Another window taking the focus (the app switcher, a notification shade)
                 // cancels any touch or drag in progress.
                 Event::Window {
                     win_event: WindowEvent::FocusLost,
                     ..
+                } => app.cancel_touch(),
+                // A finger, made into the touch mouse; a mouse's or a pen's touch is no finger.
+                Event::FingerDown {
+                    touch_id,
+                    finger_id,
+                    x,
+                    y,
+                    ..
+                } if is_finger(touch_id) => {
+                    let at = finger_points(&canvas, x, y);
+                    let touches = app.fingers.down(finger_id, at, Instant::now());
+                    queue_touch_mouse(
+                        &mut app,
+                        touches,
+                        window_id,
+                        &mut touch_at,
+                        &mut touch_mouse,
+                    );
                 }
-                | Event::FingerCanceled { .. } => app.cancel_touch(),
+                Event::FingerMotion {
+                    touch_id,
+                    finger_id,
+                    x,
+                    y,
+                    ..
+                } if is_finger(touch_id) => {
+                    let at = finger_points(&canvas, x, y);
+                    let touches = app.fingers.moved(finger_id, at, Instant::now());
+                    queue_touch_mouse(
+                        &mut app,
+                        touches,
+                        window_id,
+                        &mut touch_at,
+                        &mut touch_mouse,
+                    );
+                }
+                Event::FingerUp {
+                    touch_id,
+                    finger_id,
+                    x,
+                    y,
+                    ..
+                } if is_finger(touch_id) => {
+                    let at = finger_points(&canvas, x, y);
+                    let touches = app.fingers.up(finger_id, at, Instant::now());
+                    queue_touch_mouse(
+                        &mut app,
+                        touches,
+                        window_id,
+                        &mut touch_at,
+                        &mut touch_mouse,
+                    );
+                }
+                // The system took a finger away (an edge swipe, a system gesture): only the
+                // press's own finger ends the press.
+                Event::FingerCanceled {
+                    touch_id,
+                    finger_id,
+                    ..
+                } if is_finger(touch_id) => {
+                    let touches = app.fingers.cancel(finger_id);
+                    queue_touch_mouse(
+                        &mut app,
+                        touches,
+                        window_id,
+                        &mut touch_at,
+                        &mut touch_mouse,
+                    );
+                }
                 // Another copy of the app, open beside it, may have changed Recent or the favorites.
                 Event::Window {
                     win_event: WindowEvent::FocusGained,
@@ -9824,14 +9982,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     app.pointer.lifted(which);
                     let from_edge =
                         which == touch::TOUCH_MOUSE && std::mem::take(&mut app.edge_touch);
-                    // The system took the touch away (a swipe, a gesture): SDL lets the finger go
-                    // before it says so, and that is no tap.
-                    let taken = which == touch::TOUCH_MOUSE && touch::cancel_waiting();
                     // A touch that did not become a drag is the click it waited to be.
                     if let Some(press) = app.touch.take() {
-                        if press.held || taken || (press.dragged && from_edge) {
-                            // A long press already acted, or the touch was the system's, which
-                            // scrolled nothing to fling.
+                        if press.held || (press.dragged && from_edge) {
+                            // A long press already acted, or the touch was the system's edge
+                            // swipe, which scrolled nothing to fling.
                         } else if press.dragged {
                             let line = app.drag_line(&app.browser_layout(&canvas));
                             app.fling = press.fling(Instant::now(), line, app.scale.pt(1.0));

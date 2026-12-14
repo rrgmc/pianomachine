@@ -128,10 +128,15 @@ always); on iOS that is `idleTimerDisabled`.
   be the system's swipe, so moved it clicks nothing, but lifted where it came down it taps. Ignored
   outright (2026-12-13 to 12-14), it took about 20 points off the foot of Play and Pause on an
   iPad, whose whole layout runs to the window's edges under the home indicator's inset.
-- **SDL lets go of a finger the system takes before it says so**: `touchesCancelled` goes through
-  `SDL_SendTouch` as `FINGER_CANCELED`, whose mouse emulation sends the touch mouse's button up
-  first and queues the cancel after it. So the app looks for a cancel waiting in the queue
-  (`touch::cancel_waiting`, `SDL_HasEvent`) when the finger lifts, and clicks nothing then.
+- **An iPad on a cable reports phantom fingers**: while a real finger is down, short touches of 8 to
+  25 ms at the same height and another x, under other finger ids (an iPad 6th generation on iOS
+  17.7, logged on 2026-12-14: 114 finger downs for 53 taps). SDL's touch mouse follows the first
+  finger down, so a phantom down first (at the same instant) took the tap to its own x, which was
+  "speed down opened Parts": the stage there picks a part. And a phantom's `FINGER_CANCELED`
+  dropped the real finger's press, so the tap did nothing. So the app turns SDL's touch mouse off
+  (`SDL_TOUCH_MOUSE_EVENTS`) and makes its own from the fingers (`touch::Fingers`): a finger leads
+  only once it has stayed 40 ms, and only its own cancel ends the press. SDL's touch mouse also let
+  go of a cancelled finger before the cancel; the app's sends no let go then.
 - **A finger lifted lights nothing** (`touch::Hover`): SDL leaves the
   mouse where the finger lifted, so the button last tapped stayed lit as if hovered, and a lit
   Pin or Timelines no longer said whether it was on. The pointer is where the mouse last moved,

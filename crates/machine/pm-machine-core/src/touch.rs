@@ -1,6 +1,7 @@
 //! A finger on the screen: a tap, or a drag that scrolls.
 //!
-//! SDL turns a touch into mouse events, so a tap is a left click already. A drag is not a wheel,
+//! The app turns a finger into mouse events itself, as SDL would ([`Fingers`]), so a tap is a left
+//! click already, and a phantom finger beside it is nothing. A drag is not a wheel,
 //! though, and a list under a finger would take the touch as a click on the row it started on. So
 //! a touch press over something that scrolls waits ([`Press`]): moved past [`SLOP_POINTS`] it scrolls
 //! that thing a line for every line the finger moves (a panel's line is a pixel, so it follows the
@@ -145,18 +146,172 @@ impl Press {
 /// The `which` SDL gives a mouse event it made from a touch (`SDL_TOUCH_MOUSEID`).
 pub const TOUCH_MOUSE: u32 = u32::MAX;
 
-/// Whether a finger's cancel waits in SDL's queue. SDL reports a touch the system took away (an
-/// edge swipe, a system gesture) as the finger's mouse let go, then the cancel: read at that let
-/// go, a press is no tap when this says one follows.
-#[must_use]
-#[expect(
-    unsafe_code,
-    reason = "a look at SDL's event queue, which changes nothing"
-)]
-pub fn cancel_waiting() -> bool {
-    use sdl3::sys::events::{SDL_EVENT_FINGER_CANCELED, SDL_HasEvent};
-    // SAFETY: called from the thread reading SDL's events, with SDL running.
-    unsafe { SDL_HasEvent(SDL_EVENT_FINGER_CANCELED.0) }
+/// How long a finger stays down before it counts. A noisy screen (a tablet charging, on a cable)
+/// reports phantom fingers beside the real one for 8 to 25 ms; a real tap lasts 70 ms or more.
+pub const FINGER_SETTLES: Duration = Duration::from_millis(40);
+
+/// What the fingers on the screen do to the app's one touch press, in the order to apply them:
+/// SDL's touch mouse, made by [`Fingers`] instead of by SDL.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Touch {
+    /// The press's finger came down at this point.
+    Down((f32, f32)),
+    /// It moved to this point.
+    Moved((f32, f32)),
+    /// It lifted at this point.
+    Up((f32, f32)),
+    /// The system took it away: no tap, and no fling.
+    Cancel,
+}
+
+/// A finger down, by its id.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Finger {
+    id: u64,
+    /// Where it came down.
+    start: (f32, f32),
+    /// Where it is now.
+    at: (f32, f32),
+    /// When it came down.
+    since: Instant,
+    /// Whether another finger was down at any time while it was.
+    crowded: bool,
+}
+
+/// The fingers on the screen, turned into one touch press (what SDL's touch mouse does, which
+/// the app turns off): the press follows one finger, the lead, and every other finger is ignored.
+///
+/// SDL's own makes the first finger down the mouse, even a phantom: a noisy screen reports short
+/// fingers beside the real one, at the same height and sometimes the same instant, so a tap
+/// landed where the phantom was, and a phantom's cancel dropped the real finger's press. Here a
+/// finger leads the press only once it has stayed [`FINGER_SETTLES`]; one that lifts before that
+/// while another finger is (or was) down is noise, and the next finger down takes its place. A
+/// quick tap alone on the screen is still a tap.
+#[derive(Debug, Default)]
+pub struct Fingers {
+    /// The finger the press follows, and whether the press has begun ([`Touch::Down`] sent).
+    lead: Option<(Finger, bool)>,
+    /// Every other finger down, oldest first.
+    others: Vec<Finger>,
+}
+
+impl Fingers {
+    /// Finger `id` came down at `at`, at `now`.
+    pub fn down(&mut self, id: u64, at: (f32, f32), now: Instant) -> Vec<Touch> {
+        let crowded = self.lead.is_some() || !self.others.is_empty();
+        if crowded {
+            if let Some((lead, _)) = &mut self.lead {
+                lead.crowded = true;
+            }
+            for other in &mut self.others {
+                other.crowded = true;
+            }
+        }
+        let finger = Finger {
+            id,
+            start: at,
+            at,
+            since: now,
+            crowded,
+        };
+        if self.lead.is_none() {
+            self.lead = Some((finger, false));
+        } else {
+            self.others.push(finger);
+        }
+        self.settle(now)
+    }
+
+    /// Finger `id` moved to `at`, at `now`.
+    pub fn moved(&mut self, id: u64, at: (f32, f32), now: Instant) -> Vec<Touch> {
+        let mut out = self.settle(now);
+        match &mut self.lead {
+            Some((lead, begun)) if lead.id == id => {
+                lead.at = at;
+                if *begun {
+                    out.push(Touch::Moved(at));
+                }
+            }
+            _ => {
+                if let Some(other) = self.others.iter_mut().find(|f| f.id == id) {
+                    other.at = at;
+                }
+            }
+        }
+        out
+    }
+
+    /// Finger `id` lifted at `at`, at `now`.
+    pub fn up(&mut self, id: u64, at: (f32, f32), now: Instant) -> Vec<Touch> {
+        let mut out = self.settle(now);
+        match self.lead {
+            Some((lead, begun)) if lead.id == id => {
+                if begun {
+                    out.push(Touch::Up(at));
+                    self.lead = None;
+                    // A finger still down came while the press was on: it was a second finger,
+                    // not the next tap, so it leads nothing.
+                    self.others.clear();
+                } else if !lead.crowded && self.others.is_empty() {
+                    // A quick tap, alone on the screen.
+                    out.extend([Touch::Down(lead.start), Touch::Up(at)]);
+                    self.lead = None;
+                } else {
+                    self.promote();
+                }
+            }
+            _ => self.others.retain(|f| f.id != id),
+        }
+        out
+    }
+
+    /// The system took finger `id` away.
+    pub fn cancel(&mut self, id: u64) -> Vec<Touch> {
+        match self.lead {
+            Some((lead, begun)) if lead.id == id => {
+                if begun {
+                    self.lead = None;
+                    self.others.clear();
+                    vec![Touch::Cancel]
+                } else {
+                    self.promote();
+                    Vec::new()
+                }
+            }
+            _ => {
+                self.others.retain(|f| f.id != id);
+                Vec::new()
+            }
+        }
+    }
+
+    /// The time is `now`: the lead begins the press once it has stayed long enough. Called every
+    /// frame, as a finger held still sends nothing.
+    pub fn settle(&mut self, now: Instant) -> Vec<Touch> {
+        match &mut self.lead {
+            Some((lead, begun))
+                if !*begun && now.saturating_duration_since(lead.since) >= FINGER_SETTLES =>
+            {
+                *begun = true;
+                let mut out = vec![Touch::Down(lead.start)];
+                if lead.at != lead.start {
+                    out.push(Touch::Moved(lead.at));
+                }
+                out
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// Forgets every finger: the window lost the focus, and SDL may never say they lifted.
+    pub fn clear(&mut self) {
+        *self = Self::default();
+    }
+
+    /// The lead was noise: the oldest other finger leads, from when it came down.
+    fn promote(&mut self) {
+        self.lead = (!self.others.is_empty()).then(|| (self.others.remove(0), false));
+    }
 }
 
 /// Where the pointer is, in pixels, to light the button under it: where the mouse last moved,
@@ -237,6 +392,110 @@ mod tests {
         // A fixed start, so the tests do not depend on the clock.
         static START: std::sync::OnceLock<Instant> = std::sync::OnceLock::new();
         *START.get_or_init(Instant::now) + Duration::from_millis(ms)
+    }
+
+    #[test]
+    fn a_finger_begins_the_press_once_it_has_stayed_and_the_press_follows_it() {
+        let mut fingers = Fingers::default();
+        assert_eq!(fingers.down(7, (10.0, 20.0), t(0)), []);
+        assert_eq!(fingers.moved(7, (10.0, 24.0), t(20)), []);
+        assert_eq!(fingers.settle(t(30)), [], "not yet");
+        assert_eq!(
+            fingers.settle(t(40)),
+            [Touch::Down((10.0, 20.0)), Touch::Moved((10.0, 24.0))],
+            "it comes down where it landed, then where it is"
+        );
+        assert_eq!(fingers.settle(t(50)), [], "once");
+        assert_eq!(
+            fingers.moved(7, (10.0, 90.0), t(60)),
+            [Touch::Moved((10.0, 90.0))]
+        );
+        assert_eq!(
+            fingers.up(7, (10.0, 95.0), t(80)),
+            [Touch::Up((10.0, 95.0))]
+        );
+    }
+
+    #[test]
+    fn a_quick_tap_alone_on_the_screen_is_a_tap() {
+        let mut fingers = Fingers::default();
+        assert_eq!(fingers.down(7, (10.0, 20.0), t(0)), []);
+        assert_eq!(
+            fingers.up(7, (11.0, 20.0), t(25)),
+            [Touch::Down((10.0, 20.0)), Touch::Up((11.0, 20.0))]
+        );
+    }
+
+    #[test]
+    fn a_phantom_down_first_gives_the_press_to_the_real_finger() {
+        // As an iPad on a cable reported it: the phantom first, at the same instant and height,
+        // and lifted 8 ms later.
+        let mut fingers = Fingers::default();
+        assert_eq!(fingers.down(1, (211.0, 294.0), t(0)), []);
+        assert_eq!(fingers.down(2, (1741.0, 292.0), t(0)), []);
+        assert_eq!(
+            fingers.up(1, (211.0, 294.0), t(8)),
+            [],
+            "the phantom taps nothing"
+        );
+        assert_eq!(fingers.settle(t(40)), [Touch::Down((1741.0, 292.0))]);
+        assert_eq!(
+            fingers.up(2, (1741.0, 292.0), t(75)),
+            [Touch::Up((1741.0, 292.0))]
+        );
+    }
+
+    #[test]
+    fn a_phantom_during_a_press_neither_moves_nor_cancels_it() {
+        let mut fingers = Fingers::default();
+        fingers.down(2, (500.0, 300.0), t(0));
+        assert_eq!(fingers.settle(t(40)), [Touch::Down((500.0, 300.0))]);
+        assert_eq!(fingers.down(9, (80.0, 300.0), t(50)), []);
+        assert_eq!(fingers.moved(9, (90.0, 300.0), t(55)), [], "not its finger");
+        assert_eq!(fingers.cancel(9), [], "nor its cancel");
+        assert_eq!(
+            fingers.up(2, (500.0, 300.0), t(90)),
+            [Touch::Up((500.0, 300.0))]
+        );
+    }
+
+    #[test]
+    fn a_phantom_after_a_short_tap_taps_nothing_in_its_place() {
+        let mut fingers = Fingers::default();
+        fingers.down(2, (500.0, 300.0), t(0));
+        fingers.down(9, (80.0, 300.0), t(10));
+        assert_eq!(fingers.up(2, (500.0, 300.0), t(30)), []);
+        assert_eq!(
+            fingers.up(9, (80.0, 300.0), t(35)),
+            [],
+            "the phantom is no tap"
+        );
+        assert_eq!(fingers.settle(t(100)), []);
+        // And the next finger is a tap as ever.
+        fingers.down(3, (40.0, 40.0), t(200));
+        assert_eq!(
+            fingers.up(3, (40.0, 40.0), t(220)),
+            [Touch::Down((40.0, 40.0)), Touch::Up((40.0, 40.0))]
+        );
+    }
+
+    #[test]
+    fn the_press_fingers_cancel_cancels_it_and_a_second_finger_leads_nothing() {
+        let mut fingers = Fingers::default();
+        fingers.down(2, (500.0, 300.0), t(0));
+        fingers.settle(t(40));
+        fingers.down(3, (900.0, 300.0), t(60));
+        assert_eq!(fingers.cancel(2), [Touch::Cancel]);
+        assert_eq!(
+            fingers.settle(t(200)),
+            [],
+            "the second finger was not a tap"
+        );
+        assert_eq!(fingers.up(3, (900.0, 300.0), t(220)), []);
+        // A cancel before the press began just forgets the finger.
+        fingers.down(4, (1.0, 1.0), t(300));
+        assert_eq!(fingers.cancel(4), []);
+        assert_eq!(fingers.settle(t(400)), []);
     }
 
     #[test]
