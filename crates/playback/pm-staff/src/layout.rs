@@ -60,6 +60,8 @@ impl StaffMetrics {
     pub const MIN_LINE_GAP: f32 = 3.5;
     /// Largest staff line spacing used when fitting a tall foot staff.
     pub const MAX_LINE_GAP: f32 = 24.0;
+    /// The smallest a time signature is drawn, of its full size: each digit a line gap tall.
+    pub const MIN_TIME_SCALE: f32 = 0.5;
 
     /// Builds metrics from an explicit `bottom_line_y` and `line_gap`.
     #[must_use]
@@ -157,11 +159,14 @@ impl StaffMetrics {
     }
 
     /// Horizontal room a time signature of `numerator` over `denominator` takes after the key
-    /// signature: its wider number and room after it.
+    /// signature, drawn at `scale` of its full size ([`Self::MIN_TIME_SCALE`] to 1): its wider
+    /// number and room after it.
     #[must_use]
-    pub fn time_signature_width(&self, numerator: u8, denominator: u8) -> f32 {
+    pub fn time_signature_width(&self, numerator: u8, denominator: u8, scale: f32) -> f32 {
         let digits = |n: u8| n.to_string().len();
-        self.time_number_width(digits(numerator).max(digits(denominator))) + self.line_gap * 0.6
+        let full = self.time_number_width(digits(numerator).max(digits(denominator)))
+            + self.line_gap * 0.6;
+        full * scale.clamp(Self::MIN_TIME_SCALE, 1.0)
     }
 }
 

@@ -3670,19 +3670,22 @@ impl Screen {
             let geometry = staff_roll::Geometry::fit(inner, staves, &reach, gaps.clone());
             let key = |t: u64| staff_roll::key_at(shown.song, shown.transpose, reach.unwritten, t);
             // The line stands clear of the clef and key signature, however narrow the lane, with
-            // room before it for the keys held and their accidentals.
-            let start = left
-                + geometry.start_width(
-                    key(now_us),
-                    staff_roll::meter_at(&shown.song.tempo_map, now_us),
-                );
-            let play_x = (left + rect.w * shown.staff_line.share())
-                .max(start + geometry.line_gap() * 4.0)
-                .min(right);
+            // room before it for the keys held and their accidentals. Where that pushes it past
+            // where it would stand, the time signature is drawn smaller first.
+            let (key_now, meter) = (
+                key(now_us),
+                staff_roll::meter_at(&shown.song.tempo_map, now_us),
+            );
+            let clear = geometry.line_gap() * 4.0;
+            let wanted = left + rect.w * shown.staff_line.share();
+            let meter_scale = geometry.meter_scale(key_now, meter, wanted - clear - left);
+            let start = left + geometry.start_width(key_now, meter, meter_scale);
+            let play_x = wanted.max(start + clear).min(right);
             let roll = staff_roll::Roll {
                 now_us,
                 edges: (left, right),
                 play_x,
+                meter_scale,
                 px_per_us,
                 geometry: &geometry,
                 key: &key,
