@@ -111,7 +111,7 @@ of their notes, not a keyboard.
 - **It shows whenever the Stage has no lane, whatever the switch says** (the player's choice,
   2026-12-14). With no lane the Stage is empty and the band is the only way to choose from it.
   With lanes, a remembered switch, on at first, decides: the title row's *Parts band* button
-  beside All parts, F2, `--parts-band` and the API's `PUT /stage/band`. If it were off at first,
+  beside All parts, F1, `--parts-band` and the API's `PUT /stage/band`. If it were off at first,
   the band would vanish the moment the first part went on a lane, in the middle of picking
   several. Hidden with no lane, it stays hidden for that song only.
 - **Its switch is a button on the title row, not a row in the View panel** (2026-12-14; a View
@@ -122,7 +122,7 @@ of their notes, not a keyboard.
 
 ## All parts is an on/off button beside the parts band's, and a song opens on the Stage
 
-**The title row has two on/off buttons left of the rule, All parts and Parts band, each lit while
+**The title row has two on/off buttons left of the rule, Parts band and All parts, each lit while
 it is on, in place of the two-sided *All parts | Stage* switch; every song opens on the Stage,
 with All parts off** (the player's choice, 2026-12-14; replaces [the
 switch](#the-two-views-are-all-parts-and-the-stage-and-all-parts-looks-warm) and opening on All
@@ -131,14 +131,15 @@ band](#the-stage-can-show-a-parts-band-a-row-per-part-a-few-seconds-long) now do
 Stage. All parts became something looked at now and then, so it is an on/off button like the
 band's, and a song opens where it is played.
 
-- **F1 turns All parts on and off, F2 the parts band**, in the buttons' order; E still turns All
+- **Parts band first, then All parts** (the player's choice, 2026-12-14), All parts by the rule.
+  **F1 shows or hides the parts band, F2 turns All parts on and off**, in the buttons' order; E still turns All
   parts on and off. The API's `PUT /stage/every` and `PUT /stage/band` set them, and the admin
   page has the same two buttons.
 - **The band's button on All parts goes back to the Stage with the band shown**, as the band only
   shows on the Stage.
 - **A song opens on the Stage whatever its last setup was**, with or without lanes: with none,
   the band is over it.
-- **Narrow windows drop the band's words, then both words, then the band's button**: F2 still
+- **Narrow windows drop the band's words, then both words, then the band's button**: F1 still
   shows or hides the band, and All parts' picture stays.
 - **A click on the lit side no longer puts the side panel away**: that came with the switch
   (2026-12-12), and an on/off button's click turns it off. Ctrl+Tab still clears the screen of
@@ -146,7 +147,7 @@ band's, and a song opens where it is played.
 
 ## The two views are All parts and the Stage, and All parts looks warm
 
-*The two-sided switch became two on/off buttons, All parts and Parts band, on 2026-12-14: see
+*The two-sided switch became two on/off buttons, Parts band and All parts, on 2026-12-14: see
 [All parts is an on/off button](#all-parts-is-an-onoff-button-beside-the-parts-bands-and-a-song-opens-on-the-stage).
 The names, the warm look and the edge hold.*
 

@@ -444,7 +444,7 @@ impl SongFrame {
             );
             right -= s.pt(4.0);
         }
-        // All parts and the band, left of the rule, each a button lit while it is on, in the order
+        // The band and All parts, left of the rule, each a button lit while it is on, in the order
         // of F1 and F2, with Lanes' F3 after them. With their words and pictures wherever the
         // title keeps its room, even where the panel buttons are pictures alone (a touch screen, a
         // narrow window); then All parts with its words and the band its picture; then both
@@ -462,14 +462,15 @@ impl SongFrame {
             right - w > title_left + s.pt(Self::LEAST_TITLE_PT)
         })
         .unwrap_or(("", ""));
+        // From the right: All parts by the rule, the band's button left of it.
         for (label, glyph, on, hit) in [
-            (band_label, Glyph::Band, view.band, FrameHit::Band),
             (
                 every_label,
                 Glyph::Every,
                 view.every,
                 FrameHit::Every(!view.every),
             ),
+            (band_label, Glyph::Band, view.band, FrameHit::Band),
         ] {
             if hit == FrameHit::Band && !band_button {
                 continue;
@@ -1569,7 +1570,7 @@ mod tests {
         assert_eq!(edges(&every), 4, "All parts is edged on its four sides");
         let (x, _) = center(&every, FrameHit::Every(false));
         let (band_x, _) = center(&every, FrameHit::Band);
-        assert!(x < band_x, "All parts, F1, left of the band, F2");
+        assert!(band_x < x, "the band, F1, left of All parts, F2");
     }
 
     #[test]

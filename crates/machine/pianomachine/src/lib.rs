@@ -107,11 +107,12 @@
 //! `settings.json` (see [`settings`]) when changed in the app; a command line switch is for its run
 //! only.
 //! The screen shows the parts played, with the parts on the other lanes beside them: the
-//! **Stage**. The title row's view switch, **All parts | Stage** (F1, F2), changes between every
-//! part of the song on the whole screen, on a warmer background edged in the accent, and the
-//! Stage, your lanes; the lanes are kept while All parts is on, and making lanes never closes it,
-//! so several can be made before switching. F3 to F7 open and close the panels (Lanes, Parts,
-//! Practice, View, Settings), as their buttons right of the switch do. Its notes are always colored by part, whatever
+//! **Stage**. The title row's **Parts band** (F1) shows or hides the parts band over it, and
+//! **All parts** (F2) turns on and off every part of the song on the whole screen, on a warmer
+//! background edged in the accent, in place of the Stage; the lanes are kept while All parts is
+//! on, and making lanes never closes it, so several can be made before turning it off. F3 to F7
+//! open and close the panels (Lanes, Parts, Practice, View, Settings), as their buttons right of
+//! the rule do. Its notes are always colored by part, whatever
 //! the color scheme chosen for the lanes played. It can be a grid instead (Shift+A, the View
 //! panel, `--every-grid on|off`): a box per kind of instrument, each with its own keys, and the
 //! drums a box of their own tracks unless they are only a row of pads (Shift+D, the View panel,
@@ -472,8 +473,8 @@ fn keys_sheet(page: usize) -> HelpSheet {
         section(
             "keys-section-view",
             &[
-                ("F1", "keys-every"),
-                ("F2", "keys-parts-band"),
+                ("F1", "keys-parts-band"),
+                ("F2", "keys-every"),
                 ("F3-F7", "keys-panels"),
                 ("Tab", "keys-lanes-panel"),
                 ("Ctrl+Tab", "keys-clear-stage"),
@@ -2520,7 +2521,7 @@ struct App {
     /// View panel).
     seek_timeline: bool,
     /// Whether the parts band shows over the Stage while it has lanes (its button in the title
-    /// row, F2), remembered; with no lane it shows unless [`App::band_hidden`].
+    /// row, F1), remembered; with no lane it shows unless [`App::band_hidden`].
     parts_band: bool,
     /// Whether the parts band was hidden while the Stage had no lane, for the song open: not
     /// remembered, so the band is back with the next song.
@@ -6349,16 +6350,16 @@ impl App {
                 }
             }
             // Shift and F1 to F4 color the notes; F1 to F7 alone are the title row's, left to
-            // right: All parts, the parts band, then each panel, Lanes first.
+            // right: the parts band, All parts, then each panel, Lanes first.
             Keycode::F1 if shift => self.control(ControlHit::Scheme(Scheme::PitchClass)),
             Keycode::F2 if shift => self.control(ControlHit::Scheme(Scheme::Part)),
             Keycode::F3 if shift => self.control(ControlHit::SoftColors),
             Keycode::F4 if shift => self.control(ControlHit::Scheme(Scheme::Octave)),
-            Keycode::F1 => {
+            Keycode::F2 => {
                 let every = self.loaded.as_ref().is_some_and(Loaded::every);
                 self.set_every(!every);
             }
-            Keycode::F2 => self.band_click(),
+            Keycode::F1 => self.band_click(),
             Keycode::F3 => self.toggle_panel(PanelId::Lanes),
             Keycode::F4 => self.toggle_panel(PanelId::Parts),
             Keycode::F5 => self.toggle_panel(PanelId::Practice),
@@ -7594,7 +7595,7 @@ impl App {
         }));
     }
 
-    /// The parts band's button (F2): on All parts, back to the Stage with the band shown; else
+    /// The parts band's button (F1): on All parts, back to the Stage with the band shown; else
     /// the band shown or hidden. With lanes that is remembered; with none, for this song only.
     fn band_click(&mut self) {
         let Some(loaded) = &self.loaded else {
@@ -7609,7 +7610,7 @@ impl App {
     }
 
     /// Shows the parts band over the Stage (`on`) or hides it: with lanes remembered, with none
-    /// for this song only (the button, F2 and the API's `PUT /stage/band`).
+    /// for this song only (the button, F1 and the API's `PUT /stage/band`).
     fn set_band(&mut self, on: bool) {
         let Some(loaded) = &self.loaded else {
             return;

@@ -21,7 +21,7 @@ use crate::color::{Rgb, shade};
 use crate::lane::Letter;
 use crate::screen::PartLine;
 use crate::text::Text;
-use crate::ui::{Scale, Shapes, theme};
+use crate::ui::{Align, Layer, Scale, Shapes, Size, Style, theme};
 use crate::view::rgb;
 
 /// How far back a row shows, in microseconds: enough to see what just played.
@@ -60,8 +60,6 @@ const CURSOR_FRAME: Rgb = (150, 150, 235);
 
 /// The frame of the row of a part soloed, or held to sound alone: the Solo color.
 const HELD_FRAME: Rgb = (110, 190, 250);
-/// The outline of the empty lane box of a part on no lane.
-const EMPTY_BOX: Rgb = (96, 96, 110);
 
 /// A light that is off.
 const LIGHT_OFF: Rgb = (70, 66, 58);
@@ -405,9 +403,12 @@ impl PartsBand {
         self.boxes.borrow_mut().push((spot, part));
         match Letter::from_index(usize::from(line.lane)).filter(|_| line.played) {
             Some(letter) => crate::screen::draw_badge(canvas, font, spot, letter)?,
+            // As the Lanes panel's chip of a part on no lane: a faint button with a dim dash.
             None => {
-                canvas.set_draw_color(rgb(EMPTY_BOX));
-                canvas.draw_rect(spot)?;
+                let mut layer: Layer<()> = Layer::new(s, crate::ui::THEME);
+                layer.button(spot, ("", None), Style::Mini, false, ());
+                layer.label(spot, "\u{2013}", Size::Small, theme::DIM, Align::Center);
+                layer.draw(canvas, text, None)?;
             }
         }
         // The timeline: the window, from PAST_US behind to AHEAD_US ahead.

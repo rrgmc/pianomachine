@@ -286,15 +286,15 @@ KaraokeMachine's). Songs where it cannot tell show no note.
 The screen shows the **Stage**, your own lanes: the parts you play and show. Two buttons on the
 title row, left of **Lanes** past a thin rule, change it, each lit in yellow while it is on:
 
-- **All parts** (**F1**, the four squares) shows every part of the song falling at once, in place
+- **Parts band** (**F1**) shows or hides [the parts band](#the-parts-band) over the Stage. On All
+  parts, it goes back to the Stage with the band shown.
+- **All parts** (**F2**, the four squares) shows every part of the song falling at once, in place
   of the Stage. While it shows, the whole screen is edged in yellow on a warm brown background,
   where the Stage is a cool dark blue-gray, so you can tell them apart at a glance. Press it again
   to go back to the Stage.
-- **Parts band** (**F2**) shows or hides [the parts band](#the-parts-band) over the Stage. On All
-  parts, it goes back to the Stage with the band shown.
 
 Where the window is narrow, Parts band drops its word first, then All parts drops its own, and in
-the narrowest window only All parts' picture is left (F2 still works).
+the narrowest window only All parts' picture is left (F1 still works).
 
 While All parts shows, your own lanes are hidden, kept as they are for when you turn it off.
 A song always opens on the Stage, with All parts off. Putting parts on lanes never closes All
@@ -323,7 +323,7 @@ holds. Notes already played, and those of a part you don't hear, are darker.
 
 The band always shows while the Stage has no lane, since there is nothing else to pick from; hide
 it then and it stays hidden for that song only. Once there are lanes, the **Parts band** button
-(**F2**, or `--parts-band off` to start without it) decides, and is remembered; it is on at
+(**F1**, or `--parts-band off` to start without it) decides, and is remembered; it is on at
 first. It never takes more than a quarter of the Stage's
 height: a song with many parts stands its rows in two or three columns, then makes the rows
 thinner, and only then scrolls (with the mouse wheel over the band). All parts has no band, as it
@@ -1444,7 +1444,7 @@ follows. On the song list, the **View** and **Settings** tabs open their panels 
 build with MIDI, the song's title row shows the MIDI ports as the app's does: the dot, green
 while a port is open, and **Out: built-in** or the device's name; a click on it opens the
 page's Settings at that device's list, to choose it there. After them, as on the app's title
-row, the **All parts** and **Parts band** buttons, each lit in yellow while on, then the tabs;
+row, the **Parts band** and **All parts** buttons, each lit in yellow while on, then the tabs;
 the tab open is outlined in yellow, and its panel opens against the right edge of the page (under
 the map, on a phone).
 
@@ -1661,8 +1661,8 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **Shift+C** | Make the part under the cursor the chord part, or give it back to the song |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
-| **F1** | All parts on or off |
-| **F2** | The parts band over the Stage, shown or hidden |
+| **F1** | The parts band over the Stage, shown or hidden |
+| **F2** | All parts on or off |
 | **F3**–**F7** | Open or close the Lanes, Parts, Practice, View, Settings panel |
 | **Tab** | Open or close the Lanes panel |
 | **Ctrl+Tab** | Hide or restore open panels and All parts, leaving only your lanes |

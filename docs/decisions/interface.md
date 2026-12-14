@@ -1401,7 +1401,7 @@ on the chord part already, gives the choice back to the song** (2026-12-12).
 
 *The title row's panels are Lanes, Parts, Practice, View and Settings since 2026-12-12, as [the Lanes panel comes first](#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration): F3 opens Lanes and F4 Parts, and Tab opens Lanes. The rest holds.*
 
-*Since 2026-12-14 F1 turns All parts on and off and F2 the parts band, the title row's two
+*Since 2026-12-14 F1 shows or hides the parts band and F2 turns All parts on and off, the title row's two
 buttons left of the rule; see [All parts is an on/off
 button](display.md#all-parts-is-an-onoff-button-beside-the-parts-bands-and-a-song-opens-on-the-stage).*
 
