@@ -815,6 +815,11 @@ lane can stand beside lanes of keys, each player reading their own.
 - **The loop's A and B** are vertical lines across the staff, lettered, as they are lines across
   the falling notes.
 - **Clicking a note** on the staff picks its part, as clicking a falling note does.
+- **The chords' names** run along the top of the staff, each where the chord starts, as chords go
+  over the lyrics and in their colors (a chord over goes dimmer; the one sounding stays at the
+  left edge until the next comes). They are the lane's own, with **Chords on the lanes** on and
+  chords found in its parts, or else the chords over the lyrics, with **Chords over the lyrics**
+  on, so a staff of the melody alone still names what the band plays. With neither, none.
 - A staff lane has no keys, so auto-fit, the lane's keyboard and the played chord's names leave it
   out. Drum parts on it are not drawn on the staff (they light the pads); a lane with only drums
   stays a lane of drums. A lane of chords set to a guitar, ukulele or names, turned to notes, draws

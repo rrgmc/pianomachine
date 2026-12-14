@@ -261,6 +261,38 @@ pub(crate) fn draw_last(
     text.draw_scaled(canvas, name, plate.x + PAD, plate.y, LAST, 1.0)
 }
 
+/// Where the names of `marks` (by time, as `(start, end, name)`) go along the top of a staff
+/// lane running from `left` to `right`, time across it as `x_of` says: as `(x, index)` into
+/// `marks`, each at its start, as a chord over lyrics goes over the syllable sung when it starts.
+/// The chord still sounding at the left edge is pinned there, so the lane always says what is
+/// played; a chord over before it is left out. **None overlaps the one before**: a quick change
+/// is pushed right, `gap` after it. None runs past `right`, nor any after it. `width` measures a
+/// name; an empty name is left out.
+pub(crate) fn along_staff<S: AsRef<str>>(
+    marks: &[(u64, u64, S)],
+    x_of: impl Fn(u64) -> f32,
+    width: impl Fn(&str) -> f32,
+    (left, right): (f32, f32),
+    gap: f32,
+) -> Vec<(f32, usize)> {
+    let mut placed = Vec::new();
+    let mut free = left;
+    for (i, (start, end, name)) in marks.iter().enumerate() {
+        let name = name.as_ref();
+        if name.is_empty() || x_of(*end) <= left {
+            continue;
+        }
+        let x = x_of(*start).max(free);
+        let w = width(name);
+        if x + w > right {
+            break;
+        }
+        placed.push((x, i));
+        free = x + w + gap;
+    }
+    placed
+}
+
 /// Where each of `marks` (by time) is drawn: the line's height, from `y_of`, and whether its
 /// name is drawn over it, `label_h` high. A name is left out when it would go above `top`, or
 /// over the name drawn before it (the chord before, lower down); its line is drawn all the same.
@@ -417,6 +449,25 @@ mod tests {
             assert_eq!(RollChords::from_name(c.name()), Some(c));
         }
         assert_eq!(RollChords::from_name("on"), None);
+    }
+
+    #[test]
+    fn a_staffs_chord_names_go_at_their_start_the_sounding_one_pinned_none_overlapping() {
+        // A second is 100 pixels; the lane runs from 0 to 500; a name is 10 pixels a letter.
+        let x_of = |t: u64| (t as f32 / 10_000.0) - 100.0;
+        let width = |name: &str| name.len() as f32 * 10.0;
+        let s = 1_000_000;
+        let marks = [
+            (0, s / 2, "Am"),                 // over before the left edge
+            (s / 2, 3 * s, "C"),              // sounding at the left edge: pinned there
+            (3 * s, 3 * s + s / 10, "G7"),    // a quick change...
+            (3 * s + s / 10, 5 * s, "F"),     // ...pushes the next right
+            (5 * s, 6 * s, ""),               // no name
+            (5 * s + s / 2, 7 * s, "Bbmaj7"), // would run past the right edge
+            (6 * s, 7 * s, "E"),              // and so is every one after it
+        ];
+        let placed = along_staff(&marks, x_of, width, (0.0, 500.0), 5.0);
+        assert_eq!(placed, vec![(0.0, 1), (200.0, 2), (225.0, 3)]);
     }
 
     #[test]
