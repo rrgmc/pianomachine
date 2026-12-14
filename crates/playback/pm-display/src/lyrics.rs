@@ -89,9 +89,9 @@ const SUNG: Color = Color::RGB(255, 193, 7);
 /// The line waiting on the other side, dimmer so the eye knows which is being sung.
 const WAITING: Color = Color::RGB(150, 150, 160);
 /// Chord symbols over the line being sung: apart from the words' white and amber.
-const CHORD: Color = Color::RGB(110, 200, 255);
+pub(crate) const CHORD: Color = Color::RGB(110, 200, 255);
 /// Chord symbols over the line waiting.
-const CHORD_WAITING: Color = Color::RGB(70, 125, 160);
+pub(crate) const CHORD_WAITING: Color = Color::RGB(70, 125, 160);
 
 /// A half of the lyrics row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

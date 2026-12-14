@@ -305,23 +305,38 @@ impl Geometry {
     }
 
     /// How wide the fixed start of the lane is in `key` and `meter` (a time signature's upper
-    /// and lower numbers, if any): the brace on the grand staff, the clef, the key signature and
-    /// the time signature, with room either side.
+    /// and lower numbers, if any), the time signature drawn at `meter_scale` of its full size:
+    /// the brace on the grand staff, the clef, the key signature and the time signature, with
+    /// room either side.
     #[must_use]
-    pub fn start_width(&self, key: KeySignature, meter: Option<(u8, u8)>) -> f32 {
+    pub fn start_width(&self, key: KeySignature, meter: Option<(u8, u8)>, meter_scale: f32) -> f32 {
         let gap = self.line_gap();
         let (_, metrics) = self.staves().next().expect("a staff");
         let brace = match self {
             Geometry::One(..) => 0.0,
             Geometry::Grand(grand) => grand.brace_width(),
         };
-        let time = meter.map_or(0.0, |(n, d)| metrics.time_signature_width(n, d));
+        let time = meter.map_or(0.0, |(n, d)| {
+            metrics.time_signature_width(n, d, meter_scale)
+        });
         gap * 0.6
             + brace
             + metrics.clef_width()
             + metrics.key_signature_width(key)
             + time
             + gap * 0.4
+    }
+
+    /// The size to draw `meter` at, of its full size, so the fixed start fits in `room`: full
+    /// where it fits, else as small as it must be, down to [`StaffMetrics::MIN_TIME_SCALE`].
+    #[must_use]
+    pub fn meter_scale(&self, key: KeySignature, meter: Option<(u8, u8)>, room: f32) -> f32 {
+        let without = self.start_width(key, None, 1.0);
+        let full = self.start_width(key, meter, 1.0) - without;
+        if full <= 0.0 {
+            return 1.0;
+        }
+        ((room - without) / full).clamp(StaffMetrics::MIN_TIME_SCALE, 1.0)
     }
 }
 
@@ -351,6 +366,9 @@ pub struct Roll<'a> {
     pub edges: (f32, f32),
     /// The play line's x.
     pub play_x: f32,
+    /// The size the time signature at the start is drawn at, of its full size
+    /// ([`Geometry::meter_scale`]): smaller where the play line stands near the start.
+    pub meter_scale: f32,
     /// How many pixels a microsecond moves a note left.
     pub px_per_us: f64,
     /// The staves.
@@ -1222,7 +1240,7 @@ fn draw_clipped(
     // The start of the staff stays, the notes sliding under it.
     let key = (roll.key)(roll.now_us);
     let meter = meter_at(roll.tempo_map, roll.now_us);
-    let width = geometry.start_width(key, meter);
+    let width = geometry.start_width(key, meter, roll.meter_scale);
     let mut start = Shapes::default();
     start.rect(FRect::new(left, rect.y, width, rect.h), style.back);
     let mut x = left + gap * 0.6;
@@ -1240,7 +1258,8 @@ fn draw_clipped(
         pm_staff::draw_key_signature(&mut start, metrics, clef, key, x + clef_w, style.ink);
         if let Some(meter) = meter {
             let x0 = x + clef_w + metrics.key_signature_width(key) + gap * 0.2;
-            pm_staff::draw_time_signature(&mut start, metrics, meter, x0, style.ink);
+            let scale = roll.meter_scale;
+            pm_staff::draw_time_signature(&mut start, metrics, meter, x0, scale, style.ink);
         }
     }
     // A faint edge, where the notes slide under.
@@ -1317,6 +1336,7 @@ mod tests {
             now_us: now_ms * 1000,
             edges: (0.0, 1000.0),
             play_x: 250.0,
+            meter_scale: 1.0,
             px_per_us: 0.001,
             geometry,
             key,
@@ -1402,6 +1422,24 @@ mod tests {
         let g = Geometry::fit(rect, Staves::One(Clef::Treble), &reach, 4.0..=12.0);
         let (_, m) = g.staff_for_key(84);
         assert!(m.y_for_step(12) >= rect.y);
+    }
+
+    #[test]
+    fn the_time_signature_shrinks_to_fit_the_room_before_the_line() {
+        let g = treble();
+        let key = KeySignature::new(-1);
+        let meter = Some((4, 4));
+        let full = g.start_width(key, meter, 1.0);
+        // Room enough: full size.
+        assert_eq!(g.meter_scale(key, meter, full + 10.0), 1.0);
+        // A little short: just small enough to fit.
+        let scale = g.meter_scale(key, meter, full - 5.0);
+        assert!(scale < 1.0);
+        assert!((g.start_width(key, meter, scale) - (full - 5.0)).abs() < 0.01);
+        // No room at all: no smaller than its least.
+        assert_eq!(g.meter_scale(key, meter, 0.0), StaffMetrics::MIN_TIME_SCALE);
+        // No time signature, nothing to shrink.
+        assert_eq!(g.meter_scale(key, None, 0.0), 1.0);
     }
 
     #[test]

@@ -779,7 +779,8 @@ lane can stand beside lanes of keys, each player reading their own.
   has its sharp, flat or natural, every time, as nothing carries through the bar. Where the key changes a thin double bar crosses the staff,
   and the signature at the left changes as the double bar reaches the play line.
 - **The time signature** (4/4, 3/4, 6/8…) stands after the key signature, and changes as the
-  song's does when it reaches the play line.
+  song's does when it reaches the play line. Where the play line stands near the left of the lane,
+  its numbers are drawn smaller, down to half their size, so the line stays where you put it.
 - **Bar lines** cross the staff at every bar; with **Beat lines on the lanes** in the View panel,
   fainter ones mark the beats. As in printed music a line never crosses a note: where the bar's
   first note would sit on it, the line stands in the gap just before that note. The notes keep
@@ -814,6 +815,11 @@ lane can stand beside lanes of keys, each player reading their own.
 - **The loop's A and B** are vertical lines across the staff, lettered, as they are lines across
   the falling notes.
 - **Clicking a note** on the staff picks its part, as clicking a falling note does.
+- **The chords' names** run along the top of the staff, each where the chord starts, as chords go
+  over the lyrics and in their colors (a chord over goes dimmer; the one sounding stays at the
+  left edge until the next comes). They are the lane's own, with **Chords on the lanes** on and
+  chords found in its parts, or else the chords over the lyrics, with **Chords over the lyrics**
+  on, so a staff of the melody alone still names what the band plays. With neither, none.
 - A staff lane has no keys, so auto-fit, the lane's keyboard and the played chord's names leave it
   out. Drum parts on it are not drawn on the staff (they light the pads); a lane with only drums
   stays a lane of drums. A lane of chords set to a guitar, ukulele or names, turned to notes, draws

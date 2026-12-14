@@ -1861,6 +1861,7 @@ impl Loaded {
         let lanes = &self.derived.by_letter;
         let shown = Shown {
             spotlight: None,
+            lyric_chords: None,
             // The screen stands the lettered lanes in their boxes; All parts keeps its own grid.
             layout: Some(self.lanes.layout()),
             arrange: None,
@@ -6117,6 +6118,7 @@ impl App {
         let shown = self.loaded.as_ref().map(|l| Shown {
             spotlight,
             roll_chords: self.roll_chords,
+            lyric_chords: self.lyric_chord_marks(),
             beat_lines: self.beat_lines,
             hit_line: self.hit_line,
             staff_line: self.staff_line,
