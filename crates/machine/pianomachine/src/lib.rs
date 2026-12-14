@@ -270,17 +270,6 @@ const SEEK_STEP_US: u64 = 5_000_000;
 /// How much larger lyrics are than the rest of the text.
 const LYRICS_SCALE: f32 = 1.6;
 
-/// The panel a new song opens with: the Lanes panel, where its lanes are made.
-const OPENING_PANEL: PanelId = PanelId::Lanes;
-
-/// The panel a new song opens with on a screen `compact` or not, a television or not: the Lanes
-/// panel on a whole screen; none on a compact one, where a sheet would hide most of the notes, or
-/// on a television, whose remote does not reach the Lanes panel (it is set up from the page), so
-/// the song opens on its notes with nothing in the way of the remote.
-fn opening_panel(compact: bool, tv: bool) -> Option<PanelId> {
-    (!compact && !tv).then_some(OPENING_PANEL)
-}
-
 /// The most characters a lane's name takes.
 const LANE_NAME_MAX: usize = 40;
 
@@ -927,7 +916,7 @@ fn parse_args(
         #[cfg(feature = "midi")]
         port_list: None,
         language_list: false,
-        panel: Some(OPENING_PANEL),
+        panel: None,
         sheet: None,
         menu: false,
         parts_slim: None,
@@ -2738,9 +2727,6 @@ struct App {
     safe: Insets,
     /// How the window lays the app out ([`Fit::of`]), as last seen: whole, or compact.
     fit: Fit,
-    /// Whether the window's size has been read yet ([`App::set_frame`]): a song opened from the
-    /// command line is shown before it is, as on a whole screen.
-    fit_known: bool,
     /// Whether the folding menu is unfolded, on a compact screen.
     menu_open: bool,
     /// The menu's panel open over the notes on a compact screen: a part of [`App::panel`]'s
@@ -2848,11 +2834,9 @@ impl App {
             .unwrap_or_default();
         if !same_song {
             self.applied_view = None;
-            // A new song opens on the Stage, the parts band over it while it has no lane, with
-            // the Lanes panel open, whatever was open over the last one: where its lanes are made. A compact screen opens it on the notes alone,
-            // since a sheet would hide most of them; so does a television, whose remote does not
-            // reach the Lanes panel ([`opening_panel`]).
-            self.panel = opening_panel(self.compact(), pm_machine_core::tv::is_tv());
+            // A new song opens on the Stage with no panel, whatever was open over the last one:
+            // the parts band over it, while it has no lane, is where its parts are chosen.
+            self.panel = None;
             self.menu_open = false;
             self.sheet = None;
             self.panel_scroll = 0.0;
@@ -4767,15 +4751,9 @@ impl App {
         } else {
             Fit::of(&self.text, (room.w, room.h), self.scale)
         };
-        let first = !std::mem::replace(&mut self.fit_known, true);
         if fit != self.fit {
             self.fit = fit;
             self.fit_changed();
-            // A song shown before the window was first laid out opened as on a whole screen,
-            // with the Lanes panel: on a compact one it opens on the notes ([`App::show`]).
-            if first && self.compact() && self.panel == Some(OPENING_PANEL) {
-                self.panel = None;
-            }
         }
     }
 
@@ -9457,7 +9435,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         frame_size: (1280.0, 720.0),
         safe: Insets::default(),
         fit: Fit::Whole,
-        fit_known: false,
         menu_open: false,
         sheet: None,
         views,
@@ -10772,28 +10749,12 @@ mod tests {
     }
 
     #[test]
-    fn a_song_opens_on_the_stage_with_the_lanes_panel_and_no_lane() {
+    fn a_song_opens_on_the_stage_with_no_panel_and_no_lane() {
         let loaded = two_parts();
         assert!(!loaded.every(), "the Stage, All parts off");
         assert_eq!(loaded.lanes.count(), 0);
         assert_eq!(loaded.derived.played, [false, false]);
-        assert_eq!(OPENING_PANEL, PanelId::Lanes);
-        assert_eq!(opening_panel(false, false), Some(PanelId::Lanes));
-        assert_eq!(
-            opening_panel(true, false),
-            None,
-            "a compact screen's notes alone"
-        );
-        assert_eq!(
-            opening_panel(false, true),
-            None,
-            "a television's remote does not reach the Lanes panel"
-        );
-        assert_eq!(
-            args_of(&[]).panel,
-            Some(PanelId::Lanes),
-            "a screenshot's too"
-        );
+        assert_eq!(args_of(&[]).panel, None, "a screenshot's too");
         assert_eq!(
             PanelId::ALL,
             [

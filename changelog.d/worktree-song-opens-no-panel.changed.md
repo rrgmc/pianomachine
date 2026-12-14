@@ -1,0 +1,1 @@
+- A song opens with no panel open, so the Stage and its parts band have the whole screen; Tab or a click on a band row opens the Lanes panel.
