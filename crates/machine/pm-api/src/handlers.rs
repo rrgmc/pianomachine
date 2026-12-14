@@ -450,6 +450,15 @@ pub async fn spotlight_part(
     stage(&state, StageCommand::Spotlight(part)).await
 }
 
+/// `POST /api/v1/lanes/{lane}/spotlight`: finds the lane's parts' notes on the screen for two
+/// seconds, every other part fading back, as a press on the lane's letter on the admin page.
+pub async fn spotlight_lane(
+    State(state): State<ApiState>,
+    RoutePath(lane): RoutePath<String>,
+) -> ApiResult<Json<StageDto>> {
+    stage(&state, StageCommand::SpotlightLane(lane)).await
+}
+
 /// `POST /api/v1/parts/reset`: every part back as the song opened, as the Parts panel's Reset
 /// once confirmed.
 pub async fn reset_parts(State(state): State<ApiState>) -> ApiResult<Json<StageDto>> {

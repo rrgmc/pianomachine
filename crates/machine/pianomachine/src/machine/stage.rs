@@ -18,6 +18,7 @@ use pm_api::dto::{
 };
 use pm_display::color::Rgb;
 use pm_display::layout::Drop as LaneDrop;
+use pm_display::view::Spotlit;
 use pm_display::{
     DescribedOption, Edge, LaneSetting, LaneShows, LanesDescription, LanesHit, LanesView, Layout,
     Letter, NewLaneOf, Screen, Split,
@@ -414,7 +415,14 @@ impl App {
                     )));
                 }
                 loaded.pick(part);
-                self.spotlight = Some((part, std::time::Instant::now()));
+                self.spotlight = Some((Spotlit::part(part), std::time::Instant::now()));
+            }
+            StageCommand::SpotlightLane(lane) => {
+                let letter = self.lane_named(&lane)?;
+                let loaded = self.loaded.as_ref().ok_or(ControlError::NoSong)?;
+                let on = (0..loaded.lanes.parts())
+                    .filter(|&p| loaded.lanes.part_lane(p) == Some(letter));
+                self.spotlight = Some((Spotlit::parts(on), std::time::Instant::now()));
             }
             StageCommand::Reset => {
                 // The second press Reset asks for, given at once.
