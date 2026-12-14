@@ -487,6 +487,10 @@ pub struct Screen {
     /// Where the last frame drew each lane's label, with the lane's number from 0, for
     /// [`Screen::lane_label_hit`]: a lane's place depends on auto-fit's glide at that moment.
     lane_labels: RefCell<Vec<(FRect, u8)>>,
+    /// Where the last frame drew each lane, from its label to the foot of its keys, with the
+    /// lane's number from 0, for [`Screen::lane_area_hit`]: a right-click there opens the lane's
+    /// menu.
+    lane_areas: RefCell<Vec<(FRect, u8)>>,
     /// Where the last frame drew each part's notes on the lanes, with the part's number, in the
     /// order they were drawn, for [`Screen::note_hit`]: the notes move with every frame.
     note_spots: RefCell<Vec<(FRect, usize)>>,
@@ -846,6 +850,7 @@ impl Screen {
             seek_cache: RefCell::new(None),
             fitted: RefCell::new(Vec::new()),
             lane_labels: RefCell::new(Vec::new()),
+            lane_areas: RefCell::new(Vec::new()),
             note_spots: RefCell::new(Vec::new()),
             icon_spots: RefCell::new(Vec::new()),
             box_spots: RefCell::new(Vec::new()),
@@ -1115,6 +1120,18 @@ impl Screen {
             .map(|&(_, lane)| lane)
     }
 
+    /// The lane the last frame drew at `(x, y)`, in the stage's pixels, numbered from 0: anywhere
+    /// from its label to the foot of its keys. A right-click there opens the lane's menu.
+    pub fn lane_area_hit(&self, x: f32, y: f32) -> Option<u8> {
+        self.lane_areas
+            .borrow()
+            .iter()
+            .find(|(spot, _)| {
+                x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
+            })
+            .map(|&(_, lane)| lane)
+    }
+
     /// The part whose picture the last frame drew at `(x, y)` in a lane's label, or a box's of
     /// the grid, in the stage's pixels: a click there picks the part.
     pub fn icon_hit(&self, x: f32, y: f32) -> Option<usize> {
@@ -1343,6 +1360,7 @@ impl Screen {
         self.note_spots.borrow_mut().clear();
         self.icon_spots.borrow_mut().clear();
         self.lane_labels.borrow_mut().clear();
+        self.lane_areas.borrow_mut().clear();
         self.box_spots.borrow_mut().clear();
         self.lane_spots.borrow_mut().clear();
         self.row_spots.borrow_mut().clear();
@@ -1557,19 +1575,20 @@ impl Screen {
 
     /// How many notes, pictures, labels and lanes the frame has kept the places of so far, for
     /// [`Screen::move_spots`] to move only those a stage drawn after adds.
-    fn spots_kept(&self) -> [usize; 4] {
+    fn spots_kept(&self) -> [usize; 5] {
         [
             self.note_spots.borrow().len(),
             self.icon_spots.borrow().len(),
             self.lane_labels.borrow().len(),
             self.lane_spots.borrow().len(),
+            self.lane_areas.borrow().len(),
         ]
     }
 
     /// Moves the places kept since [`Screen::spots_kept`] gave `from` by `(dx, dy)`: a stage
     /// drawn in a row or a box keeps them in its own pixels, and every hit test takes the whole
     /// stage's.
-    fn move_spots(&self, [notes, icons, labels, lanes]: [usize; 4], (dx, dy): (f32, f32)) {
+    fn move_spots(&self, [notes, icons, labels, lanes, areas]: [usize; 5], (dx, dy): (f32, f32)) {
         let shift = |spot: &mut FRect| {
             spot.x += dx;
             spot.y += dy;
@@ -1584,6 +1603,9 @@ impl Screen {
             shift(spot);
         }
         for (spot, _) in &mut self.lane_spots.borrow_mut()[lanes..] {
+            shift(spot);
+        }
+        for (spot, _) in &mut self.lane_areas.borrow_mut()[areas..] {
             shift(spot);
         }
     }
@@ -3171,6 +3193,11 @@ impl Screen {
                 .extend(icons.into_iter().filter(|&(_, part)| part != LYRICS_ICON));
             if let Some(number) = number {
                 labels.push((spot, number));
+                let (left, right) = board.edges();
+                self.lane_areas.borrow_mut().push((
+                    FRect::new(left, top, right - left, (height - top).max(0.0)),
+                    number,
+                ));
             }
         }
         drop(labels);
@@ -7136,6 +7163,30 @@ mod tests {
             650.0,
             "a box of the grid keeps its notes falling to its keys"
         );
+    }
+
+    #[test]
+    fn a_lane_is_found_where_it_was_drawn_after_its_box_moves() {
+        let screen = Screen::default();
+        // Lane A on the left half, from its label to the foot of its keys; then a box's stage,
+        // drawn in its own pixels, puts lane C there and is moved to where the box stands.
+        screen
+            .lane_areas
+            .borrow_mut()
+            .push((FRect::new(0.0, 0.0, 100.0, 300.0), 0));
+        let kept = screen.spots_kept();
+        screen
+            .lane_areas
+            .borrow_mut()
+            .push((FRect::new(0.0, 0.0, 100.0, 300.0), 2));
+        screen.move_spots(kept, (100.0, 0.0));
+        assert_eq!(screen.lane_area_hit(50.0, 290.0), Some(0), "over A's keys");
+        assert_eq!(
+            screen.lane_area_hit(150.0, 10.0),
+            Some(2),
+            "C, where its box went"
+        );
+        assert_eq!(screen.lane_area_hit(250.0, 10.0), None, "off every lane");
     }
 
     #[test]

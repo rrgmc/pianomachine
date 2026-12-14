@@ -2304,6 +2304,25 @@ settings, a part's lane, and the chord part. Pocket's dialogs took lists when ph
 them with [one Lanes dialog](#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape); Pocket had no other
 button stepping through named values, so nothing else changed there (settled 2026-12-12).
 
+## A right-click on a lane on the Stage opens its menu
+
+**A right-click on a lane on the Stage, or a long press on a touch screen, opens a menu there,
+hung from the pointer: the lane named, its I play, Solo and Hide ticked while on, and under a line
+the rows of its settings list on the Lanes panel, Rename and Remove lane included** (2026-12-14).
+A lane's settings were only on its card in the Lanes panel, so changing one meant opening the
+panel, finding the card, and closing the panel again to have the Stage back; the lane on the
+Stage is where the player is already looking. The menu is the panel's settings list, built by the
+same code and answered by the same clicks, so the two never drift apart; a row with a **›** opens
+its values in the menu's place, as on the panel. The switches come first because the card that
+holds them is not on the screen, and a lane of chords or of lyrics has Hide alone, as its card
+does. Hide stays in it although it takes the lane off the Stage: the Lanes panel shows it again.
+
+A right-click keeps its older meanings where they are more particular: on a part's picture in a
+lane's label it still solos the part, and on a drum pad it still solos the drum; anywhere else on
+the lane, from its label to the foot of its keys, it opens the menu. All parts and a box of its
+grid are no lane, and have none. A menu for the lane alone, without the settings, was weighed and
+turned down: the settings are what the person asked to reach.
+
 ## Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape
 
 *Holds as the compact layout's since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12).*

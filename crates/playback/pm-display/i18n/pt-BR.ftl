@@ -337,6 +337,12 @@ lanes-on-lane = Pista { $letter }
 lanes-rename = Renomear
 lanes-remove = Remover a pista
 lanes-remove-sure = Certeza? Remover a pista
+# O menu que um clique direito numa pista do Palco abre: seu título, $letter de A a F e $name
+# como o cartão da pista a chama; depois suas chaves, marcadas enquanto ligadas.
+lanes-menu-heading = Pista { $letter } · { $name }
+lanes-switch-i-play = Eu toco
+lanes-switch-solo = Solo
+lanes-switch-hide = Esconder a pista
 # As configurações de uma pista, cada uma uma linha da sua lista, e os valores que tomam.
 lanes-setting-shows = Mostra
 lanes-setting-from = Fonte

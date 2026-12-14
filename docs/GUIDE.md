@@ -563,6 +563,14 @@ its values in the list's place, the current one checked:
 | **Rename** | Type the name, then **Enter** |
 | **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard. A lane with parts on it, or of chords or lyrics, asks first: the row reads **Sure? Remove lane**, and a second click removes it |
 
+**Right-click a lane on the Stage**, or **long-press** it on a touch screen, to change it without
+opening the panel: a menu opens where you clicked, headed by the lane's letter and name. It holds
+**I play**, **Solo** and **Hide**, ticked while on (a lane of chords or of lyrics has **Hide**
+alone), then the rows above, each opening its values in the menu's place. A click on a row does
+it and closes the menu, and a click anywhere off it, or **Esc**, closes it as it was. A right-click
+on a part's picture in the lane's label still solos the part, and one on a drum pad still solos
+the drum.
+
 ### Lanes of chords
 
 A lane of chords with parts on it draws the chords of their notes in place of the notes: turn a
