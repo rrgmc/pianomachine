@@ -1286,6 +1286,8 @@ package it finds. Each song shows its title, its artist, how long it plays and h
 has, side by side in as many lanes as the window has room for. The two buttons at the right of
 the filters switch between that grid and a **table**: a line a song, with a column each for the
 title, the artist, the two scores, the length and the parts. PianoMachine remembers which you chose.
+On a phone in portrait the table gives each song two lines, the title over the artist, the length
+and the parts; in landscape the search field moves up into the title row, so more songs fit.
 
 - **Type** to search titles and artists; case and accents do not matter. On a tablet, tap the
   search field first to bring up the keyboard. The **×** in the field, or **Esc**, clears the

@@ -345,6 +345,14 @@ with a column each for the title, the artist, the length and the parts, and the 
 suits a few songs looked over at a glance; the table fits more on a screen and lines the
 artists and lengths up, which a long catalog is scanned by.
 
+**On a phone the song list gives its room to the songs** (2026-12-14). A phone in portrait left
+the table's title a few letters between the length and the parts, and one in landscape showed a
+single song under the title row, the search and the filters. So a window as narrow as a phone in
+portrait (under 600 points) lays a table's song on two lines, the title the line's whole width over
+the artist, the length and the parts, with no line naming the columns; and a window as short as a
+phone in landscape (under 480 points) puts the search field in the title row, left of its buttons,
+in place of the product's name and the song count, which the footer says too.
+
 **Any part's role can be changed, the last part played's too: the screen then shows no notes**
 (2026-12-02, restored 2026-12-03; between the two dates the last part played was kept and a notice
 said why). With the roles a row of four buttons, refusing *Heard* or *Off* on the only part that

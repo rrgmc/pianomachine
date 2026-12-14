@@ -97,6 +97,10 @@ pub enum BrowserHit {
 /// buttons as pictures alone, and narrower margins.
 const NARROW_PT: f32 = 600.0;
 
+/// A window shorter than this many points is laid out as a phone's in landscape: the search field
+/// takes the title row, in place of the product's name and the subtitle, so more songs fit.
+const SHORT_PT: f32 = 480.0;
+
 /// The most lines the filter chips take: past it the packages, and then the favorites folders,
 /// are one chip each that opens a list of them, so the songs keep the screen.
 const CHIP_LINES: usize = 2;
@@ -220,6 +224,11 @@ pub struct BrowserLayout {
     bar: FRect,
     /// Whether the songs are a table: one column of lines, under a line naming the columns.
     table: bool,
+    /// Whether the window is as narrow as a phone in portrait: a table's lines are two, the title
+    /// over the rest, and no line names the columns.
+    narrow: bool,
+    /// Whether the search field is in the title row, a short window's, so no name is drawn there.
+    search_in_title: bool,
     size: (f32, f32),
     scale: Scale,
 }
@@ -320,7 +329,15 @@ impl BrowserLayout {
         };
         let inner = (width - 2.0 * margin).max(1.0);
         let search_h = s.target().max(s.pt(40.0));
-        let search = FRect::new(margin, title_h + s.pt(16.0), inner, search_h);
+        // A window as short as a phone in landscape takes the search into the title row, left of
+        // its buttons, unless they leave it too little room: the songs get the line it took.
+        let in_title = (title_room - s.pt(12.0) - margin).min(inner);
+        let search_in_title = height < s.pt(SHORT_PT) && in_title >= s.pt(200.0);
+        let search = if search_in_title {
+            FRect::new(margin, (title_h - search_h) / 2.0, in_title, search_h)
+        } else {
+            FRect::new(margin, title_h + s.pt(16.0), inner, search_h)
+        };
         chrome.fill(search, theme::RAISED, s.pt(12.0));
         chrome.push(
             search,
@@ -348,7 +365,11 @@ impl BrowserLayout {
         // At the right of the filters' first line, the songs as a grid or as a table.
         let gap = s.pt(8.0);
         let modes_w = 2.0 * t + gap;
-        let modes_y = search.y + search.h + s.pt(12.0);
+        let modes_y = if search_in_title {
+            title_h
+        } else {
+            search.y + search.h
+        } + s.pt(12.0);
         for (i, (glyph, table)) in [(Glyph::Every, false), (Glyph::Rows, true)]
             .into_iter()
             .enumerate()
@@ -579,7 +600,7 @@ impl BrowserLayout {
         }
         let mut list_y = y + t + s.pt(14.0);
         let small = text.small().line_height();
-        if frame.table {
+        if frame.table && !narrow {
             // The line naming the columns.
             list_y += small + s.pt(8.0);
         }
@@ -601,7 +622,10 @@ impl BrowserLayout {
             (((inner + cell_gap) / (min_w + cell_gap)).floor() as usize).max(1)
         };
         let cell_w = (inner - cell_gap * (cols - 1) as f32) / cols as f32;
-        let cell_h = if frame.table {
+        let cell_h = if frame.table && narrow {
+            // The title over the artist, the length and the parts.
+            t.max(text.line_height() + small + s.pt(12.0))
+        } else if frame.table {
             t.max(text.line_height() + s.pt(12.0))
         } else {
             s.pt(52.0).max(text.line_height() + small) + 2.0 * s.pt(10.0)
@@ -629,6 +653,8 @@ impl BrowserLayout {
             title_room,
             bar,
             table: frame.table,
+            narrow,
+            search_in_title,
             size: frame.size,
             scale: s,
         }
@@ -1077,7 +1103,8 @@ impl BrowserLayout {
 }
 
 impl BrowserLayout {
-    /// The songs as a table: the line naming the columns, then a line a song.
+    /// The songs as a table: the line naming the columns, then a line a song; in a window as
+    /// narrow as a phone in portrait, two lines a song and nothing naming the columns.
     fn table_lines(
         &self,
         layer: &mut Layer<BrowserHit>,
@@ -1099,7 +1126,14 @@ impl BrowserLayout {
             "browser-column-length",
             "browser-column-parts",
         ];
-        for (n, (column, key)) in self.columns(head).into_iter().zip(names).enumerate() {
+        let named = if self.narrow { 0 } else { names.len() };
+        for (n, (column, key)) in self
+            .columns(head)
+            .into_iter()
+            .zip(names)
+            .take(named)
+            .enumerate()
+        {
             if column.w <= 0.0 {
                 continue;
             }
@@ -1166,14 +1200,11 @@ impl BrowserLayout {
                     None,
                 );
             }
-            let [title, artist, play, sing, length, parts] = self.columns(cell);
             let title_color = if row.problem.is_some() {
                 theme::DIM
             } else {
                 theme::INK
             };
-            let shown = ui::fit(text, &row.title, title.w);
-            layer.label(title, &shown, Size::Large, title_color, Align::Left);
             let (second, color) = match (&row.problem, selected) {
                 (Some(problem), true) => (
                     words
@@ -1187,6 +1218,53 @@ impl BrowserLayout {
                 (Some(_), false) => (words.msg("browser-unplayable").into_owned(), theme::PROBLEM),
                 (None, _) => (row.artist.clone().unwrap_or_default(), theme::DIM),
             };
+            let length_text =
+                (row.duration_ms > 0).then(|| clock(u64::from(row.duration_ms) * 1000));
+            let parts_text = words.msg_with("browser-parts", &[("count", row.parts.into())]);
+            if self.narrow {
+                // The title over the artist, or why it does not play, with the length and the
+                // parts at its right: the title has the line's width.
+                let left = cell.x + s.pt(14.0);
+                let right = star.x - s.pt(4.0);
+                let line = text.line_height();
+                let small = text.small();
+                let top = cell.y + (cell.h - line - small.line_height()) / 2.0;
+                let title = FRect::new(left, top, (right - left).max(1.0), line);
+                let shown = ui::fit(text, &row.title, title.w);
+                layer.label(title, &shown, Size::Large, title_color, Align::Left);
+                let below = top + line;
+                let mut end = right;
+                for detail in [Some(parts_text.as_ref()), length_text.as_deref()]
+                    .into_iter()
+                    .flatten()
+                {
+                    let w = small.width(detail);
+                    end -= w;
+                    layer.label(
+                        FRect::new(end, below, w, small.line_height()),
+                        detail,
+                        Size::Small,
+                        theme::DIM,
+                        Align::Right,
+                    );
+                    end -= s.pt(12.0);
+                }
+                let room = end - left;
+                if room > s.pt(24.0) {
+                    let second = ui::fit(small, &second, room);
+                    layer.label(
+                        FRect::new(left, below, room, small.line_height()),
+                        &second,
+                        Size::Small,
+                        color,
+                        Align::Left,
+                    );
+                }
+                continue;
+            }
+            let [title, artist, play, sing, length, parts] = self.columns(cell);
+            let shown = ui::fit(text, &row.title, title.w);
+            layer.label(title, &shown, Size::Large, title_color, Align::Left);
             if artist.w > 0.0 {
                 let second = ui::fit(text.small(), &second, artist.w);
                 layer.label(artist, &second, Size::Small, color, Align::Left);
@@ -1202,22 +1280,10 @@ impl BrowserLayout {
                     );
                 }
             }
-            if row.duration_ms > 0 {
-                layer.label(
-                    length,
-                    &clock(u64::from(row.duration_ms) * 1000),
-                    Size::Small,
-                    theme::DIM,
-                    Align::Right,
-                );
+            if let Some(length_text) = &length_text {
+                layer.label(length, length_text, Size::Small, theme::DIM, Align::Right);
             }
-            layer.label(
-                parts,
-                &words.msg_with("browser-parts", &[("count", row.parts.into())]),
-                Size::Small,
-                theme::DIM,
-                Align::Right,
-            );
+            layer.label(parts, &parts_text, Size::Small, theme::DIM, Align::Right);
         }
     }
 }
@@ -1292,26 +1358,29 @@ pub fn draw_browser(
             _ => {}
         }
     }
-    // The product's name, which is not translated, and the subtitle.
-    let title_h = SongFrame::title_h(s);
-    let large = text.line_height();
-    let small = text.small().line_height();
-    let top = (title_h - large - small) / 2.0;
-    let name_w = (layout.title_room - s.pt(24.0)).max(1.0);
-    chrome.label(
-        FRect::new(s.pt(16.0), top, name_w, large),
-        view.product,
-        Size::Large,
-        theme::INK,
-        Align::Left,
-    );
-    chrome.label(
-        FRect::new(s.pt(16.0), top + large, name_w, small),
-        view.subtitle,
-        Size::Small,
-        theme::DIM,
-        Align::Left,
-    );
+    // The product's name, which is not translated, and the subtitle, unless the search field has
+    // their place.
+    if !layout.search_in_title {
+        let title_h = SongFrame::title_h(s);
+        let large = text.line_height();
+        let small = text.small().line_height();
+        let top = (title_h - large - small) / 2.0;
+        let name_w = (layout.title_room - s.pt(24.0)).max(1.0);
+        chrome.label(
+            FRect::new(s.pt(16.0), top, name_w, large),
+            view.product,
+            Size::Large,
+            theme::INK,
+            Align::Left,
+        );
+        chrome.label(
+            FRect::new(s.pt(16.0), top + large, name_w, small),
+            view.subtitle,
+            Size::Small,
+            theme::DIM,
+            Align::Left,
+        );
+    }
     chrome.draw(canvas, text, view.pointer)?;
     // Only whole lines of songs are laid out, so nothing needs clipping.
     layout
@@ -1922,6 +1991,91 @@ mod tests {
         let l = layout((1180.0, 820.0), true, &[]);
         assert!(l.cell.1 >= Scale::TOUCH_TARGET);
         assert!(l.search.h >= Scale::TOUCH_TARGET);
+    }
+
+    /// The labels `l` draws for `rows`, as (rect, text).
+    fn labels(l: &BrowserLayout, rows: &[BrowserRow]) -> Vec<(FRect, String)> {
+        l.content(&Text::debug(), &view_of(rows), sm_locale::Locale::English)
+            .widgets
+            .into_iter()
+            .filter_map(|w| match w.kind {
+                Kind::Label { text, .. } => Some((w.rect, text)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    fn a_song() -> BrowserRow {
+        BrowserRow {
+            title: "Amazing Grace".into(),
+            artist: Some("John Newton".into()),
+            duration_ms: 12_000,
+            parts: 3,
+            favorite: false,
+            problem: None,
+            play: Some(9),
+            sing: Some(0),
+        }
+    }
+
+    #[test]
+    fn a_table_on_a_phone_in_portrait_takes_a_song_on_two_lines_with_the_title_over_the_rest() {
+        let l = phone(&[], &[], SongFilter::All);
+        let rows = [a_song()];
+        let labels = labels(&l, &rows);
+        assert!(
+            !labels.iter().any(|(_, text)| text == "Title"),
+            "no line names the columns: {labels:?}"
+        );
+        let cell = l.cell_rect(0);
+        let star = l.star_rect(cell);
+        let (title, _) = labels
+            .iter()
+            .find(|(_, text)| text == "Amazing Grace")
+            .expect("the title, whole");
+        assert!(
+            title.x + title.w > star.x - l.scale.pt(10.0),
+            "the title has the line"
+        );
+        for detail in ["John Newton", "0:12", "3 parts"] {
+            let (rect, _) = labels
+                .iter()
+                .find(|(_, text)| text == detail)
+                .unwrap_or_else(|| panic!("{detail} under the title: {labels:?}"));
+            assert!(rect.y >= title.y + title.h - 0.01, "{detail} {rect:?}");
+            assert!(
+                rect.y + rect.h <= cell.y + cell.h + 0.01,
+                "{detail} {rect:?}"
+            );
+        }
+        assert!(l.cell.1 >= Scale::TOUCH_TARGET);
+    }
+
+    #[test]
+    fn a_phone_in_landscape_has_the_search_in_the_title_row_and_room_for_more_songs() {
+        let landscape = touched((852.0, 393.0), &[], &[], SongFilter::All);
+        let title_h = SongFrame::title_h(landscape.scale);
+        assert!(landscape.search_in_title);
+        assert!(landscape.search.y + landscape.search.h <= title_h);
+        assert!(landscape.search.h >= Scale::TOUCH_TARGET);
+        let install = landscape
+            .chrome
+            .widgets
+            .iter()
+            .find(|w| w.hit == Some(BrowserHit::Install))
+            .expect("Install")
+            .rect;
+        assert!(landscape.search.x + landscape.search.w <= install.x);
+        assert!(landscape.rows >= 3, "{} lines of songs", landscape.rows);
+        // A taller window keeps the search under the title row, and the table its columns' names.
+        let tall = touched((852.0, 600.0), &[], &[], SongFilter::All);
+        assert!(!tall.search_in_title);
+        assert!(tall.search.y >= title_h);
+        assert!(
+            labels(&tall, &[a_song()])
+                .iter()
+                .any(|(_, text)| text == "Title")
+        );
     }
 
     #[test]
