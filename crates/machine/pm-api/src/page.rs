@@ -151,6 +151,27 @@ mod tests {
         assert_eq!(escape("<a & \"b\">"), "&lt;a &amp; &quot;b&quot;&gt;");
     }
 
+    /// A kind the page does not listen for leaves a gap in the versions, and every gap has it ask
+    /// for the whole state and draw every panel anew, closing an open list as it plays.
+    #[test]
+    fn the_page_listens_for_every_kind_the_channel_sends() {
+        let start = PAGE_JS.find("const kinds = [").expect("the page's kinds");
+        let listened = &PAGE_JS[start..];
+        let listened = &listened[..listened.find(']').expect("their end")];
+        let sent = include_str!("live.rs")
+            .split("self.send(&mut inner, \"")
+            .skip(1)
+            .map(|rest| &rest[..rest.find('"').expect("the kind's end")])
+            .collect::<Vec<_>>();
+        assert!(sent.len() >= 9, "the channel's kinds: {sent:?}");
+        for kind in sent {
+            assert!(
+                listened.contains(&format!("\"{kind}\"")),
+                "the page misses `{kind}`"
+            );
+        }
+    }
+
     #[test]
     fn only_the_page_and_its_files_are_its_paths() {
         for path in ["/", "/admin", "/admin/", "/static/admin.js"] {

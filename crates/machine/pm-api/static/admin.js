@@ -98,7 +98,10 @@
   function follow() {
     if (source) source.close();
     source = new EventSource(API + "/events");
-    for (const kind of ["state", "song", "transport", "setup", "stage", "panel", "library", "midi", "app"]) {
+    // Every kind the channel sends: one not listened for is a gap in the versions, and a gap asks
+    // for the whole state again, which draws every panel anew and closes an open list.
+    const kinds = ["state", "song", "transport", "setup", "stage", "panel", "library", "midi", "sounding", "app"];
+    for (const kind of kinds) {
       source.addEventListener(kind, (event) => heard(kind, JSON.parse(event.data)));
     }
     source.onopen = () => ($("live").hidden = true);

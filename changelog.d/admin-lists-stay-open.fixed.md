@@ -1,0 +1,1 @@
+- The admin page's drop-down lists stay open while a song plays; they closed as soon as they opened, because the page drew every panel anew about once a second. The lights beside the parts and lanes on the Lanes and Parts panels now light while they sound, which they never did on the page.
