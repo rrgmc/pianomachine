@@ -363,8 +363,24 @@ way) on a note with more than both neighbors, right from the first note and left
 beams (`RollLayout::beams`) are drawn after the clusters (`pm_staff::draw_beams`, filled
 parallelograms in the left note's color). With durations the notes past the right edge are laid
 out too, as far as the screen fetches them, so a run reaching past it leans in view as it will
-when whole; only the notes in the lane get spots. The screen fetches the notes
-as far again past the right edge with durations, so a note near the edge finds the next one.
+when whole; only the notes in the lane get spots. The screen fetches the notes over
+`Roll::notes_wanted`: with durations as far again past the right edge (two whole notes at least),
+so a note near the edge finds the next one, and from the bar a whole note before the left edge,
+so a rest in view knows where its silence began. With durations the staff's silences are rests
+(`staff_roll::rests`, `RollLayout::rests`): on each staff, each note's span is its start to the
+end of its written value (`value_of` of its `written_end`, in microseconds at the tempo there);
+the silences between the spans, from the first wanted bar (or the first beat) to the last beat
+and no further than the notes fetched, are cut at every downbeat (`split_at_bars`), and each
+piece of `SHORTEST_REST_BEATS` (3/16 of a beat) or more is rounded to sixteenths and written
+greedily, longest first, from `REST_VALUES` (whole to sixteenth, dotted included), each rest at
+its share of the piece. A rest across a beam on its staff is moved a line gap at a time, up from a
+beam under the middle line and down from one over it, until it clears it by 0.3 gaps
+(`clear_of_beams`; `Written` keeps each beam's staff for it). `pm_staff::draw_rest` draws one
+from `rest_parts`, in line gaps from its middle step (blocks, stroked lines and blobs: the whole
+rest hung from the fourth line, the half on the middle one, the quarter a zigzag, an eighth and
+shorter a slanted stem with a hook per flag, a dot in the space over the middle line);
+`rest_extent` and `rest_height` give its room, in `RollStyle::rest`, a gray quieter than the
+notes.
 `Duration::from_beats`, coarse (quarter to whole, eighth below), stays the chord cards'; the loop marks in the lane (`Roll::loop_marks`, from `Shown::loop_marks`, by
 `Roll::x_of`); the keys held (`Roll::held`, `Shown::held`), hollow `NoteHead`s in
 `held_mark(back)`, the held-key color, spelled in the key at the moment, one
@@ -385,8 +401,9 @@ they scale with the staff as the clef does, with no font), which `Geometry::star
 room for; the held keys last, over the start, which their accidentals reach in a
 narrow lane. Bar lines are always drawn, beat lines only with *Beat lines on the lanes*, so the
 staff is not crowded by default. A bar, beat or key-change line is moved off the notes once they
-are laid out (`staff_roll::clear_of`): the notes before it are the clusters whose lowest head
-stands more than `BEAT_EARLY_US` (20 ms) of pixels left of it, the rest after; the line is clamped
+are laid out (`staff_roll::clear_of`, over each cluster's `room_of` and each rest's extent):
+the notes before it are the clusters whose lowest head, or the rests whose middle, stands more
+than `BEAT_EARLY_US` (20 ms) of pixels left of it, the others after; the line is clamped
 between the last right edge before and the first left edge after (ledger lines included), half a
 line gap (`LINE_CLEARANCE_GAPS`) and half its width clear of each, and stands in the middle of
 the gap where that does not fit. The notes never move, so the timing read off them holds. The play line is drawn last by the screen, the hit line's color and dashes

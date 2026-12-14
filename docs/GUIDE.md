@@ -748,9 +748,14 @@ lane can stand beside lanes of keys, each player reading their own.
   the next ones, or let go well before, takes the value of how long it sounds. Notes of one chord
   with different values are written as voices, the highest stemmed up and the others down. Eighths
   and shorter in one beat are joined by beams, as printed music writes them; a short note alone
-  in its beat keeps its flag. There are no rests or ties. The values are as good as the file's timing: a file played in by
-  hand without a click track has beats that do not match the music, and odd values. Off, a note's
-  length is a bar along its line or space, its tail.
+  in its beat keeps its flag. Where a staff is silent, its rests are written: from where the last
+  note's value ends to the next note, split at every bar line, each rest standing at the moment it
+  starts, as long as the silence to the nearest sixteenth (two and a half beats are a half rest and
+  an eighth rest). A gap shorter than three quarters of a sixteenth has none, so a note let go a
+  little early is not followed by a tiny rest; on the grand staff each staff has its own. There are
+  no ties. The values are as good as the file's timing: a file played in by hand without a click
+  track has beats that do not match the music, and odd values and rests. Off, a note's length is a
+  bar along its line or space, its tail, and there are no rests: the gap shows the silence.
 - The heads are blue, or in the notes' colors with **Staff notes in note colors**, carry their
   letters with **Note names on the staff**, and go dark once they sound with **Darken struck
   notes**, as on the chord staff.
@@ -1138,8 +1143,8 @@ lane](#a-staff-lane-of-notes)'s play line a quarter, a third or half of the way 
 The line is always shown there, drawn as the hit line is.
 
 **Note values on the staff** (the View panel; on at first, or `--staff-durations off`) writes a
-[staff lane](#a-staff-lane-of-notes)'s notes as half, quarter, eighth notes and so on; off, each
-note's length is a line along the staff as long as it lasts.
+[staff lane](#a-staff-lane-of-notes)'s notes as half, quarter, eighth notes and so on, and its
+silences as rests; off, each note's length is a line along the staff as long as it lasts.
 
 **Beat lines on the lanes** (the View panel; off at first, or `--beat-lines on`)
 draws a faint gray line across the lanes at every beat, falling with the notes, and an amber

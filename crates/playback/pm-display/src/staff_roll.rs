@@ -1,6 +1,7 @@
 //! A lane of notes drawn on a staff that scrolls sideways: every note of the lane's parts placed
 //! on the staff by pitch and along it by time, moving right to left past a play line, short notes
-//! of one beat beamed ([`beat_of`]), with no rests or ties; see [the
+//! of one beat beamed ([`beat_of`]), a staff's silences written as rests ([`rests`]), with no
+//! ties; see [the
 //! decision](../../../docs/decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways).
 //!
 //! **What is fixed for the song** is worked out once from the lane's notes ([`Reach::of`]): the
@@ -394,6 +395,37 @@ impl Roll<'_> {
             self.now_us.saturating_add(us(right - self.play_x)),
         )
     }
+
+    /// The moments [`lay_out`] is to be given the notes between: those in view, and with
+    /// [`Roll::durations`] more either side. After, as far again past the right edge and two
+    /// whole notes at least, as a note's written length can end where the next note starts and a
+    /// rest lasts until it. Before, from the bar a whole note before the left edge, so a rest in
+    /// view knows where the silence it is in began: no note before that can still be written as
+    /// sounding, a whole note being the longest value.
+    #[must_use]
+    pub fn notes_wanted(&self) -> (u64, u64) {
+        let (from, until) = self.in_view();
+        if !self.durations {
+            return (from, until);
+        }
+        let whole = |at: u64| 4 * u64::from(self.tempo_map.tempo_at(at).us_per_quarter.max(1));
+        let ahead = until.saturating_sub(from).max(2 * whole(until));
+        (
+            bar_at(self.tempo_map, from.saturating_sub(whole(from))),
+            until.saturating_add(ahead),
+        )
+    }
+}
+
+/// The start of the bar holding `time_us`: its downbeat, or `time_us` itself before the first
+/// one or with no beats.
+fn bar_at(map: &TempoMap, time_us: u64) -> u64 {
+    let past = map.beats.partition_point(|b| b.time_us <= time_us);
+    map.beats[..past]
+        .iter()
+        .rev()
+        .find(|b| b.is_downbeat())
+        .map_or(time_us, |b| b.time_us)
 }
 
 /// A note's tail: a bar along its line or space as long as it lasts.
@@ -420,6 +452,8 @@ pub struct RollLayout {
     pub clusters: Vec<(Clef, ClusterLayout)>,
     /// The beams joining short notes in one beat ([`beat_of`]).
     pub beams: Vec<Beam>,
+    /// The rests in the staves' silences ([`rests`]), none without [`Roll::durations`].
+    pub rests: Vec<Rest>,
     /// The loop's marks in the lane: each one's x and letter.
     pub loop_marks: Vec<(f32, &'static str)>,
     /// The keys held on the player's instrument, hollow heads just left of the play line, one
@@ -430,7 +464,22 @@ pub struct RollLayout {
     pub spots: Vec<(FRect, usize)>,
 }
 
-/// Lays out `notes` (by start, transposed, those in [`Roll::in_view`] or more) at `roll`'s
+/// A rest on a staff: the value it is written as, and the x of the moment it starts, which it is
+/// centered on as a head is on its note's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rest {
+    /// The staff it is on.
+    pub clef: Clef,
+    /// Its value.
+    pub value: Duration,
+    /// Its middle.
+    pub x: f32,
+    /// The staff step its middle stands on: the middle line, 4, unless a beam over the gap it is
+    /// in moves it out of the way, a line gap at a time ([`clear_of_beams`]).
+    pub step: i32,
+}
+
+/// Lays out `notes` (by start, transposed, those in [`Roll::notes_wanted`] or more) at `roll`'s
 /// moment: the beat lines, key changes and loop marks in view, each note's tail (or, with
 /// [`Roll::durations`], its value), and its head in a cluster with those starting within
 /// [`CLUSTER_US`] of it on its staff, spelled in the key at the cluster's start and darkened once
@@ -526,11 +575,22 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
     let Written {
         clusters, beams, ..
     } = written_out.finish(roll);
+    let rests = if roll.durations {
+        clear_of_beams(roll.geometry, rests(roll, notes), &beams)
+    } else {
+        Vec::new()
+    };
+    let beams: Vec<Beam> = beams.into_iter().map(|(_, b)| b).collect();
+    // What a line keeps clear of: each cluster and rest, where it stands and how far it reaches.
+    let mut taken: Vec<(f32, f32, f32)> = clusters.iter().filter_map(|(_, c)| room_of(c)).collect();
+    taken.extend(rests.iter().map(|rest| {
+        let (lo, hi) = pm_staff::rest_extent(metrics_of(roll.geometry, rest.clef), rest.value);
+        (rest.x, rest.x + lo, rest.x + hi)
+    }));
     // Bar, beat and key-change lines in the gap between the notes either side, clear of both.
     let early_px = (BEAT_EARLY_US as f64 * roll.px_per_us) as f32;
     let gap = roll.geometry.line_gap();
-    let clear =
-        |x: f32, half: f32| clear_of(x, &clusters, early_px, gap * LINE_CLEARANCE_GAPS + half);
+    let clear = |x: f32, half: f32| clear_of(x, &taken, early_px, gap * LINE_CLEARANCE_GAPS + half);
     let beats = beats
         .into_iter()
         .map(|(x, bar)| (clear(x, 1.0), bar))
@@ -546,6 +606,7 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         tails,
         clusters,
         beams,
+        rests,
         loop_marks,
         held: held(roll),
         spots,
@@ -555,26 +616,30 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
 /// How much room, in line gaps, a bar or beat line keeps from the notes either side of it.
 const LINE_CLEARANCE_GAPS: f32 = 0.5;
 
+/// Where `cluster` stands, the x of its lowest head (never moved aside for a second), and how far
+/// it reaches left and right, ledger lines in; none with no head.
+fn room_of(cluster: &ClusterLayout) -> Option<(f32, f32, f32)> {
+    let anchor = cluster.notes.first()?.x;
+    let (x0, x1) = cluster
+        .ledgers
+        .iter()
+        .fold((cluster.min_x, cluster.max_x), |(a, b), l| {
+            (a.min(l.x0), b.max(l.x1))
+        });
+    Some((anchor, x0, x1))
+}
+
 /// Where a bar, beat or key-change line meant for `x` is drawn, its middle `half_room` from any
-/// note (half its width and the room it keeps): at `x` when that is clear of the notes, else moved into
-/// the gap between the last notes before it and the first after it, as engraving has it (a note
-/// never sits on a bar line); in the middle of the gap when the gap is too narrow for the room.
-/// The notes after it are those starting no more than `early_px` before it, so a note played a
-/// little early stays in its bar. Every note keeps its place, so the timing read off it holds.
+/// note or rest (half its width and the room it keeps): at `x` when that is clear of them, else
+/// moved into the gap between the last before it and the first after it, as engraving has it (a
+/// note never sits on a bar line); in the middle of the gap when the gap is too narrow for the
+/// room. `taken` is each one's anchor, where it stands, and its left and right; those after the
+/// line are those standing no more than `early_px` before it, so a note played a little early
+/// stays in its bar. Every note keeps its place, so the timing read off it holds.
 #[must_use]
-fn clear_of(x: f32, clusters: &[(Clef, ClusterLayout)], early_px: f32, half_room: f32) -> f32 {
+fn clear_of(x: f32, taken: &[(f32, f32, f32)], early_px: f32, half_room: f32) -> f32 {
     let (mut before, mut after) = (f32::NEG_INFINITY, f32::INFINITY);
-    for (_, cluster) in clusters {
-        // The lowest head is never moved aside for a second: where the cluster stands.
-        let Some(anchor) = cluster.notes.first().map(|n| n.x) else {
-            continue;
-        };
-        let (x0, x1) = cluster
-            .ledgers
-            .iter()
-            .fold((cluster.min_x, cluster.max_x), |(a, b), l| {
-                (a.min(l.x0), b.max(l.x1))
-            });
+    for &(anchor, x0, x1) in taken {
         if anchor < x - early_px {
             before = before.max(x1);
         } else {
@@ -617,8 +682,8 @@ pub fn beat_of(map: &TempoMap, start_us: u64) -> u64 {
 struct Written {
     /// The clusters, each on its staff.
     clusters: Vec<(Clef, ClusterLayout)>,
-    /// The beams of the runs closed.
-    beams: Vec<Beam>,
+    /// The beams of the runs closed, each on its staff.
+    beams: Vec<(Clef, Beam)>,
     /// The run open on each staff: the beat it is in, and where its clusters are.
     runs: Vec<(Clef, u64, Vec<usize>)>,
 }
@@ -666,7 +731,7 @@ impl Written {
         for (&i, cluster) in at.iter().zip(run) {
             self.clusters[i].1 = cluster;
         }
-        self.beams.extend(beams);
+        self.beams.extend(beams.into_iter().map(|b| (clef, b)));
     }
 
     /// Beams the runs still open.
@@ -792,6 +857,171 @@ pub fn written_end(geometry: &Geometry, notes: &[RollNote], at: usize) -> u64 {
     }
 }
 
+/// How short a silence on a staff may be and still be written as a rest, in quarter-note beats:
+/// three quarters of a sixteenth, so a note let go a little early leaves none.
+const SHORTEST_REST_BEATS: f64 = 0.1875;
+
+/// The rest values, longest first, each in sixteenths: a silence is written as the longest that
+/// fit in it, one after another.
+const REST_VALUES: [(u32, Duration); 8] = [
+    (16, Duration::Whole),
+    (12, Duration::DottedHalf),
+    (8, Duration::Half),
+    (6, Duration::DottedQuarter),
+    (4, Duration::Quarter),
+    (3, Duration::DottedEighth),
+    (2, Duration::Eighth),
+    (1, Duration::Sixteenth),
+];
+
+/// The rests of `notes` (by start, transposed, from [`Roll::notes_wanted`]) on each staff, in
+/// view: where no note on it is written as sounding, from where the last one's value ends
+/// ([`value_of`], of its [`written_end`]) to where the next starts. A silence is split at every
+/// bar line, as printed music never carries a rest over one, and each piece written as the
+/// longest values that fit in it to the nearest sixteenth ([`REST_VALUES`]), each standing at
+/// the moment it starts. A piece shorter than [`SHORTEST_REST_BEATS`] is none.
+///
+/// A silence runs from the first bar the notes were given from, or the first beat, to the last
+/// beat, the song's end: the bars before a part comes in, and after it stops, have their rests.
+/// With no beats it runs only between notes.
+#[must_use]
+pub fn rests(roll: &Roll, notes: &[RollNote]) -> Vec<Rest> {
+    let map = roll.tempo_map;
+    let (wanted_from, wanted_until) = roll.notes_wanted();
+    let (left, right) = roll.edges;
+    let mut out = Vec::new();
+    for (clef, metrics) in roll.geometry.staves() {
+        // Where each note on the staff is written as sounding, by start.
+        let spans: Vec<(u64, u64)> = (0..notes.len())
+            .filter(|&at| roll.geometry.staff_for_key(notes[at].key).0 == clef)
+            .map(|at| {
+                let note = RollNote {
+                    end_us: written_end(roll.geometry, notes, at),
+                    ..notes[at]
+                };
+                let us_per_q = f64::from(map.tempo_at(note.start_us).us_per_quarter.max(1));
+                let length = (value_of(roll, &note).beats() * us_per_q) as u64;
+                (note.start_us, note.start_us + length)
+            })
+            .collect();
+        let first_beat = map.beats.first().map(|b| b.time_us);
+        let song_end = map.beats.last().map(|b| b.time_us);
+        // The silences: from where the notes so far end to where the next starts.
+        let mut silences: Vec<(u64, u64)> = Vec::new();
+        let mut sounding_until = first_beat.map(|t| t.max(wanted_from));
+        for &(start, end) in &spans {
+            if let Some(quiet) = sounding_until
+                && start > quiet
+            {
+                silences.push((quiet, start));
+            }
+            sounding_until = Some(sounding_until.map_or(end, |s| s.max(end)));
+        }
+        if let (Some(quiet), Some(end)) = (sounding_until, song_end) {
+            // Past what was given, the silence is not known to end: no further.
+            let end = end.min(wanted_until);
+            if end > quiet {
+                silences.push((quiet, end));
+            }
+        }
+        for (from, until) in silences {
+            for (start, end) in split_at_bars(map, from, until) {
+                let us_per_q = f64::from(map.tempo_at(start).us_per_quarter.max(1));
+                let beats = (end - start) as f64 / us_per_q;
+                if beats < SHORTEST_REST_BEATS {
+                    continue;
+                }
+                let sixteenths = ((beats * 4.0).round() as u32).max(1);
+                let mut done = 0;
+                for (size, value) in REST_VALUES {
+                    while sixteenths - done >= size {
+                        // Spread over the piece as it is, so the last ends where it does.
+                        let at = start
+                            + ((end - start) as f64 * f64::from(done) / f64::from(sixteenths))
+                                as u64;
+                        let x = roll.x_of(at);
+                        let (lo, hi) = pm_staff::rest_extent(metrics, value);
+                        if x + hi >= left && x + lo <= right {
+                            out.push(Rest {
+                                clef,
+                                value,
+                                x,
+                                step: 4,
+                            });
+                        }
+                        done += size;
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// How much room a rest keeps from a beam passing over or under it, in line gaps.
+const REST_BEAM_CLEARANCE_GAPS: f32 = 0.3;
+
+/// `rests` moved clear of the `beams` on their staves, as engraving moves a rest in a beamed
+/// group: a line gap at a time, up from a beam under it or down from one over it, until it
+/// keeps [`REST_BEAM_CLEARANCE_GAPS`] from each beam across it. Four gaps at most.
+fn clear_of_beams(geometry: &Geometry, mut rests: Vec<Rest>, beams: &[(Clef, Beam)]) -> Vec<Rest> {
+    for rest in &mut rests {
+        let metrics = metrics_of(geometry, rest.clef);
+        let (lo, hi) = pm_staff::rest_extent(metrics, rest.value);
+        let (top, bottom) = pm_staff::rest_height(metrics, rest.value);
+        let room = metrics.line_gap * REST_BEAM_CLEARANCE_GAPS;
+        // Where each beam across the rest is, its middle at the rest's x, and how thick.
+        let across: Vec<(f32, f32)> = beams
+            .iter()
+            .filter(|(clef, _)| *clef == rest.clef)
+            .filter_map(|(_, beam)| {
+                let ((x0, y0), (x1, y1)) = (beam.from, beam.to);
+                if x1 < rest.x + lo || x0 > rest.x + hi {
+                    return None;
+                }
+                let t = if x1 > x0 {
+                    ((rest.x - x0) / (x1 - x0)).clamp(0.0, 1.0)
+                } else {
+                    0.0
+                };
+                Some((y0 + (y1 - y0) * t, beam.thickness * 0.5))
+            })
+            .collect();
+        let middle = metrics.y_for_step(4);
+        for _ in 0..4 {
+            let mid = metrics.y_for_step(rest.step);
+            let hit = across
+                .iter()
+                .find(|&&(y, half)| y + half + room > mid + top && y - half - room < mid + bottom);
+            let Some(&(y, _)) = hit else {
+                break;
+            };
+            // Away from the beam: up from one under the middle line, down from one over it.
+            rest.step += if y > middle { 2 } else { -2 };
+        }
+    }
+    rests
+}
+
+/// The pieces of the silence from `from` to `until` between the bar lines in it.
+fn split_at_bars(map: &TempoMap, from: u64, until: u64) -> Vec<(u64, u64)> {
+    let first = map.beats.partition_point(|b| b.time_us <= from);
+    let mut pieces = Vec::new();
+    let mut start = from;
+    for bar in map.beats[first..]
+        .iter()
+        .take_while(|b| b.time_us < until)
+        .filter(|b| b.is_downbeat())
+    {
+        pieces.push((start, bar.time_us));
+        start = bar.time_us;
+    }
+    if until > start {
+        pieces.push((start, until));
+    }
+    pieces
+}
+
 /// The value `note` is written as: the one nearest its written length ([`written_end`]), in
 /// beats of the tempo where it starts ([`Duration::nearest`]).
 fn value_of(roll: &Roll, note: &RollNote) -> Duration {
@@ -859,6 +1089,8 @@ pub struct RollStyle {
     pub beat: Rgb,
     /// The clef, brace, key signature and key changes.
     pub ink: Rgb,
+    /// The rests: quieter than the notes, as they say when not to play.
+    pub rest: Rgb,
     /// The loop's marks, as the falling lanes draw them.
     pub loop_mark: Rgb,
 }
@@ -873,6 +1105,7 @@ impl RollStyle {
             bar: (92, 98, 118),
             beat: (44, 47, 60),
             ink: (205, 210, 224),
+            rest: (150, 158, 182),
             loop_mark: LOOP_MARK,
         }
     }
@@ -953,6 +1186,11 @@ fn draw_clipped(
         pm_staff::draw_cluster(&mut pen, metrics_of(geometry, *clef), cluster, &staff_style);
     }
     pm_staff::draw_beams(&mut pen, &layout.beams, &staff_style);
+    for rest in &layout.rests {
+        let metrics = metrics_of(geometry, rest.clef);
+        let at = (rest.x, rest.step);
+        pm_staff::draw_rest(&mut pen, metrics, rest.value, at, style.rest);
+    }
     for &(x, _) in &layout.loop_marks {
         pen.rect(FRect::new(x - 1.0, rect.y, 2.0, rect.h), style.loop_mark);
     }
@@ -1388,7 +1626,8 @@ mod tests {
         let clusters = [head(100.0), head(130.0)];
         let (before, after) = (clusters[0].1.max_x, clusters[1].1.min_x);
         // Ten pixels of room either side do not fit in the gap: its middle, touching neither.
-        let x = clear_of(130.0, &clusters, 0.0, 10.0);
+        let taken: Vec<_> = clusters.iter().filter_map(|(_, c)| room_of(c)).collect();
+        let x = clear_of(130.0, &taken, 0.0, 10.0);
         assert!((x - (before + after) * 0.5).abs() < 0.01, "{x}");
         assert!(x > before && x < after);
     }
@@ -1602,6 +1841,127 @@ mod tests {
         let layout = lay_out(&r, &notes[1..3]);
         assert_eq!(layout.clusters.len(), 1);
         assert!(!layout.clusters[0].1.stem.expect("stemmed").up);
+    }
+
+    /// Three bars of 4/4 at 120 beats a minute, a beat every half second.
+    fn three_bars() -> TempoMap {
+        TempoMap {
+            tempos: vec![pm_song::Tempo {
+                time_us: 0,
+                us_per_quarter: 500_000,
+            }],
+            beats: (0..12)
+                .map(|i: u64| Beat {
+                    time_us: i * 500_000,
+                    bar: (i / 4) as u32,
+                    beat: (i % 4) as u8,
+                    beats_in_bar: 4,
+                })
+                .collect(),
+            ..TempoMap::default()
+        }
+    }
+
+    #[test]
+    fn a_staff_s_silences_are_written_as_rests_split_at_the_bars() {
+        let g = treble();
+        let map = three_bars();
+        let key = |_| KeySignature::C;
+        // A quarter, two beats' silence, a quarter to the bar; in the second bar a beat and a
+        // half's silence, an eighth, and then nothing to the song's end.
+        let notes = [note(0, 500, 72), note(1500, 2000, 72), note(2750, 3000, 74)];
+        // The whole song in view: a fifth of a pixel a millisecond, 0 at the left edge.
+        let mut r = roll(1250, &g, &key, &map);
+        r.px_per_us = 0.0002;
+        r.durations = true;
+        let layout = lay_out(&r, &notes);
+        let rests: Vec<(Duration, f32)> = layout.rests.iter().map(|r| (r.value, r.x)).collect();
+        // Each at the moment its silence starts, and the silence after the eighth split at the
+        // bar: a half to it, the third bar's three beats to the song's last beat.
+        assert_eq!(
+            rests,
+            [
+                (Duration::Half, r.x_of(500_000)),
+                (Duration::DottedQuarter, r.x_of(2_000_000)),
+                (Duration::Half, r.x_of(3_000_000)),
+                (Duration::DottedHalf, r.x_of(4_000_000)),
+            ]
+        );
+        // The second bar's line stands before the rest that starts it, not through it.
+        let bar = layout
+            .beats
+            .iter()
+            .find(|&&(x, bar)| bar && (x - r.x_of(2_000_000)).abs() < 20.0)
+            .expect("the second bar's line");
+        let (lo, _) = pm_staff::rest_extent(g.staff_for_key(72).1, Duration::DottedQuarter);
+        assert!(bar.0 < r.x_of(2_000_000) + lo);
+        // With a tail for a note's length, none: the gap says it.
+        r.durations = false;
+        assert!(lay_out(&r, &notes).rests.is_empty());
+    }
+
+    #[test]
+    fn a_rest_is_the_longest_values_that_fit_and_a_short_gap_is_none() {
+        let g = treble();
+        let map = three_bars();
+        let key = |_| KeySignature::C;
+        let mut r = roll(1250, &g, &key, &map);
+        r.px_per_us = 0.0002;
+        r.durations = true;
+        let values = |notes: &[RollNote]| -> Vec<Duration> {
+            lay_out(&r, notes)
+                .rests
+                .iter()
+                .filter(|rest| rest.x < r.x_of(2_000_000))
+                .map(|rest| rest.value)
+                .collect()
+        };
+        // Let go a little early, a twentieth of a beat before the next: no rest.
+        assert_eq!(values(&[note(0, 450, 72), note(500, 2000, 72)]), []);
+        // Two and a half beats: a half and an eighth, not one rest of the nearest value.
+        assert_eq!(
+            values(&[note(0, 500, 72), note(1750, 2000, 72)]),
+            [Duration::Half, Duration::Eighth]
+        );
+        // Before the part comes in, the bar is a whole rest.
+        assert_eq!(values(&[note(2000, 2500, 72)]), [Duration::Whole]);
+    }
+
+    #[test]
+    fn a_rest_in_a_beamed_group_moves_out_of_the_beam_s_way() {
+        let g = treble();
+        let map = three_bars();
+        let key = |_| KeySignature::C;
+        let mut r = roll(250, &g, &key, &map);
+        r.durations = true;
+        // An eighth, a sixteenth's silence and a sixteenth, beamed in one beat, high and low.
+        for k in [79, 64] {
+            let notes = [note(0, 250, k), note(375, 500, k), note(500, 1000, k)];
+            let layout = lay_out(&r, &notes);
+            assert_eq!(layout.beams.len(), 2, "beamed");
+            let rest = layout
+                .rests
+                .iter()
+                .find(|rest| rest.value == Duration::Sixteenth)
+                .expect("a sixteenth's rest");
+            let (_, m) = g.staff_for_key(k);
+            let (top, bottom) = pm_staff::rest_height(m, rest.value);
+            let mid = m.y_for_step(rest.step);
+            for beam in &layout.beams {
+                let ((x0, y0), (x1, y1)) = (beam.from, beam.to);
+                if rest.x < x0 || rest.x > x1 {
+                    continue;
+                }
+                let y = y0 + (y1 - y0) * (rest.x - x0) / (x1 - x0);
+                let half = beam.thickness * 0.5;
+                assert!(
+                    y + half <= mid + top || y - half >= mid + bottom,
+                    "key {k}: the beam at {y} crosses the rest from {} to {}",
+                    mid + top,
+                    mid + bottom
+                );
+            }
+        }
     }
 
     #[test]
