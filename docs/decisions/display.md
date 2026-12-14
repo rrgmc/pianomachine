@@ -144,6 +144,10 @@ band's, and a song opens where it is played.
 - **A click on the lit side no longer puts the side panel away**: that came with the switch
   (2026-12-12), and an on/off button's click turns it off. Ctrl+Tab still clears the screen of
   panels.
+- **A right-click on All parts, a long press on a touch screen, clears the screen as Ctrl+Tab
+  does, and so does one on Lanes** (the player's choice, 2026-12-14). A touch screen had lost its
+  way to the whole Stage with the switch's second click: the long press on Lanes that also did it
+  was nowhere a player would look. A tap on All parts still only turns it on and off.
 
 ## The two views are All parts and the Stage, and All parts looks warm
 
