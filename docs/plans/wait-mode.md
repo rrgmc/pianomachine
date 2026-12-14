@@ -57,11 +57,11 @@ once a frame, and the song would overshoot the note by up to a buffer.
 
 ## Milestones
 
-1. **The engine**: the press counts, `WaitPoints`, the gate, the lag allowance, `Shared::waiting`
+1. **The engine** (*done* 2026-12-14): the press counts, `WaitPoints`, the gate, the lag allowance, `Shared::waiting`
    and the keys awaited; `pm-audio` and `pm-midi` tests with no device (a chord, a repeated key,
    a held key struck again, an early key, a key within the lag, a seek, the loop, transpose,
    drums). The `play` example's `--in` checks it end to end on a loopback port.
-2. **The app**: the wait lane in `Lanes` and the saved setups, the switch in the Practice panel
+2. **The app** (*done* 2026-12-14): the wait lane in `Lanes` and the saved setups, the switch in the Practice panel
    (greyed with its hint while no input is connected), `Shift+W` and `--wait`, the hourglass, the
    clock stopping, the awaited keys shown on the screen's keyboard, the notice and the pause when
    the input is lost, the catalog keys for every locale, and the switch on the admin page through
