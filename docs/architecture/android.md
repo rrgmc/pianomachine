@@ -369,6 +369,14 @@ sends today; `audio/midi` and `audio/x-midi`, what Android calls `.mid`, `.midi`
 byte, and hands the app the un-staged path, which the app refuses by name too (`opened::refusal`,
 `open-not-song`) and says so.
 
+**A QR code's `pianomachine://` link** (a favorites folder's or a song's views,
+[`pm-machine-core::share`](../decisions/interface.md#a-favorites-folder-or-a-songs-views-go-to-another-device-by-qr-code))
+is a fourth `VIEW` filter, on the `pianomachine` scheme with `BROWSABLE`, which a camera or a browser
+needs to hand a link to an app. It names no document, so `MainActivity` sends its text to
+`nativeOpen` as it is, unstaged, and the main loop tries `SongList::take_link` on everything handed
+before opening it as a file, as iOS does with its drop. Without the filter Android's camera says no
+app is registered for the link.
+
 **The launch intent is replaced with a bare `MAIN` before `super.onCreate`**: `SDLActivity` sends
 `getIntent().getData().getPath()` as a drop itself, which for a `content:` URI is a provider id
 naming nothing on disk. `onNewIntent` takes a document opened while the app runs, which

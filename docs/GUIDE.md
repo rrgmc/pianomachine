@@ -891,7 +891,7 @@ no views here take the imported ones; where a song has other views here, you are
 whether to **append** the imported views (a name already used gets a number) or **overwrite**
 them.
 
-**To send one song's views to an iPad or an iPhone**, pick **Show these views as a QR code…** at
+**To send one song's views to an iPad, an iPhone or an Android device**, pick **Show these views as a QR code…** at
 the end of the list (it shows once the song has a view). Point the other device's **Camera app**
 at the code and tap the link it offers, which opens it in PianoMachine: a view of the same name
 there is replaced by yours, your other views are added, and none of its own views are taken
@@ -1333,8 +1333,8 @@ and the parts; in landscape the search field moves up into the title row, so mor
   **⋯**: click or tap the ⋯ to open the folder's menu. A right-click on any folder's chip opens
   its menu too, as does a long press on a tablet or a phone, and the **menu key** or
   **Shift+F10** opens the menu of the folder shown. In it:
-  - **Show as a QR code** shows the folder as a code. Point an iPad's or an iPhone's **Camera
-    app** at it and tap the link it offers, which opens it in PianoMachine: it asks which folder
+  - **Show as a QR code** shows the folder as a code. Point an iPad's, an iPhone's or an
+    Android device's **Camera app** at it and tap the link it offers, which opens it in PianoMachine: it asks which folder
     to put the songs in, with the folder of the same name chosen, or a new folder of that name
     first if there is none. Pick another folder to put them there instead, or press **Esc** to
     add none. Only songs the folder lacks

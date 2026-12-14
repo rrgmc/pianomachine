@@ -5,7 +5,7 @@
 //! | `JNI_OnLoad(vm, reserved)` | Android's loader, on `System.loadLibrary` | keeps the `JavaVM` for `androidctx`, returns the JNI version |
 //! | `SDL_main(argc, argv)` | SDL, from `SDLActivity` | runs the app, and does not return until it stops |
 //! | `Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange` | `AudioFocus`'s listener, on Android's main thread | keeps the change for the app's next frame |
-//! | `Java_com_rrgmc_pianomachine_MainActivity_nativeOpen` | `MainActivity`, on its staging thread | queues a staged document for the app to open |
+//! | `Java_com_rrgmc_pianomachine_MainActivity_nativeOpen` | `MainActivity`, on its staging thread | queues a staged document, or a QR code's link, for the app to open |
 //!
 //! `Java_org_libsdl_app_*` are not here, and that is correct: they are `libSDL3.so`'s, which
 //! registers them from its own `JNI_OnLoad`.
@@ -73,7 +73,8 @@ pub extern "system" fn Java_com_rrgmc_pianomachine_AudioFocus_onAudioFocusChange
 
 /// A document the shell staged (`MainActivity.nativeOpen`, a `native` method): opened in the app
 /// from a file manager or chosen with Install, copied into the app's own folder, and queued here
-/// for the app to open as a dropped file ([`pm_machine_core::androidctx::handed`]).
+/// for the app to open as a dropped file ([`pm_machine_core::androidctx::handed`]). A QR code's
+/// `pianomachine://` link, opened by the camera, comes the same way, as its text.
 ///
 /// **Here for `SDL_main`'s reason**, and found by its name as `onAudioFocusChange` is. Not SDL's
 /// drop event, which is lost when sent before `SDL_Init`, as a small file opened from a file

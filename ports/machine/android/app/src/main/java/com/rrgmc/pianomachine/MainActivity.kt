@@ -195,10 +195,18 @@ class MainActivity : SDLActivity() {
         Log.i(TAG, "game mode: asked; the display says it has one: ${supported ?: "unknown"}")
     }
 
-    /** Stages the document an intent names, if it names one. */
+    /**
+     * Stages the document an intent names, if it names one. A `pianomachine:` link (a QR code's,
+     * read by the camera) names no document: its text goes over as it is, and the app reads it as
+     * the link it is (`SongList::take_link`).
+     */
     private fun open(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val uri = intent.data ?: return
+        if (uri.scheme.equals(LINK_SCHEME, ignoreCase = true)) {
+            nativeOpen(uri.toString())
+            return
+        }
         stageInBackground(listOf(uri))
     }
 
@@ -329,6 +337,9 @@ class MainActivity : SDLActivity() {
 
         /** The names the app opens: a package, or a MIDI or KAR file. Matched ignoring case. */
         val OPENED_EXTENSIONS = listOf(".pmpkg", ".mid", ".midi", ".kar")
+
+        /** The scheme of a QR code's link, which the manifest claims (`pm-machine-core`'s `share`). */
+        const val LINK_SCHEME = "pianomachine"
 
         /** The file browser's request code, far above the ones SDL's own dialog numbers from 0. */
         const val PICK_PACKAGE = 0x504D

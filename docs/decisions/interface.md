@@ -775,10 +775,11 @@ a network nor a pairing, as KaraokeMachine's favorites show.
   when there is none, so Enter keeps the old rule. People name folders differently on each
   device, and a phone's "Learning" may be a computer's "Practice". Esc adds nothing. The same on
   every device that receives.
-- **The app on an iPhone or an iPad receives them; Pocket shows a folder's code but does not
-  receive**: only the app claims the link, so the camera has one app to offer, and Pocket shares
-  the app's favorites on a computer anyway. Android does not receive them yet (its shell would
-  need an intent filter).
+- **The app on an iPhone, an iPad or an Android device receives them; Pocket shows a folder's
+  code but does not receive**: only the app claims the link, so the camera has one app to offer,
+  and Pocket shares the app's favorites on a computer anyway. Android receives them since
+  2026-12-14, when its camera said no app was registered for the link: its manifest now claims
+  the scheme.
 - **On a computer the app reads them with its own camera** (2026-12-09): **Scan a QR code with the
   camera…** ends the Views list, and shows the camera's picture, mirrored,
   until a code of the app's reads whole; it is received as an opened link is. A computer has no
