@@ -1,0 +1,1 @@
+- The song list shows the version at the right end of the line at the bottom, so a phone, a tablet or a television can tell which build it runs.

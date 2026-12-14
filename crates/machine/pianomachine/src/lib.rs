@@ -9187,6 +9187,10 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
 /// read which build they are running without looking anywhere else.
 const WINDOW_TITLE: &str = concat!("PianoMachine ", env!("CARGO_PKG_VERSION"));
 
+/// The version at the right end of the song list's footer: the same build as [`WINDOW_TITLE`], for
+/// the television, the phone and the tablet, which show no title bar.
+const SONG_LIST_VERSION: &str = concat!("v", env!("CARGO_PKG_VERSION"));
+
 /// How far from a falling note a finger may come down and still pick its part, in points: a note
 /// of a black key is a thin box, and a short one a low box, while a finger is neither narrow nor
 /// steady. A pointer is exact and takes none of this.
@@ -9251,6 +9255,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     );
     // A favorites folder's list offers the camera where there is one to read with.
     songs.scan_offered = scan::AVAILABLE;
+    // The build, at the song list's footer, but not in a screenshot: the README's pictures would
+    // change at every release.
+    songs.version = args.screenshot.is_none().then_some(SONG_LIST_VERSION);
     problems.extend(font_problem.map(|problem| {
         pm_display::text::said(&problem, pm_display::words::messages(words::locale()))
     }));

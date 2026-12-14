@@ -144,6 +144,11 @@ pub struct BrowserFrame<'a> {
     /// spaces or more. A window too narrow for it on one line takes it on more, between two
     /// hints, and the songs end higher.
     pub footer: &'a str,
+    /// Which build this is, such as `v1.20.0`, at the right end of the footer's first line, left
+    /// of the battery: the one place every platform shows, where a television, a phone and a
+    /// tablet have no title bar. `None` draws nothing, as the README's screenshots pass, so a
+    /// release does not change their pictures.
+    pub version: Option<&'a str>,
 }
 
 /// What the song list shows this frame.
@@ -213,8 +218,11 @@ pub struct BrowserLayout {
     cell: (f32, f32, f32),
     /// The footer's lines, together.
     footer: FRect,
-    /// What the footer says, a line each: [`BrowserFrame::footer`] wrapped to its width.
+    /// What the footer says, a line each: [`BrowserFrame::footer`] wrapped to its width, less the
+    /// version's room.
     footer_lines: Vec<String>,
+    /// Which build this is, at the right end of the footer's first line: [`BrowserFrame::version`].
+    version: Option<String>,
     /// The scroll bar's track, in the margin right of the songs.
     track: FRect,
     /// Where the title row's first button starts, in pixels from the left: the product's name
@@ -605,7 +613,13 @@ impl BrowserLayout {
             list_y += small + s.pt(8.0);
         }
 
-        let footer_lines = ui::wrap_hints(text.small(), frame.footer, inner);
+        // The version's room is kept on every line, not only the first it is drawn on, so the
+        // hints wrap the same way whichever line they land on.
+        let version_room = frame
+            .version
+            .map_or(0.0, |v| text.small().width(v) + s.gap() * 2.0);
+        let footer_lines =
+            ui::wrap_hints(text.small(), frame.footer, (inner - version_room).max(1.0));
         let footer_h = small * footer_lines.len().max(1) as f32;
         let footer = FRect::new(margin, height - s.pt(10.0) - footer_h, inner, footer_h);
         let list = FRect::new(
@@ -649,6 +663,7 @@ impl BrowserLayout {
             cell: (cell_w, cell_h, cell_gap),
             footer,
             footer_lines,
+            version: frame.version.map(str::to_owned),
             track,
             title_room,
             bar,
@@ -1079,7 +1094,7 @@ impl BrowserLayout {
                 );
             }
         }
-        // The battery at the right end of the footer's first line.
+        // The battery at the right end of the footer's first line, and the version left of it.
         let step = small.line_height();
         let mut footer = FRect::new(self.footer.x, self.footer.y, self.footer.w, step);
         if let Some(battery) = view.battery {
@@ -1092,6 +1107,17 @@ impl BrowserLayout {
                 (right, footer.y + footer.h / 2.0),
             );
             footer.w = (footer.w - battery::width(text, s, battery) - s.gap() * 2.0).max(0.0);
+        }
+        if let Some(version) = &self.version {
+            let w = small.width(version);
+            layer.label(
+                FRect::new(footer.x + footer.w - w, footer.y, w, step),
+                version,
+                Size::Small,
+                theme::DIM,
+                Align::Right,
+            );
+            footer.w = (footer.w - w - s.gap() * 2.0).max(0.0);
         }
         for words in &self.footer_lines {
             layer.label(footer, words, Size::Small, theme::DIM, Align::Left);
@@ -1445,6 +1471,7 @@ mod tests {
             page: false,
             folder: None,
             footer: "",
+            version: None,
         };
         BrowserLayout::new(&text, &frame, false)
     }
@@ -1467,6 +1494,7 @@ mod tests {
             page: false,
             folder: None,
             footer,
+            version: None,
         };
         BrowserLayout::new(&text, &frame, false)
     }
@@ -1489,6 +1517,7 @@ mod tests {
             page: false,
             folder: None,
             footer: "",
+            version: None,
         };
         let table = BrowserLayout::new(&text, &frame, false);
         assert!(
@@ -1618,6 +1647,62 @@ mod tests {
         assert_eq!(wide.footer_lines, [footer]);
         assert!((wide.list.h - short.list.h).abs() < 0.01);
         assert!(narrow.footer.h > wide.footer.h);
+    }
+
+    #[test]
+    fn the_version_ends_the_footers_first_line_and_the_keys_keep_clear_of_it() {
+        let text = Text::debug();
+        let footer = "18 of 18 songs    Type to search  Arrows choose  Enter play              Ctrl+O open a file  Ctrl+Shift+O a folder  Ctrl+I install packages  Ctrl+D star              Esc quit  Ctrl+L language";
+        for width in [600.0, 2000.0] {
+            let frame = BrowserFrame {
+                size: (width, 800.0),
+                scale: Scale::mouse(1.0),
+                folders: &FOLDERS,
+                packages: &[],
+                filter: SongFilter::All,
+                language: None,
+                locale: sm_locale::Locale::English,
+                table: false,
+                open_file: true,
+                open_folder: true,
+                install: true,
+                page: false,
+                folder: None,
+                footer,
+                version: Some("v1.20.0"),
+            };
+            let l = BrowserLayout::new(&text, &frame, false);
+            let content = l.content(&text, &view_of(&[]), sm_locale::Locale::English);
+            let label = |words: &str| {
+                content
+                    .widgets
+                    .iter()
+                    .find(|w| matches!(&w.kind, Kind::Label { text, .. } if text == words))
+                    .map(|w| w.rect)
+            };
+            let version = label("v1.20.0").expect("the version is drawn");
+            assert!((version.y - l.footer.y).abs() < 0.01, "on the first line");
+            assert!(
+                (version.x + version.w - (l.footer.x + l.footer.w)).abs() < 0.01,
+                "at its right end"
+            );
+            for line in &l.footer_lines {
+                let rect = label(line).expect("each line is drawn");
+                assert!(
+                    rect.x + text.small().width(line) < version.x,
+                    "{line:?} ends left of the version"
+                );
+            }
+        }
+        // None draws nothing, as the screenshots ask.
+        let none = with_footer((2000.0, 800.0), footer);
+        let content = none.content(&text, &view_of(&[]), sm_locale::Locale::English);
+        assert!(
+            !content
+                .widgets
+                .iter()
+                .any(|w| matches!(&w.kind, Kind::Label { text, .. } if text.starts_with('v')))
+        );
     }
 
     /// A song list's view with `rows`, and nothing else.
@@ -1818,6 +1903,7 @@ mod tests {
             page: false,
             folder: None,
             footer: "",
+            version: None,
         };
         BrowserLayout::new(&text, &frame, false)
     }
