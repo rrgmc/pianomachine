@@ -42,7 +42,9 @@ is too small for all of it, the sheet has pages: **Left** and **Right**, or a cl
 lists every command-line option.
 
 On a computer the window's title bar says **PianoMachine** and the version you are running, such as
-**PianoMachine 0.11.0**, which is what to quote when you report a problem.
+**PianoMachine 0.11.0**, which is what to quote when you report a problem. On every device, the
+song list says it too, at the right end of the line at the bottom, such as **v0.11.0**: that is
+where to read it on a phone, a tablet or a television, which have no title bar.
 
 Under its icon, in the Start menu, the Dock, Launchpad, a desktop's menu or a phone's home screen,
 the app is called **Piano Machine**, in two words, so a narrow label breaks between them rather than

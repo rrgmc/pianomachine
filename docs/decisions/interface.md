@@ -1582,7 +1582,7 @@ screen means it to be there every time; moving it back at each start is the chor
   centered**, so a monitor unplugged since cannot hold the window off screen.
 - A tablet or a phone fills the screen and keeps nothing.
 
-## The window title says which version is running
+## The window title and the song list say which version is running
 
 **The title bar reads `PianoMachine` and the version the app was built from, such as
 `PianoMachine 0.11.0`** (2026-12-03). A player reporting a problem, or checking that an update took,
@@ -1592,7 +1592,14 @@ menu, no About box and no command line.
 - **The version is the crate's own**, taken at build time, so it cannot drift from the build.
 - **The title never changes while the app runs**: it says nothing about the song, which is already
   on the title row inside the window.
-- A tablet or a phone shows no title bar, so nothing changes there.
+
+**The song list says the version too, as `v` and the number, at the right end of the line at the
+bottom, left of the battery** (2026-12-14). A tablet, a phone and a television show no title bar, so
+until then they named no build anywhere a player could read it. The footer is the one part of the
+song list every layout draws: the title row gives the product's name up to the search on a phone in
+landscape. It is dim and small, as the footer's hints are, and the hints wrap clear of it. A
+screenshot leaves it out, so the README's pictures do not change at every release; this is how
+KaraokeMachine's idle screen draws its version, in its corner.
 
 ## The keys for MIDI
 

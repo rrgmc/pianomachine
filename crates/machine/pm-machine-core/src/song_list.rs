@@ -163,6 +163,9 @@ pub struct SongList {
     /// A newer release offered, until the person answers: shown over the song list once nothing
     /// else is open there.
     pub update_offer: Option<updates::Offer>,
+    /// Which build this is, such as `v1.20.0`, at the right end of the footer: the app's to set,
+    /// and `None` (nothing drawn) until it does, as in a screenshot.
+    pub version: Option<&'static str>,
     /// What to tell the app, until it takes it.
     told: Vec<Told>,
 }
@@ -274,6 +277,7 @@ impl SongList {
             search_typing: false,
             scroll_grab: None,
             update_offer: None,
+            version: None,
             told: Vec::new(),
         };
         (list, problems)
@@ -343,6 +347,7 @@ impl SongList {
                 page,
                 folder: folder.as_deref(),
                 footer: &footer,
+                version: self.version,
             },
             back,
         )
