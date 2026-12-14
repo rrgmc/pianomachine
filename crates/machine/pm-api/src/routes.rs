@@ -48,6 +48,7 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/panels/{panel}/controls/{control}"),
     ("GET", "/stage"),
     ("PUT", "/stage/every"),
+    ("PUT", "/stage/band"),
     ("PUT", "/stage/dividers/{divider}"),
     ("POST", "/stage/lanes/{lane}/move"),
     ("PUT", "/stage/layout"),
@@ -125,6 +126,7 @@ pub fn router(state: ApiState) -> Router {
         )
         .route("/stage", get(handlers::get_stage))
         .route("/stage/every", put(handlers::set_every))
+        .route("/stage/band", put(handlers::set_band))
         .route("/stage/dividers/{divider}", put(handlers::set_divider))
         .route("/stage/lanes/{lane}/move", post(handlers::move_lane))
         .route("/stage/layout", put(handlers::set_layout))

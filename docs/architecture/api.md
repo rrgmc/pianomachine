@@ -56,7 +56,8 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `GET /panels/{panel}` | One panel described |
 | `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then. A control only the app's own screen may press (`views-folder`, `choose-bank`, `listening`, `api-card`, `color-guide`, `bluetooth`, `check-updates`) is refused, 403 `local_only` |
 | `GET /stage` | `StageDto`: the Stage, the lanes and the parts (below); 409 `no_song` with none open |
-| `PUT /stage/every` | `{"value": true}`: All parts, or `false` the Stage, as the title row's view switch |
+| `PUT /stage/every` | `{"value": true}`: All parts on, or `false` off, the Stage shown, as the title row's All parts |
+| `PUT /stage/band` | `{"value": true}`: the parts band over the Stage shown, or `false` hidden, as the title row's Parts band (`stage.band`); with lanes the app remembers it, with none it lasts for the song open |
 | `PUT /stage/dividers/{divider}` | `{"value": 40}`: the divider's first side to that percent of its split, as a drag puts it (snapped, never under 10%) |
 | `POST /stage/lanes/{lane}/move` | `{"onto": "B", "to": "left"}`: drops the lane on another's box, as Arrange does: `left`, `right`, `top`, `bottom` docks it there, `middle` swaps the two; All parts gives way to the Stage |
 | `PUT /stage/layout` | `{"value": "A:40\|(B/C)"}`: stands the lanes as the layout's text says, as a shape of Arrange's *Shapes* (`stage.shapes` lists them) |
@@ -277,10 +278,11 @@ in the proportions of `aspect`, at the left of the room the panel leaves (the pa
 the right edge, a fixed width): 60% of that room's width by a container query, at least 22rem and
 at most 64rem, no taller than the window under the title row; the same in both of the app's
 views, since `rect` and `dividers` are the Stage's whatever the screen shows: each lane a box
-placed by its `rect`, each divider a handle on its `gap`. *All parts | Stage* is in the title row,
-between the MIDI tags and the tabs as on the app's, styled as its switch (ringed in sm-ui's
-`Theme::DARK` accent, the side showing filled in it) and the tabs as its panel buttons (the open
-one outlined in the accent); it only sends `PUT /stage/every`. A box dragged lights the half of the box
+placed by its `rect`, each divider a handle on its `gap`. *All parts* and *Parts band* are in the
+title row, between the MIDI tags and the tabs as on the app's: two on/off buttons, each filled in
+sm-ui's `Theme::DARK` accent while on, and the tabs as its panel buttons (the open one outlined in
+the accent); they send `PUT /stage/every` and `PUT /stage/band` (the band's from All parts sends
+both, showing the Stage with the band over it, as the app's button does). A box dragged lights the half of the box
 under it it would dock into (or the whole box, its middle, to swap) by the same rule as
 `Layout::drop_at`, and posts `/stage/lanes/{lane}/move` when let go; a divider dragged sends its
 percent as it moves, one request at a time, the last asked for winning, so the app's boxes follow

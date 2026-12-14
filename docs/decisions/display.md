@@ -50,7 +50,8 @@ Now **All parts** is a plain two-state toggle: on, it takes the whole stage (as 
 lane, with no player lanes and no lyrics lane beside it); off, the player's selected lanes take the
 whole stage.
 
-- **Assigning parts never closes All parts** (2026-12-09; replaces the 2026-12-07 auto-close and
+- **Assigning parts never closes All parts** (2026-12-09; a song opens on the Stage since
+  2026-12-14, see [All parts is an on/off button](#all-parts-is-an-onoff-button-beside-the-parts-bands-and-a-song-opens-on-the-stage); replaces the 2026-12-07 auto-close and
   its **Auto-close All parts** setting from 2026-12-08): a song opens with no part played and All
   parts on, and giving parts *I play* or *Shown*, the first included, leaves All parts on; the
   player switches to the Stage themselves (F2, the title row's switch). Closing it on the first
@@ -62,8 +63,93 @@ whole stage.
 - **No lyrics lane beside All parts** (2026-12-07; amends the lyrics entry below): while All parts
   is on, it takes the whole stage on its own, and the lyrics lane appears only on the lanes view
   (lyrics still draw in the row above the stage when shown).
+- **The parts band is not All parts beside the lanes** (2026-12-14): see [the parts
+  band](#the-stage-can-show-a-parts-band-a-row-per-part-a-few-seconds-long). It has no keys
+  and no falling notes, and its height is capped. It picks parts out, and nobody plays from it.
+
+## The Stage can show a parts band, a row per part, a few seconds long
+
+**A strip across the top of the Stage, the parts band, has a thin row per part of the song: a
+light, the part's picture and name, the lane it is on, and its notes over the last 1.5 seconds
+and the next 6, scrolling toward a *now* line** (2026-12-14). All parts was mostly used to find
+which part plays what the player hears, but while it shows, the Stage is hidden, so putting a part
+on a lane showed nothing of what that did. All parts beside the lanes was taken away because it
+crowded the screen ([above](#all-parts-toggles-between-the-whole-song-and-the-selected-lanes)).
+The band is much smaller: finding a part asks only who plays now, who comes in next and the shape
+of their notes, not a keyboard.
+
+- **No piano roll.** A note is a short dash as long as the note, set higher or lower in its row
+  by its pitch within the part's own range, so a tune still rises and falls while a pad holds
+  and a drum part ticks. Time runs across rather than down, so the band never passes for a lane,
+  and each row has room for its name.
+- **It shows the moment, not the song.** The parts' timelines in the Parts and Lanes panels
+  already show the whole song. The band is the few seconds around now that the timelines cannot
+  show.
+- **The rows keep the parts' order** (the Parts panel's), never sorted by what plays: a row that
+  moved would move what the player is about to click. A part silent for the whole window keeps
+  its row, its name dimmed.
+- **Its height is capped, at a quarter of the Stage, and a song of many parts takes columns
+  first** (the player's choice, 2026-12-14). One column of rows while they fit, then two, then
+  three, as long as a column keeps room for a name and a timeline. Then the rows thin down to a
+  line of text, and only then does the band scroll. Width is cheap on a computer's screen, and
+  height is what the Stage plays in.
+- **No drums** (2026-12-14): a drum kit or an unpitched percussion part has no row. Its dashes
+  only tick, and they never help tell which part plays a tune.
+- **A click on a row picks the part**, as its notes do on All parts, so the Lanes panel opens on
+  it and it can go on a lane while the Stage shows. **Holding the mouse button on a row sounds
+  that part alone until it is let go**: hearing it settles which part it is faster than reading
+  the band. Nothing of that solo is kept.
+- **Each row has a lane box, which a click opens** (2026-12-14): the lane's badge for a part on
+  one, an empty box for a part on none. The list is the Lanes panel's own for a part: *No lane*,
+  each lane and *New lane*. Choosing lanes from the band was the point of it, and an empty box
+  says where to click.
+- **A right-click on a row soloes its part, and only that part** (2026-12-14; it put the part on
+  a new lane until then): soloing a row takes every other part's Solo off, and a right-click on
+  the one soloed takes its Solo off. On a touch screen a long press does the same. Listening to
+  one part after another is how a part is found; two soloed at once would hide which one sounds.
+  It is the parts' own Solo, so the Parts panel shows it and the song keeps it.
+- **It shows whenever the Stage has no lane, whatever the switch says** (the player's choice,
+  2026-12-14). With no lane the Stage is empty and the band is the only way to choose from it.
+  With lanes, a remembered switch, on at first, decides: the title row's *Parts band* button
+  beside All parts, F1, `--parts-band` and the API's `PUT /stage/band`. If it were off at first,
+  the band would vanish the moment the first part went on a lane, in the middle of picking
+  several. Hidden with no lane, it stays hidden for that song only.
+- **Its switch is a button on the title row, not a row in the View panel** (2026-12-14; a View
+  panel row, with P, was tried first and never released): the band is reached for while a song
+  is set up, as All parts is, and a switch in a panel was not found.
+- **Not on All parts**, which shows every part already, and **not on a compact screen** (Pocket),
+  which has no room for it.
+
+## All parts is an on/off button beside the parts band's, and a song opens on the Stage
+
+**The title row has two on/off buttons left of the rule, Parts band and All parts, each lit while
+it is on, in place of the two-sided *All parts | Stage* switch; every song opens on the Stage,
+with All parts off** (the player's choice, 2026-12-14; replaces [the
+switch](#the-two-views-are-all-parts-and-the-stage-and-all-parts-looks-warm) and opening on All
+parts). All parts was mostly used to find which part plays a tune, and [the parts
+band](#the-stage-can-show-a-parts-band-a-row-per-part-a-few-seconds-long) now does that over the
+Stage. All parts became something looked at now and then, so it is an on/off button like the
+band's, and a song opens where it is played.
+
+- **Parts band first, then All parts** (the player's choice, 2026-12-14), All parts by the rule.
+  **F1 shows or hides the parts band, F2 turns All parts on and off**, in the buttons' order; E still turns All
+  parts on and off. The API's `PUT /stage/every` and `PUT /stage/band` set them, and the admin
+  page has the same two buttons.
+- **The band's button on All parts goes back to the Stage with the band shown**, as the band only
+  shows on the Stage.
+- **A song opens on the Stage whatever its last setup was**, with or without lanes: with none,
+  the band is over it.
+- **Narrow windows drop the band's words, then both words, then the band's button**: F1 still
+  shows or hides the band, and All parts' picture stays.
+- **A click on the lit side no longer puts the side panel away**: that came with the switch
+  (2026-12-12), and an on/off button's click turns it off. Ctrl+Tab still clears the screen of
+  panels.
 
 ## The two views are All parts and the Stage, and All parts looks warm
+
+*The two-sided switch became two on/off buttons, Parts band and All parts, on 2026-12-14: see
+[All parts is an on/off button](#all-parts-is-an-onoff-button-beside-the-parts-bands-and-a-song-opens-on-the-stage).
+The names, the warm look and the edge hold.*
 
 **The view of the player's own lanes is named the Stage, and the title row switches between All
 parts and the Stage with a two-sided switch, *All parts | Stage*; All parts is drawn on a warm
@@ -1703,17 +1789,24 @@ the keyboard its keys light, in the same color, until the next chord** (2026-12-
   never under 14 pixels. It **falls on into the keys** as a note does, its lower edge reaching
   them as the chord starts and the rest sliding behind them (changed the same day; a card first
   stopped on the keys and vanished, which jumped where a note glides). With note names on, each lit
-  key carries its letter, as a falling note does. **How long a chord lasts** shows as a thin bar
+  key carries its letter, as a falling note does, **larger where the card leaves room** (added
+  2026-12-14: at a falling note's size the letters were small on a tall card with wide keys): up
+  to twice a falling note's, a white key's letter under the black keys, and one size for the
+  whole card, the largest every lit key has room for, so the chord reads as one. **How long a chord lasts** shows as a thin bar
   up from each lit key, from the card's top to just under the next chord, so the card is the foot
   of a held note per key and falls into the keys as a note's box does (added the same day: a card
   alone said when a chord starts, never how long to hold it; an outline as wide as the card was
   tried first and was not easy to read, and a card stretched to the chord's length, a tinted band
   and a bar at its side were weighed against these bars).
 - **The View panel's Chord keys in note colors, or `--chord-note-colors on|off`, lights a lane of
-  chords' keys in the notes' colors** (by pitch, part or octave, as the notes are; by part, the
-  lane's first part's) instead of the one blue; off at first, remembered as the other switches
-  are. The blue keeps a chord one shape; the notes' colors tie each key to the same key's notes on
-  the other lanes, which a player who reads the colors may want more.
+  chords' keys in the notes' colors** (by pitch, part or octave, as the notes are, following the
+  scheme chosen with Shift+F1, Shift+F2 and Shift+F4; by part, the lane's first part's; softened
+  with Softer colors) instead of the one blue; **on at first** (2026-12-14; off at first until
+  then), remembered as the other switches are. The notes' colors tie each key to the same key's
+  notes on the other lanes and speak the one color language the player chose for the screen; the
+  blue, which keeps a chord one shape, is a switch away. A settings file written before
+  (settings version 1) that says off is read as on, once: off was only the old default there, so
+  the new one reaches people who never touched it, and an off chosen after is kept.
 - **Held, not restruck**: a chord is one card however long it lasts, the same chord twice in a row
   as one, and the keys stay lit until the next; the player keeps their own rhythm (or the
   keyboard's style keeps it).

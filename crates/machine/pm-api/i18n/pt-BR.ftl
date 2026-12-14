@@ -61,7 +61,7 @@ name-cancel = Cancelar
 
 ## O Palco, em caixas
 stage-all = Todas as partes
-stage-stage = Palco
+stage-band = Faixa de partes
 stage-shapes = Formatos
 stage-hint = Arraste uma pista até a borda de outra para encaixá-la ali, ou até o meio dela para trocar as duas; arraste o espaço entre duas pistas para mudar o tamanho delas.
 stage-every-hint = O app mostra Todas as partes; o mapa continua sendo o layout do Palco, e mover uma pista nele mostra o Palco.

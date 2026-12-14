@@ -64,7 +64,8 @@ use crate::text::Text;
 use crate::ui::{DebugTexts, Shapes, outline_rect};
 use crate::view::{
     self, DrumStrip, DrumTrack, DrumTracks, Frame, Keys, LaneDrums, Lit, Paint, PartView,
-    PianoRoll, label_box, pass_boxes, queue_label, queue_octave, rgb, run_starts,
+    PianoRoll, label_box, label_fit_up_to, pass_boxes, queue_label, queue_label_up_to,
+    queue_octave, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -5614,7 +5615,7 @@ impl Chip {
 /// Draws `letter`'s badge filling `rect`: a rounded square in [its color](Letter::color), the
 /// letter in [`Letter::INK`] in its middle, in `font`. The look of the panels' badges, drawn on
 /// the canvas.
-fn draw_badge(
+pub(crate) fn draw_badge(
     canvas: &mut WindowCanvas,
     font: &Text,
     rect: FRect,
@@ -5857,7 +5858,7 @@ fn draw_outlined(
 
 /// `name` as it fits in `width` pixels of `font`: whole when it does, else as many of its first
 /// characters as fit with an ellipsis after them; empty when not even the ellipsis does.
-fn fit_name(font: &Text, name: &str, width: f32) -> String {
+pub(crate) fn fit_name(font: &Text, name: &str, width: f32) -> String {
     if font.width(name) <= width {
         return name.to_owned();
     }
@@ -5920,8 +5921,8 @@ const CHORD_KEY: Rgb = crate::color_guide::CHORD_BLUE;
 /// black keys over the white as on a keyboard, those of `keys` lit in `key_color`; the whole
 /// card darker when `dim`; only what lies between `ceiling` and `floor`, so it slides in at the
 /// top of the falling area and out at the keys; with `names`, each pressed key carries its
-/// note's letter, as a falling note does. Where the strip starts, from the left, for the chord's
-/// name.
+/// note's letter, as a falling note does, but larger where the card's keys leave room
+/// ([`card_letter_scale`]). Where the strip starts, from the left, for the chord's name.
 fn draw_chord_card(
     canvas: &mut WindowCanvas,
     keyboard: &Keyboard,
@@ -5940,6 +5941,11 @@ fn draw_chord_card(
     let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
     let mut pen = Shapes::default();
     let mut letters = DebugTexts::default();
+    let letter_scale = if names {
+        card_letter_scale(keyboard, range, keys, h)
+    } else {
+        2.0
+    };
     for black_pass in [false, true] {
         for key in range.first..=range.last {
             let Some(span) = keyboard.span(key) else {
@@ -5949,7 +5955,10 @@ fn draw_chord_card(
                 continue;
             }
             let (rect, base) = if span.black {
-                (FRect::new(span.x, top, span.w, h * 0.6), (20, 20, 24))
+                (
+                    FRect::new(span.x, top, span.w, h * CARD_BLACK),
+                    (20, 20, 24),
+                )
             } else {
                 (FRect::new(span.x, top, span.w, h), (235, 235, 230))
             };
@@ -5974,13 +5983,41 @@ fn draw_chord_card(
             }
             if names && pressed {
                 // A white key's letter sits low, below the black keys, which never cover it.
-                queue_label(&mut letters, note_name(key), rect, rgb(text_on(fill)));
+                let color = rgb(text_on(fill));
+                queue_label_up_to(&mut letters, note_name(key), rect, color, letter_scale);
             }
         }
     }
     pen.draw(canvas)?;
     letters.draw(canvas)?;
     Ok(left)
+}
+
+/// How far down a chord card's black keys reach, as a share of the card's height.
+const CARD_BLACK: f32 = 0.6;
+
+/// The largest text scale a chord card's letters take, where its keys leave room for it: twice a
+/// falling note's.
+const CARD_LETTERS_LARGEST: f32 = 4.0;
+
+/// The text scale of the letters on a chord card `h` tall, one for every pressed key of `keys`
+/// in `range` so they read as one chord: the largest, up to [`CARD_LETTERS_LARGEST`], at which
+/// each pressed key's letter fits it whole, a white key's under the black keys; never under a
+/// falling note's 2, a key with no room for that keeping its own smaller letter.
+fn card_letter_scale(keyboard: &Keyboard, range: KeyRange, keys: &[u8], h: f32) -> f32 {
+    keys.iter()
+        .filter(|&&key| (range.first..=range.last).contains(&key))
+        .filter_map(|&key| keyboard.span(key).map(|span| (key, span)))
+        .map(|(key, span)| {
+            let room = if span.black {
+                CARD_BLACK
+            } else {
+                1.0 - CARD_BLACK
+            };
+            label_fit_up_to(note_name(key), span.w, h * room, CARD_LETTERS_LARGEST)
+                .map_or(2.0, |fit| fit.scale.max(2.0))
+        })
+        .fold(CARD_LETTERS_LARGEST, f32::min)
 }
 
 /// The room left between a chord's bars and the next chord, in pixels.
@@ -7476,6 +7513,33 @@ mod tests {
         for height in [60.0, 40.0, 10.0] {
             assert_eq!(Screen::grid_keys_h(height), Screen::GRID_KEYS_MIN);
         }
+    }
+
+    #[test]
+    fn a_chord_cards_letters_grow_with_the_room_its_keys_leave() {
+        // An octave from middle C, its white keys `white` wide.
+        let octave = KeyRange {
+            first: 60,
+            last: 71,
+        };
+        let board = |white: f32| Keyboard::new(octave, white * 7.0);
+        let scale = |white, keys: &[u8], h| card_letter_scale(&board(white), octave, keys, h);
+        let c_major = [60, 64, 67];
+        // A falling note's size while the room under the black keys is just enough for it.
+        assert_eq!(scale(40.0, &c_major, 50.0), 2.0);
+        // Larger as the card is taller, up to twice that.
+        assert_eq!(scale(40.0, &c_major, 80.0), 3.0);
+        assert_eq!(scale(40.0, &c_major, 100.0), 4.0);
+        assert_eq!(scale(40.0, &c_major, 400.0), CARD_LETTERS_LARGEST);
+        // Narrow keys keep them small, however tall the card.
+        assert_eq!(scale(20.0, &c_major, 400.0), 2.0);
+        // A sharp on a narrow black key holds the whole chord to its size, so the letters
+        // match; with room on the black keys too, all are larger.
+        let sharps = [61, 65, 68];
+        assert_eq!(scale(40.0, &sharps, 100.0), 2.0);
+        assert_eq!(scale(60.0, &sharps, 100.0), 4.0);
+        // A card too short for any letter under its black keys keeps a falling note's size.
+        assert_eq!(scale(40.0, &c_major, 20.0), 2.0);
     }
 
     #[test]

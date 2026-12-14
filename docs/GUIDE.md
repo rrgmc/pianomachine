@@ -283,22 +283,51 @@ A small pink note after a part's name marks the part that plays the tune of the 
 song has lyrics and the tune can be told apart from the rest (the same detection as
 KaraokeMachine's). Songs where it cannot tell show no note.
 
-The screen has two views, switched in the title row with **All parts | Stage**, left of **Parts**
-past a thin rule, or with **F1** and **F2**. **All parts** shows every part of the song falling at
-once; the **Stage** shows your own lanes, the parts you play and show. The two sit together in
-one yellow-ringed switch, the side showing lit in yellow, and while All parts shows the whole screen is edged in yellow on a warm brown
-background, where the Stage is a cool dark blue-gray, so you can tell them apart at a glance.
-Where the window is narrow the switch drops its pictures (four squares for All parts, a box over a
-row of keys for the Stage), then its words, and in the narrowest window it is the four squares
-alone, lit while All parts shows.
+The screen shows the **Stage**, your own lanes: the parts you play and show. Two buttons on the
+title row, left of **Lanes** past a thin rule, change it, each lit in yellow while it is on:
 
-Clicking the side that is already showing puts away the side panel open at the right, so the
-notes take the whole screen; clicking it again brings the same panel back.
+- **Parts band** (**F1**) shows or hides [the parts band](#the-parts-band) over the Stage. On All
+  parts, it goes back to the Stage with the band shown.
+- **All parts** (**F2**, the four squares) shows every part of the song falling at once, in place
+  of the Stage. While it shows, the whole screen is edged in yellow on a warm brown background,
+  where the Stage is a cool dark blue-gray, so you can tell them apart at a glance. Press it again
+  to go back to the Stage.
 
-While All parts shows, your own lanes are hidden, kept as they are for when you switch back.
-A song opens on **All parts**, and putting parts on lanes never closes it: put as many as you like, then switch to the **Stage** (F2) when you are ready. All parts always colors its
+Where the window is narrow, Parts band drops its word first, then All parts drops its own, and in
+the narrowest window only All parts' picture is left (F1 still works).
+
+While All parts shows, your own lanes are hidden, kept as they are for when you turn it off.
+A song always opens on the Stage, with All parts off. Putting parts on lanes never closes All
+parts: put as many as you like, then turn it off when you are ready. All parts always colors its
 notes by part, so you can tell the parts apart; the **Colors** you choose color only your own
 lanes, and All parts leaves that choice as it is.
+
+#### The parts band
+
+To find a part without leaving the Stage, use the **parts band** across its top. It has a thin row
+for each part of the song except the drums: a light that is lit while the part sounds, its
+picture and name, its lane box, and its notes over the last second and a half and the next six
+seconds, moving left toward a dashed green line where the song is now. A note is a short dash as
+long as the note, higher or lower in its row as its pitch is, so a tune rises and falls and a pad
+holds. Notes already played, and those of a part you don't hear, are darker.
+
+- **Click a row** to pick its part, as clicking its notes does: the Lanes panel opens on it, so
+  you can put it on a lane and see the Stage change at once.
+- **Click a lane box** to choose the part's lane from a list: **No lane**, each lane, or **New
+  lane**. A part on a lane shows its lane's letter there; a part on none shows an empty box.
+- **Right-click a row** (a long press, on a touch screen) to solo its part, and only it: any
+  other part's Solo goes off. Right-click it again to take its Solo off. The row of the part
+  soloed is framed in blue.
+- **Hold the mouse button down on a row** to hear that part alone until you let go, leaving your
+  own Solo and Mute as they were.
+
+The band always shows while the Stage has no lane, since there is nothing else to pick from; hide
+it then and it stays hidden for that song only. Once there are lanes, the **Parts band** button
+(**F1**, or `--parts-band off` to start without it) decides, and is remembered; it is on at
+first. It never takes more than a quarter of the Stage's
+height: a song with many parts stands its rows in two or three columns, then makes the rows
+thinner, and only then scrolls (with the mouse wheel over the band). All parts has no band, as it
+shows every part already.
 
 All parts can be shown as a **grid** instead: turn on **All parts as a grid** in the
 View panel, or press **Shift+A**. Each part gets a box of its own, named at its top left with the
@@ -362,8 +391,8 @@ them afresh.
 
 Each song opens with the parts as you last left them: its lanes, their names and settings, where
 they stand on the Stage, which lane each part is on, which parts are muted or soloed and their
-colors, curated or by channel, the chord part, and the drum tracks muted or soloed. A song left
-with a lane opens on the Stage; one left with none opens on All parts. Nothing needs saving: a
+colors, curated or by channel, the chord part, and the drum tracks muted or soloed. Every song
+opens on the Stage, with All parts off. Nothing needs saving: a
 change is kept as you make it. The speed, the transpose and the loop still start afresh.
 
 - **Reset** (**R**) starts the song again as it first opened, and that is what the next opening
@@ -466,8 +495,9 @@ picking one swaps the two letters. Each lane keeps its name, settings and parts 
 other's color and place on the stage, so picking **C** for lane **A** moves it to where C stood,
 and what was C becomes A, where A stood.
 
-Unfolded, a lane with parts lists them, indented, each drawn as on the Parts panel: its number in
-its color, its light, its kind of instrument's picture, its name, and its **lane chip**.
+Unfolded, a lane with parts lists them, each drawn as on the Parts panel and indented to start
+where the lane's letter ends, so a part reads as its lane's: its number in its color, its light,
+its kind of instrument's picture, its name, and its **lane chip**.
 
 After the cards come:
 
@@ -557,12 +587,17 @@ and it draws the chords from one of three places (**From**, offered only on it):
   line under a tune is enough. A song where it finds none says *No chords*.
 - **Chord part**: the chords of the song's [chord part](#lyrics).
 
-Each chord falls as a little keyboard diagram of just the keys around it, its keys lit in blue and
-its name over it, lined up with the keys below; it falls on into the keys as a note does, and as
-it reaches them those keys light in blue until the next chord. A thin bar rises from each lit key
-of a diagram, as long as the chord lasts, like a held note. **Chord keys in note colors** in the
-View panel (`--chord-note-colors on`) lights them in the notes' colors instead of blue. With note
-names on, each lit key of a diagram carries its letter. The chords sit in the octave under middle
+Each chord falls as a little keyboard diagram of just the keys around it, its keys lit and its
+name over it, lined up with the keys below; it falls on into the keys as a note does, and as it
+reaches them those keys light until the next chord. A thin bar rises from each lit key of a
+diagram, as long as the chord lasts, like a held note. The keys are lit in the notes' colors, by
+whichever way the notes are colored (Shift+F1, Shift+F2, Shift+F4: by pitch, by part, the lane's
+first part's, or by octave) and softer with Softer colors, so each key matches the same key's
+notes on the other lanes. Turn off **Chord keys in note colors** in the View panel
+(`--chord-note-colors off`; on at first) to light every chord key in one blue instead. With note
+names on, each lit key of a diagram carries its letter, larger than a falling note's where the
+diagram has room for it: the taller the diagram and the wider its keys, the larger, all of one
+chord's letters at one size. The chords sit in the octave under middle
 C, each in the inversion nearest the one before, so the hand moves as little as it can. A chord
 over another bass (`E/B`, E with B in the bass) has that bass as one more key under the chord. To
 light only the chord's own keys, turn off **Slash chord bass** in the View panel (`--chord-bass
@@ -1412,7 +1447,9 @@ setting.
 #### The page in a browser
 
 Open the address in any browser on the network (or `http://127.0.0.1:7370` on the same computer)
-for PianoMachine's page. It asks for the code the first time and remembers it in that browser. It
+for PianoMachine's page. On a computer, **F11** opens it on the same computer in the system's
+browser (**Ctrl+F11** on a Mac, where F11 shows the desktop), whenever **Playing from outside** is
+on; when it is off, F11 says so. It asks for the code the first time and remembers it in that browser. It
 is laid out as the app, in the app's language, but never shows the notes: those stay on the app's
 screen. Like the app, it shows one screen at a time, the one the app shows: the song list, or the
 open song's screen with **‹ Songs** at the left of its title row. **‹ Songs** takes the app back
@@ -1422,7 +1459,7 @@ follows. On the song list, the **View** and **Settings** tabs open their panels 
 build with MIDI, the song's title row shows the MIDI ports as the app's does: the dot, green
 while a port is open, and **Out: built-in** or the device's name; a click on it opens the
 page's Settings at that device's list, to choose it there. After them, as on the app's title
-row, **All parts | Stage**, ringed in yellow with the side showing lit in yellow, then the tabs;
+row, the **Parts band** and **All parts** buttons, each lit in yellow while on, then the tabs;
 the tab open is outlined in yellow, and its panel opens against the right edge of the page (under
 the map, on a phone).
 
@@ -1446,7 +1483,7 @@ the map, on a phone).
   settings, **Rename**, a letter to swap with and **Remove lane** under it, and pressed again to
   close them), **+** to put a part on it, and the app's pictures for **I play** (a triangle),
   **Solo** (headphones) and the eye, lit while the lane is shown and pressed to hide it. An
-  unfolded lane lists its parts, indented, each as on the Parts panel; the double chevron by the
+  unfolded lane lists its parts, indented past its letter, each as on the Parts panel; the double chevron by the
   title unfolds every lane, or folds them all once all are open, and the page remembers which are
   open. Under the lanes come **+ New lane**, with a part, chords or the lyrics, and **Not on a
   lane**: each part on no lane, then **Chords** and **Lyrics** while no lane shows them, each with
@@ -1630,6 +1667,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
 | **Ctrl+,** | Settings |
 | **F10** | Open the packages folder (on the song list too) |
+| **F11** | Open [the page](#the-page-in-a-browser) in a browser, when Playing from outside is on (on the song list too; **Ctrl+F11** on a Mac) |
 | **1**–**9** | Put a part on a lane or take it off (with **Shift**: mute; **Ctrl**: solo; **Alt**: next lane; **Alt+Shift**: alone on a new lane) |
 | **0** | Take every part off its lane (with **Shift**: unmute all; **Ctrl**: unsolo all) |
 | **Alt+N** | Name the lane of the part picked |
@@ -1639,7 +1677,8 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **C** | Curated parts or parts by channel (packaged songs) |
 | **Shift+C** | Make the part under the cursor the chord part, or give it back to the song |
 | **V** | The song's views: save, rename, delete, export to or import from a folder; **1**–**9** in the list apply one |
-| **F1** / **F2** | All parts, Stage |
+| **F1** | The parts band over the Stage, shown or hidden |
+| **F2** | All parts on or off |
 | **F3**–**F7** | Open or close the Lanes, Parts, Practice, View, Settings panel |
 | **Tab** | Open or close the Lanes panel |
 | **Ctrl+Tab** | Hide or restore open panels and All parts, leaving only your lanes |

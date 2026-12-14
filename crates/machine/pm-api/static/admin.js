@@ -524,7 +524,7 @@
     // A lane held keeps its ghost: drawn again once it is let go.
     if (drag && drag.kind === "lane") return;
     $("stage-all").classList.toggle("on", stage.every);
-    $("stage-lanes").classList.toggle("on", !stage.every);
+    $("stage-band").classList.toggle("on", stage.band);
     const shapes = $("stage-shapes");
     shapes.textContent = "";
     // Lanes stood in none of the shapes (moved by hand) select nothing.
@@ -1853,8 +1853,17 @@
     });
     $("songs-back").addEventListener("click", () => act("PUT", "/song/browsing", { value: true }));
     $("song-back").addEventListener("click", () => act("PUT", "/song/browsing", { value: false }));
-    $("stage-all").addEventListener("click", () => act("PUT", "/stage/every", { value: true }));
-    $("stage-lanes").addEventListener("click", () => act("PUT", "/stage/every", { value: false }));
+    // Each an on/off button, as on the app's title row; the band's, from All parts, shows the
+    // Stage with the band over it.
+    $("stage-all").addEventListener("click", () =>
+      act("PUT", "/stage/every", { value: !(state.stage && state.stage.every) }));
+    $("stage-band").addEventListener("click", () => {
+      const stage = state.stage;
+      const on = !stage || stage.every || !stage.band;
+      act("PUT", "/stage/band", { value: on }).then(() => {
+        if (stage && stage.every) act("PUT", "/stage/every", { value: false });
+      });
+    });
     $("stage-shapes").addEventListener("change", () =>
       act("PUT", "/stage/layout", { value: $("stage-shapes").value }),
     );
