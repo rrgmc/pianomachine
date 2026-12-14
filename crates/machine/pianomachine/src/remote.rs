@@ -289,6 +289,7 @@ mod tests {
             FrameHit::Panel(PanelId::View),
             FrameHit::Panel(PanelId::Settings),
             FrameHit::Every(true),
+            FrameHit::Band,
             FrameHit::Favorite,
             FrameHit::Midi(0),
         ] {

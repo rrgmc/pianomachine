@@ -5588,7 +5588,7 @@ impl Chip {
 /// Draws `letter`'s badge filling `rect`: a rounded square in [its color](Letter::color), the
 /// letter in [`Letter::INK`] in its middle, in `font`. The look of the panels' badges, drawn on
 /// the canvas.
-fn draw_badge(
+pub(crate) fn draw_badge(
     canvas: &mut WindowCanvas,
     font: &Text,
     rect: FRect,
@@ -5831,7 +5831,7 @@ fn draw_outlined(
 
 /// `name` as it fits in `width` pixels of `font`: whole when it does, else as many of its first
 /// characters as fit with an ellipsis after them; empty when not even the ellipsis does.
-fn fit_name(font: &Text, name: &str, width: f32) -> String {
+pub(crate) fn fit_name(font: &Text, name: &str, width: f32) -> String {
     if font.width(name) <= width {
         return name.to_owned();
     }

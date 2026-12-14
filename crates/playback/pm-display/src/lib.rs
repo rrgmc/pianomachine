@@ -52,6 +52,7 @@ pub mod menu;
 mod names_lane;
 pub mod panels;
 pub mod parts;
+pub mod parts_band;
 mod pictures;
 mod played;
 pub mod png;
@@ -88,6 +89,7 @@ pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
 pub use crate::lanes::{
     LaneLine, LaneSetting, LanesHit, LanesLayout, LanesList, LanesSheet, LanesView, NewLaneOf,
+    part_lane_items,
 };
 pub use crate::layout::{Divider, Edge, Layout, LayoutError, Split};
 pub use crate::list_popup::{Lead, ListItem, ListPopup, badge};
@@ -99,6 +101,7 @@ pub use crate::panels::{
 pub use crate::parts::{
     ChordPartChoice, ColorOpen, Density, PartsHit, PartsLayout, PartsList, PartsView, Picker,
 };
+pub use crate::parts_band::{BandShape, BandView, PartsBand};
 pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{

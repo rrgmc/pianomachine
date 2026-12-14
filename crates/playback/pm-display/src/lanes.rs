@@ -1829,6 +1829,19 @@ fn part_item(
     }
 }
 
+/// The rows of a part's lane list, over `view`, in `locale`: *No lane*, the lanes that take
+/// parts and *New lane*, the lane `part` is on checked. The parts band hangs it from a row's lane
+/// box.
+#[must_use]
+pub fn part_lane_items(locale: Locale, view: &LanesView, part: usize) -> Vec<ListItem<LanesHit>> {
+    list_items(
+        crate::words::messages(locale),
+        view,
+        LanesList::PartLane(part),
+        false,
+    )
+}
+
 /// The rows of `list`, over `view`; a lane's settings list has Rename only with `rename`.
 fn list_items(
     words: &Catalog,

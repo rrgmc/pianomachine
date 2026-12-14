@@ -39,9 +39,8 @@ header.top nav.tabs button:hover { border-color: var(--line); }
 header.top nav.tabs button.on { color: var(--app-accent); border-color: var(--app-accent); }
 /* All parts | Stage, as the app's switch: one control ringed in the amber, the side showing
    filled in it; a thin dim rule between it and the tabs. */
-header.top .views-switch { border: 1px solid var(--app-accent); border-radius: 8px; padding: 2px; gap: 2px; flex: none; }
+header.top .views-switch { display: inline-flex; gap: 4px; flex: none; }
 header.top .views-switch button { background: none; border: 1px solid transparent; border-radius: 6px; white-space: nowrap; }
-header.top .views-switch button:last-child { border-left: 1px solid transparent; }
 header.top .views-switch button:hover { border-color: var(--line); }
 header.top .views-switch button.on { background: var(--app-accent); color: var(--app-on-accent); border-color: var(--app-accent); font-weight: 600; }
 header.top .rule { width: 1px; height: 1.1rem; background: var(--dim); flex: none; }

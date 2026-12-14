@@ -174,6 +174,8 @@ pub enum Glyph {
     File,
     /// A bar filled across the top over an empty box: the row above the notes.
     Above,
+    /// Dashed rows across the top of a box: the parts band over the Stage.
+    Band,
     /// A diagonal pencil: rename.
     Rename,
     /// A chevron pointing right: folded.
@@ -243,6 +245,7 @@ impl Glyph {
             | Self::Stage
             | Self::Timelines
             | Self::Above
+            | Self::Band
             | Self::Menu
             | Self::Check
             | Self::Arrange
@@ -348,6 +351,27 @@ impl Picture for Glyph {
                     pen.convex(&[p(x0, y), p(x1, y), p(x1, y + 3.0), p(x0, y + 3.0)], color);
                 }
             }
+            Self::Band => {
+                // The Stage's box, its top cut off as the band, two rows of dashes in it.
+                pen.stroke(
+                    &[p(3.0, 4.0), p(21.0, 4.0), p(21.0, 20.0), p(3.0, 20.0)],
+                    true,
+                    w,
+                    color,
+                );
+                pen.stroke(&[p(3.0, 13.0), p(21.0, 13.0)], false, w, color);
+                for (x0, x1, y) in [(5.5, 10.0, 7.0), (12.5, 18.5, 7.0), (7.0, 15.0, 10.0)] {
+                    pen.convex(
+                        &[
+                            p(x0, y - 0.9),
+                            p(x1, y - 0.9),
+                            p(x1, y + 0.9),
+                            p(x0, y + 0.9),
+                        ],
+                        color,
+                    );
+                }
+            }
             Self::Above => {
                 // The row above the notes: a bar filled across the top, the notes' box under it.
                 pen.convex(
@@ -445,7 +469,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 45] = [
+    const ALL: [Glyph; 46] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -480,6 +504,7 @@ mod tests {
         Glyph::Folder,
         Glyph::File,
         Glyph::Above,
+        Glyph::Band,
         Glyph::Rename,
         Glyph::ChevronRight,
         Glyph::ChevronDown,

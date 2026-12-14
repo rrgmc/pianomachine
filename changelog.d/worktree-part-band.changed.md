@@ -1,0 +1,1 @@
+- All parts is now an on/off button in the title row (F2), after Parts band (F1), in place of the All parts | Stage switch, and every song opens on the Stage with All parts off. The admin page has the same two buttons, and the API a new `PUT /stage/band`.

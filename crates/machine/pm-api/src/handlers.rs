@@ -237,8 +237,8 @@ pub async fn get_stage(State(state): State<ApiState>) -> ApiResult<Json<StageDto
     state.live().state().stage.map(Json).ok_or(ApiError::NoSong)
 }
 
-/// `PUT /api/v1/stage/every`: All parts (`{"value": true}`) or the Stage, as the title row's
-/// view switch.
+/// `PUT /api/v1/stage/every`: All parts on (`{"value": true}`) or off, the Stage shown, as the
+/// title row's All parts.
 pub async fn set_every(
     State(state): State<ApiState>,
     body: axum::body::Bytes,
@@ -248,6 +248,19 @@ pub async fn set_every(
         _ => return Err(ApiError::BadRequest("`value` is true or false".to_owned())),
     };
     stage(&state, StageCommand::Every(every)).await
+}
+
+/// `PUT /api/v1/stage/band`: the parts band over the Stage shown (`{"value": true}`) or hidden,
+/// as the title row's Parts band. Shown from All parts, it is shown once the Stage is.
+pub async fn set_band(
+    State(state): State<ApiState>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let band = match value_needed(&body)? {
+        ControlValue::Bool(band) => band,
+        _ => return Err(ApiError::BadRequest("`value` is true or false".to_owned())),
+    };
+    stage(&state, StageCommand::Band(band)).await
 }
 
 /// `PUT /api/v1/song/browsing`: the song list on the app's screen (`{"value": true}`), as the
