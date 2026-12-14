@@ -20,10 +20,10 @@ use crate::form::Insets;
 /// thresholds are near ten.
 pub const SLOP_POINTS: f32 = 10.0;
 
-/// How close to the top or bottom of a mobile screen, in points, a touch is treated as a system
-/// edge gesture (the app switcher, Control Center, Android's hidden bars) rather than a press on
-/// the app. Covers devices whose safe area is zero at that edge (an iPad's top, Android in
-/// immersive mode) without reaching the center of a 44-point button.
+/// How close to the top or bottom of a mobile screen, in points, a touch may be a system edge
+/// gesture (the app switcher, Control Center, Android's hidden bars): it still taps, but a finger
+/// that moves from there scrolls nothing and clicks nothing, leaving the swipe to the system.
+/// Covers devices whose safe area is zero at that edge (an iPad's top, Android in immersive mode).
 pub const SYSTEM_EDGE_POINTS: f32 = 16.0;
 
 /// Whether a finger landing at `y` pixels on a screen `height` pixels tall sits in the top or
@@ -144,6 +144,20 @@ impl Press {
 
 /// The `which` SDL gives a mouse event it made from a touch (`SDL_TOUCH_MOUSEID`).
 pub const TOUCH_MOUSE: u32 = u32::MAX;
+
+/// Whether a finger's cancel waits in SDL's queue. SDL reports a touch the system took away (an
+/// edge swipe, a system gesture) as the finger's mouse let go, then the cancel: read at that let
+/// go, a press is no tap when this says one follows.
+#[must_use]
+#[expect(
+    unsafe_code,
+    reason = "a look at SDL's event queue, which changes nothing"
+)]
+pub fn cancel_waiting() -> bool {
+    use sdl3::sys::events::{SDL_EVENT_FINGER_CANCELED, SDL_HasEvent};
+    // SAFETY: called from the thread reading SDL's events, with SDL running.
+    unsafe { SDL_HasEvent(SDL_EVENT_FINGER_CANCELED.0) }
+}
 
 /// Where the pointer is, in pixels, to light the button under it: where the mouse last moved,
 /// and where a finger is while it is down. A finger lifted takes it away, as a mouse leaving the

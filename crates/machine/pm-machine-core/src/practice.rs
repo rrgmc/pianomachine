@@ -3,6 +3,8 @@
 
 use pm_audio::Command;
 
+/// A song's own tempo, in percent: the speed a song opens at until the player sets another for it.
+pub const SPEED_FULL: u16 = 100;
 /// The speed's step, and its slowest and fastest, in percent.
 pub const SPEED_STEP: u16 = 5;
 /// The speed's larger step, in percent, on a right-click in the Practice panel.
@@ -43,7 +45,7 @@ pub struct Practice {
 impl Default for Practice {
     fn default() -> Self {
         Self {
-            speed: 100,
+            speed: SPEED_FULL,
             loop_a: None,
             loop_b: None,
             transpose: 0,
@@ -63,9 +65,10 @@ pub enum LoopSet {
 }
 
 impl Practice {
-    /// What a newly opened song starts with: the loop and the transpose are the song's, the rest
-    /// carries over.
-    pub fn for_new_song(&mut self) {
+    /// What a newly opened song starts with: the loop and the transpose are the song's, and so is
+    /// the speed, `speed` (what it was left at, or [`SPEED_FULL`]); the rest carries over.
+    pub fn for_new_song(&mut self, speed: u16) {
+        self.speed = speed.clamp(SPEED_MIN, SPEED_MAX);
         self.loop_a = None;
         self.loop_b = None;
         self.transpose = 0;
@@ -349,7 +352,7 @@ mod tests {
             practice.step_click_volume(true);
         }
         assert_eq!(practice.click_volume, 200);
-        practice.for_new_song();
+        practice.for_new_song(SPEED_FULL);
         assert_eq!(practice.click_volume, 200);
         assert!(matches!(practice.lasting()[3], Command::ClickVolume(200)));
     }
@@ -377,7 +380,24 @@ mod tests {
         }
         assert_eq!(practice.transpose, -TRANSPOSE_MAX);
         assert!(practice.step_transpose(false).is_none());
-        practice.for_new_song();
+        practice.for_new_song(SPEED_FULL);
         assert_eq!(practice.transpose, 0);
+    }
+
+    #[test]
+    fn a_new_song_plays_at_the_speed_it_was_left_at_within_the_speeds_reached() {
+        let mut practice = Practice::default();
+        practice.step_speed(false);
+        practice.metronome = true;
+        practice.for_new_song(70);
+        assert_eq!(
+            practice.speed, 70,
+            "the song's own speed, not the last song's"
+        );
+        assert!(practice.metronome, "the player's switches carry over");
+        practice.for_new_song(5);
+        assert_eq!(practice.speed, SPEED_MIN);
+        practice.for_new_song(SPEED_FULL);
+        assert_eq!(practice.speed, SPEED_FULL);
     }
 }

@@ -151,6 +151,13 @@ its curated parts until a view was picked).
   for it is read only while it has none, once, and left in place (2026-12-12).
 - **Lanes or switches given on the command line start the song as new**, then set what they say,
   so a command line shows the same every time (2026-12-12).
+- **The speed it was left at comes back with it, and a song never slowed down plays at its own
+  tempo** (2026-12-14; the speed had carried from one song to the next, so a song opened slowed
+  down for another). The person asked for the speed per song: a hard song is practiced slowly
+  sitting after sitting, and the next song is not. It is kept in the song's last setup beside its
+  parts, not in its views: a view is the parts by name, and a speed stepped while practicing
+  would mark it changed. The transpose and the loop still start afresh. `--speed` plays the song
+  named at that speed, whatever it was left at.
 
 ## A song's parts can be saved as views, kept by the player
 
@@ -216,7 +223,9 @@ and the player is the one who knows how they practice a song.
 - **Deleting a view asks for a second press** (Delete, or a right-click on it, twice within a
   moment), as Reset does: a view is the player's own work and there is no undo.
 - **Speed, transpose and the loop are not part of a view**: they are set for a passage and a sitting,
-  [as before](interface.md#the-players-switches-are-remembered-a-songs-are-not).
+  [as before](interface.md#the-players-switches-are-remembered-a-songs-are-not). The speed comes
+  back with the song's [last setup](#every-song-opens-as-it-was-left-and-views-keep-setups-by-name)
+  instead (2026-12-14).
 
 **The views live in a views folder of the person's, which a cloud drive can keep in step between
 their computers; a folder can also be saved to and loaded from by hand** (2026-12-02; for part of

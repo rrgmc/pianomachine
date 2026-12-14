@@ -2183,8 +2183,8 @@ impl Loaded {
 enum Left {
     /// Nothing kept: it opens as new.
     New,
-    /// Its last setup.
-    Last(views::View),
+    /// Its last setup, and the speed it was left at.
+    Last(views::last::Last),
 }
 
 /// What a press on the Stage drags until it lifts.
@@ -2739,9 +2739,9 @@ struct App {
     applied_view: Option<usize>,
     /// Where each song's last setup is kept ([`views::last`]).
     last: views::last::Store,
-    /// The song open's setup as last read or written, to tell when it has changed; `None` to
-    /// write it at the next look.
-    last_kept: Option<views::View>,
+    /// The song open's setup and speed as last read or written, to tell when they have changed;
+    /// `None` to write them at the next look.
+    last_kept: Option<(views::View, u16)>,
     /// When the song's setup was last looked at ([`LAST_EVERY`]).
     last_looked: Instant,
     /// The Views list, or the question an import asks, while it is open.
@@ -2807,7 +2807,14 @@ impl App {
         );
         self.song_number += 1;
         self.song_key = None;
-        self.practice.for_new_song();
+        // A song plays at the speed it was left at, or its own; the same song regrouped keeps
+        // the speed it plays at.
+        let speed = match &left {
+            _ if same_song => self.practice.speed,
+            Left::Last(last) => last.speed,
+            Left::New => practice::SPEED_FULL,
+        };
+        self.practice.for_new_song(speed);
         self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0);
         self.device.seek(0);
         if let Some(audio) = &mut self.audio {
@@ -2817,6 +2824,7 @@ impl App {
                 Arc::clone(&loaded.parts),
                 self.song_number,
             ));
+            audio.send(Command::Speed(self.practice.speed));
         }
         self.song_views = loaded
             .hash
@@ -2868,7 +2876,7 @@ impl App {
             return (loaded, Left::New);
         };
         if let Some(last) = self.last.load(&hash) {
-            let wanted = if last.by_channel {
+            let wanted = if last.setup.by_channel {
                 Grouping::ByChannel
             } else {
                 Grouping::Curated
@@ -2897,11 +2905,12 @@ impl App {
             return;
         };
         if let Left::Last(last) = left {
-            loaded.restore(&last);
+            loaded.restore(&last.setup);
         }
         self.sync_part_colors();
         self.lanes_changed();
-        self.last_kept = self.loaded.as_ref().map(|l| l.capture(String::new()));
+        let speed = self.practice.speed;
+        self.last_kept = (self.loaded.as_ref()).map(|l| (l.capture(String::new()), speed));
         self.last_looked = Instant::now();
     }
 
@@ -2917,11 +2926,11 @@ impl App {
         if self.last.dir().is_none() {
             return;
         }
-        let now = loaded.capture(String::new());
+        let now = (loaded.capture(String::new()), self.practice.speed);
         if self.last_kept.as_ref() == Some(&now) {
             return;
         }
-        if let Err(e) = self.last.save(hash, &self.title, &now) {
+        if let Err(e) = self.last.save(hash, &self.title, &now.0, now.1) {
             tracing::warn!(song = hash, "cannot keep the song's last setup: {e}");
         }
         self.last_kept = Some(now);
@@ -9482,6 +9491,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             }
             app.lanes_changed();
         }
+        // `--speed` plays the song named at that speed, whatever it was left at.
+        if args.practice.speed != practice::SPEED_FULL && app.loaded.is_some() {
+            app.practice.speed = args.practice.speed;
+            app.send(Command::Speed(args.practice.speed));
+        }
         if args.practice.transpose != 0 && app.loaded.is_some() {
             app.practice.transpose = args.practice.transpose;
             app.send(Command::Transpose(args.practice.transpose));
@@ -9685,14 +9699,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     let at = (x * scale, y * scale);
-                    if which == touch::TOUCH_MOUSE
+                    // A finger by the top or bottom edge may be the system's swipe: it waits, and
+                    // taps only if it lifts where it came down.
+                    app.edge_touch = which == touch::TOUCH_MOUSE
                         && pm_machine_core::window::WINDOW_IS_FIXED
-                        && touch::in_system_edge(at.1, pixels.1, app.safe, app.scale.pt(1.0))
-                    {
-                        app.edge_touch = true;
-                        continue;
-                    }
-                    app.edge_touch = false;
+                        && touch::in_system_edge(at.1, pixels.1, app.safe, app.scale.pt(1.0));
                     app.fling = None;
                     app.hide_highlights();
                     // A finger on the song list's scroll bar drags it, as the mouse does.
@@ -9700,7 +9711,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         let (x, y) = app.in_songs(&canvas, at);
                         app.browser_layout(&canvas).hit(0, x, y) == Some(BrowserHit::Scrollbar)
                     };
-                    if which == touch::TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at) {
+                    let waits =
+                        which == touch::TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at);
+                    if waits || app.edge_touch {
                         app.touch = Some(touch::Press::new(at, Instant::now()));
                     } else {
                         left_press(&mut app, &canvas, pixels, at);
@@ -9734,15 +9747,21 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     yrel,
                     ..
                 } => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    // A finger from the edge scrolls and drags nothing: moved, it is the system's
+                    // swipe, and lifted it clicks nothing.
                     if which == touch::TOUCH_MOUSE && app.edge_touch {
+                        let slop = touch::SLOP_POINTS * scale;
+                        if let Some(press) = &mut app.touch {
+                            press.moved(which, y * scale, Instant::now(), f32::MAX, slop);
+                        }
                         continue;
                     }
                     // A mouse moved hides a television's highlight; only an arrow shows it.
                     if xrel != 0.0 || yrel != 0.0 {
                         app.hide_highlights();
                     }
-                    let (points_w, _) = canvas.window().size();
-                    let scale = pixels.0 / points_w.max(1) as f32;
                     app.pointer.moved((x * scale, y * scale));
                     let line = app.drag_line(&app.browser_layout(&canvas));
                     let slop = touch::SLOP_POINTS * scale;
@@ -9803,14 +9822,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 } => {
                     // A finger lifted leaves no button lit, as if a mouse rested there.
                     app.pointer.lifted(which);
-                    if which == touch::TOUCH_MOUSE && app.edge_touch {
-                        app.edge_touch = false;
-                        continue;
-                    }
+                    let from_edge =
+                        which == touch::TOUCH_MOUSE && std::mem::take(&mut app.edge_touch);
+                    // The system took the touch away (a swipe, a gesture): SDL lets the finger go
+                    // before it says so, and that is no tap.
+                    let taken = which == touch::TOUCH_MOUSE && touch::cancel_waiting();
                     // A touch that did not become a drag is the click it waited to be.
                     if let Some(press) = app.touch.take() {
-                        if press.held {
-                            // A long press already acted.
+                        if press.held || taken || (press.dragged && from_edge) {
+                            // A long press already acted, or the touch was the system's, which
+                            // scrolled nothing to fling.
                         } else if press.dragged {
                             let line = app.drag_line(&app.browser_layout(&canvas));
                             app.fling = press.fling(Instant::now(), line, app.scale.pt(1.0));
@@ -11062,12 +11083,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let store = views::last::Store::at(dir.clone());
         let hash = pm_machine_core::prepared::song_hash(b"two parts");
-        store.save(&hash, "Two parts", &left).expect("kept");
+        store.save(&hash, "Two parts", &left, 80).expect("kept");
         let read = store.load(&hash).expect("read");
         let _ = std::fs::remove_dir_all(&dir);
 
         let mut again = two_parts();
-        again.restore(&read);
+        assert_eq!(read.speed, 80, "and the speed it played at");
+        again.restore(&read.setup);
         assert!(!again.every(), "a setup with lanes opens on the Stage");
         assert_eq!(again.switches(), before);
         assert_eq!(

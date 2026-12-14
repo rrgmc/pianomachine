@@ -385,8 +385,8 @@ have it off for one run.
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
 auto-fit, always showing the drum pads, the drums' box in the grid, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
-speed, the transpose and the loop belong to the song, and start afresh with each one; the parts
-are kept for each song: see below.
+speed, the transpose and the loop belong to the song: the transpose and the loop start afresh with
+each one, and the speed and the parts are kept for each song: see below.
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
 `~/Library/Application Support/PianoMachine` on macOS and `~/.config/pianomachine` on Linux;
 delete it to go back to the defaults. A switch given on the command line is for that run only.
@@ -397,9 +397,10 @@ them afresh.
 
 Each song opens with the parts as you last left them: its lanes, their names and settings, where
 they stand on the Stage, which lane each part is on, which parts are muted or soloed and their
-colors, curated or by channel, the chord part, and the drum tracks muted or soloed. Every song
-opens on the Stage, with All parts off. Nothing needs saving: a
-change is kept as you make it. The speed, the transpose and the loop still start afresh.
+colors, curated or by channel, the chord part, and the drum tracks muted or soloed. It plays at
+the speed you left it at, and a song you never slowed down at its own tempo, whatever speed the
+song before it played at. Every song opens on the Stage, with All parts off. Nothing needs saving:
+a change is kept as you make it. The transpose and the loop still start afresh.
 
 - **Reset** (**R**) starts the song again as it first opened, and that is what the next opening
   shows, until you change it again.
@@ -1040,6 +1041,7 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and s
 | **[** / **]** | Make the click quieter or louder, from 10% to 200% | `--click-volume 60` |
 
 - **Speed**: the notes fall at the same pace as the sound. The speed is shown at the top right.
+  Each song keeps its own: it opens at the speed it was left at.
 - **Loop**: the song goes back to A each time it reaches B, and **Home** goes to A.
 - **Transpose**: the notes fall onto the keys they now sound on. Drums stay as they are.
 - **Count-in**: playing from the start, or from A, counts in one bar of clicks first.
