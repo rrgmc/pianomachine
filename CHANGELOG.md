@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.21.0] - 2026-12-14
+
+### Added
+
+- The song list shows the version at the right end of the line at the bottom, so a phone, a tablet or a television can tell which build it runs.
+- Join bent notes, under Show bends in the View panel (or `--bend-join on|off`), draws a bend to the next key as one box over both keys, cut corner to corner in the two keys' colors. Off at first.
+- Each lane on the Stage has a ⋯ button at its top right that opens the lane's menu with a click or a tap, so a touch screen no longer needs a long press to reach it.
+- Show bends, in the View panel (or `--bends on|off`), draws the notes a song bends a note to: the note stays on the key you strike, and the key the pitch bends to gets a note of its own in its color, from when the bend gets halfway there, with an arrow into it; that key lights softer while it sounds. On at first.
+
+### Changed
+
+- A lane's keys no longer stretch wider than 0.4 of their height, so the notes falling onto them are not fat and a chord's notes stand apart; past that the keys are centered, dark on either side, and a note always keeps room for its letter.
+- Each song keeps its own speed: a song opens at the speed it was left at, and a song never slowed down opens at its own tempo, rather than at the speed of the song played before it.
+- A lane with one part, until you name it, is called by that part's name, such as Electric Bass (pick), rather than by its instrument family.
+- A song opens with no panel open, so the Stage and its parts band have the whole screen; Tab or a click on a band row opens the Lanes panel.
+
+### Fixed
+
+- On an iPad or a phone, a tap no longer lands on another button or goes unanswered when the screen reports a stray touch beside the finger, as an iPad charging on a cable does: tapping the speed's minus could open Parts, and buttons sometimes took several taps.
+- On a phone, the menu's button at the bar's left end answers a tap anywhere in the bar below and beside it, not only on the drawn button.
+- On an iPad or a phone, a tap near the top or bottom edge of the screen counts again: the lower part of Play and Pause, and the top of the title row's buttons, had stopped answering, so a song sometimes took several taps to pause. A swipe from the edge still goes to the system.
+- A tap the system takes away for one of its own gestures no longer presses the button it started on.
+
 ## [1.20.0] - 2026-12-14
 
 ### Added

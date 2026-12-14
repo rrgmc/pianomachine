@@ -1,1 +1,0 @@
-- Join bent notes, under Show bends in the View panel (or `--bend-join on|off`), draws a bend to the next key as one box over both keys, cut corner to corner in the two keys' colors. Off at first.

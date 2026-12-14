@@ -1,1 +1,0 @@
-- Each song keeps its own speed: a song opens at the speed it was left at, and a song never slowed down opens at its own tempo, rather than at the speed of the song played before it.
