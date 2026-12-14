@@ -1392,6 +1392,13 @@ fn view(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-bends-hint")),
             Control::Switch(c.bends, SideHit::Control(ControlHit::Bends)),
         );
+        if c.bends {
+            rows.row(
+                &w("panel-bend-join"),
+                Some(&w("panel-bend-join-hint")),
+                Control::Switch(c.bend_join, SideHit::Control(ControlHit::BendJoin)),
+            );
+        }
         if state.color_guide {
             rows.row(
                 &w("panel-color-guide"),

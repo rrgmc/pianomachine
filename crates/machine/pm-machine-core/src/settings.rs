@@ -474,10 +474,13 @@ pub struct DisplaySettings {
     /// Whether a falling note goes dark once it starts sounding, so the notes still to play
     /// stand out (the View panel). Off at first.
     pub dim_sounding: bool,
-    /// Whether a note its channel bends carries a ribbon following its pitch, and lights the key
-    /// it is bent to as it sounds (the View panel). On at first: a file without the key reads
-    /// it on.
+    /// Whether a note its channel bends shows the key it is bent to, as a note of its own with an
+    /// arrow into it, and lights that key as it sounds (the View panel). On at first: a file
+    /// without the key reads it on.
     pub bends: bool,
+    /// Whether a bend to the next key joins the two notes in one box cut corner to corner,
+    /// rather than an arrow (the View panel). Off at first.
+    pub bend_join: bool,
     /// Whether a lane of chords lights its keys in the notes' colors, by the scheme the notes
     /// are colored by, rather than in blue (the View panel). On at first: a file without the key
     /// reads it on, and so does one of settings version 1, when it was off at first, once.
@@ -610,6 +613,7 @@ impl Default for DisplaySettings {
             note_strength: false,
             dim_sounding: false,
             bends: true,
+            bend_join: false,
             chord_note_colors: true,
             staff_note_colors: false,
             neck_names: false,

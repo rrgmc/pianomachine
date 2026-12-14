@@ -371,6 +371,7 @@ fn control_name(control: ControlHit) -> &'static str {
         ControlHit::NoteStrength => "note-strength",
         ControlHit::DimSounding => "dim-sounding",
         ControlHit::Bends => "bends",
+        ControlHit::BendJoin => "bend join",
         ControlHit::ChordNoteColors => "chord-note-colors",
         ControlHit::StaffNoteColors => "staff-note-colors",
         ControlHit::NeckNames => "neck-names",

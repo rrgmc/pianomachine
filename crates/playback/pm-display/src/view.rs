@@ -395,9 +395,12 @@ pub struct Paint {
     /// Whether a note that has started is drawn dark, to the end of its fall: see
     /// [`DIM_SOUNDING`].
     pub dim_sounding: bool,
-    /// Whether a note its channel bends carries a ribbon following its pitch, and lights the key
-    /// it is bent to while it sounds: see [`pm_song::Bend`].
+    /// Whether a note its channel bends shows the key it is bent to, as a note of its own with an
+    /// arrow into it, and lights that key while it sounds: see [`pm_song::Bend`].
     pub bends: bool,
+    /// Whether a bend to the next key joins the two notes, for the bent stretch, in one box cut
+    /// corner to corner ([`joined_halves`]) rather than an arrow.
+    pub bend_join: bool,
     /// How far these notes fade back into the stage while another part is picked out on the
     /// screen, from 0 (not at all) to 1: see [`spotlight_strength`]. The part picked out keeps
     /// its own 0 and is drawn as it always is.
@@ -685,16 +688,34 @@ impl PartView for PianoRoll {
         }
         // The keys a bend takes a note to: a box of its own on each, in that key's color, from
         // the moment the bend reaches it, with an arrow into it from the key before. Drawn in the
-        // pass of the key bent to, over the notes struck.
+        // pass of the key bent to, over the notes struck; joined to the key struck, in the pass of
+        // the black key of the two, so neither note's own box is drawn over it.
         let mut bent_rects: Vec<FRect> = Vec::new();
         if paint.bends {
             for note in notes.iter().filter(|n| !n.drums && !n.bend.is_none()) {
                 for place in bent_places(frame, note) {
-                    if !paint.keys.paints(place.span.black) {
+                    let joined = joined_to(&paint, frame, note, &place);
+                    let black = place.span.black || joined.is_some_and(|struck| struck.black);
+                    if !paint.keys.paints(black) {
                         continue;
                     }
                     draw_bent(&mut pen, &mut names, frame, note, &place, &paint);
-                    bent_rects.push(place.rect);
+                    bent_rects.push(match joined {
+                        Some(struck) => {
+                            let (_, _, [top_left, _, bottom_right, _]) = joined_halves(
+                                note_rect(frame, struck, note),
+                                place.rect,
+                                place.key > note.key,
+                            );
+                            FRect::new(
+                                top_left.x,
+                                top_left.y,
+                                bottom_right.x - top_left.x,
+                                bottom_right.y - top_left.y,
+                            )
+                        }
+                        None => place.rect,
+                    });
                 }
             }
         }
@@ -874,6 +895,28 @@ fn draw_bent(
     } else {
         1.0
     };
+    // A bend to the next key, joined: one box over both keys for the bent stretch, the key
+    // struck's color below the cut and the key bent to's above, so the note is seen to turn into
+    // the other as it falls. A bend past the next key keeps the arrow: a box over both would
+    // cover the key between.
+    if let Some(struck) = joined_to(paint, frame, note, place) {
+        let b_sounding = !paint.silent && note.start_us <= now && now < note.end_us;
+        let b_dimmed = paint.dim_sounding && note.start_us <= now;
+        let b_color = paint.coloring.of(note.key);
+        let (b_fill, _) = note_colors(paint, b_color, note.velocity, b_sounding, b_dimmed);
+        let (struck_half, bent_half, outline) =
+            joined_halves(note_rect(frame, struck, note), rect, place.key > note.key);
+        pen.convex(&struck_half, b_fill);
+        pen.convex(&bent_half, fill);
+        pen.stroke(&[bent_half[0], bent_half[2]], false, 1.0, edge);
+        pen.stroke(&outline, true, lines, edge);
+        // Its name in the half of its own key that is all its color.
+        let own = FRect::new(rect.x, rect.y, rect.w, rect.h * 0.5);
+        if frame.names && !under_chord_label(frame, note_name(place.key), own) {
+            queue_label(names, note_name(place.key), own, rgb(text_on(fill)));
+        }
+        return;
+    }
     pen.framed(rect, fill, edge, lines);
     if frame.names && !under_chord_label(frame, note_name(place.key), rect) {
         queue_label(names, note_name(place.key), rect, rgb(text_on(fill)));
@@ -888,6 +931,55 @@ fn draw_bent(
         };
         draw_arrow(pen, tail, tip, (faded(WHITE), faded(theme::STAGE)));
     }
+}
+
+/// The key struck, where `place` is drawn joined to it ([`Paint::bend_join`]): a bend to the
+/// next key, a semitone either way.
+fn joined_to(
+    paint: &Paint,
+    frame: &Frame,
+    note: &Note,
+    place: &BentPlace,
+) -> Option<crate::keyboard::KeySpan> {
+    (paint.bend_join && note.key.abs_diff(place.key) == 1)
+        .then(|| frame.keyboard.span(note.key))
+        .flatten()
+}
+
+/// The box joining a note's box `struck` and the box `bent` of the next key it bends to, for
+/// the bent stretch: as tall as `bent`, as wide as both, cut from its corner on the struck side
+/// at the top to the bent side's at the bottom (`up` when the key bent to is the higher). Gives
+/// the struck key's half (wide at the bottom, where the note starts as written), the bent key's
+/// half (wide at the top), and the outline of the whole.
+pub(crate) fn joined_halves(
+    struck: FRect,
+    bent: FRect,
+    up: bool,
+) -> ([FPoint; 3], [FPoint; 3], [FPoint; 4]) {
+    let (x0, x1) = (
+        struck.x.min(bent.x),
+        (struck.x + struck.w).max(bent.x + bent.w),
+    );
+    let (top, bottom) = (bent.y, bent.y + bent.h);
+    let (from, to) = if up { (x0, x1) } else { (x1, x0) };
+    (
+        [
+            FPoint::new(from, top),
+            FPoint::new(from, bottom),
+            FPoint::new(to, bottom),
+        ],
+        [
+            FPoint::new(from, top),
+            FPoint::new(to, top),
+            FPoint::new(to, bottom),
+        ],
+        [
+            FPoint::new(x0, top),
+            FPoint::new(x1, top),
+            FPoint::new(x1, bottom),
+            FPoint::new(x0, bottom),
+        ],
+    )
 }
 
 /// An arrow's head, its length along the shaft and its half width across.
@@ -2214,6 +2306,30 @@ mod tests {
         let (b, c) = (middle(&keyboard, 71), middle(&keyboard, 72));
         assert_eq!((tail.x, tail.y), (b, 920.0 + (c - b) * 0.6));
         assert_eq!((tip.x, tip.y), (c, 920.0));
+    }
+
+    #[test]
+    fn a_joined_bend_is_the_struck_color_below_the_cut_and_the_bent_one_above() {
+        let struck = FRect::new(10.0, 100.0, 20.0, 300.0);
+        let bent = FRect::new(32.0, 200.0, 20.0, 100.0);
+        let (low, high, outline) = joined_halves(struck, bent, true);
+        let p = |x: f32, y: f32| FPoint::new(x, y);
+        // Up: the cut runs from the top left to the bottom right.
+        assert_eq!(low, [p(10.0, 200.0), p(10.0, 300.0), p(52.0, 300.0)]);
+        assert_eq!(high, [p(10.0, 200.0), p(52.0, 200.0), p(52.0, 300.0)]);
+        assert_eq!(
+            outline,
+            [
+                p(10.0, 200.0),
+                p(52.0, 200.0),
+                p(52.0, 300.0),
+                p(10.0, 300.0)
+            ]
+        );
+        // Down, struck on the right: mirrored.
+        let (low, high, _) = joined_halves(bent, struck, false);
+        assert_eq!(low, [p(52.0, 100.0), p(52.0, 400.0), p(10.0, 400.0)]);
+        assert_eq!(high, [p(52.0, 100.0), p(10.0, 100.0), p(10.0, 400.0)]);
     }
 
     #[test]

@@ -111,7 +111,12 @@ keyboard and the text.
   mixed toward the stage as a faded part is); the boxes join the faded rectangles. While the note
   sounds, `light_bent_key` lights the key of the stretch it is in at `BENT_KEY_LIGHT` (0.55) from
   the key's own color (`WHITE_KEY`, `BLACK_KEY`) to its pitch color, unless another note lights
-  it. The other views (the staff, the chord lanes) draw notes as written.
+  it. With `Paint::bend_join` (Join bent notes), a place one key from the key struck is drawn
+  instead by `joined_halves`: a box as tall as the place's and as wide as both keys' boxes, its
+  struck half (wide at the bottom) in the struck note's fill and its bent half in the place's, a
+  line along the cut and the place's edge around it, the name in the upper half of the bent key's
+  column; it has no arrow. Where either key is black it is drawn in the black keys' pass
+  (`joined_to`), so the narrower note's own box is not drawn over it. The other views (the staff, the chord lanes) draw notes as written.
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
   input) are marked over whatever color the key has: a thick outline just inside the key and a
   bar across it above its name, near black on a light fill and near white on a dark one (`held_mark`), so
