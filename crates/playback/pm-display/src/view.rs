@@ -1576,9 +1576,10 @@ fn label_size(chars: f32, scale: f32, layout: Layout) -> (f32, f32) {
 }
 
 /// The text scale of a sharp's small sign beside or over its letter at `scale`: half the letter's,
-/// in whole steps and at least 1, as the debug font loses strokes between them.
+/// rounded up to a whole step, as the debug font loses strokes between them: 1 by a letter at 2,
+/// 2 by one at 3 or 4, so the sign by a large letter is large enough to read.
 fn sign_scale(scale: f32) -> f32 {
-    (scale / 2.0).floor().max(1.0)
+    (scale / 2.0).ceil().max(1.0)
 }
 
 /// Whether `text` is a sharp's name, as C#: a letter and the sign.
@@ -2240,10 +2241,13 @@ mod tests {
         assert_eq!(fit("C", 200.0, 200.0, 4.0), Some((4.0, Layout::Across)));
         assert_eq!(fit("C", 30.0, 30.0, 4.0), Some((3.0, Layout::Across)));
         assert_eq!(fit("C", 20.0, 20.0, 4.0), Some((2.0, Layout::Across)));
-        // A sharp's letter grows too, its sign in whole steps: 1 beside a 3, 2 beside a 4.
+        // A sharp's letter grows too, its sign half of it rounded up: 1 by a 2, 2 by a 3 or a 4.
         assert_eq!(fit("C#", 34.0, 60.0, 4.0), Some((4.0, Layout::SharpAbove)));
-        assert_eq!(fit("C#", 34.0, 30.0, 4.0), Some((3.0, Layout::SharpBeside)));
-        assert_eq!(sign_scale(3.0), 1.0);
+        assert_eq!(fit("C#", 42.0, 30.0, 4.0), Some((3.0, Layout::SharpBeside)));
+        assert_eq!(fit("C#", 28.0, 50.0, 4.0), Some((3.0, Layout::SharpAbove)));
+        assert_eq!(fit("C#", 34.0, 30.0, 4.0), Some((2.0, Layout::Across)));
+        assert_eq!(sign_scale(2.0), 1.0);
+        assert_eq!(sign_scale(3.0), 2.0);
         assert_eq!(sign_scale(4.0), 2.0);
         // Every larger label fits inside its box.
         for (w, h) in [(34.0, 40.0), (34.0, 30.0), (60.0, 60.0)] {

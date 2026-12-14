@@ -586,7 +586,8 @@ frame still lights its pad; the lane skips notes that have ended.
   note's letter (`PianoRoll`, `draw_bent`) is laid out by `label_fit_up_to`, trying first the
   whole scales above 2 up to `view::note_letter_largest` of the lane's white key width (at most
   `NOTE_LETTERS_LARGEST`, 4, which `CARD_LETTERS_LARGEST` shares), and `under_chord_label` asks
-  `label_box_up_to` with the same largest; the keys' own letters stay at 2. `Frame::names` (from
+  `label_box_up_to` with the same largest; the keys' own letters stay at 2. A sharp's # is at
+  `sign_scale`, half its letter's scale rounded up: 1 by a 2, 2 by a 3 or a 4. `Frame::names` (from
   `Shown::note_names`) turns the falling notes' names off, and `Frame::repeated_names` (from
   `Shown::repeated_names`) off names only the first of a run of one key. Where runs start is
   found once per song, over all its notes, by `run_starts` (kept in `Screen::run_starts`, by note

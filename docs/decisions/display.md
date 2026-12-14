@@ -2562,6 +2562,9 @@ it has no room. The keys' own letters stay at 2** (2026-12-14).
   lane's notes and its cards read alike.
 - **The color is unchanged**: a letter is a dark shade of its note's own color on a light note,
   light gray on a dark one, as since note names came (2026-11-30); never plain black.
+- **A sharp's # is half its letter, rounded up**: by a letter at 3, the # was the debug font's
+  least, 8 pixels, too small to see on a black key's note; it is now 16, as by a letter at 4. By
+  the letter at 2, still the size on narrower keys, the # stays at 8.
 
 ## A lane of notes can simplify them: repeats merged, one octave
 
