@@ -51,6 +51,9 @@ pub struct Frame<'a> {
     /// plates included. They are drawn after the notes, so a note whose own letter would fall
     /// under one of them is drawn without it: the chord's name is the one that must be read.
     pub chord_labels: &'a [FRect],
+    /// How much of the lane's top right is kept clear, in pixels from its right edge: the lane's
+    /// "⋯" button stands there, so the last chord named in the corner ends short of it.
+    pub corner_clear: f32,
 }
 
 /// The strip of drum tracks beside the keyboard, in pixels: a track per [`DrumTrack`], or, when
@@ -2168,6 +2171,7 @@ mod tests {
             names: false,
             repeated_names: false,
             chord_labels: &[],
+            corner_clear: 0.0,
         }
     }
 

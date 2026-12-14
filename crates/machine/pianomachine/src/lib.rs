@@ -2494,9 +2494,9 @@ struct App {
     /// The list open over the Lanes panel, if any: a lane's settings, its parts to add, a part's
     /// lanes, or what a new lane shows. Never kept past the song or the panel.
     lanes_list: Option<LanesList>,
-    /// The menu a right-click (or a long press) on a lane on the Stage opened, if any: the lane's
-    /// settings, or one setting's values, and where in the window it hangs from. Never kept past
-    /// the song.
+    /// The menu a lane's "⋯", or a right-click (or a long press) on a lane, on the Stage opened,
+    /// if any: the lane's settings, or one setting's values, and where in the window it hangs
+    /// from. Never kept past the song.
     lane_menu: Option<(LanesList, (f32, f32))>,
     /// The list open over the Parts panel, if any: a part's lanes, or the chord part. Never kept
     /// past the song or the panel.
@@ -5818,8 +5818,8 @@ impl App {
         .flatten()
     }
 
-    /// Opens lane `letter`'s menu hung from `at`, in the window's pixels: a right-click or a long
-    /// press on the lane on the Stage.
+    /// Opens lane `letter`'s menu hung from `at`, in the window's pixels: a click on the lane's
+    /// "⋯", or a right-click or a long press on the lane on the Stage.
     fn open_lane_menu(&mut self, letter: Letter, at: (f32, f32)) {
         self.close_lists();
         self.shapes_open = false;
@@ -7140,6 +7140,16 @@ impl App {
         }
         // While arranging the Stage is Arrange's; else a press by a divider drags it.
         if self.stage_press(x, y) {
+            return;
+        }
+        // A lane's "⋯" opens its menu, as a right-click or a long press on the lane does: the
+        // menu at a tap, for a touch screen.
+        if let Some(letter) = self
+            .screen
+            .lane_more_hit(x, y)
+            .and_then(|lane| Letter::from_index(usize::from(lane)))
+        {
+            self.open_lane_menu(letter, (wx, wy));
             return;
         }
         // A part's picture in a lane's label picks the part, as its notes do; the rest of the

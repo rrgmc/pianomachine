@@ -2349,6 +2349,19 @@ the lane, from its label to the foot of its keys, it opens the menu. All parts a
 grid are no lane, and have none. A menu for the lane alone, without the settings, was weighed and
 turned down: the settings are what the person asked to reach.
 
+**Each lane has a "⋯" button at the top right of its falling area that opens the same menu at a
+click or a tap, on every device** (2026-12-14). On the iPad the long press was the only way in,
+and nothing on the lane said it was there; a button is seen, and a tap is quicker than a hold. It
+stands at the right, across the lane from its label, so it covers no more of the notes than a
+corner: a dark square the notes show through, three light dots on it, as tall as the label's chip.
+The label stops short of it, and a lane too narrow for both keeps its label and has no button, the
+right-click and the long press still opening the menu. The last chord, where it is named in that
+corner, moves left to end short of the button rather than under it. It is shown on desktops too, as the same
+screen runs there and a button is easier to find than a right-click; not while arranging, where a
+box is moved and not opened, and not on All parts, which has no menu. A button beside the lane's
+name was weighed and turned down: the name and the parts' pictures after it change length, so the
+button would move, and it would sit over the notes the player reads first.
+
 ## Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape
 
 *Holds as the compact layout's since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12).*
