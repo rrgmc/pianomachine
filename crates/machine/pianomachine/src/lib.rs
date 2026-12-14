@@ -1551,10 +1551,17 @@ impl Loaded {
         self.derived = Derived::of(&self.lanes, &self.parts, &self.muted, &self.solo);
     }
 
-    /// The families of lane `letter`'s parts, in the app's language: what the lane is called
-    /// while the player has not named it, one family or two joined by "+" ("Keys+Bass"). Empty
-    /// for a lane with no part, or with parts of more than [`LANE_FAMILIES_NAMED`] families.
-    fn lane_family(&self, letter: Letter) -> String {
+    /// What lane `letter` is called while the player has not named it, in the app's language: the
+    /// name of its one part, as the Parts panel shows it ("Electric Bass (pick)"); with more, its
+    /// parts' families, one or two joined by "+" ("Keys+Bass"). Empty for a lane with no part, or
+    /// with parts of more than [`LANE_FAMILIES_NAMED`] families.
+    fn lane_default_name(&self, letter: Letter) -> String {
+        if let [part] = self.lanes.parts_on(letter)[..]
+            && let Some(name) = self.parts.parts.get(part).map(|p| p.name.trim())
+            && !name.is_empty()
+        {
+            return words::instrument_name(name);
+        }
         let families = &self.derived.by_letter.families[letter.index()];
         if families.len() > LANE_FAMILIES_NAMED {
             return String::new();
@@ -1567,11 +1574,12 @@ impl Loaded {
     }
 
     /// What lane `letter` is called: the name the player gave it, else
-    /// [its parts' family](Loaded::lane_family); empty for neither.
+    /// [its default name](Loaded::lane_default_name): its one part's, else its parts' families;
+    /// empty for neither.
     fn lane_called(&self, letter: Letter) -> String {
         let name = &self.derived.by_letter.names[letter.index()];
         if name.is_empty() {
-            self.lane_family(letter)
+            self.lane_default_name(letter)
         } else {
             name.clone()
         }
@@ -5270,7 +5278,7 @@ impl App {
                 LaneLine {
                     letter,
                     name: naming.map_or_else(|| lane.name.clone(), |(_, text)| text.clone()),
-                    family: loaded.lane_family(letter),
+                    default_name: loaded.lane_default_name(letter),
                     naming: naming.is_some(),
                     shows: lane.shows,
                     from: lane.from,
@@ -10466,7 +10474,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unnamed_lane_is_called_by_up_to_two_families_and_a_name_wins() {
+    fn an_unnamed_lane_is_called_by_its_one_part_or_up_to_two_families_and_a_name_wins() {
         let song = Song::default();
         let part = |name: &str, program| pm_song::Part {
             name: name.into(),
@@ -10479,6 +10487,8 @@ mod tests {
                 part("Acoustic Piano", 0),
                 part("Electric Bass", 33),
                 part("Strings", 48),
+                part("Bright Piano", 1),
+                part("", 34),
             ],
         );
         let mut loaded = Loaded::new(song, parts);
@@ -10486,13 +10496,28 @@ mod tests {
         loaded.lanes_changed();
         let keys = family_word(pm_display::PartKind::Keys);
         let bass = family_word(pm_display::PartKind::Bass);
-        assert_eq!(loaded.lane_called(a), keys);
+        assert_eq!(
+            loaded.lane_called(a),
+            words::instrument_name("Acoustic Piano"),
+            "one part: its name"
+        );
+        loaded.lanes.put(3, Some(a));
+        loaded.lanes_changed();
+        assert_eq!(loaded.lane_called(a), keys, "two pianos: their family");
+        loaded.lanes.put(3, None);
         loaded.lanes.put(1, Some(a));
         loaded.lanes_changed();
         assert_eq!(loaded.lane_called(a), format!("{keys}+{bass}"));
         loaded.lanes.put(2, Some(a));
         loaded.lanes_changed();
         assert_eq!(loaded.lane_called(a), "", "three families: no name");
+        let b = loaded.lanes.put_on_new(4).unwrap();
+        loaded.lanes_changed();
+        assert_eq!(
+            loaded.lane_called(b),
+            bass,
+            "one part with no name: its family"
+        );
         loaded.lanes.edit(a, |lane| lane.name = "Band".into());
         loaded.lanes_changed();
         assert_eq!(loaded.lane_called(a), "Band", "the player's name wins");

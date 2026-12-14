@@ -705,14 +705,15 @@ falls on; so is the lane of chords or lyrics while the Chords or Lyrics line is 
 frames a lane only where the drums have one of their own. A lane of drums shows their tracks, as
 [Drums](#drums) says.
 
-**A lane is named after its parts** until you name it: while every part on it is of one instrument
-family, it is called by that family, such as **Keys**, **Bass** or **Strings**; with parts of two
-families, by both, as **Keys+Bass**; with three or more it has no name. The name follows as parts
-come and go.
+**A lane is named after its parts** until you name it: with one part, it is called by that part's
+name, as the Parts panel shows it, such as **Electric Bass (pick)**; with more, while every part on
+it is of one instrument family, it is called by that family, such as **Keys**, **Bass** or
+**Strings**; with parts of two families, by both, as **Keys+Bass**; with three or more it has no
+name. The name follows as parts come and go.
 **Name a lane** yourself, such as "Right hand": click its name at the top of the lane, pick
 **Rename** in its settings, or press **Alt+N** for the lane of the part picked, then type the name
 and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away, so the lane is
-named after its parts again. Your name always wins over the family. The name shows at the top of
+named after its parts again. Your name always wins over the part's name or the family. The name shows at the top of
 the lane, after its letter, in its box while you arrange the lanes, on its card, and in the lists
 of lanes. A view keeps the name you gave it.
 
