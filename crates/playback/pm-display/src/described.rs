@@ -370,6 +370,7 @@ fn control_name(control: ControlHit) -> &'static str {
         ControlHit::SoftColors => "soft-colors",
         ControlHit::NoteStrength => "note-strength",
         ControlHit::DimSounding => "dim-sounding",
+        ControlHit::Bends => "bends",
         ControlHit::ChordNoteColors => "chord-note-colors",
         ControlHit::StaffNoteColors => "staff-note-colors",
         ControlHit::NeckNames => "neck-names",
@@ -411,7 +412,8 @@ pub struct LanesDescription {
 pub struct DescribedLane {
     /// Its letter.
     pub letter: Letter,
-    /// What it is called: its name, else its parts' family, else what it shows.
+    /// What it is called: its name, else its one part's name or its parts' families, else what it
+    /// shows.
     pub called: String,
     /// What its badge says it shows: "Notes", "Chart · Guitar".
     pub badge: String,

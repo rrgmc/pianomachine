@@ -401,6 +401,7 @@ fn stray_free(notes: &[(u64, u64, u8)]) -> Option<(u8, u8)> {
                 channel: 0,
                 drums: false,
                 track: 0,
+                bend: pm_song::Bend::NONE,
             })
             .collect(),
         ..Song::default()

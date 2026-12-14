@@ -471,9 +471,17 @@ app** (2026-12-13). SDL defaults borderless iOS windows to `preferredScreenEdges
 = UIRectEdgeAll`, which gave the first swipe to the app and made opening the app switcher or Control
 Center take two swipes; setting `SDL_IOS_HIDE_HOME_INDICATOR=1` auto-hides the home indicator while
 returning `UIRectEdgeNone` (and keeping the status bar hidden), so a single swipe reaches iOS. On
-both iOS and Android, touch presses starting outside the top/bottom safe area or within 16 points of
-the top or bottom edge are ignored, and `FingerCanceled`, `FocusLost` and `AppWillEnterBackground`
-cancel any active touch or fling so OS-taken gestures never scroll or fling the screen.
+both iOS and Android, a touch starting outside the top/bottom safe area or within 16 points of
+the top or bottom edge scrolls, drags and flings nothing, and `FingerCanceled`, `FocusLost` and
+`AppWillEnterBackground` cancel any active touch or fling so OS-taken gestures never scroll or
+fling the screen.
+
+- **A touch by the edge still taps** (2026-12-14): lifted where it came down, it clicks; moved, it
+  is the system's swipe and clicks nothing. Ignored outright, it took the lower part of Play and
+  Pause and the top of the title row's buttons with it on an iPad, whose layout runs to the
+  window's edges, and a song took several taps to pause.
+- **A touch the system takes is no tap** (2026-12-14): SDL reports it as the finger let go and then
+  the cancel, so a let go with a cancel waiting behind it in SDL's queue clicks nothing.
 
 ## Songs are picked in the app's own window
 
@@ -1551,7 +1559,9 @@ repeated names, auto-fit, the drum tracks always shown (D), the drum tracks kept
 the color scheme** (2026-12-01; the drum tracks added the same day, being how the player
 likes to see every song). Those that belong to the song open
 are not: the speed, the transpose, the loop, the parts and grouping by channel, and the number of
-lanes, which follow the song's parts. A player who turns the lyrics off, or auto-fit on, means it
+lanes, which follow the song's parts. The speed and the parts are kept with the song instead,
+[as it was left](parts.md#every-song-opens-as-it-was-left-and-views-keep-setups-by-name)
+(2026-12-14 for the speed). A player who turns the lyrics off, or auto-fit on, means it
 for every song, and setting them again at every start is the chore; a speed or a loop set for one
 hard passage would be wrong for the next song.
 

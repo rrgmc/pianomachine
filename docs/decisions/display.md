@@ -768,6 +768,41 @@ as the default.
 - **The key it lights keeps the full color**, so what sounds now is still said, on the keys.
 - **Drum hits are left alone**: a hit is a flash, with nothing to hold.
 
+## A bent note keeps its box on the key struck, and the key it bends to gets one of its own
+
+**A note its channel's pitch bend moves half a semitone or more keeps its box on the key struck;
+each key the bend takes it to gets a box of its own, in that key's color, from the moment the
+pitch is halfway there to the moment it is halfway back, with a white arrow into it from the key
+the pitch comes from. While it sounds, that key lights in a softer shade (0.55 of the way from
+the key's own color to its pitch color). The View panel's Show bends, or `--bends on|off`, turns
+it off; on at first, remembered as the other switches are** (2026-12-14, the look settled with the
+person). A saxophone's B in a pop song bent at once to C sounded as C and fell as B: the screen
+named a note that is barely heard. The sound already followed the bend.
+
+- **The box stays on the key struck**: it is the key to press, and on a keyboard with a
+  pitch-bend wheel the arrow is when to roll it. Moving the box to the key it sounds as would ask
+  for a key that plays the wrong note.
+- **The key bent to is a note like any other**, in its own color and named: what is heard is a C,
+  so it reads as a C. A ribbon following the pitch was tried first and dropped the same day: in
+  the struck note's color it named the wrong pitch, colored by key it read as a strange shape, and
+  neither looked like a note. A corner of the box cut on the side the bend comes from was tried
+  with the arrow, and dropped: the arrow said it alone.
+- **From halfway there** (`Bend::keys`): the moment the pitch is nearer that key than the one
+  before, as a key is named by the nearest pitch. A bend that jumps, as most in files do, starts it
+  at the jump; a slide, part way through. The moment it starts moving and the moment it is
+  there were the other two choices.
+- **A key a slide only passes, for under 40 ms, gets no box**: a glide from B to C# is a C#, not a
+  C and a C#.
+- **Half a semitone or more** (`Bend::SHOWN_CENTS`, 50 cents): where the pitch is nearer another
+  key than its own. A file's expressive wobble is mostly a few cents to a fifth of a semitone (116
+  of the 159 notes of that saxophone part), and drawing it would mark nearly every note.
+- **The curve keeps four points** (`Bend::POINTS`), enough for a bend up and back or a scoop and a
+  fall; a drift of under 15 cents from a step is the same step. A bend is a held step until the
+  next message, so a bend held still and then moved is not drawn as a slow glide.
+- **The bend range is the channel's own** (registered parameter 0, two semitones until a file
+  sets it), as the synthesizer reads it.
+- **On at first**: what is drawn is what is heard, and a song without bends draws nothing new.
+
 ## What is being played is edged in white on every lane
 
 **On every lane, not only the falling notes, what is being played is marked as a falling note
@@ -2235,7 +2270,9 @@ all-range`; the numbers are in [the app's notes](../architecture/app.md#all-meas
 
 *Since [Pocket's lanes follow the full app's](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape)
 (2026-12-12), each lane fills its box of the shape picked, the shapes' boxes split evenly; the
-rest holds.*
+rest holds. Since [stretched keys stop at 0.4 of their
+height](#stretched-keys-stop-at-04-of-their-height-so-the-notes-are-not-fat) (2026-12-14), the
+cap is 0.4, not 1.05, and binds on a phone too.*
 
 **On Pocket's lanes, each lane fills its whole cell: its keys are the part's range, widened, not
 capped against their height and centered. Two lanes side by side share the width evenly; a white
@@ -2456,6 +2493,31 @@ the row heights, and lanes as wide as their keys).
   another kind of lane, or Reset, or the song closes, so a lane made again comes back where it
   stood, as [its name and settings
   do](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter).
+
+## Stretched keys stop at 0.4 of their height, so the notes are not fat
+
+**A lane's keys stretch to fill its box only until a white key is 0.4 of the keys' height wide;
+past that the keyboard is centered, dark on either side. The notes fall as wide as their keys, as
+everywhere. A white key is never held narrower than its note's letter needs at its largest**
+(2026-12-14). This replaces the cap of 1.05 that [the
+boxes](#the-lanes-stand-in-a-layout-of-boxes-split-in-two) and [Pocket's
+lanes](#pockets-lanes-stretch-to-fill-their-width) had.
+
+- **Why**: keys stretched up to 1.05 of their height dropped notes as wide as they are: on an iPad
+  in landscape a chord of three or more read as one wall of color, the notes touching and the gaps
+  between them gone.
+- **Narrower keys, not narrower notes**: a cap on the notes alone, centered on keys still
+  stretched, was built first and turned down the same day. The notes at the keys must be as wide
+  as the keys they fall onto, or where a note lands no longer reads; dark beside the keys is the
+  smaller cost.
+- **0.4, a little over the full app's 0.35 cap on keys**: the person judged a lane with keys about
+  0.39 of their height wide good as it was. At 0.4 such a lane is untouched.
+- **The letter comes first**: a note's letter is what is read while playing, so however short the
+  keys, a white key stays wide enough for its note's letter at its largest (`WHITE_FOR_LETTER`). A
+  lane with no room for that is as narrow as its room makes it.
+- **Phones too**: an octave across a portrait iPhone, keys about 0.8 of their height wide before,
+  is now about half the width, centered. Pocket's lanes filled the phone so each note was wider;
+  that is now traded for notes that stand apart, the same rule on every screen.
 
 ## A lane of notes can simplify them: repeats merged, one octave
 

@@ -160,6 +160,15 @@ lane of names. With **Darken sounding notes** on, nothing is edged, as on the fa
   until it has fallen out of sight. The notes still to play are then the brightest on the
   screen, so the next one is easy to find, even while a long note is held. The dark note still
   shows how long to hold it, and the key it lights keeps the full color. Off at first; start with `--dim-sounding on` to have it on.
+- **Show bends** in the View panel draws the notes a song bends a note's pitch to (a saxophone
+  sliding up a semitone, a guitar bending a string a tone and back). The note stays on the key
+  you strike, as always; beside it, the key the pitch bends to gets a note of its own, in that
+  key's color, from the moment the bend gets halfway there until it comes back, and a white
+  arrow points into it from the note it comes from. While it sounds, that key lights too, in a
+  softer shade than the key you hold. On a keyboard with a pitch-bend wheel, strike the note and
+  roll the wheel as the arrow comes. Only bends of half a semitone or more are drawn; the small
+  wobble a song adds for expression is left out, and so is a key a quick slide only passes. On
+  at first; start with `--bends off` to have it off.
 - **Timeline under the seek bar** in the View panel draws a combined activity chart of all parts on the
   lanes directly under the seek slider in the bottom bar, aligned with the playhead and loop
   markers, so you can see where your parts play even with the Parts panel closed. Clicking or
@@ -385,8 +394,8 @@ have it off for one run.
 
 The metronome, the count-in and its click volume, the lyrics, the note names, the repeated names,
 auto-fit, always showing the drum pads, the drums' box in the grid, the colors and softer colors, the language and the instrument names stay as you last set them, the next time you start PianoMachine. On a computer the window also opens where you left it, at the size you left it; if that place is on a monitor that is no longer there, it opens in the middle of the screen. The
-speed, the transpose and the loop belong to the song, and start afresh with each one; the parts
-are kept for each song: see below.
+speed, the transpose and the loop belong to the song: the transpose and the loop start afresh with
+each one, and the speed and the parts are kept for each song: see below.
 They are kept in `settings.json`, in `%APPDATA%\PianoMachine` on Windows,
 `~/Library/Application Support/PianoMachine` on macOS and `~/.config/pianomachine` on Linux;
 delete it to go back to the defaults. A switch given on the command line is for that run only.
@@ -397,9 +406,10 @@ them afresh.
 
 Each song opens with the parts as you last left them: its lanes, their names and settings, where
 they stand on the Stage, which lane each part is on, which parts are muted or soloed and their
-colors, curated or by channel, the chord part, and the drum tracks muted or soloed. Every song
-opens on the Stage, with All parts off. Nothing needs saving: a
-change is kept as you make it. The speed, the transpose and the loop still start afresh.
+colors, curated or by channel, the chord part, and the drum tracks muted or soloed. It plays at
+the speed you left it at, and a song you never slowed down at its own tempo, whatever speed the
+song before it played at. Every song opens on the Stage, with All parts off. Nothing needs saving:
+a change is kept as you make it. The transpose and the loop still start afresh.
 
 - **Reset** (**R**) starts the song again as it first opened, and that is what the next opening
   shows, until you change it again.
@@ -662,9 +672,11 @@ right and top to bottom, as the shapes in **Shapes** stand the lanes. A hidden l
 and the others take its room; shown again, it comes back where it was. A lane that goes keeps its
 place too, for when it comes back.
 
-A box keeps its size while the song plays. Its lane's keys stretch to fill its width, as far as
-they still look like keys for the box's height, and are centered in it, so auto-fit changing the
-keys never slides the lanes about. Each lane shows only the keys of the parts on it. If a lane's
+A box keeps its size while the song plays. Its lane's keys stretch to fill its width, until a
+white key is a little under half as wide as the keys are tall: the notes fall as wide as their
+keys, and wider ones would run into each other, a chord's notes one block of color. Past that the
+keys are centered in the box, dark on either side, so auto-fit changing the keys never slides the
+lanes about. However short the keys, a note stays wide enough for its letter. Each lane shows only the keys of the parts on it. If a lane's
 keys get too narrow to read, it says **Too narrow** across its top until you widen the window,
 widen its box, or put parts on fewer lanes (the **All parts** side skips the warning). A lane of
 drums keeps its tracks and pads, stretched to fill its box as keys are.
@@ -706,14 +718,15 @@ falls on; so is the lane of chords or lyrics while the Chords or Lyrics line is 
 frames a lane only where the drums have one of their own. A lane of drums shows their tracks, as
 [Drums](#drums) says.
 
-**A lane is named after its parts** until you name it: while every part on it is of one instrument
-family, it is called by that family, such as **Keys**, **Bass** or **Strings**; with parts of two
-families, by both, as **Keys+Bass**; with three or more it has no name. The name follows as parts
-come and go.
+**A lane is named after its parts** until you name it: with one part, it is called by that part's
+name, as the Parts panel shows it, such as **Electric Bass (pick)**; with more, while every part on
+it is of one instrument family, it is called by that family, such as **Keys**, **Bass** or
+**Strings**; with parts of two families, by both, as **Keys+Bass**; with three or more it has no
+name. The name follows as parts come and go.
 **Name a lane** yourself, such as "Right hand": click its name at the top of the lane, pick
 **Rename** in its settings, or press **Alt+N** for the lane of the part picked, then type the name
 and press **Enter**; **Esc** leaves it as it was, and an empty name takes it away, so the lane is
-named after its parts again. Your name always wins over the family. The name shows at the top of
+named after its parts again. Your name always wins over the part's name or the family. The name shows at the top of
 the lane, after its letter, in its box while you arrange the lanes, on its card, and in the lists
 of lanes. A view keeps the name you gave it.
 
@@ -1040,6 +1053,7 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and s
 | **[** / **]** | Make the click quieter or louder, from 10% to 200% | `--click-volume 60` |
 
 - **Speed**: the notes fall at the same pace as the sound. The speed is shown at the top right.
+  Each song keeps its own: it opens at the speed it was left at.
 - **Loop**: the song goes back to A each time it reaches B, and **Home** goes to A.
 - **Transpose**: the notes fall onto the keys they now sound on. Drums stay as they are.
 - **Count-in**: playing from the start, or from A, counts in one bar of clicks first.

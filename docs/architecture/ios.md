@@ -124,6 +124,14 @@ always); on iOS that is `idleTimerDisabled`.
   ten points away made the tap a drag, which clicks nothing, so the tap was lost. Reproduced on
   Windows by injecting touches with the cursor resting elsewhere on the window (2026-12-06); the
   likely cause of a tap on Parts lost once in the iPad simulator, not confirmed there.
+- **A touch by the top or bottom edge waits, and never scrolls** (`touch::in_system_edge`): it may
+  be the system's swipe, so moved it clicks nothing, but lifted where it came down it taps. Ignored
+  outright (2026-12-13 to 12-14), it took about 20 points off the foot of Play and Pause on an
+  iPad, whose whole layout runs to the window's edges under the home indicator's inset.
+- **SDL lets go of a finger the system takes before it says so**: `touchesCancelled` goes through
+  `SDL_SendTouch` as `FINGER_CANCELED`, whose mouse emulation sends the touch mouse's button up
+  first and queues the cancel after it. So the app looks for a cancel waiting in the queue
+  (`touch::cancel_waiting`, `SDL_HasEvent`) when the finger lifts, and clicks nothing then.
 - **A finger lifted lights nothing** (`touch::Hover`): SDL leaves the
   mouse where the finger lifted, so the button last tapped stayed lit as if hovered, and a lit
   Pin or Timelines no longer said whether it was on. The pointer is where the mouse last moved,

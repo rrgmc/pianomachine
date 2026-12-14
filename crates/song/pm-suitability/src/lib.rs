@@ -488,6 +488,7 @@ mod tests {
                 channel,
                 track: 0,
                 drums: channel == pm_song::DRUM_CHANNEL,
+                bend: pm_song::Bend::NONE,
             };
             for (time_us, command, data2) in [(note.start_us, 0x90, 100), (note.end_us, 0x80, 0)] {
                 events.push(Event {

@@ -92,7 +92,8 @@ pub struct Overlay {
     /// the parts' names, the lists' lines) arrives already in it.
     pub locale: sm_locale::Locale,
     /// What each lane is called, by lane number from 0, drawn at its top after its number and
-    /// in its box while arranging: the name the player gave it, else its parts' family; empty,
+    /// in its box while arranging: the name the player gave it, else its one part's name or its
+    /// parts' families; empty,
     /// or past the list, for a lane called nothing. A lane is labeled whenever one is named,
     /// even alone.
     pub lane_names: Vec<String>,
@@ -343,6 +344,9 @@ pub struct Shown<'a> {
     /// Whether a note is drawn dark once it starts sounding, to the end of its fall, so the notes
     /// still to play are the brightest on the stage; the key it lights keeps its full color.
     pub dim_sounding: bool,
+    /// Whether a note its channel bends carries a ribbon following its pitch, and lights the key
+    /// it is bent to as it sounds ([`pm_song::Bend`]).
+    pub bends: bool,
     /// Whether a lane of chords lights its chords' keys in the notes' colors, as
     /// [`Shown::scheme`] colors them, rather than all in one blue.
     pub chord_note_colors: bool,
@@ -806,11 +810,10 @@ impl Screen {
     /// do not make fat notes; the keyboard is centered in the room left over.
     const MAX_WHITE_SHARE: f32 = 0.35;
     /// A white key's widest in a stretched box of [the layout](Shown::layout), against the
-    /// keyboard's height: three times [`Screen::MAX_WHITE_SHARE`]. On a phone it never binds (an octave
-    /// across a portrait iPhone, the narrowest range a lane beside another is given, has keys
-    /// about 0.8 of their height wide); it only keeps a window far wider than tall from drawing
-    /// keys like paving stones.
-    const STRETCH_WHITE_SHARE: f32 = 1.05;
+    /// keyboard's height, the keyboard centered in the room left over: a little over
+    /// [`Screen::MAX_WHITE_SHARE`]. A note falls as wide as its key, so keys any wider make fat
+    /// notes, and the notes of a chord of three or more run into one wall of color.
+    const STRETCH_WHITE_SHARE: f32 = 0.4;
     /// A stage's share of its height the keys take on a tall screen; see [`Screen::keys_h_at`].
     const KEYS_SHARE: f32 = 0.18;
     /// A stage's share of its height the keys take on a short screen; see [`Screen::keys_h_at`].
@@ -1337,9 +1340,12 @@ impl Screen {
     }
 
     /// The widest a white key gets in a stretched box of [the layout](Shown::layout) under keys
-    /// `keys_h` pixels tall: [`Screen::STRETCH_WHITE_SHARE`] of their height.
+    /// `keys_h` pixels tall: [`Screen::STRETCH_WHITE_SHARE`] of their height, but never so
+    /// narrow that a white key's note loses the size of its letter ([`view::WHITE_FOR_LETTER`]).
     fn stretched_white(keys_h: f32) -> f32 {
-        (keys_h * Self::STRETCH_WHITE_SHARE).max(NARROW_WHITE)
+        (keys_h * Self::STRETCH_WHITE_SHARE)
+            .max(view::WHITE_FOR_LETTER)
+            .max(NARROW_WHITE)
     }
 
     /// The height the keys take in the stage being drawn, `height` pixels tall: [what it is told
@@ -4870,6 +4876,7 @@ impl Screen {
                 keys,
                 strength: shown.note_strength,
                 dim_sounding: shown.dim_sounding,
+                bends: shown.bends,
                 // The last list is the notes in no part, so it is never the part picked out.
                 faded: match shown.spotlight {
                     Some((lit, strength)) if !lit.lights(part) => strength,
@@ -5075,9 +5082,9 @@ impl Screen {
                 }
                 let lit = lit[usize::from(key)];
                 let (rect, base): (FRect, Rgb) = if span.black {
-                    (FRect::new(span.x, y, span.w, h * 0.62), (20, 20, 24))
+                    (FRect::new(span.x, y, span.w, h * 0.62), view::BLACK_KEY)
                 } else {
-                    (FRect::new(span.x, y, span.w, h), (235, 235, 230))
+                    (FRect::new(span.x, y, span.w, h), view::WHITE_KEY)
                 };
                 pen.framed(rect, lit.unwrap_or(base), (60, 60, 66), 1.0);
                 let label = match (lit, span.black) {
@@ -7404,6 +7411,7 @@ mod tests {
             channel: 0,
             track: 0,
             drums: false,
+            bend: pm_song::Bend::NONE,
         };
         // Ended 100 ms ago: still falling between the line and the keys. Ended 300 ms ago: gone.
         let notes = [note(800_000, 900_000), note(500_000, 700_000)];
@@ -7573,6 +7581,7 @@ mod tests {
             channel: 0,
             track: 0,
             drums: false,
+            bend: pm_song::Bend::NONE,
         };
         // C and C# from 200 to 600 us: from y 400 to y 0 (cut at the top). An ended note is gone.
         let notes = [note(60, 200, 600), note(61, 200, 600), note(62, 0, 0)];
@@ -7979,6 +7988,7 @@ mod tests {
                 channel: DRUM_CHANNEL,
                 track: 0,
                 drums: true,
+                bend: pm_song::Bend::NONE,
             }],
             duration_us: 100_000,
             ..Song::default()
@@ -8032,6 +8042,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -8115,6 +8126,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -8155,6 +8167,7 @@ mod tests {
             channel,
             track: 0,
             drums: channel == DRUM_CHANNEL,
+            bend: pm_song::Bend::NONE,
         }
     }
 
@@ -8294,6 +8307,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -8487,6 +8501,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -8651,6 +8666,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -9327,24 +9343,26 @@ mod tests {
         // Keys 60 tall: the full app's cap would hold the octave to 21 a white key.
         let capped = lay_out_lanes(&[narrow], &keys, 0.0, 400.0, Screen::max_white(60.0));
         assert!(width(&capped[0]) < 200.0, "the full app's lane is centered");
+        // Keys 200 tall: an octave may stretch to 80 a white key, past half the width.
         let boards = lay_out_stretched(
             &[narrow, wide],
             &keys,
             1016.0,
-            Screen::stretched_white(60.0),
+            Screen::stretched_white(200.0),
         );
         assert!((width(&boards[0]) - 500.0).abs() < 0.5, "half the width");
         assert!((width(&boards[1]) - 500.0).abs() < 0.5, "however many keys");
         assert_eq!(boards[0].range(), narrow, "no keys outside the range");
         assert_eq!(boards[1].range(), wide);
-        // An octave across a portrait phone, the narrowest a lane gets there, fills it.
-        let phone = lay_out_stretched(&[narrow], &keys, 393.0, Screen::stretched_white(58.0));
-        assert!((width(&phone[0]) - 393.0).abs() < 0.5);
-        // Only a window far wider than its keys are tall holds them, centered.
+        // A lane wider than its keys are tall holds them to 0.4 of it, centered, so its notes,
+        // as wide as the keys, are not fat.
         let wide_window =
             lay_out_stretched(&[narrow], &keys, 2000.0, Screen::stretched_white(60.0));
-        assert!((wide_window[0].white_width() - 63.0).abs() < 0.5);
-        assert!((wide_window[0].edges().0 - (2000.0 - 8.0 * 63.0) / 2.0).abs() < 0.5);
+        assert!((wide_window[0].white_width() - 24.0).abs() < 0.5);
+        assert!((wide_window[0].edges().0 - (2000.0 - 8.0 * 24.0) / 2.0).abs() < 0.5);
+        // However short the keys, a white key keeps room for its note's letter at its largest.
+        let short = lay_out_stretched(&[narrow], &keys, 2000.0, Screen::stretched_white(20.0));
+        assert_eq!(short[0].white_width(), view::WHITE_FOR_LETTER);
     }
 
     #[test]

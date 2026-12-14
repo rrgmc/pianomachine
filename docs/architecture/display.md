@@ -99,6 +99,19 @@ keyboard and the text.
   panel, or on one of its notes (`lane_note_hit`), brings the part into focus (`Loaded::cursor`).
   Every layer of notes is drawn with `Look::Dim`: a part's notes fall in one color, played or not.
 - Keys a note is sounding on are lit in its color (`Lit`).
+- **A bent note** (`Note::bend`, with `Paint::bends` from the View panel's Show bends) keeps its
+  box on the key struck. `bent_places` turns its `Bend::keys` into a `BentPlace` for each
+  stretch on another key that lasts `BENT_KEY_LEAST_US` (40 ms) or more and falls in the frame:
+  the box on that key (`span_rect`, as `note_rect` places a note's), and the arrow into it, from
+  the middle of the key the pitch comes from (the key struck, or the stretch drawn before) to the
+  middle of the box's lower edge, rising 0.6 of its width but from no lower than the note starts,
+  left out where that moment is past the keys. After the notes of a pass, `draw_bent` draws each
+  place whose key is in the pass as a note on that key (`note_colors`, its own color, lit while
+  it sounds, darkened, named), then the arrow (`draw_arrow`: white on a line of the stage's color,
+  mixed toward the stage as a faded part is); the boxes join the faded rectangles. While the note
+  sounds, `light_bent_key` lights the key of the stretch it is in at `BENT_KEY_LIGHT` (0.55) from
+  the key's own color (`WHITE_KEY`, `BLACK_KEY`) to its pitch color, unless another note lights
+  it. The other views (the staff, the chord lanes) draw notes as written.
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
   input) are marked over whatever color the key has: a thick outline just inside the key and a
   bar across it above its name, near black on a light fill and near white on a dark one (`held_mark`), so
@@ -779,7 +792,7 @@ lettered mode (`lanes_on`) off All parts, `Screen::lane_boxes` lays the lanes sh
 `rects` over `boxes_area` (the stage under the lyrics row, and under Arrange's bar),
 `Screen::BOX_GAP` apart, and `draw_boxes` draws each box as a row of that one lane
 (`box_shown`, a `row_shown` with no layout of its own), its keys stretched to fill the box
-(`box_stretch`, capped against their height and centered, as Pocket's were), one lyrics row across the
+(`box_stretch`, capped at `STRETCH_WHITE_SHARE` of their height, never under `view::WHITE_FOR_LETTER`, and centered, as Pocket's were), one lyrics row across the
 top. A lane is shown when `lanes_on` has it and it is not hidden, the app's `Lanes::shown`, so the
 boxes are the ones the app arranges and fits the lookahead to; not `lanes_kept`'s lanes, which
 with no lane shown keep lane A standing empty, drawn on its own in no box (it once got a box

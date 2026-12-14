@@ -490,6 +490,7 @@ mod tests {
             channel,
             track,
             drums: channel == crate::DRUM_CHANNEL,
+            bend: crate::Bend::NONE,
         }
     }
 

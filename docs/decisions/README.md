@@ -49,7 +49,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Clicking a part's number picks it out on the screen](parts.md#clicking-a-parts-number-picks-it-out-on-the-screen)
 - [Right-clicking a part's number changes its color, saved in views](parts.md#right-clicking-a-parts-number-changes-its-color-saved-in-views)
 - [A part goes on a lane or on none, and the lane says who plays it](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it)
-- [An unnamed lane is called by its parts' family](parts.md#an-unnamed-lane-is-called-by-its-parts-family)
+- [An unnamed lane is called by its one part, or by its parts' families](parts.md#an-unnamed-lane-is-called-by-its-one-part-or-by-its-parts-families)
 
 ## [The screen](display.md)
 
@@ -78,6 +78,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Every note color can be drawn softer](display.md#every-note-color-can-be-drawn-softer)
 - [The note colors have a guide](display.md#the-note-colors-have-a-guide)
 - [A note can go dark once it sounds, so the next one stands out](display.md#a-note-can-go-dark-once-it-sounds-so-the-next-one-stands-out)
+- [A bent note keeps its box on the key struck, and the key it bends to gets one of its own](display.md#a-bent-note-keeps-its-box-on-the-key-struck-and-the-key-it-bends-to-gets-one-of-its-own)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
 - [The lyrics are a line of the parts list, and can have a lane of their own](display.md#the-lyrics-are-a-line-of-the-parts-list-and-can-have-a-lane-of-their-own) (its row replaced 2026-12-12)
 - [A file's own chord marks are kept, and can be shown over the lyrics](display.md#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics)
@@ -100,6 +101,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A lane shows notes, chords or lyrics](display.md#a-lane-shows-notes-chords-or-lyrics)
 - [The song's chords and the lyrics are dedicated lanes](display.md#the-songs-chords-and-the-lyrics-are-dedicated-lanes)
 - [The lanes stand in a layout of boxes split in two](display.md#the-lanes-stand-in-a-layout-of-boxes-split-in-two)
+- [Stretched keys stop at 0.4 of their height, so the notes are not fat](display.md#stretched-keys-stop-at-04-of-their-height-so-the-notes-are-not-fat)
 - [A lane of notes can simplify them: repeats merged, one octave](display.md#a-lane-of-notes-can-simplify-them-repeats-merged-one-octave)
 - [A lane of drums splits its hits by sound or by drum, its sounds in shades of their drum](display.md#a-lane-of-drums-splits-its-hits-by-sound-or-by-drum-its-sounds-in-shades-of-their-drum)
 

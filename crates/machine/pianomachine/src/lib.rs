@@ -658,6 +658,8 @@ struct Args {
     note_strength: bool,
     /// Whether a note goes dark once it starts sounding at the start (`--dim-sounding`).
     dim_sounding: bool,
+    /// Whether a bent note carries a ribbon following its pitch at the start (`--bends`).
+    bends: bool,
     /// Whether a lane of chords lights its keys in the notes' colors at the start
     /// (`--chord-note-colors`).
     chord_note_colors: bool,
@@ -896,6 +898,7 @@ fn parse_args(
         soft_colors: settings.display.soft_colors,
         note_strength: settings.display.note_strength,
         dim_sounding: settings.display.dim_sounding,
+        bends: settings.display.bends,
         chord_note_colors: settings.display.chord_note_colors,
         staff_note_colors: settings.display.staff_note_colors,
         neck_names: settings.display.neck_names,
@@ -1079,6 +1082,13 @@ fn parse_args(
                     Some("on") => true,
                     Some("off") => false,
                     _ => bail!("--dim-sounding needs on or off"),
+                };
+            }
+            Some("--bends") => {
+                args.bends = match it.next().as_ref().and_then(|s| s.to_str()) {
+                    Some("on") => true,
+                    Some("off") => false,
+                    _ => bail!("--bends needs on or off"),
                 };
             }
             Some("--chord-note-colors") => {
@@ -1551,10 +1561,17 @@ impl Loaded {
         self.derived = Derived::of(&self.lanes, &self.parts, &self.muted, &self.solo);
     }
 
-    /// The families of lane `letter`'s parts, in the app's language: what the lane is called
-    /// while the player has not named it, one family or two joined by "+" ("Keys+Bass"). Empty
-    /// for a lane with no part, or with parts of more than [`LANE_FAMILIES_NAMED`] families.
-    fn lane_family(&self, letter: Letter) -> String {
+    /// What lane `letter` is called while the player has not named it, in the app's language: the
+    /// name of its one part, as the Parts panel shows it ("Electric Bass (pick)"); with more, its
+    /// parts' families, one or two joined by "+" ("Keys+Bass"). Empty for a lane with no part, or
+    /// with parts of more than [`LANE_FAMILIES_NAMED`] families.
+    fn lane_default_name(&self, letter: Letter) -> String {
+        if let [part] = self.lanes.parts_on(letter)[..]
+            && let Some(name) = self.parts.parts.get(part).map(|p| p.name.trim())
+            && !name.is_empty()
+        {
+            return words::instrument_name(name);
+        }
         let families = &self.derived.by_letter.families[letter.index()];
         if families.len() > LANE_FAMILIES_NAMED {
             return String::new();
@@ -1567,11 +1584,12 @@ impl Loaded {
     }
 
     /// What lane `letter` is called: the name the player gave it, else
-    /// [its parts' family](Loaded::lane_family); empty for neither.
+    /// [its default name](Loaded::lane_default_name): its one part's, else its parts' families;
+    /// empty for neither.
     fn lane_called(&self, letter: Letter) -> String {
         let name = &self.derived.by_letter.names[letter.index()];
         if name.is_empty() {
-            self.lane_family(letter)
+            self.lane_default_name(letter)
         } else {
             name.clone()
         }
@@ -1844,10 +1862,11 @@ impl Loaded {
             soft_colors,
             note_strength,
             dim_sounding,
+            bends,
             chord_note_colors,
             staff_note_colors,
             chord_bass,
-        ): (Scheme, bool, bool, bool, bool, bool, bool),
+        ): (Scheme, bool, bool, bool, bool, bool, bool, bool),
         (held, held_drums): (u128, u128),
         (drums_always, family_grid): (bool, bool),
         (note_names, repeated_names, neck_names, (staff_names, staff_durations), auto_fit): (
@@ -1871,6 +1890,7 @@ impl Loaded {
             soft_colors,
             note_strength,
             dim_sounding,
+            bends,
             chord_note_colors,
             staff_note_colors,
             chord_bass,
@@ -2175,8 +2195,8 @@ impl Loaded {
 enum Left {
     /// Nothing kept: it opens as new.
     New,
-    /// Its last setup.
-    Last(views::View),
+    /// Its last setup, and the speed it was left at.
+    Last(views::last::Last),
 }
 
 /// What a press on the Stage drags until it lifts.
@@ -2590,6 +2610,9 @@ struct App {
     /// Whether a note goes dark once it starts sounding, so the notes still to play stand out
     /// (the View panel).
     dim_sounding: bool,
+    /// Whether a note its channel bends carries a ribbon following its pitch, and lights the key
+    /// it is bent to as it sounds (the View panel).
+    bends: bool,
     /// Whether a lane of chords lights its keys in the notes' colors (the View panel).
     chord_note_colors: bool,
     /// Whether a staff chord lane colors its noteheads in the notes' colors
@@ -2731,9 +2754,9 @@ struct App {
     applied_view: Option<usize>,
     /// Where each song's last setup is kept ([`views::last`]).
     last: views::last::Store,
-    /// The song open's setup as last read or written, to tell when it has changed; `None` to
-    /// write it at the next look.
-    last_kept: Option<views::View>,
+    /// The song open's setup and speed as last read or written, to tell when they have changed;
+    /// `None` to write them at the next look.
+    last_kept: Option<(views::View, u16)>,
     /// When the song's setup was last looked at ([`LAST_EVERY`]).
     last_looked: Instant,
     /// The Views list, or the question an import asks, while it is open.
@@ -2799,7 +2822,14 @@ impl App {
         );
         self.song_number += 1;
         self.song_key = None;
-        self.practice.for_new_song();
+        // A song plays at the speed it was left at, or its own; the same song regrouped keeps
+        // the speed it plays at.
+        let speed = match &left {
+            _ if same_song => self.practice.speed,
+            Left::Last(last) => last.speed,
+            Left::New => practice::SPEED_FULL,
+        };
+        self.practice.for_new_song(speed);
         self.screen = Screen::for_song(&loaded.song, &loaded.parts, 0);
         self.device.seek(0);
         if let Some(audio) = &mut self.audio {
@@ -2809,6 +2839,7 @@ impl App {
                 Arc::clone(&loaded.parts),
                 self.song_number,
             ));
+            audio.send(Command::Speed(self.practice.speed));
         }
         self.song_views = loaded
             .hash
@@ -2860,7 +2891,7 @@ impl App {
             return (loaded, Left::New);
         };
         if let Some(last) = self.last.load(&hash) {
-            let wanted = if last.by_channel {
+            let wanted = if last.setup.by_channel {
                 Grouping::ByChannel
             } else {
                 Grouping::Curated
@@ -2889,11 +2920,12 @@ impl App {
             return;
         };
         if let Left::Last(last) = left {
-            loaded.restore(&last);
+            loaded.restore(&last.setup);
         }
         self.sync_part_colors();
         self.lanes_changed();
-        self.last_kept = self.loaded.as_ref().map(|l| l.capture(String::new()));
+        let speed = self.practice.speed;
+        self.last_kept = (self.loaded.as_ref()).map(|l| (l.capture(String::new()), speed));
         self.last_looked = Instant::now();
     }
 
@@ -2909,11 +2941,11 @@ impl App {
         if self.last.dir().is_none() {
             return;
         }
-        let now = loaded.capture(String::new());
+        let now = (loaded.capture(String::new()), self.practice.speed);
         if self.last_kept.as_ref() == Some(&now) {
             return;
         }
-        if let Err(e) = self.last.save(hash, &self.title, &now) {
+        if let Err(e) = self.last.save(hash, &self.title, &now.0, now.1) {
             tracing::warn!(song = hash, "cannot keep the song's last setup: {e}");
         }
         self.last_kept = Some(now);
@@ -3731,6 +3763,7 @@ impl App {
                 self.soft_colors,
                 self.note_strength,
                 self.dim_sounding,
+                self.bends,
                 self.chord_note_colors,
                 self.staff_note_colors,
                 self.chord_bass,
@@ -5105,6 +5138,7 @@ impl App {
                         self.soft_colors,
                         self.note_strength,
                         self.dim_sounding,
+                        self.bends,
                         self.chord_note_colors,
                         self.staff_note_colors,
                         self.chord_bass,
@@ -5270,7 +5304,7 @@ impl App {
                 LaneLine {
                     letter,
                     name: naming.map_or_else(|| lane.name.clone(), |(_, text)| text.clone()),
-                    family: loaded.lane_family(letter),
+                    default_name: loaded.lane_default_name(letter),
                     naming: naming.is_some(),
                     shows: lane.shows,
                     from: lane.from,
@@ -6147,6 +6181,7 @@ impl App {
                     self.soft_colors,
                     self.note_strength,
                     self.dim_sounding,
+                    self.bends,
                     self.chord_note_colors,
                     self.staff_note_colors,
                     self.chord_bass,
@@ -6655,6 +6690,7 @@ impl App {
             ControlHit::SoftColors => self.toggle_soft_colors(),
             ControlHit::NoteStrength => self.toggle_note_strength(),
             ControlHit::DimSounding => self.toggle_dim_sounding(),
+            ControlHit::Bends => self.toggle_bends(),
             ControlHit::ChordNoteColors => self.toggle_chord_note_colors(),
             ControlHit::StaffNoteColors => self.toggle_staff_note_colors(),
             ControlHit::NeckNames => self.toggle_neck_names(),
@@ -7537,6 +7573,18 @@ impl App {
             "notice-note-strength-on"
         } else {
             "notice-note-strength-off"
+        }));
+    }
+
+    /// Turns the bends' ribbons on or off, and remembers it.
+    fn toggle_bends(&mut self) {
+        self.bends = !self.bends;
+        let on = self.bends;
+        self.remember(|s| s.display.bends = on);
+        self.notify(say(if on {
+            "notice-bends-on"
+        } else {
+            "notice-bends-off"
         }));
     }
 
@@ -8962,10 +9010,11 @@ fn controls(
         soft_colors,
         note_strength,
         dim_sounding,
+        bends,
         chord_note_colors,
         staff_note_colors,
         chord_bass,
-    ): (Scheme, bool, bool, bool, bool, bool, bool),
+    ): (Scheme, bool, bool, bool, bool, bool, bool, bool),
     (now_us, playing): (u64, bool),
     loaded: &Loaded,
 ) -> Controls {
@@ -8978,6 +9027,7 @@ fn controls(
         soft_colors,
         note_strength,
         dim_sounding,
+        bends,
         chord_note_colors,
         staff_note_colors,
         chord_bass,
@@ -9367,6 +9417,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         soft_colors: args.soft_colors,
         note_strength: args.note_strength,
         dim_sounding: args.dim_sounding,
+        bends: args.bends,
         chord_note_colors: args.chord_note_colors,
         staff_note_colors: args.staff_note_colors,
         neck_names: args.neck_names,
@@ -9483,6 +9534,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 app.notify(why);
             }
             app.lanes_changed();
+        }
+        // `--speed` plays the song named at that speed, whatever it was left at.
+        if args.practice.speed != practice::SPEED_FULL && app.loaded.is_some() {
+            app.practice.speed = args.practice.speed;
+            app.send(Command::Speed(args.practice.speed));
         }
         if args.practice.transpose != 0 && app.loaded.is_some() {
             app.practice.transpose = args.practice.transpose;
@@ -9687,14 +9743,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     let at = (x * scale, y * scale);
-                    if which == touch::TOUCH_MOUSE
+                    // A finger by the top or bottom edge may be the system's swipe: it waits, and
+                    // taps only if it lifts where it came down.
+                    app.edge_touch = which == touch::TOUCH_MOUSE
                         && pm_machine_core::window::WINDOW_IS_FIXED
-                        && touch::in_system_edge(at.1, pixels.1, app.safe, app.scale.pt(1.0))
-                    {
-                        app.edge_touch = true;
-                        continue;
-                    }
-                    app.edge_touch = false;
+                        && touch::in_system_edge(at.1, pixels.1, app.safe, app.scale.pt(1.0));
                     app.fling = None;
                     app.hide_highlights();
                     // A finger on the song list's scroll bar drags it, as the mouse does.
@@ -9702,7 +9755,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         let (x, y) = app.in_songs(&canvas, at);
                         app.browser_layout(&canvas).hit(0, x, y) == Some(BrowserHit::Scrollbar)
                     };
-                    if which == touch::TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at) {
+                    let waits =
+                        which == touch::TOUCH_MOUSE && !on_bar && app.touch_waits(pixels, at);
+                    if waits || app.edge_touch {
                         app.touch = Some(touch::Press::new(at, Instant::now()));
                     } else {
                         left_press(&mut app, &canvas, pixels, at);
@@ -9736,15 +9791,21 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     yrel,
                     ..
                 } => {
+                    let (points_w, _) = canvas.window().size();
+                    let scale = pixels.0 / points_w.max(1) as f32;
+                    // A finger from the edge scrolls and drags nothing: moved, it is the system's
+                    // swipe, and lifted it clicks nothing.
                     if which == touch::TOUCH_MOUSE && app.edge_touch {
+                        let slop = touch::SLOP_POINTS * scale;
+                        if let Some(press) = &mut app.touch {
+                            press.moved(which, y * scale, Instant::now(), f32::MAX, slop);
+                        }
                         continue;
                     }
                     // A mouse moved hides a television's highlight; only an arrow shows it.
                     if xrel != 0.0 || yrel != 0.0 {
                         app.hide_highlights();
                     }
-                    let (points_w, _) = canvas.window().size();
-                    let scale = pixels.0 / points_w.max(1) as f32;
                     app.pointer.moved((x * scale, y * scale));
                     let line = app.drag_line(&app.browser_layout(&canvas));
                     let slop = touch::SLOP_POINTS * scale;
@@ -9805,14 +9866,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 } => {
                     // A finger lifted leaves no button lit, as if a mouse rested there.
                     app.pointer.lifted(which);
-                    if which == touch::TOUCH_MOUSE && app.edge_touch {
-                        app.edge_touch = false;
-                        continue;
-                    }
+                    let from_edge =
+                        which == touch::TOUCH_MOUSE && std::mem::take(&mut app.edge_touch);
+                    // The system took the touch away (a swipe, a gesture): SDL lets the finger go
+                    // before it says so, and that is no tap.
+                    let taken = which == touch::TOUCH_MOUSE && touch::cancel_waiting();
                     // A touch that did not become a drag is the click it waited to be.
                     if let Some(press) = app.touch.take() {
-                        if press.held {
-                            // A long press already acted.
+                        if press.held || taken || (press.dragged && from_edge) {
+                            // A long press already acted, or the touch was the system's, which
+                            // scrolled nothing to fling.
                         } else if press.dragged {
                             let line = app.drag_line(&app.browser_layout(&canvas));
                             app.fling = press.fling(Instant::now(), line, app.scale.pt(1.0));
@@ -10096,6 +10159,7 @@ mod tests {
             channel,
             track,
             drums: false,
+            bend: pm_song::Bend::NONE,
         };
         let mut notes: Vec<pm_song::Note> = (0..64u64)
             .map(|b| note(3, b, 62 + (b % 5) as u8 * 2, 0))
@@ -10297,7 +10361,16 @@ mod tests {
         let shown = loaded.shown(
             &Practice::default(),
             None,
-            (Scheme::default(), false, false, false, false, false, true),
+            (
+                Scheme::default(),
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                true,
+            ),
             (0, 0),
             (false, false),
             (true, true, false, (false, true), false),
@@ -10476,7 +10549,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unnamed_lane_is_called_by_up_to_two_families_and_a_name_wins() {
+    fn an_unnamed_lane_is_called_by_its_one_part_or_up_to_two_families_and_a_name_wins() {
         let song = Song::default();
         let part = |name: &str, program| pm_song::Part {
             name: name.into(),
@@ -10489,6 +10562,8 @@ mod tests {
                 part("Acoustic Piano", 0),
                 part("Electric Bass", 33),
                 part("Strings", 48),
+                part("Bright Piano", 1),
+                part("", 34),
             ],
         );
         let mut loaded = Loaded::new(song, parts);
@@ -10496,13 +10571,28 @@ mod tests {
         loaded.lanes_changed();
         let keys = family_word(pm_display::PartKind::Keys);
         let bass = family_word(pm_display::PartKind::Bass);
-        assert_eq!(loaded.lane_called(a), keys);
+        assert_eq!(
+            loaded.lane_called(a),
+            words::instrument_name("Acoustic Piano"),
+            "one part: its name"
+        );
+        loaded.lanes.put(3, Some(a));
+        loaded.lanes_changed();
+        assert_eq!(loaded.lane_called(a), keys, "two pianos: their family");
+        loaded.lanes.put(3, None);
         loaded.lanes.put(1, Some(a));
         loaded.lanes_changed();
         assert_eq!(loaded.lane_called(a), format!("{keys}+{bass}"));
         loaded.lanes.put(2, Some(a));
         loaded.lanes_changed();
         assert_eq!(loaded.lane_called(a), "", "three families: no name");
+        let b = loaded.lanes.put_on_new(4).unwrap();
+        loaded.lanes_changed();
+        assert_eq!(
+            loaded.lane_called(b),
+            bass,
+            "one part with no name: its family"
+        );
         loaded.lanes.edit(a, |lane| lane.name = "Band".into());
         loaded.lanes_changed();
         assert_eq!(loaded.lane_called(a), "Band", "the player's name wins");
@@ -10566,7 +10656,16 @@ mod tests {
             let shown = loaded.shown(
                 &Practice::default(),
                 None,
-                (Scheme::default(), false, false, false, false, false, true),
+                (
+                    Scheme::default(),
+                    false,
+                    false,
+                    false,
+                    true,
+                    false,
+                    false,
+                    true,
+                ),
                 (0, 0),
                 (false, grid),
                 (false, false, false, (false, true), false),
@@ -10656,7 +10755,16 @@ mod tests {
         let shown = loaded.shown(
             &Practice::default(),
             None,
-            (Scheme::default(), false, false, false, false, false, true),
+            (
+                Scheme::default(),
+                false,
+                false,
+                false,
+                true,
+                false,
+                false,
+                true,
+            ),
             (0, 0),
             (false, false),
             (false, false, false, (false, true), false),
@@ -11047,12 +11155,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         let store = views::last::Store::at(dir.clone());
         let hash = pm_machine_core::prepared::song_hash(b"two parts");
-        store.save(&hash, "Two parts", &left).expect("kept");
+        store.save(&hash, "Two parts", &left, 80).expect("kept");
         let read = store.load(&hash).expect("read");
         let _ = std::fs::remove_dir_all(&dir);
 
         let mut again = two_parts();
-        again.restore(&read);
+        assert_eq!(read.speed, 80, "and the speed it played at");
+        again.restore(&read.setup);
         assert!(!again.every(), "a setup with lanes opens on the Stage");
         assert_eq!(again.switches(), before);
         assert_eq!(

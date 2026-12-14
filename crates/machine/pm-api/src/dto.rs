@@ -653,7 +653,8 @@ pub struct LaneDto {
     pub letter: String,
     /// The name the player gave it; empty for none.
     pub name: String,
-    /// What it is called: its name, else its parts' family, else what it shows.
+    /// What it is called: its name, else its one part's name or its parts' families, else what it
+    /// shows.
     pub called: String,
     /// What it shows, worded as its badge says it: `Notes`, `Chart · Guitar`.
     pub badge: String,
