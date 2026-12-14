@@ -824,6 +824,9 @@ pub enum StageCommand {
     NewLane(NewLaneOptionDto),
     /// Lane `.0` removed, its parts on no lane.
     RemoveLane(String),
+    /// Every part off its lane, as the app's `0`: the lanes of notes go with them, those of chords
+    /// and lyrics stay.
+    ClearLanes,
     /// Lane `.0` named `.1`; empty takes its name away.
     RenameLane(String, String),
     /// Lanes `.0` and `.1` swap letters.

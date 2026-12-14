@@ -10,7 +10,7 @@
    width, the same beside the songs and the song's Stage. */
 :root { --app-accent: #f5b301; --app-on-accent: #111111; --panel-width: minmax(20rem, 28rem); }
 
-body { padding-bottom: 4.5rem; }
+body { padding-bottom: calc(var(--footer-height, 4rem) + 0.5rem); }
 
 label.button {
     display: inline-block;
@@ -84,10 +84,16 @@ main.admin section.side {
     border: 1px solid var(--line);
     border-radius: 6px;
     padding: 0.8rem;
+    /* Held between the header and the bottom bar, both measured (`--header-height` by sm-web-static's
+       ui.js, `--footer-height` by admin.js, as either wraps on a narrow window), in the viewport as
+       it shows now (`dvh`: a phone's or a tablet's browser bars taken off), so the panel's own
+       scroll reaches its last line without the page scrolling too. */
     position: sticky;
-    top: 4rem;
-    max-height: calc(100vh - 9rem);
+    top: calc(var(--header-height, 3.5rem) + 0.5rem);
+    max-height: calc(100vh - var(--header-height, 3.5rem) - var(--footer-height, 4rem) - 1rem);
+    max-height: calc(100dvh - var(--header-height, 3.5rem) - var(--footer-height, 4rem) - 1rem);
     overflow-y: auto;
+    overscroll-behavior: contain;
 }
 main.admin:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "songs"; }
 /* The song's: the map at the left in the room the panel leaves, the panel docked at the right

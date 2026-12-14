@@ -957,10 +957,15 @@
   // The lanes unfolded to list their parts, by letter: kept for the next visit, as the app keeps
   // its own.
   const lanesOpen = new Set(JSON.parse(localStorage.getItem("pm-admin-lanes-open") || "[]"));
+  // Folding a lane folds all of it: its parts and its settings and tools.
   function foldLanes(letters, open) {
     for (const letter of letters) {
-      if (open) lanesOpen.add(letter);
-      else lanesOpen.delete(letter);
+      if (open) {
+        lanesOpen.add(letter);
+      } else {
+        lanesOpen.delete(letter);
+        lanesEditing.delete(letter);
+      }
     }
     localStorage.setItem("pm-admin-lanes-open", JSON.stringify([...lanesOpen]));
     drawPanel();
@@ -976,12 +981,17 @@
     box.append(title);
     const stage = state.song ? state.stage : null;
     if (!stage) return noSong(box);
-    // One press unfolds every lane with parts, or folds them all once all are open.
-    const folding = stage.lanes.filter((lane) => lane.parts.length).map((lane) => lane.letter);
+    // One press folds every lane, its parts and its settings, while any is unfolded; with none,
+    // it unfolds every lane with parts.
+    const unfolded = (lane) =>
+      (lane.parts.length > 0 && lanesOpen.has(lane.letter)) || lanesEditing.has(lane.letter);
+    const anyOpen = stage.lanes.some(unfolded);
+    const folding = stage.lanes
+      .filter((lane) => (anyOpen ? unfolded(lane) : lane.parts.length > 0))
+      .map((lane) => lane.letter);
     if (folding.length) {
-      const allOpen = folding.every((letter) => lanesOpen.has(letter));
-      const all = button(allOpen ? "⌃⌃" : "⌄⌄", () => foldLanes(folding, !allOpen), "fold-all");
-      all.title = allOpen ? t("lanes-fold-all") : t("lanes-unfold-all");
+      const all = button(anyOpen ? "⌃⌃" : "⌄⌄", () => foldLanes(folding, !anyOpen), "fold-all");
+      all.title = anyOpen ? t("lanes-fold-all") : t("lanes-unfold-all");
       all.setAttribute("aria-label", all.title);
       title.append(all);
     }
@@ -996,11 +1006,13 @@
       const head = document.createElement("div");
       head.className = "head";
       const renaming = namingFor("lane " + lane.letter);
-      const fold = button(open ? "▾" : "▸", () => foldLanes([lane.letter], !open), "fold");
-      fold.title = open ? t("lane-parts-hide") : t("lane-parts-show");
+      // Unfolded is its parts or its settings open: the fold then folds both.
+      const unfoldedNow = open || lanesEditing.has(lane.letter);
+      const fold = button(unfoldedNow ? "▾" : "▸", () => foldLanes([lane.letter], !unfoldedNow), "fold");
+      fold.title = unfoldedNow ? t("lane-parts-hide") : t("lane-parts-show");
       fold.setAttribute("aria-label", fold.title);
-      fold.setAttribute("aria-expanded", String(open));
-      fold.disabled = lane.parts.length === 0;
+      fold.setAttribute("aria-expanded", String(unfoldedNow));
+      fold.disabled = lane.parts.length === 0 && !unfoldedNow;
       head.append(fold, letterBadge(lane));
       if (lane.parts.length) head.append(light(lane.parts));
       if (renaming) {
@@ -1383,6 +1395,18 @@
       return act("POST", "/song/views", form);
     }));
     box.append(save);
+    // A clean start to build a view from: every part off its lane, asked twice.
+    const clear = document.createElement("div");
+    clear.className = "tools";
+    const sure = askedFor("clear lanes");
+    clear.append(
+      button(
+        sure ? t("views-clear-lanes-sure") : t("views-clear-lanes"),
+        () => askTwice("clear lanes", t("views-clear-lanes-confirm"), () => act("POST", "/lanes/clear")),
+        sure ? "sure" : "",
+      ),
+    );
+    box.append(clear);
   }
 
   // A button that picks a file and hands it to `take`.
@@ -1878,8 +1902,22 @@
     setInterval(tick, 250);
   }
 
+  // Keeps `--footer-height` equal to the bottom bar, which wraps on a narrow window and is hidden
+  // with no song open: the panel stops above it, as it stops under the header (admin.css).
+  function measureFooter() {
+    const bar = $("bar");
+    const height = bar && !bar.hidden ? Math.round(bar.getBoundingClientRect().height) : 0;
+    document.documentElement.style.setProperty("--footer-height", height + "px");
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     wire();
     start();
+    const bar = $("bar");
+    if (bar) {
+      new ResizeObserver(measureFooter).observe(bar);
+      new MutationObserver(measureFooter).observe(bar, { attributes: true, attributeFilter: ["hidden"] });
+    }
+    measureFooter();
   });
 })();

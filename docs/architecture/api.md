@@ -62,6 +62,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `POST /stage/lanes/{lane}/move` | `{"onto": "B", "to": "left"}`: drops the lane on another's box, as Arrange does: `left`, `right`, `top`, `bottom` docks it there, `middle` swaps the two; All parts gives way to the Stage |
 | `PUT /stage/layout` | `{"value": "A:40\|(B/C)"}`: stands the lanes as the layout's text says, as a shape of Arrange's *Shapes* (`stage.shapes` lists them) |
 | `POST /lanes` | `{"part": 2}` or `{"shows": "chords"\|"lyrics"}`: a new lane, as *New lane* makes it (`stage.new_lane` lists what it offers); 422 `rejected` with no room, in the app's words |
+| `POST /lanes/clear` | Every part off its lane, as the app's `0`: the lanes of notes go with them, those of chords and lyrics stay. The admin's *Clear all lanes*, after its second press |
 | `DELETE /lanes/{lane}` | Removes the lane, its parts on no lane: the second click Remove lane asks for, given at once |
 | `PUT /lanes/{lane}/name` | `{"name"}`: names it; empty takes its name away |
 | `PUT /lanes/{lane}/letter` | `{"value": "B"}`: the two lanes swap letters, each keeping its settings and parts |

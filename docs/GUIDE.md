@@ -1489,9 +1489,10 @@ the map, on a phone).
   settings, **Rename**, a letter to swap with and **Remove lane** under it, and pressed again to
   close them), **+** to put a part on it, and the app's pictures for **I play** (a triangle),
   **Solo** (headphones) and the eye, lit while the lane is shown and pressed to hide it. An
-  unfolded lane lists its parts, indented past its letter, each as on the Parts panel; the double chevron by the
-  title unfolds every lane, or folds them all once all are open, and the page remembers which are
-  open. Under the lanes come **+ New lane**, with a part, chords or the lyrics, and **Not on a
+  unfolded lane lists its parts, indented past its letter, each as on the Parts panel. Folding a
+  lane folds all of it: its parts, and its settings and tools if they are open. The double chevron
+  by the title folds every lane while any is unfolded, or with none unfolds every lane with parts,
+  and the page remembers which are open. Under the lanes come **+ New lane**, with a part, chords or the lyrics, and **Not on a
   lane**: each part on no lane, then **Chords** and **Lyrics** while no lane shows them, each with
   **+** to give it a lane.
 - **Parts**: laid out as the app's Parts panel. Each part's number, in its color: pressed, it
@@ -1521,7 +1522,8 @@ the map, on a phone).
   off nor open the app to the network.
 - **Views**, with a song open: each view with **Put back**, **Rename** and **Delete**, **Save
   changes** to the view put back once changed, **Save as a new view**, and the views taken out and
-  put in as a file (**Download the views**, **Add a views file**).
+  put in as a file (**Download the views**, **Add a views file**). **Clear all lanes**, pressed
+  twice, takes every part off its lane, as **0** does in the app, for a clean start to a new view.
 - **The bottom bar**: Restart, Play/Pause, the time and the seek bar, the loop and the speed.
 
 Whatever changes on the app, from its keys, its remote or another page, shows on the page at once;

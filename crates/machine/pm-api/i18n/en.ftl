@@ -54,6 +54,9 @@ views-save = Save as a new view
 views-save-name = The new view's name (leave it empty for the next number)
 views-download = Download the views
 views-add = Add a views file
+views-clear-lanes = Clear all lanes
+views-clear-lanes-sure = Sure? Clear all lanes
+views-clear-lanes-confirm = Press Clear all lanes again to take every part off its lane
 
 ## A name typed in place
 name-keep = OK
@@ -86,7 +89,7 @@ lane-letter = Swap letters with
 lane-new = New lane
 lane-new-with = What the new lane shows
 lane-parts-show = Show its parts
-lane-parts-hide = Hide its parts
+lane-parts-hide = Fold it: its parts and its settings
 lanes-unfold-all = Unfold every lane
 lanes-fold-all = Fold every lane
 
