@@ -11,7 +11,8 @@ mod pitch;
 
 pub use draw::{
     StaffStyle, draw_accidental, draw_beams, draw_brace, draw_clef, draw_cluster,
-    draw_cluster_labels, draw_key_signature, draw_notehead, draw_staff_lines, draw_time_signature,
+    draw_cluster_labels, draw_key_signature, draw_notehead, draw_rest, draw_staff_lines,
+    draw_time_signature, rest_extent, rest_height,
 };
 pub use key::KeySignature;
 pub use layout::{

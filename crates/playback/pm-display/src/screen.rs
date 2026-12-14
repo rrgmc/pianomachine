@@ -3677,7 +3677,10 @@ impl Screen {
                 held_color: held_mark(style.back),
                 loop_marks: shown.loop_marks,
             };
-            let (from, until) = roll.in_view();
+            // With durations, more either side ([`staff_roll::Roll::notes_wanted`]): a note's
+            // written length can end where the next note starts, and a rest needs the silence
+            // it is in.
+            let (from, until) = roll.notes_wanted();
             // Blue, or in the notes' colors as the falling notes are colored.
             let color = |part: usize, key: u8| {
                 if shown.staff_note_colors {
@@ -3690,13 +3693,6 @@ impl Screen {
                 } else {
                     CHORD_KEY
                 }
-            };
-            // With durations, as far again past the right edge: a note's written length can
-            // end where the next note starts.
-            let until = if shown.staff_durations {
-                until.saturating_add(until.saturating_sub(from))
-            } else {
-                until
             };
             let notes: Vec<staff_roll::RollNote> = shown
                 .song

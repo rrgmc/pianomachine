@@ -8,7 +8,7 @@ use sdl3::render::{FPoint, FRect, WindowCanvas};
 use sm_ui::{Rgb, Shapes, Text};
 
 use crate::key::KeySignature;
-use crate::layout::{Beam, ClusterLayout, GrandStaffMetrics, StaffMetrics};
+use crate::layout::{Beam, ClusterLayout, Duration, GrandStaffMetrics, StaffMetrics};
 use crate::pitch::{Accidental, Clef};
 
 /// Colors used to draw a staff and its symbols.
@@ -541,6 +541,145 @@ pub fn draw_cluster(
     }
 }
 
+/// A piece of a rest's shape, in line gaps from the rest's middle on the staff's middle line,
+/// down the screen positive.
+#[derive(Debug, Clone, PartialEq)]
+enum RestPart {
+    /// A filled box, its left, top, right and bottom.
+    Block(f32, f32, f32, f32),
+    /// A line through these points, this thick.
+    Line(Vec<(f32, f32)>, f32),
+    /// A filled round, its middle and radius.
+    Blob((f32, f32), f32),
+}
+
+/// How far the slanted stem of an eighth rest and shorter moves left for each line gap down.
+const REST_SLANT: f32 = 0.25;
+
+/// The shape of a rest of `value`, as printed music draws it: a whole rest a block hanging from
+/// the fourth line, a half rest a block sitting on the middle line, a quarter rest a zigzag over
+/// the middle of the staff, and an eighth rest and shorter a slanted stem with a hook for each
+/// flag the note value has. A dotted value has its dot in the space over the middle line.
+fn rest_parts(value: Duration) -> Vec<RestPart> {
+    let mut parts = match value {
+        Duration::Whole => vec![RestPart::Block(-0.6, -1.0, 0.6, -0.5)],
+        Duration::DottedHalf | Duration::Half => vec![RestPart::Block(-0.6, -0.5, 0.6, 0.0)],
+        Duration::DottedQuarter | Duration::Quarter => vec![
+            RestPart::Line(vec![(-0.22, -1.5), (0.22, -0.85)], 0.2),
+            RestPart::Line(vec![(0.22, -0.85), (-0.18, -0.2)], 0.4),
+            RestPart::Line(
+                vec![
+                    (-0.18, -0.2),
+                    (0.24, 0.4),
+                    (-0.06, 0.34),
+                    (-0.26, 0.58),
+                    (-0.14, 0.86),
+                    (0.06, 1.0),
+                ],
+                0.2,
+            ),
+        ],
+        _ => {
+            let n = value.flags().max(1);
+            let extra = f32::from(n - 1);
+            let (tx, ty) = (0.3 + 0.12 * extra, -0.6 - 0.5 * extra);
+            let by = ty + 1.6 + extra;
+            let mut parts = vec![RestPart::Line(
+                vec![(tx, ty), (tx - REST_SLANT * (by - ty), by)],
+                0.16,
+            )];
+            for i in 0..n {
+                let y = ty + f32::from(i);
+                let x = tx - REST_SLANT * (y - ty);
+                parts.push(RestPart::Blob((x - 0.62, y + 0.08), 0.18));
+                parts.push(RestPart::Line(
+                    vec![(x - 0.66, y + 0.2), (x - 0.32, y + 0.26), (x, y)],
+                    0.14,
+                ));
+            }
+            parts
+        }
+    };
+    if value.is_dotted() {
+        let right = rest_reach(&parts).1;
+        parts.push(RestPart::Blob((right + 0.4, -0.5), 0.17));
+    }
+    parts
+}
+
+/// How far `parts` reach left and right of the rest's middle, in line gaps, their thickness in.
+fn rest_reach(parts: &[RestPart]) -> (f32, f32) {
+    parts.iter().fold((0.0_f32, 0.0_f32), |(lo, hi), part| {
+        let (a, b) = match part {
+            RestPart::Block(x0, _, x1, _) => (*x0, *x1),
+            RestPart::Line(points, w) => points.iter().fold((f32::MAX, f32::MIN), |(a, b), p| {
+                (a.min(p.0 - w * 0.5), b.max(p.0 + w * 0.5))
+            }),
+            RestPart::Blob((x, _), r) => (x - r, x + r),
+        };
+        (lo.min(a), hi.max(b))
+    })
+}
+
+/// How far a rest of `value` reaches left and right of the x it is drawn at, in pixels on
+/// `metrics`' staff: its room, so nothing else is drawn over it.
+#[must_use]
+pub fn rest_extent(metrics: &StaffMetrics, value: Duration) -> (f32, f32) {
+    let (lo, hi) = rest_reach(&rest_parts(value));
+    (lo * metrics.line_gap, hi * metrics.line_gap)
+}
+
+/// How far a rest of `value` reaches above and below the staff step it stands on, in pixels on
+/// `metrics`' staff, down the screen positive: the first negative.
+#[must_use]
+pub fn rest_height(metrics: &StaffMetrics, value: Duration) -> (f32, f32) {
+    let (top, bottom) = rest_parts(value)
+        .iter()
+        .fold((0.0_f32, 0.0_f32), |(top, bottom), part| {
+            let (a, b) = match part {
+                RestPart::Block(_, y0, _, y1) => (*y0, *y1),
+                RestPart::Line(points, w) => {
+                    points.iter().fold((f32::MAX, f32::MIN), |(a, b), p| {
+                        (a.min(p.1 - w * 0.5), b.max(p.1 + w * 0.5))
+                    })
+                }
+                RestPart::Blob((_, y), r) => (y - r, y + r),
+            };
+            (top.min(a), bottom.max(b))
+        });
+    (top * metrics.line_gap, bottom * metrics.line_gap)
+}
+
+/// Draws a rest of `value` ([`rest_parts`]) centered at `cx` on `metrics`' staff, its middle on
+/// `step`: the middle line, 4, where it stands unless something there moves it.
+pub fn draw_rest(
+    pen: &mut Shapes,
+    metrics: &StaffMetrics,
+    value: Duration,
+    (cx, step): (f32, i32),
+    color: Rgb,
+) {
+    let g = metrics.line_gap;
+    let mid = metrics.y_for_step(step);
+    let at = |(x, y): (f32, f32)| FPoint::new(cx + x * g, mid + y * g);
+    for part in rest_parts(value) {
+        match part {
+            RestPart::Block(x0, y0, x1, y1) => {
+                let (a, b) = (at((x0, y0)), at((x1, y1)));
+                pen.rect(FRect::new(a.x, a.y, b.x - a.x, b.y - a.y), color);
+            }
+            RestPart::Line(points, w) => {
+                let points: Vec<FPoint> = points.into_iter().map(at).collect();
+                pen.stroke(&points, false, (w * g).max(1.2), color);
+            }
+            RestPart::Blob(c, r) => {
+                let c = at(c);
+                pen.circle((c.x, c.y), (r * g).max(1.3), color);
+            }
+        }
+    }
+}
+
 /// Draws `beams` ([`crate::beam`]), each a bar as thick as it says measured upright, in its
 /// color or the style's stem color.
 pub fn draw_beams(pen: &mut Shapes, beams: &[Beam], style: &StaffStyle) {
@@ -626,6 +765,52 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn every_rest_stays_on_the_staff_and_in_its_room() {
+        for value in Duration::ALL {
+            let parts = rest_parts(value);
+            assert!(!parts.is_empty(), "{value:?} has a shape");
+            // Points, in line gaps from the middle line: the staff runs from -2 to 2.
+            let points: Vec<(f32, f32)> = parts
+                .iter()
+                .flat_map(|p| match p {
+                    RestPart::Block(x0, y0, x1, y1) => vec![(*x0, *y0), (*x1, *y1)],
+                    RestPart::Line(points, _) => points.clone(),
+                    RestPart::Blob(c, _) => vec![*c],
+                })
+                .collect();
+            let (lo, hi) = rest_reach(&parts);
+            for (x, y) in points {
+                assert!((-2.5..=2.5).contains(&y), "{value:?} reaches {y}");
+                assert!((lo..=hi).contains(&x), "{value:?} at {x} is in its room");
+            }
+            // No rest is wider than two line gaps, nor narrower than half of one.
+            assert!(
+                hi - lo <= 2.2 && hi - lo >= 0.5,
+                "{value:?} is {} wide",
+                hi - lo
+            );
+        }
+        // A whole rest hangs under the fourth line, a half rest sits on the middle one.
+        assert_eq!(
+            rest_parts(Duration::Whole),
+            vec![RestPart::Block(-0.6, -1.0, 0.6, -0.5)]
+        );
+        assert_eq!(
+            rest_parts(Duration::Half),
+            vec![RestPart::Block(-0.6, -0.5, 0.6, 0.0)]
+        );
+        // A dotted rest is wider by its dot, which stands to its right.
+        let m = StaffMetrics::with_line_gap(100.0, 10.0);
+        let (_, plain) = rest_extent(&m, Duration::Half);
+        let (_, dotted) = rest_extent(&m, Duration::DottedHalf);
+        assert!(dotted > plain + 3.0);
+        // A hook for each flag: the shorter the value, the taller the rest.
+        let tall = |v| rest_parts(v).len();
+        assert!(tall(Duration::Eighth) < tall(Duration::Sixteenth));
+        assert!(tall(Duration::Sixteenth) < tall(Duration::ThirtySecond));
     }
 
     #[test]

@@ -1833,9 +1833,10 @@ the lane's foot, where the keys would be, with the next one beside it** (2026-12
 
 **A lane of notes can be drawn as a staff: every note of its parts placed on the staff by pitch
 and along it by time, moving right to left past a play line, each written as its note value,
-short notes of one beat beamed, with no rests or ties. Its *Drawn* setting offers *Keys* and
-*Staff*; on a staff, its *Clef* is *Auto*, *Treble*, *Bass* or *Grand*** (2026-12-13, asked for
-by the person; built 2026-12-13; note values 2026-12-13; beams 2026-12-13).
+short notes of one beat beamed, its silences written as rests, with no ties. Its *Drawn* setting
+offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*, *Treble*, *Bass* or *Grand***
+(2026-12-13, asked for by the person; built 2026-12-13; note values 2026-12-13; beams
+2026-12-13; rests 2026-12-13).
 
 - **Why**: it teaches reading pitch on the staff, the part of reading music that carries over to
   printed scores, on any part of any file, which the [chord
@@ -1873,8 +1874,30 @@ by the person; built 2026-12-13; note values 2026-12-13; beams 2026-12-13).
   - **Notes of a chord with different values are voices**: one stack a value, all at the chord's
     moment, the one reaching highest stemmed up and the others down, as two voices on a staff are
     engraved. A key in two of them is one head, of the longer value.
-  - **No rests or ties**: the time a note is played is where it stands, so a rest adds nothing a
-    gap does not say.
+  - **A staff's silences are written as rests** (2026-12-13, asked for by the person, replacing
+    no rests at all): with note values on, a gap with no symbol in it read as something missing,
+    where a score has a rest, and a learner reading values needs to see the silence counted too.
+    The gap alone said it when it was rhythm read as distance, so the reasoning held only for the
+    tail, which still has none.
+    - **From where the last note's value ends to where the next starts**, on each staff by
+      itself (the grand staff's bass rests while its treble plays): the value written, not the
+      sound, so a note written as a quarter and let go early leaves no rest inside its quarter.
+    - **Split at every bar line**, as a score never carries a rest over one, and **each piece
+      the longest values that fit, to the nearest sixteenth**, one after another (two and a half
+      beats a half and an eighth), each at the moment it starts, as a head stands at its note's.
+      A whole bar of 4/4 is a whole rest; the beats are not grouped as a score would, which puts
+      a quarter's rest on its beat. The bars before a part comes in and after it ends, to the
+      song's last beat, have theirs.
+    - **None shorter than three quarters of a sixteenth**: a note let go just before the next is
+      played legato, not followed by a rest.
+    - **A bar or beat line keeps clear of a rest as of a note**, so the rest that opens a bar
+      stands after its line.
+    - **A rest under or over a beam moves out of its way**, a line gap at a time, as engraving
+      moves a rest in a beamed group: drawn on the middle line, a short rest between two beamed
+      notes ran through the beam.
+    - **Quieter than the notes**, a gray, as they say when not to play.
+  - **No ties**: a note over a bar line is one head where it starts, since that is when it is
+    played.
   - **Short notes in one beat are beamed** (2026-12-13, asked for by the person, replacing a flag
     on every note): a run of eighths and shorter on one staff, each the only value at its moment,
     starting in the same counted beat (a dotted beat in a compound meter, a note up to 20 ms
@@ -1929,7 +1952,8 @@ by the person; built 2026-12-13; note values 2026-12-13; beams 2026-12-13).
   8va line for a passage beyond a set number of ledger lines; transposing clefs (a guitar's treble
   an octave down), so a guitar part sits on the staff as guitar music is written; accidentals
   carried through the bar, as printed music does; a lane of chords on a staff that scrolls
-  sideways, in place of the falling chord cards. Open questions in [the staff view
+  sideways, in place of the falling chord cards; rests grouped by the beat, as engraving groups
+  them, rather than longest first. Open questions in [the staff view
   research](../research/staff-view.md).
 
 ## The last chord can be named in the lanes' corner
