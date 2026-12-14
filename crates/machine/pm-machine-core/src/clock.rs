@@ -342,7 +342,10 @@ mod tests {
             shown.push(clock.now_at(1_000_000, true, 100, 40_000, at(frame * 16)));
         }
         assert!(shown.windows(2).all(|w| w[1] >= w[0]), "never back");
-        assert!(shown.iter().all(|&us| us <= 1_000_000), "never past the point");
+        assert!(
+            shown.iter().all(|&us| us <= 1_000_000),
+            "never past the point"
+        );
         assert_eq!(shown.last(), Some(&1_000_000), "and reaches it: {shown:?}");
         // Struck: it goes on from the point, never back.
         clock.hold(None);
