@@ -803,6 +803,27 @@ named a note that is barely heard. The sound already followed the bend.
   sets it), as the synthesizer reads it.
 - **On at first**: what is drawn is what is heard, and a song without bends draws nothing new.
 
+## A bend to the next key can be one box cut corner to corner, off at first
+
+**The View panel's Join bent notes, under Show bends (or `--bend-join on|off`), draws a bend to
+the next key as one box over both keys for the bent stretch, cut from its top corner on the struck
+side to its bottom corner on the other: the struck key's color below the cut, the bent key's
+above. Off at first: the arrow stays the look until this one has been played with** (2026-12-14,
+asked for by the person). Lower is earlier on the falling notes, so the cut says the note starts
+as the key struck and turns into the other with no arrow to read.
+
+- **Only to the next key**: a box over a key and the one past the next would cover the key
+  between, which would read as a note on it; those bends keep the arrow.
+- **A black key and a white one join as two white keys do**, over both notes' boxes: the box
+  reaches past the white key's column by what the black note's box does, and is drawn over the
+  black note's own box, which would otherwise hide the cut.
+- **The cut runs the whole bent stretch**, though most bends jump: it shows which note becomes
+  which, not how fast. A slanted band of both colors from the struck box into the bent one, with
+  both boxes kept, was sketched beside it and dropped: in a bend early in its note it was a sliver,
+  and said less than the arrow.
+- **A switch of its own**, not a third choice in Show bends: Show bends stays the one switch for
+  whether bends are drawn, and remembered settings keep their meaning.
+
 ## What is being played is edged in white on every lane
 
 **On every lane, not only the falling notes, what is being played is marked as a falling note

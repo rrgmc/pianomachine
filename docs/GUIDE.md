@@ -169,6 +169,11 @@ lane of names. With **Darken sounding notes** on, nothing is edged, as on the fa
   roll the wheel as the arrow comes. Only bends of half a semitone or more are drawn; the small
   wobble a song adds for expression is left out, and so is a key a quick slide only passes. On
   at first; start with `--bends off` to have it off.
+- **Join bent notes**, under Show bends in the View panel, draws a bend to the next key as one
+  box over both keys while the note is bent, cut corner to corner: the color of the key you
+  strike below the cut and the color of the key it bends to above, so the note turns into the
+  other as it falls. A bend further than the next key keeps the arrow. Off at first; start with
+  `--bend-join on` to have it on.
 - **Timeline under the seek bar** in the View panel draws a combined activity chart of all parts on the
   lanes directly under the seek slider in the bottom bar, aligned with the playhead and loop
   markers, so you can see where your parts play even with the Parts panel closed. Clicking or

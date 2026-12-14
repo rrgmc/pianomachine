@@ -79,6 +79,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The note colors have a guide](display.md#the-note-colors-have-a-guide)
 - [A note can go dark once it sounds, so the next one stands out](display.md#a-note-can-go-dark-once-it-sounds-so-the-next-one-stands-out)
 - [A bent note keeps its box on the key struck, and the key it bends to gets one of its own](display.md#a-bent-note-keeps-its-box-on-the-key-struck-and-the-key-it-bends-to-gets-one-of-its-own)
+- [A bend to the next key can be one box cut corner to corner, off at first](display.md#a-bend-to-the-next-key-can-be-one-box-cut-corner-to-corner-off-at-first)
 - [Lyrics are shown as KaraokeMachine shows them](display.md#lyrics-are-shown-as-karaokemachine-shows-them)
 - [The lyrics are a line of the parts list, and can have a lane of their own](display.md#the-lyrics-are-a-line-of-the-parts-list-and-can-have-a-lane-of-their-own) (its row replaced 2026-12-12)
 - [A file's own chord marks are kept, and can be shown over the lyrics](display.md#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics)
