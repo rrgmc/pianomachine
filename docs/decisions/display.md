@@ -2047,6 +2047,17 @@ offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*, *Treble*, *Bass* or
 - **The loop's A and B are vertical lines on the staff**, at their moments, in the loop marks'
   color and lettered, as they are lines across the falling notes.
 - **A click on a note on the staff picks its part**, as a click on a falling note does.
+- **The chords' names run along the top of the staff** (2026-12-14, asked for by the person), as
+  a lead sheet writes them over the staff: each at the moment it starts, the one sounding at the
+  lane's left edge pinned there, a quick change pushed right so none overlaps the one before; in
+  the colors of the chords over the lyrics, a chord over dimmer. **The lane's own chords first,
+  else the song's**: the chords [the lanes show](#chords-can-be-shown-on-the-piano-rolls-from-the-chart-or-detected-per-part)
+  for its parts when *Chords on the lanes* is on and they name some, otherwise those [over the
+  lyrics](#a-files-own-chord-marks-are-kept-and-can-be-shown-over-the-lyrics) when they are on, so
+  a staff of the melody alone, whose part names no chords, still says what the band plays. With
+  both off, none, and the staff keeps its room. **A row of their own, under the lane's label**:
+  the label band's left is the label's, of a width the staff cannot know, and a name over the
+  staff's lines would cross its notes.
 - **Not decided yet**: lyrics under the staff, each syllable under the notes it is sung on; an
   8va line for a passage beyond a set number of ledger lines; transposing clefs (a guitar's treble
   an octave down), so a guitar part sits on the staff as guitar music is written; accidentals
