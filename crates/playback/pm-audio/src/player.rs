@@ -88,6 +88,11 @@ pub struct Shared {
     /// microseconds of the wall clock: what is left of the buffer just rendered, plus the output
     /// latency. The screen runs this far behind the reports to show what is heard.
     pub heard_lag_us: AtomicU64,
+    /// How much later than [`Shared::heard_lag_us`] a player in time strikes, in microseconds,
+    /// set by the UI thread: the person's note timing when it is later (above zero), for what
+    /// the device does not report. Wait mode allows for it as for the lag
+    /// ([`crate::Sequencer::set_heard_lag`]).
+    pub strikes_later_us: AtomicU64,
     /// Set from outside the UI thread (SDL's background event watch) to pause the player on its
     /// next block without touching the single-producer command queue. Cleared when taken.
     pub pause_requested: AtomicBool,
@@ -295,7 +300,11 @@ impl Player {
         self.remainder = scaled % sample_rate;
         let elapsed = scaled / sample_rate;
         let mut sink = self.out.sink(&self.shared);
-        sequencer.set_heard_lag(self.shared.heard_lag_us.load(Ordering::Relaxed));
+        // A player in time strikes when the note is heard, and later still by the note timing
+        // the person set for what the device does not report.
+        let lag = self.shared.heard_lag_us.load(Ordering::Relaxed);
+        let late = self.shared.strikes_later_us.load(Ordering::Relaxed);
+        sequencer.set_heard_lag(lag.saturating_add(late));
         sequencer.advance(elapsed, &self.shared.mutes, &mut sink);
         self.shared.store_awaited(sequencer.waiting());
         self.shared

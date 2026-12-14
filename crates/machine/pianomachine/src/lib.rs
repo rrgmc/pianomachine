@@ -2913,6 +2913,8 @@ impl App {
             self.band_lane = None;
             self.set_up_as_left(left);
         }
+        // The load cleared the player's points, whether or not the notes changed.
+        self.send_wait();
     }
 
     /// What `loaded`, a song about to open, was left as ([`views::last`]): its last setup, with
@@ -3118,14 +3120,22 @@ impl App {
     /// parts on them and their settings ends in: the wait lane moved, a part put on or off it,
     /// its Simplify changed, a view applied, the song reset, and a song shown
     /// ([`App::set_up_as_left`]); and [`App::show`] for the same song shown again; and `--wait`.
+    ///
+    /// It sends the player the points only when the notes changed: a send starts the keys afresh,
+    /// so a part muted or a lane renamed while the song waits would forget the keys of the chord
+    /// already struck. Where the player needs them whatever they are (a song loaded, an output
+    /// opened, the input come or gone), [`App::send_wait`] is called itself.
     fn wait_changed(&mut self) {
-        self.wait_notes = match &self.loaded {
+        let notes = match &self.loaded {
             Some(loaded) if self.practice.wait => {
                 wait::wait_notes(&loaded.song, &loaded.parts, &loaded.lanes)
             }
             _ => Vec::new(),
         };
-        self.send_wait();
+        if notes != self.wait_notes {
+            self.wait_notes = notes;
+            self.send_wait();
+        }
     }
 
     /// Hands the player the points to wait at, from [`App::wait_notes`]: none while wait mode is
@@ -4086,6 +4096,11 @@ impl App {
         // the person's note timing, which is less than none (ahead) for a picture shown late.
         let heard_lag = shared.heard_lag_us.load(Ordering::Relaxed) as i64;
         let behind = heard_lag + i64::from(self.note_timing_ms) * 1_000;
+        // Wait mode allows for a later note timing as for the lag: a player in time strikes then.
+        shared.strikes_later_us.store(
+            u64::from(self.note_timing_ms.max(0).unsigned_abs()) * 1_000,
+            Ordering::Relaxed,
+        );
         let now = self
             .clock
             .now_at(reported, moving, self.practice.speed, behind, self.frame_at);

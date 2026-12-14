@@ -116,10 +116,11 @@ impl Clock {
             }
             None => reported_us,
         };
-        // Held at a wait point: up to it, never past it, and never back.
+        // Held at a wait point: up to it and never past it; never back, but for a seek or the
+        // loop's jump landing on the point, shown ahead of the reports.
         let shown = match (self.hold_us, self.shown) {
-            (Some(hold), Some((before, _))) if shown > hold => hold.max(before),
-            (Some(hold), None) if shown > hold => hold,
+            (Some(hold), Some((before, _))) if shown > hold && !self.went_back => hold.max(before),
+            (Some(hold), _) if shown > hold => hold,
             _ => shown,
         };
         self.shown = Some((shown, now));
@@ -357,6 +358,24 @@ mod tests {
             before = now;
         }
         assert!(before > 1_000_000 + 1_000_000, "and moves on: {before}");
+    }
+
+    #[test]
+    fn a_loop_landing_on_a_wait_point_takes_the_clock_back_to_it_even_shown_ahead() {
+        let start = Instant::now();
+        let at = |ms: u64| start + Duration::from_millis(ms);
+        let mut clock = Clock::default();
+        // Shown 100 ms ahead of the reports, as for a television's late picture.
+        clock.now_at(0, true, 100, -100_000, at(0));
+        let mut last = 0;
+        for frame in 1..=125u64 {
+            last = clock.now_at(frame * 16_000, true, 100, -100_000, at(frame * 16));
+        }
+        assert!(last > 1_900_000, "near B: {last}");
+        // The loop jumps to A at 0.5 s, where the song stops at a wait point.
+        clock.hold(Some(500_000));
+        let shown = clock.now_at(500_000, true, 100, -100_000, at(126 * 16));
+        assert_eq!(shown, 500_000, "back at the point, not left at B");
     }
 
     #[test]

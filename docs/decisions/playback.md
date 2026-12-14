@@ -148,6 +148,10 @@ by note, with the accompaniment coming in only as each note is found.
 - **The keys awaited light on the screen's keyboard**: in the lane's color, pulsing, each turning
   solid once struck, until the chord is complete and the song goes on. The falling notes stopped
   on the keys show where; the keyboard shows what is still missing.
+- **A drum is struck on any channel** (2026-12-14, found in review): a lane of drums takes its
+  hits from the drum channel or from keys of the same numbers, since an arranger keyboard read on
+  its hands' channels plays a kit as keys and never sends the drum channel; waiting for that
+  channel alone stopped the song for good. A drum pad never stands for a key of the tune.
 - **Wrong keys are ignored**: the song keeps waiting, with nothing marked. Marking them on the
   keyboard can come later.
 - **What sounds rings on while the song waits**: notes already struck keep sounding until the song
@@ -158,7 +162,8 @@ by note, with the accompaniment coming in only as each note is found.
   the output's lag (as [the notes reaching the keys when heard](#a-note-reaches-the-keys-when-it-is-heard)
   does), so a note struck when it reaches the keys on the screen lets the song go on as if it had
   never waited. Without that, the 30 to 40 ms by which the sound leads what is heard would hold
-  up every note, and a fluent player would feel the song drag.
+  up every note, and a fluent player would feel the song drag. The note timing in Settings,
+  when set later, is allowed for too: a player plays to the screen and the sound it moves.
 - **The wait lane is kept with the lanes**: in the song's last setup and in its views, as a lane's
   other settings are. **Wait mode itself is kept per song**, in the song's last setup beside its
   speed and not in its views: a song being learned opens waiting, one already known plays through.

@@ -255,11 +255,15 @@ impl Gate {
         Some(awaited)
     }
 
-    /// Those of `keys` struck since the base.
+    /// Those of `keys` struck since the base. A drum key counts struck on any channel: a keyboard
+    /// read on its hands' channels (a Yamaha arranger's 1 to 4) never sends the drum channel, and
+    /// plays a kit there as keys, so a lane of drums would otherwise wait for ever.
     fn struck(&self, keys: u128, drum: bool) -> u128 {
-        let base = &self.base[usize::from(drum)];
+        let moved = |key: u8, drum: bool| {
+            self.presses.count(key, drum) != self.base[usize::from(drum)][usize::from(key)]
+        };
         bits(keys)
-            .filter(|&key| self.presses.count(key, drum) != base[usize::from(key)])
+            .filter(|&key| moved(key, drum) || drum && moved(key, false))
             .fold(0, |struck, key| struck | (1u128 << key))
     }
 
@@ -370,5 +374,21 @@ mod tests {
         gate.pass();
         assert!(gate.next_point().is_none());
         assert!(gate.complete(0), "nothing left to wait for");
+    }
+
+    #[test]
+    fn a_drum_key_counts_struck_on_any_channel_and_a_melodic_key_only_on_its_own() {
+        let presses = Arc::new(Presses::default());
+        let points = Arc::new(WaitPoints::new([(0, 36, true), (500_000, 60, false)]));
+        let mut gate = Gate::new(points, Arc::clone(&presses), 0);
+        // A keyboard read on its hands' channels plays the kit as keys.
+        presses.press(36, false);
+        assert!(gate.complete(0), "the drum struck as a key");
+        gate.pass();
+        // A drum pad of the same number is not the key.
+        presses.press(60, true);
+        assert!(!gate.complete(0), "a pad is not a key");
+        presses.press(60, false);
+        assert!(gate.complete(0));
     }
 }

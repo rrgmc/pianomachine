@@ -1281,7 +1281,7 @@ mod tests {
     }
 
     #[test]
-    fn drums_wait_for_drum_keys() {
+    fn drums_wait_for_drum_keys_struck_on_any_channel() {
         let (mut seq, presses) = waiting_sequencer(&[(600_000, 36, true)]);
         let mut sink = Recorder::default();
         let mutes = Mutes::default();
@@ -1289,10 +1289,11 @@ mod tests {
         mutes.set_drum_key(36, true);
         seq.advance(700_000, &mutes, &mut sink);
         assert_eq!(seq.position_us(), 600_000);
-        presses.press(36, false);
+        presses.press(37, true);
         seq.advance(1_000, &mutes, &mut sink);
-        assert_eq!(seq.position_us(), 600_000, "a melodic 36 is not the drum");
-        presses.press(36, true);
+        assert_eq!(seq.position_us(), 600_000, "another drum is not this one");
+        // A keyboard read on its hands' channels plays the kit as keys.
+        presses.press(36, false);
         seq.advance(1_000, &mutes, &mut sink);
         assert!(seq.waiting().is_none());
         assert!(

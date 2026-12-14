@@ -158,13 +158,16 @@ from the app would.
   snapshot of every count. When `advance`'s target reaches the next point and not every key has a
   count that differs from the snapshot, it sends what is before the point and stops the position
   on it. Melodic keys are compared transposed, as they are sent; drums never are; mutes do not
-  matter. While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
+  matter. A drum key counts struck on either count, the drums' or the melodic keys': a keyboard
+  read on its hands' channels (a Yamaha arranger's 1 to 4) never sends channel 10 and plays a kit
+  as keys there, so a lane of drums waited for ever on it. A drum pad never counts for a key. While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
   stop, and the synthesizer renders on. Once every key is struck the point is passed and a new
   snapshot taken; a key struck before the position reaches its point counts, so a player ahead is
   never stopped, while a key held from before has to be struck again.
 - **The lag allowance**: the sequencer runs `Shared::heard_lag_us` ahead of what is heard, so a
-  player exactly in time strikes a key that long after the stop. The player gives the sequencer
-  the lag each block (`set_heard_lag`), and the gate counts the real time waited from when the
+  player exactly in time strikes a key that long after the stop, and later still by the person's
+  note timing when it is later (the app stores it in `Shared::strikes_later_us` each frame). The
+  player gives the sequencer the two together each block (`set_heard_lag`), and the gate counts the real time waited from when the
   position reached the point. Keys arriving within the lag plus `LAG_TOLERANCE_US` (60 ms) move
   the song on by all of it, scaled by the speed, as though it never stopped, the events in
   between sent at once; later, it plays on from the point.
