@@ -269,6 +269,7 @@ impl App {
         });
         Some(StageDto {
             every: loaded.every(),
+            band: self.band_wanted(),
             arrange,
             aspect: share(area.w / area.h.max(1.0)),
             layout: layout.to_text(),
@@ -301,6 +302,7 @@ impl App {
         }
         match command {
             StageCommand::Every(every) => self.set_every(every),
+            StageCommand::Band(band) => self.set_band(band),
             StageCommand::Divider(id, percent) => self.set_divider(id, percent)?,
             StageCommand::Move { lane, onto, to } => {
                 let lane = self.lane_named(&lane)?;

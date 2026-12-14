@@ -626,6 +626,7 @@ impl Controller for TestMachine {
 pub fn first_stage() -> StageDto {
     let mut stage = StageDto {
         every: false,
+        band: true,
         arrange: true,
         aspect: 2.0,
         layout: "A|B".into(),
@@ -735,6 +736,7 @@ fn change_stage(stage: &mut StageDto, command: StageCommand) -> Result<(), Contr
     let wrong = |what: &str| ControlError::Rejected(format!("that is not {what}"));
     match command {
         StageCommand::Every(every) => stage.every = every,
+        StageCommand::Band(band) => stage.band = band,
         StageCommand::Divider(id, percent) => {
             let divider = (stage.dividers.iter_mut())
                 .find(|d| d.id == id)

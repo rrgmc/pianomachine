@@ -619,6 +619,10 @@ pub enum ViewCommand {
 pub struct StageDto {
     /// Whether the app's screen shows All parts rather than the Stage.
     pub every: bool,
+    /// Whether the parts band is wanted over the Stage: its button in the app's title row lit.
+    /// It shows while the Stage does, so not while `every` is.
+    #[serde(default)]
+    pub band: bool,
     /// Whether the lanes' boxes can be moved and resized: not on a phone's screen, whose lanes
     /// stand in shapes only.
     pub arrange: bool,
@@ -801,6 +805,8 @@ pub struct MoveLaneDto {
 pub enum StageCommand {
     /// All parts (`true`) or the Stage.
     Every(bool),
+    /// The parts band over the Stage shown (`true`) or hidden.
+    Band(bool),
     /// Divider `.0` to `.1` percent.
     Divider(usize, i64),
     /// A lane dropped on another's box: `onto`'s edge, or its middle.

@@ -61,7 +61,7 @@ name-cancel = Cancel
 
 ## The Stage, as boxes
 stage-all = All parts
-stage-stage = Stage
+stage-band = Parts band
 stage-shapes = Shapes
 stage-hint = Drag a lane onto another's edge to dock it there, or onto its middle to swap the two; drag the gap between two lanes to resize them.
 stage-every-hint = The app shows All parts; the map is still the Stage's layout, and moving a lane on it shows the Stage.

@@ -1111,6 +1111,10 @@ async fn the_lanes_boxes_are_resized_moved_and_stood_in_a_shape() {
     assert!(stage.expect("stage").every, "All parts");
     let (status, _, _) = staged(&machine, "PUT", "/stage/every", "").await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "a value is needed");
+    let (_, stage, _) = staged(&machine, "PUT", "/stage/band", r#"{"value":false}"#).await;
+    assert!(!stage.expect("stage").band, "the parts band hidden");
+    let (status, _, _) = staged(&machine, "PUT", "/stage/band", r#"{"value":3}"#).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "true or false");
 }
 
 #[tokio::test]
