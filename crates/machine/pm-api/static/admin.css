@@ -10,7 +10,7 @@
    width, the same beside the songs and the song's Stage. */
 :root { --app-accent: #f5b301; --app-on-accent: #111111; --panel-width: minmax(20rem, 28rem); }
 
-body { padding-bottom: 4.5rem; }
+body { padding-bottom: calc(var(--footer-height, 4rem) + 0.5rem); }
 
 label.button {
     display: inline-block;
@@ -84,10 +84,16 @@ main.admin section.side {
     border: 1px solid var(--line);
     border-radius: 6px;
     padding: 0.8rem;
+    /* Held between the header and the bottom bar, both measured (`--header-height` by sm-web-static's
+       ui.js, `--footer-height` by admin.js, as either wraps on a narrow window), in the viewport as
+       it shows now (`dvh`: a phone's or a tablet's browser bars taken off), so the panel's own
+       scroll reaches its last line without the page scrolling too. */
     position: sticky;
-    top: 4rem;
-    max-height: calc(100vh - 9rem);
+    top: calc(var(--header-height, 3.5rem) + 0.5rem);
+    max-height: calc(100vh - var(--header-height, 3.5rem) - var(--footer-height, 4rem) - 1rem);
+    max-height: calc(100dvh - var(--header-height, 3.5rem) - var(--footer-height, 4rem) - 1rem);
     overflow-y: auto;
+    overscroll-behavior: contain;
 }
 main.admin:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "songs"; }
 /* The song's: the map at the left in the room the panel leaves, the panel docked at the right
@@ -206,13 +212,11 @@ ul.views li .tools { margin: 0; }
     background: var(--panel-2);
     padding: 0.15rem 0.3rem;
     overflow: hidden;
-    cursor: grab;
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
     min-width: 0;
 }
-.stage-area .box.dragged { opacity: 0.45; }
 .stage-area .box .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stage-area .box small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7rem; }
 .stage-area .box .letter { margin-right: 0.25rem; min-width: 1.1rem; padding: 0 0.15rem; }
@@ -226,17 +230,16 @@ ul.views li .tools { margin: 0; }
     padding: 0 0.3rem;
     margin-right: 0.4rem;
 }
-.stage-area .zone { position: absolute; background: var(--accent); opacity: 0.35; border-radius: 4px; pointer-events: none; }
-.stage-area .ghost {
-    position: absolute;
-    pointer-events: none;
-    transform: translate(-50%, -50%);
-    z-index: 5;
-}
-.stage-area .divider { position: absolute; z-index: 3; }
-.stage-area .divider.across { cursor: col-resize; width: 12px; transform: translateX(-50%); }
-.stage-area .divider.down { cursor: row-resize; height: 12px; transform: translateY(-50%); }
-.stage-area .divider:hover, .stage-area .divider.held { background: var(--accent); opacity: 0.5; }
+/* A divider shows as a short grip in its gap; a press anywhere near it grabs it (admin.js's
+   `dividerNear`), so the grip is only where to look. */
+.stage-area .divider { position: absolute; z-index: 3; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+.stage-area .divider::after { content: ""; background: var(--dim); border-radius: 2px; opacity: 0.7; }
+.stage-area .divider.across { width: 12px; transform: translateX(-50%); }
+.stage-area .divider.across::after { width: 4px; height: min(3rem, 60%); }
+.stage-area .divider.down { height: 12px; transform: translateY(-50%); }
+.stage-area .divider.down::after { height: 4px; width: min(3rem, 60%); }
+.stage-area .divider.held::after { background: var(--accent); opacity: 1; }
+.stage-area .divider.held { background: var(--accent); opacity: 0.5; }
 
 /* The Lanes and Parts panels ---------------------------------------------- */
 

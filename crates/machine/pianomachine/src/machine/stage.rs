@@ -371,6 +371,7 @@ impl App {
                 self.edit_lanes(|lanes| lanes.remove(letter));
                 self.lanes_opened.retain(|&l| l != letter);
             }
+            StageCommand::ClearLanes => self.clear_lanes(),
             StageCommand::RenameLane(lane, name) => {
                 let letter = self.lane_named(&lane)?;
                 if self.lane_naming.as_ref().is_some_and(|(l, _)| *l == letter) {

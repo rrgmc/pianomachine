@@ -53,6 +53,9 @@ views-save = Salvar como nova visão
 views-save-name = O nome da nova visão (deixe vazio para o próximo número)
 views-download = Baixar as visões
 views-add = Adicionar um arquivo de visões
+views-clear-lanes = Limpar todas as pistas
+views-clear-lanes-sure = Certeza? Limpar todas as pistas
+views-clear-lanes-confirm = Aperte Limpar todas as pistas de novo para tirar todas as partes das pistas
 
 
 ## Um nome digitado no lugar
@@ -63,7 +66,7 @@ name-cancel = Cancelar
 stage-all = Todas as partes
 stage-band = Faixa de partes
 stage-shapes = Formatos
-stage-hint = Arraste uma pista até a borda de outra para encaixá-la ali, ou até o meio dela para trocar as duas; arraste o espaço entre duas pistas para mudar o tamanho delas.
+stage-hint = Arraste o espaço entre duas pistas, ou perto dele, para mudar o tamanho delas; Formatos põe as pistas em outro arranjo.
 stage-every-hint = O app mostra Todas as partes; o mapa continua sendo o layout do Palco, e mover uma pista nele mostra o Palco.
 stage-empty = Nenhuma pista ainda: crie uma com Nova pista na aba Pistas.
 stage-hidden = Ocultas:
@@ -87,7 +90,7 @@ lane-letter = Trocar a letra com
 lane-new = Nova pista
 lane-new-with = O que a nova pista mostra
 lane-parts-show = Mostrar suas partes
-lane-parts-hide = Esconder suas partes
+lane-parts-hide = Fechar: suas partes e suas configurações
 lanes-unfold-all = Abrir todas as pistas
 lanes-fold-all = Fechar todas as pistas
 

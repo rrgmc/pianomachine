@@ -336,6 +336,12 @@ pub async fn new_lane(
     stage(&state, StageCommand::NewLane(with)).await
 }
 
+/// `POST /api/v1/lanes/clear`: every part off its lane, as the app's `0`: the lanes of notes go
+/// with them, those of chords and lyrics stay. The admin asks twice before it sends it.
+pub async fn clear_lanes(State(state): State<ApiState>) -> ApiResult<Json<StageDto>> {
+    stage(&state, StageCommand::ClearLanes).await
+}
+
 /// `DELETE /api/v1/lanes/{lane}`: removes a lane; its parts go on no lane.
 pub async fn delete_lane(
     State(state): State<ApiState>,

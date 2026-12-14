@@ -797,6 +797,11 @@ fn change_stage(stage: &mut StageDto, command: StageCommand) -> Result<(), Contr
                 }
             }
         }
+        StageCommand::ClearLanes => {
+            // As the app: the lanes of notes go with their parts, those of chords and lyrics stay.
+            stage.parts.iter_mut().for_each(|p| p.lane = None);
+            stage.lanes.retain(|l| l.shows != "notes");
+        }
         StageCommand::RenameLane(letter, name) => lane_of(stage, &letter)?.name = name,
         StageCommand::SwapLetters(a, b) => {
             let a = lane_of(stage, &a)?.letter.clone();

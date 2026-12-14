@@ -1273,6 +1273,12 @@ async fn parts_are_put_on_lanes_muted_soloed_and_colored() {
     let stage = stage.expect("stage");
     assert_eq!(stage.parts[0].lane.as_deref(), Some("A"), "as it opened");
     assert!(!stage.parts[1].muted);
+    // Clear all lanes: every part off its lane, and the lanes of notes gone with them.
+    let (status, stage, _) = staged(&machine, "POST", "/lanes/clear", "").await;
+    assert_eq!(status, StatusCode::OK);
+    let stage = stage.expect("stage");
+    assert!(stage.parts.iter().all(|p| p.lane.is_none()));
+    assert!(stage.lanes.iter().all(|l| l.shows != "notes"));
 }
 
 // -- The live channel ------------------------------------------------------------------------

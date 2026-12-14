@@ -54,6 +54,9 @@ views-save = Save as a new view
 views-save-name = The new view's name (leave it empty for the next number)
 views-download = Download the views
 views-add = Add a views file
+views-clear-lanes = Clear all lanes
+views-clear-lanes-sure = Sure? Clear all lanes
+views-clear-lanes-confirm = Press Clear all lanes again to take every part off its lane
 
 ## A name typed in place
 name-keep = OK
@@ -63,7 +66,7 @@ name-cancel = Cancel
 stage-all = All parts
 stage-band = Parts band
 stage-shapes = Shapes
-stage-hint = Drag a lane onto another's edge to dock it there, or onto its middle to swap the two; drag the gap between two lanes to resize them.
+stage-hint = Drag the gap between two lanes, or near it, to resize them; Shapes stands the lanes in another layout.
 stage-every-hint = The app shows All parts; the map is still the Stage's layout, and moving a lane on it shows the Stage.
 stage-empty = No lanes yet: add one with New lane in the Lanes tab.
 stage-hidden = Hidden:
@@ -87,7 +90,7 @@ lane-letter = Swap letters with
 lane-new = New lane
 lane-new-with = What the new lane shows
 lane-parts-show = Show its parts
-lane-parts-hide = Hide its parts
+lane-parts-hide = Fold it: its parts and its settings
 lanes-unfold-all = Unfold every lane
 lanes-fold-all = Fold every lane
 

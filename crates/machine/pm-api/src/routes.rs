@@ -53,6 +53,7 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/stage/lanes/{lane}/move"),
     ("PUT", "/stage/layout"),
     ("POST", "/lanes"),
+    ("POST", "/lanes/clear"),
     ("DELETE", "/lanes/{lane}"),
     ("PUT", "/lanes/{lane}/name"),
     ("PUT", "/lanes/{lane}/letter"),
@@ -132,6 +133,7 @@ pub fn router(state: ApiState) -> Router {
         .route("/stage/lanes/{lane}/move", post(handlers::move_lane))
         .route("/stage/layout", put(handlers::set_layout))
         .route("/lanes", post(handlers::new_lane))
+        .route("/lanes/clear", post(handlers::clear_lanes))
         .route("/lanes/{lane}", delete(handlers::delete_lane))
         .route("/lanes/{lane}/name", put(handlers::rename_lane))
         .route("/lanes/{lane}/letter", put(handlers::swap_letters))
