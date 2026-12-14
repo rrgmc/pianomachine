@@ -138,7 +138,12 @@ keyboard and the text.
   past them, for numbered lanes and the old cells), then its name in that color, cut short with an
   ellipsis by `fit_name` when the lane is too narrow, then `lane_icons`' kind pictures of the melodic parts played on it (by `PartLine::lane`, the overlay's lines being the parts by number), on a dark band, as many as the
   lane's width holds. Each label's rectangle is kept in `Screen::lane_labels` as it is drawn, as a
-  lane's place depends on auto-fit's glide at that moment, for `lane_label_hit`. Likewise
+  lane's place depends on auto-fit's glide at that moment, for `lane_label_hit`. A player's lane
+  (not All parts, and not while arranging) has a "⋯" button at its top right (`more_button`,
+  `draw_more_button`: a translucent dark square with `Glyph::More`'s dots, as tall as the chip),
+  the label stopping short of it; its spot, a little larger than drawn for a finger, is kept in
+  `Screen::lane_more` for `lane_more_hit`, which the app checks before the label and opens the
+  lane's menu from. A lane too narrow for it beside the chip has none. Likewise
   `draw_notes` keeps every melodic note box of a part in `Screen::note_spots`, with the part, pass
   by pass (`view::pass_boxes`) in the order drawn, so `lane_note_hit` takes the last one under the
   point, the note on top. `lane_note_hit_near` is the same with a slop in pixels for a finger:

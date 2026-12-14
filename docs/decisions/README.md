@@ -183,7 +183,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A window's size and touch sizes can be chosen for a run](interface.md#a-windows-size-and-touch-sizes-can-be-chosen-for-a-run)
 - [The Lanes panel is where a song is played; Parts is its configuration](interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)
 - [A choice of more than two values opens a list](interface.md#a-choice-of-more-than-two-values-opens-a-list)
-- [A right-click on a lane on the Stage opens its menu](interface.md#a-right-click-on-a-lane-on-the-stage-opens-its-menu)
+- [A right-click on a lane on the Stage opens its menu](interface.md#a-right-click-on-a-lane-on-the-stage-opens-its-menu), as its "⋯" button does
 - [Pocket's lanes follow the full app's: one Lanes dialog, up to three lanes in a shape](interface.md#pockets-lanes-follow-the-full-apps-one-lanes-dialog-up-to-three-lanes-in-a-shape)
 - [The compact layout keeps Pocket's menu and sheets](interface.md#the-compact-layout-keeps-pockets-menu-and-sheets)
 - [The full app keeps the compact layout's choices, and takes Pocket's settings in once](interface.md#the-full-app-keeps-the-compact-layouts-choices-and-takes-pockets-settings-in-once)

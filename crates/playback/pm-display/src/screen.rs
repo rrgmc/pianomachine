@@ -41,6 +41,7 @@ use pm_staff::{Clef, ClusterLayout, Duration, NoteHead, StaffMetrics, StaffStyle
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 use sm_locale::Catalog;
+use sm_ui::Picture;
 
 use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::chord_lane::{self, LaneBass, LaneType, Voicing};
@@ -501,6 +502,10 @@ pub struct Screen {
     /// lane's number from 0, for [`Screen::lane_area_hit`]: a right-click there opens the lane's
     /// menu.
     lane_areas: RefCell<Vec<(FRect, u8)>>,
+    /// Where the last frame drew each lane's "⋯" button, at the top right of its falling area,
+    /// with the lane's number from 0, for [`Screen::lane_more_hit`]: a click there opens the
+    /// lane's menu, as a right-click on the lane does.
+    lane_more: RefCell<Vec<(FRect, u8)>>,
     /// Where the last frame drew each part's notes on the lanes, with the part's number, in the
     /// order they were drawn, for [`Screen::note_hit`]: the notes move with every frame.
     note_spots: RefCell<Vec<(FRect, usize)>>,
@@ -861,6 +866,7 @@ impl Screen {
             fitted: RefCell::new(Vec::new()),
             lane_labels: RefCell::new(Vec::new()),
             lane_areas: RefCell::new(Vec::new()),
+            lane_more: RefCell::new(Vec::new()),
             note_spots: RefCell::new(Vec::new()),
             icon_spots: RefCell::new(Vec::new()),
             box_spots: RefCell::new(Vec::new()),
@@ -1144,6 +1150,18 @@ impl Screen {
             .map(|&(_, lane)| lane)
     }
 
+    /// The lane whose "⋯" button the last frame drew at `(x, y)`, in the stage's pixels, numbered
+    /// from 0: a click there opens the lane's menu, so a touch screen has it at a tap.
+    pub fn lane_more_hit(&self, x: f32, y: f32) -> Option<u8> {
+        self.lane_more
+            .borrow()
+            .iter()
+            .find(|(spot, _)| {
+                x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
+            })
+            .map(|&(_, lane)| lane)
+    }
+
     /// The part whose picture the last frame drew at `(x, y)` in a lane's label, or a box's of
     /// the grid, in the stage's pixels: a click there picks the part.
     pub fn icon_hit(&self, x: f32, y: f32) -> Option<usize> {
@@ -1373,6 +1391,7 @@ impl Screen {
         self.icon_spots.borrow_mut().clear();
         self.lane_labels.borrow_mut().clear();
         self.lane_areas.borrow_mut().clear();
+        self.lane_more.borrow_mut().clear();
         self.box_spots.borrow_mut().clear();
         self.lane_spots.borrow_mut().clear();
         self.row_spots.borrow_mut().clear();
@@ -1587,20 +1606,25 @@ impl Screen {
 
     /// How many notes, pictures, labels and lanes the frame has kept the places of so far, for
     /// [`Screen::move_spots`] to move only those a stage drawn after adds.
-    fn spots_kept(&self) -> [usize; 5] {
+    fn spots_kept(&self) -> [usize; 6] {
         [
             self.note_spots.borrow().len(),
             self.icon_spots.borrow().len(),
             self.lane_labels.borrow().len(),
             self.lane_spots.borrow().len(),
             self.lane_areas.borrow().len(),
+            self.lane_more.borrow().len(),
         ]
     }
 
     /// Moves the places kept since [`Screen::spots_kept`] gave `from` by `(dx, dy)`: a stage
     /// drawn in a row or a box keeps them in its own pixels, and every hit test takes the whole
     /// stage's.
-    fn move_spots(&self, [notes, icons, labels, lanes, areas]: [usize; 5], (dx, dy): (f32, f32)) {
+    fn move_spots(
+        &self,
+        [notes, icons, labels, lanes, areas, more]: [usize; 6],
+        (dx, dy): (f32, f32),
+    ) {
         let shift = |spot: &mut FRect| {
             spot.x += dx;
             spot.y += dy;
@@ -1618,6 +1642,9 @@ impl Screen {
             shift(spot);
         }
         for (spot, _) in &mut self.lane_areas.borrow_mut()[areas..] {
+            shift(spot);
+        }
+        for (spot, _) in &mut self.lane_more.borrow_mut()[more..] {
             shift(spot);
         }
     }
@@ -3004,8 +3031,8 @@ impl Screen {
         // A box of the grid is labeled with its part, and is not named by a click.
         if let Some(label) = cell {
             if let Some(board) = boards.first() {
-                let (_, icons) =
-                    draw_lane_number(canvas, text, board, label, false, (top, height))?;
+                let (_, icons, _) =
+                    draw_lane_number(canvas, text, board, label, (false, false), (top, height))?;
                 self.icon_spots.borrow_mut().extend(icons);
             }
         } else {
@@ -3199,13 +3226,19 @@ impl Screen {
                     parts,
                 ));
             }
-            let (spot, icons) =
-                draw_lane_number(canvas, text, board, &label, *empty, (top, height))?;
+            // A lane of the player's has its menu at a tap on its "⋯", but not while arranging,
+            // where the boxes are moved and not opened.
+            let more = number.is_some() && shown.is_none_or(|s| s.arrange.is_none());
+            let (spot, icons, button) =
+                draw_lane_number(canvas, text, board, &label, (*empty, more), (top, height))?;
             self.icon_spots
                 .borrow_mut()
                 .extend(icons.into_iter().filter(|&(_, part)| part != LYRICS_ICON));
             if let Some(number) = number {
                 labels.push((spot, number));
+                if let Some(button) = button {
+                    self.lane_more.borrow_mut().push((button, number));
+                }
                 let (left, right) = board.edges();
                 self.lane_areas.borrow_mut().push((
                     FRect::new(left, top, right - left, (height - top).max(0.0)),
@@ -5827,19 +5860,24 @@ fn draw_centered(
     )
 }
 
+/// Where a lane spot is drawn, a lane's label and a part's pictures in it, and its "⋯" button.
+type LabelSpots = (FRect, Vec<(FRect, usize)>, Option<FRect>);
+
 /// Draws `label` at the top left of a lane's falling area (`top` down to `bottom`) over `board`;
-/// a lane with no melodic part played on it, `empty`, is shaded too. A name too long for the
-/// lane's width is cut short with an ellipsis, and the pictures that do not fit after it are left
-/// out. Returns where the label is, chip and band, and where each part's picture is, with the
-/// part's number.
+/// a lane with no melodic part played on it, `empty`, is shaded too. With `more`, a "⋯" button
+/// stands at the top right, where the lane is wide enough for it beside the chip, and the label
+/// stops short of it. A name too long for the lane's width is cut short with an ellipsis, and the
+/// pictures that do not fit after it are left out. Returns where the label is, chip and band,
+/// where each part's picture is, with the part's number, and where the button is, a little larger
+/// than drawn so a finger finds it.
 fn draw_lane_number(
     canvas: &mut WindowCanvas,
     text: &Text,
     board: &Keyboard,
     label: &LaneLabel,
-    empty: bool,
+    (empty, more): (bool, bool),
     (top, bottom): (f32, f32),
-) -> Result<(FRect, Vec<(FRect, usize)>), sdl3::Error> {
+) -> Result<LabelSpots, sdl3::Error> {
     let (left, right) = board.edges();
     if empty {
         canvas.set_blend_mode(BlendMode::Blend);
@@ -5897,9 +5935,15 @@ fn draw_lane_number(
         }
     };
     let faint = matches!(label.chip, Chip::Over(_));
+    let placed = more.then(|| more_button(chip, right)).flatten();
+    if let Some((drawn, _)) = placed {
+        draw_more_button(canvas, drawn)?;
+    }
+    let button = placed.map(|(_, spot)| spot);
     // The name, then the parts' pictures, on a dark band after the chip, as tall, so they read
-    // over the notes.
-    let room = right - pad - (chip.x + chip.w);
+    // over the notes, and short of the button.
+    let end = placed.map_or(right, |(drawn, _)| drawn.x);
+    let room = end - pad - (chip.x + chip.w);
     let caret = if label.typing { 2.0 } else { 0.0 };
     let name = fit_name(small, label.name, room - 2.0 * pad - caret);
     let name_w = if name.is_empty() && !label.typing {
@@ -5911,7 +5955,7 @@ fn draw_lane_number(
     let fit = ((room - name_w - pad) / step).floor().max(0.0) as usize;
     let shown = label.icons.len().min(fit);
     if shown == 0 && name_w == 0.0 {
-        return Ok((chip, Vec::new()));
+        return Ok((chip, Vec::new(), button));
     }
     let icons_w = if shown == 0 { 0.0 } else { shown as f32 * step };
     let band = FRect::new(chip.x + chip.w, chip.y, name_w + pad + icons_w, chip.h);
@@ -5965,7 +6009,45 @@ fn draw_lane_number(
             part,
         ));
     }
-    Ok((FRect::new(chip.x, chip.y, chip.w + band.w, chip.h), spots))
+    Ok((
+        FRect::new(chip.x, chip.y, chip.w + band.w, chip.h),
+        spots,
+        button,
+    ))
+}
+
+/// Where a lane's "⋯" button goes, beside its label's `chip`, in a lane whose right edge is
+/// `right`: a square as tall as the chip, [`LABEL_PAD`] in from the top right corner, as the chip
+/// is from the top left. Returns the square drawn, and the spot a click finds it in, reaching
+/// half the square further left and down so a finger need not land on its few pixels, and up and
+/// right to the lane's corner. `None` where the lane is too narrow for it beside the chip.
+fn more_button(chip: FRect, right: f32) -> Option<(FRect, FRect)> {
+    let pad = LABEL_PAD;
+    let side = chip.h;
+    let drawn = FRect::new(right - pad - side, chip.y, side, side);
+    if drawn.x < chip.x + chip.w + pad {
+        return None;
+    }
+    let reach = side / 2.0;
+    let spot = FRect::new(
+        drawn.x - reach,
+        chip.y - pad,
+        side + reach + pad,
+        side + reach + pad,
+    );
+    Some((drawn, spot))
+}
+
+/// Draws a lane's "⋯" button filling `rect`: three dots in a light gray on a dark square the notes
+/// show through, so it reads over them without hiding them.
+fn draw_more_button(canvas: &mut WindowCanvas, rect: FRect) -> Result<(), sdl3::Error> {
+    canvas.set_blend_mode(BlendMode::Blend);
+    canvas.set_draw_color(Color::RGBA(12, 12, 16, MORE_BUTTON_ALPHA));
+    canvas.fill_rect(rect)?;
+    canvas.set_blend_mode(BlendMode::None);
+    let mut pen = Shapes::default();
+    crate::ui::Glyph::More.draw(&mut pen, rect, MORE_BUTTON_INK);
+    pen.draw(canvas)
 }
 
 /// Marks a part's picture at `spot` with how it `sound`s, as the Parts panel switches it: a muted
@@ -6000,6 +6082,13 @@ fn draw_sound(canvas: &mut WindowCanvas, spot: FRect, sound: Sound) -> Result<()
 
 /// The room a lane's label keeps around its chip, its name and its pictures, in pixels.
 const LABEL_PAD: f32 = 4.0;
+
+/// How opaque a lane's "⋯" button's square is, out of 255: less than the label's band, so the
+/// notes falling under it still show.
+const MORE_BUTTON_ALPHA: u8 = 140;
+
+/// The color of the dots of a lane's "⋯" button.
+const MORE_BUTTON_INK: Rgb = (215, 215, 222);
 
 /// How dark the band behind [words over the notes](Chip::Over) is, out of 255: enough to set
 /// the words and the pictures off from the notes, little enough that the notes show through it.
@@ -7372,6 +7461,48 @@ mod tests {
             "C, where its box went"
         );
         assert_eq!(screen.lane_area_hit(250.0, 10.0), None, "off every lane");
+    }
+
+    #[test]
+    fn a_lane_s_more_button_stands_at_its_top_right_beside_the_chip() {
+        let chip = FRect::new(4.0, 4.0, 20.0, 18.0);
+        let (drawn, spot) = more_button(chip, 200.0).expect("room for it");
+        assert_eq!(
+            drawn,
+            FRect::new(178.0, 4.0, 18.0, 18.0),
+            "as tall as the chip"
+        );
+        assert!(
+            spot.x < drawn.x && spot.y < drawn.y,
+            "it reaches past what is drawn"
+        );
+        assert_eq!(spot.x + spot.w, 200.0, "to the lane's right edge");
+        assert!(
+            more_button(chip, 40.0).is_none(),
+            "a lane too narrow for it beside the chip has none"
+        );
+    }
+
+    #[test]
+    fn a_lane_s_more_button_is_found_where_its_box_moved() {
+        let screen = Screen::default();
+        screen
+            .lane_more
+            .borrow_mut()
+            .push((FRect::new(80.0, 0.0, 20.0, 20.0), 0));
+        let kept = screen.spots_kept();
+        screen
+            .lane_more
+            .borrow_mut()
+            .push((FRect::new(80.0, 0.0, 20.0, 20.0), 2));
+        screen.move_spots(kept, (100.0, 50.0));
+        assert_eq!(screen.lane_more_hit(90.0, 10.0), Some(0), "A's");
+        assert_eq!(
+            screen.lane_more_hit(190.0, 60.0),
+            Some(2),
+            "C's, in its box"
+        );
+        assert_eq!(screen.lane_more_hit(50.0, 10.0), None, "off every button");
     }
 
     #[test]
