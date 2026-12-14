@@ -227,6 +227,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use pm_audio::{AudioOutput, Command};
+use pm_display::Awaited;
 use pm_display::Grid as LaneGrid;
 use pm_display::Sheet;
 use pm_display::battery::Battery;
@@ -250,6 +251,7 @@ use pm_display::{
 };
 use pm_machine_core::compact::Fit;
 use pm_machine_core::lanes::{ByLetter, Lane, Lanes, NewLaneRefused};
+use pm_machine_core::wait::{self, WaitNote};
 use pm_pkg::{Grouping, SongEntry};
 use pm_song::{NO_PART, Parts, Song};
 use rustysynth::SoundFont;
@@ -516,6 +518,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
             ("Shift+O / I", "keys-list-ports"),
             ("T", "keys-thru"),
             ("W", "keys-thin"),
+            ("Shift+W", "keys-wait"),
             ("Shift+[ / ]", "keys-midi-level"),
         ],
     ));
@@ -530,7 +533,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
 /// The MIDI options, added to the usage.
 #[cfg(feature = "midi")]
 const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-in-channels LIST] \
-                          [--midi-thru] [--midi-thin] [--midi-level PERCENT]; \
+                          [--midi-thru] [--midi-thin] [--midi-level PERCENT] [--wait]; \
                           with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
                           [--port-list out|in]";
 #[cfg(not(feature = "midi"))]
@@ -695,6 +698,9 @@ struct Args {
     /// Whether the song's messages are thinned for a slow link (`--midi-thin`).
     #[cfg(feature = "midi")]
     midi_thin: bool,
+    /// Whether the song named starts in wait mode (`--wait`).
+    #[cfg(feature = "midi")]
+    wait: bool,
     /// How loud the song is sent to the MIDI output (`--midi-level`), the level remembered
     /// unless the switch gives another for the run.
     #[cfg(feature = "midi")]
@@ -912,6 +918,8 @@ fn parse_args(
         midi_thru: false,
         #[cfg(feature = "midi")]
         midi_thin: false,
+        #[cfg(feature = "midi")]
+        wait: false,
         #[cfg(feature = "midi")]
         midi_level: pm_midi::Level::new(settings.midi.level),
         #[cfg(feature = "midi")]
@@ -1326,6 +1334,8 @@ fn parse_args(
             Some("--midi-thru") => args.midi_thru = true,
             #[cfg(feature = "midi")]
             Some("--midi-thin") => args.midi_thin = true,
+            #[cfg(feature = "midi")]
+            Some("--wait") => args.wait = true,
             #[cfg(feature = "midi")]
             Some("--midi-level") => {
                 let percent: u16 = it
@@ -1941,6 +1951,8 @@ impl Loaded {
             transpose: practice.transpose,
             held,
             held_drums,
+            // The app's own frame says which keys are awaited ([`App::awaited`]).
+            awaited: Awaited::default(),
             drums_always,
             auto_fit,
             muted_tracks: DrumTrack::ALL.map(|track| !self.drum_audible(track)),
@@ -2764,6 +2776,9 @@ struct App {
     /// The song open's setup, speed and wait mode as last read or written, to tell when they have
     /// changed; `None` to write them at the next look.
     last_kept: Option<(views::View, u16, bool)>,
+    /// The notes wait mode stops for, on the wait lane ([`wait::wait_notes`]): kept by
+    /// [`App::wait_changed`], empty while wait mode is off.
+    wait_notes: Vec<WaitNote>,
     /// When the song's setup was last looked at ([`LAST_EVERY`]).
     last_looked: Instant,
     /// The Views list, or the question an import asks, while it is open.
@@ -2882,7 +2897,10 @@ impl App {
         self.song_problem = None;
         self.songs.added = None;
         self.browsing = false;
-        if !same_song {
+        if same_song {
+            // Set up as left, below, it is done there.
+            self.wait_changed();
+        } else {
             self.band_hidden = false;
             self.band_lane = None;
             self.set_up_as_left(left);
@@ -3083,6 +3101,98 @@ impl App {
         self.settle_arranging();
         self.sync_mutes();
         self.refresh_lyrics();
+        self.wait_changed();
+    }
+
+    /// **The one hook for wait mode's points**: called whenever anything they depend on changes,
+    /// so the notes waited for are never stale. Its callers: wait mode switched
+    /// ([`App::toggle_wait`]); and [`App::lanes_changed`], which every change to the lanes, the
+    /// parts on them and their settings ends in: the wait lane moved, a part put on or off it,
+    /// its Simplify changed, a view applied, the song reset, and a song shown
+    /// ([`App::set_up_as_left`]); and [`App::show`] for the same song shown again; and `--wait`.
+    fn wait_changed(&mut self) {
+        self.wait_notes = match &self.loaded {
+            Some(loaded) if self.practice.wait => {
+                wait::wait_notes(&loaded.song, &loaded.parts, &loaded.lanes)
+            }
+            _ => Vec::new(),
+        };
+    }
+
+    /// Whether a MIDI input is connected, which wait mode needs: the player's notes come from it.
+    fn wait_input(&self) -> bool {
+        #[cfg(feature = "midi")]
+        return self.midi.as_ref().is_some_and(midi::MidiState::input_open);
+        #[cfg(not(feature = "midi"))]
+        return false;
+    }
+
+    /// Wait mode on or off (the Practice panel's Wait for me, **Shift+W**), for the song open:
+    /// on only with a MIDI input connected, else it says one is needed and changes nothing.
+    fn toggle_wait(&mut self) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        if !self.practice.wait && !self.wait_input() {
+            self.notify(say("notice-wait-needs-input"));
+            return;
+        }
+        let lane = loaded.lanes.wait();
+        self.practice.wait = !self.practice.wait;
+        self.wait_changed();
+        self.notify(match (self.practice.wait, lane) {
+            (false, _) => say("notice-wait-off"),
+            (true, Some(letter)) => {
+                say_with("notice-wait-on", &[("lane", letter.to_string().into())])
+            }
+            (true, None) => say("notice-wait-no-lane"),
+        });
+    }
+
+    /// Makes `letter` the lane wait mode waits on: a click on its dim hourglass.
+    fn set_wait_lane(&mut self, letter: Letter) {
+        if self.edit_lanes(|lanes| lanes.set_wait(letter)) == Some(true) {
+            self.notify(say_with(
+                "notice-wait-lane",
+                &[("lane", letter.to_string().into())],
+            ));
+        }
+    }
+
+    /// Each lane's hourglass, by its letter's place ([`Overlay::lane_wait`]): while wait mode is
+    /// on, lit on the wait lane and dim on the others that can wait; empty while it is off.
+    fn lane_waits(&self) -> Vec<Option<bool>> {
+        let Some(loaded) = self.loaded.as_ref().filter(|_| self.practice.wait) else {
+            return Vec::new();
+        };
+        Letter::ALL
+            .iter()
+            .map(|&letter| {
+                loaded
+                    .lanes
+                    .can_wait(letter)
+                    .then(|| loaded.lanes.wait() == Some(letter))
+            })
+            .collect()
+    }
+
+    /// The keys wait mode waits for, for the screen to light on the wait lane.
+    ///
+    /// **Fed from here alone.** The lane is the wait lane while wait mode is on; the keys awaited
+    /// and struck are none until the player's engine says which it stands waiting at (its
+    /// shared state, through the audio output), and the pulse with them.
+    fn awaited(&self) -> Awaited {
+        Awaited {
+            lane: self
+                .loaded
+                .as_ref()
+                .filter(|_| self.practice.wait)
+                .and_then(|loaded| loaded.lanes.wait())
+                .map(|letter| letter.index() as u8),
+            keys: (0, 0),
+            struck: (0, 0),
+            pulse: 0.0,
+        }
     }
 
     /// Gives every lane a box in the layout, a new one halving the largest box of the stage as it
@@ -4688,6 +4798,7 @@ impl App {
                 .lane_naming
                 .as_ref()
                 .map(|(letter, _)| letter.index() as u8),
+            lane_wait: self.lane_waits(),
             scale: self.scale,
         }
     }
@@ -5124,6 +5235,7 @@ impl App {
             .map_or_else(Controls::default, |loaded| Controls {
                 chord_name_colors: self.chord_name_colors,
                 part_timelines: self.timelines,
+                wait_input: self.wait_input(),
                 ..controls(
                     &self.practice,
                     (
@@ -5316,6 +5428,8 @@ impl App {
                     clef: lane.clef,
                     drums: lane.drums,
                     simplify: lane.simplify,
+                    wait: (self.practice.wait && loaded.lanes.can_wait(letter))
+                        .then(|| loaded.lanes.wait() == Some(letter)),
                     i_play: lane.i_play,
                     solo: lane.solo,
                     hidden: lane.hidden,
@@ -5727,6 +5841,7 @@ impl App {
             LanesHit::Simplify(letter, simplify) => {
                 self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.simplify = simplify));
             }
+            LanesHit::Wait(letter) => self.set_wait_lane(letter),
             LanesHit::Rename(letter) => self.start_lane_naming(letter),
             LanesHit::Remove(letter) => {
                 if self.lane_remove_asks(letter) && self.lane_remove_armed() != Some(letter) {
@@ -6176,6 +6291,7 @@ impl App {
             }),
             input_keys: self.input_range(),
             arrange: self.arrange,
+            awaited: self.awaited(),
             ..l.shown(
                 &self.practice,
                 self.lyrics_view(),
@@ -6569,6 +6685,8 @@ impl App {
                 }
             }
             #[cfg(feature = "midi")]
+            Keycode::W if shift => self.control(ControlHit::Wait),
+            #[cfg(feature = "midi")]
             Keycode::W => {
                 if let Some(notice) = self.midi.as_mut().map(midi::MidiState::toggle_thin) {
                     self.notify(notice);
@@ -6745,6 +6863,7 @@ impl App {
                 let command = self.practice.clear_loop();
                 self.send(command);
             }
+            ControlHit::Wait => self.toggle_wait(),
             ControlHit::Metronome => {
                 let command = self.practice.toggle_metronome();
                 self.send(command);
@@ -7162,6 +7281,15 @@ impl App {
             .and_then(|lane| Letter::from_index(usize::from(lane)))
         {
             self.open_lane_menu(letter, (wx, wy));
+            return;
+        }
+        // A lane's dim hourglass makes it the lane wait mode waits on.
+        if let Some(letter) = self
+            .screen
+            .lane_wait_hit(x, y)
+            .and_then(|lane| Letter::from_index(usize::from(lane)))
+        {
+            self.set_wait_lane(letter);
             return;
         }
         // A part's picture in a lane's label picks the part, as its notes do; the rest of the
@@ -9063,6 +9191,9 @@ fn controls(
         loop_b: practice.loop_b,
         metronome: practice.metronome,
         count_in: practice.count_in,
+        wait: practice.wait,
+        // Said by the app, which knows the input ([`App::wait_input`]).
+        wait_input: false,
         lyrics,
         names,
         repeats,
@@ -9579,6 +9710,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             views::last::Store::open()
         },
         last_kept: None,
+        wait_notes: Vec::new(),
         last_looked: Instant::now(),
         views_menu: None,
         lane_naming: None,
@@ -9633,6 +9765,12 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 app.notify(why);
             }
             app.lanes_changed();
+        }
+        // `--wait` starts the song named in wait mode, whatever it was left in.
+        #[cfg(feature = "midi")]
+        if args.wait && app.loaded.is_some() {
+            app.practice.wait = true;
+            app.wait_changed();
         }
         // `--speed` plays the song named at that speed, whatever it was left at.
         if args.practice.speed != practice::SPEED_FULL && app.loaded.is_some() {
@@ -10956,6 +11094,21 @@ mod tests {
             shown.solo.to_vec(),
             shown.lyrics_lane,
         )
+    }
+
+    #[cfg(feature = "midi")]
+    #[test]
+    fn wait_starts_the_song_named_in_wait_mode_and_shift_w_is_in_the_keys_sheet() {
+        assert!(args_of(&["--wait"]).wait);
+        assert!(!args_of(&[]).wait, "off unless asked for");
+        let sheet = keys_sheet(0);
+        assert!(
+            sheet
+                .sections
+                .iter()
+                .flat_map(|s| &s.keys)
+                .any(|(key, _)| key == "Shift+W")
+        );
     }
 
     #[test]

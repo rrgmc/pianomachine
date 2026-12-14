@@ -127,6 +127,9 @@ pub struct LaneLine {
     pub solo: bool,
     /// Whether it is hidden on the stage, kept but not drawn.
     pub hidden: bool,
+    /// Its hourglass beside the badge, while wait mode is on and it can wait: lit (`true`) on
+    /// the wait lane, dim on the others, where a click makes it the wait lane. `None` draws none.
+    pub wait: Option<bool>,
     /// The parts on it, by number from 0, in order.
     pub parts: Vec<usize>,
 }
@@ -239,6 +242,8 @@ pub enum LanesHit {
     Solo(Letter),
     /// A lane's Hide switch: kept, but not drawn on the stage.
     Hide(Letter),
+    /// A lane's dim hourglass, while wait mode is on: it becomes the lane the song waits on.
+    Wait(Letter),
     /// A lane's badge saying what it shows: opens or closes [`LanesList::Settings`].
     Settings(Letter),
     /// A row of a lane's settings list: opens that setting's values in its place.
@@ -1209,6 +1214,32 @@ impl Rows<'_> {
             );
         }
         left += side + s.pt(8.0);
+        // While wait mode is on, the hourglass of a lane that can wait: lit on the one waited on,
+        // dim on the others, which a click makes the wait lane.
+        if let Some(lit) = lane.wait {
+            let mark = s.pt(20.0).min(header.h - s.pt(10.0));
+            let square = FRect::new(left, header.y + (header.h - mark) / 2.0, mark, mark);
+            if !lit {
+                let target = FRect::new(left - s.pt(3.0), header.y, mark + s.pt(6.0), header.h);
+                self.layer.push(
+                    target,
+                    Kind::Fill {
+                        color: theme::STAGE,
+                        radius: 0.0,
+                    },
+                    Some(LanesHit::Wait(letter)),
+                );
+            }
+            self.layer.push(
+                square,
+                Kind::Picture {
+                    glyph: Glyph::Hourglass,
+                    color: if lit { letter.color() } else { theme::DIM },
+                },
+                None,
+            );
+            left += mark + s.pt(8.0);
+        }
         // A dedicated lane says so: the picture of what it shows on its square, as the row that
         // makes it under *Not on a lane* has, before its name.
         if lane.dedicated()
@@ -2275,6 +2306,7 @@ mod tests {
             clef: LaneClef::Auto,
             drums: LaneDrums::Drums,
             simplify: LaneSimplify::Off,
+            wait: None,
             i_play: false,
             solo: false,
             hidden: false,
@@ -3822,5 +3854,23 @@ mod tests {
         assert_missing(&not, &[LanesHit::NewLane]);
         let alone = rect_of(&not, LanesHit::Arrange).unwrap();
         assert_eq!(not.shape_button, Some(alone));
+    }
+
+    #[test]
+    fn the_hourglass_marks_the_wait_lane_and_a_dim_one_takes_the_wait() {
+        let (parts, mut lanes) = song();
+        let (a, b, c) = (letter(0), letter(1), letter(2));
+        // Wait mode off: no hourglass anywhere.
+        let layout = lay(&view(&parts, &lanes));
+        assert!(!marked(&layout, a, Glyph::Hourglass));
+        assert_missing(&layout, &[LanesHit::Wait(a), LanesHit::Wait(b)]);
+        // On: lit on A, the wait lane, with nothing to click; dim on B, which a click makes it.
+        lanes[0].wait = Some(true);
+        lanes[1].wait = Some(false);
+        let layout = lay(&view(&parts, &lanes));
+        assert!(marked(&layout, a, Glyph::Hourglass) && marked(&layout, b, Glyph::Hourglass));
+        assert!(!marked(&layout, c, Glyph::Hourglass), "chords never wait");
+        assert_hits(&layout, &[LanesHit::Wait(b)]);
+        assert_missing(&layout, &[LanesHit::Wait(a), LanesHit::Wait(c)]);
     }
 }
