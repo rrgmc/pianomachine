@@ -99,16 +99,19 @@ keyboard and the text.
   panel, or on one of its notes (`lane_note_hit`), brings the part into focus (`Loaded::cursor`).
   Every layer of notes is drawn with `Look::Dim`: a part's notes fall in one color, played or not.
 - Keys a note is sounding on are lit in its color (`Lit`).
-- **A bent note** (`Note::bend`, with `Paint::bends` from the View panel's Show bends) is drawn on
-  the piano roll with a ribbon under its box: `bend_path` gives the pitch's middle at each point
-  of the curve (`pitch_x`, between two keys' middles for a pitch between them), cut to the moments
-  between the keys and the top of the falling area, and `bend_ribbon` strokes it in the box's edge
-  and then its fill, `BEND_RIBBON` (0.4) of the key's width. The box is drawn after it, so the
-  ribbon comes out of its side. While the note sounds, `light_bent_key` lights the key the bend
-  has reached (rounded to a semitone) at `BENT_KEY_LIGHT` (0.55) from the key's own color
-  (`WHITE_KEY`, `BLACK_KEY`) to the note's, unless another note lights it. A faded part's ribbon
-  is mixed toward the stage as the fade shades the box. The other views (the staff, the chord
-  lanes) draw notes as written.
+- **A bent note** (`Note::bend`, with `Paint::bends` from the View panel's Show bends) keeps its
+  box on the key struck. `bent_places` turns its `Bend::keys` into a `BentPlace` for each
+  stretch on another key that lasts `BENT_KEY_LEAST_US` (40 ms) or more and falls in the frame:
+  the box on that key (`span_rect`, as `note_rect` places a note's), and the arrow into it, from
+  the middle of the key the pitch comes from (the key struck, or the stretch drawn before) to the
+  middle of the box's lower edge, rising 0.6 of its width but from no lower than the note starts,
+  left out where that moment is past the keys. After the notes of a pass, `draw_bent` draws each
+  place whose key is in the pass as a note on that key (`note_colors`, its own color, lit while
+  it sounds, darkened, named), then the arrow (`draw_arrow`: white on a line of the stage's color,
+  mixed toward the stage as a faded part is); the boxes join the faded rectangles. While the note
+  sounds, `light_bent_key` lights the key of the stretch it is in at `BENT_KEY_LIGHT` (0.55) from
+  the key's own color (`WHITE_KEY`, `BLACK_KEY`) to its pitch color, unless another note lights
+  it. The other views (the staff, the chord lanes) draw notes as written.
 - **Keys held on a MIDI instrument** (`Shown::held`, one bit per key, from the `midi` feature's
   input) are marked over whatever color the key has: a thick outline just inside the key and a
   bar across it above its name, near black on a light fill and near white on a dark one (`held_mark`), so

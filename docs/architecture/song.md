@@ -129,8 +129,11 @@ sounds, and keeps a curve only for a note that bends `Bend::SHOWN_CENTS` (50) or
 message is a held step; a drift of under 15 cents from the step before is that step; the curve is
 cut to where the pitch leaves the key (10 cents) and comes back, and simplified, keeping the point
 farthest off the line until none is 15 cents off it or four are kept. `cents_at` reads it at a
-moment, `widest_cents` its farthest. Drum notes never bend. A `Note` is copied with its bend, so
-every view the notes go through has it.
+moment, `widest_cents` its farthest, and `keys(key)` the `BentKey` stretches it spends nearer
+another key than the one struck: the curve cut where the pitch passes halfway between two keys
+(interpolated along it), each stretch the key nearest, the struck key's and those of no length
+left out. Drum notes never bend. A `Note` is copied with its bend, so every view the notes go
+through has it.
 
 `melodic_key_range` gives the lowest and highest key outside the drum parts, which the screen fits
 its keyboard to. `notes_between` gives the notes sounding in a window, with their index, so the
