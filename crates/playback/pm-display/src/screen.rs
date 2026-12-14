@@ -63,8 +63,8 @@ use crate::staff_roll::{self, Reach, StaffLine};
 use crate::text::Text;
 use crate::ui::{DebugTexts, Shapes, outline_rect};
 use crate::view::{
-    self, DrumStrip, DrumTrack, DrumTracks, Frame, Keys, LaneDrums, Lit, Paint, PartView,
-    PianoRoll, label_box, label_fit_up_to, pass_boxes, queue_label, queue_label_up_to,
+    self, DrumStrip, DrumTrack, DrumTracks, Fate, Frame, Keys, LaneDrums, LaneSimplify, Lit, Paint,
+    PartView, PianoRoll, label_box, label_fit_up_to, pass_boxes, queue_label, queue_label_up_to,
     queue_octave, rgb, run_starts,
 };
 
@@ -252,6 +252,9 @@ pub struct Shown<'a> {
     /// How each lane of drums splits its hits, by lane number from 0, read as
     /// [`Shown::lane_types`] is; a lane past the list has a track per sound.
     pub lane_drums: &'a [LaneDrums],
+    /// Whether each lane of notes draws them simplified ([`crate::LaneSimplify`]), by lane
+    /// number from 0, read as [`Shown::lane_types`] is; a lane past the list draws them as written.
+    pub lane_simplify: &'a [LaneSimplify],
     /// Each lane's own number, from 0, by its place among the lanes drawn, once only some are
     /// [kept](Screen::lanes_kept): how [`Shown::lane_types`] is read. Empty while every lane is
     /// its own.
@@ -485,6 +488,9 @@ pub struct Screen {
     /// Whether each of the song's notes starts a run of its key in its part, by note index; see
     /// [`run_starts`]. Empty for a screen not made for a song.
     run_starts: Vec<bool>,
+    /// What becomes of each of the song's notes on a lane that simplifies them, by note index;
+    /// see [`view::simplified`]. Empty for a screen not made for a song.
+    simple: Vec<Fate>,
     /// The sections of auto-fit for the last choices of parts it was asked for: a few, as [the
     /// grid](Shown::every_grid) asks for one per box every frame.
     fitted: RefCell<Vec<Fitted>>,
@@ -868,6 +874,7 @@ impl Screen {
             box_cursor: Cell::new(false),
             unassigned: DrumTracks,
             run_starts: Vec::new(),
+            simple: Vec::new(),
             has_lyrics: false,
             lyrics_h: 0.0,
             lyrics_apart: Cell::new(false),
@@ -929,6 +936,7 @@ impl Screen {
         screen.part_notes = vec![Vec::new(); parts.parts.len() + 1];
         screen.duration_us = song.duration_us;
         screen.run_starts = run_starts(&song.notes, &parts.note_part);
+        screen.simple = view::simplified(&song.notes, &parts.note_part);
         let mut sounding = vec![[false; TIMELINE_BINS]; parts.parts.len()];
         let mut onsets = vec![[0u32; TIMELINE_BINS]; parts.parts.len()];
         for (i, note) in song.notes.iter().enumerate() {
@@ -2508,6 +2516,7 @@ impl Screen {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_drums: &[],
+            lane_simplify: &[],
             lane_own: &[],
             // The box is a lane of its own: none of the player's lanes, hidden or lettered, is it.
             lane_hidden: &[],
@@ -3405,6 +3414,36 @@ impl Screen {
 
     /// How the lane of drums `lane` of `shown`, read as [`Screen::lane_type`] reads it, splits
     /// its hits.
+    fn lane_simplify(shown: &Shown, lane: usize) -> LaneSimplify {
+        let own = if shown.lane_own.is_empty() {
+            Some(lane)
+        } else {
+            shown.lane_own.get(lane).map(|&n| usize::from(n))
+        };
+        own.and_then(|own| shown.lane_simplify.get(own).copied())
+            .unwrap_or_default()
+    }
+
+    /// The note `i` of `shown`'s song as a lane that simplifies its notes draws it: the note
+    /// drawn in its place (itself, or the note a restrike lengthens) with the end it is drawn to,
+    /// and whether `i` itself is a restrike marked across it; `None` for a note folded away.
+    fn simple_note(&self, shown: &Shown, i: usize) -> Option<(usize, Note, bool)> {
+        let lengthened = |at: usize, end_us: u64| {
+            let mut note = *shown.song.notes.get(at)?;
+            note.end_us = end_us;
+            Some(note)
+        };
+        match self.simple.get(i).copied() {
+            None => shown.song.notes.get(i).map(|n| (i, *n, false)),
+            Some(Fate::Kept(end)) => Some((i, lengthened(i, end)?, false)),
+            Some(Fate::Restrike(head)) => match self.simple.get(head).copied() {
+                Some(Fate::Kept(end)) => Some((head, lengthened(head, end)?, true)),
+                _ => None,
+            },
+            Some(Fate::Folded) => None,
+        }
+    }
+
     fn lane_drums(shown: &Shown, lane: usize) -> LaneDrums {
         let own = if shown.lane_own.is_empty() {
             Some(lane)
@@ -3727,7 +3766,11 @@ impl Screen {
                     CHORD_KEY
                 }
             };
-            let notes: Vec<staff_roll::RollNote> = shown
+            // Simplified, a strike again is the note it lengthens, written once, and a letter
+            // doubled in its chord is left out.
+            let simplify = Self::lane_simplify(&shown, own) == LaneSimplify::On;
+            let mut heads: Vec<usize> = Vec::new();
+            let mut notes: Vec<staff_roll::RollNote> = shown
                 .song
                 .notes_between(from, until.saturating_add(1))
                 .filter_map(|(i, note)| {
@@ -3736,6 +3779,16 @@ impl Screen {
                     if note.drums || !on.contains(&part) {
                         return None;
                     }
+                    let note = if simplify {
+                        let (head, drawn, _) = self.simple_note(&shown, i)?;
+                        if heads.contains(&head) {
+                            return None;
+                        }
+                        heads.push(head);
+                        drawn
+                    } else {
+                        *note
+                    };
                     let key =
                         (i16::from(note.key) + i16::from(shown.transpose)).clamp(0, 127) as u8;
                     Some(staff_roll::RollNote {
@@ -3748,6 +3801,8 @@ impl Screen {
                     })
                 })
                 .collect();
+            // A note a strike in view brought back starts before the notes around it.
+            notes.sort_by_key(|n| n.start_us);
             let layout = staff_roll::lay_out(&roll, &notes);
             staff_roll::draw(canvas, text, rect, (&roll, &layout), style)?;
             // A click on a note picks its part, as on a falling note.
@@ -4787,6 +4842,7 @@ impl Screen {
                 place.lane(part).min(last)
             };
             view.draw(canvas, &frames[lane], notes, starts, paint, &mut lits[lane])?;
+            draw_restrikes(canvas, &frames[lane], &lists.ticks[part], keys)?;
             // In the order drawn, so the last spot holding a point is the note on top there.
             if part < self.views.len() {
                 self.note_spots
@@ -4903,6 +4959,9 @@ impl Screen {
             )
         };
         let [mut every, mut by_part] = std::array::from_fn(|_| Falling::new(self.views.len() + 1));
+        // The notes a simplified lane drew already this frame, lengthened: a restrike in view
+        // draws its note once, even when the note itself ended out of view.
+        let mut drawn_heads: Vec<usize> = Vec::new();
         let until = now_us + self.lookahead();
         // From a moment back, so a drum hit shorter than a frame still lights its pad, and a note
         // past the hit line falls on to the keys.
@@ -4929,6 +4988,22 @@ impl Screen {
                 every.push(list, moved, starts);
             }
             if shown.every || !played || note.drums && !drum_lane(list) || chord_lane(list) {
+                continue;
+            }
+            if !note.drums && Self::lane_simplify(&shown, place.own(list)) == LaneSimplify::On {
+                let Some((head, mut drawn, restrike)) = self.simple_note(&shown, i) else {
+                    continue;
+                };
+                if restrike {
+                    by_part.tick(list, moved.key, note.start_us);
+                }
+                if drawn_heads.contains(&head) {
+                    continue;
+                }
+                drawn_heads.push(head);
+                drawn.key = moved.key;
+                let starts = self.run_starts.get(head).copied().unwrap_or(true);
+                by_part.push(list, drawn, starts);
                 continue;
             }
             by_part.push(list, moved, starts);
@@ -5120,8 +5195,6 @@ impl<'a> Place<'a> {
     }
 }
 
-/// Draws `layer` of the chords of each lane of `frames`, its own `marks`: the lines under the
-/// notes, the names over them. A lane with no chords to show draws nothing.
 /// The chords of `marks` (by time, a chart's or those over the lyrics) between `from_us` and
 /// `until_us`, as `(start, end, name)`, with the one before the view too, as it may still sound
 /// or be named again in it. Each lasts until the next, the last until `shown`'s song ends.
@@ -5146,6 +5219,41 @@ fn chart_in_view(
         .collect()
 }
 
+/// Draws a simplified lane's restrikes, `(key, moment)`, on `frame`: a dark cut across the note
+/// that lasts through each, where the key is struck again, so the strumming still reads; only on
+/// the keys of this pass (`keys`), and only while the moment is in the falling area.
+fn draw_restrikes(
+    canvas: &mut WindowCanvas,
+    frame: &Frame,
+    ticks: &[(u8, u64)],
+    keys: Keys,
+) -> Result<(), sdl3::Error> {
+    if ticks.is_empty() {
+        return Ok(());
+    }
+    canvas.set_blend_mode(BlendMode::Blend);
+    canvas.set_draw_color(Color::RGBA(0, 0, 0, 150));
+    for &(key, time_us) in ticks {
+        let Some(span) = frame.keyboard.span(key) else {
+            continue;
+        };
+        let y = frame.y_of(time_us);
+        if !keys.paints(span.black) || y < frame.top || y > frame.hit_y - 2.0 {
+            continue;
+        }
+        canvas.fill_rect(FRect::new(
+            span.x + 1.0,
+            y - 1.0,
+            (span.w - 2.0).max(1.0),
+            2.0,
+        ))?;
+    }
+    canvas.set_blend_mode(BlendMode::None);
+    Ok(())
+}
+
+/// Draws `layer` of the chords of each lane of `frames`, its own `marks`: the lines under the
+/// notes, the names over them. A lane with no chords to show draws nothing.
 fn draw_roll_chords(
     canvas: &mut WindowCanvas,
     (text, layer): (&Text, Layer),
@@ -7085,6 +7193,9 @@ fn draw_loop_marks(
 struct Falling {
     notes: Vec<Vec<Note>>,
     starts: Vec<Vec<bool>>,
+    /// Where a simplified lane's notes are struck again: each list's `(key, moment)`, marked
+    /// across the note that lasts through them.
+    ticks: Vec<Vec<(u8, u64)>>,
 }
 
 impl Falling {
@@ -7093,6 +7204,7 @@ impl Falling {
         Self {
             notes: vec![Vec::new(); lists],
             starts: vec![Vec::new(); lists],
+            ticks: vec![Vec::new(); lists],
         }
     }
 
@@ -7100,6 +7212,11 @@ impl Falling {
     fn push(&mut self, list: usize, note: Note, starts: bool) {
         self.notes[list].push(note);
         self.starts[list].push(starts);
+    }
+
+    /// Marks key `key` struck again at `time_us` in the list `list`.
+    fn tick(&mut self, list: usize, key: u8, time_us: u64) {
+        self.ticks[list].push((key, time_us));
     }
 }
 
@@ -7715,6 +7832,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_drums: &[],
+            lane_simplify: &[],
             lane_own: &[],
             lanes_on: None,
             note_names: true,
@@ -7797,6 +7915,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_drums: &[],
+            lane_simplify: &[],
             lane_own: &[],
             lanes_on: None,
             note_names: true,
@@ -7974,6 +8093,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_drums: &[],
+            lane_simplify: &[],
             lane_own: &[],
             lanes_on: None,
             every: true,
@@ -8167,6 +8287,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_drums: &[],
+            lane_simplify: &[],
             lane_own: &[],
             lanes_on: None,
             note_names: true,
@@ -8329,6 +8450,7 @@ mod tests {
             lane_instruments: &[],
             lane_clefs: &[],
             lane_drums: &[],
+            lane_simplify: &[],
             lane_own: &[],
             lanes_on: None,
             every,
@@ -8648,6 +8770,7 @@ mod tests {
             lane_instruments: &instruments,
             lane_clefs: &clefs,
             lane_drums: &[],
+            lane_simplify: &[],
             ..kept_shown(&song, &parts, &[true], &[0], 2, false)
         };
         assert_eq!(Screen::lane_instrument(&shown, 1), LaneInstrument::Guitar);

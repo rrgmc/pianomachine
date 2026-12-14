@@ -2457,6 +2457,38 @@ the row heights, and lanes as wide as their keys).
   stood, as [its name and settings
   do](#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter).
 
+## A lane of notes can simplify them: repeats merged, one octave
+
+**A lane of notes has a *Simplify* setting, *As written* by default or *Repeats and octaves
+merged*, which draws a strummed or doubled accompaniment with far fewer notes: a key struck again
+and again in the same chord is one long note, cut across where it is struck, and of a chord's
+keys of one letter only the lowest is drawn** (2026-12-14, asked for by the person: songs that
+add notes and octave doubles to sound richer were hard to read).
+
+- **Why these two**: they are what makes such a part busy without changing what it plays. A
+  strum repeats the same keys every beat, and a rich voicing doubles its letters an octave or two
+  up; merged and folded, the part reads as the chords it is. Other ways were weighed: the top note
+  alone (a tune's line, but it drops the harmony an accompaniment is for) and the chords alone,
+  which a lane already does by showing *Chords*.
+- **Merged while the chord is the same**: a key struck again less than 250 ms after it ended (or
+  while it sounds), in a chord with the same keys as the strike before, lengthens that note; a
+  note alone is a chord of one, so a picked note again and again merges too. A new chord starts
+  new notes, even on keys it shares with the one before: merged through a chord change, a staff
+  showed the new chord without its common tones.
+- **The lowest of each letter**: the bass of the voicing, and the chord in close position above
+  it. Per part, never across parts, so two instruments doubling each other each keep their notes.
+- **The strikes still show**: a dark cut across the long note where the key is struck again, so
+  the strumming's rhythm reads; on a staff the note is written once, as long as it lasts.
+- **The lane's own setting**, as its clef is: a lane of the tune would merge its repeated notes,
+  so it is for the lanes of accompaniment. Saved with the lane (`simplify` in a view, left out at
+  its default), `--lane-simplify L:on|off` at the start, and `simplify` among a lane's settings in
+  the API, which the admin page shows with the others.
+- **What is drawn only**: the sound is the file's, and the parts band, the every lane and the
+  keyboard's fit are unchanged. Nothing waits for the player's notes, so nothing else has to
+  agree with it.
+- **Not decided yet**: the keyboard fitting a simplified lane's notes rather than all of them;
+  merging the same key across parts on one lane.
+
 ## A lane of drums splits its hits by sound or by drum, its sounds in shades of their drum
 
 **A lane of drums has a track per drum (six, as the narrow row of pads has) unless its *Drums*

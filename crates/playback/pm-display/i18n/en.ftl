@@ -357,6 +357,7 @@ lanes-setting-drawn = Drawn as
 lanes-setting-bass = Bass
 lanes-setting-clef = Clef
 lanes-setting-drums = Drums
+lanes-setting-simplify = Simplify
 lanes-shows-notes = Notes
 lanes-shows-chords = Chords
 lanes-shows-lyrics = Lyrics
@@ -371,6 +372,8 @@ lanes-value-bass = Bass
 lanes-value-grand = Grand
 lanes-drums-sounds = Every sound
 lanes-drums-drums = By drum
+lanes-simplify-off = As written
+lanes-simplify-on = Repeats and octaves merged
 # The badge of a lane of chords: where they come from, and what they are drawn as.
 lanes-badge-chords = { $from } · { $drawn }
 # The badge of a lane of notes drawn other than on keys.

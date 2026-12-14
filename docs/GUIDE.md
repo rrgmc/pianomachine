@@ -563,6 +563,7 @@ its values in the list's place, the current one checked:
 | **Drawn as** | Chords: **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names**. Notes: **Keys** or **Staff** ([a staff lane](#a-staff-lane-of-notes)) |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (on a staff) | **Auto**, **Treble** or **Bass**, and on a lane of notes **Grand** |
+| **Simplify** (notes) | **As written** (the default), or **Repeats and octaves merged**: a key struck again and again in the same chord falls as one long note, a dark cut across it at each strike, and of a chord's keys of one letter only the lowest is drawn. For an accompaniment that strums or picks a chord over and over, or doubles it in octaves: the same chords, with far fewer notes to read. The sound is untouched; a lane with the tune is best left as written, as its repeated notes would merge too |
 | **Drums** (notes, with a drum part on the lane) | **By drum** (the default), six tracks: every hi-hat on one, every tom on one, and so on; or **Every sound**, a track for each of the thirteen drum sounds |
 | **Rename** | Type the name, then **Enter** |
 | **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard. A lane with parts on it, or of chords or lyrics, asks first: the row reads **Sure? Remove lane**, and a second click removes it |
@@ -840,6 +841,7 @@ Lanes are named by their letter on the command line too:
 | `--lane-instrument C:guitar` | What a lane is drawn as: of chords, `keys`, `guitar`, `ukulele`, `staff` or `names`; of notes, `keys` or `staff` |
 | `--lane-bass C:off` | A lane of chords' slash chord bass: `auto`, `on` or `off` |
 | `--lane-clef C:bass` | A lane's clef on a staff: `auto`, `treble` or `bass`, and on a lane of notes `grand` |
+| `--lane-simplify A:on` | Whether a lane of notes draws them simplified, repeats and octaves merged: `off` (the default) or `on` |
 | `--lane-drums D:sounds` | How a lane of drums splits its hits: `drums` (one for each drum, the default) or `sounds` (a track for each sound) |
 | `--i-play A,B` | Turns I play on for lanes A and B |
 | `--lane-solo A` | Solos lane A |

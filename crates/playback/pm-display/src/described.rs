@@ -450,17 +450,18 @@ pub struct DescribedOption<H> {
 
 impl LaneSetting {
     /// Every setting, in the order a lane's settings list has them.
-    pub const ALL: [LaneSetting; 6] = [
+    pub const ALL: [LaneSetting; 7] = [
         LaneSetting::Shows,
         LaneSetting::From,
         LaneSetting::Drawn,
         LaneSetting::Bass,
         LaneSetting::Clef,
         LaneSetting::Drums,
+        LaneSetting::Simplify,
     ];
 
     /// The setting's name in the API, as a view keeps it: `shows`, `from`, `drawn`, `bass`,
-    /// `clef` or `drums`.
+    /// `clef`, `drums` or `simplify`.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -470,6 +471,7 @@ impl LaneSetting {
             LaneSetting::Bass => "bass",
             LaneSetting::Clef => "clef",
             LaneSetting::Drums => "drums",
+            LaneSetting::Simplify => "simplify",
         }
     }
 
@@ -493,6 +495,7 @@ impl LanesHit {
             Self::Bass(_, bass) => bass.name(),
             Self::Clef(_, clef) => clef.name(),
             Self::Drums(_, drums) => drums.name(),
+            Self::Simplify(_, simplify) => simplify.name(),
             Self::PutPart { on, .. } => match on {
                 crate::PutOn::None => "none",
                 crate::PutOn::New => "new",
@@ -757,7 +760,12 @@ mod tests {
         assert_eq!(PanelId::Practice.key(), "practice");
         assert_eq!(PanelSection::MidiOut.name(), "midi-out");
         let names: Vec<&str> = LaneSetting::ALL.iter().map(|s| s.name()).collect();
-        assert_eq!(names, ["shows", "from", "drawn", "bass", "clef", "drums"]);
+        assert_eq!(
+            names,
+            [
+                "shows", "from", "drawn", "bass", "clef", "drums", "simplify"
+            ]
+        );
         assert_eq!(LaneSetting::from_name("clef"), Some(LaneSetting::Clef));
         let put = |on| LanesHit::PutPart { part: 0, on };
         assert_eq!(put(crate::PutOn::None).option_id(), Some("none"));

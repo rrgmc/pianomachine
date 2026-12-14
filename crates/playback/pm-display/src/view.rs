@@ -163,6 +163,38 @@ impl LaneDrums {
     }
 }
 
+/// Whether a lane of notes draws its notes as written or simplified ([`simplified`]): a key
+/// struck again and again in a strummed chord as one note, and a chord's letters in one octave.
+/// As written by default; the sound is never changed.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum LaneSimplify {
+    /// Every note as the file has it.
+    #[default]
+    Off,
+    /// Repeats merged and octaves folded.
+    On,
+}
+
+impl LaneSimplify {
+    /// Every setting, in the order the Lanes panel offers them.
+    pub const ALL: [LaneSimplify; 2] = [LaneSimplify::Off, LaneSimplify::On];
+
+    /// The setting's name in the song's views and for `--lane-simplify`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            LaneSimplify::Off => "off",
+            LaneSimplify::On => "on",
+        }
+    }
+
+    /// The setting named `name`, as [`LaneSimplify::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|s| s.name() == name)
+    }
+}
+
 /// A finer track of the drum strip, for when the drums are alone on the screen: each
 /// [`DrumTrack`] split into the sounds a player tells apart, as a kit lays them out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -715,6 +747,95 @@ fn note_rect(frame: &Frame, span: crate::keyboard::KeySpan, note: &Note) -> FRec
     let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
     let h = (y_bottom - y_top).max(2.0);
     FRect::new(span.x + 1.0, y_top, (span.w - 2.0).max(1.0), h)
+}
+
+/// What a lane set to simplify its notes ([`LaneSimplify::On`]) does with a note.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Fate {
+    /// Drawn, until `.0`: its own end, or the end of the last strike merged into it.
+    Kept(u64),
+    /// A strike of the same key in the same chord again, soon after note `.0`, which now lasts
+    /// through it: not drawn, but marked across that note where it starts.
+    Restrike(usize),
+    /// The same letter as a lower note of its chord, in another octave: not drawn.
+    Folded,
+}
+
+/// How soon after a key ends the same key struck again is one note with it, in microseconds: a
+/// strummed or picked pattern's repeats, not a new note.
+const RESTRIKE_US: u64 = 250_000;
+
+/// What becomes of each of `notes`, a song's in start order, on a lane that simplifies its notes
+/// ([`Fate`]), each part read by itself (by `note_part`; a note past it is in no part). **One
+/// octave**: of the keys a chord (notes starting within [`CHORD_US`]) strikes of one letter, only
+/// the lowest is drawn. **Repeats merged**: a key struck again, in the same chord as the strike
+/// before (the same keys, after the octaves are folded; a note alone is a chord of one), less than
+/// [`RESTRIKE_US`] after it ended or while it sounds, lengthens the note before rather than
+/// falling as a new one, as an accompaniment strums or picks again and again; the lane marks
+/// where. A new chord starts new notes, even on the keys it shares, so each chord reads whole. A
+/// tune's repeated notes merge too, so a lane with its tune is best left as written. Drum notes
+/// are kept as they are.
+pub(crate) fn simplified(notes: &[Note], note_part: &[u8]) -> Vec<Fate> {
+    let mut fates: Vec<Fate> = notes.iter().map(|n| Fate::Kept(n.end_us)).collect();
+    let mut by_part: Vec<Vec<usize>> = vec![Vec::new(); 256];
+    for (i, note) in notes.iter().enumerate() {
+        if !note.drums {
+            by_part[usize::from(note_part.get(i).copied().unwrap_or(u8::MAX))].push(i);
+        }
+    }
+    for indices in by_part {
+        // Each key's run so far: the note drawn, when the run's last strike ends, and the keys of
+        // the chord it was struck in.
+        let mut runs: [Option<(usize, u64, u128)>; 128] = [None; 128];
+        let mut at = 0;
+        while at < indices.len() {
+            let first = notes[indices[at]].start_us;
+            let chord_len = indices[at..]
+                .iter()
+                .take_while(|&&i| notes[i].start_us <= first + CHORD_US)
+                .count();
+            let chord = &indices[at..at + chord_len];
+            at += chord_len;
+            // One octave: the lowest key of each letter stays.
+            let mut lowest: [Option<u8>; 12] = [None; 12];
+            for &i in chord {
+                let key = notes[i].key;
+                let letter = &mut lowest[usize::from(key % 12)];
+                *letter = Some(letter.map_or(key, |low| low.min(key)));
+            }
+            let mut kept: Vec<usize> = Vec::with_capacity(chord.len());
+            for &i in chord {
+                let key = notes[i].key;
+                if lowest[usize::from(key % 12)] == Some(key)
+                    && !kept.iter().any(|&k| notes[k].key == key)
+                {
+                    kept.push(i);
+                } else {
+                    fates[i] = Fate::Folded;
+                }
+            }
+            // Repeats merged, while the chord is the same.
+            let keys = kept
+                .iter()
+                .fold(0u128, |keys, &i| keys | 1 << notes[i].key.min(127));
+            for i in kept {
+                let note = &notes[i];
+                let run = &mut runs[usize::from(note.key.min(127))];
+                match *run {
+                    Some((head, end, before))
+                        if before == keys && note.start_us <= end + RESTRIKE_US =>
+                    {
+                        let end = end.max(note.end_us);
+                        fates[i] = Fate::Restrike(head);
+                        fates[head] = Fate::Kept(end);
+                        *run = Some((head, end, keys));
+                    }
+                    _ => *run = Some((i, note.end_us, keys)),
+                }
+            }
+        }
+    }
+    fates
 }
 
 /// How long a key rests before the same key again starts a new run, in microseconds: after a
@@ -1351,6 +1472,73 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn simple_note(start_ms: u64, end_ms: u64, key: u8) -> Note {
+        Note {
+            start_us: start_ms * 1000,
+            end_us: end_ms * 1000,
+            key,
+            velocity: 100,
+            channel: 0,
+            track: 0,
+            drums: false,
+        }
+    }
+
+    #[test]
+    fn a_strummed_chord_is_one_note_a_key_in_one_octave() {
+        // G major strummed four times, 200 ms on and 50 ms off, G doubled an octave up.
+        let mut notes = Vec::new();
+        for strum in 0..4u64 {
+            let at = strum * 250;
+            for key in [55, 59, 62, 67] {
+                notes.push(simple_note(at, at + 200, key));
+            }
+        }
+        let fates = simplified(&notes, &vec![0; notes.len()]);
+        // The first strike of G, B and D lasts through the last one; the high G is folded.
+        assert_eq!(fates[0], Fate::Kept(950_000));
+        assert_eq!(fates[1], Fate::Kept(950_000));
+        assert_eq!(fates[2], Fate::Kept(950_000));
+        assert_eq!(fates[3], Fate::Folded);
+        for strum in 1..4 {
+            let at = strum * 4;
+            assert_eq!(fates[at], Fate::Restrike(0));
+            assert_eq!(fates[at + 1], Fate::Restrike(1));
+            assert_eq!(fates[at + 2], Fate::Restrike(2));
+            assert_eq!(fates[at + 3], Fate::Folded);
+        }
+    }
+
+    #[test]
+    fn a_picked_note_again_is_one_note_and_parts_stay_apart() {
+        // A note picked again and again alone merges as a chord's does; struck in another chord
+        // (E with G), it starts anew.
+        let notes = [
+            simple_note(0, 200, 64),
+            simple_note(210, 400, 64),
+            simple_note(410, 600, 64),
+            simple_note(410, 600, 67),
+        ];
+        let fates = simplified(&notes, &[0, 0, 0, 0]);
+        assert_eq!(fates[0], Fate::Kept(400_000));
+        assert_eq!(fates[1], Fate::Restrike(0));
+        assert_eq!(fates[2], Fate::Kept(600_000));
+        assert_eq!(fates[3], Fate::Kept(600_000));
+        // The same key an octave apart in two parts is two parts' notes: both stay.
+        let notes = [simple_note(0, 200, 48), simple_note(0, 200, 60)];
+        let fates = simplified(&notes, &[0, 1]);
+        assert_eq!(fates, vec![Fate::Kept(200_000), Fate::Kept(200_000)]);
+        // A strike again after a long rest is a new note.
+        let notes = [
+            simple_note(0, 200, 55),
+            simple_note(0, 200, 59),
+            simple_note(1000, 1200, 55),
+            simple_note(1000, 1200, 59),
+        ];
+        let fates = simplified(&notes, &[0; 4]);
+        assert_eq!(fates[2], Fate::Kept(1_200_000));
     }
 
     #[test]

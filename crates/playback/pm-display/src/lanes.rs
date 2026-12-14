@@ -34,8 +34,8 @@ use crate::screen::{PartKind, PartLine, TIMELINE_BINS};
 use crate::staff_lane::LaneClef;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Mode, Scale, SidePanel, Size, Style, theme};
-use crate::view::LaneDrums;
 use crate::view::falling_fill;
+use crate::view::{LaneDrums, LaneSimplify};
 
 /// The color of the note marking the part that plays the sung line, and of the lyrics' square.
 const NOTE_INK: Rgb = (240, 150, 200);
@@ -89,6 +89,8 @@ pub enum LaneSetting {
     Clef,
     /// How a lane of notes with a drum part on it splits its hits: by sound or by drum.
     Drums,
+    /// Whether a lane of notes draws them simplified: repeats merged, one octave.
+    Simplify,
 }
 
 /// A lane as the Lanes panel shows it.
@@ -116,6 +118,8 @@ pub struct LaneLine {
     pub clef: LaneClef,
     /// How it splits its hits, as a lane of drums.
     pub drums: LaneDrums,
+    /// Whether it draws its notes simplified, as a lane of notes.
+    pub simplify: LaneSimplify,
     /// Whether the player plays its parts: they fall and are not heard.
     pub i_play: bool,
     /// Whether its parts are soloed.
@@ -250,6 +254,8 @@ pub enum LanesHit {
     Clef(Letter, LaneClef),
     /// How a lane of drums splits its hits, picked.
     Drums(Letter, LaneDrums),
+    /// Whether a lane of notes draws them simplified, picked.
+    Simplify(Letter, LaneSimplify),
     /// Start renaming a lane.
     Rename(Letter),
     /// Remove a lane; its parts, if it holds notes, go on no lane.
@@ -1685,6 +1691,16 @@ fn drums_word(words: &Catalog, drums: LaneDrums) -> String {
         .into_owned()
 }
 
+/// What a lane's simplify setting `simplify` says.
+fn simplify_word(words: &Catalog, simplify: LaneSimplify) -> String {
+    words
+        .msg(match simplify {
+            LaneSimplify::Off => "lanes-simplify-off",
+            LaneSimplify::On => "lanes-simplify-on",
+        })
+        .into_owned()
+}
+
 /// What a lane's clef `clef` says.
 fn clef_word(words: &Catalog, clef: LaneClef) -> String {
     words
@@ -1725,6 +1741,7 @@ fn setting_word(words: &Catalog, setting: LaneSetting) -> String {
             LaneSetting::Bass => "lanes-setting-bass",
             LaneSetting::Clef => "lanes-setting-clef",
             LaneSetting::Drums => "lanes-setting-drums",
+            LaneSetting::Simplify => "lanes-setting-simplify",
         })
         .into_owned()
 }
@@ -1775,7 +1792,8 @@ fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
 /// is fixed), and for a lane of chords its source (with no part on it: with parts, its chords are
 /// theirs), what it is drawn as, its bass (on keys or a staff, as a shape held on strings has its
 /// bass in it) and its clef (on a staff); for a lane of notes, what it is drawn as (keys or a
-/// staff), its clef on a staff, and with a drum part of `parts` on it, how its drums are split.
+/// staff), its clef on a staff, whether it simplifies its notes, and with a drum part of `parts`
+/// on it, how its drums are split.
 fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
     let mut settings = Vec::new();
     if !lane.dedicated() {
@@ -1790,6 +1808,7 @@ fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
         if drawn_of(lane) == LaneInstrument::Staff {
             settings.push(LaneSetting::Clef);
         }
+        settings.push(LaneSetting::Simplify);
         if drums {
             settings.push(LaneSetting::Drums);
         }
@@ -1818,6 +1837,7 @@ fn setting_value(words: &Catalog, lane: &LaneLine, setting: LaneSetting) -> Stri
         LaneSetting::Bass => bass_word(words, lane.bass),
         LaneSetting::Clef => clef_word(words, clef_of(lane)),
         LaneSetting::Drums => drums_word(words, lane.drums),
+        LaneSetting::Simplify => simplify_word(words, lane.simplify),
     }
 }
 
@@ -2014,6 +2034,13 @@ fn list_items(
                 LaneSetting::Drums => items.extend(LaneDrums::ALL.map(|drums| {
                     ListItem::item(drums_word(words, drums), LanesHit::Drums(letter, drums))
                         .checked(lane.drums == drums)
+                })),
+                LaneSetting::Simplify => items.extend(LaneSimplify::ALL.map(|simplify| {
+                    ListItem::item(
+                        simplify_word(words, simplify),
+                        LanesHit::Simplify(letter, simplify),
+                    )
+                    .checked(lane.simplify == simplify)
                 })),
             }
             items
@@ -2246,6 +2273,7 @@ mod tests {
             bass: LaneBass::Auto,
             clef: LaneClef::Auto,
             drums: LaneDrums::Drums,
+            simplify: LaneSimplify::Off,
             i_play: false,
             solo: false,
             hidden: false,
@@ -2283,7 +2311,7 @@ mod tests {
         let names = |lane: &DescribedLane| -> Vec<&str> {
             lane.settings.iter().map(|s| s.setting.name()).collect()
         };
-        assert_eq!(names(a), vec!["shows", "drawn"]);
+        assert_eq!(names(a), vec!["shows", "drawn", "simplify"]);
         assert_eq!(
             names(c),
             vec!["from", "drawn", "bass"],
@@ -3023,6 +3051,7 @@ mod tests {
             [
                 LanesHit::Setting(a, LaneSetting::Shows),
                 LanesHit::Setting(a, LaneSetting::Drawn),
+                LanesHit::Setting(a, LaneSetting::Simplify),
                 LanesHit::Rename(a),
                 LanesHit::Remove(a),
             ]

@@ -350,6 +350,7 @@ lanes-setting-drawn = Desenhada como
 lanes-setting-bass = Baixo
 lanes-setting-clef = Clave
 lanes-setting-drums = Bateria
+lanes-setting-simplify = Simplificar
 lanes-shows-notes = Notas
 lanes-shows-chords = Acordes
 lanes-shows-lyrics = Letra
@@ -364,6 +365,8 @@ lanes-value-bass = Fá
 lanes-value-grand = Pauta dupla
 lanes-drums-sounds = Cada som
 lanes-drums-drums = Por peça
+lanes-simplify-off = Como escrito
+lanes-simplify-on = Repetições e oitavas juntas
 # O selo de uma pista de acordes: de onde vêm, e como são desenhados.
 lanes-badge-chords = { $from } · { $drawn }
 # O selo de uma pista de notas desenhada sem ser no teclado.
