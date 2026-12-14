@@ -31,6 +31,7 @@ keys-color-guide = the color guide
 keys-language = language
 keys-settings = settings
 keys-packages-folder = the packages folder
+keys-admin-page = the page in a browser
 keys-play-part = a part on or off its lane
 keys-mute-part = mute a part
 keys-solo-part = solo a part
@@ -166,6 +167,9 @@ open-no-folder = Cannot add { $name }: there is no packages folder on this syste
 open-name-taken = Cannot add { $name }: { $folder } already holds 32 files of other packages under its name
 open-cannot-copy = Cannot add { $name } to { $folder }: { $error }
 folder-cannot-open = Cannot open { $folder }: { $error }
+# F11 with Playing from outside off: there is no page to open.
+api-page-off = No page to open: Playing from outside is off
+api-page-cannot-open = Cannot open { $address }: { $error }
 songs-cannot-play = Cannot play { $name }: { $error }
 open-not-song = Cannot open { $name }: not a package or a song
 

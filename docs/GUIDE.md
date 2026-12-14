@@ -1404,7 +1404,9 @@ setting.
 #### The page in a browser
 
 Open the address in any browser on the network (or `http://127.0.0.1:7370` on the same computer)
-for PianoMachine's page. It asks for the code the first time and remembers it in that browser. It
+for PianoMachine's page. On a computer, **F11** opens it on the same computer in the system's
+browser (**Ctrl+F11** on a Mac, where F11 shows the desktop), whenever **Playing from outside** is
+on; when it is off, F11 says so. It asks for the code the first time and remembers it in that browser. It
 is laid out as the app, in the app's language, but never shows the notes: those stay on the app's
 screen. Like the app, it shows one screen at a time, the one the app shows: the song list, or the
 open song's screen with **‹ Songs** at the left of its title row. **‹ Songs** takes the app back
@@ -1622,6 +1624,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Ctrl+Shift+L** | Instrument names translated or in their original English |
 | **Ctrl+,** | Settings |
 | **F10** | Open the packages folder (on the song list too) |
+| **F11** | Open [the page](#the-page-in-a-browser) in a browser, when Playing from outside is on (on the song list too; **Ctrl+F11** on a Mac) |
 | **1**–**9** | Put a part on a lane or take it off (with **Shift**: mute; **Ctrl**: solo; **Alt**: next lane; **Alt+Shift**: alone on a new lane) |
 | **0** | Take every part off its lane (with **Shift**: unmute all; **Ctrl**: unsolo all) |
 | **Alt+N** | Name the lane of the part picked |

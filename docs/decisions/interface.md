@@ -602,6 +602,17 @@ the song screen, as KaraokeMachine's F10 does: the quickest way to put a package
 out. It is made first if it is not there yet. Not on iOS or Android, which have nothing that shows
 a folder; the iPad's packages are in the Files app.
 
+**F11 opens the admin page in the system's browser** (2026-12-14), on the song list and the song
+screen, as KaraokeMachine's F11 opens its remote: the address card answers someone holding a phone,
+and nothing answered someone sitting at the computer, who would read the address off the screen
+and type it into a browser on the same machine. It opens the loopback address, which the listener
+answers on either reach and where the page asks no code. With Playing from outside off there is no
+page, and F11 says so on the failure line rather than turning the API on: who listens stays the
+person's choice in Settings. The keys sheet names **Ctrl+F11** on macOS, whose window server takes a
+bare F11 for Show Desktop; both open it everywhere. Not on iOS or Android, where a browser would
+cover the app on the one screen it has. F11 is full screen in many programs, but this app has no
+full-screen key, and F11 was never bound.
+
 **The empty song list never shows a folder's path** (2026-12-13). On a computer it says to click
 Install or drop a package, MIDI or KAR file on the window, which put a package in the packages
 folder themselves ([Opening a package adds it](distribution.md#opening-a-package-adds-it)). A raw
