@@ -10,7 +10,7 @@ and an allocation or a lock in the callback is how one happens. So:
 
 - songs, parts and synthesizers are built on the UI thread and **handed over** through an `rtrb`
   lock-free queue of `Command`s;
-- what the player replaces (an old song, an old synthesizer) is **handed back** on a second queue,
+- what the player replaces (an old song, an old synthesizer, old wait points) is **handed back** on a second queue,
   `Retired`, and dropped on the UI thread by `AudioOutput::collect_retired`;
 - the two threads share only atomics, in `Shared`.
 
@@ -31,6 +31,8 @@ and an allocation or a lock in the callback is how one happens. So:
   to the MIDI thread, and notes from a MIDI input played through (thru); see
   [MIDI out from the audio thread](#midi-out-from-the-audio-thread). It needs no `midir`: that is
   in `pm-midi` ([`midi.md`](midi.md)).
+- **`wait`**: wait mode's parts: `Presses`, the MIDI input's key counts; `WaitPoints`, where the
+  song waits; and the sequencer's gate; see [Wait mode](#wait-mode).
 - **`output`**: `AudioOutput::open` opens the default output device with `cpal` and runs a player on
   it; `open_with_midi` also gives the player the MIDI queues and returns their other ends. The
   stream is opened, kept and dropped on a thread of its own (`pm-audio-output`), which waits on a
@@ -59,16 +61,18 @@ and an allocation or a lock in the callback is how one happens. So:
 
 `Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`, and the
 practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`, `Transpose(semitones)`,
-`Metronome(on)`, `CountIn(on)`, `ClickVolume(percent)`; and `MidiOut(on)`, which sends the song to the MIDI port or back
-to the synthesizer. The player keeps the speed, the metronome and the count-in and gives them to every
-song loaded; the loop and the transpose belong to the song.
+`Metronome(on)`, `CountIn(on)`, `ClickVolume(percent)`; `MidiOut(on)`, which sends the song to the MIDI port or back
+to the synthesizer; and `Wait(Option<Arc<WaitPoints>>)`, wait mode on or off. The player keeps the speed, the metronome and the count-in and gives them to every
+song loaded; the loop, the transpose and the wait points belong to the song.
 
 `Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`,
 `counting_in` (the clicks a count-in has still to give), `mutes`, `midi_dropped` (messages the
 MIDI queue had no room for), `output_latency_us` (what the device's timestamps give) and
 `heard_lag_us`: how long after the position is stored it is heard, the time from the end of
 `render` to the end of the buffer's playback (`heard_at` plus the buffer, less now; the buffer alone
-without timestamps). The
+without timestamps); and, for wait mode, `waiting` and the keys awaited and struck
+(`awaited_keys`, `awaited_drums`, `struck_keys`, `struck_drums`, each an `AtomicKeys` of two
+`AtomicU64`s; `Shared::awaited()` reads them as one `Awaited`). The
 UI reads the position only when `song` matches the song it shows, so a position from the previous
 song is never drawn. Its own clock (`Clock` in the app) runs on the wall clock at the song's
 speed and is steered a thirty-second of the way toward the reports each frame, at most 1 ms (an eighth moved
@@ -132,6 +136,45 @@ together, and are tested with no device.
 - **Clicks are not MIDI**: `MidiSink::click` reaches the player's `Click`, mixed over whatever the
   synthesizer renders. So the click is the same with any bank, a song's drum kit or a muted drum
   part cannot change or silence it, and it sounds with no synthesizer at all.
+
+## Wait mode
+
+**The song stops at each point of the wait lane until the player strikes its keys**
+([decision](../decisions/playback.md#the-song-can-wait-for-the-players-notes-on-one-lane)). The
+wait is in the sequencer, so nothing overshoots the note and what sounds is not cut, as a `Pause`
+from the app would.
+
+- **`Presses`**: each key's note-on count from the MIDI input, `[AtomicU32; 128]` for melodic
+  keys and as many for drums. `pm_audio::midi::queues` makes it with the queues; the player holds
+  one end, `MidiQueues::presses` goes to `pm-midi`, whose input callback bumps it
+  ([`midi.md`](midi.md#in)). A player with no queues has counts nothing bumps.
+- **`WaitPoints::new(notes)`**, on the UI thread, from the wait lane's note-ons as `(time_us, key,
+  drum)` in song microseconds and untransposed keys: notes starting within `CHORD_WINDOW_US`
+  (40 ms) of a point's first are one point at the first's time; each point is `(time_us, keys,
+  drums)`, a `u128` each, sorted. `Command::Wait(Some(points))` hands them over;
+  the ones replaced go back through `Retired::Wait`, as do a song's on `Load`, which does not
+  wait until told again.
+- **The gate**: `Sequencer::set_wait` starts it at the first point not yet passed, with a
+  snapshot of every count. When `advance`'s target reaches the next point and not every key has a
+  count that differs from the snapshot, it sends what is before the point and stops the position
+  on it. Melodic keys are compared transposed, as they are sent; drums never are; mutes do not
+  matter. While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
+  stop, and the synthesizer renders on. Once every key is struck the point is passed and a new
+  snapshot taken; a key struck before the position reaches its point counts, so a player ahead is
+  never stopped, while a key held from before has to be struck again.
+- **The lag allowance**: the sequencer runs `Shared::heard_lag_us` ahead of what is heard, so a
+  player exactly in time strikes a key that long after the stop. The player gives the sequencer
+  the lag each block (`set_heard_lag`), and the gate counts the real time waited from when the
+  position reached the point. Keys arriving within the lag plus `LAG_TOLERANCE_US` (60 ms) move
+  the song on by all of it, scaled by the speed, as though it never stopped, the events in
+  between sent at once; later, it plays on from the point.
+- **Seeks and the loop**: a seek (and so the loop's jump to A) finds the next point by binary
+  search and takes a fresh snapshot, so the loop waits again at A's first note. Pausing clears
+  `Shared::waiting`; playing on seeks to the position, which waits there afresh, a key struck
+  during the pause not counting. A count-in clicks before the gate is reached.
+- **Real time**: the gate allocates nothing: the points and the counts are shared (`Arc`), the
+  snapshot is a fixed `[[u32; 128]; 2]` inside the sequencer, and a point's keys are walked bit
+  by bit.
 
 ## Seeking
 
