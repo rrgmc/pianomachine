@@ -23,7 +23,7 @@ mod tempo;
 
 use std::path::Path;
 
-pub use bend::{Bend, BendPoint};
+pub use bend::{Bend, BendPoint, BentKey};
 pub use chords::{
     Agreement, Chord, ChordKind, ChordSpan, ChordSymbol, Detector, Gate, Windows, agreement,
     chord_at, detect_parts, name_held, read_chart, read_symbol, struck_parts,

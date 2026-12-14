@@ -17,6 +17,18 @@ pub struct BendPoint {
     pub cents: i16,
 }
 
+/// A stretch of a bent note that sounds nearer another key than the one struck
+/// ([`Bend::keys`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BentKey {
+    /// The key it sounds nearest.
+    pub key: u8,
+    /// Its start, in microseconds after the note's.
+    pub from_us: u32,
+    /// Its end, in microseconds after the note's start.
+    pub to_us: u32,
+}
+
 /// A note's pitch bend while it sounds, as up to [`Bend::POINTS`] points joined by straight lines:
 /// none for a note played as written. Before its first point the note sounds as the first says,
 /// and after its last as the last does; a curve starts and ends where the pitch leaves its key and
@@ -85,6 +97,54 @@ impl Bend {
             }
         }
         last.cents
+    }
+
+    /// The stretches of a note struck on `key` its bend takes nearer another key than its own, in
+    /// time order: where the pitch passes halfway between two keys, one stretch ends and the next
+    /// begins. A bend to a key and back is one stretch on that key; a glide over several keys is a
+    /// stretch on each. The stretches on the key struck are left out, and so is a moment.
+    pub fn keys(&self, key: u8) -> Vec<BentKey> {
+        let points = self.points();
+        let pitch = |p: BendPoint| f32::from(key) + f32::from(p.cents) / 100.0;
+        let nearest = |pitch: f32| pitch.round().clamp(0.0, 127.0) as u8;
+        let mut out: Vec<BentKey> = Vec::new();
+        let Some(&first) = points.first() else {
+            return out;
+        };
+        let mut on = BentKey {
+            key: nearest(pitch(first)),
+            from_us: first.at_us,
+            to_us: first.at_us,
+        };
+        for pair in points.windows(2) {
+            let (a, b) = (pair[0], pair[1]);
+            let (pa, pb) = (pitch(a), pitch(b));
+            let (ka, kb) = (nearest(pa), nearest(pb));
+            // Each halfway point it passes, in the order it passes them.
+            let halfways: Vec<f32> = if kb > ka {
+                (ka..kb).map(|k| f32::from(k) + 0.5).collect()
+            } else {
+                (kb..ka).rev().map(|k| f32::from(k) + 0.5).collect()
+            };
+            for halfway in halfways {
+                let along = (halfway - pa) / (pb - pa);
+                let at = a.at_us + ((b.at_us - a.at_us) as f32 * along).round() as u32;
+                out.push(BentKey { to_us: at, ..on });
+                on = BentKey {
+                    key: nearest(halfway + (pb - pa).signum() * 0.5),
+                    from_us: at,
+                    to_us: at,
+                };
+            }
+        }
+        if let Some(last) = points.last() {
+            out.push(BentKey {
+                to_us: last.at_us,
+                ..on
+            });
+        }
+        out.retain(|k| k.key != key && k.to_us > k.from_us);
+        out
     }
 
     /// The farthest the note bends from its key, in cents, either way.
@@ -328,6 +388,42 @@ mod tests {
         assert_eq!(b.cents_at(0), 0, "played as written until the bend");
         assert_eq!(b.cents_at(200_000), 100);
         assert_eq!(b.widest_cents(), 100);
+    }
+
+    fn curve(points: &[(u32, i16)]) -> Bend {
+        let points: Vec<BendPoint> = points
+            .iter()
+            .map(|&(at_ms, cents)| BendPoint {
+                at_us: at_ms * 1000,
+                cents,
+            })
+            .collect();
+        Bend::new(&points)
+    }
+
+    fn keys(bend: Bend, key: u8) -> Vec<(u8, u32, u32)> {
+        bend.keys(key)
+            .iter()
+            .map(|k| (k.key, k.from_us / 1000, k.to_us / 1000))
+            .collect()
+    }
+
+    #[test]
+    fn a_semitone_up_at_once_rests_on_the_key_above() {
+        let b = curve(&[(80, 0), (80, 100), (400, 100), (400, 0)]);
+        assert_eq!(keys(b, 71), [(72, 80, 400)]);
+    }
+
+    #[test]
+    fn a_glide_a_tone_up_and_back_passes_the_key_between_both_ways() {
+        let b = curve(&[(0, 0), (200, 200), (600, 200), (800, 0)]);
+        assert_eq!(keys(b, 60), [(61, 50, 150), (62, 150, 650), (61, 650, 750)]);
+    }
+
+    #[test]
+    fn a_scoop_from_below_starts_on_the_key_under() {
+        let b = curve(&[(0, -100), (100, 0)]);
+        assert_eq!(keys(b, 64), [(63, 0, 50)]);
     }
 
     #[test]

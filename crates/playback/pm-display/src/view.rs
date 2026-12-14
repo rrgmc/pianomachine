@@ -5,7 +5,7 @@
 
 use pm_song::Note;
 use sdl3::pixels::Color;
-use sdl3::render::{BlendMode, FRect, WindowCanvas};
+use sdl3::render::{BlendMode, FPoint, FRect, WindowCanvas};
 
 use crate::color::{Coloring, Rgb, Scheme, mix, shade, text_on, tint};
 use crate::keyboard::{Keyboard, note_name};
@@ -648,24 +648,11 @@ impl PartView for PianoRoll {
                 lit[usize::from(note.key)] = Some(color);
             }
             let level = HitLevel::of_velocity(note.velocity);
-            let (mut fill, mut edge) = note_box(color, paint.look, sounding);
-            // A soft note is lifted toward white, never darkened: a darker note on a dark stage
-            // is harder to see, which is the opposite of what the level is there to say.
-            if paint.strength && level == HitLevel::Soft && lifts_soft(paint.coloring.scheme) {
-                fill = tint(fill, SOFT_NOTE_LIFT);
-                edge = if sounding {
-                    lit_edge(color, fill)
-                } else {
-                    shade(fill, 0.55)
-                };
-            }
             // A note that has started goes dark to the end of its fall, so the brightest notes on
             // the stage are those still to play; with no edge of its own, it reads as one dark
             // shape, and the key it lights keeps the full color.
             let dimmed = paint.dim_sounding && note.start_us <= frame.now_us;
-            if dimmed {
-                (fill, edge) = dim_sounding(fill);
-            }
+            let (fill, edge) = note_colors(&paint, color, note.velocity, sounding, dimmed);
             let rect = note_rect(frame, span, note);
             // A second line inside the first while it sounds, so the light edge reads at a
             // glance; not on a darkened note, which is not to draw the eye.
@@ -674,21 +661,8 @@ impl PartView for PianoRoll {
             } else {
                 1.0
             };
-            // A note its channel bends: the box stays on the key struck, the key to hold, and a
-            // ribbon under it comes out of its side and follows the pitch to the key it sounds
-            // as. It fades as the box does, under the same shade the box is drawn over with.
-            if paint.bends && !note.bend.is_none() {
-                if sounding {
-                    light_bent_key(frame, note, color, lit);
-                }
-                let faded = |c: Rgb| {
-                    mix(
-                        c,
-                        theme::STAGE,
-                        paint.faded.clamp(0.0, 1.0) * SPOTLIGHT_FADE,
-                    )
-                };
-                bend_ribbon(&mut pen, frame, note, span, (faded(fill), faded(edge)));
+            if paint.bends && sounding {
+                light_bent_key(frame, note, |key| paint.coloring.of(key), lit);
             }
             pen.framed(rect, fill, edge, lines);
             // A strong note is marked as a strong hit is, by a triangle across the top of the
@@ -706,6 +680,21 @@ impl PartView for PianoRoll {
                 queue_label(&mut names, note_name(note.key), rect, rgb(text_on(fill)));
             }
         }
+        // The keys a bend takes a note to: a box of its own on each, in that key's color, from
+        // the moment the bend reaches it, with an arrow into it from the key before. Drawn in the
+        // pass of the key bent to, over the notes struck.
+        let mut bent_rects: Vec<FRect> = Vec::new();
+        if paint.bends {
+            for note in notes.iter().filter(|n| !n.drums && !n.bend.is_none()) {
+                for place in bent_places(frame, note) {
+                    if !paint.keys.paints(place.span.black) {
+                        continue;
+                    }
+                    draw_bent(&mut pen, &mut names, frame, note, &place, &paint);
+                    bent_rects.push(place.rect);
+                }
+            }
+        }
         pen.draw(canvas)?;
         names.draw(canvas)?;
         // Last, over the notes' names as well: a part pushed back fades whole.
@@ -718,7 +707,8 @@ impl PartView for PianoRoll {
                     .keys
                     .paints(span.black)
                     .then(|| note_rect(frame, span, note))
-            });
+            })
+            .chain(bent_rects);
         draw_faded(canvas, faded, paint.faded)
     }
 }
@@ -761,130 +751,229 @@ pub(crate) fn pass_boxes<'a>(
         })
 }
 
-/// A bent note's ribbon against the width of the key struck: narrow enough that the box under it
-/// still reads as the key to hold.
-const BEND_RIBBON: f32 = 0.4;
+/// The shortest stretch a bend rests on another key to be drawn there, in microseconds: a glide
+/// passing a key on its way is not a note on it.
+const BENT_KEY_LEAST_US: u32 = 40_000;
 
-/// How far the key a bent note has reached lights toward the note's color, from the key's own:
-/// less than the key struck, which is the one to press.
+/// How far the key a bent note has reached lights toward that key's color, from the key's own
+/// unlit: less than the key struck, which is the one to press.
 const BENT_KEY_LIGHT: f32 = 0.55;
 
-/// Draws the ribbon of `note`, struck on the key at `span`, along its [`Note::bend`] where it
-/// falls on `frame`, in `fill` with an `edge` as its box has: from the moment the pitch leaves the
-/// key, across to the keys it bends to, and back. Drawn before the box, which covers the stretch
-/// on the key struck.
-fn bend_ribbon(
-    pen: &mut Shapes,
-    frame: &Frame,
-    note: &Note,
-    span: crate::keyboard::KeySpan,
-    (fill, edge): (Rgb, Rgb),
-) {
-    let path = bend_path(frame, note);
-    if path.len() < 2 {
-        return;
+/// The fill and edge of a note's box in `color`, struck at `velocity`: as [`note_box`] has them,
+/// a soft note lifted toward white with [`Paint::strength`], and dark once `dimmed`.
+fn note_colors(
+    paint: &Paint,
+    color: Rgb,
+    velocity: u8,
+    sounding: bool,
+    dimmed: bool,
+) -> (Rgb, Rgb) {
+    let (mut fill, mut edge) = note_box(color, paint.look, sounding);
+    // A soft note is lifted toward white, never darkened: a darker note on a dark stage is harder
+    // to see, which is the opposite of what the level is there to say.
+    if paint.strength
+        && HitLevel::of_velocity(velocity) == HitLevel::Soft
+        && lifts_soft(paint.coloring.scheme)
+    {
+        fill = tint(fill, SOFT_NOTE_LIFT);
+        edge = if sounding {
+            lit_edge(color, fill)
+        } else {
+            shade(fill, 0.55)
+        };
     }
-    let w = (span.w * BEND_RIBBON).max(3.0);
-    pen.stroke(&path, false, w + 2.0, edge);
-    pen.stroke(&path, false, w, fill);
+    if dimmed {
+        (fill, edge) = dim_sounding(fill);
+    }
+    (fill, edge)
 }
 
-/// Where `note`'s pitch runs on `frame` while its [`Note::bend`] moves it, in pixels: a point at
-/// the center of the pitch (between two keys' centers where it is between them) at each moment
-/// of the bend's curve, cut to the falling area. Empty where none of the bend is in it.
-pub(crate) fn bend_path(frame: &Frame, note: &Note) -> Vec<sdl3::render::FPoint> {
-    let points = note.bend.points();
-    // The moments at the keys and at the top of the falling area.
-    let (from, to) = (
-        frame.now_us.saturating_sub(frame.past_us()),
-        frame.now_us.saturating_add(frame.lookahead_us),
-    );
-    let at = |offset: u32| {
-        note.start_us
-            .saturating_add(u64::from(offset))
-            .min(note.end_us)
-    };
-    let mut path: Vec<sdl3::render::FPoint> = Vec::new();
-    for pair in points.windows(2) {
-        let (a, b) = (pair[0], pair[1]);
-        let (ta, tb) = (at(a.at_us), at(b.at_us));
-        if tb < from || ta > to {
+/// Where a stretch of a bent note on another key ([`pm_song::Bend::keys`]) falls on a frame.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct BentPlace {
+    /// The key it sounds nearest.
+    pub key: u8,
+    /// That key on the keyboard.
+    pub span: crate::keyboard::KeySpan,
+    /// Its box.
+    pub rect: FRect,
+    /// Its start and end, in microseconds from the start of the song.
+    pub from_us: u64,
+    pub to_us: u64,
+    /// The arrow into it, tail and tip: from the key the pitch comes from, at the moment it
+    /// arrives; `None` where that moment is out of the falling area.
+    pub arrow: Option<(FPoint, FPoint)>,
+    /// Whether the pitch comes from a key left of it, so the corner cut is its lower left.
+    pub from_left: bool,
+}
+
+/// The stretches of `note` its bend takes to other keys that fall in `frame`, each a box on that
+/// key from the moment the bend reaches it to the moment it leaves, with an arrow into it from
+/// the key the pitch comes from: from the middle of that key's box, or the note's own, up to the
+/// middle of the box's lower edge. Stretches shorter than [`BENT_KEY_LEAST_US`] are left out.
+pub(crate) fn bent_places(frame: &Frame, note: &Note) -> Vec<BentPlace> {
+    let mut places = Vec::new();
+    let mut came_from = note.key;
+    for bent in note.bend.keys(note.key) {
+        if bent.to_us - bent.from_us < BENT_KEY_LEAST_US {
             continue;
         }
-        // Between the two points; at their own moments, their own cents, so a step (two points
-        // at one moment) goes from the one to the other.
-        let between = |t: u64| {
-            let k = (t - ta) as f32 / (tb - ta).max(1) as f32;
-            f32::from(a.cents) + k * f32::from(b.cents - a.cents)
-        };
-        let (t0, t1) = (ta.max(from), tb.min(to));
-        let c0 = if t0 == ta {
-            f32::from(a.cents)
-        } else {
-            between(t0)
-        };
-        let c1 = if t1 == tb {
-            f32::from(b.cents)
-        } else {
-            between(t1)
-        };
-        for (t, c) in [(t0, c0), (t1, c1)] {
-            let Some(x) = pitch_x(frame, f32::from(note.key) + c / 100.0) else {
-                continue;
-            };
-            let point = sdl3::render::FPoint::new(x, frame.y_of(t).max(frame.top));
-            if path
-                .last()
-                .is_none_or(|p| (p.x - point.x).abs() > 0.5 || (p.y - point.y).abs() > 0.5)
-            {
-                path.push(point);
-            }
+        let source = std::mem::replace(&mut came_from, bent.key);
+        let from_us = note.start_us + u64::from(bent.from_us);
+        let to_us = note.start_us + u64::from(bent.to_us);
+        if frame.gone(to_us) || frame.y_unclamped(from_us) < frame.top {
+            continue;
         }
+        let Some(span) = frame.keyboard.span(bent.key) else {
+            continue;
+        };
+        let rect = span_rect(frame, span, from_us, to_us);
+        let from_left = source < bent.key;
+        let arrow = frame.keyboard.span(source).and_then(|from| {
+            let tip_y = frame.y_unclamped(from_us);
+            if tip_y > frame.hit_y {
+                return None;
+            }
+            let (tail_x, tip_x) = (from.x + from.w / 2.0, span.x + span.w / 2.0);
+            // Up toward the box it points into, rising as much as it goes across, from no lower
+            // than the note starts.
+            let lowest = frame.y_of(note.start_us).max(tip_y);
+            let tail_y = (tip_y + (tip_x - tail_x).abs() * 0.6).min(lowest);
+            Some((FPoint::new(tail_x, tail_y), FPoint::new(tip_x, tip_y)))
+        });
+        places.push(BentPlace {
+            key: bent.key,
+            span,
+            rect,
+            from_us,
+            to_us,
+            arrow,
+            from_left,
+        });
     }
-    path
+    places
 }
 
-/// The middle of `pitch`, a key number with a fraction of the way to the key above, on `frame`'s
-/// keyboard: between the middles of the two keys it lies between. `None` past the keyboard.
-fn pitch_x(frame: &Frame, pitch: f32) -> Option<f32> {
-    let below = pitch.floor();
-    let middle = |key: f32| -> Option<f32> {
-        let key = u8::try_from(key as i32).ok()?;
-        let span = frame.keyboard.span(key)?;
-        Some(span.x + span.w / 2.0)
+/// Draws `place`, a stretch of the bent `note`: a box as a note's on that key, in its color,
+/// lit while it sounds and named as a note is; then the arrow into it, white on a dark line.
+fn draw_bent(
+    pen: &mut Shapes,
+    names: &mut DebugTexts,
+    frame: &Frame,
+    note: &Note,
+    place: &BentPlace,
+    paint: &Paint,
+) {
+    let now = frame.now_us;
+    let sounding = !paint.silent && place.from_us <= now && now < place.to_us;
+    let dimmed = paint.dim_sounding && place.from_us <= now;
+    let color = paint.coloring.of(place.key);
+    let (fill, edge) = note_colors(paint, color, note.velocity, sounding, dimmed);
+    let rect = place.rect;
+    let lines = if sounding && !dimmed && rect.w > 4.0 && rect.h > 4.0 {
+        2.0
+    } else {
+        1.0
     };
-    let low = middle(below)?;
-    let along = pitch - below;
-    if along < 0.001 {
-        return Some(low);
+    // Its lower corner on the side the pitch comes from is cut, so the box reads as slid into
+    // rather than struck; where the box has started past the keys it is whole.
+    let cut = if place.rect.y + place.rect.h < frame.y_unclamped(place.from_us) - 0.5 {
+        0.0
+    } else {
+        (rect.w * BENT_CUT).min(rect.h * 0.8)
+    };
+    let outline = cut_corner(rect, cut, place.from_left);
+    pen.convex(&outline, fill);
+    pen.stroke(&outline, true, lines, edge);
+    if frame.names && !under_chord_label(frame, note_name(place.key), rect) {
+        queue_label(names, note_name(place.key), rect, rgb(text_on(fill)));
     }
-    Some(low + (middle(below + 1.0)? - low) * along)
+    if let Some((tail, tip)) = place.arrow {
+        let faded = |c: Rgb| {
+            mix(
+                c,
+                theme::STAGE,
+                paint.faded.clamp(0.0, 1.0) * SPOTLIGHT_FADE,
+            )
+        };
+        draw_arrow(pen, tail, tip, (faded(WHITE), faded(theme::STAGE)));
+    }
 }
 
-/// Lights the key a sounding `note` is bent to, when its bend has taken it nearer another key than
-/// its own: in [`BENT_KEY_LIGHT`] of `color`, so the key struck stays the one that reads as
-/// pressed. A key another note lights keeps that note's color.
-fn light_bent_key(frame: &Frame, note: &Note, color: Rgb, lit: &mut Lit) {
-    let cents = note
-        .bend
-        .cents_at(frame.now_us.saturating_sub(note.start_us));
-    let steps = (f32::from(cents) / 100.0).round() as i16;
-    if steps == 0 {
+/// How much of a bent-to box's width its cut corner takes.
+const BENT_CUT: f32 = 0.45;
+
+/// The corners of `rect`, clockwise from its top left, with its lower corner on the left (or
+/// right) cut `cut` pixels both ways.
+fn cut_corner(rect: FRect, cut: f32, left: bool) -> Vec<FPoint> {
+    let (x0, y0, x1, y1) = (rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
+    let mut points = vec![FPoint::new(x0, y0), FPoint::new(x1, y0)];
+    if cut <= 0.0 {
+        points.extend([FPoint::new(x1, y1), FPoint::new(x0, y1)]);
+    } else if left {
+        points.extend([
+            FPoint::new(x1, y1),
+            FPoint::new(x0 + cut, y1),
+            FPoint::new(x0, y1 - cut),
+        ]);
+    } else {
+        points.extend([
+            FPoint::new(x1, y1 - cut),
+            FPoint::new(x1 - cut, y1),
+            FPoint::new(x0, y1),
+        ]);
+    }
+    points
+}
+
+/// An arrow's head, its length along the shaft and its half width across.
+const ARROW_HEAD: (f32, f32) = (7.0, 4.5);
+
+/// Draws an arrow from `tail` to `tip` in `ink`, on a line of `under` around it so it reads over
+/// any box.
+fn draw_arrow(pen: &mut Shapes, tail: FPoint, tip: FPoint, (ink, under): (Rgb, Rgb)) {
+    let (dx, dy) = (tip.x - tail.x, tip.y - tail.y);
+    let len = dx.hypot(dy);
+    if len < 1.0 {
         return;
     }
-    let Some(key) = u8::try_from(i16::from(note.key) + steps)
-        .ok()
-        .filter(|&k| k < 128)
-    else {
-        return;
+    let (ux, uy) = (dx / len, dy / len);
+    let (long, half) = ARROW_HEAD;
+    let base = FPoint::new(tip.x - ux * long, tip.y - uy * long);
+    let head = |grow: f32| {
+        [
+            FPoint::new(tip.x + ux * grow, tip.y + uy * grow),
+            FPoint::new(base.x - uy * (half + grow), base.y + ux * (half + grow)),
+            FPoint::new(base.x + uy * (half + grow), base.y - ux * (half + grow)),
+        ]
     };
-    let Some(span) = frame.keyboard.span(key) else {
-        return;
-    };
-    let base = if span.black { BLACK_KEY } else { WHITE_KEY };
-    let slot = &mut lit[usize::from(key)];
-    if slot.is_none() {
-        *slot = Some(mix(base, color, BENT_KEY_LIGHT));
+    pen.stroke(&[tail, base], false, 4.0, under);
+    pen.convex(&head(1.5), under);
+    pen.stroke(&[tail, base], false, 2.0, ink);
+    pen.convex(&head(0.0), ink);
+}
+
+/// Lights the key a sounding `note` is bent to, while its bend rests nearer that key than its own
+/// (the stretches [`bent_places`] draws): [`BENT_KEY_LIGHT`] of the way to that key's own `color`,
+/// so the key struck stays the one that reads as pressed. A key another note lights keeps that
+/// note's color.
+fn light_bent_key(frame: &Frame, note: &Note, color: impl Fn(u8) -> Rgb, lit: &mut Lit) {
+    let at = frame.now_us.saturating_sub(note.start_us);
+    for bent in note.bend.keys(note.key) {
+        if bent.to_us - bent.from_us < BENT_KEY_LEAST_US
+            || at < u64::from(bent.from_us)
+            || at >= u64::from(bent.to_us)
+        {
+            continue;
+        }
+        let Some(span) = frame.keyboard.span(bent.key) else {
+            continue;
+        };
+        let base = if span.black { BLACK_KEY } else { WHITE_KEY };
+        let slot = &mut lit[usize::from(bent.key)];
+        if slot.is_none() {
+            *slot = Some(mix(base, color(bent.key), BENT_KEY_LIGHT));
+        }
     }
 }
 
@@ -895,8 +984,13 @@ pub(crate) const WHITE_KEY: Rgb = (235, 235, 230);
 pub(crate) const BLACK_KEY: Rgb = (20, 20, 24);
 
 fn note_rect(frame: &Frame, span: crate::keyboard::KeySpan, note: &Note) -> FRect {
-    let y_top = frame.y_of(note.end_us).max(frame.top);
-    let y_bottom = frame.y_of(note.start_us).min(frame.hit_y);
+    span_rect(frame, span, note.start_us, note.end_us)
+}
+
+/// Where a box on the key at `span` from `start_us` to `end_us` falls in `frame`, in pixels.
+fn span_rect(frame: &Frame, span: crate::keyboard::KeySpan, start_us: u64, end_us: u64) -> FRect {
+    let y_top = frame.y_of(end_us).max(frame.top);
+    let y_bottom = frame.y_of(start_us).min(frame.hit_y);
     let h = (y_bottom - y_top).max(2.0);
     FRect::new(span.x + 1.0, y_top, (span.w - 2.0).max(1.0), h)
 }
@@ -2136,42 +2230,68 @@ mod tests {
     }
 
     #[test]
-    fn a_bent_notes_path_goes_to_the_key_it_bends_to_and_back() {
+    fn a_bent_note_has_a_box_on_the_key_it_bends_to_from_when_it_gets_there() {
         let keyboard = Keyboard::new(KeyRange::fitting(60, 84), 1000.0);
-        let path = bend_path(&bend_frame(&keyboard, 0), &bent_b());
+        let places = bent_places(&bend_frame(&keyboard, 0), &bent_b());
+        assert_eq!(places.len(), 1);
+        let c = places[0];
+        assert_eq!(c.key, 72);
+        assert_eq!((c.from_us, c.to_us), (80_000, 400_000));
+        let span = keyboard.span(72).expect("C5");
+        assert_eq!(c.rect, FRect::new(span.x + 1.0, 600.0, span.w - 2.0, 320.0));
+        // The arrow comes from the middle of the B box, rising as much as it goes across, and
+        // ends at the middle of the C box's lower edge.
+        let (tail, tip) = c.arrow.expect("an arrow");
         let (b, c) = (middle(&keyboard, 71), middle(&keyboard, 72));
-        let at: Vec<(f32, f32)> = path.iter().map(|p| (p.x, p.y)).collect();
-        assert_eq!(at, [(b, 920.0), (c, 920.0), (c, 600.0), (b, 600.0)]);
+        assert_eq!((tail.x, tail.y), (b, 920.0 + (c - b) * 0.6));
+        assert_eq!((tip.x, tip.y), (c, 920.0));
     }
 
     #[test]
-    fn a_bent_notes_path_is_cut_where_it_has_reached_the_keys() {
+    fn a_bent_box_is_cut_where_it_has_reached_the_keys_and_loses_its_arrow() {
         let keyboard = Keyboard::new(KeyRange::fitting(60, 84), 1000.0);
-        let path = bend_path(&bend_frame(&keyboard, 200_000), &bent_b());
-        let (b, c) = (middle(&keyboard, 71), middle(&keyboard, 72));
-        let at: Vec<(f32, f32)> = path.iter().map(|p| (p.x, p.y)).collect();
-        assert_eq!(at, [(c, 1000.0), (c, 800.0), (b, 800.0)]);
+        let places = bent_places(&bend_frame(&keyboard, 200_000), &bent_b());
+        let span = keyboard.span(72).expect("C5");
+        assert_eq!(
+            places[0].rect,
+            FRect::new(span.x + 1.0, 800.0, span.w - 2.0, 200.0)
+        );
+        assert_eq!(
+            places[0].arrow, None,
+            "the moment it got there is past the keys"
+        );
     }
 
     #[test]
-    fn a_pitch_between_two_keys_is_between_their_middles() {
+    fn a_glide_passing_a_key_draws_no_box_on_it() {
         let keyboard = Keyboard::new(KeyRange::fitting(60, 84), 1000.0);
-        let frame = bend_frame(&keyboard, 0);
-        let (b, c) = (middle(&keyboard, 71), middle(&keyboard, 72));
-        assert_eq!(pitch_x(&frame, 71.0), Some(b));
-        assert_eq!(pitch_x(&frame, 71.5), Some((b + c) / 2.0));
-        assert_eq!(pitch_x(&frame, 200.0), None, "past the keyboard");
+        let point = |at_ms: u32, cents: i16| pm_song::BendPoint {
+            at_us: at_ms * 1000,
+            cents,
+        };
+        // A tone up in 40 ms: 20 ms on C#, then held on D.
+        let note = Note {
+            bend: pm_song::Bend::new(&[point(0, 0), point(40, 200), point(500, 200)]),
+            ..simple_note(0, 500, 60)
+        };
+        let places = bent_places(&bend_frame(&keyboard, 0), &note);
+        let keys: Vec<u8> = places.iter().map(|p| p.key).collect();
+        assert_eq!(keys, [62]);
+        // Its arrow comes from the key struck, the last one drawn.
+        let (tail, _) = places[0].arrow.expect("an arrow");
+        assert_eq!(tail.x, middle(&keyboard, 60));
     }
 
     #[test]
-    fn a_bent_note_lights_the_key_it_has_reached_softer_than_its_own() {
+    fn a_bent_note_lights_the_key_it_has_reached_softer_in_that_keys_color() {
         let keyboard = Keyboard::new(KeyRange::fitting(60, 84), 1000.0);
-        let color = (40, 190, 170);
+        let (teal, green) = ((40, 190, 170), (60, 200, 60));
+        let color = |key: u8| if key == 72 { green } else { teal };
         let mut lit = Lit::default();
         light_bent_key(&bend_frame(&keyboard, 50_000), &bent_b(), color, &mut lit);
         assert_eq!(lit, Lit::default(), "not bent yet");
         light_bent_key(&bend_frame(&keyboard, 200_000), &bent_b(), color, &mut lit);
-        assert_eq!(lit[72], Some(mix(WHITE_KEY, color, BENT_KEY_LIGHT)));
+        assert_eq!(lit[72], Some(mix(WHITE_KEY, green, BENT_KEY_LIGHT)));
         assert_eq!(lit[71], None, "the key struck is the note's own to light");
         // A key another note lights keeps that note's color.
         let mut lit = Lit::default();
