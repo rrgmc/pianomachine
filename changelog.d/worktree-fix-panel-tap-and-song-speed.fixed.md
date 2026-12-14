@@ -1,2 +1,0 @@
-- On an iPad or a phone, a tap near the top or bottom edge of the screen counts again: the lower part of Play and Pause, and the top of the title row's buttons, had stopped answering, so a song sometimes took several taps to pause. A swipe from the edge still goes to the system.
-- A tap the system takes away for one of its own gestures no longer presses the button it started on.

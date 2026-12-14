@@ -1,1 +1,0 @@
-- Each lane on the Stage has a ⋯ button at its top right that opens the lane's menu with a click or a tap, so a touch screen no longer needs a long press to reach it.
