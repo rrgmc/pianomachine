@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.19.0] - 2026-12-14
+
+### Added
+
+- F11 opens the app's page in the system's browser on a computer (Ctrl+F11 on a Mac), whenever
+  Playing from outside is on.
+- A right-click on a lane on the Stage, or a long press on a touch screen, opens a menu there with
+  the lane's I play, Solo and Hide and all of its settings, without opening the Lanes panel.
+- The Stage can show a parts band across its top: a thin row per part, drums left out, with its notes over the last second and a half and the next six seconds. Click a row to pick the part, click its lane box to put it on a lane, right-click it (a long press on a touch screen) to solo it alone, or hold it to hear it for a moment. It always shows while the Stage has no lane; the new Parts band button in the title row (F1) turns it off otherwise.
+
+### Changed
+
+- A lane of chords lights its keys in the notes' colors at first, by whichever way the notes are
+  colored (pitch, part or octave); turn off Chord keys in note colors in the View panel for the one
+  blue. A settings file from an earlier version that has it off reads it as on, once.
+- With note names on, the letters on a lane of chords' keys are larger where the chord's keys leave
+  room for them.
+- The row of drum pads under the keys or the grid shows the six drums (hi-hat, snare, kick, toms,
+  cymbals, other) however wide the screen, rather than all thirteen drum sounds.
+- On the Lanes panel, an unfolded lane's parts start where the lane's letter ends, so it is clear
+  which rows are the lane and which are its parts.
+- All parts is now an on/off button in the title row (F2), after Parts band (F1), in place of the All parts | Stage switch, and every song opens on the Stage with All parts off. The admin page has the same two buttons, and the API a new `PUT /stage/band`.
+
 ## [1.18.1] - 2026-12-14
 
 ### Fixed
