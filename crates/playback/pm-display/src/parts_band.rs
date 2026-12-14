@@ -58,8 +58,10 @@ const CURSOR_BACK: Rgb = (44, 46, 72);
 /// The frame of the row of the part under the cursor.
 const CURSOR_FRAME: Rgb = (150, 150, 235);
 
-/// The frame of the row of the part held to sound alone: the Solo color.
+/// The frame of the row of a part soloed, or held to sound alone: the Solo color.
 const HELD_FRAME: Rgb = (110, 190, 250);
+/// The outline of the empty lane box of a part on no lane.
+const EMPTY_BOX: Rgb = (96, 96, 110);
 
 /// A light that is off.
 const LIGHT_OFF: Rgb = (70, 66, 58);
@@ -169,35 +171,55 @@ pub struct BandView<'a> {
     pub scale: Scale,
 }
 
-/// The parts band of one song: each part's range of keys, and where the last frame drew each row.
+/// The parts band of one song: the parts it shows, each part's range of keys, and where the last
+/// frame drew each row.
 #[derive(Debug, Default)]
 pub struct PartsBand {
+    /// The parts with a row, in order: every part with a pitched note, drums left out, as they
+    /// say little about which part plays a tune.
+    rows: Vec<usize>,
     /// The lowest and highest key each part plays, by part number; `None` for a part with no note.
     ranges: Vec<Option<(u8, u8)>>,
     /// Where the last frame drew each row, in the window's pixels, and its part.
     spots: RefCell<Vec<(FRect, usize)>>,
+    /// Where the last frame drew each row's lane box (its lane's badge, or an empty box for a
+    /// part on none), in the window's pixels, and its part.
+    boxes: RefCell<Vec<(FRect, usize)>>,
     /// The rows scrolled past, in every column.
     scroll: Cell<usize>,
 }
 
 impl PartsBand {
-    /// The band of `song`, whose notes' parts `note_part` gives, of `parts` parts.
+    /// The band of `song`, whose notes' parts `note_part` gives; `drums` says, by part number,
+    /// which parts are drums (a kit, or an unpitched percussion program), which get no row.
     #[must_use]
-    pub fn for_song(song: &Song, note_part: &[u8], parts: usize) -> Self {
-        let mut ranges: Vec<Option<(u8, u8)>> = vec![None; parts];
+    pub fn for_song(song: &Song, note_part: &[u8], drums: &[bool]) -> Self {
+        let mut ranges: Vec<Option<(u8, u8)>> = vec![None; drums.len()];
         for (i, note) in song.notes.iter().enumerate() {
             let part = usize::from(note_part.get(i).copied().unwrap_or(pm_song::NO_PART));
+            if note.drums || drums.get(part).copied().unwrap_or(true) {
+                continue;
+            }
             if let Some(range) = ranges.get_mut(part) {
                 *range = Some(range.map_or((note.key, note.key), |(lo, hi)| {
                     (lo.min(note.key), hi.max(note.key))
                 }));
             }
         }
+        let rows = (0..ranges.len()).filter(|&p| ranges[p].is_some()).collect();
         Self {
+            rows,
             ranges,
             spots: RefCell::default(),
+            boxes: RefCell::default(),
             scroll: Cell::new(0),
         }
+    }
+
+    /// How many rows the band has: one per part it shows.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.rows.len()
     }
 
     /// The part whose row the last frame drew at `(x, y)`, in the window's pixels.
@@ -210,6 +232,21 @@ impl PartsBand {
                 x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
             })
             .map(|&(_, part)| part)
+    }
+
+    /// The part whose lane box the last frame drew at `(x, y)`, in the window's pixels, and where
+    /// the box is: a click there opens the list of lanes to put the part on.
+    #[must_use]
+    pub fn box_hit(&self, x: f32, y: f32) -> Option<(usize, FRect)> {
+        // A little room around the box, as it is small.
+        self.boxes
+            .borrow()
+            .iter()
+            .find(|(b, _)| {
+                let m = b.h * 0.25;
+                x >= b.x - m && x < b.x + b.w + m && y >= b.y - m && y < b.y + b.h + m
+            })
+            .map(|&(b, part)| (part, b))
     }
 
     /// Scrolls the rows by `rows`, down for more, within what `shape` can scroll past.
@@ -229,6 +266,7 @@ impl PartsBand {
         shape: BandShape,
     ) -> Result<(), sdl3::Error> {
         self.spots.borrow_mut().clear();
+        self.boxes.borrow_mut().clear();
         let s = view.scale;
         canvas.set_draw_color(rgb(BACK));
         canvas.fill_rect(rect)?;
@@ -248,7 +286,10 @@ impl PartsBand {
             let x = rect.x + pad + column as f32 * (column_w + gap);
             let mut now_x = None;
             for row in 0..shape.shown {
-                let part = column * shape.rows + scroll + row;
+                let index = column * shape.rows + scroll + row;
+                let Some(&part) = self.rows.get(index) else {
+                    break;
+                };
                 if scroll + row >= shape.rows || part >= view.parts.len() {
                     break;
                 }
@@ -298,7 +339,7 @@ impl PartsBand {
             canvas.set_draw_color(rgb(CURSOR_BACK));
             canvas.fill_rect(at)?;
         }
-        let framed = if view.held == Some(part) {
+        let framed = if view.held == Some(part) || line.solo {
             Some(HELD_FRAME)
         } else if view.cursor == Some(part) {
             Some(CURSOR_FRAME)
@@ -353,16 +394,21 @@ impl PartsBand {
             (mid - font.line_height() / 2.0).round(),
             rgb(ink),
         )?;
-        if line.played
-            && let Some(letter) = Letter::from_index(usize::from(line.lane))
-        {
-            let spot = FRect::new(
-                timeline_x - badge - s.pt(6.0),
-                (mid - badge / 2.0).round(),
-                badge,
-                badge,
-            );
-            crate::screen::draw_badge(canvas, font, spot, letter)?;
+        // The lane box: the lane's badge, or an empty box for a part on none; a click on it
+        // opens the list of lanes to put the part on.
+        let spot = FRect::new(
+            timeline_x - badge - s.pt(6.0),
+            (mid - badge / 2.0).round(),
+            badge,
+            badge,
+        );
+        self.boxes.borrow_mut().push((spot, part));
+        match Letter::from_index(usize::from(line.lane)).filter(|_| line.played) {
+            Some(letter) => crate::screen::draw_badge(canvas, font, spot, letter)?,
+            None => {
+                canvas.set_draw_color(rgb(EMPTY_BOX));
+                canvas.draw_rect(spot)?;
+            }
         }
         // The timeline: the window, from PAST_US behind to AHEAD_US ahead.
         let timeline_w = (at.x + at.w - timeline_x).max(1.0);

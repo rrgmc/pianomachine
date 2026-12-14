@@ -604,13 +604,21 @@ in the app's `Loaded`. It holds each part's lowest and highest key (a note's hei
 its pitch within them), the rows' places for `PartsBand::hit` in the window's pixels, and the
 scroll. `PartsBand::draw` reads the notes sounding from `PAST_US` behind to `AHEAD_US` ahead with
 `Song::notes_between`, once a frame for every row, and draws each row from the `PartLine`s
-`Overlay` already has: the light, the kind picture, the name cut to fit, the lane's badge while
-the part is on one, and the dashes, those already past and those of a part that is not heard
-drawn darker. The *now* line is the hit line's green, dashed. The app shows it on the Stage
-(not All parts, not a compact screen) while its switch is on or no lane exists. A click on a row
+`Overlay` already has: the light, the kind picture, the name cut to fit, the lane box (the lane's
+badge, or an empty outline for a part on none, its place kept for `PartsBand::box_hit`), and the
+dashes, those already past and those of a part that is not heard
+drawn darker. `PartsBand::for_song` leaves the drum parts out (a kit, or a program
+`PartKind::of_program` calls drums): its rows are the parts with a pitched note, and
+`PartsBand::count` is what `FrameView::parts_band` gets. The *now* line is the hit line's green,
+dashed. The app shows it on the Stage (not All parts, not a compact screen) while its switch is on
+(`App::parts_band`, remembered), or with no lane unless hidden for the song (`App::band_hidden`).
+The title row's `FrameHit::Band` and `FrameView::band` are its button, beside All parts'
+`FrameHit::Every`, two plain buttons since the two-sided switch went. A click on a lane box hangs
+`pm_display::part_lane_items` (the Lanes panel's own part lane list) in a `ListPopup` under it. A click on a row
 picks the part when it is let go. Held for `BAND_HOLD` (350 ms; for a finger, the long press),
 `App::sync_mutes` sets the audio's mutes to that part alone without touching `Loaded::solo`, and
-letting go syncs them back. A right-click puts the part alone on a new lane.
+letting go syncs them back. A right-click, or a long press on a touch screen, is
+`App::band_solo`: that part's own Solo on and every other's off, or its own off.
 
 **A compact screen's frame** (`FrameView::compact`, the room to lay out in: the window less its
 safe area) has no title row: `SongFrame::new` hands it to `SongFrame::compact`, which lays out

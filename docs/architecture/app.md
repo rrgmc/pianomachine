@@ -274,8 +274,9 @@ silences its parts, a lane's Solo solos them, besides the parts' own switches), 
 for the screen, which letters are on, and the lane of lyrics' index. `Loaded::shown` passes these:
 `lanes = Letter::COUNT`, `lanes_on`, `lane`, `played` (empty while All parts is on), the per-lane
 lists, `lyrics_lane`, `grid: Grid::default()`, and `layout`, the lanes' own; the audio's mutes
-(`set_mutes`) are the same effective arrays. A song opens with no lane, on All parts with the Lanes
-panel open (`OPENING_PANEL`); making lanes never turns All parts off.
+(`set_mutes`) are the same effective arrays. A song opens with no lane, on the Stage (`play_all`
+false, the parts band over it) with the Lanes panel open (`OPENING_PANEL`); a setup restored opens
+on the Stage too, and making lanes never turns All parts off.
 
 **Where the lanes stand lives in `Lanes`** (`Lanes::layout`, a `pm_display::Layout`, see [the
 display](display.md)), so it is kept, reset and put back with the lanes. `App::lanes_changed` first

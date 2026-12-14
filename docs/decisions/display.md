@@ -50,7 +50,8 @@ Now **All parts** is a plain two-state toggle: on, it takes the whole stage (as 
 lane, with no player lanes and no lyrics lane beside it); off, the player's selected lanes take the
 whole stage.
 
-- **Assigning parts never closes All parts** (2026-12-09; replaces the 2026-12-07 auto-close and
+- **Assigning parts never closes All parts** (2026-12-09; a song opens on the Stage since
+  2026-12-14, see [All parts is an on/off button](#all-parts-is-an-onoff-button-beside-the-parts-bands-and-a-song-opens-on-the-stage); replaces the 2026-12-07 auto-close and
   its **Auto-close All parts** setting from 2026-12-08): a song opens with no part played and All
   parts on, and giving parts *I play* or *Shown*, the first included, leaves All parts on; the
   player switches to the Stage themselves (F2, the title row's switch). Closing it on the first
@@ -92,20 +93,62 @@ of their notes, not a keyboard.
   three, as long as a column keeps room for a name and a timeline. Then the rows thin down to a
   line of text, and only then does the band scroll. Width is cheap on a computer's screen, and
   height is what the Stage plays in.
+- **No drums** (2026-12-14): a drum kit or an unpitched percussion part has no row. Its dashes
+  only tick, and they never help tell which part plays a tune.
 - **A click on a row picks the part**, as its notes do on All parts, so the Lanes panel opens on
-  it and it can go on a lane while the Stage shows. **A right-click puts it alone on a new lane.**
-  **Holding the button or a finger on a row sounds that part alone until it is let go**: hearing
-  it settles which part it is faster than reading the band. Nothing of that solo is kept, and the
-  parts' own Solo and Mute are left as they were.
+  it and it can go on a lane while the Stage shows. **Holding the mouse button on a row sounds
+  that part alone until it is let go**: hearing it settles which part it is faster than reading
+  the band. Nothing of that solo is kept.
+- **Each row has a lane box, which a click opens** (2026-12-14): the lane's badge for a part on
+  one, an empty box for a part on none. The list is the Lanes panel's own for a part: *No lane*,
+  each lane and *New lane*. Choosing lanes from the band was the point of it, and an empty box
+  says where to click.
+- **A right-click on a row soloes its part, and only that part** (2026-12-14; it put the part on
+  a new lane until then): soloing a row takes every other part's Solo off, and a right-click on
+  the one soloed takes its Solo off. On a touch screen a long press does the same. Listening to
+  one part after another is how a part is found; two soloed at once would hide which one sounds.
+  It is the parts' own Solo, so the Parts panel shows it and the song keeps it.
 - **It shows whenever the Stage has no lane, whatever the switch says** (the player's choice,
   2026-12-14). With no lane the Stage is empty and the band is the only way to choose from it.
-  With lanes, a remembered switch (*Parts band* in the View panel, **P**, `--parts-band`), on at
-  first, decides. If it were off at first, the band would vanish the moment the first part went
-  on a lane, in the middle of picking several.
+  With lanes, a remembered switch, on at first, decides: the title row's *Parts band* button
+  beside All parts, F2, `--parts-band` and the API's `PUT /stage/band`. If it were off at first,
+  the band would vanish the moment the first part went on a lane, in the middle of picking
+  several. Hidden with no lane, it stays hidden for that song only.
+- **Its switch is a button on the title row, not a row in the View panel** (2026-12-14; a View
+  panel row, with P, was tried first and never released): the band is reached for while a song
+  is set up, as All parts is, and a switch in a panel was not found.
 - **Not on All parts**, which shows every part already, and **not on a compact screen** (Pocket),
   which has no room for it.
 
+## All parts is an on/off button beside the parts band's, and a song opens on the Stage
+
+**The title row has two on/off buttons left of the rule, All parts and Parts band, each lit while
+it is on, in place of the two-sided *All parts | Stage* switch; every song opens on the Stage,
+with All parts off** (the player's choice, 2026-12-14; replaces [the
+switch](#the-two-views-are-all-parts-and-the-stage-and-all-parts-looks-warm) and opening on All
+parts). All parts was mostly used to find which part plays a tune, and [the parts
+band](#the-stage-can-show-a-parts-band-a-row-per-part-a-few-seconds-long) now does that over the
+Stage. All parts became something looked at now and then, so it is an on/off button like the
+band's, and a song opens where it is played.
+
+- **F1 turns All parts on and off, F2 the parts band**, in the buttons' order; E still turns All
+  parts on and off. The API's `PUT /stage/every` and `PUT /stage/band` set them, and the admin
+  page has the same two buttons.
+- **The band's button on All parts goes back to the Stage with the band shown**, as the band only
+  shows on the Stage.
+- **A song opens on the Stage whatever its last setup was**, with or without lanes: with none,
+  the band is over it.
+- **Narrow windows drop the band's words, then both words, then the band's button**: F2 still
+  shows or hides the band, and All parts' picture stays.
+- **A click on the lit side no longer puts the side panel away**: that came with the switch
+  (2026-12-12), and an on/off button's click turns it off. Ctrl+Tab still clears the screen of
+  panels.
+
 ## The two views are All parts and the Stage, and All parts looks warm
+
+*The two-sided switch became two on/off buttons, All parts and Parts band, on 2026-12-14: see
+[All parts is an on/off button](#all-parts-is-an-onoff-button-beside-the-parts-bands-and-a-song-opens-on-the-stage).
+The names, the warm look and the edge hold.*
 
 **The view of the player's own lanes is named the Stage, and the title row switches between All
 parts and the Stage with a two-sided switch, *All parts | Stage*; All parts is drawn on a warm
