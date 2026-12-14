@@ -66,7 +66,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `DELETE /lanes/{lane}` | Removes the lane, its parts on no lane: the second click Remove lane asks for, given at once |
 | `PUT /lanes/{lane}/name` | `{"name"}`: names it; empty takes its name away |
 | `PUT /lanes/{lane}/letter` | `{"value": "B"}`: the two lanes swap letters, each keeping its settings and parts |
-| `PUT /lanes/{lane}/settings/{setting}` | `i-play`, `solo` (a lane that sounds) and `hide`: `{"value": true}`, or no body to turn it over; a setting of the lane's `settings` (`shows`, `from`, `drawn`, `bass`, `clef`, `drums`, `simplify`): `{"value": "staff"}`, an option's `id` |
+| `PUT /lanes/{lane}/settings/{setting}` | `i-play`, `solo` (a lane that sounds) and `hide`: `{"value": true}`, or no body to turn it over; `wait` (a lane of notes, `can_wait`): `{"value": true}` or no body makes it the lane wait mode waits on (`wait`), and `false` on that lane is 422 `rejected`, since one lane of notes always is; a setting of the lane's `settings` (`shows`, `from`, `drawn`, `bass`, `clef`, `drums`, `simplify`): `{"value": "staff"}`, an option's `id` |
 | `POST /lanes/{lane}/spotlight` | Finds the lane's parts' notes on the screen for two seconds, every other part fading back, as a part's spotlight does for one part: the admin's press on a lane's letter |
 | `PUT /parts/{part}/settings/{setting}` | `lane`: `{"value": "none"\|"A"\|"new"}`, an `id` of the part's `lanes`; `mute`, `solo`: as a switch; `color`: `{"value": "#ff8000"}`, or no body for the part's own |
 | `PUT /parts/chord-part` | `{"value": 2}` (a part) or `"auto"` |
@@ -143,7 +143,7 @@ label, hint, control}]}]}`, the control tagged by `kind`:
 **The names are the contract.** A panel is `lanes`, `parts`, `practice`, `view` or `settings`
 (`PanelId::key`); a section `lyrics`, `notes`, `chords`, `keyboard`, `lanes`, `sound`, `midi-out`,
 `midi-in`, `language`, `general` or `updates` (`PanelSection::name`, the names the settings keep folded sections by); a control is
-`SideHit::control_id` (`speed`, `transpose`, `metronome`, `count-in`, `click-volume`, `loop`,
+`SideHit::control_id` (`speed`, `transpose`, `metronome`, `count-in`, `wait`, `click-volume`, `loop`,
 `colors`, `lyrics`, `note-names`, `hit-line`, `staff-line`, …) and an option or button
 `SideHit::option_id` (`up`, `down`, `pitch`, `part`, `octave`, `start`, `end`, `clear`, an
 enum's own `name()`). They are written out once, in `pm-display`'s `described.rs`, and a test pins
@@ -153,7 +153,9 @@ them; renaming one breaks clients, so it is a change of the contract.
 main loop as an order (below); `App::set_control` describes the panel as it is, finds the row,
 and presses its hit through `App::side_click`, the panel's own click handler. A stepper set to a
 number is pressed until it is there or moves no further. Only a control the panel shows now can be
-set, so the API can do nothing the panel could not. The numbers behind Practice's steppers
+set, so the API can do nothing the panel could not. So Practice's `wait` (wait mode, kept per song) is a switch only while a MIDI input is
+connected; with none it is an `info` row saying one is needed, and with no MIDI in the build no
+row at all. The numbers behind Practice's steppers
 (`number`) come from `pm_machine_core::practice`'s bounds, filled in by the app (`App::number`),
 and so does the note timing, song or none: Settings' `note-timing`, −300 to 300 ms in steps of
 10, so `{"value": -120}` to `POST /panels/settings/controls/note-timing` draws the notes 120 ms

@@ -859,6 +859,10 @@
     off:
       '<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/>' +
       '<path d="M6.4 17.6L17.6 6.4" stroke="currentColor" stroke-width="2"/>',
+    // An hourglass: the lane wait mode waits on.
+    wait:
+      '<path d="M5 3H19M5 21H19M7 3.5V7L11 12L7 17V20.5M17 3.5V7L13 12L17 17V20.5" fill="none" stroke="currentColor" stroke-width="2"/>' +
+      '<path d="M12 15.5L16 19.5H8Z" fill="currentColor"/>',
     // An eye: shown.
     view:
       '<path d="M2 12A10.64 10.64 0 0 1 22 12A10.64 10.64 0 0 1 2 12Z" fill="none" stroke="currentColor" stroke-width="2"/>' +
@@ -1023,6 +1027,12 @@
         );
         switches.append(
           glyphToggle("solo", t("lane-solo"), lane.solo, () => setLane(lane.letter, "solo", !lane.solo), false),
+        );
+      }
+      // The lane wait mode waits on, lit; another lane of notes takes it at a press.
+      if (lane.can_wait) {
+        switches.append(
+          glyphToggle("wait", t("lane-wait"), lane.wait, () => lane.wait || setLane(lane.letter, "wait", true), false),
         );
       }
       switches.append(

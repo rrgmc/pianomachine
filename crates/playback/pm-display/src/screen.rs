@@ -100,6 +100,11 @@ pub struct Overlay {
     /// The lane whose name is being typed: its name in [`Overlay::lane_names`] is the text so
     /// far, drawn with a caret.
     pub lane_naming: Option<u8>,
+    /// Each lane's hourglass after its badge, by lane number from 0, while wait mode is on: lit
+    /// (`Some(true)`) on the lane the song waits on, dim on the other lanes that can wait, where a
+    /// click ([`Screen::lane_wait_hit`]) makes it the wait lane; `None`, or past the list, draws
+    /// none. Empty with wait mode off.
+    pub lane_wait: Vec<Option<bool>>,
     /// Points to pixels, and whether the screen is touched.
     pub scale: crate::ui::Scale,
 }
@@ -219,6 +224,77 @@ pub struct PlayedChords<'a> {
     pub left: Option<&'a str>,
     /// The chord held at and above the split, if the keys spell one.
     pub right: Option<&'a str>,
+}
+
+/// The keys wait mode waits for while the song stands still, lit on the wait lane: each key still
+/// awaited pulses in the lane's color, and turns solid once struck. See [the
+/// decision](../../../docs/decisions/playback.md#the-song-can-wait-for-the-players-notes-on-one-lane).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Awaited {
+    /// The wait lane, by its letter's place from 0 ([`Letter::index`]); `None` lights nothing.
+    pub lane: Option<u8>,
+    /// The keys awaited, one bit per key as they are drawn (transposed): melodic keys, and drum
+    /// keys, whose tracks' pads light.
+    pub keys: (u128, u128),
+    /// Of those, the ones struck since the song stopped: lit solid.
+    pub struck: (u128, u128),
+    /// Where the pulse of the keys still awaited stands, from 0 (faint) to 1 (strong).
+    pub pulse: f32,
+}
+
+impl Awaited {
+    /// The color key `key` (melodic, or a drum key with `drums`) is lit in over `base`, its own
+    /// color unlit: the wait lane's color, solid once struck, else mixed into `base` as far as
+    /// the pulse goes; `None` for a key not awaited.
+    #[must_use]
+    pub fn color(&self, key: u8, drums: bool, base: Rgb) -> Option<Rgb> {
+        let color = Letter::from_index(usize::from(self.lane?))?.color();
+        let (keys, struck) = if drums {
+            (self.keys.1, self.struck.1)
+        } else {
+            (self.keys.0, self.struck.0)
+        };
+        let bit = 1u128 << key.min(127);
+        if keys & bit == 0 {
+            return None;
+        }
+        Some(if struck & bit != 0 {
+            color
+        } else {
+            crate::color::mix(base, color, 0.25 + 0.5 * self.pulse.clamp(0.0, 1.0))
+        })
+    }
+
+    /// Lights the keys awaited on `keyboard` in `lit`, the wait lane's.
+    fn light_keys(&self, keyboard: &Keyboard, lit: &mut Lit) {
+        let range = keyboard.range();
+        for key in range.first..=range.last {
+            let Some(span) = keyboard.span(key) else {
+                continue;
+            };
+            let base = if span.black {
+                view::BLACK_KEY
+            } else {
+                view::WHITE_KEY
+            };
+            if let Some(color) = self.color(key, false, lit[usize::from(key)].unwrap_or(base)) {
+                lit[usize::from(key)] = Some(color);
+            }
+        }
+    }
+
+    /// Lights the pads of the drum keys awaited on `strip` in `lit`, the wait lane's.
+    fn light_pads(&self, strip: DrumStrip, lit: &mut Lit) {
+        for key in 0..128u8 {
+            let slot = strip.slot_of_key(key);
+            let base = shade(strip.slot_color(slot), 0.4);
+            if let Some(color) = self.color(key, true, base)
+                && let Some(track) = lit.tracks.get_mut(slot)
+            {
+                *track = Some(color);
+            }
+        }
+    }
 }
 
 /// A song as the screen shows it: its notes, its parts, and which parts the player plays.
@@ -395,6 +471,8 @@ pub struct Shown<'a> {
     /// Keys held on the instrument's drum channel (10), one bit per key: their drum tracks' pads are
     /// marked as held keys are, wherever pads are drawn; otherwise they mark nothing.
     pub held_drums: u128,
+    /// The keys wait mode is waiting for, lit on the wait lane's keys and pads.
+    pub awaited: Awaited,
     /// The player's own instrument, from its lowest key to its highest: [a band across the foot
     /// of the screen](Screen::input_band) draws those keys in full and marks the ones
     /// [held](Shown::held), so a press the lanes' keys do not reach still lands somewhere true.
@@ -513,6 +591,9 @@ pub struct Screen {
     /// with the lane's number from 0, for [`Screen::lane_more_hit`]: a click there opens the
     /// lane's menu, as a right-click on the lane does.
     lane_more: RefCell<Vec<(FRect, u8)>>,
+    /// Where the last frame drew each lane's dim hourglass, after its badge, with the lane's
+    /// number from 0, for [`Screen::lane_wait_hit`]: a click there makes it the wait lane.
+    lane_wait: RefCell<Vec<(FRect, u8)>>,
     /// Where the last frame drew each part's notes on the lanes, with the part's number, in the
     /// order they were drawn, for [`Screen::note_hit`]: the notes move with every frame.
     note_spots: RefCell<Vec<(FRect, usize)>>,
@@ -873,6 +954,7 @@ impl Screen {
             lane_labels: RefCell::new(Vec::new()),
             lane_areas: RefCell::new(Vec::new()),
             lane_more: RefCell::new(Vec::new()),
+            lane_wait: RefCell::new(Vec::new()),
             note_spots: RefCell::new(Vec::new()),
             icon_spots: RefCell::new(Vec::new()),
             box_spots: RefCell::new(Vec::new()),
@@ -1156,6 +1238,18 @@ impl Screen {
             .map(|&(_, lane)| lane)
     }
 
+    /// The lane whose dim hourglass the last frame drew at `(x, y)`, in the stage's pixels,
+    /// numbered from 0: a click there makes it the lane wait mode waits on.
+    pub fn lane_wait_hit(&self, x: f32, y: f32) -> Option<u8> {
+        self.lane_wait
+            .borrow()
+            .iter()
+            .find(|(spot, _)| {
+                x >= spot.x && x < spot.x + spot.w && y >= spot.y && y < spot.y + spot.h
+            })
+            .map(|&(_, lane)| lane)
+    }
+
     /// The lane whose "⋯" button the last frame drew at `(x, y)`, in the stage's pixels, numbered
     /// from 0: a click there opens the lane's menu, so a touch screen has it at a tap.
     pub fn lane_more_hit(&self, x: f32, y: f32) -> Option<u8> {
@@ -1401,6 +1495,7 @@ impl Screen {
         self.lane_labels.borrow_mut().clear();
         self.lane_areas.borrow_mut().clear();
         self.lane_more.borrow_mut().clear();
+        self.lane_wait.borrow_mut().clear();
         self.box_spots.borrow_mut().clear();
         self.lane_spots.borrow_mut().clear();
         self.row_spots.borrow_mut().clear();
@@ -1615,7 +1710,7 @@ impl Screen {
 
     /// How many notes, pictures, labels and lanes the frame has kept the places of so far, for
     /// [`Screen::move_spots`] to move only those a stage drawn after adds.
-    fn spots_kept(&self) -> [usize; 6] {
+    fn spots_kept(&self) -> [usize; 7] {
         [
             self.note_spots.borrow().len(),
             self.icon_spots.borrow().len(),
@@ -1623,6 +1718,7 @@ impl Screen {
             self.lane_spots.borrow().len(),
             self.lane_areas.borrow().len(),
             self.lane_more.borrow().len(),
+            self.lane_wait.borrow().len(),
         ]
     }
 
@@ -1631,7 +1727,7 @@ impl Screen {
     /// stage's.
     fn move_spots(
         &self,
-        [notes, icons, labels, lanes, areas, more]: [usize; 6],
+        [notes, icons, labels, lanes, areas, more, wait]: [usize; 7],
         (dx, dy): (f32, f32),
     ) {
         let shift = |spot: &mut FRect| {
@@ -1654,6 +1750,9 @@ impl Screen {
             shift(spot);
         }
         for (spot, _) in &mut self.lane_more.borrow_mut()[more..] {
+            shift(spot);
+        }
+        for (spot, _) in &mut self.lane_wait.borrow_mut()[wait..] {
             shift(spot);
         }
     }
@@ -2656,6 +2755,7 @@ impl Screen {
                 color: Self::EVERY_COLOR,
                 icons: &icons,
                 side,
+                wait: None,
             };
             let before = self.note_spots.borrow().len();
             let icons_before = self.icon_spots.borrow().len();
@@ -2987,6 +3087,19 @@ impl Screen {
             canvas.fill_rect(FRect::new(left, hit_y - 2.0, right - left, 2.0))?;
         }
 
+        // The keys wait mode waits for, on the wait lane's keys: drawn where its own number stands
+        // among the lanes drawn, after the every lane when it shows.
+        let awaited = shown.map(|s| s.awaited).unwrap_or_default();
+        let every_drawn = usize::from(shown.is_some_and(|s| s.every));
+        let wait_board = awaited
+            .lane
+            .and_then(|own| numbers.iter().position(|&n| n == own))
+            .map(|at| at + every_drawn);
+        if let Some(at) = wait_board
+            && let (Some(board), Some(lit)) = (boards.get(at), lits.get_mut(at))
+        {
+            awaited.light_keys(board, lit);
+        }
         for (lane, ((board, lit), kind)) in boards.iter().zip(&lits).zip(kinds).enumerate() {
             match feet.get(lane).and_then(Option::as_ref) {
                 Some(ChordFoot::Neck(neck)) => {
@@ -3048,7 +3161,7 @@ impl Screen {
         // A box of the grid is labeled with its part, and is not named by a click.
         if let Some(label) = cell {
             if let Some(board) = boards.first() {
-                let (_, icons, _) =
+                let (_, icons, _, _) =
                     draw_lane_number(canvas, text, board, label, (false, false), (top, height))?;
                 self.icon_spots.borrow_mut().extend(icons);
             }
@@ -3102,10 +3215,13 @@ impl Screen {
         // Each set of tracks lights its pads from the hits of the lanes whose drums fall in it.
         for (strip, lanes) in stage.strips() {
             let mut lit = Lit::default();
-            for lane in lanes {
+            for &lane in &lanes {
                 for (track, hit) in lit.tracks.iter_mut().zip(lits[lane].tracks) {
                     *track = track.or(hit);
                 }
+            }
+            if wait_board.is_some_and(|at| lanes.contains(&at)) {
+                awaited.light_pads(strip, &mut lit);
             }
             let pads = Pads {
                 lit: &lit,
@@ -3210,6 +3326,7 @@ impl Screen {
                     color: Self::EVERY_COLOR,
                     icons: &every_icons,
                     side,
+                    wait: None,
                 },
                 Some(number) => {
                     let part_icons = icons
@@ -3231,6 +3348,9 @@ impl Screen {
                             part_icons
                         },
                         side,
+                        wait: lettered
+                            .and(overlay.lane_wait.get(usize::from(number)).copied())
+                            .flatten(),
                     }
                 }
             };
@@ -3245,7 +3365,7 @@ impl Screen {
                 ));
             }
             let more = shown.is_some_and(|s| shows_more(&s, lane));
-            let (spot, icons, button) =
+            let (spot, icons, button, wait) =
                 draw_lane_number(canvas, text, board, &label, (*empty, more), (top, height))?;
             self.icon_spots
                 .borrow_mut()
@@ -3254,6 +3374,9 @@ impl Screen {
                 labels.push((spot, number));
                 if let Some(button) = button {
                     self.lane_more.borrow_mut().push((button, number));
+                }
+                if let Some(wait) = wait {
+                    self.lane_wait.borrow_mut().push((wait, number));
                 }
                 let (left, right) = board.edges();
                 self.lane_areas.borrow_mut().push((
@@ -5812,6 +5935,9 @@ struct LaneLabel<'a> {
     color: Rgb,
     icons: &'a [Icon],
     side: f32,
+    /// Its hourglass after the chip: lit on the wait lane, dim on another that can wait; `None`
+    /// for none ([`Overlay::lane_wait`]).
+    wait: Option<bool>,
 }
 
 /// What a [lane's label](LaneLabel) starts with.
@@ -5878,8 +6004,9 @@ fn draw_centered(
     )
 }
 
-/// Where a lane spot is drawn, a lane's label and a part's pictures in it, and its "⋯" button.
-type LabelSpots = (FRect, Vec<(FRect, usize)>, Option<FRect>);
+/// Where a lane spot is drawn, a lane's label and a part's pictures in it, its "⋯" button, and
+/// its dim hourglass, which a click makes the wait lane.
+type LabelSpots = (FRect, Vec<(FRect, usize)>, Option<FRect>, Option<FRect>);
 
 /// Draws `label` at the top left of a lane's falling area (`top` down to `bottom`) over `board`;
 /// a lane with no melodic part played on it, `empty`, is shaded too. With `more`, a "⋯" button
@@ -5952,6 +6079,33 @@ fn draw_lane_number(
             chip
         }
     };
+    // While wait mode is on, the hourglass of a lane that can wait, after its badge on a dark
+    // square as tall: lit in the lane's color on the lane waited on, dim on the others, where a
+    // click makes it the wait lane. The label goes on after it.
+    let mut wait_spot = None;
+    let chip = match label.wait {
+        Some(lit) => {
+            let mark = FRect::new(chip.x + chip.w + pad / 2.0, chip.y, chip.h, chip.h);
+            canvas.set_blend_mode(BlendMode::Blend);
+            canvas.set_draw_color(Color::RGBA(12, 12, 16, MORE_BUTTON_ALPHA));
+            canvas.fill_rect(mark)?;
+            canvas.set_blend_mode(BlendMode::None);
+            let mut pen = Shapes::default();
+            let ink = if lit { label.color } else { WAIT_DIM };
+            crate::ui::Glyph::Hourglass.draw(&mut pen, mark, ink);
+            pen.draw(canvas)?;
+            if !lit {
+                wait_spot = Some(FRect::new(
+                    mark.x - pad / 2.0,
+                    mark.y - pad,
+                    mark.w + pad,
+                    mark.h + 2.0 * pad,
+                ));
+            }
+            FRect::new(chip.x, chip.y, mark.x + mark.w - chip.x, chip.h)
+        }
+        None => chip,
+    };
     let faint = matches!(label.chip, Chip::Over(_));
     let placed = more.then(|| more_button(chip, right)).flatten();
     if let Some((drawn, _)) = placed {
@@ -5973,7 +6127,7 @@ fn draw_lane_number(
     let fit = ((room - name_w - pad) / step).floor().max(0.0) as usize;
     let shown = label.icons.len().min(fit);
     if shown == 0 && name_w == 0.0 {
-        return Ok((chip, Vec::new(), button));
+        return Ok((chip, Vec::new(), button, wait_spot));
     }
     let icons_w = if shown == 0 { 0.0 } else { shown as f32 * step };
     let band = FRect::new(chip.x + chip.w, chip.y, name_w + pad + icons_w, chip.h);
@@ -6031,6 +6185,7 @@ fn draw_lane_number(
         FRect::new(chip.x, chip.y, chip.w + band.w, chip.h),
         spots,
         button,
+        wait_spot,
     ))
 }
 
@@ -6073,6 +6228,9 @@ fn more_button(chip: FRect, right: f32) -> Option<(FRect, FRect)> {
 
 /// Draws a lane's "⋯" button filling `rect`: three dots in a light gray on a dark square the notes
 /// show through, so it reads over them without hiding them.
+/// The ink of a lane's dim hourglass, on a lane that can wait but is not waited on.
+const WAIT_DIM: Rgb = (120, 120, 130);
+
 fn draw_more_button(canvas: &mut WindowCanvas, rect: FRect) -> Result<(), sdl3::Error> {
     canvas.set_blend_mode(BlendMode::Blend);
     canvas.set_draw_color(Color::RGBA(12, 12, 16, MORE_BUTTON_ALPHA));
@@ -7466,6 +7624,7 @@ mod tests {
             color: Screen::EVERY_COLOR,
             icons: &[],
             side: 10.0,
+            wait: None,
         };
         assert_eq!(
             screen.line_y(true, Inside::Box(&label), fall),
@@ -7936,6 +8095,7 @@ mod tests {
             color: (0, 0, 0),
             icons: &[],
             side: 0.0,
+            wait: None,
         };
         assert!(
             too_narrow_boards(&[narrow], &[LaneKind::Keys], Inside::Box(&label), false).is_empty(),
@@ -8053,6 +8213,7 @@ mod tests {
             chord_bass: true,
             held: 0,
             held_drums: 0,
+            awaited: Awaited::default(),
             input_keys: None,
             drums_always: false,
             auto_fit: false,
@@ -8138,6 +8299,7 @@ mod tests {
             chord_bass: true,
             held: 0,
             held_drums: 0,
+            awaited: Awaited::default(),
             input_keys: None,
             drums_always: false,
             auto_fit: false,
@@ -8320,6 +8482,7 @@ mod tests {
             chord_bass: true,
             held: 0,
             held_drums: 0,
+            awaited: Awaited::default(),
             input_keys: None,
             drums_always: false,
             auto_fit: false,
@@ -8515,6 +8678,7 @@ mod tests {
             chord_bass: true,
             held: 0,
             held_drums: 0,
+            awaited: Awaited::default(),
             input_keys: None,
             drums_always,
             auto_fit: false,
@@ -8681,6 +8845,7 @@ mod tests {
             chord_bass: true,
             held: 0,
             held_drums: 0,
+            awaited: Awaited::default(),
             input_keys: None,
             drums_always: false,
             auto_fit: false,
@@ -10895,5 +11060,55 @@ mod tests {
             target_strip(r, Drop::Edge(Edge::Bottom)),
             FRect::new(100.0, 200.0, 400.0, 50.0)
         ));
+    }
+
+    #[test]
+    fn a_key_awaited_pulses_in_the_wait_lane_s_color_and_is_solid_once_struck() {
+        let b = Letter::from_index(1).unwrap();
+        let awaited = Awaited {
+            lane: Some(1),
+            keys: (1 << 60 | 1 << 64, 1 << 36),
+            struck: (1 << 64, 0),
+            pulse: 1.0,
+        };
+        let white = view::WHITE_KEY;
+        assert_eq!(awaited.color(62, false, white), None, "not awaited");
+        assert_eq!(awaited.color(64, false, white), Some(b.color()), "struck");
+        let pulsing = awaited.color(60, false, white).unwrap();
+        assert_ne!(pulsing, b.color());
+        let faint = Awaited {
+            pulse: 0.0,
+            ..awaited
+        };
+        assert_ne!(faint.color(60, false, white), Some(pulsing), "it pulses");
+        assert!(awaited.color(36, true, white).is_some(), "a drum awaited");
+        assert_eq!(
+            awaited.color(36, false, white),
+            None,
+            "not as a melodic key"
+        );
+        assert_eq!(
+            Awaited::default().color(60, false, white),
+            None,
+            "no wait lane"
+        );
+    }
+
+    #[test]
+    fn a_lane_s_dim_hourglass_is_found_where_its_box_moved() {
+        let screen = Screen::default();
+        screen
+            .lane_wait
+            .borrow_mut()
+            .push((FRect::new(30.0, 0.0, 20.0, 20.0), 0));
+        let kept = screen.spots_kept();
+        screen
+            .lane_wait
+            .borrow_mut()
+            .push((FRect::new(30.0, 0.0, 20.0, 20.0), 1));
+        screen.move_spots(kept, (100.0, 50.0));
+        assert_eq!(screen.lane_wait_hit(40.0, 10.0), Some(0), "A's");
+        assert_eq!(screen.lane_wait_hit(140.0, 60.0), Some(1), "B's, moved");
+        assert_eq!(screen.lane_wait_hit(5.0, 5.0), None);
     }
 }

@@ -124,6 +124,14 @@ keyboard and the text.
   and held shows the two. Keys outside the keyboard's range are not drawn. `Shown::held_drums`,
   the keys held on the drum channels (10, or as the instrument's own GS SysEx makes them), marks the drum pads the same way, by
   `DrumLane::of_key`; where no pads are drawn they mark nothing.
+- **The keys wait mode waits for** (`Shown::awaited`, an `Awaited`: the wait lane by its letter's
+  place, the keys awaited and those struck as `(melodic, drums)` bit sets, and a pulse from 0 to
+  1) light the wait lane's keyboard and its drum pads, found among the boards drawn by the lane's
+  own number (after the all-parts lane when it shows): a key awaited is its base color mixed toward
+  the lane's `Letter::color` as far as the pulse goes (`Awaited::color`), a struck one the lane's
+  color solid, over whatever the song lit there. The app feeds it from one place
+  (`App::awaited`); until the engine says which keys it waits at, it gives the lane alone, and
+  nothing lights.
 - **The chords played** (`Shown::played_chords`, an `Option<PlayedChords>` with `left` and `right`
   names the app made) are drawn by the `played` module. When `Shown::input_keys` shows the input
   keyboard band across the foot of the screen, `draw_input_band` lights held keys in their
@@ -161,7 +169,12 @@ keyboard and the text.
   `draw_more_button`: a translucent dark square with `Glyph::More`'s dots, as tall as the chip),
   the label stopping short of it; its spot, a little larger than drawn for a finger, is kept in
   `Screen::lane_more` for `lane_more_hit`, which the app checks before the label and opens the
-  lane's menu from. A lane too narrow for it beside the chip has none. The last chord named in
+  lane's menu from. While wait mode is on, a lettered lane that can wait has an hourglass right
+  after its chip (`Overlay::lane_wait`, by lane number; `Glyph::Hourglass` on the same dark square,
+  as tall as the chip, the label going on after it): in the lane's color on the wait lane, dim
+  (`WAIT_DIM`) on the others, whose spots, a finger's margin larger, are kept in
+  `Screen::lane_wait` for `lane_wait_hit`, a click there making that lane the wait lane. With
+  wait mode off nothing is drawn and the label stands where it did. A lane too narrow for it beside the chip has none. The last chord named in
   the corner (`roll_chords::draw_last`) ends short of it: `draw_stage` gives each lane's `Frame` a
   `corner_clear`, the button's room (`more_button_room`) where it shows (`shows_more`), else 0. Likewise
   `draw_notes` keeps every melodic note box of a part in `Screen::note_spots`, with the part, pass
@@ -680,6 +693,10 @@ away. What the panels show arrives as `PanelState`: the practice aids and switch
 the click volume, the lanes' names, the bank, the MIDI settings (`None` without the `midi`
 feature), the language and the views folder, each already worded by the app. A click is a
 `SideHit`; a practice aid or switch is `SideHit::Control(ControlHit)`, what its key does.
+Practice's *Wait for me* (`ControlHit::Wait`, `Controls::wait`) is there only with the `midi`
+feature (`Controls::midi`), and a switch only while a MIDI input is connected
+(`Controls::wait_input`); otherwise it is `Control::Unavailable`, a greyed track and knob with no
+click, its line under the words saying an input is needed, described as an `info` row.
 
 **A panel can be described instead of drawn** (`described.rs`, 2026-12-13), for the API:
 `SidePanelLayout::describe(locale, id, state)` runs the same row functions with `Rows.described`
@@ -744,7 +761,10 @@ Guitar") that opens its settings, then, while `lanes::editing`, a + (`Glyph::Plu
 `LanesHit::AddPart`, the anchor of `LanesList::AddPart`, headed *Add a part*; a dim picture with
 no click with every part on it) on a lane that takes parts (`LaneLine::takes_parts`), then I play (`Glyph::Play`, in the
 accent while on), Solo (`Glyph::Solo`) and Hide (`Glyph::View`, lit in `theme::SHOWN` while shown),
-pictures alone, a finger's size on a touch screen. A dedicated lane (lyrics, or chords with no
+pictures alone, a finger's size on a touch screen. While wait mode is on (`LaneLine::wait`, `None`
+otherwise and on a lane that cannot wait), the badge is followed by an hourglass
+(`Glyph::Hourglass`): in the lane's color on the wait lane, dim with a `LanesHit::Wait` target on
+the others; the compact layout's sheet draws the same header. A dedicated lane (lyrics, or chords with no
 part) has Hide alone, no +, and does not unfold. An unfolded lane (`LanesView::opened`) lists its parts indented, as
 the Parts screen's rows (number square in the part's color, `LanesHit::PartNumber`; light; kind
 picture under a mouse and outside the slim panel; name with the sung line's note; the row itself

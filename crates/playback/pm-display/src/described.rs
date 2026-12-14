@@ -390,6 +390,7 @@ fn control_name(control: ControlHit) -> &'static str {
         ControlHit::DrumTracks => "drum-tracks",
         ControlHit::MidiIn => "midi-in-list",
         ControlHit::MidiOut => "midi-out-list",
+        ControlHit::Wait => "wait",
     }
 }
 

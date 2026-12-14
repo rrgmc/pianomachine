@@ -77,6 +77,7 @@ keys-next-port = next MIDI out / in
 keys-list-ports = list the outs / ins
 keys-thru = thru
 keys-thin = thin for a slow link
+keys-wait = wait for me: the song waits for your notes
 keys-midi-level = the song quieter / louder on the device
 
 ## The song list
@@ -235,6 +236,11 @@ notice-metronome-on = Metronome on
 notice-metronome-off = Metronome off
 notice-count-in-on = Count-in on
 notice-count-in-off = Count-in off
+notice-wait-on = Waiting for you on lane { $lane }
+notice-wait-off = Not waiting
+notice-wait-needs-input = Waiting for you needs a MIDI input
+notice-wait-no-lane = Waiting for you: no lane of notes to wait on
+notice-wait-lane = The song waits on lane { $lane }
 notice-no-lyrics = This song has no lyrics
 notice-lyrics-on = Lyrics on
 notice-lyrics-two-lines-on = Two-line lyrics on

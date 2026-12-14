@@ -298,6 +298,17 @@ or on a lane where only drum notes fall, its hits; with Simplify on, only the st
 `pm_display::simplified_strikes` keeps, the merge the lane is drawn with. Wait mode itself is
 `Practice::wait`, the song's own, set by `Practice::for_new_song` with its speed.
 
+**One hook keeps the notes waited for**: `App::wait_changed` recomputes `App::wait_notes`
+(empty with wait mode off) whenever anything they depend on changes. `App::lanes_changed` ends
+in it, and every change to the lanes ends there: the wait lane moved (`App::set_wait_lane`, from
+the Lanes panel's `LanesHit::Wait`, the stage's `lane_wait_hit` or the API's `wait` lane
+setting), a part put on or off a lane, a lane's Simplify, a view applied, Reset, and a song shown
+(`App::set_up_as_left`); `App::show` calls it for the same song regrouped, `App::toggle_wait` when
+wait mode is switched (the Practice panel's switch, **Shift+W**), and `--wait` after the song
+named opens. `toggle_wait` turns it on only with a MIDI input connected (`App::wait_input`,
+`MidiState::input_open`); `--wait` sets it as asked, since the input opens with the audio output,
+later. The screen's lit keys come from `App::awaited`, the one place that feeds `Shown::awaited`.
+
 **The Stage drags its dividers.** A press on the stage, after the lists, the frame and the panels
 have passed on it, goes to `App::stage_press`, in the stage's own pixels: off All parts, a press
 within `Screen::DIVIDER_SLOP` points of a divider's gap (`Loaded::divider_at`, over

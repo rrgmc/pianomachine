@@ -539,6 +539,7 @@ impl Sheet {
             Self::SpeedLoop => {
                 rows.begin();
                 speed_row(rows, state);
+                wait_row(rows, state);
                 rows.end();
                 rows.begin();
                 loop_row(rows, state);
@@ -611,6 +612,8 @@ enum Control<'a> {
     Button(String, SideHit),
     Buttons(Vec<(String, SideHit)>),
     Value(&'a str),
+    /// A switch greyed out, off and not switchable: what it needs is missing.
+    Unavailable,
 }
 
 impl Control<'_> {
@@ -628,6 +631,7 @@ impl Control<'_> {
             Control::Button(label, hit) => DescribedControl::Button { label, hit },
             Control::Buttons(buttons) => DescribedControl::Buttons(buttons),
             Control::Value(value) => DescribedControl::Value(value.to_owned()),
+            Control::Unavailable => DescribedControl::Info,
         }
     }
 }
@@ -778,6 +782,20 @@ impl Rows<'_> {
             Control::Switch(on, hit) => {
                 self.layer.switch(inner, on, hit);
                 inner.x + inner.w - self.layer.switch_size().0
+            }
+            Control::Unavailable => {
+                // A switch's track and knob, in the line's grey and with nothing to press.
+                let (w, sh) = self.layer.switch_size();
+                let track = FRect::new(inner.x + inner.w - w, self.y + (h - sh) / 2.0, w, sh);
+                self.layer.fill(track, theme::LINE, sh / 2.0);
+                let inset = s.pt(3.0);
+                let knob = sh - 2.0 * inset;
+                self.layer.push(
+                    FRect::new(track.x + inset, track.y + inset, knob, knob),
+                    Kind::Dot { color: theme::DIM },
+                    None,
+                );
+                track.x
             }
             Control::Stepper(value, minus, plus) => {
                 self.layer.stepper(self.text, inner, &value, (minus, plus))
@@ -1182,6 +1200,7 @@ fn practice(rows: &mut Rows, state: &PanelState) {
     rows.begin();
     speed_row(rows, state);
     transpose_row(rows, state);
+    wait_row(rows, state);
     rows.end();
     rows.begin();
     click_rows(rows, state);
@@ -1208,6 +1227,31 @@ fn speed_row(rows: &mut Rows, state: &PanelState) {
             SideHit::Control(ControlHit::Faster),
         ),
     );
+}
+
+/// Wait mode's row: its switch, greyed out with no MIDI input connected; none in a build without
+/// MIDI, which has no instrument to wait for.
+fn wait_row(rows: &mut Rows, state: &PanelState) {
+    let c = &state.controls;
+    if !c.midi {
+        return;
+    }
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
+    let label = w("panel-wait");
+    if c.wait_input {
+        rows.row(
+            &label,
+            Some(&w("panel-wait-hint")),
+            Control::Switch(c.wait, SideHit::Control(ControlHit::Wait)),
+        );
+    } else {
+        rows.row(
+            &label,
+            Some(&w("panel-wait-no-input")),
+            Control::Unavailable,
+        );
+    }
 }
 
 /// The transpose's row: its stepper.
@@ -2456,5 +2500,45 @@ mod tests {
             assert_eq!(choice.keeps_on(true), playing, "{choice:?} playing");
             assert_eq!(ScreenOn::from_name(choice.name()), Some(choice));
         }
+    }
+
+    #[test]
+    fn wait_mode_s_switch_needs_a_midi_input_and_a_build_with_midi() {
+        let wait = SideHit::Control(ControlHit::Wait);
+        let practice = |controls: Controls| {
+            SidePanelLayout::new(
+                &Text::debug(),
+                (Scale::mouse(1.0), sm_locale::Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, 2000.0),
+                PanelId::Practice,
+                &PanelState {
+                    controls,
+                    ..state()
+                },
+                0.0,
+            )
+        };
+        let says = |layout: &SidePanelLayout, words: &str| {
+            layout
+                .rows
+                .widgets
+                .iter()
+                .any(|w| matches!(&w.kind, Kind::Label { text, .. } if text == words))
+        };
+        let with = |midi, wait_input| Controls {
+            midi,
+            wait_input,
+            wait: true,
+            ..state().controls
+        };
+        let layout = practice(with(true, true));
+        assert!(has(&layout, wait) && says(&layout, "Wait for me"));
+        // No input: greyed out, nothing to switch, and the hint says why.
+        let layout = practice(with(true, false));
+        assert!(!has(&layout, wait));
+        assert!(says(&layout, "Wait for me") && says(&layout, "Needs a MIDI input"));
+        // No MIDI in the build: no row at all.
+        let layout = practice(with(false, true));
+        assert!(!has(&layout, wait) && !says(&layout, "Wait for me"));
     }
 }
