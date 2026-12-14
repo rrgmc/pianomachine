@@ -803,8 +803,6 @@ pub(crate) struct BentPlace {
     /// The arrow into it, tail and tip: from the key the pitch comes from, at the moment it
     /// arrives; `None` where that moment is out of the falling area.
     pub arrow: Option<(FPoint, FPoint)>,
-    /// Whether the pitch comes from a key left of it, so the corner cut is its lower left.
-    pub from_left: bool,
 }
 
 /// The stretches of `note` its bend takes to other keys that fall in `frame`, each a box on that
@@ -828,7 +826,6 @@ pub(crate) fn bent_places(frame: &Frame, note: &Note) -> Vec<BentPlace> {
             continue;
         };
         let rect = span_rect(frame, span, from_us, to_us);
-        let from_left = source < bent.key;
         let arrow = frame.keyboard.span(source).and_then(|from| {
             let tip_y = frame.y_unclamped(from_us);
             if tip_y > frame.hit_y {
@@ -848,7 +845,6 @@ pub(crate) fn bent_places(frame: &Frame, note: &Note) -> Vec<BentPlace> {
             from_us,
             to_us,
             arrow,
-            from_left,
         });
     }
     places
@@ -875,16 +871,7 @@ fn draw_bent(
     } else {
         1.0
     };
-    // Its lower corner on the side the pitch comes from is cut, so the box reads as slid into
-    // rather than struck; where the box has started past the keys it is whole.
-    let cut = if place.rect.y + place.rect.h < frame.y_unclamped(place.from_us) - 0.5 {
-        0.0
-    } else {
-        (rect.w * BENT_CUT).min(rect.h * 0.8)
-    };
-    let outline = cut_corner(rect, cut, place.from_left);
-    pen.convex(&outline, fill);
-    pen.stroke(&outline, true, lines, edge);
+    pen.framed(rect, fill, edge, lines);
     if frame.names && !under_chord_label(frame, note_name(place.key), rect) {
         queue_label(names, note_name(place.key), rect, rgb(text_on(fill)));
     }
@@ -898,32 +885,6 @@ fn draw_bent(
         };
         draw_arrow(pen, tail, tip, (faded(WHITE), faded(theme::STAGE)));
     }
-}
-
-/// How much of a bent-to box's width its cut corner takes.
-const BENT_CUT: f32 = 0.45;
-
-/// The corners of `rect`, clockwise from its top left, with its lower corner on the left (or
-/// right) cut `cut` pixels both ways.
-fn cut_corner(rect: FRect, cut: f32, left: bool) -> Vec<FPoint> {
-    let (x0, y0, x1, y1) = (rect.x, rect.y, rect.x + rect.w, rect.y + rect.h);
-    let mut points = vec![FPoint::new(x0, y0), FPoint::new(x1, y0)];
-    if cut <= 0.0 {
-        points.extend([FPoint::new(x1, y1), FPoint::new(x0, y1)]);
-    } else if left {
-        points.extend([
-            FPoint::new(x1, y1),
-            FPoint::new(x0 + cut, y1),
-            FPoint::new(x0, y1 - cut),
-        ]);
-    } else {
-        points.extend([
-            FPoint::new(x1, y1 - cut),
-            FPoint::new(x1 - cut, y1),
-            FPoint::new(x0, y1),
-        ]);
-    }
-    points
 }
 
 /// An arrow's head, its length along the shaft and its half width across.
