@@ -12,7 +12,7 @@ use sdl3::render::{FPoint, FRect, WindowCanvas};
 
 use crate::camera_picture::CameraPicture;
 use crate::text::Text;
-use crate::ui::{Scale, Shapes, theme};
+use crate::ui::{Scale, Shapes, theme, wrap, wrap_hints};
 use crate::view::rgb;
 use sm_qr::QrMatrix;
 
@@ -64,6 +64,12 @@ pub(crate) struct ChoiceLayout {
     pub rows: usize,
     /// The width and height of the QR code or the picture drawn under the title; 0 with none.
     pub figure: (f32, f32),
+    /// The width the title and the hint are wrapped to, so drawing wraps them as laid out.
+    wrap_w: f32,
+    /// The height of the title, every line of it: a phone's width can need two or more.
+    title_h: f32,
+    /// The height of the hint, every line of it.
+    hint_h: f32,
 }
 
 /// Room around the list's text.
@@ -99,12 +105,18 @@ impl ChoiceLayout {
         } else {
             SHARE
         };
+        // The widest the text inside may be. A title or a hint wider than that makes the list this
+        // wide and wraps, so wrapping to it is right for a list of any width.
+        let room_w = (area.w * share - 2.0 * PAD).max(0.0);
+        let title_lines = wrap(text, &list.title, room_w).len().max(1);
+        let title_h = line_h + (title_lines - 1) as f32 * text.line_height();
+        let hint_h =
+            wrap_hints(small, &list.hint, room_w).len().max(1) as f32 * small.line_height();
         // Heading and hint around the lines.
-        let chrome = line_h + small.line_height() + 3.0 * PAD;
+        let chrome = title_h + hint_h + 3.0 * PAD;
         // A list with a code or a picture keeps its few lines and gives it the rest of the room.
         let lines = list.items.len().max(1) as f32 * line_h;
         let room_h = (area.h - chrome - lines - PAD).max(0.0);
-        let room_w = (area.w * share - 2.0 * PAD).max(0.0);
         let figure = if let Some(qr) = &list.qr {
             let side = qr.drawn_side(room_h.min(room_w));
             (side, side)
@@ -136,12 +148,15 @@ impl ChoiceLayout {
             first,
             rows,
             figure,
+            wrap_w: room_w,
+            title_h,
+            hint_h,
         }
     }
 
     /// Top of the QR code or the picture, under the title.
     fn figure_y(&self) -> f32 {
-        self.rect.y + PAD + self.line_h + PAD / 2.0
+        self.rect.y + PAD + self.title_h + PAD / 2.0
     }
 
     /// Top of line `row` of the lines in view, under the QR code or the picture when there is one.
@@ -191,7 +206,10 @@ impl ChoiceLayout {
             (r.w - PAD / 2.0).max(1.0) as u32,
             r.h as u32,
         ));
-        text.draw(canvas, &list.title, r.x + PAD, r.y + PAD, rgb(theme::INK))?;
+        for (i, line) in wrap(text, &list.title, self.wrap_w).iter().enumerate() {
+            let y = r.y + PAD + i as f32 * text.line_height();
+            text.draw(canvas, line, r.x + PAD, y, rgb(theme::INK))?;
+        }
         let (figure_w, figure_h) = self.figure;
         let figure_x = r.x + (r.w - figure_w) / 2.0;
         if let Some(qr) = list.qr.as_ref().filter(|_| figure_w > 0.0) {
@@ -237,8 +255,14 @@ impl ChoiceLayout {
             text.draw(canvas, item, r.x + PAD + bullet, y + text_y, ink)?;
         }
         let small = text.small();
-        let hint_y = r.y + r.h - PAD - small.line_height();
-        small.draw(canvas, &list.hint, r.x + PAD, hint_y, rgb(theme::DIM))?;
+        let hint_y = r.y + r.h - PAD - self.hint_h;
+        for (i, line) in wrap_hints(small, &list.hint, self.wrap_w)
+            .iter()
+            .enumerate()
+        {
+            let y = hint_y + i as f32 * small.line_height();
+            small.draw(canvas, line, r.x + PAD, y, rgb(theme::DIM))?;
+        }
         canvas.set_clip_rect(previous);
         Ok(())
     }
@@ -341,5 +365,39 @@ mod tests {
             layout.row_y(0) >= layout.figure_y() + h,
             "the line under the picture"
         );
+    }
+
+    /// A phone's received folder asked "Add the 78 songs of … to which folder?" past the list's
+    /// right edge, cut off; it wraps instead, and the lines move down under it.
+    #[test]
+    fn a_title_wider_than_the_list_wraps_and_the_lines_sit_under_it() {
+        let text = Text::debug();
+        let short = list(2, 0);
+        let long = ChoiceList {
+            title: "Add the 78 songs of \u{201c}TODO Intl\u{201d} to which folder?".into(),
+            ..list(2, 0)
+        };
+        // Narrower than the long title: a phone's width.
+        let area = FRect::new(0.0, 80.0, text.width(&long.title) * 0.7, 700.0);
+        let one = ChoiceLayout::new(&text, area, &short, Scale::default());
+        let wrapped = ChoiceLayout::new(&text, area, &long, Scale::default());
+        assert!(wrapped.rect.w <= area.w, "{:?}", wrapped.rect);
+        assert!(
+            wrapped.title_h > one.title_h,
+            "{} lines' height",
+            wrapped.title_h
+        );
+        let lines = wrap(&text, &long.title, wrapped.wrap_w);
+        assert!(lines.len() >= 2, "{lines:?}");
+        assert!(
+            lines
+                .iter()
+                .all(|l| text.width(l) <= wrapped.rect.w - 2.0 * PAD),
+            "{lines:?}"
+        );
+        assert!(wrapped.row_y(0) > one.row_y(0) - one.rect.y + wrapped.rect.y);
+        let x = wrapped.rect.x + 20.0;
+        let mid = wrapped.row_y(0) + wrapped.line_h / 2.0;
+        assert_eq!(wrapped.hit(&long, x, mid), ChoiceHit::Item(0));
     }
 }
