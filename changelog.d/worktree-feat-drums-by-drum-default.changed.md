@@ -1,1 +1,0 @@
-- A lane of drums shows one track per drum (hi-hat, snare, kick, toms, cymbals, other) by default; **Every sound** in its Drums setting splits it into the thirteen sounds.

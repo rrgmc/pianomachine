@@ -1,1 +1,0 @@
-- A lane of chords drawn as a staff no longer slows the app to a crawl, on phones and TVs most of all.
