@@ -404,6 +404,14 @@ fn header_row_h(scale: Scale) -> f32 {
     }
 }
 
+/// Where a card's letter badge stands in a header at `header`: after the chevron's room, centered
+/// on the header. The parts of an unfolded lane start where it ends, so they read as the lane's.
+fn badge_spot(scale: Scale, header: FRect) -> FRect {
+    let left = header.x + scale.pt(14.0) + scale.pt(14.0).min(header.h) + scale.pt(6.0);
+    let side = scale.pt(24.0).min(header.h - scale.pt(8.0));
+    FRect::new(left, header.y + (header.h - side) / 2.0, side, side)
+}
+
 /// Height of a part's row.
 fn part_row_h(scale: Scale) -> f32 {
     if scale.mode == Mode::Mouse {
@@ -1159,9 +1167,9 @@ impl Rows<'_> {
                 None,
             );
         }
-        left += chevron + s.pt(6.0);
-        let side = s.pt(24.0).min(header.h - s.pt(8.0));
-        let badge_rect = FRect::new(left, header.y + (header.h - side) / 2.0, side, side);
+        let badge_rect = badge_spot(s, header);
+        let side = badge_rect.w;
+        left = badge_rect.x;
         // With another lane to swap with, the badge opens the list of them: a target as tall
         // as the header, under the badge, outlined while its list is open.
         if view.lanes.len() > 1 {
@@ -1284,8 +1292,8 @@ impl Rows<'_> {
         );
     }
 
-    /// Lays out an unfolded lane's parts under its header at `(x, y)`, indented. How tall they
-    /// are.
+    /// Lays out an unfolded lane's parts under its header at `(x, y)`, indented to start where
+    /// the header's letter badge ends. How tall they are.
     fn card_parts(&mut self, (x, y, w): (f32, f32, f32), lane: &LaneLine) -> f32 {
         let s = self.s;
         let view = self.view;
@@ -1295,7 +1303,8 @@ impl Rows<'_> {
             theme::LINE,
             0.0,
         );
-        let ix = x + s.pt(22.0);
+        let badge = badge_spot(s, FRect::new(x, y, w, header_row_h(s)));
+        let ix = badge.x + badge.w;
         let iw = (x + w - pad - ix).max(0.0);
         let row_h = part_row_h(s);
         let mut py = y + s.pt(6.0);
@@ -2433,6 +2442,23 @@ mod tests {
         assert!(x(LanesHit::Settings(a)) < x(LanesHit::IPlay(a)));
         assert!(x(LanesHit::IPlay(a)) < x(LanesHit::Solo(a)));
         assert!(x(LanesHit::Solo(a)) < x(LanesHit::Hide(a)));
+    }
+
+    #[test]
+    fn an_unfolded_lane_s_parts_start_where_its_letter_badge_ends() {
+        let (parts, lanes) = song();
+        let opened = [letter(0)];
+        let layout = lay(&LanesView {
+            opened: &opened,
+            ..view(&parts, &lanes)
+        });
+        // The badge's target reaches 3 pt past the badge on each side.
+        let target = rect_of(&layout, LanesHit::Letter(letter(0))).unwrap();
+        let badge_end = target.x + target.w - 3.0;
+        for part in [0, 1] {
+            let row = rect_of(&layout, LanesHit::PartSelect(part)).unwrap();
+            assert!((row.x - badge_end).abs() < 0.5, "part {part} at {}", row.x);
+        }
     }
 
     #[test]

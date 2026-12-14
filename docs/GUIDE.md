@@ -466,8 +466,9 @@ picking one swaps the two letters. Each lane keeps its name, settings and parts 
 other's color and place on the stage, so picking **C** for lane **A** moves it to where C stood,
 and what was C becomes A, where A stood.
 
-Unfolded, a lane with parts lists them, indented, each drawn as on the Parts panel: its number in
-its color, its light, its kind of instrument's picture, its name, and its **lane chip**.
+Unfolded, a lane with parts lists them, each drawn as on the Parts panel and indented to start
+where the lane's letter ends, so a part reads as its lane's: its number in its color, its light,
+its kind of instrument's picture, its name, and its **lane chip**.
 
 After the cards come:
 
@@ -1438,7 +1439,7 @@ the map, on a phone).
   settings, **Rename**, a letter to swap with and **Remove lane** under it, and pressed again to
   close them), **+** to put a part on it, and the app's pictures for **I play** (a triangle),
   **Solo** (headphones) and the eye, lit while the lane is shown and pressed to hide it. An
-  unfolded lane lists its parts, indented, each as on the Parts panel; the double chevron by the
+  unfolded lane lists its parts, indented past its letter, each as on the Parts panel; the double chevron by the
   title unfolds every lane, or folds them all once all are open, and the page remembers which are
   open. Under the lanes come **+ New lane**, with a part, chords or the lyrics, and **Not on a
   lane**: each part on no lane, then **Chords** and **Lyrics** while no lane shows them, each with
