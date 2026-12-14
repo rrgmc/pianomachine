@@ -270,7 +270,9 @@ chord repeated straight after held as one) into a `Voicing`. Each chord in view 
 chord's keys and one more each side, out to an E|F or B|C gap), the chord's keys in `CHORD_KEY`,
 its lower edge at `Frame::y_unclamped` the chord's start (past the hit line, so it slides behind
 the keys, cut at `Frame::hit_y`) and its height from `chord_lane::card_heights` (no SDL), with the
-name over it and, with note names on, each lit key's letter (`queue_label`); `draw_chord_length`
+name over it and, with note names on, each lit key's letter (`queue_label_up_to`, at the one
+scale `card_letter_scale` finds the card's keys have room for: up to `CARD_LETTERS_LARGEST`, a
+white key's letter under the black keys, never under a falling note's 2); `draw_chord_length`
 draws a bar up from each of its keys, from the card's top to `CHORD_GAP` under its end at
 `Frame::y_unclamped`; the chord sounding lights its keys. The keys are `CHORD_KEY`, or with
 `Shown::chord_note_colors` the lane's `Coloring::of` each key. A `Voiced` keeps a slash chord's

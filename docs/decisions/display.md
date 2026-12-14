@@ -1703,17 +1703,24 @@ the keyboard its keys light, in the same color, until the next chord** (2026-12-
   never under 14 pixels. It **falls on into the keys** as a note does, its lower edge reaching
   them as the chord starts and the rest sliding behind them (changed the same day; a card first
   stopped on the keys and vanished, which jumped where a note glides). With note names on, each lit
-  key carries its letter, as a falling note does. **How long a chord lasts** shows as a thin bar
+  key carries its letter, as a falling note does, **larger where the card leaves room** (added
+  2026-12-14: at a falling note's size the letters were small on a tall card with wide keys): up
+  to twice a falling note's, a white key's letter under the black keys, and one size for the
+  whole card, the largest every lit key has room for, so the chord reads as one. **How long a chord lasts** shows as a thin bar
   up from each lit key, from the card's top to just under the next chord, so the card is the foot
   of a held note per key and falls into the keys as a note's box does (added the same day: a card
   alone said when a chord starts, never how long to hold it; an outline as wide as the card was
   tried first and was not easy to read, and a card stretched to the chord's length, a tinted band
   and a bar at its side were weighed against these bars).
 - **The View panel's Chord keys in note colors, or `--chord-note-colors on|off`, lights a lane of
-  chords' keys in the notes' colors** (by pitch, part or octave, as the notes are; by part, the
-  lane's first part's) instead of the one blue; off at first, remembered as the other switches
-  are. The blue keeps a chord one shape; the notes' colors tie each key to the same key's notes on
-  the other lanes, which a player who reads the colors may want more.
+  chords' keys in the notes' colors** (by pitch, part or octave, as the notes are, following the
+  scheme chosen with Shift+F1, Shift+F2 and Shift+F4; by part, the lane's first part's; softened
+  with Softer colors) instead of the one blue; **on at first** (2026-12-14; off at first until
+  then), remembered as the other switches are. The notes' colors tie each key to the same key's
+  notes on the other lanes and speak the one color language the player chose for the screen; the
+  blue, which keeps a chord one shape, is a switch away. A settings file written before
+  (settings version 1) that says off is read as on, once: off was only the old default there, so
+  the new one reaches people who never touched it, and an off chosen after is kept.
 - **Held, not restruck**: a chord is one card however long it lasts, the same chord twice in a row
   as one, and the keys stay lit until the next; the player keeps their own rhythm (or the
   keyboard's style keeps it).

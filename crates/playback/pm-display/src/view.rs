@@ -1070,12 +1070,19 @@ pub(crate) struct LabelFit {
 /// A label's size at `scale` in `layout`, `chars` characters long, in pixels.
 fn label_size(chars: f32, scale: f32, layout: Layout) -> (f32, f32) {
     let g = GLYPH * scale;
+    let sign = GLYPH * sign_scale(scale);
     match layout {
         Layout::Across => (chars * g, g),
-        Layout::SharpBeside => (g * 1.5, g),
-        Layout::SharpAbove => (g, g * 1.5 + SHARP_GAP_Y),
+        Layout::SharpBeside => (g + sign, g),
+        Layout::SharpAbove => (g, g + sign + SHARP_GAP_Y),
         Layout::Stacked => (g, chars * g),
     }
+}
+
+/// The text scale of a sharp's small sign beside or over its letter at `scale`: half the letter's,
+/// in whole steps and at least 1, as the debug font loses strokes between them.
+fn sign_scale(scale: f32) -> f32 {
+    (scale / 2.0).floor().max(1.0)
 }
 
 /// Whether `text` is a sharp's name, as C#: a letter and the sign.
@@ -1094,30 +1101,52 @@ fn is_sharp_name(text: &str) -> bool {
 /// for any of them, as a very short note. The small sign is only drawn at scale 1, its least: the
 /// debug font loses strokes below it.
 pub(crate) fn label_fit(text: &str, w: f32, h: f32) -> Option<LabelFit> {
+    label_fit_up_to(text, w, h, 2.0)
+}
+
+/// As [`label_fit`], but trying first the whole text scales above 2 up to `largest`, largest first,
+/// on one line or, for a sharp's name, with its sign beside then over the letter: for a label with
+/// more room than a falling note's, as a chord card's keys can have.
+pub(crate) fn label_fit_up_to(text: &str, w: f32, h: f32, largest: f32) -> Option<LabelFit> {
     let chars = text.chars().count() as f32;
     let sharp = is_sharp_name(text);
     let fits = |&(scale, layout): &(f32, Layout)| {
         let (lw, lh) = label_size(chars, scale, layout);
         lw + LABEL_MARGIN_X <= w && lh + LABEL_MARGIN_Y <= h
     };
-    [
-        (2.0, Layout::Across),
-        (2.0, Layout::SharpBeside),
-        (2.0, Layout::SharpAbove),
-        (1.0, Layout::Across),
-        (2.0, Layout::Stacked),
-        (1.0, Layout::Stacked),
-    ]
-    .into_iter()
-    .filter(|(_, layout)| sharp || !matches!(layout, Layout::SharpBeside | Layout::SharpAbove))
-    .find(fits)
-    .map(|(scale, layout)| LabelFit { scale, layout })
+    let larger = (3..=largest.max(2.0) as u8)
+        .rev()
+        .map(f32::from)
+        .flat_map(|scale| {
+            [
+                (scale, Layout::Across),
+                (scale, Layout::SharpBeside),
+                (scale, Layout::SharpAbove),
+            ]
+        });
+    larger
+        .chain([
+            (2.0, Layout::Across),
+            (2.0, Layout::SharpBeside),
+            (2.0, Layout::SharpAbove),
+            (1.0, Layout::Across),
+            (2.0, Layout::Stacked),
+            (1.0, Layout::Stacked),
+        ])
+        .filter(|(_, layout)| sharp || !matches!(layout, Layout::SharpBeside | Layout::SharpAbove))
+        .find(fits)
+        .map(|(scale, layout)| LabelFit { scale, layout })
 }
 
 /// Where [`queue_label`] puts `text` in the note box `rect`, if it draws it at all: the letters
 /// alone, at the box's lower end.
 pub(crate) fn label_box(text: &str, rect: FRect) -> Option<FRect> {
-    let LabelFit { scale, layout } = label_fit(text, rect.w, rect.h)?;
+    label_box_up_to(text, rect, 2.0)
+}
+
+/// As [`label_box`], for a label as large as `largest` ([`label_fit_up_to`]).
+fn label_box_up_to(text: &str, rect: FRect, largest: f32) -> Option<FRect> {
+    let LabelFit { scale, layout } = label_fit_up_to(text, rect.w, rect.h, largest)?;
     let (w, h) = label_size(text.chars().count() as f32, scale, layout);
     let bottom = rect.y + rect.h - LABEL_MARGIN_Y / 2.0;
     Some(FRect::new(rect.x + (rect.w - w) / 2.0, bottom - h, w, h))
@@ -1126,10 +1155,21 @@ pub(crate) fn label_box(text: &str, rect: FRect) -> Option<FRect> {
 /// Adds `text` to `texts`, centered across `rect`, its last line just above `rect`'s bottom, in
 /// `color`, laid out as [`label_fit`] says; nothing if it does not fit at all.
 pub(crate) fn queue_label(texts: &mut DebugTexts, text: &str, rect: FRect, color: Color) {
-    let Some(LabelFit { scale: s, layout }) = label_fit(text, rect.w, rect.h) else {
+    queue_label_up_to(texts, text, rect, color, 2.0);
+}
+
+/// As [`queue_label`], for a label as large as `largest` ([`label_fit_up_to`]).
+pub(crate) fn queue_label_up_to(
+    texts: &mut DebugTexts,
+    text: &str,
+    rect: FRect,
+    color: Color,
+    largest: f32,
+) {
+    let Some(LabelFit { scale: s, layout }) = label_fit_up_to(text, rect.w, rect.h, largest) else {
         return;
     };
-    let Some(place) = label_box(text, rect) else {
+    let Some(place) = label_box_up_to(text, rect, largest) else {
         return;
     };
     let g = GLYPH * s;
@@ -1152,7 +1192,7 @@ pub(crate) fn queue_label(texts: &mut DebugTexts, text: &str, rect: FRect, color
             let letter = chars.next().unwrap_or(' ').encode_utf8(&mut buf);
             let (at, sign) = sharp_places(layout, place, s);
             texts.push(letter, at.0, at.1, s, color);
-            texts.push("#", sign.0, sign.1, s / 2.0, color);
+            texts.push("#", sign.0, sign.1, sign_scale(s), color);
         }
     }
 }
@@ -1162,12 +1202,13 @@ pub(crate) fn queue_label(texts: &mut DebugTexts, text: &str, rect: FRect, color
 /// centered over it.
 fn sharp_places(layout: Layout, place: FRect, scale: f32) -> ((f32, f32), (f32, f32)) {
     let g = GLYPH * scale;
+    let sign = GLYPH * sign_scale(scale);
     if layout == Layout::SharpBeside {
         ((place.x, place.y), (place.x + g, place.y))
     } else {
         (
             (place.x, place.y + place.h - g),
-            (place.x + g / 4.0, place.y),
+            (place.x + (g - sign) / 2.0, place.y),
         )
     }
 }
@@ -1590,6 +1631,29 @@ mod tests {
         // At the white key's width the drum tracks leave for names, a sharp fits on one line.
         let black_note = WHITE_FOR_NAMES * 0.6 - 2.0;
         assert!(label_fit("C#", black_note, 40.0).is_some_and(|f| f.layout != Layout::Stacked));
+    }
+
+    #[test]
+    fn a_label_can_be_larger_where_it_is_let() {
+        let fit =
+            |text, w, h, largest| label_fit_up_to(text, w, h, largest).map(|f| (f.scale, f.layout));
+        // Never larger than 2 unless asked, however much room.
+        assert_eq!(label_fit("C", 200.0, 200.0).map(|f| f.scale), Some(2.0));
+        assert_eq!(fit("C", 200.0, 200.0, 4.0), Some((4.0, Layout::Across)));
+        assert_eq!(fit("C", 30.0, 30.0, 4.0), Some((3.0, Layout::Across)));
+        assert_eq!(fit("C", 20.0, 20.0, 4.0), Some((2.0, Layout::Across)));
+        // A sharp's letter grows too, its sign in whole steps: 1 beside a 3, 2 beside a 4.
+        assert_eq!(fit("C#", 34.0, 60.0, 4.0), Some((4.0, Layout::SharpAbove)));
+        assert_eq!(fit("C#", 34.0, 30.0, 4.0), Some((3.0, Layout::SharpBeside)));
+        assert_eq!(sign_scale(3.0), 1.0);
+        assert_eq!(sign_scale(4.0), 2.0);
+        // Every larger label fits inside its box.
+        for (w, h) in [(34.0, 40.0), (34.0, 30.0), (60.0, 60.0)] {
+            let rect = FRect::new(10.0, 10.0, w, h);
+            let place = label_box_up_to("F#", rect, 4.0).expect("fits");
+            assert!(place.x >= rect.x && place.x + place.w <= rect.x + rect.w);
+            assert!(place.y >= rect.y && place.y + place.h <= rect.y + rect.h);
+        }
     }
 
     #[test]
