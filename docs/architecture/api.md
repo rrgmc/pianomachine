@@ -66,6 +66,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `PUT /lanes/{lane}/name` | `{"name"}`: names it; empty takes its name away |
 | `PUT /lanes/{lane}/letter` | `{"value": "B"}`: the two lanes swap letters, each keeping its settings and parts |
 | `PUT /lanes/{lane}/settings/{setting}` | `i-play`, `solo` (a lane that sounds) and `hide`: `{"value": true}`, or no body to turn it over; a setting of the lane's `settings` (`shows`, `from`, `drawn`, `bass`, `clef`, `drums`, `simplify`): `{"value": "staff"}`, an option's `id` |
+| `POST /lanes/{lane}/spotlight` | Finds the lane's parts' notes on the screen for two seconds, every other part fading back, as a part's spotlight does for one part: the admin's press on a lane's letter |
 | `PUT /parts/{part}/settings/{setting}` | `lane`: `{"value": "none"\|"A"\|"new"}`, an `id` of the part's `lanes`; `mute`, `solo`: as a switch; `color`: `{"value": "#ff8000"}`, or no body for the part's own |
 | `PUT /parts/chord-part` | `{"value": 2}` (a part) or `"auto"` |
 | `POST /parts/{part}/spotlight` | Finds the part's notes on the screen for two seconds and picks it, as pressing its number in the app's Parts panel |

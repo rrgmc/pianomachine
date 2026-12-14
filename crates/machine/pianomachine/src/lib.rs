@@ -232,6 +232,7 @@ use pm_display::battery::Battery;
 use pm_display::layout::Drop as LaneDrop;
 use pm_display::menu::{self, Item as MenuItem, MenuHit, MenuView};
 use pm_display::ui::Layer;
+use pm_display::view::Spotlit;
 use pm_display::{
     ApiRows, ChoiceHit, ChoiceList, ChordPartChoice, ChordsFrom, ColorOpen, FrameHit, FrameView,
     LaneChoice, LaneLine, LaneShows, LaneType, LanesHit, LanesLayout, LanesList, LanesSheet,
@@ -1860,6 +1861,7 @@ impl Loaded {
         let lanes = &self.derived.by_letter;
         let shown = Shown {
             spotlight: None,
+            lyric_chords: None,
             // The screen stands the lettered lanes in their boxes; All parts keeps its own grid.
             layout: Some(self.lanes.layout()),
             arrange: None,
@@ -2613,9 +2615,10 @@ struct App {
     settings: Settings,
     /// A short notice and when it was given, shown for [`NOTICE_FOR`].
     notice: Option<(String, Instant)>,
-    /// The part whose number was last clicked in the Parts panel and when: it is picked out on
-    /// every lane for [`pm_display::view::SPOTLIGHT_FOR`], the other parts fading back.
-    spotlight: Option<(usize, Instant)>,
+    /// The parts last picked out and when: a part whose number was clicked, or every part on a
+    /// lane whose letter was (on the admin page). They are picked out on every lane for
+    /// [`pm_display::view::SPOTLIGHT_FOR`], the other parts fading back.
+    spotlight: Option<(Spotlit, Instant)>,
     /// While the seek bar is dragged, the last position sought.
     dragging: Option<u64>,
     /// Arrange, while the lanes are arranged on the Stage (the Lanes panel's *Arrange*): the lane
@@ -5443,7 +5446,7 @@ impl App {
             PartsHit::ChordPart(part) => self.set_chord_part(part),
             PartsHit::ListClose | PartsHit::ColorClose => {}
             PartsHit::Number(part) => {
-                self.spotlight = Some((part, Instant::now()));
+                self.spotlight = Some((Spotlit::part(part), Instant::now()));
                 if let Some(loaded) = &mut self.loaded {
                     loaded.pick(part);
                 }
@@ -5748,7 +5751,7 @@ impl App {
             }
             LanesHit::ListClose => {}
             LanesHit::PartNumber(part) => {
-                self.spotlight = Some((part, Instant::now()));
+                self.spotlight = Some((Spotlit::part(part), Instant::now()));
                 if let Some(loaded) = &mut self.loaded {
                     loaded.pick(part);
                 }
@@ -6111,8 +6114,8 @@ impl App {
         let (r, g, b) = pm_display::ui::theme::STAGE;
         canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
         canvas.clear();
-        let spotlight = self.spotlight.and_then(|(part, since)| {
-            pm_display::view::spotlight_strength(since.elapsed()).map(|strength| (part, strength))
+        let spotlight = self.spotlight.and_then(|(lit, since)| {
+            pm_display::view::spotlight_strength(since.elapsed()).map(|strength| (lit, strength))
         });
         let family_grid = self.family_grid();
         if spotlight.is_none() {
@@ -6121,6 +6124,7 @@ impl App {
         let shown = self.loaded.as_ref().map(|l| Shown {
             spotlight,
             roll_chords: self.roll_chords,
+            lyric_chords: self.lyric_chord_marks(),
             beat_lines: self.beat_lines,
             hit_line: self.hit_line,
             staff_line: self.staff_line,
@@ -6194,6 +6198,7 @@ impl App {
                 parts: &overlay.parts,
                 cursor: overlay.parts_cursor,
                 held: self.band_press.filter(|p| p.held).map(|p| p.part),
+                spotlight,
                 now_us,
                 scale: self.scale,
             };

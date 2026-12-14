@@ -398,6 +398,39 @@ pub struct Paint {
     pub faded: f32,
 }
 
+/// The parts a spotlight picks out: one part, when its number is clicked, or every part on a
+/// lane, when the lane's letter is. Every other part fades while it lasts.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Spotlit {
+    /// One bit per part, by part number: room for every part a song can have, as a note's part
+    /// is a byte.
+    bits: [u64; 4],
+}
+
+impl Spotlit {
+    /// Picks out `part` alone.
+    #[must_use]
+    pub fn part(part: usize) -> Self {
+        Self::parts([part])
+    }
+
+    /// Picks out `parts`; none picked out fades every part.
+    #[must_use]
+    pub fn parts(parts: impl IntoIterator<Item = usize>) -> Self {
+        let mut bits = [0; 4];
+        for part in parts.into_iter().filter(|&p| p < 256) {
+            bits[part / 64] |= 1 << (part % 64);
+        }
+        Self { bits }
+    }
+
+    /// Whether `part` is picked out, and so drawn as it always is.
+    #[must_use]
+    pub fn lights(&self, part: usize) -> bool {
+        part < 256 && self.bits[part / 64] & (1 << (part % 64)) != 0
+    }
+}
+
 /// How long a part stays picked out after its number is clicked in the Parts panel.
 pub const SPOTLIGHT_FOR: std::time::Duration = std::time::Duration::from_secs(2);
 
@@ -425,8 +458,8 @@ pub fn spotlight_strength(since: std::time::Duration) -> Option<f32> {
 
 /// How far into the stage behind them the other parts' notes fade at full strength: far enough
 /// that the part picked out is what is left to look at, near enough that the song is still
-/// readable.
-const SPOTLIGHT_FADE: f32 = 0.85;
+/// readable. The parts band's lines fade by as much.
+pub(crate) const SPOTLIGHT_FADE: f32 = 0.85;
 
 /// Fades `rects` back into the stage behind them, by `strength` of [`SPOTLIGHT_FADE`], while
 /// another part is being found on the screen. Only the other parts are touched: the part picked
@@ -1506,6 +1539,17 @@ mod tests {
         ];
         let fates = simplified(&notes, &[0; 4]);
         assert_eq!(fates[2], Fate::Kept(1_200_000));
+    }
+
+    #[test]
+    fn a_spotlight_lights_a_part_or_a_lanes_parts() {
+        let one = Spotlit::part(3);
+        assert!(one.lights(3) && !one.lights(2) && !one.lights(67));
+        let lane = Spotlit::parts([0, 64, 130, 255]);
+        assert!([0, 64, 130, 255].iter().all(|&p| lane.lights(p)));
+        assert!(!lane.lights(1) && !lane.lights(256));
+        // A lane with no part lights none: every part fades.
+        assert!(!Spotlit::parts([]).lights(0));
     }
 
     #[test]

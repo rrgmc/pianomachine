@@ -353,6 +353,9 @@ pub struct Shown<'a> {
     /// Which chords the lanes show: none, the song's chart, or those
     /// detected from each part's notes.
     pub roll_chords: RollChords,
+    /// The chords drawn over the lyrics, by time, while they are on (the View panel's Chords):
+    /// a staff lane names them along its top when it names no chords of its own.
+    pub lyric_chords: Option<&'a [ChordMark]>,
     /// Whether a faint line falls across the lanes at every beat, the bar's first in a
     /// color of its own.
     pub beat_lines: bool,
@@ -402,10 +405,11 @@ pub struct Shown<'a> {
     pub muted_tracks: [bool; DrumTrack::ALL.len()],
     /// The drum tracks soloed, in [`DrumTrack::ALL`]'s order: their pads are framed.
     pub solo_tracks: [bool; DrumTrack::ALL.len()],
-    /// The part picked out on the screen, on every lane its notes fall on, and how far back
-    /// every other part is now, from 0 to 1 ([`crate::view::spotlight_strength`]); `None` while
-    /// none is. The part picked out is drawn as it always is.
-    pub spotlight: Option<(usize, f32)>,
+    /// The parts picked out on the screen (a part, or a lane's), on every lane their notes fall
+    /// on, and how far back every other part is now, from 0 to 1
+    /// ([`crate::view::spotlight_strength`]); `None` while none is. The parts picked out are
+    /// drawn as they always are.
+    pub spotlight: Option<(crate::view::Spotlit, f32)>,
     /// Where the lettered lanes stand: each lane drawn stands in its own box of the layout,
     /// [laid out](Layout::rects) over [the stage under the lyrics row](Screen::layout_area),
     /// [`Screen::BOX_GAP`] apart, its keys stretched to fill the box's width. Only while the lanes
@@ -3699,28 +3703,40 @@ impl Screen {
             let rect = FRect::new(left, top, right - left, (height - top).max(1.0));
             // Under the lane's label, at its top left.
             let label = line_h * 1.8;
+            // The chords it names, in a row of their own under the label, as over lyrics: any
+            // in reach of either edge, wherever the play line stands.
+            let reach_us = (f64::from(rect.w) / px_per_us.max(1e-12)) as u64;
+            let chords = self.staff_chord_marks(
+                shown,
+                (lane, boards.len()),
+                (now_us.saturating_sub(reach_us), now_us + reach_us),
+            );
+            let chord_row = if chords.is_empty() { 0.0 } else { line_h * 1.1 };
             let inner = FRect::new(
                 left,
-                top + label,
+                top + label + chord_row,
                 rect.w,
-                (rect.h - label - line_h * 0.4).max(1.0),
+                (rect.h - label - chord_row - line_h * 0.4).max(1.0),
             );
             let geometry = staff_roll::Geometry::fit(inner, staves, &reach, gaps.clone());
             let key = |t: u64| staff_roll::key_at(shown.song, shown.transpose, reach.unwritten, t);
             // The line stands clear of the clef and key signature, however narrow the lane, with
-            // room before it for the keys held and their accidentals.
-            let start = left
-                + geometry.start_width(
-                    key(now_us),
-                    staff_roll::meter_at(&shown.song.tempo_map, now_us),
-                );
-            let play_x = (left + rect.w * shown.staff_line.share())
-                .max(start + geometry.line_gap() * 4.0)
-                .min(right);
+            // room before it for the keys held and their accidentals. Where that pushes it past
+            // where it would stand, the time signature is drawn smaller first.
+            let (key_now, meter) = (
+                key(now_us),
+                staff_roll::meter_at(&shown.song.tempo_map, now_us),
+            );
+            let clear = geometry.line_gap() * 4.0;
+            let wanted = left + rect.w * shown.staff_line.share();
+            let meter_scale = geometry.meter_scale(key_now, meter, wanted - clear - left);
+            let start = left + geometry.start_width(key_now, meter, meter_scale);
+            let play_x = wanted.max(start + clear).min(right);
             let roll = staff_roll::Roll {
                 now_us,
                 edges: (left, right),
                 play_x,
+                meter_scale,
                 px_per_us,
                 geometry: &geometry,
                 key: &key,
@@ -3804,6 +3820,26 @@ impl Screen {
                 canvas.fill_rect(FRect::new(play_x - 1.0, y, 2.0, h))?;
             }
             canvas.set_blend_mode(BlendMode::None);
+            // The chords' names, over lyrics' colors: those over dimmer, as a line sung is.
+            let small = text.small();
+            let pad = line_h * 0.3;
+            let y = top + label;
+            let names = roll_chords::along_staff(
+                &chords,
+                |t| roll.x_of(t),
+                |name| small.width(name),
+                (left + pad, right - pad),
+                small.width("  "),
+            );
+            for (x, i) in names {
+                let (_, end, name) = &chords[i];
+                let color = if *end <= now_us {
+                    lyrics::CHORD_WAITING
+                } else {
+                    lyrics::CHORD
+                };
+                small.draw_scaled(canvas, name, x, y, color, 1.0)?;
+            }
         }
         Ok(())
     }
@@ -4796,7 +4832,7 @@ impl Screen {
                 dim_sounding: shown.dim_sounding,
                 // The last list is the notes in no part, so it is never the part picked out.
                 faded: match shown.spotlight {
-                    Some((picked, strength)) if picked != part => strength,
+                    Some((lit, strength)) if !lit.lights(part) => strength,
                     _ => 0.0,
                 },
             };
@@ -4830,23 +4866,7 @@ impl Screen {
         let mut out = match shown.roll_chords {
             RollChords::Off => Vec::new(),
             RollChords::Chart => {
-                let marks = &shown.song.chord_marks;
-                // The chord before the view too: its name may be repeated in it.
-                let first = marks
-                    .partition_point(|m| m.time_us < from_us)
-                    .saturating_sub(1);
-                let in_view: Vec<(u64, u64, String)> = marks[first..]
-                    .iter()
-                    .enumerate()
-                    .take_while(|(_, m)| m.time_us <= until_us)
-                    .map(|(i, m)| {
-                        // A chart's chord lasts until the next, the last until the song ends.
-                        let end = marks
-                            .get(first + i + 1)
-                            .map_or(shown.song.duration_us, |n| n.time_us);
-                        (m.time_us, end, m.symbol.clone())
-                    })
-                    .collect();
+                let in_view = chart_in_view(&shown.song.chord_marks, shown, (from_us, until_us));
                 vec![in_view; lanes]
             }
             RollChords::Part => {
@@ -4888,6 +4908,30 @@ impl Screen {
         };
         out.resize(lanes, Vec::new());
         out
+    }
+
+    /// The chords staff lane `lane` (of `lanes`) names along its top between `from_us` and
+    /// `until_us`, as `(start, end, name)`: its own, as the Stage's chord names give them for its
+    /// parts ([`Screen::roll_chord_marks`]), or else those over the lyrics, while they are on.
+    fn staff_chord_marks(
+        &self,
+        shown: Shown,
+        (lane, lanes): (usize, usize),
+        range: (u64, u64),
+    ) -> Vec<(u64, u64, String)> {
+        let mut own = self.roll_chord_marks(shown, lanes, range);
+        let own = if lane < own.len() {
+            own.swap_remove(lane)
+        } else {
+            Vec::new()
+        };
+        if !own.is_empty() {
+            return own;
+        }
+        shown
+            .lyric_chords
+            .map(|marks| chart_in_view(marks, shown, range))
+            .unwrap_or_default()
     }
 
     /// The notes falling at `now_us`, sorted for [`Screen::draw_notes`] into the notes of [the
@@ -5151,8 +5195,30 @@ impl<'a> Place<'a> {
     }
 }
 
-/// Draws `layer` of the chords of each lane of `frames`, its own `marks`: the lines under the
-/// notes, the names over them. A lane with no chords to show draws nothing.
+/// The chords of `marks` (by time, a chart's or those over the lyrics) between `from_us` and
+/// `until_us`, as `(start, end, name)`, with the one before the view too, as it may still sound
+/// or be named again in it. Each lasts until the next, the last until `shown`'s song ends.
+fn chart_in_view(
+    marks: &[ChordMark],
+    shown: Shown,
+    (from_us, until_us): (u64, u64),
+) -> Vec<(u64, u64, String)> {
+    let first = marks
+        .partition_point(|m| m.time_us < from_us)
+        .saturating_sub(1);
+    marks[first..]
+        .iter()
+        .enumerate()
+        .take_while(|(_, m)| m.time_us <= until_us)
+        .map(|(i, m)| {
+            let end = marks
+                .get(first + i + 1)
+                .map_or(shown.song.duration_us, |n| n.time_us);
+            (m.time_us, end, m.symbol.clone())
+        })
+        .collect()
+}
+
 /// Draws a simplified lane's restrikes, `(key, moment)`, on `frame`: a dark cut across the note
 /// that lasts through each, where the key is struck again, so the strumming still reads; only on
 /// the keys of this pass (`keys`), and only while the moment is in the falling area.
@@ -5186,6 +5252,8 @@ fn draw_restrikes(
     Ok(())
 }
 
+/// Draws `layer` of the chords of each lane of `frames`, its own `marks`: the lines under the
+/// notes, the names over them. A lane with no chords to show draws nothing.
 fn draw_roll_chords(
     canvas: &mut WindowCanvas,
     (text, layer): (&Text, Layer),
@@ -7778,6 +7846,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            lyric_chords: None,
             beat_lines: false,
             hit_line: false,
             staff_line: StaffLine::Quarter,
@@ -7860,6 +7929,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            lyric_chords: None,
             beat_lines: false,
             hit_line: false,
             staff_line: StaffLine::Quarter,
@@ -8038,6 +8108,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            lyric_chords: None,
             beat_lines: false,
             hit_line: false,
             staff_line: StaffLine::Quarter,
@@ -8230,6 +8301,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            lyric_chords: None,
             beat_lines: false,
             hit_line: false,
             staff_line: StaffLine::Quarter,
@@ -8393,6 +8465,7 @@ mod tests {
             transpose: 0,
             lyrics: None,
             roll_chords: RollChords::Off,
+            lyric_chords: None,
             beat_lines: false,
             hit_line: false,
             staff_line: StaffLine::Quarter,

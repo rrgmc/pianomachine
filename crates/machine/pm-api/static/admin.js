@@ -514,6 +514,20 @@
     return badge;
   }
 
+  // A lane's letter on its card, pressed to find its parts' notes on the screen, as a part's
+  // number finds the part's: every other part fades for two seconds.
+  function letterButton(lane) {
+    const badge = document.createElement("button");
+    badge.type = "button";
+    badge.className = "letter";
+    badge.style.background = lane.color;
+    badge.textContent = lane.letter;
+    badge.title = t("lane-find");
+    badge.setAttribute("aria-label", lane.letter + ": " + t("lane-find"));
+    badge.onclick = () => act("POST", "/lanes/" + lane.letter + "/spotlight");
+    return badge;
+  }
+
   function drawStage() {
     const box = $("stage");
     const stage = onSong() ? state.stage : null;
@@ -1001,7 +1015,7 @@
       fold.setAttribute("aria-label", fold.title);
       fold.setAttribute("aria-expanded", String(open));
       fold.disabled = lane.parts.length === 0;
-      head.append(fold, letterBadge(lane));
+      head.append(fold, letterButton(lane));
       if (lane.parts.length) head.append(light(lane.parts));
       if (renaming) {
         head.append(nameField());
