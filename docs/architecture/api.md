@@ -223,7 +223,7 @@ height), `layout` (its text), `lanes`, `dividers`, `shapes`, `parts`, `new_lane`
 View's `by-channel` switch, set as any described control (`POST
 /panels/view/controls/by-channel`).
 
-- **A lane**: `letter`, `name`, `called` (its name, else its parts' family, else what it shows),
+- **A lane**: `letter`, `name`, `called` (its name, else its one part's name or its parts' families, else what it shows),
   `badge` (what it shows, worded), `shows`, `color` (its letter's), `i_play`, `solo`, `hidden`,
   `sounds` (it has I play and Solo), `parts`, `settings` (`id`, `label`, `value` worded, `options`
   by `id`, `chosen`), and `rect`, its box in shares of the stage from 0 to 1 (none while hidden).

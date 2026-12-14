@@ -91,7 +91,8 @@ pub struct Overlay {
     /// the parts' names, the lists' lines) arrives already in it.
     pub locale: sm_locale::Locale,
     /// What each lane is called, by lane number from 0, drawn at its top after its number and
-    /// in its box while arranging: the name the player gave it, else its parts' family; empty,
+    /// in its box while arranging: the name the player gave it, else its one part's name or its
+    /// parts' families; empty,
     /// or past the list, for a lane called nothing. A lane is labeled whenever one is named,
     /// even alone.
     pub lane_names: Vec<String>,

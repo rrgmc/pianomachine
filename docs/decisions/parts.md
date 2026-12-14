@@ -345,9 +345,14 @@ is what the panels show of them.
   lettered](display.md#the-lanes-are-lettered-a-to-f-and-a-lane-keeps-its-letter) for how its
   cells become letters.
 
-## An unnamed lane is called by its parts' family
+## An unnamed lane is called by its one part, or by its parts' families
 
-**A lane the player has not named is called by the instrument families of its parts, one or two of
+**A lane with one part, not named by the player, is called by that part's name** (2026-12-14), as
+the Parts panel shows it: **Electric Bass (pick)**, **Acoustic Piano**, or the name a curator gave
+it. The family says less than the part does when there is only one part to say it of; a lane of a
+part with no name still takes its family.
+
+**A lane of two parts or more is called by the instrument families of its parts, one or two of
 them** (2026-12-13): **Keys**, **Bass**, **Strings** and so on, the kinds the parts' pictures and
 the all-parts grid's boxes already use; two are joined by a plus, in the order of the parts, as
 **Keys+Bass**. With three families or more, or no part, it has no name, as before. A name the
@@ -358,8 +363,9 @@ player gives always wins; clearing it brings the families back.
   more than the parts' pictures beside it.
 
 - **Why**: most lanes hold one instrument, and a bare letter said nothing of what falls on it until
-  the player stopped to type a name.
+  the player stopped to type a name. With one part, its own name tells a picked bass from a
+  fretless one, and matches the line the player put on the lane.
 - **It is worked out, not stored**: the lane's own name stays the player's alone, so a view saves
-  only what was typed, and the family follows as parts come and go.
+  only what was typed, and the part's name or the families follow as parts come and go.
 - **It shows wherever the name does**: at the top of the lane, in its box while arranging, on its
   card in the Lanes panel, and in the lists of lanes.

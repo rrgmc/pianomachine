@@ -49,7 +49,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Clicking a part's number picks it out on the screen](parts.md#clicking-a-parts-number-picks-it-out-on-the-screen)
 - [Right-clicking a part's number changes its color, saved in views](parts.md#right-clicking-a-parts-number-changes-its-color-saved-in-views)
 - [A part goes on a lane or on none, and the lane says who plays it](parts.md#a-part-goes-on-a-lane-or-on-none-and-the-lane-says-who-plays-it)
-- [An unnamed lane is called by its parts' family](parts.md#an-unnamed-lane-is-called-by-its-parts-family)
+- [An unnamed lane is called by its one part, or by its parts' families](parts.md#an-unnamed-lane-is-called-by-its-one-part-or-by-its-parts-families)
 
 ## [The screen](display.md)
 

@@ -100,9 +100,10 @@ pub struct LaneLine {
     pub letter: Letter,
     /// The name the player gave it (or what is typed while renaming); empty when unnamed.
     pub name: String,
-    /// What it is called while unnamed: its parts' family, or their two joined by "+", in the
-    /// app's language; empty for a lane with no part, or with parts of more than two families.
-    pub family: String,
+    /// What it is called while unnamed, in the app's language: its one part's name; with more,
+    /// their family, or their two joined by "+"; empty for a lane with no part, or with parts of
+    /// more than two families.
+    pub default_name: String,
     /// Whether its name is being typed.
     pub naming: bool,
     /// What it shows.
@@ -131,12 +132,12 @@ pub struct LaneLine {
 }
 
 impl LaneLine {
-    /// What the lane is called: the name the player gave it, else its parts' family; empty for
-    /// neither.
+    /// What the lane is called: the name the player gave it, else
+    /// [its default name](LaneLine::default_name); empty for neither.
     #[must_use]
     pub fn called(&self) -> &str {
         if self.name.is_empty() {
-            &self.family
+            &self.default_name
         } else {
             &self.name
         }
@@ -157,7 +158,7 @@ impl LaneLine {
     }
 
     /// The lane as a list of lanes names it in `locale`, for the Parts panel's lane chips: its
-    /// name, else its parts' family, else what it shows, as the Lanes panel's own lists say.
+    /// name, else its default name, else what it shows, as the Lanes panel's own lists say.
     #[must_use]
     pub fn choice(&self, locale: Locale) -> LaneChoice {
         LaneChoice {
@@ -2265,7 +2266,7 @@ mod tests {
         LaneLine {
             letter: letter(index),
             name: String::new(),
-            family: String::new(),
+            default_name: String::new(),
             naming: false,
             shows,
             from: ChordsFrom::Detected,
@@ -2338,11 +2339,11 @@ mod tests {
     }
 
     #[test]
-    fn an_unnamed_lane_is_called_by_its_parts_family() {
+    fn an_unnamed_lane_is_called_by_its_default_name() {
         let mut lane = lane(0, LaneShows::Notes, vec![0]);
         let label = |lane: &LaneLine| lane.choice(Locale::English).label;
         let shows = label(&lane);
-        lane.family = "Keys".into();
+        lane.default_name = "Keys".into();
         assert_eq!((lane.called(), label(&lane).as_str()), ("Keys", "Keys"));
         lane.name = "Right hand".into();
         assert_eq!(
@@ -2351,7 +2352,7 @@ mod tests {
             "the player's name wins"
         );
         lane.name.clear();
-        lane.family.clear();
+        lane.default_name.clear();
         assert_eq!(label(&lane), shows, "called nothing, it says what it shows");
     }
 
