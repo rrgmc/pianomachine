@@ -343,6 +343,9 @@ pub struct Shown<'a> {
     /// Whether a note is drawn dark once it starts sounding, to the end of its fall, so the notes
     /// still to play are the brightest on the stage; the key it lights keeps its full color.
     pub dim_sounding: bool,
+    /// Whether a note its channel bends carries a ribbon following its pitch, and lights the key
+    /// it is bent to as it sounds ([`pm_song::Bend`]).
+    pub bends: bool,
     /// Whether a lane of chords lights its chords' keys in the notes' colors, as
     /// [`Shown::scheme`] colors them, rather than all in one blue.
     pub chord_note_colors: bool,
@@ -4831,6 +4834,7 @@ impl Screen {
                 keys,
                 strength: shown.note_strength,
                 dim_sounding: shown.dim_sounding,
+                bends: shown.bends,
                 // The last list is the notes in no part, so it is never the part picked out.
                 faded: match shown.spotlight {
                     Some((lit, strength)) if !lit.lights(part) => strength,
@@ -5036,9 +5040,9 @@ impl Screen {
                 }
                 let lit = lit[usize::from(key)];
                 let (rect, base): (FRect, Rgb) = if span.black {
-                    (FRect::new(span.x, y, span.w, h * 0.62), (20, 20, 24))
+                    (FRect::new(span.x, y, span.w, h * 0.62), view::BLACK_KEY)
                 } else {
-                    (FRect::new(span.x, y, span.w, h), (235, 235, 230))
+                    (FRect::new(span.x, y, span.w, h), view::WHITE_KEY)
                 };
                 pen.framed(rect, lit.unwrap_or(base), (60, 60, 66), 1.0);
                 let label = match (lit, span.black) {
@@ -7293,6 +7297,7 @@ mod tests {
             channel: 0,
             track: 0,
             drums: false,
+            bend: pm_song::Bend::NONE,
         };
         // Ended 100 ms ago: still falling between the line and the keys. Ended 300 ms ago: gone.
         let notes = [note(800_000, 900_000), note(500_000, 700_000)];
@@ -7406,6 +7411,7 @@ mod tests {
             channel: 0,
             track: 0,
             drums: false,
+            bend: pm_song::Bend::NONE,
         };
         // C and C# from 200 to 600 us: from y 400 to y 0 (cut at the top). An ended note is gone.
         let notes = [note(60, 200, 600), note(61, 200, 600), note(62, 0, 0)];
@@ -7812,6 +7818,7 @@ mod tests {
                 channel: DRUM_CHANNEL,
                 track: 0,
                 drums: true,
+                bend: pm_song::Bend::NONE,
             }],
             duration_us: 100_000,
             ..Song::default()
@@ -7865,6 +7872,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -7948,6 +7956,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -7988,6 +7997,7 @@ mod tests {
             channel,
             track: 0,
             drums: channel == DRUM_CHANNEL,
+            bend: pm_song::Bend::NONE,
         }
     }
 
@@ -8127,6 +8137,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -8320,6 +8331,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,
@@ -8484,6 +8496,7 @@ mod tests {
             soft_colors: false,
             note_strength: false,
             dim_sounding: false,
+            bends: true,
             chord_note_colors: false,
             staff_note_colors: false,
             chord_bass: true,

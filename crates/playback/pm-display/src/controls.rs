@@ -36,6 +36,8 @@ pub struct Controls {
     pub note_strength: bool,
     /// Whether a note goes dark once it starts sounding.
     pub dim_sounding: bool,
+    /// Whether a bent note carries a ribbon following its pitch.
+    pub bends: bool,
     /// Whether a lane of chords lights its keys in the notes' colors.
     pub chord_note_colors: bool,
     /// Whether a staff chord lane colors its noteheads in the notes' colors.
@@ -117,6 +119,8 @@ pub enum ControlHit {
     NoteStrength,
     /// The falling notes going dark once they sound, or not, as the View panel's line.
     DimSounding,
+    /// The falling notes showing how their pitch bends, or not, as the View panel's line.
+    Bends,
     /// A lane of chords lighting its keys in the notes' colors, or in blue, as the View panel's
     /// line.
     ChordNoteColors,

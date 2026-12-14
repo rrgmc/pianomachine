@@ -768,6 +768,41 @@ as the default.
 - **The key it lights keeps the full color**, so what sounds now is still said, on the keys.
 - **Drum hits are left alone**: a hit is a flash, with nothing to hold.
 
+## A bent note keeps its box on the key struck, and the key it bends to gets one of its own
+
+**A note its channel's pitch bend moves half a semitone or more keeps its box on the key struck;
+each key the bend takes it to gets a box of its own, in that key's color, from the moment the
+pitch is halfway there to the moment it is halfway back, with a white arrow into it from the key
+the pitch comes from. While it sounds, that key lights in a softer shade (0.55 of the way from
+the key's own color to its pitch color). The View panel's Show bends, or `--bends on|off`, turns
+it off; on at first, remembered as the other switches are** (2026-12-14, the look settled with the
+person). A saxophone's B in a pop song bent at once to C sounded as C and fell as B: the screen
+named a note that is barely heard. The sound already followed the bend.
+
+- **The box stays on the key struck**: it is the key to press, and on a keyboard with a
+  pitch-bend wheel the arrow is when to roll it. Moving the box to the key it sounds as would ask
+  for a key that plays the wrong note.
+- **The key bent to is a note like any other**, in its own color and named: what is heard is a C,
+  so it reads as a C. A ribbon following the pitch was tried first and dropped the same day: in
+  the struck note's color it named the wrong pitch, colored by key it read as a strange shape, and
+  neither looked like a note. A corner of the box cut on the side the bend comes from was tried
+  with the arrow, and dropped: the arrow said it alone.
+- **From halfway there** (`Bend::keys`): the moment the pitch is nearer that key than the one
+  before, as a key is named by the nearest pitch. A bend that jumps, as most in files do, starts it
+  at the jump; a slide, part way through. The moment it starts moving and the moment it is
+  there were the other two choices.
+- **A key a slide only passes, for under 40 ms, gets no box**: a glide from B to C# is a C#, not a
+  C and a C#.
+- **Half a semitone or more** (`Bend::SHOWN_CENTS`, 50 cents): where the pitch is nearer another
+  key than its own. A file's expressive wobble is mostly a few cents to a fifth of a semitone (116
+  of the 159 notes of that saxophone part), and drawing it would mark nearly every note.
+- **The curve keeps four points** (`Bend::POINTS`), enough for a bend up and back or a scoop and a
+  fall; a drift of under 15 cents from a step is the same step. A bend is a held step until the
+  next message, so a bend held still and then moved is not drawn as a slow glide.
+- **The bend range is the channel's own** (registered parameter 0, two semitones until a file
+  sets it), as the synthesizer reads it.
+- **On at first**: what is drawn is what is heard, and a song without bends draws nothing new.
+
 ## What is being played is edged in white on every lane
 
 **On every lane, not only the falling notes, what is being played is marked as a falling note

@@ -71,6 +71,7 @@ impl Song {
     /// are worked out.
     pub fn apply_fixes(&mut self, fixes: &[Fix]) {
         let mut notes_changed = false;
+        let mut bends_changed = false;
         for fix in fixes {
             if fix.channel().is_some_and(|c| usize::from(c) >= CHANNELS) {
                 continue;
@@ -89,12 +90,18 @@ impl Song {
                     notes_changed = true;
                 }
                 Fix::ForceProgram { channel, program } => self.force_program(channel, program),
-                Fix::RecenterBend { channel } => self.recenter_bend(channel),
+                Fix::RecenterBend { channel } => {
+                    self.recenter_bend(channel);
+                    bends_changed = true;
+                }
                 Fix::Unknown(_) => {}
             }
         }
         if notes_changed {
             self.measure();
+        }
+        if bends_changed {
+            crate::bend::bend_notes(&self.events, &mut self.notes);
         }
     }
 
