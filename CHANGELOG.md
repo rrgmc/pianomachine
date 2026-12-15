@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.25.1] - 2026-12-15
+
+### Changed
+
+- In wait mode, a chord partly struck is forgotten after a second without another of its keys, so it must be struck again.
+
+### Fixed
+
+- Wait mode no longer lets one key pass a chord's same note in two octaves: each key struck counts for one note, so a C under a C needs two C's.
+
 ## [1.25.0] - 2026-12-15
 
 ### Changed
