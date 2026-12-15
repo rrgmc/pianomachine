@@ -338,48 +338,58 @@ impl Awaited {
         Some(Letter::from_index(usize::from(self.lane?))?.color())
     }
 
-    /// Draws a glow in the wait lane's color rising from each key still awaited on `keyboard`,
-    /// from the keys (`hit_y`) toward `top`, a little wider than the key: drawn under the notes,
-    /// it shows on either side of the note awaited and above it, however many others cross the
-    /// line. Brighter as the pulse rises; a key struck has none.
+    /// The keys `held` that play no note awaited: their note is none of the awaited keys', in any
+    /// octave. A key an octave off may still count, as the Practice panel's Octaves says, so only
+    /// a wrong note is told. None while nothing is awaited.
+    fn wrong(&self, held: u128) -> u128 {
+        if self.lane.is_none() || self.keys.0 == 0 {
+            return 0;
+        }
+        let notes = (0..128u8)
+            .filter(|&key| self.keys.0 & (1u128 << key) != 0)
+            .fold(0u16, |notes, key| notes | (1 << (key % 12)));
+        (0..128u8)
+            .filter(|&key| held & (1u128 << key) != 0 && notes & (1 << (key % 12)) == 0)
+            .fold(0, |wrong, key| wrong | (1u128 << key))
+    }
+
+    /// Draws a glow rising from each key still awaited on `keyboard`, from the keys (`hit_y`)
+    /// toward `top`, a little wider than the key: drawn under the notes, it shows on either side of
+    /// the note awaited and above it, however many others cross the line. In the wait lane's
+    /// color, brighter as the pulse rises; once some of the chord is struck, the keys still
+    /// missing glow lighter, so the ones left stand out; a key struck has none. Each key `held`
+    /// that is a wrong note ([`Awaited::wrong`]) glows red.
     fn draw_glow(
         &self,
         canvas: &mut WindowCanvas,
         keyboard: &Keyboard,
         (top, hit_y): (f32, f32),
+        held: u128,
     ) -> Result<(), sdl3::Error> {
-        let (Some((r, g, b)), missing) = (self.lane_color(), self.missing()) else {
+        let Some(color) = self.lane_color() else {
             return Ok(());
         };
-        if missing == 0 {
-            return Ok(());
-        }
         let tall = ((hit_y - top) * AWAITED_GLOW_SHARE).max(0.0);
         if tall < 1.0 {
             return Ok(());
         }
-        let peak = AWAITED_GLOW_ALPHA.0
-            + (AWAITED_GLOW_ALPHA.1 - AWAITED_GLOW_ALPHA.0) * self.pulse.clamp(0.0, 1.0);
-        let band = tall / AWAITED_GLOW_BANDS as f32;
-        let range = keyboard.range();
+        let pulse = self.pulse.clamp(0.0, 1.0);
+        let peak = AWAITED_GLOW_ALPHA.0 + (AWAITED_GLOW_ALPHA.1 - AWAITED_GLOW_ALPHA.0) * pulse;
+        let missing = self.missing();
+        let color = if self.keys.0 & self.struck.0 != 0 {
+            crate::color::mix(color, (255, 255, 255), AWAITED_GLOW_LIGHTER)
+        } else {
+            color
+        };
         canvas.set_blend_mode(BlendMode::Blend);
-        for key in range.first..=range.last {
-            if missing & (1u128 << key) == 0 {
-                continue;
-            }
-            let Some(span) = keyboard.span(key) else {
-                continue;
-            };
-            let pad = (span.w * 0.4).max(3.0);
-            for i in 0..AWAITED_GLOW_BANDS {
-                // Strongest at the keys, fading away up the stage.
-                let fade = 1.0 - i as f32 / AWAITED_GLOW_BANDS as f32;
-                let alpha = (peak * fade * fade).round() as u8;
-                canvas.set_draw_color(Color::RGBA(r, g, b, alpha));
-                let y = hit_y - band * (i + 1) as f32;
-                canvas.fill_rect(FRect::new(span.x - pad, y, span.w + 2.0 * pad, band))?;
-            }
-        }
+        glow(canvas, keyboard, (missing, color, peak), (tall, hit_y))?;
+        let wrong = self.wrong(held);
+        glow(
+            canvas,
+            keyboard,
+            (wrong, WRONG_GLOW, AWAITED_GLOW_ALPHA.1),
+            (tall, hit_y),
+        )?;
         canvas.set_blend_mode(BlendMode::None);
         Ok(())
     }
@@ -3121,9 +3131,9 @@ impl Screen {
             // The chords' lines under the notes, their names over them.
             draw_roll_chords(canvas, (text, Layer::Lines), &frames, &marks, shown)?;
             // Each key still awaited glows up from the keys behind the notes, so the notes it
-            // waits for stand out from the others crossing the line.
+            // waits for stand out from the others crossing the line; a wrong key held, red.
             if let Some(board) = wait_keys {
-                awaited.draw_glow(canvas, board, (top, hit_y))?;
+                awaited.draw_glow(canvas, board, (top, hit_y), held)?;
             }
             self.draw_notes(canvas, &frames, shown, kinds, &mut lits)?;
             feet = self.draw_chord_lanes(canvas, text, &frames, shown, kinds, &mut lits)?;
@@ -7409,6 +7419,46 @@ const AWAITED_GLOW_ALPHA: (f32, f32) = (110.0, 210.0);
 /// The bands the glow fades in.
 const AWAITED_GLOW_BANDS: usize = 40;
 
+/// How far toward white the glow over the keys still awaited goes once some of the chord is
+/// struck.
+const AWAITED_GLOW_LIGHTER: f32 = 0.5;
+
+/// The glow over a key held that is a wrong note, while the song waits.
+const WRONG_GLOW: Rgb = (235, 60, 50);
+
+/// Draws a glow in `color` rising from each of `keys` on `keyboard`, `tall` up from `hit_y`, its
+/// alpha `peak` at the keys and fading away up the stage. The canvas blends.
+fn glow(
+    canvas: &mut WindowCanvas,
+    keyboard: &Keyboard,
+    (keys, (r, g, b), peak): (u128, Rgb, f32),
+    (tall, hit_y): (f32, f32),
+) -> Result<(), sdl3::Error> {
+    if keys == 0 {
+        return Ok(());
+    }
+    let band = tall / AWAITED_GLOW_BANDS as f32;
+    let range = keyboard.range();
+    for key in range.first..=range.last {
+        if keys & (1u128 << key) == 0 {
+            continue;
+        }
+        let Some(span) = keyboard.span(key) else {
+            continue;
+        };
+        let pad = (span.w * 0.4).max(3.0);
+        for i in 0..AWAITED_GLOW_BANDS {
+            // Strongest at the keys, fading away up the stage.
+            let fade = 1.0 - i as f32 / AWAITED_GLOW_BANDS as f32;
+            let alpha = (peak * fade * fade).round() as u8;
+            canvas.set_draw_color(Color::RGBA(r, g, b, alpha));
+            let y = hit_y - band * (i + 1) as f32;
+            canvas.fill_rect(FRect::new(span.x - pad, y, span.w + 2.0 * pad, band))?;
+        }
+    }
+    Ok(())
+}
+
 /// Where the mark of a key awaited goes on the key `span`, of keys standing `h` tall from `y`: its
 /// center and radius, and the key's unlit fill. On a white key it stands above the key's name, where
 /// a held key's bar is, in the part of the key no black key covers (on keys too short for that,
@@ -11480,6 +11530,27 @@ mod tests {
             pulse: 0.5,
         };
         assert_eq!(awaited.missing(), 1 << 60);
+    }
+
+    #[test]
+    fn a_key_held_is_wrong_only_when_its_note_is_not_awaited_in_any_octave() {
+        let keys = |list: &[u8]| list.iter().fold(0u128, |all, &k| all | (1u128 << k));
+        let awaited = Awaited {
+            lane: Some(0),
+            keys: (keys(&[46, 53, 58, 62]), 0),
+            ..Awaited::default()
+        };
+        assert_eq!(
+            awaited.wrong(keys(&[58, 41, 61, 60])),
+            keys(&[61, 60]),
+            "C♯ and C"
+        );
+        assert_eq!(awaited.wrong(0), 0);
+        let idle = Awaited {
+            keys: (0, 0),
+            ..awaited
+        };
+        assert_eq!(idle.wrong(keys(&[61])), 0, "nothing awaited, nothing wrong");
     }
 
     #[test]
