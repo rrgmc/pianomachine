@@ -312,6 +312,7 @@ impl Menu {
                 ChoiceList {
                     qr: None,
                     picture: None,
+                    beside: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say("views-title"),
@@ -331,6 +332,7 @@ impl Menu {
                 ChoiceList {
                     qr: None,
                     picture: None,
+                    beside: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say_with("views-moving-title", &[("count", songs.into())]),
@@ -354,6 +356,7 @@ impl Menu {
                 ChoiceList {
                     qr: None,
                     picture: None,
+                    beside: None,
                     headings: Vec::new(),
                     marked: Vec::new(),
                     title: say_with("views-import-title", &[("count", songs.into())]),

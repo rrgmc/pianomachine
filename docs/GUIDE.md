@@ -1501,7 +1501,11 @@ in the Settings panel, says who may:
   starts here, since songs reach it no other way.
 
 On the home network, **Address and code** shows a card with the address to open, its QR code for a
-phone's camera, and a six-digit **code**. The same card opens from **From a phone** in the song
+phone's camera, and a six-digit **code**. Beside the page's QR code stands a second one, for
+PianoMachine on a phone or a tablet to control this app as a remote: the words under each say
+which is which. Point the phone's camera at the second and open its link in PianoMachine. It
+carries the address and the code, so nothing needs typing. The second code is left out when the
+device has no address on the home network. The same card opens from **From a phone** in the song
 list's title row (and in a phone's folding menu) and from the QR button in the song screen's title
 row on any platform whenever **Home network** is on; on a television the remote reaches both, and
 the song list's **From a phone** stays shown even while off, turning the setting to the home

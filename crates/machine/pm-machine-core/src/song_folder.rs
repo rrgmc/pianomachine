@@ -88,6 +88,7 @@ impl SongFolderList {
         ChoiceList {
             qr: None,
             picture: None,
+            beside: None,
             title: say("song-folder-title"),
             items,
             selected: self.selected,

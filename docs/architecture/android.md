@@ -369,7 +369,8 @@ sends today; `audio/midi` and `audio/x-midi`, what Android calls `.mid`, `.midi`
 byte, and hands the app the un-staged path, which the app refuses by name too (`opened::refusal`,
 `open-not-song`) and says so.
 
-**A QR code's `pianomachine://` link** (a favorites folder's or a song's views,
+**A QR code's `pianomachine://` link** (a favorites folder's, a song's views, or an app to
+control as a remote from the address card,
 [`pm-machine-core::share`](../decisions/interface.md#a-favorites-folder-or-a-songs-views-go-to-another-device-by-qr-code))
 is a fourth `VIEW` filter, on the `pianomachine` scheme with `BROWSABLE`, which a camera or a browser
 needs to hand a link to an app. It names no document, so `MainActivity` sends its text to

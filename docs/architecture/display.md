@@ -1037,6 +1037,12 @@ window), each line at least the touch target high on a touch screen, as many lin
 which line is selected. `Screen::choice_hit` gives `ChoiceHit::Item(line)`, `Inside` (the heading
 or the hint) or `Outside`.
 
+Its `qr` puts a QR code under the heading, as large as the room the lines leave, and `picture` a
+camera's picture there instead. `beside` (`QrBeside`, 2026-12-14) adds a second code and a caption
+under each, for the address card's page and remote codes: `pair_layout` sets them side by side or
+one over the other, whichever leaves them larger, in white squares of one side so the captions line
+up, each code in whole-pixel modules centered in its square.
+
 ## The list under a button
 
 `list_popup::ListPopup` is the list a button opens to pick one of several named values
