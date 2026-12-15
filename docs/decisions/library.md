@@ -73,9 +73,8 @@ wallpaper packs.
 
 **The admin page's Songs tab has a *Song library* card: the library in use, the libraries found on
 the home network, an address box, and *Stop using it*; the app's Settings show which library is in
-use** (2026-12-15). The app's own screen gets the list later
-([the plan](../plans/library.md)); every device already has the admin page, including a television
-from a phone.
+use** (2026-12-15). The app's own screen got the list after; every device already has the admin
+page, including a television from a phone.
 
 - **A library is asked before it is chosen, and nothing is written for one that refuses.** It must
   answer `/discover` as a song library; one picked from the list must answer with the id it was
@@ -123,7 +122,8 @@ whose Songs tab sends packages as the admin page does.
 the page in a window, which closing leaves running and *Quit* stops; `pm-library --autostart on`
 and `off` owning the sign-in registration, offered by the setup and the page; on Linux no icon, and
 a `pianomachine-library` `.deb` of its own with a systemd unit installed disabled. Built after the
-core ([the plan](../plans/library.md)).
+core; on Linux the tarball and the portable copy carry the program as well, for a computer that is
+not Debian's.
 
 **Closing the window leaves the library running.** A program somebody thinks they closed should not
 go on running unseen, but the library is the opposite case: a service the devices in other rooms

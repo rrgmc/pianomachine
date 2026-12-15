@@ -77,6 +77,7 @@ phones alike.
 | Windows | `pianomachine-setup-<version>-windows-x86_64.exe` (installer, no administrator needed) or `pianomachine-portable-<version>-windows-x86_64.zip` |
 | macOS | `pianomachine-setup-<version>-macos-<arch>.pkg` |
 | Debian, Ubuntu | `pianomachine_<version>-1_amd64.deb` (or `_arm64`): `sudo apt install ./pianomachine_<version>-1_amd64.deb` |
+| The song library, on Debian, Ubuntu | `pianomachine-library_<version>-1_amd64.deb` (or `_arm64`), for a computer that keeps the home's songs; its service starts with `sudo systemctl enable --now pm-library` |
 | Other Linux | `pianomachine-<version>-x86_64-unknown-linux-gnu.tar.gz` (run `./install.sh`) or `pianomachine-portable-<version>-linux-x86_64.tar.gz` (or `aarch64`) |
 | iPad, iPhone | `pianomachine-<version>-ios-unsigned.ipa`: sign it with your own Apple ID, using a sideloading tool on a computer, to install it |
 | Android tablet, phone or TV | `pianomachine-<version>-android.apk`, Android 10 or later: open it on the device, and allow installing apps from the browser or file manager when asked |
