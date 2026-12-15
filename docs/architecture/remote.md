@@ -271,3 +271,12 @@ computer over the home network (2026-12-15):
   both codes at 1920×1080.
 - The remote's own words and the panels' (the app's description) were in two languages when the
   two apps spoke different ones; the remote now speaks the app's while it controls it.
+
+## Not done
+
+- **Finding an app without its QR code** (KaraokeMachine's mDNS): the code, or the address and
+  code typed, connect; nothing yet looks for an app on the network.
+- **The parts band's dashes**, which are the song's notes: the remote has no notes, so its band
+  button switches the app's band and shows none.
+- **A phone or a tablet as the remote, by touch**: tried from a computer against a television;
+  a finger on a phone's or a tablet's screen, its on-screen keyboard and BACK are not tried yet.

@@ -1927,8 +1927,8 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
 network: it shows that app's song screen and song list with the app's own widgets (the title row
 and its tabs, the panels, the Lanes and Parts panels, the Stage's lanes and the bottom bar), each
 press a route of [the API](#the-app-has-an-api-on-the-home-network-on-every-platform), and an empty
-box where the notes fall** (2026-12-14, the person's; being built, see [the
-plan](../plans/native-remote.md)). It becomes the way to set up a screen across the room;
+box where the notes fall** (2026-12-14, the person's; built 2026-12-15, see [the remote's
+notes](../architecture/remote.md)). It becomes the way to set up a screen across the room;
 [the admin page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes) stays,
 for a device without the app.
 
