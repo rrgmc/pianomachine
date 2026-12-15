@@ -184,6 +184,18 @@ by note, with the accompaniment coming in only as each note is found.
   sign the first three no longer stood. A second leaves time for a rolled chord or one found key
   by key, and is short of a fresh attempt. With nothing struck, the song waits as long as it
   takes. It is fixed, not a setting, until a player needs another.
+- **A bent note passes with its own key or a key its bend takes it to** (2026-12-15): a note
+  whose pitch bend reaches another key, the key [Show bends draws for
+  it](display.md#a-bent-note-keeps-its-box-on-the-key-struck-and-the-key-it-bends-to-gets-one-of-its-own),
+  counts struck on its own key or on any of those, each within the Octaves reach. A file's note
+  of B bent up to C sounds as C, so a player without a bend wheel, or reading the box of C, plays
+  C, and waiting for the B alone stopped the song on the note heard. Every bent note takes either,
+  not only one already bent as it starts: which key a player reaches for is theirs to choose, and
+  an early bend and a held one were not worth telling apart. It is still one note, so one key
+  passes it, and a key struck still stands for one key awaited: with a C awaited beside the bent
+  B, a single C passes one of them. The ring stays on the key struck; each key it bends to has a
+  fainter, thinner ring, steady and unlit, until the note is struck, so the player sees it counts
+  without taking it for a second note wanted.
 - **Wrong keys are ignored**: the song keeps waiting, with nothing marked. Marking them on the
   keyboard can come later.
 - **What sounds rings on while the song waits**: notes already struck keep sounding until the song

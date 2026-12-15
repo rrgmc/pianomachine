@@ -9,15 +9,17 @@
 //! it is not waited for either, and it does not make a lane of drums one of keys. On a lane set
 //! to simplify its notes, only the strikes it draws are waited for
 //! ([`pm_display::simplified_strikes`], the merge the lane is drawn with).
+//!
+//! **A bent note passes with the key it bends to as well**: each note carries the keys its pitch
+//! bend takes it to ([`pm_song::Bend::keys`], the keys Show bends draws), any of which the player
+//! may strike for it.
 
 use pm_display::{LaneShows, LaneSimplify};
 use pm_song::{Note, Parts, Song};
 
 use crate::lanes::Lanes;
 
-/// A note wait mode waits for: when it starts, in microseconds; its key as the song has it,
-/// untransposed; and whether it is a drum hit (its key a drum sound) rather than a pitch.
-pub type WaitNote = (u64, u8, bool);
+pub use pm_audio::WaitNote;
 
 /// The notes the song waits for on `lanes`' wait lane, `song`'s notes grouped by `parts`, sorted
 /// by time, then key, then drums, each once; none when there is no wait lane.
@@ -55,7 +57,19 @@ pub fn wait_notes(song: &Song, parts: &Parts, lanes: &Lanes) -> Vec<WaitNote> {
                         .is_none_or(|struck| struck.get(i).copied().unwrap_or(true))
             }
         })
-        .map(|(_, note)| (note.start_us, note.key, note.drums))
+        .map(|(_, note)| WaitNote {
+            time_us: note.start_us,
+            key: note.key,
+            drum: note.drums,
+            bent: if note.drums {
+                0
+            } else {
+                note.bend
+                    .keys(note.key)
+                    .iter()
+                    .fold(0, |all, bent| all | (1u128 << (bent.key & 0x7F)))
+            },
+        })
         .collect();
     out.sort_unstable();
     out.dedup();
@@ -80,6 +94,17 @@ mod tests {
             drums,
             bend: pm_song::Bend::NONE,
         }
+    }
+
+    /// The notes waited for, each as `(time_us, key, drum)`, for a song that bends none.
+    fn plain(song: &Song, parts: &Parts, lanes: &Lanes) -> Vec<(u64, u8, bool)> {
+        wait_notes(song, parts, lanes)
+            .into_iter()
+            .map(|n| {
+                assert_eq!(n.bent, 0, "no note bends");
+                (n.time_us, n.key, n.drum)
+            })
+            .collect()
     }
 
     /// A song of `notes` (each with its part), in start order, and its parts.
@@ -147,7 +172,7 @@ mod tests {
         lanes.put(2, Some(a));
         assert_eq!(lanes.wait(), Some(a));
         assert_eq!(
-            wait_notes(&song, &parts, &lanes),
+            plain(&song, &parts, &lanes),
             [
                 (0, 40, false),
                 (0, 55, false),
@@ -165,7 +190,7 @@ mod tests {
         let b = lanes.put_on_new(1).unwrap();
         assert!(lanes.set_wait(b));
         assert_eq!(
-            wait_notes(&song, &parts, &lanes),
+            plain(&song, &parts, &lanes),
             [(0, 40, false), (500_000, 43, false)]
         );
     }
@@ -178,7 +203,7 @@ mod tests {
         lanes.edit(a, |lane| lane.simplify = LaneSimplify::On);
         // The strum again merged into the first, the G an octave up folded.
         assert_eq!(
-            wait_notes(&song, &parts, &lanes),
+            plain(&song, &parts, &lanes),
             [(0, 55, false), (0, 59, false), (1_000_000, 60, false)]
         );
     }
@@ -192,7 +217,7 @@ mod tests {
         lanes.edit(a, |lane| lane.simplify = LaneSimplify::On);
         assert_eq!(lanes.wait(), Some(a));
         assert_eq!(
-            wait_notes(&song, &parts, &lanes),
+            plain(&song, &parts, &lanes),
             [(0, 36, true), (500_000, 38, true), (500_000, 42, true)]
         );
     }
@@ -210,6 +235,28 @@ mod tests {
         let mut lanes = Lanes::new(2);
         lanes.put_on_new(1).unwrap();
         assert_eq!(lanes.wait(), Letter::parse("A"));
-        assert_eq!(wait_notes(&song, &parts, &lanes), [(0, 36, true)]);
+        assert_eq!(plain(&song, &parts, &lanes), [(0, 36, true)]);
+    }
+
+    #[test]
+    fn a_bent_note_waits_for_the_keys_its_bend_takes_it_to_as_well() {
+        use pm_song::{Bend, BendPoint};
+        // B3 bent up a semitone 50 ms in, and held there.
+        let mut bent = note(0, 59, false);
+        bent.bend = Bend::new(&[
+            BendPoint { at_us: 0, cents: 0 },
+            BendPoint {
+                at_us: 50_000,
+                cents: 100,
+            },
+        ]);
+        let (song, parts) = song(&[(bent, 0), (note(500, 64, false), 0)], 1);
+        let mut lanes = Lanes::new(1);
+        lanes.put_on_new(0).unwrap();
+        let notes = wait_notes(&song, &parts, &lanes);
+        assert_eq!(
+            notes.iter().map(|n| (n.key, n.bent)).collect::<Vec<_>>(),
+            [(59, 1u128 << 60), (64, 0)]
+        );
     }
 }

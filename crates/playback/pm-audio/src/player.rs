@@ -110,6 +110,9 @@ pub struct Shared {
     pub struck_keys: AtomicKeys,
     /// While waiting: the drum keys awaited that have been struck.
     pub struck_drums: AtomicKeys,
+    /// While waiting: the keys that pass for a melodic key not struck yet besides its own, those
+    /// its bend takes it to ([`Awaited::also`]).
+    pub also_keys: AtomicKeys,
 }
 
 impl Shared {
@@ -128,6 +131,7 @@ impl Shared {
             drums: self.awaited_drums.load(),
             struck_keys: self.struck_keys.load(),
             struck_drums: self.struck_drums.load(),
+            also: self.also_keys.load(),
         })
     }
 
@@ -138,6 +142,7 @@ impl Shared {
         self.awaited_drums.store(a.drums);
         self.struck_keys.store(a.struck_keys);
         self.struck_drums.store(a.struck_drums);
+        self.also_keys.store(a.also);
         self.waiting.store(awaited.is_some(), Ordering::Release);
     }
 }

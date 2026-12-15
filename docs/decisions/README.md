@@ -112,7 +112,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The built-in synthesizer, with a bank that always plays](playback.md#the-built-in-synthesizer-with-a-bank-that-always-plays)
 - [A GS drum part is drums](playback.md#a-gs-drum-part-is-drums)
 - [Practice aids](playback.md#practice-aids)
-- [The song can wait for the player's notes on one lane](playback.md#the-song-can-wait-for-the-players-notes-on-one-lane)
+- [The song can wait for the player's notes on one lane](playback.md#the-song-can-wait-for-the-players-notes-on-one-lane) (a bent note passes with the key it bends to as well)
 - [A note reaches the keys when it is heard](playback.md#a-note-reaches-the-keys-when-it-is-heard)
 - [MIDI in and out are a build feature](playback.md#midi-in-and-out-are-a-build-feature)
 

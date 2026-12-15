@@ -1098,6 +1098,10 @@ PianoMachine built without MIDI has no switch at all.
   It is your keyboard's, so it stays as you set it for every song. Each key you strike counts for
   one note only: where a chord has the same note in two octaves, strike two keys of it. Drums are
   always their own pad.
+- **Bent notes.** A note the song bends to another key (a B bent up to C, drawn with **Show
+  bends**) counts played on its own key or on the key it bends to, in the same octaves. The ring
+  is on its own key; the key it bends to has a fainter, thinner ring while the note is still
+  wanted. It is still one note: one key of the two is enough.
 - **How it waits.** At a chord, every note of it must be struck; a key still held from the note
   before must be struck again. You may strike them one at a time, but each within a second of
   the one before: wait longer and the ones you struck are forgotten, so play the chord again. Wrong keys are ignored: the song just keeps waiting. What was

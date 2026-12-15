@@ -3320,6 +3320,7 @@ impl App {
                 lane,
                 keys: (keys, 0),
                 struck: (struck & keys, 0),
+                also: 0,
                 pulse: 1.0,
             };
         }
@@ -3336,6 +3337,7 @@ impl App {
             lane,
             keys: (at.keys, at.drums),
             struck: (at.struck_keys, at.struck_drums),
+            also: at.also,
             pulse: 0.5 - 0.5 * (seconds * std::f32::consts::TAU * WAIT_PULSE_HZ).cos(),
         }
     }

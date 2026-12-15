@@ -149,10 +149,12 @@ from the app would.
   keys and as many for drums. `pm_audio::midi::queues` makes it with the queues; the player holds
   one end, `MidiQueues::presses` goes to `pm-midi`, whose input callback bumps it
   ([`midi.md`](midi.md#in)). A player with no queues has counts nothing bumps.
-- **`WaitPoints::new(notes)`**, on the UI thread, from the wait lane's note-ons as `(time_us, key,
-  drum)` in song microseconds and untransposed keys: notes starting within `CHORD_WINDOW_US`
-  (40 ms) of a point's first are one point at the first's time; each point is `(time_us, keys,
-  drums)`, a `u128` each, sorted. `Command::Wait(Some(points))` hands them over;
+- **`WaitPoints::new(notes)`**, on the UI thread, from the wait lane's note-ons as `WaitNote`s
+  (`time_us`, `key`, `drum`, and `bent`, the `u128` of keys its bend takes it to, from
+  `Bend::keys`) in song microseconds and untransposed keys: notes starting within
+  `CHORD_WINDOW_US` (40 ms) of a point's first are one point at the first's time; each point is
+  `(time_us, keys, drums)`, a `u128` each, sorted, plus the range of its `(key, bent key)` pairs
+  in one `Vec` beside the points (`WaitPoints::bends`). `Command::Wait(Some(points))` hands them over;
   the ones replaced go back through `Retired::Wait`, as do a song's on `Load`, which does not
   wait until told again.
 - **The gate**: `Sequencer::set_wait` starts it at the first point not yet passed, with a
@@ -162,13 +164,15 @@ from the app would.
   matter. A drum key counts struck on either count, the drums' or the melodic keys': a keyboard
   read on its hands' channels (a Yamaha arranger's 1 to 4) never sends channel 10 and plays a kit
   as keys there, so a lane of drums waited for ever on it. A drum pad never counts for a key.
-  A melodic key counts struck when its count or that of the same note up to the reach's octaves
-  away moved (`Sequencer::set_wait_octaves`: 1 by default, `WAIT_OCTAVES`; 0 the key alone;
-  `ANY_OCTAVE` any), each key struck standing for one awaited key only: per pitch class,
-  `wait::match_octaves` pairs the octaves awaited with those struck (each to its own octave first,
-  then augmenting paths, nearest first, on fixed arrays with no allocation), so a chord's two
-  octaves of one note need two keys; `Awaited` still names the keys as sent, which the screen
-  lights. While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
+  A melodic key counts struck when its count, or that of a key its bend takes it to, or of either
+  up to the reach's octaves away, moved (`Sequencer::set_wait_octaves`: 1 by default,
+  `WAIT_OCTAVES`; 0 the key alone; `ANY_OCTAVE` any), each key struck standing for one awaited
+  key only: `wait::match_keys` pairs the keys awaited with those struck (each to its own key
+  first, then augmenting paths, nearest first, on fixed 128-key arrays with no allocation, no
+  deeper than the keys awaited), so a chord's two octaves of one note need two keys, and a bent B
+  and a C beside it two keys among B and C. `Awaited` still names the keys as sent, which the
+  screen lights, and `Awaited::also` the keys bent to of those not yet struck, which it rings
+  faintly (`Shared::also_keys`). While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
   stop, and the synthesizer renders on. While stopped, `Gate::wait_more` counts the time waited
   and how many of the point's keys are struck; when some are and none more for `CHORD_RESET_US`
   (a second of real time), it takes a new snapshot, so they must be struck again. Once every key is struck the point is passed and a new

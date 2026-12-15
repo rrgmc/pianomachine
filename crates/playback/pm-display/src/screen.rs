@@ -272,7 +272,7 @@ pub struct PlayedChords<'a> {
 /// The keys wait mode waits for while the song stands still, lit on the wait lane: each key still
 /// awaited pulses in the lane's color, and turns solid once struck; on a lane of keys each is
 /// marked too, a ring turning to a dot once struck, and the keys still awaited glow up behind the
-/// notes. See [the
+/// notes. A key a bent note's bend takes it to, which passes for it too, has a faint ring. See [the
 /// decision](../../../docs/decisions/playback.md#the-song-can-wait-for-the-players-notes-on-one-lane).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Awaited {
@@ -283,6 +283,9 @@ pub struct Awaited {
     pub keys: (u128, u128),
     /// Of those, the ones struck since the song stopped: lit solid.
     pub struck: (u128, u128),
+    /// Melodic keys that pass for a key still awaited, besides its own: the keys its bend takes it
+    /// to. Each has a faint ring, steady, and is not lit.
+    pub also: u128,
     /// Where the pulse of the keys still awaited stands, from 0 (faint) to 1 (strong).
     pub pulse: f32,
 }
@@ -331,6 +334,15 @@ impl Awaited {
     /// The melodic keys still awaited: awaited, and not struck yet.
     fn missing(&self) -> u128 {
         self.keys.0 & !self.struck.0
+    }
+
+    /// The melodic keys that pass for a key still awaited and are marked faintly: those
+    /// [`Awaited::also`] gives that are not awaited themselves, none without a wait lane.
+    fn also_marked(&self) -> u128 {
+        if self.lane.is_none() {
+            return 0;
+        }
+        self.also & !self.keys.0
     }
 
     /// The wait lane's color; `None` without one.
@@ -387,7 +399,9 @@ impl Awaited {
     /// Marks each key awaited on `keyboard`, its keys standing `h` tall from `y` and filled as
     /// `lit` says: a ring while it is still awaited, swelling with the pulse, and a solid dot once
     /// struck. The mark is near black or near white as the key's fill needs
-    /// ([`held_mark`]), so it reads on every key whatever color lights it.
+    /// ([`held_mark`]), so it reads on every key whatever color lights it. A key that passes for
+    /// one still awaited, the key its bend takes it to ([`Awaited::also`]), has a thinner ring
+    /// in half that ink, which does not pulse.
     fn draw_marks(
         &self,
         canvas: &mut WindowCanvas,
@@ -398,11 +412,12 @@ impl Awaited {
         if self.lane.is_none() || self.keys.0 == 0 {
             return Ok(());
         }
+        let also = self.also_marked();
         let range = keyboard.range();
         let mut pen = Shapes::default();
         for key in range.first..=range.last {
             let bit = 1u128 << key;
-            if self.keys.0 & bit == 0 {
+            if (self.keys.0 | also) & bit == 0 {
                 continue;
             }
             let Some(span) = keyboard.span(key) else {
@@ -411,7 +426,11 @@ impl Awaited {
             let (spot, fill) = awaited_spot(span, (y, h));
             let fill = lit[usize::from(key)].unwrap_or(fill);
             let ink = held_mark(fill);
-            if self.struck.0 & bit != 0 {
+            if also & bit != 0 {
+                let radius = spot.2 * 0.8;
+                pen.circle((spot.0, spot.1), radius, crate::color::mix(fill, ink, 0.5));
+                pen.circle((spot.0, spot.1), radius * 0.7, fill);
+            } else if self.struck.0 & bit != 0 {
                 pen.circle((spot.0, spot.1), spot.2 * 0.8, ink);
             } else {
                 let radius = spot.2 * (0.8 + 0.2 * self.pulse.clamp(0.0, 1.0));
@@ -11468,9 +11487,17 @@ mod tests {
             lane: Some(0),
             keys: (1 << 60 | 1 << 64, 0),
             struck: (1 << 64, 0),
+            also: 1 << 61 | 1 << 64,
             pulse: 0.5,
         };
         assert_eq!(awaited.missing(), 1 << 60);
+        // A key a bend takes a note to is marked faintly, unless it is awaited itself.
+        assert_eq!(awaited.also_marked(), 1 << 61);
+        let no_lane = Awaited {
+            lane: None,
+            ..awaited
+        };
+        assert_eq!(no_lane.also_marked(), 0);
     }
 
     #[test]
@@ -11480,6 +11507,7 @@ mod tests {
             lane: Some(1),
             keys: (1 << 60 | 1 << 64, 1 << 36),
             struck: (1 << 64, 0),
+            also: 0,
             pulse: 1.0,
         };
         let white = view::WHITE_KEY;
