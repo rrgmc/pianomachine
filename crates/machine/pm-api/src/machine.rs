@@ -47,6 +47,21 @@ pub struct FileOut {
 /// method may wait a moment for the app's main loop to do it on its frame, as a key or a click
 /// would; it must not wait on it for long.
 pub trait Controller: Send + Sync + 'static {
+    /// What `GET /discover` says, when it is not the app's: a song library's own answer. `None`,
+    /// the default, answers as the app, from what it shows. Called on the server's runtime, so it
+    /// must answer at once.
+    fn discovery(&self) -> Option<crate::dto::DiscoveryDto> {
+        None
+    }
+
+    /// Takes package `id` away, as a song library does (`DELETE /admin/packages/{id}`); answers
+    /// what it did in a sentence. The app takes none away over the network: its default refuses.
+    fn remove_package(&self, id: &str) -> Result<String, ControlError> {
+        Err(ControlError::Unknown(format!(
+            "no package {id} to remove here"
+        )))
+    }
+
     /// Opens `midi` as `entry` describes it (its parts, fixes and transpose, as a package stores
     /// them) and plays it from the start, in place of whatever was shown.
     fn play_upload(&self, midi: Vec<u8>, entry: SongEntry) -> Result<NowPlayingDto, ControlError>;

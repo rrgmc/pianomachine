@@ -309,10 +309,12 @@ impl Controller for TestMachine {
 
     fn packages(&self) -> Result<Vec<PackageDto>, ControlError> {
         Ok(vec![PackageDto {
+            id: "classics".into(),
             name: "Classics".into(),
             version: "1.0".into(),
             songs: 12,
             folder: false,
+            library: false,
         }])
     }
 

@@ -17,6 +17,7 @@ use crate::connect::{API_PATH, Reach};
 use crate::error::ApiError;
 use crate::live::Live;
 use crate::machine::Controller;
+use crate::routes::Extra;
 
 /// What every request shares: the app, what it shows, its code and the wrong codes counted.
 #[derive(Clone)]
@@ -99,7 +100,7 @@ fn open_path(path: &str) -> bool {
 
 /// The code a request gives: in [`auth::HEADER`], from a program, or in [`auth::COOKIE`], from
 /// a page.
-fn given_code(headers: &HeaderMap) -> Option<String> {
+pub fn given_code(headers: &HeaderMap) -> Option<String> {
     headers
         .get(auth::HEADER)
         .and_then(|value| value.to_str().ok())
@@ -110,7 +111,7 @@ fn given_code(headers: &HeaderMap) -> Option<String> {
 /// Whether a request comes from another site's page: a write it did not make here (a form or a
 /// fetch, which [`sm_web_guard::is_cross_site_headers`] finds by `Sec-Fetch-Site` and `Origin`),
 /// or a script of another site reading, which sends an `Origin` naming it.
-fn from_another_site(method: &Method, headers: &HeaderMap) -> bool {
+pub fn from_another_site(method: &Method, headers: &HeaderMap) -> bool {
     if sm_web_guard::is_cross_site_headers(method, headers) {
         return true;
     }
@@ -216,8 +217,22 @@ impl Server {
         controller: Arc<dyn Controller>,
         live: Arc<Live>,
     ) -> std::io::Result<Self> {
+        Self::start_with(port, reach, code, controller, live, Extra::default())
+    }
+
+    /// As [`Server::start`], serving what `extra` adds beside the app's routes: a song library's.
+    pub fn start_with(
+        port: u16,
+        reach: Reach,
+        code: &str,
+        controller: Arc<dyn Controller>,
+        live: Arc<Live>,
+        extra: Extra,
+    ) -> std::io::Result<Self> {
         let listener = TcpListener::bind(SocketAddr::from((reach.bind_address(), port)))?;
-        Self::serve(listener, reach, code, controller, live, |listener| listener)
+        Self::serve(listener, reach, code, controller, live, extra, |listener| {
+            listener
+        })
     }
 
     /// A test's home network: listens on the loopback address only, on a port of the system's
@@ -238,6 +253,22 @@ impl Server {
         controller: Arc<dyn Controller>,
         live: Arc<Live>,
     ) -> std::io::Result<Self> {
+        Self::start_seen_from_with(peer, code, controller, live, Extra::default())
+    }
+
+    /// As [`Server::start_seen_from`], with what `extra` adds: a song library's test.
+    ///
+    /// # Errors
+    ///
+    /// When no port can be had.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn start_seen_from_with(
+        peer: &crate::testing::Peer,
+        code: &str,
+        controller: Arc<dyn Controller>,
+        live: Arc<Live>,
+        extra: Extra,
+    ) -> std::io::Result<Self> {
         use axum::serve::ListenerExt as _;
         let listener = TcpListener::bind(SocketAddr::from((Reach::ThisDevice.bind_address(), 0)))?;
         let peer = peer.clone();
@@ -247,6 +278,7 @@ impl Server {
             code,
             controller,
             live,
+            extra,
             // A tap that does nothing: axum gives the address a listener accepts with as the
             // connection's `ConnectInfo` for a `TapIo` of any listener, and otherwise for its
             // own listeners only.
@@ -262,6 +294,7 @@ impl Server {
         code: &str,
         controller: Arc<dyn Controller>,
         live: Arc<Live>,
+        extra: Extra,
         wrap: impl FnOnce(tokio::net::TcpListener) -> L + Send + 'static,
     ) -> std::io::Result<Self>
     where
@@ -277,7 +310,8 @@ impl Server {
             .build()?;
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let (stopping, stopping_seen) = watch::channel(false);
-        let router = crate::routes::router(ApiState::new(controller, live, code, stopping_seen));
+        let router =
+            crate::routes::router_with(ApiState::new(controller, live, code, stopping_seen), extra);
         let thread = std::thread::Builder::new()
             .name("api".to_owned())
             .spawn(move || {

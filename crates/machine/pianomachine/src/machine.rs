@@ -190,6 +190,11 @@ impl Controller for Machine {
             let catalog = &app.songs.catalog;
             (catalog.packages.iter().enumerate())
                 .map(|(at, package)| PackageDto {
+                    id: if package.folder {
+                        String::new()
+                    } else {
+                        package.manifest.package.id.clone()
+                    },
                     name: package.manifest.package.name.clone(),
                     version: if package.folder {
                         String::new()
@@ -198,6 +203,7 @@ impl Controller for Machine {
                     },
                     songs: catalog.songs.iter().filter(|s| s.package == at).count(),
                     folder: package.folder,
+                    library: false,
                 })
                 .collect()
         })

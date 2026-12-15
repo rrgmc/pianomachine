@@ -128,7 +128,8 @@ pub struct AppDto {
 pub struct DiscoveryDto {
     /// The answer's own version (`discover::PROTOCOL_VERSION`).
     pub v: u32,
-    /// `pianomachine`, so a probe knows it found this app and not a router's page.
+    /// `pianomachine`, so a probe knows it found this app and not a router's page; `pm-library`
+    /// from a song library.
     pub app: String,
     /// The app's id.
     pub id: String,
@@ -136,6 +137,9 @@ pub struct DiscoveryDto {
     pub name: String,
     /// The build's version.
     pub version: String,
+    /// A song library's only: whether reading it needs its read password. Absent from an app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auth: Option<bool>,
 }
 
 /// The song open.
@@ -413,6 +417,10 @@ pub enum TransportCommand {
 /// A package the song list reads: `GET /packages`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackageDto {
+    /// Its id, which `DELETE /admin/packages/{id}` names it by on a song library; empty for a
+    /// folder of loose files.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub id: String,
     /// What the player sees it called.
     pub name: String,
     /// Its curator's version; empty for a folder of loose files.
@@ -423,6 +431,10 @@ pub struct PackageDto {
     /// Whether it is a folder of loose MIDI and KAR files rather than a package.
     #[serde(default)]
     pub folder: bool,
+    /// Whether it is the song library's copy, not one of the device's own
+    /// (`docs/decisions/library.md`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub library: bool,
 }
 
 /// A favorites folder: `GET /favorites/folders`.

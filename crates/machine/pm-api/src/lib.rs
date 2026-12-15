@@ -38,6 +38,7 @@ pub mod discover;
 pub mod dto;
 pub mod error;
 pub mod handlers;
+pub mod library;
 pub mod live;
 pub mod machine;
 pub mod page;

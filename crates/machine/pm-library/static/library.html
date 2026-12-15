@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/library.css">
+<script id="words" type="application/json">{{words}}</script>
+<script src="/static/ui.js" defer></script>
+<script src="/static/library.js" defer></script>
+</head>
+<body>
+<div id="toasts" class="toasts"></div>
+
+<!-- The library's name and its two tabs. -->
+<header class="top">
+  <h1 id="name">{{title}}</h1>
+  <nav class="tabs">
+    <button type="button" id="tab-library" data-t="tab-library"></button>
+    <button type="button" id="tab-songs" data-t="tab-songs"></button>
+  </nav>
+</header>
+
+<!-- Asked for from the network only, until the code is given. -->
+<section class="login" id="login" hidden>
+  <h2 data-t="login-title"></h2>
+  <p class="hint" data-t="login-hint"></p>
+  <form id="login-form">
+    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
+           pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+    <button class="primary" type="submit" data-t="login-send"></button>
+  </form>
+  <p class="said bad" id="login-said" aria-live="polite"></p>
+</section>
+
+<main id="main" hidden>
+  <!-- The Library tab: what it is, where it is, its code, its counts, its name and who may read. -->
+  <section id="library" class="cards" hidden>
+    <div class="card">
+      <h2 data-t="about-title"></h2>
+      <p id="counts"></p>
+      <p class="hint" data-t="about-addresses"></p>
+      <ul id="addresses" class="addresses"></ul>
+      <p id="code-line" hidden><span data-t="about-code"></span> <strong id="code"></strong></p>
+      <p class="hint" id="code-hint" data-t="about-code-hint" hidden></p>
+      <p class="hint" id="version"></p>
+    </div>
+    <div class="card">
+      <h2 data-t="name-title"></h2>
+      <form id="name-form" class="row">
+        <input type="text" id="name-field" maxlength="40" required>
+        <button type="submit" data-t="name-save"></button>
+      </form>
+    </div>
+    <div class="card">
+      <h2 data-t="read-title"></h2>
+      <p id="read-state"></p>
+      <form id="read-form" class="row">
+        <input type="password" id="read-field" autocomplete="new-password" data-t-placeholder="read-new">
+        <button type="submit" class="primary" data-t="read-set"></button>
+      </form>
+      <button type="button" id="read-open" data-t="read-open" hidden></button>
+    </div>
+  </section>
+
+  <!-- The Songs tab: send packages, and see and take away what it holds. -->
+  <section id="songs" hidden>
+    <div class="drop" id="drop">
+      <label class="button primary">
+        <span data-t="songs-send"></span>
+        <input type="file" id="send-files" multiple accept=".pmpkg" hidden>
+      </label>
+      <span class="hint" data-t="songs-send-hint"></span>
+    </div>
+    <p class="hint" id="songs-none" data-t="songs-none" hidden></p>
+    <ul class="packages" id="packages"></ul>
+  </section>
+</main>
+</body>
+</html>

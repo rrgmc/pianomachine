@@ -131,6 +131,9 @@ pub async fn get_state(State(state): State<ApiState>) -> Json<StateDto> {
 /// `GET /api/v1/discover`: what the app is, open to the network without the code, for a remote's
 /// sweep (`crate::discover`); what its mDNS announcement says.
 pub async fn get_discover(State(state): State<ApiState>) -> Json<crate::dto::DiscoveryDto> {
+    if let Some(own) = state.controller().discovery() {
+        return Json(own);
+    }
     let app = state.live().app();
     Json(crate::dto::DiscoveryDto {
         v: crate::discover::PROTOCOL_VERSION,
@@ -138,6 +141,7 @@ pub async fn get_discover(State(state): State<ApiState>) -> Json<crate::dto::Dis
         id: app.id,
         name: app.device,
         version: app.version,
+        auth: None,
     })
 }
 
@@ -567,6 +571,17 @@ async fn transport(state: &ApiState, command: TransportCommand) -> ApiResult<Sta
 /// `GET /api/v1/packages`: the packages the song list reads, as `km-api`'s.
 pub async fn get_packages(State(state): State<ApiState>) -> ApiResult<Json<Vec<PackageDto>>> {
     ask(&state, Controller::packages).await.map(Json)
+}
+
+/// `DELETE /api/v1/admin/packages/{id}`: takes a package away, `km-api`'s route: a song library's,
+/// which every device using it then loses too. The app refuses it ([`Controller::remove_package`]).
+pub async fn remove_package(
+    State(state): State<ApiState>,
+    RoutePath(id): RoutePath<String>,
+) -> ApiResult<Json<ReportDto>> {
+    ask(&state, move |c| c.remove_package(&id))
+        .await
+        .map(|report| Json(ReportDto { report }))
 }
 
 /// `GET /api/v1/favorites/folders`: the favorites folders, which `POST /favorites` names one of.

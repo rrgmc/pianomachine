@@ -1,0 +1,50 @@
+[package]
+name = "pm-library"
+description = "The song library: one computer holds the home's packages for every PianoMachine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "pm-library"
+path = "src/main.rs"
+
+[dependencies]
+# The app's routes, guard, code and advert, which a library serves with the same meaning.
+pm-api = { workspace = true }
+# Reading the packages it holds.
+pm-pkg = { workspace = true }
+# The packages folder served to every device, which each keeps a copy of.
+sm-mirror = { workspace = true }
+# The optional read password and the token it issues.
+sm-web-guard = { workspace = true, features = ["password"] }
+# The page's stylesheet and its toasts, as the admin page's.
+sm-web-static = { workspace = true }
+# The page's words.
+sm-locale = { workspace = true }
+axum = { workspace = true }
+tokio = { workspace = true, features = ["fs"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+anyhow = { workspace = true }
+# The per-user data folder.
+directories = { workspace = true }
+# An id and a code made at the first start, and temporary names.
+getrandom = { workspace = true }
+
+[features]
+# `Library::serve_seen_from`, a test's home network (`pm-api`'s `testing`); never in a release.
+testing = ["pm-api/testing"]
+
+[dev-dependencies]
+# Itself with a test's home network, so `cargo test` reaches it with no feature named.
+pm-library = { path = ".", features = ["testing"] }
+tower = { workspace = true, features = ["util"] }

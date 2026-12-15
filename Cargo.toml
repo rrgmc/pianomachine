@@ -29,6 +29,8 @@ members = [
     "crates/machine/pm-machine-android",
     # Its HTTP control API, laid out as KaraokeMachine's `km-api`.
     "crates/machine/pm-api",
+    # The song library, as KaraokeMachine's `km-library`: one computer's packages for every device.
+    "crates/machine/pm-library",
     # The first, spec-based builder, and the command line over its specs for scripts.
     "crates/machine/pm-pack",
     # The Package Builder, laid out as KaraokeMachine's `tools/cmd/km-package-builder`.
@@ -68,6 +70,8 @@ sm-text = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.9.1" }
 sm-ui = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.9.1" }
 sm-web-guard = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.9.1" }
 sm-web-static = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.9.1" }
+# A folder kept in step with a server's list: the song library's packages, copied to each device.
+sm-mirror = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.9.1" }
 sm-folders = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.9.1" }
 sm-webshell = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.9.1" }
 sm-pkg = { git = "https://github.com/rrgmc/songmachine-lib", tag = "v0.9.1" }
