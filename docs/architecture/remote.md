@@ -19,7 +19,7 @@ different thing.
 | `remote/frame.rs` | The title row and the bottom bar (`pm-display`'s `SongFrame`), the compact menu, the card shown while connecting |
 | `remote/stage.rs` | The Stage's boxes, and the Lanes and Parts panels (empty until the plan's milestone 3) |
 | `remote/panels.rs` | Practice, View, Settings and Views, from their descriptions (empty until milestone 2) |
-| `remote/songs.rs` | The song list (a card saying the other app shows it, until milestone 4) |
+| `remote/songs.rs` | The song list: the other app's, paged, searched and filtered, with its stars and folders |
 | `remote/connect.rs` | `ConnectForm`: the address and the code typed, as a list over the song list |
 
 Each later milestone owns one file; `mod.rs` calls the functions each stub already has (`draw_stage`,
@@ -64,6 +64,67 @@ The time is carried forward on this device's clock at the song's speed from the 
 app sent (or the last transport press), up to the song's end or the loop's; the app sends the
 transport at each change and once a second while playing. A seek is sent one at a time, the last
 asked winning, so a drag along the bar does not queue a request a pixel.
+
+## The song list
+
+`remote/songs.rs` draws the other app's song list with `pm-display`'s own `BrowserLayout` and
+`draw_browser`, in the window's room as the app draws its own, so the two look alike to the pixel
+but for the title row: no Install, Folder, Open a file, From a phone or Remote, and a **Leave**
+(`BrowserFrame::leave`, `BrowserHit::Leave`, `Glyph::Close`) at its right end, beside *Back to the
+song* while a song is open.
+
+**It is not `SongList`.** `SongList` is the whole of this app's list over its catalog: the songs
+are indices into `Catalog::songs`, the search and filters are run here (`browser::matching`),
+Recent and the favorites are the shared file's, the settings remember the language and the table,
+and half of it is the system's dialogs. The remote has none of that: the songs are the other
+app's, a page at a time, already searched and filtered by it. Abstracting `SongList` over a data
+source would have put a page cache and a network's answers under every one of its methods for one
+caller. So `Songs` keeps what the screen needs (the search typed and sent, the filter, the
+language, the pages, the first in view and the selection, the lists open) and borrows the pieces
+that are only views: the layout and its hits, `favorites_menu::Menu` (a song's folders, a folder's
+own list), `song_filter::FilterList` and `song_language::SongLanguageList`. The keys are the app's
+list's, less what opens files.
+
+- **Paged**: `GET /songs` a hundred at a time (`PAGE`), as the admin page does: the page the view
+  is in, and the next once the view comes within a quarter of a page of it, never the whole list.
+  Each page asked is kept in order (`Flying`: its path, its generation, the copy's version when
+  asked) and matched to its answer by path, the command thread answering in order. A new search,
+  filter or language raises the generation and starts from the top; a page answered for an older
+  one is dropped.
+- **The search** is shown as typed and sent as `q` once it rests 300 ms (`SEARCH_REST`), checked
+  in `Remote::poll`; emptying it (its cross, Esc) goes at once. Typing is the app's
+  (`typing::backspace`, Ctrl+Backspace taking it all; on a touch screen only once the search is
+  tapped).
+- **The filters**: All, Recent, a chip a package and one for the folder of loose files (`GET
+  /packages`, its `folder`; a chip counts the packages without that folder, so `package=` is
+  mapped back to the API's place), the favorites folders (`library.folders`), and the language
+  chip and list (`GET /songs/languages`), the chip worded in this device's language. The packages
+  and languages are asked again when the library's song or package count changes.
+- **A tap** opens the song on release, unless the finger moved more than 10 points: then it
+  scrolls the songs a line per row's height, as the app's own list follows a finger (the remote
+  receives the touch mouse's events raw, before the app's touch handling). The scroll bar drags.
+  Opening is `POST /songs/open`, a press through the copy that shows the song at once, so the
+  remote is on the song screen before the app answers; refused, the list shows again with why.
+- **A star** opens the song's folders list (`Menu::song`), as on the app. Putting the song in a
+  folder or taking it out is `POST /favorites/folders/{folder}/songs`, a press through the copy
+  (which also sets the open song's `folders` when it is that song); its row shows the change at
+  once from a `Star` kept beside the pages, until a page asked after the copy reached the reply's
+  version comes, so it never flickers back between the reply and the page; a refused one goes at
+  once. A new folder made from the list is `POST /favorites/folders` and then the star into it,
+  last, in that order on the command thread. A folder's own list (`Menu::remote_folder`) is Rename
+  (`PUT …/name`, shown at once in the chips) and Delete (asked twice, `DELETE`); the app's reply,
+  its own sentence, is shown over the list for four seconds.
+- **The `library` event** (a star, a folder, Recent, a package) marks the pages stale: the next
+  poll raises the generation, forgets the pages out of view and asks again for those in view,
+  which stay shown until they come, so the place is kept. While the remote shows the song screen
+  nothing is asked; the list catches up when it shows.
+- **Left out**: opening a file, the folders of loose files, Install, importing and exporting
+  favorites, a folder's QR code and scanning one, the update offer: each reads or writes this
+  device's files, or is the other app's own screen's.
+
+`Remote::settled` (the state, no press pending, and on the list its pages, packages and languages
+answered) is what `--screenshot` waits for; `--search` applies to the remote's list too
+(`Remote::search_songs`).
 
 ## In the app
 
