@@ -140,6 +140,15 @@ impl App {
                 y,
                 ..
             } => remote.press_at(&look, (x * scale, y * scale)),
+            Event::MouseButtonDown {
+                mouse_btn: MouseButton::Right,
+                x,
+                y,
+                ..
+            } => {
+                remote.press_right(&look, (x * scale, y * scale));
+                Outcome::Stay
+            }
             Event::MouseMotion {
                 x, y, mousestate, ..
             } => {

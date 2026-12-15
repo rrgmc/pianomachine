@@ -120,8 +120,8 @@ impl Remote {
             FrameHit::Panel(id) => self.toggle_panel(id),
             FrameHit::Every(on) => self.set_every(on),
             FrameHit::Band => self.band(),
-            // The ports are chosen in Settings, as the admin page offers them.
-            FrameHit::Midi(_) => self.frame.panel = Some(PanelId::Settings),
+            // The ports listed, as the app's click lists them.
+            FrameHit::Midi(index) => self.midi_tag(index),
             FrameHit::Restart => self.restart(now),
             FrameHit::PlayPause => self.play_pause(now),
             FrameHit::Seek => {
@@ -293,9 +293,9 @@ impl Remote {
         let every = self.copy.stage().is_some_and(|s| s.every);
         let panel = self.frame.panel.map(|id| match id {
             PanelId::Lanes | PanelId::Parts => MenuItem::Lanes,
-            PanelId::Practice => MenuItem::Sheet(Sheet::SpeedLoop),
-            PanelId::View => MenuItem::Sheet(Sheet::View),
-            PanelId::Settings => MenuItem::Sheet(Sheet::Sound),
+            PanelId::Practice | PanelId::View | PanelId::Settings => {
+                MenuItem::Sheet(self.shown_sheet().unwrap_or(Sheet::View))
+            }
         });
         let room = look.room;
         let view = MenuView {
@@ -363,11 +363,7 @@ impl Remote {
                     MenuItem::All => self.set_every(true),
                     MenuItem::Stage => self.set_every(false),
                     MenuItem::Lanes => self.toggle_panel(PanelId::Lanes),
-                    MenuItem::Sheet(sheet) => self.toggle_panel(match sheet {
-                        Sheet::View => PanelId::View,
-                        Sheet::SpeedLoop | Sheet::Transpose | Sheet::Metronome => PanelId::Practice,
-                        _ => PanelId::Settings,
-                    }),
+                    MenuItem::Sheet(sheet) => self.menu_sheet(sheet),
                     MenuItem::Page => {}
                 }
             }
