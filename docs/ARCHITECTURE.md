@@ -22,6 +22,7 @@ Two neighbors worth knowing before you start:
 | [`packaging.md`](architecture/packaging.md) | `pm-pkg` and `pm-pack`: the container, the manifest, the catalog, specs, building packages |
 | [`app.md`](architecture/app.md) | `pianomachine`: the window, the two screens, the data folder, the command line; `pm-machine-core`, the machine under it; the compact layout a small screen gets |
 | [`api.md`](architecture/api.md) | `pm-api`: the app's HTTP API on this device or the home network, KaraokeMachine's `km-api` in shape: every route, the live channel, the panels described, the code |
+| [`library.md`](architecture/library.md) | `pm-library`, the song library one computer serves the house, and a device's side (`pm_machine_core::library`): its routes, the read password, the copy and the catalog read beside the device's own |
 | [`remote.md`](architecture/remote.md) | The app as another app's remote (`pm_machine_core::remote`): the client and its live channel, the copy of the state and the presses shown before the app has them, the screen drawn with the app's own widgets |
 | [`package-builder.md`](architecture/package-builder.md) | `pm-package-builder`, `pm-curation`, `pm-locale`: the curation tool over a folder, its database, scan, pages, song editing and translations |
 | [`ios.md`](architecture/ios.md) | The app on the iPhone and the iPad: `pm-machine-ios`, the Xcode shell, the container's folders, the bundled font, the build and what the screen needed |
@@ -47,6 +48,7 @@ crates/machine/pm-machine-core  under the screens: settings, bank,        -> pm-
                                 window, the device run, update checks       update-check
 crates/machine/pianomachine     the app                                  -> pm-machine-core, all of the above
 crates/machine/pm-pack          the command line over specs              -> pm-pkg
+crates/machine/pm-library       the song library, headless               -> pm-api, pm-pkg, sm-mirror, sm-web-guard
 crates/machine/pm-machine-ios   the iOS app's static library            -> pianomachine, pm-machine-core
 crates/machine/pm-machine-android  the Android app's library (cdylib)    -> pianomachine, pm-machine-core
 tools/cmd/pm-package-builder    the Package Builder                      -> pm-curation, pm-audio, pm-bank, pm-api

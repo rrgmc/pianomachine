@@ -303,6 +303,7 @@ impl From<sm_ui::Glyph> for Glyph {
             G::Grid => Self::Every,
             G::List => Self::Rows,
             G::Bolt => Self::Bolt,
+            G::Check => Self::Check,
         }
     }
 }

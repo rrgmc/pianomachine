@@ -500,6 +500,9 @@ pub struct PanelState {
     pub screen_on: Option<ScreenOn>,
     /// Who the API listens to, and where the home network reaches it; `None` leaves the rows out.
     pub api: Option<ApiRows>,
+    /// The song library whose packages the song list shows beside the device's own, by name;
+    /// `None` with none chosen. Shown with the API's rows, since the admin page chooses it.
+    pub song_library: Option<String>,
     /// Looking for a newer release; `None` leaves its rows out.
     pub updates: Option<UpdateRows>,
     /// The sections folded to their heading; every other is open.
@@ -2021,6 +2024,13 @@ fn general_section(rows: &mut Rows, state: &PanelState) {
                     Control::Button(w("panel-api-show"), SideHit::ApiCard),
                 );
             }
+            let library =
+                (state.song_library.clone()).unwrap_or_else(|| w("panel-song-library-none"));
+            rows.row(
+                &w("panel-song-library"),
+                Some(&w("panel-song-library-hint")),
+                Control::Value(&library),
+            );
         }
     });
 }

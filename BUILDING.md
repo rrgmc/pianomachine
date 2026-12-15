@@ -71,6 +71,21 @@ network is plain TCP and runs either way, at the remote's own API port, so trial
 | `task screenshot:phone [PHONE=landscape] OUT=…` | draws the song list in the compact layout at an iPhone 15's size, portrait unless `PHONE=landscape`, into `screenshot.bmp` (`OUT=shot.png` for a PNG); with `SONG=` the song `AT=` seconds in, and `LANE=A:1` `LANE2=B:2` `PANEL=lanes` `MENU=1` its lanes, a sheet and the menu |
 | `task builder DIR=… -- --init` | the PM Package Builder, starting to curate a folder; `task builder` alone opens the folder opened last (`-- --pick` to choose) |
 | `task pack -- spec songs.json a.kar b.mid` | `pm-pack`, the command line over specs (also `score`, `build`, `describe`) |
+| `task library -- --port N --data-dir DIR` | `pm-library`, the [song library](#the-song-library), headless |
+
+### The song library
+
+`pm-library` is the song library ([the guide](docs/GUIDE.md#a-song-library-for-the-house),
+[the decisions](docs/decisions/library.md)): no window, no sound, a page and the routes devices copy
+from. It is not in the release carriers yet; run it from source. It prints its page's address and
+its code at start, listens on 7372 unless `--port` says otherwise, and keeps its settings, packages
+and log in `--data-dir`, else in the system's data folder (`PianoMachine Library`, or
+`pianomachine-library` on Linux). To try it, keep it off the default port and your own library, as
+below, then choose it on a trial app's page by its address:
+
+```sh
+task library -- --port 7572 --data-dir local/trial-library
+```
 
 ### MIDI
 

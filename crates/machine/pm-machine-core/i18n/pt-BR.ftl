@@ -171,6 +171,17 @@ open-cannot-open = Não foi possível abrir { $name }: { $error }
 open-no-folder = Não foi possível adicionar { $name }: este sistema não tem pasta de pacotes
 open-name-taken = Não foi possível adicionar { $name }: { $folder } já tem 32 arquivos de outros pacotes com o nome dele
 open-cannot-copy = Não foi possível adicionar { $name } a { $folder }: { $error }
+
+## Uma biblioteca de músicas escolhida na página de administração: por que não foi
+library-not-an-address = { $address } não é um endereço.
+library-unreachable = A biblioteca de músicas em { $address } não está respondendo.
+library-not-a-library = { $address } não é uma biblioteca de músicas.
+library-not-the-one = Outra biblioteca de músicas responde em { $address }.
+library-password-needed = A biblioteca de músicas pede a senha de leitura.
+library-wrong-password = Essa não é a senha de leitura da biblioteca de músicas.
+library-too-many-tries = Senhas erradas demais. Espere um minuto e tente de novo.
+library-failed = Não foi possível usar a biblioteca de músicas: { $error }
+library-failed-no-folder = Este aparelho não tem uma pasta onde guardar as músicas de uma biblioteca.
 folder-cannot-open = Não foi possível abrir { $folder }: { $error }
 # F11 com Tocar de fora desligado: não há página para abrir.
 api-page-off = Nenhuma página para abrir: Tocar de fora está desligado

@@ -59,6 +59,10 @@ pub enum ApiError {
     /// The app cannot do it now.
     #[error("{0}")]
     Unavailable(String),
+    /// A song library wants its read password, or was given a wrong one: the app's sentence
+    /// says which, and a page shows it as it comes, with a box for the password.
+    #[error("{0}")]
+    PasswordNeeded(String),
     /// Our bug.
     #[error("{0}")]
     Internal(String),
@@ -80,6 +84,7 @@ impl ApiError {
             Self::NoSong => StatusCode::CONFLICT,
             Self::Rejected(_) => StatusCode::UNPROCESSABLE_ENTITY,
             Self::Unavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+            Self::PasswordNeeded(_) => StatusCode::FORBIDDEN,
             Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -101,6 +106,7 @@ impl ApiError {
             Self::NoSong => "no_song",
             Self::Rejected(_) => "rejected",
             Self::Unavailable(_) => "unavailable",
+            Self::PasswordNeeded(_) => "password_needed",
             Self::Internal(_) => "internal",
         }
     }
@@ -120,6 +126,7 @@ impl ApiError {
         "no_song",
         "rejected",
         "unavailable",
+        "password_needed",
         "internal",
     ];
 }
@@ -131,6 +138,7 @@ impl From<ControlError> for ApiError {
             ControlError::Unknown(what) => Self::Unknown(what),
             ControlError::NoSong => Self::NoSong,
             ControlError::Unavailable(why) => Self::Unavailable(why),
+            ControlError::PasswordNeeded(why) => Self::PasswordNeeded(why),
         }
     }
 }

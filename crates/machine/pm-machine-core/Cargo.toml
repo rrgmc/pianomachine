@@ -50,12 +50,18 @@ pm-api = { workspace = true, features = ["display"] }
 # `remote`'s client: plain HTTP on threads of its own, as the Package Builder's, but blocking, since
 # nothing else here runs an async runtime.
 reqwest = { workspace = true, features = ["blocking"] }
+# `library`: a song library's packages copied to this device, kept in step with its manifest.
+sm-mirror = { workspace = true }
+# `library`'s refusals.
+thiserror = { workspace = true }
 
 [dev-dependencies]
 # `share`'s links read back off their QR codes, as a camera would read them.
 rqrr = { workspace = true }
 # `remote`'s client and copy, against an in-memory app served on this device.
 pm-api = { workspace = true, features = ["testing"] }
+# `library`: a device choosing a real song library and copying its packages.
+pm-library = { path = "../pm-library", features = ["testing"] }
 
 # SDL static everywhere but Android, and shared there; the reason, and why every crate naming
 # `sdl3` declares it, is beside the same split in `pm-ui`'s Cargo.toml.

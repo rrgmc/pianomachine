@@ -26,6 +26,23 @@ songs-none = No song matches.
 songs-more = More songs
 songs-open = Open on PianoMachine
 
+## The song library, on the song list
+library-title = Song library
+library-none = none
+library-hint = A computer in the house running the song library (pm-library) keeps packages for every device. Pick one found on the home network, or type its address.
+library-find = Find libraries
+library-found-none = No song library answered on the home network.
+library-address = Address, such as 192.168.1.20
+library-password = Its read password
+library-use = Use this library
+library-leave = Stop using it
+library-mark = library
+library-state-copying = Copying its packages from %address%…
+library-state-ready = %packages% packages, %songs% songs, from %address%.
+library-state-unreachable = %address% is not answering; the songs already copied stay.
+library-state-password = The library's read password changed: choose it again with the new one.
+library-state-failed = Its packages could not be copied; the songs already copied stay.
+
 ## The favorites
 star-title = Favorites folders
 folder-new = New folder
@@ -134,4 +151,5 @@ error-too-large = That file is larger than PianoMachine takes.
 error-no-song = No song is open in PianoMachine.
 error-rejected = PianoMachine could not take that.
 error-unavailable = PianoMachine cannot do that now. Try again in a moment.
+error-password-needed = The song library wants its read password.
 error-internal = Something went wrong in PianoMachine.

@@ -1707,6 +1707,43 @@ picker. A phone's screen, small, has the Lanes panel as a sheet, with **Shape** 
 For one run, `--remote ADDRESS` (with `--remote-code CODE` for one on the network) starts the app
 controlling that one, without remembering it.
 
+### A song library for the house
+
+A **song library** is one computer in the house that keeps packages for every PianoMachine on the
+home network: put a package there once, and every phone, tablet, television and computer that uses
+the library lists its songs. The library is a program of its own, **`pm-library`**, with no window
+and no sound; it runs in the background on a computer that stays on. It is not in the downloads yet:
+[BUILDING.md](../BUILDING.md#the-song-library) says how to run it from source.
+
+**The library's page.** Started, `pm-library` prints its address and a six-digit **code** (and
+writes them to its log). Open the address in a browser: on the same computer the page needs no code,
+and from another device it asks for it once, as PianoMachine's page does. **Songs** lists the
+library's packages: **Send packages** (or drop `.pmpkg` files on the page) adds them, a newer
+version of a package replacing the older, and **Take away**, pressed twice, removes one from every device.
+**Library** shows its name, which you can change, its address and code, and how many packages and
+songs it holds. It listens on port 7372; `--port N` picks another, and `--data-dir DIR` keeps its
+packages and settings somewhere other than the usual place.
+
+**A read password**, set on the Library tab, keeps devices that do not know it from copying the
+library's packages; a device asks for it once, when it is chosen, and keeps a token rather than the
+password. Only the library's page sets or changes it, and **Open reading again** takes it away. A
+device chosen before the password changed stops copying until it is chosen again with the new one.
+
+**Using a library.** On a device, open PianoMachine's [page](#the-page-in-a-browser) and, on the
+song list, open **Song library**. **Find libraries** lists those on the home network; pick one, or
+type its address (`192.168.1.20`, the port then 7372) and choose **Use this library**. A library
+with a read password asks for it then. From then on the device copies the library's packages, whole,
+into its own data folder, and its song list shows them beside its own: a package the device has
+itself, by the same id, is shown once, the device's own. The copy is brought up to date when the
+device starts and every five minutes after, so a package sent to the library shows on every device
+a few minutes later; songs already copied keep playing while the library's computer is off. The
+packages filter on the page marks a library's packages with *library*, and **Settings** on the
+device's own screen shows, under General, which library it uses.
+
+A device uses one library at a time; choosing another replaces it. **Stop using it** deletes the
+copy, and the library's songs leave the list (favorites keep them, and show them again if they come
+back). A library whose address changes is found again on the home network by its id.
+
 ## Making packages
 
 A package holds songs together with their parts, as its curator defined them. There are two ways to

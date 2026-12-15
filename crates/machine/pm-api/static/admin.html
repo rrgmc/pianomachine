@@ -73,6 +73,25 @@
       </label>
       <span class="hint" data-t="songs-send-hint"></span>
     </div>
+    <!-- The song library whose packages this device lists beside its own: which, how its copy
+         stands, and choosing one (docs/decisions/library.md). -->
+    <details class="song-library" id="song-library">
+      <summary><span data-t="library-title"></span>: <span id="library-now"></span></summary>
+      <div id="library-using" hidden>
+        <p class="hint" id="library-state"></p>
+        <button type="button" id="library-leave" data-t="library-leave"></button>
+      </div>
+      <div id="library-choosing">
+        <p class="hint" data-t="library-hint"></p>
+        <button type="button" id="library-find" data-t="library-find"></button>
+        <ul class="found" id="library-found"></ul>
+        <form class="tools" id="library-form">
+          <input type="text" id="library-address" autocomplete="off" required>
+          <input type="password" id="library-password" autocomplete="off" hidden>
+          <button class="primary" type="submit" data-t="library-use"></button>
+        </form>
+      </div>
+    </details>
     <div class="filters">
       <input type="search" id="search" autocomplete="off">
       <select id="filter"></select>

@@ -413,6 +413,13 @@ impl ConnectForm {
 /// card's `http://192.168.1.5:7370/admin/`, or `[::1]:7370`; the API's port when none is given.
 #[must_use]
 pub fn parse_address(typed: &str) -> Option<(String, u16)> {
+    parse_address_or(typed, pm_api::DEFAULT_PORT)
+}
+
+/// As [`parse_address`], with `default` the port of an address typed without one: a song
+/// library's (7372) rather than an app's.
+#[must_use]
+pub fn parse_address_or(typed: &str, default: u16) -> Option<(String, u16)> {
     let typed = typed.trim();
     let rest = (typed.strip_prefix("http://"))
         .or_else(|| typed.strip_prefix("https://"))
@@ -432,7 +439,7 @@ pub fn parse_address(typed: &str) -> Option<(String, u16)> {
     }
     let port = match port {
         Some(port) => port.parse().ok().filter(|&p| p != 0)?,
-        None => pm_api::DEFAULT_PORT,
+        None => default,
     };
     Some((host.to_owned(), port))
 }

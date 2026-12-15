@@ -225,7 +225,40 @@ impl Catalog {
     /// and the packages still load.
     #[must_use]
     pub fn scan_with(dirs: &[PathBuf], folder: Option<&Path>) -> Self {
+        Self::scan_beside(dirs, None, folder)
+    }
+
+    /// As [`Catalog::scan_with`], with a song library's copy (`library`) read after `dirs` and
+    /// before the folder of loose files: a package of it the device holds already is skipped
+    /// without a problem, since the device's own copy is the one the person put there
+    /// (`docs/decisions/library.md`). A copy not there yet is nothing to report either.
+    #[must_use]
+    pub fn scan_beside(dirs: &[PathBuf], library: Option<&Path>, folder: Option<&Path>) -> Self {
         let mut catalog = Self::scan_packages(dirs);
+        if let Some(library) = library {
+            let own: Vec<String> = (catalog.packages.iter())
+                .map(|p| p.manifest.package.id.clone())
+                .collect();
+            let mut copy = Self::scan_packages(&[library.to_path_buf()]);
+            if !library.is_dir() {
+                copy.problems.clear();
+            }
+            let offset = catalog.packages.len();
+            let mut kept = Vec::new();
+            for (at, package) in copy.packages.into_iter().enumerate() {
+                if own.contains(&package.manifest.package.id) {
+                    continue;
+                }
+                let index = offset + kept.len();
+                for mut song in copy.songs.iter().filter(|s| s.package == at).cloned() {
+                    song.package = index;
+                    catalog.songs.push(song);
+                }
+                kept.push(package);
+            }
+            catalog.packages.extend(kept);
+            catalog.problems.extend(copy.problems);
+        }
         if let Some(folder) = folder {
             catalog.add_folder(folder);
         }
@@ -555,6 +588,69 @@ mod tests {
         let mut out = Vec::new();
         smf.write_std(&mut out).expect("write");
         out
+    }
+
+    /// Writes a package of `songs` one-note songs with the id `id` into `dir`.
+    fn write_package(dir: &Path, id: &str, songs: u32) {
+        use crate::{PackageBuilder, PackageMeta, SongEntry};
+        let mut builder = PackageBuilder::new(PackageMeta {
+            id: id.to_owned(),
+            name: format!("Package {id}"),
+            version: "1".to_owned(),
+            publisher: None,
+            created: None,
+        });
+        for number in 1..=songs {
+            let entry: SongEntry = serde_json::from_str(&format!(
+                r#"{{"number": {number}, "title": "{id} {number}", "file": "", "duration_ms": 0,
+                    "parts": [{{"name": "Piano", "selectors": [{{"channel": 0}}]}}]}}"#
+            ))
+            .unwrap();
+            builder.add(entry, one_note()).unwrap();
+        }
+        std::fs::create_dir_all(dir).unwrap();
+        builder.write(&dir.join(format!("{id}.pmpkg"))).unwrap();
+    }
+
+    #[test]
+    fn a_librarys_copy_is_read_after_the_devices_own_and_never_twice() {
+        let root = std::env::temp_dir().join(format!("pm-library-scan-{}", std::process::id()));
+        let (own, copy) = (root.join("own"), root.join("copy"));
+        write_package(&own, "shared", 1);
+        write_package(&copy, "shared", 2);
+        write_package(&copy, "theirs", 3);
+
+        let c = Catalog::scan_beside(std::slice::from_ref(&own), Some(&copy), None);
+        assert!(
+            c.problems.is_empty(),
+            "a package on both is no problem: {:?}",
+            c.problems
+        );
+        let ids: Vec<&str> = c
+            .packages
+            .iter()
+            .map(|p| p.manifest.package.id.as_str())
+            .collect();
+        assert_eq!(ids, ["shared", "theirs"]);
+        assert!(
+            c.packages[0].path.starts_with(&own),
+            "the device's own copy wins"
+        );
+        assert_eq!(
+            c.songs.len(),
+            4,
+            "one of the device's, three of the library's"
+        );
+        assert!(c.songs.iter().all(|s| s.package < c.packages.len()));
+        assert_eq!(c.songs.iter().filter(|s| s.package == 1).count(), 3);
+
+        let none = Catalog::scan_beside(&[own], Some(&root.join("not-yet")), None);
+        assert!(
+            none.problems.is_empty(),
+            "a copy not made yet: {:?}",
+            none.problems
+        );
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

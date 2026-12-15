@@ -19,7 +19,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::{APP, NAME_CHARS, Sighting, is_id};
+use super::{APP_SERVICE, NAME_CHARS, Service, Sighting, is_id};
 use crate::connect::{self, API_PATH};
 use crate::dto::DiscoveryDto;
 
@@ -135,7 +135,18 @@ pub fn order(ip: Ipv4Addr, prefix: u8) -> Vec<Ipv4Addr> {
 }
 
 /// What an HTTP answer says, when it is a PianoMachine's discovery answer.
+#[cfg(test)]
 fn read_answer(answer: &[u8], host: Ipv4Addr, port: u16) -> Option<Sighting> {
+    read_answer_for(&APP_SERVICE, answer, host, port)
+}
+
+/// What an HTTP answer says, when it is `service`'s discovery answer.
+fn read_answer_for(
+    service: &Service,
+    answer: &[u8],
+    host: Ipv4Addr,
+    port: u16,
+) -> Option<Sighting> {
     let text = std::str::from_utf8(answer).ok()?;
     let (head, body) = text.split_once("\r\n\r\n")?;
     let status = head.lines().next()?;
@@ -143,14 +154,14 @@ fn read_answer(answer: &[u8], host: Ipv4Addr, port: u16) -> Option<Sighting> {
         return None;
     }
     let found: DiscoveryDto = serde_json::from_str(body.trim()).ok()?;
-    if found.app != APP || !is_id(&found.id) {
+    if found.app != service.app || !is_id(&found.id) {
         return None;
     }
     let name = found.name.trim();
     Some(Sighting {
         id: found.id,
         name: if name.is_empty() {
-            "PianoMachine".to_owned()
+            service.fallback_name.to_owned()
         } else {
             name.chars().take(NAME_CHARS).collect()
         },
@@ -164,6 +175,12 @@ fn read_answer(answer: &[u8], host: Ipv4Addr, port: u16) -> Option<Sighting> {
 /// at it, something else, or an answer too slow.
 #[must_use]
 pub fn probe(host: Ipv4Addr, port: u16) -> Option<Sighting> {
+    probe_for(&APP_SERVICE, host, port)
+}
+
+/// Asks `host` at `port` what it is, as [`probe`], taking only an answer from `service`.
+#[must_use]
+pub fn probe_for(service: &Service, host: Ipv4Addr, port: u16) -> Option<Sighting> {
     let at = SocketAddr::new(IpAddr::V4(host), port);
     let mut stream = TcpStream::connect_timeout(&at, CONNECT).ok()?;
     stream.set_read_timeout(Some(ANSWER)).ok()?;
@@ -175,7 +192,7 @@ pub fn probe(host: Ipv4Addr, port: u16) -> Option<Sighting> {
     let mut answer = Vec::new();
     // An answer cut short by the timeout is read as far as it came; a whole one ends the stream.
     let _ = stream.take(ANSWER_MOST).read_to_end(&mut answer);
-    read_answer(&answer, host, port)
+    read_answer_for(service, &answer, host, port)
 }
 
 /// The addresses to ask on `walked`, this machine's networks to walk: each network's own address
@@ -197,6 +214,17 @@ pub fn targets(walked: &[Net]) -> Vec<Ipv4Addr> {
 /// leaving out the one whose id is `own` (this app, which answers on this machine's address),
 /// until done, [`BUDGET`] has passed or `stop` is set.
 pub fn start(port: u16, own: String, found: Sender<Sighting>, stop: Arc<AtomicBool>) {
+    start_for(APP_SERVICE, port, own, found, stop);
+}
+
+/// Walks this machine's networks for `service`, as [`start`] does for the app.
+pub fn start_for(
+    service: Service,
+    port: u16,
+    own: String,
+    found: Sender<Sighting>,
+    stop: Arc<AtomicBool>,
+) {
     let targets = targets(&networks(&nets()));
     if targets.is_empty() {
         return;
@@ -218,7 +246,7 @@ pub fn start(port: u16, own: String, found: Sender<Sighting>, stop: Arc<AtomicBo
                     let Some(next) = queue.lock().ok().and_then(|mut q| q.pop_front()) else {
                         return;
                     };
-                    if let Some(seen) = probe(next, port)
+                    if let Some(seen) = probe_for(&service, next, port)
                         && seen.id != own
                         && found.send(seen).is_err()
                     {
@@ -312,5 +340,20 @@ mod tests {
         let refused = b"HTTP/1.1 401 Unauthorized\r\n\r\n{}";
         assert_eq!(read_answer(refused, host, 7370), None);
         assert_eq!(read_answer(b"garbage", host, 7370), None);
+    }
+
+    #[test]
+    fn a_library_is_never_an_app_and_an_app_never_a_library() {
+        use crate::discover::LIBRARY_SERVICE;
+        let host = Ipv4Addr::new(192, 168, 1, 5);
+        let library = b"HTTP/1.1 200 OK\r\n\r\n{\"v\":1,\"app\":\"pm-library\",\"id\":\"0123456789abcdef\",\"name\":\"\",\"version\":\"1.26.0\",\"auth\":true}";
+        assert_eq!(read_answer(library, host, 7372), None, "not an app");
+        let seen = read_answer_for(&LIBRARY_SERVICE, library, host, 7372).expect("a library");
+        assert_eq!(
+            seen.name, "Song library",
+            "the library's name for a nameless one"
+        );
+        let app = b"HTTP/1.1 200 OK\r\n\r\n{\"v\":1,\"app\":\"pianomachine\",\"id\":\"0123456789abcdef\",\"name\":\"x\",\"version\":\"1\"}";
+        assert_eq!(read_answer_for(&LIBRARY_SERVICE, app, host, 7372), None);
     }
 }

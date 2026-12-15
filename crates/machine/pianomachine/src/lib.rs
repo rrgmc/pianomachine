@@ -5516,6 +5516,7 @@ impl App {
                 listening: self.listening(),
                 address: self.api_address.clone(),
             }),
+            song_library: (self.settings.library.as_ref()).map(|library| library.name.clone()),
             updates: Some(pm_display::UpdateRows {
                 auto: self.settings.updates.auto,
                 status: pm_machine_core::updates::status(&self.updates),
@@ -10081,6 +10082,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     }
 
     app.songs.check_songs();
+    app.songs.follow_library(&app.settings);
     // The API: off unless the setting or this run's switches ask for it, but on a television,
     // which starts on the home network since no song reaches it otherwise.
     let listening = args
@@ -10647,6 +10649,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         #[cfg(feature = "midi")]
         app.poll_midi();
         app.songs.collect_checks();
+        app.songs.collect_library(&mut app.settings);
         app.poll_fetch();
         app.poll_updates();
         if had_events {

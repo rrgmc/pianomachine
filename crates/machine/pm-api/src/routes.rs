@@ -27,6 +27,10 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("GET", "/state"),
     ("GET", "/events"),
     ("GET", "/packages"),
+    ("GET", "/song-library"),
+    ("PUT", "/song-library"),
+    ("DELETE", "/song-library"),
+    ("GET", "/song-library/found"),
     ("GET", "/songs"),
     ("GET", "/songs/languages"),
     ("POST", "/songs/open"),
@@ -73,6 +77,7 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/transport/restart"),
     ("POST", "/transport/seek"),
     ("POST", "/admin/packages/upload"),
+    ("DELETE", "/admin/packages/{id}"),
     ("POST", "/admin/login"),
     ("POST", "/debug/play-upload"),
 ];
@@ -82,13 +87,47 @@ const fn limit(file: usize) -> DefaultBodyLimit {
     DefaultBodyLimit::max(file + 64 * 1024)
 }
 
+/// What a host other than the app adds to its routes: a song library's (`pm-library`).
+pub struct Extra {
+    /// Its own page and files in place of the app's admin page; `None` serves the app's.
+    pub page: Option<Router<ApiState>>,
+    /// Routes behind the guard, as the app's are: the code from the network. At their full paths.
+    pub guarded: Router<ApiState>,
+    /// Routes the guard never sees, which guard themselves (a library's read password). At their
+    /// full paths.
+    pub open: Router<ApiState>,
+}
+
+impl Default for Extra {
+    fn default() -> Self {
+        Self {
+            page: None,
+            guarded: Router::new(),
+            open: Router::new(),
+        }
+    }
+}
+
 /// The router, guarded: the API under `/api/v1`, and the admin page that uses it.
 pub fn router(state: ApiState) -> Router {
+    router_with(state, Extra::default())
+}
+
+/// The router, as [`router`], with what `extra` adds: the app's routes are a song library's too,
+/// with the same meaning, so a client sends a package to either the same way.
+pub fn router_with(state: ApiState, extra: Extra) -> Router {
     let api = Router::new()
         .route("/discover", get(handlers::get_discover))
         .route("/state", get(handlers::get_state))
         .route("/events", get(handlers::events))
         .route("/packages", get(handlers::get_packages))
+        .route(
+            "/song-library",
+            get(handlers::get_song_library)
+                .put(handlers::choose_song_library)
+                .delete(handlers::leave_song_library),
+        )
+        .route("/song-library/found", get(handlers::find_song_libraries))
         .route("/songs", get(handlers::get_songs))
         .route("/songs/languages", get(handlers::get_languages))
         .route("/songs/open", post(handlers::open_song))
@@ -166,6 +205,7 @@ pub fn router(state: ApiState) -> Router {
             "/admin/packages/upload",
             post(handlers::upload_files).layer(limit(handlers::MAX_PACKAGE_BYTES)),
         )
+        .route("/admin/packages/{id}", delete(handlers::remove_package))
         .route("/admin/login", post(handlers::login))
         .route(
             "/debug/play-upload",
@@ -176,11 +216,15 @@ pub fn router(state: ApiState) -> Router {
             state.clone(),
             versioned,
         ));
+    let page = extra.page.unwrap_or_else(crate::page::routes);
     Router::new()
         .nest(API_PATH, api)
-        .merge(crate::page::routes())
-        .fallback(unknown_endpoint)
+        .merge(page)
+        .merge(extra.guarded)
         .layer(axum::middleware::from_fn_with_state(state.clone(), guard))
+        // After the guard's layer, which wraps only the routes before it.
+        .merge(extra.open)
+        .fallback(unknown_endpoint)
         .with_state(state)
 }
 

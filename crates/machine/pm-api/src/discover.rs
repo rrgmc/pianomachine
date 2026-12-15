@@ -43,6 +43,40 @@ pub const SERVICE_TYPE: &str = "_pianomachine._tcp.local.";
 /// The announcement's own version, so a later app can tell what it reads.
 pub const PROTOCOL_VERSION: u32 = 1;
 
+/// What a song library calls itself in a discovery answer (`pm-library`), so a remote's sweep
+/// never takes one for an app to play, and a tool given an address knows which it reached.
+pub const LIBRARY_APP: &str = "pm-library";
+
+/// The DNS-SD service type a song library announces itself as: a name of its own, so the remote's
+/// list never offers a library (`docs/decisions/library.md`).
+pub const LIBRARY_SERVICE_TYPE: &str = "_pmlibrary._tcp.local.";
+
+/// What is announced and looked for: the app, or a song library. The two speak the same
+/// announcement and the same `/discover`, under a service type and an `app` of their own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Service {
+    /// The DNS-SD service type.
+    pub kind: &'static str,
+    /// What its `/discover` says it is.
+    pub app: &'static str,
+    /// What a list calls one that gives no name.
+    pub fallback_name: &'static str,
+}
+
+/// The app, announced while it listens on the home network.
+pub const APP_SERVICE: Service = Service {
+    kind: SERVICE_TYPE,
+    app: APP,
+    fallback_name: "PianoMachine",
+};
+
+/// A song library, `pm-library`.
+pub const LIBRARY_SERVICE: Service = Service {
+    kind: LIBRARY_SERVICE_TYPE,
+    app: LIBRARY_APP,
+    fallback_name: "Song library",
+};
+
 /// The environment variable that declines the multicast socket, as KaraokeMachine's `KM_NO_MDNS`:
 /// any value but `0` declines. A checkout sets it for its runs and tests, whose builds would each
 /// ask the system's firewall again (`.cargo/config.toml`).
@@ -117,22 +151,33 @@ pub struct Announcement {
 }
 
 impl Announcement {
-    /// The name, cut to what a record holds.
-    fn short_name(&self) -> String {
+    /// The name, cut to what a record holds, `fallback` for none.
+    fn short_name_or(&self, fallback: &str) -> String {
         let name: String = self.name.trim().chars().take(NAME_CHARS).collect();
         if name.is_empty() {
-            "PianoMachine".to_owned()
+            fallback.to_owned()
         } else {
             name
         }
     }
 
+    /// The name, cut to what a record holds.
+    fn short_name(&self) -> String {
+        self.short_name_or(APP_SERVICE.fallback_name)
+    }
+
     /// The instance's name: the device's, with the id's start, so two devices of one model are
     /// two instances.
+    #[cfg(test)]
     fn instance(&self) -> String {
+        self.instance_of(&APP_SERVICE)
+    }
+
+    /// The instance's name, as [`Announcement::instance`], for `service`.
+    fn instance_of(&self, service: &Service) -> String {
         format!(
             "{} ({})",
-            self.short_name(),
+            self.short_name_or(service.fallback_name),
             self.id.get(..6).unwrap_or(&self.id)
         )
     }
@@ -168,12 +213,25 @@ impl Advert {
     /// network), each sent on its own interface.
     #[must_use]
     pub fn start(what: &Announcement) -> Option<Self> {
+        Self::start_as(&APP_SERVICE, what, &[])
+    }
+
+    /// Announces `what` as `service`, with `extra` TXT records after the announcement's own (a
+    /// library's `auth`); `None` where there is no mDNS.
+    #[must_use]
+    pub fn start_as(
+        service: &Service,
+        what: &Announcement,
+        extra: &[(&'static str, String)],
+    ) -> Option<Self> {
         let daemon = daemon()?;
         let host = format!("pm-{}.local.", what.id);
-        let records = what.records();
+        let mut records = what.records().to_vec();
+        records[2].1 = what.short_name_or(service.fallback_name);
+        records.extend(extra.iter().cloned());
         let info = match mdns_sd::ServiceInfo::new(
-            SERVICE_TYPE,
-            &what.instance(),
+            service.kind,
+            &what.instance_of(service),
             &host,
             "",
             what.port,
@@ -294,7 +352,14 @@ impl Finder {
     /// this app's own API takes (7370 unless moved), as the apps of a home take the same.
     #[must_use]
     pub fn start(own: &str, port: u16) -> Self {
-        let mdns = daemon().and_then(|daemon| match daemon.browse(SERVICE_TYPE) {
+        Self::start_for(&APP_SERVICE, own, port)
+    }
+
+    /// Starts looking for `service`, as [`Finder::start`] does for the app: a song library's
+    /// list sweeps the libraries' port and takes only what says it is one.
+    #[must_use]
+    pub fn start_for(service: &Service, own: &str, port: u16) -> Self {
+        let mdns = daemon().and_then(|daemon| match daemon.browse(service.kind) {
             Ok(heard) => Some((daemon, heard)),
             Err(error) => {
                 tracing::info!(%error, "cannot look for apps over mDNS");
@@ -304,7 +369,7 @@ impl Finder {
         });
         let (found, swept) = mpsc::channel();
         let stop = Arc::new(AtomicBool::new(false));
-        sweep::start(port, own.to_owned(), found, Arc::clone(&stop));
+        sweep::start_for(*service, port, own.to_owned(), found, Arc::clone(&stop));
         Self {
             mdns,
             swept,

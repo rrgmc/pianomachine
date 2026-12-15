@@ -25,6 +25,23 @@ songs-none = Nenhuma música encontrada.
 songs-more = Mais músicas
 songs-open = Abrir no PianoMachine
 
+## A biblioteca de músicas, na lista de músicas
+library-title = Biblioteca de músicas
+library-none = nenhuma
+library-hint = Um computador da casa rodando a biblioteca de músicas (pm-library) guarda pacotes para todos os aparelhos. Escolha um encontrado na rede de casa, ou digite o endereço dele.
+library-find = Procurar bibliotecas
+library-found-none = Nenhuma biblioteca de músicas respondeu na rede de casa.
+library-address = Endereço, como 192.168.1.20
+library-password = A senha de leitura dela
+library-use = Usar esta biblioteca
+library-leave = Deixar de usar
+library-mark = biblioteca
+library-state-copying = Copiando os pacotes de %address%…
+library-state-ready = %packages% pacotes, %songs% músicas, de %address%.
+library-state-unreachable = %address% não está respondendo; as músicas já copiadas ficam.
+library-state-password = A senha de leitura da biblioteca mudou: escolha-a de novo com a nova senha.
+library-state-failed = Não foi possível copiar os pacotes; as músicas já copiadas ficam.
+
 ## As favoritas
 star-title = Pastas de favoritas
 folder-new = Nova pasta
@@ -133,4 +150,5 @@ error-too-large = Esse arquivo é maior do que o PianoMachine aceita.
 error-no-song = Nenhuma música está aberta no PianoMachine.
 error-rejected = O PianoMachine não pôde aceitar isso.
 error-unavailable = O PianoMachine não pode fazer isso agora. Tente de novo em um momento.
+error-password-needed = A biblioteca de músicas pede a senha de leitura.
 error-internal = Algo deu errado no PianoMachine.

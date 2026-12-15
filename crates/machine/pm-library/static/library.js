@@ -1,0 +1,251 @@
+// The song library's page: one client of its routes, and nothing more.
+//
+// It reads the summary (/library/v1/admin/summary) and the packages (/api/v1/packages), and
+// changes them only through the routes listed in docs/architecture/library.md. Every word is the
+// page's catalog's (the JSON in #words, said with t and its key).
+(() => {
+  "use strict";
+
+  const WORDS = JSON.parse(document.getElementById("words").textContent || "{}");
+  const t = (key) => (key in WORDS ? WORDS[key] : key);
+  // A sentence with its blanks filled: `%name%` in the catalog, which Fluent leaves as written.
+  const say = (key, values) =>
+    t(key).replace(/%(\w+)%/g, (_, name) => (name in values ? values[name] : ""));
+  const $ = (id) => document.getElementById(id);
+
+  let tab = localStorage.getItem("pm-library-tab") || "library";
+  let asked = false; // whether the hold-to-confirm of a removal is waiting, by package id
+
+  // What a refusal says: the library's own sentence when it gave one, else the page's for its code.
+  function refusal(status, body) {
+    const code = body && body.error ? body.error : status === 0 ? "unavailable" : "internal";
+    if (code === "rejected" && body.message) return body.message;
+    const key = "error-" + code.replace(/_/g, "-");
+    return key in WORDS ? WORDS[key] : t("error-internal");
+  }
+
+  // Sends a request; resolves with its JSON (or null), or rejects with the sentence that says why
+  // not. A 401 asking for the code shows the code's form.
+  async function api(method, path, body) {
+    const options = { method, credentials: "same-origin", headers: {} };
+    if (body instanceof FormData) {
+      options.body = body;
+    } else if (body !== undefined) {
+      options.headers["Content-Type"] = "application/json";
+      options.body = JSON.stringify(body);
+    }
+    let response;
+    try {
+      response = await fetch(path, options);
+    } catch (_) {
+      throw new Error(t("js-unreachable"));
+    }
+    let answer = null;
+    if ((response.headers.get("Content-Type") || "").includes("json")) {
+      try {
+        answer = await response.json();
+      } catch (_) {
+        answer = null;
+      }
+    }
+    if (response.status === 401 && answer && answer.error === "code_needed") showLogin();
+    if (!response.ok) throw new Error(refusal(response.status, answer));
+    return answer;
+  }
+
+  function toast(text, bad) {
+    if (text && window.smUi) window.smUi.toast(text, bad ? "toast-bad" : "toast-good");
+  }
+
+  // Runs a request, saying what the library answered (a report) or why it did not.
+  async function act(method, path, body) {
+    try {
+      const answer = await api(method, path, body);
+      if (answer && typeof answer.report === "string") toast(answer.report, false);
+      return answer || {};
+    } catch (error) {
+      toast(error.message, true);
+      return null;
+    }
+  }
+
+  // -- The code ---------------------------------------------------------------------------------
+
+  function showLogin() {
+    $("login").hidden = false;
+    $("main").hidden = true;
+  }
+
+  async function login(event) {
+    event.preventDefault();
+    const code = new FormData(event.target).get("code").replace(/\s/g, "");
+    try {
+      await api("POST", "/api/v1/admin/login", { code });
+      $("login").hidden = true;
+      $("login-said").textContent = "";
+      start();
+    } catch (error) {
+      $("login-said").textContent = error.message;
+    }
+  }
+
+  // -- The Library tab --------------------------------------------------------------------------
+
+  function drawSummary(summary) {
+    $("name").textContent = summary.name;
+    document.title = summary.name;
+    if (document.activeElement !== $("name-field")) $("name-field").value = summary.name;
+    $("counts").textContent = say("about-counts", {
+      packages: summary.packages,
+      songs: summary.songs,
+    });
+    const list = $("addresses");
+    list.replaceChildren();
+    for (const address of summary.addresses) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = address + "/admin/";
+      link.textContent = address;
+      item.append(link);
+      list.append(item);
+    }
+    $("code-line").hidden = !summary.code;
+    $("code-hint").hidden = !summary.code;
+    $("code").textContent = summary.code || "";
+    $("version").textContent = say("about-version", { version: summary.version });
+    $("read-state").textContent = summary.read_password ? t("read-closed") : t("read-opened");
+    $("read-open").hidden = !summary.read_password;
+  }
+
+  async function loadSummary() {
+    drawSummary(await api("GET", "/library/v1/admin/summary"));
+  }
+
+  async function rename(event) {
+    event.preventDefault();
+    if ((await act("PUT", "/library/v1/admin/name", { name: $("name-field").value })) !== null) {
+      toast(t("name-saved"), false);
+      await loadSummary();
+    }
+  }
+
+  async function setReadPassword(event) {
+    event.preventDefault();
+    const password = $("read-field").value;
+    if (!password) return;
+    if ((await act("PUT", "/library/v1/admin/read-password", { password })) !== null) {
+      $("read-field").value = "";
+      toast(t("read-set-done"), false);
+      await loadSummary();
+    }
+  }
+
+  async function openReading() {
+    if ((await act("PUT", "/library/v1/admin/read-password", { password: null })) !== null) {
+      toast(t("read-open-done"), false);
+      await loadSummary();
+    }
+  }
+
+  // -- The Songs tab ----------------------------------------------------------------------------
+
+  async function loadPackages() {
+    const packages = await api("GET", "/api/v1/packages");
+    const list = $("packages");
+    list.replaceChildren();
+    $("songs-none").hidden = packages.length > 0;
+    for (const p of packages) {
+      const item = document.createElement("li");
+      const name = document.createElement("span");
+      name.className = "name";
+      name.textContent = p.name;
+      const about = document.createElement("span");
+      about.className = "hint";
+      about.textContent = say("songs-row", { songs: p.songs, version: p.version || "" });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = asked === p.id ? t("songs-remove-sure") : t("songs-remove");
+      remove.className = asked === p.id ? "bad" : "";
+      remove.addEventListener("click", () => removePackage(p.id));
+      item.append(name, about, remove);
+      list.append(item);
+    }
+  }
+
+  // Takes a package away on the second press: every device using the library loses it too.
+  async function removePackage(id) {
+    if (asked !== id) {
+      asked = id;
+      await loadPackages();
+      return;
+    }
+    asked = false;
+    await act("DELETE", "/api/v1/admin/packages/" + encodeURIComponent(id));
+    await refresh();
+  }
+
+  async function send(files) {
+    if (!files || files.length === 0) return;
+    const form = new FormData();
+    for (const file of files) form.append("file", file, file.name);
+    toast(t("songs-sending"), false);
+    await act("POST", "/api/v1/admin/packages/upload", form);
+    await refresh();
+  }
+
+  // -- The page ---------------------------------------------------------------------------------
+
+  function show(which) {
+    tab = which;
+    localStorage.setItem("pm-library-tab", tab);
+    $("library").hidden = tab !== "library";
+    $("songs").hidden = tab !== "songs";
+    $("tab-library").classList.toggle("on", tab === "library");
+    $("tab-songs").classList.toggle("on", tab === "songs");
+  }
+
+  async function refresh() {
+    try {
+      await Promise.all([loadSummary(), loadPackages()]);
+    } catch (error) {
+      if (!$("login").hidden) return;
+      toast(error.message, true);
+    }
+  }
+
+  async function start() {
+    await refresh();
+    if ($("login").hidden) $("main").hidden = false;
+  }
+
+  function words() {
+    for (const element of document.querySelectorAll("[data-t]")) {
+      element.textContent = t(element.dataset.t);
+    }
+    for (const element of document.querySelectorAll("[data-t-placeholder]")) {
+      element.placeholder = t(element.dataset.tPlaceholder);
+    }
+  }
+
+  words();
+  show(tab);
+  $("tab-library").addEventListener("click", () => show("library"));
+  $("tab-songs").addEventListener("click", () => show("songs"));
+  $("login-form").addEventListener("submit", login);
+  $("name-form").addEventListener("submit", rename);
+  $("read-form").addEventListener("submit", setReadPassword);
+  $("read-open").addEventListener("click", openReading);
+  $("send-files").addEventListener("change", (event) => send(event.target.files));
+  const drop = $("drop");
+  drop.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    drop.classList.add("over");
+  });
+  drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
+    drop.classList.remove("over");
+    send(event.dataTransfer.files);
+  });
+  start();
+})();

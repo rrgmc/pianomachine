@@ -30,6 +30,10 @@ pub enum ControlError {
     /// The app cannot do it now: it is shutting down, or its window is gone.
     #[error("{0}")]
     Unavailable(String),
+    /// A song library wants its read password, or was given a wrong one: the sentence says
+    /// which.
+    #[error("{0}")]
+    PasswordNeeded(String),
 }
 
 /// A file the app gives out: its name, for the browser to save it under, and its bytes.
@@ -47,6 +51,52 @@ pub struct FileOut {
 /// method may wait a moment for the app's main loop to do it on its frame, as a key or a click
 /// would; it must not wait on it for long.
 pub trait Controller: Send + Sync + 'static {
+    /// What `GET /discover` says, when it is not the app's: a song library's own answer. `None`,
+    /// the default, answers as the app, from what it shows. Called on the server's runtime, so it
+    /// must answer at once.
+    fn discovery(&self) -> Option<crate::dto::DiscoveryDto> {
+        None
+    }
+
+    /// Takes package `id` away, as a song library does (`DELETE /admin/packages/{id}`); answers
+    /// what it did in a sentence. The app takes none away over the network: its default refuses.
+    fn remove_package(&self, id: &str) -> Result<String, ControlError> {
+        Err(ControlError::Unknown(format!(
+            "no package {id} to remove here"
+        )))
+    }
+
+    /// The song library this device uses, and how its copy stands. The default: none.
+    fn song_library(&self) -> Result<crate::library::SongLibraryDto, ControlError> {
+        Ok(crate::library::SongLibraryDto {
+            state: "none".to_owned(),
+            ..crate::library::SongLibraryDto::default()
+        })
+    }
+
+    /// Uses the library `asked` names, once it answers as one (and as the id it was found
+    /// under), spending a password given for a token; nothing changes for one that refuses.
+    /// May wait on the network, a few seconds at most.
+    fn choose_song_library(
+        &self,
+        asked: crate::library::ChooseLibraryRequest,
+    ) -> Result<crate::library::SongLibraryDto, ControlError> {
+        let _ = asked;
+        Err(ControlError::Unavailable(
+            "this takes no song library".to_owned(),
+        ))
+    }
+
+    /// Stops using the song library: its copy is deleted, and its songs leave the list.
+    fn leave_song_library(&self) -> Result<crate::library::SongLibraryDto, ControlError> {
+        self.song_library()
+    }
+
+    /// The song libraries on the home network, after a few seconds' look.
+    fn find_song_libraries(&self) -> Result<Vec<crate::library::FoundLibraryDto>, ControlError> {
+        Ok(Vec::new())
+    }
+
     /// Opens `midi` as `entry` describes it (its parts, fixes and transpose, as a package stores
     /// them) and plays it from the start, in place of whatever was shown.
     fn play_upload(&self, midi: Vec<u8>, entry: SongEntry) -> Result<NowPlayingDto, ControlError>;

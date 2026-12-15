@@ -190,6 +190,11 @@ impl Controller for Machine {
             let catalog = &app.songs.catalog;
             (catalog.packages.iter().enumerate())
                 .map(|(at, package)| PackageDto {
+                    id: if package.folder {
+                        String::new()
+                    } else {
+                        package.manifest.package.id.clone()
+                    },
                     name: package.manifest.package.name.clone(),
                     version: if package.folder {
                         String::new()
@@ -198,9 +203,55 @@ impl Controller for Machine {
                     },
                     songs: catalog.songs.iter().filter(|s| s.package == at).count(),
                     folder: package.folder,
+                    library: app.songs.is_library_package(at),
                 })
                 .collect()
         })
+    }
+
+    fn song_library(&self) -> Result<pm_api::library::SongLibraryDto, ControlError> {
+        self.run(|app| app.songs.library_state(&app.settings))
+    }
+
+    /// Asks the library first, here on the API's thread, since that waits on the network; the
+    /// main loop only takes the answer.
+    fn choose_song_library(
+        &self,
+        asked: pm_api::library::ChooseLibraryRequest,
+    ) -> Result<pm_api::library::SongLibraryDto, ControlError> {
+        use pm_machine_core::library::{self, Refusal};
+        let root = library::root()
+            .ok_or_else(|| ControlError::Unavailable(say("library-failed-no-folder")))?;
+        let password = asked.password.as_deref().filter(|p| !p.is_empty());
+        let choice = library::choose(&root, &asked.address, asked.id.as_deref(), password)
+            .map_err(|refusal| match refusal {
+                _ if refusal.wants_password() => ControlError::PasswordNeeded(refusal.said()),
+                Refusal::Unreachable(_) => ControlError::Unavailable(refusal.said()),
+                _ => ControlError::Rejected(refusal.said()),
+            })?;
+        self.run(move |app| {
+            app.songs.use_library(choice, &mut app.settings);
+            app.songs.library_state(&app.settings)
+        })
+    }
+
+    fn leave_song_library(&self) -> Result<pm_api::library::SongLibraryDto, ControlError> {
+        self.run(|app| {
+            app.songs.leave_library(&mut app.settings);
+            app.songs.library_state(&app.settings)
+        })
+    }
+
+    /// Listens for libraries on the home network for a few seconds, on the API's thread.
+    fn find_song_libraries(&self) -> Result<Vec<pm_api::library::FoundLibraryDto>, ControlError> {
+        let found = pm_machine_core::library::find(Duration::from_secs(3));
+        Ok((found.into_iter())
+            .map(|choice| pm_api::library::FoundLibraryDto {
+                id: choice.id,
+                name: choice.name,
+                address: choice.address,
+            })
+            .collect())
     }
 
     fn folders(&self) -> Result<Vec<FolderDto>, ControlError> {

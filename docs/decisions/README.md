@@ -9,7 +9,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 
 [Foundations](foundations.md) · [Parts](parts.md) · [The screen](display.md) ·
 [Playback](playback.md) · [Packages](packaging.md) · [Curation](curation.md) ·
-[The interface](interface.md) · [Failures](failures.md) · [Distribution](distribution.md) ·
+[The interface](interface.md) · [The song library](library.md) · [Failures](failures.md) · [Distribution](distribution.md) ·
 [The repository itself](repository.md)
 
 ## [Foundations](foundations.md)
@@ -196,6 +196,17 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The compact layout keeps Pocket's menu and sheets](interface.md#the-compact-layout-keeps-pockets-menu-and-sheets)
 - [The full app keeps the compact layout's choices, and takes Pocket's settings in once](interface.md#the-full-app-keeps-the-compact-layouts-choices-and-takes-pockets-settings-in-once)
 - [The Parts panel's header holds Color by; the part timelines are the View panel's](interface.md#the-parts-panels-header-holds-color-by-the-part-timelines-are-the-view-panels)
+
+## [The song library](library.md)
+
+- [One library serves every device in the house](library.md#one-library-serves-every-device-in-the-house)
+- [A device shows its own songs and the library's together](library.md#a-device-shows-its-own-songs-and-the-librarys-together), unlike KaraokeMachine
+- [A device copies the library's packages whole](library.md#a-device-copies-the-librarys-packages-whole)
+- [A device is put on a library from its admin page](library.md#a-device-is-put-on-a-library-from-its-admin-page)
+- [A library's read password is optional; changing it always needs its code](library.md#a-librarys-read-password-is-optional-changing-it-always-needs-its-code)
+- [The library advertises under a name of its own](library.md#the-library-advertises-under-a-name-of-its-own)
+- [The library's page is the admin page, with fewer tabs](library.md#the-librarys-page-is-the-admin-page-with-fewer-tabs)
+- [On a desktop the library lives in the icon bar; it can start at sign-in; Linux gets a package](library.md#on-a-desktop-the-library-lives-in-the-icon-bar-it-can-start-at-sign-in-linux-gets-a-package)
 
 ## [Failures](failures.md)
 
