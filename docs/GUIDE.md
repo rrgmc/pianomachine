@@ -1095,8 +1095,9 @@ PianoMachine built without MIDI has no switch at all.
   a keyboard's octaves are not always the song's (a small keyboard, or its octave buttons
   pressed). **Octaves**, under **Wait for me** in the Practice panel, sets it: **Its own** for
   the very key, **±1 octave**, or **Any** octave; `--wait-octaves exact|near|any` at the start.
-  It is your keyboard's, so it stays as you set it for every song. Drums are always their own
-  pad.
+  It is your keyboard's, so it stays as you set it for every song. Each key you strike counts for
+  one note only: where a chord has the same note in two octaves, strike two keys of it. Drums are
+  always their own pad.
 - **How it waits.** At a chord, every note of it must be struck; a key still held from the note
   before must be struck again. Wrong keys are ignored: the song just keeps waiting. What was
   already sounding rings on while it waits, and the metronome and lyrics wait with it.
