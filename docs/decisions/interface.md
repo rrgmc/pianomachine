@@ -1784,6 +1784,13 @@ notes](../architecture/api.md)).
   television's song list. On a television **From a phone** stays on the song list even while off
   (turning it on first), and the remote reaches the song screen's QR button alongside **Views** and
   **Practice**.
+- **A command's reply says the version its change is in by** (2026-12-14, for [the app as its
+  own remote](#the-app-is-its-own-remote-the-same-screen-with-no-notes)): every reply carries
+  the version of the last change published, in a header so no body changes, and a command
+  answers only once the app has applied and published its change (bounded, a refusal rather
+  than a hang). A client that shows a press at once can then tell when the app's state has it,
+  whether the reply or the live channel's event comes first. See [the API
+  notes](../architecture/api.md#the-version-a-reply-carries).
 
 ## An admin page on the home network sets up everything but the notes
 

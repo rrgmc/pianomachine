@@ -1396,6 +1396,72 @@ async fn the_live_channel_starts_with_the_state_and_numbers_each_change() {
     assert_eq!(data["stage"]["lanes"][1]["hidden"], true);
 }
 
+/// The version a reply carries in its `pm-version` header.
+fn reply_version(response: &axum::response::Response) -> u64 {
+    response.headers()[pm_api::VERSION_HEADER]
+        .to_str()
+        .expect("text")
+        .parse()
+        .expect("a version")
+}
+
+#[tokio::test]
+async fn a_commands_reply_carries_the_version_of_the_change_it_made() {
+    let machine = Arc::new(TestMachine::default());
+    machine.open_song("Ode", "{}");
+    let response = send(&machine, empty("GET", "/api/v1/events", From::Here)).await;
+    let mut body = response.into_body().into_data_stream();
+    let mut buffer = String::new();
+    let (_, first, _) = next_event(&mut body, &mut buffer).await;
+
+    // A 204 with no body carries it too.
+    let played = send(
+        &machine,
+        empty("POST", "/api/v1/transport/play", From::Here),
+    )
+    .await;
+    assert_eq!(played.status(), StatusCode::NO_CONTENT);
+    let (event, id, _) = next_event(&mut body, &mut buffer).await;
+    assert_eq!((event.as_str(), id), ("transport", first + 1));
+    assert_eq!(reply_version(&played), id);
+
+    // And a reply with a body of its own.
+    let every = send(
+        &machine,
+        json_body(
+            "PUT",
+            "/api/v1/stage/every",
+            From::Here,
+            r#"{"value":true}"#,
+        ),
+    )
+    .await;
+    assert_eq!(every.status(), StatusCode::OK);
+    let (event, id, _) = next_event(&mut body, &mut buffer).await;
+    assert_eq!((event.as_str(), id), ("stage", first + 2));
+    assert_eq!(reply_version(&every), id);
+
+    // A command that changes nothing answers the version it found; a refusal says it too.
+    let again = send(
+        &machine,
+        json_body(
+            "PUT",
+            "/api/v1/stage/every",
+            From::Here,
+            r#"{"value":true}"#,
+        ),
+    )
+    .await;
+    assert_eq!(reply_version(&again), first + 2);
+    let refused = send(
+        &machine,
+        empty("POST", "/api/v1/lanes/Z/spotlight", From::Here),
+    )
+    .await;
+    assert!(refused.status().is_client_error());
+    assert_eq!(reply_version(&refused), first + 2);
+}
+
 // -- Who may ---------------------------------------------------------------------------------
 
 #[tokio::test]

@@ -44,6 +44,6 @@ pub mod testing;
 
 pub use crate::connect::{API_PATH, DEFAULT_PORT, Reach};
 pub use crate::error::{ApiError, ApiResult};
-pub use crate::live::{Live, Snapshot};
+pub use crate::live::{Live, Snapshot, VERSION_HEADER};
 pub use crate::machine::{ControlError, Controller, FileOut};
 pub use crate::server::{ApiState, Server};

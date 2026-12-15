@@ -3054,6 +3054,7 @@ impl App {
                     midi,
                     entry,
                     title,
+                    done,
                 } => {
                     tracing::info!(title, "playing a song sent to the API");
                     let loaded = Loaded::from(Prepared::from_package(
@@ -3064,6 +3065,8 @@ impl App {
                     ));
                     self.show(loaded, title, None);
                     self.send(Command::Play);
+                    self.publish_live(true);
+                    let _gone = done.send(());
                     shown = Some(true);
                 }
                 machine::Order::Run(run) => {

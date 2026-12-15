@@ -111,6 +111,28 @@ asks `GET /state` again (or reconnects, which starts with `state`). A client tha
 256 events behind gets `state` again in place of what it missed. The position is not sent every
 frame: a client moves its clock on from the last `transport` while `playing`.
 
+### The version a reply carries
+
+**Every reply of the API but the live channel's carries a `pm-version` header**
+(`pm_api::VERSION_HEADER`, 2026-12-14): the version of the last change the app had published
+when it answered, 204s and refusals included. A command's reply is sent only once the app has
+applied the command and published what changed, so the change is in the state by that version:
+a client that showed a press at once (the app's own remote) keeps showing it until its copy
+reaches the reply's version, then takes the app's state, whichever of the reply and the event
+arrives first. A command that changed nothing answers the version it found. Bodies are as they
+were, so a client that reads no header loses nothing; the admin page reads none.
+
+How the reply waits: `server::versioned`, a layer over the API's routes, reads `Live::version`
+after the handler answered. The app's `Machine::run` publishes (`App::publish_live(true)`) after
+an order's work and before its reply, and `/debug/play-upload` waits for its `Order::Play` to be
+shown and published likewise. The transport is taken by the player on its own thread a buffer
+later, so `Machine::transport` asks the main loop again, each time publishing, until what the app
+shows has it (`App::transport_settled`: playing or paused as asked, or within 400 ms of where a
+seek or Restart put it), at most two seconds (`SETTLE`), else it answers 503 `unavailable`
+rather than a version the change is not in. With no player or no song there is nothing to wait
+for. `TestMachine` publishes within each command, and `tests/surface.rs` pins that a reply's
+version is its event's.
+
 How it is made: `pm_api::Live` holds the last `StateDto`. The app calls `App::publish_live` from
 its main loop (at once after an event or an order, else every 100 ms, and only while the API
 listens) with a `Snapshot` of what it shows; `Live::publish` compares it with the last, raises the
