@@ -533,8 +533,19 @@ impl Sheet {
     /// left beside it for the notes.
     pub const MOST_PT: f32 = 440.0;
 
+    /// The panel it is a piece of: Practice's speed and loop, transpose and metronome; the View
+    /// panel whole; Settings' sound and MIDI, language, and updates.
+    #[must_use]
+    pub fn panel(self) -> PanelId {
+        match self {
+            Self::SpeedLoop | Self::Transpose | Self::Metronome => PanelId::Practice,
+            Self::View => PanelId::View,
+            Self::Sound | Self::Language | Self::Updates => PanelId::Settings,
+        }
+    }
+
     /// Lays out its rows.
-    fn lay_out(self, rows: &mut Rows, state: &PanelState) {
+    pub(crate) fn lay_out(self, rows: &mut Rows, state: &PanelState) {
         match self {
             Self::SpeedLoop => {
                 rows.begin();
@@ -952,7 +963,7 @@ impl Rows<'_> {
 /// takes it too, centered on it, as big as the target, drawn as nothing: a stepper's buttons and a
 /// switch keep their look, and a finger anywhere in the target's square presses them. Laid over
 /// what is there, so a pad wins over a widget beside it.
-fn pad_to_target(layer: &mut Layer<SideHit>) {
+pub(crate) fn pad_to_target(layer: &mut Layer<SideHit>) {
     let t = layer.scale.target();
     let pads: Vec<(FRect, SideHit)> = layer
         .widgets
@@ -1048,6 +1059,36 @@ impl SidePanelLayout {
         state: &PanelState,
     ) -> PanelDescription {
         let words = crate::words::messages(locale);
+        PanelDescription {
+            id,
+            title: id.name(words),
+            groups: Self::record(words, |rows| match id {
+                PanelId::Practice => practice(rows, state),
+                PanelId::View => view(rows, state),
+                PanelId::Settings => settings(rows, state),
+                PanelId::Parts | PanelId::Lanes => {}
+            }),
+        }
+    }
+
+    /// Describes `sheet` as [`SidePanelLayout::sheet`] would lay it out, titled `title`: what
+    /// [`PanelDescription::sheet`] is held to.
+    #[cfg(test)]
+    pub(crate) fn describe_sheet(
+        locale: sm_locale::Locale,
+        (sheet, title): (Sheet, &str),
+        state: &PanelState,
+    ) -> PanelDescription {
+        let words = crate::words::messages(locale);
+        PanelDescription {
+            id: sheet.panel(),
+            title: title.to_owned(),
+            groups: Self::record(words, |rows| sheet.lay_out(rows, state)),
+        }
+    }
+
+    /// The groups `fill` lays out, recorded rather than drawn, their words from `words`.
+    fn record(words: &Catalog, fill: impl FnOnce(&mut Rows)) -> Vec<DescribedGroup> {
         let text = Text::debug();
         let mut layer = Layer::new(Scale::mouse(1.0), crate::ui::THEME);
         let mut rows = Rows {
@@ -1063,17 +1104,8 @@ impl SidePanelLayout {
             sections: Vec::new(),
             described: Some(Vec::new()),
         };
-        match id {
-            PanelId::Practice => practice(&mut rows, state),
-            PanelId::View => view(&mut rows, state),
-            PanelId::Settings => settings(&mut rows, state),
-            PanelId::Parts | PanelId::Lanes => {}
-        }
-        PanelDescription {
-            id,
-            title: id.name(words),
-            groups: rows.described.unwrap_or_default(),
-        }
+        fill(&mut rows);
+        rows.described.unwrap_or_default()
     }
 
     /// Lays out `sheet`, a piece of a panel on its own, titled `title`, over `area` (the room

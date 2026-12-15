@@ -1274,8 +1274,9 @@ impl Remote {
         let was = self.stage.lanes_list.take();
         match hit {
             LanesHit::Close => self.frame.panel = None,
-            // The song's views are the Views panel's, on its own tab.
-            LanesHit::Views | LanesHit::ListClose => {}
+            // The panel's Views button: the only way to the views on a touch screen.
+            LanesHit::Views => self.open_views(),
+            LanesHit::ListClose => {}
             LanesHit::Arrange => self.toggle_arranging(compact, model),
             LanesHit::Slim => self.stage.lanes_slim = !self.stage.lanes_slim,
             LanesHit::Edit => {

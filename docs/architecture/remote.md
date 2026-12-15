@@ -18,7 +18,7 @@ different thing.
 | `remote/copy.rs` | `StateCopy`: the app's state, its versions, the presses shown before the app has them, the time |
 | `remote/frame.rs` | The title row and the bottom bar (`pm-display`'s `SongFrame`), the compact menu, the card shown while connecting |
 | `remote/stage.rs` | The Stage's boxes, empty, with Arrange; the Lanes and Parts panels, pm-display's own |
-| `remote/panels.rs` | Practice, View, Settings and Views, from their descriptions (empty until milestone 2) |
+| `remote/panels.rs` | Practice, View, Settings and Views, from their descriptions; the lists they open |
 | `remote/songs.rs` | The song list: the other app's, paged, searched and filtered, with its stars and folders |
 | `remote/connect.rs` | `ConnectForm`: the address and the code typed, as a list over the song list |
 
@@ -65,6 +65,48 @@ app sent (or the last transport press), up to the song's end or the loop's; the 
 transport at each change and once a second while playing. A seek is sent one at a time, the last
 asked winning, so a drag along the bar does not queue a request a pixel.
 
+## The panels: the app's description, laid out with the app's rows
+
+Practice, View and Settings are the copy's `PanelDto`s, kept current by the `panel` events, read
+back with `PanelDto::to_description` and laid out with `pm-display`'s
+`SidePanelLayout::from_description` at the right of the stage, as the app docks its own (the frame
+leaves the room for it, `SidePanelLayout::width`). Laid out compact, the remote shows them a sheet
+at a time, as the app's menu does: `PanelDescription::sheet` picks the sheet's rows out of its
+panel's description and `SidePanelLayout::sheet_from_description` lays them over the stage
+([display.md](display.md)); the sheet the menu chose is kept as the app keeps it
+(`Remote::shown_sheet`, the panel's first sheet otherwise). Nothing is described by the remote: a
+row the app adds shows here with no code of its own.
+
+A press is the `SideHit` the layout answers, sent as `pm_api::described::control_request` makes it
+(`POST /panels/{panel}/controls/{control}`, by the control's and the option's names) through
+`Remote::press`, its change laid over the copy until the reply's version is reached: a switch
+turned, a choice's option lit, a stepper's number stepped (its words too, where they hold the
+number: `80%` becomes `85%`). A button shows nothing before the app's event. Close, a heading's
+fold and Collapse/Expand all are the panel's own and send nothing; the sections folded
+(`Panels::folded`) and the scroll are the remote's, kept for its run and apart from the app's
+`display.folded_sections`. The scroll is remembered with the panel and sheet it is for, so another
+panel opens at its top. The wheel scrolls it; so does a drag that starts where no control is (a
+press on a control acts at once, as every press on the remote does, so a drag starting on one
+does not scroll).
+
+**A choice the app lists opens its list here** (the decision's *nothing opens on the app's
+screen*). The API describes the language and MIDI out and in as choices of their lists' lines
+(`offer_choice`); the remote draws each row as the app does, with *Change* (`panel-change`, in the
+app's language like the rest of the panel), and that button opens a `ChoiceList` over the stage,
+titled as the app's own list (`language-title`, `midi-list-out`, `midi-list-in`), whose line is
+sent as the choice's option by its place or name. The title row's MIDI tag opens the list its tag
+`opens`, as the app's click lists the ports.
+
+**Views** is the app's Views list (`views_menu` in `pianomachine`), from `song.views`, `song.view`
+and `view_changed`: the views numbered, the one put back marked, a `*` and *Save changes to …*
+while it has changed, and *Save as new view*. Enter or a click puts one back (closing the list),
+1–9 put one back, F2 types a new name in its line (`typing`'s Backspace; Enter keeps it, Esc drops
+it), and Delete or a right-click deletes on a second ask within `DELETE_CONFIRM_FOR`, the hint
+saying so; each is its `/song/views/…` route, shown at once (a name, a view gone, the one put
+back) but for a new view, whose name the app chooses. Importing, exporting and the views' QR code
+pick a path or show on the app's screen, and are left out. **V** opens it; the Lanes panel's Views
+button opens it with `Remote::open_views`.
+
 ## The Stage, lanes and parts
 
 `remote/stage.rs` turns `StageDto` back into the views `pm-display` draws (`Model::of`): each
@@ -95,7 +137,8 @@ their descriptions say. Nothing on the remote keeps a second idea of the lanes.
   name `PUT /lanes/{lane}/name`, its letter `PUT /lanes/{lane}/letter`, *New lane* `POST /lanes`,
   a part's lane, Mute, Solo and color `PUT /parts/{part}/settings/…`, the chord part `PUT
   /parts/chord-part`, a part's number `POST /parts/{part}/spotlight`, the palette's scheme View's
-  `colors`. The lists, the folds, Slim, Edit and the part picked out are this screen's. Remove lane
+  `colors`. The lists, the folds, Slim, Edit and the part picked out are this screen's; the
+  panel's Views button opens the Views list (`Remote::open_views`). Remove lane
   and Reset ask twice within 2.5 s, as the app's screen does, with its words. A name is typed
   here, kept by Enter or a press elsewhere, dropped by Esc, and sent once kept. A right-click is
   the app's long press: a part's number opens its color picker, its lane chip puts it alone on a
@@ -169,20 +212,28 @@ answered) is what `--screenshot` waits for; `--search` applies to the remote's l
 `App::controlling` holds the `Remote`. While it is `Some`, the main loop hands it every key, text,
 mouse and wheel event before its own screens see them (`App::remote_event`), draws it instead of
 them (`App::draw_remote`), and pauses this app's song at every frame, whatever asks it to play
-(`App::poll_remote`). Esc, or a device's BACK, closes the menu or the panel open, then leaves.
+(`App::poll_remote`); a right-click is `Remote::press_right`. Esc, or a device's BACK, closes a
+list, the menu or the panel open, then leaves.
 
 The song list's *Remote* (everywhere but on a television, which is the app controlled) opens
 `ConnectForm`, a list like the favorites folders' with two lines typed into, filled in with the
 app controlled last (`remote` in `settings.json`). `App::open_remote(RemoteTarget)` is the one way
 in for the form and for a QR code's link; it remembers the target. `--remote ADDRESS
 [--remote-code CODE]` starts the run controlling it without remembering, and with `--screenshot`
-draws the remote's screen once the app has answered.
+draws the remote's screen once the app has answered, `--panel` open (`Remote::show_panel`; a
+sheet's name for a compact screen's).
 
 ## What was found building it
 
 - The app's transport commands answered before the audio thread had played or paused, so their
   reply could not carry a version that had the change. They now wait for it (`transport_settled`),
   and every order publishes the state before it replies; see [api.md](api.md#the-version-a-reply-carries).
+- The API describes whole panels, and a compact screen shows sheets: rather than describe the
+  sheets too, the sheet is picked out of its panel's description in `pm-display`, held by a test
+  to the sheet the app lays out from the same state.
+- A choice of a list's lines, which the API offers in place of the app's *Change* (so a page sets
+  it with no list on the app's screen), is turned back into *Change* here, so the remote's panel
+  looks as the app's does and a long list of ports does not crowd the row.
 - `SongFrame` draws the remote's title row and bar as is: it takes plain values, not the app's
   song, so nothing in `pm-display` changed for it but the song list's button and its picture,
   `Glyph::Remote`.

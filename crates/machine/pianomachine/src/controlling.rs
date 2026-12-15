@@ -146,6 +146,7 @@ impl App {
                 y,
                 ..
             } => {
+                remote.press_right(&look, (x * scale, y * scale));
                 remote.press_alt_at(&look, (x * scale, y * scale));
                 Outcome::Stay
             }

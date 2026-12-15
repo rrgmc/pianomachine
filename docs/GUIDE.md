@@ -1614,7 +1614,7 @@ bottom bar, and an empty space where the notes fall. **Remote**, in the song lis
 `192.168.1.5`, the port then 7370). Type each, choose **Connect**, and the screen becomes the
 other app's: Play and Pause, Restart, the seek bar, the loop and the title row's *All parts*,
 *Stage* and parts band buttons work that app, and what it does, from its own screen or anyone
-else's, shows here as it happens. The other panels come in later releases.
+else's, shows here as it happens.
 
 While the other app shows its song list, so does the remote, and it works as your own: type to
 search, choose a filter (All, Recent, a package, a favorites folder, the songs' language), switch
@@ -1626,6 +1626,18 @@ following it, and what changes there shows here. Nothing that reads or writes fi
 opening a file, a folder of songs, installing packages, a folder's QR code and importing or
 exporting favorites are done on that app, or on its page. **Back to the song** returns it to the
 song open, and **Leave** in the title row stops controlling it.
+
+**Practice**, **View** and **Settings** are the other app's panels, in its language, as it has
+them: at the side on a computer or a tablet, and on a phone a sheet at a time from the menu, as on
+the app. Each switch, choice and button sets that app at once. A section folded, or the panel
+scrolled (the wheel, or a finger dragged from a place no control takes), stays as you leave it
+here, and the other app's own panels are not changed. A choice the app picks from a list (its
+**Language**, **MIDI out** and **MIDI in**, and the title row's MIDI tags) opens the list here,
+never on the other app's screen. What only the other app's own screen does (choosing a bank file
+or the views folder, who may reach it, Bluetooth, its address card) is left out, or shown with
+nothing to press. **V** opens the song's **Views**, as on the app: a view picked is put back, its changes
+saved, or a new one saved; **F2** renames the view selected and **Delete** (or a right-click),
+pressed twice, deletes it.
 
 While it controls another app, this one plays nothing. An app switched off or out of reach is said
 on the screen, and the remote keeps trying until it answers. Esc, or a phone's Back, closes what

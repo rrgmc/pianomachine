@@ -9433,6 +9433,9 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
         }
         app.set_frame(canvas);
         app.settle_remote();
+        if let Some(remote) = &mut app.controlling {
+            remote.show_panel(args.panel, args.sheet);
+        }
         app.draw_remote(canvas).context("drawing")?;
         return pm_machine_core::window::save_frame(canvas, out);
     }

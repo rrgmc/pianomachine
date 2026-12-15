@@ -25,7 +25,8 @@ use crate::lane::Letter;
 use crate::lanes::{LaneSetting, LanesHit};
 use crate::lyrics::LyricChords;
 use crate::panels::{
-    Control, Listening, LyricsPosition, PanelSection, Rows, ScreenOn, SideHit, SidePanelLayout,
+    Control, Listening, LyricsPosition, PanelSection, Rows, ScreenOn, Sheet, SideHit,
+    SidePanelLayout, pad_to_target,
 };
 use crate::roll_chords::RollChords;
 use crate::staff_roll::StaffLine;
@@ -229,6 +230,68 @@ impl PanelDescription {
             .flat_map(|g| &g.rows)
             .find(|row| row.id() == Some(id))
     }
+
+    /// The piece of this panel `sheet` shows on its own on a compact screen, titled `title`: what
+    /// [`SidePanelLayout::sheet`] lays out of the app's own state, picked out of the panel's
+    /// description, for a device drawing another app's sheets from what its API gives. `None`
+    /// when this is not the panel the sheet is a piece of ([`Sheet::panel`]).
+    ///
+    /// Practice's sheets are its groups by the controls they hold (speed and loop, less the
+    /// transpose; the transpose alone; the metronome's clicks), Settings' by their sections, and
+    /// View is the panel whole; a test holds each to the sheet the app lays out.
+    #[must_use]
+    pub fn sheet(&self, sheet: Sheet, title: &str) -> Option<Self> {
+        if self.id != sheet.panel() {
+            return None;
+        }
+        let holds =
+            |group: &DescribedGroup, id: &str| group.rows.iter().any(|r| r.id() == Some(id));
+        let in_sections = |sections: &[PanelSection]| -> Vec<DescribedGroup> {
+            (self.groups.iter())
+                .filter(|g| (g.section.as_ref()).is_some_and(|s| sections.contains(&s.section)))
+                .cloned()
+                .collect()
+        };
+        let groups = match sheet {
+            Sheet::View => self.groups.clone(),
+            Sheet::Sound => in_sections(&[
+                PanelSection::Sound,
+                PanelSection::MidiOut,
+                PanelSection::MidiIn,
+            ]),
+            Sheet::Language => in_sections(&[PanelSection::Language]),
+            Sheet::Updates => in_sections(&[PanelSection::Updates]),
+            Sheet::SpeedLoop => (self.groups.iter())
+                .filter(|g| holds(g, "speed") || holds(g, "loop"))
+                .map(|g| DescribedGroup {
+                    section: g.section.clone(),
+                    rows: (g.rows.iter())
+                        .filter(|r| r.id() != Some("transpose"))
+                        .cloned()
+                        .collect(),
+                })
+                .collect(),
+            Sheet::Transpose => (self.groups.iter())
+                .filter(|g| holds(g, "transpose"))
+                .map(|g| DescribedGroup {
+                    section: g.section.clone(),
+                    rows: (g.rows.iter())
+                        .filter(|r| r.id() == Some("transpose"))
+                        .cloned()
+                        .collect(),
+                })
+                .collect(),
+            Sheet::Metronome => (self.groups.iter())
+                .filter(|g| holds(g, "metronome"))
+                .cloned()
+                .collect(),
+        };
+        Some(Self {
+            id: self.id,
+            title: title.to_owned(),
+            groups,
+        })
+    }
 }
 
 impl SidePanelLayout {
@@ -260,6 +323,39 @@ impl SidePanelLayout {
             scroll,
             |rows| replay(rows, described),
         )
+    }
+}
+
+impl SidePanelLayout {
+    /// Lays out the sheet `described` says ([`PanelDescription::sheet`]), as
+    /// [`SidePanelLayout::sheet`] lays out the app's own: over `area`, as wide as a phone's screen
+    /// and no wider than [`Sheet::MOST_PT`], at its right, the sections `folded` to their heading,
+    /// scrolled down by `scroll` pixels, a finger's targets padded. A compact screen's panels on
+    /// a device controlling another app.
+    #[must_use]
+    pub fn sheet_from_description(
+        text: &Text,
+        scale: Scale,
+        area: FRect,
+        described: &PanelDescription,
+        folded: &[PanelSection],
+        scroll: f32,
+    ) -> Self {
+        let words = crate::words::messages(sm_locale::Locale::English);
+        let width = scale.pt(Sheet::MOST_PT).min(area.w);
+        let panel = SidePanel::at_right(area, width, scale, true);
+        let mut layout = Self::lay_out(
+            text,
+            (scale, words),
+            (panel, &described.title),
+            folded,
+            scroll,
+            |rows| replay(rows, described),
+        );
+        if scale.is_touch() {
+            pad_to_target(&mut layout.rows);
+        }
+        layout
     }
 }
 
@@ -1046,6 +1142,86 @@ mod tests {
                     assert_eq!(again.hit(x, y), own.hit(x, y), "{at} at ({x}, {y})");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_sheet_picked_out_of_its_panels_description_is_the_sheet() {
+        let text = Text::debug();
+        let no_midi = PanelState {
+            controls: Controls {
+                midi: false,
+                ..every_row().controls
+            },
+            midi: None,
+            updates: None,
+            ..every_row()
+        };
+        let waiting = PanelState {
+            controls: Controls {
+                wait_input: true,
+                ..every_row().controls
+            },
+            ..every_row()
+        };
+        let folded = PanelState {
+            folded: PanelSection::ALL.to_vec(),
+            ..every_row()
+        };
+        for sheet in Sheet::ALL {
+            for state in [
+                state(),
+                every_row(),
+                no_midi.clone(),
+                waiting.clone(),
+                folded.clone(),
+            ] {
+                let locale = Locale::English;
+                let title = "Sheet";
+                let whole = SidePanelLayout::describe(locale, sheet.panel(), &state);
+                let picked = whole.sheet(sheet, title).expect("its panel");
+                let at = format!("{sheet:?} of {:?}", state.controls);
+                assert_eq!(
+                    picked,
+                    SidePanelLayout::describe_sheet(locale, (sheet, title), &state),
+                    "{at}"
+                );
+                for (scale, area) in [
+                    (Scale::mouse(1.0), FRect::new(0.0, 0.0, 1280.0, 640.0)),
+                    (Scale::touch(3.0), FRect::new(0.0, 150.0, 1080.0, 1900.0)),
+                    (Scale::touch(3.0), FRect::new(100.0, 0.0, 2200.0, 900.0)),
+                ] {
+                    for scroll in [0.0, 200.0] {
+                        let own = SidePanelLayout::sheet(
+                            &text,
+                            (scale, locale),
+                            area,
+                            (sheet, title),
+                            &state,
+                            scroll,
+                        );
+                        let again = SidePanelLayout::sheet_from_description(
+                            &text,
+                            scale,
+                            area,
+                            &picked,
+                            &state.folded,
+                            scroll,
+                        );
+                        assert_eq!(again.panel, own.panel, "{at} at {scale:?}");
+                        assert_eq!(again.content_h, own.content_h, "{at} at {scale:?}");
+                        assert_eq!(again.chrome.widgets, own.chrome.widgets, "{at}");
+                        assert_eq!(again.rows.widgets, own.rows.widgets, "{at} at {scale:?}");
+                    }
+                }
+            }
+            let other = if sheet.panel() == PanelId::View {
+                PanelId::Practice
+            } else {
+                PanelId::View
+            };
+            let elsewhere = SidePanelLayout::describe(Locale::English, other, &every_row());
+            assert_eq!(elsewhere.sheet(sheet, "Sheet"), None, "not {other:?}'s");
         }
     }
 

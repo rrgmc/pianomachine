@@ -44,8 +44,9 @@ tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 # `updates`: whether a newer release is out, fetched on a thread of its own.
 update-check = { workspace = true }
-# `remote`: another app's API, its routes and answers in `pm-api`'s own types, so both ends agree.
-pm-api = { workspace = true }
+# `remote`: another app's API, its routes and answers in `pm-api`'s own types, so both ends agree;
+# with `display`, its panels read back from their descriptions and a click as its request.
+pm-api = { workspace = true, features = ["display"] }
 # `remote`'s client: plain HTTP on threads of its own, as the Package Builder's, but blocking, since
 # nothing else here runs an async runtime.
 reqwest = { workspace = true, features = ["blocking"] }
