@@ -1200,6 +1200,9 @@ pub async fn package(AxumState(state): Shared, UrlPath(id): UrlPath<String>) -> 
             renumber_confirm: sentence(
                 &Said::new("package-renumber-confirm").with("number", package.start_number),
             ),
+            send: state.chosen_library().map(|chosen| {
+                sentence(&Said::new("package-send").with("library", library_name(&chosen)))
+            }),
             package,
         })
     })();
@@ -1316,13 +1319,11 @@ pub async fn sync_package(AxumState(state): Shared, UrlPath(id): UrlPath<String>
     )
 }
 
-pub async fn build_package(
-    AxumState(state): Shared,
-    UrlPath(id): UrlPath<String>,
-    Form(pairs): Form<Pairs>,
-) -> Answer {
+/// The file the Build tab's box names, under the folder when relative, `.pmpkg` when it has no
+/// extension.
+fn out_file(state: &State, pairs: &Pairs) -> Result<PathBuf, Refusal> {
     let root = state.root().ok_or_else(Refusal::no_folder)?;
-    let file = value(&pairs, "file").trim();
+    let file = value(pairs, "file").trim();
     if file.is_empty() {
         return Err(Refusal::bad(say("said-say-where")));
     }
@@ -1333,7 +1334,16 @@ pub async fn build_package(
     if out.extension().is_none() {
         out.set_extension("pmpkg");
     }
-    let worker = Arc::clone(&state);
+    Ok(out)
+}
+
+/// Builds the package `id` into `out`: what was written, or every reason it was not, said.
+async fn build_into(
+    state: &Arc<State>,
+    id: String,
+    out: PathBuf,
+) -> Result<Result<build::Built, String>, Refusal> {
+    let worker = Arc::clone(state);
     let built = tokio::task::spawn_blocking(move || {
         worker.with_db(|db| match build::build(db, &id, &out) {
             Ok(built) => Ok(Ok(built)),
@@ -1343,30 +1353,106 @@ pub async fn build_package(
     })
     .await
     .map_err(|e| Refusal::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))??;
-    let built = built.map_err(|e| match e {
+    Ok(built.map_err(|e| match e {
         build::BuildError::Refused(problems) => {
             let mut lines = vec![say("build-refused")];
             lines.extend(problems.iter().map(|p| p.said(crate::server::words())));
             lines.join("\n")
         }
         other => other.to_string(),
-    });
-    match built {
-        Ok(built) => Ok(Html(format!(
-            "<div class=\"message ok\">{}</div>",
-            escape(&sentence(
-                &Said::new("said-built")
-                    .with("name", &built.manifest.package.name)
-                    .with("count", built.manifest.songs.len())
-                    .with("path", built.path.display()),
-            ))
-        ))
-        .into_response()),
-        Err(why) => Ok(Html(format!(
-            "<div class=\"message error\"><pre>{}</pre></div>",
-            escape(&why)
-        ))
-        .into_response()),
+    }))
+}
+
+/// What a build wrote, said.
+fn built_said(built: &build::Built) -> String {
+    sentence(
+        &Said::new("said-built")
+            .with("name", &built.manifest.package.name)
+            .with("count", built.manifest.songs.len())
+            .with("path", built.path.display()),
+    )
+}
+
+/// A message that went well, for `#build-result`.
+fn went_well(text: &str) -> Answer {
+    Ok(Html(format!("<div class=\"message ok\">{}</div>", escape(text))).into_response())
+}
+
+/// A message that did not, for `#build-result`, its lines kept.
+fn went_wrong(text: &str) -> Answer {
+    Ok(Html(format!(
+        "<div class=\"message error\"><pre>{}</pre></div>",
+        escape(text)
+    ))
+    .into_response())
+}
+
+pub async fn build_package(
+    AxumState(state): Shared,
+    UrlPath(id): UrlPath<String>,
+    Form(pairs): Form<Pairs>,
+) -> Answer {
+    let out = out_file(&state, &pairs)?;
+    match build_into(&state, id, out).await? {
+        Ok(built) => went_well(&built_said(&built)),
+        Err(why) => went_wrong(&why),
+    }
+}
+
+/// `POST /packages/{id}/send`: the package built into the Build tab's file, then sent to the song
+/// library chosen in Settings, with its code. **Built every time**, as cheap as a few MIDI files:
+/// the Builder does not track whether a package changed since its last build, and a library given
+/// an older file than the page shows is the mistake this would otherwise make.
+///
+/// **Only ever a library** (`docs/decisions/curation.md`): the address is the one Settings chose
+/// after its `/discover` said `pm-library`, and it is asked again here, by its id.
+pub async fn send_package(
+    AxumState(state): Shared,
+    UrlPath(id): UrlPath<String>,
+    Form(pairs): Form<Pairs>,
+) -> Answer {
+    let out = out_file(&state, &pairs)?;
+    let built = match build_into(&state, id, out).await? {
+        Ok(built) => built,
+        Err(why) => return went_wrong(&why),
+    };
+    let (client, chosen) = match state.reach_library().await {
+        Ok(Some(reached)) => reached,
+        Ok(None) => return went_wrong(&say("library-none-chosen")),
+        Err(why) => return went_wrong(&sentence(&why.said())),
+    };
+    let bytes = tokio::fs::read(&built.path)
+        .await
+        .map_err(|e| Refusal::new(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
+    let name = built.path.file_name().map_or_else(
+        || "package.pmpkg".to_owned(),
+        |n| n.to_string_lossy().into_owned(),
+    );
+    match client.upload_package(&name, bytes).await {
+        Ok(report) => went_well(&sentence(
+            &Said::new("said-sent-to-library")
+                .with("name", &built.manifest.package.name)
+                .with("library", library_name(&chosen))
+                .with("url", client.base())
+                .with("report", report.trim()),
+        )),
+        Err(why) => {
+            let mut said = sentence(&why.said());
+            if why.about_the_code() {
+                said.push('\n');
+                said.push_str(&say("library-code-again"));
+            }
+            went_wrong(&said)
+        }
+    }
+}
+
+/// What a library is called on a page: its name, else what a library that gives none is called.
+fn library_name(chosen: &pm_curation::chosen::Chosen) -> String {
+    if chosen.name.trim().is_empty() {
+        pm_api::discover::LIBRARY_SERVICE.fallback_name.to_owned()
+    } else {
+        chosen.name.clone()
     }
 }
 
@@ -1556,6 +1642,7 @@ pub async fn settings(AxumState(state): Shared) -> Response {
                     selected: *l == crate::server::locale(),
                 })
                 .collect(),
+            library: library_panel(&state, String::new(), String::new(), true, false)?,
         })
     })();
     page(&state, "settings", drawn)
@@ -1711,6 +1798,116 @@ pub async fn save_playing(AxumState(state): Shared, Form(pairs): Form<Pairs>) ->
         .headers_mut()
         .insert("HX-Refresh", axum::http::HeaderValue::from_static("true"));
     Ok(response)
+}
+
+/// The song library panel as it stands, with what just happened: `address` in the box, and the
+/// code box where the typing goes when `code_again`.
+fn library_panel(
+    state: &State,
+    address: String,
+    message: String,
+    ok: bool,
+    code_again: bool,
+) -> Result<String, Refusal> {
+    let chosen = state.chosen_library().map_or_else(String::new, |chosen| {
+        sentence(
+            &Said::new("settings-library-chosen")
+                .with("name", library_name(&chosen))
+                .with("url", &chosen.url),
+        )
+    });
+    Ok(views::LibraryPanel {
+        chosen,
+        address,
+        message,
+        ok,
+        code_again,
+    }
+    .draw()?)
+}
+
+/// `POST /settings/discover`: the song libraries found on the home network, each a button that
+/// chooses it. The first press starts looking; the panel asks again every few seconds.
+pub async fn discover_libraries(AxumState(state): Shared) -> Answer {
+    let chosen = state.chosen_library();
+    html(&views::DiscoveredFragment {
+        libraries: views::discovered_rows(state.libraries_found(), chosen.as_ref()),
+    })
+}
+
+/// `POST /settings/library`: the song library packages are sent to, picked from the list
+/// (`found`, which must answer with the id it was found under, `found_id`) or typed (`address`),
+/// with its code.
+///
+/// **Asked before it is kept, and nothing is written for one that refuses**: it must answer
+/// `/discover` as a song library, never an app, and take the code. A refused code is said and the
+/// code box asked for again.
+pub async fn choose_library(AxumState(state): Shared, Form(pairs): Form<Pairs>) -> Answer {
+    let found = value(&pairs, "found").trim();
+    let typed = value(&pairs, "address").trim().to_owned();
+    let url = crate::library::base_url(if found.is_empty() { &typed } else { found });
+    let code = value(&pairs, "code").trim().to_owned();
+    let answer = |message: String, ok: bool, code_again: bool| -> Answer {
+        Ok(Html(library_panel(
+            &state,
+            typed.clone(),
+            message,
+            ok,
+            code_again,
+        )?)
+        .into_response())
+    };
+    if url.is_empty() {
+        return answer(say("library-say-where"), false, false);
+    }
+    let client = crate::library::Client::new(&url, &code);
+    let discovered = match client.discover().await {
+        Ok(discovered) => discovered,
+        Err(why) => return answer(sentence(&why.said()), false, false),
+    };
+    let expected = value(&pairs, "found_id").trim();
+    if !found.is_empty() && !expected.is_empty() && discovered.id != expected {
+        let why = crate::library::LibraryError::AnotherLibrary { url };
+        return answer(sentence(&why.said()), false, false);
+    }
+    if let Err(why) = client.check_code().await {
+        let mut said = sentence(&why.said());
+        if why.about_the_code() {
+            said.push(' ');
+            said.push_str(&say("library-type-the-code"));
+        }
+        return answer(said, false, why.about_the_code());
+    }
+    let chosen = pm_curation::chosen::Chosen {
+        url: client.base().to_owned(),
+        id: discovered.id,
+        name: discovered.name,
+        code,
+    };
+    state.with_db(|db| pm_curation::chosen::save(db, &chosen))?;
+    tracing::info!(url = %chosen.url, id = %chosen.id, "song library chosen");
+    answer(
+        sentence(
+            &Said::new("said-library-chosen")
+                .with("name", library_name(&chosen))
+                .with("url", &chosen.url),
+        ),
+        true,
+        false,
+    )
+}
+
+/// `POST /settings/library/forget`: send packages to no library.
+pub async fn forget_library(AxumState(state): Shared) -> Answer {
+    state.with_db(pm_curation::chosen::forget)?;
+    Ok(Html(library_panel(
+        &state,
+        String::new(),
+        say("said-library-forgotten"),
+        true,
+        false,
+    )?)
+    .into_response())
 }
 
 /// `POST /settings/locale`: the language of these pages, remembered for this person.

@@ -800,6 +800,8 @@ pub struct PackagePage {
     pub renumber: String,
     /// What the renumber button asks first.
     pub renumber_confirm: String,
+    /// The song library Send goes to, said on its button; `None` when none is chosen.
+    pub send: Option<String>,
 }
 
 /// The favorites a package is sourced from, and the picker for one more.
@@ -932,6 +934,64 @@ pub struct SettingsPage {
     pub app_default: String,
     /// The languages the pages can speak, the one speaking now chosen.
     pub locales: Vec<Choice>,
+    /// The song library panel, drawn.
+    pub library: String,
+}
+
+/// The song library panel on the Settings page: the library packages are sent to, the code, an
+/// address box, and the libraries found on the home network. Swapped whole by what it posts.
+#[derive(Template)]
+#[template(path = "library_panel.html")]
+pub struct LibraryPanel {
+    /// The library chosen, said with its address; empty for none.
+    pub chosen: String,
+    /// What the address box holds.
+    pub address: String,
+    /// What came of the last press; empty for none.
+    pub message: String,
+    /// Whether it went well.
+    pub ok: bool,
+    /// Whether the code was what was refused, so its box is where the typing goes.
+    pub code_again: bool,
+}
+
+/// One song library found advertising itself on the home network: KaraokeMachine's
+/// `DiscoveredMachine`, for libraries only.
+pub struct DiscoveredLibrary {
+    /// What it calls itself.
+    pub name: String,
+    /// Its base URL, which choosing it tries.
+    pub url: String,
+    /// Its id, which it must answer with when chosen.
+    pub id: String,
+    /// Whether it is the library already chosen.
+    pub current: bool,
+}
+
+/// The libraries found, as rows: a function of the sightings, so a test can hand it some without
+/// opening a socket, as KaraokeMachine's `discovered_rows`.
+pub fn discovered_rows(
+    found: Vec<pm_api::discover::Sighting>,
+    chosen: Option<&pm_curation::chosen::Chosen>,
+) -> Vec<DiscoveredLibrary> {
+    found
+        .into_iter()
+        .map(|seen| DiscoveredLibrary {
+            current: chosen.is_some_and(|c| c.id == seen.id),
+            url: format!("http://{}:{}", seen.host, seen.port),
+            name: seen.name,
+            id: seen.id,
+        })
+        .collect()
+}
+
+/// What a look on the network turned up, swapped in under the code box. **Never applied by
+/// itself**: every row is a button somebody presses, as KaraokeMachine's.
+#[derive(Template)]
+#[template(path = "discovered.html")]
+pub struct DiscoveredFragment {
+    /// What was found, by name.
+    pub libraries: Vec<DiscoveredLibrary>,
 }
 
 /// A page that says why something could not be shown, inside the layout.
@@ -1085,5 +1145,43 @@ mod tests {
         assert_eq!(pager.first_page, "offset=0");
         assert_eq!(pager.last_page, "offset=900");
         assert_eq!(suitability_class(&Some(9)), "high");
+    }
+
+    /// The libraries found are buttons to choose each, the one chosen marked as in use, and never
+    /// anything that plays.
+    #[test]
+    fn the_libraries_found_are_drawn_as_choices() {
+        let seen = |id: &str, last: u8, name: &str| pm_api::discover::Sighting {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            version: "1".to_owned(),
+            host: std::net::Ipv4Addr::new(192, 168, 1, last),
+            port: 7372,
+        };
+        let chosen = pm_curation::chosen::Chosen {
+            url: "http://192.168.1.20:7372".to_owned(),
+            id: "0123456789abcdef".to_owned(),
+            ..Default::default()
+        };
+        let rows = discovered_rows(
+            vec![
+                seen("0123456789abcdef", 77, "Study"),
+                seen("fedcba9876543210", 30, "Attic"),
+            ],
+            Some(&chosen),
+        );
+        assert!(rows[0].current, "known by its id at a new address");
+        assert!(!rows[1].current);
+        let drawn = DiscoveredFragment { libraries: rows }.draw().unwrap();
+        assert!(drawn.contains("http://192.168.1.77:7372") && drawn.contains("Attic"));
+        assert_eq!(drawn.matches("hx-post=\"/settings/library\"").count(), 2);
+        assert_eq!(drawn.matches("in use").count(), 1);
+        assert!(!drawn.contains("play"), "{drawn}");
+        let none = DiscoveredFragment {
+            libraries: Vec::new(),
+        }
+        .draw()
+        .unwrap();
+        assert!(none.contains("No song library found yet"), "{none}");
     }
 }

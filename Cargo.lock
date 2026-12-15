@@ -3025,6 +3025,7 @@ dependencies = [
  "pm-audio",
  "pm-bank",
  "pm-curation",
+ "pm-library",
  "pm-pkg",
  "pm-song",
  "pm-suitability",

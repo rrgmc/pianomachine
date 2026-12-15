@@ -60,10 +60,19 @@
           <span></span>
           <div class="row">
             <button class="primary">{{ "package-build"|t }}</button>
+            {# Send builds into the same file first, so the library gets what this page shows. #}
+            {% match send %}{% when Some with (label) %}
+            <button type="button" hx-post="/packages/{{ package.id }}/send" hx-include="#build-out"
+                    hx-target="#build-result" hx-swap="innerHTML"
+                    hx-disabled-elt="this">{{ label }}</button>
+            {% when None %}{% endmatch %}
             <span class="dim">{{ "package-build-note"|t }}</span>
           </div>
         </div>
       </form>
+      {% if send.is_none() %}
+      <p class="dim">{{ "package-send-none"|t }} <a href="/settings">{{ "nav-settings"|t }}</a></p>
+      {% endif %}
       <div id="build-result"></div>
     </div>
   </div>
