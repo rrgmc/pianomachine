@@ -1,0 +1,1 @@
+- 1.24.0 was never published, because its Android build failed; 1.24.1 is that release.

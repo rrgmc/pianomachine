@@ -7,11 +7,16 @@ use std::ffi::{CStr, c_char, c_int};
 /// The longest value a system property holds, with its end (`PROP_VALUE_MAX`).
 const VALUE_MAX: usize = 92;
 
+#[expect(unsafe_code, reason = "declaring bionic's system property reader")]
 unsafe extern "C" {
     fn __system_property_get(name: *const c_char, value: *mut c_char) -> c_int;
 }
 
 /// A system property's value; empty when unset.
+#[expect(
+    unsafe_code,
+    reason = "calling bionic's system property reader and reading the value it wrote"
+)]
 fn property(name: &CStr) -> String {
     let mut value = [0 as c_char; VALUE_MAX];
     // SAFETY: `name` ends in a nul, and `value` holds `PROP_VALUE_MAX` bytes, the most bionic
