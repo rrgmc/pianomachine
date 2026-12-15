@@ -363,8 +363,12 @@ remote-local-only = Isso só funciona no aparelho do próprio app.
 remote-refused = O app recusou ({ $code }).
 remote-retry = Tentar de novo
 remote-leave = Sair
-remote-back-to-song = Voltar à música
-remote-songs-shown = O PianoMachine em { $address } mostra a lista de músicas
+# Under the other app's name on its song list: its address, then how many songs it has
+# (songs-subtitle's words).
+remote-songs-subtitle = { $address } · { $library }
+remote-songs-loading = Pedindo as músicas…
+remote-songs-none = Ainda não há músicas nesse PianoMachine: mande-as pela tela dele ou pela página dele.
+remote-songs-keys = Digite para buscar  Setas escolher  Enter abrir  Ctrl+D estrela  Ctrl+Esq/Dir filtro  Ctrl+Cima/Baixo idioma das músicas  Esc sair
 
 ## O idioma
 

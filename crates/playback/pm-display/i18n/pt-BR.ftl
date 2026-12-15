@@ -101,6 +101,7 @@ browser-folders = Pasta
 browser-install = Instalar
 browser-page = Pelo celular
 browser-remote = Controle remoto
+browser-leave = Sair
 browser-all = Todas
 browser-recent = Recentes
 browser-packages = Pacotes
