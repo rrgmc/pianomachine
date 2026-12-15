@@ -736,6 +736,17 @@ and asks for the same panel, body, height and every widget (its rectangle, its k
 and the same hit at points across the panel: the guarantee the remote relies on. The Lanes and
 Parts panels are not rows, and are not described this way.
 
+**A compact screen's sheet is picked out of its panel's description** (2026-12-14), since the API
+describes whole panels and a remote laid out compact shows them a sheet at a time, as the app does:
+`PanelDescription::sheet(sheet, title)` keeps what `Sheet::lay_out` lays out (Practice's groups by
+the controls they hold, speed and loop less the transpose, the transpose alone, the metronome's
+clicks; Settings' by their sections; View whole; `Sheet::panel` says which panel), and
+`SidePanelLayout::sheet_from_description` lays it out as `SidePanelLayout::sheet` does (as wide as a
+phone and no wider than `Sheet::MOST_PT`, over the notes, a finger's targets padded). The test
+`a_sheet_picked_out_of_its_panels_description_is_the_sheet` holds each sheet picked out to the one
+`describe_sheet` records from the same state, and its layout to the app's, so a row moved between a
+sheet and its panel fails there rather than on the remote.
+
 A description that came over the wire names its hits rather than holding them:
 `SideHit::from_names(control, option)` reads one back (every hit a row has, its names unique to
 it, as a test holds), and `SideHit::line(control, place)` a port list's line, which has no name.
@@ -868,6 +879,17 @@ badge following the pointer (`draw_ghost`). `Screen::arrange_hit` answers a pres
 *Shapes*, *Done*, or a lane's box, the whole box being its handle) and `arrange_button` where one
 was drawn, to hang the list of shapes from. That list is a `ListPopup` whose items lead with
 `list_popup::Lead::Shape`, a small picture of the boxes in unit rects in their letters' colors.
+The bar and the dimmed boxes are free functions the screen calls (`arrange_bar`,
+`draw_arrange_boxes`, `draw_arrange_ghost`), so the app's remote draws Arrange the same way over
+its empty boxes.
+
+**A lane's box with no song in it** is `draw_lane_box`: the remote's Stage, which has the app's
+lanes but none of its notes (the [remote](remote.md#the-stage-lanes-and-parts)). It fills the box
+in `theme::STAGE` and labels it with `draw_lane_number`, the screen's own, from a `LaneBox` (the
+letter or the every lane's "0", the name or the name being typed, what the lane shows, the parts
+pictured, the hourglass, the "⋯") and returns a `LaneBoxSpots` of where it drew the label, the
+pictures, the "⋯" and the hourglass. `draw_lane_number` takes the box's left and right edges, not
+the keyboard, for that. `PartKind::name` and `from_name` are the kinds' names in `PartDto.kind`.
 
 **A compact screen's Lanes sheet is the same panel laid out as a sheet** (`LanesLayout::sheet`, beside
 `LanesLayout::new`; both are `LanesLayout::lay` over a private `Host`). The sheet is at the right
