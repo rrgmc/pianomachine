@@ -276,6 +276,9 @@ pub struct RowDto {
 pub enum ControlDto {
     /// Nothing: the row says something.
     Info,
+    /// A switch greyed out, off, that nothing turns over while what it needs is missing: wait
+    /// mode with no MIDI input connected, its hint saying so.
+    Unavailable,
     /// A value shown, and nothing to change it with.
     Value {
         /// The value, worded.

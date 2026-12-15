@@ -38,7 +38,9 @@ Not in v1:
 Not in any version: **a phone remote** for a practice screen within reach, which does not need
 one; see [There is no phone remote](interface.md#there-is-no-phone-remote). A screen across the
 room, a television's, is set up from [the admin
-page](interface.md#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes) (2026-12-13).
+page](interface.md#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes) (2026-12-13),
+and from the app on a phone or a tablet, [as its own
+remote](interface.md#the-app-is-its-own-remote-the-same-screen-with-no-notes) (2026-12-14).
 
 ## Language and toolkit
 
@@ -302,8 +304,9 @@ music stand and already in the room.
   entry](interface.md#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views)
   says. The parts, the lanes, the views' making and Settings are set from [the admin
   page](interface.md#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes), whose
-  address and QR code the television shows. A keyboard and a mouse paired with the television work
-  as on a computer.
+  address and QR code the television shows, or, since 2026-12-14, from the app on a phone or a
+  tablet [as its own remote](interface.md#the-app-is-its-own-remote-the-same-screen-with-no-notes).
+  A keyboard and a mouse paired with the television work as on a computer.
 - **Songs, favorites and views come over the home network**, since a television has no file
   manager and no camera to read a QR code with: through [the app's
   API](interface.md#the-app-has-an-api-on-the-home-network-on-every-platform) and the admin page,

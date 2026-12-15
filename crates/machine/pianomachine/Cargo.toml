@@ -47,8 +47,8 @@ sm-locale = { workspace = true }
 pm-pkg = { workspace = true }
 # KaraokeMachine's melody detection, to mark the part that plays the sung line.
 pm-suitability = { workspace = true }
-# The API a Package Builder on this computer sends songs to.
-pm-api = { workspace = true }
+# The API a Package Builder on this computer sends songs to; `display` for its panels described.
+pm-api = { workspace = true, features = ["display"] }
 directories = { workspace = true }
 rustysynth = { workspace = true }
 # `--register`: .pmpkg packages open with the app.

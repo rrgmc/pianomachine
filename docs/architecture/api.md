@@ -139,6 +139,7 @@ label, hint, control}]}]}`, the control tagged by `kind`:
 | `button` | `label` | no body |
 | `buttons` | `buttons` (`id`, `label`) | a button's `id`; no body when there is one |
 | `value`, `info` | `value` | nothing |
+| `unavailable` | none: a switch greyed out, off, its hint saying what it needs | nothing |
 
 **The names are the contract.** A panel is `lanes`, `parts`, `practice`, `view` or `settings`
 (`PanelId::key`); a section `lyrics`, `notes`, `chords`, `keyboard`, `lanes`, `sound`, `midi-out`,
@@ -154,12 +155,27 @@ main loop as an order (below); `App::set_control` describes the panel as it is, 
 and presses its hit through `App::side_click`, the panel's own click handler. A stepper set to a
 number is pressed until it is there or moves no further. Only a control the panel shows now can be
 set, so the API can do nothing the panel could not. So Practice's `wait` (wait mode, kept per song) is a switch only while a MIDI input is
-connected; with none it is an `info` row saying one is needed, and with no MIDI in the build no
-row at all. The numbers behind Practice's steppers
+connected; with none it is an `unavailable` row (a switch greyed out) saying one is needed, and
+with no MIDI in the build no row at all. The numbers behind Practice's steppers
 (`number`) come from `pm_machine_core::practice`'s bounds, filled in by the app (`App::number`),
 and so does the note timing, song or none: Settings' `note-timing`, −300 to 300 ms in steps of
 10, so `{"value": -120}` to `POST /panels/settings/controls/note-timing` draws the notes 120 ms
 early, for a television's picture delay.
+
+**Both ways, in `pm-api`'s `described`** (the `display` feature, which brings `pm-display`; the
+Package Builder, which draws no panel, builds without it). `PanelDto::from_description(described,
+number)` is the way out the app gives its panels with. `PanelDto::to_description` reads one back
+into the `PanelDescription` a device controlling the app lays out with
+`SidePanelLayout::from_description`, each hit from its names (`SideHit::from_names`, a port
+list's line by its place with `SideHit::line`), leniently: a newer app's section is a group with
+no heading, its control the row's words with nothing to press (a choice or a stepper its value),
+and only an unknown panel is `None`. `control_request(panel, hit)` is the request a click on such
+a panel sends: `POST` to `/panels/{panel}/controls/{control}` with the body `handlers::set_control`
+takes (a switch the state it is to take, not a turn-over, so a press sent twice leaves it as seen;
+a stepper's `down`/`up`; a choice's option by name, by place where it has none; one of several
+buttons by name; nothing for one button), and `None` for the panel's own Close and folds and for
+what only the app's screen may press. Tests send every panel the app describes over JSON and back
+unchanged, and give every hit a client is shown a request.
 
 Practice, View and Settings are described this way. Lanes and Parts are not rows: a card a lane with
 its parts, a row of switches a part, and the Stage's boxes. They are the Stage, below.
@@ -345,11 +361,27 @@ network, `--no-api` nowhere; none is written.
 answer, so a television (or a run with `--tv`) starts on the home network.
 
 While the home network is listened to, Settings has an *Address and code* row whose Show opens the
-card: `pm_machine_core::api_card::card(address, code)`, a `ChoiceList` with the address's QR code
-(`sm-qr`), the address and the code spaced `482 913`, shown over either screen as the language list
-is, closed by Esc, Enter or a click outside. The address is `connect::page_url`, the best of the
+card: `pm_machine_core::api_card::card(address, code, remote)`, a `ChoiceList` with the address's QR
+code (`sm-qr`), the address and the code spaced `482 913`, shown over either screen as the language
+list is, closed by Esc, Enter or a click outside. The address is `connect::page_url`, the best of the
 machine's addresses (`connect::rank`: a home Wi-Fi or Ethernet address before a virtual adapter's
 or a tunnel's).
+
+**Beside the page's code stands a second, for the app on a phone or a tablet to become a remote**
+(2026-12-14, [the decision](../decisions/interface.md#the-app-is-its-own-remote-the-same-screen-with-no-notes)):
+`pianomachine://r/<digits>`, `share::remote_link` of a `share::RemoteLink { host, port, code }`, in
+the digits and check digits the folder and views links use. Its payload is `format(1) ipv4(4)
+port(2) code(3)`, 27 digits; a link to `0.0.0.0`, to port 0 or with a code over 999999 is read as
+damaged. IPv4 only: the server binds `0.0.0.0` and `connect::lan_address` gives one IPv4 address.
+`App::start_api` keeps it as `api_remote`, from `lan_address` and `Server::port` rather than parsed
+back from the page's address, and none when the machine has no home network address (the page's
+address is the loopback's then, which no other device reaches): the card then shows the page's code
+alone. The two codes are a `ChoiceList`'s `qr` and `beside` (`pm_display::QrBeside`, the second
+code and both captions): side by side, or one over the other where that leaves them larger (a phone
+held upright, a tablet), in white squares of one size so their captions line up. A link opened
+(the system's camera on iOS and Android, `scan.rs` on a computer) comes back from
+`SongList::take_link` as `Opened::Remote`, which `App::take_opened` hands to
+`App::open_remote_link`. `--api-card` draws the card in a screenshot, with no server listening.
 
 ## Serving
 

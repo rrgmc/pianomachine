@@ -424,6 +424,14 @@
         box.append(b);
         break;
       }
+      case "unavailable": {
+        // A switch greyed out, off: what it needs is missing, as the row's hint says.
+        const b = button(t("switch-off"), () => {});
+        b.className = "switch";
+        b.disabled = true;
+        box.append(b);
+        break;
+      }
       case "stepper": {
         box.append(button("−", () => set(panel, id, "down"), "step"));
         const value = document.createElement("span");

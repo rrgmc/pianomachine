@@ -701,7 +701,8 @@ feature), the language and the views folder, each already worded by the app. A c
 Practice's *Wait for me* (`ControlHit::Wait`, `Controls::wait`) is there only with the `midi`
 feature (`Controls::midi`), and a switch only while a MIDI input is connected
 (`Controls::wait_input`); otherwise it is `Control::Unavailable`, a greyed track and knob with no
-click, its line under the words saying an input is needed, described as an `info` row.
+click, its line under the words saying an input is needed, described as
+`DescribedControl::Unavailable` (`unavailable` in the API).
 
 **A panel can be described instead of drawn** (`described.rs`, 2026-12-13), for the API:
 `SidePanelLayout::describe(locale, id, state)` runs the same row functions with `Rows.described`
@@ -710,6 +711,34 @@ set, so `row`, `section`, `begin` and `end` record each row (its words, and its 
 what the API gives a client, with each control named by `SideHit::control_id` and each option by
 `SideHit::option_id`; the app sets a control by pressing those hits. See
 [the API notes](api.md#the-panels-described).
+
+**And laid out again from its description** (2026-12-14), for a device controlling another app
+([the decision](../decisions/interface.md#the-app-is-its-own-remote-the-same-screen-with-no-notes)):
+`SidePanelLayout::from_description(text, scale, area, described, folded, scroll)` gives the same
+`SidePanelLayout` as `new`, so it draws, scrolls (`max_scroll`) and answers a click (`hit`, a
+`SideHit`) as the app's own panel does. It is not a second layout: `lay_out` takes the folded
+sections rather than the whole `PanelState`, and `replay` (`described.rs`) puts each group back
+through the calls that described it, a section through `Rows::headed` (`Rows::section` with its
+heading's words given, which `section` itself now calls with the catalog's), an unnamed group
+between `begin` and `end`, each row through `Rows::row` with `Control::from_described`, the way
+back from `Control::described`. So the widgets, the hints, a choice too wide going under the
+words, the rules between rows, the header's Collapse/Expand and Close are the same code. That is
+why `Control::Unavailable` is described as its own `DescribedControl::Unavailable`, not `Info`:
+the two are drawn differently. Its words are the description's, none looked up. The folding is
+the drawer's own: a description has every section's rows, and the remote keeps which are folded,
+as the app keeps its own; Close, `Fold` and `FoldAll` are panel hits it handles itself, every
+other hit a row's, sent to the app by its names (`pm_api::described::control_request`).
+
+A test lays Practice, View and Settings out both ways (`described.rs`'s
+`a_panel_laid_out_from_its_description_is_the_panel`) for states with every row, none or all
+sections folded, on a computer's window and a phone's, by mouse and by finger, scrolled or not,
+and asks for the same panel, body, height and every widget (its rectangle, its kind and its hit)
+and the same hit at points across the panel: the guarantee the remote relies on. The Lanes and
+Parts panels are not rows, and are not described this way.
+
+A description that came over the wire names its hits rather than holding them:
+`SideHit::from_names(control, option)` reads one back (every hit a row has, its names unique to
+it, as a test holds), and `SideHit::line(control, place)` a port list's line, which has no name.
 
 `parts::PartsLayout` lays out the Parts panel, the song's configuration
 ([the decision](../decisions/interface.md#the-lanes-panel-is-where-a-song-is-played-parts-is-its-configuration)),
@@ -1036,6 +1065,12 @@ finds a click on it there.
 window), each line at least the touch target high on a touch screen, as many lines as fit, scrolled to keep the selected line in view, so the app keeps only
 which line is selected. `Screen::choice_hit` gives `ChoiceHit::Item(line)`, `Inside` (the heading
 or the hint) or `Outside`.
+
+Its `qr` puts a QR code under the heading, as large as the room the lines leave, and `picture` a
+camera's picture there instead. `beside` (`QrBeside`, 2026-12-14) adds a second code and a caption
+under each, for the address card's page and remote codes: `pair_layout` sets them side by side or
+one over the other, whichever leaves them larger, in white squares of one side so the captions line
+up, each code in whole-pixel modules centered in its square.
 
 ## The list under a button
 

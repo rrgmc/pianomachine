@@ -8,14 +8,29 @@
 //! ([`SideHit::control_id`]) and of a choice's options ([`SideHit::option_id`]) are written out
 //! here, once, since a client keeps them: they are the panel's contract, and a test pins them.
 //!
+//! **And laid out again from it**: [`SidePanelLayout::from_description`] puts a description through
+//! the same rows, section headings and folding the app's own panels are laid out with, so a panel
+//! drawn on another device from what the API gave it looks and answers as the app's does, and a
+//! click on it is the [`SideHit`] the description carries. [`SideHit::from_names`] reads a hit back
+//! from its names, for a description that came over the wire.
+//!
 //! [`SidePanelLayout::describe`]: crate::SidePanelLayout::describe
+
+use sdl3::render::FRect;
 
 use crate::color::Scheme;
 use crate::controls::ControlHit;
 use crate::frame::PanelId;
 use crate::lane::Letter;
 use crate::lanes::{LaneSetting, LanesHit};
-use crate::panels::{PanelSection, SideHit};
+use crate::lyrics::LyricChords;
+use crate::panels::{
+    Control, Listening, LyricsPosition, PanelSection, Rows, ScreenOn, SideHit, SidePanelLayout,
+};
+use crate::roll_chords::RollChords;
+use crate::staff_roll::StaffLine;
+use crate::text::Text;
+use crate::ui::{Scale, SidePanel};
 
 /// A panel, described.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,6 +88,9 @@ impl DescribedRow {
 pub enum DescribedControl {
     /// None: the row says something (a download's progress).
     Info,
+    /// A switch greyed out, off, that nothing turns over: what it needs is missing (wait mode with
+    /// no MIDI input connected).
+    Unavailable,
     /// A switch, on or off.
     Switch {
         /// Whether it is on.
@@ -148,7 +166,7 @@ impl DescribedControl {
     #[must_use]
     pub fn hits(&self) -> Vec<SideHit> {
         match self {
-            Self::Info | Self::Value(_) => Vec::new(),
+            Self::Info | Self::Unavailable | Self::Value(_) => Vec::new(),
             Self::Switch { hit, .. } | Self::Button { hit, .. } => vec![*hit],
             Self::Stepper { down, up, .. } => vec![*down, *up],
             Self::Choice { hits, .. } => hits.clone(),
@@ -210,6 +228,59 @@ impl PanelDescription {
             .iter()
             .flat_map(|g| &g.rows)
             .find(|row| row.id() == Some(id))
+    }
+}
+
+impl SidePanelLayout {
+    /// Lays out the panel `described` says, as [`SidePanelLayout::new`] lays out the app's own:
+    /// at the right of `area`, the sections `folded` to their heading, scrolled down by `scroll`
+    /// pixels, with the same rows, headings, header buttons and scrolling, so the panel looks the
+    /// same and a click on it hits the same [`SideHit`]. What a device controlling another app
+    /// draws that app's panels with, from the descriptions its API gives.
+    ///
+    /// Its words are the description's: nothing is looked up in this app's language.
+    #[must_use]
+    pub fn from_description(
+        text: &Text,
+        scale: Scale,
+        area: FRect,
+        described: &PanelDescription,
+        folded: &[PanelSection],
+        scroll: f32,
+    ) -> Self {
+        // The rows take no word of their own here, so any catalog does.
+        let words = crate::words::messages(sm_locale::Locale::English);
+        let width = Self::width(scale, area.w);
+        let panel = SidePanel::at_right(area, width, scale, false);
+        Self::lay_out(
+            text,
+            (scale, words),
+            (panel, &described.title),
+            folded,
+            scroll,
+            |rows| replay(rows, described),
+        )
+    }
+}
+
+/// Lays `described`'s groups out down `rows`, each as the row functions that described it did: a
+/// section through its heading, an unnamed group between `begin` and `end`.
+fn replay(rows: &mut Rows, described: &PanelDescription) {
+    for group in &described.groups {
+        let each = |rows: &mut Rows| {
+            for row in &group.rows {
+                let control = Control::from_described(&row.control);
+                rows.row(&row.label, row.hint.as_deref(), control);
+            }
+        };
+        match &group.section {
+            Some(heading) => rows.headed(heading.section, (&heading.title, &heading.hint), each),
+            None => {
+                rows.begin();
+                each(rows);
+                rows.end();
+            }
+        }
     }
 }
 
@@ -314,6 +385,126 @@ impl SideHit {
         }
     }
 
+    /// The hit whose [`SideHit::control_id`] is `control` and [`SideHit::option_id`] `option`: a
+    /// row's hit read back from the names a description gives over the wire. `None` for names no
+    /// row's hit has (a control a newer app added), and for the panel's own buttons (Close, a
+    /// heading's fold), which are no row's. A line of a list, which has no name, is
+    /// [`SideHit::line`].
+    #[must_use]
+    pub fn from_names(control: &str, option: Option<&str>) -> Option<Self> {
+        Self::named()
+            .into_iter()
+            .find(|hit| hit.control_id() == control && hit.option_id() == option)
+    }
+
+    /// Line `place` of the list control `control` chooses from by place, its lines having no
+    /// names: `midi-out`'s and `midi-in`'s ports ([`SideHit::MidiOutLine`]). `None` for any other
+    /// control.
+    #[must_use]
+    pub fn line(control: &str, place: usize) -> Option<Self> {
+        let place = u8::try_from(place).ok()?;
+        match control {
+            "midi-out" => Some(Self::MidiOutLine(place)),
+            "midi-in" => Some(Self::MidiInLine(place)),
+            _ => None,
+        }
+    }
+
+    /// Every hit a row of a panel can answer to that has names of its own: all but the panel's
+    /// own buttons and the lines of a list. A test holds that each has names no other has.
+    fn named() -> Vec<Self> {
+        use ControlHit as C;
+        let controls = [
+            C::PlayPause,
+            C::Stop,
+            C::Slower,
+            C::Faster,
+            C::TransposeDown,
+            C::TransposeUp,
+            C::LoopA,
+            C::LoopB,
+            C::ClearLoop,
+            C::Metronome,
+            C::CountIn,
+            C::Lyrics,
+            C::Names,
+            C::Repeats,
+            C::AutoFit,
+            C::PartTimelines,
+            C::SoftColors,
+            C::NoteStrength,
+            C::DimSounding,
+            C::Bends,
+            C::BendJoin,
+            C::ChordNoteColors,
+            C::StaffNoteColors,
+            C::NeckNames,
+            C::StaffNames,
+            C::StaffDurations,
+            C::ChordBass,
+            C::ChordNameColors,
+            C::ByChannel,
+            C::RotateLanes,
+            C::Views,
+            C::Settings,
+            C::Chords,
+            C::RollChords,
+            C::BeatLines,
+            C::DrumTracks,
+            C::MidiIn,
+            C::MidiOut,
+            C::Wait,
+        ];
+        let mut hits: Vec<Self> = (controls.into_iter())
+            .chain(Scheme::ALL.map(C::Scheme))
+            .map(Self::Control)
+            .collect();
+        hits.extend([
+            Self::LyricsTwoLines,
+            Self::LastChord,
+            Self::HitLine,
+            Self::EveryGrid,
+            Self::GridSpeed,
+            Self::GridDrums,
+            Self::SeekTimeline,
+            Self::PlayedChord,
+            Self::InputKeyboard,
+            Self::ColorGuide,
+            Self::MidiOut,
+            Self::MidiIn,
+            Self::Thru,
+            Self::Thin,
+            Self::Language,
+            Self::SetLanguage(None),
+            Self::ViewsFolder,
+            Self::ApiCard,
+            Self::Bluetooth,
+            Self::DownloadBank,
+            Self::ChooseBank,
+            Self::DefaultBank,
+            Self::UpdatesAuto,
+            Self::CheckUpdates,
+        ]);
+        for up in [false, true] {
+            hits.extend([
+                Self::ClickVolume(up),
+                Self::ChordSplit(up),
+                Self::InputSize(up),
+                Self::NoteTiming(up),
+                Self::MidiLevel(up),
+                Self::InstrumentNames(up),
+            ]);
+        }
+        hits.extend(LyricsPosition::ALL.map(Self::LyricsPosition));
+        hits.extend(StaffLine::ALL.map(Self::StaffLine));
+        hits.extend(ScreenOn::ALL.map(Self::ScreenOn));
+        hits.extend(RollChords::ALL.map(Self::RollChords));
+        hits.extend(LyricChords::ALL.map(Self::LyricChords));
+        hits.extend(Listening::ALL.map(Self::Listening));
+        hits.extend((sm_locale::Locale::ALL.iter()).map(|&l| Self::SetLanguage(Some(l))));
+        hits
+    }
+
     /// The name of the option, or of the button, this hit is among its control's: a choice's
     /// option (`pitch`, `top`), a stepper's `down` or `up`, a row of buttons' each. `None` for the
     /// only hit of its control.
@@ -371,7 +562,7 @@ fn control_name(control: ControlHit) -> &'static str {
         ControlHit::NoteStrength => "note-strength",
         ControlHit::DimSounding => "dim-sounding",
         ControlHit::Bends => "bends",
-        ControlHit::BendJoin => "bend join",
+        ControlHit::BendJoin => "bend-join",
         ControlHit::ChordNoteColors => "chord-note-colors",
         ControlHit::StaffNoteColors => "staff-note-colors",
         ControlHit::NeckNames => "neck-names",
@@ -517,7 +708,7 @@ const LETTERS: [&str; Letter::COUNT] = ["A", "B", "C", "D", "E", "F"];
 mod tests {
     use super::*;
     use crate::controls::Controls;
-    use crate::panels::{PanelState, SidePanelLayout};
+    use crate::panels::PanelState;
     use sm_locale::Locale;
 
     fn state() -> PanelState {
@@ -744,6 +935,190 @@ mod tests {
                 assert!(seen.row("bluetooth").is_none());
                 assert!(seen.row("midi-out").is_none(), "no ports were offered");
             }
+        }
+    }
+
+    /// A state with every row the panels can show: MIDI with wait mode's switch greyed out, the
+    /// bank's download, the played chord and the player's keyboard, every Settings row.
+    fn every_row() -> PanelState {
+        PanelState {
+            controls: Controls {
+                midi: true,
+                wait_input: false,
+                names: true,
+                bends: true,
+                roll_chords: RollChords::Chart,
+                loop_a: Some(12_000_000),
+                ..state().controls
+            },
+            lyrics_position: Some(LyricsPosition::Bottom),
+            has_chord_part: true,
+            color_guide: true,
+            by_channel: Some(false),
+            played_chord: Some((true, "C4".into())),
+            input_keyboard: Some((true, "61 keys, C2 to C7".into())),
+            bank: "GeneralUser GS".into(),
+            bank_status: Some("Downloading Colombo: 40%, a line long enough to wrap".into()),
+            bank_choices: crate::panels::BankChoices {
+                download: Some("Colombo GM GS2, 274 MB".into()),
+                choose: true,
+                chosen: true,
+            },
+            midi: Some(crate::panels::MidiSettings {
+                bluetooth: true,
+                channels: Some("1, 2".into()),
+                ..crate::panels::MidiSettings::default()
+            }),
+            language: "English".into(),
+            views_folder: Some("~/Dropbox/PianoMachine".into()),
+            views_folder_choice: true,
+            screen_on: Some(ScreenOn::Playing),
+            api: Some(crate::panels::ApiRows {
+                listening: Listening::HomeNetwork,
+                address: Some("http://pianomachine.local:7370".into()),
+            }),
+            updates: Some(crate::panels::UpdateRows {
+                auto: true,
+                status: "This is version 1.0.0".into(),
+            }),
+            ..state()
+        }
+    }
+
+    /// The panels, the states and the screens the parity is held over: a computer's window and a
+    /// phone's, by mouse and by finger, scrolled or not, sections folded or not.
+    fn every_way() -> Vec<(PanelId, PanelState, Scale, FRect, f32)> {
+        let unfolded = PanelState {
+            folded: Vec::new(),
+            ..every_row()
+        };
+        let all_folded = PanelState {
+            folded: PanelSection::ALL.to_vec(),
+            ..every_row()
+        };
+        let mut ways = Vec::new();
+        for id in [PanelId::Practice, PanelId::View, PanelId::Settings] {
+            for state in [state(), every_row(), unfolded.clone(), all_folded.clone()] {
+                for (scale, area) in [
+                    (Scale::mouse(1.0), FRect::new(0.0, 40.0, 1280.0, 680.0)),
+                    (Scale::mouse(2.0), FRect::new(0.0, 100.0, 2560.0, 1300.0)),
+                    (Scale::touch(3.0), FRect::new(0.0, 177.0, 1179.0, 2379.0)),
+                    (Scale::touch(2.0), FRect::new(0.0, 60.0, 2048.0, 1400.0)),
+                ] {
+                    for scroll in [0.0, 300.0] {
+                        ways.push((id, state.clone(), scale, area, scroll));
+                    }
+                }
+            }
+        }
+        ways
+    }
+
+    #[test]
+    fn a_panel_laid_out_from_its_description_is_the_panel() {
+        let text = Text::debug();
+        for (id, state, scale, area, scroll) in every_way() {
+            let locale = Locale::English;
+            let own = SidePanelLayout::new(&text, (scale, locale), area, id, &state, scroll);
+            let described = SidePanelLayout::describe(locale, id, &state);
+            let again = SidePanelLayout::from_description(
+                &text,
+                scale,
+                area,
+                &described,
+                &state.folded,
+                scroll,
+            );
+            let at = format!("{id:?} at {scale:?} in {area:?}, folded {:?}", state.folded);
+            assert_eq!(again.panel, own.panel, "{at}");
+            assert_eq!(again.body, own.body, "{at}");
+            assert_eq!(again.content_h, own.content_h, "{at}");
+            assert_eq!(again.chrome.widgets, own.chrome.widgets, "{at}");
+            assert_eq!(again.rows.widgets.len(), own.rows.widgets.len(), "{at}");
+            for (a, b) in again.rows.widgets.iter().zip(&own.rows.widgets) {
+                assert_eq!(a, b, "{at}");
+            }
+            // And a click anywhere on it hits the same.
+            let r = own.panel.rect;
+            for i in 0..=40 {
+                for j in 0..=80 {
+                    let (x, y) = (r.x + r.w * i as f32 / 40.0, r.y + r.h * j as f32 / 80.0);
+                    assert_eq!(again.hit(x, y), own.hit(x, y), "{at} at ({x}, {y})");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_panel_a_client_is_described_is_laid_out_without_what_it_may_not_press() {
+        let text = Text::debug();
+        let state = every_row();
+        let seen =
+            SidePanelLayout::describe(Locale::English, PanelId::Settings, &state).for_clients();
+        let area = FRect::new(0.0, 40.0, 1280.0, 4000.0);
+        let layout =
+            SidePanelLayout::from_description(&text, Scale::mouse(1.0), area, &seen, &[], 0.0);
+        let hits: Vec<SideHit> = (layout.rows.widgets.iter()).filter_map(|w| w.hit).collect();
+        assert!(hits.contains(&SideHit::DefaultBank), "{hits:?}");
+        assert!(hits.contains(&SideHit::Fold(PanelSection::Sound)));
+        assert!(!hits.iter().any(|hit| hit.local_only() || hit.screen_only()));
+    }
+
+    #[test]
+    fn wait_mode_with_no_input_is_described_as_a_switch_greyed_out() {
+        let practice = SidePanelLayout::describe(Locale::English, PanelId::Practice, &every_row());
+        let wait = (practice.groups.iter().flat_map(|g| &g.rows))
+            .find(|row| row.label == "Wait for me")
+            .map(|row| &row.control);
+        assert_eq!(wait, Some(&DescribedControl::Unavailable));
+    }
+
+    #[test]
+    fn every_hit_a_panel_describes_is_read_back_from_its_names() {
+        let mut state = every_row();
+        state.controls.wait_input = true;
+        for id in [PanelId::Practice, PanelId::View, PanelId::Settings] {
+            let panel = SidePanelLayout::describe(Locale::English, id, &state);
+            for row in panel.groups.iter().flat_map(|g| &g.rows) {
+                for hit in row.control.hits() {
+                    assert_eq!(
+                        SideHit::from_names(hit.control_id(), hit.option_id()),
+                        Some(hit),
+                        "{id:?}: {row:?}"
+                    );
+                }
+            }
+        }
+        // The lists offered as choices.
+        assert_eq!(
+            SideHit::from_names("language", Some("pt-BR")),
+            Some(SideHit::SetLanguage(Some(Locale::BrazilianPortuguese)))
+        );
+        assert_eq!(SideHit::line("midi-out", 2), Some(SideHit::MidiOutLine(2)));
+        assert_eq!(SideHit::line("midi-in", 0), Some(SideHit::MidiInLine(0)));
+        assert_eq!(SideHit::line("speed", 0), None);
+        assert_eq!(SideHit::from_names("fold", None), None, "the panel's own");
+        assert_eq!(
+            SideHit::from_names("speed", None),
+            None,
+            "a stepper's needs its button"
+        );
+        assert_eq!(SideHit::from_names("a-newer-setting", None), None);
+    }
+
+    #[test]
+    fn no_two_hits_have_the_same_names_and_every_name_reads_in_a_path() {
+        let named = SideHit::named();
+        for (i, a) in named.iter().enumerate() {
+            for b in &named[i + 1..] {
+                assert!(
+                    (a.control_id(), a.option_id()) != (b.control_id(), b.option_id()),
+                    "{a:?} and {b:?}"
+                );
+            }
+            let plain = |name: &str| name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
+            assert!(plain(a.control_id()), "{a:?}");
+            assert!(a.option_id().is_none_or(plain), "{a:?}");
         }
     }
 
