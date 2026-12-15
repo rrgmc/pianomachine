@@ -437,3 +437,45 @@ fn another_sites_page_may_not_log_in() {
     );
     assert_eq!(refused.status, 403);
 }
+
+#[test]
+fn whether_it_starts_at_sign_in_is_behind_the_code_and_read_from_the_system() {
+    let scratch = Scratch::new("autostart");
+    let (_library, server, code) = open(&scratch);
+    let port = server.port();
+
+    assert_eq!(
+        send(port, "GET", "/library/v1/admin/autostart", &[], None).status,
+        401,
+        "the code first"
+    );
+    // Refused before anything is registered: a test never changes the computer's sign-in.
+    assert_eq!(
+        json(
+            port,
+            "PUT",
+            "/library/v1/admin/autostart",
+            &[],
+            r#"{"on": true}"#
+        )
+        .status,
+        401
+    );
+
+    let read = send(
+        port,
+        "GET",
+        "/library/v1/admin/autostart",
+        &[("x-pm-code", &code)],
+        None,
+    );
+    assert_eq!(read.status, 200);
+    let read = read.json();
+    // Only read here, never set: what the system says is whatever this computer holds.
+    assert_eq!(
+        read["available"],
+        cfg!(any(windows, target_os = "macos")),
+        "{read}"
+    );
+    assert!(read["on"].is_boolean(), "{read}");
+}

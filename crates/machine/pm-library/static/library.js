@@ -147,6 +147,32 @@
     }
   }
 
+  // -- Starting at sign-in ----------------------------------------------------------------------
+
+  // What the library's computer says: whether it has a sign-in to start at, and whether it does.
+  function drawAutostart(state) {
+    $("autostart-card").hidden = false;
+    $("autostart-row").hidden = !state.available;
+    $("autostart-service").hidden = state.available;
+    $("autostart-approval").hidden = !state.needs_approval;
+    const button = $("autostart");
+    button.textContent = state.on ? t("autostart-on") : t("autostart-off");
+    button.classList.toggle("on", state.on);
+    button.dataset.on = state.on ? "1" : "";
+  }
+
+  async function loadAutostart() {
+    drawAutostart(await api("GET", "/library/v1/admin/autostart"));
+  }
+
+  async function switchAutostart() {
+    const button = $("autostart");
+    button.disabled = true;
+    const state = await act("PUT", "/library/v1/admin/autostart", { on: !button.dataset.on });
+    button.disabled = false;
+    if (state !== null) drawAutostart(state);
+  }
+
   // -- The Songs tab ----------------------------------------------------------------------------
 
   async function loadPackages() {
@@ -206,7 +232,7 @@
 
   async function refresh() {
     try {
-      await Promise.all([loadSummary(), loadPackages()]);
+      await Promise.all([loadSummary(), loadPackages(), loadAutostart()]);
     } catch (error) {
       if (!$("login").hidden) return;
       toast(error.message, true);
@@ -235,6 +261,7 @@
   $("name-form").addEventListener("submit", rename);
   $("read-form").addEventListener("submit", setReadPassword);
   $("read-open").addEventListener("click", openReading);
+  $("autostart").addEventListener("click", switchAutostart);
   $("send-files").addEventListener("change", (event) => send(event.target.files));
   const drop = $("drop");
   drop.addEventListener("dragover", (event) => {

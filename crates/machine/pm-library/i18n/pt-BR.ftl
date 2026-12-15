@@ -32,6 +32,14 @@ read-set-done = A senha de leitura está definida. Cada PianoMachine que usa est
 read-open = Abrir a leitura de novo
 read-open-done = Qualquer um na rede de casa pode ler esta biblioteca de novo.
 
+## Iniciar ao entrar
+autostart-title = Iniciar quando eu entrar
+autostart-hint = Inicia esta biblioteca no seu ícone na barra sempre que você entra no computador dela, para que esteja lá para todo PianoMachine sem precisar ser iniciada à mão.
+autostart-on = Ligado
+autostart-off = Desligado
+autostart-approval = O macOS está esperando por você: permita o PM Library em Ajustes do Sistema, em Geral, Itens de Início.
+autostart-service = No Linux a biblioteca inicia com o computador, como um serviço, e não quando alguém entra: sudo systemctl enable --now pm-library
+
 ## A aba Músicas
 songs-send = Enviar pacotes
 songs-send-hint = Pacotes (.pmpkg): escolha-os ou solte-os aqui. Cada PianoMachine que usa esta biblioteca os recebe.

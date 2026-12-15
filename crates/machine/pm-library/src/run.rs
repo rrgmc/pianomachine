@@ -1,5 +1,6 @@
 //! The command line, and the run: the console and the log, the code printed, the library served
-//! until the process is stopped.
+//! until the process is stopped, or, with the `desktop` feature on Windows and macOS, until *Quit*
+//! on its icon in the bar.
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -10,6 +11,7 @@ use tracing_subscriber::EnvFilter;
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
 
+use crate::autostart::{self, Launch, Registration};
 use crate::{Dirs, Library};
 
 /// What `--help` says.
@@ -22,11 +24,16 @@ Usage: pm-library [options]
   --data-dir DIR   keep its settings, its packages and its log in DIR
   --port PORT      listen on PORT (7372 unless told)
   --log FILTER     what to log, as a tracing filter; RUST_LOG is read without it
+  --autostart on|off
+                   start this library when you sign in, or stop doing so (Windows, macOS), with
+                   the --data-dir and --port given here; then exit
+  --background     start to the icon in the bar with no window, as a start at sign-in does
   --help           say this
   --version        say the version
 
 Its page is at http://<this computer>:7372/admin/. Changing it from another device needs the
-six-digit code it prints when it starts.";
+six-digit code it prints when it starts. On Windows and macOS it has an icon in the bar: closing
+its window leaves it serving, and Quit on the icon stops it.";
 
 /// What the command line asks for.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -37,6 +44,10 @@ pub struct Cli {
     pub port: Option<u16>,
     /// `--log`.
     pub log: Option<String>,
+    /// `--autostart on` or `off`.
+    pub autostart: Option<bool>,
+    /// `--background`: the icon and no window.
+    pub background: bool,
     /// `--help`.
     pub help: bool,
     /// `--version`.
@@ -75,6 +86,14 @@ impl Cli {
                     );
                 }
                 "--log" => cli.log = Some(value("a filter")?),
+                "--autostart" => {
+                    cli.autostart = Some(match value("on or off")?.as_str() {
+                        "on" => true,
+                        "off" => false,
+                        other => anyhow::bail!("--autostart takes on or off, not {other}"),
+                    });
+                }
+                autostart::BACKGROUND_FLAG => cli.background = true,
                 "--help" | "-h" => cli.help = true,
                 "--version" | "-V" => cli.version = true,
                 other => {
@@ -82,16 +101,49 @@ impl Cli {
                 }
             }
         }
+        if cli.autostart.is_some() && cli.background {
+            anyhow::bail!("--autostart registers and exits; it does not go with --background");
+        }
         Ok(cli)
     }
 }
+
+/// Which of the two executables is running.
+///
+/// **Two because `#![windows_subsystem]` is a property of a binary crate root**, as in
+/// KaraokeMachine: with the `desktop` feature `pm-library` is a GUI-subsystem program on Windows,
+/// so a start at sign-in flashes no console, and `pm-library-console` is the one to type at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shell {
+    /// `pm-library`: the icon in the bar and the window, where they are built.
+    Windowed,
+    /// `pm-library-console`: no icon and no window, its console kept.
+    Console,
+}
+
+/// Whether this run puts an icon in the bar: the windowed executable of a build with one.
+#[must_use]
+pub fn wants_the_desktop(shell: Shell, desktop_built: bool) -> bool {
+    matches!(shell, Shell::Windowed) && desktop_built
+}
+
+/// Whether the window opens at the start: not for a start at sign-in (`--background` on Windows,
+/// a login item's launch on macOS), unless there is no icon to come back to it from.
+#[must_use]
+pub fn shows_the_window_at_start(background: bool, at_sign_in: bool, has_an_icon: bool) -> bool {
+    !has_an_icon || !(background || at_sign_in)
+}
+
+/// Whether this build has the icon and the window.
+const DESKTOP_BUILT: bool = cfg!(all(feature = "desktop", any(windows, target_os = "macos")));
 
 /// The program: reads the command line, and serves until stopped.
 ///
 /// # Errors
 ///
-/// A command line that does not read, a folder that cannot be made, a port in use.
-pub fn main() -> anyhow::Result<()> {
+/// A command line that does not read, a folder that cannot be made, a port in use, a sign-in
+/// registration refused.
+pub fn run(shell: Shell) -> anyhow::Result<()> {
     let cli = Cli::parse(std::env::args().skip(1))?;
     let version = env!("CARGO_PKG_VERSION");
     if cli.help {
@@ -102,6 +154,9 @@ pub fn main() -> anyhow::Result<()> {
         println!("pm-library {version}");
         return Ok(());
     }
+    if let Some(on) = cli.autostart {
+        return switch_autostart(on, &cli);
+    }
     let dirs = match &cli.data_dir {
         Some(dir) => Dirs::at(dir),
         None => Dirs::discover().context("this system names no home folder: give --data-dir")?,
@@ -109,6 +164,12 @@ pub fn main() -> anyhow::Result<()> {
     std::fs::create_dir_all(&dirs.root)
         .with_context(|| format!("cannot make {}", dirs.root.display()))?;
     logging(&dirs, cli.log.as_deref());
+    match Launch::current(cli.data_dir.as_deref(), cli.port) {
+        Ok(launch) => autostart::remember(launch),
+        Err(error) => {
+            tracing::warn!(%error, "the page's switch cannot find this program to register")
+        }
+    }
     let library = Library::open(dirs.clone(), version)
         .with_context(|| format!("cannot open the library in {}", dirs.root.display()))?;
     let port = cli.port.unwrap_or(pm_api::library::DEFAULT_PORT);
@@ -125,10 +186,35 @@ pub fn main() -> anyhow::Result<()> {
     // Printed at every start, to the console and the log: seeing this computer is being in the
     // room, as the app's code on its own screen is.
     tracing::info!("its code is {}", settings.code);
+    #[cfg(all(feature = "desktop", any(windows, target_os = "macos")))]
+    if wants_the_desktop(shell, DESKTOP_BUILT) {
+        return crate::desktop::run(server, &library, &page, cli.background);
+    }
+    let _ = (shell, DESKTOP_BUILT);
     // The server runs on its own threads; this one waits for the process to be stopped.
     loop {
         std::thread::park();
     }
+}
+
+/// `--autostart on|off`: makes or removes the registration, and says what the system now says.
+fn switch_autostart(on: bool, cli: &Cli) -> anyhow::Result<()> {
+    let launch = Launch::current(cli.data_dir.as_deref(), cli.port)
+        .context("could not find this program to register")?;
+    let now = autostart::set(on, &launch)?;
+    println!(
+        "{}",
+        match now {
+            Registration::On => "pm-library will start when you sign in.".to_owned(),
+            Registration::Off => "pm-library will not start when you sign in.".to_owned(),
+            Registration::NeedsApproval => "pm-library will start when you sign in once you \
+                                            allow it in System Settings, under General, Login \
+                                            Items."
+                .to_owned(),
+            Registration::Unavailable(instead) => instead,
+        }
+    );
+    Ok(())
 }
 
 /// Logs to the console and to the library's log file, at `filter` (or `RUST_LOG`, or `info`).
@@ -173,5 +259,65 @@ mod tests {
         assert!(cli(&["--port"]).is_err());
         assert!(cli(&["--colour"]).is_err());
         assert!(cli(&["--help"]).expect("reads").help);
+    }
+
+    #[test]
+    fn autostart_takes_on_or_off_and_goes_with_a_folder_and_a_port() {
+        assert_eq!(
+            cli(&["--autostart", "on"]).expect("on").autostart,
+            Some(true)
+        );
+        assert_eq!(
+            cli(&["--autostart=off"]).expect("off").autostart,
+            Some(false)
+        );
+        assert!(cli(&["--autostart", "yes"]).is_err());
+        assert!(cli(&["--autostart"]).is_err(), "it needs a word");
+        assert_eq!(cli(&[]).expect("nothing").autostart, None);
+        let parsed = cli(&[
+            "--autostart",
+            "on",
+            "--data-dir",
+            "D:/library",
+            "--port",
+            "7572",
+        ])
+        .expect("reads");
+        assert_eq!(parsed.data_dir, Some(PathBuf::from("D:/library")));
+        assert_eq!(parsed.port, Some(7572));
+        assert!(cli(&["--autostart", "on", "--background"]).is_err());
+    }
+
+    #[test]
+    fn the_background_flag_is_the_one_the_run_value_passes() {
+        assert!(
+            cli(&[autostart::BACKGROUND_FLAG])
+                .expect("reads")
+                .background
+        );
+    }
+
+    #[test]
+    fn only_the_windowed_program_of_a_desktop_build_has_an_icon() {
+        assert!(wants_the_desktop(Shell::Windowed, true));
+        assert!(!wants_the_desktop(Shell::Windowed, false), "Linux");
+        assert!(!wants_the_desktop(Shell::Console, true));
+    }
+
+    #[test]
+    fn a_start_at_sign_in_shows_the_icon_and_no_window() {
+        assert!(shows_the_window_at_start(false, false, true), "by hand");
+        assert!(
+            !shows_the_window_at_start(true, false, true),
+            "Windows' Run value"
+        );
+        assert!(
+            !shows_the_window_at_start(false, true, true),
+            "a macOS login item"
+        );
+        assert!(
+            shows_the_window_at_start(true, true, false),
+            "with no icon to come back from, the window is the only sign it is running"
+        );
     }
 }

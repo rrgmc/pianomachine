@@ -35,7 +35,8 @@
 </section>
 
 <main id="main" hidden>
-  <!-- The Library tab: what it is, where it is, its code, its counts, its name and who may read. -->
+  <!-- The Library tab: what it is, where it is, its code, its counts, its name, who may read and
+       whether it starts at sign-in. -->
   <section id="library" class="cards" hidden>
     <div class="card">
       <h2 data-t="about-title"></h2>
@@ -61,6 +62,17 @@
         <button type="submit" class="primary" data-t="read-set"></button>
       </form>
       <button type="button" id="read-open" data-t="read-open" hidden></button>
+    </div>
+    <!-- Starting at sign-in on the library's computer: one press switches it, as the admin page's
+         switches do. Where that computer has no sign-in (Linux), what to do instead. -->
+    <div class="card" id="autostart-card" hidden>
+      <h2 data-t="autostart-title"></h2>
+      <div class="switch-row" id="autostart-row">
+        <p class="hint" data-t="autostart-hint"></p>
+        <button type="button" class="switch" id="autostart"></button>
+      </div>
+      <p class="hint" id="autostart-approval" data-t="autostart-approval" hidden></p>
+      <p class="hint" id="autostart-service" data-t="autostart-service" hidden></p>
     </div>
   </section>
 

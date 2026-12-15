@@ -32,6 +32,14 @@ read-set-done = The read password is set. Every PianoMachine using this library 
 read-open = Open reading again
 read-open-done = Anyone on the home network may read this library again.
 
+## Starting at sign-in
+autostart-title = Start when I sign in
+autostart-hint = Starts this library to its icon in the bar whenever you sign in on its computer, so it is there for every PianoMachine without being started by hand.
+autostart-on = On
+autostart-off = Off
+autostart-approval = macOS is waiting for you: allow PM Library in System Settings, under General, Login Items.
+autostart-service = On Linux the library starts with the computer, as a service, rather than when someone signs in: sudo systemctl enable --now pm-library
+
 ## The Songs tab
 songs-send = Send packages
 songs-send-hint = Packages (.pmpkg): pick them, or drop them here. Every PianoMachine using this library gets them.

@@ -69,7 +69,8 @@ jobs:
   # that platform's `desktop` job; an Android or iOS one belongs to its component and skips the
   # Linux build; so do the apps' `phone.rs`, which only the two phones compile, listed on both. A
   # fallback for every other platform is `other.rs`, shared code with no rule. The Package Builder's
-  # window is both desktops' and nobody else's. The patterns are
+  # window, the song library's window and the icon in the bar (`pm-tray`'s `bar.rs`) are both
+  # desktops' and nobody else's. The patterns are
   # globs, which the shell would expand against the checkout: keep no `windows.rs` (or the others)
   # directly in a top-level folder.
   changes:
@@ -82,8 +83,8 @@ jobs:
         ios: ports/machine/ios tools/port/machine/ios tools/port/font.sh crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pianomachine/src/phone.rs */ios.rs
         android: ports/machine/android tools/port/machine/android tools/port/ndk.sh tools/port/libc_n.map tools/port/font.sh tools/port/apk-signer.sh crates/machine/pm-machine-android/src/ffi.rs crates/machine/pianomachine/src/phone.rs */android.rs
       platforms: |
-        windows: */windows.rs tools/cmd/pm-package-builder/src/desktop.rs
-        macos: */macos.rs tools/cmd/pm-package-builder/src/desktop.rs
+        windows: */windows.rs tools/cmd/pm-package-builder/src/desktop.rs crates/machine/pm-library/src/desktop.rs crates/platform/pm-tray/src/platform/bar.rs
+        macos: */macos.rs tools/cmd/pm-package-builder/src/desktop.rs crates/machine/pm-library/src/desktop.rs crates/platform/pm-tray/src/platform/bar.rs
         linux: */linux.rs
 
   # What reads the same files on every platform, once.
@@ -158,6 +159,7 @@ jobs:
       - run: cargo pm-lint
       # The `desktop` feature is target-gated to the two platforms that have its webview.
       - run: cargo clippy -p pm-package-builder --all-targets --locked --features pm-package-builder/desktop -- -D warnings
+      - run: cargo clippy -p pm-library --all-targets --locked --features pm-library/desktop -- -D warnings
       - run: cargo pm-test
       - name: The apps with the midi feature
         run: |
