@@ -5,6 +5,20 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.23.1] - 2026-12-15
+
+### Changed
+
+- Controlling another PianoMachine, each lane's box shows what the lane is set to (I play, Solo, Shows, Drawn as, Simplify…) and a light while its parts sound.
+- Controlling another PianoMachine, a right-click on a panel's tab opens or closes it on the other app's screen too, and a part picked or a lane unfolded there follows the remote.
+- Controlling another PianoMachine, All parts switches the other app alone: the remote keeps its Stage.
+- The song list scrolls smoothly: a finger's drag, a trackpad and the scroll bar move the songs
+  by the pixel, as KaraokeMachine's list does, rather than a line at a time.
+
+### Fixed
+
+- Controlling another PianoMachine, the pointer shows the resize arrow over the gap between two lanes' boxes.
+
 ## [1.23.0] - 2026-12-15
 
 ### Added

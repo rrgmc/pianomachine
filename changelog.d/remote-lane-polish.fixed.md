@@ -1,1 +1,0 @@
-- Controlling another PianoMachine, the pointer shows the resize arrow over the gap between two lanes' boxes.
