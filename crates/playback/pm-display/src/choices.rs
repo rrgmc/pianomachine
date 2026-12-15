@@ -1,6 +1,8 @@
 //! A small list to pick one thing from, drawn over the middle of the screen: the MIDI ports.
 //! It can show a QR code under its title, as large as the room allows, for a camera to read, or
-//! a camera's picture there while it looks for one.
+//! a camera's picture there while it looks for one. A second code can stand beside the first
+//! ([`QrBeside`]), each with words under it saying who reads it: side by side, or one over the
+//! other where that leaves them larger, as on a phone held upright.
 //!
 //! Laid out by [`ChoiceLayout`], with no drawing, so a click is found from the same layout that
 //! draws it. A list longer than the room scrolls to keep the selected line in view; the app only
@@ -40,6 +42,32 @@ pub struct ChoiceList {
     pub qr: Option<Arc<QrMatrix>>,
     /// A camera's picture shown there instead, as large as the room allows in its own shape.
     pub picture: Option<Arc<CameraPicture>>,
+    /// A second QR code beside `qr`, the two captioned: shown only with `qr`.
+    pub beside: Option<Arc<QrBeside>>,
+}
+
+/// A second QR code beside a list's first, and the words under each: two links for two readers,
+/// such as a browser and the app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QrBeside {
+    /// The second code, after the list's own.
+    pub qr: QrMatrix,
+    /// The words under the list's code, then under this one.
+    pub captions: [String; 2],
+}
+
+/// How two codes lie, laid out by [`pair_layout`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Pair {
+    /// One over the other, rather than side by side.
+    stacked: bool,
+    /// The width of each code's column, its caption wrapped to it.
+    column_w: f32,
+    /// The side of each code's white square: both alike, though their modules differ, so their
+    /// captions line up. Each code is drawn in whole-pixel modules centered in it.
+    side: f32,
+    /// The height of the taller caption, every line of it.
+    caption_h: f32,
 }
 
 /// What a click hit while a list is open.
@@ -64,6 +92,8 @@ pub(crate) struct ChoiceLayout {
     pub rows: usize,
     /// The width and height of the QR code or the picture drawn under the title; 0 with none.
     pub figure: (f32, f32),
+    /// How two codes lie, when the list has a second.
+    pair: Option<Pair>,
     /// The width the title and the hint are wrapped to, so drawing wraps them as laid out.
     wrap_w: f32,
     /// The height of the title, every line of it: a phone's width can need two or more.
@@ -117,7 +147,17 @@ impl ChoiceLayout {
         // A list with a code or a picture keeps its few lines and gives it the rest of the room.
         let lines = list.items.len().max(1) as f32 * line_h;
         let room_h = (area.h - chrome - lines - PAD).max(0.0);
-        let figure = if let Some(qr) = &list.qr {
+        let pair = (list.beside.as_ref())
+            .filter(|_| list.qr.is_some())
+            .map(|beside| pair_layout(small, beside, room_w, room_h));
+        let figure = if let Some(pair) = pair {
+            let column_h = pair.side + pair.caption_h;
+            if pair.stacked {
+                (pair.column_w, 2.0 * column_h + PAD)
+            } else {
+                (2.0 * pair.column_w + PAD, column_h)
+            }
+        } else if let Some(qr) = &list.qr {
             let side = qr.drawn_side(room_h.min(room_w));
             (side, side)
         } else if let Some(picture) = &list.picture {
@@ -148,6 +188,7 @@ impl ChoiceLayout {
             first,
             rows,
             figure,
+            pair,
             wrap_w: room_w,
             title_h,
             hint_h,
@@ -212,7 +253,35 @@ impl ChoiceLayout {
         }
         let (figure_w, figure_h) = self.figure;
         let figure_x = r.x + (r.w - figure_w) / 2.0;
-        if let Some(qr) = list.qr.as_ref().filter(|_| figure_w > 0.0) {
+        if let (Some(qr), Some(beside), Some(pair)) = (&list.qr, &list.beside, self.pair) {
+            let small = text.small();
+            for (i, (code, caption)) in [&**qr, &beside.qr]
+                .into_iter()
+                .zip(&beside.captions)
+                .enumerate()
+            {
+                let step = i as f32 * PAD;
+                let (x, y) = if pair.stacked {
+                    (
+                        figure_x,
+                        self.figure_y() + i as f32 * (pair.side + pair.caption_h) + step,
+                    )
+                } else {
+                    (figure_x + i as f32 * pair.column_w + step, self.figure_y())
+                };
+                let (square_x, square_y) =
+                    ((x + (pair.column_w - pair.side) / 2.0).round(), y.round());
+                canvas.set_draw_color(sdl3::pixels::Color::RGB(0xFF, 0xFF, 0xFF));
+                canvas.fill_rect(FRect::new(square_x, square_y, pair.side, pair.side))?;
+                let inset = ((pair.side - code.drawn_side(pair.side)) / 2.0).floor();
+                code.draw(canvas, square_x + inset, square_y + inset, pair.side)?;
+                for (row, line) in wrap(small, caption, pair.column_w).iter().enumerate() {
+                    let line_x = x + (pair.column_w - small.width(line)) / 2.0;
+                    let line_y = y + pair.side + row as f32 * small.line_height();
+                    small.draw(canvas, line, line_x, line_y, rgb(theme::INK))?;
+                }
+            }
+        } else if let Some(qr) = list.qr.as_ref().filter(|_| figure_w > 0.0) {
             qr.draw(canvas, figure_x, self.figure_y(), figure_w)?;
         } else if let Some(picture) = list.picture.as_ref().filter(|_| figure_h > 0.0) {
             let rect = FRect::new(figure_x, self.figure_y(), figure_w, figure_h);
@@ -268,6 +337,54 @@ impl ChoiceLayout {
     }
 }
 
+/// How two codes lie in `room_w` by `room_h`: side by side or one over the other, whichever leaves
+/// them larger (side by side when it is the same), each in a column as wide as the code or its
+/// caption, the caption wrapped to it under the code.
+fn pair_layout(small: &Text, beside: &QrBeside, room_w: f32, room_h: f32) -> Pair {
+    let caption_h = |w: f32| {
+        let lines = beside
+            .captions
+            .iter()
+            .map(|c| wrap(small, c, w).len().max(1));
+        lines.max().unwrap_or(1) as f32 * small.line_height()
+    };
+    let widest_caption = beside
+        .captions
+        .iter()
+        .map(|c| small.width(c))
+        .fold(0.0, f32::max);
+    let side_of = |w: f32, h: f32| w.min(h).max(0.0).floor();
+    let arrange = |stacked: bool| {
+        // The most a column may take, then its caption's height at that width.
+        let most_w = if stacked {
+            room_w
+        } else {
+            ((room_w - PAD) / 2.0).max(0.0)
+        };
+        let most_h = |caption: f32| {
+            if stacked {
+                ((room_h - PAD) / 2.0 - caption).max(0.0)
+            } else {
+                (room_h - caption).max(0.0)
+            }
+        };
+        let side = side_of(most_w, most_h(caption_h(most_w)));
+        let column_w = side.max(widest_caption.min(most_w));
+        Pair {
+            stacked,
+            column_w,
+            side,
+            caption_h: caption_h(column_w),
+        }
+    };
+    let (beside_each, stacked) = (arrange(false), arrange(true));
+    if stacked.side > beside_each.side {
+        stacked
+    } else {
+        beside_each
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,6 +401,7 @@ mod tests {
             separators: vec![1],
             qr: None,
             picture: None,
+            beside: None,
         }
     }
 
@@ -365,6 +483,42 @@ mod tests {
             layout.row_y(0) >= layout.figure_y() + h,
             "the line under the picture"
         );
+    }
+
+    #[test]
+    fn two_codes_lie_side_by_side_on_a_wide_screen_and_one_over_the_other_on_a_tall_one() {
+        let text = Text::debug();
+        let code = |link: &str| QrMatrix::encode(link).unwrap();
+        let shown = ChoiceList {
+            qr: Some(Arc::new(code("http://192.168.1.40:7370"))),
+            beside: Some(Arc::new(QrBeside {
+                qr: code("pianomachine://r/012345678901234567890123456"),
+                captions: ["For a browser".into(), "For the app on a phone".into()],
+            })),
+            ..list(2, usize::MAX)
+        };
+        let wide = FRect::new(0.0, 80.0, 1280.0, 640.0);
+        let tall = FRect::new(0.0, 80.0, 390.0, 760.0);
+        for (area, stacked) in [(wide, false), (tall, true)] {
+            let layout = ChoiceLayout::new(&text, area, &shown, Scale::default());
+            let pair = layout.pair.expect("two codes");
+            assert_eq!(pair.stacked, stacked, "{area:?}");
+            assert!(pair.side > 120.0, "{area:?}: {}", pair.side);
+            assert!(pair.column_w >= pair.side);
+            assert!(layout.rect.h <= area.h, "{area:?}: {:?}", layout.rect);
+            assert!(layout.rect.w <= area.w, "{area:?}: {:?}", layout.rect);
+            assert!(layout.rect.w >= layout.figure.0, "{:?}", layout.rect);
+            let x = layout.rect.x + 20.0;
+            let line = layout.row_y(0) + layout.line_h / 2.0;
+            assert!(line > layout.figure_y() + layout.figure.1);
+            assert_eq!(layout.hit(&shown, x, line), ChoiceHit::Item(0));
+        }
+        let one = ChoiceList {
+            beside: None,
+            ..shown.clone()
+        };
+        let layout = ChoiceLayout::new(&text, wide, &one, Scale::default());
+        assert_eq!(layout.pair, None, "a single code lies as it did");
     }
 
     /// A phone's received folder asked "Add the 78 songs of … to which folder?" past the list's

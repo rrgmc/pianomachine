@@ -108,6 +108,7 @@ impl Preview {
         ChoiceList {
             qr: None,
             picture: None,
+            beside: None,
             title: self.name.clone(),
             items,
             selected: self.selected(),

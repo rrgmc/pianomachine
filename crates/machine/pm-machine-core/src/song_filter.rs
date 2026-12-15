@@ -73,6 +73,7 @@ impl FilterList {
         ChoiceList {
             qr: None,
             picture: None,
+            beside: None,
             title: say(match self.group {
                 Group::Packages => "song-packages-title",
                 Group::Favorites => "favorites-title",

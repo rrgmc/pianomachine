@@ -59,6 +59,7 @@ impl SongLanguageList {
         ChoiceList {
             qr: None,
             picture: None,
+            beside: None,
             headings: Vec::new(),
             marked: Vec::new(),
             title: say("song-language-title"),

@@ -328,7 +328,10 @@ api-song-opened = Opened { $file }
 api-card-title = Open PianoMachine from a phone or a computer
 # The code the page asks for, in two groups of three digits.
 api-card-code = Code: { $code }
-api-card-hint = On the same network, open the address, or scan it with a phone's camera; the page asks for the code once
+api-card-hint = On the same network, open the address, or scan a code with a phone's camera; the page asks for the code once
+# Under the card's two QR codes: the page's, then the one that makes the app on a phone a remote.
+api-card-for-browser = The page, for a browser
+api-card-for-app = PianoMachine on a phone or a tablet, as a remote
 
 ## The language
 
@@ -599,6 +602,8 @@ favorites-received-none-here = None of the songs of that QR code is on this devi
 share-done = Done
 share-scan-hint = On an iPad or an iPhone, scan it with the Camera app and tap its link
 share-damaged = That QR code could not be read whole: nothing was added
+# The address card's second code, opened: the app to control at the address.
+share-remote-opened = Controlling the PianoMachine at { $address } is not in this version yet
 
 # Reading a code off the computer's camera, from the favorites list and the Views list.
 scan-open = Scan a QR code with the camera…

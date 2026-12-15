@@ -100,6 +100,16 @@ pub struct Shown<'a> {
     pub battery: Option<Battery>,
 }
 
+/// A link of the app's that the song list gives back for the app to take ([`SongList::take_link`]):
+/// what a favorites folder's link is not, received by the list itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Opened {
+    /// A song's views, for the app that keeps views.
+    Views(share::ViewsCode),
+    /// An app to control, for the app to become its remote.
+    Remote(share::RemoteLink),
+}
+
 /// The song list's state and what it does: see the [module](self).
 #[derive(Debug)]
 pub struct SongList {
@@ -1728,25 +1738,23 @@ impl SongList {
 
     /// Takes `dropped`, a dropped file's name, when it is a link of the app's ([`share`]): the
     /// link a QR code holds, which the system opened the app with. A favorites folder is received
-    /// here, asking which folder its songs go into; a song's views are given back, for the app
-    /// that keeps views to take. `None` when `dropped` is no such link, but a file to open.
-    pub fn take_link(&mut self, dropped: &str) -> Option<Option<share::ViewsCode>> {
+    /// here, asking which folder its songs go into; a song's views and an app to control are given
+    /// back, for the app to take ([`Opened`]). `None` when `dropped` is no such link, but a file
+    /// to open.
+    pub fn take_link(&mut self, dropped: &str) -> Option<Option<Opened>> {
         self.take_link_into(dropped, None)
     }
 
     /// [`SongList::take_link`], but a favorites folder's songs go straight into the folder kept
     /// as `into` ([`FavoriteFolder::name`]) when there is one: what a folder's Scan read.
-    pub fn take_link_into(
-        &mut self,
-        dropped: &str,
-        into: Option<&str>,
-    ) -> Option<Option<share::ViewsCode>> {
+    pub fn take_link_into(&mut self, dropped: &str, into: Option<&str>) -> Option<Option<Opened>> {
         Some(match share::read_link(dropped)? {
             Ok(share::Shared::Folder(folder)) => {
                 self.receive_folder(&folder, into);
                 None
             }
-            Ok(share::Shared::Views(views)) => Some(views),
+            Ok(share::Shared::Views(views)) => Some(Opened::Views(views)),
+            Ok(share::Shared::Remote(remote)) => Some(Opened::Remote(remote)),
             Err(_) => {
                 self.notify(say("share-damaged"));
                 None

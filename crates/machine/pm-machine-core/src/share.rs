@@ -1,5 +1,6 @@
-//! A favorites folder, or one song's views, as a link to carry to another device in a QR code:
-//! held up between two screens, read by the other device's camera, and opened in the app there.
+//! A favorites folder, one song's views, or the way to an app to control, as a link to carry to
+//! another device in a QR code: held up between two screens, read by the other device's camera, and
+//! opened in the app there.
 //!
 //! Shaped after KaraokeMachine's `km-remote-pages/src/share.rs` (and its sibling project's
 //! `qrshare`): no network, no account and no pairing, a payload of decimal digits, and a check that
@@ -9,7 +10,8 @@
 //!
 //! # The link
 //!
-//! `pianomachine://f/<digits>` carries a folder and `pianomachine://v/<digits>` a song's views.
+//! `pianomachine://f/<digits>` carries a folder, `pianomachine://v/<digits>` a song's views and
+//! `pianomachine://r/<digits>` an app to control as a remote.
 //! A link and not bare digits, because the device's own camera reads a QR code and offers to open
 //! a link in the app whose scheme it is: the app needs no camera or scanner of its own. On iOS
 //! SDL hands the opened link over as a dropped file whose name is the link ([`read_link`]).
@@ -44,9 +46,20 @@
 //! a song's views file shrinks three to six times, so a song with a few views is a small code
 //! where its file as it is would fill the largest QR code there is. The whole hash, as a views file
 //! is kept by it whether the song is on this device or not.
+//!
+//! # An app to control
+//!
+//! `format(1) ipv4(4) port(2, big-endian) code(3, big-endian)`: the address card's second code
+//! (`api_card`), for the app on a phone or a tablet to become that app's remote (see `The app is
+//! its own remote` in `docs/decisions/interface.md`). The code is the six digits read as one number,
+//! written back with its leading zeros. **IPv4 only**: the server binds `0.0.0.0` and
+//! `pm_api::connect::lan_address` gives the one IPv4 address a phone most likely reaches; a home
+//! network without IPv4 has no page's address to show either. A link to `0.0.0.0`, to port 0 or
+//! with a code over 999999 is damaged: no app is there.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
+use std::net::Ipv4Addr;
 
 use pm_pkg::Catalog;
 
@@ -58,6 +71,12 @@ const FOLDER: &str = "f/";
 
 /// The kind of link carrying a song's views.
 const VIEWS: &str = "v/";
+
+/// The kind of link carrying an app to control.
+const REMOTE: &str = "r/";
+
+/// The largest six-digit code.
+const MAX_CODE: u32 = 999_999;
 
 /// The payload shape this build writes and reads.
 const FORMAT: u8 = 1;
@@ -98,6 +117,18 @@ pub struct ViewsCode {
     pub json: String,
 }
 
+/// An app to control, as its address card's second code carries it: where its API listens on the
+/// home network, and the code it asks for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteLink {
+    /// The app's address on the home network.
+    pub host: Ipv4Addr,
+    /// The port its API listens on.
+    pub port: u16,
+    /// The six-digit code its API asks for, as the app shows it: `"482913"`.
+    pub code: String,
+}
+
 /// What a link carries.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Shared {
@@ -105,6 +136,8 @@ pub enum Shared {
     Folder(FolderCode),
     /// A song's views.
     Views(ViewsCode),
+    /// An app to control.
+    Remote(RemoteLink),
 }
 
 /// Why a link could not be made or read.
@@ -112,7 +145,8 @@ pub enum Shared {
 pub enum ShareError {
     /// A link of the app's, but not one this build can read: damaged, or of a later format.
     Damaged,
-    /// Nothing to put in a code: no song of the folder can be named in one.
+    /// Nothing to put in a code: no song of the folder can be named in one, or no app is at the
+    /// address, port and code given.
     Empty,
     /// More songs than a code can say.
     TooLarge,
@@ -166,6 +200,28 @@ pub fn views_link(song: &str, json: &str) -> Result<String, ShareError> {
     Ok(format!("{SCHEME}{VIEWS}{}", to_digits(&bytes)))
 }
 
+/// A link carrying `remote`: the address card's second code.
+pub fn remote_link(remote: &RemoteLink) -> Result<String, ShareError> {
+    let code = remote_code(&remote.code).ok_or(ShareError::Empty)?;
+    if remote.host.is_unspecified() || remote.port == 0 {
+        return Err(ShareError::Empty);
+    }
+    let mut bytes = Vec::with_capacity(10);
+    bytes.push(FORMAT);
+    bytes.extend_from_slice(&remote.host.octets());
+    bytes.extend_from_slice(&remote.port.to_be_bytes());
+    bytes.extend_from_slice(&code.to_be_bytes()[1..]);
+    Ok(format!("{SCHEME}{REMOTE}{}", to_digits(&bytes)))
+}
+
+/// `code` as a number when it is six digits.
+fn remote_code(code: &str) -> Option<u32> {
+    if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    code.parse().ok()
+}
+
 /// What `link` carries; `None` when it is not a link of the app's at all, such as a file's path.
 pub fn read_link(link: &str) -> Option<Result<Shared, ShareError>> {
     let rest = strip_scheme(link.trim())?;
@@ -173,6 +229,8 @@ pub fn read_link(link: &str) -> Option<Result<Shared, ShareError>> {
         (FOLDER, digits)
     } else if let Some(digits) = rest.strip_prefix(VIEWS) {
         (VIEWS, digits)
+    } else if let Some(digits) = rest.strip_prefix(REMOTE) {
+        (REMOTE, digits)
     } else {
         return Some(Err(ShareError::Damaged));
     };
@@ -181,10 +239,10 @@ pub fn read_link(link: &str) -> Option<Result<Shared, ShareError>> {
     let Some(bytes) = from_digits(digits) else {
         return Some(Err(ShareError::Damaged));
     };
-    let read = if kind == FOLDER {
-        read_folder(&bytes).map(Shared::Folder)
-    } else {
-        read_views(&bytes).map(Shared::Views)
+    let read = match kind {
+        FOLDER => read_folder(&bytes).map(Shared::Folder),
+        VIEWS => read_views(&bytes).map(Shared::Views),
+        _ => read_remote(&bytes).map(Shared::Remote),
     };
     Some(read.ok_or(ShareError::Damaged))
 }
@@ -258,6 +316,25 @@ fn read_views(bytes: &[u8]) -> Option<ViewsCode> {
     Some(ViewsCode {
         song: hash.iter().map(|b| format!("{b:02x}")).collect(),
         json,
+    })
+}
+
+/// The app to control in `bytes`, or `None` when they are not one, whole: an app at `0.0.0.0` or
+/// port 0, or a code of more than six digits, is none.
+fn read_remote(bytes: &[u8]) -> Option<RemoteLink> {
+    let [format, a, b, c, d, p1, p2, c1, c2, c3] = *bytes else {
+        return None;
+    };
+    let host = Ipv4Addr::new(a, b, c, d);
+    let port = u16::from_be_bytes([p1, p2]);
+    let code = u32::from_be_bytes([0, c1, c2, c3]);
+    if format != FORMAT || host.is_unspecified() || port == 0 || code > MAX_CODE {
+        return None;
+    }
+    Some(RemoteLink {
+        host,
+        port,
+        code: format!("{code:06}"),
     })
 }
 
@@ -514,6 +591,88 @@ mod tests {
         assert_eq!(views.song, hash(7));
         assert_eq!(views.json, json);
         assert_eq!(views_link("not a hash", json), Err(ShareError::Empty));
+    }
+
+    fn remote(host: [u8; 4], port: u16, code: &str) -> RemoteLink {
+        RemoteLink {
+            host: Ipv4Addr::from(host),
+            port,
+            code: code.to_owned(),
+        }
+    }
+
+    #[test]
+    fn an_app_to_control_goes_through_a_link() {
+        for app in [
+            remote([192, 168, 1, 40], 7370, "482913"),
+            remote([10, 0, 0, 2], 65535, "000007"),
+            remote([172, 16, 254, 1], 1, "999999"),
+        ] {
+            let link = remote_link(&app).unwrap();
+            assert!(link.starts_with("pianomachine://r/"), "{link}");
+            assert_eq!(read_link(&link), Some(Ok(Shared::Remote(app))), "{link}");
+        }
+    }
+
+    #[test]
+    fn an_app_to_control_is_a_short_code_that_reads_back_off_the_screen() {
+        let link = remote_link(&remote([192, 168, 100, 200], 7370, "482913")).unwrap();
+        // Ten bytes: seventeen digits and eight, and two check digits.
+        assert_eq!(link.len(), SCHEME.len() + REMOTE.len() + 27, "{link}");
+        assert_eq!(scanned(&link), link);
+    }
+
+    #[test]
+    fn an_app_nowhere_or_with_no_code_makes_no_link() {
+        let nowhere = [
+            remote([0, 0, 0, 0], 7370, "482913"),
+            remote([192, 168, 1, 40], 0, "482913"),
+            remote([192, 168, 1, 40], 7370, "48291"),
+            remote([192, 168, 1, 40], 7370, "4829130"),
+            remote([192, 168, 1, 40], 7370, "48a913"),
+            remote([192, 168, 1, 40], 7370, ""),
+        ];
+        for app in nowhere {
+            assert_eq!(remote_link(&app), Err(ShareError::Empty), "{app:?}");
+        }
+    }
+
+    #[test]
+    fn a_damaged_link_to_an_app_is_turned_away() {
+        let bytes = |host: [u8; 4], port: u16, code: u32| {
+            let mut bytes = vec![FORMAT];
+            bytes.extend_from_slice(&host);
+            bytes.extend_from_slice(&port.to_be_bytes());
+            bytes.extend_from_slice(&code.to_be_bytes()[1..]);
+            format!("{SCHEME}{REMOTE}{}", to_digits(&bytes))
+        };
+        let damaged = Some(Err(ShareError::Damaged));
+        assert!(matches!(
+            read_link(&bytes([192, 168, 1, 40], 7370, 482_913)),
+            Some(Ok(Shared::Remote(_)))
+        ));
+        assert_eq!(read_link(&bytes([0, 0, 0, 0], 7370, 482_913)), damaged);
+        assert_eq!(read_link(&bytes([192, 168, 1, 40], 0, 482_913)), damaged);
+        assert_eq!(
+            read_link(&bytes([192, 168, 1, 40], 7370, 1_000_000)),
+            damaged
+        );
+        let later = format!(
+            "{SCHEME}{REMOTE}{}",
+            to_digits(&[2, 192, 168, 1, 40, 0x1c, 0xca, 0x07, 0x5e, 0x61])
+        );
+        assert_eq!(read_link(&later), damaged, "a later format");
+        let short = format!("{SCHEME}{REMOTE}{}", to_digits(&[FORMAT, 192, 168, 1, 40]));
+        assert_eq!(read_link(&short), damaged);
+        let link = remote_link(&remote([192, 168, 1, 40], 7370, "482913")).unwrap();
+        let mut changed = link.clone().into_bytes();
+        let at = SCHEME.len() + REMOTE.len() + 3;
+        changed[at] = if changed[at] == b'9' {
+            b'0'
+        } else {
+            changed[at] + 1
+        };
+        assert_eq!(read_link(std::str::from_utf8(&changed).unwrap()), damaged);
     }
 
     #[test]

@@ -170,7 +170,8 @@
                 <data android:scheme="content" android:mimeType="application/octet-stream" />
             </intent-filter>
             <!-- The link a QR code holds (pm-machine-core's share): pianomachine://f/… for a
-                 favorites folder, pianomachine://v/… for a song's views. The camera offers it to
+                 favorites folder, pianomachine://v/… for a song's views, pianomachine://r/… for an
+                 app to control, from its address card. The camera offers it to
                  the app that claims the scheme, and BROWSABLE is what lets a camera or a browser
                  hand it over. MainActivity passes it to Rust as it is, not staged. -->
             <intent-filter>

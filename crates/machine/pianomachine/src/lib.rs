@@ -175,6 +175,9 @@
 //! parts in that language or in their original English, remembered too;
 //! `--instrument-names translated|original` for a run. See [`words`].
 //!
+//! `--api-card` draws the address card in a screenshot, as the home network shows it: the page's
+//! address and QR code, the code, and the remote's QR code beside the page's.
+//!
 //! The title row's Lanes, Parts, Practice, View and Settings open a panel beside the notes, which
 //! narrow to make room; each slim panel is remembered.
 //! **G** shows each part's timeline in the Parts panel under its name, remembered.
@@ -554,7 +557,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--api-card] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
                      [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -721,6 +724,8 @@ struct Args {
     port_list: Option<pm_midi::Direction>,
     /// Whether a screenshot shows the language list open (`--language-list`).
     language_list: bool,
+    /// Whether a screenshot shows the address card open, as on the home network (`--api-card`).
+    api_card: bool,
     /// The panel a screenshot shows open (`--panel`): Lanes unless another is named, or none.
     panel: Option<PanelId>,
     /// The part of that panel a compact screenshot shows as a sheet (`--panel speed`, and
@@ -933,6 +938,7 @@ fn parse_args(
         #[cfg(feature = "midi")]
         port_list: None,
         language_list: false,
+        api_card: false,
         panel: None,
         sheet: None,
         menu: false,
@@ -1015,6 +1021,7 @@ fn parse_args(
             Some("--api") => args.api = Some(Listening::ThisDevice),
             Some("--api-network") => args.api = Some(Listening::HomeNetwork),
             Some("--language-list") => args.language_list = true,
+            Some("--api-card") => args.api_card = true,
             Some("--menu") => args.menu = true,
             Some("--panel") => {
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
@@ -2735,6 +2742,9 @@ struct App {
     api_code: String,
     /// The page's address on the home network while the API listens there, found when it starts.
     api_address: Option<String>,
+    /// The app's own link for a remote while the API listens on the home network and the machine
+    /// has an address there: the address card's second code.
+    api_remote: Option<share::RemoteLink>,
     /// The card with that address, its QR code and the code, while it is open: over either
     /// screen, as a list is.
     api_card: Option<ChoiceList>,
@@ -4523,8 +4533,8 @@ impl App {
             Some(scan::Ended::Read(link)) => {
                 self.scanner = None;
                 let into = self.scan_into.take();
-                if let Some(Some(views)) = self.songs.take_link_into(&link, into.as_deref()) {
-                    self.receive_views(&views);
+                if let Some(Some(opened)) = self.songs.take_link_into(&link, into.as_deref()) {
+                    self.take_opened(opened);
                 }
                 self.heed();
             }
@@ -4681,8 +4691,10 @@ impl App {
             Arc::clone(&self.live),
         ) {
             Ok(server) => {
-                self.api_address = (reach == pm_api::Reach::HomeNetwork)
-                    .then(|| pm_api::connect::page_url(reach, server.port()));
+                (self.api_address, self.api_remote) = match reach {
+                    pm_api::Reach::HomeNetwork => home_addresses(server.port(), &self.api_code),
+                    pm_api::Reach::ThisDevice => (None, None),
+                };
                 self.orders = Some(orders);
                 self.api = Some(server);
                 true
@@ -4703,6 +4715,7 @@ impl App {
         self.api = None;
         self.orders = None;
         self.api_address = None;
+        self.api_remote = None;
         self.api_card = None;
     }
 
@@ -4763,10 +4776,10 @@ impl App {
     /// Opens the card with the page's address, its QR code and the code, while the home network
     /// is listened to.
     fn open_api_card(&mut self) {
-        self.api_card = self
-            .api_address
-            .as_deref()
-            .map(|address| pm_machine_core::api_card::card(address, &self.api_code));
+        self.api_card = self.api_address.as_deref().map(|address| {
+            let remote = self.api_remote.as_ref();
+            pm_machine_core::api_card::card(address, &self.api_code, remote)
+        });
     }
 
     /// A left click while the language list is open, at `(x, y)` in the window's pixels, with
@@ -8848,6 +8861,25 @@ impl App {
         self.views_menu = Some(Menu::list_at(line.unwrap_or(0)));
     }
 
+    /// Takes a link of the app's that the song list gave back, opened or read off a QR code (see
+    /// `share`), whichever way it came.
+    fn take_opened(&mut self, link: song_list::Opened) {
+        match link {
+            song_list::Opened::Views(views) => self.receive_views(&views),
+            song_list::Opened::Remote(remote) => self.open_remote_link(remote),
+        }
+    }
+
+    /// Takes an app to control, its address card's second code: for now only says so, until the
+    /// app can be a remote.
+    fn open_remote_link(&mut self, link: share::RemoteLink) {
+        let address = format!("{}:{}", link.host, link.port);
+        self.notify(say_with(
+            "share-remote-opened",
+            &[("address", address.into())],
+        ));
+    }
+
     /// Takes a song's views read off a QR code (see `share`): each replaces the view of its name
     /// here or is added, and none here is taken away; then says what changed.
     fn receive_views(&mut self, code: &share::ViewsCode) {
@@ -9360,6 +9392,12 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
     if args.language_list {
         app.language_list = Some(language::LanguageList::new(args.locale.as_deref()));
     }
+    if args.api_card {
+        // Drawn as the home network would show it, with no server listening.
+        let port = args.api_port.unwrap_or(pm_api::connect::DEFAULT_PORT);
+        (app.api_address, app.api_remote) = home_addresses(port, &app.api_code);
+        app.open_api_card();
+    }
     match args.song.as_deref() {
         Some(path) => {
             let mut loaded = if opened::is_package(path) {
@@ -9446,6 +9484,19 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
         }
     }
     pm_machine_core::window::save_frame(canvas, out)
+}
+
+/// The page's address on the home network for the API at `port`, and the app's own link for a
+/// remote, asked with `code`: none when the machine has no home network address, as the page's
+/// address falls back to the loopback's then, which no other device reaches.
+fn home_addresses(port: u16, code: &str) -> (Option<String>, Option<share::RemoteLink>) {
+    let page = pm_api::connect::page_url(pm_api::Reach::HomeNetwork, port);
+    let remote = pm_api::connect::lan_address().map(|host| share::RemoteLink {
+        host,
+        port,
+        code: code.to_owned(),
+    });
+    (Some(page), remote)
 }
 
 /// Runs the app on the process's command line: what both executables do.
@@ -9764,6 +9815,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
         api_code,
         api_address: None,
+        api_remote: None,
         api_card: None,
         empty_card_shown: false,
         highlight: None,
@@ -10296,7 +10348,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                 // The link a QR code holds (see `share`), opened on iOS, arrives the same way.
                 Event::DropFile { filename, .. } => match app.songs.take_link(&filename) {
                     None => app.open(&opened::dropped_path(&filename)),
-                    Some(Some(views)) => app.receive_views(&views),
+                    Some(Some(link)) => app.take_opened(link),
                     Some(None) => {}
                 },
                 _ => {}
@@ -10308,7 +10360,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         for path in opened::take_handed() {
             match path.to_str().and_then(|text| app.songs.take_link(text)) {
                 None => app.open(&path),
-                Some(Some(views)) => app.receive_views(&views),
+                Some(Some(link)) => app.take_opened(link),
                 Some(None) => {}
             }
         }

@@ -71,7 +71,7 @@ pub use crate::browser::{
     browser_choice_hit, draw_browser, draw_choice_list,
 };
 pub use crate::camera_picture::CameraPicture;
-pub use crate::choices::{ChoiceHit, ChoiceList};
+pub use crate::choices::{ChoiceHit, ChoiceList, QrBeside};
 pub use crate::chord_lane::{LaneBass, LaneType};
 pub use crate::color::Scheme;
 pub use crate::color_guide::ColorGuide;
