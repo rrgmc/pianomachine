@@ -19,6 +19,12 @@
 //! - `songs`: the song list, paged from `GET /songs`.
 //! - [`connect`]: the address and the code, typed.
 //!
+//! **While it controls another app, the remote speaks that app's language** (its `locale`, which
+//! the `app` event keeps current), for every word on its screen, so one screen is in one language
+//! when the panels it draws from the app's descriptions are in the app's words. It switches the
+//! language the app speaks, as Ctrl+L does, and puts its own back when it is dropped; the
+//! settings are never written for it.
+//!
 //! The dispatch here is small on purpose: which screen shows ([`Shown`]), and in what order a
 //! press is offered to what lies on it.
 
@@ -45,7 +51,7 @@ pub use client::{Answer, Channel, Client, Failure, Heard, Request};
 pub use connect::ConnectForm;
 pub use copy::StateCopy;
 
-use crate::words::say_with;
+use crate::words::{self, say_with};
 use copy::{Applied, Press};
 
 /// How long a failure stays said over the screen.
@@ -149,6 +155,18 @@ pub struct Remote {
     stage: stage::Stage,
     panels: panels::Panels,
     songs: songs::Songs,
+    /// The language this app spoke before following the other's, put back on leaving.
+    own: sm_locale::Locale,
+    /// The other app's language tag the remote speaks now, once its state said one.
+    following: Option<String>,
+}
+
+impl Drop for Remote {
+    fn drop(&mut self) {
+        if self.following.is_some() {
+            words::set_locale(self.own);
+        }
+    }
 }
 
 impl std::fmt::Debug for Remote {
@@ -184,6 +202,8 @@ impl Remote {
             stage: stage::Stage::default(),
             panels: panels::Panels::default(),
             songs: songs::Songs::default(),
+            own: words::locale(),
+            following: None,
         }
     }
 
@@ -226,7 +246,23 @@ impl Remote {
             self.hint = None;
             changed = true;
         }
-        changed
+        changed | self.follow_language()
+    }
+
+    /// Speaks the other app's language from now on, when its state says a new one: its tag's
+    /// nearest catalog, else the system's, else English, as a `locale` setting reads. An app that
+    /// says none (one older than the `locale`) leaves the language as it is. Whether it changed.
+    fn follow_language(&mut self) -> bool {
+        let Some(tag) = (self.copy.state()).map(|s| s.app.locale.as_str()) else {
+            return false;
+        };
+        if tag.is_empty() || self.following.as_deref() == Some(tag) {
+            return false;
+        }
+        let before = words::locale();
+        words::set_locale(words::chosen_or_system(Some(tag)));
+        self.following = Some(tag.to_owned());
+        words::locale() != before
     }
 
     /// Whether the screen moves on by itself: the song playing, a failure said.

@@ -251,3 +251,47 @@ fn a_press_refused_is_said_and_the_apps_state_shows_again() {
     assert!(remote.said.is_some());
     assert_eq!(remote.key(Keycode::Escape, Mod::NOMOD), Outcome::Leave);
 }
+
+#[test]
+fn the_remote_speaks_the_apps_language_and_its_own_again_on_leaving() {
+    use pm_api::dto::AppDto;
+    use sm_locale::Locale;
+
+    let app = |locale: &str| AppDto {
+        locale: locale.into(),
+        ..AppDto::default()
+    };
+    // The remote's own language, as its settings chose it.
+    crate::words::set_locale(Locale::English);
+    let fed = Fed::default();
+    let mut remote = Remote::over(RemoteTarget::default(), Box::new(fed.clone()));
+    remote.poll(Instant::now());
+    assert_eq!(crate::words::say("remote-leave"), "Leave", "no state yet");
+
+    fed.hear(Heard::Event(Event::State(Box::new(StateDto {
+        version: 1,
+        song: Some(SongDto::default()),
+        app: app("pt-BR"),
+        ..StateDto::default()
+    }))));
+    assert!(remote.poll(Instant::now()));
+    assert_eq!(crate::words::say("remote-leave"), "Sair");
+    let every = || pm_display::words::messages(crate::words::locale()).msg("screen-every-lane");
+    assert_eq!(every(), "Todas as partes", "pm-display's words too");
+
+    fed.hear(Heard::Event(Event::App {
+        version: 2,
+        app: app("en"),
+    }));
+    remote.poll(Instant::now());
+    assert_eq!(crate::words::say("remote-leave"), "Leave");
+
+    fed.hear(Heard::Event(Event::App {
+        version: 3,
+        app: app("pt-BR"),
+    }));
+    remote.poll(Instant::now());
+    assert_eq!(crate::words::locale(), Locale::BrazilianPortuguese);
+    drop(remote);
+    assert_eq!(crate::words::locale(), Locale::English, "its own again");
+}

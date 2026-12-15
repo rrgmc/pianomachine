@@ -1627,7 +1627,10 @@ opening a file, a folder of songs, installing packages, a folder's QR code and i
 exporting favorites are done on that app, or on its page. **Back to the song** returns it to the
 song open, and **Leave** in the title row stops controlling it.
 
-**Practice**, **View** and **Settings** are the other app's panels, in its language, as it has
+While it controls another app, the remote speaks that app's language, all of it, and changes
+with it; leaving brings your own language back, unchanged.
+
+**Practice**, **View** and **Settings** are the other app's panels, as it has
 them: at the side on a computer or a tablet, and on a phone a sheet at a time from the menu, as on
 the app. Each switch, choice and button sets that app at once. A section folded, or the panel
 scrolled (the wheel, or a finger dragged from a place no control takes), stays as you leave it
