@@ -140,12 +140,14 @@ pub struct Remote {
     link: Link,
     /// A failure to say over the screen, and since when.
     said: Option<(String, Instant)>,
+    /// Words to say over the screen that are no failure (press again to confirm, a name typed),
+    /// and since when.
+    hint: Option<(String, Instant)>,
     /// Whether a `GET /state` is on its way, for a gap in the versions.
     fetching: bool,
     frame: frame::Frame,
-    // What the files of milestones 2 to 4 keep, empty until they read it.
-    #[allow(dead_code)]
     stage: stage::Stage,
+    // What the files of milestones 2 and 4 keep, empty until they read it.
     #[allow(dead_code)]
     panels: panels::Panels,
     #[allow(dead_code)]
@@ -179,6 +181,7 @@ impl Remote {
             copy: StateCopy::default(),
             link: Link::Connecting,
             said: None,
+            hint: None,
             fetching: false,
             frame: frame::Frame::default(),
             stage: stage::Stage::default(),
@@ -221,13 +224,17 @@ impl Remote {
             self.said = None;
             changed = true;
         }
+        if (self.hint.as_ref()).is_some_and(|(_, at)| now - *at >= SAID_FOR) {
+            self.hint = None;
+            changed = true;
+        }
         changed
     }
 
     /// Whether the screen moves on by itself: the song playing, a failure said.
     #[must_use]
     pub fn moving(&self) -> bool {
-        self.copy.transport().playing || self.said.is_some()
+        self.copy.transport().playing || self.said.is_some() || self.hint.is_some()
     }
 
     fn hear(&mut self, heard: Heard, now: Instant) {
@@ -277,6 +284,17 @@ impl Remote {
             }
         }
         self.frame_answered(request, now);
+        self.stage_answered(request);
+    }
+
+    /// Says `words` over the screen for a while: no failure, a word on what a press does.
+    fn hint(&mut self, words: String) {
+        self.hint = Some((words, Instant::now()));
+    }
+
+    /// Opens panel `panel` at the side, or closes the one open: `--panel`'s, for a screenshot.
+    pub fn open_panel(&mut self, panel: Option<PanelId>) {
+        self.frame.panel = panel;
     }
 
     /// Shows `change` at once and sends `request` for it: the change stays shown until the app's
@@ -373,6 +391,15 @@ impl Remote {
         }
     }
 
+    /// A right-click at `at`, in the window's pixels: what a long press does on the app's panels.
+    pub fn press_alt_at(&mut self, look: &Look, at: (f32, f32)) {
+        if self.shown() != Shown::Song {
+            return;
+        }
+        let frame = self.song_frame(look, Instant::now());
+        self.press_alt_stage_panel(look, &frame, at);
+    }
+
     /// The pointer moved to `at` with the button held.
     pub fn drag_to(&mut self, look: &Look, at: (f32, f32)) {
         if self.shown() != Shown::Song {
@@ -409,7 +436,7 @@ impl Remote {
     pub fn key(&mut self, key: Keycode, keymod: Mod) -> Outcome {
         let taken = match self.shown() {
             Shown::Songs => self.songs_key(key, keymod),
-            Shown::Song => self.frame_key(key),
+            Shown::Song => self.stage_key(key) || self.frame_key(key),
             Shown::Waiting => false,
         };
         if taken || key != Keycode::Escape {
@@ -427,15 +454,21 @@ impl Remote {
 
     /// Text typed, while [`Remote::wants_text`] says so.
     pub fn type_text(&mut self, text: &str) {
-        if self.shown() == Shown::Songs {
-            self.type_songs(text);
+        match self.shown() {
+            Shown::Songs => self.type_songs(text),
+            Shown::Song => self.type_stage(text),
+            Shown::Waiting => {}
         }
     }
 
     /// Whether the remote takes typed text now: the system's keyboard shows on a touch screen.
     #[must_use]
     pub fn wants_text(&self) -> bool {
-        self.shown() == Shown::Songs && self.songs_typing()
+        match self.shown() {
+            Shown::Songs => self.songs_typing(),
+            Shown::Song => self.stage_typing(),
+            Shown::Waiting => false,
+        }
     }
 
     /// The words of the link's state and of a failure said, for the screen's notices.
@@ -461,6 +494,9 @@ impl Remote {
         }
         if let Some((said, _)) = &self.said {
             words.push((said.clone(), true));
+        }
+        if let Some((hint, _)) = &self.hint {
+            words.push((hint.clone(), false));
         }
         words
     }

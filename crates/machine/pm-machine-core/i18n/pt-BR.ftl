@@ -365,6 +365,7 @@ remote-retry = Tentar de novo
 remote-leave = Sair
 remote-back-to-song = Voltar à música
 remote-songs-shown = O PianoMachine em { $address } mostra a lista de músicas
+remote-reset-confirm = Clique em Recomeçar de novo para zerar todas as partes
 
 ## O idioma
 

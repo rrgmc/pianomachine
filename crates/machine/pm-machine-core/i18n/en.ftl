@@ -361,6 +361,7 @@ remote-retry = Try again
 remote-leave = Leave
 remote-back-to-song = Back to the song
 remote-songs-shown = PianoMachine at { $address } shows its song list
+remote-reset-confirm = Click Reset again to reset every part
 
 ## The language
 

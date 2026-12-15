@@ -9424,6 +9424,9 @@ fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
 fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path) -> Result<()> {
     if let Some(target) = &args.remote {
         app.start_remote(target.clone());
+        if let Some(remote) = &mut app.controlling {
+            remote.open_panel(args.panel);
+        }
         app.set_frame(canvas);
         app.settle_remote();
         app.draw_remote(canvas).context("drawing")?;
