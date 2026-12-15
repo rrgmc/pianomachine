@@ -34,11 +34,12 @@
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
 #   task dist:windows                      # Windows: the setup program and the portable copy
-#   task dist:linux                        # Linux, in Docker: the .deb, the tarball, the portable copy, checked
+#   task dist:linux                        # Linux, in Docker: the two .debs, the tarball, the portable copy, checked
 #   task dist:macos                        # macOS: the .pkg, unsigned, for this Mac
 #   task dist:setup                        # this platform's setup program (dist:setup:windows / :macos)
 #   task dist:portable                     # the portable copy (Windows; Linux in Docker)
 #   task dist:deb / dist:tarball           # one Linux carrier; verify:deb / verify:tarball check them
+#   task dist:deb:library                  # the song library's own .deb, its unit disabled; verify:deb:library
 #   task release:macos                     # on a Mac at the release tag: the notarized .pkg, added to the draft
 #   task release:notes                     # the notes the release would carry
 #   task release:manifest PLATFORMS=windows  # the update.json it would carry, from what dist/ holds
@@ -325,12 +326,14 @@ tasks:
       - '"{{.SH}}" tools/dist/portable.sh --no-build {{if .VERBOSE}}--verbose{{end}}'
 
   dist:linux:
-    desc: 'Linux, in Docker for the Docker host''s architecture: the .deb, the tarball and the portable copy, then installed and unpacked in clean containers'
+    desc: 'Linux, in Docker for the Docker host''s architecture: the two .debs, the tarball and the portable copy, then installed and unpacked in clean containers'
     cmds:
       - task: dist:deb
+      - '"{{.SH}}" tools/platform/linux/deb.sh --library --no-build {{if .VERBOSE}}--verbose{{end}}'
       - '"{{.SH}}" tools/platform/linux/tarball.sh --no-build {{if .VERBOSE}}--verbose{{end}}'
       - '"{{.SH}}" tools/platform/linux/portable.sh --no-build {{if .VERBOSE}}--verbose{{end}}'
       - task: verify:deb
+      - task: verify:deb:library
       - task: verify:tarball
 
   dist:macos:
@@ -373,6 +376,11 @@ tasks:
     cmds:
       - '"{{.SH}}" tools/platform/linux/deb.sh {{if .VERBOSE}}--verbose{{end}} {{.CLI_ARGS}}'
 
+  dist:deb:library:
+    desc: 'The song library''s own Debian package, pianomachine-library, with its systemd unit installed disabled, built in Docker, into dist/deb/linux'
+    cmds:
+      - '"{{.SH}}" tools/platform/linux/deb.sh --library {{if .VERBOSE}}--verbose{{end}} {{.CLI_ARGS}}'
+
   dist:tarball:
     desc: 'The Linux tarball, with install.sh for the menus, built in Docker, into dist/tarball/linux'
     cmds:
@@ -382,6 +390,11 @@ tasks:
     desc: 'Install the .deb in a clean Debian container and check what it installed'
     cmds:
       - '"{{.SH}}" tools/platform/linux/verify-deb.sh'
+
+  verify:deb:library:
+    desc: 'Install the song library''s .deb alone in a clean Debian container: its account, its unit left disabled, and it serving'
+    cmds:
+      - '"{{.SH}}" tools/platform/linux/verify-deb.sh --library'
 
   verify:tarball:
     desc: 'Unpack the tarball and the portable copy in clean Debian and Fedora containers and start every program'
