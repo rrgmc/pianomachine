@@ -1088,7 +1088,9 @@ PianoMachine built without MIDI has no switch at all.
 - **Which notes.** The notes of the lane's parts, as the lane shows them: with **Simplify** on,
   only the notes it keeps. A lane of drums waits for its hits, on the pads.
 - **The keys it waits for** pulse in the lane's color on that lane's keyboard, or on its drum
-  pads, and turn solid as you strike them.
+  pads, and turn solid as you strike them. Each key still wanted also carries a ring and glows
+  up from the keys behind its note, so you can count them however many notes are falling; its
+  ring turns to a solid dot once you have struck it.
 - **Which octave.** At first a note counts played in its own octave or one above or below, since
   a keyboard's octaves are not always the song's (a small keyboard, or its octave buttons
   pressed). **Octaves**, under **Wait for me** in the Practice panel, sets it: **Its own** for

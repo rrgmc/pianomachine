@@ -154,7 +154,8 @@
 //! `--midi-level PERCENT` (**Shift+[** and **Shift+]**, 10% to 100%) sends the song's parts
 //! quieter to the port, for an instrument that plays them louder than the keys the person
 //! presses on it; `--held
-//! KEYS` and `--held-drums KEYS` draw keys and drum pads as held in a screenshot.
+//! KEYS` and `--held-drums KEYS` draw keys and drum pads as held in a screenshot, and with `--wait`,
+//! `--awaited KEYS` (`--struck KEYS` of them) as the keys the song waits for.
 //!
 //! **The chord played** (the View panel; off at first, or `--played-chord on`)
 //! names, above the left end of the keys, the chord the keys held on the input spell: only those
@@ -547,6 +548,7 @@ const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--m
                           [--midi-thru] [--midi-thin] [--midi-level PERCENT] [--wait] \
                           [--wait-octaves exact|near|any]; \
                           with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
+                          [--awaited KEY,KEY [--struck KEY,KEY]] \
                           [--port-list out|in]";
 #[cfg(not(feature = "midi"))]
 const MIDI_USAGE: &str = "";
@@ -728,6 +730,10 @@ struct Args {
     /// `--held-drums`.
     #[cfg(feature = "midi")]
     held: (u128, u128),
+    /// Keys a screenshot draws as wait mode awaiting them, one bit per key: `--awaited`, and of
+    /// those the ones already struck, `--struck`. They show on the wait lane with `--wait`.
+    #[cfg(feature = "midi")]
+    awaited: (u128, u128),
     /// The port list a screenshot shows open (`--port-list`).
     #[cfg(feature = "midi")]
     port_list: Option<pm_midi::Direction>,
@@ -949,6 +955,8 @@ fn parse_args(
         midi_in_channels: None,
         #[cfg(feature = "midi")]
         held: (0, 0),
+        #[cfg(feature = "midi")]
+        awaited: (0, 0),
         #[cfg(feature = "midi")]
         port_list: None,
         language_list: false,
@@ -1407,6 +1415,10 @@ fn parse_args(
             Some("--held") => args.held.0 = held_keys("--held", it.next())?,
             #[cfg(feature = "midi")]
             Some("--held-drums") => args.held.1 = held_keys("--held-drums", it.next())?,
+            #[cfg(feature = "midi")]
+            Some("--awaited") => args.awaited.0 = held_keys("--awaited", it.next())?,
+            #[cfg(feature = "midi")]
+            Some("--struck") => args.awaited.1 = held_keys("--struck", it.next())?,
             #[cfg(feature = "midi")]
             Some("--port-list") => {
                 args.port_list = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -2763,6 +2775,9 @@ struct App {
     /// The keys a screenshot draws as held, given on the command line.
     #[cfg(feature = "midi")]
     screenshot_held: (u128, u128),
+    /// The keys a screenshot draws as awaited and, of those, struck, given on the command line.
+    #[cfg(feature = "midi")]
+    screenshot_awaited: (u128, u128),
     /// The page of the keys sheet shown, from 0, while it is open.
     keys_page: Option<usize>,
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
@@ -3297,6 +3312,17 @@ impl App {
             .filter(|shared| shared.song.load(Ordering::Acquire) == self.song_number)
             .and_then(pm_audio::Shared::awaited)
             .filter(|_| lane.is_some());
+        // A screenshot has no song waiting: `--awaited` draws one, at the pulse's height.
+        #[cfg(feature = "midi")]
+        if waiting.is_none() && lane.is_some() && self.screenshot_awaited.0 != 0 {
+            let (keys, struck) = self.screenshot_awaited;
+            return Awaited {
+                lane,
+                keys: (keys, 0),
+                struck: (struck & keys, 0),
+                pulse: 1.0,
+            };
+        }
         let Some(at) = waiting else {
             return Awaited {
                 lane,
@@ -9563,6 +9589,9 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
             #[cfg(feature = "midi")]
             {
                 app.screenshot_held = args.held;
+                app.screenshot_awaited = args.awaited;
+                // `--wait` shows wait mode on: the hourglasses, and the keys `--awaited` gives.
+                app.practice.wait |= args.wait;
                 if app.port_list.is_none()
                     && let Some(direction) = args.port_list
                 {
@@ -9931,6 +9960,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         port_list: None,
         #[cfg(feature = "midi")]
         screenshot_held: (0, 0),
+        #[cfg(feature = "midi")]
+        screenshot_awaited: (0, 0),
         keys_page: None,
         language_list: None,
         scanner: None,
@@ -11384,6 +11415,12 @@ mod tests {
     fn wait_starts_the_song_named_in_wait_mode_and_shift_w_is_in_the_keys_sheet() {
         assert!(args_of(&["--wait"]).wait);
         assert!(!args_of(&[]).wait, "off unless asked for");
+        let shot = args_of(&["--wait", "--awaited", "60,64", "--struck", "64"]);
+        assert_eq!(
+            shot.awaited,
+            (1 << 60 | 1 << 64, 1 << 64),
+            "a screenshot's keys awaited"
+        );
         let sheet = keys_sheet(0);
         assert!(
             sheet

@@ -148,6 +148,14 @@ by note, with the accompaniment coming in only as each note is found.
 - **The keys awaited light on the screen's keyboard**: in the lane's color, pulsing, each turning
   solid once struck, until the chord is complete and the song goes on. The falling notes stopped
   on the keys show where; the keyboard shows what is still missing.
+- **Each key awaited is marked by a shape too, not only a color** (2026-12-15): a ring on the key,
+  swelling with the pulse, that turns to a solid dot once struck, near black or near white as the
+  key's fill needs; and a glow in the lane's color rising behind the notes from each key still
+  awaited. The color alone failed in use: a key lit by its note is in the note's pitch color, the
+  lane's color mixed into it can match another pitch's (lane A's green is C's), and with many
+  notes crossing the line the person could not count which keys were still wanted. A ring is
+  not the held key's outline and bar, so a key both awaited and held shows both; the glow sits
+  under the notes so none of their names is covered. Drum pads keep the color alone.
 - **A drum is struck on any channel** (2026-12-14, found in review): a lane of drums takes its
   hits from the drum channel or from keys of the same numbers, since an arranger keyboard read on
   its hands' channels plays a kit as keys and never sends the drum channel; waiting for that

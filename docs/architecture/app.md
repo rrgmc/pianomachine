@@ -593,7 +593,9 @@ takes every key (`port_list_key`) and the first look at a click (`song_click`); 
 through `MidiState::pick`, the same `choose` the cycling keys use, so the notices are the same.
 `--port-list out|in` draws one open in a screenshot. `tags` gives the title row's tags; `held` gives the keys
 the screen marks (`Shown::held`). On quitting, the output's lateness is logged. `--held KEYS`
-draws keys as held in a screenshot, to check the marks without an instrument.
+draws keys as held in a screenshot, to check the marks without an instrument; `--awaited KEYS`
+and `--struck KEYS`, with `--wait`, draw the keys wait mode waits for (`App::awaited`), which a
+screenshot otherwise never has, since no song is playing.
 
 Notices (`App::notify`) are short messages drawn with the others in the middle of the screen for
 two and a half seconds.
