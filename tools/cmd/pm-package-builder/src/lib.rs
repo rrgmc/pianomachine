@@ -25,6 +25,7 @@ mod desktop;
 mod desktop;
 mod handlers;
 pub mod icon;
+pub mod library;
 pub mod play;
 mod register;
 pub mod server;

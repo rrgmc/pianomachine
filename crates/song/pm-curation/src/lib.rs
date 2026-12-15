@@ -13,6 +13,7 @@
 //! page shows of them; [`build`] writes a package from it. The module names are KaraokeMachine's, so code can move between the two.
 
 pub mod build;
+pub mod chosen;
 pub mod db;
 pub mod dupes;
 pub mod inspect;

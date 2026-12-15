@@ -353,6 +353,31 @@ forward.
   it matters, and the route is gone.
 - **Test play in the Builder stays**, for a curator with no app running.
 
+## The Builder sends packages to a song library, never to an app
+
+**A package's page has *Send* beside *Build*: it builds the package and sends it to the song library
+chosen in Settings, with the library's code** (2026-12-15, the person's). The library, `pm-library`,
+then has it for every device that uses it ([the song library](library.md)).
+
+- **A library only, never an app.** A library is the one place on the home network that holds
+  packages for every device; sending to one app at a time is not wanted, and would reverse the
+  rule above that the Builder reaches an app on this computer only. So ▶ Play stays as it is, a
+  port on the loopback address, and a library is never offered Play: it has no screen and no sound.
+- **Chosen once, in Settings, and kept in the folder's database** with its id, its name and its code,
+  as KaraokeMachine's Builder keeps its machine and as where ▶ plays is kept. Settings lists the
+  libraries found on the home network (`_pmlibrary._tcp`, and a sweep of this computer's networks at
+  the library's port), and has an address box (`192.168.1.20`, the port then 7372) and the code.
+- **Asked before it is kept, and nothing is written for one that refuses**: what answers must say
+  `pm-library` on `/api/v1/discover`, so an app given by mistake is said to be one; a library
+  picked from the list must answer with the id it was found under; and it must take the code. A
+  wrong or refused code is said plainly, and the code box asks for it again.
+- **Anchored on the library's id**: a library that answers somewhere else is looked for by its id
+  on the home network and followed there, as KaraokeMachine's Builder follows its machine; another
+  library at the old address is never taken for it.
+- **Send builds every time**, into the file Build writes: the Builder does not track whether a
+  package changed since its last build, a build of MIDI files is quick, and a library given an
+  older file than the page shows is the mistake this avoids.
+
 ## Song names and favorites are imported from KaraokeMachine, and imported favorites are read-only
 
 **The Package Builder imports the titles, artists, languages and notes typed in a KaraokeMachine

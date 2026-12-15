@@ -60,7 +60,10 @@ how it is built, and is deleted when it is. It is KaraokeMachine's `km-library` 
 
 - [x] Choosing a library on the app's own screen, from the remote's finder over `_pmlibrary._tcp`:
       Settings' *Song library* list; a library with a read password is the admin page's.
-- [ ] The Package Builder listing libraries beside apps.
+- [x] The Package Builder sending packages to a library, never to an app
+      ([the decision](../decisions/curation.md#the-builder-sends-packages-to-a-song-library-never-to-an-app)):
+      Settings chooses one (found over `_pmlibrary._tcp` or typed, `/discover` and the code asked
+      first, kept with its id in the folder's database); *Send* beside *Build* builds and uploads.
 
 ### 6. The desktop and Linux (later)
 

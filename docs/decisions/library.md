@@ -23,8 +23,11 @@ including a television, where adding anything else is hard.
 - **It takes the app's routes for packages, with the same meaning**: `GET /api/v1/packages` lists
   them, and `POST /api/v1/admin/packages/upload` adds them. It adds `DELETE
   /api/v1/admin/packages/{id}`, KaraokeMachine's path, since a library is where a package is
-  taken away from every device at once. The Package Builder and the admin page then send a package
-  to a library as they send one to an app.
+  taken away from every device at once. The admin page sends a package to a library as it sends
+  one to an app. *Changed 2026-12-15:* the Package Builder sends packages to a library and to no
+  app, from *Send* on a package's page, to the library chosen in its Settings
+  ([the decision](curation.md#the-builder-sends-packages-to-a-song-library-never-to-an-app)); it
+  never sent one to an app, whose ▶ Play reaches the app on the same computer only.
 - **Sound banks stay on each device**, as in KaraokeMachine: a device needs its bank before its
   first note, including on an evening when the library is off, and a bank is chosen per device.
 

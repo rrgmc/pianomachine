@@ -47,6 +47,11 @@ and a device choosing a library never lists an app. A `Sighting` carries the lib
 from its TXT records (`1`) or its `/discover` (`true`), so a list can mark one with a read password
 before asking it.
 
+**What sends packages to it**: the library's own page and a device's admin page, and the Package
+Builder's *Send*, which takes the same `POST /api/v1/admin/packages/upload` with the code in
+`x-pm-code` and finds libraries with `Finder::start_for(&LIBRARY_SERVICE, …)`
+([`package-builder.md`](package-builder.md)).
+
 ## A device's side: `pm_machine_core::library`
 
 | Piece | Does |
