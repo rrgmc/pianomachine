@@ -54,6 +54,9 @@ pub enum Command {
     /// Wait at these points for the MIDI input's keys ([`crate::wait`]), or with `None` stop
     /// waiting. The points replaced are handed back. A new song does not wait: send its own.
     Wait(Option<Arc<WaitPoints>>),
+    /// Let a melodic key awaited be struck up to this many octaves away from its own
+    /// ([`crate::WAIT_OCTAVES`]; [`crate::ANY_OCTAVE`] any); kept for the songs loaded after.
+    WaitOctaves(u8),
 }
 
 /// Something the player replaced, handed back so it is dropped off the audio thread.
@@ -159,6 +162,8 @@ pub struct Player {
     metronome: bool,
     /// Whether playing from the start or from A counts a bar in.
     count_in: bool,
+    /// How many octaves away a key awaited may be struck, for every song loaded.
+    wait_octaves: u8,
     /// When the first frame of the next [`Player::render`] will be heard, if the output said.
     heard_at: Option<Instant>,
     /// The MIDI input's key presses, which wait mode waits for: the queues' ([`Player::with_midi`]),
@@ -195,6 +200,7 @@ impl Player {
             speed: 100,
             metronome: false,
             count_in: false,
+            wait_octaves: crate::WAIT_OCTAVES,
             heard_at: None,
             presses: Arc::new(Presses::default()),
             remainder: 0,
@@ -371,6 +377,7 @@ impl Player {
                     let mut sequencer = Sequencer::new(song, parts);
                     sequencer.set_speed(self.speed);
                     sequencer.set_metronome(self.metronome);
+                    sequencer.set_wait_octaves(self.wait_octaves);
                     if let Some(mut old) = self.sequencer.replace(sequencer) {
                         let (song, parts) = (Arc::clone(old.song()), Arc::clone(old.parts()));
                         let wait = old.take_wait();
@@ -430,6 +437,12 @@ impl Player {
                 }
                 Command::MidiOut(on) => self.midi_out(on),
                 Command::Wait(points) => self.wait(points),
+                Command::WaitOctaves(octaves) => {
+                    self.wait_octaves = octaves;
+                    if let Some(sequencer) = &mut self.sequencer {
+                        sequencer.set_wait_octaves(octaves);
+                    }
+                }
             }
         }
     }

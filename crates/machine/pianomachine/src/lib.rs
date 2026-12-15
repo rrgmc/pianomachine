@@ -544,7 +544,8 @@ fn keys_sheet(page: usize) -> HelpSheet {
 /// The MIDI options, added to the usage.
 #[cfg(feature = "midi")]
 const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-in-channels LIST] \
-                          [--midi-thru] [--midi-thin] [--midi-level PERCENT] [--wait]; \
+                          [--midi-thru] [--midi-thin] [--midi-level PERCENT] [--wait] \
+                          [--wait-octaves exact|near|any]; \
                           with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
                           [--port-list out|in]";
 #[cfg(not(feature = "midi"))]
@@ -890,6 +891,7 @@ fn parse_args(
             metronome: settings.practice.metronome,
             count_in: settings.practice.count_in,
             click_volume: settings.practice.click_volume,
+            wait_octaves: settings.practice.wait_octaves(),
             ..Practice::default()
         },
         lyrics: settings.display.lyrics,
@@ -6198,6 +6200,7 @@ impl App {
             SideHit::FoldAll(fold) => self.fold_sections(fold),
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
+            SideHit::WaitOctaves(octaves) => self.set_wait_octaves(octaves),
             SideHit::LyricsTwoLines => self.toggle_lyrics_two_lines(),
             SideHit::LyricsPosition(position) => self.set_lyrics_position(position),
             SideHit::LastChord => self.toggle_last_chord(),
@@ -8525,6 +8528,20 @@ impl App {
         }));
     }
 
+    /// In which octaves wait mode takes a note (the Practice panel's Octaves), remembered: it is
+    /// the player's keyboard's, not the song's.
+    fn set_wait_octaves(&mut self, octaves: pm_display::WaitOctaves) {
+        if let Some(command) = self.practice.set_wait_octaves(octaves) {
+            self.send(command);
+            self.remember(|s| s.practice.set_wait_octaves(octaves));
+        }
+        self.notify(say(match octaves {
+            pm_display::WaitOctaves::Exact => "notice-wait-octaves-exact",
+            pm_display::WaitOctaves::Near => "notice-wait-octaves-near",
+            pm_display::WaitOctaves::Any => "notice-wait-octaves-any",
+        }));
+    }
+
     /// The click a step louder or quieter (`]` and `[`), remembered.
     fn step_click_volume(&mut self, up: bool) {
         if let Some(command) = self.practice.step_click_volume(up) {
@@ -9387,6 +9404,7 @@ fn controls(
         metronome: practice.metronome,
         count_in: practice.count_in,
         wait: practice.wait,
+        wait_octaves: practice.wait_octaves,
         // Said by the app, which knows the input ([`App::wait_input`]).
         wait_input: false,
         lyrics,

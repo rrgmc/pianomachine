@@ -17,6 +17,14 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 /// recorded from playing never starts a chord's notes together. Song microseconds.
 pub const CHORD_WINDOW_US: u64 = 40_000;
 
+/// How many octaves away from its own a melodic key may be struck and count, by default: one,
+/// either way, for a keyboard whose octaves are not the song's. [`ANY_OCTAVE`] is any octave, and 0
+/// only the key itself. Drums are always their own key.
+pub const WAIT_OCTAVES: u8 = 1;
+
+/// Octaves away from its own a key may be struck: any at all.
+pub const ANY_OCTAVE: u8 = u8::MAX;
+
 /// How much later than the lag to the sound ([`crate::Shared::heard_lag_us`]) the keys may come
 /// and the song still go on as though it had never stopped. Real microseconds.
 pub const LAG_TOLERANCE_US: u64 = 60_000;
@@ -242,34 +250,52 @@ impl Gate {
         self.points.points().get(self.next).copied()
     }
 
-    /// The next point's keys, transposed by `transpose`, and those struck.
-    pub(crate) fn awaited(&self, transpose: i8) -> Option<Awaited> {
+    /// The next point's keys, transposed by `transpose`, and those struck, a melodic key counting
+    /// struck in any octave up to `octaves` away ([`WAIT_OCTAVES`]).
+    pub(crate) fn awaited(&self, transpose: i8, octaves: u8) -> Option<Awaited> {
         let point = self.next_point()?;
         let mut awaited = Awaited {
             keys: transpose_keys(point.keys, transpose),
             drums: point.drums,
             ..Awaited::default()
         };
-        awaited.struck_keys = self.struck(awaited.keys, false);
-        awaited.struck_drums = self.struck(awaited.drums, true);
+        awaited.struck_keys = self.struck(awaited.keys, false, octaves);
+        awaited.struck_drums = self.struck(awaited.drums, true, 0);
         Some(awaited)
     }
 
-    /// Those of `keys` struck since the base. A drum key counts struck on any channel: a keyboard
-    /// read on its hands' channels (a Yamaha arranger's 1 to 4) never sends the drum channel, and
-    /// plays a kit there as keys, so a lane of drums would otherwise wait for ever.
-    fn struck(&self, keys: u128, drum: bool) -> u128 {
+    /// Those of `keys` struck since the base. A melodic key counts struck in another octave, up to
+    /// `octaves` away: each awaited key on its own, so a chord may be played partly an octave off.
+    /// A drum key counts struck on any channel: a keyboard read on its hands' channels (a Yamaha
+    /// arranger's 1 to 4) never sends the drum channel, and plays a kit there as keys, so a lane
+    /// of drums would otherwise wait for ever.
+    fn struck(&self, keys: u128, drum: bool, octaves: u8) -> u128 {
         let moved = |key: u8, drum: bool| {
             self.presses.count(key, drum) != self.base[usize::from(drum)][usize::from(key)]
         };
+        let near = |key: u8| {
+            let reach = i16::from(octaves.min(10)) * 12;
+            (-reach..=reach)
+                .step_by(12)
+                .filter_map(|shift| u8::try_from(i16::from(key) + shift).ok())
+                .filter(|&k| k < 128)
+                .any(|k| moved(k, false))
+        };
         bits(keys)
-            .filter(|&key| moved(key, drum) || drum && moved(key, false))
+            .filter(|&key| {
+                if drum {
+                    moved(key, true) || moved(key, false)
+                } else {
+                    near(key)
+                }
+            })
             .fold(0, |struck, key| struck | (1u128 << key))
     }
 
-    /// Whether every key of the next point has been struck.
-    pub(crate) fn complete(&self, transpose: i8) -> bool {
-        self.awaited(transpose).is_none_or(|a| a.complete())
+    /// Whether every key of the next point has been struck, as [`Gate::awaited`] counts them.
+    pub(crate) fn complete(&self, transpose: i8, octaves: u8) -> bool {
+        self.awaited(transpose, octaves)
+            .is_none_or(|a| a.complete())
     }
 
     /// Passes the next point: keys count afresh from now.
@@ -365,15 +391,15 @@ mod tests {
         presses.press(60, false);
         let points = Arc::new(WaitPoints::new([(0, 60, false), (0, 64, false)]));
         let mut gate = Gate::new(points, Arc::clone(&presses), 0);
-        assert!(!gate.complete(0), "60 was struck before the gate");
+        assert!(!gate.complete(0, 0), "60 was struck before the gate");
         presses.press(64, false);
-        let awaited = gate.awaited(0).unwrap();
+        let awaited = gate.awaited(0, 0).unwrap();
         assert_eq!(awaited.struck_keys, keys(&[64]));
         presses.press(60, false);
-        assert!(gate.complete(0));
+        assert!(gate.complete(0, 0));
         gate.pass();
         assert!(gate.next_point().is_none());
-        assert!(gate.complete(0), "nothing left to wait for");
+        assert!(gate.complete(0, 0), "nothing left to wait for");
     }
 
     #[test]
@@ -383,12 +409,54 @@ mod tests {
         let mut gate = Gate::new(points, Arc::clone(&presses), 0);
         // A keyboard read on its hands' channels plays the kit as keys.
         presses.press(36, false);
-        assert!(gate.complete(0), "the drum struck as a key");
+        assert!(gate.complete(0, 0), "the drum struck as a key");
         gate.pass();
         // A drum pad of the same number is not the key.
         presses.press(60, true);
-        assert!(!gate.complete(0), "a pad is not a key");
+        assert!(!gate.complete(0, 0), "a pad is not a key");
         presses.press(60, false);
-        assert!(gate.complete(0));
+        assert!(gate.complete(0, 0));
+    }
+
+    #[test]
+    fn a_melodic_key_counts_struck_in_another_octave_within_reach() {
+        let presses = Arc::new(Presses::default());
+        let points = Arc::new(WaitPoints::new([(0, 60, false), (0, 64, false)]));
+        let gate = Gate::new(points, Arc::clone(&presses), 0);
+        presses.press(72, false);
+        presses.press(40, false);
+        let exact = gate.awaited(0, 0).unwrap();
+        assert_eq!(exact.struck_keys, 0, "only the keys themselves");
+        let near = gate.awaited(0, 1).unwrap();
+        assert_eq!(
+            near.struck_keys,
+            keys(&[60]),
+            "72 is an octave up; 40 two down"
+        );
+        assert!(!gate.complete(0, 1));
+        assert!(gate.complete(0, 2));
+        assert!(gate.complete(0, ANY_OCTAVE));
+        presses.press(61, false);
+        assert!(!gate.complete(0, 0), "a key off by a semitone is no octave");
+    }
+
+    #[test]
+    fn a_drum_is_its_own_key_whatever_the_octaves() {
+        let presses = Arc::new(Presses::default());
+        let points = Arc::new(WaitPoints::new([(0, 36, true)]));
+        let gate = Gate::new(points, Arc::clone(&presses), 0);
+        presses.press(48, true);
+        presses.press(24, false);
+        assert!(!gate.complete(0, ANY_OCTAVE));
+    }
+
+    #[test]
+    fn the_reach_stops_at_the_keyboards_ends() {
+        let presses = Arc::new(Presses::default());
+        let points = Arc::new(WaitPoints::new([(0, 5, false), (0, 125, false)]));
+        let gate = Gate::new(points, Arc::clone(&presses), 0);
+        presses.press(113, false);
+        presses.press(17, false);
+        assert!(gate.complete(0, 1));
     }
 }

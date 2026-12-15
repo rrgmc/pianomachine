@@ -25,6 +25,8 @@ pub struct Controls {
     /// Whether a MIDI input is connected, for wait mode to hear the notes played on: without one
     /// its switch is greyed out.
     pub wait_input: bool,
+    /// In which octaves wait mode takes a note awaited.
+    pub wait_octaves: WaitOctaves,
     /// Whether the lyrics are shown.
     pub lyrics: bool,
     /// Whether falling notes carry their note's name.
@@ -81,6 +83,60 @@ pub struct Controls {
     /// Whether the app plays and hears MIDI instruments, so the strip has the MIDI port lists'
     /// buttons.
     pub midi: bool,
+}
+
+/// In which octaves wait mode takes a note awaited: a keyboard's octaves are not always the
+/// song's, a small keyboard or one shifted by its octave buttons playing the tune an octave away.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum WaitOctaves {
+    /// Only in its own octave.
+    Exact,
+    /// In its own, or one above or one below.
+    #[default]
+    Near,
+    /// In any octave.
+    Any,
+}
+
+impl WaitOctaves {
+    /// Every choice, in the order the Practice panel offers them.
+    pub const ALL: [WaitOctaves; 3] = [WaitOctaves::Exact, WaitOctaves::Near, WaitOctaves::Any];
+
+    /// The choice's name in `settings.json` and for `--wait-octaves`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            WaitOctaves::Exact => "exact",
+            WaitOctaves::Near => "near",
+            WaitOctaves::Any => "any",
+        }
+    }
+
+    /// The choice named `name`, as [`WaitOctaves::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|o| o.name() == name)
+    }
+
+    /// How many octaves away from its own a note may be played: what the player is told
+    /// (`pm_audio::Command::WaitOctaves`), `u8::MAX` for any.
+    #[must_use]
+    pub fn reach(self) -> u8 {
+        match self {
+            WaitOctaves::Exact => 0,
+            WaitOctaves::Near => 1,
+            WaitOctaves::Any => u8::MAX,
+        }
+    }
+
+    /// The key of the words for the choice, in the Practice panel.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            WaitOctaves::Exact => "panel-wait-octaves-exact",
+            WaitOctaves::Near => "panel-wait-octaves-near",
+            WaitOctaves::Any => "panel-wait-octaves-any",
+        }
+    }
 }
 
 /// A practice aid or a switch changed, by its key or its button.

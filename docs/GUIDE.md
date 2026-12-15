@@ -1089,6 +1089,12 @@ PianoMachine built without MIDI has no switch at all.
   only the notes it keeps. A lane of drums waits for its hits, on the pads.
 - **The keys it waits for** pulse in the lane's color on that lane's keyboard, or on its drum
   pads, and turn solid as you strike them.
+- **Which octave.** At first a note counts played in its own octave or one above or below, since
+  a keyboard's octaves are not always the song's (a small keyboard, or its octave buttons
+  pressed). **Octaves**, under **Wait for me** in the Practice panel, sets it: **Its own** for
+  the very key, **±1 octave**, or **Any** octave; `--wait-octaves exact|near|any` at the start.
+  It is your keyboard's, so it stays as you set it for every song. Drums are always their own
+  pad.
 - **How it waits.** At a chord, every note of it must be struck; a key still held from the note
   before must be struck again. Wrong keys are ignored: the song just keeps waiting. What was
   already sounding rings on while it waits, and the metronome and lyrics wait with it.
@@ -1100,7 +1106,7 @@ PianoMachine built without MIDI has no switch at all.
 ### The panels
 
 The **Practice** panel has the same aids: speed and transpose − and + (right-click, or long-press
-on a touch screen, speed − or + to step by 10% instead of 5%), **Wait for me** (with MIDI only),
+on a touch screen, speed − or + to step by 10% instead of 5%), **Wait for me** and its **Octaves** (with MIDI only),
 the metronome, the count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
 The bottom bar's **Loop** button does the same three steps.
 

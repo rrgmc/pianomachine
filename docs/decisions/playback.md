@@ -152,6 +152,16 @@ by note, with the accompaniment coming in only as each note is found.
   hits from the drum channel or from keys of the same numbers, since an arranger keyboard read on
   its hands' channels plays a kit as keys and never sends the drum channel; waiting for that
   channel alone stopped the song for good. A drum pad never stands for a key of the tune.
+- **A note counts in its own octave or one either side, at first** (2026-12-15, replaces matching
+  the key alone): a keyboard's octaves are not always the song's, a small keyboard or one moved
+  by its octave buttons playing the tune an octave away, and waiting for the very key stopped the
+  song on notes the player had played. The Practice panel's **Octaves**, under Wait for me, sets
+  it: its own octave, one either side, or any. One either side is the default: it forgives the
+  usual shift, while a note of the same name far off, in the other hand, does not pass for
+  it. It is the keyboard's, so it is kept in the settings, not per song. Each
+  key awaited is matched on its own, so a chord with one note in two octaves is passed by either;
+  matching the chord as a whole shifted was weighed and left, since a player may shift one hand
+  only. Drums are always their own key.
 - **Wrong keys are ignored**: the song keeps waiting, with nothing marked. Marking them on the
   keyboard can come later.
 - **What sounds rings on while the song waits**: notes already struck keep sounding until the song
@@ -172,8 +182,7 @@ by note, with the accompaniment coming in only as each note is found.
   leaving it waiting for keys that cannot come. A build without the `midi` feature has no switch.
 - **The keys**: `Shift+W` turns it on and off, and `--wait` starts a song with it on
   ([the keys](interface.md#the-keys-for-the-practice-aids)).
-- **Not decided yet**: marking wrong keys; matching a key in any octave, for an instrument whose
-  range differs from the song's; a touch keyboard on the screen as the input, for a tablet with no
+- **Not decided yet**: marking wrong keys; a touch keyboard on the screen as the input, for a tablet with no
   MIDI instrument.
 
 ## A note reaches the keys when it is heard

@@ -244,6 +244,7 @@ mod tests {
             count_in: false,
             click_volume: 60,
             wait: false,
+            wait_octaves: pm_display::WaitOctaves::Any,
         };
         let commands = restore_commands(&practice, Some(song()), true);
         let names: Vec<String> = commands.iter().map(describe).collect();
@@ -254,6 +255,7 @@ mod tests {
                 "Metronome true",
                 "CountIn false",
                 "ClickVolume 60",
+                "WaitOctaves 255",
                 "Load 7",
                 "Loop 10000000-20000000",
                 "Transpose -2",
@@ -309,6 +311,7 @@ mod tests {
                 "Metronome false",
                 "CountIn true",
                 "ClickVolume 100",
+                "WaitOctaves 1",
                 "Load 7"
             ],
             "A alone loops nothing, no transpose, no seek to the start, no MIDI"
@@ -324,6 +327,7 @@ mod tests {
                 "Metronome false",
                 "CountIn true",
                 "ClickVolume 100",
+                "WaitOctaves 1",
                 "MidiOut true"
             ],
             "no song: only the settings"
@@ -347,6 +351,7 @@ mod tests {
             Command::ClickVolume(percent) => format!("ClickVolume {percent}"),
             Command::MidiOut(on) => format!("MidiOut {on}"),
             Command::Wait(points) => format!("Wait {}", points.is_some()),
+            Command::WaitOctaves(octaves) => format!("WaitOctaves {octaves}"),
         }
     }
 }
