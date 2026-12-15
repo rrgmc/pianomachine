@@ -23,6 +23,7 @@
 #   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's icons and banner) again
 #   task build:ios                         # the iOS app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
+#   task lint:ios                          # clippy over the iOS static library, as CI (a Mac)
 #   task build:android                     # the Android APK: libraries, font, Gradle (RELEASE=1 ARM64=1 ARMV7=1 EMULATOR=1; JAVA_HOME)
 #   task install:android DEVICE=<serial>   # the app, built, installed and started over adb
 #   task build:android:native              # the app's Android library and SDL, staged for Gradle (RELEASE=1 ARM64=1 ARMV7=1 EMULATOR=1)
@@ -227,6 +228,12 @@ tasks:
     platforms: [darwin]
     cmds:
       - '"{{.SH}}" tools/port/machine/ios/build.sh {{if .RELEASE}}--release{{end}} {{if .SIM}}--sim-only{{end}} {{if .DEVICE}}--device-only{{end}} {{if .NOAPP}}--no-app{{end}} {{if .IPA}}--ipa{{end}} {{.CLI_ARGS}}'
+
+  lint:ios:
+    desc: 'Clippy over the iOS static library for the device, warnings as errors, as CI''s ios job'
+    platforms: [darwin]
+    cmds:
+      - '"{{.SH}}" tools/port/machine/ios/lint.sh'
 
   install:ios:
     desc: 'The iOS app, built signed (release) and installed and started on DEVICE, an iPhone or an iPad (its id from `xcrun devicectl list devices`)'

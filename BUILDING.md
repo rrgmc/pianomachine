@@ -212,6 +212,7 @@ phones, tablets and televisions (Google TV), to install over `adb`. On Windows, 
 | `task build:android:native` | the app's library alone, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (phones and tablets) and `armeabi-v7a` (televisions), checked and staged into `ports/machine/android/app/src/main/jniLibs` |
 | `task build:android:native RELEASE=1 ARM64=1` | the same as a release build, `arm64-v8a` only (`ARMV7=1` for `armeabi-v7a` only) |
 | `task check:android` | the shell's unit tests and lint; no native build needed |
+| `task lint:ios` | on a Mac: clippy over the iOS static library for the device, warnings as errors, as CI's `ios` job |
 | `task lint:android` | clippy over the app's native library for both ABIs, warnings as errors, as CI's `android` job (`ARM64=1` or `ARMV7=1` for one) |
 
 The first build downloads Gradle and the Android Gradle plugin, and the DejaVu Sans font (once, into
