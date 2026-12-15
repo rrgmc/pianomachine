@@ -8,12 +8,27 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+# Two executables with the `desktop` feature, and `cargo run -p pm-library` has to know which: the
+# windowed one, as KaraokeMachine's `km-library` says.
+default-run = "pm-library"
+
 [lints]
 workspace = true
 
+# **Two binaries over one library**, as KaraokeMachine's, because `#![windows_subsystem]` is a
+# property of a binary crate root. `pm-library` is a GUI-subsystem program on Windows once it has an
+# icon and a window, so a start at sign-in flashes no console; `pm-library-console` is the one to
+# type at.
 [[bin]]
 name = "pm-library"
 path = "src/main.rs"
+
+# Only when there is an icon and a window to be the alternative to: without `desktop` the binary
+# above is already a console program.
+[[bin]]
+name = "pm-library-console"
+path = "src/bin/pm-library-console.rs"
+required-features = ["desktop"]
 
 [dependencies]
 # The app's routes, guard, code and advert, which a library serves with the same meaning.
@@ -40,7 +55,69 @@ directories = { workspace = true }
 # An id and a code made at the first start, and temporary names.
 getrandom = { workspace = true }
 
+# Starting at sign-in: a value under the current user's `Run` key.
+[target.'cfg(windows)'.dependencies]
+windows-registry = { workspace = true }
+
+# Starting at sign-in: the app's own login item, through `SMAppService`. And, behind `desktop`, the
+# one question the first start asks, and whether this launch was a login item's.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true }
+objc2-foundation = { workspace = true, features = [
+    "std",
+    "NSString",
+    "NSError",
+    "NSAppleEventManager",
+    "NSAppleEventDescriptor",
+] }
+objc2-service-management = { workspace = true, features = [
+    "std",
+    "objc2",
+    "objc2-foundation",
+    "SMAppService",
+] }
+objc2-app-kit = { workspace = true, optional = true, features = [
+    "std",
+    "NSAlert",
+    "NSApplication",
+    "NSButton",
+    "NSCell",
+    "NSControl",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSView",
+] }
+
+# The window and the icon, behind `desktop`, and **per target as well as behind the feature**, as
+# the Package Builder's, so `--workspace --all-features` still builds on Linux. `tao` owns the event
+# loop and the main thread, `wry` puts the library's page in it, `pm-tray` is the icon and
+# `sm-webshell` the geometry and the window's icons.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+wry = { workspace = true, optional = true }
+tao = { workspace = true, optional = true }
+pm-tray = { workspace = true, optional = true }
+sm-webshell = { workspace = true, optional = true }
+# *Open in browser* on the icon, and a link the window's page opens.
+sm-osopen = { workspace = true, optional = true }
+
+# `build.rs` puts the library's icon and version information in the Windows executable, which is
+# also where the icon in the bar and the window's icons are read from.
+[target.'cfg(windows)'.build-dependencies]
+winresource = { workspace = true }
+
 [features]
+# The icon in the bar and the window behind it, on Windows and macOS. **Off in cargo, on when
+# staging for those two (`tools/dist/bin.sh`), and never on for Linux**: `wry` links libwebkit2gtk
+# and `tray-icon` libayatana-appindicator at load time. A Linux library is headless. See `On a
+# desktop the library lives in the icon bar` in docs/decisions/library.md.
+desktop = [
+    "dep:wry",
+    "dep:tao",
+    "dep:pm-tray",
+    "dep:sm-webshell",
+    "dep:sm-osopen",
+    "dep:objc2-app-kit",
+]
 # `Library::serve_seen_from`, a test's home network (`pm-api`'s `testing`); never in a release.
 testing = ["pm-api/testing"]
 

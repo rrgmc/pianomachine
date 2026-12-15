@@ -67,8 +67,8 @@ how it is built, and is deleted when it is. It is KaraokeMachine's `km-library` 
 
 ### 6. The desktop and Linux (later)
 
-- [ ] The icon in the bar and the window, behind a `desktop` feature (`sm-webshell`, as the
+- [x] The icon in the bar and the window, behind a `desktop` feature (`sm-webshell`, as the
       Package Builder's).
-- [ ] `--autostart on|off`: Windows' `Run` key, macOS's `SMAppService`; the Windows setup's task.
+- [x] `--autostart on|off`: Windows' `Run` key, macOS's `SMAppService`; the Windows setup's task.
 - [ ] `pianomachine-library` `.deb`, its systemd unit disabled; the tarball and portable copies;
       `release.yml`.

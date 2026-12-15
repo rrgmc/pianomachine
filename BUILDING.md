@@ -72,20 +72,34 @@ network is plain TCP and runs either way, at the remote's own API port, so trial
 | `task builder DIR=… -- --init` | the PM Package Builder, starting to curate a folder; `task builder` alone opens the folder opened last (`-- --pick` to choose) |
 | `task pack -- spec songs.json a.kar b.mid` | `pm-pack`, the command line over specs (also `score`, `build`, `describe`) |
 | `task library -- --port N --data-dir DIR` | `pm-library`, the [song library](#the-song-library), headless |
+| `task library:desktop -- --port N --data-dir DIR` | the same with the `desktop` feature: its icon in the bar and its page in a window (Windows, macOS) |
 
 ### The song library
 
 `pm-library` is the song library ([the guide](docs/GUIDE.md#a-song-library-for-the-house),
-[the decisions](docs/decisions/library.md)): no window, no sound, a page and the routes devices copy
-from. It is not in the release carriers yet; run it from source. It prints its page's address and
-its code at start, listens on 7372 unless `--port` says otherwise, and keeps its settings, packages
-and log in `--data-dir`, else in the system's data folder (`PianoMachine Library`, or
-`pianomachine-library` on Linux). To try it, keep it off the default port and your own library, as
-below, then choose it on a trial app's page by its address:
+[the decisions](docs/decisions/library.md)): no sound, a page and the routes devices copy from. It
+prints its page's address and its code at start, listens on 7372 unless `--port` says otherwise, and
+keeps its settings, packages and log in `--data-dir`, else in the system's data folder
+(`PianoMachine Library`, or `pianomachine-library` on Linux). To try it, keep it off the default port
+and your own library, as below, then choose it on a trial app's page by its address:
 
 ```sh
 task library -- --port 7572 --data-dir local/trial-library
+task library:desktop -- --port 7572 --data-dir local/trial-library   # with its icon and window
 ```
+
+**The `desktop` feature** (off in cargo, on in the Windows and macOS carriers, which `tools/dist/bin.sh`
+stages with it) gives it an icon in the bar (`pm-tray`) and its page in a window (`tao`, `wry`,
+`sm-webshell`), as the Package Builder's window. With it there are two executables on Windows:
+`pm-library`, GUI-subsystem, and `pm-library-console`, the one to type at; on macOS the carriers wrap
+it in `PM Library.app`. Never on Linux, where `wry` and `tray-icon` link libraries at load time.
+
+**Starting at sign-in** is `pm-library --autostart on|off`, which writes or removes the current
+user's `Run` value (`PianoMachine Library`) on Windows and the app's login item (`SMAppService`, from
+the bundle only) on macOS, with the `--data-dir` and `--port` given beside it. **Never leave a trial
+run registered**: `--autostart off` afterwards, and on Windows check that
+`reg query HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v "PianoMachine Library"` finds
+nothing. The tests read the registration and never change it.
 
 ### MIDI
 
@@ -273,8 +287,10 @@ task dist:bin          # dist/bin/<platform> and dist/bin-console/<platform>
 task dist:bin ZIP=1    # ...and a versioned archive of each
 ```
 
-builds the release and gathers the app, the Package Builder and `pm-pack` into one folder, with
-nothing to install: the instrument bank and the pages are inside them. `dist/bin` holds the ones to
+builds the release and gathers the app, the Package Builder, the song library and `pm-pack` into one
+folder, with nothing to install: the instrument bank and the pages are inside them. The Windows setup
+program and the macOS package carry the song library as a component of its own (`PM Library`); the
+Linux carriers and the portable copies do not carry it yet. `dist/bin` holds the ones to
 double-click and `dist/bin-console` the ones to type, which print `--help` and the log to the
 terminal. On Windows these are GUI-subsystem executables, which open no console beside their window,
 and their `-console` twins. On macOS they are the `.app` bundles and the bare executables. `NO_MIDI=1` leaves MIDI out of the app.

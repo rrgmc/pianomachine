@@ -1,0 +1,2 @@
+- On Windows and macOS the song library, PM Library, lives in the icon bar with its page in a window of its own; closing the window leaves it running, and Quit on the icon's menu stops it. The Windows setup and the macOS package install it.
+- The song library can start when you sign in: a task in the Windows setup, a question at its first start on macOS, the *Start when I sign in* switch on its page, and `pm-library --autostart on|off`.

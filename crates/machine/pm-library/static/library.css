@@ -21,3 +21,9 @@ main, .login { max-width: 46rem; margin: 1rem auto; padding: 0 1rem; }
 .packages .name { flex: 1; }
 button.bad { color: var(--bad); border-color: var(--bad); }
 .said.bad { color: var(--bad); }
+/* Start when I sign in: the words, and a switch lit in the accent while on, as the admin page's. */
+.switch-row { display: flex; align-items: center; gap: 0.8rem; }
+.switch-row .hint { flex: 1; margin: 0; }
+button.switch { min-width: 4rem; }
+button.switch.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.switch:disabled { opacity: 0.45; cursor: default; }

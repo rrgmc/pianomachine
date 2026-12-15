@@ -29,6 +29,7 @@
     <choices-outline>
         <line choice="app"/>
         <line choice="builder"/>
+        <line choice="library"/>
         <line choice="tools"/>
         <line choice="docs"/>
     </choices-outline>
@@ -42,6 +43,13 @@
             title="PM Package Builder"
             description="Curates a folder of MIDI and KAR files into packages. Opens .pmbuild files.">
         <pkg-ref id="com.rrgmc.pianomachine.builder"/>
+    </choice>
+    <!-- The library asks at its first start whether to start at sign-in: a login item is one
+         user's, and this package installs as root. -->
+    <choice id="library" visible="true" start_selected="true" start_enabled="true"
+            title="PM Library"
+            description="The song library: one computer holds the home's packages for every PianoMachine. Lives in the menu bar.">
+        <pkg-ref id="com.rrgmc.pianomachine.library"/>
     </choice>
     <choice id="tools" visible="true" start_selected="true" start_enabled="true"
             title="Command-line tools"
@@ -58,6 +66,8 @@
              auth="Root" onConclusion="None">#pianomachine-app.pkg</pkg-ref>
     <pkg-ref id="com.rrgmc.pianomachine.builder" version="@VERSION@"
              auth="Root" onConclusion="None">#pianomachine-builder.pkg</pkg-ref>
+    <pkg-ref id="com.rrgmc.pianomachine.library" version="@VERSION@"
+             auth="Root" onConclusion="None">#pianomachine-library.pkg</pkg-ref>
     <pkg-ref id="com.rrgmc.pianomachine.tools" version="@VERSION@"
              auth="Root" onConclusion="None">#pianomachine-tools.pkg</pkg-ref>
     <pkg-ref id="com.rrgmc.pianomachine.docs" version="@VERSION@"

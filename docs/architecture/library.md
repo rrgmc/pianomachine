@@ -11,15 +11,19 @@ with packages copied whole rather than songs fetched one at a time.
 
 ## The program: `pm-library`
 
-`crates/machine/pm-library`, a library crate with a thin `main.rs`:
+`crates/machine/pm-library`, a library crate with a thin `main.rs` (and, with the `desktop` feature,
+`src/bin/pm-library-console.rs`):
 
 | Module | Holds |
 |---|---|
-| `settings.rs` | `Dirs`, the data folder (`--data-dir`, else the system's data folder's `PianoMachine Library`, `pianomachine-library` on Linux): `settings.json`, `packages/`, `uploads/`, `pm-library.log`. `Settings`: the id, the name, the six-digit code, the read password's hash and its epoch. A file that does not read is kept beside as `settings.json.bad` and a new one made; saved through a temporary file |
+| `settings.rs` | `Dirs`, the data folder (`--data-dir`, else the system's data folder's `PianoMachine Library`, `pianomachine-library` on Linux): `settings.json`, `packages/`, `uploads/`, `pm-library.log`, `webview/` (the window's WebView2 profile). `Settings`: the id, the name, the six-digit code, the read password's hash and its epoch, and whether the macOS first start has asked about starting at sign-in. A file that does not read is kept beside as `settings.json.bad` and a new one made; saved through a temporary file |
 | `host.rs` | `LibraryHost`, the `pm_api::Controller` the app's routes call: the packages listed, added (`add_file`) and taken away (`remove_package`), and everything with a screen or a sound refused `unavailable`. The manifest devices copy from, cached and made again only when the folder's names, sizes or times change. The mDNS advert, announced again when the name or the read password changes |
 | `lib.rs` | `Library`: opening the folder, and the routes added to `pm-api`'s router through `pm_api::routes::Extra` |
 | `page.rs`, `static/`, `i18n/` | The library's own page, in the admin page's look (`sm-web-static`), its words in a catalog with a test that every key said is in it |
-| `run.rs` | The command line (`--data-dir`, `--port`, `--log`), logging to the console and the log file, the page's address and the code printed at start |
+| `run.rs` | The command line (`--data-dir`, `--port`, `--log`, `--autostart on\|off`, `--background`), logging to the console and the log file, the page's address and the code printed at start; `Shell`, which of the two executables runs, and whether it has the icon and the window |
+| `autostart.rs`, `autostart/{windows,macos,other}.rs` | Starting at sign-in: `registration()` asks the system every time, `set()` writes or removes it; `Launch`, what a start at sign-in runs; the two routes' handlers |
+| `desktop.rs`, `desktop/{macos,other}.rs` | The `desktop` feature, on Windows and macOS: the `tao` event loop, the window and its `wry` webview, the icon in the bar (`pm-tray`), and on macOS the login item's launch told apart and the first start's question |
+| `build.rs`, `build/windows.rs` | `icon/pm-library.ico` and the version information in the Windows executable, which the window and the icon in the notification area read back |
 
 **One server, the app's routes.** `pm_api::Server::start_with` serves `pm-api`'s router with the
 library as the `Controller`, so `/api/v1/discover`, `/packages`, `/admin/packages/upload`,
@@ -31,6 +35,7 @@ was added for it. `Extra` puts three more sets of routes beside them:
 | `GET /packages/manifest.json`, `GET /packages/files/{name}` | the read token, when a read password is set (`sm_web_guard::require_token`) | `sm-mirror`'s manifest of `packages/`, and each file, with ranges (`sm_mirror::serve_entry`) |
 | `POST /login` | none, but refused from another site's page | `{"password"}` → `{"token"}`; 401 wrong, 429 too many tries, 422 when there is no read password |
 | `GET /admin/summary`, `PUT /admin/read-password`, `PUT /admin/name` | the code | `SummaryDto` (the code itself only to a page on the same computer), the read password set or taken away (`{"password": null}`), the name |
+| `GET /admin/autostart`, `PUT /admin/autostart` | the code | `AutostartDto`: whether its computer has a sign-in to start at, whether it does, whether macOS waits for approval, and else what to do instead; `{"on": bool}` sets it, `rejected` with the system's words when refused |
 
 **The read password** is `sm-web-guard`'s `PasswordGate`: a hash kept in the settings and a token
 signed with it, so a token outlives a restart and dies when the password changes (the epoch moves
@@ -51,6 +56,45 @@ before asking it.
 Builder's *Send*, which takes the same `POST /api/v1/admin/packages/upload` with the code in
 `x-pm-code` and finds libraries with `Finder::start_for(&LIBRARY_SERVICE, …)`
 ([`package-builder.md`](package-builder.md)).
+
+## On a desktop: the icon, the window, and starting at sign-in
+
+**The `desktop` feature** (KaraokeMachine's `km-library` shell; [the copies](from-karaokemachine.md#the-song-library-pm-library-pm-machine-core))
+is off in cargo and on in the Windows and macOS carriers, and the code is compiled only on those two
+(`cfg(all(feature = "desktop", any(windows, target_os = "macos")))`), its dependencies named per
+target as the Package Builder's are, so `--all-features` builds on Linux. With it:
+
+- **Two executables.** `pm-library` is `#![windows_subsystem = "windows"]` on Windows, so a start at
+  sign-in flashes no console; `pm-library-console` is the same `run::run` with `Shell::Console`, no
+  icon and no window. On macOS the carriers wrap `pm-library` in `PM Library.app`
+  (`tools/platform/macos/Info.library.plist`).
+- **`desktop::run` takes the main thread.** The server already runs on its own (`pm_api::Server`);
+  the window is built hidden, shown at `StartCause::Init` unless this is a start at sign-in
+  (`--background`, or a login item's launch event on macOS), and the icon is made then too, as
+  `tray-icon` asks. **The window is the page on the loopback**, `http://127.0.0.1:<port>/admin/`,
+  where the code is never asked, so it needs no signing in (KaraokeMachine's mints an admin token).
+  A link off the loopback opens in the browser.
+- **Closing hides the window; `Quit` drops the `Server`**, which stops it gracefully, and ends the
+  loop. With no icon (the bar refused one) closing quits, the window being the only sign of it.
+- **`pm-tray`** (`crates/platform/pm-tray`) is `km-tray` with one menu: the address on the home
+  network, *Show window*, *Open in browser*, *Quit*; and on macOS the application menu with ⌘Q.
+  Its icon is the executable's own resource on Windows and `icon/pm-library-256.png`, decoded, on
+  macOS. `tray-icon` is named for Windows and macOS only, so Linux compiles a stub.
+
+**Starting at sign-in** is the program's: `--autostart on|off`, the page's switch and the Windows
+setup's task all go through `autostart::set`, and nothing copies the registration into the settings.
+
+| Platform | `set` writes | `registration` reads |
+|---|---|---|
+| Windows | `HKCU\…\Run`'s `PianoMachine Library`: the windowed `pm-library.exe` quoted, `--background`, and the `--data-dir` and `--port` of the run that registered | the value, and Task Manager's mark under `Explorer\StartupApproved\Run` (odd first byte: switched off); `on` clears the mark |
+| macOS | `SMAppService.mainAppService` registered or unregistered (macOS 13 and later; on 11 and 12 the class is absent and the answer is *unavailable*) | its status; `RequiresApproval` is *on, waiting* and opens Login Items when switched on again |
+| Linux | nothing: an error naming `systemctl enable`, exit status 1 | *unavailable*, with that sentence |
+
+The Windows value is removed through the key opened to write: `windows_registry`'s `open` is read
+only, so a removal through it fails with access denied (KaraokeMachine's `--autostart off` has that
+fault). The Windows setup runs `pm-library.exe --autostart on` for its ticked task and, at uninstall,
+`--autostart off` when the value names its own copy; the macOS uninstaller runs `--autostart off` as
+the user who ran `sudo`.
 
 ## A device's side: `pm_machine_core::library`
 
@@ -92,5 +136,9 @@ with `sm-mirror`, the read password closing it and a token opening it, a cross-s
 address that is not one and a port nothing answers on. `library_list`'s own tests give the
 screen's list a running `pm-library` as if found: chosen with one press, one with a read password
 sent to the admin page whether its advert said so or not, and one that does not answer. None
-listens on mDNS. A trial run keeps
+listens on mDNS. The autostart routes are tested for their guard and for reading the system, never
+for changing it: a test must not register anything on the computer it runs on. `run.rs`,
+`autostart.rs` and `pm-tray` test what can be told without a desktop: the command line, the `Run`
+value's command line and its quoting, which start shows the window, and the icon's menu. A trial
+run keeps
 off port 7372, as `task library -- --port N --data-dir DIR` does ([BUILDING.md](../../BUILDING.md#the-song-library)).

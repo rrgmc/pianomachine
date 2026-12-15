@@ -23,17 +23,20 @@ pub enum Program {
     App,
     /// `pm-pack`, the command line over specs: a parcel.
     Pack,
+    /// `pm-library`, the song library: packages standing on a shelf.
+    Library,
 }
 
 impl Program {
     /// Every program drawn here.
-    pub const ALL: [Program; 2] = [Program::App, Program::Pack];
+    pub const ALL: [Program; 3] = [Program::App, Program::Pack, Program::Library];
 
     /// The executable's name, which names its icon files too.
     pub fn name(self) -> &'static str {
         match self {
             Program::App => "pianomachine",
             Program::Pack => "pm-pack",
+            Program::Library => "pm-library",
         }
     }
 
@@ -41,6 +44,7 @@ impl Program {
         match self {
             Program::App => APP,
             Program::Pack => PACK,
+            Program::Library => LIBRARY,
         }
     }
 }
@@ -157,6 +161,22 @@ const PACK: &[Shape] = &[
     shape(0.22, 0.54, 0.40, 0.74, 0.02, WHITE),
     shape(0.26, 0.60, 0.36, 0.63, 0.0, [0x2e, 0xd3, 0xb7]),
     shape(0.26, 0.66, 0.33, 0.69, 0.0, [0xa7, 0x8b, 0xfa]),
+];
+
+/// `pm-library`: four packages standing on a shelf, the app's plate and amber. Back to front.
+const LIBRARY: &[Shape] = &[
+    PLATE,
+    shape(0.14, 0.24, 0.32, 0.78, 0.03, AMBER),
+    shape(0.34, 0.16, 0.50, 0.78, 0.03, [0x2e, 0xd3, 0xb7]),
+    shape(0.52, 0.30, 0.68, 0.78, 0.03, [0xa7, 0x8b, 0xfa]),
+    shape(0.70, 0.20, 0.86, 0.78, 0.03, WHITE),
+    // A label across each spine.
+    shape(0.17, 0.34, 0.29, 0.40, 0.0, EBONY),
+    shape(0.37, 0.26, 0.47, 0.32, 0.0, EBONY),
+    shape(0.55, 0.40, 0.65, 0.46, 0.0, EBONY),
+    shape(0.73, 0.30, 0.83, 0.36, 0.0, EBONY),
+    // The shelf.
+    shape(0.08, 0.78, 0.92, 0.86, 0.02, WHITE),
 ];
 
 impl Shape {

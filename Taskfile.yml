@@ -21,6 +21,7 @@
 #   task builder DIR=path/to/songs         # the Package Builder on a folder (or the one opened last)
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
 #   task library -- --port 7572 --data-dir local/library  # pm-library, the song library, headless
+#   task library:desktop -- --port 7572 --data-dir local/library  # ...with its icon in the bar and its window (Windows, macOS)
 #   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's icons and banner) again
 #   task build:ios                         # the iOS app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
@@ -126,11 +127,13 @@ tasks:
       - cargo test -p pm-api --test discover -- --ignored {{.CLI_ARGS}}
 
   lint:
-    desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`; on Windows and macOS also the Package Builder''s window'
+    desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`; on Windows and macOS also the Package Builder''s window and the song library''s icon and window'
     cmds:
       - cargo pm-lint
       # The `desktop` feature is target-gated to the two platforms that have its webview.
       - cmd: cargo clippy -p pm-package-builder --all-targets --locked --features pm-package-builder/desktop -- -D warnings
+        platforms: [windows, darwin]
+      - cmd: cargo clippy -p pm-library --all-targets --locked --features desktop -- -D warnings
         platforms: [windows, darwin]
 
   fmt:
@@ -421,6 +424,11 @@ tasks:
     desc: 'Run pm-library, the song library for every device in the house: `task library -- --port N --data-dir DIR`'
     cmds:
       - cargo run --release -q -p pm-library -- {{.CLI_ARGS}}
+
+  library:desktop:
+    desc: 'Run pm-library with the `desktop` feature: its icon in the bar and its page in a window, which closing hides and Quit on the icon stops (Windows, macOS): `task library:desktop -- --port N --data-dir DIR`'
+    cmds:
+      - cargo run --release -q -p pm-library --features desktop --bin pm-library -- {{.CLI_ARGS}}
 
   survey:
     desc: 'Read every MIDI/KAR file under DIR (at most LIMIT) and count what fails and why'

@@ -16,7 +16,9 @@
 //! ([`page`]).
 //!
 //! Where to look: [`settings`] for the files, [`host`] for the packages and the controller, and
-//! [`Library`] for how they are put together and served.
+//! [`Library`] for how they are put together and served; [`run`] for the command line,
+//! [`autostart`] for starting at sign-in, and `desktop` for the icon in the bar and the window
+//! (the `desktop` feature, on Windows and macOS).
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -29,17 +31,27 @@ use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post, put};
 use pm_api::library::{
-    LOGIN_PATH, MANIFEST_PATH, NAME_PATH, PasswordRequest, READ_PASSWORD_PATH, ReadPasswordRequest,
-    ReadToken, SUMMARY_PATH, SummaryDto,
+    AUTOSTART_PATH, AutostartRequest, LOGIN_PATH, MANIFEST_PATH, NAME_PATH, PasswordRequest,
+    READ_PASSWORD_PATH, ReadPasswordRequest, ReadToken, SUMMARY_PATH, SummaryDto,
 };
 use pm_api::routes::Extra;
 use pm_api::{ApiError, ApiState, Live, Reach, Server};
 use sm_web_guard::LoginError;
 
+pub mod autostart;
 pub mod host;
 pub mod page;
 pub mod run;
 pub mod settings;
+
+// The icon in the bar and the window: Windows and macOS, with the `desktop` feature. Never Linux,
+// where `wry` and `tray-icon` link libraries at load time that a library box does not have.
+#[cfg(all(feature = "desktop", any(windows, target_os = "macos")))]
+mod desktop;
+
+/// The library's name as a program: its window, its icon's tooltip, its Start menu entry and its
+/// macOS bundle.
+pub const APP_NAME: &str = "PM Library";
 
 pub use crate::host::LibraryHost;
 pub use crate::settings::{Dirs, Settings};
@@ -137,6 +149,14 @@ impl Library {
                     let host = host.clone();
                     move |Json(asked): Json<NameRequest>| rename(host.clone(), asked)
                 }),
+            )
+            .route(
+                AUTOSTART_PATH,
+                get(|| async { autostart::current().await.map(Json) }).put(
+                    |Json(asked): Json<AutostartRequest>| async move {
+                        autostart::change(asked.on).await.map(Json)
+                    },
+                ),
             );
         Extra {
             page: Some(page::routes()),

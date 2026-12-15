@@ -62,6 +62,13 @@ impl Dirs {
         self.root.join("pm-library.log")
     }
 
+    /// Where the window's webview keeps its profile (WebView2's, on Windows): in the library's own
+    /// folder, never beside the executable.
+    #[must_use]
+    pub fn webview_dir(&self) -> PathBuf {
+        self.root.join("webview")
+    }
+
     /// Makes the folders a library needs.
     ///
     /// # Errors
@@ -88,6 +95,9 @@ pub struct Settings {
     pub read_password_hash: Option<String>,
     /// Raised to end every read token at once, when the read password is set or cleared.
     pub read_epoch: u64,
+    /// Whether the first start on macOS has asked about starting at sign-in, whatever the answer:
+    /// the answer itself is the registration, which the system holds (`autostart`).
+    pub autostart_asked: bool,
 }
 
 impl Settings {
@@ -190,6 +200,7 @@ mod tests {
             dirs.packages_dir(),
             dirs.upload_dir(),
             dirs.log_file(),
+            dirs.webview_dir(),
         ] {
             assert!(path.starts_with("/srv/pm-library"), "{}", path.display());
         }

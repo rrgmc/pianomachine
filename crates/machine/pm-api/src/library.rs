@@ -11,6 +11,8 @@
 //! | `GET /library/v1/admin/summary` | the code | [`SummaryDto`] |
 //! | `PUT /library/v1/admin/read-password` | the code | [`ReadPasswordRequest`]: sets the read password, or clears it |
 //! | `PUT /library/v1/admin/name` | the code | `{"name"}`: renames the library |
+//! | `GET /library/v1/admin/autostart` | the code | [`AutostartDto`]: whether it starts at sign-in |
+//! | `PUT /library/v1/admin/autostart` | the code | [`AutostartRequest`]: starts at sign-in, or stops |
 //!
 //! And the app's own, for the device's *Song library* card: `GET /api/v1/song-library`
 //! ([`SongLibraryDto`]), `PUT` it ([`ChooseLibraryRequest`]) to choose one, `DELETE` it to stop
@@ -39,6 +41,9 @@ pub const READ_PASSWORD_PATH: &str = "/library/v1/admin/read-password";
 
 /// The route that renames the library.
 pub const NAME_PATH: &str = "/library/v1/admin/name";
+
+/// Whether the library starts when its owner signs in on the computer it runs on: read and set.
+pub const AUTOSTART_PATH: &str = "/library/v1/admin/autostart";
 
 /// The port a library listens on unless told otherwise: the app's block's next free one.
 pub const DEFAULT_PORT: u16 = 7372;
@@ -88,6 +93,32 @@ pub struct SummaryDto {
     pub songs: usize,
     /// Whether reading it needs its read password.
     pub read_password: bool,
+}
+
+/// Whether the library starts at sign-in, as the operating system says: the page's *Start when I
+/// sign in* switch. As KaraokeMachine's `km_api::dto::AutostartDto`.
+///
+/// A `PUT` the system refused answers 409 with the code `unavailable` and the system's own words.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutostartDto {
+    /// Whether that computer has a sign-in to start at. `false` on Linux: the switch is not drawn.
+    pub available: bool,
+    /// Whether the library starts at sign-in. The switch's state.
+    pub on: bool,
+    /// macOS has the login item and is waiting for the owner to allow it in System Settings.
+    #[serde(default)]
+    pub needs_approval: bool,
+    /// What to say beside the switch, in English, when there is something to say: what to do on
+    /// Linux instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+/// The body of `PUT /library/v1/admin/autostart`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AutostartRequest {
+    /// Start at sign-in, or stop.
+    pub on: bool,
 }
 
 /// The library a device uses, as its card shows it: `GET /api/v1/song-library`.

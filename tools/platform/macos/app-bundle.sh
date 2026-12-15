@@ -7,7 +7,7 @@
 #   tools/platform/macos/app-bundle.sh --no-build   # bundle what dist/bin-console/macos holds
 #   tools/platform/macos/app-bundle.sh -v
 #
-#   -> dist/macos/Piano Machine.app, PM Package Builder.app, pm-pack
+#   -> dist/macos/Piano Machine.app, PM Package Builder.app, PM Library.app, pm-pack
 #
 # **tools/dist/bin.sh runs this with --no-build** and copies the bundles into dist/bin/macos, so
 # staging without --no-build only runs bin.sh. The bundles wrap the bare executables in
@@ -66,6 +66,7 @@ plist_of() { # <program>
   case "$1" in
     pianomachine) printf 'tools/platform/macos/Info.plist' ;;
     pm-package-builder) printf 'tools/platform/macos/Info.package-builder.plist' ;;
+    pm-library) printf 'tools/platform/macos/Info.library.plist' ;;
   esac
 }
 
@@ -92,7 +93,7 @@ icns_from() { # <png> <out.icns>
 }
 
 dist_step "bundles ($([ -n "$PM_SIGN_IDENTITY" ] && printf 'Developer ID' || printf 'ad hoc'))"
-for program in "${DIST_GUI_PROGRAMS[@]}"; do
+for program in "${DIST_GUI_PROGRAMS[@]}" "${DIST_LIBRARY_PROGRAMS[@]}"; do
   [ -x "$BIN/$program" ] || {
     echo "app-bundle: $BIN/$program is not staged; run tools/dist/bin.sh." >&2
     exit 1

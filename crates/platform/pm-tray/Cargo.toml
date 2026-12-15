@@ -1,0 +1,28 @@
+[package]
+name = "pm-tray"
+description = "An icon in the OS icon bar, for a program that runs a web server and then gets out of the way"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow = { workspace = true }
+tracing = { workspace = true }
+
+# **Per target rather than behind a feature**, as KaraokeMachine's `km-tray`: this crate is a
+# workspace member, so `cargo build --workspace` compiles it everywhere, and on Linux `tray-icon`'s
+# only backend is gtk plus `libayatana-appindicator`, linked at load time, which the `desktop`
+# feature refuses as it refuses `wry`. Named platforms rather than `not(linux)`, because `tray-icon`
+# sends the BSDs down the same gtk path.
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+tray-icon = { workspace = true }
+
+# Only macOS decodes a picture: Windows reads the icon back out of the executable's own resources.
+[target.'cfg(target_os = "macos")'.dependencies]
+image = { workspace = true }

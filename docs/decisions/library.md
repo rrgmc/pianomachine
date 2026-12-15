@@ -151,3 +151,53 @@ the page in a window, which closing leaves running and *Quit* stops; `pm-library
 and `off` owning the sign-in registration, offered by the setup and the page; on Linux no icon, and
 a `pianomachine-library` `.deb` of its own with a systemd unit installed disabled. Built after the
 core ([the plan](../plans/library.md)).
+
+**Closing the window leaves the library running.** A program somebody thinks they closed should not
+go on running unseen, but the library is the opposite case: a service the devices in other rooms
+depend on for the whole evening, and somebody closing its window wants it out of the way, not gone.
+The icon is there from the first start, so it is never running unannounced, and *Quit* on its menu
+stops it. **On Linux it runs without an icon or a window**: the tray's only backend there links the
+libraries the desktop builds refuse, and the page is reached in a browser at the library's address.
+
+### The library can start when its owner signs in
+
+**A library that has to be started by hand is off on the evening it is needed** (2026-12-15). So
+the setup and the library's page offer to start it at sign-in, and it starts to its icon with no
+window.
+
+**The program owns the registration, and everything else asks it.** `pm-library --autostart on` and
+`off` make and remove it, as `--register` owns the file associations the Windows setup asks the app
+and the Builder for. The setup and the page's switch both go through it, so there is one definition
+of what "starts at sign-in" writes and one way to take it back. Uninstalling removes it.
+
+| Platform | What it writes | Where it is offered |
+|---|---|---|
+| Windows | a value under the current user's `Run` key | a task in the setup, ticked by default, and the page |
+| macOS | a login item through `SMAppService` | the page, and once at the first start |
+| Linux | a systemd unit the `.deb` installs, disabled | `systemctl enable`, named in the guide |
+
+**The Windows setup's finish page does not offer to start the library.** It is an advanced program,
+and that page is read by somebody who wants the app. The sign-in task starts it at the next sign-in,
+and the Start menu starts it now.
+
+**On macOS the setup cannot do it.** The `.pkg` installs as root, and a login item belongs to one
+user and is registered by the app itself. So the first start asks once.
+
+**On Linux it is a service, not a login.** The computer a library runs on there may have nobody
+signing in, so it starts with the computer. The unit ships disabled, because installing a package
+should not by itself open a port on the network.
+
+**The switch reads the registration, not a setting.** Whether the library starts at sign-in is a
+fact the operating system holds, and the owner can change it there too (Task Manager's Startup tab,
+macOS's Login Items). A copy in `settings.json` would be a second answer that could disagree.
+
+**The switch is *Start when I sign in*, on the Library tab of the library's own page**, in that
+page's look rather than KaraokeMachine's card. Where the library's computer has no sign-in to start
+at, the switch is not drawn, and the sentence saying what to do instead is.
+
+**What the registration starts is the run that made it.** On Windows the `Run` value is the windowed
+`pm-library` with `--background`, which starts it to its icon, and with the `--data-dir` and `--port`
+of the run that registered, so the same library starts on the same port. A value Task Manager
+switched off counts as off. A macOS login item takes no arguments, so the app tells a login launch
+apart by its own launch event. **On Linux `--autostart` registers nothing**: it names
+`systemctl enable` and exits with an error, so a script that expected a registration notices.
