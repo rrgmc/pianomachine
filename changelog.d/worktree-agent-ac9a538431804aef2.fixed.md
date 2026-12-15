@@ -1,0 +1,1 @@
+- A view saved from a song with no part on a lane, as every song opens, is no longer marked changed the moment it is saved.

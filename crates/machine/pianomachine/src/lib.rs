@@ -2224,15 +2224,26 @@ impl Loaded {
     }
 
     /// Whether the parts are still as `view` put them: the same grouping, lanes and switches, and
-    /// the same layout when the view keeps one.
+    /// the same layout when the view keeps one. A view with no lane shows both as it puts it back
+    /// (the busiest part on lane A) and as it was saved (no lane), so one saved from a song as it
+    /// opens is not changed the moment it is saved.
     fn shows(&self, view: &views::View) -> bool {
         let by_channel = self.grouping().is_none_or(|g| g == Grouping::ByChannel);
-        let (mut now, theirs) = (self.switches(), self.switches_of(view, true).1);
-        if theirs.layout.is_empty() {
-            // A view with no layout gave the lanes the default shape, whatever they stand in.
-            now.layout.clear();
+        if by_channel != view.by_channel {
+            return false;
         }
-        by_channel == view.by_channel && now == theirs
+        let now = self.switches();
+        let is = |named: bool| {
+            let theirs = self.switches_of(view, named).1;
+            if theirs.layout.is_empty() && !now.layout.is_empty() {
+                // A view with no layout gave the lanes the default shape, whatever they stand in.
+                let mut now = now.clone();
+                now.layout.clear();
+                return now == theirs;
+            }
+            now == theirs
+        };
+        is(true) || (now.lanes.is_empty() && is(false))
     }
 }
 
@@ -10756,7 +10767,6 @@ mod tests {
     #[test]
     fn a_view_keeps_the_chord_part_and_reset_forgets_it() {
         let mut loaded = two_parts();
-        // A view with no lane puts the busiest part on one, so make one to compare like for like.
         assert_eq!(loaded.lanes.put_on_new(0), Ok(Letter::A));
         loaded.chord_part = Some(1);
         let view = loaded.capture("Chords".into());
@@ -11641,6 +11651,75 @@ mod tests {
         loaded.apply(&view);
         assert_eq!(loaded.lanes.layout().to_text(), "A|B");
         assert!(loaded.shows(&view));
+    }
+
+    #[test]
+    fn a_view_just_saved_shows_whatever_the_setup() {
+        let probe = |loaded: &Loaded, what: &str| {
+            let view = loaded.capture("Saved".into());
+            assert!(loaded.shows(&view), "{what}: unchanged right after saving");
+            let json = serde_json::to_value(&view).expect("json");
+            let read = views::read_view(3, json).expect("view");
+            assert!(
+                loaded.shows(&read),
+                "{what}: unchanged as the file reads back"
+            );
+        };
+        // A loose file as it opens: no part on a lane.
+        let mut loaded = two_parts();
+        probe(&loaded, "a loose file as it opens");
+        loaded.muted[1] = true;
+        loaded.set_part_color(0, Some((255, 143, 0)));
+        loaded.drum_solo[DrumTrack::Snare as usize] = true;
+        loaded.lanes_changed();
+        probe(&loaded, "no lane, switched and colored");
+        // Lanes of notes, chords and lyrics, arranged, with a chord part.
+        assert_eq!(loaded.lanes.put_on_new(1), Ok(Letter::A));
+        probe(&loaded, "one lane, no layout yet");
+        assert_eq!(loaded.lanes.add(LaneShows::Chords), Some(B));
+        assert_eq!(loaded.lanes.add(LaneShows::Lyrics), Some(C));
+        loaded.lanes.edit(B, |lane| lane.hidden = true);
+        loaded.chord_part = Some(0);
+        loaded.lanes_changed();
+        loaded.lanes.sync_layout((1200.0, 600.0));
+        probe(&loaded, "lanes of notes, chords and lyrics");
+        loaded
+            .lanes
+            .set_layout(pm_display::Layout::parse("C/A|B").expect("layout"));
+        probe(&loaded, "a layout of the player's");
+        // Only a lane of chords, no part on a lane.
+        let mut loaded = two_parts();
+        assert_eq!(loaded.lanes.add(LaneShows::Chords), Some(Letter::A));
+        loaded.lanes_changed();
+        probe(&loaded, "a lane of chords alone");
+        // A packaged song, curated and by channel, as it opens.
+        #[rustfmt::skip]
+        let midi: Arc<[u8]> = Arc::new([
+            b'M', b'T', b'h', b'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
+            b'M', b'T', b'r', b'k', 0, 0, 0, 21,
+            0x00, 0x90, 60, 100,
+            0x83, 0x60, 0x80, 60, 0,
+            0x00, 0x91, 62, 100,
+            0x0A, 0x81, 62, 0,
+            0x00, 0xFF, 0x2F, 0x00,
+        ]);
+        let entry: Arc<SongEntry> = Arc::new(
+            serde_json::from_str(
+                r#"{"number": 1, "title": "Both",
+                    "parts": [{"name": "Low", "selectors": [{"channel": 0}]},
+                              {"name": "High", "selectors": [{"channel": 1}]}]}"#,
+            )
+            .expect("entry"),
+        );
+        for grouping in [Grouping::Curated, Grouping::ByChannel] {
+            let mut loaded =
+                Loaded::curated(Arc::clone(&midi), Arc::clone(&entry), grouping).expect("song");
+            probe(&loaded, "a packaged song as it opens");
+            assert_eq!(loaded.lanes.put_on_new(1), Ok(Letter::A));
+            loaded.lanes_changed();
+            loaded.lanes.sync_layout((1200.0, 600.0));
+            probe(&loaded, "a packaged song with a lane");
+        }
     }
 
     #[test]
