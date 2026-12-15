@@ -164,9 +164,14 @@ from the app would.
   as keys there, so a lane of drums waited for ever on it. A drum pad never counts for a key.
   A melodic key counts struck when its count or that of the same note up to the reach's octaves
   away moved (`Sequencer::set_wait_octaves`: 1 by default, `WAIT_OCTAVES`; 0 the key alone;
-  `ANY_OCTAVE` any), each awaited key on its own, so one strike can stand for a chord's two
-  octaves of one note; `Awaited` still names the keys as sent, which the screen lights. While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
-  stop, and the synthesizer renders on. Once every key is struck the point is passed and a new
+  `ANY_OCTAVE` any), each key struck standing for one awaited key only: per pitch class,
+  `wait::match_octaves` pairs the octaves awaited with those struck (each to its own octave first,
+  then augmenting paths, nearest first, on fixed arrays with no allocation), so a chord's two
+  octaves of one note need two keys; `Awaited` still names the keys as sent, which the screen
+  lights. While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
+  stop, and the synthesizer renders on. While stopped, `Gate::wait_more` counts the time waited
+  and how many of the point's keys are struck; when some are and none more for `CHORD_RESET_US`
+  (a second of real time), it takes a new snapshot, so they must be struck again. Once every key is struck the point is passed and a new
   snapshot taken; a key struck before the position reaches its point counts, so a player ahead is
   never stopped, while a key held from before has to be struck again.
 - **The lag allowance**: the sequencer runs `Shared::heard_lag_us` ahead of what is heard, so a

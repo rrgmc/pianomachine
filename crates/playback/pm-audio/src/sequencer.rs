@@ -327,7 +327,8 @@ impl Sequencer {
     }
 
     /// While stopped at a wait point, holds the song: returns `None` until every key of the point
-    /// has been struck, counting the time waited. Then passes the point and returns the real time
+    /// has been struck, counting the time waited (and forgetting keys struck too long ago,
+    /// [`crate::CHORD_RESET_US`]). Then passes the point and returns the real time
     /// to move by: what was waited as well, as though the song had never stopped, when the keys
     /// came within the lag to the sound (and [`LAG_TOLERANCE_US`]); only `elapsed_us`, from the
     /// point, when they came later.
@@ -341,7 +342,7 @@ impl Sequencer {
             return Some(elapsed_us);
         };
         if !gate.complete(transpose, octaves) {
-            gate.waited_us = Some(waited_us.saturating_add(elapsed_us));
+            gate.wait_more(elapsed_us, transpose, octaves);
             return None;
         }
         gate.pass();
@@ -482,7 +483,7 @@ impl Sequencer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::wait::{Presses, WaitPoints};
+    use crate::wait::{CHORD_RESET_US, Presses, WaitPoints};
     use pm_song::{DRUM_CHANNEL, Event, Part, Selector};
 
     #[derive(Default)]
@@ -1077,6 +1078,39 @@ mod tests {
         assert!(seq.waiting().is_none());
         assert_eq!(note_ons(&sink), [(0, 60), (0, 64)]);
         assert!(seq.position_us() > 0);
+    }
+
+    #[test]
+    fn a_chord_left_part_struck_too_long_must_be_struck_again() {
+        let (mut seq, presses) =
+            waiting_sequencer(&[(0, 60, false), (0, 64, false), (0, 67, false)]);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.advance(10_000, &mutes, &mut sink);
+        // Nothing struck: the song waits as long as it takes, with nothing to forget.
+        seq.advance(5 * CHORD_RESET_US, &mutes, &mut sink);
+        presses.press(60, false);
+        seq.advance(10_000, &mutes, &mut sink);
+        // One at a time is fine while each comes within the limit of the one before.
+        seq.advance(CHORD_RESET_US - 20_000, &mutes, &mut sink);
+        presses.press(64, false);
+        seq.advance(10_000, &mutes, &mut sink);
+        assert_eq!(seq.waiting().unwrap().struck_keys, keys(&[60, 64]));
+        seq.advance(CHORD_RESET_US - 20_000, &mutes, &mut sink);
+        assert_eq!(seq.waiting().unwrap().struck_keys, keys(&[60, 64]));
+        seq.advance(20_000, &mutes, &mut sink);
+        assert_eq!(
+            seq.waiting().unwrap().struck_keys,
+            0,
+            "too long without the third: the two forgotten"
+        );
+        presses.press(67, false);
+        seq.advance(10_000, &mutes, &mut sink);
+        assert!(seq.waiting().is_some(), "the third alone is not the chord");
+        presses.press(60, false);
+        presses.press(64, false);
+        seq.advance(10_000, &mutes, &mut sink);
+        assert!(seq.waiting().is_none());
     }
 
     #[test]
