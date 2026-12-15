@@ -6,7 +6,8 @@
 //! * [`WaitPoints`] are the moments the song waits at and the keys it waits for, built on the UI
 //!   thread from the wait lane's notes and handed to the player ([`crate::Command::Wait`]).
 //! * The gate, in [`crate::Sequencer::advance`], stops the position on the next point until each
-//!   of its keys' counts has moved since the point before it was passed.
+//!   of its keys' counts has moved since the point before it was passed. Keys struck there but not
+//!   all of them are forgotten after [`CHORD_RESET_US`] without another.
 //! * [`AtomicKeys`] and [`Awaited`] carry the keys awaited and struck to the screen, in
 //!   [`crate::Shared`].
 
@@ -24,6 +25,11 @@ pub const WAIT_OCTAVES: u8 = 1;
 
 /// Octaves away from its own a key may be struck: any at all.
 pub const ANY_OCTAVE: u8 = u8::MAX;
+
+/// How long a point's keys, some struck, wait for the next before none counts struck: the player
+/// has to strike them all again. Keys may come one at a time, each within this long of the one
+/// before, but a chord is not built up over minutes. Real microseconds.
+pub const CHORD_RESET_US: u64 = 1_000_000;
 
 /// How much later than the lag to the sound ([`crate::Shared::heard_lag_us`]) the keys may come
 /// and the song still go on as though it had never stopped. Real microseconds.
@@ -266,6 +272,10 @@ pub(crate) struct Gate {
     base: Counts,
     /// While stopped at the next point: the real microseconds since the position reached it.
     pub(crate) waited_us: Option<u64>,
+    /// How many of the next point's keys were struck when last looked at while stopped.
+    struck: u32,
+    /// The real microseconds waited since one more of them was struck ([`CHORD_RESET_US`]).
+    idle_us: u64,
 }
 
 impl Gate {
@@ -278,6 +288,8 @@ impl Gate {
             next,
             base,
             waited_us: None,
+            struck: 0,
+            idle_us: 0,
         }
     }
 
@@ -290,7 +302,7 @@ impl Gate {
     /// does.
     pub(crate) fn rewind(&mut self, position_us: u64) {
         self.next = self.points.first_from(position_us);
-        self.base = self.presses.snapshot();
+        self.count_afresh();
         self.waited_us = None;
     }
 
@@ -362,8 +374,37 @@ impl Gate {
     /// Passes the next point: keys count afresh from now.
     pub(crate) fn pass(&mut self) {
         self.next += 1;
-        self.base = self.presses.snapshot();
+        self.count_afresh();
         self.waited_us = None;
+    }
+
+    /// While stopped at the next point and its keys not all struck: counts `elapsed_us` more
+    /// waited. Once some are struck and no more for [`CHORD_RESET_US`], keys count afresh, so
+    /// those struck must be struck again.
+    pub(crate) fn wait_more(&mut self, elapsed_us: u64, transpose: i8, octaves: u8) {
+        if let Some(waited_us) = self.waited_us {
+            self.waited_us = Some(waited_us.saturating_add(elapsed_us));
+        }
+        let struck = self.awaited(transpose, octaves).map_or(0, |a| {
+            a.struck_keys.count_ones() + a.struck_drums.count_ones()
+        });
+        let more = struck > self.struck;
+        self.struck = struck;
+        if more || struck == 0 {
+            self.idle_us = 0;
+            return;
+        }
+        self.idle_us = self.idle_us.saturating_add(elapsed_us);
+        if self.idle_us >= CHORD_RESET_US {
+            self.count_afresh();
+        }
+    }
+
+    /// Counts keys from now: none is struck.
+    fn count_afresh(&mut self) {
+        self.base = self.presses.snapshot();
+        self.struck = 0;
+        self.idle_us = 0;
     }
 }
 

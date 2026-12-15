@@ -176,6 +176,14 @@ by note, with the accompaniment coming in only as each note is found.
   One C passed both, so the octave the lane showed was never learned. The keys struck are matched
   to the keys awaited so that as many pass as can, each first to its own key, so with one struck
   it is that key that turns struck on the screen. A key struck twice is still one key.
+- **A chord half struck is forgotten after a second without another of its keys** (2026-12-15):
+  once some keys of the point are struck, each further one must come within a second of the one
+  before, or none counts struck any more and the player strikes the chord again. Keys may still
+  come one at a time, which a player finding a chord needs, but a chord built up a key every few
+  seconds was not a chord learned, and a song waiting for ever on the last of four keys gave no
+  sign the first three no longer stood. A second leaves time for a rolled chord or one found key
+  by key, and is short of a fresh attempt. With nothing struck, the song waits as long as it
+  takes. It is fixed, not a setting, until a player needs another.
 - **Wrong keys are ignored**: the song keeps waiting, with nothing marked. Marking them on the
   keyboard can come later.
 - **What sounds rings on while the song waits**: notes already struck keep sounding until the song

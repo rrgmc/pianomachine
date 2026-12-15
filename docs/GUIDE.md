@@ -1099,7 +1099,8 @@ PianoMachine built without MIDI has no switch at all.
   one note only: where a chord has the same note in two octaves, strike two keys of it. Drums are
   always their own pad.
 - **How it waits.** At a chord, every note of it must be struck; a key still held from the note
-  before must be struck again. Wrong keys are ignored: the song just keeps waiting. What was
+  before must be struck again. You may strike them one at a time, but each within a second of
+  the one before: wait longer and the ones you struck are forgotten, so play the chord again. Wrong keys are ignored: the song just keeps waiting. What was
   already sounding rings on while it waits, and the metronome and lyrics wait with it.
 - **Playing in time, it never stops.** A note struck as it reaches the keys, or a little early,
   lets the song go straight on, so you can play along and it waits only where you hesitate.

@@ -169,7 +169,9 @@ from the app would.
   then augmenting paths, nearest first, on fixed arrays with no allocation), so a chord's two
   octaves of one note need two keys; `Awaited` still names the keys as sent, which the screen
   lights. While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
-  stop, and the synthesizer renders on. Once every key is struck the point is passed and a new
+  stop, and the synthesizer renders on. While stopped, `Gate::wait_more` counts the time waited
+  and how many of the point's keys are struck; when some are and none more for `CHORD_RESET_US`
+  (a second of real time), it takes a new snapshot, so they must be struck again. Once every key is struck the point is passed and a new
   snapshot taken; a key struck before the position reaches its point counts, so a player ahead is
   never stopped, while a key held from before has to be struck again.
 - **The lag allowance**: the sequencer runs `Shared::heard_lag_us` ahead of what is heard, so a
