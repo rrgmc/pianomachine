@@ -27,6 +27,7 @@
 #   task install:android DEVICE=<serial>   # the app, built, installed and started over adb
 #   task build:android:native              # the app's Android library and SDL, staged for Gradle (RELEASE=1 ARM64=1 ARMV7=1 EMULATOR=1)
 #   task check:android                     # the Android shell's unit tests and lint (JAVA_HOME)
+#   task lint:android                      # clippy over the Android native library, as CI (ARM64=1 ARMV7=1)
 #   task dist                              # stage every program into dist/bin and dist/bin-console
 #   task dist:bin ZIP=1                    # ...the same, and a versioned archive of each folder
 #   task dist:windows                      # Windows: the setup program and the portable copy
@@ -258,6 +259,11 @@ tasks:
     cmds:
       - task: _java-home
       - '"{{.SH}}" tools/port/machine/android/apk.sh --check {{.CLI_ARGS}}'
+
+  lint:android:
+    desc: 'Clippy over the Android native library, both ABIs, warnings as errors, as CI''s android job (ARM64=1 or ARMV7=1 for one)'
+    cmds:
+      - '"{{.SH}}" tools/port/machine/android/lint.sh {{if .ARM64}}--arm64-only{{end}} {{if .ARMV7}}--armv7-only{{end}}'
 
   install:android:
     desc: 'The app, built (build:android) and installed and started on DEVICE, a phone''s, a tablet''s or a television''s adb serial from `adb devices` (RELEASE=1, ARM64=1, ARMV7=1, EMULATOR=1)'
