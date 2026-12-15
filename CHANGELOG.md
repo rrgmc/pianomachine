@@ -5,6 +5,26 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.25.2] - 2026-12-15
+
+### Added
+
+- Wait mode's **Chord time** in the Practice panel gives you 1, 2 or 3 seconds between the keys of a chord (`--wait-chord`).
+- Wait mode's **Bass optional** lets the song go on without a chord's lowest note when the same note is in it higher up (`--wait-bass optional`).
+- While the song waits, a key you hold whose note is not in the chord glows red, and once part of a chord is struck the keys still missing glow lighter.
+- The Practice panel has the hit line and Darken struck notes switches too.
+- The lane wait mode waits on can be chosen from a lane's menu (**Wait on this lane**) and from the Practice panel (**Wait on**), besides its hourglass.
+
+### Changed
+
+- Wait mode takes a bent note on the key its bend takes it to as well as on its own (a B bent up
+  to C passes with B or C), and rings that key faintly while the note is wanted.
+- In wait mode the notes already played go dark, so they are not taken for the ones the song waits for.
+
+### Fixed
+
+- In wait mode, a chord with its bass doubled above, played an octave low, marked the bass as struck instead of the note played with the rest of the chord.
+
 ## [1.25.1] - 2026-12-15
 
 ### Changed

@@ -1,5 +1,0 @@
-- Wait mode's **Chord time** in the Practice panel gives you 1, 2 or 3 seconds between the keys of a chord (`--wait-chord`).
-- Wait mode's **Bass optional** lets the song go on without a chord's lowest note when the same note is in it higher up (`--wait-bass optional`).
-- While the song waits, a key you hold whose note is not in the chord glows red, and once part of a chord is struck the keys still missing glow lighter.
-- The Practice panel has the hit line and Darken struck notes switches too.
-- The lane wait mode waits on can be chosen from a lane's menu (**Wait on this lane**) and from the Practice panel (**Wait on**), besides its hourglass.
