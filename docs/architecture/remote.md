@@ -179,7 +179,7 @@ list's, less what opens files.
 - **The filters**: All, Recent, a chip a package and one for the folder of loose files (`GET
   /packages`, its `folder`; a chip counts the packages without that folder, so `package=` is
   mapped back to the API's place), the favorites folders (`library.folders`), and the language
-  chip and list (`GET /songs/languages`), the chip worded in this device's language. The packages
+  chip and list (`GET /songs/languages`), the chip worded in the language the remote speaks, the app's. The packages
   and languages are asked again when the library's song or package count changes.
 - **A tap** opens the song on release, unless the finger moved more than 10 points: then it
   scrolls the songs a line per row's height, as the app's own list follows a finger (the remote
@@ -222,6 +222,16 @@ in for the form and for a QR code's link; it remembers the target. `--remote ADD
 [--remote-code CODE]` starts the run controlling it without remembering, and with `--screenshot`
 draws the remote's screen once the app has answered, `--panel` open (`Remote::show_panel`; a
 sheet's name for a compact screen's).
+
+**The remote speaks the app's language** (`Remote::follow_language`, at the end of each
+`Remote::poll`): once the copy's `app.locale` (from the state, then the `app` event) is a tag it
+has not followed yet, it calls `words::set_locale(words::chosen_or_system(tag))`, the switch
+Ctrl+L uses, so every word on the next frame (pm-machine-core's catalog, pm-display's through each
+frame's locale, the app's) is in it. An empty tag, from an app older than the field, leaves the
+language alone. The language spoken before is kept in `Remote::own` and put back when the
+`Remote` is dropped (leaving, by any way), so the settings and `--locale` are never touched. In
+tests the language is held per thread (`words`' `NOW` is thread-local under `cfg(test)`), so a
+test that switches it cannot change another's words.
 
 ## What was found building it
 

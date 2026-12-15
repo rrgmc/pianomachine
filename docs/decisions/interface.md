@@ -1972,6 +1972,15 @@ for a device without the app.
   only hands the app a link of its own scheme. Typing the address and the code stays for a device
   without a camera. The app it controlled is remembered and found again, and an app switched off is the
   normal case, said on the screen, not a failure.
+- **While it controls another app, the remote speaks that app's language** (2026-12-15), for
+  every word it draws: its own (the tabs, the bottom bar, the song list's chips and hints, the
+  Lanes and Parts panels, its cards) as well as the panels and MIDI tags the app describes. The
+  described panels are the app's words, in its language, so a remote speaking its own beside them
+  made one screen of two languages (*Pistas* and *Prática* beside *Practice*, *Speed* and *Out:
+  built-in*); one screen is said in one language. It follows the app's language as it changes, a
+  language it has no catalog for read as [a `locale` setting is](#the-app-speaks-a-language-chosen-in-it)
+  (the system's, else English), and on leaving its own comes back. The remote's own choice is
+  never written for it.
 - **What still holds from [There is no phone remote](#there-is-no-phone-remote)**: a screen
   within reach is driven on its own screen, and nothing there gives way to the remote.
 
