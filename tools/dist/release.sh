@@ -30,9 +30,10 @@
 # Platforms and their carriers, by the names the staging scripts give them:
 #
 #   windows       pianomachine-setup-<v>-windows-x86_64.exe, pianomachine-portable-<v>-windows-x86_64.zip
-#   linux         pianomachine_<v>-1_amd64.deb, pianomachine-<v>-x86_64-unknown-linux-gnu.tar.gz,
+#   linux         pianomachine_<v>-1_amd64.deb, pianomachine-library_<v>-1_amd64.deb,
+#                 pianomachine-<v>-x86_64-unknown-linux-gnu.tar.gz,
 #                 pianomachine-portable-<v>-linux-x86_64.tar.gz
-#   linux-arm64   the same three for arm64 / aarch64
+#   linux-arm64   the same four for arm64 / aarch64
 #   macos         pianomachine-setup-<v>-macos-<arch>.pkg, notarized (never an -unsigned one)
 #   ios           pianomachine-<v>-ios-unsigned.ipa (the iPhone and the iPad),
 #                 unsigned on purpose: no signature this repository can make installs on a
@@ -93,6 +94,7 @@ carriers() { # <platform>
       local deb=amd64 arch=x86_64
       [ "$1" = linux-arm64 ] && deb=arm64 arch=aarch64
       patterns=("dist/deb/linux/pianomachine_$VERSION-1_$deb.deb"
+        "dist/deb/linux/pianomachine-library_$VERSION-1_$deb.deb"
         "dist/tarball/linux/pianomachine-$VERSION-$arch-unknown-linux-gnu.tar.gz"
         "dist/portable/linux/pianomachine-portable-$VERSION-linux-$arch.tar.gz")
       ;;
@@ -206,8 +208,10 @@ as your accompaniment.
 | [\`pianomachine-$VERSION-ios-unsigned.ipa\`]($dl/pianomachine-$VERSION-ios-unsigned.ipa) | iPhone and iPad |
 | [\`pianomachine-$VERSION-android.apk\`]($dl/pianomachine-$VERSION-android.apk) | Android phone and tablet |
 
-Each of these has PianoMachine, the PM Package Builder and \`pm-pack\`; the iPhone's, the iPad's
-and Android's have the app alone. **Every file** below describes them, and has the portable copies.
+Each of these has PianoMachine, the PM Package Builder and \`pm-pack\`, and all but the \`.deb\`
+files have \`pm-library\`, the song library, too; the iPhone's, the iPad's and Android's have the
+app alone. **Every file** below describes them, and has the portable copies and the song library's
+own Debian package.
 NOTES
   if [ -n "$section" ]; then
     printf '\n## What changed\n\n%s\n' "$section"
@@ -223,6 +227,8 @@ NOTES
 | \`pianomachine-setup-$VERSION-macos-aarch64.pkg\` | macOS on Apple Silicon, notarized. The apps go to \`/Applications\` and the commands to \`/usr/local/bin\`. It asks for your administrator password once. |
 | \`pianomachine_$VERSION-1_amd64.deb\` | Debian or Ubuntu, amd64. Install it with \`sudo apt install ./pianomachine_$VERSION-1_amd64.deb\`. |
 | \`pianomachine_$VERSION-1_arm64.deb\` | Raspberry Pi OS, or Debian or Ubuntu on arm64. Install it with \`sudo apt install ./pianomachine_$VERSION-1_arm64.deb\`. |
+| \`pianomachine-library_$VERSION-1_amd64.deb\` | **The song library** on Debian or Ubuntu, amd64: one computer holding the home's packages for every PianoMachine, with no screen needed. Its service is installed switched off; \`sudo systemctl enable --now pm-library\` starts it now and at every boot. |
+| \`pianomachine-library_$VERSION-1_arm64.deb\` | **The song library** on Raspberry Pi OS, or Debian or Ubuntu on arm64, the same way. |
 | \`pianomachine-$VERSION-x86_64-unknown-linux-gnu.tar.gz\` | Any other 64-bit Linux. Unpack it anywhere, then run \`./install.sh\` for the menus and file types. |
 | \`pianomachine-$VERSION-aarch64-unknown-linux-gnu.tar.gz\` | Any other 64-bit Linux on ARM, the same way. |
 | \`pianomachine-portable-$VERSION-linux-x86_64.tar.gz\` | Any 64-bit Linux: **a portable copy**. Unpack it anywhere and run it; nothing is installed. |

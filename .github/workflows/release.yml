@@ -10,8 +10,8 @@ name: Release
 # |-------------|-------------------------|-----------------------------------------------------------|
 # | ci          | ubuntu, windows, macos  | none: every CI job on the tag, before the draft is filled |
 # | windows     | windows                 | the setup program, the portable copy                      |
-# | linux       | ubuntu, Docker          | the .deb, the tarball, the portable copy (x86_64)         |
-# | linux-arm64 | ubuntu on arm64, Docker | the same three for arm64                                  |
+# | linux       | ubuntu, Docker          | the two .debs, the tarball, the portable copy (x86_64)    |
+# | linux-arm64 | ubuntu on arm64, Docker | the same four for arm64                                   |
 # | macos       | macos                   | the notarized .pkg, or nothing without the secrets        |
 # | ios         | macos                   | the unsigned .ipa, for the iPhone and the iPad            |
 # | android     | ubuntu                  | the signed .apk, for phones, tablets and televisions      |
@@ -140,9 +140,12 @@ jobs:
             dist/portable/windows/*.zip
           if-no-files-found: error
 
-  # All three in one job, so the build image and the cargo volume are made once. Each carrier is then
-  # installed or unpacked in clean containers, which is the only look anybody takes at it before the
-  # draft. The SDL3 package list is tools/platform/linux/apt-deps.sh, baked into the image.
+  # All four in one job, so the build image and the cargo volume are made once: the first deb.sh
+  # stages every program, pm-library among them, and the rest package what it staged (`--no-build`).
+  # The song library's package, pianomachine-library, lands beside the app's in dist/deb/linux, so
+  # the upload's `*.deb` takes both. Each carrier is then installed or unpacked in clean containers,
+  # which is the only look anybody takes at it before the draft. The SDL3 package list is
+  # tools/platform/linux/apt-deps.sh, baked into the image.
   linux:
     needs: tag
     runs-on: ubuntu-latest
@@ -152,9 +155,11 @@ jobs:
         with:
           ref: ${{ needs.tag.outputs.ref }}
       - run: bash tools/platform/linux/deb.sh
+      - run: bash tools/platform/linux/deb.sh --library --no-build
       - run: bash tools/platform/linux/tarball.sh --no-build
       - run: bash tools/platform/linux/portable.sh --no-build
       - run: bash tools/platform/linux/verify-deb.sh
+      - run: bash tools/platform/linux/verify-deb.sh --library
       - run: bash tools/platform/linux/verify-tarball.sh
       - uses: actions/upload-artifact@v7
         with:
@@ -165,7 +170,7 @@ jobs:
             dist/portable/linux/*.tar.gz
           if-no-files-found: error
 
-  # The same three for arm64. The scripts name no architecture and build for the Docker host, so the
+  # The same four for arm64. The scripts name no architecture and build for the Docker host, so the
   # runner is the whole difference; the checks run in arm64 containers.
   linux-arm64:
     needs: tag
@@ -176,9 +181,11 @@ jobs:
         with:
           ref: ${{ needs.tag.outputs.ref }}
       - run: bash tools/platform/linux/deb.sh
+      - run: bash tools/platform/linux/deb.sh --library --no-build
       - run: bash tools/platform/linux/tarball.sh --no-build
       - run: bash tools/platform/linux/portable.sh --no-build
       - run: bash tools/platform/linux/verify-deb.sh
+      - run: bash tools/platform/linux/verify-deb.sh --library
       - run: bash tools/platform/linux/verify-tarball.sh
       - uses: actions/upload-artifact@v7
         with:
