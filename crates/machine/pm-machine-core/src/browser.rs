@@ -24,11 +24,18 @@ pub struct Browser {
     pub selected: usize,
     /// Which of `results` is the first in view: always the first of a line.
     pub first: usize,
+    /// How much of `first`'s line is scrolled out of view at the top, as a share of a line
+    /// (`0.0..1.0`): a finger, a trackpad or the scroll bar moves the list by pixels, as
+    /// KaraokeMachine's does, rather than a line at a time.
+    pub part: f32,
     /// The songs opened last, most recent first, by [`pm_pkg::CatalogSong::key`].
     pub recent: Vec<String>,
     /// The favorites folders, in the order made; never none.
     pub folders: Vec<FavoriteFolder>,
 }
+
+/// A share of a line too thin to show: what is left of a scroll after adding shares of a line.
+const SLIVER: f32 = 1e-3;
 
 /// The songs in view: how many lines of how many songs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,6 +129,7 @@ impl Browser {
         );
         self.selected = 0;
         self.first = 0;
+        self.part = 0.0;
     }
 
     /// Sets the search and starts again from the first match.
@@ -217,19 +225,52 @@ impl Browser {
         self.keep_in_view(grid);
     }
 
-    /// Moves the view by `lines` lines, as a finger drags the list, keeping it among the results;
+    /// How far down the view is, in lines: the first line in view and the share of it scrolled
+    /// out at the top.
+    #[must_use]
+    pub fn offset(&self, grid: Grid) -> f32 {
+        (self.first / grid.cols()) as f32 + self.part
+    }
+
+    /// Moves the view by `lines` lines, a share of one or several, as a finger drags the list,
+    /// keeping it among the results; the selection follows where it would leave the view of
+    /// `grid`.
+    pub fn scroll_by(&mut self, lines: f32, grid: Grid) {
+        let to = self.offset(grid) + lines;
+        self.scroll_to(to, grid);
+    }
+
+    /// Moves the view to `offset` lines down ([`Browser::offset`]), keeping it among the results;
     /// the selection follows where it would leave the view of `grid`.
-    pub fn scroll_by(&mut self, lines: isize, grid: Grid) {
+    pub fn scroll_to(&mut self, offset: f32, grid: Grid) {
         let Some(last) = self.results.len().checked_sub(1) else {
             return;
         };
         let cols = grid.cols();
+        let rows = grid.rows.max(1);
         let last_line = last / cols;
-        let last_first = last_line.saturating_sub(grid.rows.max(1) - 1) * cols;
-        let first = (self.first / cols).saturating_add_signed(lines) * cols;
-        self.first = first.min(last_first);
-        let last_in_view = (self.first + grid.in_view() - 1).min(last);
-        self.selected = self.selected.clamp(self.first, last_in_view);
+        let last_top = last_line.saturating_sub(rows - 1) as f32;
+        let offset = if offset.is_finite() {
+            offset.clamp(0.0, last_top)
+        } else {
+            0.0
+        };
+        // A sliver of a pixel left over from adding shares of a line is none.
+        let mut line = offset.floor();
+        let mut part = offset - line;
+        if part > 1.0 - SLIVER {
+            line += 1.0;
+            part = 0.0;
+        } else if part < SLIVER {
+            part = 0.0;
+        }
+        self.first = line as usize * cols;
+        self.part = part;
+        // Only a line wholly in view keeps the selection.
+        let top = line as usize + usize::from(part > 0.0);
+        let bottom = (line as usize + rows - 1).max(top);
+        let lowest = ((bottom + 1) * cols - 1).min(last);
+        self.selected = self.selected.clamp((top * cols).min(lowest), lowest);
     }
 
     /// Selects song `cell` of those in view, if there is a song there.
@@ -246,12 +287,14 @@ impl Browser {
     fn keep_in_view(&mut self, grid: Grid) {
         let cols = grid.cols();
         let line = self.selected / cols;
-        let first_line = self.first / cols;
+        let offset = self.offset(grid);
         let rows = grid.rows.max(1);
-        if line < first_line {
+        if (line as f32) < offset {
             self.first = line * cols;
-        } else if line >= first_line + rows {
+            self.part = 0.0;
+        } else if (line + 1) as f32 > offset + rows as f32 {
             self.first = (line + 1 - rows) * cols;
+            self.part = 0.0;
         }
     }
 
@@ -382,13 +425,20 @@ impl Browser {
         }
     }
 
-    /// The songs in view of `grid`, and which of them is selected.
+    /// How many songs show, wholly or in part, from `first`: a line more than `grid` holds while
+    /// one is partly scrolled out.
+    #[must_use]
+    pub fn shown(&self, grid: Grid) -> usize {
+        grid.in_view() + if self.part > 0.0 { grid.cols() } else { 0 }
+    }
+
+    /// The songs in view of `grid`, wholly or in part, and which of them is selected.
     pub fn rows(&self, catalog: &Catalog, grid: Grid) -> (Vec<BrowserRow>, Option<usize>) {
         let shown: Vec<BrowserRow> = self
             .results
             .iter()
             .skip(self.first)
-            .take(grid.in_view())
+            .take(self.shown(grid))
             .map(|&i| {
                 let song = &catalog.songs[i];
                 BrowserRow {
@@ -476,38 +526,85 @@ mod tests {
             (19, 15),
             "lines 5 and 6 hold 15..=19"
         );
-        b.scroll_by(-1, grid);
+        b.scroll_by(-1.0, grid);
         assert_eq!((b.first, b.selected), (12, 17));
-        b.scroll_by(100, grid);
+        b.scroll_by(100.0, grid);
         assert_eq!(b.first, 15);
-        b.scroll_by(-100, grid);
+        b.scroll_by(-100.0, grid);
         assert_eq!((b.first, b.selected), (0, 5));
     }
 
     #[test]
     fn a_drag_moves_the_view_and_the_selection_stays_in_it() {
         let mut b = browser(20);
-        b.scroll_by(3, LIST);
+        b.scroll_by(3.0, LIST);
         assert_eq!(
             (b.first, b.selected),
             (3, 3),
             "the selection follows the top"
         );
         b.selected = 5;
-        b.scroll_by(1, LIST);
+        b.scroll_by(1.0, LIST);
         assert_eq!((b.first, b.selected), (4, 5), "in view, it stays");
-        b.scroll_by(100, LIST);
+        b.scroll_by(100.0, LIST);
         assert_eq!((b.first, b.selected), (15, 15));
-        b.scroll_by(-100, LIST);
+        b.scroll_by(-100.0, LIST);
         assert_eq!((b.first, b.selected), (0, 4), "the bottom row of the view");
         let mut short = browser(3);
-        short.scroll_by(2, LIST);
+        short.scroll_by(2.0, LIST);
         assert_eq!(
             (short.first, short.selected),
             (0, 0),
             "a list shorter than the view"
         );
-        browser(0).scroll_by(1, LIST);
+        browser(0).scroll_by(1.0, LIST);
+    }
+
+    #[test]
+    fn a_drag_moves_the_view_by_a_share_of_a_line() {
+        let mut b = browser(20);
+        b.scroll_by(2.25, LIST);
+        assert_eq!(
+            (b.first, b.part),
+            (2, 0.25),
+            "line 2, a quarter of it out of view"
+        );
+        assert_eq!(b.selected, 3, "the half-hidden line keeps no selection");
+        assert_eq!(b.shown(LIST), 6, "a line more shows, cut at the bottom");
+        b.selected = 7;
+        b.scroll_by(0.5, LIST);
+        assert_eq!(
+            (b.first, b.part, b.selected),
+            (2, 0.75, 6),
+            "line 7 is cut now"
+        );
+        b.scroll_by(0.25, LIST);
+        assert_eq!((b.first, b.part), (3, 0.0), "a whole line, no sliver left");
+        assert_eq!(b.shown(LIST), 5);
+        b.scroll_by(100.0, LIST);
+        assert_eq!((b.first, b.part), (15, 0.0), "never past the last line");
+        b.scroll_to(f32::NAN, LIST);
+        assert_eq!((b.first, b.part), (0, 0.0));
+    }
+
+    #[test]
+    fn moving_the_selection_brings_its_whole_line_in_view() {
+        let mut b = browser(20);
+        b.scroll_by(2.5, LIST);
+        b.selected = 3;
+        b.move_by(-1, LIST);
+        assert_eq!(
+            (b.first, b.part),
+            (2, 0.0),
+            "the half-hidden top line, whole"
+        );
+        b.scroll_by(0.5, LIST);
+        b.move_by(4, LIST);
+        assert_eq!(
+            (b.selected, b.first, b.part),
+            (7, 3, 0.0),
+            "the bottom line, whole"
+        );
     }
 
     #[test]

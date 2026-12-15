@@ -550,6 +550,8 @@ impl Remote {
                 remote: false,
                 leave: true,
                 folder: folder.as_deref(),
+                // A page of the other app's songs at a time, a line at a time.
+                scrolled: 0.0,
                 footer: &footer,
                 version: None,
             },
@@ -753,7 +755,7 @@ impl Remote {
             return;
         };
         let total = self.songs.list.total.unwrap_or(0);
-        let line = layout.scroll_line_at(total, y, grab);
+        let line = layout.scroll_line_at(total, y, grab).round() as usize;
         let now = self.songs.first / layout.cols.max(1);
         self.songs.scroll_by(line as isize - now as isize);
     }

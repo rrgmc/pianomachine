@@ -7598,13 +7598,11 @@ impl App {
         self.browsing || self.songs.favorites_menu.is_some()
     }
 
-    /// The pixels a dragging finger moves for one line of what it scrolls, with `layout` the song
-    /// list's.
-    /// A panel's line is a pixel, so it follows the finger rather than jumping a line at a time.
-    fn drag_line(&self, layout: &BrowserLayout) -> f32 {
-        if self.browsing && !self.list_open() {
-            layout.row_height()
-        } else if !self.browsing && !self.list_open() && self.drag_on_panel {
+    /// The pixels a dragging finger moves for one line of what it scrolls.
+    /// The song list's line and a panel's are a pixel, so they follow the finger rather than
+    /// jumping a line at a time.
+    fn drag_line(&self) -> f32 {
+        if (self.browsing || self.drag_on_panel) && !self.list_open() {
             1.0
         } else {
             self.text.line_height() + 8.0
@@ -7612,14 +7610,20 @@ impl App {
     }
 
     /// A finger dragged `lines` lines, down when positive: moves the open list's line with the
-    /// finger, or scrolls the song list (`rows` in view) or the panel open at the side, when the
-    /// finger pressed on it, a pixel a line. A wheel turned up is a drag down, so a list's line,
-    /// which a wheel moves the other way from the finger, takes it turned the other way.
-    fn drag_scroll(&mut self, _window: (f32, f32), grid: Grid, lines: isize) {
+    /// finger, or scrolls the song list (laid out as `layout`) or the panel open at the side,
+    /// when the finger pressed on it, a pixel a line. A wheel turned up is a drag down, so a
+    /// list's line, which a wheel moves the other way from the finger, takes it turned the other
+    /// way.
+    fn drag_scroll(&mut self, _window: (f32, f32), layout: &BrowserLayout, lines: isize) {
         if self.choices_wheel(-lines) {
             // An open list took it.
         } else if self.browsing {
-            self.songs.browser.scroll_by(-lines, grid);
+            let grid = Grid {
+                cols: layout.cols,
+                rows: layout.rows,
+            };
+            let row = layout.row_height().max(1.0);
+            self.songs.browser.scroll_by(-(lines as f32) / row, grid);
         } else if self.drag_on_panel && self.pressed_on_shapes() {
             self.scroll_shapes(-(lines as f32));
         } else if self.drag_on_panel && self.pressed_on_lane_menu() {
@@ -10192,7 +10196,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     if app.choices_wheel(steps) {
                         // An open list took it.
                     } else if app.browsing {
-                        app.songs.browser.scroll_by(-steps, grid);
+                        // A trackpad's share of a step moves the list as far, smoothly.
+                        app.songs.browser.scroll_by(-y, grid);
                     } else {
                         // Mouse positions are in window points; the screens lay out in pixels.
                         let (points_w, _) = canvas.window().size();
@@ -10276,14 +10281,15 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         app.hide_highlights();
                     }
                     app.pointer.moved((x * scale, y * scale));
-                    let line = app.drag_line(&app.browser_layout(&canvas));
+                    let line = app.drag_line();
                     let slop = touch::SLOP_POINTS * scale;
                     let lines = app
                         .touch
                         .as_mut()
                         .map_or(0, |p| p.moved(which, y * scale, Instant::now(), line, slop));
                     if lines != 0 {
-                        app.drag_scroll(pixels, grid, lines);
+                        let layout = app.browser_layout(&canvas);
+                        app.drag_scroll(pixels, &layout, lines);
                     }
                     if app.dragging.is_some() && !app.browsing {
                         app.drag_seek(pixels, x * scale);
@@ -10410,7 +10416,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                             // A long press already acted, or the touch was the system's edge
                             // swipe, which scrolled nothing to fling.
                         } else if press.dragged {
-                            let line = app.drag_line(&app.browser_layout(&canvas));
+                            let line = app.drag_line();
                             app.fling = press.fling(Instant::now(), line, app.scale.pt(1.0));
                         } else {
                             left_press(&mut app, &canvas, pixels, press.start);
@@ -10503,9 +10509,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             match fling.step(Instant::now()) {
                 Some(0) => {}
                 Some(lines) => {
-                    let grid = app.grid(&canvas);
+                    let layout = app.browser_layout(&canvas);
                     let pixels = app.frame_size;
-                    app.drag_scroll(pixels, grid, lines);
+                    app.drag_scroll(pixels, &layout, lines);
                 }
                 None => app.fling = None,
             }
