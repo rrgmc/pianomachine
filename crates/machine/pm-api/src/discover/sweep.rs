@@ -168,6 +168,7 @@ fn read_answer_for(
         version: found.version,
         host,
         port,
+        auth: found.auth == Some(true),
     })
 }
 
