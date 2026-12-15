@@ -382,6 +382,7 @@ mod tests {
             name: "PianoMachine".into(),
             version: "1.0.0".into(),
             locale: String::new(),
+            id: String::new(),
         }
     }
 

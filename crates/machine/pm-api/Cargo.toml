@@ -33,6 +33,8 @@ tracing = { workspace = true }
 getrandom = { workspace = true }
 # The address the home network reaches the app at (`connect`).
 if-addrs = { workspace = true }
+# Announcing the app on the home network and finding others there (`discover`).
+mdns-sd = { workspace = true }
 # A panel's description (`described`), for the app that gives it and a device that draws it; only
 # with `display`, so the Package Builder builds no SDL for the API.
 pm-display = { workspace = true, optional = true }

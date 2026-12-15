@@ -115,6 +115,13 @@ tasks:
     cmds:
       - cargo pm-test {{.CLI_ARGS}}
 
+  test-mdns:
+    desc: 'The app announced and found again over this machine''s network (mDNS), which `test` leaves out: it needs multicast, and asks the firewall'
+    env:
+      PM_NO_MDNS: '0'
+    cmds:
+      - cargo test -p pm-api --test discover -- --ignored {{.CLI_ARGS}}
+
   lint:
     desc: 'Clippy over everything, warnings as errors -- `cargo pm-lint`; on Windows and macOS also the Package Builder''s window'
     cmds:

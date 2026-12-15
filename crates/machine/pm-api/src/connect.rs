@@ -125,7 +125,7 @@ pub fn looks_virtual(interface: &str) -> bool {
 
 /// How good an address is on its number alone, lower better: a home router's 192.168 first, then
 /// 10, then 172.16–31, where Docker and Hyper-V live, then anything else.
-fn rank_of_address(ip: Ipv4Addr) -> u32 {
+pub(crate) fn rank_of_address(ip: Ipv4Addr) -> u32 {
     match ip.octets() {
         [192, 168, _, _] => 0,
         [10, _, _, _] => 1,

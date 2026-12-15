@@ -110,6 +110,11 @@ pub struct AppDto {
     /// page's own words should be.
     #[serde(default)]
     pub locale: String,
+    /// Its id, which it announces itself by on the home network (`discover`), so a remote that
+    /// reached it by its address knows it again when it is found at another; empty from an app
+    /// older than the field.
+    #[serde(default)]
+    pub id: String,
 }
 
 /// The song open.
