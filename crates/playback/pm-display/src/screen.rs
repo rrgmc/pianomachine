@@ -189,6 +189,49 @@ pub enum PartKind {
 }
 
 impl PartKind {
+    /// Every kind, in the order the enum has them.
+    pub const ALL: [PartKind; 13] = [
+        PartKind::Keys,
+        PartKind::Mallets,
+        PartKind::Guitar,
+        PartKind::Bass,
+        PartKind::Strings,
+        PartKind::Voice,
+        PartKind::Brass,
+        PartKind::Winds,
+        PartKind::Synth,
+        PartKind::Drums,
+        PartKind::Effects,
+        PartKind::Lyrics,
+        PartKind::Chords,
+    ];
+
+    /// Its name in the API (`PartDto::kind`): `keys`, `guitar`, `drums`…
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            PartKind::Keys => "keys",
+            PartKind::Mallets => "mallets",
+            PartKind::Guitar => "guitar",
+            PartKind::Bass => "bass",
+            PartKind::Strings => "strings",
+            PartKind::Voice => "voice",
+            PartKind::Brass => "brass",
+            PartKind::Winds => "winds",
+            PartKind::Synth => "synth",
+            PartKind::Drums => "drums",
+            PartKind::Effects => "effects",
+            PartKind::Lyrics => "lyrics",
+            PartKind::Chords => "chords",
+        }
+    }
+
+    /// The kind [`PartKind::name`] names.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|kind| kind.name() == name)
+    }
+
     /// The catalog key naming this kind of instrument (as the all-parts grid labels its boxes).
     #[must_use]
     pub fn label_key(self) -> &'static str {
@@ -736,7 +779,7 @@ impl Screen {
     /// The room is only [`Screen::BOX_GAP`] wide, too thin to grab by itself.
     pub const DIVIDER_SLOP: f32 = 8.0;
     /// The color of that room: darker than the stage, so the boxes read as boxes.
-    const GRID_GAP_COLOR: Rgb = (10, 10, 14);
+    pub const GRID_GAP_COLOR: Rgb = (10, 10, 14);
     /// The stage's color behind All parts: the stage's own warmed a little toward the accent,
     /// which lights All parts' side of the view switch and edges its stage, so the whole song
     /// reads apart from the Stage at a glance without changing how its notes look.
@@ -1951,19 +1994,9 @@ impl Screen {
     }
 
     /// How tall Arrange's bar is: a button's height and a little room around it.
-    fn arrange_bar_height(text: &Text, scale: crate::ui::Scale) -> f32 {
-        Self::arrange_button_h(text, scale) + 2.0 * scale.pt(6.0)
-    }
-
-    /// How tall the bar's buttons are: a finger's on a touch screen, a line and some room with
-    /// a mouse.
-    fn arrange_button_h(text: &Text, scale: crate::ui::Scale) -> f32 {
-        match scale.mode {
-            crate::ui::Mode::Mouse => {
-                (text.small().line_height() + scale.pt(12.0)).max(scale.pt(28.0))
-            }
-            crate::ui::Mode::Touch | crate::ui::Mode::Tv => scale.target(),
-        }
+    #[must_use]
+    pub fn arrange_bar_height(text: &Text, scale: crate::ui::Scale) -> f32 {
+        arrange_button_h(text, scale) + 2.0 * scale.pt(6.0)
     }
 
     /// Lays out Arrange's bar `width` wide at the top of the boxes' room, under the lyrics row:
@@ -1974,52 +2007,12 @@ impl Screen {
         overlay: &Overlay,
         width: f32,
     ) -> (FRect, crate::ui::Layer<ArrangeHit>) {
-        use crate::ui::{Align, Layer, Size, Style, THEME, button_width, theme};
-        let s = overlay.scale;
-        let words = overlay.words();
-        let bar = FRect::new(0.0, self.top(), width, Self::arrange_bar_height(text, s));
-        let mut layer: Layer<ArrangeHit> = Layer::new(s, THEME);
-        layer.fill(bar, theme::PANEL, 0.0);
-        let pad = s.pt(6.0);
-        let h = Self::arrange_button_h(text, s);
-        let y = bar.y + (bar.h - h) / 2.0;
-        let done = words.msg("screen-arrange-done");
-        let shapes = words.msg("screen-arrange-shapes");
-        let done_w = button_width(text, s, &done, None);
-        let shapes_w = button_width(text, s, &shapes, None);
-        let mut right = bar.x + bar.w - pad;
-        right -= done_w;
-        layer.button(
-            FRect::new(right, y, done_w, h),
-            (&done, None),
-            Style::Chip,
-            true,
-            ArrangeHit::Done,
-        );
-        right -= pad + shapes_w;
-        layer.button(
-            FRect::new(right, y, shapes_w, h),
-            (&shapes, None),
-            Style::Chip,
-            false,
-            ArrangeHit::Shapes,
-        );
-        let room = right - pad - (bar.x + 2.0 * pad);
-        let hint = fit_name(
-            text.small(),
-            &words.msg("screen-arrange-hint"),
-            room.max(0.0),
-        );
-        if !hint.is_empty() {
-            layer.label(
-                FRect::new(bar.x + 2.0 * pad, bar.y, room, bar.h),
-                &hint,
-                Size::Small,
-                theme::DIM,
-                Align::Left,
-            );
-        }
-        (bar, layer)
+        arrange_bar(
+            text,
+            (overlay.scale, overlay.locale),
+            (0.0, self.top()),
+            width,
+        )
     }
 
     /// Draws Arrange's bar as [`Screen::place_lanes`] laid it out; nothing while not arranging.
@@ -2041,57 +2034,23 @@ impl Screen {
         arrange: Arrange,
         boxes: &[(Letter, u8, FRect)],
     ) -> Result<(), sdl3::Error> {
-        use crate::ui::{Align, Layer, Size, THEME, theme};
-        let s = overlay.scale;
-        let (r, g, b) = self.stage_color();
-        canvas.set_blend_mode(BlendMode::Blend);
-        canvas.set_draw_color(Color::RGBA(r, g, b, ARRANGE_DIM));
-        for &(_, _, rect) in boxes {
-            canvas.fill_rect(rect)?;
-        }
-        if let (Some((dragged, _)), Some((onto, drop))) = (arrange.dragging, arrange.target)
-            && let Some(&(_, _, rect)) = boxes.iter().find(|&&(l, _, _)| l == onto)
-        {
-            let (r, g, b) = dragged.color();
-            let lit = target_strip(rect, drop);
-            canvas.set_draw_color(Color::RGBA(r, g, b, ARRANGE_LIT));
-            canvas.fill_rect(lit)?;
-            draw_inner_frame(canvas, lit, Color::RGB(r, g, b), s.pt(2.0).round())?;
-        }
-        canvas.set_blend_mode(BlendMode::None);
-        let mut layer: Layer<ArrangeHit> = Layer::new(s, THEME);
-        let line = text.small().line_height();
-        for &(letter, number, rect) in boxes {
-            let side = (rect.w.min(rect.h) * 0.4)
-                .min(s.pt(ARRANGE_BADGE_MOST))
-                .min(rect.h - 2.0 * line)
-                .max(0.0);
-            let name = overlay
-                .lane_names
-                .get(usize::from(number))
-                .map_or("", String::as_str);
-            let name = fit_name(text.small(), name, rect.w - s.pt(8.0));
-            let name_h = if name.is_empty() { 0.0 } else { line };
-            let top = rect.y + (rect.h - side - name_h) / 2.0;
-            let cx = rect.x + rect.w / 2.0;
-            if side > 0.0 {
-                crate::list_popup::badge(
-                    &mut layer,
-                    FRect::new(cx - side / 2.0, top, side, side),
-                    letter,
-                );
-            }
-            if !name.is_empty() {
-                layer.label(
-                    FRect::new(rect.x, top + side, rect.w, line),
-                    &name,
-                    Size::Small,
-                    theme::INK,
-                    Align::Center,
-                );
-            }
-        }
-        layer.draw(canvas, text, None)
+        let named: Vec<(Letter, &str, FRect)> = boxes
+            .iter()
+            .map(|&(letter, number, rect)| {
+                let name = overlay
+                    .lane_names
+                    .get(usize::from(number))
+                    .map_or("", String::as_str);
+                (letter, name, rect)
+            })
+            .collect();
+        draw_arrange_boxes(
+            canvas,
+            text,
+            (overlay.scale, self.stage_color()),
+            arrange,
+            &named,
+        )
     }
 
     /// The [rows of lanes](Shown::grid) `shown` is drawn on, each the lanes on it by their
@@ -3161,8 +3120,14 @@ impl Screen {
         // A box of the grid is labeled with its part, and is not named by a click.
         if let Some(label) = cell {
             if let Some(board) = boards.first() {
-                let (_, icons, _, _) =
-                    draw_lane_number(canvas, text, board, label, (false, false), (top, height))?;
+                let (_, icons, _, _) = draw_lane_number(
+                    canvas,
+                    text,
+                    board.edges(),
+                    label,
+                    (false, false),
+                    (top, height),
+                )?;
                 self.icon_spots.borrow_mut().extend(icons);
             }
         } else {
@@ -3365,8 +3330,14 @@ impl Screen {
                 ));
             }
             let more = shown.is_some_and(|s| shows_more(&s, lane));
-            let (spot, icons, button, wait) =
-                draw_lane_number(canvas, text, board, &label, (*empty, more), (top, height))?;
+            let (spot, icons, button, wait) = draw_lane_number(
+                canvas,
+                text,
+                board.edges(),
+                &label,
+                (*empty, more),
+                (top, height),
+            )?;
             self.icon_spots
                 .borrow_mut()
                 .extend(icons.into_iter().filter(|&(_, part)| part != LYRICS_ICON));
@@ -5658,6 +5629,152 @@ fn target_strip(rect: FRect, drop: crate::layout::Drop) -> FRect {
     }
 }
 
+/// How tall Arrange's bar's buttons are: a finger's on a touch screen, a line and some room with
+/// a mouse.
+fn arrange_button_h(text: &Text, scale: crate::ui::Scale) -> f32 {
+    match scale.mode {
+        crate::ui::Mode::Mouse => (text.small().line_height() + scale.pt(12.0)).max(scale.pt(28.0)),
+        crate::ui::Mode::Touch | crate::ui::Mode::Tv => scale.target(),
+    }
+}
+
+/// Lays out Arrange's bar `width` wide with its top left at `(x, y)`, in `locale`: the hint at
+/// its left, *Shapes* and *Done* at its right, [`Screen::arrange_bar_height`] tall. The Stage's,
+/// and a remote's over its empty boxes.
+#[must_use]
+pub fn arrange_bar(
+    text: &Text,
+    (scale, locale): (crate::ui::Scale, sm_locale::Locale),
+    (x, y): (f32, f32),
+    width: f32,
+) -> (FRect, crate::ui::Layer<ArrangeHit>) {
+    use crate::ui::{Align, Layer, Size, Style, THEME, button_width, theme};
+    let s = scale;
+    let words = crate::words::messages(locale);
+    let bar = FRect::new(x, y, width, Screen::arrange_bar_height(text, s));
+    let mut layer: Layer<ArrangeHit> = Layer::new(s, THEME);
+    layer.fill(bar, theme::PANEL, 0.0);
+    let pad = s.pt(6.0);
+    let h = arrange_button_h(text, s);
+    let y = bar.y + (bar.h - h) / 2.0;
+    let done = words.msg("screen-arrange-done");
+    let shapes = words.msg("screen-arrange-shapes");
+    let done_w = button_width(text, s, &done, None);
+    let shapes_w = button_width(text, s, &shapes, None);
+    let mut right = bar.x + bar.w - pad;
+    right -= done_w;
+    layer.button(
+        FRect::new(right, y, done_w, h),
+        (&done, None),
+        Style::Chip,
+        true,
+        ArrangeHit::Done,
+    );
+    right -= pad + shapes_w;
+    layer.button(
+        FRect::new(right, y, shapes_w, h),
+        (&shapes, None),
+        Style::Chip,
+        false,
+        ArrangeHit::Shapes,
+    );
+    let room = right - pad - (bar.x + 2.0 * pad);
+    let hint = fit_name(
+        text.small(),
+        &words.msg("screen-arrange-hint"),
+        room.max(0.0),
+    );
+    if !hint.is_empty() {
+        layer.label(
+            FRect::new(bar.x + 2.0 * pad, bar.y, room, bar.h),
+            &hint,
+            Size::Small,
+            theme::DIM,
+            Align::Left,
+        );
+    }
+    (bar, layer)
+}
+
+/// Draws Arrange over the lanes' `boxes` (each lane's letter, its name and its box), on a stage
+/// of color `stage`: each box dimmed, with its letter large and its name in its middle, and the
+/// box a lane dragged would land in lit, its edge strip or the whole of it. The Stage's, and a
+/// remote's over its empty boxes; [`draw_arrange_ghost`] draws the badge at the pointer after.
+///
+/// # Errors
+///
+/// When SDL fails to draw.
+pub fn draw_arrange_boxes(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    (scale, stage): (crate::ui::Scale, Rgb),
+    arrange: Arrange,
+    boxes: &[(Letter, &str, FRect)],
+) -> Result<(), sdl3::Error> {
+    use crate::ui::{Align, Layer, Size, THEME, theme};
+    let s = scale;
+    let (r, g, b) = stage;
+    canvas.set_blend_mode(BlendMode::Blend);
+    canvas.set_draw_color(Color::RGBA(r, g, b, ARRANGE_DIM));
+    for &(_, _, rect) in boxes {
+        canvas.fill_rect(rect)?;
+    }
+    if let (Some((dragged, _)), Some((onto, drop))) = (arrange.dragging, arrange.target)
+        && let Some(&(_, _, rect)) = boxes.iter().find(|&&(l, _, _)| l == onto)
+    {
+        let (r, g, b) = dragged.color();
+        let lit = target_strip(rect, drop);
+        canvas.set_draw_color(Color::RGBA(r, g, b, ARRANGE_LIT));
+        canvas.fill_rect(lit)?;
+        draw_inner_frame(canvas, lit, Color::RGB(r, g, b), s.pt(2.0).round())?;
+    }
+    canvas.set_blend_mode(BlendMode::None);
+    let mut layer: Layer<ArrangeHit> = Layer::new(s, THEME);
+    let line = text.small().line_height();
+    for &(letter, name, rect) in boxes {
+        let side = (rect.w.min(rect.h) * 0.4)
+            .min(s.pt(ARRANGE_BADGE_MOST))
+            .min(rect.h - 2.0 * line)
+            .max(0.0);
+        let name = fit_name(text.small(), name, rect.w - s.pt(8.0));
+        let name_h = if name.is_empty() { 0.0 } else { line };
+        let top = rect.y + (rect.h - side - name_h) / 2.0;
+        let cx = rect.x + rect.w / 2.0;
+        if side > 0.0 {
+            crate::list_popup::badge(
+                &mut layer,
+                FRect::new(cx - side / 2.0, top, side, side),
+                letter,
+            );
+        }
+        if !name.is_empty() {
+            layer.label(
+                FRect::new(rect.x, top + side, rect.w, line),
+                &name,
+                Size::Small,
+                theme::INK,
+                Align::Center,
+            );
+        }
+    }
+    layer.draw(canvas, text, None)
+}
+
+/// Draws the badge of the lane Arrange drags at the pointer, as `arrange` says; nothing while
+/// none is dragged.
+///
+/// # Errors
+///
+/// When SDL fails to draw.
+pub fn draw_arrange_ghost(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    scale: crate::ui::Scale,
+    arrange: Arrange,
+) -> Result<(), sdl3::Error> {
+    draw_ghost(canvas, text, scale, arrange)
+}
+
 /// Draws the badge of the lane `arrange` drags, centered on the pointer, over everything.
 fn draw_ghost(
     canvas: &mut WindowCanvas,
@@ -6008,7 +6125,8 @@ fn draw_centered(
 /// its dim hourglass, which a click makes the wait lane.
 type LabelSpots = (FRect, Vec<(FRect, usize)>, Option<FRect>, Option<FRect>);
 
-/// Draws `label` at the top left of a lane's falling area (`top` down to `bottom`) over `board`;
+/// Draws `label` at the top left of a lane's falling area (`top` down to `bottom`) between its
+/// `left` and `right` edges, a keyboard's or a box's;
 /// a lane with no melodic part played on it, `empty`, is shaded too. With `more`, a "⋯" button
 /// stands at the top right, where the lane is wide enough for it beside the chip, and the label
 /// stops short of it. A name too long for the lane's width is cut short with an ellipsis, and the
@@ -6018,12 +6136,11 @@ type LabelSpots = (FRect, Vec<(FRect, usize)>, Option<FRect>, Option<FRect>);
 fn draw_lane_number(
     canvas: &mut WindowCanvas,
     text: &Text,
-    board: &Keyboard,
+    (left, right): (f32, f32),
     label: &LaneLabel,
     (empty, more): (bool, bool),
     (top, bottom): (f32, f32),
 ) -> Result<LabelSpots, sdl3::Error> {
-    let (left, right) = board.edges();
     if empty {
         canvas.set_blend_mode(BlendMode::Blend);
         canvas.set_draw_color(Color::RGBA(12, 12, 16, 150));
@@ -6187,6 +6304,119 @@ fn draw_lane_number(
         button,
         wait_spot,
     ))
+}
+
+/// A lane's box on a stage that draws no notes, as a remote shows another app's Stage: its
+/// label as [the Stage's own](Screen::draw) over a lane, and nothing under it.
+#[derive(Debug, Clone, Copy)]
+pub struct LaneBox<'a> {
+    /// Its letter, on its badge; `None` for All parts, labeled as the Stage labels its lane of
+    /// every part.
+    pub letter: Option<Letter>,
+    /// What it is called: its name, else its one part's name or its parts' family.
+    pub name: &'a str,
+    /// Whether that name is being typed: drawn with a caret, even empty.
+    pub typing: bool,
+    /// What it shows: a lane of the lyrics, or of the song's chords with no part on it, bears
+    /// that picture in place of its parts'.
+    pub shows: crate::lane::LaneShows,
+    /// The song's parts, by number, for how each part's picture is marked (muted, soloed).
+    pub parts: &'a [PartLine],
+    /// The parts whose pictures follow its name, by number, in order.
+    pub pictured: &'a [usize],
+    /// Its hourglass after the badge, while wait mode is on and it can wait: lit on the wait
+    /// lane. `None` draws none.
+    pub wait: Option<bool>,
+    /// Whether it has the "⋯" button that opens its menu at its top right.
+    pub more: bool,
+}
+
+/// Where [`draw_lane_box`] drew what a press on a box finds, in the canvas's pixels.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LaneBoxSpots {
+    /// The label: the badge, the name and the pictures.
+    pub label: FRect,
+    /// Each part's picture, with the part's number.
+    pub pictures: Vec<(FRect, usize)>,
+    /// The "⋯" button, a little larger than drawn; `None` where the box had no room for it.
+    pub more: Option<FRect>,
+    /// The dim hourglass a press makes the wait lane; `None` on the wait lane, or with none.
+    pub wait: Option<FRect>,
+}
+
+/// Draws `lane`'s box filling `rect`: the stage's color, empty, with the lane's label at its top
+/// left drawn by the one function that labels the Stage's own lanes, so the two read the same.
+///
+/// # Errors
+///
+/// When SDL fails to draw.
+pub fn draw_lane_box(
+    canvas: &mut WindowCanvas,
+    text: &Text,
+    lane: &LaneBox,
+    rect: FRect,
+) -> Result<LaneBoxSpots, sdl3::Error> {
+    use crate::lane::LaneShows;
+    canvas.set_draw_color(rgb(crate::ui::theme::STAGE));
+    canvas.fill_rect(rect)?;
+    let icons: Vec<Icon> = match lane.shows {
+        LaneShows::Lyrics => vec![(
+            LYRICS_ICON,
+            PartKind::Lyrics,
+            LYRICS_INK,
+            Sound::Heard,
+            None,
+        )],
+        LaneShows::Chords if lane.pictured.is_empty() => {
+            vec![(
+                LYRICS_ICON,
+                PartKind::Chords,
+                LYRICS_INK,
+                Sound::Heard,
+                None,
+            )]
+        }
+        _ => (lane.pictured.iter())
+            .filter_map(|&part| {
+                let line = lane.parts.get(part)?;
+                let sound = Sound::of(line, lane.parts);
+                Some((part, line.kind, line.icon_color, sound, None))
+            })
+            .collect(),
+    };
+    let (chip, color) = match lane.letter {
+        Some(letter) => (
+            Chip::Letter(letter),
+            Screen::lane_color(letter.index() as u8, Screen::MAX_LANES),
+        ),
+        None => (Chip::Words("0".to_owned()), Screen::EVERY_COLOR),
+    };
+    let label = LaneLabel {
+        chip,
+        name: lane.name,
+        typing: lane.typing,
+        color,
+        icons: &icons,
+        side: Screen::note_side(text),
+        wait: lane.wait,
+    };
+    let (label, pictures, more, wait) = draw_lane_number(
+        canvas,
+        text,
+        (rect.x, rect.x + rect.w),
+        &label,
+        (false, lane.more),
+        (rect.y, rect.y + rect.h),
+    )?;
+    Ok(LaneBoxSpots {
+        label,
+        pictures: pictures
+            .into_iter()
+            .filter(|&(_, part)| part != LYRICS_ICON)
+            .collect(),
+        more,
+        wait,
+    })
 }
 
 /// Whether the lane drawn `lane`th, from 0, has a "⋯" button, in a stage not a box of the grid:
