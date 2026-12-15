@@ -308,7 +308,6 @@ panel-api-home-network = Rede de casa
 panel-api-address = Endereço e código
 panel-api-show = Mostrar
 panel-song-library = Biblioteca de músicas
-panel-song-library-hint = Escolhida na página de administração, de um celular ou computador
 panel-song-library-none = Nenhuma
 panel-updates-auto = Procurar versões novas
 panel-updates-auto-hint = No máximo uma vez por dia; nada é instalado

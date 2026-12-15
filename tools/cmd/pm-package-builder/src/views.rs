@@ -1157,6 +1157,7 @@ mod tests {
             version: "1".to_owned(),
             host: std::net::Ipv4Addr::new(192, 168, 1, last),
             port: 7372,
+            auth: false,
         };
         let chosen = pm_curation::chosen::Chosen {
             url: "http://192.168.1.20:7372".to_owned(),

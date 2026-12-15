@@ -182,6 +182,28 @@ library-wrong-password = Essa não é a senha de leitura da biblioteca de músic
 library-too-many-tries = Senhas erradas demais. Espere um minuto e tente de novo.
 library-failed = Não foi possível usar a biblioteca de músicas: { $error }
 library-failed-no-folder = Este aparelho não tem uma pasta onde guardar as músicas de uma biblioteca.
+
+## A biblioteca de músicas escolhida na tela: a lista Biblioteca de músicas das Configurações
+
+library-list-title = Biblioteca de músicas
+# A primeira linha, sem biblioteca em uso.
+library-list-none = Nenhuma biblioteca de músicas
+# A primeira linha, com uma biblioteca em uso: deixa de usá-la.
+library-list-leave = Deixar de usar { $name }
+# Sobre as bibliotecas encontradas na rede de casa: um título, enquanto nenhuma foi encontrada e depois.
+library-list-looking = Procurando na rede de casa…
+library-list-found = Na rede de casa
+# Uma biblioteca encontrada na rede de casa: o nome e o endereço dela.
+library-list-library = { $name } · { $address }
+# Uma biblioteca com senha de leitura, que é escolhida na página de administração.
+library-list-locked = { $name } · senha de leitura
+library-list-asking = Perguntando a { $name }…
+library-list-on-the-page = { $name } tem senha de leitura: escolha-a na página de administração, de um celular ou computador, onde a senha é digitada
+library-list-hint = Um computador rodando a biblioteca de músicas guarda pacotes para todos os aparelhos · Enter escolhe · Esc fecha
+library-list-hint-touch = Um computador rodando a biblioteca de músicas guarda pacotes para todos os aparelhos
+# Dito quando uma biblioteca é escolhida na tela, ou deixada.
+notice-library-chosen = Usando a biblioteca de músicas { $name }: as músicas dela estão sendo copiadas
+notice-library-left = Deixou de usar a biblioteca de músicas { $name }
 folder-cannot-open = Não foi possível abrir { $folder }: { $error }
 # F11 com Tocar de fora desligado: não há página para abrir.
 api-page-off = Nenhuma página para abrir: Tocar de fora está desligado

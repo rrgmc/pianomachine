@@ -179,6 +179,28 @@ library-wrong-password = That is not the song library's read password.
 library-too-many-tries = Too many wrong passwords. Wait a minute and try again.
 library-failed = The song library could not be used: { $error }
 library-failed-no-folder = This device has no folder to keep a song library's songs in.
+
+## The song library chosen on the screen: Settings' Song library list
+
+library-list-title = Song library
+# The first line, with no library in use.
+library-list-none = No song library
+# The first line, with a library in use: it stops using it.
+library-list-leave = Stop using { $name }
+# Over the libraries found on the home network: a heading, while none is found yet and once some are.
+library-list-looking = Looking on the home network…
+library-list-found = On the home network
+# A library found on the home network: its name and its address.
+library-list-library = { $name } · { $address }
+# A library with a read password, which is chosen on the admin page instead.
+library-list-locked = { $name } · read password
+library-list-asking = Asking { $name }…
+library-list-on-the-page = { $name } has a read password: choose it on the admin page, from a phone or a computer, where the password is typed
+library-list-hint = A computer running the song library keeps packages for every device · Enter chooses · Esc closes
+library-list-hint-touch = A computer running the song library keeps packages for every device
+# Said once a library is chosen on the screen, or left.
+notice-library-chosen = Using the song library { $name }: its songs are being copied
+notice-library-left = Stopped using the song library { $name }
 folder-cannot-open = Cannot open { $folder }: { $error }
 # F11 with Playing from outside off: there is no page to open.
 api-page-off = No page to open: Playing from outside is off

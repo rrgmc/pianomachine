@@ -204,6 +204,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A device shows its own songs and the library's together](library.md#a-device-shows-its-own-songs-and-the-librarys-together), unlike KaraokeMachine
 - [A device copies the library's packages whole](library.md#a-device-copies-the-librarys-packages-whole)
 - [A device is put on a library from its admin page](library.md#a-device-is-put-on-a-library-from-its-admin-page)
+- [The app's own screen chooses an open library; one with a read password is the admin page's](library.md#the-apps-own-screen-chooses-an-open-library-one-with-a-read-password-is-the-admin-pages)
 - [A library's read password is optional; changing it always needs its code](library.md#a-librarys-read-password-is-optional-changing-it-always-needs-its-code)
 - [The library advertises under a name of its own](library.md#the-library-advertises-under-a-name-of-its-own)
 - [The library's page is a page of its own, in the admin page's look](library.md#the-librarys-page-is-a-page-of-its-own-in-the-admin-pages-look) (changed 2026-12-15)

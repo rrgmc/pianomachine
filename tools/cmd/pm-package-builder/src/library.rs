@@ -329,6 +329,7 @@ mod tests {
             version: "1".to_owned(),
             host: Ipv4Addr::from(host),
             port: 7372,
+            auth: false,
         };
         assert_eq!(followed(&chosen, &[]), None);
         assert_eq!(

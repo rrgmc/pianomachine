@@ -315,7 +315,6 @@ panel-api-home-network = Home network
 panel-api-address = Address and code
 panel-api-show = Show
 panel-song-library = Song library
-panel-song-library-hint = Chosen on the admin page, from a phone or a computer
 panel-song-library-none = None
 panel-updates-auto = Look for new versions
 panel-updates-auto-hint = Once a day at most; nothing is installed
