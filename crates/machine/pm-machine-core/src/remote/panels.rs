@@ -653,6 +653,11 @@ impl Remote {
         }
     }
 
+    /// Whether a list is open over the screen (a choice's, the Views list).
+    pub(super) fn panels_list_open(&self) -> bool {
+        self.panels.list.is_some()
+    }
+
     /// Closes the list open, keeping a view's name being typed.
     fn close_list(&mut self) {
         self.finish_rename(true);

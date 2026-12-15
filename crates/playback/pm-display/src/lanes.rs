@@ -1931,6 +1931,39 @@ pub fn lane_menu(
     ))
 }
 
+/// What lane `letter` of `view` is set to, as [`lane_menu`] lists it, in `locale`: its switches
+/// that are on (I play, Solo), then each of its settings with its value (*Shows: Notes*). A
+/// remote's Stage writes it in the lane's empty box. Empty for a lane `view` does not have.
+#[must_use]
+pub fn lane_summary(locale: Locale, view: &LanesView, letter: Letter) -> Vec<String> {
+    let words = crate::words::messages(locale);
+    let Some(lane) = view.lanes.iter().find(|l| l.letter == letter) else {
+        return Vec::new();
+    };
+    let mut lines = Vec::new();
+    // As the menu: a lane of chords or of lyrics makes no sound, so it has neither switch.
+    if lane.shows.holds_parts() && !lane.parts.is_empty() {
+        if lane.i_play {
+            lines.push(words.msg("lanes-switch-i-play").into_owned());
+        }
+        if lane.solo {
+            lines.push(words.msg("lanes-switch-solo").into_owned());
+        }
+    }
+    lines.extend(settings_of(lane, view.parts).into_iter().map(|setting| {
+        words
+            .msg_with(
+                "lanes-summary-setting",
+                &[
+                    ("setting", setting_word(words, setting).into()),
+                    ("value", setting_value(words, lane, setting).into()),
+                ],
+            )
+            .into_owned()
+    }));
+    lines
+}
+
 /// The top of [`lane_menu`]: the lane named, as its card names it, then its switches.
 fn lane_menu_switches(words: &Catalog, lane: &LaneLine) -> Vec<ListItem<LanesHit>> {
     let letter = lane.letter;
@@ -2555,6 +2588,27 @@ mod tests {
             None,
             "no menu for a lane that is not there"
         );
+    }
+
+    #[test]
+    fn a_lane_s_summary_is_its_switches_on_and_its_settings() {
+        let (parts, mut lanes) = song();
+        lanes[0].i_play = true;
+        let view = view(&parts, &lanes);
+        let lines = lane_summary(Locale::English, &view, lanes[0].letter);
+        assert_eq!(
+            lines.first().map(String::as_str),
+            Some("I play"),
+            "{lines:?}"
+        );
+        assert!(!lines.iter().any(|l| l == "Solo"), "Solo is off: {lines:?}");
+        assert!(
+            lines
+                .iter()
+                .any(|l| l.contains("Shows") && l.contains(": ")),
+            "{lines:?}"
+        );
+        assert!(lane_summary(Locale::English, &view, letter(5)).is_empty());
     }
 
     #[test]

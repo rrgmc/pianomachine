@@ -89,7 +89,7 @@ pub use crate::keyboard::{KeyRange, Keyboard};
 pub use crate::lane::{ChordsFrom, LaneChoice, LaneShows, Letter, PutOn};
 pub use crate::lanes::{
     LaneLine, LaneSetting, LanesHit, LanesLayout, LanesList, LanesSheet, LanesView, NewLaneOf,
-    lane_menu, part_lane_items,
+    lane_menu, lane_summary, part_lane_items,
 };
 pub use crate::layout::{Divider, Edge, Layout, LayoutError, Split};
 pub use crate::list_popup::{Lead, ListItem, ListPopup, badge};

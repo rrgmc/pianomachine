@@ -165,6 +165,15 @@ impl Remote {
         self.frame.panel = (self.frame.panel != Some(id)).then_some(id);
     }
 
+    /// A right-click on panel `id`'s tab: opened here, or closed, as a click does, and the app's
+    /// own screen made to show the same (`PUT /song/panel`).
+    pub(super) fn mirror_panel(&mut self, id: PanelId) {
+        self.toggle_panel(id);
+        let value = self.frame.panel.map(PanelId::key);
+        self.channel
+            .send(Request::put("/song/panel", json!({ "value": value })));
+    }
+
     /// The other app's song list over its song (`true`, its ‹ Songs), or back to the song.
     pub(super) fn set_browsing(&mut self, browsing: bool) {
         self.press(

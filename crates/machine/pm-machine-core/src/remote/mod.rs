@@ -428,13 +428,31 @@ impl Remote {
         }
     }
 
-    /// A right-click at `at`, in the window's pixels: what a long press does on the app's panels.
+    /// A right-click at `at`, in the window's pixels: on a panel's tab, the panel opened or
+    /// closed here and on the app's own screen too; elsewhere what a long press does on the
+    /// app's panels.
     pub fn press_alt_at(&mut self, look: &Look, at: (f32, f32)) {
         if self.shown() != Shown::Song {
             return;
         }
         let frame = self.song_frame(look, Instant::now());
+        let open = self.panels_list_open() || self.frame.menu_open;
+        if !open && let Some(pm_display::FrameHit::Panel(id)) = frame.hit(at.0, at.1) {
+            return self.mirror_panel(id);
+        }
         self.press_alt_stage_panel(look, &frame, at);
+    }
+
+    /// Which way the divider under the pointer at `at` splits, for the pointer's look: a resize
+    /// arrow over a divider a press would drag, or one dragged, as over the app's own Stage.
+    #[must_use]
+    pub fn divider_split(&self, look: &Look, at: (f32, f32)) -> Option<pm_display::Split> {
+        if self.shown() != Shown::Song {
+            return None;
+        }
+        let frame = self.song_frame(look, Instant::now());
+        let covered = self.panels_list_open() || self.frame.menu_open;
+        self.divider_split_at(look, &frame, at, covered)
     }
 
     /// The pointer moved to `at` with the button held.

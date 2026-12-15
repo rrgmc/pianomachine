@@ -89,6 +89,11 @@ panel opens at its top. The wheel scrolls it; so does a drag that starts where n
 press on a control acts at once, as every press on the remote does, so a drag starting on one
 does not scroll).
 
+**A right-click on a tab opens the panel on the app's screen too** (`Remote::mirror_panel`):
+the panel is opened or closed here as a click does, and `PUT /song/panel` sends the result, the
+panel's key or `null`, so the two screens show the same panel. A left click stays this screen's,
+as above. The app's open panel is not in the state, so nothing comes back for it.
+
 **A choice the app lists opens its list here** (the decision's *nothing opens on the app's
 screen*). The API describes the language and MIDI out and in as choices of their lists' lines
 (`offer_choice`); the remote draws each row as the app does, with *Change* (`panel-change`, in the
@@ -117,8 +122,12 @@ their descriptions say. Nothing on the remote keeps a second idea of the lanes.
 
 - **The Stage** stands `Layout::parse(&stage.layout)` over this screen's stage with
   `Layout::rects`, the lanes not hidden, turned on a compact screen taller than wide as the app's
-  own compact layout is, and draws each box with `pm_display::draw_lane_box`: the app's label, the
-  inside empty. All parts is one box with the every lane's "0". The "⋯" opens the lane's menu
+  own compact layout is, and draws each box with `pm_display::draw_lane_box`: the app's label,
+  then (`draw_lane_inside`) a light after it, lit while any of the lane's parts sounds as the
+  Lanes panel's lane light is, and the lane's settings a line each, `pm_display::lane_summary`
+  (the switches on and each setting with its value, from the rows the lane's menu lists), as many
+  as the box holds. All parts is not drawn: it is the app's screen's alone, its button lit here,
+  and the remote's Stage stays (and stays arrangeable). The "⋯" opens the lane's menu
   (`pm_display::lane_menu`) here, the hourglass makes the lane the one waited on, a picture picks
   its part out.
 - **Arrange** is this screen's own, allowed where the app allows it (`StageDto.arrange`: not on a
@@ -127,7 +136,9 @@ their descriptions say. Nothing on the remote keeps a second idea of the lanes.
   dropped posts `/stage/lanes/{lane}/move` (`onto`, `to`) and is shown moved at once by `dock` or
   `swap`; *Shapes* lists `StageDto.shapes`, a pick `PUT /stage/layout`. A compact screen has the
   Lanes sheet's *Shape* instead. A divider dragged moves the layout here as it goes
-  (`Layout::drag`) and sends `PUT /stage/dividers/{divider}` with its percent.
+  (`Layout::drag`) and sends `PUT /stage/dividers/{divider}` with its percent. The pointer's
+  resize arrow is `Remote::divider_split`, which the app's `StageCursor` asks in place of its own
+  Stage's while it controls another app.
 - **One on its way.** A divider's percent and a part's color dragged in the picker are `Steady`
   requests: one is sent, and while it is on its way the next asked replaces the one waiting, so the
   last asked goes when it is answered (`stage_answered`, from `Remote::answered`).
@@ -137,8 +148,10 @@ their descriptions say. Nothing on the remote keeps a second idea of the lanes.
   name `PUT /lanes/{lane}/name`, its letter `PUT /lanes/{lane}/letter`, *New lane* `POST /lanes`,
   a part's lane, Mute, Solo and color `PUT /parts/{part}/settings/…`, the chord part `PUT
   /parts/chord-part`, a part's number `POST /parts/{part}/spotlight`, the palette's scheme View's
-  `colors`. The lists, the folds, Slim, Edit and the part picked out are this screen's; the
-  panel's Views button opens the Views list (`Remote::open_views`). Remove lane
+  `colors`. The lists, Slim and Edit are this screen's; the part picked out and the lanes
+  unfolded are this screen's and sent to the app too (`POST /parts/{part}/pick`, `PUT
+  /lanes/{lane}/open`, no press: the state carries neither), so its panels follow the remote's;
+  the panel's Views button opens the Views list (`Remote::open_views`). Remove lane
   and Reset ask twice within 2.5 s, as the app's screen does, with its words. A name is typed
   here, kept by Enter or a press elsewhere, dropped by Esc, and sent once kept. A right-click is
   the app's long press: a part's number opens its color picker, its lane chip puts it alone on a

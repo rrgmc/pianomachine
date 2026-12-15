@@ -1614,7 +1614,8 @@ bottom bar, and an empty space where the notes fall. **Remote**, in the song lis
 `192.168.1.5`, the port then 7370). Type each, choose **Connect**, and the screen becomes the
 other app's: Play and Pause, Restart, the seek bar, the loop and the title row's *All parts*,
 *Stage* and parts band buttons work that app, and what it does, from its own screen or anyone
-else's, shows here as it happens.
+else's, shows here as it happens. *All parts* switches the other app's screen alone: the remote
+keeps its Stage, so the lanes stay at hand.
 
 While the other app shows its song list, so does the remote, and it works as your own: type to
 search, choose a filter (All, Recent, a package, a favorites folder, the songs' language), switch
@@ -1634,7 +1635,9 @@ with it; leaving brings your own language back, unchanged.
 them: at the side on a computer or a tablet, and on a phone a sheet at a time from the menu, as on
 the app. Each switch, choice and button sets that app at once. A section folded, or the panel
 scrolled (the wheel, or a finger dragged from a place no control takes), stays as you leave it
-here, and the other app's own panels are not changed. A choice the app picks from a list (its
+here, and the other app's own panels are not changed. A **right-click** on a panel's tab (Lanes,
+Parts, Practice, View, Settings) opens or closes it here and on the other app's screen too, to
+show it there. A choice the app picks from a list (its
 **Language**, **MIDI out** and **MIDI in**, and the title row's MIDI tags) opens the list here,
 never on the other app's screen. What only the other app's own screen does (choosing a bank file
 or the views folder, who may reach it, Bluetooth, its address card) is left out, or shown with
@@ -1647,13 +1650,17 @@ on the screen, and the remote keeps trying until it answers. Esc, or a phone's B
 is open and then leaves, back to your own song list. The app controlled last is filled in the next
 time. On the same computer the address is `127.0.0.1:7370` and needs no code.
 
-The Stage shows the other app's lanes where it has them, each box with its letter, its name and
-its parts' pictures, and empty: the notes are on the other screen. **Lanes** and **Parts** open the
+The Stage shows the other app's lanes where it has them, each box with its letter, its name, its
+parts' pictures and a light lit while they sound, and under them what the lane is set to (I play,
+Solo, *Shows*, *Drawn as*, *Simplify* and the rest, as its **⋯** lists them): the notes are on the
+other screen. Drag the gap between two boxes to resize them; the pointer shows the arrow over it. **Lanes** and **Parts** open the
 same panels as on that app and set up its lanes and parts: I play, Solo, Hide, each lane's
-settings, names, new lanes, which lane a part plays on, Mute, Solo, colors and the chord part.
+settings, names, new lanes, which lane a part plays on, Mute, Solo, colors and the chord part. A
+part picked in either panel, or a lane's parts unfolded or folded, is picked or unfolded on the
+other app's panels too.
 Remove lane and **Reset** ask for a second press, as on the app. Where that app lets its boxes be
 arranged, **Arrange** in the Lanes panel moves them here: drag a box onto another's edge or middle,
-pick a shape, or drag the gap between two boxes. A right-click on a part's number opens its color
+or pick a shape. A right-click on a part's number opens its color
 picker. A phone's screen, small, has the Lanes panel as a sheet, with **Shape** for the shapes.
 
 For one run, `--remote ADDRESS` (with `--remote-code CODE` for one on the network) starts the app
