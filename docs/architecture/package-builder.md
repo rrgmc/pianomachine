@@ -148,6 +148,32 @@ header's machine tag (`Chrome::app`) says where the ▶ plays; `POST /settings/p
 and the port and refreshes the page, asking the app nothing, since its API is off until the player
 turns it on.
 
+**Send to a song library** ([the decision](../decisions/curation.md#the-builder-sends-packages-to-a-song-library-never-to-an-app)),
+the library half of KaraokeMachine's machine panel and its upload:
+
+- **The choice** is `pm_curation::chosen` (KaraokeMachine's `km_curation::chosen`): one `Chosen`
+  (`url`, `id`, `name`, `code`) as JSON in the `library` setting of the folder's database;
+  `moved` follows it to a new address, `forget` clears it.
+- **The client** is `library.rs`, beside `app.rs`: `discover` (refused unless `app` is
+  `pm-library`, so an app is said to be one), `check_code` (`GET /api/v1/packages` with
+  `x-pm-code`, which only a code the library knows, or this computer, gets an answer to) and
+  `upload_package` (`POST /api/v1/admin/packages/upload`, one `file` part, a fifteen-minute
+  timeout). `LibraryError` turns `code_needed` and `wrong_code` into `WrongCode`, said with the
+  code box asked for again; `base_url` makes a typed address a base URL with port 7372.
+- **Settings' panel** (`library_panel.html`, `views::LibraryPanel`) posts the code and either the
+  address box or a found row (`found`, `found_id`) to `POST /settings/library`, which asks
+  `/discover`, the id when a row was picked, and the code, and only then saves; the panel comes back
+  whole with what happened. Inside it `#libraries-found` asks `POST /settings/discover` on load and
+  every three seconds for `discovered.html`'s rows (`views::discovered_rows`).
+- **Looking** is `State::libraries_found`: a `pm_api::discover::Finder` for `LIBRARY_SERVICE` at
+  port 7372 (mDNS and the sweep), started by the first call and kept for the run, never by
+  `State::new`, so a test opens no socket unless it asks.
+- **Send** is `POST /packages/{id}/send` (`handlers::send_package`): `build_into` the Build tab's
+  file, as Build does, then `State::reach_library`, which asks `/discover` at the address kept and,
+  when the id does not answer there, looks for it among the libraries found for up to four seconds
+  (`library::followed`) and follows it (`chosen::moved`); the bytes are read and uploaded, and the
+  library's report shown under the buttons.
+
 ## Editing a song's parts
 
 A song's parts page, `GET /songs/{id}/parts` (`handlers::song_parts_page`, `song_parts_page.html`,
@@ -225,7 +251,12 @@ near-identical version. `pm-package-builder/tests/server.rs` drives the router o
 corpus with no audio device and with the person's recent list and language left alone
 (`State::remember_nothing`): Open, scan, rows, row actions, a confirmed bulk tag, a package built,
 every page, both languages, the language picker and the guards; and the ▶ set to the app, against
-`pm-api`'s in-memory app on a free port, then with the app gone. Checked by hand: the pages in the
+`pm-api`'s in-memory app on a free port, then with the app gone; and Send, against a real
+`pm-library` on a free port seen from the home network (`Library::serve_seen_from`): an app refused
+as a library, a wrong code refused and nothing kept, a found row answering with another id refused,
+the library chosen, a package built and landing in it, a code it no longer takes said. Checked by
+hand: a scratch `pm-library` and the Builder over `tools/dev/screenshots/` songs, a wrong code
+refused on Settings and an eighteen-song package sent and replaced (2026-12-15). Earlier, by hand: the pages in the
 real tool over a 405-file sample of the corpus (scan in under a second), test play, the favorite
 picker, the Portuguese pages; and the parts panel over three corpus songs (a merge, a split by track,
 renames, refusals, test play's play, seek, mutes and pause, the list's mark and filter).

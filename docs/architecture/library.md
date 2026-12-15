@@ -45,6 +45,11 @@ name with that prefix); another version of the same id is then deleted.
 `Advert::start_as`, `Finder::start_for` and the sweep take one. A remote never lists a library,
 and a device choosing a library never lists an app.
 
+**What sends packages to it**: the library's own page and a device's admin page, and the Package
+Builder's *Send*, which takes the same `POST /api/v1/admin/packages/upload` with the code in
+`x-pm-code` and finds libraries with `Finder::start_for(&LIBRARY_SERVICE, …)`
+([`package-builder.md`](package-builder.md)).
+
 ## A device's side: `pm_machine_core::library`
 
 | Piece | Does |

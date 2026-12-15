@@ -1721,7 +1721,8 @@ and from another device it asks for it once, as PianoMachine's page does. **Song
 library's packages: **Send packages** (or drop `.pmpkg` files on the page) adds them, a newer
 version of a package replacing the older, and **Take away**, pressed twice, removes one from every device.
 **Library** shows its name, which you can change, its address and code, and how many packages and
-songs it holds. It listens on port 7372; `--port N` picks another, and `--data-dir DIR` keeps its
+songs it holds. The PM Package Builder can send its packages there too
+([Sending packages to a song library](#the-pm-package-builder)). It listens on port 7372; `--port N` picks another, and `--data-dir DIR` keeps its
 packages and settings somewhere other than the usual place.
 
 **A read password**, set on the Library tab, keeps devices that do not know it from copying the
@@ -1774,7 +1775,7 @@ Builder.
 | **Folders** | How many songs each folder has, and their average suitability. |
 | **Duplicates** | Identical files count as one song; songs that play the same notes are grouped, with the best one shown. |
 | **Lyrics** | Search the songs' words. |
-| **Settings** | Language, where songs play, and importing from KaraokeMachine. |
+| **Settings** | Language, where songs play, the song library packages are sent to, and importing from KaraokeMachine. |
 
 **The song list.** Filter by words, artist, A–Z, suitability, lyrics suitability, your score, parts,
 edited parts, language, tags, lyrics, favorites, copies, newest, every version, in no package, or
@@ -1842,6 +1843,20 @@ set **Playing from outside** (under General) to **This device** or **Home networ
 remembers ([Playing from outside](#playing-from-outside)). It listens on port 7370; `--api-port N`
 moves it (type that port in Settings' "PianoMachine's port"), `--api` turns it on for one run and
 `--no-api` off.
+
+**Sending packages to a song library.** A package's page can send it to a
+[song library](#a-song-library-for-the-house), which then has it for every PianoMachine that uses
+the library. Choose the library once, on Settings under **Song library**: type its **code** (the six
+digits `pm-library` prints when it starts and shows on its page on its own computer; a library on
+the same computer needs none), then pick it from the libraries found on the home network, or type
+its address (`192.168.1.20`, the port then 7372) and choose **Use this library**. The Builder asks
+the address first: an app or anything else that is not a song library is refused, and so is a
+wrong code, which it asks for again. The choice is kept with the folder. Then, on a package's
+**Build** tab, **Send to …** beside **Build** builds the package into the file shown and sends it;
+the line under it says what the library did (added, or replaced an older version). A library whose
+address changes is found again on the home network. Packages go to a library only: ▶ plays on this
+computer, here or in PianoMachine, and never on a library. **Stop sending to it** forgets the
+library.
 
 **Importing from KaraokeMachine.** Settings can import the song names, languages, notes and chosen
 favorites from KaraokeMachine's Package Builder (its `.kmbuild` file). An imported favorite is named
