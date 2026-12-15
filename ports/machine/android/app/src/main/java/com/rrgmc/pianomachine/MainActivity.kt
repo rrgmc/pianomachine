@@ -3,6 +3,7 @@ package com.rrgmc.pianomachine
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -33,6 +34,15 @@ class MainActivity : SDLActivity() {
 
     /** Bluetooth MIDI keyboards, found and kept connected; made with the activity. */
     private var bluetooth: BluetoothMidi? = null
+
+    /**
+     * Held while the app is on screen, so mDNS hears the network: the remote's list finds the
+     * other apps, and an app listening on the home network answers a remote looking for it
+     * (pm-api's `discover`). Android drops multicast while no lock is held, and says nothing.
+     * Held here rather than around each look from Rust, which keeps the native side free of
+     * calls into Java; KaraokeMachine's remote does the same.
+     */
+    private var multicast: WifiManager.MulticastLock? = null
 
     /**
      * Takes the launch intent away from SDL before handing over, and opens its document here.
@@ -116,6 +126,20 @@ class MainActivity : SDLActivity() {
         super.onPause()
     }
 
+    /**
+     * On screen: take the multicast lock. `onStart`/`onStop` rather than `onResume`/`onPause`, so a
+     * dialog over the app does not stop it being found.
+     */
+    override fun onStart() {
+        super.onStart()
+        takeMulticast()
+    }
+
+    override fun onStop() {
+        dropMulticast()
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         bluetooth?.resume()
@@ -124,7 +148,31 @@ class MainActivity : SDLActivity() {
     override fun onDestroy() {
         bluetooth?.close()
         bluetooth = null
+        dropMulticast()
         super.onDestroy()
+    }
+
+    /** Takes the multicast lock, once; a device without Wi-Fi has none to take, and needs none. */
+    private fun takeMulticast() {
+        if (multicast?.isHeld == true) {
+            return
+        }
+        try {
+            // The application's context, so the lock never outlives an activity that held it.
+            val wifi = applicationContext.getSystemService(WIFI_SERVICE) as? WifiManager ?: return
+            multicast = wifi.createMulticastLock("pianomachine-mdns").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "no multicast lock: the apps on the network are not found", e)
+        }
+    }
+
+    /** Lets the multicast lock go, if held. */
+    private fun dropMulticast() {
+        multicast?.let { if (it.isHeld) it.release() }
+        multicast = null
     }
 
     /**
