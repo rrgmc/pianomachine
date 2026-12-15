@@ -19,7 +19,7 @@
 use sdl3::render::FRect;
 
 use crate::color::Scheme;
-use crate::controls::{ControlHit, WaitOctaves};
+use crate::controls::{ControlHit, WaitChord, WaitOctaves};
 use crate::frame::PanelId;
 use crate::lane::Letter;
 use crate::lanes::{LaneSetting, LanesHit};
@@ -445,6 +445,9 @@ impl SideHit {
             Self::Control(control) => control_name(control),
             Self::ClickVolume(_) => "click-volume",
             Self::WaitOctaves(_) => "wait-octaves",
+            Self::WaitChord(_) => "wait-chord",
+            Self::WaitBass => "wait-bass",
+            Self::WaitLane(_) => "wait-lane",
             Self::LyricsTwoLines => "lyrics-two-lines",
             Self::LyricsPosition(_) => "lyrics-position",
             Self::LastChord => "last-chord",
@@ -560,6 +563,7 @@ impl SideHit {
             Self::LyricsTwoLines,
             Self::LastChord,
             Self::HitLine,
+            Self::WaitBass,
             Self::EveryGrid,
             Self::GridSpeed,
             Self::GridDrums,
@@ -595,6 +599,8 @@ impl SideHit {
         hits.extend(LyricsPosition::ALL.map(Self::LyricsPosition));
         hits.extend(StaffLine::ALL.map(Self::StaffLine));
         hits.extend(WaitOctaves::ALL.map(Self::WaitOctaves));
+        hits.extend(WaitChord::ALL.map(Self::WaitChord));
+        hits.extend(crate::lane::Letter::ALL.map(Self::WaitLane));
         hits.extend(ScreenOn::ALL.map(Self::ScreenOn));
         hits.extend(RollChords::ALL.map(Self::RollChords));
         hits.extend(LyricChords::ALL.map(Self::LyricChords));
@@ -628,6 +634,8 @@ impl SideHit {
             Self::LyricsPosition(position) => Some(position.name()),
             Self::StaffLine(line) => Some(line.name()),
             Self::WaitOctaves(octaves) => Some(octaves.name()),
+            Self::WaitChord(chord) => Some(chord.name()),
+            Self::WaitLane(letter) => Some(LETTERS[letter.index()]),
             Self::ScreenOn(choice) => Some(choice.name()),
             Self::RollChords(chords) => Some(chords.name()),
             Self::LyricChords(chords) => Some(chords.name()),
@@ -833,9 +841,10 @@ mod tests {
         assert_eq!(practice.title, "Practice");
         assert_eq!(
             practice.groups.len(),
-            3,
-            "speed and transpose, the clicks, the loop"
+            4,
+            "speed and transpose, the play aids, the clicks, the loop"
         );
+        assert!(practice.row("hit-line").is_some() && practice.row("dim-sounding").is_some());
         assert!(practice.groups.iter().all(|g| g.section.is_none()));
         let speed = practice.row("speed").expect("speed");
         assert_eq!(speed.label, "Speed");

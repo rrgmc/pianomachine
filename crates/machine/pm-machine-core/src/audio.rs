@@ -245,6 +245,8 @@ mod tests {
             click_volume: 60,
             wait: false,
             wait_octaves: pm_display::WaitOctaves::Any,
+            wait_chord: pm_display::WaitChord::Steady,
+            wait_bass: true,
         };
         let commands = restore_commands(&practice, Some(song()), true);
         let names: Vec<String> = commands.iter().map(describe).collect();
@@ -256,6 +258,8 @@ mod tests {
                 "CountIn false",
                 "ClickVolume 60",
                 "WaitOctaves 255",
+                "WaitChordTime 2000000",
+                "WaitBassOptional true",
                 "Load 7",
                 "Loop 10000000-20000000",
                 "Transpose -2",
@@ -312,6 +316,8 @@ mod tests {
                 "CountIn true",
                 "ClickVolume 100",
                 "WaitOctaves 1",
+                "WaitChordTime 1000000",
+                "WaitBassOptional false",
                 "Load 7"
             ],
             "A alone loops nothing, no transpose, no seek to the start, no MIDI"
@@ -328,6 +334,8 @@ mod tests {
                 "CountIn true",
                 "ClickVolume 100",
                 "WaitOctaves 1",
+                "WaitChordTime 1000000",
+                "WaitBassOptional false",
                 "MidiOut true"
             ],
             "no song: only the settings"
@@ -352,6 +360,8 @@ mod tests {
             Command::MidiOut(on) => format!("MidiOut {on}"),
             Command::Wait(points) => format!("Wait {}", points.is_some()),
             Command::WaitOctaves(octaves) => format!("WaitOctaves {octaves}"),
+            Command::WaitChordTime(us) => format!("WaitChordTime {us}"),
+            Command::WaitBassOptional(on) => format!("WaitBassOptional {on}"),
         }
     }
 }

@@ -1,0 +1,1 @@
+- In wait mode, a chord with its bass doubled above, played an octave low, marked the bass as struck instead of the note played with the rest of the chord.
