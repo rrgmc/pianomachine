@@ -183,6 +183,7 @@
 //! unless another is named. See `pm_display::panels`.
 
 mod bank;
+mod controlling;
 mod lane_args;
 mod machine;
 mod register;
@@ -549,13 +550,13 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--parts-band on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
-                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--staff-durations on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [SONG.mid | PACKAGE.pmpkg]\n       \
+                     [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--staff-durations on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
-                     [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
+                     [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
 struct Args {
@@ -572,6 +573,9 @@ struct Args {
     song: Option<PathBuf>,
     play: bool,
     screenshot: Option<PathBuf>,
+    /// Another app to control from the start, for this run only (`--remote ADDRESS`, its code
+    /// with `--remote-code`); with `--screenshot`, its song screen once it answers.
+    remote: Option<pm_machine_core::remote::RemoteTarget>,
     /// The search a browser screenshot shows.
     search: String,
     at_us: u64,
@@ -859,6 +863,7 @@ fn parse_args(
         song: None,
         play: false,
         screenshot: None,
+        remote: None,
         search: String::new(),
         at_us: 0,
         mute: Vec::new(),
@@ -1011,6 +1016,21 @@ fn parse_args(
             Some("--no-timelines") => args.timelines = false,
             Some("--drums") => args.drums = true,
             Some("--by-channel") => args.by_channel = true,
+            Some("--remote") => {
+                let typed = it.next().and_then(|s| s.into_string().ok());
+                let (host, port) = typed
+                    .as_deref()
+                    .and_then(pm_machine_core::remote::connect::parse_address)
+                    .context("--remote needs an address, such as 192.168.1.5:7370")?;
+                let target = args.remote.get_or_insert_default();
+                (target.host, target.port) = (host, port);
+            }
+            Some("--remote-code") => {
+                let code = it.next().and_then(|s| s.into_string().ok());
+                let code = code.filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_digit()));
+                args.remote.get_or_insert_default().code =
+                    code.context("--remote-code needs the six digits")?;
+            }
             Some("--no-api") => args.api = Some(Listening::Off),
             Some("--api") => args.api = Some(Listening::ThisDevice),
             Some("--api-network") => args.api = Some(Listening::HomeNetwork),
@@ -2738,6 +2758,11 @@ struct App {
     /// The card with that address, its QR code and the code, while it is open: over either
     /// screen, as a list is.
     api_card: Option<ChoiceList>,
+    /// Another app controlled from this one, while it is: the window's input and drawing are
+    /// its remote's ([`controlling`]).
+    controlling: Option<pm_machine_core::remote::Remote>,
+    /// The list asking where that app is, while it is open over the song list.
+    remote_form: Option<pm_machine_core::remote::ConnectForm>,
     /// Whether a television's empty song list has shown the card once: BACK closes it, and it
     /// stays closed.
     empty_card_shown: bool,
@@ -4443,6 +4468,9 @@ impl App {
         }
         if let Some(card) = &self.api_card {
             return Some(card.clone());
+        }
+        if let Some(form) = &self.remote_form {
+            return Some(form.view());
         }
         if let Some(list) = &self.language_list {
             return Some(list.view());
@@ -6631,6 +6659,7 @@ impl App {
     /// screen, so only while the search box has been tapped or a name is being typed.
     fn wants_text(&self) -> bool {
         !ON_SCREEN_KEYBOARD
+            || self.remote_wants_text()
             || self.lane_naming.is_some()
             || self.views_menu.as_ref().is_some_and(Menu::renaming)
             || self.songs.naming_folder()
@@ -8482,6 +8511,7 @@ impl App {
                 Told::Load(path) => self.load(&path),
                 Told::Scan(folder) => self.open_scanner(Some(folder)),
                 Told::Page => self.open_page_card(),
+                Told::Remote => self.open_remote_form(),
             }
         }
     }
@@ -9360,6 +9390,13 @@ fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
 /// Draws one frame at `--at` into a BMP, with no sound, and returns: the song given (a package's
 /// first song), or the browser.
 fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path) -> Result<()> {
+    if let Some(target) = &args.remote {
+        app.start_remote(target.clone());
+        app.set_frame(canvas);
+        app.settle_remote();
+        app.draw_remote(canvas).context("drawing")?;
+        return pm_machine_core::window::save_frame(canvas, out);
+    }
     if args.language_list {
         app.language_list = Some(language::LanguageList::new(args.locale.as_deref()));
     }
@@ -9545,6 +9582,8 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
         // The camera took it.
     } else if app.api_card_click(room, x, y) {
         // The API's card took it.
+    } else if app.remote_form_click(room, x, y) {
+        // The list asking where another app is took it.
     } else if app.language_click(room, x, y) {
         // The language list took it.
     } else if app.favorites_click(room, x, y) {
@@ -9629,6 +9668,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     );
     // A favorites folder's list offers the camera where there is one to read with.
     songs.scan_offered = scan::AVAILABLE;
+    // Every app but a television's can be another's remote; a television is the one controlled.
+    songs.remote_offered = !pm_machine_core::tv::is_tv();
     // The build, at the song list's footer, but not in a screenshot: the README's pictures would
     // change at every release.
     songs.version = args.screenshot.is_none().then_some(SONG_LIST_VERSION);
@@ -9768,6 +9809,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         api_code,
         api_address: None,
         api_card: None,
+        controlling: None,
+        remote_form: None,
         empty_card_shown: false,
         highlight: None,
         highlight_at: (0.0, 0.0),
@@ -9837,6 +9880,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     if let Err(e) = app.open_audio() {
         tracing::error!("no audio: {e}");
         app.device = Device::never_opened(e);
+    }
+    if let Some(target) = args.remote.clone() {
+        app.start_remote(target);
     }
     if let Some(song) = &args.song {
         app.open(song);
@@ -9984,6 +10030,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             let grid = app.grid(&canvas);
             app.set_frame(&canvas);
             let pixels = app.frame_size;
+            // Another app controlled takes the input meant for the screens.
+            if app.remote_event(&canvas, &event) {
+                continue;
+            }
             match event {
                 Event::Quit { .. } => break 'running,
                 // A device's app leaving the screen (another app, the home screen, the lock). The
@@ -10025,6 +10075,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         // The camera took it.
                     } else if app.api_card_key(key) {
                         // The API's card took it.
+                    } else if app.remote_form_key(key, keymod) {
+                        // The list asking where another app is took it.
                     } else if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
                     } else if app.favorites_key(key, keymod) {
@@ -10042,6 +10094,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     }
                 }
                 Event::TextInput { .. } if app.scanner.is_some() => {}
+                Event::TextInput { text, .. } if app.remote_form_text(&text) => {}
                 Event::TextInput { text, .. } if app.songs.naming_folder() => {
                     app.songs.type_folder_name(&text);
                 }
@@ -10388,6 +10441,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             stage_cursor.show(app.pointer.at().and_then(|at| app.stage_cursor(at)));
         }
         app.poll_battery();
+        let remote_moved = app.poll_remote();
         let ordered = app.take_orders();
         if ordered == Some(true) {
             // A curator pressed Play in the Builder: show them the song where it plays.
@@ -10408,7 +10462,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             || app.fling.is_some()
             || app.touch.is_some()
             || app.spotlight.is_some()
-            || app.scanner.is_some();
+            || app.scanner.is_some()
+            || remote_moved;
         let shown = pacing::Shown {
             position_us,
             playing,
@@ -10420,7 +10475,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         let events_done = Instant::now();
         let mut song_at = None;
-        if app.browsing || app.loaded.is_none() {
+        if app.controlling.is_some() {
+            app.draw_remote(&mut canvas).context("drawing")?;
+        } else if app.browsing || app.loaded.is_none() {
             app.draw_browser(&mut canvas).context("drawing")?;
         } else {
             app.set_frame(&canvas);

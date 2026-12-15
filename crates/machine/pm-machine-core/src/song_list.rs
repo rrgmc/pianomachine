@@ -71,6 +71,9 @@ pub enum Told {
     /// Show the card with the page's address, its QR code and the code: a television's title row
     /// asked.
     Page,
+    /// Ask where another app is, to control it as its remote: the title row's Remote asked
+    /// ([`SongList::remote_offered`]).
+    Remote,
     /// Open the camera to read a folder's QR code into the favorites folder of this name (as it
     /// is kept, [`FavoriteFolder::name`]): a folder's list asked, where the app offers it
     /// ([`SongList::scan_offered`]).
@@ -140,6 +143,9 @@ pub struct SongList {
     /// Whether a folder's list offers to scan a QR code into it: the app opens the camera when
     /// told [`Told::Scan`]. The app on a computer does.
     pub scan_offered: bool,
+    /// Whether the title row offers to control another app as its remote: the app says
+    /// [`Told::Remote`]. Everywhere but on a television, which is the app controlled.
+    pub remote_offered: bool,
     /// A favorites file to ask for, which [`SongList::ask`] does with the system's dialog.
     favorites_file_wanted: Option<FileJob>,
     /// The favorites file dialog open, and what the file is for.
@@ -267,6 +273,7 @@ impl SongList {
             lists,
             favorites_menu: None,
             scan_offered: false,
+            remote_offered: false,
             favorites_file_wanted: None,
             favorites_file_pick: None,
             song_file_wanted: false,
@@ -345,6 +352,7 @@ impl SongList {
                 open_folder: SONG_FILE_DIALOG,
                 install: install_offered(),
                 page,
+                remote: self.remote_offered,
                 folder: folder.as_deref(),
                 footer: &footer,
                 version: self.version,
@@ -662,6 +670,7 @@ impl SongList {
             Some(BrowserHit::Folders) => self.open_folder_list(settings),
             Some(BrowserHit::Install) => self.want_package_file(),
             Some(BrowserHit::Page) => self.tell(Told::Page),
+            Some(BrowserHit::Remote) => self.tell(Told::Remote),
             Some(BrowserHit::Table(table)) => remember(settings, |s| s.display.song_table = table),
             Some(BrowserHit::Language) => self.open_language_list(),
             Some(BrowserHit::Packages) => self.open_filter_list(song_filter::Group::Packages),

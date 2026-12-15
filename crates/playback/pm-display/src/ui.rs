@@ -201,6 +201,9 @@ pub enum Glyph {
     Qr,
     /// An hourglass, sand in its lower bulb: the lane wait mode waits on.
     Hourglass,
+    /// A television's remote: a tall box, a round button and two small ones under it: another
+    /// app controlled from this one.
+    Remote,
 }
 
 impl Glyph {
@@ -255,7 +258,8 @@ impl Glyph {
             | Self::Lyrics
             | Self::Colors
             | Self::Qr
-            | Self::Hourglass => return None,
+            | Self::Hourglass
+            | Self::Remote => return None,
         })
     }
 }
@@ -494,6 +498,21 @@ impl Picture for Glyph {
                 );
                 pen.convex(&[p(12.0, 15.5), p(16.0, 19.5), p(8.0, 19.5)], color);
             }
+            Self::Remote => {
+                // The remote's body, a round button near its top, and two small ones under it.
+                pen.stroke(
+                    &[p(7.5, 2.5), p(16.5, 2.5), p(16.5, 21.5), p(7.5, 21.5)],
+                    true,
+                    w,
+                    color,
+                );
+                pen.stroke(&g.arc(12.0, 8.0, 2.6, 0.0, 360.0), true, w, color);
+                let u = r.w / 24.0;
+                for y in [14.0, 17.5] {
+                    let c = p(12.0, y);
+                    pen.circle((c.x, c.y), 1.2 * u, color);
+                }
+            }
             _ => unreachable!("{self:?} is drawn as a sm-ui shape"),
         }
     }
@@ -503,7 +522,7 @@ impl Picture for Glyph {
 mod tests {
     use super::*;
 
-    const ALL: [Glyph; 47] = [
+    const ALL: [Glyph; 48] = [
         Glyph::Back,
         Glyph::Parts,
         Glyph::Lanes,
@@ -551,6 +570,7 @@ mod tests {
         Glyph::Colors,
         Glyph::Qr,
         Glyph::Hourglass,
+        Glyph::Remote,
     ];
 
     #[test]

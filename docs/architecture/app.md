@@ -35,12 +35,14 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 | `song_list.rs` | the song list itself (`SongList`): the catalog, its check, the lists opened from it, the system's dialogs, what a click or a key does there, and its picture through `pm-display`; what only an app can do it tells as `Told` |
 | `words.rs`, `language.rs`, `i18n/` | the catalogs (the full app's too, for now), the language spoken and its list |
 | `window.rs`, `form.rs`, `touch.rs`, `pacing.rs` | SDL started and the window opened (`start`), a frame written to a file (`save_frame`), the window's place remembered, its safe area (`safe_area`, `SDL_GetWindowSafeArea` in the crate's second `unsafe` block; `safe_area_pixels`, and `draw_in` to draw in a room of it); its size, touch sizes and a faked safe area chosen at run time (`Form`: `--window`, `--touch`, `--phone`, `--safe-area`, `Insets`, whose `room` is what they leave of a window); touch gestures, when to draw; the orientations a device turns to (`orientations_for`) |
+| `remote/` | the app as another app's remote: its client, the copy of its state, the screen drawn from it, the address typed ([remote.md](remote.md)) |
 | `compact.rs` | whether the window lays the app out whole or compact (`Fit`) and how far ahead a compact screen shows (`lookahead_for`) |
 | `ioscfg.rs`, `phone.rs`, `lib.rs` | the iOS container's folders, the run on a device (`run_on_phone`, the panic logger), `install_logging` |
 
 **`pianomachine` keeps the full app**: `lib.rs` (the command line, `App`, `Loaded`, the event loop,
 the screenshot), `bank.rs` (what the Settings panel does with the bank), `views.rs` and
-`views_menu.rs` (song views), `machine.rs` (the API's controller) and `register.rs`. Its `lib.rs`
+`views_menu.rs` (song views), `machine.rs` (the API's controller), `controlling.rs` (another app
+controlled: the remote given the window's input and drawing) and `register.rs`. Its `lib.rs`
 names the core's modules with `use`, so `crate::words`, `crate::settings` and the rest read as they
 did. The file names below are the module's, in whichever crate holds it.
 
