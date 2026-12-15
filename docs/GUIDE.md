@@ -1610,10 +1610,14 @@ Settings panels, and arrange the Stage and set up the lanes and the parts. The r
 The app on a phone, a tablet or a computer can work another PianoMachine on the home network, a
 television's across the room for one: it shows that app's song screen with its title row and its
 bottom bar, and an empty space where the notes fall. **Remote**, in the song list's title row
-(everywhere but on a television), asks for the other app's **address** and **code**, the ones its
-**From a phone** card shows (the address may be typed as the card shows it, or just
-`192.168.1.5`, the port then 7370). Type each, choose **Connect**, and the screen becomes the
-other app's: Play and Pause, Restart, the seek bar, the loop and the title row's *All parts*,
+(everywhere but on a television), lists the PianoMachines it finds on the home network, each by
+its device's name and address (a television by its model, a computer by its name), while the
+other app has *Playing from outside* on **Home network**. Pick one: the first time, type the
+**code** its **From a phone** card shows; after that the app is connected to at once, even when
+the network has given it another address. An app it does not find, on a network that keeps
+devices apart, is reached by typing its **address** and **code** instead (the address may be
+typed as the card shows it, or just `192.168.1.5`, the port then 7370), or by pointing a phone's
+camera at the card's second QR code. Choose **Connect**, and the screen becomes the other app's: Play and Pause, Restart, the seek bar, the loop and the title row's *All parts*,
 *Stage* and parts band buttons work that app, and what it does, from its own screen or anyone
 else's, shows here as it happens. *All parts* switches the other app's screen alone: the remote
 keeps its Stage, so the lanes stay at hand.
@@ -1650,6 +1654,10 @@ While it controls another app, this one plays nothing. An app switched off or ou
 on the screen, and the remote keeps trying until it answers. Esc, or a phone's Back, closes what
 is open and then leaves, back to your own song list. The app controlled last is filled in the next
 time. On the same computer the address is `127.0.0.1:7370` and needs no code.
+
+An app on the home network says it is there, with its device's name, its version and an id, but
+never its code, which only its own screen shows. On an iPhone or an iPad, the first look asks
+whether PianoMachine may find devices on your local network: allow it, or the list stays empty.
 
 The Stage shows the other app's lanes where it has them, each box with its letter, its name, its
 parts' pictures and a light lit while they sound, and under them what the lane is set to (I play,

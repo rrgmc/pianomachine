@@ -50,6 +50,13 @@ device of the home network is simulated (`pm_api::Server::start_seen_from`, in
 [the API's notes](docs/architecture/api.md#testing)). The one test that listens on every address
 is ignored, and Linux CI runs it with `--ignored`.
 
+No mDNS socket is opened by a checkout's runs and tests either: `.cargo/config.toml` sets
+`PM_NO_MDNS=1`, since Windows asks its firewall about every new build. `task test-mdns` announces
+an app and finds it over this machine's network (it may ask the firewall once); `PM_NO_MDNS=0`
+asks for mDNS in a run, to try the remote's list finding a trial app. The list's sweep of the
+network is plain TCP and runs either way, at the remote's own API port, so trial runs on
+`--api-port 7570` find each other and never the apps on 7370.
+
 ## Running from source
 
 | Task | Does |

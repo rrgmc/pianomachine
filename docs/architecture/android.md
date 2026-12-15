@@ -163,6 +163,15 @@ starts in: SDL narrows it when it makes the window, from the `SDL_ORIENTATIONS` 
 Android's `sw600dp` line between a phone and a tablet, turns to portrait and both landscapes; from
 there up it stays landscape. The window's size then picks the layout, compact or whole.
 
+**A multicast lock while on screen** (2026-12-15): `MainActivity` takes a
+`WifiManager.MulticastLock` in `onStart` and lets it go in `onStop`, so mDNS hears the network
+(the remote's list finding the other apps, an app on the home network answering a remote; see
+[the remote's notes](remote.md#finding-the-app)). Android drops multicast while no lock is held,
+and says nothing. The manifest asks `CHANGE_WIFI_MULTICAST_STATE` and declares
+`android.hardware.wifi` not required, which the permission would otherwise imply (KaraokeMachine's
+Ethernet television lesson). The device's name the app announces is its model, read from the
+system properties (`pm-machine-core`'s `device_name/android.rs`).
+
 **`MainActivity`**, in Kotlin, is SDL's `SDLActivity` with `getLibraries()` naming `SDL3`,
 `SDL3_ttf` and `pm_machine_android`, and the methods
 Rust calls (see [Rust calling the activity](#rust-calling-the-activity)): `requestAudioFocus`,

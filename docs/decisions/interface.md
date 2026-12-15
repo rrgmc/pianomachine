@@ -1713,7 +1713,9 @@ KaraokeMachine's other routes come as PianoMachine needs them.
   *Playing from outside*, starts and stops it and is remembered; `--api` turns it on for one run,
   and `--api-port N` turns it on at that port. A tablet has no Settings row at all, since no
   Package Builder can run beside it.
-- **There is no `discover` route** (2026-12-03). It said what the app was, for a Builder that was
+- ~~**There is no `discover` route**~~ (2026-12-03; *reversed 2026-12-15: `GET /discover` answers
+  a remote's sweep, see [the remote finds the
+  apps](#the-remote-finds-the-apps-on-the-home-network-and-asks-a-code-once)*). It said what the app was, for a Builder that was
   given an address to check; the Builder now reaches the loopback address at a port, so there is
   nothing to discover. What it answered (the app's name, version and song count) had no other
   reader; see
@@ -1776,8 +1778,8 @@ notes](../architecture/api.md)).
   code.
 - ~~**Still not a remote**~~: *reversed the same day by the admin page, which plays, pauses, seeks
   and opens a song and sets it up.* A route still comes with a reason for it.
-- **No discovery yet**: the screen shows the address and its QR code. KaraokeMachine's mDNS comes
-  with a tool that looks for an app on the network.
+- ~~**No discovery yet**~~: *since 2026-12-15 the app announces itself over mDNS and answers a
+  sweep, for [the remote's list](#the-remote-finds-the-apps-on-the-home-network-and-asks-a-code-once).*
 - **Wrong codes are counted** (2026-12-13): five wrong from one address, or twenty from all of
   them, within a minute, and every code is refused for the rest of it, so six digits cannot be
   tried through. A page gives the code once and keeps it in a cookie; a program sends it in a
@@ -1980,7 +1982,9 @@ for a device without the app.
   with its own camera. One code cannot serve both: a browser opens the page's address, the system
   only hands the app a link of its own scheme. Typing the address and the code stays for a device
   without a camera. The app it controlled is remembered and found again, and an app switched off is the
-  normal case, said on the screen, not a failure.
+  normal case, said on the screen, not a failure. *Since 2026-12-15 [the remote finds the apps on
+  the home network](#the-remote-finds-the-apps-on-the-home-network-and-asks-a-code-once), and the QR
+  code is one way in of three.*
 - **The routes over HTTP and server-sent events, no WebSocket** (2026-12-15, measured on a
   Google TV Streamer): a divider's step answers in 6 to 23 ms and play or pause in under 40, so a
   drag with one request on its way glides. A WebSocket carrying the same routes was held in
@@ -2009,6 +2013,43 @@ for a device without the app.
   the remote can open a panel without covering the notes across the room.
 - **What still holds from [There is no phone remote](#there-is-no-phone-remote)**: a screen
   within reach is driven on its own screen, and nothing there gives way to the remote.
+
+## The remote finds the apps on the home network, and asks a code once
+
+**The song list's Remote lists the PianoMachines on the home network: an app found is picked, and
+connected to at once when its code is known, else its code is typed once and kept by the app's
+id. An app listening on the home network announces itself over mDNS, as KaraokeMachine's
+machine does, and answers a sweep of the network's addresses; the QR code and the address typed
+stay** (2026-12-15, the person's; amends [It connects by a QR
+code](#the-app-is-its-own-remote-the-same-screen-with-no-notes)).
+
+- **Why**: the remote is real now, and reading a QR code off a television across the room, or
+  typing its address, is the slow part of starting it. The address is the network's to find;
+  the code is what proves someone is in the room, so it stays a thing read off the screen.
+- **The code is never announced** and the discovery route never gives it: they say the app's id,
+  its device's name and its version, what a list needs and what a QR code would show anyone in
+  the room anyway. The code is typed once, from the app's *From a phone* card, and kept with the
+  app's id, which the app makes at its first start and sends in its state; an app found again at
+  another address (a new lease) is connected to without asking. Approving a remote on the app's
+  own screen, which would ask for nothing typed, was weighed and left for later: it needs a route
+  open to the network that changes something, and a prompt over the notes.
+- **Two ways to find, one list**: mDNS (`_pianomachine._tcp`) where multicast works, and a sweep
+  that asks each address of the remote's own network (a /22 at most, nearest first) for `GET
+  /api/v1/discover` at its own API's port, as KaraokeMachine's remote sweeps for an iPad's
+  machine. iOS drops multicast without an entitlement Apple grants only after review, so an app on
+  an iPad or an iPhone neither announces nor browses; the sweep finds it, and lets its remote find
+  the others. A network that blocks multicast is found the same way.
+- **`/discover` answers without the code** (reverses [There is no `discover`
+  route](#the-app-has-a-control-api-on-the-loopback-address-only), whose reason, nothing to
+  discover, no longer holds): it says only what the announcement says, so it opens nothing the
+  network could not already hear.
+- **Only while needed**: the remote looks only while its list is open, and an app announces itself
+  only while it listens on the home network. A checkout's runs and tests open no mDNS socket
+  (`PM_NO_MDNS`, as KaraokeMachine's `KM_NO_MDNS`), since Windows asks its firewall about every new
+  build.
+- **Named by the device**: a computer's name, an Android device's model (`Google TV Streamer`),
+  so a home with two apps tells them apart, with the address beside it. A name of the person's
+  choosing is not offered yet.
 
 ## The app speaks a language chosen in it
 
