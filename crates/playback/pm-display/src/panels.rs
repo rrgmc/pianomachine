@@ -581,8 +581,10 @@ pub struct SidePanelLayout {
     pub content_h: f32,
 }
 
-/// Lays out rows down a panel: groups on a darker fill, each row its words and a control.
-struct Rows<'a> {
+/// Lays out rows down a panel: groups on a darker fill, each row its words and a control. The
+/// app's own panels lay theirs out from what the app holds; a panel described is laid out again
+/// from its description ([`SidePanelLayout::from_description`]) through the same calls.
+pub(crate) struct Rows<'a> {
     layer: &'a mut Layer<SideHit>,
     text: &'a Text,
     words: &'a Catalog,
@@ -604,7 +606,7 @@ struct Rows<'a> {
 }
 
 /// A row's control at the right.
-enum Control<'a> {
+pub(crate) enum Control<'a> {
     Nothing,
     Switch(bool, SideHit),
     Stepper(String, SideHit, SideHit),
@@ -616,7 +618,7 @@ enum Control<'a> {
     Unavailable,
 }
 
-impl Control<'_> {
+impl<'a> Control<'a> {
     /// The control as [`SidePanelLayout::describe`] gives it.
     fn described(self) -> DescribedControl {
         match self {
@@ -631,7 +633,27 @@ impl Control<'_> {
             Control::Button(label, hit) => DescribedControl::Button { label, hit },
             Control::Buttons(buttons) => DescribedControl::Buttons(buttons),
             Control::Value(value) => DescribedControl::Value(value.to_owned()),
-            Control::Unavailable => DescribedControl::Info,
+            Control::Unavailable => DescribedControl::Unavailable,
+        }
+    }
+
+    /// The control `described` is the description of: [`Control::described`]'s way back.
+    pub(crate) fn from_described(described: &'a DescribedControl) -> Self {
+        match described {
+            DescribedControl::Info => Control::Nothing,
+            DescribedControl::Unavailable => Control::Unavailable,
+            DescribedControl::Switch { on, hit } => Control::Switch(*on, *hit),
+            DescribedControl::Stepper { value, down, up } => {
+                Control::Stepper(value.clone(), *down, *up)
+            }
+            DescribedControl::Choice {
+                options,
+                chosen,
+                hits,
+            } => Control::Choice(options.clone(), *chosen, hits.clone()),
+            DescribedControl::Button { label, hit } => Control::Button(label.clone(), *hit),
+            DescribedControl::Buttons(buttons) => Control::Buttons(buttons.clone()),
+            DescribedControl::Value(value) => Control::Value(value),
         }
     }
 }
@@ -641,7 +663,7 @@ impl Rows<'_> {
         self.layer.scale
     }
 
-    fn begin(&mut self) {
+    pub(crate) fn begin(&mut self) {
         if let Some(groups) = &mut self.described {
             groups.push(DescribedGroup {
                 section: None,
@@ -655,7 +677,7 @@ impl Rows<'_> {
         self.group = Some((index, self.y));
     }
 
-    fn end(&mut self) {
+    pub(crate) fn end(&mut self) {
         if self.described.is_some() {
             return;
         }
@@ -669,13 +691,25 @@ impl Rows<'_> {
     /// A section: a heading (a chevron, the section's name and what it holds) that folds it with a
     /// click, and, unless it is folded, the rows `body` lays out under it, all on one group's fill.
     fn section(&mut self, section: PanelSection, body: impl FnOnce(&mut Self)) {
+        let (title, about) = section.keys();
+        let (title, about) = (self.words.msg(title), self.words.msg(about));
+        self.headed(section, (&title, &about), body);
+    }
+
+    /// [`Rows::section`] with its heading's words given, `title` and what it holds, `about`: as
+    /// the section's own, or as a description of it says them.
+    pub(crate) fn headed(
+        &mut self,
+        section: PanelSection,
+        (title, about): (&str, &str),
+        body: impl FnOnce(&mut Self),
+    ) {
         if let Some(groups) = &mut self.described {
-            let (title, hint) = section.keys();
             groups.push(DescribedGroup {
                 section: Some(DescribedSection {
                     section,
-                    title: self.words.msg(title).into_owned(),
-                    hint: self.words.msg(hint).into_owned(),
+                    title: title.to_owned(),
+                    hint: about.to_owned(),
                 }),
                 rows: Vec::new(),
             });
@@ -717,18 +751,16 @@ impl Rows<'_> {
         let words_x = x + side + s.pt(8.0);
         let words_w = (self.x + self.w - pad - words_x).max(0.0);
         let top = self.y + (h - words_h) / 2.0;
-        let (title, about) = section.keys();
-        let (title, about) = (self.words.msg(title), self.words.msg(about));
         self.layer.label(
             FRect::new(words_x, top, words_w, line),
-            &title,
+            title,
             Size::Small,
             theme::ACCENT,
             Align::Left,
         );
         self.layer.label(
             FRect::new(words_x, top + line, words_w, line),
-            &about,
+            about,
             Size::Small,
             theme::DIM,
             Align::Left,
@@ -744,7 +776,7 @@ impl Rows<'_> {
     /// A row: `label` and, under it, `hint`, with `control` at the right. With no control, the
     /// label is a line of news (the bank's download) and wraps onto as many lines as it takes,
     /// so a phone's narrow panel shows all of it.
-    fn row(&mut self, label: &str, hint: Option<&str>, control: Control) {
+    pub(crate) fn row(&mut self, label: &str, hint: Option<&str>, control: Control) {
         if let Some(groups) = &mut self.described {
             let row = DescribedRow {
                 label: label.to_owned(),
@@ -994,7 +1026,7 @@ impl SidePanelLayout {
             text,
             (scale, words),
             (panel, &id.name(words)),
-            state,
+            &state.folded,
             scroll,
             |rows| match id {
                 PanelId::Practice => practice(rows, state),
@@ -1064,7 +1096,7 @@ impl SidePanelLayout {
             text,
             (scale, words),
             (panel, title),
-            state,
+            &state.folded,
             scroll,
             |rows| sheet.lay_out(rows, state),
         );
@@ -1074,13 +1106,13 @@ impl SidePanelLayout {
         layout
     }
 
-    /// Lays out `panel`, titled `title`, its rows as `fill` lays them out, scrolled down by
-    /// `scroll` pixels.
-    fn lay_out(
+    /// Lays out `panel`, titled `title`, its rows as `fill` lays them out, the sections `folded`
+    /// to their heading, scrolled down by `scroll` pixels.
+    pub(crate) fn lay_out(
         text: &Text,
         (scale, words): (Scale, &Catalog),
         (panel, title): (SidePanel, &str),
-        state: &PanelState,
+        folded: &[PanelSection],
         scroll: f32,
         fill: impl FnOnce(&mut Rows),
     ) -> Self {
@@ -1095,7 +1127,7 @@ impl SidePanelLayout {
             y: top,
             group: None,
             trail: 0.0,
-            folded: &state.folded,
+            folded,
             sections: Vec::new(),
             described: None,
         };
@@ -1121,7 +1153,7 @@ impl SidePanelLayout {
         // With sections, a button before the close folds them all; with any folded, it unfolds
         // them all.
         if !sections.is_empty() {
-            let all_open = sections.iter().all(|s| !state.folded.contains(s));
+            let all_open = sections.iter().all(|s| !folded.contains(s));
             chrome.button(
                 FRect::new(fold_x, panel.header.y, t, t),
                 (

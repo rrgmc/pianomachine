@@ -880,7 +880,9 @@ fn panel_dto(described: &PanelDescription, number: impl Fn(&str) -> Option<Numbe
                         label: row.label.clone(),
                         hint: row.hint.clone(),
                         control: match &row.control {
-                            DescribedControl::Info => ControlDto::Info,
+                            DescribedControl::Info | DescribedControl::Unavailable => {
+                                ControlDto::Info
+                            }
                             DescribedControl::Value(value) => ControlDto::Value {
                                 value: value.clone(),
                             },
