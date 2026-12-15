@@ -18,7 +18,7 @@ use axum::routing::{delete, get, post, put};
 use crate::connect::API_PATH;
 use crate::error::ApiError;
 use crate::handlers;
-use crate::server::{ApiState, guard};
+use crate::server::{ApiState, guard, versioned};
 
 /// The routes this API serves, as `(method, path under /api/v1)`; what the tests walk.
 pub const ROUTES: &[(&str, &str)] = &[
@@ -162,7 +162,11 @@ pub fn router(state: ApiState) -> Router {
             "/debug/play-upload",
             post(handlers::play_upload).layer(limit(handlers::MAX_UPLOAD_BYTES)),
         )
-        .fallback(unknown_endpoint);
+        .fallback(unknown_endpoint)
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            versioned,
+        ));
     Router::new()
         .nest(API_PATH, api)
         .merge(crate::page::routes())

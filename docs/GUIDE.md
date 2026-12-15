@@ -1604,6 +1604,27 @@ save and put back views, play, pause, restart and seek, read and set the Practic
 Settings panels, and arrange the Stage and set up the lanes and the parts. The routes are described for programmers in the source's
 `docs/architecture/api.md`.
 
+#### Controlling another PianoMachine
+
+The app on a phone, a tablet or a computer can work another PianoMachine on the home network, a
+television's across the room for one: it shows that app's song screen with its title row and its
+bottom bar, and an empty space where the notes fall. **Remote**, in the song list's title row
+(everywhere but on a television), asks for the other app's **address** and **code**, the ones its
+**From a phone** card shows (the address may be typed as the card shows it, or just
+`192.168.1.5`, the port then 7370). Type each, choose **Connect**, and the screen becomes the
+other app's: Play and Pause, Restart, the seek bar, the loop and the title row's *All parts*,
+*Stage* and parts band buttons work that app, and what it does, from its own screen or anyone
+else's, shows here as it happens. The space for the notes, the panels and the song list come in
+later releases; while the other app shows its song list, a card says so, with **Back to the song**.
+
+While it controls another app, this one plays nothing. An app switched off or out of reach is said
+on the screen, and the remote keeps trying until it answers. Esc, or a phone's Back, closes what
+is open and then leaves, back to your own song list. The app controlled last is filled in the next
+time. On the same computer the address is `127.0.0.1:7370` and needs no code.
+
+For one run, `--remote ADDRESS` (with `--remote-code CODE` for one on the network) starts the app
+controlling that one, without remembering it.
+
 ## Making packages
 
 A package holds songs together with their parts, as its curator defined them. There are two ways to

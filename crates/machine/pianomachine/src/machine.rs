@@ -56,6 +56,8 @@ pub enum Order {
         entry: Arc<SongEntry>,
         /// The title to show, with the artist when there is one.
         title: String,
+        /// Told once the song is shown and what changed published, which the reply waits for.
+        done: std::sync::mpsc::SyncSender<()>,
     },
     /// Run this on the main loop, with the app: a request's work, which answers through a
     /// channel of its own.
@@ -74,6 +76,14 @@ pub(crate) const PORTS_EVERY: Duration = Duration::from_secs(2);
 /// How long a request waits for the main loop: long enough to read a large package, short
 /// enough that a window gone still answers.
 const WAIT: Duration = Duration::from_secs(20);
+
+/// How long a transport command's reply waits for the player to take it: the player runs on
+/// its own thread, and takes a command at its next buffer.
+const SETTLE: Duration = Duration::from_secs(2);
+
+/// How far from where a seek or a restart asked for the song may be and count as there: the
+/// distance the API's clients let the position stray before they are told (`pm_api::live::JUMP`).
+const SETTLED_US: u64 = 400_000;
 
 /// How often what the app shows is published while nothing happens: the position, mostly,
 /// which the API tells at most once a second anyway.
@@ -108,21 +118,30 @@ impl Machine {
             .map_err(|_| closing())
     }
 
-    /// Runs `work` on the main loop, with the app, and answers what it answered.
+    /// Runs `work` on the main loop, with the app, and answers what it answered **once what
+    /// changed is published**, so the version the reply carries (`pm_api::VERSION_HEADER`) is
+    /// one the change is in by.
     fn run<T: Send + 'static>(
         &self,
         work: impl FnOnce(&mut App) -> T + Send + 'static,
     ) -> Result<T, ControlError> {
         let (reply, answer) = std::sync::mpsc::sync_channel(1);
         self.send(Order::Run(Box::new(move |app| {
-            let _gone = reply.send(work(app));
+            let done = work(app);
+            app.publish_live(true);
+            let _gone = reply.send(done);
         })))?;
-        answer.recv_timeout(WAIT).map_err(|e| match e {
-            std::sync::mpsc::RecvTimeoutError::Timeout => {
-                ControlError::Unavailable("PianoMachine did not answer in time".to_owned())
-            }
-            std::sync::mpsc::RecvTimeoutError::Disconnected => closing(),
-        })
+        answer.recv_timeout(WAIT).map_err(waited)
+    }
+}
+
+/// What a request that waited for the main loop in vain answers.
+fn waited(error: std::sync::mpsc::RecvTimeoutError) -> ControlError {
+    match error {
+        std::sync::mpsc::RecvTimeoutError::Timeout => {
+            ControlError::Unavailable("PianoMachine did not answer in time".to_owned())
+        }
+        std::sync::mpsc::RecvTimeoutError::Disconnected => closing(),
     }
 }
 
@@ -154,12 +173,15 @@ impl Controller for Machine {
             parts: loaded.parts.parts.len(),
         };
         let title = shown_title(&entry.title, entry.artist.as_deref());
+        let (done, shown) = std::sync::mpsc::sync_channel(1);
         self.send(Order::Play {
             loaded: Box::new(loaded),
             midi: midi.into(),
             entry: Arc::new(entry),
             title,
+            done,
         })?;
+        shown.recv_timeout(WAIT).map_err(waited)?;
         Ok(now)
     }
 
@@ -265,8 +287,21 @@ impl Controller for Machine {
         self.run(move |app| app.set_control(id, &control, value))?
     }
 
+    /// The command, then the reply waits (at most [`SETTLE`]) until what the app shows has
+    /// it: the player takes it on its own thread, a buffer later, and the reply's version is to
+    /// be one the change is in by.
     fn transport(&self, command: TransportCommand) -> Result<(), ControlError> {
-        self.run(move |app| app.transport(command))?
+        self.run(move |app| app.transport(command))??;
+        let until = Instant::now() + SETTLE;
+        while !self.run(move |app| app.transport_settled(command))? {
+            if Instant::now() >= until {
+                return Err(ControlError::Unavailable(
+                    "the player did not take it in time".to_owned(),
+                ));
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        Ok(())
     }
 
     fn songs(&self, search: SongSearch) -> Result<SongPageDto, ControlError> {
@@ -454,6 +489,25 @@ impl App {
             }
         }
         Ok(())
+    }
+
+    /// Whether what the app shows has taken transport `command`: playing or paused as asked, or
+    /// the song where a seek or a restart put it. Always, with no player or no song to move.
+    fn transport_settled(&mut self, command: TransportCommand) -> bool {
+        if self.audio.is_none() || self.loaded.is_none() {
+            return true;
+        }
+        let (now_us, playing) = self.position();
+        match command {
+            TransportCommand::Play => playing,
+            TransportCommand::Pause => !playing,
+            TransportCommand::Seek(position_ms) => {
+                now_us.abs_diff(position_ms.saturating_mul(1_000)) < SETTLED_US
+            }
+            TransportCommand::Restart => {
+                now_us < self.practice.loop_a.unwrap_or(0).saturating_add(SETTLED_US)
+            }
+        }
     }
 
     /// A page of the song list: the songs `search` finds under its filter, as the song list
@@ -877,26 +931,30 @@ mod tests {
     #[test]
     fn a_song_sent_reaches_the_main_loop_with_its_parts_and_title() {
         let (machine, orders) = Machine::new();
-        let now = machine
-            .play_upload(
+        // The reply waits for the main loop to show the song.
+        let played = std::thread::spawn(move || {
+            machine.play_upload(
                 ONE_NOTE.to_vec(),
                 entry(
                     r#"{"number":1,"title":"Ode","artist":"Beethoven",
                         "parts":[{"name":"Melody","program":0,"selectors":[{"channel":0}]}]}"#,
                 ),
             )
-            .expect("played");
-        assert_eq!(now.title, "Ode");
-        assert_eq!(now.parts, 1);
+        });
         let Ok(Order::Play {
             loaded,
             midi,
             entry,
             title,
-        }) = orders.try_recv()
+            done,
+        }) = orders.recv_timeout(Duration::from_secs(5))
         else {
             panic!("no order");
         };
+        done.send(()).expect("waiting");
+        let now = played.join().expect("joined").expect("played");
+        assert_eq!(now.title, "Ode");
+        assert_eq!(now.parts, 1);
         assert_eq!(title, "Ode  ·  Beethoven");
         assert_eq!(&*midi, ONE_NOTE.as_slice(), "the file, to prepare again");
         assert_eq!(entry.title, "Ode");
