@@ -95,3 +95,6 @@ tower = { workspace = true, features = ["util"] }
 tokio = { workspace = true }
 # The in-memory app the client's tests send songs to.
 pm-api = { workspace = true, features = ["testing"] }
+# A real song library on a free port, seen from the home network, that Send's tests send packages
+# to, as `pm-machine-core`'s tests choose one.
+pm-library = { path = "../../../crates/machine/pm-library", features = ["testing"] }

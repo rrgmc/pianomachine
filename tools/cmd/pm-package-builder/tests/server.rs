@@ -687,3 +687,204 @@ async fn a_bend_left_off_center_is_suggested_on_the_parts_page_and_added_with_a_
     tool.state.close();
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A song library, `pm-library`, on a free port, seen from the home network, so its code is asked
+/// as a library in another room asks it; removed with its folder when dropped.
+struct ScratchLibrary {
+    dir: PathBuf,
+    library: pm_library::Library,
+    server: Option<pm_api::Server>,
+}
+
+impl ScratchLibrary {
+    fn new(name: &str) -> Self {
+        let dir =
+            std::env::temp_dir().join(format!("pm-builder-library-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let library = pm_library::Library::open(pm_library::Dirs::at(dir.join("library")), "9.9.9")
+            .expect("the library opens");
+        let server = library
+            .serve_seen_from(&pm_api::testing::Peer::new([192, 168, 1, 23]))
+            .expect("the library serves");
+        Self {
+            dir,
+            library,
+            server: Some(server),
+        }
+    }
+
+    fn port(&self) -> u16 {
+        self.server.as_ref().expect("serving").port()
+    }
+
+    fn code(&self) -> String {
+        self.library.host().settings().code
+    }
+
+    fn id(&self) -> String {
+        self.library.host().settings().id
+    }
+
+    /// A six-digit code that is not this library's.
+    fn wrong_code(&self) -> String {
+        if self.code() == "000000" {
+            "111111".to_owned()
+        } else {
+            "000000".to_owned()
+        }
+    }
+}
+
+impl Drop for ScratchLibrary {
+    fn drop(&mut self) {
+        drop(self.server.take());
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[tokio::test]
+async fn a_package_is_sent_to_the_song_library_chosen_in_settings() {
+    let root = corpus("library");
+    let tool = Tool::new();
+    tool.post("/open/open", &format!("path={}&create=1", enc(&root)))
+        .await;
+    tool.scan().await;
+    let (_, rows) = tool.get("/songs/rows?q=bohem").await;
+    let id = first_id(&rows);
+    tool.post("/packages", "name=Book&version=1&start_number=1")
+        .await;
+    let (_, added, _) = tool
+        .post("/packages/add", &format!("song_id={id}&package_id=book"))
+        .await;
+    assert!(added.contains("Added 1 song"), "{added}");
+    let out = root.join("_pmout").join("book.pmpkg");
+
+    // No library chosen: the page says where to choose one, and offers no Send.
+    let (_, page) = tool.get("/packages/book").await;
+    assert!(
+        page.contains("To send packages to a song library") && !page.contains("/send"),
+        "{page}"
+    );
+    let (_, sent, _) = tool
+        .post("/packages/book/send", &format!("file={}", enc(&out)))
+        .await;
+    assert!(sent.contains("Choose a song library in Settings"), "{sent}");
+    let (_, page) = tool.get("/settings").await;
+    assert!(
+        page.contains("id=\"library-panel\"") && page.contains("sent to no song library yet"),
+        "{page}"
+    );
+    // The list of libraries found is inside the panel's form, and swaps itself, not the panel.
+    let found = &page[page.find("id=\"libraries-found\"").expect("the list")..];
+    assert!(
+        found[..found.find('>').unwrap()].contains("hx-target=\"this\""),
+        "{found}"
+    );
+
+    // An app is not a library, and is not taken for one.
+    let machine = Arc::new(pm_api::testing::TestMachine::default());
+    let app = pm_api::testing::serve(&machine).expect("app");
+    let (_, refused, _) = tool
+        .post(
+            "/settings/library",
+            &format!("address=127.0.0.1:{}&code=482913", app.port()),
+        )
+        .await;
+    assert!(
+        refused.contains("is a PianoMachine app, not a song library"),
+        "{refused}"
+    );
+    drop(app);
+
+    // A library refuses a wrong code; nothing is kept, and the code box is asked for again.
+    let library = ScratchLibrary::new("send");
+    let port = library.port();
+    let (_, refused, _) = tool
+        .post(
+            "/settings/library",
+            &format!("address=127.0.0.1:{port}&code={}", library.wrong_code()),
+        )
+        .await;
+    assert!(
+        refused.contains("refused the code") && refused.contains("autofocus"),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("sent to no song library yet"),
+        "nothing kept: {refused}"
+    );
+
+    // Picked from the list, it must answer with the id it was found under.
+    let (_, refused, _) = tool
+        .post(
+            "/settings/library",
+            &format!(
+                "found=http://127.0.0.1:{port}&found_id=fedcba9876543210&code={}",
+                library.code()
+            ),
+        )
+        .await;
+    assert!(
+        refused.contains("Another song library answers"),
+        "{refused}"
+    );
+    let (_, chosen, _) = tool
+        .post(
+            "/settings/library",
+            &format!(
+                "found=http://127.0.0.1:{port}&found_id={}&code={}",
+                library.id(),
+                library.code()
+            ),
+        )
+        .await;
+    assert!(
+        chosen.contains("Packages will be sent to") && chosen.contains(&format!(":{port}")),
+        "{chosen}"
+    );
+    let (_, page) = tool.get("/settings").await;
+    assert!(page.contains("page sends it to"), "{page}");
+
+    // Send builds the package and the library takes it.
+    let (_, page) = tool.get("/packages/book").await;
+    assert!(
+        page.contains("/packages/book/send") && page.contains("Send to "),
+        "{page}"
+    );
+    let (_, sent, _) = tool
+        .post("/packages/book/send", &format!("file={}", enc(&out)))
+        .await;
+    assert!(
+        sent.contains("message ok") && sent.contains("sent it to"),
+        "{sent}"
+    );
+    assert!(out.is_file(), "built first");
+    assert_eq!(
+        library.library.host().counts(),
+        (1, 1),
+        "one package, one song"
+    );
+
+    // A code the library no longer takes is said plainly, with where to type it again.
+    let mut kept = tool.state.chosen_library().expect("chosen");
+    kept.code = library.wrong_code();
+    tool.state
+        .with_db(|db| pm_curation::chosen::save(db, &kept))
+        .expect("kept");
+    let (_, refused, _) = tool
+        .post("/packages/book/send", &format!("file={}", enc(&out)))
+        .await;
+    assert!(
+        refused.contains("refused the code") && refused.contains("again in Settings"),
+        "{refused}"
+    );
+
+    // Forgotten, packages go nowhere.
+    let (_, forgot, _) = tool.post("/settings/library/forget", "").await;
+    assert!(forgot.contains("sent to no song library now"), "{forgot}");
+    assert!(tool.state.chosen_library().is_none());
+
+    tool.state.close();
+    drop(library);
+    let _ = std::fs::remove_dir_all(&root);
+}

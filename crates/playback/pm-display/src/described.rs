@@ -416,9 +416,9 @@ impl SideHit {
 
     /// Whether what it does is only on the app's own screen, so a client of the API, which
     /// does not see that screen, is never offered it: it opens a list, a sheet or a dialog there
-    /// (the language list, the MIDI port lists, the address card, the color guide, the system's
-    /// Bluetooth pairing), or answers only there (Check now, whose answer is a notice and the
-    /// song list's offer). A list a client may choose from is described as a choice of its lines
+    /// (the language list, the MIDI port lists, the address card, the song libraries, which the
+    /// admin page has a card of its own for, the color guide, the system's Bluetooth pairing), or
+    /// answers only there (Check now, whose answer is a notice and the song list's offer). A list a client may choose from is described as a choice of its lines
     /// instead ([`PanelDescription::offer_choice`]).
     #[must_use]
     pub fn screen_only(self) -> bool {
@@ -428,6 +428,7 @@ impl SideHit {
                 | Self::MidiOut
                 | Self::MidiIn
                 | Self::ApiCard
+                | Self::SongLibrary
                 | Self::ColorGuide
                 | Self::Bluetooth
                 | Self::CheckUpdates
@@ -476,6 +477,7 @@ impl SideHit {
             Self::ViewsFolder => "views-folder",
             Self::Listening(_) => "listening",
             Self::ApiCard => "api-card",
+            Self::SongLibrary => "song-library",
             Self::Bluetooth => "bluetooth",
             Self::DownloadBank => "download-bank",
             Self::ChooseBank => "choose-bank",
@@ -579,6 +581,7 @@ impl SideHit {
             Self::SetLanguage(None),
             Self::ViewsFolder,
             Self::ApiCard,
+            Self::SongLibrary,
             Self::Bluetooth,
             Self::DownloadBank,
             Self::ChooseBank,

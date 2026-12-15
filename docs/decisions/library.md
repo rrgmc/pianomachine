@@ -23,8 +23,11 @@ including a television, where adding anything else is hard.
 - **It takes the app's routes for packages, with the same meaning**: `GET /api/v1/packages` lists
   them, and `POST /api/v1/admin/packages/upload` adds them. It adds `DELETE
   /api/v1/admin/packages/{id}`, KaraokeMachine's path, since a library is where a package is
-  taken away from every device at once. The Package Builder and the admin page then send a package
-  to a library as they send one to an app.
+  taken away from every device at once. The admin page sends a package to a library as it sends
+  one to an app. *Changed 2026-12-15:* the Package Builder sends packages to a library and to no
+  app, from *Send* on a package's page, to the library chosen in its Settings
+  ([the decision](curation.md#the-builder-sends-packages-to-a-song-library-never-to-an-app)); it
+  never sent one to an app, whose ▶ Play reaches the app on the same computer only.
 - **Sound banks stay on each device**, as in KaraokeMachine: a device needs its bank before its
   first note, including on an evening when the library is off, and a bank is chosen per device.
 
@@ -73,14 +76,39 @@ wallpaper packs.
 
 **The admin page's Songs tab has a *Song library* card: the library in use, the libraries found on
 the home network, an address box, and *Stop using it*; the app's Settings show which library is in
-use** (2026-12-15). The app's own screen got the list after; every device already has the admin
-page, including a television from a phone.
+use** (2026-12-15). Every device has the admin page, including a television from a phone; the
+app's own screen chooses too, as the next section says.
 
 - **A library is asked before it is chosen, and nothing is written for one that refuses.** It must
   answer `/discover` as a song library; one picked from the list must answer with the id it was
   found under, so a different library at that address is never taken, as in KaraokeMachine.
 - **A device anchors on the library's id**, and follows it to a new address, by the rule the
   remote already keeps for an app.
+
+## The app's own screen chooses an open library; one with a read password is the admin page's
+
+**Settings' *Song library* row opens a list of the libraries found on the home network
+(`_pmlibrary._tcp`, by the finder the remote and the admin page use): an open library is chosen
+with one press, and *Stop using it* is there too. A library with a read password is not chosen on
+the screen: the list marks it, and a press says to choose it on the admin page** (2026-12-15, the
+person's).
+
+- **No password is typed on the screen.** A television's remote has no letters to type one with,
+  and the on-screen keyboard exists only on a touch screen; the admin page already takes the
+  password, on a phone or a computer that has a keyboard.
+- **Choosing asks the library first, as the admin page's choice does**, by the same code, on a
+  thread of its own: the screen never waits on the network. The list says it is asking meanwhile,
+  and says why when the library refuses; a library whose advert did not say it has a read password
+  is sent to the admin page when it asks for one.
+
+Settled while building it (2026-12-15):
+
+- ***Stop using it* asks nothing more**, as the admin page's does not: the copy it deletes comes
+  back whole when the library is chosen again.
+- **The list is reached where Settings is**: a computer's and a tablet's screens. A television's
+  remote passes over Settings ([the
+  decision](interface.md#on-a-television-the-remote-plays-the-song-and-reaches-practice-and-the-views)),
+  and a phone's sheets have no General section, so those choose on the admin page as before.
 
 ## A library's read password is optional; changing it always needs its code
 

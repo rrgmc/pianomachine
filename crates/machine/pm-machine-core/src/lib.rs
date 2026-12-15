@@ -53,6 +53,7 @@ pub mod ioscfg;
 pub mod lanes;
 pub mod language;
 pub mod library;
+pub mod library_list;
 #[cfg(feature = "midi")]
 pub mod midi;
 pub mod opened;
