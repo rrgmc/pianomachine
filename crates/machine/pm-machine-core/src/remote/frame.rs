@@ -82,6 +82,8 @@ impl Remote {
             views: false,
             page: false,
             every: stage.is_some_and(|s| s.every),
+            // All parts is the app's screen's alone: the remote's stage keeps its lanes.
+            every_edge: false,
             band: stage.is_some_and(|s| s.band),
             transport: Transport {
                 playing: t.playing,

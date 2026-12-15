@@ -5208,6 +5208,7 @@ impl App {
             views: pm_machine_core::tv::is_tv(),
             page: self.api_address.is_some(),
             every: self.loaded.as_ref().is_some_and(Loaded::every),
+            every_edge: true,
             band: self.band_wanted(),
             transport: Transport {
                 playing,
