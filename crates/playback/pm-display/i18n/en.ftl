@@ -147,6 +147,8 @@ panel-wait-octaves-hint = Where a note may be played for the song to go on
 panel-wait-octaves-exact = Its own
 panel-wait-octaves-near = ±1 octave
 panel-wait-octaves-any = Any
+panel-wait-lane = Wait on
+panel-wait-lane-hint = The lane whose notes the song waits for
 panel-wait-chord = Chord time
 panel-wait-chord-hint = How long you have between the keys of one chord
 panel-wait-chord-quick = 1 s
@@ -362,6 +364,7 @@ lanes-not-on = Not on a lane
 lanes-no-lane = No lane
 # Which lane a part is on, after its name in a list; $letter is A to F.
 lanes-on-lane = Lane { $letter }
+lanes-wait-here = Wait on this lane
 lanes-rename = Rename
 lanes-remove = Remove lane
 lanes-remove-sure = Sure? Remove lane

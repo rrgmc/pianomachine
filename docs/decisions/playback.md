@@ -134,6 +134,11 @@ by note, with the accompaniment coming in only as each note is found.
   the wait lane, dim on every other lane that can wait; clicking a dim one moves the wait there.
   Off, nothing is drawn, so lanes look as they always have. An hourglass reads as waiting and is
   used nowhere else in the app; a pause sign would be taken for the transport's.
+- **The wait lane is also chosen from the lane's menu and the Practice panel** (2026-12-15): a
+  lane's menu, on the Stage and in the Lanes panel, has *Wait on this lane*, checked on the wait
+  lane; the Practice panel has *Wait on*, the letters of the lanes that can wait, under Wait for
+  me. Both only while wait mode is on, as the hourglass. The hourglass alone was not found: the
+  person looked for it in the lane's menu and beside the switch.
 - **Every note of a chord must be struck**: the song goes on once every key starting at that point
   has been struck since the song last went on. A key still held from before must be struck again,
   so a repeated note is played twice. Notes of the lane starting within a few tens of

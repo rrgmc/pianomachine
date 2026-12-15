@@ -140,6 +140,8 @@ panel-wait-octaves-hint = Onde uma nota pode ser tocada para a música seguir
 panel-wait-octaves-exact = A sua
 panel-wait-octaves-near = ±1 oitava
 panel-wait-octaves-any = Qualquer
+panel-wait-lane = Esperar na
+panel-wait-lane-hint = A pista cujas notas a música espera
 panel-wait-chord = Tempo do acorde
 panel-wait-chord-hint = Quanto tempo você tem entre as teclas de um acorde
 panel-wait-chord-quick = 1 s
@@ -355,6 +357,7 @@ lanes-not-on = Fora das pistas
 lanes-no-lane = Nenhuma pista
 # Em que pista uma parte está, depois do seu nome numa lista; $letter é de A a F.
 lanes-on-lane = Pista { $letter }
+lanes-wait-here = Esperar nesta pista
 lanes-rename = Renomear
 lanes-remove = Remover a pista
 lanes-remove-sure = Certeza? Remover a pista

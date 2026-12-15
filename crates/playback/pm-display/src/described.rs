@@ -447,6 +447,7 @@ impl SideHit {
             Self::WaitOctaves(_) => "wait-octaves",
             Self::WaitChord(_) => "wait-chord",
             Self::WaitBass => "wait-bass",
+            Self::WaitLane(_) => "wait-lane",
             Self::LyricsTwoLines => "lyrics-two-lines",
             Self::LyricsPosition(_) => "lyrics-position",
             Self::LastChord => "last-chord",
@@ -599,6 +600,7 @@ impl SideHit {
         hits.extend(StaffLine::ALL.map(Self::StaffLine));
         hits.extend(WaitOctaves::ALL.map(Self::WaitOctaves));
         hits.extend(WaitChord::ALL.map(Self::WaitChord));
+        hits.extend(crate::lane::Letter::ALL.map(Self::WaitLane));
         hits.extend(ScreenOn::ALL.map(Self::ScreenOn));
         hits.extend(RollChords::ALL.map(Self::RollChords));
         hits.extend(LyricChords::ALL.map(Self::LyricChords));
@@ -633,6 +635,7 @@ impl SideHit {
             Self::StaffLine(line) => Some(line.name()),
             Self::WaitOctaves(octaves) => Some(octaves.name()),
             Self::WaitChord(chord) => Some(chord.name()),
+            Self::WaitLane(letter) => Some(LETTERS[letter.index()]),
             Self::ScreenOn(choice) => Some(choice.name()),
             Self::RollChords(chords) => Some(chords.name()),
             Self::LyricChords(chords) => Some(chords.name()),

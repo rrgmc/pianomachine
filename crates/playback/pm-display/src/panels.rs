@@ -22,6 +22,7 @@ use crate::described::{
     DescribedControl, DescribedGroup, DescribedRow, DescribedSection, PanelDescription,
 };
 use crate::frame::{PanelId, clock};
+use crate::lane::Letter;
 use crate::lyrics::LyricChords;
 use crate::roll_chords::RollChords;
 use crate::staff_roll::StaffLine;
@@ -297,6 +298,8 @@ pub enum SideHit {
     WaitChord(WaitChord),
     /// Whether wait mode goes on without a chord's doubled bass.
     WaitBass,
+    /// The lane wait mode waits on.
+    WaitLane(Letter),
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one.
     LyricsTwoLines,
     /// Where the lyrics' strip sits: at the top or at the bottom.
@@ -501,6 +504,10 @@ pub struct PanelState {
     pub updates: Option<UpdateRows>,
     /// The sections folded to their heading; every other is open.
     pub folded: Vec<PanelSection>,
+    /// The lanes wait mode can wait on, by their letter's place, as their hourglasses show them:
+    /// `Some(true)` the wait lane, `Some(false)` one that can be, `None` one that cannot or is
+    /// not there. Empty while wait mode is off.
+    pub wait_lanes: Vec<Option<bool>>,
 }
 
 /// A piece of a panel shown on its own: a compact screen's panels, one at a time over the notes,
@@ -1318,6 +1325,21 @@ fn wait_row(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-wait-hint")),
             Control::Switch(c.wait, SideHit::Control(ControlHit::Wait)),
         );
+        // Which lane it waits on, as the lanes' hourglasses say, while it is on.
+        let lanes: Vec<(Letter, bool)> = (state.wait_lanes.iter().enumerate())
+            .filter_map(|(at, wait)| Some((Letter::from_index(at)?, (*wait)?)))
+            .collect();
+        if !lanes.is_empty() {
+            rows.row(
+                &w("panel-wait-lane"),
+                Some(&w("panel-wait-lane-hint")),
+                Control::Choice(
+                    lanes.iter().map(|(l, _)| l.char().to_string()).collect(),
+                    lanes.iter().position(|&(_, on)| on),
+                    lanes.iter().map(|&(l, _)| SideHit::WaitLane(l)).collect(),
+                ),
+            );
+        }
         let choices: Vec<String> = WaitOctaves::ALL.iter().map(|&o| w(o.key())).collect();
         rows.row(
             &w("panel-wait-octaves"),
@@ -2660,6 +2682,32 @@ mod tests {
         assert!(has(&layout, any) && says(&layout, "Octaves"));
         assert!(has(&layout, slow) && says(&layout, "Chord time"));
         assert!(has(&layout, SideHit::WaitBass) && says(&layout, "Bass optional"));
+        let (a, b) = (
+            Letter::from_index(0).unwrap(),
+            Letter::from_index(1).unwrap(),
+        );
+        assert!(
+            !has(&layout, SideHit::WaitLane(a)),
+            "no lanes said, no choice"
+        );
+        let lanes = SidePanelLayout::new(
+            &Text::debug(),
+            (Scale::mouse(1.0), sm_locale::Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 2000.0),
+            PanelId::Practice,
+            &PanelState {
+                controls: with(true, true),
+                wait_lanes: vec![Some(false), None, Some(true)],
+                ..state()
+            },
+            0.0,
+        );
+        assert!(says(&lanes, "Wait on"));
+        assert!(has(&lanes, SideHit::WaitLane(a)) && !has(&lanes, SideHit::WaitLane(b)));
+        assert!(has(
+            &lanes,
+            SideHit::WaitLane(Letter::from_index(2).unwrap())
+        ));
         // No input: greyed out, nothing to switch, and the hint says why.
         let layout = practice(with(true, false));
         assert!(!has(&layout, wait) && !has(&layout, any) && !has(&layout, slow));

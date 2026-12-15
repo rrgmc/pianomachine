@@ -2018,16 +2018,21 @@ fn list_items(
             let Some(lane) = lane_of(letter) else {
                 return Vec::new();
             };
-            let mut items: Vec<_> = settings_of(lane, view.parts)
+            // While wait mode is on and the lane can wait: the song waits on it, checked on the
+            // wait lane, as its hourglass says.
+            let wait = lane.wait.map(|on| {
+                ListItem::item(words.msg("lanes-wait-here"), LanesHit::Wait(letter)).checked(on)
+            });
+            let mut items: Vec<_> = wait
                 .into_iter()
-                .map(|setting| {
+                .chain(settings_of(lane, view.parts).into_iter().map(|setting| {
                     ListItem::item(
                         setting_word(words, setting),
                         LanesHit::Setting(letter, setting),
                     )
                     .detail(setting_value(words, lane, setting))
                     .more()
-                })
+                }))
                 .collect();
             if rename {
                 items.push(ListItem::item(
@@ -2565,6 +2570,32 @@ mod tests {
                 .any(|h| matches!(h, LanesHit::IPlay(_) | LanesHit::Solo(_))),
             "no I play or Solo on a lane that makes no sound"
         );
+    }
+
+    #[test]
+    fn a_lane_s_settings_say_wait_on_it_while_wait_mode_is_on_and_it_can_wait() {
+        let (parts, mut lanes) = song();
+        let (a, b) = (letter(0), letter(1));
+        assert!(!hits_of_settings(&view(&parts, &lanes), a).contains(&LanesHit::Wait(a)));
+        lanes[0].wait = Some(false);
+        lanes[1].wait = Some(true);
+        let view = view(&parts, &lanes);
+        let first = |l: Letter| {
+            items(&view, LanesList::Settings(l))
+                .into_iter()
+                .next()
+                .unwrap()
+        };
+        let (words, hit, checked, _) = first(a);
+        assert_eq!(
+            (words.as_str(), hit, checked),
+            ("Wait on this lane", LanesHit::Wait(a), false)
+        );
+        assert_eq!(first(b).1, LanesHit::Wait(b));
+        assert!(first(b).2, "checked on the wait lane");
+        // The Stage's menu has it too, after the switches.
+        let menu = menu_hits(&view, LanesList::Settings(a)).unwrap();
+        assert!(menu.contains(&LanesHit::Wait(a)));
     }
 
     fn hits_of_settings(view: &LanesView, letter: Letter) -> Vec<LanesHit> {

@@ -5517,6 +5517,7 @@ impl App {
                 status: pm_machine_core::updates::status(&self.updates),
             }),
             folded: self.settings.display.folded_sections(),
+            wait_lanes: self.lane_waits(),
         }
     }
 
@@ -6232,6 +6233,7 @@ impl App {
             SideHit::WaitOctaves(octaves) => self.set_wait_octaves(octaves),
             SideHit::WaitChord(chord) => self.set_wait_chord(chord),
             SideHit::WaitBass => self.toggle_wait_bass(),
+            SideHit::WaitLane(letter) => self.set_wait_lane(letter),
             SideHit::LyricsTwoLines => self.toggle_lyrics_two_lines(),
             SideHit::LyricsPosition(position) => self.set_lyrics_position(position),
             SideHit::LastChord => self.toggle_last_chord(),

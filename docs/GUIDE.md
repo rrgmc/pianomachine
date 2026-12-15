@@ -1082,7 +1082,9 @@ PianoMachine built without MIDI has no switch at all.
 - **The lane it waits on.** While wait mode is on, every lane of notes has a small hourglass after
   its letter, on the Stage and in the Lanes panel's cards. It is lit, in the lane's color, on the
   lane the song waits on, and dim on the others: click or tap a dim one to wait on that lane
-  instead. One lane of notes is always the one waited on, the first one unless you pick another;
+  instead. **Wait on this lane**, in a lane's menu (its **⋯** on the Stage, or its badge in the
+  Lanes panel), does the same, and so does **Wait on** in the Practice panel, under **Wait for
+  me**, which picks the lane by its letter. One lane of notes is always the one waited on, the first one unless you pick another;
   lanes of chords and lyrics never are. A view keeps the lane it waited on, and so does the song's
   last setup.
 - **Which notes.** The notes of the lane's parts, as the lane shows them: with **Simplify** on,
