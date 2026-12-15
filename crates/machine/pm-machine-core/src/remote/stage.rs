@@ -1022,7 +1022,7 @@ impl Remote {
         };
         // A name being typed is kept by a press anywhere else, as a tap away keeps it on the app.
         if self.stage.naming.is_some() {
-            self.finish_naming(true);
+            self.finish_lane_naming(true);
         }
         if let Some(menu) = self.lane_menu(look, frame, &model) {
             if let Some(hit) = menu.hit(at.0, at.1) {
@@ -1159,8 +1159,8 @@ impl Remote {
     pub(super) fn stage_key(&mut self, key: Keycode) -> bool {
         if self.stage.naming.is_some() {
             match key {
-                Keycode::Return | Keycode::KpEnter => self.finish_naming(true),
-                Keycode::Escape => self.finish_naming(false),
+                Keycode::Return | Keycode::KpEnter => self.finish_lane_naming(true),
+                Keycode::Escape => self.finish_lane_naming(false),
                 Keycode::Backspace => {
                     if let Some((_, typed)) = &mut self.stage.naming {
                         typed.pop();
@@ -1336,7 +1336,7 @@ impl Remote {
                 }
             }
             LanesHit::Wait(letter) => self.set_wait_lane(letter),
-            LanesHit::Rename(letter) => self.start_naming(letter),
+            LanesHit::Rename(letter) => self.start_lane_naming(letter),
             LanesHit::Remove(letter) => {
                 if self.remove_lane(letter, model) {
                     // Asked once: the list stays open on its row, which now asks "Sure?".
@@ -1346,7 +1346,7 @@ impl Remote {
             LanesHit::AddPart(letter) => self.open_lanes_list(LanesList::AddPart(letter), was),
             LanesHit::Letter(letter) => self.open_lanes_list(LanesList::Letter(letter), was),
             LanesHit::SwapLetters(a, b) => {
-                self.finish_naming(true);
+                self.finish_lane_naming(true);
                 self.press(
                     Request::put(
                         format!("/lanes/{a}/letter"),
@@ -1556,7 +1556,7 @@ impl Remote {
     }
 
     /// Starts typing lane `letter`'s name, from the name it has.
-    fn start_naming(&mut self, letter: Letter) {
+    fn start_lane_naming(&mut self, letter: Letter) {
         let name = letter.to_string();
         let Some(lane) =
             (self.copy.stage()).and_then(|s| s.lanes.iter().find(|l| l.letter == name))
@@ -1573,7 +1573,7 @@ impl Remote {
 
     /// Ends typing a lane's name: with `keep`, the text typed is sent as its name, empty taking
     /// its name away.
-    fn finish_naming(&mut self, keep: bool) {
+    fn finish_lane_naming(&mut self, keep: bool) {
         let Some((letter, typed)) = self.stage.naming.take() else {
             return;
         };
