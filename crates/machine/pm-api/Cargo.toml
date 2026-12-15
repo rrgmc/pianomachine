@@ -33,15 +33,20 @@ tracing = { workspace = true }
 getrandom = { workspace = true }
 # The address the home network reaches the app at (`connect`).
 if-addrs = { workspace = true }
+# A panel's description (`described`), for the app that gives it and a device that draws it; only
+# with `display`, so the Package Builder builds no SDL for the API.
+pm-display = { workspace = true, optional = true }
 
 [features]
 # An in-memory machine implementing the `machine` trait, so the HTTP surface can be driven with no
 # window, no audio and no catalog. As `km-api`'s; never compiled into a release binary.
 testing = []
+# `described`: a panel's description to and from its DTO, and a click on it as a request.
+display = ["dep:pm-display"]
 
 [dev-dependencies]
 tower = { workspace = true, features = ["util"] }
 # Itself with the in-memory machine, so `cargo test` drives the surface with no feature named.
-pm-api = { workspace = true, features = ["testing"] }
+pm-api = { workspace = true, features = ["testing", "display"] }
 # `time` for the live channel's tests, which wait for an event a while at most.
 tokio = { workspace = true, features = ["time"] }
