@@ -20,7 +20,7 @@ different thing.
 | `remote/stage.rs` | The Stage's boxes, empty, with Arrange; the Lanes and Parts panels, pm-display's own |
 | `remote/panels.rs` | Practice, View, Settings and Views, from their descriptions; the lists they open |
 | `remote/songs.rs` | The song list: the other app's, paged, searched and filtered, with its stars and folders |
-| `remote/connect.rs` | `ConnectForm`: the address and the code typed, as a list over the song list |
+| `remote/connect.rs` | `ConnectForm`: the apps found on the home network, and the address and the code typed, as a list over the song list |
 
 Each later milestone owns one file; `mod.rs` calls the functions each stub already has (`draw_stage`,
 `press_panel`, `draw_songs`, …), so a milestone fills its file and touches little else.
@@ -220,6 +220,57 @@ list's, less what opens files.
 answered) is what `--screenshot` waits for; `--search` applies to the remote's list too
 (`Remote::search_songs`).
 
+## Finding the app
+
+Why: [the decision](../decisions/interface.md#the-remote-finds-the-apps-on-the-home-network-and-asks-a-code-once).
+The code is `pm_api::discover`, after KaraokeMachine's `km_api::discover` and its remote's
+`find::Sweep`, cut to what the list needs.
+
+- **Being found.** While the API listens on the home network, `App::start_api` holds a
+  `discover::Advert` (dropped by `stop_api`, which sends the goodbye): `_pianomachine._tcp.local.`,
+  instance `<name> (<id's first six>)`, host `pm-<id>.local.`, TXT `v`, `id`, `name`, `version`,
+  never the code. Its addresses are `mdns-sd`'s `enable_addr_auto`, followed as leases change,
+  each sent on its own interface, IPv6 off since the API binds IPv4. The name is
+  `pm_machine_core::device_name`: the host's name less its domain (`gethostname`), or on Android
+  `ro.product.marketname` / `ro.product.model` read with bionic's `__system_property_get`, no JNI.
+  The id is `ApiSettings::id_or_new`, sixteen hex digits made once, beside the code; the state's
+  `app.id` and `app.device` carry both, and `GET /api/v1/discover` (`DiscoveryDto`, open without
+  the code, `server::DISCOVER_PATH`) answers them to a sweep.
+- **Finding.** `ConnectForm::looking` holds a `discover::Finder` while the form is open:
+  `ServiceDaemon::browse`, drained without waiting by `Finder::poll` each frame
+  (`App::poll_remote`), and `discover::sweep`, 32 threads asking `GET /api/v1/discover` of each
+  address of this machine's networks at the app's own API port, this machine's own addresses
+  first (another app on this computer), then outward from it, nearest first. A network is walked
+  when it is up, not a tunnel, a loopback, a link-local or a virtual adapter
+  (`connect::looks_virtual`), and a /22 at most; two at most, ranked as the address card ranks
+  them. 300 ms to connect, 800 ms to answer, ten seconds in all; an answer counts when its `app`
+  is `pianomachine` and its `id` an id. The apps found are kept by id, this app's own left out:
+  an mDNS answer replaces what was seen (its address may have moved), a sweep's only adds.
+  A goodbye drops an app; silence does not.
+- **The address of an mDNS answer** is `discover::best_address`: one on a network this machine
+  is on (the first three numbers of one of its own addresses), then a home router's numbers, as
+  `connect::rank_of_address` ranks them. A sweep's is the address that answered.
+- **The form** puts the apps found above the address and the code, under a heading (*Looking on
+  the home network…* until one is found), the selection on the first found until a key or a press
+  moves it. Picking one connects at once with the code kept for its id
+  (`Settings::remote_codes`) or, failing that, the last app's at the same address; else it fills
+  in the address and selects the code, saying whose code to type. `App::know_remote` keeps the
+  code by id once the controlled app's state says its id (`Remote::app_id`), once a connection,
+  so a code typed, scanned or found ends up kept the same way.
+- **Android** holds a `WifiManager.MulticastLock` from `onStart` to `onStop`
+  (`MainActivity.kt`), with `CHANGE_WIFI_MULTICAST_STATE` and Wi-Fi declared not required. **iOS**
+  opens no mDNS socket (`discover/ios.rs`: `MULTICAST` false) and sweeps; its plist has
+  `NSLocalNetworkUsageDescription`, for the prompt iOS shows before the first address on the
+  network is reached.
+- **`PM_NO_MDNS`** (any value but `0`) opens no mDNS daemon, `discover::daemon` being the one
+  place that opens one; `.cargo/config.toml` sets it for a checkout's runs and tests. The sweep is
+  plain TCP and runs either way. `task test-mdns` announces and finds over the real network;
+  `--remote-form` draws the form in a screenshot once an app is found.
+
+Measured on this computer (2026-12-15): an app announced was found by mDNS in under a second, at
+its Hyper-V address first and its Wi-Fi address a moment later (the ranking settles on the
+Wi-Fi); with mDNS declined on both, the sweep found it on the first probe.
+
 ## In the app
 
 `App::controlling` holds the `Remote`. While it is `Some`, the main loop hands it every key, text,
@@ -229,7 +280,8 @@ them (`App::draw_remote`), and pauses this app's song at every frame, whatever a
 list, the menu or the panel open, then leaves.
 
 The song list's *Remote* (everywhere but on a television, which is the app controlled) opens
-`ConnectForm`, a list like the favorites folders' with two lines typed into, filled in with the
+`ConnectForm`, a list like the favorites folders' with the apps found ([above](#finding-the-app))
+over two lines typed into, filled in with the
 app controlled last (`remote` in `settings.json`). `App::open_remote(RemoteTarget)` is the one way
 in for the form and for a QR code's link; it remembers the target. `--remote ADDRESS
 [--remote-code CODE]` starts the run controlling it without remembering, and with `--screenshot`
@@ -287,8 +339,12 @@ computer over the home network (2026-12-15):
 
 ## Not done
 
-- **Finding an app without its QR code** (KaraokeMachine's mDNS): the code, or the address and
-  code typed, connect; nothing yet looks for an app on the network.
+- **Discovery on a television, a phone and an iPad**: announcing, mDNS and the sweep were tried
+  between two apps on one computer; the multicast lock on Android, the sweep and the local
+  network prompt on iOS, and a television found from a phone are not tried yet.
+- **Following an app to a new address while controlling it**: a remembered app found at another
+  address is connected to from the list; one whose address changes while it is controlled is
+  said to be away until the remote is opened again.
 - **The parts band's dashes**, which are the song's notes: the remote has no notes, so its band
   button switches the app's band and shows none.
 - **A phone or a tablet as the remote, by touch**: tried from a computer against a television;

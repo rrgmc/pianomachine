@@ -104,6 +104,17 @@ always); on iOS that is `idleTimerDisabled`.
 - **A debug static library is about 350 MB**; the release one is far smaller and is what goes on a
   device.
 
+## The home network
+
+**No mDNS** (2026-12-15): raw multicast needs `com.apple.developer.networking.multicast`, which
+Apple grants only after a review, and without it the packets are dropped without a word. So
+`pm-api`'s `discover/ios.rs` says `MULTICAST` false: the app neither announces itself nor browses.
+The remote's list finds the other apps by its sweep of the network's addresses, and an app on an
+iPad listening on the home network is found by theirs, through `GET /api/v1/discover` ([the
+remote's notes](remote.md#finding-the-app)). `project.yml` gives `NSLocalNetworkUsageDescription`,
+the words of the prompt iOS shows before the app first reaches another device on the network.
+Neither is tried on a device yet.
+
 ## What the screen needed
 
 - **A tap is a left click already**: SDL makes a mouse event from each touch, so the song list, the

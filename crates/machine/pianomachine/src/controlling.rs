@@ -33,6 +33,7 @@ impl App {
     /// Starts controlling the app at `target` without remembering it: `--remote`'s, for its run.
     pub(crate) fn start_remote(&mut self, target: RemoteTarget) {
         self.remote_form = None;
+        self.remote_known = None;
         self.api_card = None;
         self.pause();
         tracing::info!(address = %target.address(), "controlling another app");
@@ -54,6 +55,24 @@ impl App {
         }
     }
 
+    /// Waits, a few seconds at most, for the form to find an app on the home network: a
+    /// screenshot's, drawn once.
+    pub(crate) fn settle_remote_form(&mut self) {
+        let start = Instant::now();
+        while let Some(form) = &mut self.remote_form
+            && start.elapsed() < SETTLE
+        {
+            form.poll();
+            if form.found_any() {
+                // The others answering at about the same moment.
+                std::thread::sleep(Duration::from_millis(300));
+                form.poll();
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
     /// Stops controlling the other app: this app's own screens again.
     pub fn leave_remote(&mut self) {
         if let Some(remote) = self.controlling.take() {
@@ -61,9 +80,14 @@ impl App {
         }
     }
 
-    /// The song list's Remote: the form asking where the other app is, filled in with the last.
+    /// The song list's Remote: the form asking where the other app is, filled in with the last,
+    /// and looking for the apps on the home network while it is open.
     pub(crate) fn open_remote_form(&mut self) {
-        self.remote_form = Some(ConnectForm::new(self.settings.remote.as_ref()));
+        let form = ConnectForm::new(
+            self.settings.remote.as_ref(),
+            self.settings.remote_codes.clone(),
+        );
+        self.remote_form = Some(form.looking(&self.api_id, self.api_port));
     }
 
     /// Draws the remote's screen over the whole window.
@@ -107,8 +131,10 @@ impl App {
     /// Takes what came from the other app since the last frame; whether the screen is to be
     /// drawn again. This app's song stays paused meanwhile, whatever asks it to play.
     pub(crate) fn poll_remote(&mut self) -> bool {
+        let found = self.remote_form.as_mut().is_some_and(ConnectForm::poll);
+        self.know_remote();
         let Some(remote) = &mut self.controlling else {
-            return false;
+            return found;
         };
         let changed = remote.poll(Instant::now());
         let moving = remote.moving();
@@ -116,6 +142,29 @@ impl App {
             self.pause();
         }
         changed || moving
+    }
+
+    /// Keeps the code of the app controlled by its id, once its state says the id, so the app is
+    /// connected to at once when found on the home network, at whatever address. Once a
+    /// connection; a code refused is never kept, as the app sends no state for it.
+    fn know_remote(&mut self) {
+        let Some(remote) = &self.controlling else {
+            return;
+        };
+        let Some(id) = remote.app_id() else {
+            return;
+        };
+        if self.remote_known.as_deref() == Some(id) {
+            return;
+        }
+        let (id, code) = (id.to_owned(), remote.target().code.clone());
+        self.remote_known = Some(id.clone());
+        if code.is_empty() || self.settings.remote_codes.get(&id) == Some(&code) {
+            return;
+        }
+        self.remember(move |s| {
+            s.remote_codes.insert(id, code);
+        });
     }
 
     /// An event while the remote shows: whether the remote took it. The window's own events (its

@@ -265,6 +265,15 @@ impl Remote {
         words::locale() != before
     }
 
+    /// The id of the app controlled, once its state has come and when it says one (an app older
+    /// than the field does not): what its code is kept by, so it is known again when found on the
+    /// home network at another address.
+    #[must_use]
+    pub fn app_id(&self) -> Option<&str> {
+        let id = self.copy.state()?.app.id.as_str();
+        pm_api::discover::is_id(id).then_some(id)
+    }
+
     /// Whether the screen moves on by itself: the song playing, a failure said.
     #[must_use]
     pub fn moving(&self) -> bool {

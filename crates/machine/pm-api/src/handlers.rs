@@ -128,6 +128,19 @@ pub async fn get_state(State(state): State<ApiState>) -> Json<StateDto> {
     Json(state.live().state())
 }
 
+/// `GET /api/v1/discover`: what the app is, open to the network without the code, for a remote's
+/// sweep (`crate::discover`); what its mDNS announcement says.
+pub async fn get_discover(State(state): State<ApiState>) -> Json<crate::dto::DiscoveryDto> {
+    let app = state.live().app();
+    Json(crate::dto::DiscoveryDto {
+        v: crate::discover::PROTOCOL_VERSION,
+        app: crate::discover::APP.to_owned(),
+        id: app.id,
+        name: app.device,
+        version: app.version,
+    })
+}
+
 /// `GET /api/v1/events`: the live channel, as server-sent events. The whole state first, as a
 /// `state` event, then an event for each change, each with the next version; a client that falls
 /// behind is sent the whole state again. See [`crate::live`].

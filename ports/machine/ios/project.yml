@@ -132,6 +132,12 @@ targets:
         # time the app looks at Bluetooth MIDI ports.
         NSBluetoothAlwaysUsageDescription:
           PianoMachine lights the screen's keys from a piano or keyboard connected over Bluetooth MIDI.
+        # **The home network**: iOS asks before an app reaches another device on it, with these
+        # words. The remote's list sweeps the network for other PianoMachines (pm-api's
+        # discover::sweep, as iOS drops mDNS's multicast without an entitlement), and the remote
+        # and the API reach them; without the key iOS asks with words of its own.
+        NSLocalNetworkUsageDescription:
+          PianoMachine finds and controls the other PianoMachines on your home network, and lets them reach this one.
         # **The `.pmpkg` type, so Open in reaches the app**: the same type as the macOS bundle's
         # (tools/platform/macos/Info.plist). SDL's UIKit delegate answers `application:openURL:` with
         # a drop event carrying a `file://` URL, which `opened::dropped_path` turns into a path.

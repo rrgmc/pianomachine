@@ -140,6 +140,12 @@ impl Live {
         self.lock().state.clone()
     }
 
+    /// The app's name, version, language, id and device: the state's `app`, alone.
+    #[must_use]
+    pub fn app(&self) -> AppDto {
+        self.lock().state.app.clone()
+    }
+
     /// The version of the last change: what a command's reply carries in [`VERSION_HEADER`],
     /// read once the app has applied the command.
     #[must_use]
@@ -382,6 +388,8 @@ mod tests {
             name: "PianoMachine".into(),
             version: "1.0.0".into(),
             locale: String::new(),
+            id: String::new(),
+            device: String::new(),
         }
     }
 

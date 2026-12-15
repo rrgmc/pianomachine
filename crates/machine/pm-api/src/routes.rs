@@ -4,7 +4,8 @@
 //! `/state`, `/events`, `/packages`, `/songs`, `/transport/…`, `/admin/packages/upload`,
 //! `/admin/login` and `/debug/play-upload`; a name is set with `PUT …/name`, as `km-api` renames a
 //! singer. The favorites, the song's views and the panels have no `km-api` route, and take paths
-//! of their own, as do the Stage, the lanes and the parts. There is no `/discover`. Every route is in
+//! of their own, as do the Stage, the lanes and the parts. `/discover` answers without the code, as
+//! `km-api`'s does, for a remote's sweep (`crate::discover`). Every route is in
 //! `docs/architecture/api.md`, which is the contract: **whatever a page does, a route does**, and
 //! a page uses no route that is not there.
 //!
@@ -22,6 +23,7 @@ use crate::server::{ApiState, guard, versioned};
 
 /// The routes this API serves, as `(method, path under /api/v1)`; what the tests walk.
 pub const ROUTES: &[(&str, &str)] = &[
+    ("GET", "/discover"),
     ("GET", "/state"),
     ("GET", "/events"),
     ("GET", "/packages"),
@@ -83,6 +85,7 @@ const fn limit(file: usize) -> DefaultBodyLimit {
 /// The router, guarded: the API under `/api/v1`, and the admin page that uses it.
 pub fn router(state: ApiState) -> Router {
     let api = Router::new()
+        .route("/discover", get(handlers::get_discover))
         .route("/state", get(handlers::get_state))
         .route("/events", get(handlers::events))
         .route("/packages", get(handlers::get_packages))

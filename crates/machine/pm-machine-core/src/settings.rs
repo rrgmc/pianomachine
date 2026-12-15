@@ -89,6 +89,10 @@ pub struct Settings {
     /// The app controlled last as a remote (*Remote* on the song list), offered again there.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remote: Option<crate::remote::RemoteTarget>,
+    /// The codes of the apps controlled, by their ids (`pm_api::discover`): an app found on the
+    /// home network whose code is here is connected to at once, at whatever address it has now.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub remote_codes: std::collections::BTreeMap<String, String>,
 }
 
 /// The API: who it listens to (*Playing from outside* in Settings), and the code the home network
@@ -114,6 +118,10 @@ pub struct ApiSettings {
     /// The six digits the home network gives, made at the first start and kept for good.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    /// The app's id, which it announces itself by on the home network (`pm_api::discover`), made
+    /// at the first start and kept, so a remote knows it again at another address.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
 }
 
 impl ApiSettings {
@@ -148,6 +156,17 @@ impl ApiSettings {
         let code = make();
         self.code = Some(code.clone());
         (code, true)
+    }
+
+    /// The id, made with [`pm_api::discover::new_id`] when there is none or what is kept is not
+    /// one. Says whether it was made, so the settings are written.
+    pub fn id_or_new(&mut self) -> (String, bool) {
+        if let Some(id) = self.id.as_ref().filter(|id| pm_api::discover::is_id(id)) {
+            return (id.clone(), false);
+        }
+        let id = pm_api::discover::new_id();
+        self.id = Some(id.clone());
+        (id, true)
     }
 }
 
@@ -347,6 +366,7 @@ impl Default for Settings {
             song_folder: None,
             song_folders: Vec::new(),
             remote: None,
+            remote_codes: std::collections::BTreeMap::new(),
         }
     }
 }
@@ -972,6 +992,16 @@ mod tests {
             api.code_or(|| "222222".to_owned()),
             ("222222".to_owned(), true)
         );
+    }
+
+    #[test]
+    fn the_id_is_made_once_and_kept() {
+        let mut api = ApiSettings::default();
+        let (id, made) = api.id_or_new();
+        assert!(made && pm_api::discover::is_id(&id));
+        assert_eq!(api.id_or_new(), (id, false));
+        api.id = Some("not an id".to_owned());
+        assert!(api.id_or_new().1, "made again");
     }
 
     #[test]

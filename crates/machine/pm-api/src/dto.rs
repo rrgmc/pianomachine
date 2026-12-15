@@ -110,6 +110,32 @@ pub struct AppDto {
     /// page's own words should be.
     #[serde(default)]
     pub locale: String,
+    /// Its id, which it announces itself by on the home network (`discover`), so a remote that
+    /// reached it by its address knows it again when it is found at another; empty from an app
+    /// older than the field.
+    #[serde(default)]
+    pub id: String,
+    /// The device's name, which it announces itself by (`Google TV Streamer`, a computer's name);
+    /// empty from an app older than the field.
+    #[serde(default)]
+    pub device: String,
+}
+
+/// `GET /discover`: what the app is, open to the network without the code, for a remote that
+/// walks its network's addresses looking for apps (`discover`'s sweep), as KaraokeMachine's
+/// `/discover` is. It says what the mDNS announcement says, and never the code.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DiscoveryDto {
+    /// The answer's own version (`discover::PROTOCOL_VERSION`).
+    pub v: u32,
+    /// `pianomachine`, so a probe knows it found this app and not a router's page.
+    pub app: String,
+    /// The app's id.
+    pub id: String,
+    /// The device's name.
+    pub name: String,
+    /// The build's version.
+    pub version: String,
 }
 
 /// The song open.

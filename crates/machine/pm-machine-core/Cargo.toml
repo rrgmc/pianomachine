@@ -61,6 +61,9 @@ pm-api = { workspace = true, features = ["testing"] }
 # `sdl3` declares it, is beside the same split in `pm-ui`'s Cargo.toml.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 sdl3 = { workspace = true }
+# `device_name`: the computer's name, which the app announces itself by on the home network; an
+# Android device's model is a system property instead.
+gethostname = { workspace = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 sdl3 = { version = "0.23.0", default-features = false, features = [

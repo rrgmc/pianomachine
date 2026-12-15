@@ -176,6 +176,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The app has an API on the home network, on every platform](interface.md#the-app-has-an-api-on-the-home-network-on-every-platform)
 - [An admin page on the home network sets up everything but the notes](interface.md#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes)
 - [The app is its own remote: the same screen, with no notes](interface.md#the-app-is-its-own-remote-the-same-screen-with-no-notes)
+- [The remote finds the apps on the home network, and asks a code once](interface.md#the-remote-finds-the-apps-on-the-home-network-and-asks-a-code-once)
 - [The app speaks a language chosen in it](interface.md#the-app-speaks-a-language-chosen-in-it)
 - [The instrument names can stay in English](interface.md#the-instrument-names-can-stay-in-english)
 - [The click that brings the window to the front also acts](interface.md#the-click-that-brings-the-window-to-the-front-also-acts)

@@ -31,7 +31,8 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 
 | Route | Does |
 |---|---|
-| `GET /state` | `StateDto`: the app's name, version and language (`app.locale`), the song open (with its `views`, the `view` put back, `view_changed`, the favorites `folders` it is in, and `browsing`, true while the app's screen shows the song list over it), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, `midi` (the title row's MIDI tags, below; `null` without MIDI), `sounding` (the parts with a note sounding now, by number, as the app's lights show them), and the `version` they are at |
+| `GET /discover` | `DiscoveryDto` `{v, app: "pianomachine", id, name, version}`: what the app is, **open to the network without the code**, for a remote's sweep; what the mDNS announcement says ([the remote's notes](remote.md#finding-the-app)) |
+| `GET /state` | `StateDto`: the app's name, version, language (`app.locale`), id (`app.id`) and device's name (`app.device`), the song open (with its `views`, the `view` put back, `view_changed`, the favorites `folders` it is in, and `browsing`, true while the app's screen shows the song list over it), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, `midi` (the title row's MIDI tags, below; `null` without MIDI), `sounding` (the parts with a note sounding now, by number, as the app's lights show them), and the `version` they are at |
 | `GET /events` | Server-sent events of what changes (below) |
 | `GET /songs` | `SongPageDto` `{total, offset, songs: [SongRowDto]}`: the song list as the app's search and filters show it. Query: `q` (the search), `filter` (`all`, `recent`, `favorites` with `folder`, `package` with `package`, `files`), `language` (a tag), `offset`, `limit` (100, at most 500). A row is `{key, title, artist, duration_ms, parts, package, language, folders, problem, play, sing}`; 400 for a filter it does not know or one missing its number |
 | `GET /songs/languages` | `[LanguageDto]` `{tag, name, songs}`: the languages the song list's language filter offers |
@@ -88,8 +89,9 @@ Anything else is a JSON 404. Every failure is `{"error": code, "message": senten
 415, `rejected` 422 (the app's own sentence, in its language), `too_many_tries` 429, `unavailable`
 503, `internal` 500. Files are limited: 16 MB a song, 256 MB a package, 4 MB a text file.
 
-There is no `discover`: `km-api` has one so a remote finds a machine, and here the address is on
-the app's card.
+`/discover` is `km-api`'s, for the same reason: a remote finding the app. Since 2026-12-15 the app
+also announces itself over mDNS while it listens on the home network (`discover::Advert`, held by
+`App::start_api`); see [the remote's notes](remote.md#finding-the-app).
 
 ## The live channel
 
@@ -370,14 +372,16 @@ in it, a key no one says, or an error code with no word.
   Builder's ▶ needs, unless its `Host` is not the loopback (403): a DNS name rebound to
   `127.0.0.1`, which a page elsewhere can make a browser send.
 - **The network, with the code**: in `x-pm-code` from a program, or the `pm_code` cookie from a
-  page; 401 `code_needed` without it and `wrong_code` with another. Only `/admin/login`, the page and its files are open.
+  page; 401 `code_needed` without it and `wrong_code` with another. Only `/admin/login`, `/discover`, the page and its files are open.
   Wrong codes are counted (`auth::Tries`): five from one address, or twenty in all, in a minute,
   and every code is refused (429) until it passes, so six digits cannot be tried through. The
   comparison takes the same time whatever it matches.
 
 The code is six digits, never starting with 0 (`auth::new_code`, from `getrandom`), made at the
 first start and kept in `settings.json` (`api.code`, `ApiSettings::code_or`); a run that keeps no
-settings makes one for the run. The peer's address comes from `ConnectInfo`.
+settings makes one for the run. The app's id, which it announces itself by, is made and kept the
+same way (`api.id`, `ApiSettings::id_or_new`, sixteen hex digits). The peer's address comes from
+`ConnectInfo`.
 
 ## Listening
 

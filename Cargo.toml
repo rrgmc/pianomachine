@@ -128,6 +128,11 @@ getrandom = "0.4.3"
 # The machine's addresses, to show the one a phone on the home network reaches the API at
 # (`pm-api`'s `connect`), at KaraokeMachine's version.
 if-addrs = "0.15.0"
+# Finding an app on the home network and being found (`pm-api`'s `discover`), at KaraokeMachine's
+# version.
+mdns-sd = "0.21.1"
+# The computer's name, which an app announces itself by (`pm-machine-core`'s `device_name`).
+gethostname = "1.1.0"
 anyhow = "1.0.104"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }

@@ -16,6 +16,7 @@
 //! * [`live`] — what the app shows a client, and the live channel of what changed.
 //! * [`auth`] — the code the home network is asked for.
 //! * [`connect`] — the address the app listens on, and the one the home network reaches.
+//! * [`discover`] — the app announced on the home network, and the others found there (mDNS).
 //! * [`page`] — the admin page at `/admin/`, one client of the routes, and [`words`], its words.
 //! * `described` (the `display` feature) — a panel's description to and from its DTO, and a
 //!   click on a panel drawn from it as the request to send.
@@ -33,6 +34,7 @@ pub mod auth;
 pub mod connect;
 #[cfg(feature = "display")]
 pub mod described;
+pub mod discover;
 pub mod dto;
 pub mod error;
 pub mod handlers;

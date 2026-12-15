@@ -9,6 +9,10 @@ pm = "run -p pianomachine --"
 [env]
 # SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
 CMAKE_POLICY_VERSION_MINIMUM = "3.5"
+# No mDNS socket from a checkout's runs and tests (`pm_api::discover`): it binds UDP 5353, and
+# Windows asks its firewall about every new build's path, a rule nobody can keep. `PM_NO_MDNS=0`
+# asks for it in one run, to try finding and being found. As KaraokeMachine's `KM_NO_MDNS`.
+PM_NO_MDNS = "1"
 
 # 32-bit ARM Android, the ABI a television loads, needs the `LIBC_N` symbol version node declared:
 # without it the `cdylib`'s link fails with `symbol __aeabi_memcpy8@@LIBC_N has undefined version
