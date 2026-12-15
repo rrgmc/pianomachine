@@ -44,6 +44,7 @@ mod tests {
             include_str!("browser.rs"),
             include_str!("color.rs"),
             include_str!("color_guide.rs"),
+            include_str!("controls.rs"),
             include_str!("lanes.rs"),
             include_str!("layout.rs"),
             include_str!("frame.rs"),

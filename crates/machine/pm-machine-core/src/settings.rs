@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 use pm_display::{
     Listening, LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn, StaffLine,
+    WaitOctaves,
 };
 use serde::{Deserialize, Serialize};
 
@@ -393,7 +394,7 @@ impl Settings {
     }
 }
 
-/// The metronome and the count-in.
+/// The metronome and the count-in, and in which octaves wait mode takes a note.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PracticeSettings {
@@ -403,6 +404,9 @@ pub struct PracticeSettings {
     pub count_in: bool,
     /// How loud the clicks are, in percent of their own level.
     pub click_volume: u16,
+    /// In which octaves wait mode takes a note awaited, by [`WaitOctaves::name`]: a property of
+    /// the player's keyboard, so it carries from song to song.
+    pub wait_octaves: String,
 }
 
 impl Default for PracticeSettings {
@@ -411,7 +415,20 @@ impl Default for PracticeSettings {
             metronome: false,
             count_in: true,
             click_volume: 100,
+            wait_octaves: WaitOctaves::default().name().to_owned(),
         }
+    }
+}
+
+impl PracticeSettings {
+    /// In which octaves wait mode takes a note; an unknown name is the default (`near`).
+    pub fn wait_octaves(&self) -> WaitOctaves {
+        WaitOctaves::from_name(&self.wait_octaves).unwrap_or_default()
+    }
+
+    /// Sets in which octaves wait mode takes a note.
+    pub fn set_wait_octaves(&mut self, octaves: WaitOctaves) {
+        octaves.name().clone_into(&mut self.wait_octaves);
     }
 }
 
@@ -1258,5 +1275,19 @@ mod tests {
         assert_eq!(read.staff_line(), StaffLine::Third);
         let unknown: DisplaySettings = serde_json::from_str(r#"{"staff_line": "90"}"#).unwrap();
         assert_eq!(unknown.staff_line(), StaffLine::Quarter);
+    }
+
+    #[test]
+    fn wait_octaves_are_kept_by_name_and_default_to_one_either_way() {
+        let mut practice = PracticeSettings::default();
+        assert_eq!(practice.wait_octaves(), WaitOctaves::Near);
+        practice.set_wait_octaves(WaitOctaves::Any);
+        assert_eq!(practice.wait_octaves, "any");
+        let read: PracticeSettings = serde_json::from_str(r#"{"wait_octaves": "exact"}"#).unwrap();
+        assert_eq!(read.wait_octaves(), WaitOctaves::Exact);
+        let unknown: PracticeSettings = serde_json::from_str(r#"{"wait_octaves": "x"}"#).unwrap();
+        assert_eq!(unknown.wait_octaves(), WaitOctaves::Near);
+        let older: PracticeSettings = serde_json::from_str(r#"{"metronome": true}"#).unwrap();
+        assert_eq!(older.wait_octaves(), WaitOctaves::Near);
     }
 }

@@ -2,6 +2,7 @@
 //! [`Command`]s and shown in the status line.
 
 use pm_audio::Command;
+use pm_display::WaitOctaves;
 
 /// A song's own tempo, in percent: the speed a song opens at until the player sets another for it.
 pub const SPEED_FULL: u16 = 100;
@@ -43,6 +44,9 @@ pub struct Practice {
     /// Wait mode: the song stops at each note of the wait lane until the player strikes it. The
     /// song's own, kept beside its speed.
     pub wait: bool,
+    /// In which octaves wait mode takes a note awaited: the player's keyboard's, carried from
+    /// song to song.
+    pub wait_octaves: WaitOctaves,
 }
 
 impl Default for Practice {
@@ -56,6 +60,7 @@ impl Default for Practice {
             count_in: true,
             click_volume: 100,
             wait: false,
+            wait_octaves: WaitOctaves::default(),
         }
     }
 }
@@ -132,13 +137,22 @@ impl Practice {
     }
 
     /// The commands that give the audio thread every setting that carries from song to song.
-    pub fn lasting(&self) -> [Command; 4] {
+    pub fn lasting(&self) -> [Command; 5] {
         [
             Command::Speed(self.speed),
             Command::Metronome(self.metronome),
             Command::CountIn(self.count_in),
             Command::ClickVolume(self.click_volume),
+            Command::WaitOctaves(self.wait_octaves.reach()),
         ]
+    }
+
+    /// Sets in which octaves wait mode takes a note; the command to send, if it changed.
+    pub fn set_wait_octaves(&mut self, octaves: WaitOctaves) -> Option<Command> {
+        (octaves != self.wait_octaves).then(|| {
+            self.wait_octaves = octaves;
+            Command::WaitOctaves(octaves.reach())
+        })
     }
 
     /// The click one step louder (`up`) or quieter, within [`pm_audio::CLICK_VOLUME_RANGE`]; the
@@ -185,8 +199,8 @@ impl Practice {
 
 impl Practice {
     /// Reads `option`, a practice aid's switch on the command line, taking its value from
-    /// `value`: `--speed`, `--transpose`, `--loop`, `--metronome`, `--no-count-in` and
-    /// `--click-volume`. Returns whether it was one.
+    /// `value`: `--speed`, `--transpose`, `--loop`, `--metronome`, `--no-count-in`,
+    /// `--click-volume` and `--wait-octaves`. Returns whether it was one.
     pub fn option(
         &mut self,
         option: &str,
@@ -195,6 +209,11 @@ impl Practice {
         use anyhow::Context;
         match option {
             "--metronome" => self.metronome = true,
+            "--wait-octaves" => {
+                self.wait_octaves = value()
+                    .and_then(|s| WaitOctaves::from_name(s.to_str()?))
+                    .context("--wait-octaves needs exact, near or any")?;
+            }
             "--no-count-in" => self.count_in = false,
             "--click-volume" => {
                 self.click_volume = value()
@@ -360,6 +379,7 @@ mod tests {
         assert_eq!(practice.click_volume, 200);
         practice.for_new_song(SPEED_FULL, false);
         assert_eq!(practice.click_volume, 200);
+        assert!(matches!(practice.lasting()[4], Command::WaitOctaves(1)));
         assert!(matches!(practice.lasting()[3], Command::ClickVolume(200)));
     }
 
@@ -415,5 +435,30 @@ mod tests {
         assert!(practice.wait, "a song left waiting opens waiting");
         practice.for_new_song(SPEED_FULL, false);
         assert!(!practice.wait, "not carried to the next song");
+    }
+
+    #[test]
+    fn wait_octaves_carry_over_and_are_sent_when_changed() {
+        let mut practice = Practice::default();
+        assert_eq!(practice.wait_octaves, WaitOctaves::Near);
+        assert!(practice.set_wait_octaves(WaitOctaves::Near).is_none());
+        assert!(matches!(
+            practice.set_wait_octaves(WaitOctaves::Any),
+            Some(Command::WaitOctaves(u8::MAX))
+        ));
+        practice.for_new_song(SPEED_FULL, true);
+        assert_eq!(
+            practice.wait_octaves,
+            WaitOctaves::Any,
+            "the keyboard's, not the song's"
+        );
+        let read = practice.option("--wait-octaves", || Some("exact".into()));
+        assert!(read.unwrap());
+        assert_eq!(practice.wait_octaves, WaitOctaves::Exact);
+        assert!(
+            practice
+                .option("--wait-octaves", || Some("two".into()))
+                .is_err()
+        );
     }
 }

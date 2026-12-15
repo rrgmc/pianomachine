@@ -18,7 +18,7 @@ use pm_song::{NO_PART, Parts, Song, is_drums};
 
 use crate::chase::Chase;
 use crate::mutes::Mutes;
-use crate::wait::{Awaited, Gate, LAG_TOLERANCE_US, Presses, WaitPoints};
+use crate::wait::{Awaited, Gate, LAG_TOLERANCE_US, Presses, WAIT_OCTAVES, WaitPoints};
 
 /// Where the sequencer sends MIDI.
 pub trait MidiSink {
@@ -84,6 +84,8 @@ pub struct Sequencer {
     position_sent: bool,
     /// Wait mode's points and where the sequencer is among them; `None` while it is off.
     wait: Option<Gate>,
+    /// How many octaves away a melodic key awaited may be struck ([`WAIT_OCTAVES`]).
+    wait_octaves: u8,
     /// How far the sound runs behind the position, in real microseconds
     /// ([`crate::Shared::heard_lag_us`]): keys struck this long (and [`LAG_TOLERANCE_US`]) after
     /// a stop let the song go on as though it had never stopped.
@@ -119,6 +121,7 @@ impl Sequencer {
             chase: Chase::default(),
             position_sent: false,
             wait: None,
+            wait_octaves: WAIT_OCTAVES,
             heard_lag_us: 0,
         }
     }
@@ -148,6 +151,12 @@ impl Sequencer {
         self.wait.take().map(Gate::into_points)
     }
 
+    /// Lets a melodic key awaited be struck up to `octaves` away from its own
+    /// ([`crate::ANY_OCTAVE`] any octave, 0 only the key itself).
+    pub fn set_wait_octaves(&mut self, octaves: u8) {
+        self.wait_octaves = octaves;
+    }
+
     /// Says how far the sound runs behind the position, in real microseconds.
     pub fn set_heard_lag(&mut self, lag_us: u64) {
         self.heard_lag_us = lag_us;
@@ -157,7 +166,7 @@ impl Sequencer {
     pub fn waiting(&self) -> Option<Awaited> {
         let gate = self.wait.as_ref()?;
         gate.waited_us?;
-        gate.awaited(self.transpose)
+        gate.awaited(self.transpose, self.wait_octaves)
     }
 
     /// Clicks on every beat while playing, or stops.
@@ -324,14 +333,14 @@ impl Sequencer {
     /// point, when they came later.
     fn hold(&mut self, elapsed_us: u64) -> Option<u64> {
         let allowance = self.heard_lag_us.saturating_add(LAG_TOLERANCE_US);
-        let transpose = self.transpose;
+        let (transpose, octaves) = (self.transpose, self.wait_octaves);
         let Some(gate) = &mut self.wait else {
             return Some(elapsed_us);
         };
         let Some(waited_us) = gate.waited_us else {
             return Some(elapsed_us);
         };
-        if !gate.complete(transpose) {
+        if !gate.complete(transpose, octaves) {
             gate.waited_us = Some(waited_us.saturating_add(elapsed_us));
             return None;
         }
@@ -353,7 +362,7 @@ impl Sequencer {
         mutes: &Mutes,
         sink: &mut impl MidiSink,
     ) -> bool {
-        let transpose = self.transpose;
+        let (transpose, octaves) = (self.transpose, self.wait_octaves);
         let Some(gate) = &mut self.wait else {
             return false;
         };
@@ -364,7 +373,7 @@ impl Sequencer {
             if point.time_us > limit {
                 return false;
             }
-            if !gate.complete(transpose) {
+            if !gate.complete(transpose, octaves) {
                 break point.time_us;
             }
             gate.pass();
