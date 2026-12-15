@@ -1614,9 +1614,18 @@ bottom bar, and an empty space where the notes fall. **Remote**, in the song lis
 `192.168.1.5`, the port then 7370). Type each, choose **Connect**, and the screen becomes the
 other app's: Play and Pause, Restart, the seek bar, the loop and the title row's *All parts*,
 *Stage* and parts band buttons work that app, and what it does, from its own screen or anyone
-else's, shows here as it happens. The Stage's lanes, the Lanes and Parts panels and the song list
-come in later releases; while the other app shows its song list, a card says so, with **Back to the
-song**.
+else's, shows here as it happens. The Stage's lanes and the Lanes and Parts panels come in later releases.
+
+While the other app shows its song list, so does the remote, and it works as your own: type to
+search, choose a filter (All, Recent, a package, a favorites folder, the songs' language), switch
+between the grid and the table, and tap a song to open it on the other app, whose screen then shows
+it here too. A song's star puts it in one of that app's favorites folders or takes it out, or makes
+a new folder for it; a folder's chip, held or its **⋯**, renames or deletes the folder. The songs and
+the folders are the other app's: what you change shows on its screen and on every page and remote
+following it, and what changes there shows here. Nothing that reads or writes files is offered:
+opening a file, a folder of songs, installing packages, a folder's QR code and importing or
+exporting favorites are done on that app, or on its page. **Back to the song** returns it to the
+song open, and **Leave** in the title row stops controlling it.
 
 **Practice**, **View** and **Settings** are the other app's panels, in its language, as it has
 them: at the side on a computer or a tablet, and on a phone a sheet at a time from the menu, as on

@@ -1,8 +1,7 @@
 //! The remote's song screen around the stage: the title row and the bottom bar, laid out by
 //! `pm-display`'s own [`SongFrame`] from views filled from the copy, each hit sent as the route
 //! that does what it does on the app; on a compact screen the folding menu in place of the title
-//! row; and the card shown while there is no state yet, whose layout the song list's stand-in
-//! shares ([`card`]).
+//! row; and the card shown while there is no state yet ([`card`]).
 
 use std::time::Instant;
 
@@ -44,8 +43,6 @@ pub(super) enum CardHit {
     Leave,
     /// Look for it now, rather than at the end of the wait.
     Retry,
-    /// The other app back to its song, from its song list.
-    BackToSong,
 }
 
 impl Remote {
@@ -404,7 +401,6 @@ impl Remote {
         match hit {
             Some(CardHit::Leave) => return Outcome::Leave,
             Some(CardHit::Retry) => self.channel.wake(),
-            Some(CardHit::BackToSong) => self.set_browsing(false),
             None => {}
         }
         Outcome::Stay

@@ -147,7 +147,6 @@ pub struct Remote {
     #[allow(dead_code)]
     stage: stage::Stage,
     panels: panels::Panels,
-    #[allow(dead_code)]
     songs: songs::Songs,
 }
 
@@ -212,6 +211,7 @@ impl Remote {
         for heard in heard {
             self.hear(heard, now);
         }
+        changed |= self.songs_poll(now);
         if self
             .said
             .as_ref()
@@ -255,6 +255,7 @@ impl Remote {
         if request.path == "/state" {
             self.fetching = false;
         }
+        self.songs_answered(request, &result, now);
         let press = (request.tag != 0).then_some(Press(request.tag));
         match result {
             Ok(answered) => {
@@ -376,8 +377,10 @@ impl Remote {
 
     /// The pointer moved to `at` with the button held.
     pub fn drag_to(&mut self, look: &Look, at: (f32, f32)) {
-        if self.shown() != Shown::Song {
-            return;
+        match self.shown() {
+            Shown::Song => {}
+            Shown::Songs => return self.drag_songs(look, at),
+            Shown::Waiting => return,
         }
         let now = Instant::now();
         let frame = self.song_frame(look, now);
@@ -391,6 +394,7 @@ impl Remote {
         self.end_seek();
         self.release_panel();
         self.release_stage(look);
+        self.release_songs(look);
     }
 
     /// The wheel turned `steps` (up is positive) over `at`.

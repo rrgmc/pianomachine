@@ -123,6 +123,10 @@ pub struct Menu {
     pub share: Option<Showing>,
     /// Whether a folder's list offers to scan a code into it: the app has a camera to read with.
     scan: bool,
+    /// Whether a folder's list offers what reads or writes this device's files and codes (its
+    /// QR code, a file exported or imported): not on another app's remote, whose folders are
+    /// that app's.
+    files: bool,
 }
 
 impl Menu {
@@ -137,6 +141,15 @@ impl Menu {
         Self::of(Of::Folder(folder), scan)
     }
 
+    /// The list for folder `folder` of another app, on its remote: only Rename and Delete, as the
+    /// API offers them; nothing of this device's files or codes.
+    pub fn remote_folder(folder: usize) -> Self {
+        Self {
+            files: false,
+            ..Self::of(Of::Folder(folder), false)
+        }
+    }
+
     fn of(of: Of, scan: bool) -> Self {
         Self {
             of,
@@ -145,6 +158,7 @@ impl Menu {
             delete_asked: None,
             share: None,
             scan,
+            files: true,
         }
     }
 
@@ -190,6 +204,9 @@ impl Menu {
 
     /// What a folder's list holds, in order: rules go before Rename and Export all.
     fn folder_lines(&self) -> Vec<Line> {
+        if !self.files {
+            return vec![Line::Rename, Line::Delete];
+        }
         [Line::Share]
             .into_iter()
             .chain(self.scan.then_some(Line::Scan))
@@ -389,7 +406,11 @@ impl Menu {
             items,
             selected: self.selected,
             hint,
-            separators: rules.iter().filter_map(|&l| self.line_of(l)).collect(),
+            // No rule over the first line.
+            separators: (rules.iter())
+                .filter_map(|&l| self.line_of(l))
+                .filter(|&at| at > 0)
+                .collect(),
             ..ChoiceList::default()
         }
     }
@@ -529,6 +550,17 @@ mod tests {
         let menu = Menu::folder(0, false);
         assert_eq!(menu.line(1, 3), Some(Line::Export));
         assert_eq!(menu.view(&folders()).separators, [3, 5]);
+    }
+
+    #[test]
+    fn another_apps_folder_offers_only_rename_and_delete() {
+        let menu = Menu::remote_folder(1);
+        let list = menu.view(&folders());
+        assert_eq!(list.items, ["Rename", "Delete"]);
+        assert!(list.separators.is_empty());
+        assert_eq!(menu.line(0, 3), Some(Line::Rename));
+        assert_eq!(menu.line(1, 3), Some(Line::Delete));
+        assert_eq!(menu.line(2, 3), None);
     }
 
     #[test]

@@ -577,7 +577,8 @@ struct Args {
     play: bool,
     screenshot: Option<PathBuf>,
     /// Another app to control from the start, for this run only (`--remote ADDRESS`, its code
-    /// with `--remote-code`); with `--screenshot`, its song screen once it answers.
+    /// with `--remote-code`); with `--screenshot`, its screen once it answers (its song list
+    /// searched for `--search`).
     remote: Option<pm_machine_core::remote::RemoteTarget>,
     /// The search a browser screenshot shows.
     search: String,
@@ -9424,6 +9425,11 @@ fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
 fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path) -> Result<()> {
     if let Some(target) = &args.remote {
         app.start_remote(target.clone());
+        if let Some(remote) = &mut app.controlling
+            && !args.search.is_empty()
+        {
+            remote.search_songs(&args.search);
+        }
         app.set_frame(canvas);
         app.settle_remote();
         if let Some(remote) = &mut app.controlling {
