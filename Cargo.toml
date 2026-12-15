@@ -35,6 +35,8 @@ members = [
     "crates/machine/pm-pack",
     # The Package Builder, laid out as KaraokeMachine's `tools/cmd/km-package-builder`.
     "tools/cmd/pm-package-builder",
+    # The icon in the bar, for the song library's desktop shell, as KaraokeMachine's `km-tray`.
+    "crates/platform/pm-tray",
 ]
 
 [workspace.package]
@@ -84,6 +86,7 @@ update-check = { git = "https://github.com/RangelReale/personal-ai-shared", tag 
 pm-api = { path = "crates/machine/pm-api" }
 pm-machine-core = { path = "crates/machine/pm-machine-core" }
 pianomachine = { path = "crates/machine/pianomachine" }
+pm-tray = { path = "crates/platform/pm-tray" }
 
 midly = "0.5.3"
 # Taken from a git branch rather than crates.io, as KaraokeMachine does: the fork keeps SF2
@@ -160,6 +163,20 @@ rusqlite = { version = "0.41.1", features = ["bundled"] }
 # Windows, WKWebView on macOS). Only ever reached on those two; see `pm-package-builder`'s Cargo.toml.
 wry = "0.56.1"
 tao = "0.37.0"
+# The icon in the bar (the Windows notification area, the macOS menu bar), reached only through
+# `pm-tray`, at KaraokeMachine's version. It re-exports `muda` as `tray_icon::menu`, so the tray and
+# the macOS application menu share one `muda`.
+tray-icon = "0.24.2"
+# The song library's mark, decoded for the macOS menu bar (`pm-tray`), at KaraokeMachine's version:
+# PNG only.
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+# The song library's start at sign-in (`pm-library`'s `autostart`): the current user's `Run` key on
+# Windows, and `SMAppService` and the first start's question on macOS, at KaraokeMachine's versions.
+windows-registry = "0.6.1"
+objc2 = { version = "0.6.4", default-features = false, features = ["std"] }
+objc2-foundation = { version = "0.3.2", default-features = false }
+objc2-app-kit = { version = "0.3.2", default-features = false }
+objc2-service-management = { version = "0.3.2", default-features = false }
 # Build-time only, and Windows-only: puts the Builder's icon and version information in its
 # executable, at KaraokeMachine's version. See `tools/cmd/pm-package-builder/build.rs`.
 winresource = "0.1.31"
