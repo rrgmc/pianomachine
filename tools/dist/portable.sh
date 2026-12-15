@@ -19,6 +19,10 @@
 # **On Windows the folder holds both forms of each windowed program**: the one to double-click, with
 # no console beside its window, and its `-console` twin, which prints, for `--help` and the log.
 #
+# **The song library rides along**, as KaraokeMachine's portable copies carry km-library: with its
+# icon in the bar and its window on Windows, headless on Linux. It is the one program here that is
+# meant to keep running, so the README says how it is started and stopped.
+#
 # **What is portable is the programs, not your files.** PianoMachine has no portable mode yet: the
 # programs keep packages, the downloaded bank and their settings in your user profile as an installed
 # copy does, and the README says so. A copy registers no file type until `--register` is run.
@@ -81,7 +85,10 @@ fi
 
 BIN="${FROM:-dist/bin/$PLATFORM}"
 CONSOLE="dist/bin-console/$PLATFORM"
-for program in "${DIST_PROGRAMS[@]}"; do
+PROGRAMS=("${DIST_PROGRAMS[@]}" "${DIST_LIBRARY_PROGRAMS[@]}")
+# The programs with a console twin on Windows: those with a window there.
+TWINNED=("${DIST_GUI_PROGRAMS[@]}" "${DIST_LIBRARY_PROGRAMS[@]}")
+for program in "${PROGRAMS[@]}"; do
   if [ ! -f "$BIN/$program$EXT" ]; then
     echo "portable: $BIN/$program$EXT is not staged; run tools/dist/bin.sh first." >&2
     exit 1
@@ -95,20 +102,20 @@ OUT="$PARENT/$NAME"
 dist_step "staging $OUT"
 rm -rf "$OUT" "$PARENT/$NAME.zip" "$PARENT/$NAME.tar.gz"
 mkdir -p "$OUT"
-for program in "${DIST_PROGRAMS[@]}"; do
+for program in "${PROGRAMS[@]}"; do
   cp "$BIN/$program$EXT" "$OUT/"
 done
 cp "$BIN"/LICENSE*.txt "$OUT/"
 twins=0
 if [ "$PLATFORM" = windows ] && [ -z "$FROM" ]; then
-  for program in "${DIST_GUI_PROGRAMS[@]}"; do
+  for program in "${TWINNED[@]}"; do
     if [ -f "$CONSOLE/$program-console$EXT" ]; then
       cp "$CONSOLE/$program-console$EXT" "$OUT/"
       twins=$((twins + 1))
     fi
   done
-  if [ "$twins" -ne "${#DIST_GUI_PROGRAMS[@]}" ]; then
-    echo "portable: $CONSOLE holds $twins of the ${#DIST_GUI_PROGRAMS[@]} console twins; run tools/dist/bin.sh." >&2
+  if [ "$twins" -ne "${#TWINNED[@]}" ]; then
+    echo "portable: $CONSOLE holds $twins of the ${#TWINNED[@]} console twins; run tools/dist/bin.sh." >&2
     exit 1
   fi
 fi
@@ -118,11 +125,18 @@ if [ "$PLATFORM" = windows ]; then
   RUN='pianomachine.exe'
   REGISTER='pianomachine-console --register'
   BUILDER_REGISTER='pm-package-builder-console --register'
+  LIBRARY_RUN='pm-library.exe'
+  LIBRARY_DATA='%APPDATA%\PianoMachine Library'
 else
+  # Printed for the reader, who expands the tilde.
+  # shellcheck disable=SC2088
   ROOT='~/.local/share/pianomachine'
   RUN='./pianomachine'
   REGISTER='./pianomachine --register'
   BUILDER_REGISTER='./pm-package-builder --register'
+  LIBRARY_RUN='./pm-library'
+  # shellcheck disable=SC2088
+  LIBRARY_DATA='~/.local/share/pianomachine-library'
 fi
 
 {
@@ -143,6 +157,8 @@ fi
       pianomachine*) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
       pm-package-builder-console*) line="the Package Builder, printing to its terminal" ;;
       pm-package-builder*) line="the Package Builder: curate a folder of MIDI and KAR files into packages" ;;
+      pm-library-console*) line="the song library, printing to its terminal" ;;
+      pm-library*) line="the song library: this computer's packages for every PianoMachine at home" ;;
       pm-pack*) line="the command line over specs: build, score and describe packages" ;;
       *) continue ;;
     esac
@@ -155,6 +171,20 @@ fi
   echo "The programs keep your packages, the instrument bank the app downloads and their settings"
   echo "in your user profile, under $ROOT, as an installed copy does. Deleting this"
   echo "folder removes the programs and nothing else."
+  echo
+  echo "The song library"
+  echo "----------------"
+  echo
+  echo "$LIBRARY_RUN serves this computer's packages to every PianoMachine at home. Its page is at"
+  echo "http://<this computer>:7372/admin/, and it keeps its packages and settings in"
+  echo "$LIBRARY_DATA unless given --data-dir."
+  if [ "$PLATFORM" = windows ]; then
+    echo "It lives in the icon bar: closing its window leaves it serving, and Quit on the icon"
+    echo "stops it. 'pm-library-console --autostart on' starts it when you sign in."
+  else
+    echo "It has no window and serves until stopped. For a library that starts with the computer,"
+    echo "install the Debian package pianomachine-library instead."
+  fi
   echo
   echo "Opening files with a double-click"
   echo "---------------------------------"
@@ -183,5 +213,5 @@ fi
 bytes="$(wc -c <"$ARCHIVE" | tr -d ' ')"
 echo
 printf 'built %s\n' "$ARCHIVE"
-printf '  %s programs%s, %s bytes (~%s MiB)\n' "${#DIST_PROGRAMS[@]}" \
+printf '  %s programs%s, %s bytes (~%s MiB)\n' "${#PROGRAMS[@]}" \
   "$([ "$twins" -gt 0 ] && printf ' and %s console twins' "$twins")" "$bytes" "$((bytes / 1024 / 1024))"

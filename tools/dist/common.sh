@@ -84,10 +84,12 @@ dist_elapsed() { # <start, from $SECONDS>
 # window (and so a menu entry, an icon and, on macOS, a bundle). pm-pack is the command line.
 DIST_PROGRAMS=(pianomachine pm-package-builder pm-pack)
 DIST_GUI_PROGRAMS=(pianomachine pm-package-builder)
-# The song library, which only the Windows and macOS carriers take from here: there it has an icon in
-# the bar and a window (a bundle on macOS, a component of each setup program). A Linux library is a
-# headless service in a package of its own, so the Linux carriers do not read this list. See `On a
-# desktop the library lives in the icon bar` in docs/decisions/library.md.
+# The song library, which every carrier of the programs takes from here as well, apart from the
+# app's .deb: on Windows and macOS with an icon in the bar and a window (a bundle on macOS, a
+# component of each setup program), on Linux headless, in the tarball and the portable copy. On
+# Debian it is a package of its own, pianomachine-library, with a systemd unit installed disabled
+# (`tools/platform/linux/deb.sh --library`). See `On a desktop the library lives in the icon bar` in
+# docs/decisions/library.md.
 DIST_LIBRARY_PROGRAMS=(pm-library)
 
 # A program's name in a menu, and where its 256-pixel icon is. It names the macOS bundle too, so the
