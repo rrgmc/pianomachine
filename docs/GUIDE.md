@@ -1420,7 +1420,8 @@ and the parts; in landscape the search field moves up into the title row, so mor
 
   A song whose package is not on this device is kept, and shows once you add it.
 - The **arrows**, **Page Up** / **Page Down** or the mouse wheel move through the list. On a
-  tablet, drag it; let go while it moves and it keeps scrolling for a moment, as every list does.
+  tablet, drag it: the songs follow your finger, and let go while it moves they keep scrolling
+  for a moment, as every list does. A trackpad scrolls it smoothly too.
   In a list that opens over the screen, such as a folder's menu, dragging moves the chosen line
   along with your finger.
 - To go far at once, drag the **scroll bar** at the right of the list, or click it where you

@@ -149,6 +149,9 @@ pub struct BrowserFrame<'a> {
     /// What the folder's chip says: the name of the folder of loose files open. `None` leaves the
     /// chip out, as when no folder is open.
     pub folder: Option<&'a str>,
+    /// How much of the first line of songs in view is scrolled out at the top, as a share of a
+    /// line (`0.0..1.0`): the songs move up by it, and a line more shows, cut at the bottom.
+    pub scrolled: f32,
     /// The line at the bottom: how many songs match, and the keys, as hints set apart by two
     /// spaces or more. A window too narrow for it on one line takes it on more, between two
     /// hints, and the songs end higher.
@@ -232,6 +235,9 @@ pub struct BrowserLayout {
     footer_lines: Vec<String>,
     /// Which build this is, at the right end of the footer's first line: [`BrowserFrame::version`].
     version: Option<String>,
+    /// How much of the first line in view is scrolled out at the top, as a share of a line:
+    /// [`BrowserFrame::scrolled`].
+    scrolled: f32,
     /// The scroll bar's track, in the margin right of the songs.
     track: FRect,
     /// Where the title row's first button starts, in pixels from the left: the product's name
@@ -682,6 +688,11 @@ impl BrowserLayout {
             cols,
             rows,
             cell: (cell_w, cell_h, cell_gap),
+            scrolled: if frame.scrolled.is_finite() {
+                frame.scrolled.clamp(0.0, 1.0)
+            } else {
+                0.0
+            },
             footer,
             footer_lines,
             version: frame.version.map(str::to_owned),
@@ -721,6 +732,26 @@ impl BrowserLayout {
         self.cols * self.rows
     }
 
+    /// How many songs show, wholly or in part: a line more than [`BrowserLayout::in_view`] while
+    /// one is partly scrolled out.
+    #[must_use]
+    pub fn shown(&self) -> usize {
+        self.in_view() + if self.scrolled > 0.0 { self.cols } else { 0 }
+    }
+
+    /// Where the songs show: the whole lines' room, and a little round it for the selected
+    /// song's outline. A line partly scrolled out is cut here.
+    fn songs_clip(&self) -> FRect {
+        let (_, h, gap) = self.cell;
+        let edge = self.scale.pt(2.0);
+        FRect::new(
+            self.list.x - edge,
+            self.list.y - edge,
+            self.list.w + 2.0 * edge,
+            self.rows as f32 * (h + gap) - gap + 2.0 * edge,
+        )
+    }
+
     /// The height of a line of songs, with the gap under it, in pixels: what a finger drags to
     /// scroll by a line.
     #[must_use]
@@ -733,10 +764,16 @@ impl BrowserLayout {
         total.div_ceil(self.cols.max(1))
     }
 
-    /// The scroll bar's thumb with `total` songs, `first` the first in view; `None` when they all
-    /// fit, and no bar is drawn.
+    /// The scroll bar's thumb with `total` songs, `first` the first in view and the layout's
+    /// share of its line scrolled out; `None` when they all fit, and no bar is drawn.
     #[must_use]
     pub fn thumb(&self, total: usize, first: usize) -> Option<FRect> {
+        let line = (first / self.cols.max(1)) as f32 + self.scrolled;
+        self.thumb_at(total, line)
+    }
+
+    /// The thumb with `total` songs, the view `line` lines down.
+    fn thumb_at(&self, total: usize, line: f32) -> Option<FRect> {
         let lines = self.lines(total);
         if lines <= self.rows {
             return None;
@@ -746,31 +783,31 @@ impl BrowserLayout {
             .max(self.scale.pt(32.0))
             .min(track.h);
         let last_first = (lines - self.rows) as f32;
-        let line = (first / self.cols.max(1)) as f32;
-        let y = track.y + (track.h - h) * (line / last_first).min(1.0);
+        let y = track.y + (track.h - h) * (line / last_first).clamp(0.0, 1.0);
         Some(FRect::new(track.x, y, track.w, h))
     }
 
-    /// The line of songs to have first in view, with `total` songs, when the thumb is dragged so
-    /// that the point `grab` pixels below its top is at `y`.
+    /// How many lines down the view is to be, a share of one or several, with `total` songs,
+    /// when the thumb is dragged so that the point `grab` pixels below its top is at `y`.
     #[must_use]
-    pub fn scroll_line_at(&self, total: usize, y: f32, grab: f32) -> usize {
-        let Some(thumb) = self.thumb(total, 0) else {
-            return 0;
+    pub fn scroll_line_at(&self, total: usize, y: f32, grab: f32) -> f32 {
+        let Some(thumb) = self.thumb_at(total, 0.0) else {
+            return 0.0;
         };
         let room = (self.track.h - thumb.h).max(1.0);
         let along = ((y - grab - self.track.y) / room).clamp(0.0, 1.0);
         let last_first = self.lines(total) - self.rows;
-        (along * last_first as f32).round() as usize
+        along * last_first as f32
     }
 
-    /// Where song `i` of those in view lies.
+    /// Where song `i` of those in view lies: the first line moved up by the share of it scrolled
+    /// out.
     fn cell_rect(&self, i: usize) -> FRect {
         let (w, h, gap) = self.cell;
         let (col, row) = (i % self.cols, i / self.cols);
         FRect::new(
             self.list.x + col as f32 * (w + gap),
-            self.list.y + row as f32 * (h + gap),
+            self.list.y + (row as f32 - self.scrolled) * (h + gap),
             w,
             h,
         )
@@ -851,7 +888,10 @@ impl BrowserLayout {
         if ui::inside(self.bar, x, y) {
             return Some(BrowserHit::Scrollbar);
         }
-        (0..count.min(self.in_view())).find_map(|i| {
+        if !ui::inside(self.songs_clip(), x, y) {
+            return None;
+        }
+        (0..count.min(self.shown())).find_map(|i| {
             let cell = self.cell_rect(i);
             if ui::inside(self.star_rect(cell), x, y) {
                 Some(BrowserHit::Star(i))
@@ -861,13 +901,14 @@ impl BrowserLayout {
         })
     }
 
-    /// The songs, the search's text and the footer laid out for `view`.
+    /// The search's text, the footer and the rest laid out for `view`, and the songs, which are
+    /// drawn cut to [`BrowserLayout::songs_clip`].
     fn content(
         &self,
         text: &Text,
         view: &BrowserView,
         locale: sm_locale::Locale,
-    ) -> Layer<BrowserHit> {
+    ) -> (Layer<BrowserHit>, Layer<BrowserHit>) {
         let s = self.scale;
         let words = crate::words::messages(locale);
         let mut layer = Layer::new(s, crate::ui::THEME);
@@ -912,18 +953,20 @@ impl BrowserLayout {
             );
         }
 
+        // The songs go on a layer of their own, cut to where whole lines show.
+        let mut songs = Layer::new(s, crate::ui::THEME);
         if self.table {
-            self.table_lines(&mut layer, text, view, locale);
+            self.table_lines((&mut layer, &mut songs), text, view, locale);
         }
         // The songs.
         let (_, h, _) = self.cell;
         let cover = s.pt(52.0).min(h - 2.0 * s.pt(10.0));
-        let grid_rows = if self.table { 0 } else { self.in_view() };
+        let grid_rows = if self.table { 0 } else { self.shown() };
         for (i, row) in view.rows.iter().enumerate().take(grid_rows) {
             let cell = self.cell_rect(i);
             let selected = view.selected == Some(i);
             let radius = s.pt(12.0);
-            layer.fill(
+            songs.fill(
                 cell,
                 if selected {
                     theme::CHOSEN
@@ -933,7 +976,7 @@ impl BrowserLayout {
                 radius,
             );
             if selected {
-                layer.push(
+                songs.push(
                     cell,
                     Kind::Outline {
                         color: theme::ACCENT,
@@ -945,8 +988,8 @@ impl BrowserLayout {
             let inset = s.pt(10.0);
             let art = FRect::new(cell.x + inset, cell.y + (h - cover) / 2.0, cover, cover);
             let color = cover_color(&row.title);
-            layer.fill(art, color, s.pt(9.0));
-            layer.label(
+            songs.fill(art, color, s.pt(9.0));
+            songs.label(
                 art,
                 &initial(&row.title),
                 Size::Large,
@@ -959,7 +1002,7 @@ impl BrowserLayout {
             } else {
                 (Glyph::Star, theme::DIM)
             };
-            layer.push(
+            songs.push(
                 star,
                 Kind::Button {
                     label: String::new(),
@@ -971,7 +1014,7 @@ impl BrowserLayout {
             );
             if row.favorite {
                 let side = ui::glyph_side(s);
-                layer.push(
+                songs.push(
                     FRect::new(
                         star.x + (star.w - side) / 2.0,
                         star.y + (star.h - side) / 2.0,
@@ -1005,7 +1048,7 @@ impl BrowserLayout {
             let lines_h = details.len() as f32 * small.line_height();
             let detail_y = cell.y + (h - lines_h) / 2.0;
             for (n, line) in details.iter().enumerate() {
-                layer.label(
+                songs.label(
                     FRect::new(
                         detail_x,
                         detail_y + n as f32 * small.line_height(),
@@ -1042,7 +1085,7 @@ impl BrowserLayout {
             } else {
                 theme::INK
             };
-            layer.label(
+            songs.label(
                 FRect::new(words_x, top, words_w, line),
                 &row.title,
                 Size::Large,
@@ -1050,7 +1093,7 @@ impl BrowserLayout {
                 Align::Left,
             );
             if let Some((words, color)) = second {
-                layer.label(
+                songs.label(
                     FRect::new(words_x, top + line, words_w, small.line_height()),
                     &words,
                     Size::Small,
@@ -1145,16 +1188,17 @@ impl BrowserLayout {
             footer.y += step;
             footer.w = self.footer.w;
         }
-        layer
+        (layer, songs)
     }
 }
 
 impl BrowserLayout {
-    /// The songs as a table: the line naming the columns, then a line a song; in a window as
-    /// narrow as a phone in portrait, two lines a song and nothing naming the columns.
+    /// The songs as a table: the line naming the columns on `layer`, then a line a song on
+    /// `songs`; in a window as narrow as a phone in portrait, two lines a song and nothing naming
+    /// the columns.
     fn table_lines(
         &self,
-        layer: &mut Layer<BrowserHit>,
+        (layer, songs): (&mut Layer<BrowserHit>, &mut Layer<BrowserHit>),
         text: &Text,
         view: &BrowserView,
         locale: sm_locale::Locale,
@@ -1192,11 +1236,11 @@ impl BrowserLayout {
                 if n < 2 { Align::Left } else { Align::Right },
             );
         }
-        for (i, row) in view.rows.iter().enumerate().take(self.in_view()) {
+        for (i, row) in view.rows.iter().enumerate().take(self.shown()) {
             let cell = self.cell_rect(i);
             let selected = view.selected == Some(i);
             let radius = s.pt(8.0);
-            layer.fill(
+            songs.fill(
                 cell,
                 if selected {
                     theme::CHOSEN
@@ -1206,7 +1250,7 @@ impl BrowserLayout {
                 radius,
             );
             if selected {
-                layer.push(
+                songs.push(
                     cell,
                     Kind::Outline {
                         color: theme::ACCENT,
@@ -1221,7 +1265,7 @@ impl BrowserLayout {
             } else {
                 (Glyph::Star, theme::DIM)
             };
-            layer.push(
+            songs.push(
                 star,
                 Kind::Button {
                     label: String::new(),
@@ -1233,7 +1277,7 @@ impl BrowserLayout {
             );
             if row.favorite {
                 let side = ui::glyph_side(s);
-                layer.push(
+                songs.push(
                     FRect::new(
                         star.x + (star.w - side) / 2.0,
                         star.y + (star.h - side) / 2.0,
@@ -1278,7 +1322,7 @@ impl BrowserLayout {
                 let top = cell.y + (cell.h - line - small.line_height()) / 2.0;
                 let title = FRect::new(left, top, (right - left).max(1.0), line);
                 let shown = ui::fit(text, &row.title, title.w);
-                layer.label(title, &shown, Size::Large, title_color, Align::Left);
+                songs.label(title, &shown, Size::Large, title_color, Align::Left);
                 let below = top + line;
                 let mut end = right;
                 for detail in [Some(parts_text.as_ref()), length_text.as_deref()]
@@ -1287,7 +1331,7 @@ impl BrowserLayout {
                 {
                     let w = small.width(detail);
                     end -= w;
-                    layer.label(
+                    songs.label(
                         FRect::new(end, below, w, small.line_height()),
                         detail,
                         Size::Small,
@@ -1299,7 +1343,7 @@ impl BrowserLayout {
                 let room = end - left;
                 if room > s.pt(24.0) {
                     let second = ui::fit(small, &second, room);
-                    layer.label(
+                    songs.label(
                         FRect::new(left, below, room, small.line_height()),
                         &second,
                         Size::Small,
@@ -1311,14 +1355,14 @@ impl BrowserLayout {
             }
             let [title, artist, play, sing, length, parts] = self.columns(cell);
             let shown = ui::fit(text, &row.title, title.w);
-            layer.label(title, &shown, Size::Large, title_color, Align::Left);
+            songs.label(title, &shown, Size::Large, title_color, Align::Left);
             if artist.w > 0.0 {
                 let second = ui::fit(text.small(), &second, artist.w);
-                layer.label(artist, &second, Size::Small, color, Align::Left);
+                songs.label(artist, &second, Size::Small, color, Align::Left);
             }
             for (column, score) in [(play, row.play), (sing, row.sing)] {
                 if let Some(score) = score.filter(|_| column.w > 0.0) {
-                    layer.label(
+                    songs.label(
                         column,
                         &score.to_string(),
                         Size::Small,
@@ -1328,9 +1372,9 @@ impl BrowserLayout {
                 }
             }
             if let Some(length_text) = &length_text {
-                layer.label(length, length_text, Size::Small, theme::DIM, Align::Right);
+                songs.label(length, length_text, Size::Small, theme::DIM, Align::Right);
             }
-            layer.label(parts, &parts_text, Size::Small, theme::DIM, Align::Right);
+            songs.label(parts, &parts_text, Size::Small, theme::DIM, Align::Right);
         }
     }
 }
@@ -1429,10 +1473,22 @@ pub fn draw_browser(
         );
     }
     chrome.draw(canvas, text, view.pointer)?;
-    // Only whole lines of songs are laid out, so nothing needs clipping.
-    layout
-        .content(text, view, locale)
-        .draw(canvas, text, view.pointer)?;
+    // The songs are cut to where whole lines show: a line partly scrolled out is cut at the top
+    // and the next one at the bottom.
+    let (content, songs) = layout.content(text, view, locale);
+    let previous = canvas.clip_rect();
+    let clip = layout.songs_clip();
+    canvas.set_clip_rect(sdl3::rect::Rect::new(
+        clip.x.floor() as i32,
+        clip.y.floor() as i32,
+        clip.w.ceil().max(1.0) as u32,
+        clip.h.ceil().max(1.0) as u32,
+    ));
+    let pointer = view.pointer.filter(|&(x, y)| ui::inside(clip, x, y));
+    let drawn = songs.draw(canvas, text, pointer);
+    canvas.set_clip_rect(previous);
+    drawn?;
+    content.draw(canvas, text, view.pointer)?;
     if let Some(list) = view.choices {
         let area = FRect::new(0.0, 0.0, layout.size.0, layout.size.1);
         ChoiceLayout::new(text, area, list, s).draw(canvas, text, list)?;
@@ -1493,6 +1549,7 @@ mod tests {
             remote: false,
             leave: false,
             folder: None,
+            scrolled: 0.0,
             footer: "",
             version: None,
         };
@@ -1518,6 +1575,7 @@ mod tests {
             remote: false,
             leave: false,
             folder: None,
+            scrolled: 0.0,
             footer,
             version: None,
         };
@@ -1543,6 +1601,7 @@ mod tests {
             remote: false,
             leave: false,
             folder: None,
+            scrolled: 0.0,
             footer: "",
             version: None,
         };
@@ -1597,7 +1656,7 @@ mod tests {
             pointer: None,
             battery: None,
         };
-        let content = l.content(&text, &view, sm_locale::Locale::English);
+        let content = merged(l.content(&text, &view, sm_locale::Locale::English));
         let lines: Vec<(&str, FRect)> = content
             .widgets
             .iter()
@@ -1652,7 +1711,7 @@ mod tests {
             narrow.list.y + narrow.list.h <= narrow.footer.y,
             "the songs end above the footer"
         );
-        let content = narrow.content(&text, &view_of(&[]), sm_locale::Locale::English);
+        let content = merged(narrow.content(&text, &view_of(&[]), sm_locale::Locale::English));
         let drawn: Vec<FRect> = content
             .widgets
             .iter()
@@ -1697,11 +1756,12 @@ mod tests {
                 remote: false,
                 leave: false,
                 folder: None,
+                scrolled: 0.0,
                 footer,
                 version: Some("v1.20.0"),
             };
             let l = BrowserLayout::new(&text, &frame, false);
-            let content = l.content(&text, &view_of(&[]), sm_locale::Locale::English);
+            let content = merged(l.content(&text, &view_of(&[]), sm_locale::Locale::English));
             let label = |words: &str| {
                 content
                     .widgets
@@ -1725,7 +1785,7 @@ mod tests {
         }
         // None draws nothing, as the screenshots ask.
         let none = with_footer((2000.0, 800.0), footer);
-        let content = none.content(&text, &view_of(&[]), sm_locale::Locale::English);
+        let content = merged(none.content(&text, &view_of(&[]), sm_locale::Locale::English));
         assert!(
             !content
                 .widgets
@@ -1880,17 +1940,53 @@ mod tests {
         let last = (100 - l.rows) * l.cols;
         let bottom = l.thumb(total, last).expect("a bar");
         assert!((bottom.y + bottom.h - (l.track.y + l.track.h)).abs() < 0.5);
-        assert_eq!(l.scroll_line_at(total, l.track.y, 0.0), 0);
+        assert_eq!(l.scroll_line_at(total, l.track.y, 0.0), 0.0);
         assert_eq!(
             l.scroll_line_at(total, l.track.y + l.track.h, 0.0),
-            100 - l.rows
+            (100 - l.rows) as f32
         );
-        assert_eq!(l.scroll_line_at(total, -50.0, 0.0), 0, "kept in the list");
+        assert_eq!(l.scroll_line_at(total, -50.0, 0.0), 0.0, "kept in the list");
         let middle = l.track.y + (l.track.h - top.h) / 2.0;
         let line = l.scroll_line_at(total, middle + 5.0, 5.0);
-        assert!(line.abs_diff((100 - l.rows) / 2) <= 1, "{line}");
+        assert!((line - (100 - l.rows) as f32 / 2.0).abs() < 0.01, "{line}");
         let at = (l.bar.x + l.bar.w / 2.0, l.list.y + 10.0);
         assert_eq!(l.hit(0, at.0, at.1), Some(BrowserHit::Scrollbar));
+    }
+
+    #[test]
+    fn a_line_partly_scrolled_out_moves_the_songs_up_and_is_cut() {
+        let mut l = layout((1280.0, 800.0), false, &[]);
+        let total = l.cols * 100;
+        let still = l.cell_rect(0);
+        let thumb = l.thumb(total, l.cols * 10).expect("a bar");
+        assert_eq!(l.shown(), l.in_view(), "only whole lines at rest");
+        l.scrolled = 0.5;
+        let moved = l.cell_rect(0);
+        assert!((still.y - moved.y - l.row_height() / 2.0).abs() < 0.01);
+        assert_eq!(
+            l.shown(),
+            l.in_view() + l.cols,
+            "a line more, cut at the bottom"
+        );
+        assert!(l.thumb(total, l.cols * 10).expect("a bar").y > thumb.y);
+        let clip = l.songs_clip();
+        let x = moved.x + 20.0;
+        assert_eq!(
+            l.hit(total, x, moved.y + moved.h - 4.0),
+            Some(BrowserHit::Song(0)),
+            "the half in view takes a press"
+        );
+        assert_eq!(
+            l.hit(total, x, clip.y - 4.0),
+            None,
+            "the half cut takes none"
+        );
+        let below = l.cell_rect(l.in_view());
+        assert!(below.y < clip.y + clip.h && below.y + below.h > clip.y + clip.h);
+        assert_eq!(
+            l.hit(total, x, below.y + 4.0),
+            Some(BrowserHit::Song(l.in_view()))
+        );
     }
 
     #[test]
@@ -1933,6 +2029,7 @@ mod tests {
             remote: false,
             leave: false,
             folder: None,
+            scrolled: 0.0,
             footer: "",
             version: None,
         };
@@ -2111,8 +2208,14 @@ mod tests {
     }
 
     /// The labels `l` draws for `rows`, as (rect, text).
+    /// What the layout draws, the songs with the rest.
+    fn merged((mut layer, songs): (Layer<BrowserHit>, Layer<BrowserHit>)) -> Layer<BrowserHit> {
+        layer.widgets.extend(songs.widgets);
+        layer
+    }
+
     fn labels(l: &BrowserLayout, rows: &[BrowserRow]) -> Vec<(FRect, String)> {
-        l.content(&Text::debug(), &view_of(rows), sm_locale::Locale::English)
+        merged(l.content(&Text::debug(), &view_of(rows), sm_locale::Locale::English))
             .widgets
             .into_iter()
             .filter_map(|w| match w.kind {

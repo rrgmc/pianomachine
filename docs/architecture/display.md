@@ -1234,6 +1234,16 @@ debug C runtime and break the link. Complex-script shaping and SVG glyphs are no
   points each (`cols`) and as many whole lines as fit (`rows`); each row is at least the touch
   target high. `hit(count, x, y)` gives a `BrowserHit`: the search field, its clear cross, a
   filter, a song or its star by its place in view, or Back.
+- **The songs scroll by the pixel** (2026-12-15). `BrowserFrame::scrolled` is the share of the
+  first line in view scrolled out at the top (`pm-machine-core`'s `Browser::part`, beside
+  `first`): the cells move up by it, a line more is laid out (`shown`, against `in_view`), and the
+  songs are a layer of their own drawn clipped to the whole lines' room (`songs_clip`), so the top
+  line is cut and the next one shows cut at the bottom; a press outside that room hits no song.
+  At rest (`scrolled` 0) it draws exactly as before. The thumb follows the share
+  (`thumb`), and `scroll_line_at` gives a share of a line, so dragging the bar moves the songs
+  smoothly too. The app makes the song list's drag line a pixel, as a panel's, and divides by
+  `row_height` (`App::drag_scroll`); the wheel's `y` goes in unrounded, a trackpad's share of a
+  step included.
 - `draw_browser(canvas, text, (layout, locale), view)`: `BrowserView` gives the query, whether its
   caret shows, the filter chosen (its chip lit), the songs in view (`BrowserRow`: title, artist,
   length, how many parts, whether starred, a `problem` when it was found unplayable, and its two

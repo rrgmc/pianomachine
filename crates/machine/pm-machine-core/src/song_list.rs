@@ -365,6 +365,7 @@ impl SongList {
                 remote: self.remote_offered,
                 leave: false,
                 folder: folder.as_deref(),
+                scrolled: self.browser.part,
                 footer: &footer,
                 version: self.version,
             },
@@ -654,7 +655,7 @@ impl SongList {
             .results
             .len()
             .saturating_sub(self.browser.first)
-            .min(layout.in_view());
+            .min(layout.shown());
         let hit = layout.hit(in_view, x, y);
         self.search_typing = matches!(hit, Some(BrowserHit::Search | BrowserHit::ClearSearch));
         match hit {
@@ -740,8 +741,7 @@ impl SongList {
             rows: layout.rows,
         };
         let line = layout.scroll_line_at(self.browser.results.len(), y, grab);
-        let now = self.browser.first / layout.cols.max(1);
-        self.browser.scroll_by(line as isize - now as isize, grid);
+        self.browser.scroll_to(line, grid);
     }
 
     /// A key pressed in the song list, with `keymod` held, `grid` the songs in view; `back` when

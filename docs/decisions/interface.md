@@ -644,6 +644,15 @@ folder themselves ([Opening a package adds it](distribution.md#opening-a-package
 path, deep in the data folder and with mixed separators on Windows, told the person where to copy
 by hand and was the hardest of the ways in; F10 still opens the folder for whoever wants it.
 
+**The song list scrolls by the pixel, as KaraokeMachine's does** (2026-12-15). A finger's drag, its
+fling, a trackpad and the scroll bar move the songs as far as they move, so a line can be partly
+out of view at the top and the next partly in at the bottom; a mouse wheel's step is still a line,
+and the arrows and Page Up and Down still bring the selected song's whole line into view. Until
+then the view moved a line at a time: the boxes stayed put and their words changed under the
+finger, which read as a jump rather than a scroll, and a trackpad's share of a step moved nothing.
+The selection stays on a line wholly in view. The remote's list of another app's songs still moves
+a line at a time, as it asks for them a page at a time.
+
 ## Recent and Favorites are kept on each device, and shared by the app and Pocket
 
 *Since [Pocket was retired](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired) (2026-12-12) there is one app: the file and the rest hold, and two copies of the app open at once on a computer still share it.*
