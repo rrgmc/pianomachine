@@ -1,1 +1,0 @@
-- In wait mode the notes already played go dark, so they are not taken for the ones the song waits for.
