@@ -1107,6 +1107,10 @@ PianoMachine built without MIDI has no switch at all.
   counts for the note it was played with: play the upper notes of a chord an octave low, and the
   key you struck counts for the upper note, not for the same note in the bass. Drums are
   always their own pad.
+- **Bent notes.** A note the song bends to another key (a B bent up to C, drawn with **Show
+  bends**) counts played on its own key or on the key it bends to, in the same octaves. The ring
+  is on its own key; the key it bends to has a fainter, thinner ring while the note is still
+  wanted. It is still one note: one key of the two is enough.
 - **A chord's bass can be left out.** **Bass optional**, under **Wait for me**, lets the song go
   on without a chord's lowest note when the same note is in the chord higher up (a bass A♯ under
   an A♯ above), once you have struck the rest; `--wait-bass optional` at the start. It is off at

@@ -216,6 +216,19 @@ by note, with the accompaniment coming in only as each note is found.
 - **Once part of a chord is struck, the keys still missing glow lighter** (2026-12-15): the glow
   of a key struck goes, and the others turn toward white, so with three of four struck the
   last one stands out.
+- **A bent note passes with its own key or a key its bend takes it to** (2026-12-15): a note
+  whose pitch bend reaches another key, the key [Show bends draws for
+  it](display.md#a-bent-note-keeps-its-box-on-the-key-struck-and-the-key-it-bends-to-gets-one-of-its-own),
+  counts struck on its own key or on any of those, each within the Octaves reach. A file's note
+  of B bent up to C sounds as C, so a player without a bend wheel, or reading the box of C, plays
+  C, and waiting for the B alone stopped the song on the note heard. Every bent note takes either,
+  not only one already bent as it starts: which key a player reaches for is theirs to choose, and
+  an early bend and a held one were not worth telling apart. It is still one note, so one key
+  passes it, and a key struck still stands for one key awaited: with a C awaited beside the bent
+  B, a single C passes one of them. The ring stays on the key struck; each key it bends to has a
+  fainter, thinner ring, steady and unlit, until the note is struck, so the player sees it counts
+  without taking it for a second note wanted. A key held that a bend takes a note to is not a
+  wrong note, struck or not.
 - **What sounds rings on while the song waits**: notes already struck keep sounding until the song
   moves on and they end as the file says; nothing is cut, so a stop is not a gap in the sound. The
   metronome, the lyrics and the falling notes stop with the song. A long wait can leave a chord
