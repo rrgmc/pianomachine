@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.25.0] - 2026-12-15
+
+### Changed
+
+- In wait mode, each key the song waits for is marked with a ring (a solid dot once struck) and glows up
+  behind its note, so the keys still wanted are easy to find among many falling notes.
+- Wait mode takes a note played an octave above or below the song's, for a keyboard whose octaves
+  differ; **Octaves**, under **Wait for me** in the Practice panel, sets it to the note's own
+  octave, one either side, or any octave (`--wait-octaves exact|near|any`).
+
 ## [1.24.1] - 2026-12-15
 
 ### Fixed
