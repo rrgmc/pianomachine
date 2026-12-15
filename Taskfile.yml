@@ -133,7 +133,7 @@ tasks:
       # The `desktop` feature is target-gated to the two platforms that have its webview.
       - cmd: cargo clippy -p pm-package-builder --all-targets --locked --features pm-package-builder/desktop -- -D warnings
         platforms: [windows, darwin]
-      - cmd: cargo clippy -p pm-library --all-targets --locked --features pm-library/desktop -- -D warnings
+      - cmd: cargo clippy -p pm-library --all-targets --locked --features desktop -- -D warnings
         platforms: [windows, darwin]
 
   fmt:

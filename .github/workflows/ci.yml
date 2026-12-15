@@ -159,7 +159,7 @@ jobs:
       - run: cargo pm-lint
       # The `desktop` feature is target-gated to the two platforms that have its webview.
       - run: cargo clippy -p pm-package-builder --all-targets --locked --features pm-package-builder/desktop -- -D warnings
-      - run: cargo clippy -p pm-library --all-targets --locked --features pm-library/desktop -- -D warnings
+      - run: cargo clippy -p pm-library --all-targets --locked --features desktop -- -D warnings
       - run: cargo pm-test
       - name: The apps with the midi feature
         run: |

@@ -8,17 +8,34 @@
 //! **A login item takes no arguments**, so `--background` cannot travel with it. The desktop shell
 //! tells a start at sign-in apart by the launch's own Apple Event instead; see `desktop/macos.rs`.
 //!
+//! **`SMAppService` is macOS 13 and later**, and the bundle's minimum is 11: on 11 and 12 the class
+//! is not there, and sending it a message would end the process. So [`registration`] asks the
+//! runtime for the class first and answers [`Registration::Unavailable`] without it.
+//!
 //! **`unsafe` because the bindings are**: `objc2-service-management` marks every `SMAppService`
 //! method so. Each call here is a class method or a getter on the singleton it returns, with no
 //! pointer of ours crossing.
 #![allow(unsafe_code)]
 
 use anyhow::anyhow;
+use objc2::runtime::AnyClass;
 use objc2_service_management::{SMAppService, SMAppServiceStatus};
 
 use super::{Launch, Registration};
 
+/// What to say on a macOS before 13.
+const TOO_OLD: &str = "Starting at sign-in needs macOS 13 or later; on this Mac, add PM Library to \
+                       Login Items in System Preferences, under Users & Groups.";
+
+/// Whether this macOS has `SMAppService` at all.
+fn available() -> bool {
+    AnyClass::get(c"SMAppService").is_some()
+}
+
 pub fn registration() -> Registration {
+    if !available() {
+        return Registration::Unavailable(TOO_OLD.to_owned());
+    }
     // SAFETY: a class method returning the process's own singleton, and a getter on it.
     let status = unsafe { SMAppService::mainAppService().status() };
     match status {
@@ -29,6 +46,9 @@ pub fn registration() -> Registration {
 }
 
 pub fn set(on: bool, _launch: &Launch) -> anyhow::Result<()> {
+    if !available() {
+        anyhow::bail!("{TOO_OLD}");
+    }
     // SAFETY: as above.
     let service = unsafe { SMAppService::mainAppService() };
     // SAFETY: a getter.

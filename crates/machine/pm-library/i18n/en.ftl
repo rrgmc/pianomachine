@@ -38,7 +38,6 @@ autostart-hint = Starts this library to its icon in the bar whenever you sign in
 autostart-on = On
 autostart-off = Off
 autostart-approval = macOS is waiting for you: allow PM Library in System Settings, under General, Login Items.
-autostart-service = On Linux the library starts with the computer, as a service, rather than when someone signs in: sudo systemctl enable --now pm-library
 
 ## The Songs tab
 songs-send = Send packages

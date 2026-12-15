@@ -38,7 +38,6 @@ autostart-hint = Inicia esta biblioteca no seu ícone na barra sempre que você 
 autostart-on = Ligado
 autostart-off = Desligado
 autostart-approval = O macOS está esperando por você: permita o PM Library em Ajustes do Sistema, em Geral, Itens de Início.
-autostart-service = No Linux a biblioteca inicia com o computador, como um serviço, e não quando alguém entra: sudo systemctl enable --now pm-library
 
 ## A aba Músicas
 songs-send = Enviar pacotes

@@ -150,10 +150,12 @@
   // -- Starting at sign-in ----------------------------------------------------------------------
 
   // What the library's computer says: whether it has a sign-in to start at, and whether it does.
+  // Where it has none, the library's own sentence says what to do instead, as a refusal's does.
   function drawAutostart(state) {
     $("autostart-card").hidden = false;
     $("autostart-row").hidden = !state.available;
-    $("autostart-service").hidden = state.available;
+    $("autostart-instead").hidden = state.available;
+    $("autostart-instead").textContent = state.available ? "" : state.detail || "";
     $("autostart-approval").hidden = !state.needs_approval;
     const button = $("autostart");
     button.textContent = state.on ? t("autostart-on") : t("autostart-off");
