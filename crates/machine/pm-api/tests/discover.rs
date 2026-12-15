@@ -1,11 +1,34 @@
-//! An app announced and found again over the real network's multicast, in one process.
+//! Finding an app: by the discovery route a sweep asks, open to the network without the code, and
+//! over the real network's multicast.
 //!
-//! Ignored by default: it needs mDNS, which a checkout declines (`PM_NO_MDNS` in
-//! `.cargo/config.toml`) and a CI runner may not route. `task test-mdns` runs it.
+//! The mDNS test is ignored by default: it needs multicast, which a checkout declines
+//! (`PM_NO_MDNS` in `.cargo/config.toml`) and a CI runner may not route. `task test-mdns` runs it.
 
+use std::net::Ipv4Addr;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use pm_api::discover::{Advert, Announcement, Finder, mdns_declined, new_id};
+use pm_api::Controller;
+use pm_api::discover::{Advert, Announcement, Finder, mdns_declined, new_id, sweep};
+use pm_api::testing::{Peer, TestMachine};
+
+#[test]
+fn a_sweep_finds_an_app_from_the_home_network_without_its_code() {
+    let machine = Arc::new(TestMachine::default());
+    let peer = Peer::new([192, 168, 1, 23]);
+    let server = pm_api::Server::start_seen_from(
+        &peer,
+        "482913",
+        Arc::clone(&machine) as Arc<dyn Controller>,
+        Arc::clone(&machine.live),
+    )
+    .expect("served");
+    let seen = sweep::probe(Ipv4Addr::LOCALHOST, server.port()).expect("an app answers");
+    assert_eq!(seen.id, "0123456789abcdef");
+    assert_eq!(seen.name, "Test room");
+    assert_eq!(seen.port, server.port());
+    assert_eq!(sweep::probe(Ipv4Addr::LOCALHOST, 1), None, "nothing there");
+}
 
 #[test]
 #[ignore = "needs multicast on this machine's network; task test-mdns"]
@@ -18,8 +41,8 @@ fn an_app_announced_is_found_and_never_its_own_finder() {
         port: 7579,
     };
     let _advert = Advert::start(&what).expect("announced");
-    let mut finder = Finder::start(&new_id()).expect("looking");
-    let mut own = Finder::start(&what.id).expect("looking as the app itself");
+    let mut finder = Finder::start(&new_id(), 7579);
+    let mut own = Finder::start(&what.id, 7579);
     let deadline = Instant::now() + Duration::from_secs(10);
     let found = loop {
         finder.poll();

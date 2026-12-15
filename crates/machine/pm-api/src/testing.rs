@@ -84,7 +84,8 @@ impl Default for TestMachine {
                 name: "PianoMachine".into(),
                 version: "0.0.0-test".into(),
                 locale: String::new(),
-                id: String::new(),
+                id: "0123456789abcdef".into(),
+                device: "Test room".into(),
             })),
             upload_dir: std::env::temp_dir().join(format!("pm-api-test-{}", std::process::id())),
         };

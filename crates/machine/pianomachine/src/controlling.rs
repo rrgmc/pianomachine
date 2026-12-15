@@ -87,7 +87,7 @@ impl App {
             self.settings.remote.as_ref(),
             self.settings.remote_codes.clone(),
         );
-        self.remote_form = Some(form.looking(&self.api_id));
+        self.remote_form = Some(form.looking(&self.api_id, self.api_port));
     }
 
     /// Draws the remote's screen over the whole window.

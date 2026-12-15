@@ -3,7 +3,8 @@
 //! the address and the code typed, Connect and Cancel; filled in with the app controlled last,
 //! kept in `settings.json`.
 //!
-//! An app found is picked and connected to at once when its code is known (kept by its id, or
+//! An app is found by its mDNS announcement or by a sweep of the API's port on this device's
+//! networks, which finds an iPad's too. An app found is picked and connected to at once when its code is known (kept by its id, or
 //! the last app's at its address); else its address is filled in and the code asked, once. The
 //! address typed is what the other app's address card shows (`http://192.168.1.5:7370/admin/`),
 //! or any part of it: the host alone takes the API's port, 7370. The code is its six digits; none
@@ -93,11 +94,11 @@ impl ConnectForm {
         }
     }
 
-    /// Looks for the apps on the home network while the form is open, leaving out this app's
-    /// own (`own`, its id). Where there is no mDNS the form is the address and the code alone.
+    /// Looks for the apps on the home network while the form is open (by mDNS, and a sweep of
+    /// `port`, this app's own API's), leaving out this app's own (`own`, its id).
     #[must_use]
-    pub fn looking(mut self, own: &str) -> Self {
-        self.finder = Finder::start(own);
+    pub fn looking(mut self, own: &str, port: u16) -> Self {
+        self.finder = Some(Finder::start(own, port));
         self
     }
 

@@ -9938,6 +9938,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             version: env!("CARGO_PKG_VERSION").to_owned(),
             locale: String::new(),
             id: api_id.clone(),
+            device: pm_machine_core::device_name::device_name(),
         })),
         live_at: Instant::now(),
         #[cfg(feature = "midi")]

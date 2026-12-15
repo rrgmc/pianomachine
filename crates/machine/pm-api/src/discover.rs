@@ -10,14 +10,19 @@
 //! form, and the advert lives as long as the API listens on the home network: nothing multicasts
 //! for an app that listens to no one.
 //!
-//! **Not on iOS**: raw multicast there needs an entitlement Apple grants only after review, and
-//! without it the packets are dropped without a word. An iPhone or an iPad reads the QR code with
-//! its camera, or the address is typed ([`platform::MULTICAST`]).
+//! **No mDNS on iOS**: raw multicast there needs an entitlement Apple grants only after review,
+//! and without it the packets are dropped without a word ([`platform::MULTICAST`]). So the finder
+//! also sweeps this machine's networks ([`sweep`]), asking each address for `/api/v1/discover`
+//! at the API's port: an app on an iPad is found that way, and an iPad's remote finds the others.
 
 use std::collections::BTreeMap;
 use std::net::Ipv4Addr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 
 use crate::connect;
+
+pub mod sweep;
 
 // What only iOS compiles is `discover/ios.rs`, and every other platform's `discover/other.rs`, so
 // CI can tell the two apart from a path.
@@ -27,6 +32,10 @@ mod platform;
 #[cfg(not(target_os = "ios"))]
 #[path = "discover/other.rs"]
 mod platform;
+
+/// What the app calls itself in a discovery answer, so a sweep that meets a router's page on the
+/// same port does not take it for an app.
+pub const APP: &str = "pianomachine";
 
 /// The DNS-SD service type the app announces itself as.
 pub const SERVICE_TYPE: &str = "_pianomachine._tcp.local.";
@@ -41,7 +50,7 @@ pub const NO_MDNS_ENV_VAR: &str = "PM_NO_MDNS";
 
 /// The longest name announced, in characters: a DNS label holds 63 bytes, and the id goes beside
 /// the name in the instance's.
-const NAME_CHARS: usize = 40;
+pub(crate) const NAME_CHARS: usize = 40;
 
 /// What the variable's value means, apart from the process it is read from, so the rule is a test.
 fn declined_by(value: Option<&std::ffi::OsStr>) -> bool {
@@ -253,14 +262,22 @@ pub fn best_address(addresses: &[Ipv4Addr], mine: &[Ipv4Addr]) -> Option<Ipv4Add
         .copied()
 }
 
-/// Looks for the apps on the network, while held: [`Finder::poll`] takes what was heard since,
-/// [`Finder::found`] lists them.
+/// Looks for the apps on the network, while held: by mDNS, and by a sweep of this machine's
+/// networks for an app mDNS misses (an iPad's, or a network that blocks multicast).
+/// [`Finder::poll`] takes what was heard since, [`Finder::found`] lists them.
 pub struct Finder {
-    daemon: mdns_sd::ServiceDaemon,
-    heard: mdns_sd::Receiver<mdns_sd::ServiceEvent>,
+    mdns: Option<(
+        mdns_sd::ServiceDaemon,
+        mdns_sd::Receiver<mdns_sd::ServiceEvent>,
+    )>,
+    swept: mpsc::Receiver<Sighting>,
+    stop: Arc<AtomicBool>,
     own: String,
     mine: Vec<Ipv4Addr>,
+    /// The apps found, by id.
     seen: BTreeMap<String, Sighting>,
+    /// The ids mDNS named, by the service's full name, which its goodbye names.
+    announced: BTreeMap<String, String>,
 }
 
 impl std::fmt::Debug for Finder {
@@ -272,33 +289,41 @@ impl std::fmt::Debug for Finder {
 }
 
 impl Finder {
-    /// Starts looking, leaving out the app whose id is `own` (this one, announcing itself);
-    /// `None` where there is no mDNS.
+    /// Starts looking, leaving out the app whose id is `own` (this one, announcing itself): by
+    /// mDNS where there is mDNS, and by a sweep of `port` on this machine's networks, the port
+    /// this app's own API takes (7370 unless moved), as the apps of a home take the same.
     #[must_use]
-    pub fn start(own: &str) -> Option<Self> {
-        let daemon = daemon()?;
-        let heard = match daemon.browse(SERVICE_TYPE) {
-            Ok(heard) => heard,
+    pub fn start(own: &str, port: u16) -> Self {
+        let mdns = daemon().and_then(|daemon| match daemon.browse(SERVICE_TYPE) {
+            Ok(heard) => Some((daemon, heard)),
             Err(error) => {
                 tracing::info!(%error, "cannot look for apps over mDNS");
                 let _ = daemon.shutdown();
-                return None;
+                None
             }
-        };
-        let mine = connect::interfaces().into_iter().map(|c| c.ip).collect();
-        Some(Self {
-            daemon,
-            heard,
+        });
+        let (found, swept) = mpsc::channel();
+        let stop = Arc::new(AtomicBool::new(false));
+        sweep::start(port, own.to_owned(), found, Arc::clone(&stop));
+        Self {
+            mdns,
+            swept,
+            stop,
             own: own.to_owned(),
-            mine,
+            mine: connect::interfaces().into_iter().map(|c| c.ip).collect(),
             seen: BTreeMap::new(),
-        })
+            announced: BTreeMap::new(),
+        }
     }
 
     /// Takes what was heard since the last call, without waiting; whether the apps found changed.
     pub fn poll(&mut self) -> bool {
         let mut changed = false;
-        while let Ok(event) = self.heard.try_recv() {
+        while let Some(event) = self
+            .mdns
+            .as_ref()
+            .and_then(|(_, heard)| heard.try_recv().ok())
+        {
             match event {
                 mdns_sd::ServiceEvent::ServiceResolved(info) => {
                     let Some(seen) = Sighting::from_resolved(&info, &self.mine) else {
@@ -307,22 +332,38 @@ impl Finder {
                     if seen.id == self.own {
                         continue;
                     }
-                    if self.seen.get(info.get_fullname()) != Some(&seen) {
-                        tracing::info!(name = %seen.name, host = %seen.host, port = seen.port, "found an app");
-                        self.seen.insert(info.get_fullname().to_owned(), seen);
-                        changed = true;
-                    }
+                    self.announced
+                        .insert(info.get_fullname().to_owned(), seen.id.clone());
+                    changed |= self.take(seen, true);
                 }
                 mdns_sd::ServiceEvent::ServiceRemoved(_, fullname) => {
-                    changed |= self.seen.remove(&fullname).is_some();
+                    if let Some(id) = self.announced.remove(&fullname) {
+                        changed |= self.seen.remove(&id).is_some();
+                    }
                 }
                 _ => {}
             }
         }
+        while let Ok(seen) = self.swept.try_recv() {
+            changed |= self.take(seen, false);
+        }
         changed
     }
 
-    /// The apps found, by name, one for each id.
+    /// Takes an app seen; whether it is news. mDNS's word on an address replaces what was seen
+    /// (a new lease); a sweep's adds an app only, as mDNS's address is chosen with more to go on.
+    fn take(&mut self, seen: Sighting, announced: bool) -> bool {
+        match self.seen.get(&seen.id) {
+            Some(known) if known == &seen || !announced => false,
+            _ => {
+                tracing::info!(name = %seen.name, host = %seen.host, port = seen.port, announced, "found an app");
+                self.seen.insert(seen.id.clone(), seen);
+                true
+            }
+        }
+    }
+
+    /// The apps found, by name.
     #[must_use]
     pub fn found(&self) -> Vec<Sighting> {
         let mut found: Vec<Sighting> = self.seen.values().cloned().collect();
@@ -333,14 +374,16 @@ impl Finder {
                 &b.id,
             ))
         });
-        found.dedup_by(|a, b| a.id == b.id);
         found
     }
 }
 
 impl Drop for Finder {
     fn drop(&mut self) {
-        let _ = self.daemon.shutdown();
+        self.stop.store(true, Ordering::Relaxed);
+        if let Some((daemon, _)) = &self.mdns {
+            let _ = daemon.shutdown();
+        }
     }
 }
 
