@@ -44,7 +44,31 @@ static INSTRUMENTS: Catalogs = Catalogs::new(
 );
 
 /// The language spoken now, as its index in [`Locale::ALL`].
+#[cfg(not(test))]
 static NOW: AtomicU8 = AtomicU8::new(0);
+
+#[cfg(test)]
+thread_local! {
+    /// The language spoken now, in a test: each test's thread its own, so a test that switches it
+    /// (a remote following an app) cannot change the words another test reads.
+    static NOW: AtomicU8 = const { AtomicU8::new(0) };
+}
+
+/// The language spoken now's index, as [`NOW`] holds it.
+fn now_index() -> u8 {
+    #[cfg(not(test))]
+    return NOW.load(Ordering::Relaxed);
+    #[cfg(test)]
+    return NOW.with(|now| now.load(Ordering::Relaxed));
+}
+
+/// Holds `index` as the language spoken now.
+fn set_now_index(index: u8) {
+    #[cfg(not(test))]
+    NOW.store(index, Ordering::Relaxed);
+    #[cfg(test)]
+    NOW.with(|now| now.store(index, Ordering::Relaxed));
+}
 
 /// Whether the instrument names are said in the app's language rather than in English.
 static TRANSLATE_INSTRUMENTS: AtomicBool = AtomicBool::new(true);
@@ -58,14 +82,14 @@ pub fn messages(locale: Locale) -> &'static Catalog {
 /// Speaks `locale` from now on.
 pub fn set_locale(locale: Locale) {
     let index = Locale::ALL.iter().position(|l| *l == locale).unwrap_or(0);
-    NOW.store(u8::try_from(index).unwrap_or(0), Ordering::Relaxed);
+    set_now_index(u8::try_from(index).unwrap_or(0));
 }
 
 /// The language spoken now.
 #[must_use]
 pub fn locale() -> Locale {
     Locale::ALL
-        .get(usize::from(NOW.load(Ordering::Relaxed)))
+        .get(usize::from(now_index()))
         .copied()
         .unwrap_or_default()
 }

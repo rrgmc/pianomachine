@@ -13,5 +13,4 @@ only this file means nothing is being built to a plan. The convention is
 | [`song-views.md`](song-views.md) | Song views: a song's parts saved by the player, moved between devices as a folder |
 | [`ipad.md`](ipad.md) | The whole app on an iPad: the shell (done), the device, settings, Bluetooth MIDI |
 | [`wait-mode.md`](wait-mode.md) | Wait mode: the song stops at each note of the wait lane until the player strikes it |
-| [`native-remote.md`](native-remote.md) | The app as its own remote: another PianoMachine's screen with the app's widgets, no notes |
 | [`phone.md`](phone.md) | The app on a phone, built: what is left to check on an iPhone, an Android phone and with a MIDI keyboard |

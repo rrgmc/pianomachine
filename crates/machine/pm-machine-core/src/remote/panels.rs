@@ -1,5 +1,5 @@
-//! The remote's Practice, View and Settings panels, and the song's Views: milestone 2 of
-//! `docs/plans/native-remote.md`.
+//! The remote's Practice, View and Settings panels, and the song's Views (see
+//! `docs/architecture/remote.md`).
 //!
 //! **A panel is the app's description of it, laid out with the app's own rows**: the copy keeps
 //! each `PanelDto` current from the `panel` events, read back into `pm-display`'s

@@ -1927,8 +1927,8 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
 network: it shows that app's song screen and song list with the app's own widgets (the title row
 and its tabs, the panels, the Lanes and Parts panels, the Stage's lanes and the bottom bar), each
 press a route of [the API](#the-app-has-an-api-on-the-home-network-on-every-platform), and an empty
-box where the notes fall** (2026-12-14, the person's; being built, see [the
-plan](../plans/native-remote.md)). It becomes the way to set up a screen across the room;
+box where the notes fall** (2026-12-14, the person's; built 2026-12-15, see [the remote's
+notes](../architecture/remote.md)). It becomes the way to set up a screen across the room;
 [the admin page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes) stays,
 for a device without the app.
 
@@ -1972,6 +1972,20 @@ for a device without the app.
   only hands the app a link of its own scheme. Typing the address and the code stays for a device
   without a camera. The app it controlled is remembered and found again, and an app switched off is the
   normal case, said on the screen, not a failure.
+- **The routes over HTTP and server-sent events, no WebSocket** (2026-12-15, measured on a
+  Google TV Streamer): a divider's step answers in 6 to 23 ms and play or pause in under 40, so a
+  drag with one request on its way glides. A WebSocket carrying the same routes was held in
+  reserve for a drag that stepped, and is not needed; see [the remote's
+  notes](../architecture/remote.md#measured-on-a-television).
+- **While it controls another app, the remote speaks that app's language** (2026-12-15), for
+  every word it draws: its own (the tabs, the bottom bar, the song list's chips and hints, the
+  Lanes and Parts panels, its cards) as well as the panels and MIDI tags the app describes. The
+  described panels are the app's words, in its language, so a remote speaking its own beside them
+  made one screen of two languages (*Pistas* and *Prática* beside *Practice*, *Speed* and *Out:
+  built-in*); one screen is said in one language. It follows the app's language as it changes, a
+  language it has no catalog for read as [a `locale` setting is](#the-app-speaks-a-language-chosen-in-it)
+  (the system's, else English), and on leaving its own comes back. The remote's own choice is
+  never written for it.
 - **What still holds from [There is no phone remote](#there-is-no-phone-remote)**: a screen
   within reach is driven on its own screen, and nothing there gives way to the remote.
 

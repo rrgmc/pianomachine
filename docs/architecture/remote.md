@@ -179,7 +179,7 @@ list's, less what opens files.
 - **The filters**: All, Recent, a chip a package and one for the folder of loose files (`GET
   /packages`, its `folder`; a chip counts the packages without that folder, so `package=` is
   mapped back to the API's place), the favorites folders (`library.folders`), and the language
-  chip and list (`GET /songs/languages`), the chip worded in this device's language. The packages
+  chip and list (`GET /songs/languages`), the chip worded in the language the remote speaks, the app's. The packages
   and languages are asked again when the library's song or package count changes.
 - **A tap** opens the song on release, unless the finger moved more than 10 points: then it
   scrolls the songs a line per row's height, as the app's own list follows a finger (the remote
@@ -223,6 +223,16 @@ in for the form and for a QR code's link; it remembers the target. `--remote ADD
 draws the remote's screen once the app has answered, `--panel` open (`Remote::show_panel`; a
 sheet's name for a compact screen's).
 
+**The remote speaks the app's language** (`Remote::follow_language`, at the end of each
+`Remote::poll`): once the copy's `app.locale` (from the state, then the `app` event) is a tag it
+has not followed yet, it calls `words::set_locale(words::chosen_or_system(tag))`, the switch
+Ctrl+L uses, so every word on the next frame (pm-machine-core's catalog, pm-display's through each
+frame's locale, the app's) is in it. An empty tag, from an app older than the field, leaves the
+language alone. The language spoken before is kept in `Remote::own` and put back when the
+`Remote` is dropped (leaving, by any way), so the settings and `--locale` are never touched. In
+tests the language is held per thread (`words`' `NOW` is thread-local under `cfg(test)`), so a
+test that switches it cannot change another's words.
+
 ## What was found building it
 
 - The app's transport commands answered before the audio thread had played or paused, so their
@@ -246,3 +256,27 @@ sheet's name for a compact screen's).
   lane takes, and whether the song has a chart and words. They were added to the API, defaulting
   when absent ([api.md](api.md#the-stage-the-lanes-and-the-parts)).
 - `--panel lanes|parts` applies to the remote's screenshot too.
+
+## Measured on a television
+
+On a Google TV Streamer (32-bit ARM, the slowest device the app runs on), controlled from a
+computer over the home network (2026-12-15):
+
+- **A divider's step answers in 6 to 23 ms**, a lane made in about 10 ms, opening a song in
+  about 30 ms; play and pause in 25 to 40 ms, since they wait for the player
+  ([api.md](api.md#the-version-a-reply-carries)). With one request on its way and the last asked
+  winning, a drag sends 40 or more steps a second, so it glides: plain HTTP with server-sent
+  events is enough, and the WebSocket the plan held in reserve was not built.
+- The song list of 1383 songs pages and searches with no wait to notice; the address card shows
+  both codes at 1920×1080.
+- The remote's own words and the panels' (the app's description) were in two languages when the
+  two apps spoke different ones; the remote now speaks the app's while it controls it.
+
+## Not done
+
+- **Finding an app without its QR code** (KaraokeMachine's mDNS): the code, or the address and
+  code typed, connect; nothing yet looks for an app on the network.
+- **The parts band's dashes**, which are the song's notes: the remote has no notes, so its band
+  button switches the app's band and shows none.
+- **A phone or a tablet as the remote, by touch**: tried from a computer against a television;
+  a finger on a phone's or a tablet's screen, its on-screen keyboard and BACK are not tried yet.
