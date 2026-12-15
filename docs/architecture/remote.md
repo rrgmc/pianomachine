@@ -246,3 +246,18 @@ sheet's name for a compact screen's).
   lane takes, and whether the song has a chart and words. They were added to the API, defaulting
   when absent ([api.md](api.md#the-stage-the-lanes-and-the-parts)).
 - `--panel lanes|parts` applies to the remote's screenshot too.
+
+## Measured on a television
+
+On a Google TV Streamer (32-bit ARM, the slowest device the app runs on), controlled from a
+computer over the home network (2026-12-15):
+
+- **A divider's step answers in 6 to 23 ms**, a lane made in about 10 ms, opening a song in
+  about 30 ms; play and pause in 25 to 40 ms, since they wait for the player
+  ([api.md](api.md#the-version-a-reply-carries)). With one request on its way and the last asked
+  winning, a drag sends 40 or more steps a second, so it glides: plain HTTP with server-sent
+  events is enough, and the WebSocket the plan held in reserve was not built.
+- The song list of 1383 songs pages and searches with no wait to notice; the address card shows
+  both codes at 1920×1080.
+- The remote's own words and the panels' (the app's description) were in two languages when the
+  two apps spoke different ones; the remote now speaks the app's while it controls it.
