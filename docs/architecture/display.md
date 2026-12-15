@@ -702,7 +702,7 @@ Practice's *Wait for me* (`ControlHit::Wait`, `Controls::wait`) is there only wi
 feature (`Controls::midi`), and a switch only while a MIDI input is connected
 (`Controls::wait_input`); otherwise it is `Control::Unavailable`, a greyed track and knob with no
 click, its line under the words saying an input is needed, described as
-`DescribedControl::Unavailable`.
+`DescribedControl::Unavailable` (`unavailable` in the API).
 
 **A panel can be described instead of drawn** (`described.rs`, 2026-12-13), for the API:
 `SidePanelLayout::describe(locale, id, state)` runs the same row functions with `Rows.described`

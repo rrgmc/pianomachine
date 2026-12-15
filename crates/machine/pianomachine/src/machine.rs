@@ -21,10 +21,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use pm_api::dto::{
-    ControlDto, ControlValue, FolderCommand, FolderDto, GroupDto, LanguageDto, LibraryDto, MidiDto,
-    NowPlayingDto, NumberDto, OptionDto, PackageDto, PanelDto, RowDto, SectionDto, SongDto,
-    SongFilterDto, SongPageDto, SongRowDto, SongSearch, StageCommand, StageDto, TransportCommand,
-    TransportDto, ViewCommand,
+    ControlValue, FolderCommand, FolderDto, LanguageDto, LibraryDto, MidiDto, NowPlayingDto,
+    NumberDto, PackageDto, PanelDto, SongDto, SongFilterDto, SongPageDto, SongRowDto, SongSearch,
+    StageCommand, StageDto, TransportCommand, TransportDto, ViewCommand,
 };
 use pm_api::{ControlError, Controller, FileOut, Snapshot};
 use pm_display::{
@@ -715,7 +714,7 @@ impl App {
 
     /// Panel `id` as the API gives it.
     fn panel_dto(&self, id: PanelId) -> PanelDto {
-        panel_dto(&self.describe(id), |control| self.number(control))
+        PanelDto::from_description(&self.describe(id), |control| self.number(control))
     }
 
     /// The number behind a stepper, with its range and step, for a client to set it to a value:
@@ -858,65 +857,6 @@ impl App {
     }
 }
 
-/// `described` as the API gives it, with `number` the number behind each stepper, by its name.
-fn panel_dto(described: &PanelDescription, number: impl Fn(&str) -> Option<NumberDto>) -> PanelDto {
-    let option = |label: &str, hit: SideHit| OptionDto {
-        id: hit.option_id().map(str::to_owned),
-        label: label.to_owned(),
-    };
-    PanelDto {
-        id: described.id.key().to_owned(),
-        title: described.title.clone(),
-        groups: (described.groups.iter())
-            .map(|group| GroupDto {
-                section: group.section.as_ref().map(|s| SectionDto {
-                    id: s.section.name().to_owned(),
-                    title: s.title.clone(),
-                    hint: s.hint.clone(),
-                }),
-                rows: (group.rows.iter())
-                    .map(|row| RowDto {
-                        id: row.id().map(str::to_owned),
-                        label: row.label.clone(),
-                        hint: row.hint.clone(),
-                        control: match &row.control {
-                            DescribedControl::Info | DescribedControl::Unavailable => {
-                                ControlDto::Info
-                            }
-                            DescribedControl::Value(value) => ControlDto::Value {
-                                value: value.clone(),
-                            },
-                            DescribedControl::Switch { on, .. } => ControlDto::Switch { on: *on },
-                            DescribedControl::Stepper { value, .. } => ControlDto::Stepper {
-                                value: value.clone(),
-                                number: row.id().and_then(&number),
-                            },
-                            DescribedControl::Choice {
-                                options,
-                                chosen,
-                                hits,
-                            } => ControlDto::Choice {
-                                options: (options.iter().zip(hits))
-                                    .map(|(label, hit)| option(label, *hit))
-                                    .collect(),
-                                chosen: *chosen,
-                            },
-                            DescribedControl::Button { label, .. } => ControlDto::Button {
-                                label: label.clone(),
-                            },
-                            DescribedControl::Buttons(buttons) => ControlDto::Buttons {
-                                buttons: (buttons.iter())
-                                    .map(|(label, hit)| option(label, *hit))
-                                    .collect(),
-                            },
-                        },
-                    })
-                    .collect(),
-            })
-            .collect(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1006,52 +946,5 @@ mod tests {
             Err(ControlError::Unavailable(_))
         ));
         main.join().expect("main loop");
-    }
-
-    #[test]
-    fn a_panel_is_given_with_its_names_and_its_steppers_numbers() {
-        let state = pm_display::PanelState {
-            controls: pm_display::Controls {
-                speed: 80,
-                ..pm_display::Controls::default()
-            },
-            ..pm_display::PanelState::default()
-        };
-        let described =
-            SidePanelLayout::describe(sm_locale::Locale::English, PanelId::Practice, &state);
-        let speed = NumberDto {
-            value: 80,
-            min: 25,
-            max: 150,
-            step: 5,
-        };
-        let panel = panel_dto(&described, |name| (name == "speed").then_some(speed));
-        assert_eq!(panel.id, "practice");
-        let row = (panel.groups.iter().flat_map(|g| &g.rows))
-            .find(|row| row.id.as_deref() == Some("speed"))
-            .expect("speed");
-        assert_eq!(
-            row.control,
-            ControlDto::Stepper {
-                value: "80%".to_owned(),
-                number: Some(speed),
-            }
-        );
-        let view = panel_dto(
-            &SidePanelLayout::describe(sm_locale::Locale::English, PanelId::View, &state),
-            |_| None,
-        );
-        let colors = (view.groups.iter().flat_map(|g| &g.rows))
-            .find(|row| row.id.as_deref() == Some("colors"))
-            .expect("colors");
-        let ControlDto::Choice { options, .. } = &colors.control else {
-            panic!("a choice");
-        };
-        let ids: Vec<_> = options.iter().map(|o| o.id.as_deref()).collect();
-        assert_eq!(ids, [Some("pitch"), Some("part"), Some("octave")]);
-        assert_eq!(
-            view.groups[0].section.as_ref().map(|s| s.id.as_str()),
-            Some("lyrics")
-        );
     }
 }

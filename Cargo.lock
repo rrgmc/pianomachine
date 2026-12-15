@@ -2710,6 +2710,7 @@ dependencies = [
  "getrandom 0.4.3",
  "if-addrs",
  "pm-api",
+ "pm-display",
  "pm-pkg",
  "serde",
  "serde_json",

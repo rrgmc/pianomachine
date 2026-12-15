@@ -17,6 +17,8 @@
 //! * [`auth`] — the code the home network is asked for.
 //! * [`connect`] — the address the app listens on, and the one the home network reaches.
 //! * [`page`] — the admin page at `/admin/`, one client of the routes, and [`words`], its words.
+//! * `described` (the `display` feature) — a panel's description to and from its DTO, and a
+//!   click on a panel drawn from it as the request to send.
 //!
 //! **On this device, or the home network behind a code.** The app listens on the loopback address,
 //! or on every address when the person chooses the home network ([`connect::Reach`]). From this
@@ -29,6 +31,8 @@
 
 pub mod auth;
 pub mod connect;
+#[cfg(feature = "display")]
+pub mod described;
 pub mod dto;
 pub mod error;
 pub mod handlers;
