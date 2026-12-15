@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use pm_display::{
     Listening, LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn, StaffLine,
-    WaitOctaves,
+    WaitChord, WaitOctaves,
 };
 use serde::{Deserialize, Serialize};
 
@@ -394,7 +394,7 @@ impl Settings {
     }
 }
 
-/// The metronome and the count-in, and in which octaves wait mode takes a note.
+/// The metronome and the count-in, and how wait mode takes the player's notes.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct PracticeSettings {
@@ -407,6 +407,11 @@ pub struct PracticeSettings {
     /// In which octaves wait mode takes a note awaited, by [`WaitOctaves::name`]: a property of
     /// the player's keyboard, so it carries from song to song.
     pub wait_octaves: String,
+    /// How long apart wait mode takes the keys of one chord, by [`WaitChord::name`]: how far
+    /// along the player is, so it carries from song to song.
+    pub wait_chord: String,
+    /// Whether wait mode goes on without a chord's doubled bass.
+    pub wait_bass: bool,
 }
 
 impl Default for PracticeSettings {
@@ -416,6 +421,8 @@ impl Default for PracticeSettings {
             count_in: true,
             click_volume: 100,
             wait_octaves: WaitOctaves::default().name().to_owned(),
+            wait_chord: WaitChord::default().name().to_owned(),
+            wait_bass: false,
         }
     }
 }
@@ -429,6 +436,16 @@ impl PracticeSettings {
     /// Sets in which octaves wait mode takes a note.
     pub fn set_wait_octaves(&mut self, octaves: WaitOctaves) {
         octaves.name().clone_into(&mut self.wait_octaves);
+    }
+
+    /// How long apart wait mode takes a chord's keys; an unknown name is the default (`1s`).
+    pub fn wait_chord(&self) -> WaitChord {
+        WaitChord::from_name(&self.wait_chord).unwrap_or_default()
+    }
+
+    /// Sets how long apart wait mode takes a chord's keys.
+    pub fn set_wait_chord(&mut self, chord: WaitChord) {
+        chord.name().clone_into(&mut self.wait_chord);
     }
 }
 
@@ -1289,5 +1306,21 @@ mod tests {
         assert_eq!(unknown.wait_octaves(), WaitOctaves::Near);
         let older: PracticeSettings = serde_json::from_str(r#"{"metronome": true}"#).unwrap();
         assert_eq!(older.wait_octaves(), WaitOctaves::Near);
+    }
+
+    #[test]
+    fn the_chord_time_is_kept_by_name_and_the_bass_needed_at_first() {
+        let mut practice = PracticeSettings::default();
+        assert_eq!(practice.wait_chord(), WaitChord::Quick);
+        assert!(!practice.wait_bass);
+        practice.set_wait_chord(WaitChord::Slow);
+        assert_eq!(practice.wait_chord, "3s");
+        let read: PracticeSettings =
+            serde_json::from_str(r#"{"wait_chord": "2s", "wait_bass": true}"#).unwrap();
+        assert_eq!(read.wait_chord(), WaitChord::Steady);
+        assert!(read.wait_bass);
+        let older: PracticeSettings = serde_json::from_str(r#"{"metronome": true}"#).unwrap();
+        assert_eq!(older.wait_chord(), WaitChord::Quick);
+        assert!(!older.wait_bass);
     }
 }

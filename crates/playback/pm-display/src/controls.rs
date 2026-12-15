@@ -27,6 +27,10 @@ pub struct Controls {
     pub wait_input: bool,
     /// In which octaves wait mode takes a note awaited.
     pub wait_octaves: WaitOctaves,
+    /// How long apart wait mode takes the keys of one chord.
+    pub wait_chord: WaitChord,
+    /// Whether wait mode goes on without a chord's bass when the same note is in it higher up.
+    pub wait_bass: bool,
     /// Whether the lyrics are shown.
     pub lyrics: bool,
     /// Whether falling notes carry their note's name.
@@ -135,6 +139,61 @@ impl WaitOctaves {
             WaitOctaves::Exact => "panel-wait-octaves-exact",
             WaitOctaves::Near => "panel-wait-octaves-near",
             WaitOctaves::Any => "panel-wait-octaves-any",
+        }
+    }
+}
+
+/// How long apart wait mode takes the keys of one chord: struck one at a time, each must come
+/// within this long of the one before, or those struck are forgotten. A player still finding the
+/// keys needs longer than one playing the chord at once.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum WaitChord {
+    /// A second.
+    #[default]
+    Quick,
+    /// Two seconds.
+    Steady,
+    /// Three seconds.
+    Slow,
+}
+
+impl WaitChord {
+    /// Every choice, in the order the Practice panel offers them.
+    pub const ALL: [WaitChord; 3] = [WaitChord::Quick, WaitChord::Steady, WaitChord::Slow];
+
+    /// The choice's name in `settings.json` and for `--wait-chord`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            WaitChord::Quick => "1s",
+            WaitChord::Steady => "2s",
+            WaitChord::Slow => "3s",
+        }
+    }
+
+    /// The choice named `name`, as [`WaitChord::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.name() == name)
+    }
+
+    /// How long apart the keys may come, in real microseconds: what the player is told
+    /// (`pm_audio::Command::WaitChordTime`).
+    #[must_use]
+    pub fn micros(self) -> u64 {
+        match self {
+            WaitChord::Quick => 1_000_000,
+            WaitChord::Steady => 2_000_000,
+            WaitChord::Slow => 3_000_000,
+        }
+    }
+
+    /// The key of the words for the choice, in the Practice panel.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            WaitChord::Quick => "panel-wait-chord-quick",
+            WaitChord::Steady => "panel-wait-chord-steady",
+            WaitChord::Slow => "panel-wait-chord-slow",
         }
     }
 }

@@ -17,7 +17,7 @@ use sdl3::render::{FRect, WindowCanvas};
 use sm_locale::Catalog;
 
 use crate::color::Scheme;
-use crate::controls::{ControlHit, Controls, WaitOctaves};
+use crate::controls::{ControlHit, Controls, WaitChord, WaitOctaves};
 use crate::described::{
     DescribedControl, DescribedGroup, DescribedRow, DescribedSection, PanelDescription,
 };
@@ -293,6 +293,10 @@ pub enum SideHit {
     ClickVolume(bool),
     /// In which octaves wait mode takes a note awaited.
     WaitOctaves(WaitOctaves),
+    /// How long apart wait mode takes the keys of one chord.
+    WaitChord(WaitChord),
+    /// Whether wait mode goes on without a chord's doubled bass.
+    WaitBass,
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one.
     LyricsTwoLines,
     /// Where the lyrics' strip sits: at the top or at the bottom.
@@ -1326,6 +1330,24 @@ fn wait_row(rows: &mut Rows, state: &PanelState) {
                     .map(|&o| SideHit::WaitOctaves(o))
                     .collect(),
             ),
+        );
+        let choices: Vec<String> = WaitChord::ALL.iter().map(|&t| w(t.key())).collect();
+        rows.row(
+            &w("panel-wait-chord"),
+            Some(&w("panel-wait-chord-hint")),
+            Control::Choice(
+                choices,
+                WaitChord::ALL.iter().position(|&t| t == c.wait_chord),
+                WaitChord::ALL
+                    .iter()
+                    .map(|&t| SideHit::WaitChord(t))
+                    .collect(),
+            ),
+        );
+        rows.row(
+            &w("panel-wait-bass"),
+            Some(&w("panel-wait-bass-hint")),
+            Control::Switch(c.wait_bass, SideHit::WaitBass),
         );
     } else {
         rows.row(
@@ -2632,12 +2654,15 @@ mod tests {
             ..state().controls
         };
         let any = SideHit::WaitOctaves(WaitOctaves::Any);
+        let slow = SideHit::WaitChord(WaitChord::Slow);
         let layout = practice(with(true, true));
         assert!(has(&layout, wait) && says(&layout, "Wait for me"));
         assert!(has(&layout, any) && says(&layout, "Octaves"));
+        assert!(has(&layout, slow) && says(&layout, "Chord time"));
+        assert!(has(&layout, SideHit::WaitBass) && says(&layout, "Bass optional"));
         // No input: greyed out, nothing to switch, and the hint says why.
         let layout = practice(with(true, false));
-        assert!(!has(&layout, wait) && !has(&layout, any));
+        assert!(!has(&layout, wait) && !has(&layout, any) && !has(&layout, slow));
         assert!(says(&layout, "Wait for me") && says(&layout, "Needs a MIDI input"));
         // No MIDI in the build: no row at all.
         let layout = practice(with(false, true));

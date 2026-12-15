@@ -546,7 +546,8 @@ fn keys_sheet(page: usize) -> HelpSheet {
 #[cfg(feature = "midi")]
 const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-in-channels LIST] \
                           [--midi-thru] [--midi-thin] [--midi-level PERCENT] [--wait] \
-                          [--wait-octaves exact|near|any]; \
+                          [--wait-octaves exact|near|any] [--wait-chord 1s|2s|3s] \
+                          [--wait-bass needed|optional]; \
                           with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
                           [--awaited KEY,KEY [--struck KEY,KEY]] \
                           [--port-list out|in]";
@@ -898,6 +899,8 @@ fn parse_args(
             count_in: settings.practice.count_in,
             click_volume: settings.practice.click_volume,
             wait_octaves: settings.practice.wait_octaves(),
+            wait_chord: settings.practice.wait_chord(),
+            wait_bass: settings.practice.wait_bass,
             ..Practice::default()
         },
         lyrics: settings.display.lyrics,
@@ -6227,6 +6230,8 @@ impl App {
             SideHit::Control(control) => self.control(control),
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::WaitOctaves(octaves) => self.set_wait_octaves(octaves),
+            SideHit::WaitChord(chord) => self.set_wait_chord(chord),
+            SideHit::WaitBass => self.toggle_wait_bass(),
             SideHit::LyricsTwoLines => self.toggle_lyrics_two_lines(),
             SideHit::LyricsPosition(position) => self.set_lyrics_position(position),
             SideHit::LastChord => self.toggle_last_chord(),
@@ -8568,6 +8573,34 @@ impl App {
         }));
     }
 
+    /// How long apart wait mode takes a chord's keys (the Practice panel's Chord time),
+    /// remembered: it is how far along the player is, not the song's.
+    fn set_wait_chord(&mut self, chord: pm_display::WaitChord) {
+        if let Some(command) = self.practice.set_wait_chord(chord) {
+            self.send(command);
+            self.remember(|s| s.practice.set_wait_chord(chord));
+        }
+        self.notify(say(match chord {
+            pm_display::WaitChord::Quick => "notice-wait-chord-quick",
+            pm_display::WaitChord::Steady => "notice-wait-chord-steady",
+            pm_display::WaitChord::Slow => "notice-wait-chord-slow",
+        }));
+    }
+
+    /// Whether wait mode goes on without a chord's doubled bass (the Practice panel's Bass
+    /// optional), remembered.
+    fn toggle_wait_bass(&mut self) {
+        let command = self.practice.toggle_wait_bass();
+        self.send(command);
+        let on = self.practice.wait_bass;
+        self.remember(|s| s.practice.wait_bass = on);
+        self.notify(say(if on {
+            "notice-wait-bass-optional"
+        } else {
+            "notice-wait-bass-needed"
+        }));
+    }
+
     /// The click a step louder or quieter (`]` and `[`), remembered.
     fn step_click_volume(&mut self, up: bool) {
         if let Some(command) = self.practice.step_click_volume(up) {
@@ -9431,6 +9464,8 @@ fn controls(
         count_in: practice.count_in,
         wait: practice.wait,
         wait_octaves: practice.wait_octaves,
+        wait_chord: practice.wait_chord,
+        wait_bass: practice.wait_bass,
         // Said by the app, which knows the input ([`App::wait_input`]).
         wait_input: false,
         lyrics,
