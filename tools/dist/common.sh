@@ -84,6 +84,11 @@ dist_elapsed() { # <start, from $SECONDS>
 # window (and so a menu entry, an icon and, on macOS, a bundle). pm-pack is the command line.
 DIST_PROGRAMS=(pianomachine pm-package-builder pm-pack)
 DIST_GUI_PROGRAMS=(pianomachine pm-package-builder)
+# The song library, which only the Windows and macOS carriers take from here: there it has an icon in
+# the bar and a window (a bundle on macOS, a component of each setup program). A Linux library is a
+# headless service in a package of its own, so the Linux carriers do not read this list. See `On a
+# desktop the library lives in the icon bar` in docs/decisions/library.md.
+DIST_LIBRARY_PROGRAMS=(pm-library)
 
 # A program's name in a menu, and where its 256-pixel icon is. It names the macOS bundle too, so the
 # app's is two words: the Dock and Launchpad label a bundle by its folder's name (`Under its icon the
@@ -92,6 +97,7 @@ dist_program_title() { # <program>
   case "$1" in
     pianomachine) printf 'Piano Machine' ;;
     pm-package-builder) printf 'PM Package Builder' ;;
+    pm-library) printf 'PM Library' ;;
     pm-pack) printf 'pm-pack' ;;
   esac
 }
@@ -99,6 +105,7 @@ dist_program_icon() { # <program>
   case "$1" in
     pianomachine) printf 'icon/pianomachine-256.png' ;;
     pm-package-builder) printf 'tools/cmd/pm-package-builder/icon/pm-package-builder-256.png' ;;
+    pm-library) printf 'icon/pm-library-256.png' ;;
     pm-pack) printf 'icon/pm-pack-256.png' ;;
   esac
 }

@@ -18,7 +18,8 @@
 ;
 ; **Per user, because everything it configures beyond the files is per user.** The .pmpkg and
 ; .pmbuild associations are written by the programs themselves (`--register`) under
-; HKCU\Software\Classes, and the PATH entry is HKCU\Environment. So no UAC prompt at any point, and
+; HKCU\Software\Classes, the PATH entry is HKCU\Environment, and the song library's start at sign-in
+; is a value under HKCU's `Run` key, which `pm-library --autostart` writes. So no UAC prompt at any point, and
 ; the programs land in %LOCALAPPDATA%\Programs, where winget puts per-user software.
 
 #ifndef Payload
@@ -95,6 +96,7 @@ Name: "custom"; Description: "Choose what to install"; Flags: iscustom
 [Components]
 Name: "app"; Description: "PianoMachine -- learn to play songs from MIDI and KAR files"; Types: full app custom; Flags: checkablealone
 Name: "builder"; Description: "PM Package Builder -- curate a folder of songs into packages"; Types: full
+Name: "library"; Description: "PM Library -- holds the home's songs for every PianoMachine"; Types: full
 Name: "tools"; Description: "pm-pack -- the command line over specs and packages"; Types: full
 
 [Tasks]
@@ -108,11 +110,18 @@ Name: "addpath"; Description: "Add the installation folder to my PATH"; GroupDes
 Name: "assocpkg"; Description: "Open .pmpkg song packages with PianoMachine"; GroupDescription: "Set up:"; Components: app
 Name: "assocbuild"; Description: "Open .pmbuild curated folders with the Package Builder"; GroupDescription: "Set up:"; Components: builder
 Name: "desktopicon"; Description: "Create a desktop shortcut for PianoMachine"; GroupDescription: "Set up:"; Components: app; Flags: unchecked
+; **Ticked by default, because a library that has to be started by hand is off on the evening it is
+; needed**, as KaraokeMachine's. The setup asks the program, as it asks the app and the Builder for
+; their associations: `pm-library --autostart on` writes the `Run` value, and the library's page
+; shows and changes the same registration. See `On a desktop the library lives in the icon bar` in
+; docs/decisions/library.md.
+Name: "libraryautostart"; Description: "Start the song library when I sign in"; GroupDescription: "Set up:"; Components: library
 
 [Files]
 ; -- the programs, one per component; no console twins, see the header ----------------------------
 Source: "{#Payload}\pianomachine.exe";       DestDir: "{app}"; Components: app;        Flags: ignoreversion
 Source: "{#Payload}\pm-package-builder.exe"; DestDir: "{app}"; Components: builder;    Flags: ignoreversion
+Source: "{#Payload}\pm-library.exe";         DestDir: "{app}"; Components: library;    Flags: ignoreversion
 Source: "{#Payload}\pm-pack.exe";            DestDir: "{app}"; Components: tools;      Flags: ignoreversion
 
 ; -- the terms, which travel with every copy: unconditional -----------------------------------------
@@ -134,6 +143,7 @@ Name: "{userappdata}\PianoMachine\packages"; Components: app; Flags: uninsneveru
 Name: "{group}\Piano Machine";           Filename: "{app}\pianomachine.exe";       Components: app
 Name: "{group}\PianoMachine packages";   Filename: "{userappdata}\PianoMachine\packages"; Components: app
 Name: "{group}\PM Package Builder";      Filename: "{app}\pm-package-builder.exe"; Components: builder
+Name: "{group}\PM Library";              Filename: "{app}\pm-library.exe";         Components: library
 Name: "{group}\Read me first";           Filename: "{app}\README.txt"
 Name: "{group}\Uninstall {#AppName}";    Filename: "{uninstallexe}"
 Name: "{autodesktop}\Piano Machine";     Filename: "{app}\pianomachine.exe";       Components: app; Tasks: desktopicon
@@ -146,6 +156,13 @@ Filename: "{app}\pianomachine.exe"; Parameters: "--register"; Tasks: assocpkg; \
 Filename: "{app}\pm-package-builder.exe"; Parameters: "--register"; Tasks: assocbuild; \
   StatusMsg: "Associating .pmbuild files..."; Flags: runhidden
 
+; Starting at sign-in, made by the program for the reason the associations above are:
+; crates/machine/pm-library/src/autostart.rs owns the `Run` value and what it starts -- the windowed
+; pm-library.exe with `--background`, so a sign-in puts the icon in the bar and no window. Taking it
+; back out is in [Code], at uninstall.
+Filename: "{app}\pm-library.exe"; Parameters: "--autostart on"; Tasks: libraryautostart; \
+  StatusMsg: "Starting the song library when you sign in..."; Flags: runhidden
+
 ; The WebView2 bootstrapper, when [Code] decided one was needed and fetched it.
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; \
   Check: WebView2WasFetched; StatusMsg: "Installing the Microsoft WebView2 runtime..."; Flags: runhidden
@@ -153,6 +170,10 @@ Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"
 ; Ticked: whoever just installed the app most likely wants to open it.
 Filename: "{app}\pianomachine.exe"; Description: "Start PianoMachine now"; \
   Components: app; Flags: nowait postinstall skipifsilent
+; **No "Start the song library now" here**, as in KaraokeMachine's setup. The library is an advanced
+; program, and the finish page is read by somebody who wants the app. The sign-in task above starts
+; it at the next sign-in, and the Start menu has it. See `On a desktop the library lives in the icon
+; bar` in docs/decisions/library.md.
 
 [UninstallRun]
 ; A RunOnceId each: Inno runs each id at most once per uninstall.
@@ -182,15 +203,45 @@ const
 
 { ---- WebView2 -------------------------------------------------------------------------------- }
 
-#define WebView2Need "The Package Builder needs Microsoft''s WebView2 runtime, which is not on this computer."
-#define WebView2Fallback "The Package Builder will open its pages in your normal web browser instead of in a window of its own."
+#define WebView2Need "The Package Builder and PM Library need Microsoft''s WebView2 runtime, which is not on this computer."
+#define WebView2Fallback "The Package Builder will open its pages in your normal web browser instead of in a window of its own, and PM Library will keep only its icon in the notification area."
 #include "webview2.iss"
 
-{ Only the program that puts a webview in a window cares. The app draws with SDL and pm-pack has
+{ Only the programs that put a webview in a window care. The app draws with SDL and pm-pack has
   no window, so an install of those alone must not reach the network. }
 function NeedsWebView2: Boolean;
 begin
-  Result := WizardIsComponentSelected('builder') and not WebView2Installed;
+  Result := (WizardIsComponentSelected('builder') or WizardIsComponentSelected('library')) and
+            not WebView2Installed;
+end;
+
+{ ---- the library's start at sign-in ------------------------------------------------------------ }
+
+{ **Taken back out at uninstall whether or not the setup's task made it**, as KaraokeMachine's,
+  because the library's page has the same switch, and a `Run` value left naming a program that is
+  gone fails silently at every sign-in. The program does the removing: `--autostart off` is the one
+  definition of what that takes.
+
+  **Only when the value starts this install's copy**: `off` removes the value whatever it names, and
+  this uninstaller must not take away a registration that belongs to another copy of the library.
+  The value name is `RUN_VALUE` in crates/machine/pm-library/src/autostart.rs. }
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  LibraryRunValue = 'PianoMachine Library';
+
+procedure StopStartingLibraryHere;
+var
+  Command, Exe: String;
+  ResultCode: Integer;
+begin
+  Exe := ExpandConstant('{app}\pm-library.exe');
+  if not FileExists(Exe) then
+    exit;
+  if not RegQueryStringValue(HKCU, RunKey, LibraryRunValue, Command) then
+    exit;
+  if Pos(Uppercase(Exe), Uppercase(Command)) = 0 then
+    exit;
+  Exec(Exe, '--autostart off', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
 end;
 
 { ---- PATH ------------------------------------------------------------------------------------ }
@@ -277,14 +328,18 @@ end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
+  begin
     RemoveFromPath;
+    StopStartingLibraryHere;
+  end;
 
   { Said once, at the end: what people fear of an uninstaller is that it takes their songs. }
   if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
     MsgBox('{#AppName} has been removed.' + #13#10#13#10 +
            'Your packages, the downloaded instrument bank and the settings have been left alone. ' +
            'They are under:' + #13#10#13#10 +
-           ExpandConstant('{userappdata}\PianoMachine') + #13#10#13#10 +
+           ExpandConstant('{userappdata}\PianoMachine') + #13#10 +
+           ExpandConstant('{userappdata}\PianoMachine Library') + #13#10#13#10 +
            'Any .pmbuild file in a folder of songs has been left alone too. Delete these by hand ' +
            'if you want them gone.',
            mbInformation, MB_OK);

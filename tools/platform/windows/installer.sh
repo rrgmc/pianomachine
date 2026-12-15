@@ -11,7 +11,7 @@
 #   -> dist/setup/windows/pianomachine-setup-<version>-windows-x86_64.exe
 #
 # **It gathers; it does not build.** The payload is `dist/bin/windows`, which tools/dist/bin.sh
-# stages (the app with `midi`, the two builders with their windows), so nothing about how the
+# stages (the app with `midi`, the Builder and the song library with their windows), so nothing about how the
 # programs are built is restated here.
 #
 # **Then it installs what it built, runs it, and uninstalls it**, into a scratch folder, per user and
@@ -111,6 +111,7 @@ What is installed
 
     pianomachine.exe         the app: the song browser, and a song's falling notes over a keyboard
     pm-package-builder.exe   the Package Builder: curate a folder of MIDI and KAR files into packages
+    pm-library.exe           the song library: one computer's packages for every PianoMachine at home
     pm-pack.exe              the command line over specs: build, score and describe packages
 
 Each is in the Start menu under Piano Machine, apart from pm-pack, which is typed: the installer
@@ -202,6 +203,7 @@ inno_install_to "$SETUP" "$full" "$(
 [ -f "$full/unins000.exe" ] || fail "no uninstaller in $full -- the install did not complete"
 runs "$full" pianomachine.exe --help || fail "pianomachine.exe would not start from the installed folder"
 runs "$full" pm-package-builder.exe --version || fail "pm-package-builder.exe would not start"
+runs "$full" pm-library.exe --help || fail "pm-library.exe would not start"
 runs "$full" pm-pack.exe || fail "pm-pack.exe would not start"
 [ -f "$full/pianomachine-console.exe" ] && fail "a console twin was installed"
 grep -q "Installed apps" "$full/README.txt" || fail "the installed README is the folder document"
@@ -212,6 +214,7 @@ lean="$scratch_root/lean"
 inno_install_to "$SETUP" "$lean" "app" || fail "the app-only silent install failed"
 [ -f "$lean/pianomachine.exe" ] || fail "pianomachine.exe missing from an app-only install"
 [ -f "$lean/pm-package-builder.exe" ] && fail "the Builder was installed by an app-only selection"
+[ -f "$lean/pm-library.exe" ] && fail "the song library was installed by an app-only selection"
 [ -f "$lean/LICENSE.txt" ] || fail "the license is not installed with every selection"
 inno_uninstall_from "$lean"
 [ -d "$lean" ] && fail "the uninstaller left $lean behind"

@@ -7,7 +7,7 @@
 #   tools/dist/bin.sh --no-build       # gather what target/release already holds; build nothing
 #   tools/dist/bin.sh --zip            # also produce a versioned archive of each folder
 #   tools/dist/bin.sh --no-midi        # the app without MIDI out and in
-#   tools/dist/bin.sh --no-desktop     # the Package Builder without its window
+#   tools/dist/bin.sh --no-desktop     # the Package Builder and the song library without their windows
 #   tools/dist/bin.sh -v               # watch the build; quiet is the default
 #
 #   dist/bin/<platform>/           the windowed form of anything that has one, and pm-pack
@@ -18,8 +18,8 @@
 # Windows spells the pair as two executables: a GUI-subsystem one, which opens no console beside its
 # window, and a `-console` twin. macOS spells it as an `.app`, made by
 # tools/platform/macos/app-bundle.sh, and the bare executable it wraps. On Linux there is no pair,
-# so both folders hold the same executables. `--no-desktop` gives the Package Builder no window, and
-# so no `.app`.
+# so both folders hold the same executables. `--no-desktop` gives the Package Builder and the song
+# library no window, and so no `.app`.
 #
 # **Much smaller than KaraokeMachine's**, because PianoMachine's programs carry everything they need
 # inside them: the General MIDI bank (`pm-bank`), the pages and SDL (linked
@@ -82,10 +82,18 @@ if [ "$BUILD" -eq 1 ]; then
   if [ "${#FEATURES[@]}" -gt 0 ]; then
     args+=(--features "$(IFS=,; echo "${FEATURES[*]}")")
   fi
-  if [ "$VERBOSE" -eq 0 ]; then args+=(-q); fi
+  quiet=()
+  if [ "$VERBOSE" -eq 0 ]; then quiet=(-q); fi
   echo "dist-bin: building $VERSION for $TRIPLE${FEATURES:+ (${FEATURES[*]})}"
   # SDL3's CMake build still declares an old minimum; newer CMake refuses it without this.
-  CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}" cargo "${args[@]}"
+  CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}" cargo "${args[@]}" "${quiet[@]+"${quiet[@]}"}"
+  # **The song library on its own, with `--features desktop`**: it names itself as a dev-dependency
+  # (for `testing`), so `pm-library/desktop` would name that dev-dependency's feature, which a build
+  # without tests drops, and its console twin would not be built.
+  library=(build --release --locked -p pm-library)
+  if [ "$DESKTOP" -eq 1 ]; then library+=(--features desktop); fi
+  echo "dist-bin: building pm-library$([ "$DESKTOP" -eq 1 ] && printf ' (desktop)')"
+  CMAKE_POLICY_VERSION_MINIMUM="${CMAKE_POLICY_VERSION_MINIMUM:-3.5}" cargo "${library[@]}" "${quiet[@]+"${quiet[@]}"}"
 fi
 
 # -- gather -----------------------------------------------------------------------------------------
@@ -126,6 +134,8 @@ gather() {
 
 gather pianomachine 1
 gather pm-package-builder "$DESKTOP"
+# The song library: an icon in the bar and a window on Windows and macOS, headless on Linux.
+gather pm-library "$DESKTOP"
 gather pm-pack 0
 
 # app-bundle.sh makes every bundle into dist/macos, from the executables in bin-console/, and signs
@@ -166,8 +176,10 @@ readme() {
       case "$exe" in
         "Piano Machine.app") line="the app: the song browser, and a song's falling notes over a keyboard" ;;
         "PM Package Builder.app") line="the Package Builder: curate a folder of MIDI and KAR files into .pmpkg packages" ;;
+        "PM Library.app") line="the song library: one computer's packages for every PianoMachine at home" ;;
         pianomachine*) line="the app: the song browser, and a song's falling notes over a keyboard" ;;
         pm-package-builder*) line="the Package Builder: curate a folder of MIDI and KAR files into .pmpkg packages" ;;
+        pm-library*) line="the song library: one computer's packages for every PianoMachine at home" ;;
         pm-pack*) line="the command line over specs: build, score and describe .pmpkg packages" ;;
         *) continue ;;
       esac

@@ -25,9 +25,12 @@
 #     (an App Store Connect API key, as the release workflow uses; --apple-id ... works too)
 #     and looked up in PM_NOTARY_KEYCHAIN when that is set (the release workflow's own keychain).
 #
-# Components: the two bundles (the app and the Package Builder) in /Applications, pm-pack in /usr/local/pianomachine with a link in
-# /usr/local/bin, and (always) the README and the uninstaller in /usr/local/pianomachine. The app's
-# and the builders' commands are shims in /usr/local/bin that run the executable in the bundle.
+# Components: the three bundles (the app, the Package Builder and the song library) in
+# /Applications, pm-pack in /usr/local/pianomachine with a link in /usr/local/bin, and (always) the
+# README and the uninstaller in /usr/local/pianomachine. The bundles' commands are shims in
+# /usr/local/bin that run the executable in the bundle. **The library's start at sign-in is not the
+# package's to make**: it installs as root, and a login item belongs to one user, so the library's
+# first start asks (`On a desktop the library lives in the icon bar` in docs/decisions/library.md).
 
 set -euo pipefail
 
@@ -109,10 +112,11 @@ esac
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/pkgs" "$STAGE/resources"
-for comp in app builder tools docs; do mkdir -p "$STAGE/root/$comp" "$STAGE/scripts/$comp"; done
+for comp in app builder library tools docs; do mkdir -p "$STAGE/root/$comp" "$STAGE/scripts/$comp"; done
 
 ditto "$APPS/Piano Machine.app" "$STAGE/root/app/Piano Machine.app"
 ditto "$APPS/PM Package Builder.app" "$STAGE/root/builder/PM Package Builder.app"
+ditto "$APPS/PM Library.app" "$STAGE/root/library/PM Library.app"
 ditto "$APPS/pm-pack" "$STAGE/root/tools/pm-pack"
 cp tools/platform/macos/uninstall.sh "$STAGE/root/docs/uninstall.sh"
 cp tools/platform/macos/uninstall.command "$STAGE/root/docs/Uninstall PianoMachine.command"
@@ -122,8 +126,9 @@ cp crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt "$STAGE/root/docs/"
 cat >"$STAGE/root/docs/README.txt" <<README
 PianoMachine $VERSION
 
-The programs are in /Applications: Piano Machine and PM Package Builder. pm-pack, and the
-commands pianomachine and pm-package-builder, are in /usr/local/bin.
+The programs are in /Applications: Piano Machine, PM Package Builder and PM Library, the song
+library. pm-pack, and the commands pianomachine, pm-package-builder and pm-library, are in
+/usr/local/bin.
 
 Song packages go in ~/Library/Application Support/PianoMachine/packages; double-clicking a .pmpkg
 puts it there. To remove everything this installed, open "Uninstall PianoMachine.command" in this
@@ -155,6 +160,8 @@ exit 0
 POST
 shim builder pm-package-builder "PM Package Builder"
 echo 'exit 0' >>"$STAGE/scripts/builder/postinstall"
+shim library pm-library "PM Library"
+echo 'exit 0' >>"$STAGE/scripts/library/postinstall"
 # The PM Spec Editor, which earlier versions installed, is retired: an upgrade takes away its
 # bundle and its command, and only those this package put there.
 cat >"$STAGE/scripts/docs/postinstall" <<'POST'
@@ -186,17 +193,17 @@ for script in "$STAGE"/scripts/*/postinstall; do sh -n "$script"; done
 
 location() { # <component>
   case "$1" in
-    app | builder) printf '/Applications' ;;
+    app | builder | library) printf '/Applications' ;;
     tools | docs) printf '/usr/local/pianomachine' ;;
   esac
 }
 
 dist_step "pkgbuild"
-for comp in app builder tools docs; do
+for comp in app builder library tools docs; do
   args=(--root "$STAGE/root/$comp" --identifier "com.rrgmc.pianomachine.$comp" --version "$VERSION"
     --install-location "$(location "$comp")" --ownership recommended)
   case "$comp" in
-    app | builder)
+    app | builder | library)
       # Installed where it is put, never moved after a copy found elsewhere: an upgrade lands in
       # /Applications even when a person once dragged the bundle somewhere else.
       plist="$STAGE/$comp.plist"
@@ -235,7 +242,7 @@ fail() {
   echo "installer: $*" >&2
   exit 1
 }
-for pair in "app:Piano Machine" "builder:PM Package Builder"; do
+for pair in "app:Piano Machine" "builder:PM Package Builder" "library:PM Library"; do
   comp="${pair%%:*}" app="${pair#*:}.app"
   bundle="$EXPANDED/pianomachine-$comp.pkg/Payload/$app"
   [ -d "$bundle" ] || fail "$app is not in the $comp component"
