@@ -229,8 +229,9 @@ every platform compiles all of its branches, so a Linux build checks them.
 CI reads the names: `platforms` in `ci.yml` runs the Windows or macOS job when a pull request
 changes a file of that platform, and the Android and iOS components take their files, so a change
 only they compile skips the Linux build. An Android one runs the `android` job instead, clippy
-over the native library for both ABIs, which every full run has too (2026-12-15): the 1.24.0
-release failed on an Android-only file that no CI job had compiled. One pattern per platform (`*/windows.rs`) covers every
+over the native library for both ABIs, and an iOS one the `ios` job, clippy over the static
+library for the device on a Mac; every full run has both (2026-12-15): the 1.24.0 release failed
+on an Android-only file that no CI job had compiled. One pattern per platform (`*/windows.rs`) covers every
 crate, so a new platform file needs no new rule. A change to how a shared file calls them carries
 the label `ci:full`. Code two desktops share and nothing else compiles (the Package
 Builder's window, `desktop.rs`) is named on both lines.

@@ -18,9 +18,10 @@ run-name: >-
 # | linux     | ubuntu           | `task check`: clippy and the tests, then the app with `midi`       |
 # | desktop   | windows, macos   | the same, and the Package Builder's window; see below              |
 # | android   | ubuntu           | clippy over the Android native library, both ABIs                  |
+# | ios       | macos            | clippy over the iOS static library, for the device                 |
 # | changelog | ubuntu           | a fragment in changelog.d/, on pull requests                       |
 #
-# Pull requests build on Linux only. Windows, macOS and Android run in the merge queue, on every
+# Pull requests build on Linux only. Windows, macOS, Android and iOS run in the merge queue, on every
 # push to master, on a release tag (release.yml calls this workflow before it fills the draft), with
 # the label `ci:full`, and on changes that can break one platform and not another (workflows, the
 # toolchain pin, the lockfile). A pull request that changes code only one of them compiles runs
@@ -59,7 +60,7 @@ jobs:
   # reads (the release scripts, developer tools, the Taskfile, which CI does not use, and the website,
   # which pages.yml publishes); `code-paths` takes back the one file in them that the linux job runs.
   # The iOS and Android shells and their scripts are components the main build does not read, so
-  # changes there skip it; an Android one runs the `android` job instead. The app libraries' crates are under crates/ and build as usual, apart
+  # changes there skip it; an Android or iOS one runs the `android` or `ios` job instead. The app libraries' crates are under crates/ and build as usual, apart
   # from their `ffi.rs`, which only the iOS or Android target compiles.
   #
   # **Code only one platform compiles is a file named for it** (`windows.rs`, `macos.rs`,
@@ -193,6 +194,26 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - run: bash tools/port/machine/android/lint.sh
 
+  # The same for iOS (tools/port/machine/ios/lint.sh), on a Mac: the iOS SDK is Xcode's. The
+  # device's target alone; release.yml builds the app.
+  ios:
+    needs: changes
+    if: >-
+      needs.changes.outputs.code == 'true' && (needs.changes.outputs.full == 'true'
+      || contains(fromJSON(needs.changes.outputs.components), 'ios'))
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tools
+        run: |
+          rustup toolchain install --no-self-update
+          rustup target add aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: bash tools/port/machine/ios/lint.sh
+
   # Fragments in changelog.d/: each is named and filled right, and CHANGELOG.md changes only in a
   # release. A missing fragment never fails it: adding one for a change people would notice is the
   # author's rule.
@@ -206,7 +227,7 @@ jobs:
   ci-ok:
     name: CI ok
     if: always()
-    needs: [changes, guards, linux, desktop, android, changelog]
+    needs: [changes, guards, linux, desktop, android, ios, changelog]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
