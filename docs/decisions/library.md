@@ -1,0 +1,119 @@
+# The song library
+
+A home with PianoMachine on a computer, a tablet and a television puts every package on every one
+of them, and the television can only be given one over the network. These decisions put one copy
+on one computer instead. They follow KaraokeMachine's
+[`The library server`](https://github.com/rrgmc/karaokemachine/blob/master/docs/decisions/library.md)
+where its reasons hold here, and say so where they do not. How it is built is in
+[`library.md`](../architecture/library.md).
+
+## One library serves every device in the house
+
+**`pm-library` holds packages, and a PianoMachine on the home network can take songs from it**
+(2026-12-15, the person's). A package added once is on every device that uses the library,
+including a television, where adding anything else is hard.
+
+- **A program of its own, with no screen and no sound**, as KaraokeMachine's `km-library`: it
+  needs packages, the API's guard and the admin page, and nothing that draws or plays, so it runs
+  on a desktop in another room or a box with no monitor, and opens no audio device.
+- **For the home network only**, on the judgment
+  [`The app has an API on the home network`](interface.md#the-app-has-an-api-on-the-home-network-on-every-platform)
+  already makes. It listens on every address, on **port 7372**, the next free one of
+  [PianoMachine's block](repository.md#pianomachine-never-uses-karaokemachines-ports).
+- **It takes the app's routes for packages, with the same meaning**: `GET /api/v1/packages` lists
+  them, and `POST /api/v1/admin/packages/upload` adds them. It adds `DELETE
+  /api/v1/admin/packages/{id}`, KaraokeMachine's path, since a library is where a package is
+  taken away from every device at once. The Package Builder and the admin page then send a package
+  to a library as they send one to an app.
+- **Sound banks stay on each device**, as in KaraokeMachine: a device needs its bank before its
+  first note, including on an evening when the library is off, and a bank is chosen per device.
+
+## A device shows its own songs and the library's together
+
+**A device that uses a library lists its own packages and the library's in one song list; a
+package on both is listed once, as the device's own** (2026-12-15, the person's). *This is where
+PianoMachine parts from KaraokeMachine*, whose machine takes its songs from its own folders or
+from one library, never both.
+
+- **Why KaraokeMachine chose one or the other, and why it does not hold here**: there a package's
+  bank and a song's number must be the same on every machine, and two sources would be two
+  allocators over one catalog. PianoMachine has no numbers and no banks; a song is known by the
+  hash of its file, so Recent, the favorites and a song's views name the same song wherever it came
+  from.
+- **The device's own copy wins** over the library's, silently: it is the one the person put there,
+  and two copies of one package are not a problem to report.
+- **One library at a time.** A second would be a second set of duplicates to settle for no use
+  a home has.
+- **Choosing or leaving a library takes effect at once**, with no restart: nothing is renumbered, so
+  the song list is read again, as when a package is added. *KaraokeMachine waits for the next
+  start, for the numbers' sake.*
+
+## A device copies the library's packages whole
+
+**A device keeps a copy of every package of the library, in a folder of its own, and plays them
+from there** (2026-12-15, the person's). *KaraokeMachine copies the catalog and fetches a song when
+it is queued*; here the packages are copied, with `sm-mirror`, as KaraokeMachine copies its
+wallpaper packs.
+
+- **Why**: a package is MIDI files and words, a few megabytes for a songbook. A whole copy plays
+  every song with the library switched off, opens a song with no wait on the network, and needs no
+  second catalog, cache or fetch: the copied folder is read as another package folder.
+- **The copy is the library's, and follows it**: a package added there arrives, one replaced is
+  replaced, one taken away goes. A copy is changed all at once or not at all, so a library that
+  stops answering mid-copy leaves the copy as it was.
+- **When**: at the start, when the library is chosen, and every five minutes while the app runs.
+  The song list is read again only when something arrived or went.
+- **A library that does not answer leaves the copy in place**: every song still plays. Absence is
+  never evidence that a package went away, as in KaraokeMachine.
+- **The copy is in `library/<library id>/` in the data folder**, with the token, and nothing of the
+  library is written anywhere else. **Leaving the library deletes it**: the packages are the
+  library's, and the room is the device's.
+
+## A device is put on a library from its admin page
+
+**The admin page's Songs tab has a *Song library* card: the library in use, the libraries found on
+the home network, an address box, and *Stop using it*; the app's Settings show which library is in
+use** (2026-12-15). The app's own screen gets the list later
+([the plan](../plans/library.md)); every device already has the admin page, including a television
+from a phone.
+
+- **A library is asked before it is chosen, and nothing is written for one that refuses.** It must
+  answer `/discover` as a song library; one picked from the list must answer with the id it was
+  found under, so a different library at that address is never taken, as in KaraokeMachine.
+- **A device anchors on the library's id**, and follows it to a new address, by the rule the
+  remote already keeps for an app.
+
+## A library's read password is optional; changing it always needs its code
+
+**Reading a library's packages is open unless its owner sets a read password; adding and removing
+them always needs its code** (2026-12-15), as KaraokeMachine's.
+
+- **The code is the app's kind**: six digits the library makes at its first start, asked for and
+  counted as the app's are, so the admin page and the Package Builder give it the same way. A
+  library has no screen, so it prints the code to its console and its log at every start, and on
+  its own page to a browser on the same computer. Seeing the computer the library runs on is its
+  equivalent of being in the room.
+- **The read password** is set on the library's page. A device given it signs in once and keeps
+  only the token it gets back, in the library's folder; the password is written nowhere. A token the
+  library stops taking is said on the card, which asks for the password again.
+
+## The library advertises under a name of its own
+
+**`_pmlibrary._tcp`, not `_pianomachine._tcp`**, so the remote's list never offers a library as
+an app to play; and **`/discover` says `app: "pm-library"`**, so a tool given an address knows
+what it is talking to, as in KaraokeMachine. The TXT records are the app's, with `auth` saying
+whether reading needs a password.
+
+## The library's page is the admin page, with fewer tabs
+
+**The library serves the app's admin page, showing the Library and Songs tabs**: its name, its
+addresses, its counts and its read password; and its packages, added, listed and removed. One page
+keeps "add a package" the same act everywhere, as KaraokeMachine's three hosts of one page set do.
+
+## On a desktop the library lives in the icon bar; it can start at sign-in; Linux gets a package
+
+**As KaraokeMachine's, for its reasons** (2026-12-15): on Windows and macOS an icon in the bar with
+the page in a window, which closing leaves running and *Quit* stops; `pm-library --autostart on`
+and `off` owning the sign-in registration, offered by the setup and the page; on Linux no icon, and
+a `pianomachine-library` `.deb` of its own with a systemd unit installed disabled. Built after the
+core ([the plan](../plans/library.md)).
