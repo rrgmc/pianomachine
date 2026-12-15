@@ -58,7 +58,8 @@ how it is built, and is deleted when it is. It is KaraokeMachine's `km-library` 
 
 ### 5. The app's own list (later)
 
-- [ ] Choosing a library on the app's own screen, from the remote's finder over `_pmlibrary._tcp`.
+- [x] Choosing a library on the app's own screen, from the remote's finder over `_pmlibrary._tcp`:
+      Settings' *Song library* list; a library with a read password is the admin page's.
 - [ ] The Package Builder listing libraries beside apps.
 
 ### 6. The desktop and Linux (later)

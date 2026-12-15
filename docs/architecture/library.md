@@ -43,7 +43,9 @@ name with that prefix); another version of the same id is then deleted.
 **Found on the network** as `_pmlibrary._tcp` with `app: "pm-library"` in its TXT and in
 `/api/v1/discover`, never as `_pianomachine._tcp`: `pm_api::discover::Service` names the two, and
 `Advert::start_as`, `Finder::start_for` and the sweep take one. A remote never lists a library,
-and a device choosing a library never lists an app.
+and a device choosing a library never lists an app. A `Sighting` carries the library's `auth`,
+from its TXT records (`1`) or its `/discover` (`true`), so a list can mark one with a read password
+before asking it.
 
 ## A device's side: `pm_machine_core::library`
 
@@ -52,6 +54,7 @@ and a device choosing a library never lists an app.
 | `choose(root, address, id, password)` | Asks `/api/v1/discover` there (refused when it is not a library, or not the one `id` named), logs in when a password is given and keeps the token in `library/<id>/token`, and with none checks a kept token still opens it. Blocking `reqwest`, called on the API's thread, never the main loop's |
 | `Link` | A thread (`pm-library`) that copies with `sm_mirror::Mirror` into `library/<id>/packages`, with the token as a bearer header, at once and every five minutes (`SYNC_EVERY`). Unreachable, it looks for the id over mDNS and follows the library to its new address. Says how it stands (`Following`) and what changed (`News`), never touching the song list itself |
 | `find(look)` | The libraries heard over mDNS in `look`, for the admin page's Find libraries |
+| `library_list::LibraryList` | The app's own screen's list: a `Finder` for `_pmlibrary._tcp` while it is open, polled once a frame; a press runs `choose` (no password) on a thread of its own and the list takes the answer at a later poll. A library whose `auth` is set, or that answers `PasswordNeeded`, is sent to the admin page; nothing is asked of it |
 | `forget(root, id)` | Deletes `library/<id>/`: the copy and the token |
 
 `library/` is in the app's data folder (`PM_DATA` moves it, as it moves everything else there).
@@ -69,7 +72,10 @@ device's own copy wins. `is_library_package` tells a package of the copy, for `P
 loop; `find_song_libraries` listens for three seconds there too. Refusals are said in the app's
 words (`Refusal::said`), and those a password answers come back as 403 `password_needed`, which
 the admin page takes as its cue to show the password box. The Settings panel's General section
-shows the library chosen, by name, under the API's rows.
+shows the library chosen, by name, under the API's rows; its Change (`SideHit::SongLibrary`, one
+the API's clients are never offered) opens `LibraryList` over either screen
+(`pianomachine/src/library_list.rs`), whose answers go to the same `use_library` and
+`leave_library`.
 
 ## Testing
 
@@ -78,5 +84,8 @@ shows the library chosen, by name, under the API's rows.
 with `sm-mirror`, the read password closing it and a token opening it, a cross-site login refused.
 `pm-machine-core/tests/library.rs` has a device choose a running `pm-library` and copy it:
 `NotTheOne`, the device's own package winning, the password asked for and the token kept, an
-address that is not one and a port nothing answers on. Neither listens on mDNS. A trial run keeps
+address that is not one and a port nothing answers on. `library_list`'s own tests give the
+screen's list a running `pm-library` as if found: chosen with one press, one with a read password
+sent to the admin page whether its advert said so or not, and one that does not answer. None
+listens on mDNS. A trial run keeps
 off port 7372, as `task library -- --port N --data-dir DIR` does ([BUILDING.md](../../BUILDING.md#the-song-library)).
