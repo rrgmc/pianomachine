@@ -1090,17 +1090,31 @@ PianoMachine built without MIDI has no switch at all.
 - **The keys it waits for** pulse in the lane's color on that lane's keyboard, or on its drum
   pads, and turn solid as you strike them. Each key still wanted also carries a ring and glows
   up from the keys behind its note, so you can count them however many notes are falling; its
-  ring turns to a solid dot once you have struck it.
+  ring turns to a solid dot once you have struck it. Once you have struck some of a chord, the
+  keys still missing glow lighter, and a key you hold whose note is not in the chord at all
+  glows red.
+- **The notes already played go dark** while wait mode is on, on every lane, as **Darken struck
+  notes** draws them, and the notes it waits for stay bright: the notes you struck before, still
+  falling past the hit line, are not taken for the ones to play.
 - **Which octave.** At first a note counts played in its own octave or one above or below, since
   a keyboard's octaves are not always the song's (a small keyboard, or its octave buttons
   pressed). **Octaves**, under **Wait for me** in the Practice panel, sets it: **Its own** for
   the very key, **±1 octave**, or **Any** octave; `--wait-octaves exact|near|any` at the start.
   It is your keyboard's, so it stays as you set it for every song. Each key you strike counts for
-  one note only: where a chord has the same note in two octaves, strike two keys of it. Drums are
+  one note only: where a chord has the same note in two octaves, strike two keys of it. A key
+  counts for the note it was played with: play the upper notes of a chord an octave low, and the
+  key you struck counts for the upper note, not for the same note in the bass. Drums are
   always their own pad.
+- **A chord's bass can be left out.** **Bass optional**, under **Wait for me**, lets the song go
+  on without a chord's lowest note when the same note is in the chord higher up (a bass A♯ under
+  an A♯ above), once you have struck the rest; `--wait-bass optional` at the start. It is off at
+  first, and stays as you set it for every song. A chord of two notes an octave apart still
+  needs both.
 - **How it waits.** At a chord, every note of it must be struck; a key still held from the note
   before must be struck again. You may strike them one at a time, but each within a second of
-  the one before: wait longer and the ones you struck are forgotten, so play the chord again. Wrong keys are ignored: the song just keeps waiting. What was
+  the one before: wait longer and the ones you struck are forgotten, so play the chord again.
+  **Chord time**, under **Wait for me**, gives you **1 s**, **2 s** or **3 s** between the keys;
+  `--wait-chord 1s|2s|3s` at the start. It stays as you set it for every song. Wrong keys are ignored: the song just keeps waiting. What was
   already sounding rings on while it waits, and the metronome and lyrics wait with it.
 - **Playing in time, it never stops.** A note struck as it reaches the keys, or a little early,
   lets the song go straight on, so you can play along and it waits only where you hesitate.
@@ -1110,7 +1124,9 @@ PianoMachine built without MIDI has no switch at all.
 ### The panels
 
 The **Practice** panel has the same aids: speed and transpose − and + (right-click, or long-press
-on a touch screen, speed − or + to step by 10% instead of 5%), **Wait for me** and its **Octaves** (with MIDI only),
+on a touch screen, speed − or + to step by 10% instead of 5%), **Wait for me** and its **Octaves**,
+**Chord time** and **Bass optional** (with MIDI only), the [hit line](#the-keyboard) and **Darken
+struck notes** (the View panel's own, here too),
 the metronome, the count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
 The bottom bar's **Loop** button does the same three steps.
 
