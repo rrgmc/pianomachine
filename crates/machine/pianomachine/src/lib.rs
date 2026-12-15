@@ -178,6 +178,9 @@
 //! `--api-card` draws the address card in a screenshot, as the home network shows it: the page's
 //! address and QR code, the code, and the remote's QR code beside the page's.
 //!
+//! `--remote-form` draws the song list's *Remote* open in a screenshot, once it has found an app
+//! on the home network or a few seconds have passed (`pm_api::discover`).
+//!
 //! The title row's Lanes, Parts, Practice, View and Settings open a panel beside the notes, which
 //! narrow to make room; each slim panel is remembered.
 //! **G** shows each part's timeline in the Parts panel under its name, remembered.
@@ -558,7 +561,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--api-card] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--api-card] [--remote-form] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
                      [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -731,6 +734,9 @@ struct Args {
     language_list: bool,
     /// Whether a screenshot shows the address card open, as on the home network (`--api-card`).
     api_card: bool,
+    /// Whether a screenshot shows the song list's *Remote* open, with the apps it found on the
+    /// home network (`--remote-form`).
+    remote_form: bool,
     /// The panel a screenshot shows open (`--panel`): Lanes unless another is named, or none.
     panel: Option<PanelId>,
     /// The part of that panel a compact screenshot shows as a sheet (`--panel speed`, and
@@ -945,6 +951,7 @@ fn parse_args(
         port_list: None,
         language_list: false,
         api_card: false,
+        remote_form: false,
         panel: None,
         sheet: None,
         menu: false,
@@ -1043,6 +1050,7 @@ fn parse_args(
             Some("--api-network") => args.api = Some(Listening::HomeNetwork),
             Some("--language-list") => args.language_list = true,
             Some("--api-card") => args.api_card = true,
+            Some("--remote-form") => args.remote_form = true,
             Some("--menu") => args.menu = true,
             Some("--panel") => {
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
@@ -2772,6 +2780,12 @@ struct App {
     api_port: u16,
     /// The code the home network gives the API, made at the first start and kept in the settings.
     api_code: String,
+    /// The id the app announces itself by on the home network, made at the first start and kept
+    /// in the settings (`pm_api::discover`).
+    api_id: String,
+    /// The app announced on the home network while the API listens there; dropping it withdraws
+    /// the announcement.
+    api_advert: Option<pm_api::discover::Advert>,
     /// The page's address on the home network while the API listens there, found when it starts.
     api_address: Option<String>,
     /// The app's own link for a remote while the API listens on the home network and the machine
@@ -2785,6 +2799,8 @@ struct App {
     controlling: Option<pm_machine_core::remote::Remote>,
     /// The list asking where that app is, while it is open over the song list.
     remote_form: Option<pm_machine_core::remote::ConnectForm>,
+    /// The id of the app controlled whose code was last kept, so it is kept once a connection.
+    remote_known: Option<String>,
     /// Whether a television's empty song list has shown the card once: BACK closes it, and it
     /// stays closed.
     empty_card_shown: bool,
@@ -4742,6 +4758,16 @@ impl App {
                     pm_api::Reach::HomeNetwork => home_addresses(server.port(), &self.api_code),
                     pm_api::Reach::ThisDevice => (None, None),
                 };
+                // Found by a remote's list on the home network, with no QR code to read.
+                if reach == pm_api::Reach::HomeNetwork {
+                    self.api_advert =
+                        pm_api::discover::Advert::start(&pm_api::discover::Announcement {
+                            id: self.api_id.clone(),
+                            name: pm_machine_core::device_name::device_name(),
+                            version: env!("CARGO_PKG_VERSION").to_owned(),
+                            port: server.port(),
+                        });
+                }
                 self.orders = Some(orders);
                 self.api = Some(server);
                 true
@@ -4759,6 +4785,7 @@ impl App {
 
     /// Stops listening, and forgets what was still to be asked of the main loop.
     fn stop_api(&mut self) {
+        self.api_advert = None;
         self.api = None;
         self.orders = None;
         self.api_address = None;
@@ -9468,6 +9495,10 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
         (app.api_address, app.api_remote) = home_addresses(port, &app.api_code);
         app.open_api_card();
     }
+    if args.remote_form {
+        app.open_remote_form();
+        app.settle_remote_form();
+    }
     match args.song.as_deref() {
         Some(path) => {
             let mut loaded = if opened::is_package(path) {
@@ -9761,7 +9792,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     // The code the home network gives the API: made at the first start, and kept. A screenshot
     // writes no settings.
     let (api_code, made) = settings.api.code_or(pm_api::auth::new_code);
-    if made && args.screenshot.is_none() {
+    // The id it announces itself by on the home network, made and kept as the code is.
+    let (api_id, made_id) = settings.api.id_or_new();
+    if (made || made_id) && args.screenshot.is_none() {
         settings.save();
     }
     let mut app = App {
@@ -9888,11 +9921,14 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
         api_code,
+        api_id: api_id.clone(),
+        api_advert: None,
         api_address: None,
         api_remote: None,
         api_card: None,
         controlling: None,
         remote_form: None,
+        remote_known: None,
         empty_card_shown: false,
         highlight: None,
         highlight_at: (0.0, 0.0),
@@ -9901,6 +9937,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             name: "PianoMachine".to_owned(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             locale: String::new(),
+            id: api_id.clone(),
         })),
         live_at: Instant::now(),
         #[cfg(feature = "midi")]

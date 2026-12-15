@@ -350,6 +350,12 @@ remote-connect-hint = Digite o endereço e o código que o botão Pelo celular d
 remote-connect-hint-touch = Digite o endereço e o código que o botão Pelo celular do outro app mostra
 remote-connect-no-address = Digite o endereço do outro app, como 192.168.1.5:7370
 remote-connect-code-digits = O código tem seis dígitos
+remote-connect-looking = Procurando na rede de casa…
+remote-connect-found = Na rede de casa
+remote-connect-app = { $name } · { $address }
+remote-connect-type-code = Digite o código que o botão Pelo celular de { $name } mostra
+remote-connect-hint-found = Escolha um app encontrado, ou digite um endereço e seu código · Enter conecta · Esc fecha
+remote-connect-hint-found-touch = Escolha um app encontrado, ou digite um endereço e seu código
 remote-connecting = Conectando a { $address }…
 # Why the other app cannot be reached, said while the remote tries again by itself.
 remote-trying-again = { $why } Tentando de novo…

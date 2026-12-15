@@ -346,6 +346,15 @@ remote-connect-hint = Type the address and the code the other app's From a phone
 remote-connect-hint-touch = Type the address and the code the other app's From a phone button shows
 remote-connect-no-address = Type the other app's address, such as 192.168.1.5:7370
 remote-connect-code-digits = The code has six digits
+# Over the apps found on the home network: a heading, while none is found yet and once some are.
+remote-connect-looking = Looking on the home network…
+remote-connect-found = On the home network
+# An app found on the home network: its device's name and its address.
+remote-connect-app = { $name } · { $address }
+# Said after an app found is picked whose code this device does not know yet.
+remote-connect-type-code = Type the code { $name }'s From a phone button shows
+remote-connect-hint-found = Pick an app found, or type an address and its code · Enter connects · Esc closes
+remote-connect-hint-found-touch = Pick an app found, or type an address and its code
 remote-connecting = Connecting to { $address }…
 # Why the other app cannot be reached, said while the remote tries again by itself.
 remote-trying-again = { $why } Trying again…
