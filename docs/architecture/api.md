@@ -52,6 +52,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `PUT /song/views/{view}/name` | `{"name"}`: renames it |
 | `DELETE /song/views/{view}` | Deletes it. Each of these answers `ReportDto`, 409 `no_song` with no song open, 404 `unknown` for a view the song has not; `{view}` is its index in `song.views` |
 | `PUT /song/browsing` | `{"value": true}`: the song list on the app's screen, as the title row's ‹ Songs (the song paused and kept open); `false`: back to the song open, as the list's *Back to the song*, 409 `no_song` with none open; 204 |
+| `PUT /song/panel` | `{"value": "lanes"}` (`parts`, `practice`, `view`, `settings`): that side panel open on the app's screen, as its tab opens it (a compact screen's Lanes sheet for `parts`); `null` or no body closes the one open; 404 `unknown` for another name; 204. A remote's right-click on a tab sends it |
 | `GET /panels` | `[PanelDto]`: the panels described (Practice, View and Settings so far) |
 | `GET /panels/{panel}` | One panel described |
 | `POST /panels/{panel}/controls/{control}` | Sets a control (below); answers the panel as it is then. A control only the app's own screen may press (`views-folder`, `choose-bank`, `listening`, `api-card`, `color-guide`, `bluetooth`, `check-updates`) is refused, 403 `local_only` |
@@ -67,10 +68,12 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `PUT /lanes/{lane}/name` | `{"name"}`: names it; empty takes its name away |
 | `PUT /lanes/{lane}/letter` | `{"value": "B"}`: the two lanes swap letters, each keeping its settings and parts |
 | `PUT /lanes/{lane}/settings/{setting}` | `i-play`, `solo` (a lane that sounds) and `hide`: `{"value": true}`, or no body to turn it over; `wait` (a lane of notes, `can_wait`): `{"value": true}` or no body makes it the lane wait mode waits on (`wait`), and `false` on that lane is 422 `rejected`, since one lane of notes always is; a setting of the lane's `settings` (`shows`, `from`, `drawn`, `bass`, `clef`, `drums`, `simplify`): `{"value": "staff"}`, an option's `id` |
+| `PUT /lanes/{lane}/open` | `{"value": true}`: the lane's parts shown in the app's Lanes panel, or `false` folded away, as a click on its header there |
 | `POST /lanes/{lane}/spotlight` | Finds the lane's parts' notes on the screen for two seconds, every other part fading back, as a part's spotlight does for one part: the admin's press on a lane's letter |
 | `PUT /parts/{part}/settings/{setting}` | `lane`: `{"value": "none"\|"A"\|"new"}`, an `id` of the part's `lanes`; `mute`, `solo`: as a switch; `color`: `{"value": "#ff8000"}`, or no body for the part's own |
 | `PUT /parts/chord-part` | `{"value": 2}` (a part) or `"auto"` |
 | `POST /parts/{part}/spotlight` | Finds the part's notes on the screen for two seconds and picks it, as pressing its number in the app's Parts panel |
+| `POST /parts/{part}/pick` | Picks the part out in the app's Lanes and Parts panels, as a click on its name there, and nothing more |
 | `POST /parts/reset` | Every part back as the song opened: Reset's second press, given at once. These answer `StageDto` as it is then; `{lane}` is a letter, either case, 404 `unknown` for one the song has not, as for a part, a divider or a setting; 422 `rejected` for a value it does not take |
 | `POST /transport/play`, `/pause`, `/restart` | As the bottom bar's buttons; 204 |
 | `POST /transport/seek` | `{"position_ms": n}`; 204 |

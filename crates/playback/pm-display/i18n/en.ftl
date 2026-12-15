@@ -358,6 +358,7 @@ lanes-remove-sure = Sure? Remove lane
 lanes-menu-heading = Lane { $letter } · { $name }
 lanes-switch-i-play = I play
 lanes-switch-solo = Solo
+lanes-summary-setting = { $setting }: { $value }
 lanes-switch-hide = Hide lane
 # A lane's settings, each a row of its list, and the values they take.
 lanes-setting-shows = Shows

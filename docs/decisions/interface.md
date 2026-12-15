@@ -1986,6 +1986,18 @@ for a device without the app.
   language it has no catalog for read as [a `locale` setting is](#the-app-speaks-a-language-chosen-in-it)
   (the system's, else English), and on leaving its own comes back. The remote's own choice is
   never written for it.
+- **Each lane's box says what the lane is set to** (2026-12-15, the person's): its switches on
+  and its settings with their values, as its "⋯" lists them, and a light by its name while its
+  parts sound. The box has no notes, and a setting seen without opening a menu is a setting
+  checked between two passes.
+- **All parts is the app's screen's alone** (2026-12-15, the person's): its button switches the
+  app controlled and is lit here, but the remote keeps its Stage, whose lanes are what it sets up;
+  one box of every part, with no notes, showed nothing to touch.
+- **The app's screen can be made to follow the remote** (2026-12-15, the person's): a
+  right-click on a panel's tab opens or closes it there too, and a part picked or a lane unfolded
+  in the Lanes and Parts panels is picked or unfolded there as well, so the person at the
+  instrument sees what the remote is pointing at. A left click on a tab stays the remote's, so
+  the remote can open a panel without covering the notes across the room.
 - **What still holds from [There is no phone remote](#there-is-no-phone-remote)**: a screen
   within reach is driven on its own screen, and nothing there gives way to the remote.
 

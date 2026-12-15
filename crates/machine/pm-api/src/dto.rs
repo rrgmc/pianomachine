@@ -890,6 +890,11 @@ pub enum StageCommand {
     Spotlight(usize),
     /// Lane `.0`'s parts found on the screen, for two seconds, every other part fading back.
     SpotlightLane(String),
+    /// Part `.0` picked out in the Lanes and Parts panels, as a click on its name: nothing more.
+    Pick(usize),
+    /// Lane `.0`'s parts shown in the Lanes panel (`.1`), or folded away, as a click on its
+    /// header.
+    OpenLane(String, bool),
     /// Every part back as the song opened.
     Reset,
 }

@@ -82,6 +82,8 @@ impl Remote {
             views: false,
             page: false,
             every: stage.is_some_and(|s| s.every),
+            // All parts is the app's screen's alone: the remote's stage keeps its lanes.
+            every_edge: false,
             band: stage.is_some_and(|s| s.band),
             transport: Transport {
                 playing: t.playing,
@@ -163,6 +165,15 @@ impl Remote {
     /// Opens panel `id`, or closes it when it is open.
     fn toggle_panel(&mut self, id: PanelId) {
         self.frame.panel = (self.frame.panel != Some(id)).then_some(id);
+    }
+
+    /// A right-click on panel `id`'s tab: opened here, or closed, as a click does, and the app's
+    /// own screen made to show the same (`PUT /song/panel`).
+    pub(super) fn mirror_panel(&mut self, id: PanelId) {
+        self.toggle_panel(id);
+        let value = self.frame.panel.map(PanelId::key);
+        self.channel
+            .send(Request::put("/song/panel", json!({ "value": value })));
     }
 
     /// The other app's song list over its song (`true`, its ‹ Songs), or back to the song.

@@ -164,6 +164,10 @@ pub struct FrameView<'a> {
     /// Whether All parts is shown instead of the Stage, the selected lanes: its button lit, and
     /// the stage edged in the accent while it is on.
     pub every: bool,
+    /// Whether the stage holds every part while [`FrameView::every`] is on, and is edged in the
+    /// accent so the whole song never passes for the Stage: the app's own. A remote's stage keeps
+    /// its lanes whatever the app it controls shows, and is not edged.
+    pub every_edge: bool,
     /// Whether [the parts band](crate::parts_band) shows over the Stage: its button lit.
     pub band: bool,
     /// Where the song is.
@@ -725,7 +729,7 @@ impl SongFrame {
         let t = s.target();
         let small = text.small();
         // All parts edges the stage in the accent, so the whole song never passes for the Stage.
-        if view.every {
+        if view.every && view.every_edge {
             let edge = s.pt(2.0);
             for rect in [
                 FRect::new(stage.x, stage.y, stage.w, edge),
@@ -1082,6 +1086,7 @@ mod tests {
             views: false,
             page: false,
             every: false,
+            every_edge: true,
             transport: Transport {
                 playing: false,
                 now_us: 30_000_000,

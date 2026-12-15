@@ -3522,8 +3522,12 @@ impl App {
 
     /// Which way the divider the pointer at `(x, y)`, in the window's pixels, is over or drags
     /// splits, for [`StageCursor`]: one being dragged, else one a press there would drag, on the
-    /// stage and off its panels, frame and lists. `None` while arranging or browsing.
+    /// stage and off its panels, frame and lists. `None` while arranging or browsing. While it
+    /// controls another app, the remote's Stage's.
     fn stage_cursor(&self, (x, y): (f32, f32)) -> Option<Split> {
+        if self.controlling.is_some() {
+            return self.remote_divider((x, y));
+        }
         if self.browsing || self.arrange.is_some() {
             return None;
         }
@@ -5204,6 +5208,7 @@ impl App {
             views: pm_machine_core::tv::is_tv(),
             page: self.api_address.is_some(),
             every: self.loaded.as_ref().is_some_and(Loaded::every),
+            every_edge: true,
             band: self.band_wanted(),
             transport: Transport {
                 playing,

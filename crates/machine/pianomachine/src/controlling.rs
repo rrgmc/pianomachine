@@ -88,6 +88,22 @@ impl App {
         remote.draw(canvas, &look)
     }
 
+    /// Which way the divider of the remote's Stage under the pointer at `at`, in the window's
+    /// pixels, splits: the pointer's resize arrow, as over this app's own Stage.
+    pub(crate) fn remote_divider(&self, at: (f32, f32)) -> Option<pm_display::Split> {
+        let remote = self.controlling.as_ref()?;
+        let look = Look {
+            text: &self.text,
+            scale: self.scale,
+            size: self.frame_size,
+            room: self.room(),
+            compact: self.compact(),
+            pointer: Some(at),
+            battery: self.battery.0,
+        };
+        remote.divider_split(&look, at)
+    }
+
     /// Takes what came from the other app since the last frame; whether the screen is to be
     /// drawn again. This app's song stays paused meanwhile, whatever asks it to play.
     pub(crate) fn poll_remote(&mut self) -> bool {

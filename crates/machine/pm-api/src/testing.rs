@@ -609,6 +609,16 @@ impl Controller for TestMachine {
         Ok(())
     }
 
+    fn show_panel(&self, panel: Option<String>) -> Result<(), ControlError> {
+        const PANELS: [&str; 5] = ["lanes", "parts", "practice", "view", "settings"];
+        match panel {
+            Some(panel) if !PANELS.contains(&panel.as_str()) => Err(ControlError::Unknown(
+                format!("there is no panel `{panel}`"),
+            )),
+            _ => Ok(()),
+        }
+    }
+
     fn stage(&self, command: StageCommand) -> Result<StageDto, ControlError> {
         {
             let mut held = self.held();
@@ -912,8 +922,13 @@ fn change_stage(stage: &mut StageDto, command: StageCommand) -> Result<(), Contr
                 return Err(ControlError::Unknown("there is no such part".into()));
             }
         }
-        StageCommand::SpotlightLane(letter) => {
+        StageCommand::SpotlightLane(letter) | StageCommand::OpenLane(letter, _) => {
             lane_of(stage, &letter)?;
+        }
+        StageCommand::Pick(part) => {
+            if part >= stage.parts.len() {
+                return Err(ControlError::Unknown("there is no such part".into()));
+            }
         }
         StageCommand::Reset => *stage = first_stage(),
     }

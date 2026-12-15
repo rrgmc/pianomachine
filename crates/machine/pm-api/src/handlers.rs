@@ -278,6 +278,25 @@ pub async fn set_browsing(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// `PUT /api/v1/song/panel`: opens a side panel on the app's screen (`{"value": "lanes"}`), as
+/// its tab does, or closes the one open (`{"value": null}`, or no body).
+pub async fn set_panel(
+    State(state): State<ApiState>,
+    body: axum::body::Bytes,
+) -> ApiResult<StatusCode> {
+    let panel = match value_of(&body)? {
+        None => None,
+        Some(ControlValue::Name(panel)) => Some(panel),
+        Some(_) => {
+            return Err(ApiError::BadRequest(
+                "`value` is a panel's name or null".to_owned(),
+            ));
+        }
+    };
+    ask(&state, move |app| app.show_panel(panel)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// `PUT /api/v1/stage/dividers/{divider}`: moves a divider to `{"value": percent}` of its split,
 /// as a drag on the room between two boxes; it snaps and stops as a drag does.
 pub async fn set_divider(
@@ -454,6 +473,30 @@ pub async fn spotlight_part(
 ) -> ApiResult<Json<StageDto>> {
     let part = place(&part, "part")?;
     stage(&state, StageCommand::Spotlight(part)).await
+}
+
+/// `POST /api/v1/parts/{part}/pick`: picks the part out in the app's Lanes and Parts panels, as
+/// a click on its name there; nothing else changes.
+pub async fn pick_part(
+    State(state): State<ApiState>,
+    RoutePath(part): RoutePath<String>,
+) -> ApiResult<Json<StageDto>> {
+    let part = place(&part, "part")?;
+    stage(&state, StageCommand::Pick(part)).await
+}
+
+/// `PUT /api/v1/lanes/{lane}/open`: the lane's parts shown in the app's Lanes panel
+/// (`{"value": true}`) or folded away, as a click on the lane's header there.
+pub async fn open_lane(
+    State(state): State<ApiState>,
+    RoutePath(lane): RoutePath<String>,
+    body: axum::body::Bytes,
+) -> ApiResult<Json<StageDto>> {
+    let open = match value_needed(&body)? {
+        ControlValue::Bool(open) => open,
+        _ => return Err(ApiError::BadRequest("`value` is true or false".to_owned())),
+    };
+    stage(&state, StageCommand::OpenLane(lane, open)).await
 }
 
 /// `POST /api/v1/lanes/{lane}/spotlight`: finds the lane's parts' notes on the screen for two

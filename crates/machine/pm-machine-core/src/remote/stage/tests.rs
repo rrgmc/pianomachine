@@ -200,15 +200,14 @@ fn each_press_on_the_lanes_panel_is_sent_as_its_route() {
         assert_eq!(one(&fed), (method, path.to_owned(), body), "{hit:?}");
     }
 
-    // What is only this screen's sends nothing.
+    // What is only this screen's sends nothing; a lane unfolded and a part picked are the app's
+    // too (below).
     for hit in [
-        LanesHit::ToggleOpen(a),
         LanesHit::Slim,
         LanesHit::Edit,
         LanesHit::Settings(a),
         LanesHit::Setting(a, LaneSetting::Drawn),
         LanesHit::NewLane,
-        LanesHit::PartSelect(1),
     ] {
         let model = model(&remote);
         remote.lanes_hit(hit, false, &model);
@@ -501,4 +500,82 @@ fn the_panels_read_the_stage_back() {
     assert_eq!(model.free, Some(letter("C")));
     assert_eq!(model.shown_count(), 2);
     assert_eq!(model.pictured(letter("B")), vec![1]);
+}
+
+#[test]
+fn a_part_picked_or_a_lane_unfolded_here_is_so_on_the_app_too() {
+    let fed = Fed::default();
+    let mut remote = remote(&fed);
+    let model = model(&remote);
+    remote.lanes_hit(LanesHit::PartSelect(1), false, &model);
+    assert_eq!(one(&fed), (Method::Post, "/parts/1/pick".into(), None));
+    assert_eq!(remote.stage.cursor, Some(1));
+    remote.parts_hit(PartsHit::Select(0));
+    assert_eq!(one(&fed), (Method::Post, "/parts/0/pick".into(), None));
+    let b = letter("B");
+    remote.lanes_hit(LanesHit::ToggleOpen(b), false, &model);
+    assert_eq!(
+        one(&fed),
+        (
+            Method::Put,
+            "/lanes/B/open".into(),
+            Some(json!({ "value": true }))
+        )
+    );
+    remote.lanes_hit(LanesHit::ToggleOpen(b), false, &model);
+    assert_eq!(
+        one(&fed),
+        (
+            Method::Put,
+            "/lanes/B/open".into(),
+            Some(json!({ "value": false }))
+        )
+    );
+}
+
+#[test]
+fn a_right_click_on_a_tab_opens_or_closes_the_panel_on_the_app_too() {
+    let fed = Fed::default();
+    let mut remote = remote(&fed);
+    remote.mirror_panel(PanelId::Lanes);
+    assert_eq!(remote.frame.panel, Some(PanelId::Lanes));
+    assert_eq!(
+        one(&fed),
+        (
+            Method::Put,
+            "/song/panel".into(),
+            Some(json!({ "value": "lanes" }))
+        )
+    );
+    remote.mirror_panel(PanelId::Lanes);
+    assert_eq!(remote.frame.panel, None);
+    assert_eq!(
+        one(&fed),
+        (
+            Method::Put,
+            "/song/panel".into(),
+            Some(json!({ "value": null }))
+        )
+    );
+}
+
+#[test]
+fn all_parts_on_the_app_leaves_the_remote_s_stage_arrangeable() {
+    let fed = Fed::default();
+    let remote = remote(&fed);
+    let mut model = model(&remote);
+    model.every = true;
+    let text = pm_display::text::Text::debug();
+    let look = Look {
+        text: &text,
+        scale: pm_display::ui::Scale::mouse(1.0),
+        size: (1200.0, 800.0),
+        room: FRect::new(0.0, 0.0, 1200.0, 800.0),
+        compact: false,
+        pointer: None,
+        battery: None,
+    };
+    // All parts is the app's alone: the remote's boxes stand, and move.
+    assert!(Remote::arrangeable(&look, &model));
+    assert_eq!(model.shown_count(), 2);
 }

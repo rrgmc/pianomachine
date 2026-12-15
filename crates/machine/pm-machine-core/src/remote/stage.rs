@@ -4,7 +4,9 @@
 //! boxes laid out over this screen's stage by [`Layout::rects`], each drawn by pm-display's
 //! [`draw_lane_box`] (the function that labels the app's own lanes) with its letter, its name,
 //! its parts' pictures, its hourglass and its "⋯", and its inside empty: no notes, keyboard,
-//! staff, lyrics or chords. All parts is one box labeled as the app labels its lane of every part.
+//! staff, lyrics or chords. Each box also writes what its lane is set to (I play, Solo, *Shows:
+//! Notes*…, as its "⋯" menu lists it), with a light by its label lit while its parts sound. All
+//! parts is the app's alone: the remote's Stage stays, so its lanes are always at hand.
 //!
 //! **Arrange is the app's**: where the app allows it (`StageDto.arrange`, not a phone's screen)
 //! and this screen is not compact, a divider dragged sends `PUT /stage/dividers/{divider}` as it
@@ -420,10 +422,10 @@ impl Remote {
         Some(model)
     }
 
-    /// Whether the boxes move and resize here: the app lets them, this screen is not compact, and
-    /// the Stage shows rather than All parts.
+    /// Whether the boxes move and resize here: the app lets them, and this screen is not
+    /// compact. All parts on the app does not stop it: the remote's Stage stays.
     fn arrangeable(look: &Look, model: &Model) -> bool {
-        model.arrange && !look.compact && !model.every
+        model.arrange && !look.compact
     }
 
     /// The room the boxes stand in: the stage, under Arrange's bar while arranging.
@@ -468,8 +470,9 @@ impl Remote {
         })
     }
 
-    /// Draws the stage, the room `frame` leaves between the bars: each lane's box, empty, with
-    /// its label; All parts' one box; Arrange over them while arranging.
+    /// Draws the stage, the room `frame` leaves between the bars: each lane's box, empty but for
+    /// its label, its light and its settings; Arrange over them while arranging. All parts on the
+    /// app shows here as its button lit alone: the lanes stay.
     pub(super) fn draw_stage(
         &self,
         canvas: &mut WindowCanvas,
@@ -484,21 +487,6 @@ impl Remote {
         let (r, g, b) = Screen::GRID_GAP_COLOR;
         canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
         canvas.fill_rect(stage)?;
-        if model.every {
-            let name = pm_display::words::messages(words::locale()).msg("screen-every-lane");
-            let every = LaneBox {
-                letter: None,
-                name: &name,
-                typing: false,
-                shows: LaneShows::Notes,
-                parts: &model.parts,
-                pictured: &[],
-                wait: None,
-                more: false,
-            };
-            draw_lane_box(canvas, look.text, &every, stage)?;
-            return Ok(());
-        }
         let boxes = self.boxes(look, frame, &model);
         if boxes.is_empty() {
             let (r, g, b) = theme::STAGE;
@@ -526,6 +514,9 @@ impl Remote {
                 more: !self.stage.arranging,
             };
             let spots = draw_lane_box(canvas, look.text, &lane_box, rect)?;
+            if !self.stage.arranging {
+                self.draw_lane_inside(canvas, look, &model, letter, (rect, &spots))?;
+            }
             self.stage.drawn.borrow_mut().push((letter, spots));
             named.push((letter, lane.called().to_owned(), rect));
         }
@@ -545,6 +536,99 @@ impl Remote {
             draw_arrange_ghost(canvas, look.text, look.scale, arrange)?;
         }
         Ok(())
+    }
+
+    /// What a lane's box holds under its label, since it has no notes: a light after the label,
+    /// lit while any of its parts sounds (none with the lights off), and the lane's settings, a
+    /// line each, as many as the box has room for.
+    fn draw_lane_inside(
+        &self,
+        canvas: &mut WindowCanvas,
+        look: &Look,
+        model: &Model,
+        letter: Letter,
+        (rect, spots): (FRect, &LaneBoxSpots),
+    ) -> Result<(), sdl3::Error> {
+        let Some(lane) = model.lane(letter) else {
+            return Ok(());
+        };
+        let s = look.scale;
+        let mut layer: ui::Layer<()> = ui::Layer::new(s, ui::THEME);
+        let lights = (lane.parts.iter()).filter_map(|&i| model.parts.get(i)?.sounding);
+        if let Some(sounding) = lights.reduce(|a, b| a || b) {
+            let dot = s.pt(8.0);
+            let label = spots.label;
+            let x = label.x + label.w + s.pt(8.0);
+            let right = spots.more.map_or(rect.x + rect.w, |m| m.x);
+            if x + dot <= right {
+                let color = if sounding {
+                    theme::CONNECTED
+                } else {
+                    theme::LINE
+                };
+                layer.push(
+                    FRect::new(x, label.y + (label.h - dot) / 2.0, dot, dot),
+                    ui::Kind::Dot { color },
+                    None,
+                );
+            }
+        }
+        let view = self.lanes_view(model, look.compact);
+        let small = look.text.small();
+        let pad = s.pt(10.0);
+        let line_h = small.line_height() + s.pt(2.0);
+        let width = (rect.w - 2.0 * pad).max(0.0);
+        let bottom = rect.y + rect.h - pad;
+        let mut y = spots.label.y + spots.label.h + s.pt(6.0);
+        'lines: for line in pm_display::lane_summary(words::locale(), &view, letter) {
+            for part in ui::wrap(small, &line, width) {
+                if y + line_h > bottom {
+                    break 'lines;
+                }
+                layer.label(
+                    FRect::new(rect.x + pad, y, width, line_h),
+                    &part,
+                    ui::Size::Small,
+                    theme::DIM,
+                    ui::Align::Left,
+                );
+                y += line_h;
+            }
+        }
+        layer.draw(canvas, look.text, None)
+    }
+
+    /// Which way the divider under `at` splits, for the pointer's look: the one being dragged,
+    /// else one a press at `at` would drag (on the stage, off the bars and the lists over it).
+    pub(super) fn divider_split_at(
+        &self,
+        look: &Look,
+        frame: &SongFrame,
+        at: (f32, f32),
+        covered: bool,
+    ) -> Option<Split> {
+        let model = self.model()?;
+        let area = self.boxes_area(look, frame);
+        let shown = model.shown;
+        let split_of = |id: usize| {
+            (model
+                .layout
+                .dividers(area, |l| shown[l.index()], Screen::BOX_GAP))
+            .into_iter()
+            .find(|d| d.id == id)
+            .map(|d| d.split)
+        };
+        if let Some(Drag::Divider(id)) = self.stage.drag {
+            return split_of(id);
+        }
+        let open = self.stage.menu.is_some() || self.stage.shapes_open || covered;
+        if self.stage.arranging || open || !Self::arrangeable(look, &model) {
+            return None;
+        }
+        let over = ui::inside(frame.stage, at.0, at.1)
+            && frame.hit(at.0, at.1).is_none()
+            && !frame.covers(at.0, at.1);
+        split_of(self.divider_at(look, frame, &model, at).filter(|_| over)?)
     }
 
     /// Arrange as the screen draws it: the lane dragged and where it would land.
@@ -640,7 +724,7 @@ impl Remote {
             if let Some(&(_, part)) =
                 (spots.pictures.iter()).find(|(r, _)| ui::inside(*r, at.0, at.1))
             {
-                self.stage.cursor = Some(part);
+                self.pick_part(part);
                 return;
             }
         }
@@ -1291,14 +1375,16 @@ impl Remote {
                     .collect();
                 let every =
                     !notes.is_empty() && notes.iter().all(|l| self.stage.opened.contains(l));
-                self.stage.opened = if every { Vec::new() } else { notes };
+                self.set_opened(if every { Vec::new() } else { notes });
             }
             LanesHit::ToggleOpen(letter) => {
-                if let Some(at) = self.stage.opened.iter().position(|&l| l == letter) {
-                    self.stage.opened.remove(at);
+                let mut opened = self.stage.opened.clone();
+                if let Some(at) = opened.iter().position(|&l| l == letter) {
+                    opened.remove(at);
                 } else {
-                    self.stage.opened.push(letter);
+                    opened.push(letter);
                 }
+                self.set_opened(opened);
             }
             LanesHit::IPlay(letter) => {
                 let on = model.lane(letter).is_some_and(|l| l.i_play);
@@ -1378,7 +1464,7 @@ impl Remote {
                 }
             }
             LanesHit::PartNumber(part) => self.spotlight(part),
-            LanesHit::PartSelect(part) => self.stage.cursor = Some(part),
+            LanesHit::PartSelect(part) => self.pick_part(part),
         }
     }
 
@@ -1448,7 +1534,7 @@ impl Remote {
                 }
                 self.part_color(part, color);
             }
-            PartsHit::Select(part) => self.stage.cursor = Some(part),
+            PartsHit::Select(part) => self.pick_part(part),
             PartsHit::Reset => self.reset_parts(),
         }
     }
@@ -1757,6 +1843,35 @@ impl Remote {
             sat,
             val,
         });
+    }
+
+    /// Picks part `part` out here and in the app's own panels, as a click on its name: the app
+    /// follows the remote's selection.
+    fn pick_part(&mut self, part: usize) {
+        self.stage.cursor = Some(part);
+        self.channel
+            .send(Request::post(format!("/parts/{part}/pick"), None));
+    }
+
+    /// The lanes unfolded in the Lanes panel now `opened`, here and in the app's own panel: each
+    /// lane folded or unfolded is sent.
+    fn set_opened(&mut self, opened: Vec<Letter>) {
+        let before = std::mem::replace(&mut self.stage.opened, opened);
+        let changed: Vec<(Letter, bool)> = (before.iter())
+            .filter(|l| !self.stage.opened.contains(l))
+            .map(|&l| (l, false))
+            .chain(
+                (self.stage.opened.iter())
+                    .filter(|l| !before.contains(l))
+                    .map(|&l| (l, true)),
+            )
+            .collect();
+        for (letter, open) in changed {
+            self.channel.send(Request::put(
+                format!("/lanes/{letter}/open"),
+                json!({ "value": open }),
+            ));
+        }
     }
 
     /// Picks part `part` out on the app's screen for two seconds, and here.

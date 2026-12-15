@@ -351,6 +351,7 @@ lanes-remove-sure = Certeza? Remover a pista
 lanes-menu-heading = Pista { $letter } · { $name }
 lanes-switch-i-play = Eu toco
 lanes-switch-solo = Solo
+lanes-summary-setting = { $setting }: { $value }
 lanes-switch-hide = Esconder a pista
 # As configurações de uma pista, cada uma uma linha da sua lista, e os valores que tomam.
 lanes-setting-shows = Mostra
