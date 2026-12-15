@@ -116,6 +116,11 @@ pub trait Controller: Send + Sync + 'static {
     /// already shows it.
     fn browse(&self, browsing: bool) -> Result<(), ControlError>;
 
+    /// Opens side panel `panel` on the app's screen (`lanes`, `parts`, `practice`, `view`,
+    /// `settings`), as its tab does, or closes the one open (`None`); nothing where the screen
+    /// already shows it. [`ControlError::Unknown`] for a panel the app has not.
+    fn show_panel(&self, panel: Option<String>) -> Result<(), ControlError>;
+
     /// Makes, renames or deletes a favorites folder, or puts a song in one or takes it out, as
     /// the folders' lists do; answers what it did in a sentence.
     fn favorites_folder(&self, command: FolderCommand) -> Result<String, ControlError>;

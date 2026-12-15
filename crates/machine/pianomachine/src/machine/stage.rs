@@ -434,6 +434,24 @@ impl App {
                     .filter(|&p| loaded.lanes.part_lane(p) == Some(letter));
                 self.spotlight = Some((Spotlit::parts(on), std::time::Instant::now()));
             }
+            StageCommand::Pick(part) => {
+                let loaded = self.loaded.as_mut().ok_or(ControlError::NoSong)?;
+                if part >= loaded.parts.parts.len() {
+                    return Err(ControlError::Unknown(format!(
+                        "the song has no part {part}"
+                    )));
+                }
+                loaded.pick(part);
+            }
+            StageCommand::OpenLane(lane, open) => {
+                let letter = self.lane_named(&lane)?;
+                let opened = self.lanes_opened.contains(&letter);
+                if open && !opened {
+                    self.lanes_opened.push(letter);
+                } else if !open {
+                    self.lanes_opened.retain(|&l| l != letter);
+                }
+            }
             StageCommand::Reset => {
                 // The second press Reset asks for, given at once.
                 self.reset_asked = Some(std::time::Instant::now());

@@ -43,6 +43,7 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("PUT", "/song/views/{view}/name"),
     ("DELETE", "/song/views/{view}"),
     ("PUT", "/song/browsing"),
+    ("PUT", "/song/panel"),
     ("GET", "/panels"),
     ("GET", "/panels/{panel}"),
     ("POST", "/panels/{panel}/controls/{control}"),
@@ -58,10 +59,12 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("PUT", "/lanes/{lane}/name"),
     ("PUT", "/lanes/{lane}/letter"),
     ("PUT", "/lanes/{lane}/settings/{setting}"),
+    ("PUT", "/lanes/{lane}/open"),
     ("POST", "/lanes/{lane}/spotlight"),
     ("PUT", "/parts/{part}/settings/{setting}"),
     ("PUT", "/parts/chord-part"),
     ("POST", "/parts/{part}/spotlight"),
+    ("POST", "/parts/{part}/pick"),
     ("POST", "/parts/reset"),
     ("POST", "/transport/play"),
     ("POST", "/transport/pause"),
@@ -120,6 +123,7 @@ pub fn router(state: ApiState) -> Router {
         .route("/song/views/{view}/name", put(handlers::rename_view))
         .route("/song/views/{view}", delete(handlers::delete_view))
         .route("/song/browsing", put(handlers::set_browsing))
+        .route("/song/panel", put(handlers::set_panel))
         .route("/panels", get(handlers::get_panels))
         .route("/panels/{panel}", get(handlers::get_panel))
         .route(
@@ -141,6 +145,7 @@ pub fn router(state: ApiState) -> Router {
             "/lanes/{lane}/settings/{setting}",
             put(handlers::lane_setting),
         )
+        .route("/lanes/{lane}/open", put(handlers::open_lane))
         .route("/lanes/{lane}/spotlight", post(handlers::spotlight_lane))
         .route(
             "/parts/{part}/settings/{setting}",
@@ -148,6 +153,7 @@ pub fn router(state: ApiState) -> Router {
         )
         .route("/parts/chord-part", put(handlers::set_chord_part))
         .route("/parts/{part}/spotlight", post(handlers::spotlight_part))
+        .route("/parts/{part}/pick", post(handlers::pick_part))
         .route("/parts/reset", post(handlers::reset_parts))
         .route("/transport/play", post(handlers::play))
         .route("/transport/pause", post(handlers::pause))

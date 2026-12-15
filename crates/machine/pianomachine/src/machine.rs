@@ -340,6 +340,10 @@ impl Controller for Machine {
         self.run(move |app| app.browse(browsing))?
     }
 
+    fn show_panel(&self, panel: Option<String>) -> Result<(), ControlError> {
+        self.run(move |app| app.show_panel(panel.as_deref()))?
+    }
+
     fn favorites_folder(&self, command: FolderCommand) -> Result<String, ControlError> {
         self.run(move |app| {
             let said = app.favorites_folder(command);
@@ -469,6 +473,37 @@ impl App {
         } else if !browsing && self.browsing {
             self.songs_highlight = None;
             self.browsing = false;
+        }
+        Ok(())
+    }
+
+    /// Side panel `panel` open, as its tab opens it, or the one open closed (`None`); nothing
+    /// where the screen already shows it. A compact screen's `parts` is its Lanes sheet, as the
+    /// tab's.
+    fn show_panel(&mut self, panel: Option<&str>) -> Result<(), ControlError> {
+        let wanted = match panel {
+            None => None,
+            Some(key) => Some(
+                PanelId::from_key(key)
+                    .ok_or_else(|| ControlError::Unknown(format!("there is no panel `{key}`")))?,
+            ),
+        };
+        match wanted {
+            None => {
+                if let Some(open) = self.panel {
+                    self.toggle_panel(open);
+                }
+            }
+            Some(id) => {
+                let id = if self.compact() && id == PanelId::Parts {
+                    PanelId::Lanes
+                } else {
+                    id
+                };
+                if self.panel != Some(id) {
+                    self.toggle_panel(id);
+                }
+            }
         }
         Ok(())
     }
