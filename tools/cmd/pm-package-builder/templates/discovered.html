@@ -1,0 +1,20 @@
+{% if libraries.is_empty() %}
+<p class="dim">{{ "discovered-none"|t }}</p>
+{% else %}
+<ul class="found">
+  {% for library in libraries %}
+  <li>
+    {# Inside the panel's form, so the code box goes with the press, and the library is asked with
+       it as a typed address is. Its own names, so the address box never stands in for it. #}
+    <button type="button" class="link"
+            hx-post="/settings/library"
+            hx-vals='{"found": "{{ library.url }}", "found_id": "{{ library.id }}"}'
+            hx-target="#library-panel"
+            hx-swap="outerHTML">{{ "discovered-select"|t }}</button>
+    <strong>{{ library.name }}</strong>
+    <span class="mono dim">{{ library.url }}</span>
+    {% if library.current %}<span class="dim">&mdash; {{ "discovered-already-set"|t }}</span>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

@@ -517,6 +517,7 @@ mod tests {
             version: "1.24.0".into(),
             host: std::net::Ipv4Addr::new(192, 168, 68, last),
             port: 7370,
+            auth: false,
         }
     }
 

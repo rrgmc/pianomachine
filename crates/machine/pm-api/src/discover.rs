@@ -276,6 +276,9 @@ pub struct Sighting {
     pub host: Ipv4Addr,
     /// The port its API listens on.
     pub port: u16,
+    /// Whether reading it needs a password: a song library's `auth`, `1` in its TXT records or
+    /// `true` in its `/discover`; never an app's.
+    pub auth: bool,
 }
 
 impl Sighting {
@@ -299,6 +302,7 @@ impl Sighting {
                 .to_owned(),
             host,
             port: info.get_port(),
+            auth: info.get_property_val_str("auth") == Some("1"),
         })
     }
 }

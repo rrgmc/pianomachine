@@ -1,0 +1,1 @@
+- The PM Package Builder sends packages to a song library: choose the library once in Settings (found on the home network or typed, with its code), and **Send to …** beside **Build** on a package's page builds it and sends it there.

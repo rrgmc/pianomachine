@@ -53,6 +53,10 @@ pub struct State {
     songs_href: Mutex<String>,
     /// The language chosen for the pages; `None` follows the browser.
     locale: Mutex<Option<Locale>>,
+    /// The song libraries on the home network, looked for from the first time something needs
+    /// them: the Settings page's list, or a Send whose library is not where it was. Never from
+    /// [`State::new`], so a test that does not ask opens no socket.
+    libraries: Mutex<Option<pm_api::discover::Finder>>,
 }
 
 tokio::task_local! {
@@ -112,6 +116,7 @@ impl State {
             quit: Notify::new(),
             songs_href: Mutex::new("/songs".to_owned()),
             locale: Mutex::new(pm_curation::recent::locale()),
+            libraries: Mutex::new(None),
         })
     }
 
@@ -335,6 +340,77 @@ impl State {
     }
 }
 
+/// How long a Send looks for its library on the network when it is not where it answered last:
+/// an mDNS answer is a moment, and a sweep of the home network finds a library near the start.
+const FOLLOW_FOR: std::time::Duration = std::time::Duration::from_secs(4);
+
+impl State {
+    /// The song libraries found on the home network so far, by name. The first call starts looking
+    /// (`_pmlibrary._tcp`, and a sweep of this computer's networks at the library's port), which
+    /// goes on for the rest of the run.
+    pub fn libraries_found(&self) -> Vec<pm_api::discover::Sighting> {
+        let mut finder = lock(&self.libraries);
+        let finder = finder.get_or_insert_with(|| {
+            pm_api::discover::Finder::start_for(
+                &pm_api::discover::LIBRARY_SERVICE,
+                "",
+                pm_api::library::DEFAULT_PORT,
+            )
+        });
+        finder.poll();
+        finder.found()
+    }
+
+    /// The song library this folder sends packages to, if one was chosen.
+    pub fn chosen_library(&self) -> Option<pm_curation::chosen::Chosen> {
+        self.with_db(pm_curation::chosen::load).ok().flatten()
+    }
+
+    /// The library chosen, reached: asked at its address whether it is still the library with its
+    /// id, else looked for by that id on the network and followed to where it answers now, as
+    /// KaraokeMachine's Builder follows its machine. `Ok(None)` when none is chosen; the first
+    /// answer's error when it is nowhere to be found.
+    pub async fn reach_library(
+        &self,
+    ) -> Result<
+        Option<(crate::library::Client, pm_curation::chosen::Chosen)>,
+        crate::library::LibraryError,
+    > {
+        let Some(chosen) = self.chosen_library() else {
+            return Ok(None);
+        };
+        let client = crate::library::Client::new(&chosen.url, &chosen.code);
+        let first = match client.discover().await {
+            Ok(found) if found.id == chosen.id => return Ok(Some((client, chosen))),
+            Ok(_) => crate::library::LibraryError::AnotherLibrary {
+                url: chosen.url.clone(),
+            },
+            Err(error) => error,
+        };
+        let until = std::time::Instant::now() + FOLLOW_FOR;
+        loop {
+            if let Some(url) = crate::library::followed(&chosen, &self.libraries_found()) {
+                let moved = crate::library::Client::new(&url, &chosen.code);
+                if moved
+                    .discover()
+                    .await
+                    .is_ok_and(|found| found.id == chosen.id)
+                {
+                    tracing::info!(from = %chosen.url, to = %url, "following the song library");
+                    let _ = self.with_db(|db| pm_curation::chosen::moved(db, &url));
+                    return Ok(Some((moved, pm_curation::chosen::Chosen { url, ..chosen })));
+                }
+                break;
+            }
+            if std::time::Instant::now() >= until {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+        }
+        Err(first)
+    }
+}
+
 /// A request refused, with the reason in words, which `ui.js` shows as a toast.
 #[derive(Debug)]
 pub struct Refusal {
@@ -501,6 +577,7 @@ pub fn router(state: Arc<State>) -> Router {
         )
         .route("/packages/{id}/sync", post(handlers::sync_package))
         .route("/packages/{id}/build", post(handlers::build_package))
+        .route("/packages/{id}/send", post(handlers::send_package))
         .route("/scan", get(handlers::scan_page).post(handlers::start_scan))
         .route("/scan/progress", get(handlers::scan_progress))
         .route("/scan/stop", post(handlers::stop_scan))
@@ -512,6 +589,9 @@ pub fn router(state: Arc<State>) -> Router {
         )
         .route("/settings/locale", post(handlers::save_locale))
         .route("/settings/play", post(handlers::save_playing))
+        .route("/settings/discover", post(handlers::discover_libraries))
+        .route("/settings/library", post(handlers::choose_library))
+        .route("/settings/library/forget", post(handlers::forget_library))
         .route("/settings/kmbuild", post(handlers::import_kmbuild))
         .route("/settings/kmbuild/lists", post(handlers::kmbuild_lists))
         .route(

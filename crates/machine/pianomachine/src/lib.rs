@@ -182,6 +182,9 @@
 //! `--remote-form` draws the song list's *Remote* open in a screenshot, once it has found an app
 //! on the home network or a few seconds have passed (`pm_api::discover`).
 //!
+//! `--library-list` draws Settings' *Song library* list open in a screenshot, likewise once it
+//! has found a song library on the home network or a few seconds have passed.
+//!
 //! The title row's Lanes, Parts, Practice, View and Settings open a panel beside the notes, which
 //! narrow to make room; each slim panel is remembered.
 //! **G** shows each part's timeline in the Parts panel under its name, remembered.
@@ -192,6 +195,7 @@
 mod bank;
 mod controlling;
 mod lane_args;
+mod library_list;
 mod machine;
 mod register;
 mod remote;
@@ -565,7 +569,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--api-card] [--remote-form] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--api-card] [--remote-form] [--library-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
                      [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -745,6 +749,9 @@ struct Args {
     /// Whether a screenshot shows the song list's *Remote* open, with the apps it found on the
     /// home network (`--remote-form`).
     remote_form: bool,
+    /// Whether a screenshot shows Settings' *Song library* list open, with the libraries it found
+    /// on the home network (`--library-list`).
+    library_list: bool,
     /// The panel a screenshot shows open (`--panel`): Lanes unless another is named, or none.
     panel: Option<PanelId>,
     /// The part of that panel a compact screenshot shows as a sheet (`--panel speed`, and
@@ -965,6 +972,7 @@ fn parse_args(
         language_list: false,
         api_card: false,
         remote_form: false,
+        library_list: false,
         panel: None,
         sheet: None,
         menu: false,
@@ -1064,6 +1072,7 @@ fn parse_args(
             Some("--language-list") => args.language_list = true,
             Some("--api-card") => args.api_card = true,
             Some("--remote-form") => args.remote_form = true,
+            Some("--library-list") => args.library_list = true,
             Some("--menu") => args.menu = true,
             Some("--panel") => {
                 args.panel = match it.next().and_then(|s| s.into_string().ok()).as_deref() {
@@ -2786,6 +2795,8 @@ struct App {
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
     /// any other list.
     language_list: Option<language::LanguageList>,
+    /// Settings' *Song library* list, while it is open: over either screen, as the language list.
+    library_list: Option<pm_machine_core::library_list::LibraryList>,
     /// The camera open looking for a share code (see `scan`), from the Views list or a favorites
     /// folder's: over either screen, and over any other list.
     scanner: Option<scan::Scanner>,
@@ -4552,6 +4563,9 @@ impl App {
         if let Some(list) = &self.language_list {
             return Some(list.view());
         }
+        if let Some(list) = &self.library_list {
+            return Some(list.view());
+        }
         if self.songs_lists_shown()
             && let Some(list) = self.songs.choices()
         {
@@ -4579,6 +4593,9 @@ impl App {
         let by = -steps;
         if let Some(list) = &mut self.language_list {
             list.move_by(by);
+            return true;
+        }
+        if self.library_list_wheel(steps) {
             return true;
         }
         if self.songs_lists_shown() && self.songs.choices_wheel(steps) {
@@ -6311,6 +6328,7 @@ impl App {
             SideHit::ViewsFolder => self.want_folder(FolderFor::Choose),
             SideHit::Listening(listening) => self.choose_listening(listening),
             SideHit::ApiCard => self.open_api_card(),
+            SideHit::SongLibrary => self.open_library_list(),
             SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
             SideHit::CheckUpdates => self.updates.check_now(&self.settings),
             SideHit::Bluetooth => {
@@ -6764,6 +6782,7 @@ impl App {
             || (self.browsing
                 && self.songs.search_typing
                 && self.language_list.is_none()
+                && self.library_list.is_none()
                 && !self.songs.picking())
     }
 
@@ -7654,6 +7673,7 @@ impl App {
         self.scanner.is_some()
             || self.api_card.is_some()
             || self.language_list.is_some()
+            || self.library_list.is_some()
             || (self.songs_lists_shown() && self.songs.list_open())
             || self.views_menu.is_some()
     }
@@ -8722,7 +8742,10 @@ impl App {
             product: "PianoMachine",
             scale: self.scale,
             back: self.loaded.is_some(),
-            typing: self.wants_text() && self.language_list.is_none() && !self.songs.picking(),
+            typing: self.wants_text()
+                && self.language_list.is_none()
+                && self.library_list.is_none()
+                && !self.songs.picking(),
             messages: self.messages(),
             notice,
             choices: self.choices(),
@@ -9585,6 +9608,10 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
         app.open_remote_form();
         app.settle_remote_form();
     }
+    if args.library_list {
+        app.open_library_list();
+        app.settle_library_list();
+    }
     match args.song.as_deref() {
         Some(path) => {
             let mut loaded = if opened::is_package(path) {
@@ -9787,6 +9814,8 @@ fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f
         // The list asking where another app is took it.
     } else if app.language_click(room, x, y) {
         // The language list took it.
+    } else if app.library_list_click(room, x, y) {
+        // The song libraries' list took it.
     } else if app.favorites_click(room, x, y) {
         // The favorites folders' list took it.
     } else if app.browsing {
@@ -10006,6 +10035,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         screenshot_awaited: (0, 0),
         keys_page: None,
         language_list: None,
+        library_list: None,
         scanner: None,
         scan_into: None,
         orders: None,
@@ -10291,6 +10321,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         // The list asking where another app is took it.
                     } else if app.language_key(key, keymod) {
                         // The language list took it, or Ctrl+L opened it.
+                    } else if app.library_list_key(key) {
+                        // The song libraries' list took it.
                     } else if app.favorites_key(key, keymod) {
                         // The favorites folders' list took it.
                     } else if key == Keycode::F10 && FILE_MANAGER {
@@ -10311,7 +10343,10 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     app.songs.type_folder_name(&text);
                 }
                 Event::TextInput { text, .. }
-                    if app.browsing && app.language_list.is_none() && !app.songs.picking() =>
+                    if app.browsing
+                        && app.language_list.is_none()
+                        && app.library_list.is_none()
+                        && !app.songs.picking() =>
                 {
                     app.songs.browser.type_text(&app.songs.catalog, &text);
                 }
@@ -10372,7 +10407,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     x,
                     y,
                     ..
-                } if !app.browsing && app.language_list.is_none() => {
+                } if !app.browsing && app.language_list.is_none() && app.library_list.is_none() => {
                     let (points_w, _) = canvas.window().size();
                     let scale = pixels.0 / points_w.max(1) as f32;
                     app.song_right_click(pixels, x * scale, y * scale);
@@ -10657,6 +10692,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         }
         app.poll_battery();
         let remote_moved = app.poll_remote();
+        let library_listed = app.poll_library_list();
         let ordered = app.take_orders();
         if ordered == Some(true) {
             // A curator pressed Play in the Builder: show them the song where it plays.
@@ -10678,7 +10714,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
             || app.touch.is_some()
             || app.spotlight.is_some()
             || app.scanner.is_some()
-            || remote_moved;
+            || remote_moved
+            || library_listed;
         let shown = pacing::Shown {
             position_us,
             playing,

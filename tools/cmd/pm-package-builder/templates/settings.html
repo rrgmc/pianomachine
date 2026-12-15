@@ -53,6 +53,7 @@
   <p id="play-result"></p>
   <p class="dim">{{ "settings-app-note"|t }}</p>
 </div>
+{{ library|safe }}
 <div class="panel">
   <h3 style="margin-top:0">{{ "settings-kmbuild-heading"|t }}</h3>
   <form id="kmbuild-form" hx-post="/settings/kmbuild" hx-target="#kmbuild-result" hx-swap="innerHTML"

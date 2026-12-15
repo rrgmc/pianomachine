@@ -1,0 +1,35 @@
+<div id="library-panel" class="panel">
+  <h3 style="margin-top:0">{{ "settings-library-heading"|t }}</h3>
+  {% if chosen.is_empty() %}
+  <p class="dim">{{ "settings-library-none"|t }}</p>
+  {% else %}
+  <div class="row">
+    <span>{{ chosen }}</span>
+    <button class="link" hx-post="/settings/library/forget" hx-target="#library-panel"
+            hx-swap="outerHTML">{{ "settings-library-forget"|t }}</button>
+  </div>
+  {% endif %}
+  <form hx-post="/settings/library" hx-target="#library-panel" hx-swap="outerHTML"
+        hx-disabled-elt="find button">
+    <div class="fields">
+      <label for="library-code">{{ "settings-library-code"|t }}</label>
+      <input id="library-code" name="code" class="narrow" inputmode="numeric" autocomplete="off"
+             maxlength="6" {% if code_again %}autofocus{% endif %}>
+      <span>{{ "settings-library-found"|t }}</span>
+      {# Its own target: inside the form, it would otherwise take the form's, the whole panel. #}
+      <div id="libraries-found" hx-post="/settings/discover" hx-trigger="load, every 3s"
+           hx-target="this" hx-swap="innerHTML">
+        <p class="dim">{{ "settings-library-looking"|t }}</p>
+      </div>
+      <label for="library-address">{{ "settings-library-address"|t }}</label>
+      <input id="library-address" name="address" value="{{ address }}" class="medium"
+             placeholder="192.168.1.20">
+      <span></span>
+      <div><button class="primary">{{ "settings-library-use"|t }}</button></div>
+    </div>
+  </form>
+  {% if !message.is_empty() %}
+  <div class="message {% if ok %}ok{% else %}error{% endif %}">{{ message }}</div>
+  {% endif %}
+  <p class="dim">{{ "settings-library-note"|t }}</p>
+</div>
