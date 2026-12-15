@@ -154,6 +154,7 @@ impl App {
                     letter: letter.to_string(),
                     name: kept.name.clone(),
                     called: lane.called.clone(),
+                    default_name: loaded.lane_default_name(letter),
                     badge: lane.badge.clone(),
                     shows: kept.shows.name().to_owned(),
                     color: hex(letter.color()),
@@ -240,6 +241,9 @@ impl App {
                     color: hex(line.icon_color),
                     own_color: loaded.part_color.get(part).is_some_and(Option::is_some),
                     chord_part: line.chords,
+                    kind: line.kind.name().to_owned(),
+                    sings: line.sings,
+                    off_lane: line.off_lane,
                     lanes,
                     chosen,
                 }
@@ -282,6 +286,9 @@ impl App {
             parts,
             new_lane,
             chord_part,
+            free: loaded.lanes.free().map(|l| l.to_string()),
+            has_chart: loaded.has_chart(),
+            has_lyrics: loaded.has_lyrics(),
         })
     }
 

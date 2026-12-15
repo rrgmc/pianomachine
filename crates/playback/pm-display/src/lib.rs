@@ -105,7 +105,8 @@ pub use crate::parts_band::{BandShape, BandView, PartsBand};
 pub use crate::pictures::kind as draw_part_kind;
 pub use crate::roll_chords::RollChords;
 pub use crate::screen::{
-    Arrange, ArrangeHit, Awaited, Overlay, PartKind, PartLine, PlayedChords, Screen, Shown,
+    Arrange, ArrangeHit, Awaited, LaneBox, LaneBoxSpots, Overlay, PartKind, PartLine, PlayedChords,
+    Screen, Shown, arrange_bar, draw_arrange_boxes, draw_arrange_ghost, draw_lane_box,
 };
 pub use crate::staff_lane::LaneClef;
 pub use crate::staff_roll::StaffLine;

@@ -1614,7 +1614,7 @@ bottom bar, and an empty space where the notes fall. **Remote**, in the song lis
 `192.168.1.5`, the port then 7370). Type each, choose **Connect**, and the screen becomes the
 other app's: Play and Pause, Restart, the seek bar, the loop and the title row's *All parts*,
 *Stage* and parts band buttons work that app, and what it does, from its own screen or anyone
-else's, shows here as it happens. The Stage's lanes and the Lanes and Parts panels come in later releases.
+else's, shows here as it happens.
 
 While the other app shows its song list, so does the remote, and it works as your own: type to
 search, choose a filter (All, Recent, a package, a favorites folder, the songs' language), switch
@@ -1643,6 +1643,15 @@ While it controls another app, this one plays nothing. An app switched off or ou
 on the screen, and the remote keeps trying until it answers. Esc, or a phone's Back, closes what
 is open and then leaves, back to your own song list. The app controlled last is filled in the next
 time. On the same computer the address is `127.0.0.1:7370` and needs no code.
+
+The Stage shows the other app's lanes where it has them, each box with its letter, its name and
+its parts' pictures, and empty: the notes are on the other screen. **Lanes** and **Parts** open the
+same panels as on that app and set up its lanes and parts: I play, Solo, Hide, each lane's
+settings, names, new lanes, which lane a part plays on, Mute, Solo, colors and the chord part.
+Remove lane and **Reset** ask for a second press, as on the app. Where that app lets its boxes be
+arranged, **Arrange** in the Lanes panel moves them here: drag a box onto another's edge or middle,
+pick a shape, or drag the gap between two boxes. A right-click on a part's number opens its color
+picker. A phone's screen, small, has the Lanes panel as a sheet, with **Shape** for the shapes.
 
 For one run, `--remote ADDRESS` (with `--remote-code CODE` for one on the network) starts the app
 controlling that one, without remembering it.

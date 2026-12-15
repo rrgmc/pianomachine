@@ -879,6 +879,17 @@ badge following the pointer (`draw_ghost`). `Screen::arrange_hit` answers a pres
 *Shapes*, *Done*, or a lane's box, the whole box being its handle) and `arrange_button` where one
 was drawn, to hang the list of shapes from. That list is a `ListPopup` whose items lead with
 `list_popup::Lead::Shape`, a small picture of the boxes in unit rects in their letters' colors.
+The bar and the dimmed boxes are free functions the screen calls (`arrange_bar`,
+`draw_arrange_boxes`, `draw_arrange_ghost`), so the app's remote draws Arrange the same way over
+its empty boxes.
+
+**A lane's box with no song in it** is `draw_lane_box`: the remote's Stage, which has the app's
+lanes but none of its notes (the [remote](remote.md#the-stage-lanes-and-parts)). It fills the box
+in `theme::STAGE` and labels it with `draw_lane_number`, the screen's own, from a `LaneBox` (the
+letter or the every lane's "0", the name or the name being typed, what the lane shows, the parts
+pictured, the hourglass, the "⋯") and returns a `LaneBoxSpots` of where it drew the label, the
+pictures, the "⋯" and the hourglass. `draw_lane_number` takes the box's left and right edges, not
+the keyboard, for that. `PartKind::name` and `from_name` are the kinds' names in `PartDto.kind`.
 
 **A compact screen's Lanes sheet is the same panel laid out as a sheet** (`LanesLayout::sheet`, beside
 `LanesLayout::new`; both are `LanesLayout::lay` over a private `Host`). The sheet is at the right

@@ -1053,9 +1053,23 @@ async fn the_stage_needs_a_song_and_follows_what_the_app_shows() {
         stage.lanes.iter().all(|l| l.rect.is_some()),
         "each in its box"
     );
+    // What the app's remote draws the panels from: the parts' pictures, the letter a new lane
+    // takes.
+    let kinds: Vec<&str> = stage.parts.iter().map(|p| p.kind.as_str()).collect();
+    assert_eq!(kinds, ["keys", "bass", "voice"]);
+    assert!(stage.parts[2].sings);
+    assert_eq!(stage.free.as_deref(), Some("C"));
     let state: StateDto =
         json(send(&machine, empty("GET", "/api/v1/state", From::Here)).await).await;
     assert_eq!(state.stage, Some(stage), "the state carries it");
+
+    // A Stage from an app older than those fields reads them as absent.
+    let old: StageDto = serde_json::from_value(serde_json::json!({
+        "every": false, "band": true, "arrange": true, "aspect": 2.0, "layout": "A",
+        "lanes": [], "dividers": [], "shapes": [], "parts": [], "new_lane": [],
+    }))
+    .expect("an older Stage");
+    assert_eq!((old.free, old.has_chart), (None, false));
 }
 
 #[tokio::test]

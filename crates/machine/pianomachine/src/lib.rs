@@ -9425,10 +9425,11 @@ fn screenshot_song(path: &Path, by_channel: bool) -> Result<Loaded> {
 fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path) -> Result<()> {
     if let Some(target) = &args.remote {
         app.start_remote(target.clone());
-        if let Some(remote) = &mut app.controlling
-            && !args.search.is_empty()
-        {
-            remote.search_songs(&args.search);
+        if let Some(remote) = &mut app.controlling {
+            remote.open_panel(args.panel);
+            if !args.search.is_empty() {
+                remote.search_songs(&args.search);
+            }
         }
         app.set_frame(canvas);
         app.settle_remote();

@@ -365,6 +365,7 @@ remote-songs-subtitle = { $address } · { $library }
 remote-songs-loading = Asking for the songs…
 remote-songs-none = No songs yet on that PianoMachine: send them from its own screen, or from its page.
 remote-songs-keys = Type to search  Arrows choose  Enter open  Ctrl+D star  Ctrl+Left/Right filter  Ctrl+Up/Down language of the songs  Esc leave
+remote-reset-confirm = Click Reset again to reset every part
 
 ## The language
 

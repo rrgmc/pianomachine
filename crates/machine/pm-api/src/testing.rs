@@ -630,11 +630,13 @@ pub fn first_stage() -> StageDto {
         arrange: true,
         aspect: 2.0,
         layout: "A|B".into(),
-        parts: ["Piano", "Bass", "Voice"]
+        parts: [("Piano", "keys"), ("Bass", "bass"), ("Voice", "voice")]
             .into_iter()
-            .map(|name| PartDto {
+            .map(|(name, kind)| PartDto {
                 name: name.into(),
                 color: "#808080".into(),
+                kind: kind.into(),
+                sings: kind == "voice",
                 ..PartDto::default()
             })
             .collect(),
@@ -694,6 +696,10 @@ fn boxes(stage: &mut StageDto) {
         })
         .into_iter()
         .collect();
+    stage.free = ["A", "B", "C", "D", "E", "F"]
+        .into_iter()
+        .find(|l| !stage.lanes.iter().any(|lane| lane.letter == *l))
+        .map(str::to_owned);
     let mut lanes = vec![OptionDto {
         id: Some("none".into()),
         label: "No lane".into(),

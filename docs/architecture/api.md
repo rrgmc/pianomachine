@@ -258,20 +258,28 @@ views have routes of their own.
 `StageDto` (`App::stage_dto`, in the app's `machine/stage.rs`) is what the Stage's boxes, the
 Lanes panel and the Parts panel show: `every` (All parts on the app's screen), `arrange` (false
 on a phone's screen, whose lanes stand in shapes only), `aspect` (the stage's width over its
-height), `layout` (its text), `lanes`, `dividers`, `shapes`, `parts`, `new_lane` and `chord_part`
-(`options` `auto` and each part that names chords, `chosen`). Parts by channel is not here: it is
+height), `layout` (its text), `lanes`, `dividers`, `shapes`, `parts`, `new_lane`, `chord_part`
+(`options` `auto` and each part that names chords, `chosen`), `free` (the letter a new lane takes,
+absent with all six used), `has_chart` and `has_lyrics` (whether the song has a chord chart and
+words, which *New lane* offers). Parts by channel is not here: it is
 View's `by-channel` switch, set as any described control (`POST
 /panels/view/controls/by-channel`).
 
 - **A lane**: `letter`, `name`, `called` (its name, else its one part's name or its parts' families, else what it shows),
+  `default_name` (what it is called with no name given, its one part's or its parts' families),
   `badge` (what it shows, worded), `shows`, `color` (its letter's), `i_play`, `solo`, `hidden`,
   `sounds` (it has I play and Solo), `parts`, `settings` (`id`, `label`, `value` worded, `options`
   by `id`, `chosen`), and `rect`, its box in shares of the stage from 0 to 1 (none while hidden).
 - **A divider**: `id`, `split` (`across`: side by side; `down`), `percent` (its first side's
   share), `gap` (where it is grabbed) and `span` (the split's box, what a drag measures across),
   in shares of the stage.
-- **A part**: `name`, `lane`, `muted`, `solo`, `color` (`#rrggbb`), `own_color`, `chord_part`, and
-  `lanes`, its lane chip's list by `id` (`none`, a letter, `new`) with `chosen`.
+- **A part**: `name`, `lane`, `muted`, `solo`, `color` (`#rrggbb`), `own_color`, `chord_part`,
+  `kind` (its picture: `PartKind::name`, as `keys`, `bass`, `drums`, `voice`), `sings` (the song's
+  words are its), `off_lane` (played on no lane: heard, not drawn), and `lanes`, its lane chip's
+  list by `id` (`none`, a letter, `new`) with `chosen`.
+- The fields `free`, `has_chart`, `has_lyrics`, `default_name`, `kind`, `sings` and `off_lane`
+  are what the app's remote needs to draw the Lanes and Parts panels as the app does; a client
+  older than them reads them as absent (`#[serde(default)]`).
 
 **Described from the panel's own lists.** A lane's settings and their values, *New lane*'s list and
 each part's lane chip's come from `LanesView::describe` (`pm-display`'s `lanes.rs`), the lists
