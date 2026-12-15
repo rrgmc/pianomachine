@@ -74,6 +74,13 @@ turns each hit into the route that does what the hit does on the app.
 
 ## Open questions
 
+- **A WebSocket for the remote** (2026-12-14, the person's: after the television trial): if a
+  divider's or the seek bar's drag steps rather than glides on the Streamer, `GET
+  /api/v1/socket` carries the same routes as messages (`{id, method, path, body}`, dispatched to
+  the same handlers) and pushes the events on the same connection, one ordered channel. The routes
+  stay the contract. Until then a command's reply carries the version it produced (milestone 1),
+  which is what the remote reconciles a press with.
+
 - **How far a press is shown before the app answers**: every control, or only switches and
   steppers, with a choice or a lane's move waiting for the app's answer.
 - **Discovery**: whether finding an app on the network without the QR code (KaraokeMachine's
