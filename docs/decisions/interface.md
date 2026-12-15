@@ -1972,6 +1972,11 @@ for a device without the app.
   only hands the app a link of its own scheme. Typing the address and the code stays for a device
   without a camera. The app it controlled is remembered and found again, and an app switched off is the
   normal case, said on the screen, not a failure.
+- **The routes over HTTP and server-sent events, no WebSocket** (2026-12-15, measured on a
+  Google TV Streamer): a divider's step answers in 6 to 23 ms and play or pause in under 40, so a
+  drag with one request on its way glides. A WebSocket carrying the same routes was held in
+  reserve for a drag that stepped, and is not needed; see [the remote's
+  notes](../architecture/remote.md#measured-on-a-television).
 - **What still holds from [There is no phone remote](#there-is-no-phone-remote)**: a screen
   within reach is driven on its own screen, and nothing there gives way to the remote.
 
