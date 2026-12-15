@@ -5,6 +5,17 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.23.0] - 2026-12-15
+
+### Added
+
+- PianoMachine can be the remote of another PianoMachine on the home network: **Remote** on the song list, or the app's QR code on the other app's address card, shows that app's song screen with the app's own controls, without the notes.
+- The address card shows a second QR code, which opens PianoMachine on a phone or a tablet as a remote.
+
+### Fixed
+
+- A view saved from a song with no part on a lane, as every song opens, is no longer marked changed the moment it is saved.
+
 ## [1.22.0] - 2026-12-15
 
 ### Added

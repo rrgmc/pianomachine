@@ -1,2 +1,0 @@
-- PianoMachine can be the remote of another PianoMachine on the home network: **Remote** on the song list, or the app's QR code on the other app's address card, shows that app's song screen with the app's own controls, without the notes.
-- The address card shows a second QR code, which opens PianoMachine on a phone or a tablet as a remote.
