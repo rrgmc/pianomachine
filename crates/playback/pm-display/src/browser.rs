@@ -87,6 +87,8 @@ pub enum BrowserHit {
     /// Shows how to reach the app from a phone or a computer: the page's address, its QR code
     /// and the code ([`BrowserFrame::page`]).
     Page,
+    /// Controls another app on the home network from this one ([`BrowserFrame::remote`]).
+    Remote,
     /// The songs as a table (`true`) or as a grid.
     Table(bool),
     /// The scroll bar at the right of the songs, which a press drags.
@@ -137,6 +139,8 @@ pub struct BrowserFrame<'a> {
     /// Whether the title row offers the card with the page's address, its QR code and the code:
     /// whenever the home network is listened to, and always on a television.
     pub page: bool,
+    /// Whether the title row offers to control another app on the home network, as its remote.
+    pub remote: bool,
     /// What the folder's chip says: the name of the folder of loose files open. `None` leaves the
     /// chip out, as when no folder is open.
     pub folder: Option<&'a str>,
@@ -279,6 +283,12 @@ impl BrowserLayout {
                 "browser-page",
                 Some(Glyph::Qr),
                 BrowserHit::Page,
+            ),
+            (
+                frame.remote,
+                "browser-remote",
+                Some(Glyph::Remote),
+                BrowserHit::Remote,
             ),
             (
                 frame.open_file,
@@ -1469,6 +1479,7 @@ mod tests {
             open_folder: true,
             install: true,
             page: false,
+            remote: false,
             folder: None,
             footer: "",
             version: None,
@@ -1492,6 +1503,7 @@ mod tests {
             open_folder: true,
             install: true,
             page: false,
+            remote: false,
             folder: None,
             footer,
             version: None,
@@ -1515,6 +1527,7 @@ mod tests {
             open_folder: false,
             install: false,
             page: false,
+            remote: false,
             folder: None,
             footer: "",
             version: None,
@@ -1667,6 +1680,7 @@ mod tests {
                 open_folder: true,
                 install: true,
                 page: false,
+                remote: false,
                 folder: None,
                 footer,
                 version: Some("v1.20.0"),
@@ -1901,6 +1915,7 @@ mod tests {
             open_folder: false,
             install: true,
             page: false,
+            remote: false,
             folder: None,
             footer: "",
             version: None,

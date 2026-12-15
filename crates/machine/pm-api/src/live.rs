@@ -42,6 +42,11 @@ use crate::dto::{
     AppDto, LibraryDto, MidiDto, PanelDto, SongDto, StageDto, StateDto, TransportDto,
 };
 
+/// The header every reply of the API carries but the live channel's: the version of the last
+/// change the app had published when it answered, so a command's reply says the version its
+/// change is in by (`docs/architecture/api.md#the-version-a-reply-carries`).
+pub const VERSION_HEADER: &str = "pm-version";
+
 /// How many events a slow client may fall behind before it is sent the whole state again.
 pub const CHANNEL_CAPACITY: usize = 256;
 
@@ -133,6 +138,13 @@ impl Live {
     #[must_use]
     pub fn state(&self) -> StateDto {
         self.lock().state.clone()
+    }
+
+    /// The version of the last change: what a command's reply carries in [`VERSION_HEADER`],
+    /// read once the app has applied the command.
+    #[must_use]
+    pub fn version(&self) -> u64 {
+        self.lock().state.version
     }
 
     /// Panel `id` as last described.

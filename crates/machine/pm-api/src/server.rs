@@ -170,6 +170,24 @@ pub async fn guard(State(state): State<ApiState>, request: Request, next: Next) 
     }
 }
 
+/// Gives every reply of the API but the live channel's the version of the last change the app
+/// has published ([`crate::live::VERSION_HEADER`]), read after the handler has answered: a
+/// command's handler answers once the app has applied it and published what changed, so the
+/// version its reply carries is one the change is in by. A client that showed the change at once
+/// keeps showing it until the live channel reaches that version.
+pub async fn versioned(State(state): State<ApiState>, request: Request, next: Next) -> Response {
+    let events = request.uri().path().ends_with("/events");
+    let mut response = next.run(request).await;
+    if !events {
+        let version = state.live().version();
+        response.headers_mut().insert(
+            crate::live::VERSION_HEADER,
+            axum::http::HeaderValue::from(version),
+        );
+    }
+    response
+}
+
 pub use sm_web_guard::is_loopback_host;
 
 /// The API, served on a thread of its own until dropped.

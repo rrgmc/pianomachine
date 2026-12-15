@@ -108,6 +108,7 @@ browser-open-file = Open a file
 browser-folders = Folder
 browser-install = Install
 browser-page = From a phone
+browser-remote = Remote
 browser-all = All
 browser-recent = Recent
 browser-packages = Packages

@@ -100,6 +100,7 @@ browser-open-file = Abrir um arquivo
 browser-folders = Pasta
 browser-install = Instalar
 browser-page = Pelo celular
+browser-remote = Controle remoto
 browser-all = Todas
 browser-recent = Recentes
 browser-packages = Pacotes
