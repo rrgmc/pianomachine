@@ -1,2 +1,0 @@
-- A song library: `pm-library`, run on one computer, keeps packages for every PianoMachine in the house. Choose it on a device's page (Song library, on the song list), and its packages show beside the device's own, copied whole and brought up to date every five minutes.
-- A song library can have a read password, asked for once when a device chooses it.

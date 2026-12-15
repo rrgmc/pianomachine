@@ -5,6 +5,19 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.26.0] - 2026-12-15
+
+### Added
+
+- The PM Package Builder sends packages to a song library: choose the library once in Settings (found on the home network or typed, with its code), and **Send to …** beside **Build** on a package's page builds it and sends it there.
+- On Windows and macOS the song library, PM Library, lives in the icon bar with its page in a window of its own; closing the window leaves it running, and Quit on the icon's menu stops it. The Windows setup and the macOS package install it.
+- The song library can start when you sign in: a task in the Windows setup, a question at its first start on macOS, the *Start when I sign in* switch on its page, and `pm-library --autostart on|off`.
+- The song library on Linux: `pianomachine-library`, a Debian package of its own for amd64 and arm64 that needs no screen. Its service is installed switched off; `sudo systemctl enable --now pm-library` starts it now and at every boot.
+- The Linux tarball and the portable copies for Windows and Linux carry the song library, `pm-library`, beside the other programs.
+- A song library can be chosen on the app's own screen too: Settings, General, Song library's Change lists the libraries on the home network, picked with one press, and Stop using it leaves one. A library with a read password is still chosen on the page, where its password is typed.
+- A song library: `pm-library`, run on one computer, keeps packages for every PianoMachine in the house. Choose it on a device's page (Song library, on the song list), and its packages show beside the device's own, copied whole and brought up to date every five minutes.
+- A song library can have a read password, asked for once when a device chooses it.
+
 ## [1.25.2] - 2026-12-15
 
 ### Added
