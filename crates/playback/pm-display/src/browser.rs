@@ -89,6 +89,8 @@ pub enum BrowserHit {
     Page,
     /// Controls another app on the home network from this one ([`BrowserFrame::remote`]).
     Remote,
+    /// Stops controlling the other app: the remote's own song list ([`BrowserFrame::leave`]).
+    Leave,
     /// The songs as a table (`true`) or as a grid.
     Table(bool),
     /// The scroll bar at the right of the songs, which a press drags.
@@ -141,6 +143,9 @@ pub struct BrowserFrame<'a> {
     pub page: bool,
     /// Whether the title row offers to control another app on the home network, as its remote.
     pub remote: bool,
+    /// Whether the title row offers to stop controlling the other app: the list is that app's,
+    /// shown on its remote.
+    pub leave: bool,
     /// What the folder's chip says: the name of the folder of loose files open. `None` leaves the
     /// chip out, as when no folder is open.
     pub folder: Option<&'a str>,
@@ -277,6 +282,12 @@ impl BrowserLayout {
         let mut title_room = right;
         let mut placed = false;
         let buttons = [
+            (
+                frame.leave,
+                "browser-leave",
+                Some(Glyph::Close),
+                BrowserHit::Leave,
+            ),
             (back, "browser-back", Some(Glyph::Play), BrowserHit::Back),
             (
                 frame.page,
@@ -1480,6 +1491,7 @@ mod tests {
             install: true,
             page: false,
             remote: false,
+            leave: false,
             folder: None,
             footer: "",
             version: None,
@@ -1504,6 +1516,7 @@ mod tests {
             install: true,
             page: false,
             remote: false,
+            leave: false,
             folder: None,
             footer,
             version: None,
@@ -1528,6 +1541,7 @@ mod tests {
             install: false,
             page: false,
             remote: false,
+            leave: false,
             folder: None,
             footer: "",
             version: None,
@@ -1681,6 +1695,7 @@ mod tests {
                 install: true,
                 page: false,
                 remote: false,
+                leave: false,
                 folder: None,
                 footer,
                 version: Some("v1.20.0"),
@@ -1916,6 +1931,7 @@ mod tests {
             install: true,
             page: false,
             remote: false,
+            leave: false,
             folder: None,
             footer: "",
             version: None,
