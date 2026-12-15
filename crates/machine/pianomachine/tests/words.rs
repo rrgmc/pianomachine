@@ -33,6 +33,7 @@ const PREFIXES: &[&str] = &[
     "scan-",
     "update-",
     "api-",
+    "remote-",
 ];
 
 /// The keys the sources ask for: every quoted piece that starts with one of [`PREFIXES`].
@@ -57,6 +58,13 @@ fn asked() -> Vec<&'static str> {
         include_str!("../../pm-machine-core/src/pick.rs"),
         include_str!("../../pm-machine-core/src/practice.rs"),
         include_str!("../../pm-machine-core/src/prepared.rs"),
+        include_str!("../../pm-machine-core/src/remote/client.rs"),
+        include_str!("../../pm-machine-core/src/remote/connect.rs"),
+        include_str!("../../pm-machine-core/src/remote/frame.rs"),
+        include_str!("../../pm-machine-core/src/remote/mod.rs"),
+        include_str!("../../pm-machine-core/src/remote/panels.rs"),
+        include_str!("../../pm-machine-core/src/remote/songs.rs"),
+        include_str!("../../pm-machine-core/src/remote/stage.rs"),
         include_str!("../../pm-machine-core/src/scan.rs"),
         include_str!("../../pm-machine-core/src/song_folder.rs"),
         include_str!("../../pm-machine-core/src/song_language.rs"),

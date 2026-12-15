@@ -21,6 +21,8 @@
 //! - **A newer release** ([`updates`]): looking for one, and offering it over the song list.
 //! - **The API's card** ([`api_card`]): the page's address, its QR code and the code, to reach the
 //!   app from the home network.
+//! - **Another app's remote** ([`remote`]): its song screen drawn from what its API says, each
+//!   press one of its routes, with no notes.
 //! - **The window and the device** ([`window`], [`form`], [`touch`], [`pacing`], [`ioscfg`],
 //!   [`androidctx`], [`androidassets`], [`phone`], [`tv`]): the window opened and remembered, its
 //!   size and touch sizes chosen at run time, touch gestures, when to draw, the iOS container's
@@ -57,6 +59,7 @@ pub mod phone;
 pub mod pick;
 pub mod practice;
 pub mod prepared;
+pub mod remote;
 pub mod scan;
 pub mod settings;
 pub mod share;

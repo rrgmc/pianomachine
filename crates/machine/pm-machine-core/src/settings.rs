@@ -86,6 +86,9 @@ pub struct Settings {
     /// again; the rest are offered in the folders list. Empty means no folder is open.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub song_folders: Vec<String>,
+    /// The app controlled last as a remote (*Remote* on the song list), offered again there.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub remote: Option<crate::remote::RemoteTarget>,
 }
 
 /// The API: who it listens to (*Playing from outside* in Settings), and the code the home network
@@ -343,6 +346,7 @@ impl Default for Settings {
             song_language: None,
             song_folder: None,
             song_folders: Vec::new(),
+            remote: None,
         }
     }
 }

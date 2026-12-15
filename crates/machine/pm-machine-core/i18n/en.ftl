@@ -330,6 +330,35 @@ api-card-title = Open PianoMachine from a phone or a computer
 api-card-code = Code: { $code }
 api-card-hint = On the same network, open the address, or scan it with a phone's camera; the page asks for the code once
 
+## Another app's remote: typing where it is, and what the remote says
+
+remote-connect-title = Control another PianoMachine
+# The address being typed, as the other app's address card shows it.
+remote-connect-address = Address: { $address }
+# The code being typed: the six digits on the other app's address card.
+remote-connect-code = Code: { $code }
+remote-connect-go = Connect
+remote-connect-cancel = Cancel
+remote-connect-hint = Type the address and the code the other app's From a phone button shows · Enter connects · Esc closes
+remote-connect-hint-touch = Type the address and the code the other app's From a phone button shows
+remote-connect-no-address = Type the other app's address, such as 192.168.1.5:7370
+remote-connect-code-digits = The code has six digits
+remote-connecting = Connecting to { $address }…
+# Why the other app cannot be reached, said while the remote tries again by itself.
+remote-trying-again = { $why } Trying again…
+remote-away = PianoMachine at { $address } does not answer.
+remote-late = PianoMachine at { $address } took too long to answer.
+remote-wrong-code = PianoMachine at { $address } refused the code.
+remote-too-many-tries = Too many wrong codes: wait a minute.
+remote-no-song = No song is open.
+remote-local-only = That works only on the app's own device.
+# The app refused a command with an error this build does not know: its code.
+remote-refused = The app refused it ({ $code }).
+remote-retry = Try again
+remote-leave = Leave
+remote-back-to-song = Back to the song
+remote-songs-shown = PianoMachine at { $address } shows its song list
+
 ## The language
 
 language-title = Show PianoMachine in
