@@ -1,0 +1,1 @@
+- A song library can be chosen on the app's own screen too: Settings, General, Song library's Change lists the libraries on the home network, picked with one press, and Stop using it leaves one. A library with a read password is still chosen on the page, where its password is typed.

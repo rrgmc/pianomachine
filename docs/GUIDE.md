@@ -1161,7 +1161,7 @@ The **Settings** panel has what you change least:
 | **MIDI out** | The device the song is sent to (**Change** opens the list), the volume sent, and fewer messages for a slow link |
 | **MIDI in** | The device you play on, the channels heard, MIDI thru, and Bluetooth MIDI pairing on a tablet or phone |
 | **Language** | The language, and the instrument names translated or in their original English |
-| **General** | Keep the screen on (on a tablet or phone), the views folder (not on a tablet), and **Playing from outside**: off, this device, or the home network, with the address and code ([Playing from outside](#playing-from-outside)) |
+| **General** | Keep the screen on (on a tablet or phone), the views folder (not on a tablet), and **Playing from outside**: off, this device, or the home network, with the address and code ([Playing from outside](#playing-from-outside)); and the **Song library** in use, which **Change** chooses ([A song library for the house](#a-song-library-for-the-house)) |
 | **Updates** | **Look for new versions** on its own (on until you switch it off), and **Check now**, under the version you have |
 
 **A newer version** is offered over the song list, a few seconds after PianoMachine starts and at
@@ -1732,17 +1732,27 @@ device chosen before the password changed stops copying until it is chosen again
 **Using a library.** On a device, open PianoMachine's [page](#the-page-in-a-browser) and, on the
 song list, open **Song library**. **Find libraries** lists those on the home network; pick one, or
 type its address (`192.168.1.20`, the port then 7372) and choose **Use this library**. A library
-with a read password asks for it then. From then on the device copies the library's packages, whole,
-into its own data folder, and its song list shows them beside its own: a package the device has
-itself, by the same id, is shown once, the device's own. The copy is brought up to date when the
-device starts and every five minutes after, so a package sent to the library shows on every device
-a few minutes later; songs already copied keep playing while the library's computer is off. The
-packages filter on the page marks a library's packages with *library*, and **Settings** on the
-device's own screen shows, under General, which library it uses.
+with a read password asks for it then.
 
-A device uses one library at a time; choosing another replaces it. **Stop using it** deletes the
-copy, and the library's songs leave the list (favorites keep them, and show them again if they come
-back). A library whose address changes is found again on the home network by its id.
+**Or on the device's own screen**: in **Settings**, under General, **Change** beside **Song
+library** lists the libraries found on the home network while it is open. Pick one (a click, a
+tap, or the arrows and Enter) and it is asked, then used. A library with a read password is marked
+*read password* and is not chosen there: choose it on the page, where the password is typed. The
+list's first line, **Stop using** the library in use, leaves it. A television's remote does not
+reach Settings, so a television chooses its library on the page.
+
+From then on the device copies the library's packages, whole, into its own data folder, and its
+song list shows them beside its own: a package the device has itself, by the same id, is shown
+once, the device's own. The copy is brought up to date when the device starts and every five
+minutes after, so a package sent to the library shows on every device a few minutes later; songs
+already copied keep playing while the library's computer is off. The packages filter on the page
+marks a library's packages with *library*, and **Settings** on the device's own screen shows,
+under General, which library it uses.
+
+A device uses one library at a time; choosing another replaces it. **Stop using it** on the page,
+or the list's first line on the screen, deletes the copy, and the library's songs leave the list
+(favorites keep them, and show them again if they come back). A library whose address changes is
+found again on the home network by its id.
 
 ## Making packages
 

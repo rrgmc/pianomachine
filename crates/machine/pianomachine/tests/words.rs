@@ -43,6 +43,7 @@ fn asked() -> Vec<&'static str> {
         // This crate's.
         include_str!("../src/lib.rs"),
         include_str!("../src/bank.rs"),
+        include_str!("../src/library_list.rs"),
         include_str!("../src/machine.rs"),
         include_str!("../src/views_menu.rs"),
         // `pm-machine-core`'s.
@@ -55,6 +56,7 @@ fn asked() -> Vec<&'static str> {
         include_str!("../../pm-machine-core/src/folders.rs"),
         include_str!("../../pm-machine-core/src/language.rs"),
         include_str!("../../pm-machine-core/src/library.rs"),
+        include_str!("../../pm-machine-core/src/library_list.rs"),
         include_str!("../../pm-machine-core/src/midi.rs"),
         include_str!("../../pm-machine-core/src/opened.rs"),
         include_str!("../../pm-machine-core/src/pick.rs"),
