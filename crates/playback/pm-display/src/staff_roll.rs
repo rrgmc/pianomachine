@@ -379,8 +379,8 @@ pub struct Roll<'a> {
     pub tempo_map: &'a TempoMap,
     /// Whether every beat has its line, the bars' stronger; off, the bars' alone.
     pub beat_lines: bool,
-    /// Whether a head goes dark once its note has started.
-    pub dim_sounding: bool,
+    /// Which heads go dark once their notes have started.
+    pub darken: crate::view::Darken,
     /// Whether each head carries its note's letter.
     pub names: bool,
     /// Whether a note's length is written as a note value (its head, stem, flags and dot);
@@ -501,7 +501,7 @@ pub struct Rest {
 /// moment: the beat lines, key changes and loop marks in view, each note's tail (or, with
 /// [`Roll::durations`], its value), and its head in a cluster with those starting within
 /// [`CLUSTER_US`] of it on its staff, spelled in the key at the cluster's start and darkened once
-/// started with [`Roll::dim_sounding`]; and the keys held ([`held`]).
+/// started as [`Roll::darken`] says; and the keys held ([`held`]).
 #[must_use]
 pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
     let (from, until) = roll.in_view();
@@ -806,17 +806,15 @@ fn held(roll: &Roll) -> Vec<(Clef, ClusterLayout)> {
 
 /// The edge `note` is marked with at `roll`'s moment while it is played, as a falling note being
 /// played is edged in white: its part heard and the moment between its start and its end. None
-/// with [`Roll::dim_sounding`], which darkens a note once started so it does not draw the eye.
+/// with [`Roll::darken`], which darkens a note once started so it does not draw the eye.
 fn lit(roll: &Roll, note: &RollNote) -> Option<Rgb> {
     let span = (note.start_us, note.end_us);
-    crate::view::is_lit(span, roll.now_us, !note.sounds, roll.dim_sounding)
-        .then_some(crate::view::LIT)
+    crate::view::is_lit(span, roll.now_us, !note.sounds, roll.darken).then_some(crate::view::LIT)
 }
 
-/// `note`'s head color at `roll`'s moment: darker once it has started, with
-/// [`Roll::dim_sounding`].
+/// `note`'s head color at `roll`'s moment: darker once it has started, as [`Roll::darken`] says.
 fn tone(roll: &Roll, note: &RollNote) -> Rgb {
-    if roll.dim_sounding && note.start_us <= roll.now_us {
+    if roll.darken.darkens(note.start_us, roll.now_us) {
         shade(note.color, 0.5)
     } else {
         note.color
@@ -1342,7 +1340,7 @@ mod tests {
             key,
             tempo_map: map,
             beat_lines: true,
-            dim_sounding: false,
+            darken: crate::view::Darken::Never,
             names: false,
             durations: false,
             held: 0,
@@ -1487,7 +1485,7 @@ mod tests {
         }];
         assert_eq!(mark(&roll(1200, &g, &key, &map), &quiet), (None, None));
         let dim = Roll {
-            dim_sounding: true,
+            darken: crate::view::Darken::Started,
             ..roll(1200, &g, &key, &map)
         };
         assert_eq!(mark(&dim, &notes), (None, None));
@@ -1563,7 +1561,7 @@ mod tests {
         let key = |_| KeySignature::C;
         let notes = [note(1000, 1500, 72), note(1300, 1500, 76)];
         let mut r = roll(1100, &g, &key, &map);
-        r.dim_sounding = true;
+        r.darken = crate::view::Darken::Started;
         let layout = lay_out(&r, &notes);
         let colors: Vec<Rgb> = layout
             .clusters
