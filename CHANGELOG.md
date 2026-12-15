@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.22.0] - 2026-12-15
+
+### Added
+
+- Wait mode: with a MIDI keyboard connected, the song stops at each note of one lane until you play it, then goes on. Turn it on with **Wait for me** in the Practice panel or **Shift+W**; an hourglass marks the lane it waits on, and a click on another lane's moves it there. The keys it waits for pulse on the keyboard, and playing in time never stops the song.
+
+### Changed
+
+- A falling note's letter grows with its lane's keys, up to twice its old size, so it reads from a step back on a large screen, and a sharp's # beside a larger letter is larger too; narrow lanes keep the size they had.
+
 ## [1.21.0] - 2026-12-14
 
 ### Added

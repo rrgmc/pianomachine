@@ -1,1 +1,0 @@
-- Wait mode: with a MIDI keyboard connected, the song stops at each note of one lane until you play it, then goes on. Turn it on with **Wait for me** in the Practice panel or **Shift+W**; an hourglass marks the lane it waits on, and a click on another lane's moves it there. The keys it waits for pulse on the keyboard, and playing in time never stops the song.
