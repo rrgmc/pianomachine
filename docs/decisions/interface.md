@@ -505,7 +505,9 @@ parts' switches.
 page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes) (2026-12-13): a
 phone's, a tablet's or a computer's browser picks, plays and pauses a song and sets up everything
 but the notes. What still holds is the reasoning below for a screen within reach: nothing on the
-app's own screen gives way to the page, and the page is not needed to practice.*
+app's own screen gives way to the page, and the page is not needed to practice. Since 2026-12-14
+[the app is its own remote](#the-app-is-its-own-remote-the-same-screen-with-no-notes), the page
+staying for a device without the app.*
 
 **PianoMachine is driven in its own window, and a phone remote is not part of the product**
 (2026-12-03). KaraokeMachine's remote earns its place because its screen is across the room: a
@@ -1785,6 +1787,10 @@ notes](../architecture/api.md)).
 
 ## An admin page on the home network sets up everything but the notes
 
+*Since 2026-12-14 [the app is its own remote](#the-app-is-its-own-remote-the-same-screen-with-no-notes),
+with the app's widgets; the page stays, for a device without the app, and both are clients of the
+same routes.*
+
 **The app's page on the home network is an admin page: laid out as the app is, it sets up
 everything the app's panels set, picks a song, and plays, pauses and seeks it, but never draws a
 note. The notes are only ever on the app's own screen** (2026-12-13; widens [the API on the home
@@ -1907,6 +1913,60 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   tag does what it does on the app, listing the ports on the app's screen, through the Settings
   row that does the same (`midi-out`, `midi-in`): the port is chosen on the app, where its list
   is, not on the page.
+
+## The app is its own remote: the same screen, with no notes
+
+**The app on a phone, a tablet or a computer can control another PianoMachine on the home
+network: it shows that app's song screen and song list with the app's own widgets (the title row
+and its tabs, the panels, the Lanes and Parts panels, the Stage's lanes and the bottom bar), each
+press a route of [the API](#the-app-has-an-api-on-the-home-network-on-every-platform), and an empty
+box where the notes fall** (2026-12-14, the person's; being built, see [the
+plan](../plans/native-remote.md)). It becomes the way to set up a screen across the room;
+[the admin page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes) stays,
+for a device without the app.
+
+- **Why**: the remote is used while playing, between two passes of a phrase, so a setting has to
+  be one quick touch on a widget the hand already knows. The admin page, laid out as the app is,
+  still answers as a web page: its controls, its drags and its touches go through HTML's limits
+  and a webview's quirks (no dialogs, a scroll that takes a drag, a layout redone in CSS), and
+  feel slower than the same controls on the app. Drawn with the app's own widgets, the remote
+  looks and answers as the app does, and nothing on it is learned twice.
+- **A mode of the same app, not a second app**: one install on every device, one set of words,
+  updated together, as Pocket [became the app's compact
+  layout](foundations.md#one-app-laid-out-for-the-screen-it-is-on-pocket-becomes-the-full-apps-compact-mode)
+  rather than stay an app of its own. The song list offers it; while it controls another app it
+  opens no song of its own and makes no sound.
+- **What it shows**: everything that makes sense without the song's notes. The title row (the
+  song, the MIDI tags, *All parts | Stage*, the parts band's button, the tabs), Practice, View,
+  Settings and Views, the Lanes and Parts panels with their colors, lights and switches, each lane
+  of the Stage as its box with its letter, name and header, standing as the app's do and moved
+  and resized as Arrange does, the bottom bar with the time and the seek bar, and the song list
+  with its search, filters and favorites.
+- **What it does not**: no falling notes, keyboard, staff, lyrics, chords or parts band dashes,
+  on any lane or in All parts. A lane's box is empty, in the lane's colors. The lights say what
+  sounds, from the API's `sounding`.
+- **The app controlled is the one state**, as for the page: the remote sends each change, the
+  app applies it as if pressed on its screen, and every remote, page and the app's own screen
+  follow it live. The remote shows a press at once and takes the app's answer when it comes, so a
+  touch never waits on the network; where they differ, the app's wins.
+- **The panels are the app's description of them, drawn with the panels' own widgets**: a
+  setting added to the app is on the remote with no code of its own, as on the page. The Stage
+  and the Lanes and Parts panels are drawn from the Stage the API gives, through the same layout
+  of lanes the app stands its own in.
+- **Everything the remote does is an API route**, as everything the page does is: no route of
+  its own, so the page, a script and the remote can each do what the others do. What only the
+  app's own screen may press (the bank file, the views folder, Bluetooth, the address card) is
+  not on the remote, and nothing on it picks a path.
+- **It connects by a QR code**: the address card shows a second code beside the page's, a
+  `pianomachine://` link with the address and the six-digit code, which a phone's or a tablet's
+  camera opens in the app as it opens [a favorites or views
+  link](#a-favorites-folder-or-a-songs-views-go-to-another-device-by-qr-code), and a computer reads
+  with its own camera. One code cannot serve both: a browser opens the page's address, the system
+  only hands the app a link of its own scheme. Typing the address and the code stays for a device
+  without a camera. The app it controlled is remembered and found again, and an app switched off is the
+  normal case, said on the screen, not a failure.
+- **What still holds from [There is no phone remote](#there-is-no-phone-remote)**: a screen
+  within reach is driven on its own screen, and nothing there gives way to the remote.
 
 ## The app speaks a language chosen in it
 
