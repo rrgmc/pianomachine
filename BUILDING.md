@@ -103,7 +103,8 @@ The lanes and the sheets are set up from the command line too, for a run or a sc
 L:N,N` puts parts N (from 1, as the Lanes sheet lists them) on lane L, `--mute N,N` mutes parts,
 `--lyrics on|off` shows the lyrics or not, and `--panel lanes|view|speed|transpose|metronome|sound`
 opens the Lanes sheet or a sheet of the menu's. `--held 60,64,67` and `--held-drums` draw keys as
-held, as a MIDI keyboard lights them. `--help` lists the rest.
+held, as a MIDI keyboard lights them; with `--wait`, `--awaited 60,64,67` draws them as the keys
+the song waits for, and `--struck 64` some of them as struck. `--help` lists the rest.
 
 ```sh
 task screenshot:phone OUT=list.png -- --search bach

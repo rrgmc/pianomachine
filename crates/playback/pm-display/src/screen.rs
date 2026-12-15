@@ -50,7 +50,7 @@ use crate::color_guide::{ColorGuide, GuideLayout};
 use crate::fretted::{self, Fingering, LaneInstrument, Tuning};
 use crate::grid::Grid;
 use crate::help::{HelpLayout, HelpSheet};
-use crate::keyboard::{KeyRange, Keyboard, note_name};
+use crate::keyboard::{KeyRange, KeySpan, Keyboard, note_name};
 use crate::lane::Letter;
 use crate::layout::Layout;
 use crate::lyrics::{self, LyricsView, draw_lyrics};
@@ -270,7 +270,9 @@ pub struct PlayedChords<'a> {
 }
 
 /// The keys wait mode waits for while the song stands still, lit on the wait lane: each key still
-/// awaited pulses in the lane's color, and turns solid once struck. See [the
+/// awaited pulses in the lane's color, and turns solid once struck; on a lane of keys each is
+/// marked too, a ring turning to a dot once struck, and the keys still awaited glow up behind the
+/// notes. See [the
 /// decision](../../../docs/decisions/playback.md#the-song-can-wait-for-the-players-notes-on-one-lane).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Awaited {
@@ -324,6 +326,100 @@ impl Awaited {
                 lit[usize::from(key)] = Some(color);
             }
         }
+    }
+
+    /// The melodic keys still awaited: awaited, and not struck yet.
+    fn missing(&self) -> u128 {
+        self.keys.0 & !self.struck.0
+    }
+
+    /// The wait lane's color; `None` without one.
+    fn lane_color(&self) -> Option<Rgb> {
+        Some(Letter::from_index(usize::from(self.lane?))?.color())
+    }
+
+    /// Draws a glow in the wait lane's color rising from each key still awaited on `keyboard`,
+    /// from the keys (`hit_y`) toward `top`, a little wider than the key: drawn under the notes,
+    /// it shows on either side of the note awaited and above it, however many others cross the
+    /// line. Brighter as the pulse rises; a key struck has none.
+    fn draw_glow(
+        &self,
+        canvas: &mut WindowCanvas,
+        keyboard: &Keyboard,
+        (top, hit_y): (f32, f32),
+    ) -> Result<(), sdl3::Error> {
+        let (Some((r, g, b)), missing) = (self.lane_color(), self.missing()) else {
+            return Ok(());
+        };
+        if missing == 0 {
+            return Ok(());
+        }
+        let tall = ((hit_y - top) * AWAITED_GLOW_SHARE).max(0.0);
+        if tall < 1.0 {
+            return Ok(());
+        }
+        let peak = AWAITED_GLOW_ALPHA.0
+            + (AWAITED_GLOW_ALPHA.1 - AWAITED_GLOW_ALPHA.0) * self.pulse.clamp(0.0, 1.0);
+        let band = tall / AWAITED_GLOW_BANDS as f32;
+        let range = keyboard.range();
+        canvas.set_blend_mode(BlendMode::Blend);
+        for key in range.first..=range.last {
+            if missing & (1u128 << key) == 0 {
+                continue;
+            }
+            let Some(span) = keyboard.span(key) else {
+                continue;
+            };
+            let pad = (span.w * 0.4).max(3.0);
+            for i in 0..AWAITED_GLOW_BANDS {
+                // Strongest at the keys, fading away up the stage.
+                let fade = 1.0 - i as f32 / AWAITED_GLOW_BANDS as f32;
+                let alpha = (peak * fade * fade).round() as u8;
+                canvas.set_draw_color(Color::RGBA(r, g, b, alpha));
+                let y = hit_y - band * (i + 1) as f32;
+                canvas.fill_rect(FRect::new(span.x - pad, y, span.w + 2.0 * pad, band))?;
+            }
+        }
+        canvas.set_blend_mode(BlendMode::None);
+        Ok(())
+    }
+
+    /// Marks each key awaited on `keyboard`, its keys standing `h` tall from `y` and filled as
+    /// `lit` says: a ring while it is still awaited, swelling with the pulse, and a solid dot once
+    /// struck. The mark is near black or near white as the key's fill needs
+    /// ([`held_mark`]), so it reads on every key whatever color lights it.
+    fn draw_marks(
+        &self,
+        canvas: &mut WindowCanvas,
+        keyboard: &Keyboard,
+        (y, h): (f32, f32),
+        lit: &Lit,
+    ) -> Result<(), sdl3::Error> {
+        if self.lane.is_none() || self.keys.0 == 0 {
+            return Ok(());
+        }
+        let range = keyboard.range();
+        let mut pen = Shapes::default();
+        for key in range.first..=range.last {
+            let bit = 1u128 << key;
+            if self.keys.0 & bit == 0 {
+                continue;
+            }
+            let Some(span) = keyboard.span(key) else {
+                continue;
+            };
+            let (spot, fill) = awaited_spot(span, (y, h));
+            let fill = lit[usize::from(key)].unwrap_or(fill);
+            let ink = held_mark(fill);
+            if self.struck.0 & bit != 0 {
+                pen.circle((spot.0, spot.1), spot.2 * 0.8, ink);
+            } else {
+                let radius = spot.2 * (0.8 + 0.2 * self.pulse.clamp(0.0, 1.0));
+                pen.circle((spot.0, spot.1), radius, ink);
+                pen.circle((spot.0, spot.1), radius * 0.55, fill);
+            }
+        }
+        pen.draw(canvas)
     }
 
     /// Lights the pads of the drum keys awaited on `strip` in `lit`, the wait lane's.
@@ -2875,6 +2971,19 @@ impl Screen {
                 .collect(),
             _ => vec![false; boards.len()],
         };
+        // The keys wait mode waits for, on the wait lane's keys: drawn where its own number stands
+        // among the lanes drawn, after the every lane when it shows.
+        let awaited = shown.map(|s| s.awaited).unwrap_or_default();
+        let every_drawn = usize::from(shown.is_some_and(|s| s.every));
+        let wait_board = awaited
+            .lane
+            .and_then(|own| numbers.iter().position(|&n| n == own))
+            .map(|at| at + every_drawn);
+        // The wait lane's own keys, where the keys awaited are marked: a lane of drums lights its
+        // pads instead.
+        let wait_keys = wait_board
+            .filter(|&at| kinds.get(at) == Some(&LaneKind::Keys))
+            .and_then(|at| boards.get(at));
         // The area showing every part, whatever is played, is washed a shade lighter than the
         // stage, so it reads as its own area and not as one more lane: the every lane, and
         // every box of the grid, each of which shows the parts of one kind.
@@ -3001,6 +3110,11 @@ impl Screen {
             }
             // The chords' lines under the notes, their names over them.
             draw_roll_chords(canvas, (text, Layer::Lines), &frames, &marks, shown)?;
+            // Each key still awaited glows up from the keys behind the notes, so the notes it
+            // waits for stand out from the others crossing the line.
+            if let Some(board) = wait_keys {
+                awaited.draw_glow(canvas, board, (top, hit_y))?;
+            }
             self.draw_notes(canvas, &frames, shown, kinds, &mut lits)?;
             feet = self.draw_chord_lanes(canvas, text, &frames, shown, kinds, &mut lits)?;
             draw_roll_chords(canvas, (text, Layer::Names), &frames, &marks, shown)?;
@@ -3046,14 +3160,7 @@ impl Screen {
             canvas.fill_rect(FRect::new(left, hit_y - 2.0, right - left, 2.0))?;
         }
 
-        // The keys wait mode waits for, on the wait lane's keys: drawn where its own number stands
-        // among the lanes drawn, after the every lane when it shows.
-        let awaited = shown.map(|s| s.awaited).unwrap_or_default();
-        let every_drawn = usize::from(shown.is_some_and(|s| s.every));
-        let wait_board = awaited
-            .lane
-            .and_then(|own| numbers.iter().position(|&n| n == own))
-            .map(|at| at + every_drawn);
+        // The keys wait mode waits for, lit on the wait lane's keys.
         if let Some(at) = wait_board
             && let (Some(board), Some(lit)) = (boards.get(at), lits.get_mut(at))
         {
@@ -3075,6 +3182,11 @@ impl Screen {
                 }
                 None => {}
             }
+        }
+        // Each key awaited carries a mark of its own over its fill, which alone could be taken
+        // for a note's color.
+        if let Some((board, lit)) = wait_keys.zip(wait_board.and_then(|at| lits.get(at))) {
+            awaited.draw_marks(canvas, board, (hit_y, keys_h), lit)?;
         }
         // A lane the lyrics have to themselves: their two rows, from its top to the foot of the
         // stage, where its keys would be.
@@ -7279,6 +7391,38 @@ fn draw_lane_gap(
     Ok(())
 }
 
+/// How much of the falling area's height the glow over a key awaited rises.
+const AWAITED_GLOW_SHARE: f32 = 0.3;
+
+/// The glow's alpha at the keys, at the pulse's low and its high.
+const AWAITED_GLOW_ALPHA: (f32, f32) = (110.0, 210.0);
+
+/// The bands the glow fades in.
+const AWAITED_GLOW_BANDS: usize = 40;
+
+/// Where the mark of a key awaited goes on the key `span`, of keys standing `h` tall from `y`: its
+/// center and radius, and the key's unlit fill. On a white key it stands above the key's name, where
+/// a held key's bar is, in the part of the key no black key covers (on keys too short for that,
+/// in the middle of that part, over the name); on a black key, in its upper half, above its name.
+fn awaited_spot(span: KeySpan, (y, h): (f32, f32)) -> ((f32, f32, f32), Rgb) {
+    let cx = span.x + span.w / 2.0;
+    if span.black {
+        let tall = h * 0.62;
+        let radius = (span.w * 0.38).min(tall * 0.2).max(2.0);
+        ((cx, y + tall * 0.3, radius), view::BLACK_KEY)
+    } else {
+        let open = (y + h * 0.62, h * 0.38);
+        let radius = (span.w * 0.3).min(h * 0.12).max(2.0);
+        let room = open.1 - HELD_LABEL_ROOM;
+        let spot = if room >= 2.0 * radius + 4.0 {
+            (cx, open.0 + room / 2.0, radius)
+        } else {
+            (cx, open.0 + open.1 / 2.0, radius.min(open.1 * 0.4))
+        };
+        (spot, view::WHITE_KEY)
+    }
+}
+
 /// The color that marks a held key whose fill is `fill`: near black on a light fill, near
 /// white on a dark one, so it reads over a white or black key and over every pitch color.
 fn held_mark(fill: Rgb) -> Rgb {
@@ -11290,6 +11434,43 @@ mod tests {
             target_strip(r, Drop::Edge(Edge::Bottom)),
             FRect::new(100.0, 200.0, 400.0, 50.0)
         ));
+    }
+
+    #[test]
+    fn a_key_awaited_is_marked_where_no_black_key_or_name_covers_it() {
+        let white = KeySpan {
+            x: 100.0,
+            w: 30.0,
+            black: false,
+        };
+        let black = KeySpan {
+            x: 120.0,
+            w: 18.0,
+            black: true,
+        };
+        // Tall keys: on a white key, between the black keys' foot and the room kept for its name.
+        let ((x, y, r), fill) = awaited_spot(white, (500.0, 200.0));
+        assert_eq!(fill, view::WHITE_KEY);
+        assert!((x - 115.0).abs() < 1e-3, "centered on the key");
+        assert!(y - r >= 500.0 + 200.0 * 0.62, "below the black keys");
+        assert!(y + r <= 700.0 - HELD_LABEL_ROOM, "above the name");
+        // Short keys: still below the black keys, and inside the key.
+        let ((_, y, r), _) = awaited_spot(white, (500.0, 50.0));
+        assert!(y - r >= 500.0 + 50.0 * 0.62 && y + r <= 550.0);
+        // A black key: inside it, in its upper half.
+        let ((x, y, r), fill) = awaited_spot(black, (500.0, 200.0));
+        assert_eq!(fill, view::BLACK_KEY);
+        assert!((x - 129.0).abs() < 1e-3);
+        assert!(y - r >= 500.0 && y <= 500.0 + 200.0 * 0.62 / 2.0);
+        assert!(2.0 * r <= black.w);
+        // Only the keys not struck yet glow.
+        let awaited = Awaited {
+            lane: Some(0),
+            keys: (1 << 60 | 1 << 64, 0),
+            struck: (1 << 64, 0),
+            pulse: 0.5,
+        };
+        assert_eq!(awaited.missing(), 1 << 60);
     }
 
     #[test]

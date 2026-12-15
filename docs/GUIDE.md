@@ -1088,7 +1088,9 @@ PianoMachine built without MIDI has no switch at all.
 - **Which notes.** The notes of the lane's parts, as the lane shows them: with **Simplify** on,
   only the notes it keeps. A lane of drums waits for its hits, on the pads.
 - **The keys it waits for** pulse in the lane's color on that lane's keyboard, or on its drum
-  pads, and turn solid as you strike them.
+  pads, and turn solid as you strike them. Each key still wanted also carries a ring and glows
+  up from the keys behind its note, so you can count them however many notes are falling; its
+  ring turns to a solid dot once you have struck it.
 - **How it waits.** At a chord, every note of it must be struck; a key still held from the note
   before must be struck again. Wrong keys are ignored: the song just keeps waiting. What was
   already sounding rings on while it waits, and the metronome and lyrics wait with it.
