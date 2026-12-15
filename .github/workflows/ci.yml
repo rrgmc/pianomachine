@@ -17,13 +17,15 @@ run-name: >-
 # | guards    | ubuntu           | formatting                                                         |
 # | linux     | ubuntu           | `task check`: clippy and the tests, then the app with `midi`       |
 # | desktop   | windows, macos   | the same, and the Package Builder's window; see below              |
+# | android   | ubuntu           | clippy over the Android native library, both ABIs                  |
 # | changelog | ubuntu           | a fragment in changelog.d/, on pull requests                       |
 #
-# Pull requests build on Linux only. Windows and macOS run in the merge queue, on every push to
-# master, on a release tag (release.yml calls this workflow before it fills the draft), with the
-# label `ci:full`, and on changes that can break one platform and not another (workflows, the
+# Pull requests build on Linux only. Windows, macOS and Android run in the merge queue, on every
+# push to master, on a release tag (release.yml calls this workflow before it fills the draft), with
+# the label `ci:full`, and on changes that can break one platform and not another (workflows, the
 # toolchain pin, the lockfile). A pull request that changes code only one of them compiles runs
-# that one too: see `platforms` below. The iOS and Android apps are built by release.yml, from a tag.
+# that one too: see `platforms` and `components` below. The iOS and Android apps themselves are
+# built by release.yml, from a tag.
 
 on:
   push:
@@ -56,8 +58,8 @@ jobs:
   # What moved: docs-only and version-only changes build nothing. `ignore` lists what no job here
   # reads (the release scripts, developer tools, the Taskfile, which CI does not use, and the website,
   # which pages.yml publishes); `code-paths` takes back the one file in them that the linux job runs.
-  # The iOS and Android shells and their scripts are components no job here builds, so changes there
-  # skip the main build too. The app libraries' crates are under crates/ and build as usual, apart
+  # The iOS and Android shells and their scripts are components the main build does not read, so
+  # changes there skip it; an Android one runs the `android` job instead. The app libraries' crates are under crates/ and build as usual, apart
   # from their `ffi.rs`, which only the iOS or Android target compiles.
   #
   # **Code only one platform compiles is a file named for it** (`windows.rs`, `macos.rs`,
@@ -161,6 +163,36 @@ jobs:
           cargo clippy -p pianomachine -p pm-machine-core --all-targets --locked --features midi -- -D warnings
           cargo test -p pianomachine -p pm-machine-core --locked --features midi
 
+  # Clippy over the Android native library, both ABIs (tools/port/machine/android/lint.sh): code
+  # only Android compiles, which no other job sees, failed the 1.24.0 release. A full run has it;
+  # a pull request when the android component's own files changed. No APK: release.yml builds that.
+  android:
+    needs: changes
+    if: >-
+      needs.changes.outputs.code == 'true' && (needs.changes.outputs.full == 'true'
+      || contains(fromJSON(needs.changes.outputs.components), 'android'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # The NDK app/build.gradle.kts pins, as release.yml installs it.
+      - name: NDK
+        run: |
+          ndk="$(sed -n 's/.*ndkVersion *= *"\([^"]*\)".*/\1/p' ports/machine/android/app/build.gradle.kts | head -1)"
+          [ -n "$ndk" ] || { echo "::error::no ndkVersion in app/build.gradle.kts"; exit 1; }
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" > /dev/null
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ninja-build
+          rustup toolchain install --no-self-update
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo install cargo-ndk --locked
+      - run: bash tools/port/machine/android/lint.sh
+
   # Fragments in changelog.d/: each is named and filled right, and CHANGELOG.md changes only in a
   # release. A missing fragment never fails it: adding one for a change people would notice is the
   # author's rule.
@@ -174,7 +206,7 @@ jobs:
   ci-ok:
     name: CI ok
     if: always()
-    needs: [changes, guards, linux, desktop, changelog]
+    needs: [changes, guards, linux, desktop, android, changelog]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
