@@ -2,7 +2,7 @@
 //! [`Command`]s and shown in the status line.
 
 use pm_audio::Command;
-use pm_display::WaitOctaves;
+use pm_display::{WaitChord, WaitOctaves};
 
 /// A song's own tempo, in percent: the speed a song opens at until the player sets another for it.
 pub const SPEED_FULL: u16 = 100;
@@ -47,6 +47,12 @@ pub struct Practice {
     /// In which octaves wait mode takes a note awaited: the player's keyboard's, carried from
     /// song to song.
     pub wait_octaves: WaitOctaves,
+    /// How long apart wait mode takes the keys of one chord: the player's, carried from song to
+    /// song.
+    pub wait_chord: WaitChord,
+    /// Whether wait mode goes on without a chord's doubled bass: the player's, carried from song
+    /// to song.
+    pub wait_bass: bool,
 }
 
 impl Default for Practice {
@@ -61,6 +67,8 @@ impl Default for Practice {
             click_volume: 100,
             wait: false,
             wait_octaves: WaitOctaves::default(),
+            wait_chord: WaitChord::default(),
+            wait_bass: false,
         }
     }
 }
@@ -137,14 +145,30 @@ impl Practice {
     }
 
     /// The commands that give the audio thread every setting that carries from song to song.
-    pub fn lasting(&self) -> [Command; 5] {
+    pub fn lasting(&self) -> [Command; 7] {
         [
             Command::Speed(self.speed),
             Command::Metronome(self.metronome),
             Command::CountIn(self.count_in),
             Command::ClickVolume(self.click_volume),
             Command::WaitOctaves(self.wait_octaves.reach()),
+            Command::WaitChordTime(self.wait_chord.micros()),
+            Command::WaitBassOptional(self.wait_bass),
         ]
+    }
+
+    /// Sets how long apart wait mode takes a chord's keys; the command to send, if it changed.
+    pub fn set_wait_chord(&mut self, chord: WaitChord) -> Option<Command> {
+        (chord != self.wait_chord).then(|| {
+            self.wait_chord = chord;
+            Command::WaitChordTime(chord.micros())
+        })
+    }
+
+    /// Lets wait mode go on without a chord's doubled bass, or not: the command to send.
+    pub fn toggle_wait_bass(&mut self) -> Command {
+        self.wait_bass = !self.wait_bass;
+        Command::WaitBassOptional(self.wait_bass)
     }
 
     /// Sets in which octaves wait mode takes a note; the command to send, if it changed.
@@ -200,7 +224,8 @@ impl Practice {
 impl Practice {
     /// Reads `option`, a practice aid's switch on the command line, taking its value from
     /// `value`: `--speed`, `--transpose`, `--loop`, `--metronome`, `--no-count-in`,
-    /// `--click-volume` and `--wait-octaves`. Returns whether it was one.
+    /// `--click-volume`, `--wait-octaves`, `--wait-chord` and `--wait-bass`. Returns whether it
+    /// was one.
     pub fn option(
         &mut self,
         option: &str,
@@ -213,6 +238,18 @@ impl Practice {
                 self.wait_octaves = value()
                     .and_then(|s| WaitOctaves::from_name(s.to_str()?))
                     .context("--wait-octaves needs exact, near or any")?;
+            }
+            "--wait-chord" => {
+                self.wait_chord = value()
+                    .and_then(|s| WaitChord::from_name(s.to_str()?))
+                    .context("--wait-chord needs 1s, 2s or 3s")?;
+            }
+            "--wait-bass" => {
+                self.wait_bass = match value().as_ref().and_then(|s| s.to_str()) {
+                    Some("optional") => true,
+                    Some("needed") => false,
+                    _ => anyhow::bail!("--wait-bass needs optional or needed"),
+                };
             }
             "--no-count-in" => self.count_in = false,
             "--click-volume" => {
@@ -460,5 +497,55 @@ mod tests {
                 .option("--wait-octaves", || Some("two".into()))
                 .is_err()
         );
+    }
+
+    #[test]
+    fn the_chord_time_and_the_optional_bass_carry_over_and_are_sent() {
+        let mut practice = Practice::default();
+        assert_eq!(practice.wait_chord, WaitChord::Quick);
+        assert!(!practice.wait_bass);
+        assert!(matches!(
+            practice.lasting()[5..],
+            [
+                Command::WaitChordTime(1_000_000),
+                Command::WaitBassOptional(false)
+            ]
+        ));
+        assert!(practice.set_wait_chord(WaitChord::Quick).is_none());
+        assert!(matches!(
+            practice.set_wait_chord(WaitChord::Slow),
+            Some(Command::WaitChordTime(3_000_000))
+        ));
+        assert!(matches!(
+            practice.toggle_wait_bass(),
+            Command::WaitBassOptional(true)
+        ));
+        practice.for_new_song(SPEED_FULL, true);
+        assert_eq!(practice.wait_chord, WaitChord::Slow);
+        assert!(practice.wait_bass);
+        assert!(
+            practice
+                .option("--wait-chord", || Some("2s".into()))
+                .unwrap()
+        );
+        assert_eq!(practice.wait_chord, WaitChord::Steady);
+        assert!(
+            practice
+                .option("--wait-chord", || Some("5s".into()))
+                .is_err()
+        );
+        assert!(
+            practice
+                .option("--wait-bass", || Some("needed".into()))
+                .unwrap()
+        );
+        assert!(!practice.wait_bass);
+        assert!(
+            practice
+                .option("--wait-bass", || Some("optional".into()))
+                .unwrap()
+        );
+        assert!(practice.wait_bass);
+        assert!(practice.option("--wait-bass", || None).is_err());
     }
 }

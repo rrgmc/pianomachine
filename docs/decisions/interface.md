@@ -418,8 +418,9 @@ keep only the sections they change in view.
   channels heard, thru, Bluetooth pairing); *Language* (the language, the instrument names);
   *General* (the screen kept on, the views folder, the Package Builder's control). A section with
   nothing to show on a device, as MIDI without the `midi` feature, is left out. The Practice panel
-  keeps its three short groups without headings: it has six rows, and folding them would hide aids
-  used while playing.
+  keeps its short groups without headings: speed, transpose and wait mode with its choices; the
+  hit line and darken struck notes (2026-12-15, the View panel's own, shown here too); the
+  clicks; the loop. Folding them would hide aids used while playing.
 - **All open at first**, so nothing a person knew where to find is hidden by the change. The
   button beside Close folds every section of the panel while all are open, and opens them all
   while any is folded, as the Lanes panel's does for its lanes. The folded sections are kept in

@@ -16,7 +16,7 @@ use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
 use crate::color::{Rgb, mix};
 use crate::text::Text;
-use crate::view::{Frame, rgb};
+use crate::view::{Darken, Frame, rgb};
 
 /// The stage's dark, which a name that has started fades toward when the notes do.
 const STAGE: Rgb = (14, 14, 20);
@@ -99,7 +99,7 @@ pub(crate) struct Card<'a> {
 
 /// Draws `cards` (by time, those in view and the one sounding) falling on `frame`: each a line
 /// across the lane at its start, its name centered over the line, and a bar up from the name as
-/// long as the chord lasts. A chord that has started fades with `dim_sounding`, as a note does;
+/// long as the chord lasts. A chord that has started fades as `darken` says, as a note does;
 /// the chord being played, unless the lane's parts are all `silent`, has its bar edged in white,
 /// as a falling note being played is.
 pub(crate) fn draw_cards(
@@ -107,7 +107,7 @@ pub(crate) fn draw_cards(
     text: &Text,
     frame: &Frame,
     cards: &[Card],
-    (dim_sounding, silent): (bool, bool),
+    (darken, silent): (Darken, bool),
 ) -> Result<(), sdl3::Error> {
     let (left, right) = frame.keyboard.edges();
     let scale = name_scale(text, cards.iter().map(|c| c.name), right - left);
@@ -118,8 +118,7 @@ pub(crate) fn draw_cards(
     let clip = |(a, b): (f32, f32)| (a.max(frame.top), b.min(frame.hit_y));
     canvas.set_blend_mode(BlendMode::Blend);
     for (card, at) in cards.iter().zip(&placed) {
-        let started = card.start_us <= frame.now_us;
-        let color = if started && dim_sounding {
+        let color = if darken.darkens(card.start_us, frame.now_us) {
             mix(STAGE, card.color, 0.45)
         } else {
             card.color
@@ -131,7 +130,7 @@ pub(crate) fn draw_cards(
                 let rect = FRect::new(middle - BAR_W / 2.0, a, BAR_W, b - a);
                 canvas.fill_rect(rect)?;
                 let span = (card.start_us, card.end_us);
-                if crate::view::is_lit(span, frame.now_us, silent, dim_sounding) {
+                if crate::view::is_lit(span, frame.now_us, silent, darken) {
                     let (r, g, b) = crate::view::LIT;
                     canvas.set_draw_color(sdl3::pixels::Color::RGB(r, g, b));
                     canvas.fill_rects(&crate::view::lit_edges(rect))?;
@@ -153,8 +152,7 @@ pub(crate) fn draw_cards(
         if at.bottom > frame.hit_y {
             continue;
         }
-        let started = card.start_us <= frame.now_us;
-        let color = if started && dim_sounding {
+        let color = if darken.darkens(card.start_us, frame.now_us) {
             mix(STAGE, card.color, 0.45)
         } else {
             card.color

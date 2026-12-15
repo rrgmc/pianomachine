@@ -86,6 +86,11 @@ pub struct Sequencer {
     wait: Option<Gate>,
     /// How many octaves away a melodic key awaited may be struck ([`WAIT_OCTAVES`]).
     wait_octaves: u8,
+    /// How long apart a chord's keys awaited may be struck, in real microseconds
+    /// ([`crate::CHORD_RESET_US`] at first).
+    wait_chord_us: u64,
+    /// Whether a point's bass may be left out ([`crate::WaitPoint::bass`]).
+    wait_bass_optional: bool,
     /// How far the sound runs behind the position, in real microseconds
     /// ([`crate::Shared::heard_lag_us`]): keys struck this long (and [`LAG_TOLERANCE_US`]) after
     /// a stop let the song go on as though it had never stopped.
@@ -122,6 +127,8 @@ impl Sequencer {
             position_sent: false,
             wait: None,
             wait_octaves: WAIT_OCTAVES,
+            wait_chord_us: crate::CHORD_RESET_US,
+            wait_bass_optional: false,
             heard_lag_us: 0,
         }
     }
@@ -141,7 +148,9 @@ impl Sequencer {
             } else {
                 points.first_from(self.position_us)
             };
-            Gate::new(points, Arc::clone(presses), next)
+            let mut gate = Gate::new(points, Arc::clone(presses), next);
+            gate.bass_optional = self.wait_bass_optional;
+            gate
         });
         old
     }
@@ -155,6 +164,20 @@ impl Sequencer {
     /// ([`crate::ANY_OCTAVE`] any octave, 0 only the key itself).
     pub fn set_wait_octaves(&mut self, octaves: u8) {
         self.wait_octaves = octaves;
+    }
+
+    /// Gives the keys of a chord awaited `chord_us` real microseconds apart before those struck
+    /// are forgotten.
+    pub fn set_wait_chord_time(&mut self, chord_us: u64) {
+        self.wait_chord_us = chord_us;
+    }
+
+    /// Lets a point go on without its bass ([`crate::WaitPoint::bass`]), or not.
+    pub fn set_wait_bass_optional(&mut self, on: bool) {
+        self.wait_bass_optional = on;
+        if let Some(gate) = &mut self.wait {
+            gate.bass_optional = on;
+        }
     }
 
     /// Says how far the sound runs behind the position, in real microseconds.
@@ -328,13 +351,14 @@ impl Sequencer {
 
     /// While stopped at a wait point, holds the song: returns `None` until every key of the point
     /// has been struck, counting the time waited (and forgetting keys struck too long ago,
-    /// [`crate::CHORD_RESET_US`]). Then passes the point and returns the real time
+    /// [`Sequencer::set_wait_chord_time`]). Then passes the point and returns the real time
     /// to move by: what was waited as well, as though the song had never stopped, when the keys
     /// came within the lag to the sound (and [`LAG_TOLERANCE_US`]); only `elapsed_us`, from the
     /// point, when they came later.
     fn hold(&mut self, elapsed_us: u64) -> Option<u64> {
         let allowance = self.heard_lag_us.saturating_add(LAG_TOLERANCE_US);
-        let (transpose, octaves) = (self.transpose, self.wait_octaves);
+        let (transpose, octaves, chord_us) =
+            (self.transpose, self.wait_octaves, self.wait_chord_us);
         let Some(gate) = &mut self.wait else {
             return Some(elapsed_us);
         };
@@ -342,7 +366,7 @@ impl Sequencer {
             return Some(elapsed_us);
         };
         if !gate.complete(transpose, octaves) {
-            gate.wait_more(elapsed_us, transpose, octaves);
+            gate.wait_more(elapsed_us, (transpose, octaves), chord_us);
             return None;
         }
         gate.pass();
@@ -1111,6 +1135,29 @@ mod tests {
         presses.press(64, false);
         seq.advance(10_000, &mutes, &mut sink);
         assert!(seq.waiting().is_none());
+    }
+
+    #[test]
+    fn a_longer_chord_time_keeps_the_keys_struck_longer() {
+        let (mut seq, presses) = waiting_sequencer(&[(0, 60, false), (0, 64, false)]);
+        seq.set_wait_chord_time(3 * CHORD_RESET_US);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.advance(10_000, &mutes, &mut sink);
+        presses.press(60, false);
+        seq.advance(10_000, &mutes, &mut sink);
+        seq.advance(3 * CHORD_RESET_US - 20_000, &mutes, &mut sink);
+        assert_eq!(
+            seq.waiting().unwrap().struck_keys,
+            keys(&[60]),
+            "kept past the first time"
+        );
+        seq.advance(20_000, &mutes, &mut sink);
+        assert_eq!(
+            seq.waiting().unwrap().struck_keys,
+            0,
+            "forgotten past its own"
+        );
     }
 
     #[test]

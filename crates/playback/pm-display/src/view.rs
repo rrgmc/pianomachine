@@ -392,9 +392,9 @@ pub struct Paint {
     /// Whether a note says how hard it is struck: see [`HitLevel`]. The drum tracks always show
     /// it; on the piano roll it is the person's setting, since a note's color is its pitch.
     pub strength: bool,
-    /// Whether a note that has started is drawn dark, to the end of its fall: see
-    /// [`DIM_SOUNDING`].
-    pub dim_sounding: bool,
+    /// Which notes that have started are drawn dark, to the end of their fall: see [`Darken`]
+    /// and [`DIM_SOUNDING`].
+    pub darken: Darken,
     /// Whether a note its channel bends shows the key it is bent to, as a note of its own with an
     /// arrow into it, and lights that key while it sounds: see [`pm_song::Bend`].
     pub bends: bool,
@@ -657,7 +657,7 @@ impl PartView for PianoRoll {
             // A note that has started goes dark to the end of its fall, so the brightest notes on
             // the stage are those still to play; with no edge of its own, it reads as one dark
             // shape, and the key it lights keeps the full color.
-            let dimmed = paint.dim_sounding && note.start_us <= frame.now_us;
+            let dimmed = paint.darken.darkens(note.start_us, frame.now_us);
             let (fill, edge) = note_colors(&paint, color, note.velocity, sounding, dimmed);
             let rect = note_rect(frame, span, note);
             // A second line inside the first while it sounds, so the light edge reads at a
@@ -894,7 +894,7 @@ fn draw_bent(
 ) {
     let now = frame.now_us;
     let sounding = !paint.silent && place.from_us <= now && now < place.to_us;
-    let dimmed = paint.dim_sounding && place.from_us <= now;
+    let dimmed = paint.darken.darkens(place.from_us, now);
     let color = paint.coloring.of(place.key);
     let (fill, edge) = note_colors(paint, color, note.velocity, sounding, dimmed);
     let rect = place.rect;
@@ -910,7 +910,7 @@ fn draw_bent(
     // cover the key between.
     if let Some(struck) = joined_to(paint, frame, note, place) {
         let b_sounding = !paint.silent && note.start_us <= now && now < note.end_us;
-        let b_dimmed = paint.dim_sounding && note.start_us <= now;
+        let b_dimmed = paint.darken.darkens(note.start_us, now);
         let b_color = paint.coloring.of(note.key);
         let (b_fill, _) = note_colors(paint, b_color, note.velocity, b_sounding, b_dimmed);
         let (struck_half, bent_half, outline) =
@@ -1277,12 +1277,53 @@ pub(crate) fn lit_edge(color: Rgb, fill: Rgb) -> Rgb {
     }
 }
 
-/// How far a note that has started is taken toward the stage with [`Paint::dim_sounding`] on:
-/// far enough that the notes still to play stand out, not so far that a held note is lost on the
+/// Which notes that have started are drawn dark ([`dim_sounding`]), so the brightest notes on the
+/// stage are those still to play: chords, staff heads and names the same as falling notes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Darken {
+    /// None: a note keeps its color to the end of its fall.
+    #[default]
+    Never,
+    /// Each one as it starts sounding: the View panel's *Darken struck notes*.
+    Started,
+    /// Each one that started before now, not those starting at it: wait mode's. The song stands
+    /// still on the start of the notes it waits for, which have to stay bright while the notes
+    /// already played go dark. See [the
+    /// decision](../../../docs/decisions/playback.md#wait-mode-darkens-the-notes-already-played).
+    Before,
+}
+
+impl Darken {
+    /// How a draw darkens notes: [`Darken::Before`] while wait mode is on, whatever
+    /// `dim_sounding` (*Darken struck notes*) says, else [`Darken::Started`] with it.
+    #[must_use]
+    pub fn of(dim_sounding: bool, wait: bool) -> Self {
+        if wait {
+            Self::Before
+        } else if dim_sounding {
+            Self::Started
+        } else {
+            Self::Never
+        }
+    }
+
+    /// Whether what starts at `start_us` is drawn dark at `now_us`.
+    #[must_use]
+    pub fn darkens(self, start_us: u64, now_us: u64) -> bool {
+        match self {
+            Self::Never => false,
+            Self::Started => start_us <= now_us,
+            Self::Before => start_us < now_us,
+        }
+    }
+}
+
+/// How far a note that has started is taken toward the stage when [`Darken`] darkens it: far
+/// enough that the notes still to play stand out, not so far that a held note is lost on the
 /// dark stage.
 pub(crate) const DIM_SOUNDING: f32 = 0.6;
 
-/// The fill and edge of a note of `fill` once it has started, with [`Paint::dim_sounding`] on:
+/// The fill and edge of a note of `fill` once [`Darken`] darkens it:
 /// the fill taken [`DIM_SOUNDING`] of the way to the stage, and the edge the same, so no line
 /// draws the eye back to it.
 pub(crate) fn dim_sounding(fill: Rgb) -> (Rgb, Rgb) {
@@ -1450,9 +1491,14 @@ pub(crate) const LIT: Rgb = WHITE;
 
 /// Whether what lasts from `start_us` to `end_us` is marked as being played at `now_us`, as a
 /// falling note is: its parts heard (not `silent`), the moment inside it, and not darkened by
-/// [`Paint::dim_sounding`], which keeps a started note from drawing the eye.
-pub(crate) fn is_lit((start_us, end_us): (u64, u64), now_us: u64, silent: bool, dim: bool) -> bool {
-    !silent && !dim && start_us <= now_us && now_us < end_us
+/// [`Darken`], which keeps a started note from drawing the eye.
+pub(crate) fn is_lit(
+    (start_us, end_us): (u64, u64),
+    now_us: u64,
+    silent: bool,
+    darken: Darken,
+) -> bool {
+    !silent && !darken.darkens(start_us, now_us) && start_us <= now_us && now_us < end_us
 }
 
 /// The four sides of a line a pixel thick just outside `r`, to mark a bar being played with
@@ -1791,12 +1837,43 @@ mod tests {
     #[test]
     fn a_chord_or_staff_note_is_lit_only_while_heard_and_not_darkened() {
         let span = (1000, 2000);
-        assert!(!is_lit(span, 999, false, false), "before it starts");
-        assert!(is_lit(span, 1000, false, false), "as it starts");
-        assert!(is_lit(span, 1999, false, false));
-        assert!(!is_lit(span, 2000, false, false), "once it ends");
-        assert!(!is_lit(span, 1500, true, false), "in a silent part");
-        assert!(!is_lit(span, 1500, false, true), "darkened once started");
+        let never = Darken::Never;
+        assert!(!is_lit(span, 999, false, never), "before it starts");
+        assert!(is_lit(span, 1000, false, never), "as it starts");
+        assert!(is_lit(span, 1999, false, never));
+        assert!(!is_lit(span, 2000, false, never), "once it ends");
+        assert!(!is_lit(span, 1500, true, never), "in a silent part");
+        assert!(
+            !is_lit(span, 1000, false, Darken::Started),
+            "darkened as it starts"
+        );
+        assert!(
+            is_lit(span, 1000, false, Darken::Before),
+            "awaited, at its start"
+        );
+        assert!(
+            !is_lit(span, 1001, false, Darken::Before),
+            "darkened once past"
+        );
+    }
+
+    #[test]
+    fn wait_mode_darkens_only_the_notes_started_before_now() {
+        assert_eq!(Darken::of(false, false), Darken::Never);
+        assert_eq!(Darken::of(true, false), Darken::Started);
+        assert_eq!(
+            Darken::of(false, true),
+            Darken::Before,
+            "with or without the switch"
+        );
+        assert_eq!(Darken::of(true, true), Darken::Before);
+        // The song stands still on the start of the notes it waits for: they stay bright, and
+        // those played before them go dark.
+        assert!(!Darken::Before.darkens(5000, 5000), "the notes awaited");
+        assert!(Darken::Before.darkens(4999, 5000), "a note already played");
+        assert!(!Darken::Before.darkens(5001, 5000), "a note still to come");
+        assert!(Darken::Started.darkens(5000, 5000));
+        assert!(!Darken::Never.darkens(0, 5000));
     }
 
     #[test]

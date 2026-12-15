@@ -134,6 +134,11 @@ by note, with the accompaniment coming in only as each note is found.
   the wait lane, dim on every other lane that can wait; clicking a dim one moves the wait there.
   Off, nothing is drawn, so lanes look as they always have. An hourglass reads as waiting and is
   used nowhere else in the app; a pause sign would be taken for the transport's.
+- **The wait lane is also chosen from the lane's menu and the Practice panel** (2026-12-15): a
+  lane's menu, on the Stage and in the Lanes panel, has *Wait on this lane*, checked on the wait
+  lane; the Practice panel has *Wait on*, the letters of the lanes that can wait, under Wait for
+  me. Both only while wait mode is on, as the hourglass. The hourglass alone was not found: the
+  person looked for it in the lane's menu and beside the switch.
 - **Every note of a chord must be struck**: the song goes on once every key starting at that point
   has been struck since the song last went on. A key still held from before must be struck again,
   so a repeated note is played twice. Notes of the lane starting within a few tens of
@@ -167,23 +172,50 @@ by note, with the accompaniment coming in only as each note is found.
   it: its own octave, one either side, or any. One either side is the default: it forgives the
   usual shift, while a note of the same name far off, in the other hand, does not pass for
   it. It is the keyboard's, so it is kept in the settings, not per song. Each
-  key awaited is matched on its own, so a chord may be played partly shifted; matching the chord
+  key awaited is matched on its own, so a chord may be played partly shifted; requiring the chord
   as a whole shifted was weighed and left, since a player may shift one hand only. Drums are
   always their own key.
 - **A key struck stands for one key awaited** (2026-12-15, replaces each awaited key taking any
   key in reach, even one another took): a chord with one note in two octaves, a C under a C and
   an E, needs two keys of that note struck, an octave apart or wherever the reach lets them be.
   One C passed both, so the octave the lane showed was never learned. The keys struck are matched
-  to the keys awaited so that as many pass as can, each first to its own key, so with one struck
-  it is that key that turns struck on the screen. A key struck twice is still one key.
-- **A chord half struck is forgotten after a second without another of its keys** (2026-12-15):
+  to the keys awaited so that as many pass as can. A key struck twice is still one key.
+- **A key struck goes to the note it was played with** (2026-12-15, replaces each key going first
+  to its own octave): the matching first finds the shift, in octaves, at which most of the keys
+  struck are the chord's, and gives each key to the note it is at that shift. A chord with its
+  bass doubled above (A♯2 under F3, A♯3, D4) played an octave low by the right hand (F2, A♯2,
+  D3) lit the bass, since A♯2 is its own key, while the player had struck the upper A♯ with the
+  rest; the ring then stood on the wrong key. The shift only decides which note a key goes to: a
+  chord played partly shifted still passes. With no shift, or a tie, each key goes to its own.
+- **A chord half struck is forgotten after a while without another of its keys** (2026-12-15):
   once some keys of the point are struck, each further one must come within a second of the one
   before, or none counts struck any more and the player strikes the chord again. Keys may still
   come one at a time, which a player finding a chord needs, but a chord built up a key every few
   seconds was not a chord learned, and a song waiting for ever on the last of four keys gave no
   sign the first three no longer stood. A second leaves time for a rolled chord or one found key
   by key, and is short of a fresh attempt. With nothing struck, the song waits as long as it
-  takes. It is fixed, not a setting, until a player needs another.
+  takes.
+- **How long is the player's: 1, 2 or 3 seconds** (2026-12-15, replaces a fixed second): the
+  Practice panel's **Chord time**, under Wait for me, or `--wait-chord 1s|2s|3s`. A second proved
+  too short for the person early in learning a song and right later on, so it is a choice; three
+  fixed ones are enough to tell apart and need no stepper. One second stays the default. It is
+  how far along the player is, not the song's, so it is kept in the settings.
+- **A chord's doubled bass may be left out, when the player says** (2026-12-15): the Practice
+  panel's **Bass optional**, off at first, or `--wait-bass needed|optional`. A point of three or
+  more keys whose lowest note is also among them an octave or more higher has that lowest key
+  as its bass: with the switch on, the song goes on once the rest is struck, with or without it.
+  A bass under the chord is often the other hand's or a second part's, and a player learning the
+  chord shape should not be held on it; requiring the doubled note above keeps the switch from
+  dropping the lowest note of any chord. A plain octave of two keys always needs both. The keys
+  that may be left out are matched after the others, so they never take a key another needs.
+  The bass is still marked awaited, and turns struck if struck. Kept in the settings.
+- **Wrong keys are ignored, and glow red** (2026-12-15, the glow): the song keeps waiting. A key
+  held whose note is none of the chord's, in any octave, glows red from the keys the way a key
+  awaited glows in the lane's color. A key of a note in the chord is never called wrong, even an
+  octave off, since the Octaves setting may count it.
+- **Once part of a chord is struck, the keys still missing glow lighter** (2026-12-15): the glow
+  of a key struck goes, and the others turn toward white, so with three of four struck the
+  last one stands out.
 - **A bent note passes with its own key or a key its bend takes it to** (2026-12-15): a note
   whose pitch bend reaches another key, the key [Show bends draws for
   it](display.md#a-bent-note-keeps-its-box-on-the-key-struck-and-the-key-it-bends-to-gets-one-of-its-own),
@@ -195,9 +227,8 @@ by note, with the accompaniment coming in only as each note is found.
   passes it, and a key struck still stands for one key awaited: with a C awaited beside the bent
   B, a single C passes one of them. The ring stays on the key struck; each key it bends to has a
   fainter, thinner ring, steady and unlit, until the note is struck, so the player sees it counts
-  without taking it for a second note wanted.
-- **Wrong keys are ignored**: the song keeps waiting, with nothing marked. Marking them on the
-  keyboard can come later.
+  without taking it for a second note wanted. A key held that a bend takes a note to is not a
+  wrong note, struck or not.
 - **What sounds rings on while the song waits**: notes already struck keep sounding until the song
   moves on and they end as the file says; nothing is cut, so a stop is not a gap in the sound. The
   metronome, the lyrics and the falling notes stop with the song. A long wait can leave a chord
@@ -216,8 +247,29 @@ by note, with the accompaniment coming in only as each note is found.
   leaving it waiting for keys that cannot come. A build without the `midi` feature has no switch.
 - **The keys**: `Shift+W` turns it on and off, and `--wait` starts a song with it on
   ([the keys](interface.md#the-keys-for-the-practice-aids)).
-- **Not decided yet**: marking wrong keys; a touch keyboard on the screen as the input, for a tablet with no
+- **Not decided yet**: a touch keyboard on the screen as the input, for a tablet with no
   MIDI instrument.
+
+## Wait mode darkens the notes already played
+
+**While wait mode is on, every note that started before now is drawn dark, on every lane, and the
+notes the song waits for stay bright** (2026-12-15). The song stands still on the start of the
+notes it waits for; with [the hit line](display.md#the-moment-to-play-can-be-a-line-above-the-keys) on, the notes struck before them go on
+falling below the line to the keys, as bright as the ones awaited and right where the glow rises,
+and the person could not tell which were to play. Darkened as [Darken struck
+notes](display.md#a-note-can-go-dark-once-it-sounds-so-the-next-one-stands-out) darkens them, with
+the same shade, the only bright notes at the line are the ones to strike.
+
+- **It is automatic**, not a setting: in wait mode a note is never played late, since the song
+  waits for it, so a note's color past the line has no use. Darken struck notes stays for the
+  rest of the time.
+- **It differs from Darken struck notes at one moment only**: that switch darkens a note as it
+  starts, and the song waiting stands exactly on the start of the notes awaited, so it would
+  darken them too. Wait mode darkens a note once it started *before* now; while the song moves,
+  the two are the same. With wait mode on, the switch adds nothing.
+- **The Practice panel shows the hit line and Darken struck notes too**, beside Wait for me
+  (2026-12-15): they are aids to playing on time, looked for where the other aids are. They are
+  the View panel's settings, switched from either panel.
 
 ## A note reaches the keys when it is heard
 

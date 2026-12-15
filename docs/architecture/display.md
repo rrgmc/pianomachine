@@ -131,7 +131,8 @@ keyboard and the text.
   the lane's `Letter::color` as far as the pulse goes (`Awaited::color`), a struck one the lane's
   color solid, over whatever the song lit there. `Awaited::also`, the keys a bent note awaited
   passes with besides its own, gets a thinner ring in half the mark's ink, unlit and steady
-  (`Awaited::also_marked` leaves out keys awaited themselves). The app feeds it from one place
+  (`Awaited::also_marked` leaves out keys awaited themselves); `Awaited::bent` keeps a held key
+  bent to from glowing red as a wrong note. The app feeds it from one place
   (`App::awaited`); until the engine says which keys it waits at, it gives the lane alone, and
   nothing lights.
 - **The chords played** (`Shown::played_chords`, an `Option<PlayedChords>` with `left` and `right`

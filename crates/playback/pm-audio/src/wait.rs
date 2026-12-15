@@ -27,9 +27,10 @@ pub const WAIT_OCTAVES: u8 = 1;
 /// Octaves away from its own a key may be struck: any at all.
 pub const ANY_OCTAVE: u8 = u8::MAX;
 
-/// How long a point's keys, some struck, wait for the next before none counts struck: the player
-/// has to strike them all again. Keys may come one at a time, each within this long of the one
-/// before, but a chord is not built up over minutes. Real microseconds.
+/// How long a point's keys, some struck, wait for the next before none counts struck, at first:
+/// the player has to strike them all again. Keys may come one at a time, each within this long of
+/// the one before, but a chord is not built up over minutes. The player may give more time
+/// ([`crate::Command::WaitChordTime`]). Real microseconds.
 pub const CHORD_RESET_US: u64 = 1_000_000;
 
 /// How much later than the lag to the sound ([`crate::Shared::heard_lag_us`]) the keys may come
@@ -119,6 +120,11 @@ pub struct WaitPoint {
     pub keys: u128,
     /// The drum keys, never transposed.
     pub drums: u128,
+    /// Of `keys`, the bass the point may go on without when the player lets it
+    /// ([`crate::Command::WaitBassOptional`]): the lowest of three or more keys, when the same note
+    /// is among them higher up, as a bass doubling the chord's note an octave or more below. None
+    /// otherwise.
+    pub bass: u128,
     /// Where the point's bent keys are in [`WaitPoints::bends`]: from the first, up to the second.
     pub bends: (u32, u32),
 }
@@ -150,6 +156,7 @@ impl WaitPoints {
                         time_us: note.time_us,
                         keys: 0,
                         drums: 0,
+                        bass: 0,
                         bends: (at, at),
                     });
                     points.last_mut().expect("just pushed")
@@ -168,6 +175,9 @@ impl WaitPoints {
                 }
             }
             point.bends.1 = bends.len() as u32;
+        }
+        for point in &mut points {
+            point.bass = doubled_bass(point.keys);
         }
         Self { points, bends }
     }
@@ -196,6 +206,19 @@ impl WaitPoints {
     }
 }
 
+/// The lowest of `keys` when there are three or more and the same note is among them higher up:
+/// a bass under a chord that has its note too. 0 otherwise.
+fn doubled_bass(keys: u128) -> u128 {
+    if keys.count_ones() < 3 {
+        return 0;
+    }
+    let low = keys.trailing_zeros();
+    let above = (low + 12..128)
+        .step_by(12)
+        .any(|key| keys & (1u128 << key) != 0);
+    if above { 1u128 << low } else { 0 }
+}
+
 /// `keys` shifted by `semitones`, each clamped to 0–127 as the sequencer sends them.
 pub fn transpose_keys(keys: u128, semitones: i8) -> u128 {
     if semitones == 0 {
@@ -220,41 +243,90 @@ fn bits(mut keys: u128) -> impl Iterator<Item = u8> {
     })
 }
 
-/// The most octaves apart two of the 128 keys can be.
-const MOST_OCTAVES: u8 = 10;
+/// How many octaves a pitch class has among the 128 keys: C to G have 11, G♯ to B 10.
+const OCTAVES: u8 = 11;
+
+/// The octaves the keys struck stand from those awaited, all together: the shift, up to `reach`
+/// octaves either way, at which the most keys struck are those awaited moved by it, of
+/// `classes`, each pitch class's octaves `(awaited, pressed)`. A tie goes to the smaller shift,
+/// none first. A chord played an octave low is all an octave low, so a note it has twice (a bass
+/// and the same note above) is taken as the one played with the others.
+fn chord_shift(classes: &[(u16, u16); 12], reach: u8) -> i8 {
+    let most = reach.min(OCTAVES - 1) as i8;
+    let mut best = (0, 0u32);
+    for step in 0..=most {
+        for shift in [-step, step] {
+            let moved = |awaited: u16| {
+                if shift >= 0 {
+                    awaited << shift
+                } else {
+                    awaited >> -shift
+                }
+            };
+            let hits = classes
+                .iter()
+                .map(|&(awaited, pressed)| (moved(awaited) & pressed).count_ones())
+                .sum::<u32>();
+            if hits > best.1 {
+                best = (shift, hits);
+            }
+        }
+    }
+    best.0
+}
+
+/// The most octaves apart two of the 128 keys can be, plus one.
+const KEY_SPAN: i16 = 2 * OCTAVES as i16;
 
 /// Of the melodic keys `awaited`, those a key struck (`pressed`) stands for, one bit per key: a
 /// key awaited passes with its own key, or any key its bend takes it to (`bent`, by the key
-/// awaited), each in its own octave or up to `reach` octaves away; and each key struck stands for
-/// one key awaited at most. As many pass as can (a key awaited taking a struck one in another's
-/// stead hands the other on), each first to its own key, so with one key struck it is that key
-/// that turns struck on the screen. Never allocates; it goes no deeper than one call per key
-/// awaited.
-fn match_keys(awaited: u128, pressed: u128, reach: u8, bent: &dyn Fn(u8) -> u128) -> u128 {
+/// awaited), each up to `reach` octaves away; and each key struck stands for one key awaited at
+/// most. As many pass as can (a key awaited taking a struck one in another's stead hands the other
+/// on), each to its own key moved by the chord's `shift` first ([`chord_shift`]), then the nearest
+/// to that, so with one key struck it is the key played with the rest of the chord that turns
+/// struck on the screen; the keys it bends to come after its own. The keys `later`, of those
+/// awaited, the song can go on without, are matched after the others, so they never take a key
+/// another needs. Never allocates; it goes no deeper than one call per key awaited.
+fn match_keys(
+    (awaited, later): (u128, u128),
+    pressed: u128,
+    reach: u8,
+    shift: i8,
+    bent: &dyn Fn(u8) -> u128,
+) -> u128 {
     const FREE: u8 = u8::MAX;
+    /// What `place` keeps the same: the keys struck, the reach, the shift, and the keys bent to.
+    struct Reach<'a> {
+        pressed: u128,
+        reach: u8,
+        shift: i8,
+        bent: &'a dyn Fn(u8) -> u128,
+    }
+    impl Reach<'_> {
+        /// Whether `key` is within reach of `base` and on the keyboard, and struck.
+        fn struck(&self, key: i16, base: u8) -> bool {
+            (0..128).contains(&key)
+                && (key - i16::from(base)).unsigned_abs() <= 12 * u16::from(self.reach)
+                && self.pressed & (1u128 << key) != 0
+        }
+    }
     /// Finds a struck key for `key`, moving the key awaited holding it elsewhere if it can.
-    fn place(
-        key: u8,
-        (pressed, reach, bent): (u128, u8, &dyn Fn(u8) -> u128),
-        holder: &mut [u8; 128],
-        tried: &mut u128,
-    ) -> bool {
-        let bases = bent(key) & !(1u128 << key);
-        // Nearest first: the key itself and those it bends to, then an octave either side, and
-        // so on.
-        for distance in 0..=reach.min(MOST_OCTAVES) {
-            let shift = 12 * distance;
-            for base in std::iter::once(key).chain(bits(bases)) {
-                let above = (distance > 0).then(|| base + shift).filter(|&k| k < 128);
-                for struck in [base.checked_sub(shift), above].into_iter().flatten() {
-                    let bit = 1u128 << struck;
-                    if pressed & bit == 0 || *tried & bit != 0 {
+    fn place(key: u8, at: &Reach, holder: &mut [u8; 128], tried: &mut u128) -> bool {
+        let bases = (at.bent)(key) & !(1u128 << key);
+        // The key itself and then those it bends to: each its own moved by the shift first, then
+        // an octave either side, and so on.
+        for base in std::iter::once(key).chain(bits(bases)) {
+            let target = i16::from(base) + 12 * i16::from(at.shift);
+            for distance in (0..KEY_SPAN).map(|d| 12 * d) {
+                let above = (distance > 0).then_some(target + distance);
+                for struck in [Some(target - distance), above].into_iter().flatten() {
+                    if !at.struck(struck, base) || *tried & (1u128 << struck) != 0 {
                         continue;
                     }
-                    *tried |= bit;
-                    let held = holder[usize::from(struck)];
-                    if held == FREE || place(held, (pressed, reach, bent), holder, tried) {
-                        holder[usize::from(struck)] = key;
+                    *tried |= 1u128 << struck;
+                    let held = holder[struck as usize];
+                    if held == FREE || place(held, at, holder, tried) {
+                        holder[struck as usize] = key;
                         return true;
                     }
                 }
@@ -262,16 +334,29 @@ fn match_keys(awaited: u128, pressed: u128, reach: u8, bent: &dyn Fn(u8) -> u128
         }
         false
     }
+    let at = Reach {
+        pressed,
+        reach,
+        shift,
+        bent,
+    };
     let mut holder = [FREE; 128];
-    // Each key struck on its own key first.
-    let mut matched = awaited & pressed;
-    for key in bits(matched) {
-        holder[usize::from(key)] = key;
-    }
-    for key in bits(awaited & !matched) {
-        let mut tried = 0;
-        if place(key, (pressed, reach, bent), &mut holder, &mut tried) {
-            matched |= 1u128 << key;
+    let mut matched = 0u128;
+    // Those needed, then those that may be left out: a match made is never undone by a later one.
+    for round in [awaited & !later, awaited & later] {
+        // Each key struck on its own key, moved by the shift, first.
+        for key in bits(round) {
+            let target = i16::from(key) + 12 * i16::from(shift);
+            if at.struck(target, key) && holder[target as usize] == FREE {
+                holder[target as usize] = key;
+                matched |= 1u128 << key;
+            }
+        }
+        for key in bits(round & !matched) {
+            let mut tried = 0;
+            if place(key, &at, &mut holder, &mut tried) {
+                matched |= 1u128 << key;
+            }
         }
     }
     matched
@@ -289,15 +374,21 @@ pub struct Awaited {
     pub struck_keys: u128,
     /// The drum keys awaited that have been struck.
     pub struck_drums: u128,
-    /// The keys that pass for a melodic key awaited and not struck yet, other than its own: those
-    /// its bend takes it to, not awaited themselves.
+    /// Of the melodic keys awaited, those the song may go on without: the point's bass, when the
+    /// player lets it be left out.
+    pub optional: u128,
+    /// The keys that pass for a melodic key awaited and not struck yet besides its own: those its
+    /// bend takes it to, not awaited themselves.
     pub also: u128,
+    /// Every key a bend takes a melodic key awaited to, struck or not, not awaited themselves.
+    pub bent: u128,
 }
 
 impl Awaited {
-    /// Whether every key awaited has been struck.
+    /// Whether every key awaited has been struck, but those [optional](Awaited::optional).
     pub fn complete(&self) -> bool {
-        self.keys == self.struck_keys && self.drums == self.struck_drums
+        let needed = self.keys & !self.optional;
+        self.struck_keys & needed == needed && self.drums == self.struck_drums
     }
 }
 
@@ -337,6 +428,8 @@ pub(crate) struct Gate {
     struck: u32,
     /// The real microseconds waited since one more of them was struck ([`CHORD_RESET_US`]).
     idle_us: u64,
+    /// Whether a point's [bass](WaitPoint::bass) may be left out.
+    pub(crate) bass_optional: bool,
 }
 
 impl Gate {
@@ -351,6 +444,7 @@ impl Gate {
             waited_us: None,
             struck: 0,
             idle_us: 0,
+            bass_optional: false,
         }
     }
 
@@ -377,10 +471,8 @@ impl Gate {
     /// to.
     pub(crate) fn awaited(&self, transpose: i8, octaves: u8) -> Option<Awaited> {
         let point = self.next_point()?;
+        let optional = if self.bass_optional { point.bass } else { 0 };
         let bends = self.points.bends(&point);
-        let moved = |key: u8, drum: bool| {
-            self.presses.count(key, drum) != self.base[usize::from(drum)][usize::from(key)]
-        };
         let shift = |key: u8| crate::sequencer::transposed(key, transpose);
         // The keys a key awaited, as sent, bends to, as sent.
         let bent = |key: u8| {
@@ -389,25 +481,61 @@ impl Gate {
                 .filter(|&&(awaited, _)| shift(awaited) == key)
                 .fold(0u128, |all, &(_, to)| all | (1u128 << shift(to)))
         };
-        let keys = transpose_keys(point.keys, transpose);
-        let pressed = (0..128u8)
-            .filter(|&key| moved(key, false))
-            .fold(0u128, |all, key| all | (1u128 << key));
-        let struck_keys = match_keys(keys, pressed, octaves, &bent);
-        let also = bits(keys & !struck_keys).fold(0, |all, key| all | bent(key)) & !keys;
-        // A drum key counts struck on any channel: a keyboard read on its hands' channels (a
-        // Yamaha arranger's 1 to 4) never sends the drum channel, and plays a kit there as keys,
-        // so a lane of drums would otherwise wait for ever.
-        let struck_drums = bits(point.drums)
-            .filter(|&key| moved(key, true) || moved(key, false))
-            .fold(0, |struck, key| struck | (1u128 << key));
-        Some(Awaited {
-            keys,
+        let mut awaited = Awaited {
+            keys: transpose_keys(point.keys, transpose),
             drums: point.drums,
-            struck_keys,
-            struck_drums,
-            also,
-        })
+            optional: transpose_keys(optional, transpose),
+            ..Awaited::default()
+        };
+        awaited.struck_keys = self.struck((awaited.keys, awaited.optional), false, octaves, &bent);
+        awaited.struck_drums = self.struck((awaited.drums, 0), true, 0, &bent);
+        let bent_to = |keys: u128| bits(keys).fold(0, |all, key| all | bent(key)) & !awaited.keys;
+        awaited.bent = bent_to(awaited.keys);
+        awaited.also = bent_to(awaited.keys & !awaited.struck_keys & !awaited.optional);
+        Some(awaited)
+    }
+
+    /// Those of `keys` struck since the base. A melodic key counts struck in another octave, up to
+    /// `octaves` away, each key struck standing for one key awaited only: a point with one note in
+    /// two octaves needs two keys of that note struck ([`match_keys`]), while a chord may still
+    /// be played partly an octave off; which of a note's octaves a key stands for follows where
+    /// the rest of the chord was played ([`chord_shift`]). A key a bend takes a key awaited to
+    /// (`bent`, by the key awaited) stands for it too. A drum key counts struck on any channel: a
+    /// keyboard read on its hands' channels (a Yamaha arranger's 1 to 4) never sends the drum
+    /// channel, and plays a kit there as keys, so a lane of drums would otherwise wait for ever.
+    fn struck(
+        &self,
+        (keys, optional): (u128, u128),
+        drum: bool,
+        octaves: u8,
+        bent: &dyn Fn(u8) -> u128,
+    ) -> u128 {
+        let moved = |key: u8, drum: bool| {
+            self.presses.count(key, drum) != self.base[usize::from(drum)][usize::from(key)]
+        };
+        if drum {
+            return bits(keys)
+                .filter(|&key| moved(key, true) || moved(key, false))
+                .fold(0, |struck, key| struck | (1u128 << key));
+        }
+        let mut classes = [(0u16, 0u16); 12];
+        let mut pressed = 0u128;
+        for key in (0..128u8).filter(|&key| moved(key, false)) {
+            pressed |= 1u128 << key;
+        }
+        for (class, (awaited, pressed_octaves)) in (0..12u8).zip(&mut classes) {
+            for octave in (0..OCTAVES).filter(|octave| class + 12 * octave < 128) {
+                let key = class + 12 * octave;
+                if keys & (1u128 << key) != 0 {
+                    *awaited |= 1 << octave;
+                }
+                if pressed & (1u128 << key) != 0 {
+                    *pressed_octaves |= 1 << octave;
+                }
+            }
+        }
+        let shift = chord_shift(&classes, octaves);
+        match_keys((keys, optional & keys), pressed, octaves, shift, bent)
     }
 
     /// Whether every key of the next point has been struck, as [`Gate::awaited`] counts them.
@@ -424,9 +552,14 @@ impl Gate {
     }
 
     /// While stopped at the next point and its keys not all struck: counts `elapsed_us` more
-    /// waited. Once some are struck and no more for [`CHORD_RESET_US`], keys count afresh, so
-    /// those struck must be struck again.
-    pub(crate) fn wait_more(&mut self, elapsed_us: u64, transpose: i8, octaves: u8) {
+    /// waited. Once some are struck and no more for `chord_us` ([`CHORD_RESET_US`] at first),
+    /// keys count afresh, so those struck must be struck again.
+    pub(crate) fn wait_more(
+        &mut self,
+        elapsed_us: u64,
+        (transpose, octaves): (i8, u8),
+        chord_us: u64,
+    ) {
         if let Some(waited_us) = self.waited_us {
             self.waited_us = Some(waited_us.saturating_add(elapsed_us));
         }
@@ -440,7 +573,7 @@ impl Gate {
             return;
         }
         self.idle_us = self.idle_us.saturating_add(elapsed_us);
-        if self.idle_us >= CHORD_RESET_US {
+        if self.idle_us >= chord_us {
             self.count_afresh();
         }
     }
@@ -461,6 +594,28 @@ mod tests {
         list.iter().fold(0, |all, key| all | (1u128 << key))
     }
 
+    /// [`match_keys`] for the C's of some octaves: `(awaited, later)`, `pressed`, one bit per
+    /// octave, and the octaves matched, bending no key.
+    fn match_octaves((awaited, later): (u16, u16), pressed: u16, reach: u8, shift: i8) -> u16 {
+        let cs = |octaves: u16| {
+            (0..11).fold(0u128, |all, o| {
+                if octaves & (1 << o) != 0 {
+                    all | (1u128 << (12 * o))
+                } else {
+                    all
+                }
+            })
+        };
+        let matched = match_keys((cs(awaited), cs(later)), cs(pressed), reach, shift, &|_| 0);
+        (0..11).fold(0, |all, o| {
+            if matched & (1u128 << (12 * o)) != 0 {
+                all | (1 << o)
+            } else {
+                all
+            }
+        })
+    }
+
     #[test]
     fn notes_within_the_chord_window_are_one_point_and_drums_are_kept_apart() {
         let points = WaitPoints::new([
@@ -479,18 +634,21 @@ mod tests {
                     time_us: 0,
                     keys: keys(&[60, 64]),
                     drums: keys(&[36]),
+                    bass: 0,
                     bends: (0, 0),
                 },
                 WaitPoint {
                     time_us: 40_000,
                     keys: keys(&[67]),
                     drums: keys(&[60]),
+                    bass: 0,
                     bends: (0, 0),
                 },
                 WaitPoint {
                     time_us: 1_000_000,
                     keys: keys(&[64]),
                     drums: 0,
+                    bass: 0,
                     bends: (0, 0),
                 },
             ]
@@ -618,49 +776,165 @@ mod tests {
     }
 
     #[test]
-    fn each_key_struck_stands_for_one_octave_awaited() {
-        // The C's of the octaves listed.
-        let cs = |list: &[u8]| list.iter().fold(0u128, |all, o| all | (1 << (12 * o)));
-        let none = |_: u8| 0;
-        let matched = |awaited: &[u8], pressed: &[u8], reach: u8| {
-            match_keys(cs(awaited), cs(pressed), reach, &none)
+    fn a_chord_played_an_octave_off_lights_the_notes_played_with_it_not_the_bass() {
+        // A♯2 in the bass under F3, A♯3 and D4.
+        let chord = [46, 53, 58, 62];
+        let point = || {
+            let presses = Arc::new(Presses::default());
+            let points = Arc::new(WaitPoints::new(chord.map(|key| (0, key, false))));
+            (Gate::new(points, Arc::clone(&presses), 0), presses)
         };
+        // The three upper notes an octave low: the A♯ struck is the one played with F and D.
+        let (gate, presses) = point();
+        for key in [41, 46, 50] {
+            presses.press(key, false);
+        }
+        let struck = gate.awaited(0, 1).unwrap().struck_keys;
+        assert_eq!(struck, keys(&[53, 58, 62]), "the bass still awaited");
+        // As written, the same.
+        let (gate, presses) = point();
+        for key in [53, 58, 62] {
+            presses.press(key, false);
+        }
+        assert_eq!(gate.awaited(0, 1).unwrap().struck_keys, keys(&[53, 58, 62]));
+        // The bass alone is the bass.
+        let (gate, presses) = point();
+        presses.press(46, false);
+        assert_eq!(gate.awaited(0, 1).unwrap().struck_keys, keys(&[46]));
+        // An octave low, with the bass an octave low too: all four.
+        let (gate, presses) = point();
+        for key in [34, 41, 46, 50] {
+            presses.press(key, false);
+        }
+        assert!(gate.complete(0, 1));
+        assert!(!gate.complete(0, 0), "not the keys themselves");
+    }
+
+    #[test]
+    fn a_bass_doubled_above_may_be_left_out_when_the_player_lets_it() {
+        assert_eq!(
+            doubled_bass(keys(&[46, 53, 58, 62])),
+            keys(&[46]),
+            "A♯2 under A♯3"
+        );
+        assert_eq!(
+            doubled_bass(keys(&[34, 53, 70])),
+            keys(&[34]),
+            "two octaves up"
+        );
+        assert_eq!(doubled_bass(keys(&[48, 52, 55])), 0, "C E G: no C above");
+        assert_eq!(doubled_bass(keys(&[46, 58])), 0, "an octave alone");
+        let chord = [46, 53, 58, 62];
+        let points = Arc::new(WaitPoints::new(chord.map(|key| (0, key, false))));
+        assert_eq!(points.points()[0].bass, keys(&[46]));
+        let presses = Arc::new(Presses::default());
+        let mut gate = Gate::new(points, Arc::clone(&presses), 0);
+        for key in [53, 58, 62] {
+            presses.press(key, false);
+        }
+        assert!(!gate.complete(0, 1), "the bass needed at first");
+        gate.bass_optional = true;
+        let awaited = gate.awaited(0, 1).unwrap();
+        assert_eq!(awaited.optional, keys(&[46]));
+        assert!(gate.complete(0, 1), "the rest is enough");
+        assert!(
+            gate.awaited(-2, 1).unwrap().optional == keys(&[44]),
+            "transposed too"
+        );
+        // The upper notes an octave low: the A♯ struck still counts for the upper one, not the
+        // bass, so the chord is whole.
+        let presses = Arc::new(Presses::default());
+        let points = Arc::new(WaitPoints::new(chord.map(|key| (0, key, false))));
+        let mut gate = Gate::new(points, Arc::clone(&presses), 0);
+        gate.bass_optional = true;
+        for key in [41, 46, 50] {
+            presses.press(key, false);
+        }
+        assert!(gate.complete(0, 1));
+        // The bass alone is not enough.
+        let presses = Arc::new(Presses::default());
+        let points = Arc::new(WaitPoints::new(chord.map(|key| (0, key, false))));
+        let mut gate = Gate::new(points, Arc::clone(&presses), 0);
+        gate.bass_optional = true;
+        presses.press(46, false);
+        assert!(!gate.complete(0, 1));
+    }
+
+    #[test]
+    fn a_key_wanted_by_a_needed_note_is_never_given_to_one_that_may_be_left_out() {
+        let octaves = |list: &[u8]| list.iter().fold(0u16, |all, o| all | (1 << o));
+        // 3 may be left out, 4 is needed; the one key struck is 3, within reach of both.
+        assert_eq!(
+            match_octaves((octaves(&[3, 4]), octaves(&[3])), octaves(&[3]), 1, 0),
+            octaves(&[4])
+        );
+    }
+
+    #[test]
+    fn the_chord_s_shift_is_where_most_keys_struck_fall() {
+        let one = |awaited: u16, pressed: u16| {
+            let mut classes = [(0, 0); 12];
+            classes[0] = (awaited, pressed);
+            classes
+        };
+        assert_eq!(chord_shift(&one(0b1000, 0b0100), 1), -1);
+        assert_eq!(chord_shift(&one(0b1000, 0b1_0000), 1), 1);
+        assert_eq!(chord_shift(&one(0b1000, 0b1_0000), 0), 0, "out of reach");
+        assert_eq!(chord_shift(&one(0b1100, 0b1000), 1), 0, "a tie keeps none");
+        assert_eq!(chord_shift(&one(0b1000, 0), 1), 0, "nothing struck");
+    }
+
+    #[test]
+    fn each_key_struck_stands_for_one_octave_awaited() {
+        let octaves = |list: &[u8]| list.iter().fold(0u16, |all, o| all | (1 << o));
         // Both matched by moving 4 up to 5 so 3 can take 4.
-        assert_eq!(matched(&[3, 4], &[4, 5], 1), cs(&[3, 4]));
+        assert_eq!(
+            match_octaves((octaves(&[3, 4]), 0), octaves(&[4, 5]), 1, 0),
+            octaves(&[3, 4])
+        );
         // One key struck: its own octave is the one matched.
-        assert_eq!(matched(&[3, 4], &[4], 1), cs(&[4]));
-        assert_eq!(matched(&[3, 4], &[3], 1), cs(&[3]));
-        assert_eq!(matched(&[3, 4], &[4, 5], 0), cs(&[4]));
-        assert_eq!(matched(&[3, 4], &[6], 1), 0);
-        assert_eq!(matched(&[3, 4], &[0, 10], ANY_OCTAVE), cs(&[3, 4]));
+        assert_eq!(
+            match_octaves((octaves(&[3, 4]), 0), octaves(&[4]), 1, 0),
+            octaves(&[4])
+        );
+        assert_eq!(
+            match_octaves((octaves(&[3, 4]), 0), octaves(&[3]), 1, 0),
+            octaves(&[3])
+        );
+        assert_eq!(
+            match_octaves((octaves(&[3, 4]), 0), octaves(&[4, 5]), 0, 0),
+            octaves(&[4])
+        );
+        assert_eq!(match_octaves((octaves(&[3, 4]), 0), octaves(&[6]), 1, 0), 0);
+        assert_eq!(
+            match_octaves((octaves(&[3, 4]), 0), octaves(&[0, 10]), ANY_OCTAVE, 0),
+            octaves(&[3, 4])
+        );
         // Three awaited, three struck, all a step off: a chain of hand-ons.
-        assert_eq!(matched(&[2, 3, 4], &[3, 4, 5], 1), cs(&[2, 3, 4]));
+        assert_eq!(
+            match_octaves((octaves(&[2, 3, 4]), 0), octaves(&[3, 4, 5]), 1, 0),
+            octaves(&[2, 3, 4])
+        );
     }
 
     #[test]
     fn a_bent_key_passes_with_its_own_key_or_the_key_it_bends_to() {
         // B3 bent up to C4.
         let bent = |key: u8| if key == 59 { keys(&[60]) } else { 0 };
-        assert_eq!(match_keys(keys(&[59]), keys(&[59]), 0, &bent), keys(&[59]));
-        assert_eq!(match_keys(keys(&[59]), keys(&[60]), 0, &bent), keys(&[59]));
-        assert_eq!(match_keys(keys(&[59]), keys(&[61]), 0, &bent), 0);
+        let matched = |awaited: &[u8], pressed: &[u8], reach: u8| {
+            match_keys((keys(awaited), 0), keys(pressed), reach, 0, &bent)
+        };
+        assert_eq!(matched(&[59], &[59], 0), keys(&[59]));
+        assert_eq!(matched(&[59], &[60], 0), keys(&[59]));
+        assert_eq!(matched(&[59], &[61], 0), 0);
         // The octaves reach the key bent to as they do its own.
-        assert_eq!(match_keys(keys(&[59]), keys(&[72]), 0, &bent), 0);
-        assert_eq!(match_keys(keys(&[59]), keys(&[72]), 1, &bent), keys(&[59]));
+        assert_eq!(matched(&[59], &[72], 0), 0);
+        assert_eq!(matched(&[59], &[72], 1), keys(&[59]));
         // With a C4 awaited too, one C struck is one key: it goes to the C, and the B still waits.
-        assert_eq!(
-            match_keys(keys(&[59, 60]), keys(&[60]), 0, &bent),
-            keys(&[60])
-        );
+        assert_eq!(matched(&[59, 60], &[60], 0), keys(&[60]));
         // A B and a C pass both, or two C's an octave apart.
-        assert_eq!(
-            match_keys(keys(&[59, 60]), keys(&[59, 60]), 0, &bent),
-            keys(&[59, 60])
-        );
-        assert_eq!(
-            match_keys(keys(&[59, 60]), keys(&[60, 72]), 1, &bent),
-            keys(&[59, 60])
-        );
+        assert_eq!(matched(&[59, 60], &[59, 60], 0), keys(&[59, 60]));
+        assert_eq!(matched(&[59, 60], &[60, 72], 1), keys(&[59, 60]));
     }
 
     #[test]
@@ -686,6 +960,7 @@ mod tests {
             "the B passed as the C sharp"
         );
         assert_eq!(awaited.also, 0, "nothing left that the B bends to");
+        assert_eq!(awaited.bent, keys(&[60, 61]), "still the keys it bends to");
         presses.press(64, false);
         assert!(gate.complete(0, 0));
         // Transposed, the keys bent to move with it.

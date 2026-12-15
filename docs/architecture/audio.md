@@ -168,11 +168,13 @@ from the app would.
   up to the reach's octaves away, moved (`Sequencer::set_wait_octaves`: 1 by default,
   `WAIT_OCTAVES`; 0 the key alone; `ANY_OCTAVE` any), each key struck standing for one awaited
   key only: `wait::match_keys` pairs the keys awaited with those struck (each to its own key
-  first, then augmenting paths, nearest first, on fixed 128-key arrays with no allocation, no
-  deeper than the keys awaited), so a chord's two octaves of one note need two keys, and a bent B
-  and a C beside it two keys among B and C. `Awaited` still names the keys as sent, which the
-  screen lights, and `Awaited::also` the keys bent to of those not yet struck, which it rings
-  faintly (`Shared::also_keys`). While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
+  moved by the chord's shift first, `chord_shift`, then augmenting paths, nearest first, the keys
+  a key bends to after its own, on fixed 128-key arrays with no allocation, no deeper than the
+  keys awaited), so a chord's two octaves of one note need two keys, and a bent B and a C beside
+  it two keys among B and C. `Awaited` still names the keys as sent, which the screen lights;
+  `Awaited::also` the keys bent to of those not yet struck, which it rings faintly
+  (`Shared::also_keys`), and `Awaited::bent` every key bent to, which is no wrong note
+  (`Shared::bent_keys`). While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
   stop, and the synthesizer renders on. While stopped, `Gate::wait_more` counts the time waited
   and how many of the point's keys are struck; when some are and none more for `CHORD_RESET_US`
   (a second of real time), it takes a new snapshot, so they must be struck again. Once every key is struck the point is passed and a new

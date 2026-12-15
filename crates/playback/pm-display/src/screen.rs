@@ -64,9 +64,9 @@ use crate::staff_roll::{self, Reach, StaffLine};
 use crate::text::Text;
 use crate::ui::{DebugTexts, Shapes, outline_rect};
 use crate::view::{
-    self, DrumStrip, DrumTrack, DrumTracks, Fate, Frame, Keys, LaneDrums, LaneSimplify, Lit, Paint,
-    PartView, PianoRoll, label_box, label_fit_up_to, pass_boxes, queue_label, queue_label_up_to,
-    queue_octave, rgb, run_starts,
+    self, Darken, DrumStrip, DrumTrack, DrumTracks, Fate, Frame, Keys, LaneDrums, LaneSimplify,
+    Lit, Paint, PartView, PianoRoll, label_box, label_fit_up_to, pass_boxes, queue_label,
+    queue_label_up_to, queue_octave, rgb, run_starts,
 };
 
 /// The text drawn over the screen.
@@ -286,6 +286,9 @@ pub struct Awaited {
     /// Melodic keys that pass for a key still awaited, besides its own: the keys its bend takes it
     /// to. Each has a faint ring, steady, and is not lit.
     pub also: u128,
+    /// Every melodic key a bend takes a key awaited to, struck or not: such a key held is no wrong
+    /// note.
+    pub bent: u128,
     /// Where the pulse of the keys still awaited stands, from 0 (faint) to 1 (strong).
     pub pulse: f32,
 }
@@ -350,48 +353,59 @@ impl Awaited {
         Some(Letter::from_index(usize::from(self.lane?))?.color())
     }
 
-    /// Draws a glow in the wait lane's color rising from each key still awaited on `keyboard`,
-    /// from the keys (`hit_y`) toward `top`, a little wider than the key: drawn under the notes,
-    /// it shows on either side of the note awaited and above it, however many others cross the
-    /// line. Brighter as the pulse rises; a key struck has none.
+    /// The keys `held` that play no note awaited: their note is none of the awaited keys', or of
+    /// the keys a bend takes them to, in any octave. A key an octave off may still count, as the
+    /// Practice panel's Octaves says, so only a wrong note is told. None while nothing is
+    /// awaited.
+    fn wrong(&self, held: u128) -> u128 {
+        if self.lane.is_none() || self.keys.0 == 0 {
+            return 0;
+        }
+        let notes = (0..128u8)
+            .filter(|&key| (self.keys.0 | self.bent) & (1u128 << key) != 0)
+            .fold(0u16, |notes, key| notes | (1 << (key % 12)));
+        (0..128u8)
+            .filter(|&key| held & (1u128 << key) != 0 && notes & (1 << (key % 12)) == 0)
+            .fold(0, |wrong, key| wrong | (1u128 << key))
+    }
+
+    /// Draws a glow rising from each key still awaited on `keyboard`, from the keys (`hit_y`)
+    /// toward `top`, a little wider than the key: drawn under the notes, it shows on either side of
+    /// the note awaited and above it, however many others cross the line. In the wait lane's
+    /// color, brighter as the pulse rises; once some of the chord is struck, the keys still
+    /// missing glow lighter, so the ones left stand out; a key struck has none. Each key `held`
+    /// that is a wrong note ([`Awaited::wrong`]) glows red.
     fn draw_glow(
         &self,
         canvas: &mut WindowCanvas,
         keyboard: &Keyboard,
         (top, hit_y): (f32, f32),
+        held: u128,
     ) -> Result<(), sdl3::Error> {
-        let (Some((r, g, b)), missing) = (self.lane_color(), self.missing()) else {
+        let Some(color) = self.lane_color() else {
             return Ok(());
         };
-        if missing == 0 {
-            return Ok(());
-        }
         let tall = ((hit_y - top) * AWAITED_GLOW_SHARE).max(0.0);
         if tall < 1.0 {
             return Ok(());
         }
-        let peak = AWAITED_GLOW_ALPHA.0
-            + (AWAITED_GLOW_ALPHA.1 - AWAITED_GLOW_ALPHA.0) * self.pulse.clamp(0.0, 1.0);
-        let band = tall / AWAITED_GLOW_BANDS as f32;
-        let range = keyboard.range();
+        let pulse = self.pulse.clamp(0.0, 1.0);
+        let peak = AWAITED_GLOW_ALPHA.0 + (AWAITED_GLOW_ALPHA.1 - AWAITED_GLOW_ALPHA.0) * pulse;
+        let missing = self.missing();
+        let color = if self.keys.0 & self.struck.0 != 0 {
+            crate::color::mix(color, (255, 255, 255), AWAITED_GLOW_LIGHTER)
+        } else {
+            color
+        };
         canvas.set_blend_mode(BlendMode::Blend);
-        for key in range.first..=range.last {
-            if missing & (1u128 << key) == 0 {
-                continue;
-            }
-            let Some(span) = keyboard.span(key) else {
-                continue;
-            };
-            let pad = (span.w * 0.4).max(3.0);
-            for i in 0..AWAITED_GLOW_BANDS {
-                // Strongest at the keys, fading away up the stage.
-                let fade = 1.0 - i as f32 / AWAITED_GLOW_BANDS as f32;
-                let alpha = (peak * fade * fade).round() as u8;
-                canvas.set_draw_color(Color::RGBA(r, g, b, alpha));
-                let y = hit_y - band * (i + 1) as f32;
-                canvas.fill_rect(FRect::new(span.x - pad, y, span.w + 2.0 * pad, band))?;
-            }
-        }
+        glow(canvas, keyboard, (missing, color, peak), (tall, hit_y))?;
+        let wrong = self.wrong(held);
+        glow(
+            canvas,
+            keyboard,
+            (wrong, WRONG_GLOW, AWAITED_GLOW_ALPHA.1),
+            (tall, hit_y),
+        )?;
         canvas.set_blend_mode(BlendMode::None);
         Ok(())
     }
@@ -663,6 +677,16 @@ pub struct Shown<'a> {
     /// Arrange, while the player arranges [the layout](Shown::layout) on the Stage: `None` the
     /// rest of the time.
     pub arrange: Option<Arrange>,
+}
+
+impl Shown<'_> {
+    /// Which notes that have started are drawn dark: those started before now while wait mode is
+    /// on ([`Awaited::lane`]), so the notes already played stand back from the ones awaited, else
+    /// each as it starts with [`Shown::dim_sounding`].
+    #[must_use]
+    pub fn darken(&self) -> Darken {
+        Darken::of(self.dim_sounding, self.awaited.lane.is_some())
+    }
 }
 
 /// Arrange on the Stage, as the screen draws it: the notes dimmed, each box showing its lane's
@@ -3130,9 +3154,9 @@ impl Screen {
             // The chords' lines under the notes, their names over them.
             draw_roll_chords(canvas, (text, Layer::Lines), &frames, &marks, shown)?;
             // Each key still awaited glows up from the keys behind the notes, so the notes it
-            // waits for stand out from the others crossing the line.
+            // waits for stand out from the others crossing the line; a wrong key held, red.
             if let Some(board) = wait_keys {
-                awaited.draw_glow(canvas, board, (top, hit_y))?;
+                awaited.draw_glow(canvas, board, (top, hit_y), held)?;
             }
             self.draw_notes(canvas, &frames, shown, kinds, &mut lits)?;
             feet = self.draw_chord_lanes(canvas, text, &frames, shown, kinds, &mut lits)?;
@@ -4016,7 +4040,7 @@ impl Screen {
                 key: &key,
                 tempo_map: &shown.song.tempo_map,
                 beat_lines: shown.beat_lines,
-                dim_sounding: shown.dim_sounding,
+                darken: shown.darken(),
                 names: shown.staff_names,
                 durations: shown.staff_durations,
                 held: shown.held,
@@ -4238,7 +4262,7 @@ impl Screen {
                     frame,
                     (&voicing, instrument, tuning),
                     &key_color,
-                    (shown.dim_sounding, silent),
+                    (shown.darken(), silent),
                 )?;
                 if let Some(name) = corner {
                     roll_chords::draw_last(canvas, text, frame, name)?;
@@ -4267,7 +4291,7 @@ impl Screen {
                         color: name_color(c),
                     })
                     .collect();
-                names_lane::draw_cards(canvas, text, frame, &cards, (shown.dim_sounding, silent))?;
+                names_lane::draw_cards(canvas, text, frame, &cards, (shown.darken(), silent))?;
                 let mut coming = voicing.between(frame.now_us, u64::MAX);
                 let first = coming.next();
                 let (now, next) = match first {
@@ -4333,7 +4357,7 @@ impl Screen {
                     (&voicing, &shown.song.tempo_map, clef, bass),
                     &key_color,
                     (
-                        (shown.dim_sounding, silent),
+                        (shown.darken(), silent),
                         shown.staff_names,
                         shown.staff_note_colors,
                     ),
@@ -4373,12 +4397,11 @@ impl Screen {
             for ((chord, &bottom), &h) in shown_cards.iter().zip(&bottoms).zip(&heights) {
                 let top = bottom - h;
                 let keys = chord.played(bass);
-                let started = chord.start_us <= frame.now_us;
                 // Once it has started it goes dark, as a note does, so the next card stands out.
-                let dim = started && shown.dim_sounding;
+                let dim = shown.darken().darkens(chord.start_us, frame.now_us);
                 // While it is played, edged in white, as a falling note being played is.
                 let span = (chord.start_us, chord.end_us);
-                let lit = view::is_lit(span, frame.now_us, silent, shown.dim_sounding);
+                let lit = view::is_lit(span, frame.now_us, silent, shown.darken());
                 draw_chord_length(
                     canvas,
                     frame,
@@ -4422,7 +4445,7 @@ impl Screen {
         frame: &Frame,
         (voicing, tempo_map, clef, bass): (&Voicing, &pm_song::TempoMap, Clef, bool),
         key_color: &dyn Fn(u8) -> Rgb,
-        ((dim_sounding, silent), staff_names, staff_note_colors): ((bool, bool), bool, bool),
+        ((darken, silent), staff_names, staff_note_colors): ((Darken, bool), bool, bool),
     ) -> Result<(), sdl3::Error> {
         let small = text.small();
         let tiny = text.tiny();
@@ -4451,10 +4474,10 @@ impl Screen {
 
         for ((chord, &bottom), &h) in cards.iter().zip(&bottoms).zip(&heights) {
             let top = bottom - h;
-            let dim = dim_sounding && chord.start_us <= frame.now_us;
+            let dim = darken.darkens(chord.start_us, frame.now_us);
             let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
             let span = (chord.start_us, chord.end_us);
-            let lit = view::is_lit(span, frame.now_us, silent, dim_sounding);
+            let lit = view::is_lit(span, frame.now_us, silent, darken);
             let edge = |color: Rgb| if lit { view::LIT } else { tone(color) };
             let keys = chord.played(bass);
             let us_per_q = f64::from(tempo_map.tempo_at(chord.start_us).us_per_quarter.max(1));
@@ -4580,7 +4603,7 @@ impl Screen {
     /// over it and its lower edge at the moment it starts, falling on behind the neck as a card
     /// of keys falls into the keys; and a thin bar up from each string it sounds for as long as
     /// it lasts, in `key_color` of the note the string sounds, hollow for an open string as its
-    /// ring on the neck is. Darker once started, with `dim_sounding`. The chord being played,
+    /// ring on the neck is. Darker once started, as `darken` says. The chord being played,
     /// unless its parts are all `silent`, is edged in white, its row and each string's bar, as a
     /// falling note being played is.
     /// A chord with no shape found is a card with no frets on it, its name over it.
@@ -4591,7 +4614,7 @@ impl Screen {
         frame: &Frame,
         (voicing, instrument, tuning): (&Voicing, LaneInstrument, &Tuning),
         key_color: &dyn Fn(u8) -> Rgb,
-        (dim_sounding, silent): (bool, bool),
+        (darken, silent): (Darken, bool),
     ) -> Result<(), sdl3::Error> {
         let small = text.small();
         let line_h = small.line_height();
@@ -4618,10 +4641,10 @@ impl Screen {
         let mut names = Vec::new();
         for ((chord, &bottom), &h) in cards.iter().zip(&bottoms).zip(&heights) {
             let top = bottom - h;
-            let dim = dim_sounding && chord.start_us <= frame.now_us;
+            let dim = darken.darkens(chord.start_us, frame.now_us);
             let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
             let span = (chord.start_us, chord.end_us);
-            let lit = view::is_lit(span, frame.now_us, silent, dim_sounding);
+            let lit = view::is_lit(span, frame.now_us, silent, darken);
             let fingering = self.fingering(chord.chord, instrument);
             let notes: Vec<Option<u8>> = fingering
                 .as_ref()
@@ -5103,7 +5126,7 @@ impl Screen {
                 },
                 keys,
                 strength: shown.note_strength,
-                dim_sounding: shown.dim_sounding,
+                darken: shown.darken(),
                 bends: shown.bends,
                 bend_join: shown.bend_join,
                 // The last list is the notes in no part, so it is never the part picked out.
@@ -7418,6 +7441,46 @@ const AWAITED_GLOW_ALPHA: (f32, f32) = (110.0, 210.0);
 
 /// The bands the glow fades in.
 const AWAITED_GLOW_BANDS: usize = 40;
+
+/// How far toward white the glow over the keys still awaited goes once some of the chord is
+/// struck.
+const AWAITED_GLOW_LIGHTER: f32 = 0.5;
+
+/// The glow over a key held that is a wrong note, while the song waits.
+const WRONG_GLOW: Rgb = (235, 60, 50);
+
+/// Draws a glow in `color` rising from each of `keys` on `keyboard`, `tall` up from `hit_y`, its
+/// alpha `peak` at the keys and fading away up the stage. The canvas blends.
+fn glow(
+    canvas: &mut WindowCanvas,
+    keyboard: &Keyboard,
+    (keys, (r, g, b), peak): (u128, Rgb, f32),
+    (tall, hit_y): (f32, f32),
+) -> Result<(), sdl3::Error> {
+    if keys == 0 {
+        return Ok(());
+    }
+    let band = tall / AWAITED_GLOW_BANDS as f32;
+    let range = keyboard.range();
+    for key in range.first..=range.last {
+        if keys & (1u128 << key) == 0 {
+            continue;
+        }
+        let Some(span) = keyboard.span(key) else {
+            continue;
+        };
+        let pad = (span.w * 0.4).max(3.0);
+        for i in 0..AWAITED_GLOW_BANDS {
+            // Strongest at the keys, fading away up the stage.
+            let fade = 1.0 - i as f32 / AWAITED_GLOW_BANDS as f32;
+            let alpha = (peak * fade * fade).round() as u8;
+            canvas.set_draw_color(Color::RGBA(r, g, b, alpha));
+            let y = hit_y - band * (i + 1) as f32;
+            canvas.fill_rect(FRect::new(span.x - pad, y, span.w + 2.0 * pad, band))?;
+        }
+    }
+    Ok(())
+}
 
 /// Where the mark of a key awaited goes on the key `span`, of keys standing `h` tall from `y`: its
 /// center and radius, and the key's unlit fill. On a white key it stands above the key's name, where
@@ -11488,6 +11551,7 @@ mod tests {
             keys: (1 << 60 | 1 << 64, 0),
             struck: (1 << 64, 0),
             also: 1 << 61 | 1 << 64,
+            bent: 0,
             pulse: 0.5,
         };
         assert_eq!(awaited.missing(), 1 << 60);
@@ -11501,6 +11565,33 @@ mod tests {
     }
 
     #[test]
+    fn a_key_held_is_wrong_only_when_its_note_is_not_awaited_in_any_octave() {
+        let keys = |list: &[u8]| list.iter().fold(0u128, |all, &k| all | (1u128 << k));
+        let awaited = Awaited {
+            lane: Some(0),
+            keys: (keys(&[46, 53, 58, 62]), 0),
+            ..Awaited::default()
+        };
+        assert_eq!(
+            awaited.wrong(keys(&[58, 41, 61, 60])),
+            keys(&[61, 60]),
+            "C♯ and C"
+        );
+        assert_eq!(awaited.wrong(0), 0);
+        // A bend takes the A♯ to B: a B held is not wrong, whatever its octave.
+        let bends = Awaited {
+            bent: keys(&[59]),
+            ..awaited
+        };
+        assert_eq!(bends.wrong(keys(&[71, 61])), keys(&[61]));
+        let idle = Awaited {
+            keys: (0, 0),
+            ..awaited
+        };
+        assert_eq!(idle.wrong(keys(&[61])), 0, "nothing awaited, nothing wrong");
+    }
+
+    #[test]
     fn a_key_awaited_pulses_in_the_wait_lane_s_color_and_is_solid_once_struck() {
         let b = Letter::from_index(1).unwrap();
         let awaited = Awaited {
@@ -11508,6 +11599,7 @@ mod tests {
             keys: (1 << 60 | 1 << 64, 1 << 36),
             struck: (1 << 64, 0),
             also: 0,
+            bent: 0,
             pulse: 1.0,
         };
         let white = view::WHITE_KEY;
