@@ -173,25 +173,68 @@ fn bits(mut keys: u128) -> impl Iterator<Item = u8> {
 /// How many octaves a pitch class has among the 128 keys: C to G have 11, G♯ to B 10.
 const OCTAVES: u8 = 11;
 
+/// The octaves the keys struck stand from those awaited, all together: the shift, up to `reach`
+/// octaves either way, at which the most keys struck are those awaited moved by it, of
+/// `classes`, each pitch class's octaves `(awaited, pressed)`. A tie goes to the smaller shift,
+/// none first. A chord played an octave low is all an octave low, so a note it has twice (a bass
+/// and the same note above) is taken as the one played with the others.
+fn chord_shift(classes: &[(u16, u16); 12], reach: u8) -> i8 {
+    let most = reach.min(OCTAVES - 1) as i8;
+    let mut best = (0, 0u32);
+    for step in 0..=most {
+        for shift in [-step, step] {
+            let moved = |awaited: u16| {
+                if shift >= 0 {
+                    awaited << shift
+                } else {
+                    awaited >> -shift
+                }
+            };
+            let hits = classes
+                .iter()
+                .map(|&(awaited, pressed)| (moved(awaited) & pressed).count_ones())
+                .sum::<u32>();
+            if hits > best.1 {
+                best = (shift, hits);
+            }
+        }
+    }
+    best.0
+}
+
 /// Of one pitch class's octaves `awaited`, those a key struck stands for, given the octaves
 /// `pressed`, one bit per octave: each struck key stands for one awaited key at most, up to
 /// `reach` octaves away. As many as can be are matched (an awaited octave taking a struck one in
-/// its stead hands its own on), each to its own key first, so with one key struck it is that key
-/// that turns struck on the screen. Neither allocates nor goes deeper than [`OCTAVES`] calls.
-fn match_octaves(awaited: u16, pressed: u16, reach: u8) -> u16 {
+/// its stead hands its own on), each to its key moved by the chord's `shift` first
+/// ([`chord_shift`]), then the nearest to that, so with one key struck it is the key played
+/// with the rest of the chord that turns struck on the screen. Neither allocates nor goes deeper
+/// than [`OCTAVES`] calls.
+fn match_octaves(awaited: u16, pressed: u16, reach: u8, shift: i8) -> u16 {
     const FREE: u8 = u8::MAX;
     /// Finds a struck octave for `octave`, moving the awaited one holding it elsewhere if it can.
-    fn place(octave: u8, pressed: u16, reach: u8, holder: &mut [u8; 11], tried: &mut u16) -> bool {
-        // Nearest first: the key itself, then an octave either side, and so on.
-        for distance in 0..=reach.min(OCTAVES) {
-            let above = (distance > 0).then(|| octave + distance);
-            for key in [octave.checked_sub(distance), above].into_iter().flatten() {
-                if key >= OCTAVES || pressed & (1 << key) == 0 || *tried & (1 << key) != 0 {
+    fn place(
+        octave: u8,
+        (pressed, reach, shift): (u16, u8, i8),
+        holder: &mut [u8; 11],
+        tried: &mut u16,
+    ) -> bool {
+        let target = i16::from(octave) + i16::from(shift);
+        // Nearest the chord's own first: the key moved by the shift, then an octave either side.
+        for distance in 0..2 * i16::from(OCTAVES) {
+            let above = (distance > 0).then_some(target + distance);
+            for key in [Some(target - distance), above].into_iter().flatten() {
+                if !(0..i16::from(OCTAVES)).contains(&key)
+                    || (key - i16::from(octave)).unsigned_abs() > u16::from(reach)
+                {
+                    continue;
+                }
+                let key = key as u8;
+                if pressed & (1 << key) == 0 || *tried & (1 << key) != 0 {
                     continue;
                 }
                 *tried |= 1 << key;
                 let held = holder[usize::from(key)];
-                if held == FREE || place(held, pressed, reach, holder, tried) {
+                if held == FREE || place(held, (pressed, reach, shift), holder, tried) {
                     holder[usize::from(key)] = octave;
                     return true;
                 }
@@ -201,17 +244,22 @@ fn match_octaves(awaited: u16, pressed: u16, reach: u8) -> u16 {
     }
     let mut holder = [FREE; OCTAVES as usize];
     let mut matched = 0;
-    // Each octave struck on its own key first.
+    // Each octave struck on its own key, moved by the shift, first.
     for octave in 0..OCTAVES {
-        if awaited & pressed & (1 << octave) != 0 {
-            holder[usize::from(octave)] = octave;
+        let target = i16::from(octave) + i16::from(shift);
+        if awaited & (1 << octave) != 0
+            && (0..i16::from(OCTAVES)).contains(&target)
+            && (target - i16::from(octave)).unsigned_abs() <= u16::from(reach)
+            && pressed & (1 << target) != 0
+        {
+            holder[target as usize] = octave;
             matched |= 1 << octave;
         }
     }
     for octave in 0..OCTAVES {
         if awaited & (1 << octave) != 0 && matched & (1 << octave) == 0 {
             let mut tried = 0;
-            if place(octave, pressed, reach, &mut holder, &mut tried) {
+            if place(octave, (pressed, reach, shift), &mut holder, &mut tried) {
                 matched |= 1 << octave;
             }
         }
@@ -328,7 +376,8 @@ impl Gate {
     /// Those of `keys` struck since the base. A melodic key counts struck in another octave, up to
     /// `octaves` away, each key struck standing for one key awaited only: a point with one note in
     /// two octaves needs two keys of that note struck ([`match_octaves`]), while a chord may still
-    /// be played partly an octave off. A drum key counts struck on any channel: a keyboard read on
+    /// be played partly an octave off; which of a note's octaves a key stands for follows where
+    /// the rest of the chord was played ([`chord_shift`]). A drum key counts struck on any channel: a keyboard read on
     /// its hands' channels (a Yamaha arranger's 1 to 4) never sends the drum channel, and plays a
     /// kit there as keys, so a lane of drums would otherwise wait for ever.
     fn struck(&self, keys: u128, drum: bool, octaves: u8) -> u128 {
@@ -340,22 +389,25 @@ impl Gate {
                 .filter(|&key| moved(key, true) || moved(key, false))
                 .fold(0, |struck, key| struck | (1u128 << key));
         }
-        let mut struck = 0;
-        for class in 0..12u8 {
-            let (mut awaited, mut pressed) = (0u16, 0u16);
+        let mut classes = [(0u16, 0u16); 12];
+        for (class, (awaited, pressed)) in (0..12u8).zip(&mut classes) {
             for octave in (0..OCTAVES).filter(|octave| class + 12 * octave < 128) {
                 let key = class + 12 * octave;
                 if keys & (1u128 << key) != 0 {
-                    awaited |= 1 << octave;
+                    *awaited |= 1 << octave;
                 }
                 if moved(key, false) {
-                    pressed |= 1 << octave;
+                    *pressed |= 1 << octave;
                 }
             }
+        }
+        let shift = chord_shift(&classes, octaves);
+        let mut struck = 0;
+        for (class, &(awaited, pressed)) in (0..12u8).zip(&classes) {
             if awaited == 0 {
                 continue;
             }
-            let matched = match_octaves(awaited, pressed, octaves);
+            let matched = match_octaves(awaited, pressed, octaves, shift);
             for octave in 0..OCTAVES {
                 if matched & (1 << octave) != 0 {
                     struck |= 1u128 << (class + 12 * octave);
@@ -570,34 +622,83 @@ mod tests {
     }
 
     #[test]
+    fn a_chord_played_an_octave_off_lights_the_notes_played_with_it_not_the_bass() {
+        // A♯2 in the bass under F3, A♯3 and D4.
+        let chord = [46, 53, 58, 62];
+        let point = || {
+            let presses = Arc::new(Presses::default());
+            let points = Arc::new(WaitPoints::new(chord.map(|key| (0, key, false))));
+            (Gate::new(points, Arc::clone(&presses), 0), presses)
+        };
+        // The three upper notes an octave low: the A♯ struck is the one played with F and D.
+        let (gate, presses) = point();
+        for key in [41, 46, 50] {
+            presses.press(key, false);
+        }
+        let struck = gate.awaited(0, 1).unwrap().struck_keys;
+        assert_eq!(struck, keys(&[53, 58, 62]), "the bass still awaited");
+        // As written, the same.
+        let (gate, presses) = point();
+        for key in [53, 58, 62] {
+            presses.press(key, false);
+        }
+        assert_eq!(gate.awaited(0, 1).unwrap().struck_keys, keys(&[53, 58, 62]));
+        // The bass alone is the bass.
+        let (gate, presses) = point();
+        presses.press(46, false);
+        assert_eq!(gate.awaited(0, 1).unwrap().struck_keys, keys(&[46]));
+        // An octave low, with the bass an octave low too: all four.
+        let (gate, presses) = point();
+        for key in [34, 41, 46, 50] {
+            presses.press(key, false);
+        }
+        assert!(gate.complete(0, 1));
+        assert!(!gate.complete(0, 0), "not the keys themselves");
+    }
+
+    #[test]
+    fn the_chord_s_shift_is_where_most_keys_struck_fall() {
+        let one = |awaited: u16, pressed: u16| {
+            let mut classes = [(0, 0); 12];
+            classes[0] = (awaited, pressed);
+            classes
+        };
+        assert_eq!(chord_shift(&one(0b1000, 0b0100), 1), -1);
+        assert_eq!(chord_shift(&one(0b1000, 0b1_0000), 1), 1);
+        assert_eq!(chord_shift(&one(0b1000, 0b1_0000), 0), 0, "out of reach");
+        assert_eq!(chord_shift(&one(0b1100, 0b1000), 1), 0, "a tie keeps none");
+        assert_eq!(chord_shift(&one(0b1000, 0), 1), 0, "nothing struck");
+    }
+
+    #[test]
     fn each_key_struck_stands_for_one_octave_awaited() {
         let octaves = |list: &[u8]| list.iter().fold(0u16, |all, o| all | (1 << o));
         // Both matched by moving 4 up to 5 so 3 can take 4.
         assert_eq!(
-            match_octaves(octaves(&[3, 4]), octaves(&[4, 5]), 1),
+            match_octaves(octaves(&[3, 4]), octaves(&[4, 5]), 1, 0),
             octaves(&[3, 4])
         );
         // One key struck: its own octave is the one matched.
         assert_eq!(
-            match_octaves(octaves(&[3, 4]), octaves(&[4]), 1),
+            match_octaves(octaves(&[3, 4]), octaves(&[4]), 1, 0),
             octaves(&[4])
         );
         assert_eq!(
-            match_octaves(octaves(&[3, 4]), octaves(&[3]), 1),
+            match_octaves(octaves(&[3, 4]), octaves(&[3]), 1, 0),
             octaves(&[3])
         );
         assert_eq!(
-            match_octaves(octaves(&[3, 4]), octaves(&[4, 5]), 0),
+            match_octaves(octaves(&[3, 4]), octaves(&[4, 5]), 0, 0),
             octaves(&[4])
         );
-        assert_eq!(match_octaves(octaves(&[3, 4]), octaves(&[6]), 1), 0);
+        assert_eq!(match_octaves(octaves(&[3, 4]), octaves(&[6]), 1, 0), 0);
         assert_eq!(
-            match_octaves(octaves(&[3, 4]), octaves(&[0, 10]), ANY_OCTAVE),
+            match_octaves(octaves(&[3, 4]), octaves(&[0, 10]), ANY_OCTAVE, 0),
             octaves(&[3, 4])
         );
         // Three awaited, three struck, all a step off: a chain of hand-ons.
         assert_eq!(
-            match_octaves(octaves(&[2, 3, 4]), octaves(&[3, 4, 5]), 1),
+            match_octaves(octaves(&[2, 3, 4]), octaves(&[3, 4, 5]), 1, 0),
             octaves(&[2, 3, 4])
         );
     }
