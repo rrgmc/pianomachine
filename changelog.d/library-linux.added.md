@@ -1,0 +1,2 @@
+- The song library on Linux: `pianomachine-library`, a Debian package of its own for amd64 and arm64 that needs no screen. Its service is installed switched off; `sudo systemctl enable --now pm-library` starts it now and at every boot.
+- The Linux tarball and the portable copies for Windows and Linux carry the song library, `pm-library`, beside the other programs.

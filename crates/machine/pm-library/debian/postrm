@@ -1,0 +1,18 @@
+#!/bin/sh
+# Tells systemd the unit has gone. prerm already stopped and disabled it.
+#
+# **Deliberately not removed, even on purge: the pm-library user and /var/lib/pm-library.** That
+# folder holds the home's packages, and a purge that silently discarded them would be the wrong
+# trade for tidiness. `sudo rm -r /var/lib/pm-library && sudo userdel pm-library` is one line for
+# anybody who means it.
+set -e
+
+case "$1" in
+  remove | purge)
+    if [ -d /run/systemd/system ]; then
+      systemctl daemon-reload >/dev/null 2>&1 || true
+    fi
+    ;;
+esac
+
+exit 0

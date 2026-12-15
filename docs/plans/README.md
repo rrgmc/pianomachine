@@ -14,4 +14,3 @@ only this file means nothing is being built to a plan. The convention is
 | [`ipad.md`](ipad.md) | The whole app on an iPad: the shell (done), the device, settings, Bluetooth MIDI |
 | [`wait-mode.md`](wait-mode.md) | Wait mode: the song stops at each note of the wait lane until the player strikes it |
 | [`phone.md`](phone.md) | The app on a phone, built: what is left to check on an iPhone, an Android phone and with a MIDI keyboard |
-| [`library.md`](library.md) | The song library: `pm-library` holding the home's packages, and devices taking songs from it |

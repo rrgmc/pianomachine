@@ -22,6 +22,7 @@ packages what is staged.
 | `tools/platform/windows/installer.sh` | Inno Setup installer (`installer.iss`, `webview2.iss`, `inno.sh`) | `dist/setup/windows/pianomachine-setup-<v>-windows-x86_64.exe` |
 | `tools/dist/portable.sh` | the portable copy, Windows or (from the container) Linux | `dist/portable/<os>/pianomachine-portable-<v>-<os>-<arch>.{zip,tar.gz}` |
 | `tools/platform/linux/deb.sh` | the `.deb`, in Docker | `dist/deb/linux/pianomachine_<v>-1_<amd64,arm64>.deb` |
+| `tools/platform/linux/deb.sh --library` | the song library's own `.deb`, its unit disabled, in Docker | `dist/deb/linux/pianomachine-library_<v>-1_<amd64,arm64>.deb` |
 | `tools/platform/linux/tarball.sh` | the tarball with `install.sh`, in Docker | `dist/tarball/linux/pianomachine-<v>-<target>.tar.gz` |
 | `tools/platform/linux/portable.sh` | the Linux portable copy, in Docker | `dist/portable/linux/...tar.gz` |
 | `tools/platform/macos/app-bundle.sh` | an `.app` per windowed program | `dist/macos/*.app` |
@@ -77,6 +78,13 @@ for; the X11 and Wayland client libraries are Recommends. It installs the deskto
 definitions from `crates/machine/pianomachine/linux/` and `tools/cmd/pm-package-builder/linux/`,
 which are also what `--register` writes per user, and the
 256-pixel icons. Debian's triggers refresh the caches; there are no maintainer scripts.
+
+**`--library` builds `pianomachine-library` instead**, from the same staging: `pm-library`, its
+systemd unit installed disabled, and the maintainer scripts that make its system user (see
+[the library's notes](library.md#on-linux-a-package-of-its-own-its-service-disabled)). Both
+packages land in `dist/deb/linux`; `verify-deb.sh` picks each by name (`pianomachine_*`,
+`pianomachine-library_*` with `--library`). The tarball and the portable copies carry `pm-library`
+too, headless on Linux; `tarball-in-container.sh` fails if it links webkit, GTK or an appindicator.
 
 `verify-deb.sh` installs the package in a clean Debian container with Depends alone, starts every
 program, has the app draw one frame through SDL's dummy video driver (`--screenshot`), validates the

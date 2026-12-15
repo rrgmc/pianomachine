@@ -1,0 +1,39 @@
+[Unit]
+# The song library as a service: on Linux it starts with the computer rather than at a sign-in,
+# because the box it runs on may have nobody signing in. See `On a desktop the library lives in the
+# icon bar; it can start at sign-in; Linux gets a package` in docs/decisions/library.md.
+#
+# **Shipped by the package and not enabled by it.** Enabling it opens port 7372 on every interface,
+# and installing a package should not by itself do that. `sudo systemctl enable --now pm-library` is
+# the decision, and it is the one `pm-library --autostart` names on Linux.
+Description=PM Library, the home's song library for PianoMachine
+Documentation=https://github.com/rrgmc/pianomachine
+# The library advertises itself over mDNS and devices reach it by address, so it wants an address
+# before it starts. Neither is fatal without one: the listener binds every interface regardless.
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+# The account the package's postinst creates: a system user with no login shell and its own group.
+User=pm-library
+Group=pm-library
+# **`--data-dir` rather than the XDG folders under a home**: the library keeps its settings, its
+# packages and its log in one folder, and one folder under /var/lib is where a service's state
+# belongs. `StateDirectory` creates it, owned by the user above, on the first start.
+StateDirectory=pm-library
+StateDirectoryMode=0750
+# No `--port`: the library's own default, every interface on 7372, is what devices in other rooms
+# look for.
+ExecStart=/usr/bin/pm-library --data-dir /var/lib/pm-library
+Restart=on-failure
+RestartSec=5s
+
+# Hardening that costs the library nothing: it writes only its own folder.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

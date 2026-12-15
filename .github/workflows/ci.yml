@@ -57,8 +57,9 @@ env:
 
 jobs:
   # What moved: docs-only and version-only changes build nothing. `ignore` lists what no job here
-  # reads (the release scripts, developer tools, the Taskfile, which CI does not use, and the website,
-  # which pages.yml publishes); `code-paths` takes back the one file in them that the linux job runs.
+  # reads (the release scripts, developer tools, the Taskfile, which CI does not use, the website,
+  # which pages.yml publishes, and the song library's unit and maintainer scripts, which only its
+  # .deb reads); `code-paths` takes back the one file in them that the linux job runs.
   # The iOS and Android shells and their scripts are components the main build does not read, so
   # changes there skip it; an Android or iOS one runs the `android` or `ios` job instead. The app libraries' crates are under crates/ and build as usual, apart
   # from their `ffi.rs`, which only the iOS or Android target compiles.
@@ -77,7 +78,7 @@ jobs:
     uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.12.0
     with:
       version-files: Cargo.toml
-      ignore: tools/dev/ tools/dist/ tools/platform/ Taskfile.yml site/
+      ignore: tools/dev/ tools/dist/ tools/platform/ Taskfile.yml site/ crates/machine/pm-library/debian/ crates/machine/pm-library/linux/
       code-paths: tools/platform/linux/apt-deps.sh
       components: |
         ios: ports/machine/ios tools/port/machine/ios tools/port/font.sh crates/machine/pm-machine-ios/src/ffi.rs crates/machine/pianomachine/src/phone.rs */ios.rs

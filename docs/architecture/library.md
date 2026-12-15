@@ -96,6 +96,28 @@ fault). The Windows setup runs `pm-library.exe --autostart on` for its ticked ta
 `--autostart off` when the value names its own copy; the macOS uninstaller runs `--autostart off` as
 the user who ran `sudo`.
 
+## On Linux: a package of its own, its service disabled
+
+A Linux library is headless (`tools/dist/bin.sh` builds it without `desktop` there) and rides in
+the tarball and the portable copy beside the other programs. On Debian it is **a package of its
+own, `pianomachine-library`** (KaraokeMachine's `karaokemachine-library`; [the
+copies](from-karaokemachine.md#the-song-library-pm-library-pm-machine-core)), built by
+`tools/platform/linux/deb.sh --library` from the same staged `pm-library` and holding nothing of the
+app's, so a computer with no screen takes no SDL libraries:
+
+| Path | What |
+|---|---|
+| `/usr/bin/pm-library` | the program, stripped; Depends are what `dpkg-shlibdeps` reads (glibc, libgcc) and `passwd` |
+| `/usr/lib/systemd/system/pm-library.service` | `crates/machine/pm-library/linux/pm-library.service`: `User=`/`Group=pm-library`, `StateDirectory=pm-library` (mode 0750), `ExecStart=/usr/bin/pm-library --data-dir /var/lib/pm-library` on the default port, `Restart=on-failure`, `ProtectSystem=full`, `ProtectHome=read-only`, `WantedBy=multi-user.target` |
+| `DEBIAN/{postinst,prerm,postrm}` | `crates/machine/pm-library/debian/`: postinst makes the `pm-library` system user (`useradd`, no login shell, home `/var/lib/pm-library`) and `daemon-reload`s, restarting the unit only if it was already enabled (an upgrade); prerm stops and disables it on `remove`, while the unit file still exists; postrm `daemon-reload`s. **Nothing enables the unit**, and neither removal nor purge deletes the user or `/var/lib/pm-library`, which holds the home's packages |
+
+`/usr/lib` rather than KaraokeMachine's `/lib`: Debian 13 has merged `/usr`. `pm-library --autostart`
+on Linux names the same unit (`sudo systemctl enable --now pm-library`). `verify-deb.sh --library`
+installs the package alone in a clean `debian:13-slim`, checks the account, that no `.wants` link
+names the unit (the image has no systemd, and an enabled unit *is* that link), that `--autostart on`
+fails naming the unit, that the library serves as `pm-library` from its data folder, and that
+removing it keeps the user. Starting the unit through systemd is left to a real machine.
+
 ## A device's side: `pm_machine_core::library`
 
 | Piece | Does |

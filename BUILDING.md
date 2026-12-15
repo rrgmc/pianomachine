@@ -290,7 +290,8 @@ task dist:bin ZIP=1    # ...and a versioned archive of each
 builds the release and gathers the app, the Package Builder, the song library and `pm-pack` into one
 folder, with nothing to install: the instrument bank and the pages are inside them. The Windows setup
 program and the macOS package carry the song library as a component of its own (`PM Library`); the
-Linux carriers and the portable copies do not carry it yet. `dist/bin` holds the ones to
+portable copies and the Linux tarball carry it beside the other programs, and on Debian it is a
+package of its own (below). `dist/bin` holds the ones to
 double-click and `dist/bin-console` the ones to type, which print `--help` and the log to the
 terminal. On Windows these are GUI-subsystem executables, which open no console beside their window,
 and their `-console` twins. On macOS they are the `.app` bundles and the bare executables. `NO_MIDI=1` leaves MIDI out of the app.
@@ -301,7 +302,15 @@ The release carriers are built from those folders, with the same scripts the rel
 
 - `task dist:windows`: the setup program, tested by installing it into a scratch folder, and the
   portable copy; needs [Inno Setup 6](https://jrsoftware.org/isinfo.php).
-- `task dist:linux`: the `.deb`, the tarball and the portable copy, built and checked in Docker.
+- `task dist:linux`: the two `.deb`s, the tarball and the portable copy, built and checked in
+  Docker. `task dist:deb:library` (`tools/platform/linux/deb.sh --library`) builds the song
+  library's own package, `pianomachine-library`, alone: `pm-library` without the `desktop` feature,
+  its systemd unit (`crates/machine/pm-library/linux/pm-library.service`) installed **disabled**,
+  and maintainer scripts (`crates/machine/pm-library/debian`) that make the `pm-library` system
+  user. `task verify:deb:library` installs it alone in a clean Debian container and checks the
+  account, that the unit is linked into no target, that `--autostart` refuses, and that the library
+  serves as its user; the container has no systemd, so starting the unit itself is left to a real
+  machine.
 - `task dist:macos`: the `.pkg`, unsigned, for the Mac that built it.
 - `task build:ios RELEASE=1 DEVICE=1 IPA=1`: the unsigned `.ipa`, for the iPhone and the iPad.
 - `task build:android RELEASE=1` with the release key named (above): the `.apk`, with

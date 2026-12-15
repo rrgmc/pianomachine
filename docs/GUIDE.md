@@ -1713,8 +1713,10 @@ A **song library** is one computer in the house that keeps packages for every Pi
 home network: put a package there once, and every phone, tablet, television and computer that uses
 the library lists its songs. The library is a program of its own, **PM Library** (`pm-library`),
 with no sound; it runs on a computer that stays on. The Windows setup program and the macOS package
-install it (the **PM Library** component); on Linux it is not in the downloads yet, and
-[BUILDING.md](../BUILDING.md#the-song-library) says how to run it from source.
+install it (the **PM Library** component), and the portable copies and the Linux tarball hold it
+beside the other programs. On Debian, Ubuntu and Raspberry Pi OS it is a package of its own,
+`pianomachine-library`, which needs no screen and none of the app:
+`sudo apt install ./pianomachine-library_<version>-1_amd64.deb` (`arm64` on a Raspberry Pi).
 
 **On Windows and macOS it lives in the icon bar**: the notification area on Windows, the menu bar on
 macOS. Started from the Start menu or Applications, it puts its icon there and opens its page in a
@@ -1740,8 +1742,22 @@ The Windows setup offers it as **Start the song library when I sign in**, ticked
 library asks once, at its first start. After that, **Start when I sign in** on the Library tab of its
 page switches it on and off, and so does `pm-library --autostart on` or `off`, typed. It is the
 operating system's own setting, so turning the library off in Task Manager's Startup tab or in
-macOS's Login Items shows on the page too; macOS asks you to allow it there the first time. Uninstalling takes it away. On Linux the library starts with the computer as
-a service instead, and the page says so.
+macOS's Login Items shows on the page too; macOS asks you to allow it there the first time.
+Uninstalling takes it away.
+
+**On Linux the library starts with the computer instead**, as a service, and the page says so. The
+`pianomachine-library` package installs the service **switched off**, since installing a package
+should not by itself open a port on the network:
+
+    sudo systemctl enable --now pm-library     # start it now, and at every boot
+    sudo systemctl disable --now pm-library    # stop it, and stop starting it
+
+It runs as its own system user, `pm-library`, and keeps its packages, settings and log in
+`/var/lib/pm-library`; `journalctl -u pm-library` shows the code it printed. Removing the package,
+even with `purge`, keeps that folder and the user, since the folder holds the home's packages:
+`sudo rm -r /var/lib/pm-library && sudo userdel pm-library` removes them too. From the tarball or a
+portable copy, `./pm-library` serves until it is stopped, from `~/.local/share/pianomachine-library`
+unless given `--data-dir`.
 
 **A read password**, set on the Library tab, keeps devices that do not know it from copying the
 library's packages; a device asks for it once, when it is chosen, and keeps a token rather than the

@@ -150,7 +150,8 @@ whose Songs tab sends packages as the admin page does.
 the page in a window, which closing leaves running and *Quit* stops; `pm-library --autostart on`
 and `off` owning the sign-in registration, offered by the setup and the page; on Linux no icon, and
 a `pianomachine-library` `.deb` of its own with a systemd unit installed disabled. Built after the
-core ([the plan](../plans/library.md)).
+core; on Linux the tarball and the portable copy carry the program as well, for a computer that is
+not Debian's.
 
 **Closing the window leaves the library running.** A program somebody thinks they closed should not
 go on running unseen, but the library is the opposite case: a service the devices in other rooms

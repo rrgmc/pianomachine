@@ -7,9 +7,9 @@
 #   tools/platform/linux/verify-tarball.sh                    # Debian 13 and Fedora 42
 #   tools/platform/linux/verify-tarball.sh --image fedora:42  # one image
 #
-# In each it checks that every program starts with nothing inherited, that the app draws a frame
-# with SDL's dummy video driver, and that install.sh puts the menu entries under ~/.local/share and
-# `install.sh --uninstall` takes them away. The lists in runtime-deps.sh are what make it pass, and
+# In each it checks that every program, the song library among them, starts with nothing inherited,
+# that the app draws a frame with SDL's dummy video driver, and that install.sh puts the menu entries
+# under ~/.local/share and `install.sh --uninstall` takes them away. The lists in runtime-deps.sh are what make it pass, and
 # the README the tarball carries prints the same lists.
 
 set -euo pipefail
@@ -58,6 +58,7 @@ check_folder() { # <folder>
     env -i HOME=/tmp PATH=/usr/bin:/bin "./$program" --help >/dev/null || fail "$program will not start"
   done
   env -i HOME=/tmp PATH=/usr/bin:/bin ./pm-package-builder --version
+  env -i HOME=/tmp PATH=/usr/bin:/bin ./pm-library --version || fail "pm-library will not start"
   out="$(./pm-pack 2>&1 || true)"
   case "$out" in *usage*) ;; *) fail "pm-pack: $out" ;; esac
   env -i HOME=/tmp/frame PATH=/usr/bin:/bin SDL_VIDEO_DRIVER=dummy \
