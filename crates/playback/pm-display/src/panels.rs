@@ -17,7 +17,7 @@ use sdl3::render::{FRect, WindowCanvas};
 use sm_locale::Catalog;
 
 use crate::color::Scheme;
-use crate::controls::{ControlHit, Controls};
+use crate::controls::{ControlHit, Controls, WaitOctaves};
 use crate::described::{
     DescribedControl, DescribedGroup, DescribedRow, DescribedSection, PanelDescription,
 };
@@ -291,6 +291,8 @@ pub enum SideHit {
     Control(ControlHit),
     /// The click louder (`true`) or quieter, as `]` and `[`.
     ClickVolume(bool),
+    /// In which octaves wait mode takes a note awaited.
+    WaitOctaves(WaitOctaves),
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one.
     LyricsTwoLines,
     /// Where the lyrics' strip sits: at the top or at the bottom.
@@ -1293,8 +1295,8 @@ fn speed_row(rows: &mut Rows, state: &PanelState) {
     );
 }
 
-/// Wait mode's row: its switch, greyed out with no MIDI input connected; none in a build without
-/// MIDI, which has no instrument to wait for.
+/// Wait mode's rows: its switch, and in which octaves it takes a note, greyed out with no MIDI
+/// input connected; none in a build without MIDI, which has no instrument to wait for.
 fn wait_row(rows: &mut Rows, state: &PanelState) {
     let c = &state.controls;
     if !c.midi {
@@ -1308,6 +1310,19 @@ fn wait_row(rows: &mut Rows, state: &PanelState) {
             &label,
             Some(&w("panel-wait-hint")),
             Control::Switch(c.wait, SideHit::Control(ControlHit::Wait)),
+        );
+        let choices: Vec<String> = WaitOctaves::ALL.iter().map(|&o| w(o.key())).collect();
+        rows.row(
+            &w("panel-wait-octaves"),
+            Some(&w("panel-wait-octaves-hint")),
+            Control::Choice(
+                choices,
+                WaitOctaves::ALL.iter().position(|&o| o == c.wait_octaves),
+                WaitOctaves::ALL
+                    .iter()
+                    .map(|&o| SideHit::WaitOctaves(o))
+                    .collect(),
+            ),
         );
     } else {
         rows.row(
@@ -2595,14 +2610,17 @@ mod tests {
             wait: true,
             ..state().controls
         };
+        let any = SideHit::WaitOctaves(WaitOctaves::Any);
         let layout = practice(with(true, true));
         assert!(has(&layout, wait) && says(&layout, "Wait for me"));
+        assert!(has(&layout, any) && says(&layout, "Octaves"));
         // No input: greyed out, nothing to switch, and the hint says why.
         let layout = practice(with(true, false));
-        assert!(!has(&layout, wait));
+        assert!(!has(&layout, wait) && !has(&layout, any));
         assert!(says(&layout, "Wait for me") && says(&layout, "Needs a MIDI input"));
         // No MIDI in the build: no row at all.
         let layout = practice(with(false, true));
         assert!(!has(&layout, wait) && !says(&layout, "Wait for me"));
+        assert!(!has(&layout, any));
     }
 }

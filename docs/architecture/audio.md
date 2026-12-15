@@ -62,8 +62,9 @@ and an allocation or a lock in the callback is how one happens. So:
 `Command`: `Load(song, parts, number)`, `Play`, `Pause`, `Seek(us)`, `Synth(synthesizer)`, and the
 practice aids' settings: `Speed(percent)`, `Loop(Option<(A, B)>)`, `Transpose(semitones)`,
 `Metronome(on)`, `CountIn(on)`, `ClickVolume(percent)`; `MidiOut(on)`, which sends the song to the MIDI port or back
-to the synthesizer; and `Wait(Option<Arc<WaitPoints>>)`, wait mode on or off. The player keeps the speed, the metronome and the count-in and gives them to every
-song loaded; the loop, the transpose and the wait points belong to the song.
+to the synthesizer; `Wait(Option<Arc<WaitPoints>>)`, wait mode on or off; and
+`WaitOctaves(reach)`, how many octaves away a key awaited may be struck. The player keeps the
+speed, the metronome, the count-in and the octave reach and gives them to every song loaded; the loop, the transpose and the wait points belong to the song.
 
 `Shared`: `song` (the `Load` number the position belongs to), `position_us`, `playing`,
 `counting_in` (the clicks a count-in has still to give), `mutes`, `midi_dropped` (messages the
@@ -160,7 +161,11 @@ from the app would.
   on it. Melodic keys are compared transposed, as they are sent; drums never are; mutes do not
   matter. A drum key counts struck on either count, the drums' or the melodic keys': a keyboard
   read on its hands' channels (a Yamaha arranger's 1 to 4) never sends channel 10 and plays a kit
-  as keys there, so a lane of drums waited for ever on it. A drum pad never counts for a key. While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
+  as keys there, so a lane of drums waited for ever on it. A drum pad never counts for a key.
+  A melodic key counts struck when its count or that of the same note up to the reach's octaves
+  away moved (`Sequencer::set_wait_octaves`: 1 by default, `WAIT_OCTAVES`; 0 the key alone;
+  `ANY_OCTAVE` any), each awaited key on its own, so one strike can stand for a chord's two
+  octaves of one note; `Awaited` still names the keys as sent, which the screen lights. While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)
   stop, and the synthesizer renders on. Once every key is struck the point is passed and a new
   snapshot taken; a key struck before the position reaches its point counts, so a player ahead is
   never stopped, while a key held from before has to be struck again.
