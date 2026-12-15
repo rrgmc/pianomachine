@@ -55,4 +55,5 @@ error-too-large = Esse arquivo é maior do que a biblioteca de músicas aceita.
 error-no-song = Uma biblioteca de músicas não tem música aberta.
 error-rejected = A biblioteca de músicas não pôde aceitar isso.
 error-unavailable = A biblioteca de músicas não pode fazer isso agora. Tente de novo em um momento.
+error-password-needed = Isso pede a senha de leitura.
 error-internal = Algo deu errado na biblioteca de músicas.

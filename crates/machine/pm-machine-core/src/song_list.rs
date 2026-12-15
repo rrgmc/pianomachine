@@ -125,6 +125,13 @@ pub struct SongList {
     pub packages_dir: Option<PathBuf>,
     /// Every folder the catalog is read from, to read again when a package is added.
     pub package_dirs: Vec<PathBuf>,
+    /// The data folder's `library` folder, where a song library's copy is kept.
+    library_root: Option<PathBuf>,
+    /// The song library's copy of its packages, read after `package_dirs`, while one is used.
+    library_copy: Option<PathBuf>,
+    /// The song library followed: its copy kept up to date on a thread, while one is used and the
+    /// app follows it (never in a screenshot).
+    library: Option<crate::library::Link>,
     /// What the last package opened from outside came to, shown under the songs.
     pub added: Option<String>,
     /// The search, the filters and the songs they match.
@@ -259,7 +266,11 @@ impl SongList {
         let folder = song_folder
             .filter(|dir| dir.is_dir())
             .or_else(|| open_song_folder(settings));
-        let catalog = Catalog::scan_with(&dirs, folder.as_deref());
+        let library_root = crate::library::root();
+        let library_copy = (library_root.as_deref())
+            .zip(settings.library.as_ref())
+            .map(|(root, choice)| crate::library::copy_dir(root, &choice.id));
+        let catalog = Catalog::scan_beside(&dirs, library_copy.as_deref(), folder.as_deref());
         tracing::info!(
             packages = catalog.packages.len(),
             songs = catalog.songs.len(),
@@ -272,6 +283,9 @@ impl SongList {
             checks: None,
             packages_dir,
             package_dirs: dirs,
+            library_root,
+            library_copy,
+            library: None,
             added: None,
             browser,
             language_list: None,
@@ -1167,7 +1181,7 @@ impl SongList {
     /// Reads the packages and the folder of loose files again, tells the problems found, and
     /// starts checking the songs afresh.
     fn rescan(&mut self) {
-        self.catalog = Catalog::scan_with(&self.package_dirs, self.song_folder.as_deref());
+        self.catalog = self.scan();
         let problems = self.catalog.problems.clone();
         self.tell(Told::Problems(problems));
         self.checks = None;
@@ -1234,18 +1248,7 @@ impl SongList {
         match opened::place_package(path, &self.package_dirs, self.packages_dir.as_deref()) {
             Ok((package, placed)) => {
                 tracing::info!(package = %path.display(), ?placed, "package opened");
-                self.catalog = Catalog::scan_with(&self.package_dirs, self.song_folder.as_deref());
-                let language = self.browser.language.take();
-                self.browser = Browser::new(
-                    &self.catalog,
-                    std::mem::take(&mut self.browser.recent),
-                    std::mem::take(&mut self.browser.folders),
-                );
-                self.browser.set_language(
-                    &self.catalog,
-                    language.or_else(|| settings.song_language.clone()),
-                );
-                self.check_songs();
+                self.reread(settings);
                 let songs = package.manifest.songs.len();
                 let said = say_with(
                     "songs-added",
@@ -1263,6 +1266,131 @@ impl SongList {
                 self.fail(why.clone());
                 Err(why)
             }
+        }
+    }
+
+    /// The catalog as the folders hold it now: the device's own packages, the song library's
+    /// copy after them, and the folder of loose files last.
+    fn scan(&self) -> Catalog {
+        Catalog::scan_beside(
+            &self.package_dirs,
+            self.library_copy.as_deref(),
+            self.song_folder.as_deref(),
+        )
+    }
+
+    /// Reads the catalog again and lists it, keeping the search's language, Recent and the
+    /// folders, and checks the songs afresh.
+    fn reread(&mut self, settings: &Settings) {
+        self.catalog = self.scan();
+        let language = self.browser.language.take();
+        self.browser = Browser::new(
+            &self.catalog,
+            std::mem::take(&mut self.browser.recent),
+            std::mem::take(&mut self.browser.folders),
+        );
+        self.browser.set_language(
+            &self.catalog,
+            language.or_else(|| settings.song_language.clone()),
+        );
+        self.checks = None;
+        self.check_songs();
+    }
+
+    // -- The song library ----------------------------------------------------------------------
+
+    /// Follows the song library the settings name, if one: its copy brought up to date now and
+    /// every few minutes, on a thread. Called once the app runs, never for a screenshot.
+    pub fn follow_library(&mut self, settings: &Settings) {
+        if let (Some(root), Some(choice)) = (&self.library_root, &settings.library) {
+            self.library = Some(crate::library::Link::start(root, choice.clone()));
+        }
+    }
+
+    /// Uses `choice` from now on, in place of any library used before, whose copy is deleted;
+    /// the settings keep it, and the song list reads its copy as it arrives.
+    pub fn use_library(&mut self, choice: crate::library::LibraryChoice, settings: &mut Settings) {
+        let Some(root) = self.library_root.clone() else {
+            return;
+        };
+        if let Some(before) = settings.library.as_ref().filter(|b| b.id != choice.id) {
+            crate::library::forget(&root, &before.id);
+        }
+        self.library = None;
+        self.library_copy = Some(crate::library::copy_dir(&root, &choice.id));
+        self.library = Some(crate::library::Link::start(&root, choice.clone()));
+        remember(settings, |s| s.library = Some(choice));
+        self.reread(settings);
+    }
+
+    /// Stops using the song library: its copy is deleted, its songs leave the list.
+    pub fn leave_library(&mut self, settings: &mut Settings) {
+        self.library = None;
+        self.library_copy = None;
+        if let (Some(root), Some(choice)) = (&self.library_root, &settings.library) {
+            crate::library::forget(root, &choice.id);
+        }
+        remember(settings, |s| s.library = None);
+        self.reread(settings);
+    }
+
+    /// Takes what the song library's thread found since the last frame: the list read again when
+    /// a package arrived or went, the address kept when the library moved. Once a frame.
+    pub fn collect_library(&mut self, settings: &mut Settings) {
+        let Some(link) = &mut self.library else {
+            return;
+        };
+        let news = link.take_news();
+        if let Some(address) = news.moved_to {
+            remember(settings, |s| {
+                if let Some(choice) = &mut s.library {
+                    choice.address = address;
+                }
+            });
+        }
+        if news.changed {
+            self.reread(settings);
+        }
+    }
+
+    /// Whether package `at` of the catalog is the song library's copy, not the device's own.
+    #[must_use]
+    pub fn is_library_package(&self, at: usize) -> bool {
+        let (Some(copy), Some(package)) = (&self.library_copy, self.catalog.packages.get(at))
+        else {
+            return false;
+        };
+        package.path.starts_with(copy)
+    }
+
+    /// The song library used, and how its copy stands, as the API says it.
+    #[must_use]
+    pub fn library_state(&self, settings: &Settings) -> pm_api::library::SongLibraryDto {
+        let Some(choice) = &settings.library else {
+            return pm_api::library::SongLibraryDto {
+                state: "none".to_owned(),
+                ..pm_api::library::SongLibraryDto::default()
+            };
+        };
+        let packages: Vec<usize> = (0..self.catalog.packages.len())
+            .filter(|&at| self.is_library_package(at))
+            .collect();
+        let songs = (self.catalog.songs.iter())
+            .filter(|s| packages.contains(&s.package))
+            .count();
+        let state = self
+            .library
+            .as_ref()
+            .map_or("ready", |link| link.following().name());
+        pm_api::library::SongLibraryDto {
+            library: Some(pm_api::library::FoundLibraryDto {
+                id: choice.id.clone(),
+                name: choice.name.clone(),
+                address: choice.address.clone(),
+            }),
+            state: state.to_owned(),
+            packages: packages.len(),
+            songs,
         }
     }
 

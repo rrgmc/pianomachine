@@ -118,6 +118,12 @@ main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 
 .drop { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.6rem; border: 1px dashed var(--line); border-radius: 6px; margin-bottom: 0.8rem; }
 .drop.over { border-color: var(--accent); background: var(--panel); }
 
+.song-library { margin-bottom: 0.8rem; }
+.song-library summary { cursor: pointer; }
+.song-library > div { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0 0 1rem; }
+.song-library ul.found { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+.song-library form input[type="text"] { flex: 1 1 14rem; min-width: 0; }
+
 .filters, .folder-tools, .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.6rem; }
 .filters input[type="search"] { flex: 1 1 14rem; min-width: 0; }
 .filters select { max-width: 16rem; }

@@ -573,6 +573,41 @@ pub async fn get_packages(State(state): State<ApiState>) -> ApiResult<Json<Vec<P
     ask(&state, Controller::packages).await.map(Json)
 }
 
+/// `GET /api/v1/song-library`: the song library this device uses, and how its copy stands.
+pub async fn get_song_library(
+    State(state): State<ApiState>,
+) -> ApiResult<Json<crate::library::SongLibraryDto>> {
+    ask(&state, Controller::song_library).await.map(Json)
+}
+
+/// `PUT /api/v1/song-library`: uses the library the body names, once it answers as one; 403
+/// `password_needed` when it wants its read password, or was given a wrong one.
+pub async fn choose_song_library(
+    State(state): State<ApiState>,
+    body: Result<Json<crate::library::ChooseLibraryRequest>, JsonRejection>,
+) -> ApiResult<Json<crate::library::SongLibraryDto>> {
+    let Json(asked) =
+        body.map_err(|e| ApiError::BadRequest(format!("the body is not a library: {e}")))?;
+    ask(&state, move |c| c.choose_song_library(asked))
+        .await
+        .map(Json)
+}
+
+/// `DELETE /api/v1/song-library`: stops using the song library, its copy deleted.
+pub async fn leave_song_library(
+    State(state): State<ApiState>,
+) -> ApiResult<Json<crate::library::SongLibraryDto>> {
+    ask(&state, Controller::leave_song_library).await.map(Json)
+}
+
+/// `GET /api/v1/song-library/found`: the song libraries on the home network, after a few
+/// seconds' look.
+pub async fn find_song_libraries(
+    State(state): State<ApiState>,
+) -> ApiResult<Json<Vec<crate::library::FoundLibraryDto>>> {
+    ask(&state, Controller::find_song_libraries).await.map(Json)
+}
+
 /// `DELETE /api/v1/admin/packages/{id}`: takes a package away, `km-api`'s route: a song library's,
 /// which every device using it then loses too. The app refuses it ([`Controller::remove_package`]).
 pub async fn remove_package(

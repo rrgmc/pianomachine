@@ -87,6 +87,10 @@ pub struct Settings {
     /// again; the rest are offered in the folders list. Empty means no folder is open.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub song_folders: Vec<String>,
+    /// The song library this device uses beside its own songs, if one
+    /// (`docs/decisions/library.md`): its copy is below the data folder's `library`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub library: Option<crate::library::LibraryChoice>,
     /// The app controlled last as a remote (*Remote* on the song list), offered again there.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub remote: Option<crate::remote::RemoteTarget>,
@@ -366,6 +370,7 @@ impl Default for Settings {
             song_language: None,
             song_folder: None,
             song_folders: Vec::new(),
+            library: None,
             remote: None,
             remote_codes: std::collections::BTreeMap::new(),
         }

@@ -55,4 +55,5 @@ error-too-large = That file is larger than the song library takes.
 error-no-song = A song library has no song open.
 error-rejected = The song library could not take that.
 error-unavailable = The song library cannot do that now. Try again in a moment.
+error-password-needed = That needs the read password.
 error-internal = Something went wrong in the song library.

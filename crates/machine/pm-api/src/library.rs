@@ -12,6 +12,10 @@
 //! | `PUT /library/v1/admin/read-password` | the code | [`ReadPasswordRequest`]: sets the read password, or clears it |
 //! | `PUT /library/v1/admin/name` | the code | `{"name"}`: renames the library |
 //!
+//! And the app's own, for the device's *Song library* card: `GET /api/v1/song-library`
+//! ([`SongLibraryDto`]), `PUT` it ([`ChooseLibraryRequest`]) to choose one, `DELETE` it to stop
+//! using it, and `GET /api/v1/song-library/found` ([`FoundLibraryDto`]) for those on the network.
+//!
 //! A reader is anyone while no read password is set, and else a request with
 //! `Authorization: Bearer <token>`. The code is the app's: [`crate::auth::HEADER`] or its cookie,
 //! asked of the network only.
@@ -84,4 +88,44 @@ pub struct SummaryDto {
     pub songs: usize,
     /// Whether reading it needs its read password.
     pub read_password: bool,
+}
+
+/// The library a device uses, as its card shows it: `GET /api/v1/song-library`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SongLibraryDto {
+    /// The library chosen; none while the device uses only its own songs.
+    #[serde(default)]
+    pub library: Option<FoundLibraryDto>,
+    /// How its copy stands: `none` (no library), `copying` (the first copy under way), `ready`,
+    /// `unreachable` (the copy kept, the library not answering), `password` (it wants its read
+    /// password again), or `failed`.
+    pub state: String,
+    /// The packages of its copy the song list reads.
+    pub packages: usize,
+    /// Their songs.
+    pub songs: usize,
+}
+
+/// A song library on the network, or the one chosen.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FoundLibraryDto {
+    /// Its id, which the device anchors on.
+    pub id: String,
+    /// What it calls itself.
+    pub name: String,
+    /// Where it was found: `http://host:port`.
+    pub address: String,
+}
+
+/// `PUT /api/v1/song-library`: the library to use.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ChooseLibraryRequest {
+    /// Where it is: an address typed (`192.168.1.5`, `192.168.1.5:7372`) or one found.
+    pub address: String,
+    /// The id it was found under, so a different library at that address is never taken.
+    #[serde(default)]
+    pub id: Option<String>,
+    /// Its read password, when it asked for one; spent at once for a token, and kept nowhere.
+    #[serde(default)]
+    pub password: Option<String>,
 }

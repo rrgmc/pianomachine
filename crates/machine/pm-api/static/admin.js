@@ -41,7 +41,7 @@
   // What a refusal says: the app's own sentence when it gave one, else the page's for its code.
   function refusal(status, body) {
     const code = body && body.error ? body.error : status === 0 ? "unavailable" : "internal";
-    if (code === "rejected" && body.message) return body.message;
+    if ((code === "rejected" || code === "password_needed") && body.message) return body.message;
     const key = "error-" + code.replace(/_/g, "-");
     return key in WORDS ? WORDS[key] : t("error-internal");
   }
@@ -72,7 +72,11 @@
       }
     }
     if (response.status === 401 && answer && answer.error === "code_needed") showLogin();
-    if (!response.ok) throw new Error(refusal(response.status, answer));
+    if (!response.ok) {
+      const error = new Error(refusal(response.status, answer));
+      error.code = answer && answer.error;
+      throw error;
+    }
     return answer;
   }
 
@@ -1621,7 +1625,8 @@
     if (packages.length) {
       const group = document.createElement("optgroup");
       group.label = t("songs-filter-packages");
-      packages.forEach((p, at) => option("package:" + at, p.name, group));
+      packages.forEach((p, at) =>
+        option("package:" + at, p.library ? p.name + " · " + t("library-mark") : p.name, group));
       filter.append(group);
     }
     filter.value = was;
@@ -1779,6 +1784,111 @@
     }
   }
 
+  // -- The song library ------------------------------------------------------------------------
+
+  let libraryId = null; // the id of the library picked from those found, checked when chosen
+  let libraryLook = null; // the timer that asks again while the copy is under way
+
+  // What the copy's state says, from the state's name.
+  function libraryState(now) {
+    const fill = (text) =>
+      text
+        .replace("%address%", now.library.address)
+        .replace("%packages%", String(now.packages))
+        .replace("%songs%", String(now.songs));
+    const said = {
+      copying: t("library-state-copying"),
+      ready: t("library-state-ready"),
+      unreachable: t("library-state-unreachable"),
+      password: t("library-state-password"),
+      failed: t("library-state-failed"),
+    };
+    return fill(said[now.state] || said.ready);
+  }
+
+  // Draws the card from the app's answer, asking for it when not given; asks again in a few
+  // seconds while the copy is under way.
+  async function drawLibrary(now) {
+    if (!now) {
+      try {
+        now = await api("GET", "/song-library");
+      } catch (_) {
+        return;
+      }
+    }
+    clearTimeout(libraryLook);
+    const using = now.library;
+    $("library-now").textContent = using ? using.name : t("library-none");
+    $("library-using").hidden = !using;
+    $("library-choosing").hidden = !!using;
+    $("library-state").textContent = using ? libraryState(now) : "";
+    if (using && now.state === "copying") libraryLook = setTimeout(() => drawLibrary(), 3000);
+  }
+
+  // Listens for libraries on the home network, and lists each to pick.
+  async function findLibraries() {
+    const list = $("library-found");
+    list.replaceChildren();
+    $("library-find").disabled = true;
+    let found = [];
+    try {
+      found = await api("GET", "/song-library/found");
+    } catch (error) {
+      toast(error.message, true);
+    }
+    $("library-find").disabled = false;
+    if (!found.length) {
+      const none = document.createElement("li");
+      none.className = "hint";
+      none.textContent = t("library-found-none");
+      list.append(none);
+    }
+    for (const library of found) {
+      const item = document.createElement("li");
+      const pick = document.createElement("button");
+      pick.type = "button";
+      pick.textContent = library.name + " · " + library.address;
+      pick.addEventListener("click", () => {
+        libraryId = library.id;
+        $("library-address").value = library.address;
+        chooseLibrary();
+      });
+      item.append(pick);
+      list.append(item);
+    }
+  }
+
+  // Chooses the library at the address typed or picked; a library that wants its read
+  // password shows the box for it.
+  async function chooseLibrary(event) {
+    if (event) event.preventDefault();
+    const address = $("library-address").value.trim();
+    if (!address) return;
+    const asked = { address };
+    if (libraryId) asked.id = libraryId;
+    const password = $("library-password");
+    if (!password.hidden && password.value) asked.password = password.value;
+    try {
+      const now = await api("PUT", "/song-library", asked);
+      password.value = "";
+      password.hidden = true;
+      libraryId = null;
+      $("library-found").replaceChildren();
+      drawLibrary(now);
+    } catch (error) {
+      toast(error.message, true);
+      if (error.code === "password_needed") {
+        password.hidden = false;
+        password.focus();
+      }
+    }
+  }
+
+  async function leaveLibrary() {
+    const now = await act("DELETE", "/song-library");
+    if (now) drawLibrary(now);
+  }
+
   // -- Starting --------------------------------------------------------------------------------
 
   async function start() {
@@ -1794,6 +1904,7 @@
     state = null;
     take(whole);
     follow();
+    drawLibrary();
   }
 
   function wire() {
@@ -1801,6 +1912,11 @@
       element.textContent = t(element.dataset.t);
     }
     $("search").placeholder = t("songs-search");
+    $("library-address").placeholder = t("library-address");
+    $("library-password").placeholder = t("library-password");
+    $("library-form").addEventListener("submit", chooseLibrary);
+    $("library-find").addEventListener("click", findLibraries);
+    $("library-leave").addEventListener("click", leaveLibrary);
     $("login-form").addEventListener("submit", login);
     $("login-form").code.placeholder = t("login-code");
     $("login-form").code.setAttribute("aria-label", t("login-code"));

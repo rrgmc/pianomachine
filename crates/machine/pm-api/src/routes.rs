@@ -27,6 +27,10 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("GET", "/state"),
     ("GET", "/events"),
     ("GET", "/packages"),
+    ("GET", "/song-library"),
+    ("PUT", "/song-library"),
+    ("DELETE", "/song-library"),
+    ("GET", "/song-library/found"),
     ("GET", "/songs"),
     ("GET", "/songs/languages"),
     ("POST", "/songs/open"),
@@ -117,6 +121,13 @@ pub fn router_with(state: ApiState, extra: Extra) -> Router {
         .route("/state", get(handlers::get_state))
         .route("/events", get(handlers::events))
         .route("/packages", get(handlers::get_packages))
+        .route(
+            "/song-library",
+            get(handlers::get_song_library)
+                .put(handlers::choose_song_library)
+                .delete(handlers::leave_song_library),
+        )
+        .route("/song-library/found", get(handlers::find_song_libraries))
         .route("/songs", get(handlers::get_songs))
         .route("/songs/languages", get(handlers::get_languages))
         .route("/songs/open", post(handlers::open_song))

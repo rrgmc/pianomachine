@@ -30,6 +30,10 @@ pub enum ControlError {
     /// The app cannot do it now: it is shutting down, or its window is gone.
     #[error("{0}")]
     Unavailable(String),
+    /// A song library wants its read password, or was given a wrong one: the sentence says
+    /// which.
+    #[error("{0}")]
+    PasswordNeeded(String),
 }
 
 /// A file the app gives out: its name, for the browser to save it under, and its bytes.
@@ -60,6 +64,37 @@ pub trait Controller: Send + Sync + 'static {
         Err(ControlError::Unknown(format!(
             "no package {id} to remove here"
         )))
+    }
+
+    /// The song library this device uses, and how its copy stands. The default: none.
+    fn song_library(&self) -> Result<crate::library::SongLibraryDto, ControlError> {
+        Ok(crate::library::SongLibraryDto {
+            state: "none".to_owned(),
+            ..crate::library::SongLibraryDto::default()
+        })
+    }
+
+    /// Uses the library `asked` names, once it answers as one (and as the id it was found
+    /// under), spending a password given for a token; nothing changes for one that refuses.
+    /// May wait on the network, a few seconds at most.
+    fn choose_song_library(
+        &self,
+        asked: crate::library::ChooseLibraryRequest,
+    ) -> Result<crate::library::SongLibraryDto, ControlError> {
+        let _ = asked;
+        Err(ControlError::Unavailable(
+            "this takes no song library".to_owned(),
+        ))
+    }
+
+    /// Stops using the song library: its copy is deleted, and its songs leave the list.
+    fn leave_song_library(&self) -> Result<crate::library::SongLibraryDto, ControlError> {
+        self.song_library()
+    }
+
+    /// The song libraries on the home network, after a few seconds' look.
+    fn find_song_libraries(&self) -> Result<Vec<crate::library::FoundLibraryDto>, ControlError> {
+        Ok(Vec::new())
     }
 
     /// Opens `midi` as `entry` describes it (its parts, fixes and transpose, as a package stores

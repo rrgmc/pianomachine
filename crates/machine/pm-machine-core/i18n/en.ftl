@@ -168,6 +168,17 @@ open-cannot-open = Cannot open { $name }: { $error }
 open-no-folder = Cannot add { $name }: there is no packages folder on this system
 open-name-taken = Cannot add { $name }: { $folder } already holds 32 files of other packages under its name
 open-cannot-copy = Cannot add { $name } to { $folder }: { $error }
+
+## A song library chosen on the admin page: why it was not
+library-not-an-address = { $address } is not an address.
+library-unreachable = The song library at { $address } is not answering.
+library-not-a-library = { $address } is not a song library.
+library-not-the-one = Another song library answers at { $address }.
+library-password-needed = The song library wants its read password.
+library-wrong-password = That is not the song library's read password.
+library-too-many-tries = Too many wrong passwords. Wait a minute and try again.
+library-failed = The song library could not be used: { $error }
+library-failed-no-folder = This device has no folder to keep a song library's songs in.
 folder-cannot-open = Cannot open { $folder }: { $error }
 # F11 with Playing from outside off: there is no page to open.
 api-page-off = No page to open: Playing from outside is off
