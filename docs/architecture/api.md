@@ -31,13 +31,13 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 
 | Route | Does |
 |---|---|
-| `GET /discover` | `DiscoveryDto` `{v, app: "pianomachine", id, name, version}`: what the app is, **open to the network without the code**, for a remote's sweep; what the mDNS announcement says ([the remote's notes](remote.md#finding-the-app)) |
+| `GET /discover` | `DiscoveryDto` `{v, app: "pianomachine", id, name, version}` (the song library's says `app: "pm-library"` and `auth`, whether it has a read password): what the app is, **open to the network without the code**, for a remote's sweep; what the mDNS announcement says ([the remote's notes](remote.md#finding-the-app)) |
 | `GET /state` | `StateDto`: the app's name, version, language (`app.locale`), id (`app.id`) and device's name (`app.device`), the song open (with its `views`, the `view` put back, `view_changed`, the favorites `folders` it is in, and `browsing`, true while the app's screen shows the song list over it), the transport, the setup (lanes and parts), the `stage` (below), the `library` (counts of songs and packages, the folders, Recent's keys), the panels described, `midi` (the title row's MIDI tags, below; `null` without MIDI), `sounding` (the parts with a note sounding now, by number, as the app's lights show them), and the `version` they are at |
 | `GET /events` | Server-sent events of what changes (below) |
 | `GET /songs` | `SongPageDto` `{total, offset, songs: [SongRowDto]}`: the song list as the app's search and filters show it. Query: `q` (the search), `filter` (`all`, `recent`, `favorites` with `folder`, `package` with `package`, `files`), `language` (a tag), `offset`, `limit` (100, at most 500). A row is `{key, title, artist, duration_ms, parts, package, language, folders, problem, play, sing}`; 400 for a filter it does not know or one missing its number |
 | `GET /songs/languages` | `[LanguageDto]` `{tag, name, songs}`: the languages the song list's language filter offers |
 | `POST /songs/open` | `{"key": "sha256:…"}`: opens that song of the list on the app's screen, as a click on its row; `NowPlayingDto`; 404 `unknown` for a key not in the list |
-| `GET /packages` | `[PackageDto]`: each package the song list reads, with its song count |
+| `GET /packages` | `[PackageDto]`: each package the song list reads, with its song count, its `id` (empty for the folder of files) and `library: true` for a [song library](library.md)'s copy |
 | `GET /favorites/folders` | `[FolderDto]`: the favorites folders, by `index` |
 | `POST /favorites/folders` | `{"name"}`: makes a folder. `ReportDto` |
 | `PUT /favorites/folders/{folder}/name` | `{"name"}`: renames it. `ReportDto` |
@@ -79,12 +79,18 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `POST /transport/play`, `/pause`, `/restart` | As the bottom bar's buttons; 204 |
 | `POST /transport/seek` | `{"position_ms": n}`; 204 |
 | `POST /admin/packages/upload` | Multipart, any number of `file` parts: `.pmpkg` packages, `.mid`/`.midi`/`.kar` songs. A package is added to the song list, a song opened, each as a file opened in the app is. `ReportDto`, a line a file in the app's words; 415 `not_taken` for anything else |
+| `DELETE /admin/packages/{id}` | Takes the package of that id away. `ReportDto`. Only the song library answers it ([`library.md`](library.md)); the app answers 404 `unknown` |
+| `GET /song-library` | `SongLibraryDto` `{library: {id, name, address} \| null, state, packages, songs}`: the [song library](library.md) the song list shows beside the device's own, and how its copy stands (`none`, `copying`, `ready`, `unreachable`, `password`, `failed`) |
+| `PUT /song-library` | `{"address", "id"?, "password"?}`: uses that library from now on, in place of any other, after asking it there and then; `SongLibraryDto`. 403 `password_needed` when it wants its read password or the one given is wrong, 503 `unavailable` when nothing answers, 422 `rejected` for anything else, each with the app's sentence |
+| `DELETE /song-library` | Stops using it, its copy deleted; `SongLibraryDto` |
+| `GET /song-library/found` | `[{id, name, address}]`: the song libraries heard on the home network in three seconds |
 | `POST /admin/login` | `{"code": "482913"}`: sets the `pm_code` cookie (HttpOnly, SameSite=Strict, a year) for a page; open without the code; 204 |
 | `POST /debug/play-upload` | The Package Builder's ▶. Multipart `file` (MIDI or KAR) and `entry` (a package's `SongEntry` as JSON). Plays it as the package would; `PlayedDto` |
 
 Anything else is a JSON 404. Every failure is `{"error": code, "message": sentence}`, the codes in
 `ApiError::CODES`: `bad_request` 400, `code_needed` and `wrong_code` 401, `forbidden` and
-`local_only` (a control only the app's own screen may press, [below](#nothing-picks-a-path)) 403,
+`local_only` (a control only the app's own screen may press, [below](#nothing-picks-a-path)) and
+`password_needed` (a song library's read password, [`library.md`](library.md)) 403,
 `not_found` and `unknown` (a panel or control) 404, `no_song` 409, `too_large` 413, `not_taken`
 415, `rejected` 422 (the app's own sentence, in its language), `too_many_tries` 429, `unavailable`
 503, `internal` 500. Files are limited: 16 MB a song, 256 MB a package, 4 MB a text file.

@@ -104,11 +104,18 @@ an app to play; and **`/discover` says `app: "pm-library"`**, so a tool given an
 what it is talking to, as in KaraokeMachine. The TXT records are the app's, with `auth` saying
 whether reading needs a password.
 
-## The library's page is the admin page, with fewer tabs
+## The library's page is a page of its own, in the admin page's look
 
-**The library serves the app's admin page, showing the Library and Songs tabs**: its name, its
-addresses, its counts and its read password; and its packages, added, listed and removed. One page
-keeps "add a package" the same act everywhere, as KaraokeMachine's three hosts of one page set do.
+**The library serves a small page of its own, with a Library and a Songs tab**: its name, its
+addresses, its counts and its read password; and its packages, added, listed and taken away. It
+looks like the app's admin page (`sm-web-static`'s stylesheet and toasts) and adds a package the way
+it does, a file picked or dropped, sent to the same route.
+
+*Changed 2026-12-15, while building it:* it was to be the app's admin page with fewer tabs. That
+page is one script over the app's whole API, laid out as the app's screen, and would have needed a
+second mode at every turn for a host with no song, no Stage and no panels; the library's few cards
+are a fraction of its size on their own. What the person meets is the same: a page in the same look
+whose Songs tab sends packages as the admin page does.
 
 ## On a desktop the library lives in the icon bar; it can start at sign-in; Linux gets a package
 

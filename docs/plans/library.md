@@ -25,36 +25,36 @@ how it is built, and is deleted when it is. It is KaraokeMachine's `km-library` 
 
 ### 1. The server
 
-- [ ] `pm-library`: `--data-dir`, `--port`, `--name`; its settings and code in its data folder;
+- [x] `pm-library`: `--data-dir`, `--port` (the name is set on its page); its settings and code in its data folder;
       the code printed at every start.
-- [ ] `GET /api/v1/discover` (`app: "pm-library"`, `auth`), `GET /api/v1/packages`,
+- [x] `GET /api/v1/discover` (`app: "pm-library"`, `auth`), `GET /api/v1/packages`,
       `POST /api/v1/admin/packages/upload`, `DELETE /api/v1/admin/packages/{id}`, behind the code
       with the app's rules (`Host`, `Origin`, the counted tries).
-- [ ] `/library/v1/packages/manifest.json` and `…/files/{name}` (`sm-mirror`), behind the read
+- [x] `/library/v1/packages/manifest.json` and `…/files/{name}` (`sm-mirror`), behind the read
       password when one is set; `POST /library/v1/login`; `PUT /library/v1/admin/read-password`;
       `GET /library/v1/admin/summary`.
-- [ ] The `_pmlibrary._tcp` advert.
-- [ ] Tests over the router: open and closed reading, the code, upload and removal, a token.
+- [x] The `_pmlibrary._tcp` advert.
+- [x] Tests over the router: open and closed reading, the code, upload and removal, a token.
 
 ### 2. A device on a library
 
-- [ ] `settings.library`: the id, the name and the address last found.
-- [ ] `pm_machine_core::library`: choosing (`/discover`, the id, the password spent for a token),
+- [x] `settings.library`: the id, the name and the address last found.
+- [x] `pm_machine_core::library`: choosing (`/discover`, the id, the password spent for a token),
       a sync thread (at the start, when chosen, every five minutes), leaving (the copy deleted).
-- [ ] The catalog reads the copy after the device's own folders, a package already found skipped
+- [x] The catalog reads the copy after the device's own folders, a package already found skipped
       without a problem line.
-- [ ] `GET`, `PUT` and `DELETE /api/v1/song-library`, and `GET /api/v1/song-library/found`.
-- [ ] Tests: a device against a `pm-library` router on a free port.
+- [x] `GET`, `PUT` and `DELETE /api/v1/song-library`, and `GET /api/v1/song-library/found`.
+- [x] Tests: a device against a `pm-library` router on a free port.
 
 ### 3. The pages
 
-- [ ] The admin page's *Song library* card on Songs.
-- [ ] The admin page served by the library: Library and Songs tabs.
-- [ ] The app's Settings row saying which library is in use.
+- [x] The admin page's *Song library* card on Songs.
+- [x] The library's own page, in the admin page's look: Library and Songs tabs (the decision changed).
+- [x] The app's Settings row saying which library is in use.
 
 ### 4. The documents
 
-- [ ] The guide, `BUILDING.md`, `docs/architecture/library.md`, `api.md`, `from-karaokemachine.md`.
+- [x] The guide, `BUILDING.md`, `docs/architecture/library.md`, `api.md`, `from-karaokemachine.md`.
 
 ### 5. The app's own list (later)
 

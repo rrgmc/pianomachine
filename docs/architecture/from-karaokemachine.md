@@ -66,6 +66,14 @@ The binary container (`container.rs`), fixes JSON (`fixes.rs`), and package nami
 | `pm-package-builder/src/app.rs` (8011e8d) | `km-package-builder::app` | Asking whether the app is there and sending it a song to play | Two calls. A song is always sent, never named by its path: a MIDI file is small, so the app never reads the curated folder |
 | `pm-machine-core/src/remote/client.rs` (2026-12-14) | `crates/remote/km-remote-core/src/client.rs` | `Api` for the requests, the live channel followed with a backoff from 1 s to 30 s that starts over after a connection that held (`next_backoff`), a command's 3 s timeout, and the machine being away as the normal case | Blocking `reqwest` on two threads and server-sent events, not `tokio` and a WebSocket; the code in `x-pm-code`, not a login. A command fails at once while the live channel is down. Requests and answers go through the `Channel` seam, so the transport could change without the copy |
 
+### The song library (`pm-library`, `pm-machine-core`)
+
+| PianoMachine | KaraokeMachine | Copied | Changed |
+|---|---|---|---|
+| `crates/machine/pm-library` (2026-12-15) | `crates/machine/km-library` (`settings.rs`, `host.rs`, `run.rs`, `lib.rs`) | A headless program serving one computer's songs to every device: its data folder, settings with an id, a name and a code printed at start, a read password whose token outlives a restart (`sm-web-guard`), a manifest and its files for devices to copy (`sm-mirror`), its own mDNS service, packages placed under a temporary name and renamed | Packages, not songs and banks: devices copy them whole. The app's own routes (`pm-api`'s router with the library as the `Controller`, plus `routes::Extra`) rather than a router of its own; a small page of its own rather than the shared admin pages. No tray, window, autostart or `.deb` yet (planned) |
+| `pm-api/src/library.rs` (2026-12-15) | `km-api/src/library.rs` | The paths and bodies both ends speak, under `/library/v1` | Fewer: no song or bank routes, no parity check |
+| `pm-machine-core/src/library.rs` (2026-12-15) | `crates/machine/karaokemachine/src/library_source.rs` | Choosing a library by its `/discover`, the token kept instead of the password, an address followed when the library moves | The whole copy kept with `sm-mirror` and read beside the device's own packages, rather than a song fetched when opened; both at once rather than one or the other |
+
 ### Windows and the desktop (`pm-package-builder`)
 
 Written for the Spec Editor (23e8559, 2026-11-30) and taken from it by the Package Builder; the
