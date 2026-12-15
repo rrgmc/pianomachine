@@ -146,7 +146,6 @@ pub struct Remote {
     // What the files of milestones 2 to 4 keep, empty until they read it.
     #[allow(dead_code)]
     stage: stage::Stage,
-    #[allow(dead_code)]
     panels: panels::Panels,
     songs: songs::Songs,
 }
@@ -345,7 +344,8 @@ impl Remote {
                 frame.draw_notices(canvas, look.text, look.pointer)?;
                 self.draw_panel(canvas, look, &frame)?;
                 self.draw_stage_panel(canvas, look, &frame)?;
-                self.draw_menu(canvas, look, &frame)
+                self.draw_menu(canvas, look, &frame)?;
+                self.draw_list(canvas, look)
             }
         }
     }
@@ -358,7 +358,8 @@ impl Remote {
             Shown::Songs => self.press_songs(look, at),
             Shown::Song => {
                 let frame = self.song_frame(look, now);
-                if self.press_menu(look, &frame, at, now)
+                if self.press_list(look, at)
+                    || self.press_menu(look, &frame, at, now)
                     || self.press_panel(look, &frame, at)
                     || self.press_stage_panel(look, &frame, at)
                 {
@@ -383,7 +384,7 @@ impl Remote {
         }
         let now = Instant::now();
         let frame = self.song_frame(look, now);
-        if !self.drag_seek(&frame, at.0, now) {
+        if !self.drag_seek(&frame, at.0, now) && !self.drag_panel(look, &frame, at) {
             self.drag_stage(look, &frame, at);
         }
     }
@@ -391,6 +392,7 @@ impl Remote {
     /// The button let go.
     pub fn release(&mut self, look: &Look) {
         self.end_seek();
+        self.release_panel();
         self.release_stage(look);
         self.release_songs(look);
     }
@@ -413,7 +415,7 @@ impl Remote {
     pub fn key(&mut self, key: Keycode, keymod: Mod) -> Outcome {
         let taken = match self.shown() {
             Shown::Songs => self.songs_key(key, keymod),
-            Shown::Song => self.frame_key(key),
+            Shown::Song => self.panels_key(key, keymod) || self.frame_key(key),
             Shown::Waiting => false,
         };
         if taken || key != Keycode::Escape {
@@ -431,6 +433,9 @@ impl Remote {
 
     /// Text typed, while [`Remote::wants_text`] says so.
     pub fn type_text(&mut self, text: &str) {
+        if self.shown() == Shown::Song && self.type_view_name(text) {
+            return;
+        }
         if self.shown() == Shown::Songs {
             self.type_songs(text);
         }
@@ -439,7 +444,11 @@ impl Remote {
     /// Whether the remote takes typed text now: the system's keyboard shows on a touch screen.
     #[must_use]
     pub fn wants_text(&self) -> bool {
-        self.shown() == Shown::Songs && self.songs_typing()
+        match self.shown() {
+            Shown::Song => self.naming_view(),
+            Shown::Songs => self.songs_typing(),
+            Shown::Waiting => false,
+        }
     }
 
     /// The words of the link's state and of a failure said, for the screen's notices.

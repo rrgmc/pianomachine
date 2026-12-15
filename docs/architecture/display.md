@@ -736,6 +736,17 @@ and asks for the same panel, body, height and every widget (its rectangle, its k
 and the same hit at points across the panel: the guarantee the remote relies on. The Lanes and
 Parts panels are not rows, and are not described this way.
 
+**A compact screen's sheet is picked out of its panel's description** (2026-12-14), since the API
+describes whole panels and a remote laid out compact shows them a sheet at a time, as the app does:
+`PanelDescription::sheet(sheet, title)` keeps what `Sheet::lay_out` lays out (Practice's groups by
+the controls they hold, speed and loop less the transpose, the transpose alone, the metronome's
+clicks; Settings' by their sections; View whole; `Sheet::panel` says which panel), and
+`SidePanelLayout::sheet_from_description` lays it out as `SidePanelLayout::sheet` does (as wide as a
+phone and no wider than `Sheet::MOST_PT`, over the notes, a finger's targets padded). The test
+`a_sheet_picked_out_of_its_panels_description_is_the_sheet` holds each sheet picked out to the one
+`describe_sheet` records from the same state, and its layout to the app's, so a row moved between a
+sheet and its panel fails there rather than on the remote.
+
 A description that came over the wire names its hits rather than holding them:
 `SideHit::from_names(control, option)` reads one back (every hit a row has, its names unique to
 it, as a test holds), and `SideHit::line(control, place)` a port list's line, which has no name.
