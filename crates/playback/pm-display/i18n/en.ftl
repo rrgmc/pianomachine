@@ -109,6 +109,7 @@ browser-folders = Folder
 browser-install = Install
 browser-page = From a phone
 browser-remote = Remote
+browser-leave = Leave
 browser-all = All
 browser-recent = Recent
 browser-packages = Packages

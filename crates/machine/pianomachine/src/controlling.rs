@@ -39,15 +39,15 @@ impl App {
         self.controlling = Some(Remote::open(target));
     }
 
-    /// Waits, a few seconds at most, for the app controlled to send its state, or to be found
-    /// away: a screenshot's, drawn once.
+    /// Waits, a few seconds at most, for the app controlled to send its state (and on its song
+    /// list, the songs), or to be found away: a screenshot's, drawn once.
     pub(crate) fn settle_remote(&mut self) {
         let start = Instant::now();
         while let Some(remote) = &mut self.controlling
             && start.elapsed() < SETTLE
         {
             remote.poll(Instant::now());
-            if remote.copy().state().is_some() && remote.copy().pending() == 0 {
+            if remote.settled() {
                 return;
             }
             std::thread::sleep(Duration::from_millis(20));

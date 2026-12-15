@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use pm_api::dto::{StateDto, TransportCommand, TransportDto};
+use pm_api::dto::{SongDto, StateDto, TransportCommand, TransportDto};
 use pm_api::testing::{Peer, TestMachine};
 use pm_api::{Controller, Server};
 use sdl3::keyboard::{Keycode, Mod};
@@ -187,6 +187,7 @@ fn a_gap_in_the_versions_fetches_the_state_again_once() {
     fed.hear(Heard::Linked);
     fed.hear(Heard::Event(Event::State(Box::new(StateDto {
         version: 3,
+        song: Some(SongDto::default()),
         ..StateDto::default()
     }))));
     fed.hear(transport_event(4, true));
@@ -230,6 +231,7 @@ fn a_press_refused_is_said_and_the_apps_state_shows_again() {
     fed.hear(transport_event(1, false));
     fed.hear(Heard::Event(Event::State(Box::new(StateDto {
         version: 1,
+        song: Some(SongDto::default()),
         ..StateDto::default()
     }))));
     remote.poll(now);

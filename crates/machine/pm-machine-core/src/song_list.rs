@@ -363,6 +363,7 @@ impl SongList {
                 install: install_offered(),
                 page,
                 remote: self.remote_offered,
+                leave: false,
                 folder: folder.as_deref(),
                 footer: &footer,
                 version: self.version,
@@ -681,6 +682,8 @@ impl SongList {
             Some(BrowserHit::Install) => self.want_package_file(),
             Some(BrowserHit::Page) => self.tell(Told::Page),
             Some(BrowserHit::Remote) => self.tell(Told::Remote),
+            // Only the remote's own song list offers it.
+            Some(BrowserHit::Leave) => {}
             Some(BrowserHit::Table(table)) => remember(settings, |s| s.display.song_table = table),
             Some(BrowserHit::Language) => self.open_language_list(),
             Some(BrowserHit::Packages) => self.open_filter_list(song_filter::Group::Packages),

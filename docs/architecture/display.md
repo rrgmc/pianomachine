@@ -1204,7 +1204,9 @@ debug C runtime and break the link. Complex-script shaping and SVG glyphs are no
   `pm-machine-core`'s `song_filter::FilterList` is the list it opens. Then the grid and table buttons (`BrowserHit::Table`, with
   `BrowserFrame::table` saying which shows) at the right of the filters' first line, and the songs.
   The title row also carries "Open a file" and "Folder" (`BrowserHit::OpenFile` and `Folders`,
-  each shown when `BrowserFrame::open_file` / `open_folder` says so).
+  each shown when `BrowserFrame::open_file` / `open_folder` says so), and at its right end
+  "Leave" (`BrowserHit::Leave`, `BrowserFrame::leave`), which only the remote's list of another
+  app's songs offers ([remote.md](remote.md#the-song-list)).
   As a table they are one column of lines (`columns` gives the title, artist, play, sing, length
   and parts lanes), under a line naming the lanes. The songs lie in as many lanes as fit 340
   points each (`cols`) and as many whole lines as fit (`rows`); each row is at least the touch
