@@ -364,6 +364,8 @@ pub enum SideHit {
     Listening(Listening),
     /// The card with the page's address, its QR code and the code.
     ApiCard,
+    /// The list of the song libraries on the home network, to choose one or stop using it.
+    SongLibrary,
     /// Show the system's Bluetooth MIDI pairing.
     Bluetooth,
     /// Download the recommended bank.
@@ -501,7 +503,8 @@ pub struct PanelState {
     /// Who the API listens to, and where the home network reaches it; `None` leaves the rows out.
     pub api: Option<ApiRows>,
     /// The song library whose packages the song list shows beside the device's own, by name;
-    /// `None` with none chosen. Shown with the API's rows, since the admin page chooses it.
+    /// `None` with none chosen. Shown with the API's rows, as the admin page also chooses it;
+    /// its Change opens the list of those on the home network.
     pub song_library: Option<String>,
     /// Looking for a newer release; `None` leaves its rows out.
     pub updates: Option<UpdateRows>,
@@ -2028,8 +2031,8 @@ fn general_section(rows: &mut Rows, state: &PanelState) {
                 (state.song_library.clone()).unwrap_or_else(|| w("panel-song-library-none"));
             rows.row(
                 &w("panel-song-library"),
-                Some(&w("panel-song-library-hint")),
-                Control::Value(&library),
+                Some(&library),
+                Control::Button(w("panel-change"), SideHit::SongLibrary),
             );
         }
     });
