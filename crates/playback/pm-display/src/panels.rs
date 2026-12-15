@@ -1269,6 +1269,9 @@ fn practice(rows: &mut Rows, state: &PanelState) {
     wait_row(rows, state);
     rows.end();
     rows.begin();
+    play_aid_rows(rows, state);
+    rows.end();
+    rows.begin();
     click_rows(rows, state);
     rows.end();
     rows.begin();
@@ -1331,6 +1334,24 @@ fn wait_row(rows: &mut Rows, state: &PanelState) {
             Control::Unavailable,
         );
     }
+}
+
+/// The aids to seeing when to play, also in the View panel, where they started: the hit line, and
+/// darkening the notes struck. They are the View panel's settings, switched from either.
+fn play_aid_rows(rows: &mut Rows, state: &PanelState) {
+    let c = &state.controls;
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
+    rows.row(
+        &w("panel-hit-line"),
+        Some(&w("panel-hit-line-hint")),
+        Control::Switch(state.hit_line, SideHit::HitLine),
+    );
+    rows.row(
+        &w("panel-dim-sounding"),
+        Some(&w("panel-dim-sounding-hint")),
+        Control::Switch(c.dim_sounding, SideHit::Control(ControlHit::DimSounding)),
+    );
 }
 
 /// The transpose's row: its stepper.
@@ -2622,5 +2643,30 @@ mod tests {
         let layout = practice(with(false, true));
         assert!(!has(&layout, wait) && !says(&layout, "Wait for me"));
         assert!(!has(&layout, any));
+    }
+
+    #[test]
+    fn the_practice_panel_switches_the_hit_line_and_darkening_too() {
+        for midi in [true, false] {
+            let layout = SidePanelLayout::new(
+                &Text::debug(),
+                (Scale::mouse(1.0), sm_locale::Locale::English),
+                FRect::new(0.0, 0.0, 1280.0, 2000.0),
+                PanelId::Practice,
+                &PanelState {
+                    controls: Controls {
+                        midi,
+                        ..state().controls
+                    },
+                    ..state()
+                },
+                0.0,
+            );
+            assert!(has(&layout, SideHit::HitLine), "midi {midi}");
+            assert!(
+                has(&layout, SideHit::Control(ControlHit::DimSounding)),
+                "midi {midi}"
+            );
+        }
     }
 }

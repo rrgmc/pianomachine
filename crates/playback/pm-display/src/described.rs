@@ -833,9 +833,10 @@ mod tests {
         assert_eq!(practice.title, "Practice");
         assert_eq!(
             practice.groups.len(),
-            3,
-            "speed and transpose, the clicks, the loop"
+            4,
+            "speed and transpose, the play aids, the clicks, the loop"
         );
+        assert!(practice.row("hit-line").is_some() && practice.row("dim-sounding").is_some());
         assert!(practice.groups.iter().all(|g| g.section.is_none()));
         let speed = practice.row("speed").expect("speed");
         assert_eq!(speed.label, "Speed");
