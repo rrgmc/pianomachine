@@ -438,8 +438,10 @@ it differs, which shows the song again where it was, then applies and calls `lan
 `Loaded::switches_of` works out the switches a view gives the song without setting them;
 `Loaded::apply` sets them, and `Loaded::shows` compares them, with the grouping, against the
 switches now (`Switches`: the lanes by letter, each part's lane, the own switches, colors, drum
-pads and chord part). `App::changed_view` is the view put back when `shows` says they have changed:
-the overlay's `view` (drawn under the parts left of Play all) and its list line then carry ` *`,
+pads and chord part). A view with no lane also shows when the parts are on no lane, as it was
+saved (`switches_of` with `named` false), so a view saved from a song as it opens is not changed
+the moment it is saved. `App::changed_view` is the view put back when `shows` says they have
+changed: the overlay's `view` (drawn under the parts left of Play all) and its list line then carry ` *`,
 and the list has `Line::Update`, which `App::update_view` saves into it. A song shown again with
 the same hash, grouped the other way, keeps `App::applied_view`.
 
