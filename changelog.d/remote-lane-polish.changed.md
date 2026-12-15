@@ -1,3 +1,0 @@
-- Controlling another PianoMachine, each lane's box shows what the lane is set to (I play, Solo, Shows, Drawn as, Simplify…) and a light while its parts sound.
-- Controlling another PianoMachine, a right-click on a panel's tab opens or closes it on the other app's screen too, and a part picked or a lane unfolded there follows the remote.
-- Controlling another PianoMachine, All parts switches the other app alone: the remote keeps its Stage.
