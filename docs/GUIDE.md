@@ -1711,9 +1711,18 @@ controlling that one, without remembering it.
 
 A **song library** is one computer in the house that keeps packages for every PianoMachine on the
 home network: put a package there once, and every phone, tablet, television and computer that uses
-the library lists its songs. The library is a program of its own, **`pm-library`**, with no window
-and no sound; it runs in the background on a computer that stays on. It is not in the downloads yet:
+the library lists its songs. The library is a program of its own, **PM Library** (`pm-library`),
+with no sound; it runs on a computer that stays on. The Windows setup program and the macOS package
+install it (the **PM Library** component); on Linux it is not in the downloads yet, and
 [BUILDING.md](../BUILDING.md#the-song-library) says how to run it from source.
+
+**On Windows and macOS it lives in the icon bar**: the notification area on Windows, the menu bar on
+macOS. Started from the Start menu or Applications, it puts its icon there and opens its page in a
+window of its own. **Closing the window leaves the library running**, since the devices in other
+rooms depend on it; click the icon (or choose **Show window** from its menu) to bring the window
+back. The icon's menu shows the address the home network reaches it at, and has **Open in browser**
+and **Quit**, which stops the library. On Linux it has no icon and no window: it runs in the
+background, and its page is opened in a browser.
 
 **The library's page.** Started, `pm-library` prints its address and a six-digit **code** (and
 writes them to its log). Open the address in a browser: on the same computer the page needs no code,
@@ -1723,6 +1732,15 @@ version of a package replacing the older, and **Take away**, pressed twice, remo
 **Library** shows its name, which you can change, its address and code, and how many packages and
 songs it holds. It listens on port 7372; `--port N` picks another, and `--data-dir DIR` keeps its
 packages and settings somewhere other than the usual place.
+
+**Starting when you sign in.** A library that has to be started by hand is off on the evening it is
+needed, so it can start by itself when you sign in to its computer, to its icon and with no window.
+The Windows setup offers it as **Start the song library when I sign in**, ticked; on macOS the
+library asks once, at its first start. After that, **Start when I sign in** on the Library tab of its
+page switches it on and off, and so does `pm-library --autostart on` or `off`, typed. It is the
+operating system's own setting, so turning the library off in Task Manager's Startup tab or in
+macOS's Login Items shows on the page too; macOS asks you to allow it there the first time. Uninstalling takes it away. On Linux the library starts with the computer as
+a service instead, and the page says so.
 
 **A read password**, set on the Library tab, keeps devices that do not know it from copying the
 library's packages; a device asks for it once, when it is chosen, and keeps a token rather than the
