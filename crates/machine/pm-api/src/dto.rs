@@ -647,6 +647,15 @@ pub struct StageDto {
     /// The song's chord part, for a song with a part that names chords.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chord_part: Option<ChordPartDto>,
+    /// The letter a new lane takes; none while no more lanes fit (six, or a phone's three).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub free: Option<String>,
+    /// Whether the song has a chord chart, for a lane of chords to take its chords from.
+    #[serde(default)]
+    pub has_chart: bool,
+    /// Whether the song has lyrics, for a lane to show them.
+    #[serde(default)]
+    pub has_lyrics: bool,
 }
 
 /// A lane: its words, its switches, its settings and its box on the Stage.
@@ -659,6 +668,10 @@ pub struct LaneDto {
     /// What it is called: its name, else its one part's name or its parts' families, else what it
     /// shows.
     pub called: String,
+    /// What it is called while it has no name: its one part's name, or its parts' families;
+    /// empty for neither. The Stage's box and the Lanes panel's card show it, dim, unnamed.
+    #[serde(default)]
+    pub default_name: String,
     /// What it shows, worded as its badge says it: `Notes`, `Chart · Guitar`.
     pub badge: String,
     /// What it shows: `notes`, `chords` or `lyrics`.
@@ -764,6 +777,17 @@ pub struct PartDto {
     pub own_color: bool,
     /// Whether it is the song's chord part, chosen or found.
     pub chord_part: bool,
+    /// Its kind of instrument, the picture before its name: `keys`, `mallets`, `guitar`, `bass`,
+    /// `strings`, `voice`, `brass`, `winds`, `synth`, `drums` or `effects`.
+    #[serde(default)]
+    pub kind: String,
+    /// Whether it plays the sung line: a note follows its name.
+    #[serde(default)]
+    pub sings: bool,
+    /// Whether its notes fall somewhere other than its lane (a drum part beside a melody falls in
+    /// the drum strip), so its lane chip is struck.
+    #[serde(default)]
+    pub off_lane: bool,
     /// Where its lane chip can put it: `none`, a lane's letter, `new`, with their words; set
     /// with `PUT /parts/{part}/settings/lane`.
     pub lanes: Vec<OptionDto>,
