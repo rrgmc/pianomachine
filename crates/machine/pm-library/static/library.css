@@ -1,5 +1,8 @@
 /* The song library's page, over sm-web-static's style.css: the admin page's look, cut to a
    library's two tabs. */
+/* Hidden wins over every display below (the Library tab's .cards grid, .drop, .switch-row), or a
+   hidden tab stays on the page. */
+[hidden] { display: none !important; }
 header.top { display: flex; align-items: center; gap: 1rem; padding: 0.6rem 1rem; }
 header.top h1 { font-size: 1.1rem; margin: 0; }
 .tabs { display: flex; gap: 0.3rem; margin-left: auto; }
