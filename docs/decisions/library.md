@@ -173,9 +173,14 @@ of what "starts at sign-in" writes and one way to take it back. Uninstalling rem
 
 | Platform | What it writes | Where it is offered |
 |---|---|---|
-| Windows | a value under the current user's `Run` key | a task in the setup, ticked by default, and the page |
+| Windows | a value under the current user's `Run` key | a task in the setup, unticked by default, and the page |
 | macOS | a login item through `SMAppService` | the page, and once at the first start |
 | Linux | a systemd unit the `.deb` installs, disabled | `systemctl enable`, named in the guide |
+
+**The Windows setup's task is unticked** (2026-12-17; it was ticked, as KaraokeMachine's). The
+library is part of the full install, so a ticked task left a library running at every sign-in for
+somebody who only wanted the app. Starting it at sign-in is a choice its owner makes: in the setup,
+or on its page. An upgrade keeps whatever the last install chose, as Inno Setup does for every task.
 
 **The Windows setup's finish page does not offer to start the library.** It is an advanced program,
 and that page is read by somebody who wants the app. The sign-in task starts it at the next sign-in,

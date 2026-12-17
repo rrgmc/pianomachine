@@ -92,7 +92,7 @@ setup's task all go through `autostart::set`, and nothing copies the registratio
 
 The Windows value is removed through the key opened to write: `windows_registry`'s `open` is read
 only, so a removal through it fails with access denied (KaraokeMachine's `--autostart off` has that
-fault). The Windows setup runs `pm-library.exe --autostart on` for its ticked task and, at uninstall,
+fault). The Windows setup runs `pm-library.exe --autostart on` when its task is ticked and, at uninstall,
 `--autostart off` when the value names its own copy; the macOS uninstaller runs `--autostart off` as
 the user who ran `sudo`.
 
