@@ -844,10 +844,19 @@ mod tests {
         assert_eq!(practice.title, "Practice");
         assert_eq!(
             practice.groups.len(),
-            4,
-            "speed and transpose, the play aids, the clicks, the loop"
+            5,
+            "speed and transpose, the play aids, the clicks, the loop, the reading aids"
         );
         assert!(practice.row("hit-line").is_some() && practice.row("dim-sounding").is_some());
+        for id in [
+            "note-names",
+            "staff-names",
+            "staff-note-colors",
+            "staff-durations",
+            "neck-names",
+        ] {
+            assert!(practice.row(id).is_some(), "{id}");
+        }
         assert!(practice.groups.iter().all(|g| g.section.is_none()));
         let speed = practice.row("speed").expect("speed");
         assert_eq!(speed.label, "Speed");

@@ -420,7 +420,12 @@ keep only the sections they change in view.
   nothing to show on a device, as MIDI without the `midi` feature, is left out. The Practice panel
   keeps its short groups without headings: speed, transpose and wait mode with its choices; the
   hit line and darken struck notes (2026-12-15, the View panel's own, shown here too); the
-  clicks; the loop. Folding them would hide aids used while playing.
+  clicks; the loop; last, the aids to reading the notes (2026-12-17, the View panel's own too:
+  note names, on the staff and on the neck, the staff's notes in note colors and its note values).
+  A learner turns the names and colors off one by one as they learn to read without them, while
+  practicing, so they are where the practicing is; they come last because they change less often
+  than the rest, which a short window must still show whole. Folding them would hide aids used
+  while playing.
 - **All open at first**, so nothing a person knew where to find is hidden by the change. The
   button beside Close folds every section of the panel while all are open, and opens them all
   while any is folded, as the Lanes panel's does for its lanes. The folded sections are kept in

@@ -1,0 +1,1 @@
+- The Practice panel also switches the aids to reading the notes: note names, note names on the staff and on a guitar's neck, staff notes in note colors, and note values on the staff, the same settings as the View panel's.
