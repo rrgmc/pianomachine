@@ -1,1 +1,0 @@
-- The song library's page shows its Songs tab again: pressing Songs left the Library tab's cards on the page.

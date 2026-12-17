@@ -1,1 +1,0 @@
-- The Windows setup no longer starts the song library at sign-in unless you tick **Start the song library when I sign in**.
