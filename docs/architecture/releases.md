@@ -155,10 +155,11 @@ template does not replace it) runs on a pushed `v*` tag:
 [The app says when a newer release is out](../decisions/distribution.md#the-app-says-when-a-newer-release-is-out)).
 `release.sh` writes it with `jq`, in personal-ai-rules' update-manifest schema: the version and
 tag, the changelog section as `notes`, the release page as `url`, and `assets` keyed as
-`update-check` looks them up, `windows-x86_64` for the setup program and `macos-<arch>` for the
-package. `--add` downloads the one already on the release and adds to it, so the package a Mac adds
-later is offered too. `release.sh --manifest --platforms ...` prints it, and `PM_UPDATE_URL`
-(a `file://` URL) points a trial run at a copy with a higher version.
+`update-check` looks them up, `windows-x86_64` for the setup program, `macos-<arch>` for the
+package, `ios` for the unsigned `.ipa` and `android` for the `.apk`. `--add` downloads the one
+already on the release and adds to it, so the package a Mac adds later is offered too.
+`release.sh --manifest --platforms ...` prints it, and `PM_UPDATE_URL` (a `file://` URL) points a
+trial run at a copy with a higher version.
 
 The notes are laid out as KaraokeMachine's: a line on what PianoMachine is, a **Download** table
 linking the one file each platform wants, the version's `CHANGELOG.md` section as **What changed**,

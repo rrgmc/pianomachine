@@ -16,9 +16,9 @@
 # version is out (`pm-machine-core`'s `updates`; the schema is personal-ai-rules' update-manifest,
 # read by personal-ai-shared's `update-check`). It names this version, the changelog section as its
 # notes, the release page, and one download per system that has one file for everybody: the setup
-# program on Windows and the package on macOS. Linux (a .deb, a tarball or a portable copy) and the
-# phones and tablets (an app each, to sign or allow) have none, so they are sent to the release page. --add
-# adds the macOS package to the update.json already there. It needs `jq`.
+# program on Windows, the package on macOS, the unsigned .ipa on iOS and the .apk on Android. Linux
+# (a .deb, a tarball or a portable copy) has none, so it is sent to the release page. --add adds the
+# macOS package to the update.json already there. It needs `jq`.
 #
 # **A release is a draft until a person publishes it**: --upload creates it as one, and nothing here
 # publishes. `gh release edit v<version> --draft=false` does, from someone who has opened the page.
@@ -301,6 +301,8 @@ manifest_key() { # <file>
       arch="${name##*-macos-}"
       echo "macos-${arch%.pkg}"
       ;;
+    pianomachine-*-ios-unsigned.ipa) echo ios ;;
+    pianomachine-*-android.apk) echo android ;;
   esac
 }
 
@@ -351,7 +353,7 @@ case "$MODE" in
     notes
     ;;
   manifest)
-    collect
+    collect >&2 # only the JSON goes to stdout
     manifest "" "${FILES[@]}"
     ;;
   upload)
