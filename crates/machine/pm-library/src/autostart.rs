@@ -48,7 +48,7 @@ pub const BACKGROUND_FLAG: &str = "--background";
 /// Whether the first start asks about starting at sign-in.
 ///
 /// **macOS only.** There the `.pkg` installs as root and cannot register a login item for one
-/// user, so the app asks once itself. The Windows setup asks instead, as a task ticked by default,
+/// user, so the app asks once itself. The Windows setup asks instead, as a task left unticked,
 /// and a Linux library is a service rather than a login.
 pub const ASKS_AT_FIRST_START: bool = cfg!(target_os = "macos");
 

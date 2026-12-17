@@ -110,12 +110,13 @@ Name: "addpath"; Description: "Add the installation folder to my PATH"; GroupDes
 Name: "assocpkg"; Description: "Open .pmpkg song packages with PianoMachine"; GroupDescription: "Set up:"; Components: app
 Name: "assocbuild"; Description: "Open .pmbuild curated folders with the Package Builder"; GroupDescription: "Set up:"; Components: builder
 Name: "desktopicon"; Description: "Create a desktop shortcut for PianoMachine"; GroupDescription: "Set up:"; Components: app; Flags: unchecked
-; **Ticked by default, because a library that has to be started by hand is off on the evening it is
-; needed**, as KaraokeMachine's. The setup asks the program, as it asks the app and the Builder for
-; their associations: `pm-library --autostart on` writes the `Run` value, and the library's page
-; shows and changes the same registration. See `On a desktop the library lives in the icon bar` in
+; **Unticked by default**, unlike KaraokeMachine's: the library is an advanced program, and a full
+; install should not leave one running at every sign-in for somebody who only wanted the app. The
+; setup asks the program, as it asks the app and the Builder for their associations:
+; `pm-library --autostart on` writes the `Run` value, and the library's page shows and changes the
+; same registration. See `On a desktop the library lives in the icon bar` in
 ; docs/decisions/library.md.
-Name: "libraryautostart"; Description: "Start the song library when I sign in"; GroupDescription: "Set up:"; Components: library
+Name: "libraryautostart"; Description: "Start the song library when I sign in"; GroupDescription: "Set up:"; Components: library; Flags: unchecked
 
 [Files]
 ; -- the programs, one per component; no console twins, see the header ----------------------------

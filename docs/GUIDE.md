@@ -1738,7 +1738,7 @@ packages and settings somewhere other than the usual place.
 
 **Starting when you sign in.** A library that has to be started by hand is off on the evening it is
 needed, so it can start by itself when you sign in to its computer, to its icon and with no window.
-The Windows setup offers it as **Start the song library when I sign in**, ticked; on macOS the
+The Windows setup offers it as **Start the song library when I sign in**, unticked; on macOS the
 library asks once, at its first start. After that, **Start when I sign in** on the Library tab of its
 page switches it on and off, and so does `pm-library --autostart on` or `off`, typed. It is the
 operating system's own setting, so turning the library off in Task Manager's Startup tab or in
