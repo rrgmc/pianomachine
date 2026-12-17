@@ -149,10 +149,14 @@ share, rather than code of their own.
   A song playing is never interrupted; Check now's find, made from a song, says where the offer
   waits. A failed look is logged and never shown.
 - **The download is the one file everybody on a system takes, else the release page**: the setup
-  program on Windows and the package on macOS. Linux has three carriers, and the phones' and
-  tablets' releases two apps each, so there the release page lets the person pick. The browser
+  program on Windows, the package on macOS, the unsigned `.ipa` on an iPhone or iPad and the `.apk`
+  on Android. Linux has three carriers, so there the release page lets the person pick. The browser
   takes it from there, through the system's own checks, which is why notify-only needs no
   signature of its own.
+- **`update.json` names the `.ipa` and the `.apk`** (2026-12-17). They were left out while the
+  phones and tablets had two apps each; each system now has one. Programs that install a release
+  on a connected device, such as rrapps, find the file and its checksum there. The `.ipa` still has
+  to be signed before it installs, as the release page says.
 - **App stores**: there are none yet. A store build would turn the look off, as the stores do
   their own updates.
 

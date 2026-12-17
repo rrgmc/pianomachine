@@ -1165,8 +1165,9 @@ The **Settings** panel has what you change least:
 | **Updates** | **Look for new versions** on its own (on until you switch it off), and **Check now**, under the version you have |
 
 **A newer version** is offered over the song list, a few seconds after PianoMachine starts and at
-most once a day: **Download** (the setup program on Windows, the package on macOS), or **Open the
-release page** elsewhere, where you pick your file; **Skip this version**, which says no more of
+most once a day: **Download it** (the setup program on Windows, the package on macOS, the `.apk` on
+Android, the `.ipa` on an iPhone or iPad, which you sign before installing), or **Open the release
+page** on Linux, where you pick your file; **Skip this version**, which says no more of
 it; or **Later**. It opens in your browser, and you install it as you installed this one:
 PianoMachine downloads and installs nothing itself. While a song is open the offer waits for the
 song list. **Check now** looks at once, even with looking switched off or the version skipped, and
