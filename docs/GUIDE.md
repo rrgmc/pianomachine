@@ -1134,7 +1134,9 @@ on a touch screen, speed − or + to step by 10% instead of 5%), **Wait for me**
 **Chord time** and **Bass optional** (with MIDI only), the [hit line](#the-keyboard) and **Darken
 struck notes** (the View panel's own, here too),
 the metronome, the count-in, the click volume, and the loop, with **Start here**, then **End here**, then **Clear**.
-The bottom bar's **Loop** button does the same three steps.
+The bottom bar's **Loop** button does the same three steps. Last come the aids to reading the
+notes, also the View panel's own: **Note names**, **Note names on the staff**, **Staff notes in
+note colors**, **Note values on the staff** and **Note names on the neck**.
 
 The **View** and **Settings** panels are in sections, each headed by its name and a line saying
 what it holds. Click a heading to fold the section away, and again to open it; the button beside

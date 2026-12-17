@@ -1294,6 +1294,10 @@ fn practice(rows: &mut Rows, state: &PanelState) {
     rows.begin();
     loop_row(rows, state);
     rows.end();
+    // Last, below what is changed while playing, so a short window still shows all of that.
+    rows.begin();
+    reading_aid_rows(rows, state);
+    rows.end();
 }
 
 /// The speed's row: its stepper.
@@ -1401,6 +1405,46 @@ fn play_aid_rows(rows: &mut Rows, state: &PanelState) {
         &w("panel-dim-sounding"),
         Some(&w("panel-dim-sounding-hint")),
         Control::Switch(c.dim_sounding, SideHit::Control(ControlHit::DimSounding)),
+    );
+}
+
+/// The aids to reading the notes while learning them, also in the View panel, where they started:
+/// the note names on the falling notes, on the staff and on a guitar's neck, the staff's notes in
+/// note colors, and its note values. They are the View panel's settings, switched from either.
+fn reading_aid_rows(rows: &mut Rows, state: &PanelState) {
+    let c = &state.controls;
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
+    rows.row(
+        &w("panel-note-names"),
+        Some(&w("panel-note-names-hint")),
+        Control::Switch(c.names, SideHit::Control(ControlHit::Names)),
+    );
+    rows.row(
+        &w("panel-staff-names"),
+        Some(&w("panel-staff-names-hint")),
+        Control::Switch(c.staff_names, SideHit::Control(ControlHit::StaffNames)),
+    );
+    rows.row(
+        &w("panel-staff-note-colors"),
+        Some(&w("panel-staff-note-colors-hint")),
+        Control::Switch(
+            c.staff_note_colors,
+            SideHit::Control(ControlHit::StaffNoteColors),
+        ),
+    );
+    rows.row(
+        &w("panel-staff-durations"),
+        Some(&w("panel-staff-durations-hint")),
+        Control::Switch(
+            c.staff_durations,
+            SideHit::Control(ControlHit::StaffDurations),
+        ),
+    );
+    rows.row(
+        &w("panel-neck-names"),
+        Some(&w("panel-neck-names-hint")),
+        Control::Switch(c.neck_names, SideHit::Control(ControlHit::NeckNames)),
     );
 }
 
@@ -2753,6 +2797,20 @@ mod tests {
                 has(&layout, SideHit::Control(ControlHit::DimSounding)),
                 "midi {midi}"
             );
+        }
+    }
+
+    #[test]
+    fn the_practice_panel_switches_the_reading_aids_too() {
+        let layout = lay_out(PanelId::Practice, false, 2000.0, 0.0);
+        for hit in [
+            ControlHit::Names,
+            ControlHit::StaffNames,
+            ControlHit::StaffNoteColors,
+            ControlHit::StaffDurations,
+            ControlHit::NeckNames,
+        ] {
+            assert!(has(&layout, SideHit::Control(hit)), "{hit:?}");
         }
     }
 }
