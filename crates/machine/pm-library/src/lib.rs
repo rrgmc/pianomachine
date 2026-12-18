@@ -43,6 +43,7 @@ pub mod host;
 pub mod page;
 pub mod run;
 pub mod settings;
+mod stop;
 
 // The icon in the bar and the window: Windows and macOS, with the `desktop` feature. Never Linux,
 // where `wry` and `tray-icon` link libraries at load time that a library box does not have.

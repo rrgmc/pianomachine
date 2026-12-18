@@ -1,0 +1,1 @@
+- The song library stops cleanly when its service is stopped on Linux: devices stop listing it, transfers in progress finish, and in a container it no longer waits to be killed.
