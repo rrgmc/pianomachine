@@ -1763,7 +1763,8 @@ notes](../architecture/api.md)).
   Settings, and on a television's empty song list); the page asks for it once in each browser.
   Reading it means being in the room, which is the trust a home network gets. It guards against
   another device on the network writing to a television that listens from its first start, not
-  against anyone in the room.
+  against anyone in the room. *The person may replace it with a password of their own since
+  2026-12-18: see [a password of one's own](#a-password-of-ones-own-set-on-the-admin-page).*
 - **From the network everything needs the code; from this device nothing does**, so the Package
   Builder's ▶ works as before, with the loopback rules (the `Host` and `Origin` checks) kept for
   it. There are no levels or roles: KaraokeMachine's exist for guests' phones, and this is an app
@@ -1985,6 +1986,31 @@ page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes)'s lay
   KaraokeMachine's library is its owner's page: one stylesheet, the admin page's, serves both
   ([the library's page](library.md#the-librarys-page-is-a-page-of-its-own-in-the-admin-pages-look)).
 - **The app's amber, not KaraokeMachine's**: the accent is sm-ui's dark theme's, as the app's own.
+
+## A password of one's own, set on the admin page
+
+**The code the home network is asked for may be replaced by a password the person chooses, on the
+admin page's Settings tab (a section, Password, as KaraokeMachine's Access): four to sixty-four
+letters, digits or signs of plain ASCII, with no space, typed twice. The app's screen never shows
+it. The app's address card gets a New code line that drops it for a fresh six-digit code, the way
+back in when it is forgotten** (2026-12-18, the person's: "I can't change the admin password in
+the UI, I should be able to"; amends [the API's one
+password](#the-app-has-an-api-on-the-home-network-on-every-platform)).
+
+- **Why a password rather than a new random code**: the person asked to choose it, as
+  KaraokeMachine's owner does; a code read off the screen each time is what they are replacing.
+  Six digits are still a password, so the code the app makes passes the same rule.
+- **Set on the page, reset on the app**: typing a password on a television's screen with a remote
+  is slow, and the page already has a keyboard. The app's card makes a new code instead (Down, then
+  Enter, or a click; Enter alone still closes the card), which is also how a forgotten password is
+  undone: whoever is in the room reads the new code, the same trust as before.
+- **Never shown, never in the remote's QR**: while a password is chosen the card says one is in use
+  rather than showing it, and drops the QR code that makes another app its remote, which packs six
+  digits only. A remote finds the app on the home network and asks for the password instead.
+- **Changing it signs everyone else out**: the browser that set it keeps it as its cookie; every
+  other browser, and every remote, is refused the old one and asked again. A remote forgets a code
+  it remembered once it is refused, so it asks rather than failing each time.
+- **The song library keeps its made code**: it has no screen to reset one from.
 
 ## The app is its own remote: the same screen, with no notes
 

@@ -256,7 +256,10 @@ The code is `pm_api::discover`, after KaraokeMachine's `km_api::discover` and it
   (`Settings::remote_codes`) or, failing that, the last app's at the same address; else it fills
   in the address and selects the code, saying whose code to type. `App::know_remote` keeps the
   code by id once the controlled app's state says its id (`Remote::app_id`), once a connection,
-  so a code typed, scanned or found ends up kept the same way.
+  so a code typed, scanned or found ends up kept the same way. A code the app refuses (a 401:
+  `Remote::code_refused`) is forgotten by `App::forget_refused_code`, by id and as the last app's,
+  so the next pick asks for it: the other app made a new code or its page chose a password. The
+  code line takes what a password may hold (`pm_api::auth::is_password`), not only digits.
 - **Android** holds a `WifiManager.MulticastLock` from `onStart` to `onStop`
   (`MainActivity.kt`), with `CHANGE_WIFI_MULTICAST_STATE` and Wi-Fi declared not required. **iOS**
   opens no mDNS socket (`discover/ios.rs`: `MULTICAST` false) and sweeps; its plist has

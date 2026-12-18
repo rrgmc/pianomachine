@@ -1562,6 +1562,12 @@ network first if it was not. Every device on the network gives the code once; a 
 device never does. The code is made the first time the app starts and kept, so a device that has it
 keeps working. Esc, Enter or a click outside closes the card.
 
+You can choose a **password of your own** instead, on the page's **Settings** tab (below). The card
+then says a password of your own is in use, without showing it, and leaves out the remote's QR code.
+**New code**, the card's last line (press Down, then Enter, or click it), drops the code or your
+password for a new six-digit code: the way back in if you forget your password. Every other browser
+and remote asks again after either change.
+
 The app listens on port 7370. For one run, `--api` listens on this device, `--api-network` on the
 home network, `--no-api` not at all, and `--api-port N` on another port; none of them changes the
 setting.
@@ -1586,7 +1592,10 @@ shows for a moment at the foot of the page. The address keeps the tab, so a relo
   **Shapes** beside it, and a strip of the song's panels, **Lanes**, **Parts**, **Practice** and
   **Views**, the one chosen under it. With no song open, it says to pick one on the Songs tab.
 - **Songs**: sending songs and packages, the song library, and the song list.
-- **View** and **Settings**: the app's panels, with or without a song open.
+- **View** and **Settings**: the app's panels, with or without a song open. **Settings** ends with
+  **Password**: whether the page asks for the code PianoMachine shows or a password of your own,
+  and a place to type a new one twice (at least 4 letters, digits or signs, with no space). The
+  browser that changes it stays in; every other browser and remote asks for the new one.
 
 The page follows the app between the song and its list. **‹ Songs** takes the app back to its song
 list too, the song paused and still open, and shows the Songs tab; there, **Back to the song ▶**
@@ -1670,8 +1679,9 @@ bottom bar, and an empty space where the notes fall. **Remote**, in the song lis
 (everywhere but on a television), lists the PianoMachines it finds on the home network, each by
 its device's name and address (a television by its model, a computer by its name), while the
 other app has *Playing from outside* on **Home network**. Pick one: the first time, type the
-**code** its **From a phone** card shows; after that the app is connected to at once, even when
-the network has given it another address. An app it does not find, on a network that keeps
+**code** its **From a phone** card shows, or the password chosen on its page; after that the app is
+connected to at once, even when the network has given it another address. If that app's code or
+password changes, the remote forgets the old one and asks again. An app it does not find, on a network that keeps
 devices apart, is reached by typing its **address** and **code** instead (the address may be
 typed as the card shows it, or just `192.168.1.5`, the port then 7370), or by pointing a phone's
 camera at the card's second QR code. Choose **Connect**, and the screen becomes the other app's: Play and Pause, Restart, the seek bar, the loop and the title row's *All parts*,

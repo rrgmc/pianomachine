@@ -84,7 +84,9 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `PUT /song-library` | `{"address", "id"?, "password"?}`: uses that library from now on, in place of any other, after asking it there and then; `SongLibraryDto`. 403 `password_needed` when it wants its read password or the one given is wrong, 503 `unavailable` when nothing answers, 422 `rejected` for anything else, each with the app's sentence |
 | `DELETE /song-library` | Stops using it, its copy deleted; `SongLibraryDto` |
 | `GET /song-library/found` | `[{id, name, address}]`: the song libraries heard on the home network in three seconds |
-| `POST /admin/login` | `{"code": "482913"}`: sets the `pm_code` cookie (HttpOnly, SameSite=Strict, a year) for a page; open without the code; 204 |
+| `POST /admin/login` | `{"code": "482913"}` (or the person's password): sets the `pm_code` cookie (HttpOnly, SameSite=Strict, a year, percent-encoded) for a page; open without the code; 204 |
+| `GET /admin/password` | `PasswordDto` `{chosen}`: whether the network is asked for a password the person chose rather than the code the app made; never the secret |
+| `POST /admin/password` | `{"password": "…"}`, KaraokeMachine's route: 4 to 64 signs of plain ASCII, no space (`auth::is_password`), else 400. `Controller::set_password` keeps it (the song library's default refuses, 404); the server asks for it at once; 204 with the new cookie, so the browser that set it stays in |
 | `POST /debug/play-upload` | The Package Builder's ▶. Multipart `file` (MIDI or KAR) and `entry` (a package's `SongEntry` as JSON). Plays it as the package would; `PlayedDto` |
 
 Anything else is a JSON 404. Every failure is `{"error": code, "message": sentence}`, the codes in
@@ -362,8 +364,11 @@ the drag. The Lanes and Parts panels are drawn from the same `StageDto`. The bot
 a song is open, on every tab (`--footer-height`, measured, keeps the content and the toasts above
 it). The song list pages `GET /songs` a hundred at a time; the star's popover lists the folders with
 a box each, `POST /favorites/folders/{folder}/songs`; files dropped or picked go one at a time to
-`/admin/packages/upload`. A 401 `code_needed` shows the code form, `POST /admin/login`, and the
-cookie keeps it for a year in that browser. A refusal is said with the page's word for its `error`
+`/admin/packages/upload`. A 401 `code_needed` or `wrong_code` (a password chosen since, a new code
+made) shows the code form, `POST /admin/login`, and the cookie keeps it for a year in that browser.
+The Settings tab ends with a Password section (`#password-card`, `drawPassword`, `setPassword`):
+`GET /admin/password` says which is in use, and a new password typed twice goes to `POST
+/admin/password`; on a host without the route (404) the section is not shown. A refusal is said with the page's word for its `error`
 code, or the app's own sentence for `rejected`.
 
 **It opens no browser dialog**: `prompt()`, `confirm()` and `alert()` answer nothing in a webview
@@ -398,7 +403,15 @@ in it, a key no one says, or an error code with no word.
 
 The code is six digits, never starting with 0 (`auth::new_code`, from `getrandom`), made at the
 first start and kept in `settings.json` (`api.code`, `ApiSettings::code_or`); a run that keeps no
-settings makes one for the run. The app's id, which it announces itself by, is made and kept the
+settings makes one for the run. **The person may replace it with a password of their own**
+([the decision](../decisions/interface.md#a-password-of-ones-own-set-on-the-admin-page)):
+`POST /admin/password` from the page; `api.chosen` marks it, and `code_or` then keeps anything
+`auth::is_password` takes. The running server's code is a `server::Secret` (a lock over the code and
+whether it was chosen), which the route and `Server::set_code` change, so nothing restarts. The
+app's `App::choose_api_password` and `App::new_api_code` keep it in the settings and call
+`api_code_changed`, which tells the server, drops the remote's link while a password is chosen and
+redraws an open card. The cookie percent-encodes `;`, `,`, `"`, `\` and `%`, which a password may
+hold. The app's id, which it announces itself by, is made and kept the
 same way (`api.id`, `ApiSettings::id_or_new`, sixteen hex digits). The peer's address comes from
 `ConnectInfo`.
 
@@ -417,9 +430,11 @@ network, `--no-api` nowhere; none is written.
 answer, so a television (or a run with `--tv`) starts on the home network.
 
 While the home network is listened to, Settings has an *Address and code* row whose Show opens the
-card: `pm_machine_core::api_card::card(address, code, remote)`, a `ChoiceList` with the address's QR
-code (`sm-qr`), the address and the code spaced `482 913`, shown over either screen as the language
-list is, closed by Esc, Enter or a click outside. The address is `connect::page_url`, the best of the
+card: `pm_machine_core::api_card::card(address, code, chosen, remote)`, a `ChoiceList` with the
+address's QR code (`sm-qr`), the address, the code spaced `482 913` (or, for a password chosen, a
+line saying one is in use) and `api_card::NEW_CODE`, *New code*, shown over either screen as the
+language list is. Nothing is selected at first, so Enter or Esc closes it as before; Down selects New
+code, and Enter on it, or a click on it, calls `App::new_api_code`. A click outside closes it. The address is `connect::page_url`, the best of the
 machine's addresses (`connect::rank`: a home Wi-Fi or Ethernet address before a virtual adapter's
 or a tunnel's).
 
