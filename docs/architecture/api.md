@@ -86,7 +86,7 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `GET /song-library/found` | `[{id, name, address}]`: the song libraries heard on the home network in three seconds |
 | `POST /admin/login` | `{"code": "482913"}` (or the person's password): sets the `pm_code` cookie (HttpOnly, SameSite=Strict, a year, percent-encoded) for a page; open without the code; 204 |
 | `GET /admin/password` | `PasswordDto` `{chosen}`: whether the network is asked for a password the person chose rather than the code the app made; never the secret |
-| `POST /admin/password` | `{"password": "…"}`, KaraokeMachine's route: 4 to 64 signs of plain ASCII, no space (`auth::is_password`), else 400. `Controller::set_password` keeps it (the song library's default refuses, 404); the server asks for it at once; 204 with the new cookie, so the browser that set it stays in |
+| `POST /admin/password` | `{"password": "…"}`, KaraokeMachine's route: 4 to 64 signs of plain ASCII, no space (`auth::is_password`), else 400. `Controller::set_password` keeps it, on the app and on the song library (the trait's default refuses, 404); the server asks for it at once; 204 with the new cookie, so the browser that set it stays in |
 | `POST /debug/play-upload` | The Package Builder's ▶. Multipart `file` (MIDI or KAR) and `entry` (a package's `SongEntry` as JSON). Plays it as the package would; `PlayedDto` |
 
 Anything else is a JSON 404. Every failure is `{"error": code, "message": sentence}`, the codes in

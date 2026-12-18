@@ -16,11 +16,11 @@ with packages copied whole rather than songs fetched one at a time.
 
 | Module | Holds |
 |---|---|
-| `settings.rs` | `Dirs`, the data folder (`--data-dir`, else the system's data folder's `PianoMachine Library`, `pianomachine-library` on Linux): `settings.json`, `packages/`, `uploads/`, `pm-library.log`, `webview/` (the window's WebView2 profile). `Settings`: the id, the name, the six-digit code, the read password's hash and its epoch, and whether the macOS first start has asked about starting at sign-in. A file that does not read is kept beside as `settings.json.bad` and a new one made; saved through a temporary file |
+| `settings.rs` | `Dirs`, the data folder (`--data-dir`, else the system's data folder's `PianoMachine Library`, `pianomachine-library` on Linux): `settings.json`, `packages/`, `uploads/`, `pm-library.log`, `webview/` (the window's WebView2 profile). `Settings`: the id, the name, the six-digit code or the password the owner chose in its place (`chosen`, `choose_password`, `new_code`), the read password's hash and its epoch, and whether the macOS first start has asked about starting at sign-in. A file that does not read is kept beside as `settings.json.bad` and a new one made; saved through a temporary file |
 | `host.rs` | `LibraryHost`, the `pm_api::Controller` the app's routes call: the packages listed, added (`add_file`) and taken away (`remove_package`), and everything with a screen or a sound refused `unavailable`. The manifest devices copy from, cached and made again only when the folder's names, sizes or times change. The mDNS advert, announced again when the name or the read password changes |
 | `lib.rs` | `Library`: opening the folder, and the routes added to `pm-api`'s router through `pm_api::routes::Extra` |
 | `page.rs`, `static/`, `i18n/` | The library's own page, in the admin page's settings window (`pm_api::page::PAGE_CSS`, served as `/static/admin.css`, with `library.css` for its own cards and `sm-web-static`'s `ui.js` for the toasts), its words in a catalog with a test that every key said is in it |
-| `run.rs` | The command line (`--data-dir`, `--port`, `--log`, `--autostart on\|off`, `--background`), logging to the console and the log file, the page's address and the code printed at start; `Shell`, which of the two executables runs, and whether it has the icon and the window |
+| `run.rs` | The command line (`--data-dir`, `--port`, `--log`, `--autostart on\|off`, `--background`, `--reset-password`), logging to the console and the log file, the page's address and the code printed at start (a chosen password never is); `Shell`, which of the two executables runs, and whether it has the icon and the window |
 | `autostart.rs`, `autostart/{windows,macos,other}.rs` | Starting at sign-in: `registration()` asks the system every time, `set()` writes or removes it; `Launch`, what a start at sign-in runs; the two routes' handlers |
 | `desktop.rs`, `desktop/{macos,other}.rs` | The `desktop` feature, on Windows and macOS: the `tao` event loop, the window and its `wry` webview, the icon in the bar (`pm-tray`), and on macOS the login item's launch told apart and the first start's question |
 | `build.rs`, `build/windows.rs` | `icon/pm-library.ico` and the version information in the Windows executable, which the window and the icon in the notification area read back |
@@ -34,8 +34,17 @@ was added for it. `Extra` puts three more sets of routes beside them:
 |---|---|---|
 | `GET /packages/manifest.json`, `GET /packages/files/{name}` | the read token, when a read password is set (`sm_web_guard::require_token`) | `sm-mirror`'s manifest of `packages/`, and each file, with ranges (`sm_mirror::serve_entry`) |
 | `POST /login` | none, but refused from another site's page | `{"password"}` → `{"token"}`; 401 wrong, 429 too many tries, 422 when there is no read password |
-| `GET /admin/summary`, `PUT /admin/read-password`, `PUT /admin/name` | the code | `SummaryDto` (the code itself only to a page on the same computer), the read password set or taken away (`{"password": null}`), the name |
+| `GET /admin/summary`, `PUT /admin/read-password`, `PUT /admin/name` | the code | `SummaryDto` (the code it made only to a page on the same computer, a chosen password to none), the read password set or taken away (`{"password": null}`), the name |
 | `GET /admin/autostart`, `PUT /admin/autostart` | the code | `AutostartDto`: whether its computer has a sign-in to start at, whether it does, whether macOS waits for approval, and else what to do instead; `{"on": bool}` sets it, `rejected` with the system's words when refused |
+
+**The code, or a password of the owner's**
+([the decision](../decisions/library.md#the-librarys-code-may-be-a-password-of-its-owners)): the
+app's `GET` and `POST /api/v1/admin/password` ([`api.md`](api.md)), with `LibraryHost::set_password`
+keeping it in the settings as `code`, marked `chosen`. `Library::serve` tells the server whether it
+was chosen (`Server::set_code`). `--reset-password` writes a new code and exits, and refuses a folder
+with no `settings.json`, so a wrong `--data-dir` is said rather than a new library made there. It
+does not reach a library that is running, which holds its settings in memory: that one asks for the
+old password, and may write it back with its next change, until it starts again.
 
 **The read password** is `sm-web-guard`'s `PasswordGate`: a hash kept in the settings and a token
 signed with it, so a token outlives a restart and dies when the password changes (the epoch moves

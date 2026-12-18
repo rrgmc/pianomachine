@@ -1772,6 +1772,13 @@ songs it holds. The PM Package Builder can send its packages there too
 ([Sending packages to a song library](#the-pm-package-builder)). It listens on port 7372; `--port N` picks another, and `--data-dir DIR` keeps its
 packages and settings somewhere other than the usual place.
 
+**A password of your own.** Under **Who may change it**, on the Library tab, you can choose a
+password (4 to 64 letters, digits or signs, with no space or accent) to be asked for instead of the
+six-digit code. The library then stops printing the code, and never shows the password. This browser
+stays in; every other browser, and the Package Builder, is asked for the new password. If you forget
+it, open the page on the library's own computer, which asks for none, and choose another; or run
+`pm-library --reset-password` there, which prints a new six-digit code, and start the library again.
+
 **Starting when you sign in.** A library that has to be started by hand is off on the evening it is
 needed, so it can start by itself when you sign in to its computer, to its icon and with no window.
 The Windows setup offers it as **Start the song library when I sign in**, unticked; on macOS the
@@ -1789,7 +1796,13 @@ should not by itself open a port on the network:
     sudo systemctl disable --now pm-library    # stop it, and stop starting it
 
 It runs as its own system user, `pm-library`, and keeps its packages, settings and log in
-`/var/lib/pm-library`; `journalctl -u pm-library` shows the code it printed. Removing the package,
+`/var/lib/pm-library`; `journalctl -u pm-library` shows the code it printed. To replace a forgotten
+password:
+
+    sudo -u pm-library pm-library --data-dir /var/lib/pm-library --reset-password
+    sudo systemctl restart pm-library
+
+Removing the package,
 even with `purge`, keeps that folder and the user, since the folder holds the home's packages:
 `sudo rm -r /var/lib/pm-library && sudo userdel pm-library` removes them too. From the tarball or a
 portable copy, `./pm-library` serves until it is stopped, from `~/.local/share/pianomachine-library`
@@ -1927,11 +1940,11 @@ moves it (type that port in Settings' "PianoMachine's port"), `--api` turns it o
 **Sending packages to a song library.** A package's page can send it to a
 [song library](#a-song-library-for-the-house), which then has it for every PianoMachine that uses
 the library. Choose the library once, on Settings under **Song library**: type its **code** (the six
-digits `pm-library` prints when it starts and shows on its page on its own computer; a library on
-the same computer needs none), then pick it from the libraries found on the home network, or type
+digits `pm-library` prints when it starts and shows on its page on its own computer) or the password
+you chose there (a library on the same computer needs neither), then pick it from the libraries found on the home network, or type
 its address (`192.168.1.20`, the port then 7372) and choose **Use this library**. The Builder asks
 the address first: an app or anything else that is not a song library is refused, and so is a
-wrong code, which it asks for again. The choice is kept with the folder. Then, on a package's
+wrong code or password, which it asks for again. The choice is kept with the folder. Then, on a package's
 **Build** tab, **Send to …** beside **Build** builds the package into the file shown and sends it;
 the line under it says what the library did (added, or replaced an older version). A library whose
 address changes is found again on the home network. Packages go to a library only: ▶ plays on this

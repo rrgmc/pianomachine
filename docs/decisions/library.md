@@ -124,6 +124,24 @@ them always needs its code** (2026-12-15), as KaraokeMachine's.
   only the token it gets back, in the library's folder; the password is written nowhere. A token the
   library stops taking is said on the card, which asks for the password again.
 
+## The library's code may be a password of its owner's
+
+**The six digits that change a library may be replaced by a password its owner chooses, on the
+library's page, by the same rule and the same route as [the
+app's](interface.md#a-password-of-ones-own-set-on-the-admin-page). `pm-library --reset-password`
+makes a new code when it is forgotten** (2026-12-18, the person's: a library on a box with no screen
+should have a password they set, not one read from a log).
+
+- **Never printed**: a library with a chosen password prints at each start that it asks for one,
+  never which, and its page on its own computer shows none either.
+- **The way back in is the library's own computer**, as the app's is its own screen. The page opened
+  there asks for nothing and takes another password; for a box with no browser there is the command
+  line, under KaraokeMachine's name for it. A New code button on the page would add nothing: whoever
+  could press it can already choose a password.
+- **`--reset-password` makes the code and exits** rather than serving, as `--autostart` does, so it
+  works beside a service or a container that holds the port. The library is then started again.
+- **The read password stays apart**: it opens the copy to devices, and this one changes the library.
+
 ## The library advertises under a name of its own
 
 **`_pmlibrary._tcp`, not `_pianomachine._tcp`**, so the remote's list never offers a library as
