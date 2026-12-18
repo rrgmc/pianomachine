@@ -13,7 +13,11 @@
     t(key).replace(/%(\w+)%/g, (_, name) => (name in values ? values[name] : ""));
   const $ = (id) => document.getElementById(id);
 
-  let tab = localStorage.getItem("pm-library-tab") || "library";
+  // The tab shown, kept in the address so a reload comes back to it, else as last left.
+  const TABS = ["library", "songs"];
+  let tab = location.hash.slice(1);
+  if (!TABS.includes(tab)) tab = localStorage.getItem("pm-library-tab") || "library";
+  if (!TABS.includes(tab)) tab = "library";
   let asked = false; // whether the hold-to-confirm of a removal is waiting, by package id
 
   // What a refusal says: the library's own sentence when it gave one, else the page's for its code.
@@ -71,8 +75,11 @@
 
   // -- The code ---------------------------------------------------------------------------------
 
+  // The code is asked in a card of its own, without the window.
   function showLogin() {
+    document.body.className = "centered";
     $("login").hidden = false;
+    $("side").hidden = true;
     $("main").hidden = true;
   }
 
@@ -110,7 +117,6 @@
       list.append(item);
     }
     $("code-line").hidden = !summary.code;
-    $("code-hint").hidden = !summary.code;
     $("code").textContent = summary.code || "";
     $("version").textContent = say("about-version", { version: summary.version });
     $("read-state").textContent = summary.read_password ? t("read-closed") : t("read-opened");
@@ -158,8 +164,9 @@
     $("autostart-instead").textContent = state.available ? "" : state.detail || "";
     $("autostart-approval").hidden = !state.needs_approval;
     const button = $("autostart");
-    button.textContent = state.on ? t("autostart-on") : t("autostart-off");
-    button.classList.toggle("on", state.on);
+    button.setAttribute("aria-checked", state.on ? "true" : "false");
+    button.setAttribute("aria-label", t("autostart-title"));
+    button.title = state.on ? t("autostart-on") : t("autostart-off");
     button.dataset.on = state.on ? "1" : "";
   }
 
@@ -223,13 +230,18 @@
 
   // -- The page ---------------------------------------------------------------------------------
 
+  // Shows tab `which`, marked in the sidebar.
   function show(which) {
+    if (!TABS.includes(which)) return;
     tab = which;
     localStorage.setItem("pm-library-tab", tab);
-    $("library").hidden = tab !== "library";
-    $("songs").hidden = tab !== "songs";
-    $("tab-library").classList.toggle("on", tab === "library");
-    $("tab-songs").classList.toggle("on", tab === "songs");
+    history.replaceState(null, "", "#" + tab);
+    for (const name of TABS) {
+      $(name).hidden = tab !== name;
+      const link = $("tab-" + name);
+      if (tab === name) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
   }
 
   async function refresh() {
@@ -243,7 +255,11 @@
 
   async function start() {
     await refresh();
-    if ($("login").hidden) $("main").hidden = false;
+    if ($("login").hidden) {
+      document.body.className = "app";
+      $("side").hidden = false;
+      $("main").hidden = false;
+    }
   }
 
   function words() {
@@ -257,8 +273,13 @@
 
   words();
   show(tab);
-  $("tab-library").addEventListener("click", () => show("library"));
-  $("tab-songs").addEventListener("click", () => show("songs"));
+  for (const name of TABS) {
+    $("tab-" + name).addEventListener("click", (event) => {
+      event.preventDefault();
+      show(name);
+    });
+  }
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
   $("login-form").addEventListener("submit", login);
   $("name-form").addEventListener("submit", rename);
   $("read-form").addEventListener("submit", setReadPassword);

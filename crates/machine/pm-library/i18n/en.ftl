@@ -42,6 +42,8 @@ autostart-approval = macOS is waiting for you: allow PM Library in System Settin
 ## The Songs tab
 songs-send = Send packages
 songs-send-hint = Packages (.pmpkg): pick them, or drop them here. Every PianoMachine using this library gets them.
+songs-add = Add packages
+songs-pick = Pick files
 songs-sending = Sending…
 songs-none = This library holds no packages yet.
 songs-row = %songs% songs · %version%
