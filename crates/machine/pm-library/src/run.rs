@@ -191,10 +191,13 @@ pub fn run(shell: Shell) -> anyhow::Result<()> {
         return crate::desktop::run(server, &library, &page, cli.background);
     }
     let _ = (shell, DESKTOP_BUILT);
-    // The server runs on its own threads; this one waits for the process to be stopped.
-    loop {
-        std::thread::park();
-    }
+    // The server runs on its own threads; this one waits to be asked to stop, then stops as *Quit*
+    // does: the announcement first, then the server, which lets the requests in flight finish.
+    crate::stop::wait().context("cannot wait for a request to stop")?;
+    library.host().withdraw();
+    drop(server);
+    tracing::info!("the song library has stopped");
+    Ok(())
 }
 
 /// `--autostart on|off`: makes or removes the registration, and says what the system now says.

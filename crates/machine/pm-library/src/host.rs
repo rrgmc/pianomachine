@@ -125,6 +125,16 @@ impl LibraryHost {
         self.announce();
     }
 
+    /// Takes the announcement off the home network, for a library that is stopping: devices stop
+    /// seeing it before it stops answering. Nothing announces it again, not even a rename.
+    pub fn withdraw(&self) {
+        *self.port.lock().unwrap_or_else(PoisonError::into_inner) = None;
+        self.advert
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take();
+    }
+
     fn announce(&self) {
         let Some(port) = *self.port.lock().unwrap_or_else(PoisonError::into_inner) else {
             return;

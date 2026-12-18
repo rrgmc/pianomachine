@@ -160,6 +160,12 @@ The icon is there from the first start, so it is never running unannounced, and 
 stops it. **On Linux it runs without an icon or a window**: the tray's only backend there links the
 libraries the desktop builds refuse, and the page is reached in a browser at the library's address.
 
+**A library with no icon stops cleanly when asked** (2026-12-18), as KaraokeMachine's: SIGTERM,
+which `systemctl stop` and `docker stop` send, or Ctrl-C at its console, withdraws its
+announcement and then stops the server, which lets the requests in flight finish, as *Quit* does.
+Until then it handled no signal: under systemd it ended with no goodbye on the network, and as
+PID 1 in a container it ignored the signal until `docker stop` killed it.
+
 ### The library can start when its owner signs in
 
 **A library that has to be started by hand is off on the evening it is needed** (2026-12-15). So
