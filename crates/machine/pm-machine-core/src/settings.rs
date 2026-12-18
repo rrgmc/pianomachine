@@ -120,9 +120,14 @@ pub struct ApiSettings {
     /// `on`, and the device's default.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reach: Option<String>,
-    /// The six digits the home network gives, made at the first start and kept for good.
+    /// What the home network gives: the six digits made at the first start and kept, or a
+    /// password the person chose on the admin page ([`ApiSettings::chosen`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
+    /// Whether [`ApiSettings::code`] is a password the person chose, which the app's screen never
+    /// shows, rather than the code it made.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub chosen: bool,
     /// The app's id, which it announces itself by on the home network (`pm_api::discover`), made
     /// at the first start and kept, so a remote knows it again at another address.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -148,18 +153,35 @@ impl ApiSettings {
         self.on = listening != Listening::Off;
     }
 
-    /// The code, made with `make` when there is none or what is kept is not six digits. Says
-    /// whether it was made, so the settings are written.
+    /// The code, made with `make` when there is none or what is kept is not one: six digits, or a
+    /// password the person chose ([`pm_api::auth::is_password`]). Says whether it was made, so the
+    /// settings are written.
     pub fn code_or(&mut self, make: impl FnOnce() -> String) -> (String, bool) {
-        if let Some(code) = self
-            .code
-            .as_ref()
-            .filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_digit()))
-        {
+        let kept = |c: &&String| {
+            if self.chosen {
+                pm_api::auth::is_password(c)
+            } else {
+                c.len() == 6 && c.bytes().all(|b| b.is_ascii_digit())
+            }
+        };
+        if let Some(code) = self.code.as_ref().filter(kept) {
             return (code.clone(), false);
         }
+        self.new_code(make)
+    }
+
+    /// Keeps `password`, a password the person chose on the admin page, as the code.
+    pub fn choose_password(&mut self, password: &str) {
+        self.code = Some(password.to_owned());
+        self.chosen = true;
+    }
+
+    /// Drops what was kept, a password the person chose included, for a code made with `make`:
+    /// the address card's New code. Says it was made, as [`ApiSettings::code_or`] does.
+    pub fn new_code(&mut self, make: impl FnOnce() -> String) -> (String, bool) {
         let code = make();
         self.code = Some(code.clone());
+        self.chosen = false;
         (code, true)
     }
 
@@ -1055,6 +1077,40 @@ mod tests {
             api.code_or(|| "222222".to_owned()),
             ("222222".to_owned(), true)
         );
+    }
+
+    #[test]
+    fn a_password_chosen_is_kept_until_a_new_code_is_made() {
+        let mut api = ApiSettings {
+            code: Some("Fur;Elise".to_owned()),
+            ..ApiSettings::default()
+        };
+        assert_eq!(
+            api.code_or(|| "482913".to_owned()),
+            ("482913".to_owned(), true),
+            "not six digits, and not chosen"
+        );
+        api.choose_password("Fur;Elise");
+        assert_eq!(
+            api.code_or(|| "111111".to_owned()),
+            ("Fur;Elise".to_owned(), false)
+        );
+        let written = serde_json::to_string(&api).expect("json");
+        assert!(written.contains(r#""chosen":true"#), "{written}");
+        assert_eq!(
+            api.new_code(|| "222222".to_owned()),
+            ("222222".to_owned(), true)
+        );
+        assert!(!api.chosen);
+        let written = serde_json::to_string(&api).expect("json");
+        assert!(!written.contains("chosen"), "{written}");
+        api.choose_password("ab c");
+        assert_eq!(
+            api.code_or(|| "333333".to_owned()),
+            ("333333".to_owned(), true),
+            "a password that is not one is made again"
+        );
+        assert!(!api.chosen);
     }
 
     #[test]

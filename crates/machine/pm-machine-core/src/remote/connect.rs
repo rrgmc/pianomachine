@@ -33,9 +33,6 @@ enum Line {
     Cancel,
 }
 
-/// How many digits a code has.
-const CODE_DIGITS: usize = 6;
-
 /// The caret after the text being typed, as the lists that name things draw it.
 const CARET: char = '\u{258f}';
 
@@ -263,8 +260,9 @@ impl ConnectForm {
         })
     }
 
-    /// Text typed into the line selected: the address takes anything but spaces, the code its
-    /// digits.
+    /// Text typed into the line selected: the address takes anything but spaces, the code the
+    /// signs a password has ([`pm_api::auth::is_password`]): the six digits on the other app's
+    /// card, or the password chosen on its page.
     pub fn type_text(&mut self, text: &str) {
         match self.selected {
             Line::Address => self.address.extend(
@@ -272,9 +270,9 @@ impl ConnectForm {
                     .filter(|c| !c.is_whitespace() && !c.is_control()),
             ),
             Line::Code => {
-                for digit in text.chars().filter(char::is_ascii_digit) {
-                    if self.code.chars().count() < CODE_DIGITS {
-                        self.code.push(digit);
+                for sign in text.chars().filter(char::is_ascii_graphic) {
+                    if self.code.len() < pm_api::auth::PASSWORD_MAX {
+                        self.code.push(sign);
                     }
                 }
             }
@@ -398,8 +396,8 @@ impl ConnectForm {
     fn target(&self) -> Result<RemoteTarget, String> {
         let (host, port) =
             parse_address(&self.address).ok_or_else(|| say("remote-connect-no-address"))?;
-        if !(self.code.is_empty() || self.code.chars().count() == CODE_DIGITS) {
-            return Err(say("remote-connect-code-digits"));
+        if !(self.code.is_empty() || pm_api::auth::is_password(&self.code)) {
+            return Err(say("remote-connect-code-short"));
         }
         Ok(RemoteTarget {
             host,
@@ -470,8 +468,13 @@ mod tests {
         assert!(form.typing());
         form.type_text("192.168.1.5");
         assert_eq!(form.key(Keycode::Return, Mod::NOMOD), Asked::Nothing);
-        form.type_text("48a2 913 7");
-        assert_eq!(form.view().items[1].matches(char::is_numeric).count(), 6);
+        // Spaces are dropped: a code is read aloud in two threes.
+        form.type_text("482 913");
+        assert!(
+            form.view().items[1].contains("482913"),
+            "{}",
+            form.view().items[1]
+        );
         let Asked::Connect(target) = form.key(Keycode::Return, Mod::NOMOD) else {
             panic!("connects");
         };
@@ -487,6 +490,20 @@ mod tests {
     }
 
     #[test]
+    fn a_password_chosen_on_the_other_apps_page_is_typed_as_a_code() {
+        let mut form = ConnectForm::new(None, BTreeMap::new());
+        form.type_text("192.168.1.5");
+        form.key(Keycode::Return, Mod::NOMOD);
+        form.type_text("Fur;Elise");
+        let Asked::Connect(target) = form.key(Keycode::Return, Mod::NOMOD) else {
+            panic!("connects");
+        };
+        assert_eq!(target.code, "Fur;Elise");
+        form.type_text(&"x".repeat(pm_api::auth::PASSWORD_MAX + 5));
+        assert!(form.code.len() <= pm_api::auth::PASSWORD_MAX);
+    }
+
+    #[test]
     fn the_last_app_is_offered_and_a_short_code_is_said_so() {
         let last = RemoteTarget {
             host: "10.0.0.2".into(),
@@ -497,7 +514,7 @@ mod tests {
         assert!(!form.typing(), "on Connect, to connect again");
         assert!(form.view().items[0].contains("10.0.0.2:7470"));
         assert_eq!(form.key(Keycode::Return, Mod::NOMOD), Asked::Nothing);
-        assert_eq!(form.view().hint, say("remote-connect-code-digits"));
+        assert_eq!(form.view().hint, say("remote-connect-code-short"));
         form.key(Keycode::Up, Mod::NOMOD);
         form.key(Keycode::Backspace, Mod::LCTRLMOD);
         assert_eq!(

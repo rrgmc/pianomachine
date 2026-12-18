@@ -159,6 +159,8 @@ pub struct Remote {
     own: sm_locale::Locale,
     /// The other app's language tag the remote speaks now, once its state said one.
     following: Option<String>,
+    /// Whether the other app refused the code: a new code made there, or a password chosen.
+    code_refused: bool,
 }
 
 impl Drop for Remote {
@@ -204,7 +206,15 @@ impl Remote {
             songs: songs::Songs::default(),
             own: words::locale(),
             following: None,
+            code_refused: false,
         }
+    }
+
+    /// Whether the other app refused the code given: one remembered for it is out of date, so the
+    /// form asks for it again rather than connecting with it.
+    #[must_use]
+    pub fn code_refused(&self) -> bool {
+        self.code_refused
     }
 
     /// The app it controls.
@@ -284,6 +294,7 @@ impl Remote {
         match heard {
             Heard::Linked => self.link = Link::Linked,
             Heard::Lost(failure) => {
+                self.code_refused |= failure == Failure::Code;
                 self.link = Link::Away(failure.words(&self.target.address()));
             }
             Heard::Event(event) => {

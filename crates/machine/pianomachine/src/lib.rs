@@ -1062,9 +1062,10 @@ fn parse_args(
             }
             Some("--remote-code") => {
                 let code = it.next().and_then(|s| s.into_string().ok());
-                let code = code.filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_digit()));
-                args.remote.get_or_insert_default().code =
-                    code.context("--remote-code needs the six digits")?;
+                let code = code.filter(|c| pm_api::auth::is_password(c));
+                args.remote.get_or_insert_default().code = code.context(
+                    "--remote-code needs the six digits, or the password chosen on the page",
+                )?;
             }
             Some("--no-api") => args.api = Some(Listening::Off),
             Some("--api") => args.api = Some(Listening::ThisDevice),
@@ -2809,8 +2810,11 @@ struct App {
     api: Option<pm_api::Server>,
     /// The port the API listens on when it is turned on.
     api_port: u16,
-    /// The code the home network gives the API, made at the first start and kept in the settings.
+    /// The code the home network gives the API, made at the first start and kept in the settings,
+    /// or a password the person chose on the admin page ([`App::api_chosen`]).
     api_code: String,
+    /// Whether [`App::api_code`] is a password the person chose, which the screen never shows.
+    api_chosen: bool,
     /// The id the app announces itself by on the home network, made at the first start and kept
     /// in the settings (`pm_api::discover`).
     api_id: String,
@@ -4748,17 +4752,24 @@ impl App {
         true
     }
 
-    /// A key pressed on either screen while the API's card may be open: Esc or Enter closes it.
-    /// Returns whether the key was taken: the open card takes every key.
+    /// A key pressed on either screen while the API's card may be open: Down selects New code and
+    /// Up leaves it, Enter makes a new code while it is selected and else closes the card, as Esc
+    /// does. Returns whether the key was taken: the open card takes every key.
     fn api_card_key(&mut self, key: Keycode) -> bool {
-        if self.api_card.is_none() {
+        use pm_machine_core::api_card::NEW_CODE;
+        let Some(card) = &mut self.api_card else {
             return false;
-        }
-        if matches!(
-            key,
-            Keycode::Escape | Keycode::Return | Keycode::KpEnter | Keycode::Select
-        ) {
-            self.api_card = None;
+        };
+        match key {
+            Keycode::Down => card.selected = NEW_CODE,
+            Keycode::Up => card.selected = usize::MAX,
+            Keycode::Return | Keycode::KpEnter | Keycode::Select if card.selected == NEW_CODE => {
+                self.new_api_code();
+            }
+            Keycode::Escape | Keycode::Return | Keycode::KpEnter | Keycode::Select => {
+                self.api_card = None;
+            }
+            _ => {}
         }
         true
     }
@@ -4770,10 +4781,49 @@ impl App {
         let Some(card) = &self.api_card else {
             return false;
         };
-        if self.choice_hit(card, room, x, y) == ChoiceHit::Outside {
-            self.api_card = None;
+        match self.choice_hit(card, room, x, y) {
+            ChoiceHit::Outside => self.api_card = None,
+            ChoiceHit::Item(pm_machine_core::api_card::NEW_CODE) => self.new_api_code(),
+            ChoiceHit::Item(_) | ChoiceHit::Inside => {}
         }
         true
+    }
+
+    /// The address card's New code: a new code made, kept and asked for from now on, a password
+    /// the person chose dropped with it, the way back in when it is forgotten. Every browser and
+    /// remote is asked again.
+    fn new_api_code(&mut self) {
+        let (code, _) = self.settings.api.new_code(pm_api::auth::new_code);
+        self.settings.save();
+        self.api_code = code;
+        self.api_chosen = false;
+        self.api_code_changed();
+        self.notify(say("notice-api-new-code"));
+    }
+
+    /// Keeps `password`, chosen on the admin page, as what the home network is asked for: the
+    /// page's `POST /admin/password`, whose server already asks for it.
+    pub(crate) fn choose_api_password(&mut self, password: &str) {
+        self.remember(|s| s.api.choose_password(password));
+        self.api_code = password.to_owned();
+        self.api_chosen = true;
+        self.api_code_changed();
+        self.notify(say("notice-api-password"));
+    }
+
+    /// After the code changed: the server asks for it, the remote's link carries it or, for a
+    /// password, is gone, and an open card shows it.
+    fn api_code_changed(&mut self) {
+        if let Some(server) = &self.api {
+            server.set_code(&self.api_code, self.api_chosen);
+            if server.reach() == pm_api::Reach::HomeNetwork {
+                (self.api_address, self.api_remote) =
+                    home_addresses(server.port(), &self.api_code, self.api_chosen);
+            }
+        }
+        if self.api_card.is_some() {
+            self.open_api_card();
+        }
     }
 
     /// What a click at `(x, y)` in the window's pixels hits of `view`, a list drawn over either
@@ -4869,8 +4919,11 @@ impl App {
             Arc::clone(&self.live),
         ) {
             Ok(server) => {
+                server.set_code(&self.api_code, self.api_chosen);
                 (self.api_address, self.api_remote) = match reach {
-                    pm_api::Reach::HomeNetwork => home_addresses(server.port(), &self.api_code),
+                    pm_api::Reach::HomeNetwork => {
+                        home_addresses(server.port(), &self.api_code, self.api_chosen)
+                    }
                     pm_api::Reach::ThisDevice => (None, None),
                 };
                 // Found by a remote's list on the home network, with no QR code to read.
@@ -4967,7 +5020,7 @@ impl App {
     fn open_api_card(&mut self) {
         self.api_card = self.api_address.as_deref().map(|address| {
             let remote = self.api_remote.as_ref();
-            pm_machine_core::api_card::card(address, &self.api_code, remote)
+            pm_machine_core::api_card::card(address, &self.api_code, self.api_chosen, remote)
         });
     }
 
@@ -9668,7 +9721,7 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
     if args.api_card {
         // Drawn as the home network would show it, with no server listening.
         let port = args.api_port.unwrap_or(pm_api::connect::DEFAULT_PORT);
-        (app.api_address, app.api_remote) = home_addresses(port, &app.api_code);
+        (app.api_address, app.api_remote) = home_addresses(port, &app.api_code, app.api_chosen);
         app.open_api_card();
     }
     if args.remote_form {
@@ -9772,14 +9825,21 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
 
 /// The page's address on the home network for the API at `port`, and the app's own link for a
 /// remote, asked with `code`: none when the machine has no home network address, as the page's
-/// address falls back to the loopback's then, which no other device reaches.
-fn home_addresses(port: u16, code: &str) -> (Option<String>, Option<share::RemoteLink>) {
+/// address falls back to the loopback's then, which no other device reaches, nor while `code` is
+/// a password the person `chosen`, which the link cannot carry and the screen never shows.
+fn home_addresses(
+    port: u16,
+    code: &str,
+    chosen: bool,
+) -> (Option<String>, Option<share::RemoteLink>) {
     let page = pm_api::connect::page_url(pm_api::Reach::HomeNetwork, port);
-    let remote = pm_api::connect::lan_address().map(|host| share::RemoteLink {
-        host,
-        port,
-        code: code.to_owned(),
-    });
+    let remote = pm_api::connect::lan_address()
+        .filter(|_| !chosen)
+        .map(|host| share::RemoteLink {
+            host,
+            port,
+            code: code.to_owned(),
+        });
     (Some(page), remote)
 }
 
@@ -9977,6 +10037,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     // The code the home network gives the API: made at the first start, and kept. A screenshot
     // writes no settings.
     let (api_code, made) = settings.api.code_or(pm_api::auth::new_code);
+    let api_chosen = settings.api.chosen;
     // The id it announces itself by on the home network, made and kept as the code is.
     let (api_id, made_id) = settings.api.id_or_new();
     if (made || made_id) && args.screenshot.is_none() {
@@ -10109,6 +10170,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         api: None,
         api_port: args.api_port.unwrap_or(pm_api::DEFAULT_PORT),
         api_code,
+        api_chosen,
         api_id: api_id.clone(),
         api_advert: None,
         api_address: None,

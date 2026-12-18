@@ -133,6 +133,7 @@ impl App {
     pub(crate) fn poll_remote(&mut self) -> bool {
         let found = self.remote_form.as_mut().is_some_and(ConnectForm::poll);
         self.know_remote();
+        self.forget_refused_code();
         let Some(remote) = &mut self.controlling else {
             return found;
         };
@@ -164,6 +165,39 @@ impl App {
         }
         self.remember(move |s| {
             s.remote_codes.insert(id, code);
+        });
+    }
+
+    /// Forgets the code the app controlled refused, by its id and as the last app's, so the form
+    /// asks for it again: the other app made a new code, or its page chose a password. Nothing is
+    /// written for a code not remembered.
+    fn forget_refused_code(&mut self) {
+        let Some(remote) = &self.controlling else {
+            return;
+        };
+        let target = remote.target();
+        if !remote.code_refused() || target.code.is_empty() {
+            return;
+        }
+        let code = target.code.clone();
+        let last = self.settings.remote.as_ref().is_some_and(|last| {
+            last.host == target.host && last.port == target.port && last.code == code
+        });
+        if !last
+            && !self
+                .settings
+                .remote_codes
+                .values()
+                .any(|known| *known == code)
+        {
+            return;
+        }
+        tracing::info!(address = %target.address(), "the code was refused: forgotten");
+        self.remember(move |s| {
+            s.remote_codes.retain(|_, known| *known != code);
+            if let Some(last) = s.remote.as_mut().filter(|_| last) {
+                last.code.clear();
+            }
         });
     }
 
