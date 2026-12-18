@@ -215,6 +215,87 @@ fn it_says_it_is_a_library_and_lists_nothing_until_given_a_package() {
 }
 
 #[test]
+fn a_password_of_the_owners_replaces_the_code_and_outlives_a_restart() {
+    const PASSWORD: &str = "/api/v1/admin/password";
+    let scratch = Scratch::new("password");
+    let (library, server, code) = open(&scratch);
+    let port = server.port();
+    let coded: &[(&str, &str)] = &[("x-pm-code", &code)];
+    let own: &[(&str, &str)] = &[("x-pm-code", "Fur;Elise")];
+
+    let now = send(port, "GET", PASSWORD, coded, None);
+    assert_eq!(now.json()["chosen"], false);
+
+    // Behind the code, and one the page would refuse changes nothing.
+    let set = r#"{"password":"Fur;Elise"}"#;
+    assert_eq!(json(port, "POST", PASSWORD, &[], set).status, 401);
+    let short = json(port, "POST", PASSWORD, coded, r#"{"password":"abc"}"#);
+    assert_eq!(short.status, 400);
+    assert_eq!(library.host().settings().code, code);
+
+    // Set: the browser that set it stays in, and the code is wrong from now on.
+    let answer = json(port, "POST", PASSWORD, coded, set);
+    assert_eq!(answer.status, 204);
+    assert!(
+        answer.head.contains("set-cookie: pm_code=fur%3belise;"),
+        "{}",
+        answer.head
+    );
+    assert_eq!(
+        send(port, "GET", "/api/v1/packages", coded, None).status,
+        401
+    );
+    assert_eq!(
+        send(port, "GET", PASSWORD, own, None).json()["chosen"],
+        true
+    );
+
+    // Kept: the library started again asks for it, and still knows it was chosen.
+    drop(server);
+    drop(library);
+    let (_library, server, _) = open(&scratch);
+    let port = server.port();
+    assert_eq!(
+        send(port, "GET", "/api/v1/packages", coded, None).status,
+        401
+    );
+    assert_eq!(
+        send(port, "GET", PASSWORD, own, None).json()["chosen"],
+        true
+    );
+}
+
+#[test]
+fn the_librarys_own_computer_reads_the_code_but_never_a_password() {
+    let scratch = Scratch::new("own-computer");
+    let library = Library::open(Dirs::at(scratch.0.join("library")), "9.9.9").expect("opens");
+    let server = library
+        .serve_seen_from(&Peer::new([127, 0, 0, 1]))
+        .expect("serves");
+    let here = format!("localhost:{}", server.port());
+    let summary = || {
+        let mut stream = std::net::TcpStream::connect(("127.0.0.1", server.port())).expect("in");
+        write!(
+            stream,
+            "GET /library/v1/admin/summary HTTP/1.1\r\nHost: {here}\r\nConnection: close\r\n\r\n"
+        )
+        .expect("write");
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).expect("read");
+        answer
+    };
+    let code = library.host().settings().code;
+    assert!(summary().contains(&code), "the code it made");
+    library
+        .host()
+        .change(|s| s.choose_password("Fur;Elise"))
+        .expect("kept");
+    let answer = summary();
+    assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
+    assert!(!answer.contains("Fur;Elise"), "{answer}");
+}
+
+#[test]
 fn a_package_sent_is_listed_replaced_by_its_next_version_and_taken_away() {
     let scratch = Scratch::new("packages");
     let (library, server, code) = open(&scratch);

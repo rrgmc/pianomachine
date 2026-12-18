@@ -9,8 +9,8 @@ tab-library = Biblioteca
 tab-songs = Músicas
 
 ## O código
-login-title = O código
-login-hint = Digite os seis dígitos que a biblioteca de músicas mostrou ao abrir: no console, no log, ou nesta página aberta no computador em que ela roda. Este navegador os guarda.
+login-title = O código ou a senha
+login-hint = Digite a senha escolhida nesta página ou, se nenhuma foi, os seis dígitos que a biblioteca de músicas mostrou ao abrir: no console, no log, ou nesta página aberta no computador em que ela roda. Este navegador guarda o que você digitar.
 login-send = Continuar
 
 ## A aba Biblioteca
@@ -32,6 +32,19 @@ read-set-done = A senha de leitura está definida. Cada PianoMachine que usa est
 read-open = Abrir a leitura de novo
 read-open-done = Qualquer um na rede de casa pode ler esta biblioteca de novo.
 
+## Quem pode mudar: o código que a biblioteca criou, ou uma senha do dono
+password-title = Quem pode mudá-la
+password-made = Quem tem o código que esta biblioteca criou.
+password-made-hint = Seis dígitos, mostrados quando a biblioteca abre. Escolha aqui uma senha sua no lugar dele.
+password-own = Quem tem a senha que você escolheu.
+password-own-hint = Esqueceu? Abra esta página no computador da biblioteca, que não pede nenhuma, e escolha outra. Ou rode pm-library --reset-password lá e abra a biblioteca de novo.
+password-new = Nova senha
+password-again = A mesma de novo
+password-rules = Pelo menos 4 letras, dígitos ou sinais, sem espaço nem acento
+password-mismatch = As duas senhas não são iguais
+password-set = Trocar
+password-set-done = Senha trocada: todo outro navegador e Package Builder a pede.
+
 ## Iniciar ao entrar
 autostart-title = Iniciar quando eu entrar
 autostart-hint = Inicia esta biblioteca no seu ícone na barra sempre que você entra no computador dela, para que esteja lá para todo PianoMachine sem precisar ser iniciada à mão.
@@ -52,7 +65,7 @@ songs-remove-sure = Tirar de todos os aparelhos?
 
 ## Recusas, pelo código
 error-bad-request = Não foi possível ler isso. Tente de novo.
-error-code-needed = Digite o código que a biblioteca de músicas mostrou ao abrir.
+error-code-needed = Digite o código ou a senha da biblioteca.
 error-wrong-code = Isso não está certo.
 error-too-many-tries = Tentativas erradas demais. Espere um minuto e tente de novo.
 error-forbidden = A biblioteca de músicas recusou isso a partir desta página.
