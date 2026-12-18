@@ -271,6 +271,36 @@ by note, with the accompaniment coming in only as each note is found.
 - **Not decided yet**: a touch keyboard on the screen as the input, for a tablet with no
   MIDI instrument.
 
+## Wait mode can wait for both hands, on two lanes
+
+**With Both hands on, wait mode waits on two lanes, one for each hand, and the song goes on only
+once both hands' keys are struck** (2026-12-17; one lane stays the default). The person learns a
+piece one hand a lane, and wanted the song to wait for the two together once each hand is known.
+
+- **A switch, then the second lane**: *Both hands*, in the Practice panel under Wait for me,
+  while wait mode is on. On, a second lane of notes waits too, the lowest other letter that can
+  at first; *And on*, under *Wait on*, picks it by its letter. Both hourglasses are lit; clicking
+  a dim one, or a lane's menu's *Wait on this lane*, moves the wait from the lane chosen longer
+  ago. Off, the first lane alone waits. Lighting any number of hourglasses, with no switch, was
+  weighed: the switch says plainly whether the song waits for one hand or two.
+- **Each hand's doublings are its own**: a note in one hand and the same note an octave away in
+  the other are two keys to strike, whatever *Doubled notes* says, and a note alone in several
+  octaves passes with one key only within one hand; a bass is left out only under its own hand's
+  chord. The other hand plays its own part, not a doubling of this one's.
+- **A key both hands play is struck once**: there is one such key on the keyboard, and asking for
+  it twice would stop the song on a press nobody makes.
+- **The hands are not told apart by MIDI channel**: each key struck stands for one key awaited,
+  whichever hand's, and the keys awaited are matched to those struck all together, so any
+  keyboard works, split or not. Reading the hands from a split keyboard's channels was weighed and
+  left: it needs a split set up, and the matching does not need it.
+- **Each hand may play an octave off on its own**: the octave a hand's chord was played in is
+  found from its own keys, a key struck that the other hand awaits as written left out, as [one
+  hand may already be shifted](#the-song-can-wait-for-the-players-notes-on-one-lane).
+- **Each lane lights its own keys, in its own color**, on its own keyboard; a key held whose note
+  neither hand awaits glows red.
+- **Kept with the lanes**: the switch and the second lane, in the song's last setup and its
+  views, as the wait lane is.
+
 ## Wait mode darkens the notes already played
 
 **While wait mode is on, every note that started before now is drawn dark, on every lane, and the

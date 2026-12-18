@@ -134,7 +134,9 @@ keyboard and the text.
   (`Awaited::also_marked` leaves out keys awaited themselves); `Awaited::bent` keeps a held key
   bent to from glowing red as a wrong note. The app feeds it from one place
   (`App::awaited`); until the engine says which keys it waits at, it gives the lane alone, and
-  nothing lights.
+  nothing lights. With both hands, `Awaited::second` names the second wait lane and
+  `Awaited::hands` each lane's keys; `Awaited::split` makes one `Awaited` a lane, each lit on its
+  own board in its own color, with the other lane's keys in `others` so they are no wrong note.
 - **The chords played** (`Shown::played_chords`, an `Option<PlayedChords>` with `left` and `right`
   names the app made) are drawn by the `played` module. When `Shown::input_keys` shows the input
   keyboard band across the foot of the screen, `draw_input_band` lights held keys in their

@@ -213,6 +213,8 @@ mod tests {
             lanes: vec![ViewLane::new(Letter::A, &Lane::new(LaneShows::Notes))],
             layout: Some("A".into()),
             wait_lane: Some(Letter::A),
+            both_hands: false,
+            second_wait_lane: None,
             parts: vec![PartSetting {
                 name: "Piano".into(),
                 channels: vec![0],

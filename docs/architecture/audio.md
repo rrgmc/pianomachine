@@ -149,11 +149,13 @@ from the app would.
   keys and as many for drums. `pm_audio::midi::queues` makes it with the queues; the player holds
   one end, `MidiQueues::presses` goes to `pm-midi`, whose input callback bumps it
   ([`midi.md`](midi.md#in)). A player with no queues has counts nothing bumps.
-- **`WaitPoints::new(notes)`**, on the UI thread, from the wait lane's note-ons as `WaitNote`s
-  (`time_us`, `key`, `drum`, and `bent`, the `u128` of keys its bend takes it to, from
-  `Bend::keys`) in song microseconds and untransposed keys: notes starting within
-  `CHORD_WINDOW_US` (40 ms) of a point's first are one point at the first's time; each point is
-  `(time_us, keys, drums)`, a `u128` each, sorted, plus the range of its `(key, bent key)` pairs
+- **`WaitPoints::new(notes)`**, on the UI thread, from the wait lanes' note-ons as `WaitNote`s
+  (`time_us`, `key`, `drum`, `bent`, the `u128` of keys its bend takes it to, from
+  `Bend::keys`, and `hand`, 0 for the wait lane or 1 for the second with both hands) in song
+  microseconds and untransposed keys: notes starting within `CHORD_WINDOW_US` (40 ms) of a
+  point's first are one point at the first's time, whichever hand's; each point is
+  `(time_us, keys, drums)`, `keys` a `[u128; HANDS]` (each hand's, a key both play in both, with
+  each hand's `bass` beside it) and `drums` a `u128`, sorted, plus the range of its `(key, bent key)` pairs
   in one `Vec` beside the points (`WaitPoints::bends`). `Command::Wait(Some(points))` hands them over;
   the ones replaced go back through `Retired::Wait`, as do a song's on `Load`, which does not
   wait until told again.
@@ -171,7 +173,11 @@ from the app would.
   moved by the chord's shift first, `chord_shift`, then augmenting paths, nearest first, the keys
   a key bends to after its own, on fixed 128-key arrays with no allocation, no deeper than the
   keys awaited), so a chord's two octaves of one note need two keys, and a bent B and a C beside
-  it two keys among B and C. `Awaited` still names the keys as sent, which the screen lights;
+  it two keys among B and C. With both hands, `match_keys` takes each hand's keys as slots of
+  their own (a key both hands await once, as the first's), with each hand's own `chord_shift`
+  (the other hand's keys struck as written left out of it) and its own optional keys (`Doubles`,
+  `one_note`), sharing one holder array, so a C in each hand needs two keys; `Awaited::complete`
+  checks each hand. `Awaited` still names the keys as sent, which the screen lights;
   `Awaited::also` the keys bent to of those not yet struck, which it rings faintly
   (`Shared::also_keys`), and `Awaited::bent` every key bent to, which is no wrong note
   (`Shared::bent_keys`). While stopped nothing is sent, so what sounds rings on, the beats (and the metronome)

@@ -109,16 +109,20 @@ pub struct Shared {
     /// Whether the song is stopped at a wait point for the player's keys ([`Command::Wait`]).
     /// The position does not move meanwhile. False while paused.
     pub waiting: AtomicBool,
-    /// While waiting: the melodic keys awaited, transposed as the song sends them.
+    /// While waiting: the first hand's melodic keys awaited, transposed as the song sends them.
     pub awaited_keys: AtomicKeys,
+    /// While waiting: the second hand's melodic keys awaited, when the song waits for both hands.
+    pub second_keys: AtomicKeys,
     /// While waiting: the drum keys awaited.
     pub awaited_drums: AtomicKeys,
     /// While waiting: the melodic keys awaited that have been struck since the song stopped.
     pub struck_keys: AtomicKeys,
     /// While waiting: the drum keys awaited that have been struck.
     pub struck_drums: AtomicKeys,
-    /// While waiting: the melodic keys awaited that the song may go on without.
+    /// While waiting: the first hand's melodic keys awaited that the song may go on without.
     pub optional_keys: AtomicKeys,
+    /// While waiting: the second hand's melodic keys awaited that the song may go on without.
+    pub second_optional: AtomicKeys,
     /// While waiting: the keys that pass for a melodic key not struck yet besides its own, those
     /// its bend takes it to ([`Awaited::also`]).
     pub also_keys: AtomicKeys,
@@ -137,25 +141,31 @@ impl Shared {
 
     /// While the song waits for the player's keys, the keys awaited and those struck.
     pub fn awaited(&self) -> Option<Awaited> {
-        self.waiting.load(Ordering::Acquire).then(|| Awaited {
-            keys: self.awaited_keys.load(),
-            drums: self.awaited_drums.load(),
-            struck_keys: self.struck_keys.load(),
-            struck_drums: self.struck_drums.load(),
-            optional: self.optional_keys.load(),
-            also: self.also_keys.load(),
-            bent: self.bent_keys.load(),
+        self.waiting.load(Ordering::Acquire).then(|| {
+            let hands = [self.awaited_keys.load(), self.second_keys.load()];
+            Awaited {
+                keys: hands[0] | hands[1],
+                hands,
+                drums: self.awaited_drums.load(),
+                struck_keys: self.struck_keys.load(),
+                struck_drums: self.struck_drums.load(),
+                optional: [self.optional_keys.load(), self.second_optional.load()],
+                also: self.also_keys.load(),
+                bent: self.bent_keys.load(),
+            }
         })
     }
 
     /// Says whether the song waits, and for what.
     fn store_awaited(&self, awaited: Option<Awaited>) {
         let a = awaited.unwrap_or_default();
-        self.awaited_keys.store(a.keys);
+        self.awaited_keys.store(a.hands[0]);
+        self.second_keys.store(a.hands[1]);
         self.awaited_drums.store(a.drums);
         self.struck_keys.store(a.struck_keys);
         self.struck_drums.store(a.struck_drums);
-        self.optional_keys.store(a.optional);
+        self.optional_keys.store(a.optional[0]);
+        self.second_optional.store(a.optional[1]);
         self.also_keys.store(a.also);
         self.bent_keys.store(a.bent);
         self.waiting.store(awaited.is_some(), Ordering::Release);

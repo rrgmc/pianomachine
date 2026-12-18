@@ -24,6 +24,9 @@
 //! turns to chords the lowest letter that can wait takes over; a lane coming back does not take
 //! it back. See [the
 //! decision](../../../docs/decisions/playback.md#the-song-can-wait-for-the-players-notes-on-one-lane).
+//! With [both hands](Lanes::both_hands) a second lane waits too ([`Lanes::second_wait`]), held
+//! the same way: never the first, and the lowest other letter that can wait when it goes. See [the
+//! decision](../../../docs/decisions/playback.md#wait-mode-can-wait-for-both-hands-on-two-lanes).
 
 use pm_display::{
     ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify, LaneType,
@@ -156,6 +159,13 @@ pub struct Lanes {
     max: usize,
     /// The wait lane: one that [can wait](Lanes::can_wait) while there is one, else none.
     wait: Option<Letter>,
+    /// Whether the song waits for both hands, on a second lane besides the wait lane.
+    both: bool,
+    /// The second wait lane, for both hands: another that can wait, while there is one.
+    second: Option<Letter>,
+    /// Which of the two wait lanes was chosen last, 0 or 1: a lane chosen with both lit takes
+    /// the other's place.
+    newest: usize,
 }
 
 impl Default for Lanes {
@@ -185,6 +195,9 @@ impl Lanes {
             layout: Layout::default(),
             max: max.clamp(1, Letter::COUNT),
             wait: None,
+            both: false,
+            second: None,
+            newest: 0,
         }
     }
 
@@ -204,24 +217,111 @@ impl Lanes {
     }
 
     /// Makes lane `letter` the wait lane; refused (`false`) for a lane that
-    /// [cannot wait](Lanes::can_wait).
+    /// [cannot wait](Lanes::can_wait). The second wait lane, if it was that, takes the first's
+    /// place.
     pub fn set_wait(&mut self, letter: Letter) -> bool {
         if !self.can_wait(letter) {
             return false;
         }
+        if self.second == Some(letter) {
+            self.second = self.wait;
+        }
         self.wait = Some(letter);
+        self.newest = 0;
+        self.hold_wait();
         true
     }
 
-    /// Holds the wait lane after a change: kept while it can still wait, else the lowest letter
-    /// that can, else none. After every change of the lanes.
-    fn hold_wait(&mut self) {
-        if self.wait.is_some_and(|letter| self.can_wait(letter)) {
-            return;
+    /// Whether the song waits for both hands: on the wait lane and a second one.
+    #[must_use]
+    pub fn both_hands(&self) -> bool {
+        self.both
+    }
+
+    /// Waits for both hands, on a second lane besides the wait lane (the lowest other letter that
+    /// can wait), or for one, on the wait lane alone.
+    pub fn set_both_hands(&mut self, both: bool) {
+        self.both = both;
+        if !both {
+            self.second = None;
         }
-        self.wait = Letter::ALL
-            .into_iter()
-            .find(|&letter| self.can_wait(letter));
+        self.hold_wait();
+    }
+
+    /// The second wait lane, while the song waits for [both hands](Lanes::both_hands) and a
+    /// second lane can wait; never the [wait lane](Lanes::wait).
+    #[must_use]
+    pub fn second_wait(&self) -> Option<Letter> {
+        self.second
+    }
+
+    /// The wait lanes: the wait lane, then the second one; each `None` while there is none.
+    #[must_use]
+    pub fn waits(&self) -> [Option<Letter>; 2] {
+        [self.wait, self.second]
+    }
+
+    /// Whether lane `letter` is one the song waits on: the wait lane or the second one.
+    #[must_use]
+    pub fn is_wait(&self, letter: Letter) -> bool {
+        self.waits().contains(&Some(letter))
+    }
+
+    /// Makes lane `letter` the second wait lane, while the song waits for both hands; refused
+    /// (`false`) otherwise, or for a lane that [cannot wait](Lanes::can_wait). The wait lane, if
+    /// it was that, takes the second's place.
+    pub fn set_second_wait(&mut self, letter: Letter) -> bool {
+        if !self.both || !self.can_wait(letter) {
+            return false;
+        }
+        if self.wait == Some(letter) {
+            self.wait = self.second;
+        }
+        self.second = Some(letter);
+        self.newest = 1;
+        self.hold_wait();
+        true
+    }
+
+    /// Lane `letter` chosen to wait on, as a click on its hourglass or its menu's *Wait on this
+    /// lane*: with one hand, it is the wait lane; with both, it takes the place of the wait lane
+    /// chosen longer ago, unless it already is one. Refused (`false`) for a lane that [cannot
+    /// wait](Lanes::can_wait).
+    pub fn choose_wait(&mut self, letter: Letter) -> bool {
+        if !self.can_wait(letter) {
+            return false;
+        }
+        if self.is_wait(letter) {
+            return true;
+        }
+        match (self.both, self.wait, self.second) {
+            (true, Some(_), None) => self.set_second_wait(letter),
+            // The wait lane chosen last: the second makes way.
+            (true, Some(_), Some(_)) if self.newest == 0 => self.set_second_wait(letter),
+            _ => self.set_wait(letter),
+        }
+    }
+
+    /// Holds the wait lanes after a change: each kept while it can still wait, else the lowest
+    /// letter that can and is not the other, else none; the second only with both hands. After
+    /// every change of the lanes.
+    fn hold_wait(&mut self) {
+        let can = |lanes: &Self, letter: Option<Letter>| letter.filter(|&l| lanes.can_wait(l));
+        self.wait = can(self, self.wait);
+        self.second = can(self, self.second)
+            .filter(|_| self.both)
+            .filter(|&l| Some(l) != self.wait);
+        let lowest = |lanes: &Self, not: Option<Letter>| {
+            Letter::ALL
+                .into_iter()
+                .find(|&letter| lanes.can_wait(letter) && Some(letter) != not)
+        };
+        if self.wait.is_none() {
+            self.wait = lowest(self, self.second).or_else(|| self.second.take());
+        }
+        if self.both && self.second.is_none() {
+            self.second = lowest(self, self.wait);
+        }
     }
 
     /// How many lanes there may be: six, or the cap [`Lanes::with_max`] was given.
@@ -387,6 +487,7 @@ impl Lanes {
         self.last.iter_mut().for_each(other);
         // The wait stays with its lane.
         other(&mut self.wait);
+        other(&mut self.second);
         true
     }
 
@@ -1473,6 +1574,77 @@ mod tests {
         // The next lane of notes made takes it.
         assert_eq!(lanes.put_on_new(3), Ok(b));
         assert_eq!(lanes.wait(), Some(b));
+    }
+
+    #[test]
+    fn both_hands_wait_on_a_second_lane_never_the_first() {
+        let mut lanes = Lanes::new(4);
+        let a = lanes.put_on_new(0).unwrap();
+        let b = lanes.put_on_new(1).unwrap();
+        let c = lanes.put_on_new(2).unwrap();
+        let chords = lanes.add(LaneShows::Chords).unwrap();
+        assert_eq!(lanes.second_wait(), None, "one hand at first");
+        assert!(!lanes.set_second_wait(b), "no second with one hand");
+        lanes.set_both_hands(true);
+        assert!(lanes.both_hands());
+        assert_eq!(lanes.waits(), [Some(a), Some(b)], "the lowest other letter");
+        assert!(lanes.is_wait(b) && !lanes.is_wait(c));
+        assert!(!lanes.set_second_wait(chords));
+        assert!(lanes.set_second_wait(c));
+        assert_eq!(lanes.waits(), [Some(a), Some(c)]);
+        // Choosing the first as the second swaps them.
+        assert!(lanes.set_second_wait(a));
+        assert_eq!(lanes.waits(), [Some(c), Some(a)]);
+        assert!(lanes.set_wait(a));
+        assert_eq!(lanes.waits(), [Some(a), Some(c)]);
+        // The second goes: the lowest other letter takes over.
+        lanes.put(2, None);
+        assert_eq!(lanes.waits(), [Some(a), Some(b)]);
+        // The first goes, and only the second can wait: it is the first.
+        lanes.put(0, None);
+        assert_eq!(lanes.waits(), [Some(b), None]);
+        // One hand again: the first alone.
+        let d = lanes.put_on_new(3).unwrap();
+        assert_eq!(lanes.waits(), [Some(b), Some(d)]);
+        lanes.set_both_hands(false);
+        assert_eq!(lanes.waits(), [Some(b), None]);
+    }
+
+    #[test]
+    fn with_one_lane_that_can_wait_both_hands_wait_on_it_alone() {
+        let mut lanes = Lanes::new(2);
+        let a = lanes.put_on_new(0).unwrap();
+        lanes.set_both_hands(true);
+        assert_eq!(lanes.waits(), [Some(a), None]);
+        // A second lane of notes made takes the second wait.
+        let b = lanes.put_on_new(1).unwrap();
+        assert_eq!(lanes.waits(), [Some(a), Some(b)]);
+        // Letters swapped, each wait stays with its lane.
+        assert!(lanes.swap(a, b));
+        assert_eq!(lanes.waits(), [Some(b), Some(a)]);
+    }
+
+    #[test]
+    fn a_lane_chosen_with_both_lit_takes_the_place_of_the_one_chosen_longer_ago() {
+        let mut lanes = Lanes::new(4);
+        let a = lanes.put_on_new(0).unwrap();
+        let b = lanes.put_on_new(1).unwrap();
+        let c = lanes.put_on_new(2).unwrap();
+        let d = lanes.put_on_new(3).unwrap();
+        // One hand: the lane chosen is the wait lane.
+        assert!(lanes.choose_wait(b));
+        assert_eq!(lanes.waits(), [Some(b), None]);
+        lanes.set_both_hands(true);
+        assert_eq!(lanes.waits(), [Some(b), Some(a)]);
+        // B was chosen last: A makes way.
+        assert!(lanes.choose_wait(c));
+        assert_eq!(lanes.waits(), [Some(b), Some(c)]);
+        // Now C was: B makes way.
+        assert!(lanes.choose_wait(d));
+        assert_eq!(lanes.waits(), [Some(d), Some(c)]);
+        // A lane already waited on stays as it is.
+        assert!(lanes.choose_wait(c));
+        assert_eq!(lanes.waits(), [Some(d), Some(c)]);
     }
 
     #[test]
