@@ -1,2 +1,0 @@
-- The page in a browser is now a settings window, like KaraokeMachine's: a sidebar with Song, Songs, View and Settings, settings as rows with their control on the right, switches that change at one press, and messages at the foot of the page. The Song tab holds the Stage's map and the Lanes, Parts, Practice and Views panels; the bottom bar stays while a song is open, on every tab.
-- The song library's page is drawn in the same window, its Library and Songs tabs in the sidebar.
