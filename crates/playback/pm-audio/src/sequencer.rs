@@ -18,7 +18,7 @@ use pm_song::{NO_PART, Parts, Song, is_drums};
 
 use crate::chase::Chase;
 use crate::mutes::Mutes;
-use crate::wait::{Awaited, Gate, LAG_TOLERANCE_US, Presses, WAIT_OCTAVES, WaitPoints};
+use crate::wait::{Awaited, Doubles, Gate, LAG_TOLERANCE_US, Presses, WAIT_OCTAVES, WaitPoints};
 
 /// Where the sequencer sends MIDI.
 pub trait MidiSink {
@@ -89,8 +89,8 @@ pub struct Sequencer {
     /// How long apart a chord's keys awaited may be struck, in real microseconds
     /// ([`crate::CHORD_RESET_US`] at first).
     wait_chord_us: u64,
-    /// Whether a point's bass may be left out ([`crate::WaitPoint::bass`]).
-    wait_bass_optional: bool,
+    /// Which keys of a note doubled in a point may be left out ([`Doubles`]).
+    wait_doubles: Doubles,
     /// How far the sound runs behind the position, in real microseconds
     /// ([`crate::Shared::heard_lag_us`]): keys struck this long (and [`LAG_TOLERANCE_US`]) after
     /// a stop let the song go on as though it had never stopped.
@@ -128,7 +128,7 @@ impl Sequencer {
             wait: None,
             wait_octaves: WAIT_OCTAVES,
             wait_chord_us: crate::CHORD_RESET_US,
-            wait_bass_optional: false,
+            wait_doubles: Doubles::All,
             heard_lag_us: 0,
         }
     }
@@ -149,7 +149,7 @@ impl Sequencer {
                 points.first_from(self.position_us)
             };
             let mut gate = Gate::new(points, Arc::clone(presses), next);
-            gate.bass_optional = self.wait_bass_optional;
+            gate.doubles = self.wait_doubles;
             gate
         });
         old
@@ -172,11 +172,12 @@ impl Sequencer {
         self.wait_chord_us = chord_us;
     }
 
-    /// Lets a point go on without its bass ([`crate::WaitPoint::bass`]), or not.
-    pub fn set_wait_bass_optional(&mut self, on: bool) {
-        self.wait_bass_optional = on;
+    /// Lets a point go on without some keys of a note it has in more than one octave
+    /// ([`Doubles`]), or not.
+    pub fn set_wait_doubles(&mut self, doubles: Doubles) {
+        self.wait_doubles = doubles;
         if let Some(gate) = &mut self.wait {
-            gate.bass_optional = on;
+            gate.doubles = doubles;
         }
     }
 

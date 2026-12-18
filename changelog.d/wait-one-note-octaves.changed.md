@@ -1,1 +1,2 @@
 - Wait for me goes on with one key when the notes awaited are all one note in several octaves (a C under a C): striking any of them is enough.
+- Wait for me's **Bass optional** switch is now **Doubled notes**, with a third choice: **All**, **No bass** (what the switch did) or **One**, where one key of each note is enough whatever octaves the chord has it in (`--wait-doubles all|no-bass|one`). A setting that had Bass optional on is kept as No bass.

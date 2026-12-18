@@ -121,7 +121,7 @@ pub struct WaitPoint {
     /// The drum keys, never transposed.
     pub drums: u128,
     /// Of `keys`, the bass the point may go on without when the player lets it
-    /// ([`crate::Command::WaitBassOptional`]): the lowest of three or more keys, when the same note
+    /// ([`Doubles::NoBass`]): the lowest of three or more keys, when the same note
     /// is among them higher up, as a bass doubling the chord's note an octave or more below. None
     /// otherwise.
     pub bass: u128,
@@ -362,6 +362,20 @@ fn match_keys(
     matched
 }
 
+/// Which keys of a note a point has in more than one octave the song may go on without
+/// ([`crate::Command::WaitDoubles`]). Whatever the choice, a point whose keys are all one note
+/// goes on with any one of them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Doubles {
+    /// Every key is needed.
+    #[default]
+    All,
+    /// The point's [bass](WaitPoint::bass) may be left out.
+    NoBass,
+    /// One key of each note is enough, in whichever octave.
+    One,
+}
+
 /// The keys the song waits for, and those of them struck so far, one bit per key. Melodic keys
 /// are transposed, as the sequencer sends them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -374,8 +388,9 @@ pub struct Awaited {
     pub struck_keys: u128,
     /// The drum keys awaited that have been struck.
     pub struck_drums: u128,
-    /// Of the melodic keys awaited, those the song may go on without: the point's bass, when the
-    /// player lets it be left out.
+    /// Of the melodic keys awaited, those the song may go on without, as the player lets it
+    /// ([`Doubles`]): the point's bass, or every key of a note it has in more than one octave,
+    /// so long as one key of that note is struck.
     pub optional: u128,
     /// The keys that pass for a melodic key awaited and not struck yet besides its own: those its
     /// bend takes it to, not awaited themselves.
@@ -385,25 +400,40 @@ pub struct Awaited {
 }
 
 impl Awaited {
-    /// Whether every key awaited has been struck, but those [optional](Awaited::optional); or,
-    /// when the melodic keys awaited are all one note in two or more octaves, any
-    /// one of them.
+    /// Whether every key awaited has been struck, but those [optional](Awaited::optional), and
+    /// at least one key of every note awaited, optional or not.
     pub fn complete(&self) -> bool {
-        let keys = if one_note(self.keys) {
-            self.struck_keys & self.keys != 0
-        } else {
-            let needed = self.keys & !self.optional;
-            self.struck_keys & needed == needed
-        };
-        keys && self.drums == self.struck_drums
+        let needed = self.keys & !self.optional;
+        self.struck_keys & needed == needed
+            && notes(self.struck_keys & self.keys) == notes(self.keys)
+            && self.drums == self.struck_drums
     }
+}
+
+/// The notes of `keys`, whatever the octave: one bit per pitch class, C lowest.
+fn notes(keys: u128) -> u16 {
+    bits(keys).fold(0, |notes, key| notes | (1 << (key % 12)))
+}
+
+/// Of `keys`, those of a note that is among them in more than one octave: D♯4 and D♯5 of
+/// A♯3, D♯4, D♯5.
+fn doubled(keys: u128) -> u128 {
+    (0..12u8).fold(0, |all, note| {
+        let of_note = bits(keys)
+            .filter(|key| key % 12 == note)
+            .fold(0u128, |of, key| of | (1u128 << key));
+        if of_note.count_ones() >= 2 {
+            all | of_note
+        } else {
+            all
+        }
+    })
 }
 
 /// Whether `keys` are one note in two or more octaves and nothing else, as a C3 under a C4: a
 /// doubling the player hears as one note, so one key of it is enough.
 fn one_note(keys: u128) -> bool {
-    let low = keys.trailing_zeros();
-    keys.count_ones() >= 2 && bits(keys).all(|key| (u32::from(key) - low).is_multiple_of(12))
+    keys != 0 && doubled(keys) == keys && notes(keys).count_ones() == 1
 }
 
 /// 128 keys, one bit each, shared without a lock: the low and the high 64.
@@ -442,8 +472,8 @@ pub(crate) struct Gate {
     struck: u32,
     /// The real microseconds waited since one more of them was struck ([`CHORD_RESET_US`]).
     idle_us: u64,
-    /// Whether a point's [bass](WaitPoint::bass) may be left out.
-    pub(crate) bass_optional: bool,
+    /// Which keys of a note doubled in a point may be left out.
+    pub(crate) doubles: Doubles,
 }
 
 impl Gate {
@@ -458,7 +488,7 @@ impl Gate {
             waited_us: None,
             struck: 0,
             idle_us: 0,
-            bass_optional: false,
+            doubles: Doubles::All,
         }
     }
 
@@ -485,7 +515,11 @@ impl Gate {
     /// to.
     pub(crate) fn awaited(&self, transpose: i8, octaves: u8) -> Option<Awaited> {
         let point = self.next_point()?;
-        let optional = if self.bass_optional { point.bass } else { 0 };
+        let optional = match self.doubles {
+            Doubles::All => 0,
+            Doubles::NoBass => point.bass,
+            Doubles::One => doubled(point.keys),
+        } | if one_note(point.keys) { point.keys } else { 0 };
         let bends = self.points.bends(&point);
         let shift = |key: u8| crate::sequencer::transposed(key, transpose);
         // The keys a key awaited, as sent, bends to, as sent.
@@ -512,7 +546,7 @@ impl Gate {
     /// Those of `keys` struck since the base. A melodic key counts struck in another octave, up to
     /// `octaves` away, each key struck standing for one key awaited only: a point with one note in
     /// two octaves beside another needs two keys of that note struck ([`match_keys`]), though one
-    /// note alone in two octaves passes with one ([`Awaited::complete`]); a chord may still
+    /// note alone in two octaves passes with one, and with [`Doubles::One`] every note does; a chord may still
     /// be played partly an octave off; which of a note's octaves a key stands for follows where
     /// the rest of the chord was played ([`chord_shift`]). A key a bend takes a key awaited to
     /// (`bent`, by the key awaited) stands for it too. A drum key counts struck on any channel: a
@@ -897,7 +931,7 @@ mod tests {
             presses.press(key, false);
         }
         assert!(!gate.complete(0, 1), "the bass needed at first");
-        gate.bass_optional = true;
+        gate.doubles = Doubles::NoBass;
         let awaited = gate.awaited(0, 1).unwrap();
         assert_eq!(awaited.optional, keys(&[46]));
         assert!(gate.complete(0, 1), "the rest is enough");
@@ -910,7 +944,7 @@ mod tests {
         let presses = Arc::new(Presses::default());
         let points = Arc::new(WaitPoints::new(chord.map(|key| (0, key, false))));
         let mut gate = Gate::new(points, Arc::clone(&presses), 0);
-        gate.bass_optional = true;
+        gate.doubles = Doubles::NoBass;
         for key in [41, 46, 50] {
             presses.press(key, false);
         }
@@ -919,9 +953,47 @@ mod tests {
         let presses = Arc::new(Presses::default());
         let points = Arc::new(WaitPoints::new(chord.map(|key| (0, key, false))));
         let mut gate = Gate::new(points, Arc::clone(&presses), 0);
-        gate.bass_optional = true;
+        gate.doubles = Doubles::NoBass;
         presses.press(46, false);
         assert!(!gate.complete(0, 1));
+    }
+
+    #[test]
+    fn with_one_key_of_each_note_a_note_doubled_needs_one_key_whatever_the_octave() {
+        assert_eq!(
+            doubled(keys(&[58, 63, 67, 75, 79])),
+            keys(&[63, 67, 75, 79]),
+            "D♯ and G twice, A♯ once"
+        );
+        assert_eq!(doubled(keys(&[48, 52, 55])), 0);
+        assert_eq!(notes(keys(&[48, 60, 64])), 0b1_0001);
+        // A♯3, D♯4, G4, D♯5, G5.
+        let chord = [58, 63, 67, 75, 79];
+        let gate = |doubles: Doubles, struck: &[u8], octaves: u8| {
+            let presses = Arc::new(Presses::default());
+            let points = Arc::new(WaitPoints::new(chord.map(|key| (0, key, false))));
+            let mut gate = Gate::new(points, Arc::clone(&presses), 0);
+            gate.doubles = doubles;
+            for &key in struck {
+                presses.press(key, false);
+            }
+            gate.complete(0, octaves)
+        };
+        assert!(gate(Doubles::One, &[58, 63, 67], 0), "the lower hand's");
+        assert!(gate(Doubles::One, &[58, 75, 79], 0), "the upper hand's");
+        assert!(gate(Doubles::One, &[58, 63, 79], 0), "one of each, mixed");
+        assert!(!gate(Doubles::One, &[63, 67, 75, 79], 0), "A♯ is only once");
+        assert!(!gate(Doubles::One, &[58, 63], 0), "no G");
+        assert!(
+            gate(Doubles::One, &[70, 63, 67], 1),
+            "within the octaves' reach"
+        );
+        assert!(!gate(Doubles::All, &[58, 63, 67], 1), "every key, at first");
+        assert!(
+            !gate(Doubles::NoBass, &[58, 63, 67], 1),
+            "A♯3 is no doubled bass"
+        );
+        assert!(gate(Doubles::All, &chord, 0));
     }
 
     #[test]

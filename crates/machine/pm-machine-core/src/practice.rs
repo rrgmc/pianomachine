@@ -2,7 +2,7 @@
 //! [`Command`]s and shown in the status line.
 
 use pm_audio::Command;
-use pm_display::{WaitChord, WaitOctaves};
+use pm_display::{WaitChord, WaitDoubles, WaitOctaves};
 
 /// A song's own tempo, in percent: the speed a song opens at until the player sets another for it.
 pub const SPEED_FULL: u16 = 100;
@@ -50,9 +50,18 @@ pub struct Practice {
     /// How long apart wait mode takes the keys of one chord: the player's, carried from song to
     /// song.
     pub wait_chord: WaitChord,
-    /// Whether wait mode goes on without a chord's doubled bass: the player's, carried from song
-    /// to song.
-    pub wait_bass: bool,
+    /// Which keys of a note doubled in a chord wait mode goes on without: the player's, carried
+    /// from song to song.
+    pub wait_doubles: WaitDoubles,
+}
+
+/// What the audio thread is told for `doubles`.
+fn doubles(doubles: WaitDoubles) -> pm_audio::Doubles {
+    match doubles {
+        WaitDoubles::All => pm_audio::Doubles::All,
+        WaitDoubles::NoBass => pm_audio::Doubles::NoBass,
+        WaitDoubles::One => pm_audio::Doubles::One,
+    }
 }
 
 impl Default for Practice {
@@ -68,7 +77,7 @@ impl Default for Practice {
             wait: false,
             wait_octaves: WaitOctaves::default(),
             wait_chord: WaitChord::default(),
-            wait_bass: false,
+            wait_doubles: WaitDoubles::default(),
         }
     }
 }
@@ -153,7 +162,7 @@ impl Practice {
             Command::ClickVolume(self.click_volume),
             Command::WaitOctaves(self.wait_octaves.reach()),
             Command::WaitChordTime(self.wait_chord.micros()),
-            Command::WaitBassOptional(self.wait_bass),
+            Command::WaitDoubles(doubles(self.wait_doubles)),
         ]
     }
 
@@ -165,10 +174,13 @@ impl Practice {
         })
     }
 
-    /// Lets wait mode go on without a chord's doubled bass, or not: the command to send.
-    pub fn toggle_wait_bass(&mut self) -> Command {
-        self.wait_bass = !self.wait_bass;
-        Command::WaitBassOptional(self.wait_bass)
+    /// Sets which keys of a note doubled in a chord wait mode goes on without; the command to
+    /// send, if it changed.
+    pub fn set_wait_doubles(&mut self, choice: WaitDoubles) -> Option<Command> {
+        (choice != self.wait_doubles).then(|| {
+            self.wait_doubles = choice;
+            Command::WaitDoubles(doubles(choice))
+        })
     }
 
     /// Sets in which octaves wait mode takes a note; the command to send, if it changed.
@@ -224,8 +236,8 @@ impl Practice {
 impl Practice {
     /// Reads `option`, a practice aid's switch on the command line, taking its value from
     /// `value`: `--speed`, `--transpose`, `--loop`, `--metronome`, `--no-count-in`,
-    /// `--click-volume`, `--wait-octaves`, `--wait-chord` and `--wait-bass`. Returns whether it
-    /// was one.
+    /// `--click-volume`, `--wait-octaves`, `--wait-chord`, `--wait-doubles` and `--wait-bass` (its
+    /// older form: `needed` is `all`, `optional` is `no-bass`). Returns whether it was one.
     pub fn option(
         &mut self,
         option: &str,
@@ -244,10 +256,15 @@ impl Practice {
                     .and_then(|s| WaitChord::from_name(s.to_str()?))
                     .context("--wait-chord needs 1s, 2s or 3s")?;
             }
+            "--wait-doubles" => {
+                self.wait_doubles = value()
+                    .and_then(|s| WaitDoubles::from_name(s.to_str()?))
+                    .context("--wait-doubles needs all, no-bass or one")?;
+            }
             "--wait-bass" => {
-                self.wait_bass = match value().as_ref().and_then(|s| s.to_str()) {
-                    Some("optional") => true,
-                    Some("needed") => false,
+                self.wait_doubles = match value().as_ref().and_then(|s| s.to_str()) {
+                    Some("optional") => WaitDoubles::NoBass,
+                    Some("needed") => WaitDoubles::All,
                     _ => anyhow::bail!("--wait-bass needs optional or needed"),
                 };
             }
@@ -500,15 +517,15 @@ mod tests {
     }
 
     #[test]
-    fn the_chord_time_and_the_optional_bass_carry_over_and_are_sent() {
+    fn the_chord_time_and_the_doubled_notes_carry_over_and_are_sent() {
         let mut practice = Practice::default();
         assert_eq!(practice.wait_chord, WaitChord::Quick);
-        assert!(!practice.wait_bass);
+        assert_eq!(practice.wait_doubles, WaitDoubles::All);
         assert!(matches!(
             practice.lasting()[5..],
             [
                 Command::WaitChordTime(1_000_000),
-                Command::WaitBassOptional(false)
+                Command::WaitDoubles(pm_audio::Doubles::All)
             ]
         ));
         assert!(practice.set_wait_chord(WaitChord::Quick).is_none());
@@ -517,12 +534,13 @@ mod tests {
             Some(Command::WaitChordTime(3_000_000))
         ));
         assert!(matches!(
-            practice.toggle_wait_bass(),
-            Command::WaitBassOptional(true)
+            practice.set_wait_doubles(WaitDoubles::One),
+            Some(Command::WaitDoubles(pm_audio::Doubles::One))
         ));
+        assert!(practice.set_wait_doubles(WaitDoubles::One).is_none());
         practice.for_new_song(SPEED_FULL, true);
         assert_eq!(practice.wait_chord, WaitChord::Slow);
-        assert!(practice.wait_bass);
+        assert_eq!(practice.wait_doubles, WaitDoubles::One);
         assert!(
             practice
                 .option("--wait-chord", || Some("2s".into()))
@@ -539,13 +557,24 @@ mod tests {
                 .option("--wait-bass", || Some("needed".into()))
                 .unwrap()
         );
-        assert!(!practice.wait_bass);
+        assert_eq!(practice.wait_doubles, WaitDoubles::All);
         assert!(
             practice
                 .option("--wait-bass", || Some("optional".into()))
                 .unwrap()
         );
-        assert!(practice.wait_bass);
+        assert_eq!(practice.wait_doubles, WaitDoubles::NoBass);
         assert!(practice.option("--wait-bass", || None).is_err());
+        assert!(
+            practice
+                .option("--wait-doubles", || Some("one".into()))
+                .unwrap()
+        );
+        assert_eq!(practice.wait_doubles, WaitDoubles::One);
+        assert!(
+            practice
+                .option("--wait-doubles", || Some("two".into()))
+                .is_err()
+        );
     }
 }

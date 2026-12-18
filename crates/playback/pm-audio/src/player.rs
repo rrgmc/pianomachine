@@ -12,7 +12,7 @@ use crate::click::{CLICK_NOTES, Click, DRUM_CHANNEL};
 use crate::midi::{MidiEvent, MidiMessage, PlayerQueues};
 use crate::mutes::Mutes;
 use crate::sequencer::{MidiSink, Sequencer};
-use crate::wait::{AtomicKeys, Awaited, Presses, WaitPoints};
+use crate::wait::{AtomicKeys, Awaited, Doubles, Presses, WaitPoints};
 
 /// Frames rendered between two looks at the sequencer: events land at most this late.
 const BLOCK_FRAMES: usize = 64;
@@ -61,9 +61,9 @@ pub enum Command {
     /// struck are forgotten ([`crate::CHORD_RESET_US`] at first); kept for the songs loaded
     /// after.
     WaitChordTime(u64),
-    /// Let a point go on without its bass ([`crate::WaitPoint::bass`]) when the rest of it is
-    /// struck; kept for the songs loaded after.
-    WaitBassOptional(bool),
+    /// Which keys of a note a point has in more than one octave it may go on without
+    /// ([`crate::Doubles`]); kept for the songs loaded after.
+    WaitDoubles(Doubles),
 }
 
 /// Something the player replaced, handed back so it is dropped off the audio thread.
@@ -186,8 +186,8 @@ pub struct Player {
     wait_octaves: u8,
     /// How long apart a chord's keys awaited may be struck, for every song loaded.
     wait_chord_us: u64,
-    /// Whether a point's bass may be left out, for every song loaded.
-    wait_bass_optional: bool,
+    /// Which keys of a note doubled in a point may be left out, for every song loaded.
+    wait_doubles: Doubles,
     /// When the first frame of the next [`Player::render`] will be heard, if the output said.
     heard_at: Option<Instant>,
     /// The MIDI input's key presses, which wait mode waits for: the queues' ([`Player::with_midi`]),
@@ -226,7 +226,7 @@ impl Player {
             count_in: false,
             wait_octaves: crate::WAIT_OCTAVES,
             wait_chord_us: crate::CHORD_RESET_US,
-            wait_bass_optional: false,
+            wait_doubles: Doubles::All,
             heard_at: None,
             presses: Arc::new(Presses::default()),
             remainder: 0,
@@ -405,7 +405,7 @@ impl Player {
                     sequencer.set_metronome(self.metronome);
                     sequencer.set_wait_octaves(self.wait_octaves);
                     sequencer.set_wait_chord_time(self.wait_chord_us);
-                    sequencer.set_wait_bass_optional(self.wait_bass_optional);
+                    sequencer.set_wait_doubles(self.wait_doubles);
                     if let Some(mut old) = self.sequencer.replace(sequencer) {
                         let (song, parts) = (Arc::clone(old.song()), Arc::clone(old.parts()));
                         let wait = old.take_wait();
@@ -477,10 +477,10 @@ impl Player {
                         sequencer.set_wait_chord_time(chord_us);
                     }
                 }
-                Command::WaitBassOptional(on) => {
-                    self.wait_bass_optional = on;
+                Command::WaitDoubles(doubles) => {
+                    self.wait_doubles = doubles;
                     if let Some(sequencer) = &mut self.sequencer {
-                        sequencer.set_wait_bass_optional(on);
+                        sequencer.set_wait_doubles(doubles);
                     }
                 }
             }

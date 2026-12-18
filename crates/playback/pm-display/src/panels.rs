@@ -17,7 +17,7 @@ use sdl3::render::{FRect, WindowCanvas};
 use sm_locale::Catalog;
 
 use crate::color::Scheme;
-use crate::controls::{ControlHit, Controls, WaitChord, WaitOctaves};
+use crate::controls::{ControlHit, Controls, WaitChord, WaitDoubles, WaitOctaves};
 use crate::described::{
     DescribedControl, DescribedGroup, DescribedRow, DescribedSection, PanelDescription,
 };
@@ -296,8 +296,8 @@ pub enum SideHit {
     WaitOctaves(WaitOctaves),
     /// How long apart wait mode takes the keys of one chord.
     WaitChord(WaitChord),
-    /// Whether wait mode goes on without a chord's doubled bass.
-    WaitBass,
+    /// Which keys of a note doubled in a chord wait mode goes on without.
+    WaitDoubles(WaitDoubles),
     /// The lane wait mode waits on.
     WaitLane(Letter),
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one.
@@ -1376,10 +1376,18 @@ fn wait_row(rows: &mut Rows, state: &PanelState) {
                     .collect(),
             ),
         );
+        let choices: Vec<String> = WaitDoubles::ALL.iter().map(|&d| w(d.key())).collect();
         rows.row(
-            &w("panel-wait-bass"),
-            Some(&w("panel-wait-bass-hint")),
-            Control::Switch(c.wait_bass, SideHit::WaitBass),
+            &w("panel-wait-doubles"),
+            Some(&w("panel-wait-doubles-hint")),
+            Control::Choice(
+                choices,
+                WaitDoubles::ALL.iter().position(|&d| d == c.wait_doubles),
+                WaitDoubles::ALL
+                    .iter()
+                    .map(|&d| SideHit::WaitDoubles(d))
+                    .collect(),
+            ),
         );
     } else {
         rows.row(
@@ -2738,7 +2746,8 @@ mod tests {
         assert!(has(&layout, wait) && says(&layout, "Wait for me"));
         assert!(has(&layout, any) && says(&layout, "Octaves"));
         assert!(has(&layout, slow) && says(&layout, "Chord time"));
-        assert!(has(&layout, SideHit::WaitBass) && says(&layout, "Bass optional"));
+        let one = SideHit::WaitDoubles(WaitDoubles::One);
+        assert!(has(&layout, one) && says(&layout, "Doubled notes"));
         let (a, b) = (
             Letter::from_index(0).unwrap(),
             Letter::from_index(1).unwrap(),

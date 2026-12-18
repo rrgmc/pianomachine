@@ -75,7 +75,7 @@ pub use crate::choices::{ChoiceHit, ChoiceList, QrBeside};
 pub use crate::chord_lane::{LaneBass, LaneType};
 pub use crate::color::Scheme;
 pub use crate::color_guide::ColorGuide;
-pub use crate::controls::{ControlHit, Controls, WaitChord, WaitOctaves};
+pub use crate::controls::{ControlHit, Controls, WaitChord, WaitDoubles, WaitOctaves};
 pub use crate::described::{
     DescribedControl, DescribedGroup, DescribedLane, DescribedLaneSetting, DescribedOption,
     DescribedRow, DescribedSection, LanesDescription, PanelDescription,

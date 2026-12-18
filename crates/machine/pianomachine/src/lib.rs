@@ -551,7 +551,7 @@ fn keys_sheet(page: usize) -> HelpSheet {
 const MIDI_USAGE: &str = "\n       MIDI: [--midi-out NAME] [--midi-in NAME] [--midi-in-channels LIST] \
                           [--midi-thru] [--midi-thin] [--midi-level PERCENT] [--wait] \
                           [--wait-octaves exact|near|any] [--wait-chord 1s|2s|3s] \
-                          [--wait-bass needed|optional]; \
+                          [--wait-doubles all|no-bass|one]; \
                           with --screenshot, [--held KEY,KEY] [--held-drums KEY,KEY] \
                           [--awaited KEY,KEY [--struck KEY,KEY]] \
                           [--port-list out|in]";
@@ -907,7 +907,7 @@ fn parse_args(
             click_volume: settings.practice.click_volume,
             wait_octaves: settings.practice.wait_octaves(),
             wait_chord: settings.practice.wait_chord(),
-            wait_bass: settings.practice.wait_bass,
+            wait_doubles: settings.practice.wait_doubles(),
             ..Practice::default()
         },
         lyrics: settings.display.lyrics,
@@ -6254,7 +6254,7 @@ impl App {
             SideHit::ClickVolume(up) => self.step_click_volume(up),
             SideHit::WaitOctaves(octaves) => self.set_wait_octaves(octaves),
             SideHit::WaitChord(chord) => self.set_wait_chord(chord),
-            SideHit::WaitBass => self.toggle_wait_bass(),
+            SideHit::WaitDoubles(doubles) => self.set_wait_doubles(doubles),
             SideHit::WaitLane(letter) => self.set_wait_lane(letter),
             SideHit::LyricsTwoLines => self.toggle_lyrics_two_lines(),
             SideHit::LyricsPosition(position) => self.set_lyrics_position(position),
@@ -8614,17 +8614,17 @@ impl App {
         }));
     }
 
-    /// Whether wait mode goes on without a chord's doubled bass (the Practice panel's Bass
-    /// optional), remembered.
-    fn toggle_wait_bass(&mut self) {
-        let command = self.practice.toggle_wait_bass();
-        self.send(command);
-        let on = self.practice.wait_bass;
-        self.remember(|s| s.practice.wait_bass = on);
-        self.notify(say(if on {
-            "notice-wait-bass-optional"
-        } else {
-            "notice-wait-bass-needed"
+    /// Which keys of a note doubled in a chord wait mode goes on without (the Practice panel's
+    /// Doubled notes), remembered: it is how far along the player is, not the song's.
+    fn set_wait_doubles(&mut self, doubles: pm_display::WaitDoubles) {
+        if let Some(command) = self.practice.set_wait_doubles(doubles) {
+            self.send(command);
+            self.remember(|s| s.practice.set_wait_doubles(doubles));
+        }
+        self.notify(say(match doubles {
+            pm_display::WaitDoubles::All => "notice-wait-doubles-all",
+            pm_display::WaitDoubles::NoBass => "notice-wait-doubles-no-bass",
+            pm_display::WaitDoubles::One => "notice-wait-doubles-one",
         }));
     }
 
@@ -9495,7 +9495,7 @@ fn controls(
         wait: practice.wait,
         wait_octaves: practice.wait_octaves,
         wait_chord: practice.wait_chord,
-        wait_bass: practice.wait_bass,
+        wait_doubles: practice.wait_doubles,
         // Said by the app, which knows the input ([`App::wait_input`]).
         wait_input: false,
         lyrics,

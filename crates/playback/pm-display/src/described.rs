@@ -19,7 +19,7 @@
 use sdl3::render::FRect;
 
 use crate::color::Scheme;
-use crate::controls::{ControlHit, WaitChord, WaitOctaves};
+use crate::controls::{ControlHit, WaitChord, WaitDoubles, WaitOctaves};
 use crate::frame::PanelId;
 use crate::lane::Letter;
 use crate::lanes::{LaneSetting, LanesHit};
@@ -447,7 +447,7 @@ impl SideHit {
             Self::ClickVolume(_) => "click-volume",
             Self::WaitOctaves(_) => "wait-octaves",
             Self::WaitChord(_) => "wait-chord",
-            Self::WaitBass => "wait-bass",
+            Self::WaitDoubles(_) => "wait-doubles",
             Self::WaitLane(_) => "wait-lane",
             Self::LyricsTwoLines => "lyrics-two-lines",
             Self::LyricsPosition(_) => "lyrics-position",
@@ -565,7 +565,6 @@ impl SideHit {
             Self::LyricsTwoLines,
             Self::LastChord,
             Self::HitLine,
-            Self::WaitBass,
             Self::EveryGrid,
             Self::GridSpeed,
             Self::GridDrums,
@@ -603,6 +602,7 @@ impl SideHit {
         hits.extend(StaffLine::ALL.map(Self::StaffLine));
         hits.extend(WaitOctaves::ALL.map(Self::WaitOctaves));
         hits.extend(WaitChord::ALL.map(Self::WaitChord));
+        hits.extend(WaitDoubles::ALL.map(Self::WaitDoubles));
         hits.extend(crate::lane::Letter::ALL.map(Self::WaitLane));
         hits.extend(ScreenOn::ALL.map(Self::ScreenOn));
         hits.extend(RollChords::ALL.map(Self::RollChords));
@@ -638,6 +638,7 @@ impl SideHit {
             Self::StaffLine(line) => Some(line.name()),
             Self::WaitOctaves(octaves) => Some(octaves.name()),
             Self::WaitChord(chord) => Some(chord.name()),
+            Self::WaitDoubles(doubles) => Some(doubles.name()),
             Self::WaitLane(letter) => Some(LETTERS[letter.index()]),
             Self::ScreenOn(choice) => Some(choice.name()),
             Self::RollChords(chords) => Some(chords.name()),
