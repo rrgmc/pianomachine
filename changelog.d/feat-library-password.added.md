@@ -1,1 +1,0 @@
-- Choose a password of your own for the song library, on its page's Library tab, in place of the six-digit code it prints. If you forget it, choose another on the library's own computer, or run `pm-library --reset-password` there. The Package Builder takes the password where it took the code.
