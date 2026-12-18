@@ -10,24 +10,45 @@
 //! to simplify its notes, only the strikes it draws are waited for
 //! ([`pm_display::simplified_strikes`], the merge the lane is drawn with).
 //!
+//! **Both hands wait on two lanes**: with [both hands](Lanes::both_hands), the second wait lane's
+//! notes are waited for too, each note saying its lane, so the song keeps the hands apart. A key
+//! both lanes play is awaited in each.
+//!
 //! **A bent note passes with the key it bends to as well**: each note carries the keys its pitch
 //! bend takes it to ([`pm_song::Bend::keys`], the keys Show bends draws), any of which the player
 //! may strike for it.
 
-use pm_display::{LaneShows, LaneSimplify};
+use pm_display::{LaneShows, LaneSimplify, Letter};
 use pm_song::{Note, Parts, Song};
 
 use crate::lanes::Lanes;
 
 pub use pm_audio::WaitNote;
 
-/// The notes the song waits for on `lanes`' wait lane, `song`'s notes grouped by `parts`, sorted
-/// by time, then key, then drums, each once; none when there is no wait lane.
+/// The notes the song waits for on `lanes`' wait lanes, `song`'s notes grouped by `parts`, sorted
+/// by time, then key, then drums, each once a lane; each says its lane's hand
+/// ([`WaitNote::hand`]): 0 on the wait lane, 1 on the second one with [both
+/// hands](Lanes::both_hands). None when there is no wait lane.
 #[must_use]
 pub fn wait_notes(song: &Song, parts: &Parts, lanes: &Lanes) -> Vec<WaitNote> {
-    let Some(letter) = lanes.wait() else {
-        return Vec::new();
-    };
+    let mut out: Vec<WaitNote> = (lanes.waits().into_iter().enumerate())
+        .filter_map(|(hand, letter)| Some((hand as u8, letter?)))
+        .flat_map(|(hand, letter)| lane_notes(song, parts, lanes, letter, hand))
+        .collect();
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// The notes the song waits for on lane `letter`, as hand `hand`'s; none on a lane that does not
+/// show notes.
+fn lane_notes(
+    song: &Song,
+    parts: &Parts,
+    lanes: &Lanes,
+    letter: Letter,
+    hand: u8,
+) -> Vec<WaitNote> {
     let Some(lane) = lanes.lane(letter).filter(|l| l.shows == LaneShows::Notes) else {
         return Vec::new();
     };
@@ -46,7 +67,7 @@ pub fn wait_notes(song: &Song, parts: &Parts, lanes: &Lanes) -> Vec<WaitNote> {
     let drums = !notes().any(|(_, note)| melodic(note));
     let struck = (lane.simplify == LaneSimplify::On && !drums)
         .then(|| pm_display::simplified_strikes(&song.notes, &parts.note_part));
-    let mut out: Vec<WaitNote> = notes()
+    notes()
         .filter(|&(i, note)| {
             if drums {
                 note.drums
@@ -69,17 +90,14 @@ pub fn wait_notes(song: &Song, parts: &Parts, lanes: &Lanes) -> Vec<WaitNote> {
                     .iter()
                     .fold(0, |all, bent| all | (1u128 << (bent.key & 0x7F)))
             },
+            hand,
         })
-        .collect();
-    out.sort_unstable();
-    out.dedup();
-    out
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use pm_display::Letter;
     use pm_song::Part;
 
     /// A note of `key` from `start_ms` for 200 ms, a drum hit when `drums`.
@@ -193,6 +211,35 @@ mod tests {
             plain(&song, &parts, &lanes),
             [(0, 40, false), (500_000, 43, false)]
         );
+    }
+
+    #[test]
+    fn both_hands_wait_for_each_lane_s_notes_as_its_hand_s() {
+        let (song, parts) = band();
+        let mut lanes = Lanes::new(3);
+        let a = lanes.put_on_new(0).unwrap();
+        let b = lanes.put_on_new(1).unwrap();
+        let hands = |lanes: &Lanes| {
+            wait_notes(&song, &parts, lanes)
+                .into_iter()
+                .map(|n| (n.time_us, n.key, n.hand))
+                .collect::<Vec<_>>()
+        };
+        assert!(
+            hands(&lanes).iter().all(|&(_, _, hand)| hand == 0),
+            "A's alone"
+        );
+        assert!(!hands(&lanes).iter().any(|&(_, key, _)| key == 40));
+        lanes.set_both_hands(true);
+        assert_eq!(lanes.waits(), [Some(a), Some(b)]);
+        let notes = hands(&lanes);
+        assert!(notes.contains(&(0, 40, 1)) && notes.contains(&(500_000, 43, 1)));
+        assert!(notes.contains(&(0, 55, 0)) && notes.contains(&(1_000_000, 60, 0)));
+        assert_eq!(notes.len(), 9);
+        // The hands swapped, so are the notes'.
+        assert!(lanes.set_wait(b));
+        assert!(hands(&lanes).contains(&(0, 40, 0)));
+        assert!(hands(&lanes).contains(&(0, 55, 1)));
     }
 
     #[test]
