@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.27.1] - 2026-12-18
+
+### Changed
+
+- Wait for me goes on with one key when the notes awaited are all one note in several octaves (a C under a C): striking any of them is enough.
+- Wait for me's **Bass optional** switch is now **Doubled notes**, with a third choice: **All**, **No bass** (what the switch did) or **One**, where one key of each note is enough whatever octaves the chord has it in (`--wait-doubles all|no-bass|one`). A setting that had Bass optional on is kept as No bass.
+
 ## [1.27.0] - 2026-12-17
 
 ### Added
