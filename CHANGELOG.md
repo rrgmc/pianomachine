@@ -5,6 +5,21 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.29.0] - 2026-12-18
+
+### Added
+
+- Choose a password of your own for the page and remotes, on the page's Settings tab. The app's address card never shows it, and its new **New code** line puts a fresh six-digit code back if you forget it.
+
+### Changed
+
+- The page in a browser is now a settings window, like KaraokeMachine's: a sidebar with Song, Songs, View and Settings, settings as rows with their control on the right, switches that change at one press, and messages at the foot of the page. The Song tab holds the Stage's map and the Lanes, Parts, Practice and Views panels; the bottom bar stays while a song is open, on every tab.
+- The song library's page is drawn in the same window, its Library and Songs tabs in the sidebar.
+
+### Fixed
+
+- The song library stops cleanly when its service is stopped on Linux: devices stop listing it, transfers in progress finish, and in a container it no longer waits to be killed.
+
 ## [1.28.0] - 2026-12-18
 
 ### Added
