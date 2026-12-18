@@ -746,10 +746,12 @@ async fn the_page_and_its_files_reach_the_network_without_the_code_and_nothing_e
     let page = String::from_utf8(body.to_vec()).expect("text");
     assert!(page.contains("<html lang=\"en\">"), "the app's language");
     assert!(page.contains("/static/admin.js"));
+    // The window's stylesheet is the whole of its look: sm-web-static's is not linked.
+    assert!(page.contains("/static/admin.css"));
+    assert!(!page.contains("/static/style.css"));
     for (path, kind) in [
         ("/static/admin.js", "text/javascript"),
         ("/static/admin.css", "text/css"),
-        ("/static/style.css", "text/css"),
         ("/static/ui.js", "text/javascript"),
     ] {
         let response = send(&machine, empty("GET", path, From::Network(None))).await;

@@ -1,195 +1,508 @@
-/* The admin page, over songmachine-lib's stylesheet (its palette, its buttons, its toasts): laid
-   out as the app is, a title row with the tabs, the songs with the panel a tab opens beside them,
-   and the bottom bar. At a phone's width everything stacks, the panel above the songs. */
+/* The admin page, and the song library's page beside it: drawn as an application window, not as
+ * a document, as KaraokeMachine's owner's page is (its `km-admin-pages/static/admin.css`, adapted;
+ * docs/architecture/from-karaokemachine.md). A sidebar of tabs that stays put, settings as rows
+ * with the control on the right and a hairline between them, switches that set on one press, and
+ * what a change said as a toast at the foot of the window.
+ *
+ * **Both pages load this and only this**, with sm-web-static's ui.js for the toasts: the library's
+ * own sheet adds its few cards. */
 
-/* What the script hides stays hidden, whatever a rule below lays it out as. */
+/* What a script hides stays hidden, whatever a rule below lays it out as. */
 [hidden] { display: none !important; }
 
-/* The app's own accent and the ink over it, sm-ui's dark theme (`Theme::DARK`'s `accent`,
-   245 179 1, and `on_accent`, 17 17 17), for the title row that reads as the app's. The panel's
-   width, the same beside the songs and the song's Stage. */
-:root { --app-accent: #f5b301; --app-on-accent: #111111; --panel-width: minmax(20rem, 28rem); }
-
-body { padding-bottom: calc(var(--footer-height, 4rem) + 0.5rem); }
-
-label.button {
-    display: inline-block;
-    cursor: pointer;
-    background: var(--panel-2);
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    padding: 0.3rem 0.6rem;
-    color: var(--text);
+:root {
+  color-scheme: dark;
+  --bg: #15120f;
+  --side: #1b1714;
+  --raise: #221d19;
+  --field: #0f0d0b;
+  --line: #2f2925;
+  --line-strong: #40382f;
+  --text: #f2ede8;
+  --dim: #a1978d;
+  --faint: #7a7067;
+  /* The app's own amber and the ink over it, sm-ui's dark theme (`Theme::DARK`'s `accent`,
+     245 179 1, and `on_accent`, 17 17 17): this is the app's own surface. */
+  --accent: #f5b301;
+  --on-accent: #111111;
+  --good: #4caf7d;
+  --warn: #d9a441;
+  --bad: #e36a5f;
+  --star: #e3b341;
+  --radius: 8px;
+  /* The names the lanes' and parts' widgets were drawn with. */
+  --panel: var(--raise);
+  --panel-2: #2a241f;
+  --accent-ink: var(--on-accent);
+  --side-width: 14.5rem;
 }
-label.button:hover { border-color: var(--accent); }
-label.button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
 
-.hint { color: var(--dim); }
+* { box-sizing: border-box; }
 
-/* The title row ------------------------------------------------------------ */
+html { overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 
-header.top { align-items: center; }
-header.top .song-title { flex: 1 1 14rem; display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-header.top .song-title .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* The tabs as the app's panel buttons: plain at rest, the open one in the app's amber, its words
-   and its border. */
-header.top nav.tabs { gap: 0.3rem; }
-header.top nav.tabs button { background: none; border-color: transparent; }
-header.top nav.tabs button:hover { border-color: var(--line); }
-header.top nav.tabs button.on { color: var(--app-accent); border-color: var(--app-accent); }
-/* All parts | Stage, as the app's switch: one control ringed in the amber, the side showing
-   filled in it; a thin dim rule between it and the tabs. */
-header.top .views-switch { display: inline-flex; gap: 4px; flex: none; }
-header.top .views-switch button { background: none; border: 1px solid transparent; border-radius: 6px; white-space: nowrap; }
-header.top .views-switch button:hover { border-color: var(--line); }
-header.top .views-switch button.on { background: var(--app-accent); color: var(--app-on-accent); border-color: var(--app-accent); font-weight: 600; }
-header.top .rule { width: 1px; height: 1.1rem; background: var(--dim); flex: none; }
-header.top .live { color: var(--warn); font-size: 0.85rem; }
-
-header.top button.back { font-weight: 600; }
-/* The MIDI ports: the app's dot, green while a port is open, and its tags in small words. */
-header.top .midi { display: inline-flex; align-items: center; gap: 0.2rem; min-width: 0; font-size: 0.85rem; }
-header.top .midi .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--dim); margin-right: 0.2rem; flex: none; }
-header.top .midi .dot.lit { background: #3ecf6e; }
-header.top .midi .tag { color: var(--dim); padding: 0.2rem 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-header.top .midi button.tag { color: var(--text); background: none; border-color: transparent; }
-header.top .midi button.tag:hover { border-color: var(--accent); }
-
-button.star { min-width: 2.2rem; color: var(--dim); }
-button.star.on { color: var(--star); border-color: var(--star); }
-
-/* The code ----------------------------------------------------------------- */
-
-section.login { max-width: 28rem; margin: 3rem auto; padding: 0 1rem; }
-section.login form { display: flex; gap: 0.6rem; flex-wrap: wrap; }
-section.login input[name="code"] { font-size: 1.6rem; letter-spacing: 0.3rem; width: 10rem; }
-.said.bad { color: var(--bad); min-height: 1.2em; }
-
-/* The two screens, as the app's: the song list with the panel beside it, or the song's, the
-   Stage's map with the panel beside it. At a phone's width everything stacks: the panel above
-   the songs, the map above the panel. */
-
-main.admin {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) var(--panel-width);
-    grid-template-areas: "songs panel";
-    gap: 1rem;
-    align-items: start;
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
-main.admin section.songs { grid-area: songs; min-width: 0; }
-main.admin section.stage { grid-area: stage; min-width: 0; }
-main.admin section.side {
-    grid-area: panel;
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    padding: 0.8rem;
-    /* Held between the header and the bottom bar, both measured (`--header-height` by sm-web-static's
-       ui.js, `--footer-height` by admin.js, as either wraps on a narrow window), in the viewport as
-       it shows now (`dvh`: a phone's or a tablet's browser bars taken off), so the panel's own
-       scroll reaches its last line without the page scrolling too. */
+
+/* -- the window ---------------------------------------------------------------------------------- */
+
+body.app {
+  display: grid;
+  grid-template-columns: var(--side-width) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 1.1rem 0.6rem;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.who { padding: 0.2rem 0.75rem 1rem; min-width: 0; }
+.who h1 { margin: 0; font-size: 1.05rem; font-weight: 650; overflow-wrap: anywhere; }
+.who .program { margin: 0.1rem 0 0; color: var(--accent); font-size: 0.8rem; }
+
+.tabs { display: flex; flex-direction: column; gap: 2px; }
+.tabs a {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  color: var(--dim);
+  text-decoration: none;
+  cursor: default;
+  white-space: nowrap;
+}
+.tabs a:hover { background: #ffffff0a; color: var(--text); text-decoration: none; }
+.tabs a[aria-current="page"] {
+  background: #ffffff12;
+  color: var(--text);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.tabs a .badge { margin-left: auto; }
+
+svg.i {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Room at the foot for the bottom bar while a song is open (`--footer-height`, measured by
+   admin.js), and for a toast. */
+.content { padding: 1.6rem 2.4rem calc(var(--footer-height, 0px) + 5rem); max-width: 60rem; width: 100%; }
+main > :first-child { margin-top: 0; }
+
+/* On a phone the sidebar becomes a bar across the top that scrolls sideways, and the name goes: the
+   bar is the one thing that has to fit. */
+@media (max-width: 50rem) {
+  body.app { display: block; }
+  .side {
     position: sticky;
-    top: calc(var(--header-height, 3.5rem) + 0.5rem);
-    max-height: calc(100vh - var(--header-height, 3.5rem) - var(--footer-height, 4rem) - 1rem);
-    max-height: calc(100dvh - var(--header-height, 3.5rem) - var(--footer-height, 4rem) - 1rem);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-}
-main.admin:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "songs"; }
-/* The song's: the map at the left in the room the panel leaves, the panel docked at the right
-   edge, as the app's. */
-main.admin.on-song { grid-template-columns: minmax(0, 1fr) var(--panel-width); grid-template-areas: "stage panel"; }
-main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage"; }
-
-@media (max-width: 760px) {
-    main.admin { grid-template-columns: minmax(0, 1fr); grid-template-areas: "panel" "songs"; }
-    main.admin.on-song { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "panel"; }
-    main.admin.on-song:has(section.side[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage"; }
-    main.admin section.side { position: static; max-height: none; }
-    .stage-area { width: 100%; }
-    header.top .rule { display: none; }
+    z-index: 5;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    padding: 0.35rem 0.5rem;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .who { display: none; }
+  .tabs { flex-direction: row; }
+  .tabs a { padding: 0.45rem 0.7rem; gap: 0.45rem; }
+  .tabs a[aria-current="page"] { box-shadow: inset 0 -2px 0 var(--accent); }
+  .content { padding: 1.1rem 1rem calc(var(--footer-height, 0px) + 5rem); }
 }
 
-/* On a touch screen the small buttons and lists keep a finger's height. */
-@media (pointer: coarse) {
-    .lane-card select, .lane-card button, .part-row select, .part-row button { min-height: 2.1rem; }
+/* -- sections -------------------------------------------------------------------------------------
+ *
+ * **A section is a heading over rows, not a box.** */
+
+.card { margin: 0 0 2.2rem; scroll-margin-top: 30vh; }
+.card > h2, .panel > h2 {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--dim);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.card > p { margin: 0.4rem 0 0.8rem; }
+
+h2 { font-size: 1.1rem; margin: 0 0 0.8rem; }
+h3 { margin: 1.6rem 0 0.6rem; font-size: 1rem; }
+
+/* A row: what it is on the left, the control on the right, a hairline between rows. On a phone the
+   control drops under the words. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem 1.2rem;
+  padding: 0.7rem 0;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.card > h2 + .row, .card > h2 + .rows > .row:first-child, .rows:first-child > .row:first-child { border-top: 1px solid var(--line); }
+.row > .what { flex: 1 1 15rem; min-width: 0; }
+.row > .what > b { display: block; font-weight: 500; }
+.row > .what > small { display: block; color: var(--dim); font-size: 0.85rem; margin-top: 0.1rem; }
+.row > .how {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+  max-width: 100%;
+  min-width: 0;
+}
+.row form { margin: 0; }
+.row .value { color: var(--dim); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.row input[type="text"], .row input[type="password"] { width: 14rem; }
+.row select { max-width: 22rem; }
+
+@media (max-width: 36rem) {
+  .row > .how { justify-content: flex-start; margin-left: 0; }
+  .row select { width: 100%; }
+  .row input[type="text"], .row input[type="password"] { width: 100%; }
 }
 
-.drop { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; padding: 0.6rem; border: 1px dashed var(--line); border-radius: 6px; margin-bottom: 0.8rem; }
-.drop.over { border-color: var(--accent); background: var(--panel); }
+/* Dim, small, secondary. `.note` is the inline one, `.hint` the paragraph. */
+.hint, .note, .dim { color: var(--dim); font-size: 0.87rem; }
+.hint { margin: 0.3rem 0 0.8rem; }
+.empty { color: var(--dim); margin: 0.6rem 0; }
 
-.song-library { margin-bottom: 0.8rem; }
-.song-library summary { cursor: pointer; }
-.song-library > div { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; padding: 0.5rem 0 0 1rem; }
-.song-library ul.found { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
-.song-library form input[type="text"] { flex: 1 1 14rem; min-width: 0; }
+/* A status line in place: a colored rule, no box. */
+.banner {
+  margin: 0.5rem 0 0.9rem;
+  padding: 0.15rem 0 0.15rem 0.75rem;
+  border-left: 3px solid var(--dim);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.banner > span { flex: 1 1 12rem; min-width: 0; }
+.banner-good { border-left-color: var(--good); }
+.banner-warn { border-left-color: var(--warn); }
+.banner-bad { border-left-color: var(--bad); }
+main > .banner, .content > .banner { margin: 0 0 1.4rem; }
 
-.filters, .folder-tools, .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.6rem; }
-.filters input[type="search"] { flex: 1 1 14rem; min-width: 0; }
+/* What a change said: sm-web-static's tray (ui.js puts each in it, newest first), drawn as
+   KaraokeMachine's notice, at the foot of the window over the bottom bar. A good one fades by
+   itself; a warning or a failure stays longer; a press takes any away. One animation each: ui.js
+   drops a toast when its animation ends. */
+.toasts {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(var(--footer-height, 0px) + 1.2rem);
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: min(36rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+.toast-item {
+  pointer-events: auto;
+  padding: 0.65rem 1rem;
+  background: #2b2520;
+  border: 1px solid var(--line-strong);
+  border-left: 3px solid var(--good);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px #000b;
+  overflow-wrap: anywhere;
+  animation: toast-life 5s ease forwards;
+}
+.toast-bad, .toast-warn { animation-duration: 9.5s; }
+.toast-bad { border-left-color: var(--bad); }
+.toast-warn { border-left-color: var(--warn); }
+@keyframes toast-life {
+  0% { opacity: 0; transform: translateY(0.6rem); }
+  4% { opacity: 1; transform: none; }
+  92% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(0.6rem); visibility: hidden; }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes toast-life { 0%, 92% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+}
+
+/* -- controls ------------------------------------------------------------------------------------- */
+
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+input[type="text"], input[type="password"], input[type="number"], input[type="search"], select, textarea {
+  background: var(--field);
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 0.4rem 0.55rem;
+  font: inherit;
+  min-width: 0;
+}
+select {
+  appearance: none;
+  background: var(--field) no-repeat right 0.55rem center;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c9c4bd' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  padding-right: 1.9rem;
+  max-width: 100%;
+}
+select option, select optgroup { background: var(--raise); color: var(--text); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible, label.button:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* **A button is quiet unless it is the one thing a section is for.** `.primary` is that thing. A
+   label that picks a file and a link that downloads one look like the buttons beside them. */
+button, a.button, label.button {
+  display: inline-block;
+  background: #ffffff14;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.42rem 0.9rem;
+  font: inherit;
+  font-weight: 550;
+  line-height: 1.3;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: nowrap;
+  text-decoration: none;
+}
+button:hover, a.button:hover, label.button:hover { background: #ffffff20; text-decoration: none; }
+button:active { background: #ffffff10; }
+button.primary, label.button.primary { background: var(--accent); color: var(--on-accent); }
+button.primary:hover, label.button.primary:hover { background: #ffc22a; }
+button.quiet { background: transparent; color: var(--dim); border-color: var(--line-strong); font-weight: 400; }
+button.quiet:hover { color: var(--text); }
+button:disabled { opacity: 0.5; }
+
+/* **A switch sets on one press**, with no Save beside it: the button is lit while on. */
+button.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 2.5rem;
+  height: 1.45rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+  transition: background 0.15s;
+}
+button.switch::after {
+  content: "";
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  border-radius: 50%;
+  background: #e8e2dc;
+  transition: transform 0.15s;
+}
+button.switch:hover { background: #50473e; }
+button.switch[aria-checked="true"] { background: var(--accent); }
+button.switch[aria-checked="true"]::after { transform: translateX(1.05rem); background: #fff; }
+button.switch:disabled { opacity: 0.4; }
+
+/* Three choices or fewer side by side, the one chosen lit: a segmented control. */
+.segmented { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: #ffffff0c; border-radius: 9px; }
+.segmented button { background: transparent; color: var(--dim); padding: 0.3rem 0.8rem; border-radius: 7px; font-weight: 500; }
+.segmented button:hover { color: var(--text); background: #ffffff0c; }
+.segmented button.on { background: #ffffff1c; color: var(--text); }
+
+/* A stepper: − the value +. */
+.stepper { display: inline-flex; align-items: center; gap: 0.3rem; }
+.stepper button { min-width: 2.2rem; padding-left: 0.5rem; padding-right: 0.5rem; }
+.stepper .value { min-width: 3.5rem; text-align: center; color: var(--text); }
+
+/* The strip of the Song tab's panels, KaraokeMachine's Machine tab strip. */
+.tabstrip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  margin: 0 0 1.4rem;
+  background: #ffffff0c;
+  border-radius: 9px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tabstrip button { background: transparent; color: var(--dim); padding: 0.32rem 0.85rem; border-radius: 7px; font-size: 0.9rem; font-weight: 500; }
+.tabstrip button:hover { color: var(--text); background: transparent; }
+.tabstrip button[aria-current="true"] { background: #ffffff1c; color: var(--text); }
+
+.badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--line-strong);
+  color: var(--dim);
+  margin-left: 0.3rem;
+  vertical-align: middle;
+}
+
+/* -- the code ------------------------------------------------------------------------------------- */
+
+/* Asked for in a card of its own, the one page drawn without the window. */
+body.centered { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1rem; }
+.sign-in {
+  width: min(24rem, 100%);
+  padding: 1.8rem;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.sign-in h2 { margin: 0 0 0.6rem; font-size: 1.2rem; }
+.sign-in form { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.sign-in input[name="code"] { flex: 1 1 8rem; font-size: 1.5rem; letter-spacing: 0.3rem; }
+.said.bad { color: var(--bad); min-height: 1.2em; margin: 0.6rem 0 0; }
+
+/* -- the Song tab --------------------------------------------------------------------------------- */
+
+/* The song open: ‹ Songs, its title and its star, and the MIDI ports under them. */
+.song-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; margin: 0 0 1.4rem; }
+.song-head .title { margin: 0; font-size: 1.35rem; font-weight: 650; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.song-head .title small { display: block; color: var(--dim); font-size: 0.9rem; font-weight: 400; }
+button.star { min-width: 2.4rem; padding-left: 0.5rem; padding-right: 0.5rem; color: var(--dim); background: transparent; border-color: var(--line-strong); }
+button.star.on { color: var(--star); border-color: var(--star); }
+/* The MIDI ports: the app's dot, green while a port is open, and its tags in small words. */
+.midi { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem; flex-basis: 100%; font-size: 0.85rem; }
+.midi .dot { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--dim); margin-right: 0.3rem; flex: none; }
+.midi .dot.lit { background: #3ecf6e; }
+.midi .tag { color: var(--dim); padding: 0.15rem 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.midi button.tag { color: var(--text); background: transparent; font-weight: 400; }
+.midi button.tag:hover { background: #ffffff14; }
+
+/* The Stage: the map at the left, the rows that switch the app's view beside it. */
+.stage-body { display: flex; flex-wrap: wrap; gap: 0.6rem 1.6rem; align-items: flex-start; }
+.stage-body > .rows { flex: 1 1 16rem; min-width: 0; }
+.stage-body > .rows > .row:first-child { border-top: 1px solid var(--line); }
+.stage-body .row { flex-wrap: nowrap; }
+.stage-body .row > .what { flex-basis: 8rem; }
+.stage-body .row > .how { flex: none; }
+#stage-hint { margin-top: 0.6rem; }
+
+/* The panels, drawn from their descriptions, in the same rows. */
+.panel .card > h2:empty { display: none; }
+.control { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; justify-content: flex-end; }
+
+/* -- the Songs tab -------------------------------------------------------------------------------- */
+
+.drop { border-radius: var(--radius); }
+.drop.over { outline: 2px dashed var(--accent); outline-offset: 0.4rem; }
+
+.filters, .folder-tools, .tools { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0 0 0.7rem; }
+.filters input[type="search"] { flex: 1 1 14rem; }
 .filters select { max-width: 16rem; }
 
-ul.rows { list-style: none; margin: 0; padding: 0; }
-ul.rows li { display: flex; gap: 0.4rem; align-items: stretch; margin-bottom: 0.3rem; }
-ul.rows li button.open {
-    flex: 1;
-    text-align: left;
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    padding: 0.45rem 0.6rem;
-    min-width: 0;
+/* The songs as rows of the window: the title and what it is, pressed to open it; the star at the
+   right. The song open is marked as the tab open is. */
+ul.songs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+ul.songs li { display: flex; gap: 0.4rem; align-items: center; border-bottom: 1px solid var(--line); }
+ul.songs li button.open {
+  flex: 1;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.55rem 0.6rem;
+  min-width: 0;
+  background: transparent;
+  border-radius: 0;
+  font-weight: 400;
+  white-space: normal;
 }
-ul.rows li button.open .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-ul.rows li button.open small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-ul.rows li.open-now button.open { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-ul.rows li.unplayable button.open { opacity: 0.6; }
-button.more { width: 100%; margin-top: 0.4rem; }
+ul.songs li button.open:hover { background: #ffffff0a; }
+ul.songs li button.open .title { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.songs li button.open small { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ul.songs li.open-now button.open { background: #ffffff0c; box-shadow: inset 3px 0 0 var(--accent); }
+ul.songs li.unplayable button.open { opacity: 0.6; }
+button.more { width: 100%; margin-top: 0.8rem; }
 
-/* The panels, drawn from their descriptions ------------------------------- */
+/* The song libraries heard on the home network, one a row. */
+.found { list-style: none; padding: 0; margin: 0 0 0.6rem; }
+.found li { border-bottom: 1px solid var(--line); padding: 0.4rem 0; }
+.found li:first-child { border-top: 1px solid var(--line); }
 
-section.side h2 { margin-bottom: 0.4rem; }
-section.side h3 { margin: 1rem 0 0.4rem; }
-section.side .group + .group { border-top: 1px solid var(--line); margin-top: 0.6rem; padding-top: 0.2rem; }
-section.side .row {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.4rem 0.8rem;
-    padding: 0.35rem 0;
-}
-section.side .row .words { display: flex; flex-direction: column; flex: 1 1 10rem; min-width: 0; }
-section.side .row .words small { color: var(--dim); }
-.control { display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center; }
-.control .value { min-width: 3.5rem; text-align: center; font-variant-numeric: tabular-nums; }
-.control button.step { min-width: 2.2rem; }
-.control button.switch.on, .control button.choice.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.control button.switch:disabled { opacity: 0.45; cursor: default; }
+/* -- the song's views ----------------------------------------------------------------------------- */
 
-ul.views { list-style: none; margin: 0 0 0.8rem; padding: 0; }
-ul.views li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.4rem; padding: 0.35rem 0; border-bottom: 1px solid var(--line); }
+ul.views { list-style: none; margin: 0 0 1rem; padding: 0; border-top: 1px solid var(--line); }
+ul.views li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.4rem; padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
 ul.views li.on .name { color: var(--accent); font-weight: 600; }
 ul.views li .name small { color: var(--warn); font-weight: normal; }
 ul.views li .tools { margin: 0; }
 
-/* The Stage, as a small map ---------------------------------------------- */
+/* -- the bottom bar ------------------------------------------------------------------------------- */
 
-/* A map of the Stage in the proportions of the app's screen (--aspect, its width over its
-   height), sized from the room left of the panel: 60% of its width, never under 22rem (or the
-   whole width, narrower) nor over 64rem, and no taller than the window leaves under the title
-   row and above the bottom bar. A picture of the layout, not the screen. */
-.stage { margin-bottom: 1rem; container-type: inline-size; }
-.stage-head { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-bottom: 0.5rem; }
-.segmented { display: inline-flex; }
-.segmented button { border-radius: 0; }
-.segmented button:first-child { border-radius: 4px 0 0 4px; }
-.segmented button:last-child { border-radius: 0 4px 4px 0; border-left: none; }
-.segmented button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.stage-head .shapes { display: flex; gap: 0.4rem; align-items: center; color: var(--dim); }
+/* Restart, Play/Pause, the time and the seek bar, the loop and the speed: at the foot of the window
+   beside the sidebar while a song is open, whichever tab shows. */
+footer.transport {
+  position: fixed;
+  left: var(--side-width);
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.8rem;
+  padding: 0.55rem 1.2rem;
+  background: var(--side);
+  border-top: 1px solid var(--line);
+}
+footer.transport button.icon { min-width: 2.6rem; font-size: 1.05rem; padding-left: 0.5rem; padding-right: 0.5rem; }
+footer.transport .time { font-variant-numeric: tabular-nums; color: var(--dim); }
+footer.transport input[type="range"] { flex: 1 1 12rem; accent-color: var(--accent); }
+footer.transport .practice { display: flex; align-items: center; gap: 0.4rem; }
+footer.transport .practice .label { color: var(--dim); font-size: 0.85rem; }
+@media (max-width: 50rem) {
+  footer.transport { left: 0; padding: 0.5rem 0.8rem; }
+}
+
+/* -- the Stage, as a small map -------------------------------------------------------------------- */
+
+/* A map of the Stage in the proportions of the app's screen (--aspect, its width over its height):
+   a thumbnail beside the rows that switch the view, the whole width on a phone, and no taller than
+   half the window. A picture of the layout, not the screen. */
 .stage-area {
     --aspect: 1.7778;
     position: relative;
-    width: min(100%, max(22rem, 60cqw), 64rem, calc(max(13rem, 100dvh - 12rem) * var(--aspect)));
+    width: min(100%, 26rem, calc(max(10rem, 50dvh) * var(--aspect)));
+    flex: none;
     aspect-ratio: var(--aspect);
     background: var(--panel);
     border: 1px solid var(--line);
@@ -199,8 +512,6 @@ ul.views li .tools { margin: 0; }
     overflow: hidden;
     font-size: 0.8rem;
 }
-/* With no lane yet, the same size: the map to fill is the point. Its hint no wider than it. */
-#stage-hint { max-width: 64rem; }
 .stage-area .empty-hint {
     position: absolute;
     inset: 0;
@@ -246,6 +557,7 @@ ul.views li .tools { margin: 0; }
 .stage-area .divider.down { height: 12px; transform: translateY(-50%); }
 .stage-area .divider.down::after { height: 4px; width: min(3rem, 60%); }
 .stage-area .divider.held::after { background: var(--accent); opacity: 1; }
+
 .stage-area .divider.held { background: var(--accent); opacity: 0.5; }
 
 /* The Lanes and Parts panels ---------------------------------------------- */
@@ -318,27 +630,10 @@ button.sure { background: var(--accent); color: var(--accent-ink); border-color:
 .part-row .name { flex: 1 1 5rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .part-row.chords .name::after { content: " ♯"; color: var(--dim); }
 
-/* The bottom bar ----------------------------------------------------------- */
-
-footer.transport {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 20;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 0.8rem;
-    padding: 0.5rem 1rem;
-    background: var(--panel);
-    border-top: 1px solid var(--line);
+/* On a touch screen the small buttons and lists keep a finger's height. */
+@media (pointer: coarse) {
+    .lane-card select, .lane-card button, .part-row select, .part-row button { min-height: 2.1rem; }
 }
-footer.transport button.icon { min-width: 2.6rem; font-size: 1.05rem; }
-footer.transport .time { font-variant-numeric: tabular-nums; color: var(--dim); }
-footer.transport input[type="range"] { flex: 1 1 12rem; accent-color: var(--accent); }
-footer.transport .practice { display: flex; align-items: center; gap: 0.4rem; }
-footer.transport .practice .label { color: var(--dim); font-size: 0.85rem; }
 
 /* A song's favorites folders ---------------------------------------------- */
 

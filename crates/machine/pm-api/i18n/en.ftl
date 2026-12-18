@@ -7,6 +7,12 @@ songs-back = ‹ Songs
 song-back = Back to the song ▶
 live-lost = Reconnecting…
 
+## The window
+tab-song = Song
+tab-songs = Songs
+song-none = No song is open. Pick one on the Songs tab.
+song-browsing = PianoMachine's screen shows the song list; the song waits there, paused.
+
 ## The code
 login-title = The code
 login-hint = Type the six digits PianoMachine shows in Settings, under Address and code. This browser remembers them.
@@ -16,6 +22,8 @@ login-send = Go on
 ## The song list
 songs-send = Send songs or packages
 songs-send-hint = Packages (.pmpkg), MIDI and KAR files: pick them, or drop them on this page.
+songs-add = Add songs
+songs-pick = Pick files
 songs-search = Search titles and artists
 songs-filter-all = Every song
 songs-filter-recent = Recent
@@ -28,11 +36,12 @@ songs-open = Open on PianoMachine
 
 ## The song library, on the song list
 library-title = Song library
-library-none = none
+library-none = No song library
 library-hint = A computer in the house running the song library (pm-library) keeps packages for every device. Pick one found on the home network, or type its address.
 library-find = Find libraries
 library-found-none = No song library answered on the home network.
 library-address = Address, such as 192.168.1.20
+library-address-title = A library's address
 library-password = Its read password
 library-use = Use this library
 library-leave = Stop using it
@@ -82,6 +91,9 @@ name-cancel = Cancel
 ## The Stage, as boxes
 stage-all = All parts
 stage-band = Parts band
+stage-title = Stage
+stage-all-hint = Every part on PianoMachine's screen; the map stays the Stage's layout.
+stage-band-hint = The parts band over the Stage.
 stage-shapes = Shapes
 stage-hint = Drag the gap between two lanes, or near it, to resize them; Shapes stands the lanes in another layout.
 stage-every-hint = The app shows All parts; the map is still the Stage's layout, and moving a lane on it shows the Stage.

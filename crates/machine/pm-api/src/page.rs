@@ -30,8 +30,9 @@ use crate::words;
 const PAGE_HTML: &str = include_str!("../static/admin.html");
 /// The page's script.
 const PAGE_JS: &str = include_str!("../static/admin.js");
-/// The page's own stylesheet, over `sm-web-static`'s.
-const PAGE_CSS: &str = include_str!("../static/admin.css");
+/// The window's stylesheet, the whole of the page's look (KaraokeMachine's owner's page's,
+/// adapted). Public, since the song library's page is drawn in the same window and serves it too.
+pub const PAGE_CSS: &str = include_str!("../static/admin.css");
 
 /// Where the page is.
 pub const PAGE_PATH: &str = "/admin/";
@@ -46,10 +47,6 @@ pub fn routes() -> Router<ApiState> {
         .route("/", get(|| async { Redirect::to(PAGE_PATH) }))
         .route("/admin", get(|| async { Redirect::to(PAGE_PATH) }))
         .route(PAGE_PATH, get(page))
-        .route(
-            "/static/style.css",
-            get(|| embedded("text/css; charset=utf-8", sm_web_static::STYLE_CSS)),
-        )
         .route(
             "/static/ui.js",
             get(|| embedded("text/javascript; charset=utf-8", sm_web_static::UI_JS)),

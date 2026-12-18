@@ -6,6 +6,12 @@ songs-back = ‹ Músicas
 song-back = Voltar à música ▶
 live-lost = Reconectando…
 
+## A janela
+tab-song = Música
+tab-songs = Músicas
+song-none = Nenhuma música aberta. Escolha uma na aba Músicas.
+song-browsing = A tela do PianoMachine mostra a lista de músicas; a música espera lá, pausada.
+
 ## O código
 login-title = O código
 login-hint = Digite os seis dígitos que o PianoMachine mostra em Ajustes, em Endereço e código. Este navegador se lembra deles.
@@ -15,6 +21,8 @@ login-send = Continuar
 ## A lista de músicas
 songs-send = Enviar músicas ou pacotes
 songs-send-hint = Pacotes (.pmpkg), arquivos MIDI e KAR: escolha-os, ou solte-os nesta página.
+songs-add = Adicionar músicas
+songs-pick = Escolher arquivos
 songs-search = Buscar títulos e artistas
 songs-filter-all = Todas as músicas
 songs-filter-recent = Recentes
@@ -27,11 +35,12 @@ songs-open = Abrir no PianoMachine
 
 ## A biblioteca de músicas, na lista de músicas
 library-title = Biblioteca de músicas
-library-none = nenhuma
+library-none = Nenhuma biblioteca de músicas
 library-hint = Um computador da casa rodando a biblioteca de músicas (pm-library) guarda pacotes para todos os aparelhos. Escolha um encontrado na rede de casa, ou digite o endereço dele.
 library-find = Procurar bibliotecas
 library-found-none = Nenhuma biblioteca de músicas respondeu na rede de casa.
 library-address = Endereço, como 192.168.1.20
+library-address-title = O endereço de uma biblioteca
 library-password = A senha de leitura dela
 library-use = Usar esta biblioteca
 library-leave = Deixar de usar
@@ -82,6 +91,9 @@ name-cancel = Cancelar
 ## O Palco, em caixas
 stage-all = Todas as partes
 stage-band = Faixa de partes
+stage-title = Palco
+stage-all-hint = Todas as partes na tela do PianoMachine; o mapa continua sendo o arranjo do Palco.
+stage-band-hint = A faixa de partes sobre o Palco.
 stage-shapes = Formatos
 stage-hint = Arraste o espaço entre duas pistas, ou perto dele, para mudar o tamanho delas; Formatos põe as pistas em outro arranjo.
 stage-every-hint = O app mostra Todas as partes; o mapa continua sendo o layout do Palco, e mover uma pista nele mostra o Palco.
