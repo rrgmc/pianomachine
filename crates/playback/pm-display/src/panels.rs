@@ -300,6 +300,10 @@ pub enum SideHit {
     WaitDoubles(WaitDoubles),
     /// The lane wait mode waits on.
     WaitLane(Letter),
+    /// Wait mode waits for both hands, on two lanes, or for one.
+    BothHands,
+    /// The second lane wait mode waits on, for both hands.
+    SecondWaitLane(Letter),
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one.
     LyricsTwoLines,
     /// Where the lyrics' strip sits: at the top or at the bottom.
@@ -512,8 +516,12 @@ pub struct PanelState {
     pub folded: Vec<PanelSection>,
     /// The lanes wait mode can wait on, by their letter's place, as their hourglasses show them:
     /// `Some(true)` the wait lane, `Some(false)` one that can be, `None` one that cannot or is
-    /// not there. Empty while wait mode is off.
+    /// not there. Empty while wait mode is off. With both hands, two are the wait lane.
     pub wait_lanes: Vec<Option<bool>>,
+    /// Whether wait mode waits for both hands, on two lanes.
+    pub both_hands: bool,
+    /// The second lane wait mode waits on, with both hands, while there is one.
+    pub second_wait: Option<Letter>,
 }
 
 /// A piece of a panel shown on its own: a compact screen's panels, one at a time over the notes,
@@ -1335,20 +1343,41 @@ fn wait_row(rows: &mut Rows, state: &PanelState) {
             Some(&w("panel-wait-hint")),
             Control::Switch(c.wait, SideHit::Control(ControlHit::Wait)),
         );
-        // Which lane it waits on, as the lanes' hourglasses say, while it is on.
+        // Which lane it waits on, as the lanes' hourglasses say, while it is on; with both
+        // hands, which two.
         let lanes: Vec<(Letter, bool)> = (state.wait_lanes.iter().enumerate())
             .filter_map(|(at, wait)| Some((Letter::from_index(at)?, (*wait)?)))
             .collect();
         if !lanes.is_empty() {
             rows.row(
+                &w("panel-wait-both"),
+                Some(&w("panel-wait-both-hint")),
+                Control::Switch(state.both_hands, SideHit::BothHands),
+            );
+            let second = state.second_wait.filter(|_| state.both_hands);
+            let letters = || lanes.iter().map(|(l, _)| l.char().to_string()).collect();
+            rows.row(
                 &w("panel-wait-lane"),
                 Some(&w("panel-wait-lane-hint")),
                 Control::Choice(
-                    lanes.iter().map(|(l, _)| l.char().to_string()).collect(),
-                    lanes.iter().position(|&(_, on)| on),
+                    letters(),
+                    lanes.iter().position(|&(l, on)| on && Some(l) != second),
                     lanes.iter().map(|&(l, _)| SideHit::WaitLane(l)).collect(),
                 ),
             );
+            if state.both_hands {
+                rows.row(
+                    &w("panel-wait-second"),
+                    Some(&w("panel-wait-second-hint")),
+                    Control::Choice(
+                        letters(),
+                        lanes.iter().position(|&(l, _)| Some(l) == second),
+                        (lanes.iter())
+                            .map(|&(l, _)| SideHit::SecondWaitLane(l))
+                            .collect(),
+                    ),
+                );
+            }
         }
         let choices: Vec<String> = WaitOctaves::ALL.iter().map(|&o| w(o.key())).collect();
         rows.row(
@@ -2774,6 +2803,26 @@ mod tests {
             &lanes,
             SideHit::WaitLane(Letter::from_index(2).unwrap())
         ));
+        assert!(says(&lanes, "Both hands") && has(&lanes, SideHit::BothHands));
+        assert!(!says(&lanes, "And on"), "one hand: no second lane");
+        // Both hands: the second lane chosen on its own row.
+        let c = Letter::from_index(2).unwrap();
+        let both = SidePanelLayout::new(
+            &Text::debug(),
+            (Scale::mouse(1.0), sm_locale::Locale::English),
+            FRect::new(0.0, 0.0, 1280.0, 2000.0),
+            PanelId::Practice,
+            &PanelState {
+                controls: with(true, true),
+                wait_lanes: vec![Some(true), None, Some(true)],
+                both_hands: true,
+                second_wait: Some(c),
+                ..state()
+            },
+            0.0,
+        );
+        assert!(says(&both, "And on") && has(&both, SideHit::SecondWaitLane(a)));
+        assert!(has(&both, SideHit::SecondWaitLane(c)));
         // No input: greyed out, nothing to switch, and the hint says why.
         let layout = practice(with(true, false));
         assert!(!has(&layout, wait) && !has(&layout, any) && !has(&layout, slow));

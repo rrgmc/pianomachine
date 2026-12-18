@@ -2423,8 +2423,8 @@ struct Switches {
     chord_part: Option<usize>,
     /// Where the lanes stand, as a view writes it ([`views::v3::layout_text`]); empty for none.
     layout: String,
-    /// The wait lane.
-    wait: Option<Letter>,
+    /// Whether the song waits for both hands, and the wait lanes.
+    wait: (bool, [Option<Letter>; 2]),
 }
 
 impl Switches {
@@ -2448,7 +2448,7 @@ impl Switches {
             drums,
             chord_part,
             layout: views::v3::layout_text(lanes).unwrap_or_default(),
-            wait: lanes.wait(),
+            wait: (lanes.both_hands(), lanes.waits()),
         }
     }
 }
@@ -3267,26 +3267,86 @@ impl App {
             self.notify(say("notice-wait-needs-input"));
             return;
         }
-        let lane = loaded.lanes.wait();
+        let lanes = loaded.lanes.waits();
         self.practice.wait = !self.practice.wait;
         self.wait_changed();
-        self.notify(match (self.practice.wait, lane) {
+        self.notify(match (self.practice.wait, lanes) {
             (false, _) => say("notice-wait-off"),
-            (true, Some(letter)) => {
+            (true, [Some(lane), Some(second)]) => say_with(
+                "notice-wait-on-both",
+                &[
+                    ("lane", lane.to_string().into()),
+                    ("second", second.to_string().into()),
+                ],
+            ),
+            (true, [Some(letter), None]) => {
                 say_with("notice-wait-on", &[("lane", letter.to_string().into())])
             }
-            (true, None) => say("notice-wait-no-lane"),
+            (true, [None, _]) => say("notice-wait-no-lane"),
         });
     }
 
-    /// Makes `letter` the lane wait mode waits on: a click on its dim hourglass.
-    fn set_wait_lane(&mut self, letter: Letter) {
-        if self.edit_lanes(|lanes| lanes.set_wait(letter)) == Some(true) {
-            self.notify(say_with(
-                "notice-wait-lane",
-                &[("lane", letter.to_string().into())],
-            ));
+    /// Makes `letter` a lane wait mode waits on: a click on its dim hourglass, its menu's *Wait
+    /// on this lane*, or the Practice panel's *Wait on*. With both hands, it takes the place of
+    /// the wait lane chosen longer ago ([`Lanes::choose_wait`]); from the panel's *Wait on*
+    /// (`first`), the first's.
+    fn set_wait_lane(&mut self, letter: Letter, first: bool) {
+        let chosen = self.edit_lanes(|lanes| {
+            if first {
+                lanes.set_wait(letter)
+            } else {
+                lanes.choose_wait(letter)
+            }
+        });
+        if chosen == Some(true) {
+            self.notify_wait_lanes();
         }
+    }
+
+    /// Makes `letter` the second lane wait mode waits on, for both hands: the Practice panel's
+    /// *And on*.
+    fn set_second_wait_lane(&mut self, letter: Letter) {
+        if self.edit_lanes(|lanes| lanes.set_second_wait(letter)) == Some(true) {
+            self.notify_wait_lanes();
+        }
+    }
+
+    /// Wait mode waits for both hands, on two lanes, or for one: the Practice panel's *Both
+    /// hands*.
+    fn toggle_both_hands(&mut self) {
+        let Some(both) = (self.loaded.as_ref()).map(|l| !l.lanes.both_hands()) else {
+            return;
+        };
+        self.edit_lanes(|lanes| lanes.set_both_hands(both));
+        let first = (self.loaded.as_ref()).and_then(|l| l.lanes.wait());
+        match first {
+            Some(lane) if !both => self.notify(say_with(
+                "notice-wait-one-hand",
+                &[("lane", lane.to_string().into())],
+            )),
+            _ => self.notify_wait_lanes(),
+        }
+    }
+
+    /// Says which lanes the song waits on: one, or two for both hands.
+    fn notify_wait_lanes(&mut self) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let notice = match loaded.lanes.waits() {
+            [Some(lane), Some(second)] => say_with(
+                "notice-wait-lanes",
+                &[
+                    ("lane", lane.to_string().into()),
+                    ("second", second.to_string().into()),
+                ],
+            ),
+            [Some(lane), None] => {
+                say_with("notice-wait-lane", &[("lane", lane.to_string().into())])
+            }
+            [None, _] => say("notice-wait-no-lane"),
+        };
+        self.notify(notice);
     }
 
     /// Each lane's hourglass, by its letter's place ([`Overlay::lane_wait`]): while wait mode is
@@ -3301,7 +3361,7 @@ impl App {
                 loaded
                     .lanes
                     .can_wait(letter)
-                    .then(|| loaded.lanes.wait() == Some(letter))
+                    .then(|| loaded.lanes.is_wait(letter))
             })
             .collect()
     }
@@ -3313,12 +3373,13 @@ impl App {
     /// transposed as the keyboard is), none otherwise; the pulse runs on the frame's time, a
     /// little under once a second.
     fn awaited(&self) -> Awaited {
-        let lane = self
+        let waits = self
             .loaded
             .as_ref()
             .filter(|_| self.practice.wait)
-            .and_then(|loaded| loaded.lanes.wait())
-            .map(|letter| letter.index() as u8);
+            .map_or([None; 2], |loaded| loaded.lanes.waits())
+            .map(|letter| letter.map(|letter| letter.index() as u8));
+        let [lane, second] = waits;
         let waiting = self
             .audio
             .as_ref()
@@ -3334,9 +3395,8 @@ impl App {
                 lane,
                 keys: (keys, 0),
                 struck: (struck & keys, 0),
-                also: 0,
-                bent: 0,
                 pulse: 1.0,
+                ..Awaited::default()
             };
         }
         let Some(at) = waiting else {
@@ -3350,6 +3410,9 @@ impl App {
         let seconds = self.frame_at.saturating_duration_since(epoch).as_secs_f32();
         Awaited {
             lane,
+            second,
+            hands: at.hands,
+            others: 0,
             keys: (at.keys, at.drums),
             struck: (at.struck_keys, at.struck_drums),
             also: at.also,
@@ -5540,6 +5603,8 @@ impl App {
             }),
             folded: self.settings.display.folded_sections(),
             wait_lanes: self.lane_waits(),
+            both_hands: (self.loaded.as_ref()).is_some_and(|l| l.lanes.both_hands()),
+            second_wait: (self.loaded.as_ref()).and_then(|l| l.lanes.second_wait()),
         }
     }
 
@@ -5653,7 +5718,7 @@ impl App {
                     drums: lane.drums,
                     simplify: lane.simplify,
                     wait: (self.practice.wait && loaded.lanes.can_wait(letter))
-                        .then(|| loaded.lanes.wait() == Some(letter)),
+                        .then(|| loaded.lanes.is_wait(letter)),
                     i_play: lane.i_play,
                     solo: lane.solo,
                     hidden: lane.hidden,
@@ -6065,7 +6130,7 @@ impl App {
             LanesHit::Simplify(letter, simplify) => {
                 self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.simplify = simplify));
             }
-            LanesHit::Wait(letter) => self.set_wait_lane(letter),
+            LanesHit::Wait(letter) => self.set_wait_lane(letter, false),
             LanesHit::Rename(letter) => self.start_lane_naming(letter),
             LanesHit::Remove(letter) => {
                 if self.lane_remove_asks(letter) && self.lane_remove_armed() != Some(letter) {
@@ -6255,7 +6320,9 @@ impl App {
             SideHit::WaitOctaves(octaves) => self.set_wait_octaves(octaves),
             SideHit::WaitChord(chord) => self.set_wait_chord(chord),
             SideHit::WaitDoubles(doubles) => self.set_wait_doubles(doubles),
-            SideHit::WaitLane(letter) => self.set_wait_lane(letter),
+            SideHit::WaitLane(letter) => self.set_wait_lane(letter, true),
+            SideHit::BothHands => self.toggle_both_hands(),
+            SideHit::SecondWaitLane(letter) => self.set_second_wait_lane(letter),
             SideHit::LyricsTwoLines => self.toggle_lyrics_two_lines(),
             SideHit::LyricsPosition(position) => self.set_lyrics_position(position),
             SideHit::LastChord => self.toggle_last_chord(),
@@ -7520,7 +7587,7 @@ impl App {
             .lane_wait_hit(x, y)
             .and_then(|lane| Letter::from_index(usize::from(lane)))
         {
-            self.set_wait_lane(letter);
+            self.set_wait_lane(letter, false);
             return;
         }
         // A part's picture in a lane's label picks the part, as its notes do; the rest of the

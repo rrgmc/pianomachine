@@ -272,12 +272,20 @@ pub struct PlayedChords<'a> {
 /// The keys wait mode waits for while the song stands still, lit on the wait lane: each key still
 /// awaited pulses in the lane's color, and turns solid once struck; on a lane of keys each is
 /// marked too, a ring turning to a dot once struck, and the keys still awaited glow up behind the
-/// notes. A key a bent note's bend takes it to, which passes for it too, has a faint ring. See [the
+/// notes. A key a bent note's bend takes it to, which passes for it too, has a faint ring. With
+/// both hands, each wait lane lights its own keys, in its own color ([`Awaited::split`]). See [the
 /// decision](../../../docs/decisions/playback.md#the-song-can-wait-for-the-players-notes-on-one-lane).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Awaited {
     /// The wait lane, by its letter's place from 0 ([`Letter::index`]); `None` lights nothing.
     pub lane: Option<u8>,
+    /// The second wait lane, by its letter's place, while the song waits for both hands.
+    pub second: Option<u8>,
+    /// With [a second wait lane](Awaited::second), the melodic keys each lane awaits, the wait
+    /// lane's then the second's, a key both await in both; unread without one.
+    pub hands: [u128; 2],
+    /// Melodic keys the other wait lane awaits: such a key held is no wrong note on this one.
+    pub others: u128,
     /// The keys awaited, one bit per key as they are drawn (transposed): melodic keys, and drum
     /// keys, whose tracks' pads light.
     pub keys: (u128, u128),
@@ -294,6 +302,29 @@ pub struct Awaited {
 }
 
 impl Awaited {
+    /// Each wait lane's part, to light on its own keys: the wait lane's, then, with both hands,
+    /// the second's, each with its own keys awaited and struck. The drums go with both, lit on
+    /// whichever lane's pads. With one lane, it is all the wait lane's.
+    #[must_use]
+    pub fn split(&self) -> [Option<Awaited>; 2] {
+        let Some(second) = self.second else {
+            return [Some(*self), None];
+        };
+        let hand = |at: usize, lane: Option<u8>| {
+            let keys = self.hands[at];
+            Awaited {
+                lane,
+                second: None,
+                hands: [0; 2],
+                others: self.hands[1 - at] | self.others,
+                keys: (keys, self.keys.1),
+                struck: (self.struck.0 & keys, self.struck.1),
+                ..*self
+            }
+        };
+        [Some(hand(0, self.lane)), Some(hand(1, Some(second)))]
+    }
+
     /// The color key `key` (melodic, or a drum key with `drums`) is lit in over `base`, its own
     /// color unlit: the wait lane's color, solid once struck, else mixed into `base` as far as
     /// the pulse goes; `None` for a key not awaited.
@@ -353,8 +384,8 @@ impl Awaited {
         Some(Letter::from_index(usize::from(self.lane?))?.color())
     }
 
-    /// The keys `held` that play no note awaited: their note is none of the awaited keys', or of
-    /// the keys a bend takes them to, in any octave. A key an octave off may still count, as the
+    /// The keys `held` that play no note awaited: their note is none of the awaited keys', the
+    /// other wait lane's, or the keys a bend takes them to, in any octave. A key an octave off may still count, as the
     /// Practice panel's Octaves says, so only a wrong note is told. None while nothing is
     /// awaited.
     fn wrong(&self, held: u128) -> u128 {
@@ -362,7 +393,7 @@ impl Awaited {
             return 0;
         }
         let notes = (0..128u8)
-            .filter(|&key| (self.keys.0 | self.bent) & (1u128 << key) != 0)
+            .filter(|&key| (self.keys.0 | self.bent | self.others) & (1u128 << key) != 0)
             .fold(0u16, |notes, key| notes | (1 << (key % 12)));
         (0..128u8)
             .filter(|&key| held & (1u128 << key) != 0 && notes & (1 << (key % 12)) == 0)
@@ -3016,17 +3047,27 @@ impl Screen {
         };
         // The keys wait mode waits for, on the wait lane's keys: drawn where its own number stands
         // among the lanes drawn, after the every lane when it shows.
-        let awaited = shown.map(|s| s.awaited).unwrap_or_default();
+        // With both hands, each wait lane's on its own keys.
         let every_drawn = usize::from(shown.is_some_and(|s| s.every));
-        let wait_board = awaited
-            .lane
-            .and_then(|own| numbers.iter().position(|&n| n == own))
-            .map(|at| at + every_drawn);
-        // The wait lane's own keys, where the keys awaited are marked: a lane of drums lights its
+        let waits: Vec<(Awaited, usize)> = shown
+            .map(|s| s.awaited)
+            .unwrap_or_default()
+            .split()
+            .into_iter()
+            .flatten()
+            .filter_map(|awaited| {
+                let own = awaited.lane?;
+                let at = numbers.iter().position(|&n| n == own)? + every_drawn;
+                Some((awaited, at))
+            })
+            .collect();
+        // Each wait lane's own keys, where the keys awaited are marked: a lane of drums lights its
         // pads instead.
-        let wait_keys = wait_board
-            .filter(|&at| kinds.get(at) == Some(&LaneKind::Keys))
-            .and_then(|at| boards.get(at));
+        let wait_keys: Vec<(&Awaited, usize, &Keyboard)> = waits
+            .iter()
+            .filter(|&&(_, at)| kinds.get(at) == Some(&LaneKind::Keys))
+            .filter_map(|(awaited, at)| Some((awaited, *at, boards.get(*at)?)))
+            .collect();
         // The area showing every part, whatever is played, is washed a shade lighter than the
         // stage, so it reads as its own area and not as one more lane: the every lane, and
         // every box of the grid, each of which shows the parts of one kind.
@@ -3155,7 +3196,7 @@ impl Screen {
             draw_roll_chords(canvas, (text, Layer::Lines), &frames, &marks, shown)?;
             // Each key still awaited glows up from the keys behind the notes, so the notes it
             // waits for stand out from the others crossing the line; a wrong key held, red.
-            if let Some(board) = wait_keys {
+            for &(awaited, _, board) in &wait_keys {
                 awaited.draw_glow(canvas, board, (top, hit_y), held)?;
             }
             self.draw_notes(canvas, &frames, shown, kinds, &mut lits)?;
@@ -3203,11 +3244,11 @@ impl Screen {
             canvas.fill_rect(FRect::new(left, hit_y - 2.0, right - left, 2.0))?;
         }
 
-        // The keys wait mode waits for, lit on the wait lane's keys.
-        if let Some(at) = wait_board
-            && let (Some(board), Some(lit)) = (boards.get(at), lits.get_mut(at))
-        {
-            awaited.light_keys(board, lit);
+        // The keys wait mode waits for, lit on each wait lane's keys.
+        for (awaited, at) in &waits {
+            if let (Some(board), Some(lit)) = (boards.get(*at), lits.get_mut(*at)) {
+                awaited.light_keys(board, lit);
+            }
         }
         for (lane, ((board, lit), kind)) in boards.iter().zip(&lits).zip(kinds).enumerate() {
             match feet.get(lane).and_then(Option::as_ref) {
@@ -3228,8 +3269,10 @@ impl Screen {
         }
         // Each key awaited carries a mark of its own over its fill, which alone could be taken
         // for a note's color.
-        if let Some((board, lit)) = wait_keys.zip(wait_board.and_then(|at| lits.get(at))) {
-            awaited.draw_marks(canvas, board, (hit_y, keys_h), lit)?;
+        for &(awaited, at, board) in &wait_keys {
+            if let Some(lit) = lits.get(at) {
+                awaited.draw_marks(canvas, board, (hit_y, keys_h), lit)?;
+            }
         }
         // A lane the lyrics have to themselves: their two rows, from its top to the foot of the
         // stage, where its keys would be.
@@ -3340,7 +3383,7 @@ impl Screen {
                     *track = track.or(hit);
                 }
             }
-            if wait_board.is_some_and(|at| lanes.contains(&at)) {
+            if let Some((awaited, _)) = waits.iter().find(|(_, at)| lanes.contains(at)) {
                 awaited.light_pads(strip, &mut lit);
             }
             let pads = Pads {
@@ -11551,8 +11594,8 @@ mod tests {
             keys: (1 << 60 | 1 << 64, 0),
             struck: (1 << 64, 0),
             also: 1 << 61 | 1 << 64,
-            bent: 0,
             pulse: 0.5,
+            ..Awaited::default()
         };
         assert_eq!(awaited.missing(), 1 << 60);
         // A key a bend takes a note to is marked faintly, unless it is awaited itself.
@@ -11592,15 +11635,55 @@ mod tests {
     }
 
     #[test]
+    fn with_both_hands_each_wait_lane_lights_its_own_keys_in_its_color() {
+        let keys = |list: &[u8]| list.iter().fold(0u128, |all, &k| all | (1u128 << k));
+        let (a, c) = (
+            Letter::from_index(0).unwrap(),
+            Letter::from_index(2).unwrap(),
+        );
+        let awaited = Awaited {
+            lane: Some(0),
+            second: Some(2),
+            hands: [keys(&[48, 60]), keys(&[60, 72])],
+            keys: (keys(&[48, 60, 72]), keys(&[36])),
+            struck: (keys(&[60, 72]), 0),
+            pulse: 1.0,
+            ..Awaited::default()
+        };
+        let [Some(left), Some(right)] = awaited.split() else {
+            panic!("two lanes");
+        };
+        assert_eq!(
+            (left.lane, left.keys.0, left.struck.0),
+            (Some(0), keys(&[48, 60]), keys(&[60]))
+        );
+        assert_eq!(
+            (right.lane, right.keys.0, right.struck.0),
+            (Some(2), keys(&[60, 72]), keys(&[60, 72]))
+        );
+        let white = view::WHITE_KEY;
+        assert_eq!(left.color(60, false, white), Some(a.color()));
+        assert_eq!(right.color(72, false, white), Some(c.color()));
+        assert_eq!(left.color(72, false, white), None, "the right hand's key");
+        // A key the other hand awaits held is no wrong note.
+        assert_eq!(left.wrong(keys(&[72, 61])), keys(&[61]));
+        // One lane: all its own.
+        let one = Awaited {
+            second: None,
+            ..awaited
+        };
+        assert_eq!(one.split(), [Some(one), None]);
+    }
+
+    #[test]
     fn a_key_awaited_pulses_in_the_wait_lane_s_color_and_is_solid_once_struck() {
         let b = Letter::from_index(1).unwrap();
         let awaited = Awaited {
             lane: Some(1),
             keys: (1 << 60 | 1 << 64, 1 << 36),
             struck: (1 << 64, 0),
-            also: 0,
-            bent: 0,
             pulse: 1.0,
+            ..Awaited::default()
         };
         let white = view::WHITE_KEY;
         assert_eq!(awaited.color(62, false, white), None, "not awaited");

@@ -162,7 +162,7 @@ impl App {
                     solo: kept.solo,
                     hidden: kept.hidden,
                     sounds: lane.sounds,
-                    wait: loaded.lanes.wait() == Some(letter),
+                    wait: loaded.lanes.is_wait(letter),
                     can_wait: loaded.lanes.can_wait(letter),
                     parts: loaded.lanes.parts_on(letter),
                     settings: lane
@@ -519,7 +519,7 @@ impl App {
             .ok_or(ControlError::NoSong)?;
         if setting == "wait" {
             let can = (self.loaded.as_ref()).is_some_and(|l| l.lanes.can_wait(letter));
-            let on = (self.loaded.as_ref()).is_some_and(|l| l.lanes.wait() == Some(letter));
+            let on = (self.loaded.as_ref()).is_some_and(|l| l.lanes.is_wait(letter));
             return match value {
                 _ if !can => Err(ControlError::Unknown(format!(
                     "lane {letter} has no `wait`: only a lane of notes is waited on"

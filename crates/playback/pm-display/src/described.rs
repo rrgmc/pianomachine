@@ -449,6 +449,8 @@ impl SideHit {
             Self::WaitChord(_) => "wait-chord",
             Self::WaitDoubles(_) => "wait-doubles",
             Self::WaitLane(_) => "wait-lane",
+            Self::BothHands => "both-hands",
+            Self::SecondWaitLane(_) => "second-wait-lane",
             Self::LyricsTwoLines => "lyrics-two-lines",
             Self::LyricsPosition(_) => "lyrics-position",
             Self::LastChord => "last-chord",
@@ -604,6 +606,8 @@ impl SideHit {
         hits.extend(WaitChord::ALL.map(Self::WaitChord));
         hits.extend(WaitDoubles::ALL.map(Self::WaitDoubles));
         hits.extend(crate::lane::Letter::ALL.map(Self::WaitLane));
+        hits.push(Self::BothHands);
+        hits.extend(crate::lane::Letter::ALL.map(Self::SecondWaitLane));
         hits.extend(ScreenOn::ALL.map(Self::ScreenOn));
         hits.extend(RollChords::ALL.map(Self::RollChords));
         hits.extend(LyricChords::ALL.map(Self::LyricChords));
@@ -639,7 +643,7 @@ impl SideHit {
             Self::WaitOctaves(octaves) => Some(octaves.name()),
             Self::WaitChord(chord) => Some(chord.name()),
             Self::WaitDoubles(doubles) => Some(doubles.name()),
-            Self::WaitLane(letter) => Some(LETTERS[letter.index()]),
+            Self::WaitLane(letter) | Self::SecondWaitLane(letter) => Some(LETTERS[letter.index()]),
             Self::ScreenOn(choice) => Some(choice.name()),
             Self::RollChords(chords) => Some(chords.name()),
             Self::LyricChords(chords) => Some(chords.name()),

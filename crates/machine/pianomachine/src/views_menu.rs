@@ -426,6 +426,8 @@ mod tests {
                     lanes: Vec::new(),
                     layout: None,
                     wait_lane: None,
+                    both_hands: false,
+                    second_wait_lane: None,
                     parts: Vec::new(),
                     drum_muted: Vec::new(),
                     drum_solo: Vec::new(),

@@ -13,7 +13,8 @@
 //!
 //! The wait lane is kept as `wait_lane`, its letter, while there is one; a view saved before it
 //! was kept, or naming a lane that cannot wait, leaves the lanes' own choice: the lowest letter
-//! that can wait ([`Lanes::wait`]).
+//! that can wait ([`Lanes::wait`]). Waiting for both hands is kept as `both_hands`, and the second
+//! wait lane as `second_wait_lane`, both left out with one hand.
 
 use pm_display::color::Rgb;
 use pm_display::{
@@ -253,6 +254,13 @@ pub struct View {
     /// a lane that cannot wait, waits on the lowest letter that can ([`Lanes::restore`]).
     #[serde(default, skip_serializing_if = "Option::is_none", with = "opt_letter")]
     pub wait_lane: Option<Letter>,
+    /// Whether the song waits for both hands ([`Lanes::both_hands`]); left out when not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub both_hands: bool,
+    /// The second wait lane, for both hands; left out when there is none. A view without it, or
+    /// naming a lane that cannot wait, waits on the lowest other letter that can.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "opt_letter")]
+    pub second_wait_lane: Option<Letter>,
     /// Each part's settings, found again by its name and channels.
     #[serde(default)]
     pub parts: Vec<PartSetting>,
@@ -301,6 +309,8 @@ impl View {
                 .collect(),
             layout: layout_text(now.lanes),
             wait_lane: now.lanes.wait(),
+            both_hands: now.lanes.both_hands(),
+            second_wait_lane: now.lanes.second_wait(),
             parts: now
                 .parts
                 .iter()
@@ -364,13 +374,17 @@ impl View {
 
     /// Puts `lanes` as the view has them, its parts found by `found` ([`super::match_parts`]):
     /// [`Lanes::restore`] with [`View::lanes`] and [`View::song_lanes`], then the view's layout
-    /// ([`Lanes::set_layout`]) and its wait lane ([`Lanes::set_wait`]). The lanes it leaves out,
+    /// ([`Lanes::set_layout`]) and its wait lanes ([`Lanes::set_wait`]). The lanes it leaves out,
     /// or all of them when it has none, get their boxes at the next [`Lanes::sync_layout`].
     pub fn restore(&self, found: &[Option<usize>], lanes: &mut Lanes) {
         let parts = self.song_lanes(found, lanes.parts());
         lanes.restore(self.lanes(), &parts);
+        lanes.set_both_hands(self.both_hands);
         if let Some(wait) = self.wait_lane {
             lanes.set_wait(wait);
+        }
+        if let Some(second) = self.second_wait_lane {
+            lanes.set_second_wait(second);
         }
         if let Some(layout) = self.layout() {
             lanes.set_layout(layout);
@@ -424,6 +438,8 @@ impl View {
                 .collect(),
             layout: None,
             wait_lane: lanes.wait(),
+            both_hands: false,
+            second_wait_lane: None,
             parts: old
                 .parts
                 .iter()
@@ -551,6 +567,8 @@ mod tests {
             ],
             layout: Some("A:40|C".into()),
             wait_lane: Some(letter("B")),
+            both_hands: false,
+            second_wait_lane: None,
             parts: vec![
                 PartSetting {
                     name: "Piano".into(),
@@ -671,6 +689,42 @@ mod tests {
         assert_eq!(back.part_lane(1), Some(a));
         assert_eq!(back.lane(a), lanes.lane(a));
         assert_eq!(back.lane(chords), lanes.lane(chords));
+    }
+
+    #[test]
+    fn a_view_keeps_both_hands_and_the_second_wait_lane() {
+        let song = [part("Piano", &[0]), part("Bass", &[1]), part("Pad", &[2])];
+        let mut lanes = Lanes::new(3);
+        for p in 0..3 {
+            lanes.put_on_new(p).unwrap();
+        }
+        lanes.set_both_hands(true);
+        assert!(lanes.set_wait(letter("B")));
+        assert!(lanes.set_second_wait(letter("C")));
+        let view = captured(&song, &lanes);
+        assert!(view.both_hands);
+        assert_eq!(view.second_wait_lane, Some(letter("C")));
+        let text = serde_json::to_string(&view).unwrap();
+        let read: View = serde_json::from_str(&text).unwrap();
+        let found = crate::views::match_parts(&read.parts, &song);
+        let mut back = Lanes::new(3);
+        read.restore(&found, &mut back);
+        assert!(back.both_hands());
+        assert_eq!(back.waits(), [Some(letter("B")), Some(letter("C"))]);
+        // One hand writes neither.
+        lanes.set_both_hands(false);
+        let one = serde_json::to_string(&captured(&song, &lanes)).unwrap();
+        assert!(
+            !one.contains("both_hands") && !one.contains("second_wait_lane"),
+            "{one}"
+        );
+        // Without the second lane named, the lowest other letter.
+        let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        json.as_object_mut().unwrap().remove("second_wait_lane");
+        let older: View = serde_json::from_value(json).unwrap();
+        let mut back = Lanes::new(3);
+        older.restore(&found, &mut back);
+        assert_eq!(back.waits(), [Some(letter("B")), Some(letter("A"))]);
     }
 
     #[test]
