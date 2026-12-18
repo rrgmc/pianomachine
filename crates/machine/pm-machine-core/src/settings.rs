@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use pm_display::{
     Listening, LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn, StaffLine,
-    WaitChord, WaitOctaves,
+    WaitChord, WaitDoubles, WaitOctaves,
 };
 use serde::{Deserialize, Serialize};
 
@@ -415,7 +415,13 @@ pub struct PracticeSettings {
     /// How long apart wait mode takes the keys of one chord, by [`WaitChord::name`]: how far
     /// along the player is, so it carries from song to song.
     pub wait_chord: String,
-    /// Whether wait mode goes on without a chord's doubled bass.
+    /// Which keys of a note doubled in a chord wait mode goes on without, by
+    /// [`WaitDoubles::name`]: the player's, so it carries from song to song. Empty in a file from
+    /// before it, which said only `wait_bass`.
+    pub wait_doubles: String,
+    /// Whether wait mode went on without a chord's doubled bass, from before `wait_doubles`:
+    /// read, to be taken for `no-bass`, and never written.
+    #[serde(skip_serializing)]
     pub wait_bass: bool,
 }
 
@@ -427,6 +433,8 @@ impl Default for PracticeSettings {
             click_volume: 100,
             wait_octaves: WaitOctaves::default().name().to_owned(),
             wait_chord: WaitChord::default().name().to_owned(),
+            // Empty, not the default's name: a file without it may still say `wait_bass`.
+            wait_doubles: String::new(),
             wait_bass: false,
         }
     }
@@ -451,6 +459,22 @@ impl PracticeSettings {
     /// Sets how long apart wait mode takes a chord's keys.
     pub fn set_wait_chord(&mut self, chord: WaitChord) {
         chord.name().clone_into(&mut self.wait_chord);
+    }
+
+    /// Which keys of a note doubled in a chord wait mode goes on without; with none named, the
+    /// older `wait_bass` (`no-bass` if it was on), else the default (`all`).
+    pub fn wait_doubles(&self) -> WaitDoubles {
+        WaitDoubles::from_name(&self.wait_doubles).unwrap_or(if self.wait_bass {
+            WaitDoubles::NoBass
+        } else {
+            WaitDoubles::default()
+        })
+    }
+
+    /// Sets which keys of a note doubled in a chord wait mode goes on without.
+    pub fn set_wait_doubles(&mut self, doubles: WaitDoubles) {
+        doubles.name().clone_into(&mut self.wait_doubles);
+        self.wait_bass = false;
     }
 }
 
@@ -1314,18 +1338,33 @@ mod tests {
     }
 
     #[test]
-    fn the_chord_time_is_kept_by_name_and_the_bass_needed_at_first() {
+    fn the_chord_time_and_the_doubled_notes_are_kept_by_name_and_all_needed_at_first() {
         let mut practice = PracticeSettings::default();
         assert_eq!(practice.wait_chord(), WaitChord::Quick);
-        assert!(!practice.wait_bass);
+        assert_eq!(practice.wait_doubles(), WaitDoubles::All);
         practice.set_wait_chord(WaitChord::Slow);
         assert_eq!(practice.wait_chord, "3s");
+        practice.set_wait_doubles(WaitDoubles::One);
+        let written = serde_json::to_string(&practice).unwrap();
+        assert!(written.contains(r#""wait_doubles":"one""#), "{written}");
+        assert!(
+            !written.contains("wait_bass"),
+            "the older key is never written"
+        );
         let read: PracticeSettings =
-            serde_json::from_str(r#"{"wait_chord": "2s", "wait_bass": true}"#).unwrap();
+            serde_json::from_str(r#"{"wait_chord": "2s", "wait_doubles": "no-bass"}"#).unwrap();
         assert_eq!(read.wait_chord(), WaitChord::Steady);
-        assert!(read.wait_bass);
+        assert_eq!(read.wait_doubles(), WaitDoubles::NoBass);
         let older: PracticeSettings = serde_json::from_str(r#"{"metronome": true}"#).unwrap();
         assert_eq!(older.wait_chord(), WaitChord::Quick);
-        assert!(!older.wait_bass);
+        assert_eq!(older.wait_doubles(), WaitDoubles::All);
+        let bass_on: PracticeSettings = serde_json::from_str(r#"{"wait_bass": true}"#).unwrap();
+        assert_eq!(
+            bass_on.wait_doubles(),
+            WaitDoubles::NoBass,
+            "Bass optional was on"
+        );
+        let bass_off: PracticeSettings = serde_json::from_str(r#"{"wait_bass": false}"#).unwrap();
+        assert_eq!(bass_off.wait_doubles(), WaitDoubles::All);
     }
 }

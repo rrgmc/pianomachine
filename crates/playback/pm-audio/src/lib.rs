@@ -33,6 +33,6 @@ pub use crate::output::{AudioError, AudioOutput};
 pub use crate::player::{Command, Player, Retired, Shared};
 pub use crate::sequencer::{MidiSink, SPEED_RANGE, Sequencer};
 pub use crate::wait::{
-    ANY_OCTAVE, AtomicKeys, Awaited, CHORD_RESET_US, CHORD_WINDOW_US, LAG_TOLERANCE_US, Presses,
-    WAIT_OCTAVES, WaitNote, WaitPoint, WaitPoints,
+    ANY_OCTAVE, AtomicKeys, Awaited, CHORD_RESET_US, CHORD_WINDOW_US, Doubles, LAG_TOLERANCE_US,
+    Presses, WAIT_OCTAVES, WaitNote, WaitPoint, WaitPoints,
 };

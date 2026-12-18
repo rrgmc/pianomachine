@@ -29,8 +29,8 @@ pub struct Controls {
     pub wait_octaves: WaitOctaves,
     /// How long apart wait mode takes the keys of one chord.
     pub wait_chord: WaitChord,
-    /// Whether wait mode goes on without a chord's bass when the same note is in it higher up.
-    pub wait_bass: bool,
+    /// Which keys of a note a chord has in more than one octave wait mode goes on without.
+    pub wait_doubles: WaitDoubles,
     /// Whether the lyrics are shown.
     pub lyrics: bool,
     /// Whether falling notes carry their note's name.
@@ -139,6 +139,49 @@ impl WaitOctaves {
             WaitOctaves::Exact => "panel-wait-octaves-exact",
             WaitOctaves::Near => "panel-wait-octaves-near",
             WaitOctaves::Any => "panel-wait-octaves-any",
+        }
+    }
+}
+
+/// Which keys of a note a chord has in more than one octave wait mode goes on without: a player
+/// learning the shape of a chord, or one hand of it, need not strike every doubling.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum WaitDoubles {
+    /// Every key is needed.
+    #[default]
+    All,
+    /// The chord's lowest note, when the same note is in it higher up.
+    NoBass,
+    /// One key of each note, in whichever octave.
+    One,
+}
+
+impl WaitDoubles {
+    /// Every choice, in the order the Practice panel offers them.
+    pub const ALL: [WaitDoubles; 3] = [WaitDoubles::All, WaitDoubles::NoBass, WaitDoubles::One];
+
+    /// The choice's name in `settings.json` and for `--wait-doubles`.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            WaitDoubles::All => "all",
+            WaitDoubles::NoBass => "no-bass",
+            WaitDoubles::One => "one",
+        }
+    }
+
+    /// The choice named `name`, as [`WaitDoubles::name`] gives it.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|d| d.name() == name)
+    }
+
+    /// The key of the words for the choice, in the Practice panel.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            WaitDoubles::All => "panel-wait-doubles-all",
+            WaitDoubles::NoBass => "panel-wait-doubles-no-bass",
+            WaitDoubles::One => "panel-wait-doubles-one",
         }
     }
 }
