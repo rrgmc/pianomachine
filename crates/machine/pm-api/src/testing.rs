@@ -43,6 +43,8 @@ pub struct Held {
     pub stage: Option<StageDto>,
     /// The Settings panel's controls the app was asked to press, by name, in order.
     pub settings_pressed: Vec<String>,
+    /// The password the person chose last, kept as the app keeps it.
+    pub password: Option<String>,
 }
 
 /// The songs of the in-memory song list: key, title, artist, language.
@@ -291,6 +293,17 @@ impl TestMachine {
 }
 
 impl Controller for TestMachine {
+    fn set_password(&self, password: &str) -> Result<(), ControlError> {
+        if let Some(refusal) = &self.refuse {
+            return Err(refusal.clone());
+        }
+        self.held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .password = Some(password.to_owned());
+        Ok(())
+    }
+
     fn play_upload(&self, midi: Vec<u8>, entry: SongEntry) -> Result<NowPlayingDto, ControlError> {
         if let Some(refusal) = &self.refuse {
             return Err(refusal.clone());

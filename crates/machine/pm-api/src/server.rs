@@ -1,7 +1,7 @@
 //! The shared state, the guard, binding and serving.
 
 use std::net::{IpAddr, SocketAddr, TcpListener};
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::thread::JoinHandle;
 
 use axum::extract::connect_info::Connected;
@@ -19,29 +19,65 @@ use crate::live::Live;
 use crate::machine::Controller;
 use crate::routes::Extra;
 
+/// The code the network is asked for, which may change while the server runs: the six digits the
+/// app made, or a password the person chose ([`Secret::chosen`]).
+#[derive(Debug)]
+pub struct Secret {
+    now: RwLock<(Arc<str>, bool)>,
+}
+
+impl Secret {
+    /// The secret `code`, a password the person chose when `chosen`.
+    #[must_use]
+    pub fn new(code: &str, chosen: bool) -> Self {
+        Self {
+            now: RwLock::new((code.into(), chosen)),
+        }
+    }
+
+    /// The code asked for now.
+    #[must_use]
+    pub fn code(&self) -> Arc<str> {
+        Arc::clone(&self.now.read().unwrap_or_else(PoisonError::into_inner).0)
+    }
+
+    /// Whether it is a password the person chose, rather than the code the app made.
+    #[must_use]
+    pub fn chosen(&self) -> bool {
+        self.now.read().unwrap_or_else(PoisonError::into_inner).1
+    }
+
+    /// Asks for `code` from now on, a password the person chose when `chosen`. A browser or a
+    /// remote holding the old one is asked again.
+    pub fn set(&self, code: &str, chosen: bool) {
+        *self.now.write().unwrap_or_else(PoisonError::into_inner) = (code.into(), chosen);
+    }
+}
+
 /// What every request shares: the app, what it shows, its code and the wrong codes counted.
 #[derive(Clone)]
 pub struct ApiState {
     controller: Arc<dyn Controller>,
     live: Arc<Live>,
-    code: Arc<str>,
+    secret: Arc<Secret>,
     tries: Arc<Tries>,
     stopping: watch::Receiver<bool>,
 }
 
 impl ApiState {
-    /// The state for `controller`, showing `live`, whose code the network is asked for is `code`.
-    /// `stopping` turns true when the server stops, which ends the live channel's streams.
+    /// The state for `controller`, showing `live`, whose code the network is asked for is
+    /// `secret`'s. `stopping` turns true when the server stops, which ends the live channel's
+    /// streams.
     pub fn new(
         controller: Arc<dyn Controller>,
         live: Arc<Live>,
-        code: &str,
+        secret: Arc<Secret>,
         stopping: watch::Receiver<bool>,
     ) -> Self {
         Self {
             controller,
             live,
-            code: code.into(),
+            secret,
             tries: Arc::new(Tries::default()),
             stopping,
         }
@@ -59,6 +95,12 @@ impl ApiState {
         Arc::clone(&self.live)
     }
 
+    /// The code the network is asked for, which a password route changes.
+    #[must_use]
+    pub fn secret(&self) -> &Secret {
+        &self.secret
+    }
+
     /// Turns true when the server stops.
     #[must_use]
     pub fn stopping(&self) -> watch::Receiver<bool> {
@@ -73,7 +115,7 @@ impl ApiState {
         if !self.tries.may_try(from) {
             return Err(ApiError::TooManyTries);
         }
-        if auth::matches(&self.code, given) {
+        if auth::matches(&self.secret.code(), given) {
             self.tries.right(from);
             Ok(())
         } else {
@@ -200,6 +242,7 @@ pub use sm_web_guard::is_loopback_host;
 pub struct Server {
     port: u16,
     reach: Reach,
+    secret: Arc<Secret>,
     stop: Option<tokio::sync::oneshot::Sender<()>>,
     stopping: watch::Sender<bool>,
     thread: Option<JoinHandle<()>>,
@@ -310,8 +353,11 @@ impl Server {
             .build()?;
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         let (stopping, stopping_seen) = watch::channel(false);
-        let router =
-            crate::routes::router_with(ApiState::new(controller, live, code, stopping_seen), extra);
+        let secret = Arc::new(Secret::new(code, false));
+        let router = crate::routes::router_with(
+            ApiState::new(controller, live, Arc::clone(&secret), stopping_seen),
+            extra,
+        );
         let thread = std::thread::Builder::new()
             .name("api".to_owned())
             .spawn(move || {
@@ -340,6 +386,7 @@ impl Server {
         Ok(Self {
             port,
             reach,
+            secret,
             stop: Some(stop),
             stopping,
             thread: Some(thread),
@@ -356,6 +403,12 @@ impl Server {
     #[must_use]
     pub fn reach(&self) -> Reach {
         self.reach
+    }
+
+    /// Asks the network for `code` from now on, a password the person chose when `chosen`: the
+    /// app's own screen making a new code, or a password chosen when the server starts.
+    pub fn set_code(&self, code: &str, chosen: bool) {
+        self.secret.set(code, chosen);
     }
 }
 

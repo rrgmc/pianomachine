@@ -459,8 +459,23 @@ pub struct ReportDto {
 /// The code, given once by a browser: `POST /admin/login`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoginRequest {
-    /// The six digits the app shows.
+    /// The six digits the app shows, or the password the person chose.
     pub code: String,
+}
+
+/// What the network is asked for: `GET /admin/password`. The secret itself is never sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PasswordDto {
+    /// Whether it is a password the person chose; false for the code the app made and shows.
+    pub chosen: bool,
+}
+
+/// A password of the person's own: `POST /admin/password`. Four to sixty-four letters, digits and
+/// signs, with no space ([`crate::auth::is_password`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetPasswordDto {
+    /// The new password.
+    pub password: String,
 }
 
 /// The song list as a whole, as the live channel tells it: what a client's own list follows.

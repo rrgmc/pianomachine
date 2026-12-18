@@ -79,6 +79,8 @@ pub const ROUTES: &[(&str, &str)] = &[
     ("POST", "/admin/packages/upload"),
     ("DELETE", "/admin/packages/{id}"),
     ("POST", "/admin/login"),
+    ("GET", "/admin/password"),
+    ("POST", "/admin/password"),
     ("POST", "/debug/play-upload"),
 ];
 
@@ -207,6 +209,10 @@ pub fn router_with(state: ApiState, extra: Extra) -> Router {
         )
         .route("/admin/packages/{id}", delete(handlers::remove_package))
         .route("/admin/login", post(handlers::login))
+        .route(
+            "/admin/password",
+            get(handlers::get_password).post(handlers::set_password),
+        )
         .route(
             "/debug/play-upload",
             post(handlers::play_upload).layer(limit(handlers::MAX_UPLOAD_BYTES)),

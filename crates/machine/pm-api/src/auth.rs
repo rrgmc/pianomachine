@@ -1,11 +1,13 @@
 //! The code the home network is asked for: made at the first start, kept in the settings, and
 //! checked on every request that does not come from this device.
 //!
-//! KaraokeMachine's admin password, cut to one six-digit code and nothing more: there are no
-//! levels, no tokens and no password to change (see `The app has an API on the home network` in
-//! `docs/decisions/interface.md`). The code is shown on the app's own screen, so reading it means
-//! being in the room. A browser gives it once, on the page, and keeps it in a cookie
-//! ([`COOKIE`]); a program sends it in a header ([`HEADER`]).
+//! KaraokeMachine's admin password, cut to one secret and nothing more: there are no levels and no
+//! tokens (see `The app has an API on the home network` in `docs/decisions/interface.md`). The app
+//! makes six digits at its first start and shows them on its own screen, so reading them means
+//! being in the room; the person may replace them with a password of their own ([`is_password`]),
+//! from the admin page, and the app's screen puts a made code back (`A password of one's own, set on
+//! the admin page` in the same file). A browser gives it once, on the page, and keeps it in a
+//! cookie ([`COOKIE`], [`set_cookie`]); a program sends it in a header ([`HEADER`]).
 //!
 //! **Wrong codes are counted**, as KaraokeMachine counts wrong passwords: five a minute from one
 //! address and twenty from everywhere, since against six digits the budget is the whole of the
@@ -24,6 +26,12 @@ pub const COOKIE: &str = "pm_code";
 
 /// The header a program sends the code in.
 pub const HEADER: &str = "x-pm-code";
+
+/// The fewest characters a password of the person's own has: KaraokeMachine's floor.
+pub const PASSWORD_MIN: usize = 4;
+
+/// The most characters a password of the person's own has.
+pub const PASSWORD_MAX: usize = 64;
 
 /// How long a browser keeps the code: a year, as it never changes on its own.
 pub const COOKIE_MAX_AGE: u32 = 60 * 60 * 24 * 365;
@@ -65,6 +73,15 @@ pub fn is_code(code: &str) -> bool {
     code.len() == CODE_DIGITS && code.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// Whether `password` may be the person's own: [`PASSWORD_MIN`] to [`PASSWORD_MAX`] letters,
+/// digits and signs of plain ASCII, with no space, so it travels in a header as it is and is typed
+/// the same on every keyboard. Six digits are one, as the code the app makes is.
+#[must_use]
+pub fn is_password(password: &str) -> bool {
+    (PASSWORD_MIN..=PASSWORD_MAX).contains(&password.len())
+        && password.bytes().all(|b| b.is_ascii_graphic())
+}
+
 /// Whether `given` is `code`, compared in the same time whatever matches.
 #[must_use]
 pub fn matches(code: &str, given: &str) -> bool {
@@ -80,13 +97,53 @@ pub fn matches(code: &str, given: &str) -> bool {
 /// The `Set-Cookie` value that keeps `code` in a browser.
 ///
 /// `HttpOnly`, as no script needs it; `SameSite=Strict`, as no other site's page should send it.
+/// A password's signs a cookie cannot hold (`;`, `,`, `"`, `\`) are percent-encoded, and `%`
+/// with them, so [`read_cookie`] gives back what was set.
 #[must_use]
 pub fn set_cookie(code: &str) -> String {
-    format!("{COOKIE}={code}; Path=/; Max-Age={COOKIE_MAX_AGE}; SameSite=Strict; HttpOnly")
+    let value = encode_cookie(code);
+    format!("{COOKIE}={value}; Path=/; Max-Age={COOKIE_MAX_AGE}; SameSite=Strict; HttpOnly")
+}
+
+/// `value` with what a cookie's value cannot hold percent-encoded.
+fn encode_cookie(value: &str) -> String {
+    let mut out = String::with_capacity(value.len());
+    for c in value.chars() {
+        if matches!(c, ';' | ',' | '"' | '\\' | '%') || !c.is_ascii_graphic() {
+            let mut bytes = [0; 4];
+            for byte in c.encode_utf8(&mut bytes).bytes() {
+                out.push_str(&format!("%{byte:02X}"));
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `value` with its `%XX` decoded; one that does not decode is taken as it is.
+fn decode_cookie(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = (bytes[at] == b'%')
+            .then(|| value.get(at + 1..at + 3))
+            .flatten()
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
+        if let Some(byte) = hex {
+            out.push(byte);
+            at += 3;
+        } else {
+            out.push(bytes[at]);
+            at += 1;
+        }
+    }
+    String::from_utf8(out).unwrap_or_else(|_| value.to_owned())
 }
 
 /// One cookie's value from a request's `Cookie` headers, every one of them read: KaraokeMachine's
-/// `km_api::cookie::read`, without the percent-decoding a code has no use for.
+/// `km_api::cookie::read`, its percent-encoding decoded ([`set_cookie`]).
 #[must_use]
 pub fn read_cookie(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {
     headers
@@ -96,7 +153,7 @@ pub fn read_cookie(headers: &axum::http::HeaderMap, name: &str) -> Option<String
         .flat_map(|header| header.split(';'))
         .filter_map(|pair| pair.split_once('='))
         .find(|(key, _)| key.trim() == name)
-        .map(|(_, value)| value.trim().to_owned())
+        .map(|(_, value)| decode_cookie(value.trim()))
 }
 
 /// Wrong codes in one window: from one address, or from everywhere.
@@ -214,6 +271,32 @@ mod tests {
         }
         assert!(!is_code("12345"));
         assert!(!is_code("12345a"));
+    }
+
+    #[test]
+    fn a_password_is_four_to_sixty_four_signs_of_plain_ascii_with_no_space() {
+        assert!(is_password("482913"));
+        assert!(is_password("Fur;El,ise\\%\"1"));
+        assert!(!is_password("abc"));
+        assert!(!is_password(&"a".repeat(PASSWORD_MAX + 1)));
+        assert!(is_password(&"a".repeat(PASSWORD_MAX)));
+        assert!(!is_password("two words"));
+        assert!(!is_password("café1"));
+    }
+
+    #[test]
+    fn a_password_with_signs_a_cookie_cannot_hold_comes_back_as_set() {
+        let password = "Fur;El,ise\\%\"1=";
+        let set = set_cookie(password);
+        let value = set.split("; ").next().expect("pair");
+        assert!(
+            !value[COOKIE.len() + 1..].contains([';', ',', '"', '\\']),
+            "{set}"
+        );
+        let mut headers = axum::http::HeaderMap::new();
+        headers.append(axum::http::header::COOKIE, value.parse().expect("header"));
+        assert_eq!(read_cookie(&headers, COOKIE).as_deref(), Some(password));
+        assert_eq!(decode_cookie("100%"), "100%", "a stray sign is kept");
     }
 
     #[test]
