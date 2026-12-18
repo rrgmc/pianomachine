@@ -1072,8 +1072,8 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and s
 
 ### Wait mode
 
-With a MIDI keyboard connected as the input, the song can wait for you: at each note of one lane
-it stops until you play that note, then goes on. Turn it on with **Wait for me** in the Practice
+With a MIDI keyboard connected as the input, the song can wait for you: at each note of one lane,
+or of two with **Both hands**, it stops until you play that note, then goes on. Turn it on with **Wait for me** in the Practice
 panel, or **Shift+W**; `--wait` opens the song named with it on. Each song keeps its own, as it
 keeps its speed. It needs a MIDI input ([Playing over MIDI](#playing-over-midi)): with none, the
 switch is greyed and says so, and **Shift+W** says one is needed and changes nothing. A copy of
@@ -1087,6 +1087,14 @@ PianoMachine built without MIDI has no switch at all.
   me**, which picks the lane by its letter. One lane of notes is always the one waited on, the first one unless you pick another;
   lanes of chords and lyrics never are. A view keeps the lane it waited on, and so does the song's
   last setup.
+- **Both hands.** Turn on **Both hands**, in the Practice panel under **Wait for me**, and the song
+  waits on two lanes, one for each hand, going on only once you have played both hands' notes.
+  **And on**, under **Wait on**, picks the second lane; both hourglasses are lit, and clicking a
+  dim one (or **Wait on this lane**) moves the wait from the lane you picked longer ago. Each
+  hand's notes are its own: a C in the left hand and a C an octave up in the right are two keys
+  to play, and **Doubled notes** looks only inside one hand's chord. A key both hands play is
+  played once. Each lane's keys light on its own keyboard, in its color. A view keeps the switch
+  and both lanes.
 - **Which notes.** The notes of the lane's parts, as the lane shows them: with **Simplify** on,
   only the notes it keeps. A lane of drums waits for its hits, on the pads.
 - **The keys it waits for** pulse in the lane's color on that lane's keyboard, or on its drum
