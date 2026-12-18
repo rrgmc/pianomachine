@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.30.0] - 2026-12-18
+
+### Added
+
+- Choose a password of your own for the song library, on its page's Library tab, in place of the six-digit code it prints. If you forget it, choose another on the library's own computer, or run `pm-library --reset-password` there. The Package Builder takes the password where it took the code.
+
 ## [1.29.0] - 2026-12-18
 
 ### Added
