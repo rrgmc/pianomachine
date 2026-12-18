@@ -76,7 +76,10 @@
         answer = null;
       }
     }
-    if (response.status === 401 && answer && answer.error === "code_needed") showLogin();
+    // No code, or one out of date: a password chosen since, or a new code made on the app.
+    if (response.status === 401 && answer && (answer.error === "code_needed" || answer.error === "wrong_code")) {
+      showLogin();
+    }
     if (!response.ok) {
       const error = new Error(refusal(response.status, answer));
       error.code = answer && answer.error;
@@ -248,6 +251,52 @@
     }
   }
 
+  // -- The password ------------------------------------------------------------------------------
+
+  // What the home network is asked for, as GET /admin/password says: the code the app made and
+  // shows, or a password of the person's own, never shown here either.
+  async function drawPassword() {
+    const card = $("password-card");
+    card.hidden = page !== "settings";
+    if (card.hidden) return;
+    let chosen = false;
+    try {
+      chosen = (await api("GET", "/admin/password")).chosen;
+    } catch (_) {
+      // A host with no password of its own to set (a song library): no card.
+      card.hidden = true;
+      return;
+    }
+    $("password-now").textContent = chosen ? t("password-own") : t("password-made");
+    $("password-now-hint").textContent = chosen ? t("password-own-hint") : t("password-made-hint");
+  }
+
+  // A password of the person's own: typed twice, the same, four signs or more with no space.
+  // This browser keeps it as its cookie; every other browser and remote asks for it again.
+  async function setPassword(event) {
+    event.preventDefault();
+    const said = $("password-said");
+    const typed = $("password-new").value;
+    said.textContent = "";
+    if (typed.length < 4 || /\s/.test(typed) || /[^\x21-\x7e]/.test(typed)) {
+      said.textContent = t("password-rules");
+      return;
+    }
+    if (typed !== $("password-again").value) {
+      said.textContent = t("password-mismatch");
+      return;
+    }
+    try {
+      await api("POST", "/admin/password", { password: typed });
+    } catch (error) {
+      said.textContent = error.message;
+      return;
+    }
+    event.target.reset();
+    toast(t("password-set-done"), false);
+    drawPassword();
+  }
+
   // -- The window: its tabs, the song open --------------------------------------------------------
 
   // Whether the app's screen shows the song open, rather than the song list.
@@ -297,6 +346,7 @@
     $("page-song").hidden = page !== "song";
     $("page-songs").hidden = page !== "songs";
     $("page-panel").hidden = page !== "view" && page !== "settings";
+    drawPassword();
   }
 
   // The MIDI ports' tags, under the song's title as on the app's title row: a click on one that
@@ -1989,6 +2039,11 @@
     $("library-address").placeholder = t("library-address");
     $("library-password").placeholder = t("library-password");
     $("library-form").addEventListener("submit", chooseLibrary);
+    $("password-form").addEventListener("submit", setPassword);
+    $("password-new").placeholder = t("password-new");
+    $("password-again").placeholder = t("password-again");
+    $("password-new").setAttribute("aria-label", t("password-new"));
+    $("password-again").setAttribute("aria-label", t("password-again"));
     $("library-find").addEventListener("click", findLibraries);
     $("library-leave").addEventListener("click", leaveLibrary);
     $("login-form").addEventListener("submit", login);

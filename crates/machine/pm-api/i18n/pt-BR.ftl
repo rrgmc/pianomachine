@@ -14,9 +14,23 @@ song-browsing = A tela do PianoMachine mostra a lista de músicas; a música esp
 
 ## O código
 login-title = O código
-login-hint = Digite os seis dígitos que o PianoMachine mostra em Ajustes, em Endereço e código. Este navegador se lembra deles.
+login-hint = Digite os seis dígitos que o PianoMachine mostra em Ajustes, em Endereço e código, ou a senha escolhida nesta página. Este navegador se lembra dela.
 login-code = Código
 login-send = Continuar
+
+## The Settings tab's password: what the home network is asked for, KaraokeMachine's Access
+
+password-title = Senha
+password-made = O código que o PianoMachine mostra
+password-made-hint = Seis dígitos, no cartão de endereço do PianoMachine. Escolha aqui uma senha sua no lugar dele.
+password-own = Uma senha sua
+password-own-hint = Escolhida nesta página. Esqueceu? Novo código, no cartão de endereço do PianoMachine, volta a um código.
+password-new = Nova senha
+password-again = A mesma de novo
+password-rules = Pelo menos 4 letras, dígitos ou sinais, sem espaço
+password-mismatch = As duas senhas não são iguais
+password-set = Trocar
+password-set-done = Senha trocada: todo outro navegador e controle remoto a pede
 
 ## A lista de músicas
 songs-send = Enviar músicas ou pacotes

@@ -15,9 +15,26 @@ song-browsing = PianoMachine's screen shows the song list; the song waits there,
 
 ## The code
 login-title = The code
-login-hint = Type the six digits PianoMachine shows in Settings, under Address and code. This browser remembers them.
+login-hint = Type the six digits PianoMachine shows in Settings, under Address and code, or the password chosen on this page. This browser remembers it.
 login-code = Code
 login-send = Go on
+
+## The Settings tab's password: what the home network is asked for, KaraokeMachine's Access
+
+password-title = Password
+# What the home network is asked for now: the code the app made, shown on its address card.
+password-made = The code PianoMachine shows
+password-made-hint = Six digits, on PianoMachine's address card. Choose a password of your own here instead.
+# Or a password the person chose on this page, which is never shown.
+password-own = A password of your own
+password-own-hint = Chosen on this page. Forgotten? New code on PianoMachine's address card puts a code back.
+password-new = New password
+password-again = The same again
+password-rules = At least 4 letters, digits or signs, with no space
+password-mismatch = The two passwords are not the same
+password-set = Change
+# Said once the password is changed: this browser stays in, the others ask.
+password-set-done = Password changed: every other browser and remote asks for it
 
 ## The song list
 songs-send = Send songs or packages

@@ -18,8 +18,7 @@
   <h2 data-t="login-title"></h2>
   <p class="hint" data-t="login-hint"></p>
   <form id="login-form">
-    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
-           pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+    <input type="password" name="code" autocomplete="current-password" maxlength="64" required autofocus>
     <button class="primary" type="submit" data-t="login-send"></button>
   </form>
   <p class="said bad" id="login-said" aria-live="polite"></p>
@@ -159,6 +158,24 @@
 
   <!-- The View and Settings tabs: the app's panels, drawn from its description of them. -->
   <section class="panel" id="page-panel" hidden></section>
+
+  <!-- On the Settings tab, under the app's panel: the password the home network is asked for,
+       KaraokeMachine's Access (docs/decisions/interface.md). -->
+  <section class="card" id="password-card" hidden>
+    <h2 data-t="password-title"></h2>
+    <div class="row">
+      <div class="what"><b id="password-now"></b><small id="password-now-hint"></small></div>
+    </div>
+    <form class="row" id="password-form">
+      <div class="what"><b data-t="password-new"></b><small data-t="password-rules"></small></div>
+      <div class="how">
+        <input type="password" id="password-new" autocomplete="new-password" minlength="4" maxlength="64" required>
+        <input type="password" id="password-again" autocomplete="new-password" minlength="4" maxlength="64" required>
+        <button type="submit" class="primary" data-t="password-set"></button>
+      </div>
+    </form>
+    <p class="said bad" id="password-said" aria-live="polite"></p>
+  </section>
 </main>
 </div>
 
