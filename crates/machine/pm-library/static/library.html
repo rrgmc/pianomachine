@@ -13,14 +13,13 @@
 <body class="app">
 <div id="toasts" class="toasts" aria-live="polite"></div>
 
-<!-- Asked for from the network only, until the code is given: the one page drawn without the
-     window. -->
+<!-- Asked for from the network only, until the code or the password is given: the one page drawn
+     without the window. -->
 <section class="sign-in" id="login" hidden>
   <h2 data-t="login-title"></h2>
   <p class="hint" data-t="login-hint"></p>
   <form id="login-form">
-    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
-           pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+    <input type="password" name="code" autocomplete="current-password" maxlength="64" required autofocus>
     <button class="primary" type="submit" data-t="login-send"></button>
   </form>
   <p class="said bad" id="login-said" aria-live="polite"></p>
@@ -41,8 +40,8 @@
 
 <div class="content" id="main" hidden>
 <main>
-  <!-- The Library tab: what it is, where it is, its code, its counts, its name, who may read and
-       whether it starts at sign-in. -->
+  <!-- The Library tab: what it is, where it is, its code, its counts, its name, who may read, who
+       may change it and whether it starts at sign-in. -->
   <section id="library" hidden>
     <section class="card">
       <h2 data-t="about-title"></h2>
@@ -76,6 +75,23 @@
         <div class="what"><input type="password" id="read-field" autocomplete="new-password" data-t-placeholder="read-new"></div>
         <div class="how"><button type="submit" class="primary" data-t="read-set"></button></div>
       </form>
+    </section>
+
+    <!-- What changing it from another device asks for: the admin page's Password, on a library. -->
+    <section class="card">
+      <h2 data-t="password-title"></h2>
+      <div class="row">
+        <div class="what"><b id="password-now"></b><small id="password-now-hint"></small></div>
+      </div>
+      <form class="row" id="password-form">
+        <div class="what"><b data-t="password-new"></b><small data-t="password-rules"></small></div>
+        <div class="how">
+          <input type="password" id="password-new" autocomplete="new-password" minlength="4" maxlength="64" required data-t-placeholder="password-new">
+          <input type="password" id="password-again" autocomplete="new-password" minlength="4" maxlength="64" required data-t-placeholder="password-again">
+          <button type="submit" class="primary" data-t="password-set"></button>
+        </div>
+      </form>
+      <p class="said bad" id="password-said" aria-live="polite"></p>
     </section>
 
     <!-- Starting at sign-in on the library's computer: one press switches it, as the admin page's

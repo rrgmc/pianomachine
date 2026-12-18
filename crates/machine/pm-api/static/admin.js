@@ -263,7 +263,7 @@
     try {
       chosen = (await api("GET", "/admin/password")).chosen;
     } catch (_) {
-      // A host with no password of its own to set (a song library): no card.
+      // A host with no password of its own to set: no card.
       card.hidden = true;
       return;
     }

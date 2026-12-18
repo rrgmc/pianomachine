@@ -29,7 +29,7 @@
   }
 
   // Sends a request; resolves with its JSON (or null), or rejects with the sentence that says why
-  // not. A 401 asking for the code shows the code's form.
+  // not. A 401 shows the code's form: no code, or one out of date, a password chosen since.
   async function api(method, path, body) {
     const options = { method, credentials: "same-origin", headers: {} };
     if (body instanceof FormData) {
@@ -52,7 +52,7 @@
         answer = null;
       }
     }
-    if (response.status === 401 && answer && answer.error === "code_needed") showLogin();
+    if (response.status === 401) showLogin();
     if (!response.ok) throw new Error(refusal(response.status, answer));
     return answer;
   }
@@ -153,6 +153,42 @@
     }
   }
 
+  // -- The password -----------------------------------------------------------------------------
+
+  // What changing the library asks for: the code it made, or a password of its owner's, never
+  // shown here.
+  async function loadPassword() {
+    const { chosen } = await api("GET", "/api/v1/admin/password");
+    $("password-now").textContent = chosen ? t("password-own") : t("password-made");
+    $("password-now-hint").textContent = chosen ? t("password-own-hint") : t("password-made-hint");
+  }
+
+  // A password of the owner's, typed twice, as on the app's admin page. This browser keeps it as
+  // its cookie; every other browser and Package Builder is asked for it.
+  async function setPassword(event) {
+    event.preventDefault();
+    const said = $("password-said");
+    const password = $("password-new").value;
+    said.textContent = "";
+    if (password.length < 4 || /[^\x21-\x7e]/.test(password)) {
+      said.textContent = t("password-rules");
+      return;
+    }
+    if (password !== $("password-again").value) {
+      said.textContent = t("password-mismatch");
+      return;
+    }
+    try {
+      await api("POST", "/api/v1/admin/password", { password });
+    } catch (error) {
+      said.textContent = error.message;
+      return;
+    }
+    event.target.reset();
+    toast(t("password-set-done"), false);
+    await refresh();
+  }
+
   // -- Starting at sign-in ----------------------------------------------------------------------
 
   // What the library's computer says: whether it has a sign-in to start at, and whether it does.
@@ -246,7 +282,9 @@
 
   async function refresh() {
     try {
-      await Promise.all([loadSummary(), loadPackages(), loadAutostart()]);
+      // The summary alone first: a code out of date is then one wrong try, not one a request.
+      await loadSummary();
+      await Promise.all([loadPackages(), loadPassword(), loadAutostart()]);
     } catch (error) {
       if (!$("login").hidden) return;
       toast(error.message, true);
@@ -268,6 +306,7 @@
     }
     for (const element of document.querySelectorAll("[data-t-placeholder]")) {
       element.placeholder = t(element.dataset.tPlaceholder);
+      element.setAttribute("aria-label", element.placeholder);
     }
   }
 
@@ -284,6 +323,7 @@
   $("name-form").addEventListener("submit", rename);
   $("read-form").addEventListener("submit", setReadPassword);
   $("read-open").addEventListener("click", openReading);
+  $("password-form").addEventListener("submit", setPassword);
   $("autostart").addEventListener("click", switchAutostart);
   $("send-files").addEventListener("change", (event) => send(event.target.files));
   const drop = $("drop");

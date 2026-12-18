@@ -9,8 +9,8 @@ tab-library = Library
 tab-songs = Songs
 
 ## The code
-login-title = The code
-login-hint = Type the six digits the song library printed when it started: in its console, in its log, or on this page opened on the computer it runs on. This browser remembers them.
+login-title = The code or password
+login-hint = Type the password chosen on this page or, if none was, the six digits the song library printed when it started: in its console, in its log, or on this page opened on the computer it runs on. This browser remembers it.
 login-send = Go on
 
 ## The Library tab
@@ -32,6 +32,19 @@ read-set-done = The read password is set. Every PianoMachine using this library 
 read-open = Open reading again
 read-open-done = Anyone on the home network may read this library again.
 
+## Who may change it: the code the library made, or a password of its owner's
+password-title = Who may change it
+password-made = Whoever has the code this library made.
+password-made-hint = Six digits, printed when the library starts. Choose a password of your own here instead.
+password-own = Whoever has the password you chose.
+password-own-hint = Forgotten? Open this page on the library's computer, which asks for none, and choose another. Or run pm-library --reset-password there and start the library again.
+password-new = New password
+password-again = The same again
+password-rules = At least 4 letters, digits or signs, with no space or accent
+password-mismatch = The two passwords are not the same
+password-set = Change
+password-set-done = Password changed: every other browser and Package Builder asks for it.
+
 ## Starting at sign-in
 autostart-title = Start when I sign in
 autostart-hint = Starts this library to its icon in the bar whenever you sign in on its computer, so it is there for every PianoMachine without being started by hand.
@@ -52,7 +65,7 @@ songs-remove-sure = Take away from every device?
 
 ## Refusals, by their code
 error-bad-request = That could not be read. Try again.
-error-code-needed = Type the code the song library printed when it started.
+error-code-needed = Type the library's code or password.
 error-wrong-code = That is not right.
 error-too-many-tries = Too many wrong tries. Wait a minute and try again.
 error-forbidden = The song library refused that from this page.

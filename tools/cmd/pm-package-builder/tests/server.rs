@@ -879,6 +879,32 @@ async fn a_package_is_sent_to_the_song_library_chosen_in_settings() {
         "{refused}"
     );
 
+    // A password chosen on the library's page is given where its code was.
+    library
+        .library
+        .host()
+        .change(|s| s.choose_password("Fur;Elise"))
+        .expect("kept");
+    library
+        .server
+        .as_ref()
+        .expect("serving")
+        .set_code("Fur;Elise", true);
+    let (_, chosen, _) = tool
+        .post(
+            "/settings/library",
+            &format!(
+                "address=127.0.0.1:{port}&code={}",
+                enc(Path::new("Fur;Elise"))
+            ),
+        )
+        .await;
+    assert!(chosen.contains("Packages will be sent to"), "{chosen}");
+    let (_, sent, _) = tool
+        .post("/packages/book/send", &format!("file={}", enc(&out)))
+        .await;
+    assert!(sent.contains("message ok"), "{sent}");
+
     // Forgotten, packages go nowhere.
     let (_, forgot, _) = tool.post("/settings/library/forget", "").await;
     assert!(forgot.contains("sent to no song library now"), "{forgot}");

@@ -172,15 +172,16 @@ impl Library {
     ///
     /// When the port cannot be had.
     pub fn serve(&self, port: u16, reach: Reach) -> std::io::Result<Server> {
-        let code = self.host.settings().code;
+        let settings = self.host.settings();
         let server = Server::start_with(
             port,
             reach,
-            &code,
+            &settings.code,
             self.host(),
             Arc::clone(&self.live),
             self.extra(),
         )?;
+        server.set_code(&settings.code, settings.chosen);
         self.host.advertise(server.port());
         Ok(server)
     }
@@ -192,14 +193,16 @@ impl Library {
     /// When no port can be had.
     #[cfg(feature = "testing")]
     pub fn serve_seen_from(&self, peer: &pm_api::testing::Peer) -> std::io::Result<Server> {
-        let code = self.host.settings().code;
-        Server::start_seen_from_with(
+        let settings = self.host.settings();
+        let server = Server::start_seen_from_with(
             peer,
-            &code,
+            &settings.code,
             self.host(),
             Arc::clone(&self.live),
             self.extra(),
-        )
+        )?;
+        server.set_code(&settings.code, settings.chosen);
+        Ok(server)
     }
 }
 
@@ -278,7 +281,8 @@ async fn login(host: Arc<LibraryHost>, request: Request) -> Result<Json<ReadToke
     }
 }
 
-/// `GET /library/v1/admin/summary`, with the code to a browser on this computer only.
+/// `GET /library/v1/admin/summary`, with the code the library made to a browser on this computer
+/// only, and a password its owner chose to none.
 async fn summary(host: Arc<LibraryHost>, request: Request) -> Json<SummaryDto> {
     let here = request
         .extensions()
@@ -306,7 +310,7 @@ async fn summary(host: Arc<LibraryHost>, request: Request) -> Json<SummaryDto> {
         version: host.version().to_owned(),
         port,
         addresses,
-        code: here.then_some(settings.code),
+        code: (here && !settings.chosen).then_some(settings.code),
         packages,
         songs,
         read_password: settings.read_password_hash.is_some(),

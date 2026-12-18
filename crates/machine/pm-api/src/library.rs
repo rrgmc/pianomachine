@@ -83,8 +83,8 @@ pub struct SummaryDto {
     pub port: u16,
     /// Where the home network reaches its page, the likeliest first.
     pub addresses: Vec<String>,
-    /// Its code, to a browser on the computer it runs on only: seeing that computer is being in
-    /// the room.
+    /// The code it made, never a password its owner chose, to a browser on the computer it runs
+    /// on only: seeing that computer is being in the room.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub code: Option<String>,
     /// How many packages it holds.

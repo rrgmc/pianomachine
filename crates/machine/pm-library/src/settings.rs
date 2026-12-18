@@ -56,7 +56,7 @@ impl Dirs {
         self.root.join("upload")
     }
 
-    /// The log, which repeats the console's lines, the code among them.
+    /// The log, which repeats the console's lines, the code the library made among them.
     #[must_use]
     pub fn log_file(&self) -> PathBuf {
         self.root.join("pm-library.log")
@@ -88,9 +88,13 @@ pub struct Settings {
     pub id: String,
     /// What a list calls it.
     pub name: String,
-    /// The six digits that change it: adding and removing packages, its name, its read password.
-    /// Made at the first start, as the app's code is.
+    /// What changes it: adding and removing packages, its name, its read password. Six digits made
+    /// at the first start, as the app's code is, or the password its owner chose ([`Self::chosen`]).
     pub code: String,
+    /// Whether [`Self::code`] is a password the owner chose on the page, which nothing prints or
+    /// shows, rather than the code the library made.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub chosen: bool,
     /// The read password's hash, or `None` for a library anybody on the home network may read.
     pub read_password_hash: Option<String>,
     /// Raised to end every read token at once, when the read password is set or cleared.
@@ -129,13 +133,32 @@ impl Settings {
         if settings.name.trim().is_empty() {
             settings.name = DEFAULT_NAME.to_owned();
         }
-        if !pm_api::auth::is_code(&settings.code) {
-            settings.code = pm_api::auth::new_code();
+        let reads = if settings.chosen {
+            pm_api::auth::is_password(&settings.code)
+        } else {
+            pm_api::auth::is_code(&settings.code)
+        };
+        if !reads {
+            settings.new_code();
         }
         if settings != before {
             settings.save(dirs)?;
         }
         Ok(settings)
+    }
+
+    /// Keeps `password`, chosen on the page, as what changes the library, in place of the code it
+    /// made.
+    pub fn choose_password(&mut self, password: &str) {
+        password.clone_into(&mut self.code);
+        self.chosen = true;
+    }
+
+    /// Drops what changed the library, a password its owner chose included, for a code made now:
+    /// the way back in when it is forgotten (`--reset-password`).
+    pub fn new_code(&mut self) {
+        self.code = pm_api::auth::new_code();
+        self.chosen = false;
     }
 
     /// Writes the settings, all at once: to a file beside them, then renamed over them.
@@ -189,6 +212,33 @@ mod tests {
         let fresh = Settings::load_or_create(&dirs).expect("made again");
         assert_ne!(fresh.id, first.id, "a broken file is a new library");
         assert!(dir.join("settings.json.bad").is_file(), "kept aside");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_password_chosen_is_kept_until_a_new_code_is_made() {
+        let dir = std::env::temp_dir().join(format!("pm-library-chosen-{}", std::process::id()));
+        let dirs = Dirs::at(&dir);
+        let mut settings = Settings::load_or_create(&dirs).expect("made");
+        let read = || std::fs::read_to_string(dirs.settings_file()).expect("written");
+        assert!(!read().contains("chosen"), "only once there is one");
+
+        settings.choose_password("Fur;Elise");
+        settings.save(&dirs).expect("saved");
+        let kept = Settings::load_or_create(&dirs).expect("read");
+        assert_eq!((kept.code.as_str(), kept.chosen), ("Fur;Elise", true));
+        assert_eq!(kept.id, settings.id, "the same library");
+
+        settings.new_code();
+        settings.save(&dirs).expect("saved");
+        let kept = Settings::load_or_create(&dirs).expect("read");
+        assert!(pm_api::auth::is_code(&kept.code) && !kept.chosen);
+
+        // Typed into the file by hand: one the routes would refuse is a new code.
+        settings.choose_password("two words");
+        settings.save(&dirs).expect("saved");
+        let kept = Settings::load_or_create(&dirs).expect("read");
+        assert!(pm_api::auth::is_code(&kept.code) && !kept.chosen);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

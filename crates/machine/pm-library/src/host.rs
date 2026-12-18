@@ -305,6 +305,14 @@ impl Controller for LibraryHost {
         })
     }
 
+    fn set_password(&self, password: &str) -> Result<(), ControlError> {
+        self.change(|s| s.choose_password(password)).map_err(|e| {
+            ControlError::Unavailable(format!("the settings cannot be written: {e}"))
+        })?;
+        tracing::info!("the password that changes the library is one its owner chose");
+        Ok(())
+    }
+
     fn remove_package(&self, id: &str) -> Result<String, ControlError> {
         let _placing = self.placing.lock().unwrap_or_else(PoisonError::into_inner);
         let held: Vec<Held> = self

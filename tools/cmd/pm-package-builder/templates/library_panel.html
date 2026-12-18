@@ -13,8 +13,8 @@
         hx-disabled-elt="find button">
     <div class="fields">
       <label for="library-code">{{ "settings-library-code"|t }}</label>
-      <input id="library-code" name="code" class="narrow" inputmode="numeric" autocomplete="off"
-             maxlength="6" {% if code_again %}autofocus{% endif %}>
+      <input id="library-code" name="code" type="password" class="medium" autocomplete="off"
+             maxlength="64" {% if code_again %}autofocus{% endif %}>
       <span>{{ "settings-library-found"|t }}</span>
       {# Its own target: inside the form, it would otherwise take the form's, the whole panel. #}
       <div id="libraries-found" hx-post="/settings/discover" hx-trigger="load, every 3s"

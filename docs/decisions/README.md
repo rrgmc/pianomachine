@@ -209,6 +209,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [A device is put on a library from its admin page](library.md#a-device-is-put-on-a-library-from-its-admin-page)
 - [The app's own screen chooses an open library; one with a read password is the admin page's](library.md#the-apps-own-screen-chooses-an-open-library-one-with-a-read-password-is-the-admin-pages)
 - [A library's read password is optional; changing it always needs its code](library.md#a-librarys-read-password-is-optional-changing-it-always-needs-its-code)
+- [The library's code may be a password of its owner's](library.md#the-librarys-code-may-be-a-password-of-its-owners)
 - [The library advertises under a name of its own](library.md#the-library-advertises-under-a-name-of-its-own)
 - [The library's page is a page of its own, in the admin page's look](library.md#the-librarys-page-is-a-page-of-its-own-in-the-admin-pages-look) (changed 2026-12-15)
 - [On a desktop the library lives in the icon bar; it can start at sign-in; Linux gets a package](library.md#on-a-desktop-the-library-lives-in-the-icon-bar-it-can-start-at-sign-in-linux-gets-a-package)
