@@ -35,7 +35,7 @@ fn state(machine: &Arc<TestMachine>) -> ApiState {
     ApiState::new(
         Arc::clone(machine) as Arc<dyn pm_api::Controller>,
         Arc::clone(&machine.live),
-        CODE,
+        Arc::new(pm_api::server::Secret::new(CODE, false)),
         seen,
     )
 }
@@ -746,10 +746,12 @@ async fn the_page_and_its_files_reach_the_network_without_the_code_and_nothing_e
     let page = String::from_utf8(body.to_vec()).expect("text");
     assert!(page.contains("<html lang=\"en\">"), "the app's language");
     assert!(page.contains("/static/admin.js"));
+    // The window's stylesheet is the whole of its look: sm-web-static's is not linked.
+    assert!(page.contains("/static/admin.css"));
+    assert!(!page.contains("/static/style.css"));
     for (path, kind) in [
         ("/static/admin.js", "text/javascript"),
         ("/static/admin.css", "text/css"),
-        ("/static/style.css", "text/css"),
         ("/static/ui.js", "text/javascript"),
     ] {
         let response = send(&machine, empty("GET", path, From::Network(None))).await;
@@ -1517,6 +1519,92 @@ async fn the_network_needs_the_code_and_this_device_does_not() {
         .body(Body::empty())
         .expect("request");
     assert_eq!(send(&machine, with_cookie).await.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_password_of_ones_own_replaces_the_code_for_everyone_but_the_browser_that_set_it() {
+    let machine = Arc::new(TestMachine::default());
+    let router = router(state(&machine));
+    let go = |request| router.clone().oneshot(request);
+    let chosen = |response| async { json::<serde_json::Value>(response).await["chosen"].clone() };
+
+    let response = go(empty(
+        "GET",
+        "/api/v1/admin/password",
+        From::Network(Some(CODE)),
+    ))
+    .await
+    .expect("response");
+    assert_eq!(chosen(response).await, serde_json::json!(false));
+
+    // Too short, or with a space: refused, and the code still stands.
+    for bad in [r#"{"password":"abc"}"#, r#"{"password":"two words"}"#, "{}"] {
+        let response = go(json_body(
+            "POST",
+            "/api/v1/admin/password",
+            From::Network(Some(CODE)),
+            bad,
+        ))
+        .await
+        .expect("response");
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST, "{bad}");
+    }
+    let response = go(empty("GET", "/api/v1/state", From::Network(Some(CODE))))
+        .await
+        .expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // The network needs the code to set it.
+    let response = go(json_body(
+        "POST",
+        "/api/v1/admin/password",
+        From::Network(None),
+        r#"{"password":"Fur;Elise"}"#,
+    ))
+    .await
+    .expect("response");
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+    let response = go(json_body(
+        "POST",
+        "/api/v1/admin/password",
+        From::Network(Some(CODE)),
+        r#"{"password":"Fur;Elise"}"#,
+    ))
+    .await
+    .expect("response");
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let cookie = response.headers()[header::SET_COOKIE]
+        .to_str()
+        .expect("text")
+        .to_owned();
+    assert!(cookie.starts_with("pm_code=Fur%3BElise;"), "{cookie}");
+    assert_eq!(
+        machine.held.lock().expect("held").password.as_deref(),
+        Some("Fur;Elise"),
+        "the app keeps it"
+    );
+
+    // The old code is wrong now; the new password, in a header or the cookie set, is right.
+    let response = go(empty("GET", "/api/v1/state", From::Network(Some(CODE))))
+        .await
+        .expect("response");
+    assert_eq!(error_code(response).await, "wrong_code");
+    let response = go(empty(
+        "GET",
+        "/api/v1/state",
+        From::Network(Some("Fur;Elise")),
+    ))
+    .await
+    .expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+    let with_cookie = request("GET", "/api/v1/admin/password", From::Network(None))
+        .header(header::COOKIE, "pm_code=Fur%3BElise")
+        .body(Body::empty())
+        .expect("request");
+    let response = go(with_cookie).await.expect("response");
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(chosen(response).await, serde_json::json!(true));
 }
 
 #[tokio::test]

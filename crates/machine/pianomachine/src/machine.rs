@@ -391,6 +391,11 @@ impl Controller for Machine {
         self.run(move |app| app.browse(browsing))?
     }
 
+    fn set_password(&self, password: &str) -> Result<(), ControlError> {
+        let password = password.to_owned();
+        self.run(move |app| app.choose_api_password(&password))
+    }
+
     fn show_panel(&self, panel: Option<String>) -> Result<(), ControlError> {
         self.run(move |app| app.show_panel(panel.as_deref()))?
     }

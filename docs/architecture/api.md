@@ -84,7 +84,9 @@ Every path is under `/api/v1`. A request from the network gives the code (below)
 | `PUT /song-library` | `{"address", "id"?, "password"?}`: uses that library from now on, in place of any other, after asking it there and then; `SongLibraryDto`. 403 `password_needed` when it wants its read password or the one given is wrong, 503 `unavailable` when nothing answers, 422 `rejected` for anything else, each with the app's sentence |
 | `DELETE /song-library` | Stops using it, its copy deleted; `SongLibraryDto` |
 | `GET /song-library/found` | `[{id, name, address}]`: the song libraries heard on the home network in three seconds |
-| `POST /admin/login` | `{"code": "482913"}`: sets the `pm_code` cookie (HttpOnly, SameSite=Strict, a year) for a page; open without the code; 204 |
+| `POST /admin/login` | `{"code": "482913"}` (or the person's password): sets the `pm_code` cookie (HttpOnly, SameSite=Strict, a year, percent-encoded) for a page; open without the code; 204 |
+| `GET /admin/password` | `PasswordDto` `{chosen}`: whether the network is asked for a password the person chose rather than the code the app made; never the secret |
+| `POST /admin/password` | `{"password": "…"}`, KaraokeMachine's route: 4 to 64 signs of plain ASCII, no space (`auth::is_password`), else 400. `Controller::set_password` keeps it (the song library's default refuses, 404); the server asks for it at once; 204 with the new cookie, so the browser that set it stays in |
 | `POST /debug/play-upload` | The Package Builder's ▶. Multipart `file` (MIDI or KAR) and `entry` (a package's `SongEntry` as JSON). Plays it as the package would; `PlayedDto` |
 
 Anything else is a JSON 404. Every failure is `{"error": code, "message": sentence}`, the codes in
@@ -317,41 +319,57 @@ lane of notes (`shows` `notes`, no `parts`) goes at the first press.
 `page` serves the page at `/admin/` (`/` and `/admin` redirect there): `static/admin.html` with
 the app's language, its title and its words (`words::messages`, the `i18n/` catalog as JSON, `<`
 escaped) filled in, beside `admin.css` and `admin.js` from `static/` and `songmachine-lib`'s
-`sm-web-static` (`style.css`, `ui.js` and its toasts). The page and its files are open from the
-network, as the login is; every route it calls asks for the code.
+`sm-web-static` `ui.js` (its toast tray). The page and its files are open from the network, as the
+login is; every route it calls asks for the code.
 
-`admin.js` is a client of the routes above and nothing else. It shows one screen at a time, the
-one the app's screen shows: with a song open and `song.browsing` false, the song's (‹ Songs, the
-Stage's map, the panel a tab opens and the bottom bar), else the song list (with *Back to the
-song* while a song is open, and only the View and Settings tabs); ‹ Songs and *Back to the song*
-send `PUT /song/browsing`, and the app going there by itself (its window, a remote) comes back as
-a `song` event. The song's title row shows the MIDI ports as the app's does, from `midi`
-(`MidiDto`: `connected`, the dot lit, and `tags`, each `{text, opens}` in the app's words, from
-`App::midi_dto` over `Midi::tags`): a tag with `opens` is a button that opens the page's Settings
-tab at that control's row (`midi-out` or `midi-in`, a `choice` of the ports, [set
-directly](#nothing-opens-on-the-apps-screen)) and puts the focus on its list; nothing opens on
-the app's screen (2026-12-13; it first pressed the control, which listed the ports there); with no MIDI (a build without the
-`midi` feature) it is hidden, as on the app. `GET /state` and `GET /events` keep it
-live (a gap in the versions fetches the state again; an `app` event of another language reloads
-it), the panels are drawn from `PanelDto` with one function per `kind`, and each control posts to
-`/panels/{panel}/controls/{control}`. The Stage is drawn by hand from `StageDto` as a map
-in the proportions of `aspect`, at the left of the room the panel leaves (the panel is docked at
-the right edge, a fixed width): 60% of that room's width by a container query, at least 22rem and
-at most 64rem, no taller than the window under the title row; the same in both of the app's
-views, since `rect` and `dividers` are the Stage's whatever the screen shows: each lane a box
-placed by its `rect`, each divider a handle on its `gap`. *All parts* and *Parts band* are in the
-title row, between the MIDI tags and the tabs as on the app's: two on/off buttons, each filled in
-sm-ui's `Theme::DARK` accent while on, and the tabs as its panel buttons (the open one outlined in
-the accent); they send `PUT /stage/every` and `PUT /stage/band` (the band's from All parts sends
-both, showing the Stage with the band over it, as the app's button does). A box dragged lights the half of the box
-under it it would dock into (or the whole box, its middle, to swap) by the same rule as
-`Layout::drop_at`, and posts `/stage/lanes/{lane}/move` when let go; a divider dragged sends its
+**It is drawn as a settings window**, KaraokeMachine's owner's page's
+([the decision](../decisions/interface.md#the-admin-page-is-drawn-as-a-settings-window-as-karaokemachines-owners-page)):
+`admin.css` is that page's `km-admin-pages/static/admin.css` adapted, and the whole of the look
+(sm-web-static's `style.css` is no longer linked). `PAGE_CSS` is public: the song library's page
+serves the same file at the same path ([`library.md`](library.md)). The parts, and where they live:
+
+| Part | Where |
+|---|---|
+| Sidebar (`aside.side`, `.who`, `nav.tabs` with an SVG icon each), a bar across the top under 50rem | `admin.html`, `admin.css` |
+| A section (`.card`, a small uppercase `h2` over rows), a row (`.row`: `.what` left, `.how` right) | `admin.css`; `drawRow` in `admin.js` |
+| A switch (`button.switch`, `role="switch"`, `aria-checked`), three choices or fewer as `.segmented`, a stepper | `drawControl` |
+| The Song tab's strip of panels (`.tabstrip`, KaraokeMachine's Machine-tab strip) | `drawTabs` |
+| Toasts at the foot, over the bottom bar: ui.js's `#toasts` tray, restyled as KaraokeMachine's notice, one animation each (ui.js drops a toast when its animation ends) | `admin.css` |
+| The code asked in a card, without the window (`body.centered`, `.sign-in`) | `showLogin` |
+
+`admin.js` is a client of the routes above and nothing else. **The tab shown is `page`** (`song`,
+`songs`, `view`, `settings`), kept in the address's fragment and first chosen by whether a song is
+open; **the Song tab's panel is `sub`** (`lanes`, `parts`, `practice`, `views`), kept in
+`localStorage`; `shown()` is the panel drawn now, into `#song-panel` or `#page-panel`. The page
+follows the app between the song and its list (`followScreen`, on a `song` event or a whole state):
+a song opened or returned to shows the Song tab, the list shown over it the Songs tab, and on View
+or Settings the page stays. ‹ Songs and *Back to the song* send `PUT /song/browsing`; a row of the
+list sends `POST /songs/open` and shows the Song tab. With the app's screen on the list while a song
+is open, the Song tab says so, with *Back to the song*. The Song tab's head shows the MIDI ports as
+the app's title row does, from `midi` (`MidiDto`: `connected`, the dot lit, and `tags`, each
+`{text, opens}` in the app's words, from `App::midi_dto` over `Midi::tags`): a tag with `opens` is
+a button that opens the Settings tab at that control's row (`midi-out` or `midi-in`, a `choice` of
+the ports, [set directly](#nothing-opens-on-the-apps-screen)) and puts the focus on its list;
+nothing opens on the app's screen; with no MIDI (a build without the `midi` feature) it is hidden,
+as on the app. `GET /state` and `GET /events` keep it live (a gap in the versions fetches the state
+again; an `app` event of another language reloads it), the panels are drawn from `PanelDto` with
+one function per `kind`, and each control posts to `/panels/{panel}/controls/{control}`. The Stage
+is drawn by hand from `StageDto` as a map in the proportions of `aspect`, a thumbnail (at most
+26rem wide and half the window tall, the whole width on a phone) with *All parts*, *Parts band* and
+*Shapes* as rows beside it (`PUT /stage/every`, `PUT /stage/band`, `PUT /stage/layout`); the same in
+both of the app's views, since `rect` and `dividers` are the Stage's whatever the screen shows: each
+lane a box placed by its `rect`, each divider a handle on its `gap`, a divider dragged sending its
 percent as it moves, one request at a time, the last asked for winning, so the app's boxes follow
-the drag. The Lanes and Parts tabs are drawn from the same `StageDto`. The song list pages `GET /songs` a hundred at a time; the
-star's popover lists the folders with a box each, `POST /favorites/folders/{folder}/songs`; files
-dropped or picked go one at a time to `/admin/packages/upload`. A 401 `code_needed` shows the code
-form, `POST /admin/login`, and the cookie keeps it for a year in that browser. A refusal is said
-with the page's word for its `error` code, or the app's own sentence for `rejected`.
+the drag. The Lanes and Parts panels are drawn from the same `StageDto`. The bottom bar shows while
+a song is open, on every tab (`--footer-height`, measured, keeps the content and the toasts above
+it). The song list pages `GET /songs` a hundred at a time; the star's popover lists the folders with
+a box each, `POST /favorites/folders/{folder}/songs`; files dropped or picked go one at a time to
+`/admin/packages/upload`. A 401 `code_needed` or `wrong_code` (a password chosen since, a new code
+made) shows the code form, `POST /admin/login`, and the cookie keeps it for a year in that browser.
+The Settings tab ends with a Password section (`#password-card`, `drawPassword`, `setPassword`):
+`GET /admin/password` says which is in use, and a new password typed twice goes to `POST
+/admin/password`; on a host without the route (404) the section is not shown. A refusal is said with the page's word for its `error`
+code, or the app's own sentence for `rejected`.
 
 **It opens no browser dialog**: `prompt()`, `confirm()` and `alert()` answer nothing in a webview
 with no dialogs (the desktop app's own browser, an app's embedded page), and a button using one did
@@ -385,7 +403,15 @@ in it, a key no one says, or an error code with no word.
 
 The code is six digits, never starting with 0 (`auth::new_code`, from `getrandom`), made at the
 first start and kept in `settings.json` (`api.code`, `ApiSettings::code_or`); a run that keeps no
-settings makes one for the run. The app's id, which it announces itself by, is made and kept the
+settings makes one for the run. **The person may replace it with a password of their own**
+([the decision](../decisions/interface.md#a-password-of-ones-own-set-on-the-admin-page)):
+`POST /admin/password` from the page; `api.chosen` marks it, and `code_or` then keeps anything
+`auth::is_password` takes. The running server's code is a `server::Secret` (a lock over the code and
+whether it was chosen), which the route and `Server::set_code` change, so nothing restarts. The
+app's `App::choose_api_password` and `App::new_api_code` keep it in the settings and call
+`api_code_changed`, which tells the server, drops the remote's link while a password is chosen and
+redraws an open card. The cookie percent-encodes `;`, `,`, `"`, `\` and `%`, which a password may
+hold. The app's id, which it announces itself by, is made and kept the
 same way (`api.id`, `ApiSettings::id_or_new`, sixteen hex digits). The peer's address comes from
 `ConnectInfo`.
 
@@ -404,9 +430,11 @@ network, `--no-api` nowhere; none is written.
 answer, so a television (or a run with `--tv`) starts on the home network.
 
 While the home network is listened to, Settings has an *Address and code* row whose Show opens the
-card: `pm_machine_core::api_card::card(address, code, remote)`, a `ChoiceList` with the address's QR
-code (`sm-qr`), the address and the code spaced `482 913`, shown over either screen as the language
-list is, closed by Esc, Enter or a click outside. The address is `connect::page_url`, the best of the
+card: `pm_machine_core::api_card::card(address, code, chosen, remote)`, a `ChoiceList` with the
+address's QR code (`sm-qr`), the address, the code spaced `482 913` (or, for a password chosen, a
+line saying one is in use) and `api_card::NEW_CODE`, *New code*, shown over either screen as the
+language list is. Nothing is selected at first, so Enter or Esc closes it as before; Down selects New
+code, and Enter on it, or a click on it, calls `App::new_api_code`. A click outside closes it. The address is `connect::page_url`, the best of the
 machine's addresses (`connect::rank`: a home Wi-Fi or Ethernet address before a virtual adapter's
 or a tunnel's).
 

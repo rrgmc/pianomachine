@@ -19,9 +19,10 @@ use tokio::sync::broadcast::error::RecvError;
 use crate::auth;
 use crate::dto::{
     ControlValue, FileSongDto, FolderCommand, FolderDto, LanguageDto, LoginRequest, MoveLaneDto,
-    NameDto, NewLaneOptionDto, NowPlayingDto, OpenSongDto, PackageDto, PanelDto, PlayedDto,
-    ReportDto, SaveViewDto, SeekDto, SetControlDto, SongFilterDto, SongPageDto, SongSearch,
-    SongsParams, StageCommand, StageDto, StateDto, TransportCommand, ViewCommand,
+    NameDto, NewLaneOptionDto, NowPlayingDto, OpenSongDto, PackageDto, PanelDto, PasswordDto,
+    PlayedDto, ReportDto, SaveViewDto, SeekDto, SetControlDto, SetPasswordDto, SongFilterDto,
+    SongPageDto, SongSearch, SongsParams, StageCommand, StageDto, StateDto, TransportCommand,
+    ViewCommand,
 };
 use crate::error::{ApiError, ApiResult};
 use crate::live::{Published, state_event};
@@ -1066,6 +1067,41 @@ pub async fn login(State(state): State<ApiState>, request: Request) -> ApiResult
     Ok((
         StatusCode::NO_CONTENT,
         [(header::SET_COOKIE, auth::set_cookie(code.trim()))],
+    )
+        .into_response())
+}
+
+/// `GET /api/v1/admin/password`: whether the network is asked for the code the app made or a
+/// password the person chose. Never the secret itself.
+pub async fn get_password(State(state): State<ApiState>) -> Json<PasswordDto> {
+    Json(PasswordDto {
+        chosen: state.secret().chosen(),
+    })
+}
+
+/// `POST /api/v1/admin/password`: KaraokeMachine's route of the same name. The person's own
+/// password, kept by the app and asked for from now on; the browser that sent it gets it as its
+/// cookie, so it stays signed in, and every other browser and remote is asked again. One that is
+/// not [`auth::is_password`] is refused with a 400, and changes nothing.
+pub async fn set_password(
+    State(state): State<ApiState>,
+    body: Result<Json<SetPasswordDto>, JsonRejection>,
+) -> ApiResult<Response> {
+    let Json(SetPasswordDto { password }) =
+        body.map_err(|e| ApiError::BadRequest(format!("the body is not a password: {e}")))?;
+    if !auth::is_password(&password) {
+        return Err(ApiError::BadRequest(format!(
+            "a password is {} to {} letters, digits and signs, with no space",
+            auth::PASSWORD_MIN,
+            auth::PASSWORD_MAX
+        )));
+    }
+    let kept = password.clone();
+    ask(&state, move |c| c.set_password(&kept)).await?;
+    state.secret().set(&password, true);
+    Ok((
+        StatusCode::NO_CONTENT,
+        [(header::SET_COOKIE, auth::set_cookie(&password))],
     )
         .into_response())
 }

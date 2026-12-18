@@ -42,6 +42,8 @@ autostart-approval = O macOS está esperando por você: permita o PM Library em 
 ## A aba Músicas
 songs-send = Enviar pacotes
 songs-send-hint = Pacotes (.pmpkg): escolha-os ou solte-os aqui. Cada PianoMachine que usa esta biblioteca os recebe.
+songs-add = Adicionar pacotes
+songs-pick = Escolher arquivos
 songs-sending = Enviando…
 songs-none = Esta biblioteca ainda não tem pacotes.
 songs-row = %songs% músicas · %version%

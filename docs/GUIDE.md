@@ -1562,6 +1562,12 @@ network first if it was not. Every device on the network gives the code once; a 
 device never does. The code is made the first time the app starts and kept, so a device that has it
 keeps working. Esc, Enter or a click outside closes the card.
 
+You can choose a **password of your own** instead, on the page's **Settings** tab (below). The card
+then says a password of your own is in use, without showing it, and leaves out the remote's QR code.
+**New code**, the card's last line (press Down, then Enter, or click it), drops the code or your
+password for a new six-digit code: the way back in if you forget your password. Every other browser
+and remote asks again after either change.
+
 The app listens on port 7370. For one run, `--api` listens on this device, `--api-network` on the
 home network, `--no-api` not at all, and `--api-port N` on another port; none of them changes the
 setting.
@@ -1572,18 +1578,30 @@ Open the address in any browser on the network (or `http://127.0.0.1:7370` on th
 for PianoMachine's page. On a computer, **F11** opens it on the same computer in the system's
 browser (**Ctrl+F11** on a Mac, where F11 shows the desktop), whenever **Playing from outside** is
 on; when it is off, F11 says so. It asks for the code the first time and remembers it in that browser. It
-is laid out as the app, in the app's language, but never shows the notes: those stay on the app's
-screen. Like the app, it shows one screen at a time, the one the app shows: the song list, or the
-open song's screen with **‹ Songs** at the left of its title row. **‹ Songs** takes the app back
-to its song list too, the song paused and still open, and the list's **Back to the song ▶**
-returns to it; when the app goes back to its list from its own window or a remote, the page
-follows. On the song list, the **View** and **Settings** tabs open their panels beside it. In a
-build with MIDI, the song's title row shows the MIDI ports as the app's does: the dot, green
-while a port is open, and **Out: built-in** or the device's name; a click on it opens the
-page's Settings at that device's list, to choose it there. After them, as on the app's title
-row, the **Parts band** and **All parts** buttons, each lit in yellow while on, then the tabs;
-the tab open is outlined in yellow, and its panel opens against the right edge of the page (under
-the map, on a phone).
+speaks the app's language, but never shows the notes: those stay on the app's screen.
+
+The page is a settings window, like KaraokeMachine's: a sidebar of tabs (a bar across the top on a
+phone), **Song**, **Songs**, **View** and **Settings**, each a list of settings with what it is on
+the left and its control on the right. A switch changes at one press, and what the app answers
+shows for a moment at the foot of the page. The address keeps the tab, so a reload comes back to it.
+
+- **Song**: the song open, with **‹ Songs**, its title and its ☆. In a build with MIDI, the MIDI
+  ports under the title, as the app's title row shows them: the dot, green while a port is open,
+  and **Out: built-in** or the device's name; a click on it opens the Settings tab at that
+  device's list, to choose it there. Then the Stage's map with **All parts**, **Parts band** and
+  **Shapes** beside it, and a strip of the song's panels, **Lanes**, **Parts**, **Practice** and
+  **Views**, the one chosen under it. With no song open, it says to pick one on the Songs tab.
+- **Songs**: sending songs and packages, the song library, and the song list.
+- **View** and **Settings**: the app's panels, with or without a song open. **Settings** ends with
+  **Password**: whether the page asks for the code PianoMachine shows or a password of your own,
+  and a place to type a new one twice (at least 4 letters, digits or signs, with no space). The
+  browser that changes it stays in; every other browser and remote asks for the new one.
+
+The page follows the app between the song and its list. **‹ Songs** takes the app back to its song
+list too, the song paused and still open, and shows the Songs tab; there, **Back to the song ▶**
+returns both to it, and so does a song tapped in the list. When the app goes back and forth from
+its own window or a remote, the page follows, unless it shows View or Settings. While the app's
+screen shows the list over the song, the Song tab says so, with **Back to the song ▶**.
 
 - **The song list**: search, All songs, Recent, each favorites folder and each package, and the
   language. A tap on a song opens it on the app's screen. Its ☆ lists the favorites folders, each
@@ -1596,9 +1614,8 @@ the map, on a phone).
   its notes. Drag the gap between two boxes to resize them, and the app's boxes follow as you drag:
   a press up to a fingertip's width either side of the gap grabs it, and a short grip marks each
   one. Boxes are not dragged on the map: **Shapes** stands them, and the app's Arrange moves them
-  one by one. The map grows with the room the panel leaves, to about half of it and more on a
-  large screen. **Shapes** stands the lanes in one of the shapes Arrange offers. **All parts** and
-  **Stage**, in the title row, only switch the app's screen: the map stays the Stage's either way, and moving a lane
+  one by one. **Shapes** stands the lanes in one of the shapes Arrange offers. **All parts** and
+  **Parts band**, beside the map, only switch the app's screen: the map stays the Stage's either way, and moving a lane
   on it while the app shows All parts switches the app to the Stage, as Arrange does. With no
   lanes yet, the map says to add one with **New lane** in the Lanes tab.
 - **Lanes**: laid out as the app's Lanes panel. A line for each lane: the arrow that unfolds it to
@@ -1630,7 +1647,7 @@ the map, on a phone).
   new view** open a field in its place, the name in it chosen. **Enter** or **OK** keeps it, **Esc**
   or **Cancel** keeps the old one. A view or a folder needs a name; a lane left without one shows
   what it holds, and a new view left without one takes the next number.
-- **The tabs**, Practice, View and Settings, show the app's panels with the same rows, and each
+- **Practice**, **View** and **Settings** show the app's panels with the same rows, and each
   change works the app at once, and nothing opens on the app's screen: the language and MIDI out
   and in are lists to pick from on the page, and the address card, the color guide, Bluetooth
   pairing and Check now are only on the app. Nothing on the page picks a file or a folder on
@@ -1642,7 +1659,8 @@ the map, on a phone).
   changes** to the view put back once changed, **Save as a new view**, and the views taken out and
   put in as a file (**Download the views**, **Add a views file**). **Clear all lanes**, pressed
   twice, takes every part off its lane, as **0** does in the app, for a clean start to a new view.
-- **The bottom bar**: Restart, Play/Pause, the time and the seek bar, the loop and the speed.
+- **The bottom bar**, while a song is open, on every tab: Restart, Play/Pause, the time and the
+  seek bar, the loop and the speed.
 
 Whatever changes on the app, from its keys, its remote or another page, shows on the page at once;
 when two change the same thing, the last one wins.
@@ -1661,8 +1679,9 @@ bottom bar, and an empty space where the notes fall. **Remote**, in the song lis
 (everywhere but on a television), lists the PianoMachines it finds on the home network, each by
 its device's name and address (a television by its model, a computer by its name), while the
 other app has *Playing from outside* on **Home network**. Pick one: the first time, type the
-**code** its **From a phone** card shows; after that the app is connected to at once, even when
-the network has given it another address. An app it does not find, on a network that keeps
+**code** its **From a phone** card shows, or the password chosen on its page; after that the app is
+connected to at once, even when the network has given it another address. If that app's code or
+password changes, the remote forgets the old one and asks again. An app it does not find, on a network that keeps
 devices apart, is reached by typing its **address** and **code** instead (the address may be
 typed as the card shows it, or just `192.168.1.5`, the port then 7370), or by pointing a phone's
 camera at the card's second QR code. Choose **Connect**, and the screen becomes the other app's: Play and Pause, Restart, the seek bar, the loop and the title row's *All parts*,
@@ -1744,7 +1763,8 @@ background, and its page is opened in a browser.
 
 **The library's page.** Started, `pm-library` prints its address and a six-digit **code** (and
 writes them to its log). Open the address in a browser: on the same computer the page needs no code,
-and from another device it asks for it once, as PianoMachine's page does. **Songs** lists the
+and from another device it asks for it once, as PianoMachine's page does. It is drawn in the same
+window as PianoMachine's page, its two tabs in the sidebar. **Songs** lists the
 library's packages: **Send packages** (or drop `.pmpkg` files on the page) adds them, a newer
 version of a package replacing the older, and **Take away**, pressed twice, removes one from every device.
 **Library** shows its name, which you can change, its address and code, and how many packages and

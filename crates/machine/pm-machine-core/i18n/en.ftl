@@ -365,6 +365,10 @@ notice-api-port-busy = Playing from outside is off: port { $port } is in use
 notice-api-this-device = Playing from outside: this device, at port { $port }
 notice-api-home-network = Playing from outside: the home network, at { $address }
 notice-api-off = Playing from outside is off
+# The page set a password of the person's own, which the home network is asked for from now on.
+notice-api-password = The page's password is now your own
+# The address card made a new code, which every browser and remote is asked for again.
+notice-api-new-code = A new code: every browser and remote asks for it again
 # A MIDI or KAR file sent from another device, opened.
 api-song-opened = Opened { $file }
 
@@ -373,7 +377,11 @@ api-song-opened = Opened { $file }
 api-card-title = Open PianoMachine from a phone or a computer
 # The code the page asks for, in two groups of three digits.
 api-card-code = Code: { $code }
-api-card-hint = On the same network, open the address, or scan a code with a phone's camera; the page asks for the code once
+# In place of the code while the person's own password, chosen on the page, is asked for; never shown.
+api-card-password = Password: your own, chosen on the page
+# The card's one line to pick: drops the code, or the person's password, for a new code.
+api-card-new-code = New code
+api-card-hint = On the same network, open the address, or scan a code with a phone's camera; the page asks for the code once. Down, then Enter: a new code
 # Under the card's two QR codes: the page's, then the one that makes the app on a phone a remote.
 api-card-for-browser = The page, for a browser
 api-card-for-app = PianoMachine on a phone or a tablet, as a remote
@@ -383,14 +391,14 @@ api-card-for-app = PianoMachine on a phone or a tablet, as a remote
 remote-connect-title = Control another PianoMachine
 # The address being typed, as the other app's address card shows it.
 remote-connect-address = Address: { $address }
-# The code being typed: the six digits on the other app's address card.
+# The code being typed: the six digits on the other app's address card, or the password chosen on its page.
 remote-connect-code = Code: { $code }
 remote-connect-go = Connect
 remote-connect-cancel = Cancel
 remote-connect-hint = Type the address and the code the other app's From a phone button shows · Enter connects · Esc closes
 remote-connect-hint-touch = Type the address and the code the other app's From a phone button shows
 remote-connect-no-address = Type the other app's address, such as 192.168.1.5:7370
-remote-connect-code-digits = The code has six digits
+remote-connect-code-short = The code is the six digits on its card, or the password chosen on its page
 # Over the apps found on the home network: a heading, while none is found yet and once some are.
 remote-connect-looking = Looking on the home network…
 remote-connect-found = On the home network

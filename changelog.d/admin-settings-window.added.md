@@ -1,0 +1,1 @@
+- Choose a password of your own for the page and remotes, on the page's Settings tab. The app's address card never shows it, and its new **New code** line puts a fresh six-digit code back if you forget it.

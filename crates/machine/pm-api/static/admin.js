@@ -16,20 +16,25 @@
   const t = (key) => (key in WORDS ? WORDS[key] : key);
   const $ = (id) => document.getElementById(id);
 
-  // The tabs that open a panel beside the songs: Lanes and Parts, drawn from the Stage; the
-  // panels the app describes; then the views.
+  // The page is a window, as KaraokeMachine's owner's page: a sidebar of tabs (the song open, the
+  // song list, and the View and Settings panels, which set the app up with no song open), and on
+  // the Song tab a strip of the song's panels: Lanes and Parts, drawn from the Stage; Practice,
+  // which the app describes; and the song's views.
+  const PAGES = ["song", "songs", "view", "settings"];
   const LANES = "lanes";
   const PARTS = "parts";
-  const PANELS = ["practice", "view", "settings"];
   const VIEWS = "views";
-  // The tabs the song list keeps: the panels that set up the app with no song on its screen.
-  const ON_LIST = ["view", "settings"];
+  const STRIP = [LANES, PARTS, "practice", VIEWS];
 
   let state = null; // the app's StateDto, as the channel last told it
   let version = 0; // the version of the last change applied
   let told = 0; // when the transport was last told (performance.now())
-  let tab = localStorage.getItem("pm-admin-tab") || "practice";
-  if (tab === "none") tab = null;
+  // The tab shown, kept in the address so a reload comes back to it; none until the state says
+  // whether a song is open.
+  let page = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : null;
+  // The Song tab's panel, kept for the next visit.
+  let sub = localStorage.getItem("pm-admin-strip");
+  if (!STRIP.includes(sub)) sub = LANES;
   let seeking = false;
   let songs = { total: 0, songs: [] };
   let packages = [];
@@ -71,7 +76,10 @@
         answer = null;
       }
     }
-    if (response.status === 401 && answer && answer.error === "code_needed") showLogin();
+    // No code, or one out of date: a password chosen since, or a new code made on the app.
+    if (response.status === 401 && answer && (answer.error === "code_needed" || answer.error === "wrong_code")) {
+      showLogin();
+    }
     if (!response.ok) {
       const error = new Error(refusal(response.status, answer));
       error.code = answer && answer.error;
@@ -85,12 +93,13 @@
     if (window.smUi) window.smUi.toast(text, bad ? "toast-bad" : "toast-good");
   }
 
-  // Runs a request, saying what the app answered (a report) or why it did not.
+  // Runs a request, saying what the app answered (a report) or why it did not: resolves with its
+  // answer (true for one with no body), or null when it was refused.
   async function act(method, path, body) {
     try {
       const answer = await api(method, path, body);
       if (answer && typeof answer.report === "string") toast(answer.report, false);
-      return answer;
+      return answer === null ? true : answer;
     } catch (error) {
       toast(error.message, true);
       return null;
@@ -124,8 +133,11 @@
     if (data.version !== version + 1) return refetch();
     version = data.version;
     switch (kind) {
-      case "song":
+      case "song": {
+        const before = state.song;
         state.song = data.song;
+        followScreen(before);
+        drawPages();
         drawSong();
         drawRowsOpen();
         drawTabs();
@@ -133,6 +145,7 @@
         drawStage();
         drawBar();
         break;
+      }
       case "transport":
         state.transport = data.transport;
         told = performance.now();
@@ -144,14 +157,14 @@
       case "stage":
         state.stage = data.stage;
         drawStage();
-        if (tab === LANES || tab === PARTS) drawPanel();
+        if (shown() === LANES || shown() === PARTS) drawPanel();
         break;
       case "panel": {
         const at = state.panels.findIndex((p) => p.id === data.panel.id);
         if (at >= 0) state.panels[at] = data.panel;
         else state.panels.push(data.panel);
         drawTabs();
-        if (tab === data.panel.id) drawPanel();
+        if (shown() === data.panel.id) drawPanel();
         if (data.panel.id === "practice") drawBarPractice();
         break;
       }
@@ -186,6 +199,7 @@
   function take(whole) {
     const songChanged = !state || (state.song && state.song.key) !== (whole.song && whole.song.key);
     const libraryChanged = !state || JSON.stringify(state.library) !== JSON.stringify(whole.library);
+    const before = state ? state.song : undefined;
     state = whole;
     version = whole.version;
     told = performance.now();
@@ -193,6 +207,15 @@
       location.reload();
       return;
     }
+    $("app-name").textContent = whole.app.name || document.title;
+    $("app-device").textContent = whole.app.device || "";
+    if (page === null) {
+      page = onSong() ? "song" : "songs";
+      history.replaceState(null, "", "#" + page);
+    } else if (before !== undefined) {
+      followScreen(before);
+    }
+    drawPages();
     drawSong();
     drawTabs();
     drawPanel();
@@ -209,8 +232,10 @@
   // -- The code --------------------------------------------------------------------------------
 
   function showLogin() {
+    document.body.className = "centered";
     $("login").hidden = false;
-    $("admin").hidden = true;
+    $("side").hidden = true;
+    $("content").hidden = true;
     $("bar").hidden = true;
     if (source) source.close();
   }
@@ -226,32 +251,112 @@
     }
   }
 
-  // -- The title row and the tabs --------------------------------------------------------------
+  // -- The password ------------------------------------------------------------------------------
 
-  // Whether the app's screen shows the song open, rather than the song list: the page shows the
-  // same one.
-  const onSong = () => !!(state && state.song && !state.song.browsing);
-
-  // The screen the app shows: the song's (the Stage, the panel, the bottom bar, ‹ Songs) or the
-  // song list (Back to the song while one is open).
-  function drawScreen() {
-    const song = onSong();
-    $("admin").classList.toggle("on-song", song);
-    $("songs").hidden = song;
-    $("songs-back").hidden = !song;
-    $("app-name").hidden = song;
-    $("song-back").hidden = song || !state.song;
-    $("song-name").hidden = !song;
+  // What the home network is asked for, as GET /admin/password says: the code the app made and
+  // shows, or a password of the person's own, never shown here either.
+  async function drawPassword() {
+    const card = $("password-card");
+    card.hidden = page !== "settings";
+    if (card.hidden) return;
+    let chosen = false;
+    try {
+      chosen = (await api("GET", "/admin/password")).chosen;
+    } catch (_) {
+      // A host with no password of its own to set (a song library): no card.
+      card.hidden = true;
+      return;
+    }
+    $("password-now").textContent = chosen ? t("password-own") : t("password-made");
+    $("password-now-hint").textContent = chosen ? t("password-own-hint") : t("password-made-hint");
   }
 
-  // The MIDI ports' tags, on the song's screen as on the app's: a click on one that lists ports
-  // opens the page's Settings at that row, whose list of ports is the page's own; nothing opens
-  // on the app's screen.
+  // A password of the person's own: typed twice, the same, four signs or more with no space.
+  // This browser keeps it as its cookie; every other browser and remote asks for it again.
+  async function setPassword(event) {
+    event.preventDefault();
+    const said = $("password-said");
+    const typed = $("password-new").value;
+    said.textContent = "";
+    if (typed.length < 4 || /\s/.test(typed) || /[^\x21-\x7e]/.test(typed)) {
+      said.textContent = t("password-rules");
+      return;
+    }
+    if (typed !== $("password-again").value) {
+      said.textContent = t("password-mismatch");
+      return;
+    }
+    try {
+      await api("POST", "/admin/password", { password: typed });
+    } catch (error) {
+      said.textContent = error.message;
+      return;
+    }
+    event.target.reset();
+    toast(t("password-set-done"), false);
+    drawPassword();
+  }
+
+  // -- The window: its tabs, the song open --------------------------------------------------------
+
+  // Whether the app's screen shows the song open, rather than the song list.
+  const onSong = () => !!(state && state.song && !state.song.browsing);
+
+  // The panel drawn now: the strip's on the Song tab while a song is open, View or Settings on
+  // their own tabs, else none.
+  function shown() {
+    if (page === "song") return state && state.song ? sub : null;
+    return page === "view" || page === "settings" ? page : null;
+  }
+
+  // Where that panel is drawn.
+  function panelBox() {
+    return page === "song" ? $("song-panel") : $("page-panel");
+  }
+
+  // Shows tab `next`, keeping it in the address.
+  function goTo(next) {
+    if (!PAGES.includes(next) || next === page) return;
+    page = next;
+    history.replaceState(null, "", "#" + next);
+    // A name half typed in the panel left is dropped, as Esc would.
+    if (naming && naming.redraw === drawPanel) naming = null;
+    drawPages();
+    drawTabs();
+    drawPanel();
+    window.scrollTo(0, 0);
+  }
+
+  // The page follows the app's screen between the song and the song list, as the app's own
+  // ‹ Songs and Back to the song move it, from its window, a remote or this page: a song opened
+  // or gone back to shows the Song tab, the list shown over the song the Songs tab. On the View
+  // and Settings tabs the page stays where it is.
+  function followScreen(before) {
+    if (page !== "song" && page !== "songs") return;
+    const after = state.song;
+    if (!after) return;
+    const same = before && (before.key || "") === (after.key || "") && before.title === after.title;
+    if (!same && !after.browsing) goTo("song");
+    else if (same && before.browsing && !after.browsing) goTo("song");
+    else if (same && !before.browsing && after.browsing) goTo("songs");
+  }
+
+  // The tab shown, and nothing of the others.
+  function drawPages() {
+    $("page-song").hidden = page !== "song";
+    $("page-songs").hidden = page !== "songs";
+    $("page-panel").hidden = page !== "view" && page !== "settings";
+    drawPassword();
+  }
+
+  // The MIDI ports' tags, under the song's title as on the app's title row: a click on one that
+  // lists ports opens the Settings tab at that row, whose list of ports is the page's own;
+  // nothing opens on the app's screen.
   function drawMidi() {
     const box = $("midi");
     const midi = state.midi;
     box.textContent = "";
-    box.hidden = !onSong() || !midi || midi.tags.length === 0;
+    box.hidden = !state.song || !midi || midi.tags.length === 0;
     if (box.hidden) return;
     const dot = document.createElement("span");
     dot.className = "dot" + (midi.connected ? " lit" : "");
@@ -268,17 +373,30 @@
     }
   }
 
+  // The song open: its title, artist and star on the Song tab, with ‹ Songs while the app shows
+  // it, or what the app's screen shows instead; and on the Songs tab, a way back to it.
   function drawSong() {
-    drawScreen();
     drawMidi();
     const song = state.song;
-    $("song-name").textContent = song
+    $("song-none").hidden = !!song;
+    $("songs-back").hidden = !onSong();
+    $("song-browsing").hidden = !song || !song.browsing;
+    const name = $("song-name");
+    name.hidden = !song;
+    name.textContent = song ? song.title : "";
+    if (song && song.artist) {
+      const artist = document.createElement("small");
+      artist.textContent = song.artist;
+      name.append(artist);
+    }
+    $("now-open").hidden = !song;
+    $("now-open-name").textContent = song
       ? song.artist
         ? song.title + "  ·  " + song.artist
         : song.title
       : "";
     const star = $("song-star");
-    star.hidden = !onSong() || !song.key;
+    star.hidden = !song || !song.key;
     if (song && song.key) {
       const starred = song.folders && song.folders.length > 0;
       star.textContent = starred ? "★" : "☆";
@@ -288,35 +406,40 @@
     }
   }
 
+  // The sidebar, View and Settings named as the app names its panels, the tab shown marked; and
+  // the Song tab's strip of its panels, while a song is open.
   function drawTabs() {
-    const nav = $("tabs");
-    nav.textContent = "";
+    for (const link of $("tabs").querySelectorAll("a[data-page]")) {
+      const name = link.dataset.page;
+      if (name === "view" || name === "settings") {
+        const panel = state.panels.find((p) => p.id === name);
+        link.hidden = !panel;
+        if (panel) $("tab-" + name).textContent = panel.title;
+      }
+      if (name === page) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+    const strip = $("strip");
+    strip.textContent = "";
+    strip.hidden = !state.song;
+    if (!state.song) return;
     const add = (id, label) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      button.classList.toggle("on", tab === id);
-      button.onclick = () => {
-        // The tab open closes its panel, as the app's tabs do.
-        tab = tab === id ? null : id;
-        localStorage.setItem("pm-admin-tab", tab || "none");
-        // A name half typed in the panel closed is dropped, as Esc would.
+      const b = button(label, () => {
+        if (sub === id) return;
+        sub = id;
+        localStorage.setItem("pm-admin-strip", sub);
         if (naming && naming.redraw === drawPanel) naming = null;
         drawTabs();
         drawPanel();
-      };
-      nav.append(button);
+      });
+      if (sub === id) b.setAttribute("aria-current", "true");
+      strip.append(b);
     };
-    const song = onSong();
-    if (song) {
-      add(LANES, t("lanes-title"));
-      add(PARTS, t("parts-title"));
-    }
-    for (const id of PANELS) {
-      const panel = state.panels.find((p) => p.id === id);
-      if (panel && (song || ON_LIST.includes(id))) add(id, panel.title);
-    }
-    if (song) add(VIEWS, t("views-title"));
+    add(LANES, t("lanes-title"));
+    add(PARTS, t("parts-title"));
+    const practice = state.panels.find((p) => p.id === "practice");
+    if (practice) add("practice", practice.title);
+    add(VIEWS, t("views-title"));
   }
 
   // -- The panels, drawn from their descriptions -----------------------------------------------
@@ -327,34 +450,26 @@
   }
 
   function drawPanelIn() {
-    const box = $("panel");
-    box.textContent = "";
-    // A tab of the song's screen is kept for it, and shows nothing on the song list.
-    if (!tab || (!onSong() && !ON_LIST.includes(tab))) {
-      box.hidden = true;
-      return;
-    }
-    box.hidden = false;
-    if (tab === VIEWS) return drawViews(box);
-    if (tab === LANES) return drawLanes(box);
-    if (tab === PARTS) return drawParts(box);
-    const panel = state.panels.find((p) => p.id === tab);
-    if (!panel) {
-      box.hidden = true;
-      return;
-    }
-    const title = document.createElement("h2");
-    title.textContent = panel.title;
-    box.append(title);
+    $("song-panel").textContent = "";
+    $("page-panel").textContent = "";
+    const id = shown();
+    if (!id) return;
+    const box = panelBox();
+    if (id === VIEWS) return drawViews(box);
+    if (id === LANES) return drawLanes(box);
+    if (id === PARTS) return drawParts(box);
+    const panel = state.panels.find((p) => p.id === id);
+    if (!panel) return;
+    // A section of the panel is a heading over its rows; one with no section has no heading.
     for (const group of panel.groups) {
-      const part = document.createElement("div");
-      part.className = "group";
+      const part = document.createElement("section");
+      part.className = "card";
+      const head = document.createElement("h2");
       if (group.section) {
-        const head = document.createElement("h3");
         head.textContent = group.section.title;
         head.title = group.section.hint;
-        part.append(head);
       }
+      part.append(head);
       for (const row of group.rows) part.append(drawRow(panel.id, row));
       box.append(part);
     }
@@ -362,27 +477,22 @@
 
   // Opens `panel`'s tab at the row whose control is `control`, and puts the focus on it.
   function showRow(panel, control) {
-    if (tab !== panel) {
-      tab = panel;
-      localStorage.setItem("pm-admin-tab", tab);
-      drawTabs();
-      drawPanel();
-    }
-    const line = $("panel").querySelector('[data-control="' + control + '"]');
+    goTo(panel);
+    const line = panelBox().querySelector('[data-control="' + control + '"]');
     if (!line) return;
     line.scrollIntoView({ block: "center" });
     const field = line.querySelector("select, button");
     if (field) field.focus();
   }
 
-  // A row: its words, and its control drawn by its kind.
+  // A row: what it is on the left (its words, its hint under them), its control on the right.
   function drawRow(panel, row) {
     const line = document.createElement("div");
     line.className = "row";
     if (row.id) line.dataset.control = row.id;
     const words = document.createElement("div");
-    words.className = "words";
-    const label = document.createElement("span");
+    words.className = "what";
+    const label = document.createElement("b");
     label.textContent = row.label;
     words.append(label);
     if (row.hint) {
@@ -391,7 +501,9 @@
       words.append(hint);
     }
     line.append(words);
-    line.append(drawControl(panel, row));
+    const control = drawControl(panel, row);
+    control.classList.add("how");
+    line.append(control);
     return line;
   }
 
@@ -420,23 +532,28 @@
     const id = row.id;
     switch (control.kind) {
       case "switch": {
-        const b = button(control.on ? t("switch-on") : t("switch-off"), () =>
-          set(panel, id, !control.on),
-        );
-        b.className = "switch" + (control.on ? " on" : "");
-        b.setAttribute("aria-pressed", control.on ? "true" : "false");
+        // One press sets it, lit while on; its state said in words to a pointer and a reader.
+        const b = button("", () => set(panel, id, !control.on), "switch");
+        b.setAttribute("role", "switch");
+        b.setAttribute("aria-checked", control.on ? "true" : "false");
+        b.setAttribute("aria-label", row.label);
+        b.title = control.on ? t("switch-on") : t("switch-off");
         box.append(b);
         break;
       }
       case "unavailable": {
         // A switch greyed out, off: what it needs is missing, as the row's hint says.
-        const b = button(t("switch-off"), () => {});
-        b.className = "switch";
+        const b = button("", () => {}, "switch");
+        b.setAttribute("role", "switch");
+        b.setAttribute("aria-checked", "false");
+        b.setAttribute("aria-label", row.label);
+        b.title = t("switch-off");
         b.disabled = true;
         box.append(b);
         break;
       }
       case "stepper": {
+        box.classList.add("stepper");
         box.append(button("−", () => set(panel, id, "down"), "step"));
         const value = document.createElement("span");
         value.className = "value";
@@ -461,13 +578,18 @@
           };
           box.append(select);
         } else {
+          // Three or fewer side by side, a segmented control.
+          const group = document.createElement("div");
+          group.className = "segmented";
           control.options.forEach((option, at) => {
             const b = button(option.label, () =>
               set(panel, id, option.id !== undefined ? option.id : at),
             );
             b.className = "choice" + (control.chosen === at ? " on" : "");
-            box.append(b);
+            b.setAttribute("aria-pressed", control.chosen === at ? "true" : "false");
+            group.append(b);
           });
+          box.append(group);
         }
         break;
       }
@@ -542,13 +664,11 @@
 
   function drawStage() {
     const box = $("stage");
-    const stage = onSong() ? state.stage : null;
+    const stage = state.song ? state.stage : null;
     box.hidden = !stage;
-    $("stage-switch").hidden = !stage;
-    $("stage-rule").hidden = !stage;
     if (!stage) return;
-    $("stage-all").classList.toggle("on", stage.every);
-    $("stage-band").classList.toggle("on", stage.band);
+    $("stage-all").setAttribute("aria-checked", stage.every ? "true" : "false");
+    $("stage-band").setAttribute("aria-checked", stage.band ? "true" : "false");
     const shapes = $("stage-shapes");
     shapes.textContent = "";
     // Lanes stood in none of the shapes (moved by hand) select nothing.
@@ -566,7 +686,7 @@
       o.selected = shape.current;
       shapes.append(o);
     }
-    shapes.parentElement.hidden = stage.shapes.length < 2;
+    $("stage-shapes-row").hidden = stage.shapes.length < 2;
     const area = $("stage-area");
     area.style.setProperty("--aspect", String(stage.aspect || 16 / 9));
     area.textContent = "";
@@ -1439,7 +1559,7 @@
 
   function drawBar() {
     const bar = $("bar");
-    bar.hidden = !onSong();
+    bar.hidden = !state.song;
     if (!state.song) return;
     const transport = state.transport;
     const play = $("play");
@@ -1541,7 +1661,9 @@
       small.textContent = meta.join("  ·  ");
       open.append(small);
     }
-    open.onclick = () => act("POST", "/songs/open", { key: song.key });
+    open.onclick = async () => {
+      if (await act("POST", "/songs/open", { key: song.key })) goTo("song");
+    };
     const star = document.createElement("button");
     star.type = "button";
     star.className = "star" + (song.folders.length ? " on" : "");
@@ -1899,8 +2021,10 @@
       if ($("login").hidden) toast(error.message, true);
       return;
     }
+    document.body.className = "app";
     $("login").hidden = true;
-    $("admin").hidden = false;
+    $("side").hidden = false;
+    $("content").hidden = false;
     state = null;
     take(whole);
     follow();
@@ -1915,6 +2039,11 @@
     $("library-address").placeholder = t("library-address");
     $("library-password").placeholder = t("library-password");
     $("library-form").addEventListener("submit", chooseLibrary);
+    $("password-form").addEventListener("submit", setPassword);
+    $("password-new").placeholder = t("password-new");
+    $("password-again").placeholder = t("password-again");
+    $("password-new").setAttribute("aria-label", t("password-new"));
+    $("password-again").setAttribute("aria-label", t("password-again"));
     $("library-find").addEventListener("click", findLibraries);
     $("library-leave").addEventListener("click", leaveLibrary);
     $("login-form").addEventListener("submit", login);
@@ -1982,8 +2111,25 @@
         closeStars();
       }
     });
-    $("songs-back").addEventListener("click", () => act("PUT", "/song/browsing", { value: true }));
-    $("song-back").addEventListener("click", () => act("PUT", "/song/browsing", { value: false }));
+    // ‹ Songs and Back to the song move the app's screen, as its own buttons do, and the page
+    // with it.
+    $("songs-back").addEventListener("click", async () => {
+      if (await act("PUT", "/song/browsing", { value: true })) goTo("songs");
+    });
+    for (const id of ["song-back", "song-back-here"]) {
+      $(id).addEventListener("click", async () => {
+        if (state.song && state.song.browsing) await act("PUT", "/song/browsing", { value: false });
+        goTo("song");
+      });
+    }
+    // The sidebar's tabs, and the address changed by hand or by Back.
+    for (const link of $("tabs").querySelectorAll("a[data-page]")) {
+      link.addEventListener("click", (event) => {
+        event.preventDefault();
+        goTo(link.dataset.page);
+      });
+    }
+    window.addEventListener("hashchange", () => goTo(location.hash.slice(1)));
     // Each an on/off button, as on the app's title row; the band's, from All parts, shows the
     // Stage with the band over it.
     $("stage-all").addEventListener("click", () =>

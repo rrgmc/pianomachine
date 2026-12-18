@@ -100,6 +100,15 @@ fn the_code_is_sent_from_the_home_network_and_a_wrong_one_is_said() {
     let wrong = Client::start(Api::new(target("111111").base(), "111111"));
     let heard = wrong.wait_heard(PATIENCE).expect("heard");
     assert_eq!(heard, Heard::Lost(Failure::Code));
+    assert!(!remote.code_refused());
+
+    // A password chosen on the app's page: the remote's code is refused, and it knows it.
+    server.set_code("Fur;Elise", true);
+    let mut remote = Remote::open(target("482913"));
+    until(&mut remote, "the code refused", Remote::code_refused);
+    let mut remote = Remote::open(target("Fur;Elise"));
+    until(&mut remote, "the state", |r| r.copy().state().is_some());
+    assert!(!remote.code_refused());
 }
 
 #[test]

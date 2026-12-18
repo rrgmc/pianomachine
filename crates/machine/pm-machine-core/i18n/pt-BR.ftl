@@ -369,6 +369,8 @@ notice-api-port-busy = Tocar de fora está desligado: a porta { $port } está em
 notice-api-this-device = Tocar de fora: este aparelho, na porta { $port }
 notice-api-home-network = Tocar de fora: a rede de casa, em { $address }
 notice-api-off = Tocar de fora está desligado
+notice-api-password = A senha da página agora é a sua
+notice-api-new-code = Um novo código: todo navegador e controle remoto o pede de novo
 # A MIDI or KAR file sent from another device, opened.
 api-song-opened = Aberto: { $file }
 
@@ -377,7 +379,9 @@ api-song-opened = Aberto: { $file }
 api-card-title = Abra o PianoMachine num celular ou num computador
 # The code the page asks for, in two groups of three digits.
 api-card-code = Código: { $code }
-api-card-hint = Na mesma rede, abra o endereço, ou aponte a câmera do celular para um dos códigos; a página pede o código uma vez
+api-card-password = Senha: a sua, escolhida na página
+api-card-new-code = Novo código
+api-card-hint = Na mesma rede, abra o endereço, ou aponte a câmera do celular para um dos códigos; a página pede o código uma vez. Para baixo, depois Enter: um novo código
 # Sob os dois códigos QR do cartão: o da página, depois o que faz do app num celular um controle remoto.
 api-card-for-browser = A página, para um navegador
 api-card-for-app = O PianoMachine num celular ou tablet, como controle remoto
@@ -387,14 +391,14 @@ api-card-for-app = O PianoMachine num celular ou tablet, como controle remoto
 remote-connect-title = Controlar outro PianoMachine
 # The address being typed, as the other app's address card shows it.
 remote-connect-address = Endereço: { $address }
-# The code being typed: the six digits on the other app's address card.
+# The code being typed: the six digits on the other app's address card, or the password chosen on its page.
 remote-connect-code = Código: { $code }
 remote-connect-go = Conectar
 remote-connect-cancel = Cancelar
 remote-connect-hint = Digite o endereço e o código que o botão Pelo celular do outro app mostra · Enter conecta · Esc fecha
 remote-connect-hint-touch = Digite o endereço e o código que o botão Pelo celular do outro app mostra
 remote-connect-no-address = Digite o endereço do outro app, como 192.168.1.5:7370
-remote-connect-code-digits = O código tem seis dígitos
+remote-connect-code-short = O código são os seis dígitos do cartão, ou a senha escolhida na página
 remote-connect-looking = Procurando na rede de casa…
 remote-connect-found = Na rede de casa
 remote-connect-app = { $name } · { $address }

@@ -66,6 +66,16 @@ pub trait Controller: Send + Sync + 'static {
         )))
     }
 
+    /// Keeps `password`, already checked ([`crate::auth::is_password`]), as what the network is
+    /// asked for from now on, in place of the code the app made (`POST /admin/password`). The
+    /// default refuses: a song library keeps the code it made.
+    fn set_password(&self, password: &str) -> Result<(), ControlError> {
+        let _ = password;
+        Err(ControlError::Unknown(
+            "no password to change here".to_owned(),
+        ))
+    }
+
     /// The song library this device uses, and how its copy stands. The default: none.
     fn song_library(&self) -> Result<crate::library::SongLibraryDto, ControlError> {
         Ok(crate::library::SongLibraryDto {

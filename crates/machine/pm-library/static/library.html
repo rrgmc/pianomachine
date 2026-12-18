@@ -2,28 +2,20 @@
 <html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/admin.css">
 <link rel="stylesheet" href="/static/library.css">
 <script id="words" type="application/json">{{words}}</script>
 <script src="/static/ui.js" defer></script>
 <script src="/static/library.js" defer></script>
 </head>
-<body>
-<div id="toasts" class="toasts"></div>
+<body class="app">
+<div id="toasts" class="toasts" aria-live="polite"></div>
 
-<!-- The library's name and its two tabs. -->
-<header class="top">
-  <h1 id="name">{{title}}</h1>
-  <nav class="tabs">
-    <button type="button" id="tab-library" data-t="tab-library"></button>
-    <button type="button" id="tab-songs" data-t="tab-songs"></button>
-  </nav>
-</header>
-
-<!-- Asked for from the network only, until the code is given. -->
-<section class="login" id="login" hidden>
+<!-- Asked for from the network only, until the code is given: the one page drawn without the
+     window. -->
+<section class="sign-in" id="login" hidden>
   <h2 data-t="login-title"></h2>
   <p class="hint" data-t="login-hint"></p>
   <form id="login-form">
@@ -34,60 +26,92 @@
   <p class="said bad" id="login-said" aria-live="polite"></p>
 </section>
 
-<main id="main" hidden>
+<!-- The app's admin page's window (its admin.css), cut to a library's two tabs, as
+     KaraokeMachine's library is its owner's page with Library first. -->
+<aside class="side" id="side">
+  <div class="who">
+    <h1 id="name">{{title}}</h1>
+    <p class="program" data-t="page-title"></p>
+  </div>
+  <nav class="tabs">
+    <a href="#library" id="tab-library"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v16M9.5 4v16M14 4v16M17.5 5l3.5 15"/></svg><span data-t="tab-library"></span></a>
+    <a href="#songs" id="tab-songs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span data-t="tab-songs"></span></a>
+  </nav>
+</aside>
+
+<div class="content" id="main" hidden>
+<main>
   <!-- The Library tab: what it is, where it is, its code, its counts, its name, who may read and
        whether it starts at sign-in. -->
-  <section id="library" class="cards" hidden>
-    <div class="card">
+  <section id="library" hidden>
+    <section class="card">
       <h2 data-t="about-title"></h2>
-      <p id="counts"></p>
-      <p class="hint" data-t="about-addresses"></p>
-      <ul id="addresses" class="addresses"></ul>
-      <p id="code-line" hidden><span data-t="about-code"></span> <strong id="code"></strong></p>
-      <p class="hint" id="code-hint" data-t="about-code-hint" hidden></p>
+      <p class="lead" id="counts"></p>
+      <div class="row">
+        <div class="what"><b data-t="about-addresses"></b></div>
+        <div class="how"><ul id="addresses" class="addresses"></ul></div>
+      </div>
+      <div class="row" id="code-line" hidden>
+        <div class="what"><b data-t="about-code"></b><small data-t="about-code-hint"></small></div>
+        <div class="how"><strong id="code"></strong></div>
+      </div>
       <p class="hint" id="version"></p>
-    </div>
-    <div class="card">
+    </section>
+
+    <section class="card">
       <h2 data-t="name-title"></h2>
       <form id="name-form" class="row">
-        <input type="text" id="name-field" maxlength="40" required>
-        <button type="submit" data-t="name-save"></button>
+        <div class="what"><input type="text" id="name-field" maxlength="40" required></div>
+        <div class="how"><button type="submit" data-t="name-save"></button></div>
       </form>
-    </div>
-    <div class="card">
+    </section>
+
+    <section class="card">
       <h2 data-t="read-title"></h2>
-      <p id="read-state"></p>
+      <div class="row">
+        <div class="what"><b id="read-state"></b></div>
+        <div class="how"><button type="button" id="read-open" data-t="read-open" hidden></button></div>
+      </div>
       <form id="read-form" class="row">
-        <input type="password" id="read-field" autocomplete="new-password" data-t-placeholder="read-new">
-        <button type="submit" class="primary" data-t="read-set"></button>
+        <div class="what"><input type="password" id="read-field" autocomplete="new-password" data-t-placeholder="read-new"></div>
+        <div class="how"><button type="submit" class="primary" data-t="read-set"></button></div>
       </form>
-      <button type="button" id="read-open" data-t="read-open" hidden></button>
-    </div>
+    </section>
+
     <!-- Starting at sign-in on the library's computer: one press switches it, as the admin page's
          switches do. Where that computer has no sign-in (Linux), what to do instead. -->
-    <div class="card" id="autostart-card" hidden>
+    <section class="card" id="autostart-card" hidden>
       <h2 data-t="autostart-title"></h2>
-      <div class="switch-row" id="autostart-row">
-        <p class="hint" data-t="autostart-hint"></p>
-        <button type="button" class="switch" id="autostart"></button>
+      <div class="row" id="autostart-row">
+        <div class="what"><small data-t="autostart-hint"></small></div>
+        <div class="how"><button type="button" class="switch" role="switch" id="autostart"></button></div>
       </div>
       <p class="hint" id="autostart-approval" data-t="autostart-approval" hidden></p>
       <p class="hint" id="autostart-instead" hidden></p>
-    </div>
+    </section>
   </section>
 
   <!-- The Songs tab: send packages, and see and take away what it holds. -->
   <section id="songs" hidden>
-    <div class="drop" id="drop">
-      <label class="button primary">
-        <span data-t="songs-send"></span>
-        <input type="file" id="send-files" multiple accept=".pmpkg" hidden>
-      </label>
-      <span class="hint" data-t="songs-send-hint"></span>
-    </div>
-    <p class="hint" id="songs-none" data-t="songs-none" hidden></p>
-    <ul class="packages" id="packages"></ul>
+    <section class="card">
+      <h2 data-t="songs-add"></h2>
+      <div class="row drop" id="drop">
+        <div class="what"><b data-t="songs-send"></b><small data-t="songs-send-hint"></small></div>
+        <div class="how">
+          <label class="button primary">
+            <span data-t="songs-pick"></span>
+            <input type="file" id="send-files" multiple accept=".pmpkg" hidden>
+          </label>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <h2 data-t="tab-songs"></h2>
+      <p class="empty" id="songs-none" data-t="songs-none" hidden></p>
+      <ul class="packages" id="packages"></ul>
+    </section>
   </section>
 </main>
+</div>
 </body>
 </html>

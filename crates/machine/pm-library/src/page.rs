@@ -1,4 +1,4 @@
-//! The library's page, at `/admin/`: the Library and Songs tabs, in the admin page's look.
+//! The library's page, at `/admin/`: the Library and Songs tabs, in the admin page's window.
 //!
 //! **One client of the routes, and nothing more**, as the app's admin page is: the document and
 //! its script (`static/library.js`) read the summary and the packages and change them through the
@@ -18,7 +18,7 @@ use sm_locale::{Catalog, Catalogs, Locale};
 const PAGE_HTML: &str = include_str!("../static/library.html");
 /// The page's script.
 const PAGE_JS: &str = include_str!("../static/library.js");
-/// The page's own stylesheet, over `sm-web-static`'s.
+/// The page's own stylesheet, over the app's admin page's window (`pm_api::page::PAGE_CSS`).
 const PAGE_CSS: &str = include_str!("../static/library.css");
 
 /// The page's words, compiled in.
@@ -50,8 +50,8 @@ pub fn routes() -> Router<ApiState> {
         )
         .route(pm_api::page::PAGE_PATH, get(page))
         .route(
-            "/static/style.css",
-            get(|| embedded("text/css; charset=utf-8", sm_web_static::STYLE_CSS)),
+            "/static/admin.css",
+            get(|| embedded("text/css; charset=utf-8", pm_api::page::PAGE_CSS)),
         )
         .route(
             "/static/ui.js",

@@ -2,121 +2,187 @@
 <html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{title}}</title>
-<link rel="stylesheet" href="/static/style.css">
 <link rel="stylesheet" href="/static/admin.css">
 <script id="words" type="application/json">{{words}}</script>
 <script src="/static/ui.js" defer></script>
 <script src="/static/admin.js" defer></script>
 </head>
-<body>
-<div id="toasts" class="toasts"></div>
+<body class="app">
+<div id="toasts" class="toasts" aria-live="polite"></div>
 
-<!-- The title row, as the app's: on the song's screen ‹ Songs and the song open with its star;
-     on the song list the app's name, and Back to the song while one is open; then the tabs. -->
-<header class="top">
-  <button type="button" class="back" id="songs-back" data-t="songs-back" hidden></button>
-  <h1 id="app-name">{{title}}</h1>
-  <div class="song-title" id="song-title">
-    <span class="name" id="song-name"></span>
-    <button type="button" class="star" id="song-star" hidden></button>
-    <button type="button" id="song-back" data-t="song-back" hidden></button>
-  </div>
-  <!-- The MIDI ports, as the app's title row shows them after the song: a dot lit while a port
-       is open, and its tags, the output's listing the ports on the app's screen. -->
-  <span class="midi" id="midi" hidden></span>
-  <!-- All parts and the parts band, between the ports and the tabs as on the app's title row:
-       two buttons, each filled in the app's amber while on, a thin rule after them. -->
-  <span class="views-switch" id="stage-switch" hidden>
-    <button type="button" id="stage-band" data-t="stage-band"></button>
-    <button type="button" id="stage-all" data-t="stage-all"></button>
-  </span>
-  <span class="rule" id="stage-rule" hidden></span>
-  <nav class="tabs" id="tabs"></nav>
-  <span class="live" id="live" hidden data-t="live-lost"></span>
-</header>
-
-<!-- Asked for from the network only, until the code is given. -->
-<section class="login" id="login" hidden>
+<!-- Asked for from the network only, until the code is given: the one page drawn without the
+     window. -->
+<section class="sign-in" id="login" hidden>
   <h2 data-t="login-title"></h2>
   <p class="hint" data-t="login-hint"></p>
   <form id="login-form">
-    <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code"
-           pattern="[0-9 ]{6,7}" maxlength="7" required autofocus>
+    <input type="password" name="code" autocomplete="current-password" maxlength="64" required autofocus>
     <button class="primary" type="submit" data-t="login-send"></button>
   </form>
   <p class="said bad" id="login-said" aria-live="polite"></p>
 </section>
 
-<!-- One screen at a time, as the app: the song's (the Stage and the panel a tab opens) or the
-     song list (with the View or Settings panel beside it). -->
-<main class="admin" id="admin" hidden>
-  <!-- Where the app draws the notes: a small map of the Stage, each lane a box, never a note. -->
-  <section class="stage" id="stage" hidden>
-    <div class="stage-head">
-      <label class="shapes"><span data-t="stage-shapes"></span> <select id="stage-shapes"></select></label>
+<!-- An application window, as KaraokeMachine's owner's page: the app's name over the tabs, a
+     sidebar on a wide screen and a bar across the top on a narrow one. View and Settings take
+     their names from the app's description of them. -->
+<aside class="side" id="side" hidden>
+  <div class="who">
+    <h1 id="app-name">{{title}}</h1>
+    <p class="program" id="app-device"></p>
+  </div>
+  <nav class="tabs" id="tabs">
+    <a href="#song" data-page="song"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M7 5v9M12 5v9M17 5v9M5 14h4M10 14h4M15 14h4"/></svg><span data-t="tab-song"></span></a>
+    <a href="#songs" data-page="songs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span data-t="tab-songs"></span></a>
+    <a href="#view" data-page="view" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span id="tab-view"></span></a>
+    <a href="#settings" data-page="settings" hidden><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span id="tab-settings"></span></a>
+  </nav>
+</aside>
+
+<div class="content" id="content" hidden>
+<p class="banner banner-warn" id="live" hidden><span data-t="live-lost"></span></p>
+
+<main id="admin">
+  <!-- The Song tab: the song open, the Stage as a small map with the switches of the app's view
+       beside it, then the strip of its panels (Lanes, Parts, Practice, Views) and the one chosen. -->
+  <section id="page-song" hidden>
+    <div class="song-head">
+      <button type="button" class="quiet" id="songs-back" data-t="songs-back"></button>
+      <h2 class="title" id="song-name"></h2>
+      <button type="button" class="star" id="song-star" hidden></button>
+      <!-- The MIDI ports, as the app's title row shows them: a dot lit while a port is open, and
+           its tags, the output's and the input's opening the row that chooses it in Settings. -->
+      <div class="midi" id="midi" hidden></div>
     </div>
-    <div class="stage-area" id="stage-area"></div>
-    <p class="hint" id="stage-hint"></p>
+    <p class="banner banner-warn" id="song-browsing" hidden>
+      <span data-t="song-browsing"></span>
+      <button type="button" id="song-back-here" data-t="song-back"></button>
+    </p>
+    <p class="empty" id="song-none" data-t="song-none" hidden></p>
+
+    <!-- Where the app draws the notes: a small map of the Stage, each lane a box, never a note. -->
+    <section class="card stage" id="stage" hidden>
+      <h2 data-t="stage-title"></h2>
+      <div class="stage-body">
+        <div class="stage-area" id="stage-area"></div>
+        <div class="rows">
+          <div class="row">
+            <div class="what"><b data-t="stage-all"></b><small data-t="stage-all-hint"></small></div>
+            <div class="how"><button type="button" class="switch" role="switch" id="stage-all"></button></div>
+          </div>
+          <div class="row">
+            <div class="what"><b data-t="stage-band"></b><small data-t="stage-band-hint"></small></div>
+            <div class="how"><button type="button" class="switch" role="switch" id="stage-band"></button></div>
+          </div>
+          <div class="row" id="stage-shapes-row">
+            <div class="what"><b data-t="stage-shapes"></b></div>
+            <div class="how"><select id="stage-shapes"></select></div>
+          </div>
+        </div>
+      </div>
+      <p class="hint" id="stage-hint"></p>
+    </section>
+
+    <nav class="tabstrip" id="strip" hidden></nav>
+    <section class="panel" id="song-panel"></section>
   </section>
 
-  <!-- The panel the tabs open, beside the Stage or the songs, or above the songs at a phone's
-       width. -->
-  <section class="side" id="panel" hidden></section>
+  <!-- The Songs tab: sending songs, the song library, and the song list. -->
+  <section id="page-songs" hidden>
+    <p class="banner banner-good" id="now-open" hidden>
+      <span id="now-open-name"></span>
+      <button type="button" id="song-back" data-t="song-back"></button>
+    </p>
 
-  <section class="songs" id="songs" hidden>
-    <div class="drop" id="drop">
-      <label class="button primary">
-        <span data-t="songs-send"></span>
-        <input type="file" id="send-files" multiple accept=".pmpkg,.mid,.midi,.kar" hidden>
-      </label>
-      <span class="hint" data-t="songs-send-hint"></span>
-    </div>
+    <section class="card">
+      <h2 data-t="songs-add"></h2>
+      <div class="row drop" id="drop">
+        <div class="what"><b data-t="songs-send"></b><small data-t="songs-send-hint"></small></div>
+        <div class="how">
+          <label class="button primary">
+            <span data-t="songs-pick"></span>
+            <input type="file" id="send-files" multiple accept=".pmpkg,.mid,.midi,.kar" hidden>
+          </label>
+        </div>
+      </div>
+    </section>
+
     <!-- The song library whose packages this device lists beside its own: which, how its copy
          stands, and choosing one (docs/decisions/library.md). -->
-    <details class="song-library" id="song-library">
-      <summary><span data-t="library-title"></span>: <span id="library-now"></span></summary>
-      <div id="library-using" hidden>
-        <p class="hint" id="library-state"></p>
-        <button type="button" id="library-leave" data-t="library-leave"></button>
+    <section class="card" id="song-library">
+      <h2 data-t="library-title"></h2>
+      <div class="row" id="library-using" hidden>
+        <div class="what"><b id="library-now"></b><small id="library-state"></small></div>
+        <div class="how"><button type="button" id="library-leave" data-t="library-leave"></button></div>
       </div>
       <div id="library-choosing">
-        <p class="hint" data-t="library-hint"></p>
-        <button type="button" id="library-find" data-t="library-find"></button>
+        <div class="row">
+          <div class="what"><b data-t="library-none"></b><small data-t="library-hint"></small></div>
+          <div class="how"><button type="button" id="library-find" data-t="library-find"></button></div>
+        </div>
         <ul class="found" id="library-found"></ul>
-        <form class="tools" id="library-form">
-          <input type="text" id="library-address" autocomplete="off" required>
-          <input type="password" id="library-password" autocomplete="off" hidden>
-          <button class="primary" type="submit" data-t="library-use"></button>
+        <form class="row" id="library-form">
+          <div class="what"><b data-t="library-address-title"></b></div>
+          <div class="how">
+            <input type="text" id="library-address" autocomplete="off" required>
+            <input type="password" id="library-password" autocomplete="off" hidden>
+            <button type="submit" data-t="library-use"></button>
+          </div>
         </form>
       </div>
-    </details>
-    <div class="filters">
-      <input type="search" id="search" autocomplete="off">
-      <select id="filter"></select>
-      <select id="language"></select>
+    </section>
+
+    <section class="card">
+      <h2 data-t="tab-songs"></h2>
+      <div class="filters">
+        <input type="search" id="search" autocomplete="off">
+        <select id="filter"></select>
+        <select id="language"></select>
+      </div>
+      <div class="folder-tools" id="folder-tools">
+        <button type="button" id="folder-new" data-t="folder-new"></button>
+        <button type="button" id="folder-rename" data-t="folder-rename"></button>
+        <button type="button" id="folder-delete" data-t="folder-delete"></button>
+        <a class="button" id="favorites-download" href="/api/v1/favorites" download data-t="favorites-download"></a>
+        <label class="button">
+          <span data-t="favorites-add"></span>
+          <input type="file" id="favorites-file" accept=".json,application/json" hidden>
+        </label>
+      </div>
+      <p class="empty" id="count"></p>
+      <ul class="songs" id="rows"></ul>
+      <button type="button" class="more" id="more" hidden data-t="songs-more"></button>
+    </section>
+  </section>
+
+  <!-- The View and Settings tabs: the app's panels, drawn from its description of them. -->
+  <section class="panel" id="page-panel" hidden></section>
+
+  <!-- On the Settings tab, under the app's panel: the password the home network is asked for,
+       KaraokeMachine's Access (docs/decisions/interface.md). -->
+  <section class="card" id="password-card" hidden>
+    <h2 data-t="password-title"></h2>
+    <div class="row">
+      <div class="what"><b id="password-now"></b><small id="password-now-hint"></small></div>
     </div>
-    <div class="folder-tools" id="folder-tools">
-      <button type="button" id="folder-new" data-t="folder-new"></button>
-      <button type="button" id="folder-rename" data-t="folder-rename"></button>
-      <button type="button" id="folder-delete" data-t="folder-delete"></button>
-      <a class="button" id="favorites-download" href="/api/v1/favorites" download data-t="favorites-download"></a>
-      <label class="button">
-        <span data-t="favorites-add"></span>
-        <input type="file" id="favorites-file" accept=".json,application/json" hidden>
-      </label>
-    </div>
-    <p class="count hint" id="count"></p>
-    <ul class="rows" id="rows"></ul>
-    <button type="button" class="more" id="more" hidden data-t="songs-more"></button>
+    <form class="row" id="password-form">
+      <div class="what"><b data-t="password-new"></b><small data-t="password-rules"></small></div>
+      <div class="how">
+        <input type="password" id="password-new" autocomplete="new-password" minlength="4" maxlength="64" required>
+        <input type="password" id="password-again" autocomplete="new-password" minlength="4" maxlength="64" required>
+        <button type="submit" class="primary" data-t="password-set"></button>
+      </div>
+    </form>
+    <p class="said bad" id="password-said" aria-live="polite"></p>
   </section>
 </main>
+</div>
 
 <!-- The bottom bar, as the app's: Restart, Play/Pause, the time and the seek bar, the loop and
-     the speed. -->
+     the speed; while a song is open, on every tab. -->
 <footer class="transport" id="bar" hidden>
-  <button type="button" id="restart" class="icon" data-t="bar-restart"></button>
+  <button type="button" id="restart" class="icon"></button>
   <button type="button" id="play" class="icon primary"></button>
   <span class="time" id="time">0:00</span>
   <input type="range" id="seek" min="0" max="0" value="0" step="100">
