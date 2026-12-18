@@ -1103,7 +1103,9 @@ PianoMachine built without MIDI has no switch at all.
   pressed). **Octaves**, under **Wait for me** in the Practice panel, sets it: **Its own** for
   the very key, **±1 octave**, or **Any** octave; `--wait-octaves exact|near|any` at the start.
   It is your keyboard's, so it stays as you set it for every song. Each key you strike counts for
-  one note only: where a chord has the same note in two octaves, strike two keys of it. A key
+  one note only: where a chord has the same note in two octaves beside other notes, strike two
+  keys of it. A note alone in two or more octaves (a C under a C, and nothing else) is one note:
+  any one key of it is enough. A key
   counts for the note it was played with: play the upper notes of a chord an octave low, and the
   key you struck counts for the upper note, not for the same note in the bass. Drums are
   always their own pad.
@@ -1114,8 +1116,7 @@ PianoMachine built without MIDI has no switch at all.
 - **A chord's bass can be left out.** **Bass optional**, under **Wait for me**, lets the song go
   on without a chord's lowest note when the same note is in the chord higher up (a bass A♯ under
   an A♯ above), once you have struck the rest; `--wait-bass optional` at the start. It is off at
-  first, and stays as you set it for every song. A chord of two notes an octave apart still
-  needs both.
+  first, and stays as you set it for every song.
 - **How it waits.** At a chord, every note of it must be struck; a key still held from the note
   before must be struck again. You may strike them one at a time, but each within a second of
   the one before: wait longer and the ones you struck are forgotten, so play the chord again.

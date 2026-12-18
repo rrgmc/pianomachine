@@ -1,0 +1,1 @@
+- Wait for me goes on with one key when the notes awaited are all one note in several octaves (a C under a C): striking any of them is enough.

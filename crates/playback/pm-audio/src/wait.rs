@@ -385,11 +385,25 @@ pub struct Awaited {
 }
 
 impl Awaited {
-    /// Whether every key awaited has been struck, but those [optional](Awaited::optional).
+    /// Whether every key awaited has been struck, but those [optional](Awaited::optional); or,
+    /// when the melodic keys awaited are all one note in two or more octaves, any
+    /// one of them.
     pub fn complete(&self) -> bool {
-        let needed = self.keys & !self.optional;
-        self.struck_keys & needed == needed && self.drums == self.struck_drums
+        let keys = if one_note(self.keys) {
+            self.struck_keys & self.keys != 0
+        } else {
+            let needed = self.keys & !self.optional;
+            self.struck_keys & needed == needed
+        };
+        keys && self.drums == self.struck_drums
     }
+}
+
+/// Whether `keys` are one note in two or more octaves and nothing else, as a C3 under a C4: a
+/// doubling the player hears as one note, so one key of it is enough.
+fn one_note(keys: u128) -> bool {
+    let low = keys.trailing_zeros();
+    keys.count_ones() >= 2 && bits(keys).all(|key| (u32::from(key) - low).is_multiple_of(12))
 }
 
 /// 128 keys, one bit each, shared without a lock: the low and the high 64.
@@ -497,7 +511,8 @@ impl Gate {
 
     /// Those of `keys` struck since the base. A melodic key counts struck in another octave, up to
     /// `octaves` away, each key struck standing for one key awaited only: a point with one note in
-    /// two octaves needs two keys of that note struck ([`match_keys`]), while a chord may still
+    /// two octaves beside another needs two keys of that note struck ([`match_keys`]), though one
+    /// note alone in two octaves passes with one ([`Awaited::complete`]); a chord may still
     /// be played partly an octave off; which of a note's octaves a key stands for follows where
     /// the rest of the chord was played ([`chord_shift`]). A key a bend takes a key awaited to
     /// (`bent`, by the key awaited) stands for it too. A drum key counts struck on any channel: a
@@ -773,6 +788,55 @@ mod tests {
         assert!(!gate.complete(0, 0), "C3 itself not struck");
         presses.press(48, false);
         assert!(gate.complete(0, 0));
+    }
+
+    #[test]
+    fn one_note_alone_in_several_octaves_passes_with_one_key_of_it() {
+        assert!(one_note(keys(&[48, 60])));
+        assert!(
+            one_note(keys(&[36, 60, 72])),
+            "two octaves apart and three keys"
+        );
+        assert!(!one_note(keys(&[60])), "a single key is no doubling");
+        assert!(!one_note(keys(&[48, 60, 64])), "another note beside it");
+        assert!(!one_note(keys(&[48, 61])), "not an octave");
+        assert!(!one_note(0));
+        // C3 and C4: either C passes, and it is the key struck that lights.
+        for (struck, octaves) in [(48, 0), (60, 0), (72, 1)] {
+            let presses = Arc::new(Presses::default());
+            let points = Arc::new(WaitPoints::new([(0, 48, false), (0, 60, false)]));
+            let gate = Gate::new(points, Arc::clone(&presses), 0);
+            assert!(!gate.complete(0, octaves), "nothing struck yet");
+            presses.press(struck, false);
+            assert!(gate.complete(0, octaves), "{struck} passes");
+            let lit = gate.awaited(0, octaves).unwrap().struck_keys;
+            assert_eq!(lit.count_ones(), 1);
+        }
+        // Out of reach, or another note, does not.
+        let presses = Arc::new(Presses::default());
+        let points = Arc::new(WaitPoints::new([(0, 48, false), (0, 60, false)]));
+        let gate = Gate::new(points, Arc::clone(&presses), 0);
+        presses.press(84, false);
+        presses.press(62, false);
+        assert!(!gate.complete(0, 1));
+        // A drum awaited with it is still needed.
+        let presses = Arc::new(Presses::default());
+        let points = Arc::new(WaitPoints::new([
+            (0, 48, false),
+            (0, 60, false),
+            (0, 36, true),
+        ]));
+        let gate = Gate::new(points, Arc::clone(&presses), 0);
+        presses.press(60, false);
+        assert!(!gate.complete(0, 1), "the drum still awaited");
+        presses.press(36, true);
+        assert!(gate.complete(0, 1));
+        // Transposed, the same.
+        let presses = Arc::new(Presses::default());
+        let points = Arc::new(WaitPoints::new([(0, 48, false), (0, 60, false)]));
+        let gate = Gate::new(points, Arc::clone(&presses), 0);
+        presses.press(62, false);
+        assert!(gate.complete(2, 0));
     }
 
     #[test]

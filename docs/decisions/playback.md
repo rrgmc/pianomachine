@@ -180,6 +180,14 @@ by note, with the accompaniment coming in only as each note is found.
   an E, needs two keys of that note struck, an octave apart or wherever the reach lets them be.
   One C passed both, so the octave the lane showed was never learned. The keys struck are matched
   to the keys awaited so that as many pass as can. A key struck twice is still one key.
+- **A note alone in several octaves passes with one key of it** (2026-12-17, replaces a plain
+  octave always needing both keys): a point whose keys are all one note, as a C3 under a C4 and
+  nothing else, goes on once any key of that note within the Octaves reach is struck. It is a
+  doubling heard as one note, often a second part or the other hand, and waiting for both stopped
+  the song on a note the player had played. Whatever else the point awaits, a drum, is still
+  needed; a chord with other notes beside the doubled one still needs a key for each octave. The
+  key struck is the one that turns struck. Always on: unlike a chord's doubled bass, there is no
+  chord shape left to learn by striking both.
 - **A key struck goes to the note it was played with** (2026-12-15, replaces each key going first
   to its own octave): the matching first finds the shift, in octaves, at which most of the keys
   struck are the chord's, and gives each key to the note it is at that shift. A chord with its
@@ -206,7 +214,7 @@ by note, with the accompaniment coming in only as each note is found.
   as its bass: with the switch on, the song goes on once the rest is struck, with or without it.
   A bass under the chord is often the other hand's or a second part's, and a player learning the
   chord shape should not be held on it; requiring the doubled note above keeps the switch from
-  dropping the lowest note of any chord. A plain octave of two keys always needs both. The keys
+  dropping the lowest note of any chord. The keys
   that may be left out are matched after the others, so they never take a key another needs.
   The bass is still marked awaited, and turns struck if struck. Kept in the settings.
 - **Wrong keys are ignored, and glow red** (2026-12-15, the glow): the song keeps waiting. A key
