@@ -138,6 +138,10 @@ addresses, its counts and its read password; and its packages, added, listed and
 looks like the app's admin page (`sm-web-static`'s stylesheet and toasts) and adds a package the way
 it does, a file picked or dropped, sent to the same route.
 
+*Since 2026-12-18 it is drawn in the admin page's [settings
+window](interface.md#the-admin-page-is-drawn-as-a-settings-window-as-karaokemachines-owners-page),
+its two tabs in the sidebar, with the admin page's own stylesheet; it is still a page of its own.*
+
 *Changed 2026-12-15, while building it:* it was to be the app's admin page with fewer tabs. That
 page is one script over the app's whole API, laid out as the app's screen, and would have needed a
 second mode at every turn for a host with no song, no Stage and no panels; the library's few cards

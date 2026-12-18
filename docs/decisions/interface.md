@@ -1815,6 +1815,11 @@ notes](../architecture/api.md)).
 with the app's widgets; the page stays, for a device without the app, and both are clients of the
 same routes.*
 
+*Since 2026-12-18 [the page is drawn as a settings window](#the-admin-page-is-drawn-as-a-settings-window-as-karaokemachines-owners-page),
+as KaraokeMachine's owner's page: its layout below (a title row with the tabs, the song's screen
+laid out as the app's, one screen at a time) gave way to a sidebar of tabs; what it sets, and how,
+stands.*
+
 **The app's page on the home network is an admin page: laid out as the app is, it sets up
 everything the app's panels set, picks a song, and plays, pauses and seeks it, but never draws a
 note. The notes are only ever on the app's own screen** (2026-12-13; widens [the API on the home
@@ -1937,6 +1942,49 @@ phone remote](#there-is-no-phone-remote) for a screen across the room; built the
   tag does what it does on the app, listing the ports on the app's screen, through the Settings
   row that does the same (`midi-out`, `midi-in`): the port is chosen on the app, where its list
   is, not on the page.
+
+## The admin page is drawn as a settings window, as KaraokeMachine's owner's page
+
+**The admin page looks and behaves like KaraokeMachine's owner's page since its overhaul: a
+settings window, not a copy of the app's screen. A sidebar names the tabs with an icon each (Song,
+Songs, then View and Settings, named as the app names those panels) and becomes a bar across the
+top on a phone. A section is a small heading over rows: what a setting is on the left, its control
+on the right, a hairline between rows; a switch sets on one press; what a change said is a toast at
+the foot of the window** (2026-12-18, the person's: "karaokemachine completely overhauled its
+km-admin, can we use a similar layout and flow?"; amends [the admin
+page](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes)'s layout).
+
+- **Why**: the page laid out as the app's screen was asked for while it was the only way to set up a
+  screen across the room. Since [the app is its own
+  remote](#the-app-is-its-own-remote-the-same-screen-with-no-notes), the app's own widgets are that
+  way, and the page is for a device without the app: one look across the person's two apps' pages
+  is worth more there than a second copy of the app's screen. KaraokeMachine's reasons for the window
+  hold here too: settings read as rows, a switch needs no Save, and a toast at the foot is seen
+  wherever the page is scrolled.
+- **The Song tab is the song's screen**: the song open with ‹ Songs, its star and the MIDI ports;
+  the Stage's map with All parts, the parts band and Shapes as rows beside it; then a strip of the
+  song's panels (Lanes, Parts, Practice, Views) as KaraokeMachine's Machine tab has its panes, and
+  the one chosen under it. With no song open it says to pick one on the Songs tab.
+- **The Songs tab** holds sending songs, the song library and the song list with its favorites.
+  **View and Settings** are tabs of their own, drawn from the app's descriptions as before, on any
+  screen of the app.
+- **The bottom bar stays while a song is open, on every tab**: playing, pausing and seeking are what
+  a page across the room is reached for most, and a tab of settings is no reason to lose them.
+- **The flow between the song and the list is the app's, as before**: ‹ Songs puts the app's screen
+  on its list and shows the Songs tab; *Back to the song* returns both; a song opened from the list
+  shows the Song tab; and the app moving between them by itself (its window, a remote) moves the page
+  between those two tabs. View and Settings stay put, since the person is setting something there.
+  While the app's screen shows the list over the song, the Song tab says so and offers *Back to the
+  song*.
+- **Still a script over the API, still no browser dialog.** KaraokeMachine's page is server-drawn
+  with no script; this one stays [one client of the
+  routes](#an-admin-page-on-the-home-network-sets-up-everything-but-the-notes) that follows the app
+  live, so only the look and the flow are KaraokeMachine's. The tab shown is kept in the address
+  (`#songs`), so a reload comes back to it.
+- **The song library's page wears the same window** (its Library and Songs tabs in the sidebar), as
+  KaraokeMachine's library is its owner's page: one stylesheet, the admin page's, serves both
+  ([the library's page](library.md#the-librarys-page-is-a-page-of-its-own-in-the-admin-pages-look)).
+- **The app's amber, not KaraokeMachine's**: the accent is sm-ui's dark theme's, as the app's own.
 
 ## The app is its own remote: the same screen, with no notes
 
