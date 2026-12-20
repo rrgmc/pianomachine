@@ -116,6 +116,10 @@ and the Package Builder, phones and small windows, and every key.
 - [TickTapDrum](https://github.com/rrgmc/ticktapdrum): make drum beats by tapping boxes in a grid,
   with no music knowledge needed.
 
+### Sample music packs
+
+- [karaokemachine.cc/pianomachine](https://karaokemachine.cc/pianomachine)
+
 ## Documents
 
 - [The website](https://rrgmc.github.io/pianomachine/), in English and Brazilian Portuguese.
