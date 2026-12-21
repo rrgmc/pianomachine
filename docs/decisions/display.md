@@ -1634,6 +1634,14 @@ chart and chords detected per part** (2026-12-02; experimental until 2026-12-03)
   a note's own letter would fall under a name, **the note loses the letter, not the name**: the
   letter says what one key is, the name says what the bar is, and the keyboard below says the first
   anyway.
+- **But a name never covers the notes at the play line** (2026-12-21, reported the same day):
+  a name sits just above its chord's line, which is where that chord's notes start, so as the
+  chord reached the line its plate lay on the very notes to play, and wait mode, stopping there,
+  left it on them until they were played. A name now falls with its line only down to just over
+  the letters of the notes at the play line, and waits there while its line goes on: the chord
+  being played or waited for stays named, and its notes stay readable. The last name to get there
+  stays until the next one falls onto it. Moving it sideways was not an option (see above), and
+  hiding it would lose the name just when wait mode asks for that chord.
 - **Nothing is reserved for the names** (changed 2026-12-03; the keys were inset by a slot's
   width): for a day the lanes kept a three-character slot clear of the keys, and a longer name
   was shrunk into it. Both halves were wrong. The slot took room from the keys of every lane,

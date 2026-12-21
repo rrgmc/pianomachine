@@ -10,7 +10,9 @@
 //! falls under it. Nothing is taken from the keys for it, so where a note box reaches the name the
 //! two would meet; the note gives way, not the name. [`name_boxes`] says where the names and their
 //! plates go, before the notes are drawn, and `PianoRoll` leaves the name off a note whose own
-//! letter would fall under one of them.
+//! letter would fall under one of them. **Except at the play line**: a name falls only down to
+//! just over the letters of the notes there and waits, so the notes to play always show, as when
+//! wait mode stops with a chord on the line ([`placed`]).
 //!
 //! The chords come from one of three sources ([`RollChords`]): the song's own chart
 //! ([`Song::chord_marks`], as written, the same on every lane), the chords detected from the one
@@ -39,7 +41,7 @@ use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
 use crate::text::Text;
-use crate::view::Frame;
+use crate::view::{Frame, note_letter_reach};
 
 /// Which chords the lanes show.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -300,21 +302,34 @@ pub(crate) fn along_staff<S: AsRef<str>>(
     placed
 }
 
-/// Where each of `marks` (by time) is drawn: the line's height, from `y_of`, and whether its
-/// name is drawn over it, `label_h` high. A name is left out when it would go above `top`, or
-/// over the name drawn before it (the chord before, lower down); its line is drawn all the same.
+/// Where the name of each of `marks` (by time) is drawn: the height it stands on, from `y_of`,
+/// and whether it is drawn there, `label_h` high. A name is left out when it would go above `top`,
+/// or over the name drawn before it (the chord before, lower down).
+///
+/// **No name goes below `floor`**, the height just over the letters of the notes at the play
+/// line: a name falls with its line down to it and waits there, so it never covers the notes to
+/// play, as when wait mode stops with them on the line. Only the last to reach the floor waits
+/// there, and only until the next name falling onto it would cover it.
 pub(crate) fn placed<'a>(
     marks: impl Iterator<Item = (u64, &'a str)>,
     y_of: impl Fn(u64) -> f32,
-    top: f32,
+    (top, floor): (f32, f32),
     label_h: f32,
 ) -> Vec<(f32, Option<&'a str>)> {
+    let at: Vec<(f32, &str)> = marks.map(|(t, name)| (y_of(t).min(floor), name)).collect();
+    let waiting = at.iter().rposition(|m| m.0 >= floor);
     let mut lowest_free = f32::INFINITY;
-    marks
-        .map(|(t, name)| {
-            let y = y_of(t);
+    at.iter()
+        .enumerate()
+        .map(|(i, &(y, name))| {
             let label_top = y - PAD - label_h;
-            let named = label_top >= top && y - PAD <= lowest_free;
+            let named = label_top >= top
+                && match waiting {
+                    Some(w) if i < w => false,
+                    // Gone once the next name reaches it.
+                    Some(w) if i == w => at.get(i + 1).is_none_or(|n| n.0 - PAD <= label_top),
+                    _ => y - PAD <= lowest_free,
+                };
             if named {
                 lowest_free = label_top;
             }
@@ -334,12 +349,13 @@ pub(crate) fn name_boxes<'a, S: AsRef<str>>(
 ) -> Vec<(FRect, &'a str)> {
     let (left, _) = frame.keyboard.edges();
     let h = text.line_height() * NAME_SCALE;
+    let floor = frame.line_y - note_letter_reach(frame.keyboard.white_width());
     placed(
         shown_marks(frame, marks, map)
             .into_iter()
             .map(|(t, name, _)| (t, name)),
         |t| frame.y_of(t),
-        frame.top,
+        (frame.top, floor),
         h,
     )
     .into_iter()
@@ -675,7 +691,8 @@ mod tests {
         // One pixel a microsecond, falling to 1000 at 0: the hit line.
         let y_of = |t: u64| 1_000.0 - t as f32;
         let marks = [(0u64, "C"), (5, "Cm"), (100, "G"), (990, "F")];
-        let placed = placed(marks.into_iter(), y_of, 0.0, 12.0);
+        // No floor in reach: the names as they fall.
+        let placed = placed(marks.into_iter(), y_of, (0.0, f32::INFINITY), 12.0);
         assert_eq!(
             placed,
             [
@@ -685,6 +702,31 @@ mod tests {
                 (10.0, None)
             ],
             "too close to the name below, then above the top"
+        );
+    }
+
+    #[test]
+    fn a_name_waits_above_the_notes_at_the_play_line_until_the_next_reaches_it() {
+        // One pixel a microsecond, falling to 1000 at 0: the play line; the notes' letters
+        // reach 40 above it.
+        let y_of = |t: u64| 1_000.0 - t as f32;
+        let floor = 960.0;
+        // As wait mode stops with C on the line: it waits over the notes' letters, not on them.
+        let placed_at =
+            |marks: &[(u64, &'static str)]| placed(marks.iter().copied(), y_of, (0.0, floor), 12.0);
+        assert_eq!(
+            placed_at(&[(0, "C"), (500, "G")]),
+            [(960.0, Some("C")), (500.0, Some("G"))]
+        );
+        // Of two past the floor, the later waits there; the earlier is gone.
+        assert_eq!(
+            placed_at(&[(0, "C"), (20, "Am"), (500, "G")]),
+            [(960.0, None), (960.0, Some("Am")), (500.0, Some("G"))]
+        );
+        // The next name falling onto it takes its place.
+        assert_eq!(
+            placed_at(&[(0, "C"), (50, "G")]),
+            [(960.0, None), (950.0, Some("G"))]
         );
     }
 }

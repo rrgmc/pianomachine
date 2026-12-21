@@ -297,7 +297,11 @@ above it at `NAME_SCALE`, at the lane's left on a `NAME_PLATE`, the half-clear p
 it off the notes. `roll_chords::name_boxes` places the names, and `roll_chords::placed` decides
 with no SDL which marks between now and the lookahead keep theirs: a mark whose name would rise
 past the falling area's top, or overlap the name of the mark below it, keeps only its line.
-Nothing is reserved for the names, so a name and a note's own letter can meet; the note gives way.
+Nothing is reserved for the names, so a name and a note's own letter can meet; the note gives way,
+except at the play line: no name stands lower than `view::note_letter_reach` above `Frame::line_y`,
+the most a note's letter rises above its box's bottom, so `placed` holds a name there while its
+line falls on. Only the last mark to reach that floor keeps its name there, until the name of the
+next one falling onto it would overlap it.
 `Screen::draw_stage` calls `name_boxes` for each lane before the notes are drawn and hands the
 plates to that lane's `Frame::chord_labels`, and `PianoRoll` leaves a note's letter off where
 `view::label_box` says it would fall under one (`under_chord_label`).

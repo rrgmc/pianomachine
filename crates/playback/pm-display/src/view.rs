@@ -1596,6 +1596,14 @@ pub(crate) fn note_letter_largest(white: f32) -> f32 {
         .clamp(2.0, NOTE_LETTERS_LARGEST)
 }
 
+/// How far up from its box's bottom a falling note's letter reaches, at most, on a lane whose
+/// white keys are `white` pixels wide: a sharp's letter at [`note_letter_largest`] with its sign
+/// over it, and the room under and over it. A chord's name stops this far above the play line, so
+/// the letters of the notes to play stay in sight.
+pub(crate) fn note_letter_reach(white: f32) -> f32 {
+    label_size(2.0, note_letter_largest(white), Layout::SharpAbove).1 + LABEL_MARGIN_Y
+}
+
 /// The room between a sharp's letter and the small sign set over it, in pixels.
 const SHARP_GAP_Y: f32 = 1.0;
 
