@@ -1243,7 +1243,9 @@ off|chart|part|detected|struck`) draws a faint line across a lane where each cho
 with the notes, with the chord's name above it, always at the far left of the lane and always
 the same size, however long the name is. Each name sits on a faint, half-clear plate, so it reads
 over the notes falling under it; where a note would show its own letter under a chord's name, the
-note keeps its box and loses the letter. **The song's chart** shows the chords the
+note keeps its box and loses the letter. A name never covers the notes you are about to play,
+though: as its chord reaches the moment to play, the name stops just above their letters and waits
+there, while wait mode waits too, until the next chord's name comes down to it. **The song's chart** shows the chords the
 file marks, as written, on every lane, and **the chord part** shows the chord part's chords on
 every lane. **Detected per part** names the chords each part plays
 from its own notes (`Am7`, `F#`, `C/E`, following a transposition), on the lane of the part that
@@ -1291,7 +1293,7 @@ by key number (`--input-keys 36:96`), for an instrument that is none of the usua
 **Hit line** (the View panel; off at first, or `--hit-line on`) moves the moment to play from the
 top of the keys to a thin dashed green line a little above them: play as a note crosses the line,
 when its key lights up. The note goes on falling to the keys after, so a late press still has it in sight, and so do the
-chord names and lines on the lanes. The boxes of the all-parts grid keep their notes falling all
+chord lines on the lanes; a chord's name waits above the line instead. The boxes of the all-parts grid keep their notes falling all
 the way to their keys: a box is small and is not there to play from.
 
 **Staff play line** (the View panel; 25% at first, or `--staff-line 33`) stands a [staff

@@ -1,0 +1,1 @@
+- A chord's name on a lane no longer covers the notes to play: it stops just above them at the play line, so wait mode no longer leaves a name over the note it waits for.
