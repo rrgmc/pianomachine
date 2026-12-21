@@ -90,7 +90,8 @@ and never copy it into a tracked file.
 ## Worktrees
 
 - **Always work in a git worktree, never in the main checkout.** Before the first edit to a tracked
-  file, use your tool's worktree command (Claude Code: `EnterWorktree`), or
-  `git worktree add -b <branch> .claude/worktrees/<branch> master`.
+  file, use your tool's worktree command (Claude Code: `EnterWorktree`), or `git fetch origin`, then
+  `git worktree add -b <branch> .claude/worktrees/<branch> origin/master`. Never branch from the
+  local `master`: merges happen on GitHub, so it is often behind.
 - Keep the main checkout on a clean `master`: no edits, builds, branch switches or commits there.
 - After merging, remove the worktree and delete its branch.
