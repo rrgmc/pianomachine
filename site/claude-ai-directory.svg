@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="54" viewBox="0 0 220 54" role="img" aria-label="Listed on Claude AI Directory">
+  <defs><linearGradient id="cad-coral" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F79E6B"/><stop offset="1" stop-color="#DE5B3B"/></linearGradient></defs>
+  <rect x="0.5" y="0.5" width="219" height="53" rx="10" fill="#FFFFFF" stroke="#E7E1D8"/>
+  <g transform="translate(12 11)">
+    <rect width="32" height="32" rx="8.32" fill="url(#cad-coral)"/>
+    <g stroke="#FFF4EC" stroke-width="2.88" stroke-linecap="round"><line x1="16" y1="16" x2="24.96" y2="16.00"/><line x1="16" y1="16" x2="22.34" y2="22.34"/><line x1="16" y1="16" x2="16.00" y2="24.96"/><line x1="16" y1="16" x2="9.66" y2="22.34"/><line x1="16" y1="16" x2="7.04" y2="16.00"/><line x1="16" y1="16" x2="9.66" y2="9.66"/><line x1="16" y1="16" x2="16.00" y2="7.04"/><line x1="16" y1="16" x2="22.34" y2="9.66"/></g>
+  </g>
+  <text x="54" y="23" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="9" font-weight="600" letter-spacing="0.9" fill="#8A7F72">LISTED ON</text>
+  <text x="54" y="41" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#1F1B17">Claude AI Directory</text>
+  
+</svg>
