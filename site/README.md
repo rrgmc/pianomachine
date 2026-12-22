@@ -22,6 +22,7 @@ task site -- --open  # ...and open it in a browser
 | `index.html` | the page in English, served at the root. No script, and every link out absolute, to GitHub |
 | `pt-BR/index.html` | the same page in Brazilian Portuguese, at `/pt-BR/`, reaching the stylesheet and the pictures as `../` |
 | `style.css` | the pages' only stylesheet. No webfont, no CDN, no external request of any kind |
+| `claude-ai-directory.svg` | the badge of the app's listing on Claude AI Directory, a copy of theirs so nothing is fetched from their server; the listing needs it on this page, linked |
 
 The script stages the rest: `images/` from `docs/images/`, `favicon.png` and `icon.png` from
 [`icon/`](../icon) (`pianomachine-256.png` and `pianomachine-1024.png`), and a `.nojekyll`.

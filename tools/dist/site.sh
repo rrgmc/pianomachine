@@ -58,7 +58,7 @@ done
 
 # -- what has to be here ---------------------------------------------------------------------------
 
-for f in "${PAGES[@]/#/site/}" site/style.css; do
+for f in "${PAGES[@]/#/site/}" site/style.css site/claude-ai-directory.svg; do
   [ -f "$f" ] || { echo "$DIST_SCRIPT: missing $f" >&2; exit 1; }
 done
 for pair in "${ICONS[@]}"; do
@@ -101,7 +101,7 @@ for page in "${PAGES[@]}"; do
   cp "site/$page" "$OUT/$page"
   dist_detail "page      site/$page"
 done
-cp site/style.css "$OUT/"
+cp site/style.css site/claude-ai-directory.svg "$OUT/"
 
 # `site/README.md` is for somebody reading the repository, not for the web.
 find docs/images -maxdepth 1 \( -name '*.png' -o -name '*.webp' \) -exec cp {} "$OUT/images/" \;
