@@ -130,6 +130,8 @@ and the Package Builder, phones and small windows, and every key.
   [`docs/plans/`](docs/plans/README.md): why it is the way it is, how it is built, and what comes
   next.
 
+[![PianoMachine - Listed on Claude AI Directory](https://www.claudeai.directory/badge/pianomachine)](https://www.claudeai.directory/launches/pianomachine)
+
 ## Credits
 
 Written in Rust with SDL3, following [KaraokeMachine](https://github.com/rrgmc/karaokemachine).
