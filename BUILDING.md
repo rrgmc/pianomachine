@@ -182,7 +182,7 @@ features that each redrew a picture would conflict on it
 
 `task site` stages the website from [`site/`](site/README.md) into `dist/site`, with the
 screenshots and icons it shows, and checks it: every relative link lands, no path is absolute, the
-page fetches nothing from another server, and the English and Portuguese pages carry the same
+page fetches nothing from another server but the directory badge, and the English and Portuguese pages carry the same
 sections, pictures and links. `task site -- --open` opens it afterwards. It needs only Git Bash, no
 Rust. A push to `master` that changes the site, its pictures or the script publishes it to
 <https://rrgmc.github.io/pianomachine/> ([`pages.yml`](.github/workflows/pages.yml)); the

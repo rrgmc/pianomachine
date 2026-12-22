@@ -58,7 +58,7 @@ done
 
 # -- what has to be here ---------------------------------------------------------------------------
 
-for f in "${PAGES[@]/#/site/}" site/style.css site/claude-ai-directory.svg; do
+for f in "${PAGES[@]/#/site/}" site/style.css; do
   [ -f "$f" ] || { echo "$DIST_SCRIPT: missing $f" >&2; exit 1; }
 done
 for pair in "${ICONS[@]}"; do
@@ -101,7 +101,7 @@ for page in "${PAGES[@]}"; do
   cp "site/$page" "$OUT/$page"
   dist_detail "page      site/$page"
 done
-cp site/style.css site/claude-ai-directory.svg "$OUT/"
+cp site/style.css "$OUT/"
 
 # `site/README.md` is for somebody reading the repository, not for the web.
 find docs/images -maxdepth 1 \( -name '*.png' -o -name '*.webp' \) -exec cp {} "$OUT/images/" \;
@@ -133,11 +133,21 @@ fi
 # behind anyone's back, and neither does the page that describes it. Ordinary `<a href="https://…">`
 # links are navigation and are left alone; this looks for what the browser *fetches*.
 FETCH='src="https?:|<link[^>]+href="https?:|url\(\s*["'"'"']?https?:'
-if grep -Eqn "$FETCH" "${SOURCES[@]}"; then
-  echo "$DIST_SCRIPT: the page would fetch something from another server:" >&2
-  grep -En "$FETCH" "${SOURCES[@]}" >&2
-  exit 1
-fi
+
+# ** One exception, by its whole address **: the badge of the app's listing on Claude AI Directory,
+# which accepts a listing only when the page loads the image from there. See
+# `docs/decisions/repository.md`. Only this `src` is taken out before the search, so anything else on
+# its line is still refused.
+BADGE='src="https://www.claudeai.directory/badge/pianomachine"'
+FETCHED=0
+for f in "${SOURCES[@]}"; do
+  if hits=$(sed "s|$BADGE||g" "$f" | grep -En "$FETCH"); then
+    [ "$FETCHED" -eq 0 ] && echo "$DIST_SCRIPT: the page would fetch something from another server:" >&2
+    echo "$hits" | sed "s|^|$f:|" >&2
+    FETCHED=1
+  fi
+done
+[ "$FETCHED" -eq 0 ] || exit 1
 
 # -- every link has to land ------------------------------------------------------------------------
 
