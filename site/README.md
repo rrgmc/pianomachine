@@ -22,7 +22,6 @@ task site -- --open  # ...and open it in a browser
 | `index.html` | the page in English, served at the root. No script, and every link out absolute, to GitHub |
 | `pt-BR/index.html` | the same page in Brazilian Portuguese, at `/pt-BR/`, reaching the stylesheet and the pictures as `../` |
 | `style.css` | the pages' only stylesheet. No webfont, no CDN, no external request of any kind |
-| `claude-ai-directory.svg` | the badge of the app's listing on Claude AI Directory, a copy of theirs so nothing is fetched from their server; the listing needs it on this page, linked |
 
 The script stages the rest: `images/` from `docs/images/`, `favicon.png` and `icon.png` from
 [`icon/`](../icon) (`pianomachine-256.png` and `pianomachine-1024.png`), and a `.nojekyll`.
@@ -51,6 +50,8 @@ it was not told about, since a page nothing stages reaches no reader.
   starting with `/` would 404 there and nowhere else; the script refuses one. The Open Graph URLs are
   the one exception, since a card scraper reads them with no page around them.
 - **Nothing is fetched from another server**: no font, no CDN, no analytics. The script refuses it.
+  The one exception, named in the script by its whole address, is the Claude AI Directory badge in
+  the footer; see [the decision](../docs/decisions/repository.md#the-website-is-a-page-per-language-that-sends-readers-to-the-release-and-the-guide).
 - **It links one download, and that is the release page.** A file's name carries the version, so a
   link to one stops resolving at the next release. The table says what each platform gets and links
   none of them.

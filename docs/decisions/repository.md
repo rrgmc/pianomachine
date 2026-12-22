@@ -74,7 +74,11 @@ keys to start, and two buttons, **Download** and **Read the guide**.
 - **The pictures are the README's**, staged from `docs/images` by the script and never committed a
   second time, so `task screenshots` redraws both, and a redraw republishes the site.
 - **No request to another server** (no font, no CDN, no analytics) and **no absolute path**, since
-  the site is served one segment down; the script refuses both.
+  the site is served one segment down; the script refuses both. **One exception** (2026-12-22): the
+  badge of the app's listing on Claude AI Directory, in the footer. The directory lists an app for
+  free only when its site loads the badge from there; a copy of the image, or the badge in the
+  README, was refused. A reader's browser therefore asks that server for one picture. The script
+  allows that one address and nothing else.
 - **The palette is the app's** (`sm_ui::Theme::DARK`, the icon, the note colors), so the screenshots
   sit in the colors they were drawn in.
 
