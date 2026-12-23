@@ -822,7 +822,9 @@ lane can stand beside lanes of keys, each player reading their own.
   the next ones, or let go well before, takes the value of how long it sounds. Notes of one chord
   with different values are written as voices, the highest stemmed up and the others down. Eighths
   and shorter in one beat are joined by beams, as printed music writes them; a short note alone
-  in its beat keeps its flag. Where a staff is silent, its rests are written: from where the last
+  in its beat keeps its flag. A beat played in thirds is a triplet: its notes and rests stand under a
+  small **3**, with a bracket where no beam joins them all, and so do swung eighths, a quarter and an
+  eighth of a triplet. Where a staff is silent, its rests are written: from where the last
   note's value ends to the next note, split at every bar line, each rest standing at the moment it
   starts, as long as the silence to the nearest sixteenth (two and a half beats are a half rest and
   an eighth rest). A gap shorter than three quarters of a sixteenth has none, so a note let go a

@@ -399,10 +399,23 @@ written end (`written_end`: the next start on its staff past the cluster window 
 sounds ¾ to 2 times that gap, else its own end), as `pm_staff::Duration::nearest` of its beats at
 `TempoMap::tempo_at` its start; one stack a value, `ClusterLayout::layout_in_key_with_duration`, its
 stem forced up for the stack reaching highest and down for the others when there are several,
-left to engraving's rule for one; a key twice keeps its longer value. A written cluster of one
-value with a flag joins the run open on its staff when it starts in the same beat
+left to engraving's rule for one; a key twice keeps its longer value. In a triplet beat the value is
+a third or two of the beat instead (`staff_triplets::Triplets::value`, a `Value`: the symbol and
+whether it is in a triplet). `Triplets::of` finds those beats once a layout, on each staff, over the
+quarter notes of the map's beats (a half-note beat cut in two, an eighth-note beat left out): the
+starts from 0.12 to 0.88 of the beat, those within `CLUSTER_US` as one, must average under 0.06 of a
+beat from its thirds and under 0.6 of their distance from its quarters. One such start alone counts
+only when `agreed`: three even notes over two beats, or two thirds of the beats within four that say
+anything in thirds, at least two. A beat none of whose notes would be written in thirds is none.
+A note that lasts past its beat makes the next, if nothing starts in it, a triplet too, and one group
+of both (`TripletBeat::into_next`). `Roll::notes_wanted` gives enough either side for a beat in
+view to come out the same in every frame. Each group is marked by `pm_staff::Tuplet::place`
+(`RollLayout::tuplets`), which leaves the bracket out when beams join its every note; what is in a
+group is told by its time, not its x, whose rounding moved a note on the edge in and out. A written
+cluster of one value with a flag joins the run open on its staff when it starts in the same beat
 (`staff_roll::beat_of`: the index of the last counted beat at or before its start plus 20 ms,
-`TempoMap::is_counted`; with no beats, the quarter by the tempo), else ends it and starts its own;
+`TempoMap::is_counted`; with no beats, the quarter by the tempo; in a triplet, that quarter), else
+ends it and starts its own;
 anything else on the staff ends it (`staff_roll::Written`). A run of two or more is beamed by
 `pm_staff::beam`: every stem turned one way (`ClusterLayout::point_stem`, away from the middle
 from the note farthest from it), one line across the natural tips leaning as the first and last
@@ -422,7 +435,9 @@ the silences between the spans, from the first wanted bar (or the first beat) to
 and no further than the notes fetched, are cut at every downbeat (`split_at_bars`), and each
 piece of `SHORTEST_REST_BEATS` (3/16 of a beat) or more is rounded to sixteenths and written
 greedily, longest first, from `REST_VALUES` (whole to sixteenth, dotted included), each rest at
-its share of the piece. A rest across a beam on its staff is moved a line gap at a time, up from a
+its share of the piece. A piece is cut again at the edges of a triplet beat (`Triplets::cut`), and what
+is in one is rounded to thirds of the beat (`THIRD_RESTS`) and laid out past the lane's edges too, so
+its mark keeps its width. A rest across a beam on its staff is moved a line gap at a time, up from a
 beam under the middle line and down from one over it, until it clears it by 0.3 gaps
 (`clear_of_beams`; `Written` keeps each beam's staff for it). `pm_staff::draw_rest` draws one
 from `rest_parts`, in line gaps from its middle step (blocks, stroked lines and blobs: the whole
