@@ -108,7 +108,8 @@ written durations with ties and rests, voices and hands, beaming and stems, and 
 instead of time-proportional spacing. Each is a heuristic that fails on some files, so it would
 also need a way to correct or curate a part, and probably a cache of the result per song (a
 `.pmpkg` could carry it). The staff view is a step that needs none of these, and stays useful if
-full notation never comes.
+full notation never comes. The libraries that could engrave it, and those that turn MIDI into a
+score, are in [`staff-libraries.md`](staff-libraries.md).
 
 ## Sources
 
