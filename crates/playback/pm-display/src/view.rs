@@ -1386,10 +1386,11 @@ impl PartView for DrumTracks {
             let track = DrumTrack::of_key(note.key);
             let slot = strip.slot_of_key(note.key);
             let color = paint.coloring.soften(strip.slot_color(slot));
-            let muted = paint.silent || frame.muted_tracks[track as usize];
+            let HitSwitch { heard, dark } =
+                HitSwitch::of(paint.silent, frame.muted_tracks[track as usize]);
             // A hit sounds from its start until it ends, or for the flash, whichever is longer:
             // the same moment that lights its pad.
-            let sounding = !muted
+            let sounding = heard
                 && note.start_us <= frame.now_us
                 && frame.now_us < note.end_us.max(note.start_us + Self::FLASH_US);
             if note.start_us <= frame.now_us {
@@ -1403,7 +1404,7 @@ impl PartView for DrumTracks {
                 }
             }
             let level = HitLevel::of_velocity(note.velocity);
-            let (fill, line) = match (paint.look, muted) {
+            let (fill, line) = match (paint.look, dark) {
                 (_, true) => (shade(color, 0.25), shade(WHITE, 0.3)),
                 (Look::Bright, false) => (color, WHITE),
                 (Look::Dim, false) => (shade(color, 0.45), shade(WHITE, 0.55)),
@@ -1442,6 +1443,27 @@ impl PartView for DrumTracks {
         }
         pen.draw(canvas)?;
         draw_faded(canvas, faded, paint.faded)
+    }
+}
+
+/// What the switches make of a falling drum hit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct HitSwitch {
+    /// Whether it is heard, so it lights itself and its pad as it sounds.
+    heard: bool,
+    /// Whether it falls dark, as its pad is drawn.
+    dark: bool,
+}
+
+impl HitSwitch {
+    /// A hit of a part that is `silent`, or of a drum switched `off` on its pad, is not heard.
+    /// Only the drum switched off falls dark: a silent part may be the one the player carries (its
+    /// lane's I play), so its hits keep their color to be read, as the notes of a silent part do.
+    fn of(silent: bool, off: bool) -> Self {
+        Self {
+            heard: !silent && !off,
+            dark: off,
+        }
     }
 }
 
@@ -2132,6 +2154,19 @@ mod tests {
             pale_edge.0 < 100 && pale_edge.1 < 100,
             "{pale_edge:?} is dark"
         );
+    }
+
+    #[test]
+    fn a_silent_parts_hits_keep_their_color_and_light_nothing_and_a_muted_drums_fall_dark() {
+        let switch = |heard, dark| HitSwitch { heard, dark };
+        assert_eq!(HitSwitch::of(false, false), switch(true, false));
+        assert_eq!(
+            HitSwitch::of(true, false),
+            switch(false, false),
+            "the player's own part (I play) is there to be read"
+        );
+        assert_eq!(HitSwitch::of(false, true), switch(false, true));
+        assert_eq!(HitSwitch::of(true, true), switch(false, true));
     }
 
     #[test]

@@ -555,6 +555,8 @@ part by `Screen::for_song`:
   hi-hat, snare, kick, toms, cymbals, other), in `DrumTrack::color` whatever the scheme, each
   hit lighter or darker by its `HitLevel` (`HitLevel::fill`), with a white line at its top or
   bottom (`level_line`) when the hit is tall enough for one; its melodic notes, if any, go to the lane.
+  `HitSwitch` says what the switches make of a hit: one of a silent part keeps its color and lights
+  nothing, and only one of a drum switched off on its pad is drawn dark.
 
 **Lanes have a kind** (`LaneKind`): `Keys`, `Drums` for a lane where the only parts
 falling are drum parts (`Screen::lane_kinds`; the every lane has every part, so it is keys in
