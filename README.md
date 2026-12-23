@@ -1,4 +1,8 @@
-# PianoMachine
+<h1>
+  <img src="icon/pianomachine-256.png" width="48" align="absmiddle"
+       alt="The PianoMachine icon: an amber note falling onto an amber key of a small keyboard">
+  PianoMachine
+</h1>
 
 Learn to play songs from MIDI and KAR files, on any instrument.
 
