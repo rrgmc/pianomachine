@@ -1,7 +1,7 @@
 //! A lane of notes drawn on a staff that scrolls sideways: every note of the lane's parts placed
 //! on the staff by pitch and along it by time, moving right to left past a play line, short notes
-//! of one beat beamed ([`beat_of`]), a staff's silences written as rests ([`rests`]), with no
-//! ties; see [the
+//! of one beat beamed ([`beat_of`]), a staff's silences written as rests ([`rests`]), its triplets
+//! with their 3 ([`crate::staff_triplets`]), with no ties; see [the
 //! decision](../../../docs/decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways).
 //!
 //! **What is fixed for the song** is worked out once from the lane's notes ([`Reach::of`]): the
@@ -23,13 +23,14 @@ use std::ops::RangeInclusive;
 use pm_song::{Song, TempoMap};
 use pm_staff::{
     Beam, Clef, ClusterLayout, Duration, GrandStaffMetrics, KeySignature, NoteHead, SpelledPitch,
-    StaffMetrics, StaffStyle,
+    StaffMetrics, StaffStyle, Tuplet,
 };
 use sdl3::render::{FPoint, FRect, WindowCanvas};
 
 use crate::color::{Rgb, shade};
 use crate::screen::LOOP_MARK;
 use crate::staff_lane::LaneClef;
+use crate::staff_triplets::{Triplets, Value, third_value};
 use crate::text::Text;
 use crate::ui::Shapes;
 
@@ -472,6 +473,8 @@ pub struct RollLayout {
     pub beams: Vec<Beam>,
     /// The rests in the staves' silences ([`rests`]), none without [`Roll::durations`].
     pub rests: Vec<Rest>,
+    /// The triplets' marks, each on its staff, none without [`Roll::durations`].
+    pub tuplets: Vec<(Clef, Tuplet)>,
     /// The loop's marks in the lane: each one's x and letter.
     pub loop_marks: Vec<(f32, &'static str)>,
     /// The keys held on the player's instrument, hollow heads just left of the play line, one
@@ -532,7 +535,12 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
 
     let mut tails = Vec::new();
     let mut spots = Vec::new();
-    let mut written_out = Written::default();
+    let triplets = if roll.durations {
+        Triplets::of(roll.geometry, map, notes)
+    } else {
+        Triplets::default()
+    };
+    let mut written_out = Written::new(&triplets);
     // The cluster open on each staff: its start, and its notes.
     let mut open: Vec<(Clef, u64, Vec<RollNote>)> = Vec::new();
     for (at, note) in notes.iter().enumerate() {
@@ -594,10 +602,11 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         clusters, beams, ..
     } = written_out.finish(roll);
     let rests = if roll.durations {
-        clear_of_beams(roll.geometry, rests(roll, notes), &beams)
+        clear_of_beams(roll.geometry, rests(roll, notes, &triplets), &beams)
     } else {
         Vec::new()
     };
+    let tuplets = tuplets(roll, &triplets, &clusters, &rests, &beams);
     let beams: Vec<Beam> = beams.into_iter().map(|(_, b)| b).collect();
     // What a line keeps clear of: each cluster and rest, where it stands and how far it reaches.
     let mut taken: Vec<(f32, f32, f32)> = clusters.iter().filter_map(|(_, c)| room_of(c)).collect();
@@ -625,6 +634,7 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         clusters,
         beams,
         rests,
+        tuplets,
         loop_marks,
         held: held(roll),
         spots,
@@ -696,28 +706,50 @@ pub fn beat_of(map: &TempoMap, start_us: u64) -> u64 {
 
 /// The clusters of a lane laid out so far, and the beams across them: a run of short notes open
 /// on each staff, waiting for the note that ends it.
-#[derive(Default)]
-struct Written {
+struct Written<'a> {
+    /// The beats played in triplets.
+    triplets: &'a Triplets,
     /// The clusters, each on its staff.
     clusters: Vec<(Clef, ClusterLayout)>,
     /// The beams of the runs closed, each on its staff.
     beams: Vec<(Clef, Beam)>,
     /// The run open on each staff: the beat it is in, and where its clusters are.
-    runs: Vec<(Clef, u64, Vec<usize>)>,
+    runs: Vec<(Clef, RunBeat, Vec<usize>)>,
 }
 
-impl Written {
+/// The beat a run of short notes is in: a triplet's by its start, so the notes beamed are those
+/// its mark takes in; any other by its index ([`beat_of`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RunBeat {
+    Triplet(u64),
+    Plain(u64),
+}
+
+impl<'a> Written<'a> {
+    /// Nothing laid out yet, of a lane whose triplet beats are `triplets`.
+    fn new(triplets: &'a Triplets) -> Self {
+        Self {
+            triplets,
+            clusters: Vec::new(),
+            beams: Vec::new(),
+            runs: Vec::new(),
+        }
+    }
+
     /// Lays out the cluster `notes` on `clef`'s staff starting at `start`: written as note
     /// values with [`Roll::durations`], where one value alone with a flag joins the run of its
     /// beat on the staff, or starts one; anything else ends the run.
     fn close(&mut self, roll: &Roll, (clef, start, notes): (Clef, u64, Vec<RollNote>)) {
         let laid = if roll.durations {
-            written(roll, clef, start, &notes)
+            written(roll, self.triplets, (clef, start), &notes)
         } else {
             vec![cluster(roll, clef, start, &notes)]
         };
         let short = roll.durations && laid.len() == 1 && laid[0].stem.is_some_and(|s| s.flags > 0);
-        let beat = short.then(|| beat_of(roll.tempo_map, start));
+        let beat = short.then(|| match self.triplets.at(clef, start) {
+            Some(beat) => RunBeat::Triplet(beat.from_us),
+            None => RunBeat::Plain(beat_of(roll.tempo_map, start)),
+        });
         let run = self.runs.iter().position(|(c, ..)| *c == clef);
         match (beat, run) {
             (Some(beat), Some(at)) if self.runs[at].1 == beat => {
@@ -740,7 +772,7 @@ impl Written {
     }
 
     /// Beams the run `at` on `clef`'s staff ([`pm_staff::beam`]), two notes or more.
-    fn beam(&mut self, roll: &Roll, (clef, _, at): (Clef, u64, Vec<usize>)) {
+    fn beam(&mut self, roll: &Roll, (clef, _, at): (Clef, RunBeat, Vec<usize>)) {
         if at.len() < 2 {
             return;
         }
@@ -890,18 +922,27 @@ const REST_VALUES: [(u32, Duration); 8] = [
     (1, Duration::Sixteenth),
 ];
 
+/// The rest values in a triplet beat, longest first, each in thirds of it.
+const THIRD_RESTS: [(u32, Duration); 3] = [
+    (3, Duration::Quarter),
+    (2, third_value(2).duration),
+    (1, third_value(1).duration),
+];
+
 /// The rests of `notes` (by start, transposed, from [`Roll::notes_wanted`]) on each staff, in
 /// view: where no note on it is written as sounding, from where the last one's value ends
 /// ([`value_of`], of its [`written_end`]) to where the next starts. A silence is split at every
 /// bar line, as printed music never carries a rest over one, and each piece written as the
 /// longest values that fit in it to the nearest sixteenth ([`REST_VALUES`]), each standing at
-/// the moment it starts. A piece shorter than [`SHORTEST_REST_BEATS`] is none.
+/// the moment it starts. A piece shorter than [`SHORTEST_REST_BEATS`] is none. What of it is in
+/// a beat of `triplets` is a piece of its own, written to the nearest third of the beat, none
+/// under three quarters of one, and laid out past the lane's edges too, as its mark takes it in.
 ///
 /// A silence runs from the first bar the notes were given from, or the first beat, to the last
 /// beat, the song's end: the bars before a part comes in, and after it stops, have their rests.
 /// With no beats it runs only between notes.
 #[must_use]
-pub fn rests(roll: &Roll, notes: &[RollNote]) -> Vec<Rest> {
+pub fn rests(roll: &Roll, notes: &[RollNote], triplets: &Triplets) -> Vec<Rest> {
     let map = roll.tempo_map;
     let (wanted_from, wanted_until) = roll.notes_wanted();
     let (left, right) = roll.edges;
@@ -916,7 +957,7 @@ pub fn rests(roll: &Roll, notes: &[RollNote]) -> Vec<Rest> {
                     ..notes[at]
                 };
                 let us_per_q = f64::from(map.tempo_at(note.start_us).us_per_quarter.max(1));
-                let length = (value_of(roll, &note).beats() * us_per_q) as u64;
+                let length = (value_of(roll, triplets, clef, &note).beats() * us_per_q) as u64;
                 (note.start_us, note.start_us + length)
             })
             .collect();
@@ -940,36 +981,85 @@ pub fn rests(roll: &Roll, notes: &[RollNote]) -> Vec<Rest> {
                 silences.push((quiet, end));
             }
         }
-        for (from, until) in silences {
-            for (start, end) in split_at_bars(map, from, until) {
-                let us_per_q = f64::from(map.tempo_at(start).us_per_quarter.max(1));
-                let beats = (end - start) as f64 / us_per_q;
-                if beats < SHORTEST_REST_BEATS {
-                    continue;
-                }
-                let sixteenths = ((beats * 4.0).round() as u32).max(1);
-                let mut done = 0;
-                for (size, value) in REST_VALUES {
-                    while sixteenths - done >= size {
-                        // Spread over the piece as it is, so the last ends where it does.
-                        let at = start
-                            + ((end - start) as f64 * f64::from(done) / f64::from(sixteenths))
-                                as u64;
-                        let x = roll.x_of(at);
-                        let (lo, hi) = pm_staff::rest_extent(metrics, value);
-                        if x + hi >= left && x + lo <= right {
-                            out.push(Rest {
-                                clef,
-                                value,
-                                x,
-                                step: 4,
-                            });
-                        }
-                        done += size;
+        let pieces = silences
+            .into_iter()
+            .flat_map(|(from, until)| split_at_bars(map, from, until))
+            .flat_map(|(from, until)| triplets.cut(clef, from, until));
+        for (start, end, triplet) in pieces {
+            let us_per_q = f64::from(map.tempo_at(start).us_per_quarter.max(1));
+            let beats = (end - start) as f64 / us_per_q;
+            let (values, parts) = if triplet {
+                (&THIRD_RESTS[..], beats * 3.0)
+            } else {
+                (&REST_VALUES[..], beats * 4.0)
+            };
+            // As short a share of a third as of a sixteenth.
+            if parts < SHORTEST_REST_BEATS * 4.0 {
+                continue;
+            }
+            let parts = (parts.round() as u32).max(1);
+            let mut done = 0;
+            for &(size, value) in values {
+                while parts - done >= size {
+                    // Spread over the piece as it is, so the last ends where it does.
+                    let at =
+                        start + ((end - start) as f64 * f64::from(done) / f64::from(parts)) as u64;
+                    let x = roll.x_of(at);
+                    let (lo, hi) = pm_staff::rest_extent(metrics, value);
+                    if triplet || x + hi >= left && x + lo <= right {
+                        out.push(Rest {
+                            clef,
+                            value,
+                            x,
+                            step: 4,
+                        });
                     }
+                    done += size;
                 }
             }
         }
+    }
+    out
+}
+
+/// The marks of `triplets` on what is laid out of them, `clusters`, `rests` and `beams`, each
+/// with its staff: a 3 for each group of beats ([`Triplets::groups`]) with a note in it.
+fn tuplets(
+    roll: &Roll,
+    triplets: &Triplets,
+    clusters: &[(Clef, ClusterLayout)],
+    rests: &[Rest],
+    beams: &[(Clef, Beam)],
+) -> Vec<(Clef, Tuplet)> {
+    let mut out = Vec::new();
+    for (clef, first, last) in triplets.groups() {
+        let (x0, x1) = (roll.x_of(first.reach().0), roll.x_of(last.reach().1));
+        let metrics = metrics_of(roll.geometry, clef);
+        // A cluster stands where its lowest head does, never moved aside for a second.
+        let notes: Vec<&ClusterLayout> = clusters
+            .iter()
+            .filter(|(c, l)| *c == clef && l.notes.first().is_some_and(|n| (x0..x1).contains(&n.x)))
+            .map(|(_, l)| l)
+            .collect();
+        if notes.is_empty() {
+            continue;
+        }
+        let quiet: Vec<[f32; 4]> = rests
+            .iter()
+            .filter(|r| r.clef == clef && (x0..x1).contains(&r.x))
+            .map(|r| {
+                let (lo, hi) = pm_staff::rest_extent(metrics, r.value);
+                let (top, bottom) = pm_staff::rest_height(metrics, r.value);
+                let y = metrics.y_for_step(r.step);
+                [r.x + lo, y + top, r.x + hi, y + bottom]
+            })
+            .collect();
+        let beams: Vec<Beam> = beams
+            .iter()
+            .filter(|(c, _)| *c == clef)
+            .map(|(_, b)| *b)
+            .collect();
+        out.extend(Tuplet::place(metrics, 3, &notes, &quiet, &beams).map(|t| (clef, t)));
     }
     out
 }
@@ -1038,26 +1128,34 @@ fn split_at_bars(map: &TempoMap, from: u64, until: u64) -> Vec<(u64, u64)> {
     pieces
 }
 
-/// The value `note` is written as: the one nearest its written length ([`written_end`]), in
-/// beats of the tempo where it starts ([`Duration::nearest`]).
-fn value_of(roll: &Roll, note: &RollNote) -> Duration {
+/// The value `note` on `clef`'s staff is written as, from its written length ([`written_end`]),
+/// in beats of the tempo where it starts ([`Triplets::value`]).
+fn value_of(roll: &Roll, triplets: &Triplets, clef: Clef, note: &RollNote) -> Value {
     let us_per_q = f64::from(roll.tempo_map.tempo_at(note.start_us).us_per_quarter.max(1));
-    Duration::nearest(note.end_us.saturating_sub(note.start_us) as f64 / us_per_q)
+    let length = note.end_us.saturating_sub(note.start_us);
+    triplets.value(clef, note.start_us, length, us_per_q)
 }
 
 /// The cluster of `notes` on `clef`'s staff starting at `start_us`, written as note values
 /// ([`Roll::durations`]): one stack a value, sharing its stem, all at the cluster's x. A key
 /// twice is one head, of its longer value. Where the notes take more than one value they are
 /// voices, as engraving writes them: the stack reaching highest stems up, the others down.
-fn written(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> Vec<ClusterLayout> {
+fn written(
+    roll: &Roll,
+    triplets: &Triplets,
+    (clef, start_us): (Clef, u64),
+    notes: &[RollNote],
+) -> Vec<ClusterLayout> {
     let key = (roll.key)(start_us);
-    let mut valued: Vec<(Duration, &RollNote)> =
-        notes.iter().map(|n| (value_of(roll, n), n)).collect();
+    let mut valued: Vec<(Value, &RollNote)> = notes
+        .iter()
+        .map(|n| (value_of(roll, triplets, clef, n), n))
+        .collect();
     // Longest first, so a key twice keeps its longer value.
     valued.sort_by(|a, b| b.0.beats().total_cmp(&a.0.beats()));
     let mut keys: Vec<u8> = Vec::with_capacity(notes.len());
     // Each value's notes, and the highest key among them.
-    let mut voices: Vec<(Duration, u8, Vec<NoteHead>)> = Vec::new();
+    let mut voices: Vec<(Value, u8, Vec<NoteHead>)> = Vec::new();
     for (value, note) in valued {
         if keys.contains(&note.key) {
             continue;
@@ -1087,7 +1185,14 @@ fn written(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> Vec<Cl
         .into_iter()
         .map(|(value, top, heads)| {
             let up = apart.then_some(Some(top) == highest);
-            ClusterLayout::layout_in_key_with_duration(metrics, clef, x, &heads, key, (value, up))
+            ClusterLayout::layout_in_key_with_duration(
+                metrics,
+                clef,
+                x,
+                &heads,
+                key,
+                (value.duration, up),
+            )
         })
         .collect()
 }
@@ -1105,7 +1210,7 @@ pub struct RollStyle {
     pub beat: Rgb,
     /// The clef, brace, key signature and key changes.
     pub ink: Rgb,
-    /// The rests: quieter than the notes, as they say when not to play.
+    /// The rests, quieter than the notes as they say when not to play, and the triplets' marks.
     pub rest: Rgb,
     /// The loop's marks, as the falling lanes draw them.
     pub loop_mark: Rgb,
@@ -1206,6 +1311,9 @@ fn draw_clipped(
         let metrics = metrics_of(geometry, rest.clef);
         let at = (rest.x, rest.step);
         pm_staff::draw_rest(&mut pen, metrics, rest.value, at, style.rest);
+    }
+    for (clef, tuplet) in &layout.tuplets {
+        pm_staff::draw_tuplet(&mut pen, metrics_of(geometry, *clef), tuplet, style.rest);
     }
     for &(x, _) in &layout.loop_marks {
         pen.rect(FRect::new(x - 1.0, rect.y, 2.0, rect.h), style.loop_mark);
@@ -1961,6 +2069,54 @@ mod tests {
         );
         // Before the part comes in, the bar is a whole rest.
         assert_eq!(values(&[note(2000, 2500, 72)]), [Duration::Whole]);
+    }
+
+    #[test]
+    fn a_triplet_is_beamed_under_a_3_and_its_rests_are_thirds() {
+        let g = treble();
+        let map = three_bars();
+        let key = |_| KeySignature::C;
+        let mut r = roll(1250, &g, &key, &map);
+        r.px_per_us = 0.0002;
+        r.durations = true;
+        // Beat 1: three eighths of a triplet. Beat 2: two eighths. Beat 3: a third's rest between
+        // two notes. Beat 4: a quarter.
+        let notes = [
+            note(0, 166, 64),
+            note(166, 333, 65),
+            note(333, 500, 67),
+            note(500, 750, 64),
+            note(750, 1000, 65),
+            note(1000, 1166, 64),
+            note(1333, 1500, 65),
+            note(1500, 2000, 64),
+        ];
+        let layout = lay_out(&r, &notes);
+        // A beat of three, one of two, and one of two around the rest.
+        assert_eq!(layout.beams.len(), 4);
+        let marks: Vec<(u8, bool)> = layout
+            .tuplets
+            .iter()
+            .map(|(_, t)| (t.number, t.bracket))
+            .collect();
+        assert_eq!(marks, [(3, false), (3, true)]);
+        // The bracket runs from the first head to the last, the rest between them.
+        let rx = g.staff_for_key(64).1.note_rx;
+        let mark = layout.tuplets[1].1;
+        assert!((mark.x0 - (r.x_of(1_000_000) - rx)).abs() < 0.1);
+        assert!((mark.x1 - (r.x_of(1_333_000) + rx)).abs() < 0.1);
+        let rests: Vec<(Duration, f32)> = layout
+            .rests
+            .iter()
+            .filter(|rest| rest.x < r.x_of(1_900_000))
+            .map(|rest| (rest.value, rest.x))
+            .collect();
+        assert_eq!(rests.len(), 1);
+        assert_eq!(rests[0].0, Duration::Eighth);
+        assert!((rests[0].1 - r.x_of(1_166_000)).abs() < 0.2);
+        // Off, no marks.
+        r.durations = false;
+        assert!(lay_out(&r, &notes).tuplets.is_empty());
     }
 
     #[test]

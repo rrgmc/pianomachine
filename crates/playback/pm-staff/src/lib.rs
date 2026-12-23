@@ -8,6 +8,7 @@ mod draw;
 mod key;
 mod layout;
 mod pitch;
+mod tuplet;
 
 pub use draw::{
     StaffStyle, draw_accidental, draw_beams, draw_brace, draw_clef, draw_cluster,
@@ -20,3 +21,4 @@ pub use layout::{
     StaffMetrics, Stem, beam,
 };
 pub use pitch::{Accidental, Clef, Letter, SpelledPitch};
+pub use tuplet::{Tuplet, draw_tuplet};
