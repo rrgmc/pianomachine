@@ -2,7 +2,9 @@
 //!
 //! Each quarter-note beat of a staff is looked at by itself ([`Triplets::of`]): when the notes
 //! starting inside it stand clearly nearer its thirds than its quarters, it is a triplet, and its
-//! notes and silences are written in thirds of a beat. See [the
+//! notes and silences are written in thirds of a beat. One start alone inside a beat lands near a
+//! third by chance one time in four, so it counts only where the beats around it agree
+//! ([`agreed`]). See [the
 //! decision](../../../docs/decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways).
 
 use pm_song::TempoMap;
@@ -22,6 +24,10 @@ const CLEARLY_NEARER: f64 = 0.6;
 
 /// The longest note written in thirds, in beats: a longer one is a beat or more.
 const LONGEST: f64 = 0.85;
+
+/// How many beats either side of one are asked whether it is a triplet, when it has one start
+/// inside alone.
+const AROUND: usize = 4;
 
 /// How early a note may start, of a beat, and still be in the beat it leads into.
 const EARLY: f64 = 1.0 / 12.0;
@@ -59,6 +65,21 @@ pub struct TripletBeat {
 }
 
 impl TripletBeat {
+    /// The beat from `from_us` to `until_us` on `clef`'s staff, by itself.
+    fn new(clef: Clef, from_us: u64, until_us: u64) -> Self {
+        Self {
+            clef,
+            from_us,
+            until_us,
+            into_next: false,
+        }
+    }
+
+    /// How far into it `time_us` is, as a share of it: negative before it.
+    fn share(&self, time_us: u64) -> f64 {
+        (time_us as f64 - self.from_us as f64) / (self.until_us - self.from_us) as f64
+    }
+
     /// Whether `time_us` is in it, a little early counted in.
     #[must_use]
     pub fn holds(&self, time_us: u64) -> bool {
@@ -113,34 +134,39 @@ impl Triplets {
                 let end = written_end(geometry, notes, at);
                 lengths.push((note.start_us, end.saturating_sub(note.start_us)));
             }
+            let says: Vec<Says> = quarters
+                .iter()
+                .map(|&(from_us, until_us)| {
+                    let beat = TripletBeat::new(clef, from_us, until_us);
+                    let (from, until) = beat.reach();
+                    let shares = in_span(&starts, |&s| s, from, until)
+                        .iter()
+                        .map(|&s| beat.share(s));
+                    Says::of(&shares.collect::<Vec<f64>>())
+                })
+                .collect();
             let mut spills = false;
-            for &(from_us, until_us) in &quarters {
-                let mut beat = TripletBeat {
-                    clef,
-                    from_us,
-                    until_us,
-                    into_next: false,
-                };
-                let long = (until_us - from_us) as f64;
-                let share = |us: u64| (us as f64 - from_us as f64) / long;
+            for (i, &(from_us, until_us)) in quarters.iter().enumerate() {
+                let mut beat = TripletBeat::new(clef, from_us, until_us);
                 let (from, until) = beat.reach();
-                let inside: Vec<f64> = in_span(&starts, |&s| s, from, until)
-                    .iter()
-                    .map(|&s| share(s))
-                    .filter(|p| INSIDE.contains(p))
-                    .collect();
-                if !in_thirds(&inside) && !(spills && inside.is_empty()) {
+                let long = (until_us - from_us) as f64;
+                if !agreed(&says, i) && !(spills && says[i] == Says::Nothing) {
                     spills = false;
                     continue;
                 }
-                // A note of it that lasts past its end: from which third, and how many.
-                spills = in_span(&lengths, |l| l.0, from, until)
+                // Its notes written in thirds: from which third, and how many.
+                let mut written = in_span(&lengths, |l| l.0, from, until)
                     .iter()
-                    .any(|&(start, length)| {
-                        let length = length as f64 / long;
-                        length < LONGEST
-                            && (share(start) * 3.0).round() as i64 + i64::from(thirds(length)) > 3
-                    });
+                    .map(|&(start, length)| (beat.share(start), length as f64 / long))
+                    .filter(|&(_, length)| length < LONGEST)
+                    .map(|(at, length)| (at * 3.0).round() as i64 + i64::from(thirds(length)))
+                    .peekable();
+                // With none, a 3 would stand over plain values alone.
+                if says[i] != Says::Nothing && written.peek().is_none() {
+                    spills = false;
+                    continue;
+                }
+                spills = written.any(|end| end > 3);
                 beat.into_next = spills;
                 out.push(beat);
             }
@@ -226,6 +252,67 @@ fn thirds(beats: f64) -> u32 {
         1
     } else {
         2
+    }
+}
+
+/// What the starts in a beat say of how it is divided.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Says {
+    /// Nothing: none starts inside it.
+    Nothing,
+    /// Not in three.
+    Plain,
+    /// In three, by two starts or more.
+    Thirds,
+    /// In three, by one start alone near this third, `1` or `2`, and whether another is on the
+    /// beat.
+    One(u8, bool),
+}
+
+impl Says {
+    /// What starts at `shares` of a beat say.
+    fn of(shares: &[f64]) -> Self {
+        let inside: Vec<f64> = shares
+            .iter()
+            .copied()
+            .filter(|p| INSIDE.contains(p))
+            .collect();
+        match inside[..] {
+            [] => Self::Nothing,
+            _ if !in_thirds(&inside) => Self::Plain,
+            [p] => {
+                let on_beat = shares.iter().any(|&p| p <= INSIDE.start);
+                Self::One(if p < 0.5 { 1 } else { 2 }, on_beat)
+            }
+            _ => Self::Thirds,
+        }
+    }
+}
+
+/// Whether beat `i` of `says` is a triplet: by two starts or more in it, or by one that the beats
+/// beside it bear out. Those are three even notes over it and the next or the one before (one
+/// start in each, two thirds and one third in, and none on the beat between), or, of the beats
+/// within [`AROUND`] that say anything, itself in, two or more in three and two thirds of them.
+fn agreed(says: &[Says], i: usize) -> bool {
+    let even = |a: usize| {
+        matches!(
+            (says.get(a), says.get(a + 1)),
+            (Some(Says::One(2, true)), Some(Says::One(1, false)))
+        )
+    };
+    match says[i] {
+        Says::Nothing | Says::Plain => false,
+        Says::Thirds => true,
+        Says::One(..) => {
+            if even(i) || i > 0 && even(i - 1) {
+                return true;
+            }
+            let near = &says[i.saturating_sub(AROUND)..(i + AROUND + 1).min(says.len())];
+            let plain = near.iter().filter(|s| **s == Says::Plain).count();
+            let silent = near.iter().filter(|s| **s == Says::Nothing).count();
+            let thirds = near.len() - plain - silent;
+            thirds >= 2 && thirds >= 2 * plain
+        }
     }
 }
 
@@ -379,6 +466,18 @@ mod tests {
     }
 
     #[test]
+    fn one_start_alone_near_a_third_needs_the_beats_around_it() {
+        let map = beats(12, 500);
+        // An eighth played late among eighths, a third of the way in from its end: an eighth.
+        let notes = line(&[250, 250, 250, 250, 330, 170, 250, 250, 250, 250]);
+        assert_eq!(found(&map, &notes), []);
+        // Alone among quarters: nothing to say it is one.
+        assert_eq!(found(&map, &line(&[500, 330, 170, 500, 500])), []);
+        // Over notes of a beat or more alone, no beat is marked.
+        assert_eq!(found(&map, &line(&[333, 667, 667, 833, 500])), [(0, false)]);
+    }
+
+    #[test]
     fn three_notes_over_two_beats_are_one_group() {
         let map = beats(8, 500);
         let notes = line(&[333, 333, 334, 1000]);
@@ -391,10 +490,8 @@ mod tests {
             .collect();
         assert_eq!(groups, [(0, 1_000_000)]);
         // The last note let go in a beat nothing starts in: that beat has its rest in thirds.
-        let mut held = line(&[333, 333, 500, 1000]);
-        held.remove(2);
-        held[2].start_us = 1_500_000;
-        held[2].end_us = 2_000_000;
+        let mut held = line(&[167, 166, 333, 834, 500]);
+        held.remove(3);
         assert_eq!(found(&map, &held), [(0, true), (1, false)]);
         let triplets = Triplets::of(&treble(), &map, &held);
         assert_eq!(
