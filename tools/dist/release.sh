@@ -192,9 +192,9 @@ notes() {
   local section dl="$REPO_URL/releases/download/$TAG"
   section="$(changelog_section)"
   cat <<NOTES
-Learn to play songs from MIDI and KAR files, on any instrument. Notes fall toward an on-screen
-keyboard in time with the music. Pick the parts you play yourself; the rest of the song plays along
-as your accompaniment.
+Learn to play songs from MIDI and KAR files, on any instrument, alone or in a band rehearsal. Notes
+fall toward an on-screen keyboard in time with the music. Pick the parts you play yourself; the rest
+of the song plays along as your accompaniment.
 
 ## Download
 

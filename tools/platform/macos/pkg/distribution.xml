@@ -36,7 +36,7 @@
 
     <choice id="app" visible="true" start_selected="true" start_enabled="true"
             title="PianoMachine"
-            description="Learn to play songs from MIDI and KAR files. Opens .pmpkg song packages.">
+            description="Learn to play songs from MIDI and KAR files, alone or in a band rehearsal. Opens .pmpkg song packages.">
         <pkg-ref id="com.rrgmc.pianomachine.app"/>
     </choice>
     <choice id="builder" visible="true" start_selected="true" start_enabled="true"

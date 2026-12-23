@@ -74,8 +74,8 @@ chmod 755 "$DEST/install.sh"
   printf 'PianoMachine %s\n' "$VERSION"
   printf '=============%s\n\n' "$(printf '%*s' ${#VERSION} '' | tr ' ' '=')"
   cat <<'README'
-Learn to play songs from MIDI and KAR files, on any instrument. A build for Linux: unpack it
-anywhere and run it.
+Learn to play songs from MIDI and KAR files, on any instrument, alone or in a band rehearsal.
+A build for Linux: unpack it anywhere and run it.
 
     ./pianomachine                the app: the song browser, and a song's falling notes
     ./pianomachine song.mid       play a MIDI or KAR file at once

@@ -6,7 +6,7 @@ Type=Application
 # See `Under its icon the app is "Piano Machine"` in docs/decisions/foundations.md.
 Name=Piano Machine
 GenericName=Music practice
-Comment=Learn to play songs from MIDI and KAR files, on any instrument
+Comment=Learn to play songs from MIDI and KAR files, on any instrument, alone or in a band rehearsal
 # `%f`: one local file, which is what a double-clicked package delivers; with none it is the app.
 Exec=pianomachine %f
 # A theme name: the PNG is installed under /usr/share/icons/hicolor/256x256/apps/.

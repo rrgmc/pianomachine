@@ -233,11 +233,12 @@ Recommends: $RECOMMENDS
 Section: sound
 Priority: optional
 Homepage: https://github.com/rrgmc/pianomachine
-Description: learn to play songs from MIDI and KAR files, on any instrument
+Description: learn songs from MIDI and KAR files, on any instrument, alone or in a band
  PianoMachine shows a song's notes falling onto a keyboard, plays the other
  parts, and keeps time while you play yours, with practice aids: slower and
- faster, loops, transposing and a metronome. Songs come in .pmpkg packages,
- or as plain MIDI and KAR files.
+ faster, loops, transposing and a metronome. In a band rehearsal it shows a
+ lane for each player and plays the parts of whoever is missing. Songs come
+ in .pmpkg packages, or as plain MIDI and KAR files.
  In a small window it lays itself out as on a phone.
  .
  The package also holds the PM Package Builder, which curates MIDI and KAR

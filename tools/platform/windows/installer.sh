@@ -104,7 +104,7 @@ cat >"$GENDIR/README.txt" <<README
 PianoMachine $VERSION
 ====================
 
-Learn to play songs from MIDI and KAR files, on any instrument.
+Learn to play songs from MIDI and KAR files, on any instrument, alone or in a band rehearsal.
 
 What is installed
 -----------------
