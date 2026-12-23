@@ -166,7 +166,7 @@ readme() {
     title="PianoMachine $VERSION -- every program, in one folder"
     echo "${title//?/=}"
     echo
-    echo "Learn to play songs from MIDI and KAR files, on any instrument."
+    echo "Learn to play songs from MIDI and KAR files, on any instrument, alone or in a band rehearsal."
     echo
     echo "What is here"
     echo "------------"

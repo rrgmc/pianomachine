@@ -94,7 +94,7 @@ Name: "app"; Description: "Just PianoMachine"
 Name: "custom"; Description: "Choose what to install"; Flags: iscustom
 
 [Components]
-Name: "app"; Description: "PianoMachine -- learn to play songs from MIDI and KAR files"; Types: full app custom; Flags: checkablealone
+Name: "app"; Description: "PianoMachine -- learn MIDI and KAR songs, alone or in a band"; Types: full app custom; Flags: checkablealone
 Name: "builder"; Description: "PM Package Builder -- curate a folder of songs into packages"; Types: full
 Name: "library"; Description: "PM Library -- holds the home's songs for every PianoMachine"; Types: full
 Name: "tools"; Description: "pm-pack -- the command line over specs and packages"; Types: full

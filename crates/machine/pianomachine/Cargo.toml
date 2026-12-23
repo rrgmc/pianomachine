@@ -3,7 +3,7 @@ name = "pianomachine"
 # Two executables (the console twin below), and `cargo run -p pianomachine`, which every `task run`
 # is, has to know which: the app, as KaraokeMachine's `karaokemachine` is the default.
 default-run = "pianomachine"
-description = "Learn to play songs from MIDI and KAR files, on any instrument"
+description = "Learn to play songs from MIDI and KAR files, on any instrument, alone or in a band rehearsal"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
