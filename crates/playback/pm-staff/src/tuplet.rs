@@ -159,7 +159,7 @@ mod tests {
             Tuplet::place(&m, 3, &run, rests, beams).expect("a mark")
         };
         assert!(place(&run, &[], &[]).bracket, "flags alone");
-        let beams = beam(&m, &mut run);
+        let beams = beam(&m, &mut run, None);
         assert!(!place(&run, &[], &beams).bracket);
         assert!(place(&run[..1], &[], &beams).bracket, "one note");
         // A rest after the notes is in it, so the beam does not say it all.
