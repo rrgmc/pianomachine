@@ -131,7 +131,7 @@ impl Triplets {
                 {
                     starts.push(note.start_us);
                 }
-                let end = written_end(geometry, notes, at);
+                let end = written_end(geometry, map, notes, at);
                 lengths.push((note.start_us, end.saturating_sub(note.start_us)));
             }
             let says: Vec<Says> = quarters
@@ -431,7 +431,7 @@ mod tests {
         (0..notes.len())
             .map(|at| {
                 let start = notes[at].start_us;
-                let long = written_end(&g, notes, at) - start;
+                let long = written_end(&g, map, notes, at) - start;
                 let v = triplets.value(Clef::Treble, start, long, 500_000.0);
                 (v.duration, v.triplet)
             })

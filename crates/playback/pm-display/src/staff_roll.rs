@@ -1,7 +1,7 @@
 //! A lane of notes drawn on a staff that scrolls sideways: every note of the lane's parts placed
 //! on the staff by pitch and along it by time, moving right to left past a play line, short notes
-//! of one beat beamed ([`beat_of`]), a staff's silences written as rests ([`rests`]), its triplets
-//! with their 3 ([`crate::staff_triplets`]), with no ties; see [the
+//! of one beat or half bar beamed ([`beat_of`]), a staff's silences written as rests ([`rests`]),
+//! its triplets with their 3 ([`crate::staff_triplets`]), with no ties; see [the
 //! decision](../../../docs/decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways).
 //!
 //! **What is fixed for the song** is worked out once from the lane's notes ([`Reach::of`]): the
@@ -18,7 +18,7 @@
 //! one cluster, so a played-in chord does not smear, its notes of one value sharing a stem. Accidentals are written against the key ([`pm_staff::ClusterLayout::layout_in_key`]),
 //! on every note that differs from it, as nothing carries through a bar.
 
-use std::ops::RangeInclusive;
+use std::ops::{Range, RangeInclusive};
 
 use pm_song::{Song, TempoMap};
 use pm_staff::{
@@ -548,15 +548,15 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
     for (at, note) in notes.iter().enumerate() {
         let (end_x, start_x) = (roll.x_of(note.end_us), roll.x_of(note.start_us));
         let in_lane = end_x >= left && start_x <= right;
-        // With durations, the notes past the right edge too, as far as they are given: a beam
-        // reaching past the edge leans as it will when it is all in view.
-        if !in_lane && !(roll.durations && end_x >= left) {
+        // With durations, the notes past the edges too, as far as they are given: a beam
+        // reaching past an edge leans as it does when it is all in view.
+        if !in_lane && !roll.durations {
             continue;
         }
         // Written as long as it is read, with durations.
         let note = &RollNote {
             end_us: if roll.durations {
-                written_end(roll.geometry, notes, at)
+                written_end(roll.geometry, map, notes, at)
             } else {
                 note.end_us
             },
@@ -601,9 +601,9 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         written_out.close(roll, done);
     }
     let Written {
-        clusters,
+        mut clusters,
         starts,
-        beams,
+        mut beams,
         ..
     } = written_out.finish(roll);
     let rests = if roll.durations {
@@ -612,6 +612,9 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         Vec::new()
     };
     let tuplets = tuplets(roll, &triplets, (&clusters, &starts), &rests, &beams);
+    // What has left the lane was laid out for the beams reaching into it.
+    clusters.retain(|(_, c)| c.max_x >= left || !roll.durations);
+    beams.retain(|(_, b)| b.to.0 >= left);
     let beams: Vec<Beam> = beams.into_iter().map(|(_, b)| b).collect();
     // What a line keeps clear of: each cluster and rest, where it stands and how far it reaches.
     let mut taken: Vec<(f32, f32, f32)> = clusters.iter().filter_map(|(_, c)| room_of(c)).collect();
@@ -709,8 +712,30 @@ pub fn beat_of(map: &TempoMap, start_us: u64) -> u64 {
         .map_or(u64::MAX, |i| i as u64)
 }
 
-/// The clusters of a lane laid out so far, and the beams across them: a run of short notes open
-/// on each staff, waiting for the note that ends it.
+/// How the short notes starting at a moment are grouped for beaming when all of the group are
+/// plain eighths, as printed music beams them: by the half bar in 4/4, the whole bar in 3/4 and
+/// the half note in 2/2. The group's first beat, by index; none in another meter, where every
+/// short note is beamed by the beat ([`beat_of`]), or with no beats in `map`.
+fn eighths_group(map: &TempoMap, start_us: u64) -> Option<u64> {
+    let at = map
+        .beats
+        .partition_point(|b| b.time_us <= start_us + BEAT_EARLY_US)
+        .checked_sub(1)?;
+    let beat = map.beats[at];
+    let unit = map
+        .time_signature_at(beat.time_us)
+        .map_or(4, |s| s.denominator);
+    let into = match (beat.beats_in_bar, unit) {
+        (4, 4) => beat.beat % 2,
+        (3, 4) => beat.beat,
+        (_, 2) => 0,
+        _ => return None,
+    };
+    Some((at as u64).saturating_sub(u64::from(into)))
+}
+
+/// The clusters of a lane laid out so far, and the beams across them once it is all given
+/// ([`Written::finish`]).
 struct Written<'a> {
     /// The beats played in triplets.
     triplets: &'a Triplets,
@@ -718,18 +743,61 @@ struct Written<'a> {
     clusters: Vec<(Clef, ClusterLayout)>,
     /// When each of [`Written::clusters`] starts, in microseconds.
     starts: Vec<u64>,
-    /// The beams of the runs closed, each on its staff.
+    /// What starts at each moment on each staff, by time.
+    moments: Vec<Moment>,
+    /// The beams, each on its staff.
     beams: Vec<(Clef, Beam)>,
-    /// The run open on each staff: the beat it is in, and where its clusters are.
-    runs: Vec<(Clef, RunBeat, Vec<usize>)>,
 }
 
-/// The beat a run of short notes is in: a triplet's by its start, so the notes beamed are those
-/// its mark takes in; any other by its index ([`beat_of`]).
+/// The notes starting together on one staff, as they are written: a cluster a value.
+struct Moment {
+    /// The staff.
+    clef: Clef,
+    /// When they start, in microseconds.
+    start_us: u64,
+    /// When the longest of them ends as written, in microseconds.
+    end_us: u64,
+    /// Their clusters, in [`Written::clusters`].
+    clusters: Range<usize>,
+    /// The one of them that can be beamed: the only one with a flag.
+    short: Option<usize>,
+    /// Whether every one with a flag is a plain eighth, neither dotted nor in a triplet.
+    eighths: bool,
+}
+
+/// What a run of beamed notes is in: a triplet beat by its start, so the notes beamed are those
+/// its mark takes in; a group of eighths ([`eighths_group`]) or a beat ([`beat_of`]) by index; or
+/// a half of a beat that is a half note, by index and which.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum RunBeat {
     Triplet(u64),
-    Plain(u64),
+    Eighths(u64),
+    Beat(u64),
+    HalfBeat(u64, bool),
+}
+
+impl RunBeat {
+    /// What the short notes starting at `start_us` on `clef`'s staff are beamed in, were they
+    /// not all eighths.
+    fn of(map: &TempoMap, triplets: &Triplets, clef: Clef, start_us: u64) -> Self {
+        if let Some(beat) = triplets.at(clef, start_us) {
+            return Self::Triplet(beat.from_us);
+        }
+        let index = beat_of(map, start_us);
+        let beat = usize::try_from(index).ok().and_then(|i| map.beats.get(i));
+        match beat {
+            Some(beat)
+                if map
+                    .time_signature_at(beat.time_us)
+                    .is_some_and(|s| s.denominator == 2) =>
+            {
+                let quarter = u64::from(map.tempo_at(beat.time_us).us_per_quarter);
+                let second = start_us + BEAT_EARLY_US >= beat.time_us + quarter;
+                Self::HalfBeat(index, second)
+            }
+            _ => Self::Beat(index),
+        }
+    }
 }
 
 impl<'a> Written<'a> {
@@ -739,66 +807,114 @@ impl<'a> Written<'a> {
             triplets,
             clusters: Vec::new(),
             starts: Vec::new(),
+            moments: Vec::new(),
             beams: Vec::new(),
-            runs: Vec::new(),
         }
     }
 
     /// Lays out the cluster `notes` on `clef`'s staff starting at `start`: written as note
-    /// values with [`Roll::durations`], where one value alone with a flag joins the run of its
-    /// beat on the staff, or starts one; anything else ends the run.
+    /// values with [`Roll::durations`], to be beamed by [`Written::finish`].
     fn close(&mut self, roll: &Roll, (clef, start, notes): (Clef, u64, Vec<RollNote>)) {
-        let laid = if roll.durations {
-            written(roll, self.triplets, (clef, start), &notes)
+        let first = self.clusters.len();
+        if roll.durations {
+            let laid = written(roll, self.triplets, (clef, start), &notes);
+            let flagged = || {
+                laid.iter()
+                    .enumerate()
+                    .filter(|(_, (v, _))| v.duration.has_flag())
+            };
+            let short = flagged().next().filter(|_| flagged().count() == 1);
+            let us_per_q = f64::from(roll.tempo_map.tempo_at(start).us_per_quarter.max(1));
+            let beats = laid.iter().map(|(v, _)| v.beats()).fold(0.0, f64::max);
+            self.moments.push(Moment {
+                clef,
+                start_us: start,
+                end_us: start + (beats * us_per_q) as u64,
+                clusters: first..first + laid.len(),
+                short: short.map(|(i, _)| first + i),
+                eighths: flagged().all(|(_, (v, _))| !v.triplet && v.duration == Duration::Eighth),
+            });
+            self.clusters
+                .extend(laid.into_iter().map(|(_, c)| (clef, c)));
         } else {
-            vec![cluster(roll, clef, start, &notes)]
-        };
-        let short = roll.durations && laid.len() == 1 && laid[0].stem.is_some_and(|s| s.flags > 0);
-        let beat = short.then(|| match self.triplets.at(clef, start) {
-            Some(beat) => RunBeat::Triplet(beat.from_us),
-            None => RunBeat::Plain(beat_of(roll.tempo_map, start)),
-        });
-        let run = self.runs.iter().position(|(c, ..)| *c == clef);
-        match (beat, run) {
-            (Some(beat), Some(at)) if self.runs[at].1 == beat => {
-                self.runs[at].2.push(self.clusters.len());
-            }
-            (Some(beat), run) => {
-                if let Some(at) = run {
-                    let done = self.runs.swap_remove(at);
-                    self.beam(roll, done);
-                }
-                self.runs.push((clef, beat, vec![self.clusters.len()]));
-            }
-            (None, Some(at)) => {
-                let done = self.runs.swap_remove(at);
-                self.beam(roll, done);
-            }
-            (None, None) => {}
+            self.clusters
+                .push((clef, cluster(roll, clef, start, &notes)));
         }
-        self.starts.extend(laid.iter().map(|_| start));
-        self.clusters.extend(laid.into_iter().map(|c| (clef, c)));
+        self.starts.resize(self.clusters.len(), start);
     }
 
-    /// Beams the run `at` on `clef`'s staff ([`pm_staff::beam`]), two notes or more.
-    fn beam(&mut self, roll: &Roll, (clef, _, at): (Clef, RunBeat, Vec<usize>)) {
-        if at.len() < 2 {
-            return;
-        }
-        let mut run: Vec<ClusterLayout> = at.iter().map(|&i| self.clusters[i].1.clone()).collect();
-        let beams = pm_staff::beam(metrics_of(roll.geometry, clef), &mut run);
-        for (&i, cluster) in at.iter().zip(run) {
-            self.clusters[i].1 = cluster;
-        }
-        self.beams.extend(beams.into_iter().map(|b| (clef, b)));
-    }
-
-    /// Beams the runs still open.
+    /// Beams the short notes: on each staff, those one after another in one group of eighths
+    /// ([`eighths_group`]), or in one beat where the group has any shorter ([`RunBeat::of`]). A
+    /// moment with no short note ends the run, and so does a rest between two beats. A longer note
+    /// starting with a short one does not: it is another voice, held under or over the run.
     fn finish(mut self, roll: &Roll) -> Self {
-        for run in std::mem::take(&mut self.runs) {
-            self.beam(roll, run);
+        let map = roll.tempo_map;
+        let moments = std::mem::take(&mut self.moments);
+        for (clef, _) in roll.geometry.staves() {
+            let on = || moments.iter().filter(|m| m.clef == clef);
+            // The groups with something shorter than an eighth in them, or a triplet.
+            let mixed: Vec<u64> = on()
+                .filter(|m| !m.eighths)
+                .filter_map(|m| eighths_group(map, m.start_us))
+                .collect();
+            let mut run: Vec<&Moment> = Vec::new();
+            let mut run_beat = None;
+            // The beat of the moment before, and until when the notes so far are written.
+            let mut before = None;
+            let mut sounding_until = 0;
+            for moment in on() {
+                let start = moment.start_us;
+                let beat = RunBeat::of(map, self.triplets, clef, start);
+                let group = eighths_group(map, start).filter(|g| !mixed.contains(g));
+                let within = moment.short.map(|_| group.map_or(beat, RunBeat::Eighths));
+                let us_per_q = f64::from(map.tempo_at(start).us_per_quarter.max(1));
+                let rest =
+                    start.saturating_sub(sounding_until) as f64 >= SHORTEST_REST_BEATS * us_per_q;
+                if within.is_none() || within != run_beat || rest && before != Some(beat) {
+                    self.beam(roll, clef, &std::mem::take(&mut run));
+                }
+                if within.is_some() {
+                    run.push(moment);
+                }
+                run_beat = within;
+                before = Some(beat);
+                sounding_until = sounding_until.max(moment.end_us);
+            }
+            self.beam(roll, clef, &run);
         }
         self
+    }
+
+    /// Beams `run` on `clef`'s staff ([`pm_staff::beam`]), two moments or more. Where longer
+    /// notes start with some of them, the run's stems point the way most of those short notes'
+    /// already do, and the longer ones' the other.
+    fn beam(&mut self, roll: &Roll, clef: Clef, run: &[&Moment]) {
+        if run.len() < 2 {
+            return;
+        }
+        let shorts: Vec<usize> = run.iter().filter_map(|m| m.short).collect();
+        // Which way the short note's stem points at each moment it is beside a longer one.
+        let beside: Vec<bool> = run
+            .iter()
+            .filter(|m| m.clusters.len() > 1)
+            .filter_map(|m| self.clusters[m.short?].1.stem.map(|s| s.up))
+            .collect();
+        let ups = beside.iter().filter(|&&up| up).count();
+        let up = (!beside.is_empty()).then_some(ups * 2 >= beside.len());
+        let mut laid: Vec<ClusterLayout> =
+            shorts.iter().map(|&i| self.clusters[i].1.clone()).collect();
+        let beams = pm_staff::beam(metrics_of(roll.geometry, clef), &mut laid, up);
+        for (&i, cluster) in shorts.iter().zip(laid) {
+            self.clusters[i].1 = cluster;
+        }
+        if let Some(up) = up {
+            for moment in run {
+                for i in moment.clusters.clone().filter(|&i| Some(i) != moment.short) {
+                    self.clusters[i].1.point_stem(!up);
+                }
+            }
+        }
+        self.beams.extend(beams.into_iter().map(|b| (clef, b)));
     }
 }
 
@@ -886,12 +1002,18 @@ fn cluster(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> Cluste
     ClusterLayout::layout_in_key(metrics, clef, roll.x_of(start_us), &heads, key)
 }
 
+/// How far past the next note's start a note may sound and still be written as ending there, as a
+/// share of a beat (a quarter note), and of the time from its own start to that one: the longer
+/// of the two. Farther, it is held over the next.
+const LEGATO_SHARE: u64 = 4;
+
 /// When `notes[at]` ends as written: where the next note on its staff starts, when it sounds
-/// from three quarters of the way there to twice as far (a note let go a little early, or held
-/// into the next as a legato player does, is written as long as the beat it takes); else where
-/// it stops sounding (a note held over others, or a gap that is a rest). `notes` are by start.
+/// from three quarters of the way there to a little past it, a [`LEGATO_SHARE`] (a note let go a
+/// little early, or held into the next as a legato player does, is written as long as the beat it
+/// takes); else where it stops sounding (a note held over others, or a gap that is a rest).
+/// `notes` are by start.
 #[must_use]
-pub fn written_end(geometry: &Geometry, notes: &[RollNote], at: usize) -> u64 {
+pub fn written_end(geometry: &Geometry, map: &TempoMap, notes: &[RollNote], at: usize) -> u64 {
     let note = &notes[at];
     let (clef, _) = geometry.staff_for_key(note.key);
     let next = notes[at + 1..]
@@ -904,7 +1026,9 @@ pub fn written_end(geometry: &Geometry, notes: &[RollNote], at: usize) -> u64 {
     match next {
         Some(next) => {
             let gap = next - note.start_us;
-            if sounded * 4 >= gap * 3 && sounded <= gap * 2 {
+            let quarter = u64::from(map.tempo_at(note.start_us).us_per_quarter);
+            let legato = gap.max(quarter) / LEGATO_SHARE;
+            if sounded * 4 >= gap * 3 && sounded <= gap + legato {
                 next
             } else {
                 note.end_us
@@ -918,8 +1042,7 @@ pub fn written_end(geometry: &Geometry, notes: &[RollNote], at: usize) -> u64 {
 /// three quarters of a sixteenth, so a note let go a little early leaves none.
 const SHORTEST_REST_BEATS: f64 = 0.1875;
 
-/// The rest values, longest first, each in sixteenths: a silence is written as the longest that
-/// fit in it, one after another.
+/// The rest values, longest first, each in sixteenths.
 const REST_VALUES: [(u32, Duration); 8] = [
     (16, Duration::Whole),
     (12, Duration::DottedHalf),
@@ -938,12 +1061,107 @@ const THIRD_RESTS: [(u32, Duration); 3] = [
     (1, third_value(1).duration),
 ];
 
+/// Where a bar's beats are, in sixteenths: what [`Meter::rests`] splits a silence by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Meter {
+    /// How long the bar is.
+    bar: u32,
+    /// How long the beat a player counts is, dotted in a compound meter.
+    beat: u32,
+    /// Whether the beat is dotted, in three parts.
+    compound: bool,
+}
+
+impl Meter {
+    /// The bar holding `time_us` in `map`, and how far into it that is, in sixteenths. None with
+    /// no beats, or with beats shorter than a sixteenth.
+    fn at(map: &TempoMap, time_us: u64) -> Option<(Self, f64)> {
+        let past = map
+            .beats
+            .partition_point(|b| b.time_us <= time_us + BEAT_EARLY_US);
+        let beat = map.beats.get(past.checked_sub(1)?)?;
+        let signature = map.time_signature_at(beat.time_us);
+        let written = 16 / signature.map_or(4, |s| u32::from(s.denominator.max(1)));
+        if written == 0 {
+            return None;
+        }
+        let compound = signature.is_some_and(|s| s.is_compound());
+        let us_per_q = f64::from(map.tempo_at(time_us).us_per_quarter.max(1));
+        let into = (time_us as f64 - beat.time_us as f64) * 4.0 / us_per_q;
+        let meter = Self {
+            bar: u32::from(beat.beats_in_bar) * written,
+            beat: written * if compound { 3 } else { 1 },
+            compound,
+        };
+        Some((meter, f64::from(u32::from(beat.beat) * written) + into))
+    }
+
+    /// The longest step of the meter that starts `at` sixteenths into the bar: half the bar of
+    /// four beats, a beat, or a part of one.
+    fn step(self, at: u32) -> u32 {
+        if at.is_multiple_of(self.beat) {
+            let halves = self.bar == self.beat * 4 && at.is_multiple_of(self.beat * 2);
+            return self.beat * if halves { 2 } else { 1 };
+        }
+        let mut step = self.beat / if self.compound { 3 } else { 2 };
+        while step > 1 && !at.is_multiple_of(step) {
+            step /= 2;
+        }
+        step.max(1)
+    }
+
+    /// The rests a silence of `long` sixteenths from `at` into the bar is written as, each no
+    /// longer than the step of the meter it starts on ([`Meter::step`]), so every beat shows. A
+    /// dotted one is a dotted beat or two, or a dotted eighth from the start of a quarter. A whole
+    /// bar is one rest, of the bar's length where a value has it, else a whole.
+    fn rests(self, at: u32, long: u32) -> Vec<(u32, Duration)> {
+        if at == 0 && long == self.bar {
+            let value = REST_VALUES.into_iter().find(|&(size, _)| size == long);
+            return vec![(long, value.map_or(Duration::Whole, |(_, v)| v))];
+        }
+        let mut out = Vec::new();
+        let (mut at, end) = (at, at + long);
+        while at < end {
+            let most = self.step(at).min(end - at);
+            let fits = |&(size, value): &(u32, Duration)| {
+                let dotted = if self.compound {
+                    size.is_multiple_of(self.beat)
+                } else {
+                    size == 3 && at.is_multiple_of(4)
+                };
+                size <= most && (!value.is_dotted() || dotted)
+            };
+            // A step is a sixteenth at least, and so is the shortest value.
+            let Some(rest) = REST_VALUES.into_iter().find(fits) else {
+                break;
+            };
+            out.push(rest);
+            at += rest.0;
+        }
+        out
+    }
+}
+
+/// The values a silence of `parts` is written as, whatever the meter: the longest of `values`
+/// that fit, one after another.
+fn longest(values: &[(u32, Duration)], parts: u32) -> Vec<(u32, Duration)> {
+    let mut left = parts;
+    let mut out = Vec::new();
+    for &(size, value) in values {
+        while left >= size {
+            out.push((size, value));
+            left -= size;
+        }
+    }
+    out
+}
+
 /// The rests of `notes` (by start, transposed, from [`Roll::notes_wanted`]) on each staff, in
 /// view: where no note on it is written as sounding, from where the last one's value ends
 /// ([`value_of`], of its [`written_end`]) to where the next starts. A silence is split at every
-/// bar line, as printed music never carries a rest over one, and each piece written as the
-/// longest values that fit in it to the nearest sixteenth ([`REST_VALUES`]), each standing at
-/// the moment it starts. A piece shorter than [`SHORTEST_REST_BEATS`] is none. What of it is in
+/// bar line, as printed music never carries a rest over one, and each piece at the steps of the
+/// meter, to the nearest sixteenth ([`Meter::rests`]), each rest standing at the moment it
+/// starts. With no beats, each is the longest values that fit. A piece shorter than [`SHORTEST_REST_BEATS`] is none. What of it is in
 /// a beat of `triplets` is a piece of its own, written to the nearest third of the beat, none
 /// under three quarters of one, and laid out past the lane's edges too, as its mark takes it in.
 ///
@@ -962,7 +1180,7 @@ pub fn rests(roll: &Roll, notes: &[RollNote], triplets: &Triplets) -> Vec<Rest> 
             .filter(|&at| roll.geometry.staff_for_key(notes[at].key).0 == clef)
             .map(|at| {
                 let note = RollNote {
-                    end_us: written_end(roll.geometry, notes, at),
+                    end_us: written_end(roll.geometry, map, notes, at),
                     ..notes[at]
                 };
                 let us_per_q = f64::from(map.tempo_at(note.start_us).us_per_quarter.max(1));
@@ -997,35 +1215,38 @@ pub fn rests(roll: &Roll, notes: &[RollNote], triplets: &Triplets) -> Vec<Rest> 
         for (start, end, triplet) in pieces {
             let us_per_q = f64::from(map.tempo_at(start).us_per_quarter.max(1));
             let beats = (end - start) as f64 / us_per_q;
-            let (values, parts) = if triplet {
-                (&THIRD_RESTS[..], beats * 3.0)
-            } else {
-                (&REST_VALUES[..], beats * 4.0)
-            };
+            let parts = beats * if triplet { 3.0 } else { 4.0 };
             // As short a share of a third as of a sixteenth.
             if parts < SHORTEST_REST_BEATS * 4.0 {
                 continue;
             }
-            let parts = (parts.round() as u32).max(1);
+            let nearest = |parts: f64| (parts.round() as u32).max(1);
+            let values = if triplet {
+                longest(&THIRD_RESTS, nearest(parts))
+            } else if let Some((meter, into)) = Meter::at(map, start) {
+                // To the sixteenths of the bar, not of the silence.
+                let from = into.round().max(0.0);
+                meter.rests(from as u32, nearest(into + parts - from))
+            } else {
+                longest(&REST_VALUES, nearest(parts))
+            };
+            let parts: u32 = values.iter().map(|(size, _)| size).sum();
             let mut done = 0;
-            for &(size, value) in values {
-                while parts - done >= size {
-                    // Spread over the piece as it is, so the last ends where it does.
-                    let at =
-                        start + ((end - start) as f64 * f64::from(done) / f64::from(parts)) as u64;
-                    let x = roll.x_of(at);
-                    let (lo, hi) = pm_staff::rest_extent(metrics, value);
-                    if triplet || x + hi >= left && x + lo <= right {
-                        out.push(Rest {
-                            clef,
-                            value,
-                            start_us: at,
-                            x,
-                            step: 4,
-                        });
-                    }
-                    done += size;
+            for (size, value) in values {
+                // Spread over the piece as it is, so the last ends where it does.
+                let at = start + ((end - start) as f64 * f64::from(done) / f64::from(parts)) as u64;
+                let x = roll.x_of(at);
+                let (lo, hi) = pm_staff::rest_extent(metrics, value);
+                if triplet || x + hi >= left && x + lo <= right {
+                    out.push(Rest {
+                        clef,
+                        value,
+                        start_us: at,
+                        x,
+                        step: 4,
+                    });
                 }
+                done += size;
             }
         }
     }
@@ -1149,13 +1370,14 @@ fn value_of(roll: &Roll, triplets: &Triplets, clef: Clef, note: &RollNote) -> Va
 /// The cluster of `notes` on `clef`'s staff starting at `start_us`, written as note values
 /// ([`Roll::durations`]): one stack a value, sharing its stem, all at the cluster's x. A key
 /// twice is one head, of its longer value. Where the notes take more than one value they are
-/// voices, as engraving writes them: the stack reaching highest stems up, the others down.
+/// voices, as engraving writes them: the stack reaching highest stems up, the others down. Each
+/// stack comes with its value.
 fn written(
     roll: &Roll,
     triplets: &Triplets,
     (clef, start_us): (Clef, u64),
     notes: &[RollNote],
-) -> Vec<ClusterLayout> {
+) -> Vec<(Value, ClusterLayout)> {
     let key = (roll.key)(start_us);
     let mut valued: Vec<(Value, &RollNote)> = notes
         .iter()
@@ -1195,14 +1417,15 @@ fn written(
         .into_iter()
         .map(|(value, top, heads)| {
             let up = apart.then_some(Some(top) == highest);
-            ClusterLayout::layout_in_key_with_duration(
+            let laid = ClusterLayout::layout_in_key_with_duration(
                 metrics,
                 clef,
                 x,
                 &heads,
                 key,
                 (value.duration, up),
-            )
+            );
+            (value, laid)
         })
         .collect()
 }
@@ -1949,23 +2172,34 @@ mod tests {
             0..=8,
             0..=8,
         ));
+        // 120 beats a minute: a beat is 500 ms, and a quarter of it 125.
+        let map = TempoMap::default();
         let notes = [
             // Held into the next, legato: as long as the beat.
-            note(0, 750, 72),
+            note(0, 620, 72),
             // Let go a little early: the same.
             note(500, 900, 74),
             // A gap of half its length: a rest after it, its own length.
             note(1000, 1250, 76),
             // On the bass staff, which the treble's notes do not end.
             note(1000, 3000, 48),
-            // Held over the next for more than twice as long: its own length.
-            note(1500, 3000, 79),
-            note(1750, 2000, 77),
+            // Held over the next for a quarter of the gap, half a beat of a long one: legato.
+            note(1500, 4000, 79),
+            // Held over the next, a whole note under one on beat four: its own length.
+            note(3500, 5500, 77),
+            note(5000, 5500, 76),
+            // A short note held a quarter of a beat into the next: legato. Longer: held.
+            note(5500, 5740, 76),
+            note(5625, 6000, 77),
+            note(5750, 6000, 79),
         ];
         let ends: Vec<u64> = (0..notes.len())
-            .map(|at| written_end(&g, &notes, at) / 1000)
+            .map(|at| written_end(&g, &map, &notes, at) / 1000)
             .collect();
-        assert_eq!(ends, [500, 1000, 1250, 3000, 3000, 2000]);
+        assert_eq!(
+            ends,
+            [500, 1000, 1250, 3000, 3500, 5500, 5500, 5625, 6000, 6000]
+        );
     }
 
     #[test]
@@ -2030,15 +2264,19 @@ mod tests {
         r.durations = true;
         let layout = lay_out(&r, &notes);
         let rests: Vec<(Duration, f32)> = layout.rests.iter().map(|r| (r.value, r.x)).collect();
-        // Each at the moment its silence starts, and the silence after the eighth split at the
-        // bar: a half to it, the third bar's three beats to the song's last beat.
+        // Each at the moment it starts: the first silence split at the half bar, and the silence
+        // after the eighth at the bar: a half to it, then the third bar's three beats to the
+        // song's last beat, split at its half.
         assert_eq!(
             rests,
             [
-                (Duration::Half, r.x_of(500_000)),
-                (Duration::DottedQuarter, r.x_of(2_000_000)),
+                (Duration::Quarter, r.x_of(500_000)),
+                (Duration::Quarter, r.x_of(1_000_000)),
+                (Duration::Quarter, r.x_of(2_000_000)),
+                (Duration::Eighth, r.x_of(2_500_000)),
                 (Duration::Half, r.x_of(3_000_000)),
-                (Duration::DottedHalf, r.x_of(4_000_000)),
+                (Duration::Half, r.x_of(4_000_000)),
+                (Duration::Quarter, r.x_of(5_000_000)),
             ]
         );
         // The second bar's line stands before the rest that starts it, not through it.
@@ -2047,7 +2285,7 @@ mod tests {
             .iter()
             .find(|&&(x, bar)| bar && (x - r.x_of(2_000_000)).abs() < 20.0)
             .expect("the second bar's line");
-        let (lo, _) = pm_staff::rest_extent(g.staff_for_key(72).1, Duration::DottedQuarter);
+        let (lo, _) = pm_staff::rest_extent(g.staff_for_key(72).1, Duration::Quarter);
         assert!(bar.0 < r.x_of(2_000_000) + lo);
         // With a tail for a note's length, none: the gap says it.
         r.durations = false;
@@ -2055,7 +2293,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rest_is_the_longest_values_that_fit_and_a_short_gap_is_none() {
+    fn a_rest_fills_the_steps_of_the_meter_and_a_short_gap_is_none() {
         let g = treble();
         let map = three_bars();
         let key = |_| KeySignature::C;
@@ -2072,13 +2310,45 @@ mod tests {
         };
         // Let go a little early, a twentieth of a beat before the next: no rest.
         assert_eq!(values(&[note(0, 450, 72), note(500, 2000, 72)]), []);
-        // Two and a half beats: a half and an eighth, not one rest of the nearest value.
+        // Two and a half beats from beat two: a quarter to the half bar, then a quarter and an
+        // eighth, so the beats show.
         assert_eq!(
             values(&[note(0, 500, 72), note(1750, 2000, 72)]),
-            [Duration::Half, Duration::Eighth]
+            [Duration::Quarter, Duration::Quarter, Duration::Eighth]
         );
         // Before the part comes in, the bar is a whole rest.
         assert_eq!(values(&[note(2000, 2500, 72)]), [Duration::Whole]);
+    }
+
+    #[test]
+    fn a_silence_is_split_at_the_steps_of_its_meter() {
+        use Duration::{DottedEighth, DottedHalf, DottedQuarter, Eighth, Half, Quarter, Whole};
+        let rests = |numerator, denominator, at: u32, long| -> Vec<Duration> {
+            let map = metered(numerator, denominator);
+            let (meter, into) = Meter::at(&map, u64::from(at) * 125_000).expect("a bar");
+            assert!((into - f64::from(at)).abs() < 1e-6);
+            let rests = meter.rests(into as u32, long);
+            assert_eq!(rests.iter().map(|r| r.0).sum::<u32>(), long, "it is filled");
+            rests.into_iter().map(|r| r.1).collect()
+        };
+        // 4/4: halves only on beats one and three, quarters on a beat.
+        assert_eq!(rests(4, 4, 0, 16), [Whole]);
+        assert_eq!(rests(4, 4, 8, 8), [Half]);
+        assert_eq!(rests(4, 4, 4, 8), [Quarter, Quarter]);
+        assert_eq!(rests(4, 4, 2, 6), [Eighth, Quarter]);
+        // A dotted eighth starts a quarter; it never ends one.
+        assert_eq!(rests(4, 4, 4, 3), [DottedEighth]);
+        assert_eq!(rests(4, 4, 1, 3), [Duration::Sixteenth, Eighth]);
+        // 3/4 has no half; its whole bar is one rest, as every meter's is.
+        assert_eq!(rests(3, 4, 0, 8), [Quarter, Quarter]);
+        assert_eq!(rests(3, 4, 0, 12), [DottedHalf]);
+        assert_eq!(rests(5, 4, 0, 20), [Whole]);
+        // 6/8 and 12/8: dotted beats, and eighths inside one.
+        assert_eq!(rests(6, 8, 6, 6), [DottedQuarter]);
+        assert_eq!(rests(6, 8, 2, 4), [Eighth, Eighth]);
+        assert_eq!(rests(12, 8, 0, 18), [DottedHalf, DottedQuarter]);
+        // 2/2: a half a beat.
+        assert_eq!(rests(2, 2, 0, 12), [Half, Quarter]);
     }
 
     #[test]
@@ -2213,6 +2483,136 @@ mod tests {
         // Off, no values, no beams.
         r.durations = false;
         assert!(lay_out(&r, &notes).beams.is_empty());
+    }
+
+    /// Two bars of `numerator`/`denominator` at 120 quarter notes a minute.
+    fn metered(numerator: u8, denominator: u8) -> TempoMap {
+        TempoMap {
+            tempos: vec![pm_song::Tempo {
+                time_us: 0,
+                us_per_quarter: 500_000,
+            }],
+            time_signatures: vec![pm_song::TimeSignature {
+                time_us: 0,
+                bar: 0,
+                numerator,
+                denominator,
+            }],
+            beats: (0..numerator * 2)
+                .map(|i| Beat {
+                    time_us: u64::from(i) * 2_000_000 / u64::from(denominator),
+                    bar: u32::from(i / numerator),
+                    beat: i % numerator,
+                    beats_in_bar: numerator,
+                })
+                .collect(),
+            ..TempoMap::default()
+        }
+    }
+
+    /// How many notes each beam joins, of notes on one line lasting `sixteenths` one after
+    /// another from the start of the song, those below 0 rests.
+    fn joined(map: &TempoMap, sixteenths: &[i64]) -> Vec<usize> {
+        let g = treble();
+        let key = |_| KeySignature::C;
+        let mut r = roll(250, &g, &key, map);
+        r.edges = (0.0, 10_000.0);
+        r.durations = true;
+        let mut at = 0;
+        let mut notes = Vec::new();
+        for &long in sixteenths {
+            let until = at + long.unsigned_abs() * 125;
+            if long > 0 {
+                notes.push(note(at, until, 64));
+            }
+            at = until;
+        }
+        let layout = lay_out(&r, &notes);
+        let mut joined: Vec<usize> = Vec::new();
+        let mut end = f32::NEG_INFINITY;
+        let stem = |i: usize| layout.clusters[i].1.stem.map_or(0.0, |s| s.x);
+        for i in 1..layout.clusters.len() {
+            let to = |b: &Beam| b.from.0 == stem(i - 1) && b.to.0 == stem(i);
+            if layout.beams.iter().any(to) {
+                match joined.last_mut() {
+                    Some(n) if end == stem(i - 1) => *n += 1,
+                    _ => joined.push(2),
+                }
+                end = stem(i);
+            }
+        }
+        joined
+    }
+
+    #[test]
+    fn eighths_alone_are_beamed_by_the_half_bar() {
+        // 4/4: eight eighths are two groups of four; a sixteenth in a half leaves it the beat.
+        assert_eq!(joined(&metered(4, 4), &[2; 8]), [4, 4]);
+        assert_eq!(
+            joined(&metered(4, 4), &[2, 2, 2, 1, 1, 2, 2, 2, 2]),
+            [2, 3, 4]
+        );
+        // A quarter between them ends the run, and so does a rest between two beats.
+        assert_eq!(joined(&metered(4, 4), &[2, 4, 2, 2, 2, 2, 2]), [4]);
+        assert_eq!(joined(&metered(4, 4), &[2, -2, 2, 2, 2, 2, 2, 2]), [2, 4]);
+        // 3/4: the whole bar. 2/4: the beat. 6/8: the dotted beat.
+        assert_eq!(joined(&metered(3, 4), &[2; 6]), [6]);
+        assert_eq!(joined(&metered(2, 4), &[2; 4]), [2, 2]);
+        assert_eq!(joined(&metered(6, 8), &[2; 6]), [3, 3]);
+        // 2/2: eighths by the half note, anything shorter by the quarter.
+        assert_eq!(joined(&metered(2, 2), &[2; 8]), [4, 4]);
+        assert_eq!(joined(&metered(2, 2), &[1; 8]), [4, 4]);
+    }
+
+    #[test]
+    fn a_note_held_beside_short_ones_does_not_end_their_beam() {
+        let g = treble();
+        let map = metered(4, 4);
+        let key = |_| KeySignature::C;
+        let mut r = roll(250, &g, &key, &map);
+        r.edges = (0.0, 2_500.0);
+        r.durations = true;
+        // A half note with four eighths, over them and then under them.
+        for (held, moving) in [(79, 64), (60, 76)] {
+            let mut notes = vec![note(0, 1000, held)];
+            notes.extend((0..4).map(|i| note(i * 250, (i + 1) * 250, moving)));
+            let layout = lay_out(&r, &notes);
+            assert_eq!(layout.beams.len(), 3, "four notes beamed");
+            let stems: Vec<(bool, bool)> = layout
+                .clusters
+                .iter()
+                .map(|(_, c)| (c.notes[0].hollow, c.stem.expect("stemmed").up))
+                .collect();
+            // The held note's stem points away from the others'.
+            let over = held > moving;
+            for (hollow, up) in stems {
+                assert_eq!(up, hollow == over, "held {held}, hollow {hollow}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_beam_leaving_the_lane_keeps_its_place() {
+        let g = treble();
+        let map = metered(4, 4);
+        let key = |_| KeySignature::C;
+        let notes: Vec<RollNote> = [60, 64, 67, 72]
+            .iter()
+            .zip(0..)
+            .map(|(&k, i)| note(i * 250, (i + 1) * 250, k))
+            .collect();
+        let last_tip = |now| {
+            let mut r = roll(now, &g, &key, &map);
+            r.durations = true;
+            let layout = lay_out(&r, &notes);
+            let (_, last) = layout.clusters.last().expect("the last note");
+            (layout.clusters.len(), last.stem.expect("stemmed").tip_y)
+        };
+        // All in view, then with the first two notes left of the lane.
+        let (all, tip) = last_tip(250);
+        let (some, later) = last_tip(700);
+        assert_eq!((all, some), (4, 2));
+        assert!((tip - later).abs() < 0.01);
     }
 
     #[test]

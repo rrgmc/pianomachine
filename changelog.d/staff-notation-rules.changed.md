@@ -1,0 +1,1 @@
+- A staff lane of notes is written closer to printed music: eighths are beamed by the half bar, a note held under or over short ones no longer breaks their beam, and rests are split on the beats.

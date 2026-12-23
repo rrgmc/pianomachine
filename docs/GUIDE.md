@@ -803,8 +803,10 @@ lane can stand beside lanes of keys, each player reading their own.
   sharps rather than a sharp on every F and C. C major beside another key, or A minor, is kept as
   written. A minor key is written with its relative major's signature, as printed music is. It is
   an estimate: where the notes name no key, the staff is in C. Each note that differs from the key
-  has its sharp, flat or natural, every time, as nothing carries through the bar. Where the key changes a thin double bar crosses the staff,
-  and the signature at the left changes as the double bar reaches the play line.
+  has its sharp, flat or natural, every time, as nothing carries through the bar; which of the two
+  names a black key takes follows the key, so D minor has C♯ and not D♭. Where the key changes a
+  thin double bar crosses the staff, and the signature at the left changes as the double bar reaches
+  the play line.
 - **The time signature** (4/4, 3/4, 6/8…) stands after the key signature, and changes as the
   song's does when it reaches the play line. Where the play line stands near the left of the lane,
   its numbers are drawn smaller, down to half their size, so the line stays where you put it.
@@ -818,20 +820,23 @@ lane can stand beside lanes of keys, each player reading their own.
 - **Note values on the staff** in the View panel (`--staff-durations on|off`; on at first)
   writes each note as a whole, half, quarter, eighth, sixteenth or thirty-second note, dotted where
   it is, from how long it lasts in the song's beats. A note played up to the next one, or held a
-  little into it, takes the value of the time to the next note on its staff; a note held well over
-  the next ones, or let go well before, takes the value of how long it sounds. Notes of one chord
+  little into it (up to a quarter of a beat, or of the time between them), takes the value of the
+  time to the next note on its staff; a note held longer over the next ones, or let go well before,
+  takes the value of how long it sounds. Notes of one chord
   with different values are written as voices, the highest stemmed up and the others down. Eighths
-  and shorter in one beat are joined by beams, as printed music writes them; a short note alone
-  in its beat keeps its flag. A beat played in thirds is a triplet: its notes and rests stand under a
-  small **3**, with a bracket where no beam joins them all, and so do swung eighths, a quarter and an
-  eighth of a triplet. Where a staff is silent, its rests are written: from where the last
-  note's value ends to the next note, split at every bar line, each rest standing at the moment it
-  starts, as long as the silence to the nearest sixteenth (two and a half beats are a half rest and
-  an eighth rest). A gap shorter than three quarters of a sixteenth has none, so a note let go a
-  little early is not followed by a tiny rest; on the grand staff each staff has its own. There are
-  no ties. The values are as good as the file's timing: a file played in by hand without a click
-  track has beats that do not match the music, and odd values and rests. Off, a note's length is a
-  bar along its line or space, its tail, and there are no rests: the gap shows the silence.
+  and shorter in one beat are joined by beams, and eighths with nothing shorter among them by the
+  half bar in 4/4 and the whole bar in 3/4, as printed music writes them; a longer note held under
+  or over them does not break the beam. A short note alone keeps its flag. A beat played in thirds
+  is a triplet: its notes and rests stand under a small **3**, with a bracket where no beam joins
+  them all, and so do swung eighths, a quarter and an eighth of a triplet. Where a staff is silent,
+  its rests are written: from where the last note's value ends to the next note, split at every bar
+  line and on the beats, as printed music splits them, each rest standing at the moment it starts
+  (two and a half beats from beat two of 4/4 are a quarter rest, a quarter rest and an eighth rest).
+  A gap shorter than three quarters of a sixteenth has none, so a note let go a little early is not
+  followed by a tiny rest; on the grand staff each staff has its own. There are no ties. The values
+  are as good as the file's timing: a file played in by hand without a click track has beats that do
+  not match the music, and odd values and rests. Off, a note's length is a bar along its line or
+  space, its tail, and there are no rests: the gap shows the silence.
 - The heads are blue, or in the notes' colors with **Staff notes in note colors**, carry their
   letters with **Note names on the staff**, and go dark once they sound with **Darken struck
   notes**, as on the chord staff.

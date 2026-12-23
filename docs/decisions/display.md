@@ -2003,7 +2003,8 @@ and along it by time, moving right to left past a play line, each written as its
 short notes of one beat beamed, triplets under a 3, its silences written as rests, with no ties. Its
 *Drawn* setting offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*, *Treble*, *Bass* or
 *Grand*** (2026-12-13, asked for by the person; built 2026-12-13; note values 2026-12-13; beams
-2026-12-13; rests 2026-12-13; triplets 2026-12-23).
+2026-12-13; rests 2026-12-13; triplets 2026-12-23; five rules changed after measuring them against
+printed scores 2026-12-23, below).
 
 - **Why**: it teaches reading pitch on the staff, the part of reading music that carries over to
   printed scores, on any part of any file, which the [chord
@@ -2056,10 +2057,14 @@ short notes of one beat beamed, triplets under a 3, its silences written as rest
       more than half of them in four songs with parts that stand exactly on thirds; four songs in
       ten have none. Of generated music, triplets are written right 100% of the time, 90% when
       played loosely; swung eighths 100% and 81%. No other music tried was written worse.
-  - **The length is the time to the next note on the staff when the note sounds ¾ to 2 times
-    that**: a performer plays legato, holding a note into the next, or lets go a little early,
-    and either way the score writes the beat it takes. Held longer (a note under moving ones) or
-    let go sooner (a rest after it), its own length.
+  - **The length is the time to the next note on the staff when the note sounds from ¾ of that to
+    a little past it**: a performer plays legato, holding a note into the next, or lets go a little
+    early, and either way the score writes the beat it takes. Held longer (a note under moving
+    ones) or let go sooner (a rest after it), its own length.
+    - **A little is a quarter of a beat, or of the time to the next note if longer** (2026-12-23,
+      asked for by the person, replacing twice that time): a whole note under one on beat four was
+      written as a dotted half. The cost is heavy legato: a note held farther than that into the
+      next shows its own length. In 83 songs, 2% of the notes changed value.
   - **Notes of a chord with different values are voices**: one stack a value, all at the chord's
     moment, the one reaching highest stemmed up and the others down, as two voices on a staff are
     engraved. A key in two of them is one head, of the longer value.
@@ -2071,12 +2076,13 @@ short notes of one beat beamed, triplets under a 3, its silences written as rest
     - **From where the last note's value ends to where the next starts**, on each staff by
       itself (the grand staff's bass rests while its treble plays): the value written, not the
       sound, so a note written as a quarter and let go early leaves no rest inside its quarter.
-    - **Split at every bar line**, as a score never carries a rest over one, and **each piece
-      the longest values that fit, to the nearest sixteenth**, one after another (two and a half
-      beats a half and an eighth), each at the moment it starts, as a head stands at its note's.
-      A whole bar of 4/4 is a whole rest; the beats are not grouped as a score would, which puts
-      a quarter's rest on its beat. The bars before a part comes in and after it ends, to the
-      song's last beat, have theirs.
+    - **Split at every bar line**, as a score never carries a rest over one, and **each piece at
+      the steps of the meter, to the nearest sixteenth** (2026-12-23, asked for by the person,
+      replacing the longest values that fit from where the silence starts): a half only on beat one
+      or three of 4/4, a quarter only on a beat, so a rest never hides where a beat falls. Dotted
+      ones are a compound meter's beats and a dotted eighth that starts a quarter. Each stands at
+      the moment it starts, as a head stands at its note's. A whole bar is one rest. The bars before
+      a part comes in and after it ends, to the song's last beat, have theirs.
     - **None shorter than three quarters of a sixteenth**: a note let go just before the next is
       played legato, not followed by a rest.
     - **A bar or beat line keeps clear of a rest as of a note**, so the rest that opens a bar
@@ -2088,19 +2094,36 @@ short notes of one beat beamed, triplets under a 3, its silences written as rest
   - **No ties**: a note over a bar line is one head where it starts, since that is when it is
     played.
   - **Short notes in one beat are beamed** (2026-12-13, asked for by the person, replacing a flag
-    on every note): a run of eighths and shorter on one staff, each the only value at its moment,
-    starting in the same counted beat (a dotted beat in a compound meter, a note up to 20 ms
-    early counted in the beat it leads into), is joined by beams, one for each flag they share
-    and a stub for a lone extra one, as printed music writes them. A row of flags, each pointing
-    its own way, was hard to read where several short notes come in a row. The stems of a beamed
-    run all point one way, as the note farthest from the middle line says; the beam leans with
-    the run by a line gap at most. A note alone in its beat, or written beside another value
-    (voices), keeps its flag. The beat stands in for the beaming a score would choose: it is all
-    the file says, and it is right for most of what is played.
+    on every note): a run of eighths and shorter on one staff, starting in the same counted beat (a
+    dotted beat in a compound meter, a note up to 20 ms early counted in the beat it leads into), is
+    joined by beams, one for each flag they share and a stub for a lone extra one, as printed music
+    writes them. A row of flags, each pointing its own way, was hard to read where several short
+    notes come in a row. The stems of a beamed run all point one way, as the note farthest from the
+    middle line says; the beam leans with the run by a line gap at most. A note alone in its beat
+    keeps its flag.
+    - **Eighths alone are beamed by the half bar in 4/4 and by the bar in 3/4** (2026-12-23, asked
+      for by the person, replacing the beat for all), as printed music does. Where anything
+      shorter is among them, or a triplet, they stay by the beat, and a rest between two beats ends
+      the beam. 2/4 stays by the beat, which its scores do more often. In 2/2 eighths alone go by
+      the half note and anything shorter by the quarter.
+    - **A longer note starting with a short one does not end the beam** (2026-12-23, asked for by
+      the person, replacing a flag on each): it is a second voice, held under or over the run, so
+      its stem points the other way.
+    - The meter stands in for the beaming a score would choose: it is all the file says, and it is
+      right for most of what is played.
+  - **Measured against 156 staves of printed scores** (2026-12-23), before and after the five
+    changes of that day: note values right 93% and 98%, spelling 96.7% and 97.4%, short notes joined
+    as printed 88% and 91% in bars of one voice, 76% and 84% in bars of several, bars with every
+    rest as printed 69% and 87%. With uneven, generated timing, each gained too.
   - **As good as the file's timing**: a file played in without a click has beats that do not
     match the music, and its values are odd; the tail is there for those.
   - The tail, off: a bar along its line or space as long as it lasts, as the falling notes and
     the chord staff's hold band show length, every head filled.
+- **A note outside the key is spelled by its place in the key** (2026-12-23, asked for by the
+  person, replacing sharps in a sharp key and flats in a flat one): as the raised first, fourth or
+  fifth, or the lowered third or seventh, as C major already did. D minor's raised seventh was D♭,
+  and is C♯. Never a double sharp or flat, which printed music has but a learner reads slowly: it is
+  written as the natural it sounds as.
 - **Accidentals against the key, on every note that differs from it**: the file's key signature
   where it has one, else a key estimated from the notes. Not carried through the bar, as printed
   music does: with bars that do not group the notes, each note reads by itself.

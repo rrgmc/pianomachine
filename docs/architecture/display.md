@@ -396,82 +396,87 @@ within `CLUSTER_US` (40 ms) of the first, a key twice one head, each cluster spe
 its start, `ClusterLayout::layout_in_key`, darkened once started with `dim_sounding`, lettered with
 `staff_names`. With `durations` a cluster is written instead (`staff_roll::written`): each note's
 written end (`written_end`: the next start on its staff past the cluster window when the note
-sounds ¾ to 2 times that gap, else its own end), as `pm_staff::Duration::nearest` of its beats at
-`TempoMap::tempo_at` its start; one stack a value, `ClusterLayout::layout_in_key_with_duration`, its
-stem forced up for the stack reaching highest and down for the others when there are several,
-left to engraving's rule for one; a key twice keeps its longer value. In a triplet beat the value is
-a third or two of the beat instead (`staff_triplets::Triplets::value`, a `Value`: the symbol and
-whether it is in a triplet). `Triplets::of` finds those beats once a layout, on each staff, over the
-quarter notes of the map's beats (a half-note beat cut in two, an eighth-note beat left out): the
-starts from 0.12 to 0.88 of the beat, those within `CLUSTER_US` as one, must average under 0.06 of a
-beat from its thirds and under 0.6 of their distance from its quarters. One such start alone counts
-only when `agreed`: three even notes over two beats, or two thirds of the beats within four that say
-anything in thirds, at least two. A beat none of whose notes would be written in thirds is none.
-A note that lasts past its beat makes the next, if nothing starts in it, a triplet too, and one group
-of both (`TripletBeat::into_next`). `Roll::notes_wanted` gives enough either side for a beat in
-view to come out the same in every frame. Each group is marked by `pm_staff::Tuplet::place`
+sounds from ¾ of that gap to a quarter of it, or of a beat, past it, `LEGATO_SHARE`; else its own
+end), as `pm_staff::Duration::nearest` of its beats at `TempoMap::tempo_at` its start; one stack a
+value, `ClusterLayout::layout_in_key_with_duration`, its stem forced up for the stack reaching
+highest and down for the others when there are several, left to engraving's rule for one; a key
+twice keeps its longer value. In a triplet beat the value is a third or two of the beat instead
+(`staff_triplets::Triplets::value`, a `Value`: the symbol and whether it is in a triplet).
+`Triplets::of` finds those beats once a layout, on each staff, over the quarter notes of the map's
+beats (a half-note beat cut in two, an eighth-note beat left out): the starts from 0.12 to 0.88 of
+the beat, those within `CLUSTER_US` as one, must average under 0.06 of a beat from its thirds and
+under 0.6 of their distance from its quarters. One such start alone counts only when `agreed`: three
+even notes over two beats, or two thirds of the beats within four that say anything in thirds, at
+least two. A beat none of whose notes would be written in thirds is none. A note that lasts past its
+beat makes the next, if nothing starts in it, a triplet too, and one group of both
+(`TripletBeat::into_next`). `Roll::notes_wanted` gives enough either side for a beat in view to come
+out the same in every frame. Each group is marked by `pm_staff::Tuplet::place`
 (`RollLayout::tuplets`), which leaves the bracket out when beams join its every note; what is in a
-group is told by its time, not its x, whose rounding moved a note on the edge in and out. A written
-cluster of one value with a flag joins the run open on its staff when it starts in the same beat
-(`staff_roll::beat_of`: the index of the last counted beat at or before its start plus 20 ms,
-`TempoMap::is_counted`; with no beats, the quarter by the tempo; in a triplet, that quarter), else
-ends it and starts its own;
-anything else on the staff ends it (`staff_roll::Written`). A run of two or more is beamed by
-`pm_staff::beam`: every stem turned one way (`ClusterLayout::point_stem`, away from the middle
-from the note farthest from it), one line across the natural tips leaning as the first and last
-do, by a line gap at most, moved out until no stem is shorter, each stem brought to it and its
+group is told by its time, not its x, whose rounding moved a note on the edge in and out. Beams are
+worked out once every cluster is written (`staff_roll::Written::finish`), as whether eighths go by
+the half bar depends on the notes after them. What starts together on a staff is a `Moment`; the one
+of its clusters with a flag joins the run when it is in the same `RunBeat` as the moment before: the
+group of `eighths_group` (two beats of 4/4, the bar of 3/4, the half note of 2/2) when no moment of
+that group has anything flagged but plain eighths; else the beat (`staff_roll::beat_of`: the index
+of the last counted beat at or before its start plus 20 ms, `TempoMap::is_counted`; with no beats,
+the quarter by the tempo), a quarter of it in 2/2, or the quarter a triplet is in. A moment with no
+flag, or two values with one, ends the run, and so does a gap of `SHORTEST_REST_BEATS` between two
+beats. A run of two or more is beamed by `pm_staff::beam`: every stem turned one way
+(`ClusterLayout::point_stem`: away from the middle from the note farthest from it, or, where longer
+notes start with some of the run, the way most of the short ones beside them already point, the
+longer ones' stems then turned the other), one line across the natural tips leaning as the first and
+last do, by a line gap at most, moved out until no stem is shorter, each stem brought to it and its
 flags dropped; a beam per shared flag level between neighbors, a stub (1.1 gaps, at most half the
 way) on a note with more than both neighbors, right from the first note and left otherwise. The
 beams (`RollLayout::beams`) are drawn after the clusters (`pm_staff::draw_beams`, filled
-parallelograms in the left note's color). With durations the notes past the right edge are laid
-out too, as far as the screen fetches them, so a run reaching past it leans in view as it will
-when whole; only the notes in the lane get spots. The screen fetches the notes over
-`Roll::notes_wanted`: with durations as far again past the right edge (two whole notes at least),
-so a note near the edge finds the next one, and from the bar a whole note before the left edge,
-so a rest in view knows where its silence began. With durations the staff's silences are rests
-(`staff_roll::rests`, `RollLayout::rests`): on each staff, each note's span is its start to the
-end of its written value (`value_of` of its `written_end`, in microseconds at the tempo there);
-the silences between the spans, from the first wanted bar (or the first beat) to the last beat
-and no further than the notes fetched, are cut at every downbeat (`split_at_bars`), and each
-piece of `SHORTEST_REST_BEATS` (3/16 of a beat) or more is rounded to sixteenths and written
-greedily, longest first, from `REST_VALUES` (whole to sixteenth, dotted included), each rest at
-its share of the piece. A piece is cut again at the edges of a triplet beat (`Triplets::cut`), and what
-is in one is rounded to thirds of the beat (`THIRD_RESTS`) and laid out past the lane's edges too, so
-its mark keeps its width. A rest across a beam on its staff is moved a line gap at a time, up from a
-beam under the middle line and down from one over it, until it clears it by 0.3 gaps
-(`clear_of_beams`; `Written` keeps each beam's staff for it). `pm_staff::draw_rest` draws one
-from `rest_parts`, in line gaps from its middle step (blocks, stroked lines and blobs: the whole
-rest hung from the fourth line, the half on the middle one, the quarter a zigzag, an eighth and
-shorter a slanted stem with a hook per flag, a dot in the space over the middle line);
-`rest_extent` and `rest_height` give its room, in `RollStyle::rest`, a gray quieter than the
-notes.
-`Duration::from_beats`, coarse (quarter to whole, eighth below), stays the chord cards'; the loop marks in the lane (`Roll::loop_marks`, from `Shown::loop_marks`, by
-`Roll::x_of`); the keys held (`Roll::held`, `Shown::held`), hollow `NoteHead`s in
-`held_mark(back)`, the held-key color, spelled in the key at the moment, one
-`ClusterLayout::layout_in_key` per staff `Geometry::staff_for_key` gives, `HELD_SHIFT` (2.4) head
-radii left of `play_x`: a cluster's heads are placed by step alone, so a held key on the line
-would cover the note to play on its step; and each note's spot, its head and tail (its head alone
-with durations) with its part,
-which the screen adds to `note_spots` so a click picks its part as on a falling note.
-`staff_roll::draw` clips to the lane and draws them back to front (ledger lines under
-the heads, as `draw_cluster` draws them), the loop marks (2 px, `LOOP_MARK`, lettered right of
-the line, left of it at the lane's right edge), the letters, then the fixed start on the stage color over
-whatever slid under it: the staff lines, the brace and a system line on the grand staff, the clefs,
-and the key signature at the play line's moment, so a key change reaches the start as its double
-bar reaches the line, then the time signature there (`staff_roll::meter_at`,
-`TempoMap::time_signature_at`; `pm_staff::draw_time_signature`, bold digits stroked as polylines
-two line gaps tall, the upper number between the top and middle lines, the lower under it, so
-they scale with the staff as the clef does, with no font), which `Geometry::start_width` makes
-room for; the held keys last, over the start, which their accidentals reach in a
-narrow lane. Bar lines are always drawn, beat lines only with *Beat lines on the lanes*, so the
-staff is not crowded by default. A bar, beat or key-change line is moved off the notes once they
-are laid out (`staff_roll::clear_of`, over each cluster's `room_of` and each rest's extent):
-the notes before it are the clusters whose lowest head, or the rests whose middle, stands more
-than `BEAT_EARLY_US` (20 ms) of pixels left of it, the others after; the line is clamped
-between the last right edge before and the first left edge after (ledger lines included), half a
-line gap (`LINE_CLEARANCE_GAPS`) and half its width clear of each, and stands in the middle of
-the gap where that does not fit. The notes never move, so the timing read off them holds. The play line is drawn last by the screen, the hit line's color and dashes
-down the lane.
+parallelograms in the left note's color). With durations the notes past both edges are laid out too,
+as far as the screen fetches them, so a run reaching past one leans in view as it does when whole;
+what is wholly left of the lane is dropped once beamed, and only the notes in the lane get spots.
+The screen fetches the notes over `Roll::notes_wanted`: with durations as far again past the right
+edge (two whole notes at least), so a note near the edge finds the next one, and from the bar a
+whole note before the left edge, so a rest in view knows where its silence began. With durations the
+staff's silences are rests (`staff_roll::rests`, `RollLayout::rests`): on each staff, each note's
+span is its start to the end of its written value (`value_of` of its `written_end`, in microseconds
+at the tempo there); the silences between the spans, from the first wanted bar (or the first beat)
+to the last beat and no further than the notes fetched, are cut at every downbeat (`split_at_bars`),
+and each piece of `SHORTEST_REST_BEATS` (3/16 of a beat) or more is rounded to the sixteenths of its
+bar and written by `Meter::rests`: from its start, the longest of `REST_VALUES` no longer than the
+step of the meter there (`Meter::step`: half a bar of four beats, a beat, or a part of one), again
+and again, each rest at its share of the piece. With no beats, the longest that fit. A piece is cut
+again at the edges of a triplet beat (`Triplets::cut`), and what is in one is rounded to thirds of
+the beat (`THIRD_RESTS`) and laid out past the lane's edges too, so its mark keeps its width. A rest
+across a beam on its staff is moved a line gap at a time, up from a beam under the middle line and
+down from one over it, until it clears it by 0.3 gaps (`clear_of_beams`; `Written` keeps each beam's
+staff for it). `pm_staff::draw_rest` draws one from `rest_parts`, in line gaps from its middle step
+(blocks, stroked lines and blobs: the whole rest hung from the fourth line, the half on the middle
+one, the quarter a zigzag, an eighth and shorter a slanted stem with a hook per flag, a dot in the
+space over the middle line); `rest_extent` and `rest_height` give its room, in `RollStyle::rest`, a
+gray quieter than the notes. `Duration::from_beats`, coarse (quarter to whole, eighth below), stays
+the chord cards'; the loop marks in the lane (`Roll::loop_marks`, from `Shown::loop_marks`, by
+`Roll::x_of`); the keys held (`Roll::held`, `Shown::held`), hollow `NoteHead`s in `held_mark(back)`,
+the held-key color, spelled in the key at the moment, one `ClusterLayout::layout_in_key` per staff
+`Geometry::staff_for_key` gives, `HELD_SHIFT` (2.4) head radii left of `play_x`: a cluster's heads
+are placed by step alone, so a held key on the line would cover the note to play on its step; and
+each note's spot, its head and tail (its head alone with durations) with its part, which the screen
+adds to `note_spots` so a click picks its part as on a falling note. `staff_roll::draw` clips to the
+lane and draws them back to front (ledger lines under the heads, as `draw_cluster` draws them), the
+loop marks (2 px, `LOOP_MARK`, lettered right of the line, left of it at the lane's right edge), the
+letters, then the fixed start on the stage color over whatever slid under it: the staff lines, the
+brace and a system line on the grand staff, the clefs, and the key signature at the play line's
+moment, so a key change reaches the start as its double bar reaches the line, then the time
+signature there (`staff_roll::meter_at`, `TempoMap::time_signature_at`;
+`pm_staff::draw_time_signature`, bold digits stroked as polylines two line gaps tall, the upper
+number between the top and middle lines, the lower under it, so they scale with the staff as the
+clef does, with no font), which `Geometry::start_width` makes room for; the held keys last, over the
+start, which their accidentals reach in a narrow lane. Bar lines are always drawn, beat lines only
+with *Beat lines on the lanes*, so the staff is not crowded by default. A bar, beat or key-change
+line is moved off the notes once they are laid out (`staff_roll::clear_of`, over each cluster's
+`room_of` and each rest's extent): the notes before it are the clusters whose lowest head, or the
+rests whose middle, stands more than `BEAT_EARLY_US` (20 ms) of pixels left of it, the others after;
+the line is clamped between the last right edge before and the first left edge after (ledger lines
+included), half a line gap (`LINE_CLEARANCE_GAPS`) and half its width clear of each, and stands in
+the middle of the gap where that does not fit. The notes never move, so the timing read off them
+holds. The play line is drawn last by the screen, the hit line's color and dashes down the lane.
 
 **A lane of chord names**: `LaneInstrument::Names` has no keys, strings or staff. The
 `names_lane` module lays the cards out with no SDL (`place`: each span's name box and hold bar from

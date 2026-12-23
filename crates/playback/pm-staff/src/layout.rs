@@ -792,14 +792,14 @@ pub struct Beam {
 const BEAM_RISE_GAPS: f32 = 1.0;
 
 /// Beams `clusters`, a run of notes left to right whose stems carry a flag or more. Their stems
-/// all point one way, as engraving has it: away from the middle line from the note farthest from
-/// it. One straight line runs across their stem tips, leaning as the first and last tips do (no
+/// all point one way: as `up` says, or, with none, as engraving has it, away from the middle line
+/// from the note farthest from it. One straight line runs across their stem tips, leaning as the first and last tips do (no
 /// more than [`BEAM_RISE_GAPS`]), moved out from the heads until no stem is shorter than it was;
 /// every stem is brought to it, its flags taken away, and the beams returned, outermost first.
 /// Fewer than two notes, or a note with no stem or flag, leave `clusters` as they are and return
 /// none.
 #[must_use]
-pub fn beam(metrics: &StaffMetrics, clusters: &mut [ClusterLayout]) -> Vec<Beam> {
+pub fn beam(metrics: &StaffMetrics, clusters: &mut [ClusterLayout], up: Option<bool>) -> Vec<Beam> {
     if clusters.len() < 2
         || clusters
             .iter()
@@ -810,7 +810,7 @@ pub fn beam(metrics: &StaffMetrics, clusters: &mut [ClusterLayout]) -> Vec<Beam>
     // The note farthest from the middle line (step 4) says which way: under it, stems up.
     let steps = clusters.iter().flat_map(|c| c.notes.iter().map(|n| n.step));
     let (low, high) = steps.fold((i32::MAX, i32::MIN), |(lo, hi), s| (lo.min(s), hi.max(s)));
-    let up = 4 - low >= high - 4;
+    let up = up.unwrap_or(4 - low >= high - 4);
     for cluster in clusters.iter_mut() {
         cluster.point_stem(up);
     }
@@ -901,7 +901,7 @@ mod tests {
             short(&m, 100.0, Letter::C, 5, Duration::Eighth),
             short(&m, 140.0, Letter::E, 5, Duration::Eighth),
         ];
-        let beams = beam(&m, &mut run);
+        let beams = beam(&m, &mut run, None);
         assert_eq!(beams.len(), 1);
         let stems: Vec<Stem> = run.iter().map(|c| c.stem.expect("stemmed")).collect();
         assert!(stems.iter().all(|s| !s.up && s.flags == 0));
@@ -925,7 +925,7 @@ mod tests {
             short(&m, 130.0, Letter::C, 5, Duration::Eighth),
         ];
         assert!(!run[1].stem.expect("stemmed").up, "alone, C5 stems down");
-        let _ = beam(&m, &mut run);
+        let _ = beam(&m, &mut run, None);
         assert!(run.iter().all(|c| c.stem.expect("stemmed").up));
         // Stems up stand right of the heads.
         let s = run[1].stem.expect("stemmed");
@@ -940,7 +940,7 @@ mod tests {
             short(&m, 100.0, Letter::G, 4, Duration::DottedEighth),
             short(&m, 160.0, Letter::G, 4, Duration::Sixteenth),
         ];
-        let beams = beam(&m, &mut run);
+        let beams = beam(&m, &mut run, None);
         assert_eq!(beams.len(), 2);
         let stub = beams[1];
         let x = run[1].stem.expect("stemmed").x;
@@ -961,20 +961,20 @@ mod tests {
                 )
             })
             .collect();
-        assert_eq!(beam(&m, &mut run).len(), 6);
+        assert_eq!(beam(&m, &mut run, None).len(), 6);
     }
 
     #[test]
     fn a_note_alone_or_unflagged_is_not_beamed() {
         let m = StaffMetrics::with_line_gap(100.0, 10.0);
         let mut one = [short(&m, 100.0, Letter::A, 4, Duration::Eighth)];
-        assert!(beam(&m, &mut one).is_empty());
+        assert!(beam(&m, &mut one, None).is_empty());
         assert_eq!(one[0].stem.expect("stemmed").flags, 1);
         let mut mixed = [
             short(&m, 100.0, Letter::A, 4, Duration::Eighth),
             short(&m, 130.0, Letter::A, 4, Duration::Quarter),
         ];
-        assert!(beam(&m, &mut mixed).is_empty());
+        assert!(beam(&m, &mut mixed, None).is_empty());
         assert_eq!(mixed[0].stem.expect("stemmed").flags, 1);
     }
 
