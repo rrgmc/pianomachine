@@ -35,8 +35,10 @@ const TREBLE_FLAT_STEPS: [i32; 7] = [4, 7, 3, 6, 2, 5, 1];
 
 /// A key signature: how many sharps (above 0) or flats (below 0) it has, from −7 to 7.
 ///
-/// The key's notes are spelled by its scale's letters; the others as sharps in a sharp key and
-/// flats in a flat key, and in C as C♯, E♭, F♯, G♯ and B♭.
+/// The key's notes are spelled by its scale's letters. The others are its raised first, fourth and
+/// fifth and its lowered third and seventh, which is what they mostly are in a major key and in
+/// the minor one it shares its signature with: in C, C♯, F♯, G♯, E♭ and B♭; in F (or D minor), F♯,
+/// B, C♯, A♭ and E♭.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct KeySignature {
     fifths: i8,
@@ -85,28 +87,22 @@ impl KeySignature {
     }
 
     /// Spells `midi` in this key: on a letter of the key's scale when it is one of the key's
-    /// notes, else as a sharp in a sharp key and a flat in a flat key (in C: C♯, E♭, F♯, G♯, B♭).
+    /// notes, else on the letter a key's altered notes usually take ([`KeySignature`]), but never
+    /// with a double sharp or flat, which is written as the natural it sounds as.
     #[must_use]
     pub fn spell(self, midi: u8) -> SpelledPitch {
-        let pc = midi % 12;
-        for letter in Letter::ALL {
-            let key_pc = (i16::from(letter.semitone())
-                + i16::from(self.letter_accidental(letter).semitones()))
-            .rem_euclid(12);
-            if key_pc == i16::from(pc)
-                && let Some(spelled) = SpelledPitch::spell_midi(midi, letter)
-            {
-                return spelled;
-            }
-        }
-        match self.fifths {
-            1.. => SpelledPitch::from_midi_sharps(midi),
-            ..0 => SpelledPitch::from_midi_flats(midi),
-            0 => match pc {
-                3 | 10 => SpelledPitch::from_midi_flats(midi),
-                _ => SpelledPitch::from_midi_sharps(midi),
-            },
-        }
+        // Along the line of fifths (F C G D A E B, then the same letters sharp; flat before it),
+        // F at 0: the key's scale is the seven from `fifths`, its altered notes two before them
+        // and three after, twelve in all, one for each key of the octave.
+        let from = i32::from(self.fifths) - 2;
+        let place = (from..from + 12).find(|p| (p * 7 + 5).rem_euclid(12) == i32::from(midi % 12));
+        place
+            .filter(|p| (-7..14).contains(p))
+            .and_then(|p| {
+                let letter = SHARP_ORDER[p.rem_euclid(7) as usize];
+                SpelledPitch::spell_midi(midi, letter)
+            })
+            .unwrap_or_else(|| SpelledPitch::from_midi_sharps(midi))
     }
 
     /// The accidental `pitch` needs written before it against this key, or `None` when the key
@@ -157,19 +153,19 @@ mod tests {
             (
                 -6,
                 [
-                    "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "Cb",
+                    "C", "Db", "D", "Eb", "Fb", "F", "Gb", "G", "Ab", "A", "Bb", "Cb",
                 ],
             ),
             (
                 -5,
                 [
-                    "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B",
+                    "C", "Db", "D", "Eb", "Fb", "F", "Gb", "G", "Ab", "A", "Bb", "Cb",
                 ],
             ),
             (
                 -4,
                 [
-                    "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B",
+                    "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "Cb",
                 ],
             ),
             (
@@ -181,13 +177,13 @@ mod tests {
             (
                 -2,
                 [
-                    "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B",
+                    "C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
                 ],
             ),
             (
                 -1,
                 [
-                    "C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B",
+                    "C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B",
                 ],
             ),
             (
@@ -199,7 +195,7 @@ mod tests {
             (
                 1,
                 [
-                    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+                    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "Bb", "B",
                 ],
             ),
             (
@@ -211,25 +207,25 @@ mod tests {
             (
                 3,
                 [
-                    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+                    "C", "C#", "D", "D#", "E", "E#", "F#", "G", "G#", "A", "A#", "B",
                 ],
             ),
             (
                 4,
                 [
-                    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+                    "B#", "C#", "D", "D#", "E", "E#", "F#", "G", "G#", "A", "A#", "B",
                 ],
             ),
             (
                 5,
                 [
-                    "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+                    "B#", "C#", "D", "D#", "E", "E#", "F#", "G", "G#", "A", "A#", "B",
                 ],
             ),
             (
                 6,
                 [
-                    "C", "C#", "D", "D#", "E", "E#", "F#", "G", "G#", "A", "A#", "B",
+                    "B#", "C#", "D", "D#", "E", "E#", "F#", "G", "G#", "A", "A#", "B",
                 ],
             ),
             (
@@ -281,8 +277,8 @@ mod tests {
         // A sharp or flat the key does not give is written.
         assert_eq!(
             f.accidental_for(f.spell(61)),
-            Some(Accidental::Flat),
-            "Db in F"
+            Some(Accidental::Sharp),
+            "C# in F, D minor's leading note"
         );
         assert_eq!(
             KeySignature::C.accidental_for(note(Letter::C, Accidental::Sharp)),
