@@ -61,6 +61,7 @@ pub mod screen;
 pub mod sections;
 pub mod staff_lane;
 pub mod staff_roll;
+pub mod staff_triplets;
 pub mod text;
 pub mod ui;
 pub mod view;

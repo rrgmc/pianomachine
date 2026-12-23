@@ -2000,10 +2000,10 @@ the lane's foot, where the keys would be, with the next one beside it** (2026-12
 
 **A lane of notes can be drawn as a staff: every note of its parts placed on the staff by pitch
 and along it by time, moving right to left past a play line, each written as its note value,
-short notes of one beat beamed, its silences written as rests, with no ties. Its *Drawn* setting
-offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*, *Treble*, *Bass* or *Grand***
-(2026-12-13, asked for by the person; built 2026-12-13; note values 2026-12-13; beams
-2026-12-13; rests 2026-12-13).
+short notes of one beat beamed, triplets under a 3, its silences written as rests, with no ties. Its
+*Drawn* setting offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*, *Treble*, *Bass* or
+*Grand*** (2026-12-13, asked for by the person; built 2026-12-13; note values 2026-12-13; beams
+2026-12-13; rests 2026-12-13; triplets 2026-12-23).
 
 - **Why**: it teaches reading pitch on the staff, the part of reading music that carries over to
   printed scores, on any part of any file, which the [chord
@@ -2033,7 +2033,29 @@ offers *Keys* and *Staff*; on a staff, its *Clef* is *Auto*, *Treble*, *Bass* or
   write.
   - **The value nearest the length, by ratio**, from a whole note to a thirty-second, dotted
     halves, quarters and eighths included, in quarter-note beats of the tempo where the note
-    starts. No triplets or double dots: they are rare, and a near value reads.
+    starts, or a third or two of the beat in a triplet (below). No double dots: they are rare, and
+    a near value reads.
+  - **A beat played in thirds is a triplet** (2026-12-23, asked for by the person, replacing no
+    triplets at all): its notes and rests are written in thirds of the beat, under a 3. Written as
+    the nearest plain value, every note of a triplet or of a pair of swung eighths was wrong.
+    - **Each beat of each staff is asked by itself**: it is a triplet when the notes starting
+      inside it stand near its thirds (6% of a beat on average) and clearly nearer them than its
+      quarters. A beat is a quarter note whatever the meter, so 6/8's own threes are none.
+    - **One note alone inside a beat needs the beats around it to agree**, two thirds of those
+      within four that say anything: a stray note stands near a third by chance one time in
+      four. Without this, songs played in without a click were strewn with 3s. Three even notes
+      over two beats bear each other out.
+    - **Swung eighths are written as played**, a quarter and an eighth of a triplet, not as even
+      eighths with *swing* over them: the staff says what is played, note by note.
+    - **The 3 is a number alone over a beam that joins the whole triplet, and has a bracket
+      otherwise**, on the stems' side and outside the staff's lines, as engraving has it, in the
+      rests' gray. Three notes over two beats have one bracket.
+    - **Not written**: sextuplets, triplets of sixteenths, and other divisions (five, seven),
+      which still take the nearest plain value.
+    - **Checked** on 80 songs and 3 classical pieces: about 1% of the notes are in triplets,
+      more than half of them in four songs with parts that stand exactly on thirds; four songs in
+      ten have none. Of generated music, triplets are written right 100% of the time, 90% when
+      played loosely; swung eighths 100% and 81%. No other music tried was written worse.
   - **The length is the time to the next note on the staff when the note sounds ¾ to 2 times
     that**: a performer plays legato, holding a note into the next, or lets go a little early,
     and either way the score writes the beat it takes. Held longer (a note under moving ones) or

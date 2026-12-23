@@ -333,7 +333,7 @@ pub fn draw_time_signature(
 
 /// Draws `digit`, 0 to 9, as a time signature has it: bold, two line gaps tall and a
 /// [`StaffMetrics::time_digit_width`] wide at `scale` 1, its top left at `(x, y)`.
-fn draw_time_digit(
+pub(crate) fn draw_time_digit(
     pen: &mut Shapes,
     metrics: &StaffMetrics,
     digit: u8,
