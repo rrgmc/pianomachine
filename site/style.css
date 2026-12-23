@@ -240,7 +240,8 @@ kbd {
   box-shadow: 0 -2px 60px rgba(55, 70, 140, 0.35);
 }
 
-/* The song list, between the keys and the line that sends a reader to the guide. */
+/* A picture on its own between two blocks: the song list, between the keys and the line that sends a
+   reader to the guide, and the band's, between its words and its cards. */
 .shot-list { margin: 2.5rem 0 1.5rem; }
 
 .gallery { display: grid; gap: 1.8rem; margin-top: 1.5rem; }
