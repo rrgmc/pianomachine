@@ -493,6 +493,8 @@ pub struct Rest {
     pub clef: Clef,
     /// Its value.
     pub value: Duration,
+    /// When it starts, in microseconds.
+    pub start_us: u64,
     /// Its middle.
     pub x: f32,
     /// The staff step its middle stands on: the middle line, 4, unless a beam over the gap it is
@@ -599,14 +601,17 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         written_out.close(roll, done);
     }
     let Written {
-        clusters, beams, ..
+        clusters,
+        starts,
+        beams,
+        ..
     } = written_out.finish(roll);
     let rests = if roll.durations {
         clear_of_beams(roll.geometry, rests(roll, notes, &triplets), &beams)
     } else {
         Vec::new()
     };
-    let tuplets = tuplets(roll, &triplets, &clusters, &rests, &beams);
+    let tuplets = tuplets(roll, &triplets, (&clusters, &starts), &rests, &beams);
     let beams: Vec<Beam> = beams.into_iter().map(|(_, b)| b).collect();
     // What a line keeps clear of: each cluster and rest, where it stands and how far it reaches.
     let mut taken: Vec<(f32, f32, f32)> = clusters.iter().filter_map(|(_, c)| room_of(c)).collect();
@@ -711,6 +716,8 @@ struct Written<'a> {
     triplets: &'a Triplets,
     /// The clusters, each on its staff.
     clusters: Vec<(Clef, ClusterLayout)>,
+    /// When each of [`Written::clusters`] starts, in microseconds.
+    starts: Vec<u64>,
     /// The beams of the runs closed, each on its staff.
     beams: Vec<(Clef, Beam)>,
     /// The run open on each staff: the beat it is in, and where its clusters are.
@@ -731,6 +738,7 @@ impl<'a> Written<'a> {
         Self {
             triplets,
             clusters: Vec::new(),
+            starts: Vec::new(),
             beams: Vec::new(),
             runs: Vec::new(),
         }
@@ -768,6 +776,7 @@ impl<'a> Written<'a> {
             }
             (None, None) => {}
         }
+        self.starts.extend(laid.iter().map(|_| start));
         self.clusters.extend(laid.into_iter().map(|c| (clef, c)));
     }
 
@@ -1010,6 +1019,7 @@ pub fn rests(roll: &Roll, notes: &[RollNote], triplets: &Triplets) -> Vec<Rest> 
                         out.push(Rest {
                             clef,
                             value,
+                            start_us: at,
                             x,
                             step: 4,
                         });
@@ -1023,30 +1033,30 @@ pub fn rests(roll: &Roll, notes: &[RollNote], triplets: &Triplets) -> Vec<Rest> 
 }
 
 /// The marks of `triplets` on what is laid out of them, `clusters`, `rests` and `beams`, each
-/// with its staff: a 3 for each group of beats ([`Triplets::groups`]) with a note in it.
+/// with its staff, the clusters with when each starts: a 3 for each group of beats ([`Triplets::groups`]) with a note in it.
 fn tuplets(
     roll: &Roll,
     triplets: &Triplets,
-    clusters: &[(Clef, ClusterLayout)],
+    (clusters, starts): (&[(Clef, ClusterLayout)], &[u64]),
     rests: &[Rest],
     beams: &[(Clef, Beam)],
 ) -> Vec<(Clef, Tuplet)> {
     let mut out = Vec::new();
     for (clef, first, last) in triplets.groups() {
-        let (x0, x1) = (roll.x_of(first.reach().0), roll.x_of(last.reach().1));
+        let within = first.reach().0..last.reach().1;
         let metrics = metrics_of(roll.geometry, clef);
-        // A cluster stands where its lowest head does, never moved aside for a second.
         let notes: Vec<&ClusterLayout> = clusters
             .iter()
-            .filter(|(c, l)| *c == clef && l.notes.first().is_some_and(|n| (x0..x1).contains(&n.x)))
-            .map(|(_, l)| l)
+            .zip(starts)
+            .filter(|((c, _), at)| *c == clef && within.contains(at))
+            .map(|((_, l), _)| l)
             .collect();
         if notes.is_empty() {
             continue;
         }
         let quiet: Vec<[f32; 4]> = rests
             .iter()
-            .filter(|r| r.clef == clef && (x0..x1).contains(&r.x))
+            .filter(|r| r.clef == clef && within.contains(&r.start_us))
             .map(|r| {
                 let (lo, hi) = pm_staff::rest_extent(metrics, r.value);
                 let (top, bottom) = pm_staff::rest_height(metrics, r.value);
