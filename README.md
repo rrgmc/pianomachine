@@ -79,6 +79,10 @@ lane, or your parts in up to three, with a menu that folds away.
 
 One screen can serve the whole band, and the song fills in for whoever is missing.
 
+![A band's rehearsal on one screen: the lyrics for the singer, a staff for the keys, chord shapes for the guitar, falling notes for the bass, and the drums on their own tracks](docs/images/band.png)
+
+*A lane for each player. The drummer is away, so PianoMachine plays the drums.*
+
 - **A lane for each player**, up to six at once: chord shapes for the guitar, a staff or falling
   notes for the bass, the keys and the winds, a track for each drum, and the lyrics for the singer.
 - **The missing parts keep playing**: turn on **I play** for the parts the band plays, and
