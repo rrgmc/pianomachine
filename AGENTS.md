@@ -1,6 +1,7 @@
 # PianoMachine
 
-A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrument.
+A Rust + SDL3 app for learning to play songs from MIDI/KAR files, on any instrument, alone or in a
+band's rehearsal.
 
 **This file is conventions and pointers, and stays short**; the detail lives in the documents below.
 It is the instructions for every coding agent; `CLAUDE.md` only imports it, so edit this file.

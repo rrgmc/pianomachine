@@ -13,6 +13,19 @@ accompaniment. It is in the spirit of Synthesia, and follows
 [KaraokeMachine](https://github.com/rrgmc/karaokemachine)'s model: curated song packages made with a
 Package Builder.
 
+**It is for two uses: one player practicing, and a band rehearsing** (2026-12-23, the person's; the
+band was a reason to build it from the start, and was not written down until now). In a rehearsal
+one screen serves everyone: a lane for each player, drawn as that player reads, while the app plays
+the parts of whoever is missing.
+
+- **The name says piano, so the texts say otherwise near the top**: the README, the website and the
+  guide name the other instruments and what each one reads.
+- **Learning a song comes first** in the README, on the website and in the one-line description the
+  installers carry. The band has a section of its own in the README, on the website and in the
+  [guide](../GUIDE.md#rehearsing-with-a-band).
+- **It is one screen, not one a player.** Nothing keeps two PianoMachines playing in time with each
+  other, so no text may promise it; the other devices are remotes.
+
 ## What the first version does, and does not
 
 **v1 is playback and parts**: falling notes, parts the player takes over, transport, practice aids,

@@ -9,6 +9,12 @@ Learn to play songs from MIDI and KAR files, on any instrument.
 Notes fall toward an on-screen keyboard in time with the music. Pick the parts you play yourself;
 the rest of the song plays along as your accompaniment.
 
+Despite its name, it is not only for piano. Guitar and ukulele players get chord shapes on their
+strings, melody and bass players a staff or falling notes, drummers a track for each drum, and
+singers the lyrics.
+
+It is made for two uses: practicing alone, and [rehearsing with a band](#with-a-band).
+
 On a phone, or in a small window, it lays itself out for the small screen: the whole song in one
 lane, or your parts in up to three, with a menu that folds away.
 
@@ -69,6 +75,21 @@ lane, or your parts in up to three, with a menu that folds away.
 
 *On a phone's screen: the tune in one lane over the bass in another.*
 
+## With a band
+
+One screen can serve the whole band, and the song fills in for whoever is missing.
+
+- **A lane for each player**, up to six at once: chord shapes for the guitar, a staff or falling
+  notes for the bass, the keys and the winds, a track for each drum, and the lyrics for the singer.
+- **The missing parts keep playing**: turn on **I play** for the parts the band plays, and
+  PianoMachine plays the others. When the bass player is away, turn theirs off and the bass sounds.
+- **Work on the hard passage together**: loop it, slow it down, and start together on a count-in.
+- **Change the key** to suit the singer: the notes and the chord lanes follow.
+- **Save each lineup as a view**, and run the song from a phone while the notes stay on the large
+  screen.
+
+The guide shows [how to set up a rehearsal](docs/GUIDE.md#rehearsing-with-a-band).
+
 ## Installing
 
 Download the file for your platform from the
@@ -110,8 +131,8 @@ pianomachine song.kar
 | **Esc** | Close the panel at the right |
 
 `pianomachine --help` lists the command-line options. **The [user guide](docs/GUIDE.md) covers
-everything**: parts, lanes and views, drums, practicing, lyrics and chords, MIDI, packages
-and the Package Builder, phones and small windows, and every key.
+everything**: parts, lanes and views, drums, practicing, rehearsing with a band, lyrics and chords,
+MIDI, packages and the Package Builder, phones and small windows, and every key.
 
 ## Related apps
 

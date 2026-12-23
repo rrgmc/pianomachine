@@ -11,6 +11,7 @@ Everything PianoMachine does, section by section. For what it is and how to inst
 - [Parts](#parts)
 - [Drums](#drums)
 - [Practicing](#practicing)
+- [Rehearsing with a band](#rehearsing-with-a-band)
 - [Lyrics](#lyrics)
 - [Playing over MIDI](#playing-over-midi)
 - [Songs and packages](#songs-and-packages)
@@ -18,6 +19,11 @@ Everything PianoMachine does, section by section. For what it is and how to inst
 - [Keyboard reference](#keyboard-reference)
 
 ## Getting started
+
+PianoMachine is for any instrument, not only piano. What falls on the screen can be shown as your
+instrument reads it: notes on [keys](#lanes) or on [a staff](#a-staff-lane-of-notes), chords as
+[guitar or ukulele shapes](#lanes-of-chords) or as names, [a track for each drum](#drums), and
+[lyrics](#lyrics) for a singer.
 
 Start PianoMachine. It opens on the [song list](#songs-and-packages): pick a song, drop a MIDI or
 KAR file onto the window, or choose one with **Open a file** (see
@@ -1198,6 +1204,47 @@ says what it found.
 **Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel, and does nothing
 more: **Shift+Esc** is the key back to the song list. The keys for each
 setting still work as before, and every change is remembered.
+
+## Rehearsing with a band
+
+A band can read one song from one screen, while PianoMachine plays the parts nobody in the room
+plays. Use a screen everyone can see, such as a television or a computer connected to a projector,
+and loud enough speakers.
+
+**Set the song up once:**
+
+1. **Give each player a lane.** In the [Lanes panel](#the-lanes-panel), pick each player's part in
+   **New lane**. There are six lanes at most, and three on a phone.
+2. **Show each lane as its player reads it**, in [the lane's settings](#a-lanes-settings): **Keys**
+   or **Staff** for notes, and **Guitar**, **Ukulele** or **Names** for chords. Drums on a lane of
+   their own fall in [a track for each drum](#drums). A lane of [lyrics](#lyrics) is for the singer.
+3. **Turn on I play** on the lane of every player who is there. Those parts fall in silence, and
+   the rest of the song sounds. A lane of the song's chords or of lyrics has no **I play**: to
+   silence the part its player takes over, **Mute** it in the [Parts panel](#parts).
+4. **Name the lanes** after the players, and [arrange them](#where-the-lanes-stand) as you stand.
+5. **Save a [view](#views)**, such as "Full band". Save another for each lineup you often have: with
+   "No bass", the bass lane has **I play** off, so the bass is heard.
+
+**In the rehearsal:**
+
+- **Start together** with the count-in (**Shift+M**): one bar of clicks before the start of the
+  song, or before A when you press play there. The loop goes back to A with no count-in. The
+  metronome (**M**) keeps clicking all through the song.
+- **Repeat a passage** with the loop (**A** and **B**), slower at first (**-** and **=**). See
+  [Practicing](#practicing).
+- **Find the singer's key** with **Up** and **Down**. The falling notes and the lanes of chords
+  follow it. Chord names taken from the file's chart, over the lyrics or across the lanes, stay in
+  the original key: choose the **chord part** for them instead. The key is not kept with the song or
+  a view: set it again each time you open the song.
+- **Hear one part alone** with **Solo**, when someone is unsure of a line.
+- **Run the song from a phone** or a tablet, with [the page in a browser](#the-page-in-a-browser) or
+  [the app as a remote](#controlling-another-pianomachine). Both need the devices on one network.
+
+**Before the rehearsal**, each player can practice their own part on their own device, with the same
+song package. [Send them the song's views as a QR code](#views) to give them the same lanes.
+
+Two PianoMachines do not play in time with each other. In the rehearsal, play the song on one, and
+use the others only to control it.
 
 ## Lyrics
 
