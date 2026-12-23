@@ -1053,11 +1053,13 @@ quarter of the screen. Nothing falls into the pads.
   drum row instead, so in the Lanes and Parts panels their lane chip is crossed out in red and
   their name struck through. When the drums are the only thing
   on the screen, they take the whole width.
+- Hits on a lane with **I play** on keep their full color, so you can read the part you play; they
+  light no pad, since the app does not play them.
 - A falling hit is edged in white while it sounds, its box waiting at the hit line until it stops,
   and its pad lights at the same moment. A strong hit falls lighter, with a white triangle pointing
   down across the top of the box; a soft one falls darker.
 - **Click a pad** to mute that drum in every part. **Right-click** it to solo it: while any drum is
-  soloed, the others are silent. A silent pad is dark; a soloed pad is framed in blue. A pad of the
+  soloed, the others are silent. A silent pad is dark, and so are its falling hits; a soloed pad is framed in blue. A pad of the
   six-track row mutes or solos its whole track (every hi-hat, for one).
 
 Drums are not only on MIDI channel 10. When a song turns another channel into a drum part (with

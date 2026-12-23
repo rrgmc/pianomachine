@@ -1127,6 +1127,13 @@ keyboard; where no lane of drums shows them, no drum note falls at all.
 - **Every drum hit of the song lights its pad**, whatever part it is in and whether or not it is
   played: the row says what the kit is doing, not what the person is playing. A silenced part's
   hits and a muted track's light nothing, as before.
+- **A silent part's hits fall in their full color; only a drum muted on its pad falls dark**
+  (2026-12-23). With *I play* on, a lane's part is silent because the player carries it, and its
+  hits were drawn at a quarter of their color, so a drummer could hardly read the part they were
+  to play. Notes of a silent part never darkened. The hits now follow the same rule, whether the
+  part is silent by *I play*, by Mute or by another part's Solo: they keep their color and light
+  neither themselves nor their pad. A drum muted on its pad, or left out of a drum's solo, stays
+  dark, as its pad does.
 - **D now says whether that row is shown** (`--drums`), remembered: on, it is there whenever the
   song has drums; off, only the grid keeps one. The switch used to keep the strip of tracks shown.
 - **Dropped with the strip** (2026-12-04): the tracks that narrowed when the keys needed the room,

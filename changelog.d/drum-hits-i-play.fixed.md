@@ -1,0 +1,1 @@
+- On a lane of drums with **I play** on, the falling hits keep their full color; they were almost black, too dark to read the part you play.
