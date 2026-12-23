@@ -1042,8 +1042,7 @@ pub fn written_end(geometry: &Geometry, map: &TempoMap, notes: &[RollNote], at: 
 /// three quarters of a sixteenth, so a note let go a little early leaves none.
 const SHORTEST_REST_BEATS: f64 = 0.1875;
 
-/// The rest values, longest first, each in sixteenths: a silence is written as the longest that
-/// fit in it, one after another.
+/// The rest values, longest first, each in sixteenths.
 const REST_VALUES: [(u32, Duration); 8] = [
     (16, Duration::Whole),
     (12, Duration::DottedHalf),
@@ -1062,12 +1061,107 @@ const THIRD_RESTS: [(u32, Duration); 3] = [
     (1, third_value(1).duration),
 ];
 
+/// Where a bar's beats are, in sixteenths: what [`Meter::rests`] splits a silence by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Meter {
+    /// How long the bar is.
+    bar: u32,
+    /// How long the beat a player counts is, dotted in a compound meter.
+    beat: u32,
+    /// Whether the beat is dotted, in three parts.
+    compound: bool,
+}
+
+impl Meter {
+    /// The bar holding `time_us` in `map`, and how far into it that is, in sixteenths. None with
+    /// no beats, or with beats shorter than a sixteenth.
+    fn at(map: &TempoMap, time_us: u64) -> Option<(Self, f64)> {
+        let past = map
+            .beats
+            .partition_point(|b| b.time_us <= time_us + BEAT_EARLY_US);
+        let beat = map.beats.get(past.checked_sub(1)?)?;
+        let signature = map.time_signature_at(beat.time_us);
+        let written = 16 / signature.map_or(4, |s| u32::from(s.denominator.max(1)));
+        if written == 0 {
+            return None;
+        }
+        let compound = signature.is_some_and(|s| s.is_compound());
+        let us_per_q = f64::from(map.tempo_at(time_us).us_per_quarter.max(1));
+        let into = (time_us as f64 - beat.time_us as f64) * 4.0 / us_per_q;
+        let meter = Self {
+            bar: u32::from(beat.beats_in_bar) * written,
+            beat: written * if compound { 3 } else { 1 },
+            compound,
+        };
+        Some((meter, f64::from(u32::from(beat.beat) * written) + into))
+    }
+
+    /// The longest step of the meter that starts `at` sixteenths into the bar: half the bar of
+    /// four beats, a beat, or a part of one.
+    fn step(self, at: u32) -> u32 {
+        if at.is_multiple_of(self.beat) {
+            let halves = self.bar == self.beat * 4 && at.is_multiple_of(self.beat * 2);
+            return self.beat * if halves { 2 } else { 1 };
+        }
+        let mut step = self.beat / if self.compound { 3 } else { 2 };
+        while step > 1 && !at.is_multiple_of(step) {
+            step /= 2;
+        }
+        step.max(1)
+    }
+
+    /// The rests a silence of `long` sixteenths from `at` into the bar is written as, each no
+    /// longer than the step of the meter it starts on ([`Meter::step`]), so every beat shows. A
+    /// dotted one is a dotted beat or two, or a dotted eighth from the start of a quarter. A whole
+    /// bar is one rest, of the bar's length where a value has it, else a whole.
+    fn rests(self, at: u32, long: u32) -> Vec<(u32, Duration)> {
+        if at == 0 && long == self.bar {
+            let value = REST_VALUES.into_iter().find(|&(size, _)| size == long);
+            return vec![(long, value.map_or(Duration::Whole, |(_, v)| v))];
+        }
+        let mut out = Vec::new();
+        let (mut at, end) = (at, at + long);
+        while at < end {
+            let most = self.step(at).min(end - at);
+            let fits = |&(size, value): &(u32, Duration)| {
+                let dotted = if self.compound {
+                    size.is_multiple_of(self.beat)
+                } else {
+                    size == 3 && at.is_multiple_of(4)
+                };
+                size <= most && (!value.is_dotted() || dotted)
+            };
+            // A step is a sixteenth at least, and so is the shortest value.
+            let Some(rest) = REST_VALUES.into_iter().find(fits) else {
+                break;
+            };
+            out.push(rest);
+            at += rest.0;
+        }
+        out
+    }
+}
+
+/// The values a silence of `parts` is written as, whatever the meter: the longest of `values`
+/// that fit, one after another.
+fn longest(values: &[(u32, Duration)], parts: u32) -> Vec<(u32, Duration)> {
+    let mut left = parts;
+    let mut out = Vec::new();
+    for &(size, value) in values {
+        while left >= size {
+            out.push((size, value));
+            left -= size;
+        }
+    }
+    out
+}
+
 /// The rests of `notes` (by start, transposed, from [`Roll::notes_wanted`]) on each staff, in
 /// view: where no note on it is written as sounding, from where the last one's value ends
 /// ([`value_of`], of its [`written_end`]) to where the next starts. A silence is split at every
-/// bar line, as printed music never carries a rest over one, and each piece written as the
-/// longest values that fit in it to the nearest sixteenth ([`REST_VALUES`]), each standing at
-/// the moment it starts. A piece shorter than [`SHORTEST_REST_BEATS`] is none. What of it is in
+/// bar line, as printed music never carries a rest over one, and each piece at the steps of the
+/// meter, to the nearest sixteenth ([`Meter::rests`]), each rest standing at the moment it
+/// starts. With no beats, each is the longest values that fit. A piece shorter than [`SHORTEST_REST_BEATS`] is none. What of it is in
 /// a beat of `triplets` is a piece of its own, written to the nearest third of the beat, none
 /// under three quarters of one, and laid out past the lane's edges too, as its mark takes it in.
 ///
@@ -1121,35 +1215,38 @@ pub fn rests(roll: &Roll, notes: &[RollNote], triplets: &Triplets) -> Vec<Rest> 
         for (start, end, triplet) in pieces {
             let us_per_q = f64::from(map.tempo_at(start).us_per_quarter.max(1));
             let beats = (end - start) as f64 / us_per_q;
-            let (values, parts) = if triplet {
-                (&THIRD_RESTS[..], beats * 3.0)
-            } else {
-                (&REST_VALUES[..], beats * 4.0)
-            };
+            let parts = beats * if triplet { 3.0 } else { 4.0 };
             // As short a share of a third as of a sixteenth.
             if parts < SHORTEST_REST_BEATS * 4.0 {
                 continue;
             }
-            let parts = (parts.round() as u32).max(1);
+            let nearest = |parts: f64| (parts.round() as u32).max(1);
+            let values = if triplet {
+                longest(&THIRD_RESTS, nearest(parts))
+            } else if let Some((meter, into)) = Meter::at(map, start) {
+                // To the sixteenths of the bar, not of the silence.
+                let from = into.round().max(0.0);
+                meter.rests(from as u32, nearest(into + parts - from))
+            } else {
+                longest(&REST_VALUES, nearest(parts))
+            };
+            let parts: u32 = values.iter().map(|(size, _)| size).sum();
             let mut done = 0;
-            for &(size, value) in values {
-                while parts - done >= size {
-                    // Spread over the piece as it is, so the last ends where it does.
-                    let at =
-                        start + ((end - start) as f64 * f64::from(done) / f64::from(parts)) as u64;
-                    let x = roll.x_of(at);
-                    let (lo, hi) = pm_staff::rest_extent(metrics, value);
-                    if triplet || x + hi >= left && x + lo <= right {
-                        out.push(Rest {
-                            clef,
-                            value,
-                            start_us: at,
-                            x,
-                            step: 4,
-                        });
-                    }
-                    done += size;
+            for (size, value) in values {
+                // Spread over the piece as it is, so the last ends where it does.
+                let at = start + ((end - start) as f64 * f64::from(done) / f64::from(parts)) as u64;
+                let x = roll.x_of(at);
+                let (lo, hi) = pm_staff::rest_extent(metrics, value);
+                if triplet || x + hi >= left && x + lo <= right {
+                    out.push(Rest {
+                        clef,
+                        value,
+                        start_us: at,
+                        x,
+                        step: 4,
+                    });
                 }
+                done += size;
             }
         }
     }
@@ -2167,15 +2264,19 @@ mod tests {
         r.durations = true;
         let layout = lay_out(&r, &notes);
         let rests: Vec<(Duration, f32)> = layout.rests.iter().map(|r| (r.value, r.x)).collect();
-        // Each at the moment its silence starts, and the silence after the eighth split at the
-        // bar: a half to it, the third bar's three beats to the song's last beat.
+        // Each at the moment it starts: the first silence split at the half bar, and the silence
+        // after the eighth at the bar: a half to it, then the third bar's three beats to the
+        // song's last beat, split at its half.
         assert_eq!(
             rests,
             [
-                (Duration::Half, r.x_of(500_000)),
-                (Duration::DottedQuarter, r.x_of(2_000_000)),
+                (Duration::Quarter, r.x_of(500_000)),
+                (Duration::Quarter, r.x_of(1_000_000)),
+                (Duration::Quarter, r.x_of(2_000_000)),
+                (Duration::Eighth, r.x_of(2_500_000)),
                 (Duration::Half, r.x_of(3_000_000)),
-                (Duration::DottedHalf, r.x_of(4_000_000)),
+                (Duration::Half, r.x_of(4_000_000)),
+                (Duration::Quarter, r.x_of(5_000_000)),
             ]
         );
         // The second bar's line stands before the rest that starts it, not through it.
@@ -2184,7 +2285,7 @@ mod tests {
             .iter()
             .find(|&&(x, bar)| bar && (x - r.x_of(2_000_000)).abs() < 20.0)
             .expect("the second bar's line");
-        let (lo, _) = pm_staff::rest_extent(g.staff_for_key(72).1, Duration::DottedQuarter);
+        let (lo, _) = pm_staff::rest_extent(g.staff_for_key(72).1, Duration::Quarter);
         assert!(bar.0 < r.x_of(2_000_000) + lo);
         // With a tail for a note's length, none: the gap says it.
         r.durations = false;
@@ -2192,7 +2293,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rest_is_the_longest_values_that_fit_and_a_short_gap_is_none() {
+    fn a_rest_fills_the_steps_of_the_meter_and_a_short_gap_is_none() {
         let g = treble();
         let map = three_bars();
         let key = |_| KeySignature::C;
@@ -2209,13 +2310,45 @@ mod tests {
         };
         // Let go a little early, a twentieth of a beat before the next: no rest.
         assert_eq!(values(&[note(0, 450, 72), note(500, 2000, 72)]), []);
-        // Two and a half beats: a half and an eighth, not one rest of the nearest value.
+        // Two and a half beats from beat two: a quarter to the half bar, then a quarter and an
+        // eighth, so the beats show.
         assert_eq!(
             values(&[note(0, 500, 72), note(1750, 2000, 72)]),
-            [Duration::Half, Duration::Eighth]
+            [Duration::Quarter, Duration::Quarter, Duration::Eighth]
         );
         // Before the part comes in, the bar is a whole rest.
         assert_eq!(values(&[note(2000, 2500, 72)]), [Duration::Whole]);
+    }
+
+    #[test]
+    fn a_silence_is_split_at_the_steps_of_its_meter() {
+        use Duration::{DottedEighth, DottedHalf, DottedQuarter, Eighth, Half, Quarter, Whole};
+        let rests = |numerator, denominator, at: u32, long| -> Vec<Duration> {
+            let map = metered(numerator, denominator);
+            let (meter, into) = Meter::at(&map, u64::from(at) * 125_000).expect("a bar");
+            assert!((into - f64::from(at)).abs() < 1e-6);
+            let rests = meter.rests(into as u32, long);
+            assert_eq!(rests.iter().map(|r| r.0).sum::<u32>(), long, "it is filled");
+            rests.into_iter().map(|r| r.1).collect()
+        };
+        // 4/4: halves only on beats one and three, quarters on a beat.
+        assert_eq!(rests(4, 4, 0, 16), [Whole]);
+        assert_eq!(rests(4, 4, 8, 8), [Half]);
+        assert_eq!(rests(4, 4, 4, 8), [Quarter, Quarter]);
+        assert_eq!(rests(4, 4, 2, 6), [Eighth, Quarter]);
+        // A dotted eighth starts a quarter; it never ends one.
+        assert_eq!(rests(4, 4, 4, 3), [DottedEighth]);
+        assert_eq!(rests(4, 4, 1, 3), [Duration::Sixteenth, Eighth]);
+        // 3/4 has no half; its whole bar is one rest, as every meter's is.
+        assert_eq!(rests(3, 4, 0, 8), [Quarter, Quarter]);
+        assert_eq!(rests(3, 4, 0, 12), [DottedHalf]);
+        assert_eq!(rests(5, 4, 0, 20), [Whole]);
+        // 6/8 and 12/8: dotted beats, and eighths inside one.
+        assert_eq!(rests(6, 8, 6, 6), [DottedQuarter]);
+        assert_eq!(rests(6, 8, 2, 4), [Eighth, Eighth]);
+        assert_eq!(rests(12, 8, 0, 18), [DottedHalf, DottedQuarter]);
+        // 2/2: a half a beat.
+        assert_eq!(rests(2, 2, 0, 12), [Half, Quarter]);
     }
 
     #[test]
