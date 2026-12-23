@@ -31,7 +31,7 @@ All are recent; none is widely used. "First" is the first release on crates.io.
 | Library | License | First, latest | Output | MIDI in | Notes |
 |---|---|---|---|---|---|
 | [`cecilia-engrave`](https://github.com/kjmcnamara1/cecilia) | MIT or Apache-2.0 | 2026-11-12, 0.51.0 | **Display list**: lines, rectangles, paths, glyphs, text, with hit areas per beat; also SVG, PNG, PDF | Yes, in `cecilia-formats`: one voice, 32nd and triplet grid | Bravura bundled; one endless horizontal system as a mode; one track per call; calls itself alpha |
-| [`dolce-layout-staff`](https://github.com/lodebar2026/dolce) | MIT | 2026-11-26, 0.9.1 | **Scene tree**: paths, lines, text, music glyphs; also SVG | Yes, in `dolce-model`: sixteenths or triplets chosen per beat, voices per bar | Most starred of the Rust ones (144); made for numbered notation (jianpu) as well; code comments and docs in Chinese |
+| [`dolce-layout-staff`](https://github.com/lodebar2026/dolce) | MIT (`dolce-model`: MIT and Apache-2.0) | 2026-11-26, 0.9.1 | **Scene tree**: paths, lines, text, music glyphs; also SVG | Yes, in `dolce-model`: sixteenths or triplets chosen per beat, voices per bar | Most starred of the Rust ones (144); made for numbered notation (jianpu) as well; code comments and docs in Chinese |
 | [`acorde`](https://github.com/kent-tokyo/acorde) | MIT or Apache-2.0 | 2026-07-26, 3.4.0 | Logical layout without coordinates (`acorde-layout`), or SVG (`acorde-render-svg`) | Yes: sixteenth or 32nd grid, up to four voices, ties, rests | Releases very often (over 80 versions in five months) |
 | [`staveloom-core`](https://github.com/amoriya/staveloom) | MIT or Apache-2.0 | 2026-09-10, 0.1.4 | SVG | Yes, **the most complete**: finds the grid, detects a human performance, up to six voices, splits the hands, estimates the key | Its *Elastic* spacing follows duration to the power 0.6, not time |
 | [`stand-engraver`](https://github.com/splch/stand) | Apache-2.0 | 2026-12-21, 0.6.1 | SVG, and each bar's rectangle | No, MusicXML only | Two small dependencies, its own font; two days old |
@@ -145,7 +145,7 @@ real songs first. `dolce-model`, `acorde-io` and `cecilia-formats` were read, no
 played without a click, only [PM2S](https://github.com/cheriell/PM2S) (Python, MIT) finds the beat,
 with a neural network; [`partitura`](https://github.com/CPJKU/partitura) (Python, Apache-2.0) and
 [music21](https://github.com/cuthbertLab/music21) (Python, BSD-3-Clause) are references for voices,
-spelling, ties and beams.
+spelling, ties and beams, since [measured](staff-notation-algorithms.md): none is worth porting.
 
 ## Not checked
 
