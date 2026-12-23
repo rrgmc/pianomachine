@@ -1,7 +1,7 @@
 //! A lane of notes drawn on a staff that scrolls sideways: every note of the lane's parts placed
 //! on the staff by pitch and along it by time, moving right to left past a play line, short notes
-//! of one beat beamed ([`beat_of`]), a staff's silences written as rests ([`rests`]), its triplets
-//! with their 3 ([`crate::staff_triplets`]), with no ties; see [the
+//! of one beat or half bar beamed ([`beat_of`]), a staff's silences written as rests ([`rests`]),
+//! its triplets with their 3 ([`crate::staff_triplets`]), with no ties; see [the
 //! decision](../../../docs/decisions/display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways).
 //!
 //! **What is fixed for the song** is worked out once from the lane's notes ([`Reach::of`]): the
