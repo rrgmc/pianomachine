@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Draws the README's nine pictures in docs/images, on any machine with the toolchain (`task screenshots`):
+# Draws the README's ten pictures in docs/images, on any machine with the toolchain (`task screenshots`):
 #
 #   song.png             a song in two lanes, with the Parts panel
 #   practice.png         practicing at 75% with a loop, the metronome and the drum pads
@@ -9,6 +9,8 @@
 #   guitar.png           the same chords as frets on a guitar's strings, onto a chord box
 #   staff.png            the tune and strings on a grand staff, over the bass on falling keys
 #   lanes.png            three lanes arranged in boxes (melody, strings and drums), with the Lanes panel
+#   band.png             a band's rehearsal: a lane each for the singer, the keys, the guitar and the
+#                        bass, and the drums played by the app
 #   song-list.png        the song list
 #   pocket.png           the compact layout's two lanes, the tune and the bass, on an iPhone in portrait
 #
@@ -36,6 +38,8 @@ rm -rf "$work"
 mkdir -p "$work/pkgs" "$work/data" "$out"
 "$target/release/pm-pack" build tools/dev/screenshots/demo.json "$work/pkgs/demo.pmpkg" >/dev/null
 
+# No window, so a screen of double density (a Mac's) draws them at the same size as any other.
+export SDL_VIDEO_DRIVER=dummy
 export PM_DATA="$work/data" PM_PACKAGES= PM_SETTINGS= PM_VIEWS= PM_PACKAGE_BUILDER_RECENT=
 # The bundled bank, named: with none chosen, the song list would say so over the songs.
 bank=crates/playback/pm-bank/assets/GeneralUser-GS.sf2
@@ -58,9 +62,16 @@ shot staff.png --at 15 --every off --lane A:1,3 --lane-instrument A:staff --lane
 shot lanes.png --at 15 --every off --lane A:1 --lane B:3 --lane C:5 \
     --lane-name "A:Melody" --lane-name "B:Strings" --lane-name "C:Drums" \
     --layout "A|(B/C)" --panel lanes "$pkg"
+# The keys and the bass are played (I play), so they are silent; nobody plays the drums, so the app
+# does, and they light their pads. At 17.53 s a hit lands and the guitar's chord changes.
+shot band.png --at 17.53 --every off --parts-band off --lane-type A:lyrics \
+    --lane-type B:detected --lane-instrument B:guitar \
+    --lane C:1 --lane-instrument C:staff --lane-clef C:treble --lane D:2 --lane E:5 --i-play C,D \
+    --lane-name "A:Singer" --lane-name "B:Guitar" --lane-name "C:Keys" --lane-name "D:Bass" \
+    --lane-name "E:Drums" --layout "A:24/(C:36/(B:30|(D:43|E)))" --panel none "$pkg"
 shot song-list.png --packages "$work/pkgs"
 # The app at an iPhone's size, in the compact layout: lane A has 1, the
 # tune, and lane B 2, the bass.
 shot pocket.png --phone portrait --at 15 --every off --lane A:1 --lane B:2 --panel none "$pkg"
 
-echo "drew song.png, practice.png, all-parts-grid.png, chords.png, guitar.png, staff.png, lanes.png, song-list.png and pocket.png in $out"
+echo "drew song.png, practice.png, all-parts-grid.png, chords.png, guitar.png, staff.png, lanes.png, band.png, song-list.png and pocket.png in $out"
