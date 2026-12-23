@@ -556,7 +556,7 @@ pub fn lay_out(roll: &Roll, notes: &[RollNote]) -> RollLayout {
         // Written as long as it is read, with durations.
         let note = &RollNote {
             end_us: if roll.durations {
-                written_end(roll.geometry, notes, at)
+                written_end(roll.geometry, map, notes, at)
             } else {
                 note.end_us
             },
@@ -886,12 +886,18 @@ fn cluster(roll: &Roll, clef: Clef, start_us: u64, notes: &[RollNote]) -> Cluste
     ClusterLayout::layout_in_key(metrics, clef, roll.x_of(start_us), &heads, key)
 }
 
+/// How far past the next note's start a note may sound and still be written as ending there, as a
+/// share of a beat (a quarter note), and of the time from its own start to that one: the longer
+/// of the two. Farther, it is held over the next.
+const LEGATO_SHARE: u64 = 4;
+
 /// When `notes[at]` ends as written: where the next note on its staff starts, when it sounds
-/// from three quarters of the way there to twice as far (a note let go a little early, or held
-/// into the next as a legato player does, is written as long as the beat it takes); else where
-/// it stops sounding (a note held over others, or a gap that is a rest). `notes` are by start.
+/// from three quarters of the way there to a little past it, a [`LEGATO_SHARE`] (a note let go a
+/// little early, or held into the next as a legato player does, is written as long as the beat it
+/// takes); else where it stops sounding (a note held over others, or a gap that is a rest).
+/// `notes` are by start.
 #[must_use]
-pub fn written_end(geometry: &Geometry, notes: &[RollNote], at: usize) -> u64 {
+pub fn written_end(geometry: &Geometry, map: &TempoMap, notes: &[RollNote], at: usize) -> u64 {
     let note = &notes[at];
     let (clef, _) = geometry.staff_for_key(note.key);
     let next = notes[at + 1..]
@@ -904,7 +910,9 @@ pub fn written_end(geometry: &Geometry, notes: &[RollNote], at: usize) -> u64 {
     match next {
         Some(next) => {
             let gap = next - note.start_us;
-            if sounded * 4 >= gap * 3 && sounded <= gap * 2 {
+            let quarter = u64::from(map.tempo_at(note.start_us).us_per_quarter);
+            let legato = gap.max(quarter) / LEGATO_SHARE;
+            if sounded * 4 >= gap * 3 && sounded <= gap + legato {
                 next
             } else {
                 note.end_us
@@ -962,7 +970,7 @@ pub fn rests(roll: &Roll, notes: &[RollNote], triplets: &Triplets) -> Vec<Rest> 
             .filter(|&at| roll.geometry.staff_for_key(notes[at].key).0 == clef)
             .map(|at| {
                 let note = RollNote {
-                    end_us: written_end(roll.geometry, notes, at),
+                    end_us: written_end(roll.geometry, map, notes, at),
                     ..notes[at]
                 };
                 let us_per_q = f64::from(map.tempo_at(note.start_us).us_per_quarter.max(1));
@@ -1949,23 +1957,34 @@ mod tests {
             0..=8,
             0..=8,
         ));
+        // 120 beats a minute: a beat is 500 ms, and a quarter of it 125.
+        let map = TempoMap::default();
         let notes = [
             // Held into the next, legato: as long as the beat.
-            note(0, 750, 72),
+            note(0, 620, 72),
             // Let go a little early: the same.
             note(500, 900, 74),
             // A gap of half its length: a rest after it, its own length.
             note(1000, 1250, 76),
             // On the bass staff, which the treble's notes do not end.
             note(1000, 3000, 48),
-            // Held over the next for more than twice as long: its own length.
-            note(1500, 3000, 79),
-            note(1750, 2000, 77),
+            // Held over the next for a quarter of the gap, half a beat of a long one: legato.
+            note(1500, 4000, 79),
+            // Held over the next, a whole note under one on beat four: its own length.
+            note(3500, 5500, 77),
+            note(5000, 5500, 76),
+            // A short note held a quarter of a beat into the next: legato. Longer: held.
+            note(5500, 5740, 76),
+            note(5625, 6000, 77),
+            note(5750, 6000, 79),
         ];
         let ends: Vec<u64> = (0..notes.len())
-            .map(|at| written_end(&g, &notes, at) / 1000)
+            .map(|at| written_end(&g, &map, &notes, at) / 1000)
             .collect();
-        assert_eq!(ends, [500, 1000, 1250, 3000, 3000, 2000]);
+        assert_eq!(
+            ends,
+            [500, 1000, 1250, 3000, 3500, 5500, 5500, 5625, 6000, 6000]
+        );
     }
 
     #[test]
