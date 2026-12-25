@@ -1,2 +1,0 @@
-- A staff lane of notes no longer cuts a note held over the next one short: a whole note under one on beat four is a whole note, not a dotted half.
-- A staff spells black keys outside the key by their place in it: D minor has C♯, not D♭.

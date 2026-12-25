@@ -5,6 +5,23 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.31.0] - 2026-12-25
+
+### Added
+
+- A staff lane of notes writes triplets: a beat played in thirds, swung eighths too, stands under a small 3 instead of being written as the nearest plain note values.
+
+### Changed
+
+- A staff lane of notes is written closer to printed music: eighths are beamed by the half bar, a note held under or over short ones no longer breaks their beam, and rests are split on the beats.
+
+### Fixed
+
+- On a lane of drums with **I play** on, the falling hits keep their full color; they were almost black, too dark to read the part you play.
+- A chord's name on a lane no longer covers the notes to play: it stops just above them at the play line, so wait mode no longer leaves a name over the note it waits for.
+- A staff lane of notes no longer cuts a note held over the next one short: a whole note under one on beat four is a whole note, not a dotted half.
+- A staff spells black keys outside the key by their place in it: D minor has C♯, not D♭.
+
 ## [1.30.0] - 2026-12-18
 
 ### Added
