@@ -1,1 +1,0 @@
-- A staff lane of notes writes triplets: a beat played in thirds, swung eighths too, stands under a small 3 instead of being written as the nearest plain note values.
