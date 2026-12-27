@@ -54,7 +54,7 @@ it was not told about, since a page nothing stages reaches no reader.
   the footer; see [the decision](../docs/decisions/repository.md#the-website-is-a-page-per-language-that-sends-readers-to-the-release-and-the-guide).
 - **It links one download of the app, and that is the release page.** A file's name carries the
   version, so a link to one stops resolving at the next release. The table says what each platform
-  gets and links none of them. The sample music packs are on a third-party site, and the pages
-  say so; they link its page and never a file.
+  gets and links none of them. The sample music packs are linked by the page that lists them,
+  never by file, and nothing says that their site is affiliated with PianoMachine.
 
 See [the decision](../docs/decisions/repository.md#the-website-is-a-page-per-language-that-sends-readers-to-the-release-and-the-guide).

@@ -71,10 +71,10 @@ keys to start, and two buttons, **Download** and **Read the guide**.
   are English, and the Portuguese page says so beside them.
 - **One download link, the release page**, because a file's name carries its version; the page's
   table says what each platform gets, as the README's does, and links none of the files.
-- **The sample music packs are a link to a third-party site** (2026-12-27),
+- **The sample music packs are a plain link** (2026-12-27) to
   <https://karaokemachine.cc/pianomachine>, as in the README, so that a reader with no MIDI files has
-  something to play. That site is not part of PianoMachine, and the pages and the README say so. Its
-  page is linked rather than its files, whose names carry a version.
+  something to play. Nothing here says that the site is affiliated with PianoMachine. Its page is
+  linked rather than its files, whose names carry a version.
 - **The pictures are the README's**, staged from `docs/images` by the script and never committed a
   second time, so `task screenshots` redraws both, and a redraw republishes the site.
 - **No request to another server** (no font, no CDN, no analytics) and **no absolute path**, since
