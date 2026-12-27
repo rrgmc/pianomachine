@@ -147,7 +147,8 @@ MIDI, packages and the Package Builder, phones and small windows, and every key.
 
 ### Sample music packs
 
-- [karaokemachine.cc/pianomachine](https://karaokemachine.cc/pianomachine)
+- [karaokemachine.cc/pianomachine](https://karaokemachine.cc/pianomachine): a third-party site, not
+  part of PianoMachine.
 
 ## Documents
 
