@@ -52,8 +52,9 @@ it was not told about, since a page nothing stages reaches no reader.
 - **Nothing is fetched from another server**: no font, no CDN, no analytics. The script refuses it.
   The one exception, named in the script by its whole address, is the Claude AI Directory badge in
   the footer; see [the decision](../docs/decisions/repository.md#the-website-is-a-page-per-language-that-sends-readers-to-the-release-and-the-guide).
-- **It links one download, and that is the release page.** A file's name carries the version, so a
-  link to one stops resolving at the next release. The table says what each platform gets and links
-  none of them.
+- **It links one download of the app, and that is the release page.** A file's name carries the
+  version, so a link to one stops resolving at the next release. The table says what each platform
+  gets and links none of them. The sample music packs are linked by the page that lists them,
+  never by file, and nothing says that their site is affiliated with PianoMachine.
 
 See [the decision](../docs/decisions/repository.md#the-website-is-a-page-per-language-that-sends-readers-to-the-release-and-the-guide).
