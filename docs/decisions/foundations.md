@@ -249,8 +249,10 @@ of [one app laid out for its screen](#one-app-laid-out-for-the-screen-it-is-on-p
   is read once, at the start: SDL takes the orientations only when it makes the window.
 - **A tablet stays landscape**, as the whole app always was there: its layout is made for a wide
   stage, and a tablet held upright is a compact layout no one asked for. On iOS the `~ipad` keys
-  of `Info.plist` say the same. Android's `targetSdk` stays 35, since from 36 Android ignores a
-  fixed orientation on large screens.
+  of `Info.plist` say the same. Android's `targetSdk` stayed 35, since from 36 Android ignores a
+  fixed orientation on large screens. *Since 2026-12-31 it is 36, which Google Play asks for, and the
+  activity keeps the tablet in landscape with a property that Android reads until `targetSdk` 37
+  ([the Android notes](../architecture/android.md)).*
 - *The next two points are replaced 2026-12-13 by [nothing of Pocket's is carried
   over](#nothing-of-pockets-is-carried-over-no-upgrade-from-it).*
 - **A computer's upgrade takes Pocket away**: the Windows setup program deletes its executable and

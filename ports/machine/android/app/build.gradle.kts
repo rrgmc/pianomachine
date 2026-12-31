@@ -76,10 +76,9 @@ android {
         // **29, as `ANDROID_PLATFORM` in tools/port/ndk.sh**: midir's AMidi starts at 29, and the
         // libraries are linked against that level.
         minSdk = 29
-        // 35, not 36: from 36 Android ignores a fixed orientation on large screens, and the app is
-        // landscape only on a tablet. 35 already draws edge to edge, which the Rust side lays out
-        // for.
-        targetSdk = 35
+        // 36, which Google Play asks of a new app and of an update. What 36 changes for the app is
+        // answered in the manifest: a tablet's fixed orientation and the old BACK.
+        targetSdk = 36
         versionCode = appVersionCode
         versionName = appVersion
     }

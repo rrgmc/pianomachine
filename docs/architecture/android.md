@@ -207,10 +207,17 @@ and `android:banner`. A required touch screen alone would keep the app off every
 Nothing is required that would quietly filter devices off a listing, which
 `aapt2 dump badging` shows as `uses-implied-feature`; it shows none.
 
-**`minSdk` 29**, as `ndk.sh`'s `ANDROID_PLATFORM`. **`targetSdk` 35, `compileSdk` 36**: from
-`targetSdk` 36 Android ignores a fixed orientation on large screens, and on a tablet the app is
-landscape only. From 35 every app is drawn edge to edge, under the status and navigation bars; the shell does
-not fight it, and the Rust side lays out in SDL's safe area.
+**`minSdk` 29**, as `ndk.sh`'s `ANDROID_PLATFORM`. **`targetSdk` 36, `compileSdk` 36**:
+Google Play asks for 36 of a new app and of an update. What it changes on Android 16 and later:
+
+- **A fixed orientation is ignored on a large screen** (`sw600dp` and up), and on a tablet the app is
+  landscape only. The activity asks for the old behavior with the property
+  `android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`. Android stops reading it at
+  `targetSdk` 37: before that step the app has to work on a tablet held upright.
+- **BACK is no longer sent as a key**, unless the application says
+  `android:enableOnBackInvokedCallback="false"`, which it does: SDL reads the key.
+- **Edge to edge has no opt-out.** The app never had one: from 35 every app is drawn under the
+  status and navigation bars, and the Rust side lays out in SDL's safe area.
 
 **The version is `Cargo.toml`'s**, passed as `-PappVersion` by `apk.sh` (as the iOS build hands
 `PM_VERSION` to xcodegen); `versionCode` is `major * 10000 + minor * 100 + patch`, so 1.8.0 is

@@ -6,9 +6,12 @@
     * the activity is our MainActivity, which names the libraries to load;
     * it turns every way at first: SDL then sets the orientations from the SDL_ORIENTATIONS hint
       the app gives it when it makes the window, all but upside down on a phone and landscape
-      only on a tablet (pm-machine-core's window.rs). Lint warns that Android 16 ignores a fixed
-      orientation on large screens; that applies from targetSdk 36, and targetSdk stays at 35
-      for this reason (app/build.gradle.kts);
+      only on a tablet (pm-machine-core's window.rs). From targetSdk 36 Android 16 ignores a fixed
+      orientation on large screens, so the activity asks for the old behavior with
+      PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY. Android stops reading that property at
+      targetSdk 37, and a tablet then turns to portrait;
+    * enableOnBackInvokedCallback is false, as SDL reads BACK as a key: from targetSdk 36 Android
+      sends no BACK key to an app that does not say so;
     * INTERNET, because the Colombo bank downloads into the app's own folder;
     * CHANGE_WIFI_MULTICAST_STATE, for the multicast lock MainActivity holds while on screen, so
       mDNS finds the other apps and answers them (pm-api's discover), with Wi-Fi declared not
@@ -132,6 +135,10 @@
             android:preferMinimalPostProcessing="true"
             android:exported="true"
             tools:ignore="UnusedAttribute,DiscouragedApi">
+            <!-- A tablet stays landscape: see the note at the top. -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
