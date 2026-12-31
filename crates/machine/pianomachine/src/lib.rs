@@ -10095,6 +10095,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let api_chosen = settings.api.chosen;
     // The id it announces itself by on the home network, made and kept as the code is.
     let (api_id, made_id) = settings.api.id_or_new();
+    if made_id {
+        settings.on_a_new_device();
+    }
     // Codes that an older build left in the settings file are parted from it.
     if (made || made_id || settings.held_codes) && args.screenshot.is_none() {
         settings.save();

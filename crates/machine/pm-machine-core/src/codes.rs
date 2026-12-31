@@ -197,6 +197,14 @@ mod tests {
         let (code, made) = restored.api.code_or(|| "765432".to_owned());
         assert!(made && code == "765432");
         assert!(restored.api.id_or_new().1, "another device, another id");
+        for (asked, there) in [(Some(true), None), (Some(false), Some(false)), (None, None)] {
+            restored.bank_download = asked;
+            restored.on_a_new_device();
+            assert_eq!(
+                restored.bank_download, there,
+                "{asked:?} on the device before"
+            );
+        }
         restored.write(&kept).unwrap();
         assert_eq!(Settings::read(&kept).api.code.as_deref(), Some("765432"));
         let _ = std::fs::remove_dir_all(&dir);

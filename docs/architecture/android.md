@@ -510,6 +510,8 @@ asks of SDL, as KaraokeMachine's `Paths` does:
 **Android's backup leaves out `codes` and `library/tokens`**, in the cloud and to a new device
 (`res/xml/data_extraction_rules.xml`, and `backup_rules.xml` for Android 11 and earlier): see
 [the decision](../decisions/interface.md#the-codes-of-the-home-network-stay-out-of-androids-backup).
+The cloud backup leaves out the downloaded Colombo bank too, by its file names
+([the decision](../decisions/playback.md#the-built-in-synthesizer-with-a-bank-that-always-plays)).
 
 **The external files folder needs no permission** on any Android, is an ordinary path rather than a
 `content:` URI, and takes an `adb push` with no `run-as`; it goes with the app. When it cannot be
