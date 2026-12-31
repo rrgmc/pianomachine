@@ -113,7 +113,7 @@ The app shows the full texts: **Settings > About > Licenses**, or **About** in a
 | Other code inside SDL and FreeType, such as HIDAPI and zlib | BSD, zlib, MIT or public domain | Allowed |
 | The Kotlin and C++ standard libraries | Apache 2.0, the second with the LLVM exception | Allowed |
 | The Rust libraries (`Cargo.lock`) | Mostly MIT, Apache 2.0 or both. `option-ext` and `audio_thread_priority` are MPL 2.0 | Allowed: the page says where their source is |
-| Colombo GM GS2 (Vanilla) 17.11 by W.D. Tharinda Perera, a separate sound bank | Its file states CC BY-SA 4.0 | Not in the bundle: the app downloads it at the first start, and the page credits it |
+| Colombo GM GS2 (Vanilla) 17.11 by W.D. Tharinda Perera, a separate sound bank | Its file states CC BY-SA 4.0 | Not in the bundle: the app downloads it if the person agrees, and the page credits it |
 
 The app carries no songs. The songs in the screenshots are in the public domain.
 

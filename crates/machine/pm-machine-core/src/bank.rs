@@ -14,8 +14,8 @@ use rustysynth::SoundFont;
 
 use crate::fetch;
 use crate::folders::soundfonts_dir;
-use crate::words::{say, say_with};
-use pm_display::BankChoices;
+use crate::words::{say, say_hint, say_with};
+use pm_display::{BankChoices, ChoiceList};
 
 /// What the settings keep once a bank read plays.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -330,6 +330,93 @@ impl Banks {
     }
 }
 
+/// The question whether to download the recommended bank, over the song list while it is open: two
+/// answers, Download and Not now. The settings keep the answer (`Settings::bank_download`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Question {
+    /// The line the arrows are on.
+    selected: usize,
+}
+
+impl Question {
+    /// Its lines: Download, Not now.
+    const LINES: usize = 2;
+
+    /// Moves the selection by `delta` lines, stopping at the ends.
+    pub fn move_by(&mut self, delta: isize) {
+        self.selected = self
+            .selected
+            .saturating_add_signed(delta)
+            .min(Self::LINES - 1);
+    }
+
+    /// The line the arrows are on.
+    #[must_use]
+    pub fn selected(self) -> usize {
+        self.selected
+    }
+
+    /// Whether line `line` asks for the download; any other line is Not now.
+    #[must_use]
+    pub fn downloads(line: usize) -> bool {
+        line == 0
+    }
+
+    /// The question as the screen draws it. The size is in the title, which wraps on a phone, as a
+    /// line does not.
+    #[must_use]
+    pub fn view(self) -> ChoiceList {
+        ChoiceList {
+            title: say_with(
+                "bank-question",
+                &[
+                    ("bank", fetch::COLOMBO_TITLE.into()),
+                    ("size", colombo_mb().into()),
+                ],
+            ),
+            items: vec![say("bank-question-download"), say("bank-question-not-now")],
+            selected: self.selected,
+            hint: say_hint("list-hint", "list-hint-touch"),
+            ..ChoiceList::default()
+        }
+    }
+}
+
+/// What the start does about the recommended bank, with no bank set and it not on this device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Wanted {
+    /// Downloads it: the person asked for it, or it was downloading when the app last ended.
+    Download,
+    /// Asks the person ([`Question`]).
+    Ask,
+    /// Leaves it: the person answered Not now.
+    Leave,
+}
+
+impl Wanted {
+    /// From the person's `answer`, if any, and whether a download was cut short (`unfinished`): an
+    /// app from before the question downloaded with no answer kept, and that download goes on.
+    fn new(answer: Option<bool>, unfinished: bool) -> Self {
+        match answer {
+            Some(false) => Self::Leave,
+            Some(true) => Self::Download,
+            None if unfinished => Self::Download,
+            None => Self::Ask,
+        }
+    }
+}
+
+/// Whether a download into `dir` was cut short: its hidden `.part` file is still there.
+fn unfinished_in(dir: &Path) -> bool {
+    std::fs::read_dir(dir).is_ok_and(|entries| {
+        entries.flatten().any(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name.starts_with('.') && name.ends_with(".part")
+        })
+    })
+}
+
 /// The bank a program starts with, as [`start`] chose it.
 pub struct Start {
     /// The bank to play: the one set, else the bundled one; `None` when none read at all.
@@ -338,6 +425,8 @@ pub struct Start {
     pub banks: Banks,
     /// What every screen shows: a bank set that did not read, or none read at all.
     pub problems: Vec<String>,
+    /// Whether to ask the person about downloading Colombo ([`Question`]).
+    pub ask: bool,
 }
 
 /// Chooses the bank to start with, the same in both programs: `given` for the run
@@ -346,14 +435,15 @@ pub struct Start {
 ///
 /// A bank set that did not load is a problem, shown on every screen; with none set, the notice
 /// stays on the song list, where it is read before a song opens. With no bank set and no Colombo
-/// yet, Colombo downloads while the bundled bank plays, when `download` allows it (not with
-/// `--no-download`), and not for a `screenshot`, which exits at once. A tablet or a phone
-/// downloads it too, as a computer does. The program changes to it once it is downloaded
-/// ([`Banks::poll_fetch`]).
+/// yet, the bundled bank plays and the person is asked whether to download Colombo, on every
+/// device alike; `answer` is what they answered before (`Settings::bank_download`). Asked for, it
+/// downloads, and the program changes to it once it is in ([`Banks::poll_fetch`]). Nothing is asked
+/// or downloaded without `download` (`--no-download`), nor for a `screenshot`, which exits at once.
 #[must_use]
 pub fn start(
     given: Option<PathBuf>,
     setting: Option<&str>,
+    answer: Option<bool>,
     download: bool,
     screenshot: bool,
 ) -> Start {
@@ -366,17 +456,31 @@ pub fn start(
         banks.notice = notice;
         Vec::new()
     };
-    let wants_colombo = chosen.is_none() && download && !screenshot;
-    if wants_colombo
+    let mut ask = false;
+    if chosen.is_none()
+        && download
+        && !screenshot
         && let Some(dir) = colombo_path().as_deref().and_then(Path::parent)
-        && let Err(e) = banks.download_into(dir.to_owned())
     {
-        tracing::warn!("could not start downloading Colombo: {e}");
+        match Wanted::new(answer, unfinished_in(dir)) {
+            Wanted::Download => {
+                if let Err(e) = banks.download_into(dir.to_owned()) {
+                    tracing::warn!("could not start downloading Colombo: {e}");
+                }
+            }
+            // The question says what the notice does, and an answer is not told again.
+            Wanted::Ask => {
+                ask = soundfont.is_some();
+                banks.notice.clear();
+            }
+            Wanted::Leave => banks.notice.clear(),
+        }
     }
     Start {
         soundfont,
         banks,
         problems,
+        ask,
     }
 }
 
@@ -497,7 +601,13 @@ mod tests {
 
     #[test]
     fn a_bank_set_that_does_not_load_is_a_problem_and_downloads_nothing() {
-        let start = start(Some(PathBuf::from("no-such-bank.sf2")), None, true, false);
+        let start = start(
+            Some(PathBuf::from("no-such-bank.sf2")),
+            None,
+            None,
+            true,
+            false,
+        );
         assert!(start.soundfont.is_some());
         assert_eq!(start.problems.len(), 2);
         assert!(start.problems[0].starts_with("Cannot load the sound bank no-such-bank.sf2: "));
@@ -507,5 +617,40 @@ mod tests {
             start.banks.fetch.is_none(),
             "a bank was set: Colombo is not downloaded"
         );
+        assert!(!start.ask, "nor asked about");
+    }
+
+    #[test]
+    fn colombo_is_asked_about_until_answered_and_a_download_cut_short_goes_on() {
+        assert_eq!(Wanted::new(None, false), Wanted::Ask);
+        assert_eq!(Wanted::new(None, true), Wanted::Download);
+        for unfinished in [false, true] {
+            assert_eq!(Wanted::new(Some(true), unfinished), Wanted::Download);
+            assert_eq!(Wanted::new(Some(false), unfinished), Wanted::Leave);
+        }
+    }
+
+    #[test]
+    fn a_part_file_is_a_download_cut_short() {
+        let dir = std::env::temp_dir().join(format!("pm-bank-part-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(!unfinished_in(&dir), "no folder yet");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("mine.sf2"), b"a bank").unwrap();
+        assert!(!unfinished_in(&dir));
+        std::fs::write(dir.join(".ColomboGMGS2_Vanilla.sf2.part"), b"half").unwrap();
+        assert!(unfinished_in(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_question_says_the_size_and_its_first_line_downloads() {
+        let mut question = Question::default();
+        let view = question.view();
+        assert_eq!(view.items.len(), Question::LINES);
+        assert!(view.title.contains("MB"), "{}", view.title);
+        assert!(Question::downloads(question.selected()));
+        question.move_by(5);
+        assert!(!Question::downloads(question.selected()));
     }
 }

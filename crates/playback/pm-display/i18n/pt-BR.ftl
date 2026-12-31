@@ -441,4 +441,4 @@ licenses-bank = ColomboGMGS2 SoundFont (Vanilla) 17.11
 licenses-bank-author = Autor: W.D. Tharinda Perera
 licenses-bank-license = Licença declarada no arquivo: Creative Commons Atribuição-CompartilhaIgual 4.0 Internacional (CC BY-SA 4.0)
 licenses-bank-address = https://creativecommons.org/licenses/by-sa/4.0/
-licenses-bank-apart = Este é o banco de sons recomendado. O app não o contém: ele o baixa como um arquivo separado.
+licenses-bank-apart = Este é o banco de sons recomendado. O app não o contém: ele pode baixá-lo como um arquivo separado.

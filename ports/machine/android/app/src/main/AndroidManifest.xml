@@ -12,7 +12,7 @@
       targetSdk 37, and a tablet then turns to portrait;
     * enableOnBackInvokedCallback is false, as SDL reads BACK as a key: from targetSdk 36 Android
       sends no BACK key to an app that does not say so;
-    * INTERNET, because the Colombo bank downloads into the app's own folder;
+    * INTERNET, because the Colombo bank downloads into the app's own folder when asked for;
     * CHANGE_WIFI_MULTICAST_STATE, for the multicast lock MainActivity holds while on screen, so
       mDNS finds the other apps and answers them (pm-api's discover), with Wi-Fi declared not
       required, as the permission implies it;

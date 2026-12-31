@@ -64,6 +64,12 @@ pub struct Settings {
     /// The songs opened from the song list, most recent first, by their catalog key
     /// (`pm_pkg::CatalogSong::key`), as kept before they had a file of their own: read only, to
     /// move into that file (`crate::song_lists`), and never written again.
+    /// What the person answered when asked about downloading the recommended bank: `true` until it
+    /// is in, so a download cut short starts again, and `false` for Not now. Unset, with no bank
+    /// here, they are asked (`crate::bank`). Forgotten once the bank is in, so a device that these
+    /// settings are restored to, without the bank, asks too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bank_download: Option<bool>,
     #[serde(skip_serializing)]
     pub recent: Vec<String>,
     /// The songs starred before favorites had folders, by their catalog key: read only, to
@@ -393,6 +399,7 @@ impl Default for Settings {
             song_folder: None,
             song_folders: Vec::new(),
             library: None,
+            bank_download: None,
             remote: None,
             remote_codes: std::collections::BTreeMap::new(),
         }

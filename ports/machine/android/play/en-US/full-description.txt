@@ -28,7 +28,7 @@ FROM ANOTHER DEVICE
 • Control PianoMachine on another device of yours
 
 SOUND
-The app plays with the General MIDI sound bank that comes with it. When it first starts, it also downloads a larger bank of about 240 MB, so connect to Wi-Fi first. After that, it works offline. You can use another sound bank in the SF2 format.
+The app plays with the General MIDI sound bank that comes with it. When it first starts, it asks whether to download a larger bank of about 240 MB, and you can also do that later. With or without it, the app plays offline. You can use another sound bank in the SF2 format.
 
 The app has no ads, no accounts and no purchases, and it collects no data. It is free software under the MIT license. The source code is on GitHub: https://github.com/rrgmc/pianomachine
 

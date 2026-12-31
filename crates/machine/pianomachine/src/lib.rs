@@ -21,8 +21,8 @@
 //!
 //! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`. With neither, the app plays
 //! the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is there,
-//! the bundled GeneralUser GS plays while Colombo downloads, and the app changes to it when it
-//! has (`--no-download` turns that off). When a bank set does not load, the bundled one plays,
+//! the bundled GeneralUser GS plays. The song list asks once whether to download Colombo, and the
+//! app changes to it when it has (`--no-download` turns that off). When a bank set does not load, the bundled one plays,
 //! with a notice saying why. `--play` starts the song given at once. `--screenshot` draws one
 //! frame into a PNG (for a name ending in `.png`) or else a BMP and exits, with no sound: the song
 //! at `--at`, or the browser (searching `--search`) when no song is given. `--window WxH`,
@@ -582,7 +582,8 @@ struct Args {
     soundfont: Option<PathBuf>,
     /// The window's size and touch sizes, when the command line chose them for this run.
     form: Form,
-    /// Whether, with no bank set, Colombo may be downloaded (not with `--no-download`).
+    /// Whether, with no bank set, Colombo may be asked about and downloaded (not with
+    /// `--no-download`).
     download: bool,
     /// Package folders from `--packages`, before `PM_PACKAGES` and the data folder's.
     packages: Vec<PathBuf>,
@@ -10289,12 +10290,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         args.soundfont.clone(),
         app.settings.soundfont.as_deref(),
         args.download,
+        app.settings.bank_download,
         args.screenshot.is_some(),
     );
     app.soundfont = start.soundfont;
     app.banks = start.banks;
     app.problems.extend(start.problems);
 
+    if start.ask {
+        app.songs.ask_bank();
+    }
     if let Some(out) = &args.screenshot {
         return screenshot(&mut canvas, &mut app, &args, out);
     }
@@ -10886,6 +10891,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.songs.collect_checks();
         app.songs.collect_library(&mut app.settings);
         app.poll_fetch();
+        app.poll_bank_answer();
         app.poll_updates();
         if had_events {
             stage_cursor.show(app.pointer.at().and_then(|at| app.stage_cursor(at)));

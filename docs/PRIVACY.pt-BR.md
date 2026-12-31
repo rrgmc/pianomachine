@@ -25,8 +25,9 @@ ele.
 
 ## Uso da internet
 
-- **Banco de sons.** Na primeira vez que o aplicativo abre, ele baixa do GitHub um banco de sons
-  gratuito de cerca de 240 MB. Você pode escolher um banco seu nas Configurações.
+- **Banco de sons.** Na primeira vez que o aplicativo abre, ele pergunta se deve baixar do GitHub um
+  banco de sons gratuito de cerca de 240 MB. Ele só baixa o banco se você aceitar. Você também pode
+  baixar o banco depois, nas Configurações.
 - **Novas versões.** Se você instalou o aplicativo pelo GitHub, ele pergunta ao GitHub, no máximo uma
   vez por dia, se há uma versão mais nova. Você pode desligar isso nas Configurações. Uma cópia
   instalada pelo Google Play nunca pergunta.

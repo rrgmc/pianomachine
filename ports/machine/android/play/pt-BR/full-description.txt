@@ -28,7 +28,7 @@ DE OUTRO APARELHO
 • Controle o PianoMachine em outro aparelho seu
 
 SOM
-O aplicativo toca com o banco de sons General MIDI que vem com ele. Na primeira vez que abre, ele também baixa um banco maior, de cerca de 240 MB, então conecte-se a uma rede Wi-Fi antes. Depois disso, ele funciona sem internet. Você pode usar outro banco de sons no formato SF2.
+O aplicativo toca com o banco de sons General MIDI que vem com ele. Na primeira vez que abre, ele pergunta se deve baixar um banco maior, de cerca de 240 MB, e você também pode fazer isso depois. Com ou sem ele, o aplicativo toca sem internet. Você pode usar outro banco de sons no formato SF2.
 
 O aplicativo não tem anúncios, contas nem compras, e não coleta dados. É software livre, sob a licença MIT. O código-fonte está no GitHub: https://github.com/rrgmc/pianomachine
 

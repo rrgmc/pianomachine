@@ -72,10 +72,12 @@ many keyboards list their sounds, and again to translated; your choice is rememb
 ### Sound
 
 PianoMachine plays out of the box with the General MIDI bank that comes with it, GeneralUser GS, and
-says so on the screen. When no other bank is set, it also downloads the recommended Colombo
-SoundFont (262 MB) into its data folder and switches to it once it is ready; later starts use it at
-once. This is the same on a computer, a tablet and a phone. `--no-download` turns the download off. If
-the download fails, start it again with **Download** in the Settings panel.
+asks once, on the song list, whether to download the recommended Colombo SoundFont (about 240 MB).
+With **Download**, it keeps playing while the bank arrives in its data folder, and switches to it once
+it is ready; later starts use it at once. After **Not now**, it does not ask again: **Download** in the
+Settings panel, under Sound, gets the bank whenever you want it. This is the same on a computer, a
+tablet, a phone and a television. `--no-download` turns the question and the download off for a run.
+If a download fails, it starts again the next time the app starts.
 
 To use another General MIDI bank, pick its `.sf2` file with **Choose…** in the Settings panel;
 **Default** goes back to Colombo. For one run, give it with `--soundfont bank.sf2` or the

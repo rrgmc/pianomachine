@@ -24,8 +24,9 @@ and Google's privacy policy applies to it.
 
 ## Internet use
 
-- **Sound bank.** When the app first starts, it downloads a free sound bank of about 240 MB from
-  GitHub. You can choose a bank of your own in Settings instead.
+- **Sound bank.** When the app first starts, it asks whether to download a free sound bank of about
+  240 MB from GitHub. It downloads the bank only if you agree. You can also start the download later
+  in Settings.
 - **New versions.** If you installed the app from GitHub, it asks GitHub at most once a day whether
   there is a newer version. You can turn this off in Settings. A copy that Google Play installed
   never asks.

@@ -262,7 +262,7 @@ layout over and the target went. What the iPhone needed, found for Pocket, is th
 - **Sound, MIDI, the bank and the screen kept on are the iPad's**: `main.m` sets the audio session
   to playback; midir's CoreMIDI backend reaches a USB MIDI keyboard, and the Sound panel's
   Bluetooth MIDI row (from `ioscfg::has_bluetooth_pairing`) shows `main.m`'s pairing sheet; Colombo
-  downloads into Application Support on the first start.
+  downloads into Application Support when the person asks for it.
 
 **Not yet run on an iPhone, nor in its simulator, as one app** (2026-12-12): Pocket ran in the
 iPhone 17 simulator (see [Checked](#checked)); the app's compact layout has been seen on the desktop
