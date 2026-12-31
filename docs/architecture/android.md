@@ -125,9 +125,18 @@ its own copy of bionic's internals, with no `libc.so` in `DT_NEEDED`, whose cons
 and cpal's AAudio needs 26. cargo-ndk's own default, 21, fails at the link (`-laaudio`). The level is
 `ANDROID_PLATFORM` in `ndk.sh`, and the Gradle project's `minSdk` must say the same.
 
-**`ndk.sh` finds the NDK** from `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT`, otherwise in the SDK
-(`ANDROID_HOME`, `ANDROID_SDK_ROOT`, or Android Studio's default folder), preferring the version the
-Gradle project will pin (`ndkVersion`) and otherwise the newest. Nothing committed names a path.
+**`ndk.sh` takes the NDK the Gradle project pins** (`ndkVersion`) from the SDK (`ANDROID_HOME`,
+`ANDROID_SDK_ROOT`, or Android Studio's default folder), before any `ANDROID_NDK_HOME` or
+`ANDROID_NDK_ROOT`. Only without it does it use those two, then the newest in the SDK, and it warns.
+Nothing committed names a path.
+
+**The pin wins because of the 16 KB pages** (2026-12-31). A device with 16 KB memory pages, and
+Google Play for every app, wants the `LOAD` segments of a 64-bit library aligned to 16 KB. NDK 28
+aligns them by default; NDK 27 only when asked, and SDL's CMake build does not ask. GitHub's runners
+export `ANDROID_NDK_HOME` for their own NDK 27, which won over the pinned 28 that the release
+workflow had installed. So the released SDL libraries, up to 1.31.0, were aligned to 4 KB, while a
+build at a desk was right. The app's own library was aligned either way, by cargo-ndk.
+KaraokeMachine's workflow sets `ANDROID_NDK_HOME` to the pinned NDK, so its libraries were aligned.
 
 ## The checks and the staging
 
@@ -135,6 +144,7 @@ Gradle project will pin (`ndkVersion`) and otherwise the newest. Nothing committ
 
 - `JNI_OnLoad` and `SDL_main` are in its `.dynsym`;
 - `libc.so` and `libSDL3.so` are in its `DT_NEEDED`;
+- every `LOAD` segment of every 64-bit library is aligned to 16 KB or more (above);
 - every library it needs is either staged beside it or one of the system's (it needs `libamidi`,
   `libaaudio`, `liblog`, `libdl`, `libm` and `libc` from the system, and SDL's two).
 

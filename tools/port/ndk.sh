@@ -94,27 +94,32 @@ sdk_adb() {
 
 # Locates the NDK and everything inside it, or explains what to install and returns 1.
 #
-# **Never a path in the repository**: `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT` if set, otherwise the
-# SDK at `ANDROID_HOME`, `ANDROID_SDK_ROOT` or the platform's default location (Android Studio's).
+# **The version Gradle pins comes first**, from the SDK at `ANDROID_HOME`, `ANDROID_SDK_ROOT` or the
+# platform's default location (Android Studio's): Gradle strips and packages with that NDK, so the
+# Rust half and SDL are compiled with the same one. It wins over an `ANDROID_NDK_HOME` or
+# `ANDROID_NDK_ROOT` that names another version, because GitHub's runners export their own default
+# there. NDK 27 linked the released SDL libraries through that, and only NDK 28 and later align a
+# 64-bit library to 16 KB without being asked. The two variables are used when the SDK does not hold
+# the pinned version, with a warning when they name another. Never a path in the repository.
 ndk_require() {
-  pin=""
+  local sdk pin found
   if [ -z "${ANDROID_NDK_HOME:-}" ] && [ -n "${ANDROID_NDK_ROOT:-}" ]; then
     ANDROID_NDK_HOME="$ANDROID_NDK_ROOT"
   fi
-  if [ -z "${ANDROID_NDK_HOME:-}" ]; then
-    sdk="$(android_sdk)"
-    # **The version Gradle pins comes first**: Gradle packages with that NDK, so the Rust half
-    # should compile with the same one, and an SDK can hold several side by side.
-    pin="$(sed -n 's/.*ndkVersion *= *"\([^"]*\)".*/\1/p' "$NDK_PIN_FILE" 2>/dev/null | head -1)"
-    if [ -n "$pin" ] && [ -d "$sdk/ndk/$pin" ]; then
-      ANDROID_NDK_HOME="$sdk/ndk/$pin"
-    elif [ -d "$sdk/ndk" ] && [ -n "$(ls -1 "$sdk/ndk")" ]; then
-      # The newest installed version stands in, and the warning names what Gradle will ask for.
-      ANDROID_NDK_HOME="$sdk/ndk/$(ls -1 "$sdk/ndk" | sort -V | tail -1)"
-      if [ -n "$pin" ]; then
-        echo "warning: NDK $pin is not installed, so this build uses $ANDROID_NDK_HOME." >&2
-        echo "         Gradle uses the pinned one. Install it:  sdkmanager \"ndk;$pin\"" >&2
-      fi
+  sdk="$(android_sdk)"
+  pin="$(sed -n 's/.*ndkVersion *= *"\([^"]*\)".*/\1/p' "$NDK_PIN_FILE" 2>/dev/null | head -1)"
+  if [ -n "$pin" ] && [ -d "$sdk/ndk/$pin" ]; then
+    ANDROID_NDK_HOME="$sdk/ndk/$pin"
+  elif [ -z "${ANDROID_NDK_HOME:-}" ] && [ -d "$sdk/ndk" ] && [ -n "$(ls -1 "$sdk/ndk")" ]; then
+    # The newest installed version stands in, and the warning below names what Gradle will ask for.
+    ANDROID_NDK_HOME="$sdk/ndk/$(ls -1 "$sdk/ndk" | sort -V | tail -1)"
+  fi
+  if [ -n "$pin" ] && [ -n "${ANDROID_NDK_HOME:-}" ] && [ -d "$ANDROID_NDK_HOME" ]; then
+    found="$(sed -n 's/^Pkg.Revision *= *\([^ ]*\).*/\1/p' "$ANDROID_NDK_HOME/source.properties" 2>/dev/null)"
+    if [ "$found" != "$pin" ]; then
+      echo "warning: NDK $pin is not installed, so this build uses ${found:-an unknown version}," >&2
+      echo "         $ANDROID_NDK_HOME. Gradle uses the pinned one. Install it:" >&2
+      echo "         sdkmanager \"ndk;$pin\"" >&2
     fi
   fi
   if [ -z "${ANDROID_NDK_HOME:-}" ] || [ ! -d "$ANDROID_NDK_HOME" ]; then

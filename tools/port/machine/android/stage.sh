@@ -26,7 +26,10 @@
 #   - `libSDL3.so` in its `DT_NEEDED`: without it SDL was linked statically after all (see the split
 #     in `pm-ui`'s Cargo.toml), and SDL's Java finds no natives;
 #   - every library any staged one needs is either the system's (a stub in the NDK's sysroot for
-#     this API level) or staged beside it, so nothing is missing at `dlopen`.
+#     this API level) or staged beside it, so nothing is missing at `dlopen`;
+#   - every `LOAD` segment of a 64-bit library is aligned to 16 KB or more: a device with 16 KB
+#     memory pages refuses the library otherwise, and Google Play refuses the app. 32-bit systems
+#     have 4 KB pages only, so `armeabi-v7a` is not checked.
 #
 # `Java_org_libsdl_app_*` not exported from the app's library is correct: `libSDL3.so` holds them
 # and registers them from its own `JNI_OnLoad`.
@@ -90,6 +93,18 @@ check_exported() { # <library> <symbol>
     fail "$(basename "$1") does not export $2"
 }
 
+# Fails unless every `LOAD` segment is aligned to 16 KB or more. The alignment is the last column of
+# `readelf -lW`, in hexadecimal.
+check_page_aligned() { # <library>
+  local aligns align
+  aligns="$("$READELF" -lW "$1" | awk '$1 == "LOAD" { print $NF }')"
+  [ -n "$aligns" ] || fail "$(basename "$1") has no LOAD segments to check"
+  for align in $aligns; do
+    [ $((align)) -ge 16384 ] ||
+      fail "$1 has a LOAD segment aligned to $((align)) bytes, not 16384: build with the NDK that app/build.gradle.kts pins (this run found $ANDROID_NDK_HOME), then stage again"
+  done
+}
+
 size() { du -h "$1" | cut -f1; }
 
 for abi in "${ABIS[@]}"; do
@@ -146,12 +161,19 @@ for abi in "${ABIS[@]}"; do
       done < <(needed "$staged")
     done
 
+    case "$abi" in
+      arm64-v8a | x86_64)
+        for staged in "$dest"/*.so; do check_page_aligned "$staged"; done
+        ;;
+    esac
+
     dist_step "$abi"
     for staged in "$dest"/*.so; do
       dist_detail "$(printf '%-26s %s' "$(basename "$staged")" "$(size "$staged")")"
     done
     dist_detail "needs: $(echo $app_needed)"
     dist_detail "exports JNI_OnLoad, SDL_main and the shell's natives"
+    case "$abi" in arm64-v8a | x86_64) dist_detail "every LOAD segment aligned to 16 KB or more" ;; esac
   }
 done
 
