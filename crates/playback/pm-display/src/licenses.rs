@@ -25,6 +25,8 @@ const SEPARATOR: &str = "\n\n%%\n\n";
 const NAMES_SHOWN: usize = 3;
 /// A line at least this long was broken to fit a page, so the next line goes on with it.
 const FULL_LINE: usize = 55;
+/// A paragraph at least this wide may be one broken to fit a narrower page than that.
+const NARROW_PAGE: usize = 45;
 /// The widest the page's column gets, in points, so a line stays easy to read on a wide window.
 const WIDTH_PT: f32 = 760.0;
 /// How many lines of an open text an arrow key moves.
@@ -512,18 +514,38 @@ fn parts() -> impl Iterator<Item = (&'static str, &'static str)> {
 /// The text without the line breaks that only fit it to a page, so that it fits a phone too.
 fn unwrapped(text: &str) -> String {
     let mut result = String::with_capacity(text.len());
-    let mut full = false;
-    for line in text.lines() {
-        let words = line.trim();
-        if full && !words.is_empty() {
-            result.push(' ');
-        } else if !result.is_empty() {
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    for (i, paragraph) in lines.split(|line| line.is_empty()).enumerate() {
+        if i > 0 {
             result.push('\n');
         }
-        result.push_str(words);
-        full = words.chars().count() >= FULL_LINE;
+        let widest = paragraph.iter().map(|line| length(line)).max().unwrap_or(0);
+        let mut goes_on = false;
+        for (at, line) in paragraph.iter().enumerate() {
+            if at > 0 {
+                result.push(if goes_on { ' ' } else { '\n' });
+            }
+            result.push_str(line);
+            goes_on = (paragraph.get(at + 1)).is_some_and(|next| page_break(line, next, widest));
+        }
+        result.push('\n');
     }
+    result.pop();
     result
+}
+
+/// Whether `line` was broken only to fit a page, so `next` goes on with it: it is long, or the
+/// first word of `next` had no room in a paragraph as wide as `widest`.
+fn page_break(line: &str, next: &str, widest: usize) -> bool {
+    let word = next.split_whitespace().next().unwrap_or_default();
+    let starts_a_notice = word.eq_ignore_ascii_case("copyright");
+    length(line) >= FULL_LINE
+        || (widest >= NARROW_PAGE && !starts_a_notice && length(line) + 1 + length(word) > widest)
+}
+
+/// How many characters `line` has.
+fn length(line: &str) -> usize {
+    line.chars().count()
 }
 
 #[cfg(test)]
@@ -593,6 +615,15 @@ mod tests {
                 "MIT License\n\nCopyright A\nCopyright B\n\n{long}\n  end.\nNext"
             )),
             format!("MIT License\n\nCopyright A\nCopyright B\n\n{long} end.\nNext")
+        );
+        assert_eq!(
+            unwrapped(
+                "Permission is granted, to any\n\
+                 person obtaining a copy of this software and its\nfiles."
+            ),
+            "Permission is granted, to any\n\
+             person obtaining a copy of this software and its files.",
+            "a narrow page: a word that had no room goes on, one that had room starts a line"
         );
     }
 
