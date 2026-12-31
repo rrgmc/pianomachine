@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.32.0] - 2026-12-31
+
+### Added
+
+- Settings has an About section, and a phone's menu an About item. Its Licenses page shows the license
+  of the app and of the sounds, libraries and fonts in it.
+
+### Changed
+
+- PianoMachine asks before it downloads the recommended sound bank (about 240 MB). After **Not now**, the
+  Settings panel still offers the download.
+
+### Fixed
+
+- The Android app runs on devices with 16 KB memory pages without a compatibility mode.
+- Android backs the app up again when the recommended sound bank is installed: the bank was too large for
+  Android's backup. After a restore, the app asks whether to download it.
+
+### Security
+
+- Android's backup no longer holds the codes of your home network. After a restore, the app makes a new
+  code and asks for those of the devices that you control.
+
 ## [1.31.0] - 2026-12-25
 
 ### Added
