@@ -72,10 +72,12 @@ many keyboards list their sounds, and again to translated; your choice is rememb
 ### Sound
 
 PianoMachine plays out of the box with the General MIDI bank that comes with it, GeneralUser GS, and
-says so on the screen. When no other bank is set, it also downloads the recommended Colombo
-SoundFont (262 MB) into its data folder and switches to it once it is ready; later starts use it at
-once. This is the same on a computer, a tablet and a phone. `--no-download` turns the download off. If
-the download fails, start it again with **Download** in the Settings panel.
+asks once, on the song list, whether to download the recommended Colombo SoundFont (about 240 MB).
+With **Download**, it keeps playing while the bank arrives in its data folder, and switches to it once
+it is ready; later starts use it at once. After **Not now**, it does not ask again: **Download** in the
+Settings panel, under Sound, gets the bank whenever you want it. This is the same on a computer, a
+tablet, a phone and a television. `--no-download` turns the question and the download off for a run.
+If a download fails, it starts again the next time the app starts.
 
 To use another General MIDI bank, pick its `.sf2` file with **Choose…** in the Settings panel;
 **Default** goes back to Colombo. For one run, give it with `--soundfont bank.sf2` or the
@@ -204,11 +206,11 @@ landscape.
   time and the seek bar. The screen keeps clear of a phone's camera and its home indicator.
 - **The menu** (its button, or **Tab**) unfolds over the notes: the song's title, then
   **Songs**, **All parts**, **Stage**, **Lanes**, **View**, **Speed and loop**, **Transpose**,
-  **Metronome and count-in**, **MIDI and sound**, **Language** and **Updates**. A tap beside it, or
-  **Esc**, folds it.
+  **Metronome and count-in**, **MIDI and sound**, **Language**, **Updates** and **About**. A tap beside
+  it, or **Esc**, folds it.
 - **Each panel is a sheet over the notes**, one at a time: Practice is split into
   Speed and loop, Transpose, and Metronome and count-in; Settings into MIDI and sound, Language,
-  and Updates. There is no Parts panel: the Lanes sheet lists every part, on a lane or not, and the
+  Updates and About. There is no Parts panel: the Lanes sheet lists every part, on a lane or not, and the
   Parts key opens it. What the sheets leave out (a part's color, Solo and timeline, parts by
   channel, the chord part, the views folder, playing from outside, when the screen stays on) is in the
   panels of a larger window.
@@ -1193,6 +1195,7 @@ The **Settings** panel has what you change least:
 | **Language** | The language, and the instrument names translated or in their original English |
 | **General** | Keep the screen on (on a tablet or phone), the views folder (not on a tablet), and **Playing from outside**: off, this device, or the home network, with the address and code ([Playing from outside](#playing-from-outside)); and the **Song library** in use, which **Change** chooses ([A song library for the house](#a-song-library-for-the-house)) |
 | **Updates** | **Look for new versions** on its own (on until you switch it off), and **Check now**, under the version you have |
+| **About** | **Licenses**: what the app contains and the license of each, and the sound bank it downloads. Click a line to read its text |
 
 **A newer version** is offered over the song list, a few seconds after PianoMachine starts and at
 most once a day: **Download it** (the setup program on Windows, the package on macOS, the `.apk` on
@@ -1201,7 +1204,8 @@ page** on Linux, where you pick your file; **Skip this version**, which says no 
 it; or **Later**. It opens in your browser, and you install it as you installed this one:
 PianoMachine downloads and installs nothing itself. While a song is open the offer waits for the
 song list. **Check now** looks at once, even with looking switched off or the version skipped, and
-says what it found.
+says what it found. A copy installed from Google Play is updated by Google Play: it does not look,
+and has no Updates. Its About also opens the [privacy policy](PRIVACY.md).
 
 **Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel, and does nothing
 more: **Shift+Esc** is the key back to the song list. The keys for each

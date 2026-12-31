@@ -24,6 +24,22 @@ the box.
 - **Compiled in, not a file beside the program**: nothing to find or lose at run time, and a build
   from source plays the same as a release.
 
+**With no bank set, the app asks once whether to download Colombo** (2026-12-31). The song list shows
+the question, with the size, at the first start on every device alike: **Download** or **Not now**. The bundled bank plays meanwhile. It replaces the download without a question below, of
+2026-12-01 and 2026-12-06: some 240 MB is too much to fetch unasked on a connection that may be
+metered.
+
+- **The answer is remembered** (`bank_download` in `settings.json`). After Not now, which Esc and a
+  tap beside the question also mean, the app does not ask again and shows no notice of the bundled
+  bank; it says once that Settings can download it later.
+- **A download asked for goes on**: one cut short or failed starts again with the app. One that a
+  build from before the question had under way does too, which its `.part` file tells.
+- **On the song list, not over a song**: a song opened first plays, and the question waits.
+- **Nothing says whether the connection is metered**: Android would want one more permission for it.
+  The size is in the question.
+- **A device controlled from another** asks on its own screen; the API's *Download* control in
+  Settings starts it too, and closes the question.
+
 **With no bank set, the app downloads Colombo, for now** (2026-12-01). Colombo GM GS2 (Vanilla,
 17.11) is fetched into the data folder's `soundfonts` folder from this repository's
 `bank-colombogmgs2-17.11` release, while the bundled bank plays with a notice of the progress; once
@@ -41,11 +57,11 @@ it is checked and loaded the app changes to it, mid-song too, and later starts l
   repository its redistributor: the release page names the author and the CC-BY-SA 4.0 license.
 - **Fetched, not bundled**: it is 262 MB, and its CC-BY-SA claim and borrowed samples are why
   KaraokeMachine fetches rather than bundles it too.
-- **Interim**: PianoMachine has no settings or installer yet to ask first, as KaraokeMachine's
+- **Interim** (until 2026-12-31): PianoMachine has no settings or installer yet to ask first, as KaraokeMachine's
   installers do. `--no-download` turns it off; a failure is a notice, and the next start tries
   again. Revisit when there is a settings page or an installer.
 
-**A tablet or a phone downloads Colombo at once, as a computer does** (2026-12-06). From
+**A tablet or a phone downloads Colombo at once, as a computer does** (2026-12-06 to 2026-12-31). From
 2026-12-02 to 2026-12-06 a device asked first, in a notice over the song with **Download** and
 **Not now**, because it may be on a phone's data or short of space. The question was in the way:
 the person expects the app to sound right from the start, and a missed or declined notice left

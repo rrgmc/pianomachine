@@ -35,7 +35,8 @@ lane, or your parts in up to three, with a menu that folds away.
 - **Lyrics**, karaoke style, with chords over them when the file has them.
 - **Drums** in tracks of their own, with pads to mute or solo each drum.
 - **MIDI out and in**: play through a synthesizer or keyboard, and see the keys you press.
-- **Sound out of the box** with a bundled General MIDI bank; a better one downloads on first start.
+- **Sound out of the box** with a bundled General MIDI bank; a better one is a download
+  away.
 - **Song packages** (`.pmpkg`), with parts chosen by a curator, and the **PM Package Builder** to
   make them. Any loose MIDI or KAR file plays too.
 - **English and Brazilian Portuguese.**
@@ -155,6 +156,7 @@ MIDI, packages and the Package Builder, phones and small windows, and every key.
 - [`docs/GUIDE.md`](docs/GUIDE.md): the user guide.
 - [`BUILDING.md`](BUILDING.md): building, running from source, and packaging.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
+- [`docs/PRIVACY.md`](docs/PRIVACY.md): the privacy policy of the Android app.
 - [`docs/decisions/`](docs/decisions/README.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
   [`docs/plans/`](docs/plans/README.md): why it is the way it is, how it is built, and what comes
   next.
@@ -168,7 +170,7 @@ The bundled SoundFont is [GeneralUser GS](https://github.com/mrbumpy409/GeneralU
 S. Christian Collins, under
 [its own license](crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt). The iPad app carries
 the [DejaVu Sans](https://dejavu-fonts.github.io/) font, under its own license. The Colombo GM GS2
-SoundFont it downloads is not part of PianoMachine; its file claims CC-BY-SA 4.0. The screenshots
+SoundFont it can download is not part of PianoMachine; its file claims CC-BY-SA 4.0. The screenshots
 show public-domain songs. PianoMachine is MIT-licensed.
 
 ## Author

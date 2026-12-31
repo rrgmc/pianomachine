@@ -14,4 +14,4 @@ mod platform;
 
 #[cfg(target_os = "android")]
 pub use platform::{can_pair_bluetooth, choose_package, handed, pair_bluetooth};
-pub use platform::{publish, publish_shell, send_to_back};
+pub use platform::{installed_from_store, publish, publish_shell, send_to_back};

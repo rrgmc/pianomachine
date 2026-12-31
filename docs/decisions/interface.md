@@ -2012,6 +2012,20 @@ password](#the-app-has-an-api-on-the-home-network-on-every-platform)).
   it remembered once it is refused, so it asks rather than failing each time.
 - **The song library keeps its made code**: it has no screen to reset one from.
 
+## The codes of the home network stay out of Android's backup
+
+**Android's backup and its copy to a new device leave out the codes of the home network, and take the
+rest of the app's settings** (2026-12-31): the code or password of this app's API, its id, the codes
+of the apps it controls, and the song library's read token. A code opens a device at home, so it is
+not the backup's to hold, and a restored app is another device: it makes a code and an id of its own,
+and asks the codes of the others again.
+
+- **They are in files of their own**, on every platform: `codes/home-network.json` beside
+  `settings.json`, and `library/tokens`. A backup rule names files and folders, not parts of one.
+- **An older build's settings are parted at the first start**, with every code kept. If an older
+  build runs after that, it makes a new code, which wins when the newer one runs again.
+- **A folder rather than one file**, so a file that did not parse, kept aside, stays out too.
+
 ## The app is its own remote: the same screen, with no notes
 
 **The app on a phone, a tablet or a computer can control another PianoMachine on the home

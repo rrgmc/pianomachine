@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 #
-# Packages the Android app's APK with Gradle, from the libraries build.sh and stage.sh left in its
+# Packages the Android app's APK, or its App Bundle for Google Play, with Gradle, from the libraries build.sh and stage.sh left in its
 # jniLibs. KaraokeMachine runs Gradle from its Taskfile (`build:android:gradle`); here it is a
 # script, because the version and the SDK have to be found first.
 #
 #   tools/port/machine/android/apk.sh              # debug
 #   tools/port/machine/android/apk.sh --release    # release: not debuggable, the release key if set
+#   tools/port/machine/android/apk.sh --bundle     # the release as an App Bundle (.aab), for Google Play
 #   tools/port/machine/android/apk.sh --check      # the shell's unit tests and lint, no APK
 #
 # Anything else goes to Gradle. It stages the font first (assets.sh), then runs
-# `gradlew assemble<Type>` with:
+# `gradlew assemble<Type>` (or `bundleRelease`) with:
 #
 #   - **`-PappVersion`, Cargo.toml's workspace version**, as the iOS build hands `PM_VERSION` to
 #     xcodegen: the APK's versionName and versionCode come from it and nowhere else;
@@ -20,6 +21,10 @@
 # else the debug key; app/build.gradle.kts says which, and BUILDING.md how to set it. A release APK
 # is also copied to dist/apk/android/ under the name a release gives it
 # (`pianomachine-<version>-android.apk`), and tools/port/apk-signer.sh says which key signed it.
+#
+# **The bundle is the release APK in the form Google Play takes**: the same Gradle build type, so the
+# same libraries, version and key, copied beside the APK as `pianomachine-<version>-android.aab`. No
+# device installs it; Play makes an APK for each device from it (ports/machine/android/README.md).
 
 set -euo pipefail
 
@@ -31,10 +36,15 @@ DIST_SCRIPT=apk
 
 TYPE=debug
 CHECK=
+KIND=apk
 GRADLE_ARGS=()
 for arg in "$@"; do
   case "$arg" in
     --release) TYPE=release ;;
+    --bundle)
+      TYPE=release
+      KIND=aab
+      ;;
     --check) CHECK=1 ;;
     *) GRADLE_ARGS+=("$arg") ;;
   esac
@@ -51,6 +61,8 @@ if [ -n "$CHECK" ]; then
   # **What the shell's own code is checked with**: its unit tests (src/test) and lint with warnings
   # as errors. Neither needs the native libraries staged, so no cargo run comes first.
   tasks=(testDebugUnitTest lintDebug)
+elif [ "$KIND" = aab ]; then
+  tasks=(bundleRelease)
 else
   tasks=("assemble$(capital "$TYPE")")
 fi
@@ -66,7 +78,7 @@ if [ ! -f "$KEY_PROPERTIES" ]; then
   fi
 fi
 
-dist_step "packaging ($TYPE) $version"
+dist_step "packaging ($TYPE $KIND) $version"
 dist_detail "SDK: $ANDROID_HOME"
 # The POSIX gradlew through bash on every platform, as KaraokeMachine's Taskfile does: `gradlew.bat`
 # needs `cmd`, which does not take the directory `-p` names.
@@ -80,14 +92,16 @@ fi
 
 echo
 dist_step "packaged"
-apk="ports/machine/android/app/build/outputs/apk/$TYPE/app-$TYPE.apk"
+outputs=ports/machine/android/app/build/outputs
+apk="$outputs/apk/$TYPE/app-$TYPE.apk"
+[ "$KIND" = apk ] || apk="$outputs/bundle/release/app-release.aab"
 [ -f "$apk" ] || { echo "$DIST_SCRIPT: Gradle wrote no $apk" >&2; exit 1; }
 dist_detail "$(printf '%s  %s' "$apk" "$(du -h "$apk" | cut -f1)")"
 if [ "$TYPE" = release ]; then
-  # **A release APK is staged under its release name**, in dist/apk/android/, as the iOS build leaves
+  # **A release APK or bundle is staged under its release name**, in dist/apk/android/, as the iOS build leaves
   # its .ipa in dist/ipa/ios/: tools/dist/release.sh takes it from there, and refuses it if the debug
   # key signed it.
-  staged="dist/apk/android/pianomachine-$version-android.apk"
+  staged="dist/apk/android/pianomachine-$version-android.$KIND"
   mkdir -p dist/apk/android
   cp "$apk" "$staged"
   dist_detail "staged   $staged"

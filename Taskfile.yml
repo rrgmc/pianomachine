@@ -22,11 +22,13 @@
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
 #   task library -- --port 7572 --data-dir local/library  # pm-library, the song library, headless
 #   task library:desktop -- --port 7572 --data-dir local/library  # ...with its icon in the bar and its window (Windows, macOS)
-#   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's icons and banner) again
+#   task licenses                          # collect the license texts that the app's Licenses page shows again
+#   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's icons, banner and store pictures) again
 #   task build:ios                         # the iOS app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
 #   task lint:ios                          # clippy over the iOS static library, as CI (a Mac)
 #   task build:android                     # the Android APK: libraries, font, Gradle (RELEASE=1 ARM64=1 ARMV7=1 EMULATOR=1; JAVA_HOME)
+#   task bundle:android                    # the same app as a release App Bundle (.aab), for Google Play
 #   task install:android DEVICE=<serial>   # the app, built, installed and started over adb
 #   task build:android:native              # the app's Android library and SDL, staged for Gradle (RELEASE=1 ARM64=1 ARMV7=1 EMULATOR=1)
 #   task check:android                     # the Android shell's unit tests and lint (JAVA_HOME)
@@ -217,10 +219,16 @@ tasks:
       - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
 
   icon:
-    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; and the Android app''s launcher icons and its television banner (examples/banner.rs, in the DejaVu Sans the apps carry)'
+    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; the Android app''s launcher icons and its television banner (examples/banner.rs, in the DejaVu Sans the apps carry); and the icon and feature graphic of its Google Play listing (examples/play.rs)'
     cmds:
       - cargo run -q -p pm-display --example icons -- icon ports/machine/android/app/src
       - '"{{.SH}}" -c ". tools/port/font.sh && font_fetch && cargo run -q -p pm-display --example banner -- ports/machine/android/app/src \"\$FONT_FILE\""'
+      - '"{{.SH}}" -c ". tools/port/font.sh && font_fetch && cargo run -q -p pm-display --example play -- ports/machine/android/play \"\$FONT_FILE\""'
+
+  licenses:
+    desc: 'Collect the license texts that the app''s Licenses page shows (tools/licenses/licenses.py), as CI asks when a library is added or changes its license (-- --check only compares)'
+    cmds:
+      - '{{if eq OS "windows"}}python{{else}}python3{{end}} tools/licenses/licenses.py {{.CLI_ARGS}}'
 
   # -- the iPad and the iPhone ----------------------------------------------------------------------
   #
@@ -265,6 +273,14 @@ tasks:
       - task: _java-home
       - task: build:android:native
       - '"{{.SH}}" tools/port/machine/android/apk.sh {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
+
+  bundle:android:
+    desc: 'The Android app as a release App Bundle (.aab) for Google Play, for arm64-v8a and armeabi-v7a, in dist/apk/android; needs JAVA_HOME at a JDK 17 or 21'
+    cmds:
+      - task: _java-home
+      - task: build:android:native
+        vars: { RELEASE: '1' }
+      - '"{{.SH}}" tools/port/machine/android/apk.sh --bundle {{.CLI_ARGS}}'
 
   check:android:
     desc: 'The Android shell''s own checks: its unit tests and lint, warnings as errors (no native build); needs JAVA_HOME at a JDK 17 or 21'

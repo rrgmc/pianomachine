@@ -21,8 +21,8 @@
 //!
 //! The SoundFont comes from `--soundfont`, else from `PM_SOUNDFONT`. With neither, the app plays
 //! the recommended Colombo GM GS2 from the data folder's `soundfonts` folder; until it is there,
-//! the bundled GeneralUser GS plays while Colombo downloads, and the app changes to it when it
-//! has (`--no-download` turns that off). When a bank set does not load, the bundled one plays,
+//! the bundled GeneralUser GS plays. The song list asks once whether to download Colombo, and the
+//! app changes to it when it has (`--no-download` turns that off). When a bank set does not load, the bundled one plays,
 //! with a notice saying why. `--play` starts the song given at once. `--screenshot` draws one
 //! frame into a PNG (for a name ending in `.png`) or else a BMP and exits, with no sound: the song
 //! at `--at`, or the browser (searching `--search`) when no song is given. `--window WxH`,
@@ -38,6 +38,9 @@
 //! every key below, grouped, in pages turned with Left and Right or a click when the window is too
 //! small for all of it; H, ? or Esc closes it, and while it is open it takes every key. `--keys
 //! PAGE` opens it at that page over the song given, at the start and in a screenshot.
+//!
+//! Settings' *Licenses* opens the Licenses page over the whole window; `--licenses` opens it at the
+//! start and in a screenshot.
 //!
 //! A song is played on **lanes**, lettered A to F, each standing in its box of the Stage: each
 //! lane shows notes (its
@@ -196,6 +199,7 @@ mod bank;
 mod controlling;
 mod lane_args;
 mod library_list;
+mod licenses;
 mod machine;
 mod register;
 mod remote;
@@ -304,12 +308,12 @@ const WAIT_PULSE_HZ: f32 = 0.8;
 const COMPACT_LANES: usize = 3;
 
 /// The whole panel a menu's panel is a part of: the Practice panel's speed and loop, transpose
-/// and metronome, the View panel, and the Settings panel's sound, language and updates.
+/// and metronome, the View panel, and the Settings panel's sound, language, updates and about.
 fn sheet_panel(sheet: Sheet) -> PanelId {
     match sheet {
         Sheet::SpeedLoop | Sheet::Transpose | Sheet::Metronome => PanelId::Practice,
         Sheet::View => PanelId::View,
-        Sheet::Sound | Sheet::Language | Sheet::Updates => PanelId::Settings,
+        Sheet::Sound | Sheet::Language | Sheet::Updates | Sheet::About => PanelId::Settings,
     }
 }
 
@@ -363,6 +367,7 @@ fn sheet_named(name: &str) -> Option<Sheet> {
         "sound" => Sheet::Sound,
         "language" => Sheet::Language,
         "updates" => Sheet::Updates,
+        "about" => Sheet::About,
         _ => return None,
     })
 }
@@ -562,14 +567,14 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane L:N,N]... \
                      [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
-                     [--loop A,B] [--keys PAGE] [--color-guide] [--metronome] [--no-count-in] [--click-volume PERCENT] \
+                     [--loop A,B] [--keys PAGE] [--color-guide] [--licenses] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--parts-band on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--staff-durations on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
                      [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
-                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--api-card] [--remote-form] [--library-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|none] [--menu] \
+                     [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--api-card] [--remote-form] [--library-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|about|none] [--menu] \
                      [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
                      pianomachine --register | --unregister   (.pmpkg packages open with this app)";
 
@@ -577,7 +582,8 @@ struct Args {
     soundfont: Option<PathBuf>,
     /// The window's size and touch sizes, when the command line chose them for this run.
     form: Form,
-    /// Whether, with no bank set, Colombo may be downloaded (not with `--no-download`).
+    /// Whether, with no bank set, Colombo may be asked about and downloaded (not with
+    /// `--no-download`).
     download: bool,
     /// Package folders from `--packages`, before `PM_PACKAGES` and the data folder's.
     packages: Vec<PathBuf>,
@@ -780,6 +786,8 @@ struct Args {
     /// Whether the color guide is open over the song given, at the start and in a screenshot
     /// (`--color-guide`).
     color_guide: bool,
+    /// Whether the Licenses page opens at the start, and in a screenshot (`--licenses`).
+    licenses: bool,
 }
 
 /// A port name given to `--midi-out` or `--midi-in`.
@@ -984,6 +992,7 @@ fn parse_args(
         song_folder_list: false,
         keys_page: None,
         color_guide: false,
+        licenses: false,
     };
     let mut it = arguments.into_iter();
     while let Some(arg) = it.next() {
@@ -1099,7 +1108,7 @@ fn parse_args(
                     _ => {
                         bail!(
                             "--panel needs parts, slim, lanes, slim-lanes, practice, view, \
-                             settings, speed, transpose, metronome, sound, language, updates or \
+                             settings, speed, transpose, metronome, sound, language, updates, about or \
                              none"
                         )
                     }
@@ -1441,6 +1450,7 @@ fn parse_args(
                 };
             }
             Some("--color-guide") => args.color_guide = true,
+            Some("--licenses") => args.licenses = true,
             Some("--keys") => {
                 let page = it.next().and_then(|s| s.to_str()?.parse::<usize>().ok());
                 match page {
@@ -2796,6 +2806,8 @@ struct App {
     /// The list of languages open to pick from (Ctrl+L), if it is: over either screen, and over
     /// any other list.
     language_list: Option<language::LanguageList>,
+    /// The Licenses page, while it is open: over the whole window, taking every input.
+    licenses: Option<pm_display::LicensesPage>,
     /// Settings' *Song library* list, while it is open: over either screen, as the language list.
     library_list: Option<pm_machine_core::library_list::LibraryList>,
     /// The camera open looking for a share code (see `scan`), from the Views list or a favorites
@@ -2904,8 +2916,9 @@ struct App {
     /// The song list: the catalog, the search and filters, and the lists and dialogs opened
     /// from it.
     songs: SongList,
-    /// Looks for a newer release, which the song list then offers.
-    updates: pm_machine_core::updates::Checker,
+    /// Looks for a newer release, which the song list then offers; `None` in a copy that an app
+    /// store installed and updates.
+    updates: Option<pm_machine_core::updates::Checker>,
 }
 
 impl App {
@@ -3097,6 +3110,8 @@ impl App {
     /// Opens a file handed to the app from outside: a package is added to the catalog, anything
     /// else played as a loose song. See [`opened`].
     fn open(&mut self, path: &Path) {
+        // What was opened shows, not the licenses over it.
+        self.licenses = None;
         if let Some(why) = opened::refusal(path) {
             self.song_problem = Some(why);
         } else if opened::is_package(path) {
@@ -4600,6 +4615,25 @@ impl App {
         }
     }
 
+    /// The Privacy row's Open: opens the policy in the device's browser, in the app's language.
+    fn open_privacy_policy(&mut self) {
+        let page = match words::locale() {
+            sm_locale::Locale::BrazilianPortuguese => "PRIVACY.pt-BR.md",
+            _ => "PRIVACY.md",
+        };
+        let address = format!("https://github.com/rrgmc/pianomachine/blob/master/docs/{page}");
+        if let Err(error) = sdl3::url::open_url(&address) {
+            tracing::warn!(address, %error, "cannot open the privacy policy");
+            self.say_failure(say_with(
+                "api-page-cannot-open",
+                &[
+                    ("address", address.into()),
+                    ("error", error.to_string().into()),
+                ],
+            ));
+        }
+    }
+
     /// Says `why` something asked for failed: on the song list's line, or as the song screen's
     /// notice.
     fn say_failure(&mut self, why: String) {
@@ -5072,7 +5106,9 @@ impl App {
     /// Takes what a look for a newer release found: the song list offers it, and Check now's
     /// answer is a notice.
     fn poll_updates(&mut self) {
-        let Some(found) = self.updates.poll(Instant::now(), &mut self.settings) else {
+        let Some(found) = (self.updates.as_mut())
+            .and_then(|updates| updates.poll(Instant::now(), &mut self.settings))
+        else {
             return;
         };
         if let Some(text) = pm_machine_core::updates::take(found, &mut self.songs, self.browsing) {
@@ -5308,6 +5344,8 @@ impl App {
             scale: self.scale,
             locale: words::locale(),
             page: self.api_address.is_some(),
+            updates: self.updates.is_some(),
+            about: true,
         };
         Some(menu::lay_out(&self.text, &view))
     }
@@ -5650,10 +5688,11 @@ impl App {
                 address: self.api_address.clone(),
             }),
             song_library: (self.settings.library.as_ref()).map(|library| library.name.clone()),
-            updates: Some(pm_display::UpdateRows {
+            updates: (self.updates.as_ref()).map(|updates| pm_display::UpdateRows {
                 auto: self.settings.updates.auto,
-                status: pm_machine_core::updates::status(&self.updates),
+                status: pm_machine_core::updates::status(updates),
             }),
+            privacy: self.updates.is_none(),
             folded: self.settings.display.folded_sections(),
             wait_lanes: self.lane_waits(),
             both_hands: (self.loaded.as_ref()).is_some_and(|l| l.lanes.both_hands()),
@@ -6450,7 +6489,13 @@ impl App {
             SideHit::ApiCard => self.open_api_card(),
             SideHit::SongLibrary => self.open_library_list(),
             SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
-            SideHit::CheckUpdates => self.updates.check_now(&self.settings),
+            SideHit::CheckUpdates => {
+                if let Some(updates) = &mut self.updates {
+                    updates.check_now(&self.settings);
+                }
+            }
+            SideHit::Licenses => self.open_licenses(),
+            SideHit::PrivacyPolicy => self.open_privacy_policy(),
             SideHit::Bluetooth => {
                 #[cfg(feature = "midi")]
                 if let Some(midi) = &mut self.midi {
@@ -7790,7 +7835,8 @@ impl App {
         if self.port_list.is_some() {
             return true;
         }
-        self.scanner.is_some()
+        self.licenses.is_some()
+            || self.scanner.is_some()
             || self.api_card.is_some()
             || self.language_list.is_some()
             || self.library_list.is_some()
@@ -7810,7 +7856,7 @@ impl App {
     /// The song list's line and a panel's are a pixel, so they follow the finger rather than
     /// jumping a line at a time.
     fn drag_line(&self) -> f32 {
-        if (self.browsing || self.drag_on_panel) && !self.list_open() {
+        if self.licenses.is_some() || ((self.browsing || self.drag_on_panel) && !self.list_open()) {
             1.0
         } else {
             self.text.line_height() + 8.0
@@ -7823,7 +7869,9 @@ impl App {
     /// list's line, which a wheel moves the other way from the finger, takes it turned the other
     /// way.
     fn drag_scroll(&mut self, _window: (f32, f32), layout: &BrowserLayout, lines: isize) {
-        if self.choices_wheel(-lines) {
+        if self.scroll_licenses(-(lines as f32)) {
+            // The Licenses page took it.
+        } else if self.choices_wheel(-lines) {
             // An open list took it.
         } else if self.browsing {
             let grid = Grid {
@@ -9715,6 +9763,11 @@ fn screenshot(canvas: &mut WindowCanvas, app: &mut App, args: &Args, out: &Path)
         app.draw_remote(canvas).context("drawing")?;
         return pm_machine_core::window::save_frame(canvas, out);
     }
+    if args.licenses {
+        app.open_licenses();
+        app.draw_licenses(canvas).context("drawing")?;
+        return pm_machine_core::window::save_frame(canvas, out);
+    }
     if args.language_list {
         app.language_list = Some(language::LanguageList::new(args.locale.as_deref()));
     }
@@ -9933,7 +9986,9 @@ fn queue_touch_mouse(
 /// A left click, or a tap, at `at` in pixels of a frame `size`.
 fn left_press(app: &mut App, canvas: &WindowCanvas, size: (f32, f32), (x, y): (f32, f32)) {
     let room = app.songs_rect(canvas);
-    if app.scanner_click(room, x, y) {
+    if app.licenses_click(x, y) {
+        // The Licenses page took it.
+    } else if app.scanner_click(room, x, y) {
         // The camera took it.
     } else if app.api_card_click(room, x, y) {
         // The API's card took it.
@@ -10040,7 +10095,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let api_chosen = settings.api.chosen;
     // The id it announces itself by on the home network, made and kept as the code is.
     let (api_id, made_id) = settings.api.id_or_new();
-    if (made || made_id) && args.screenshot.is_none() {
+    // Codes that an older build left in the settings file are parted from it.
+    if (made || made_id || settings.held_codes) && args.screenshot.is_none() {
         settings.save();
     }
     let mut app = App {
@@ -10163,6 +10219,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         screenshot_awaited: (0, 0),
         keys_page: None,
         language_list: None,
+        licenses: None,
         library_list: None,
         scanner: None,
         scan_into: None,
@@ -10221,7 +10278,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         song_key: None,
         folder_wanted: None,
         folder_pick: None,
-        updates: pm_machine_core::updates::Checker::new("pianomachine", Instant::now()),
+        updates: pm_machine_core::updates::Checker::for_this_install(
+            "pianomachine",
+            Instant::now(),
+            pm_machine_core::androidctx::installed_from_store(),
+        ),
     };
 
     // The bank, chosen as a device chooses it (Colombo downloading when none is set). Chosen before
@@ -10229,12 +10290,16 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let start = pm_machine_core::bank::start(
         args.soundfont.clone(),
         app.settings.soundfont.as_deref(),
+        app.settings.bank_download,
         args.download,
         args.screenshot.is_some(),
     );
     app.soundfont = start.soundfont;
     app.banks = start.banks;
     app.problems.extend(start.problems);
+    if start.ask {
+        app.songs.ask_bank();
+    }
 
     if let Some(out) = &args.screenshot {
         return screenshot(&mut canvas, &mut app, &args, out);
@@ -10304,6 +10369,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         if app.loaded.is_some() {
             app.keys_page = args.keys_page;
             app.color_guide = args.color_guide;
+        }
+        if args.licenses {
+            app.open_licenses();
         }
     }
 
@@ -10442,6 +10510,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     );
                     if repeat && ok && pm_machine_core::tv::is_tv() {
                         // Held.
+                    } else if app.licenses_key(key) {
+                        // The Licenses page took it.
                     } else if app.scanner_key(key) {
                         // The camera took it.
                     } else if app.api_card_key(key) {
@@ -10466,7 +10536,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         app.song_key(key, scancode, keymod, pixels);
                     }
                 }
-                Event::TextInput { .. } if app.scanner.is_some() => {}
+                Event::TextInput { .. } if app.scanner.is_some() || app.licenses.is_some() => {}
                 Event::TextInput { text, .. } if app.remote_form_text(&text) => {}
                 Event::TextInput { text, .. } if app.songs.naming_folder() => {
                     app.songs.type_folder_name(&text);
@@ -10487,7 +10557,9 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                     ..
                 } => {
                     let steps = y.round() as isize;
-                    if app.choices_wheel(steps) {
+                    if app.licenses_wheel(y) {
+                        // The Licenses page took it.
+                    } else if app.choices_wheel(steps) {
                         // An open list took it.
                     } else if app.browsing {
                         // A trackpad's share of a step moves the list as far, smoothly.
@@ -10531,6 +10603,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
                         left_press(&mut app, &canvas, pixels, at);
                     }
                 }
+                // The Licenses page has nothing for a right-click.
+                Event::MouseButtonDown {
+                    mouse_btn: MouseButton::Right,
+                    ..
+                } if app.licenses.is_some() => {}
                 Event::MouseButtonDown {
                     mouse_btn: MouseButton::Right,
                     x,
@@ -10814,6 +10891,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.poll_midi();
         app.songs.collect_checks();
         app.songs.collect_library(&mut app.settings);
+        app.poll_bank_answer();
         app.poll_fetch();
         app.poll_updates();
         if had_events {
@@ -10858,6 +10936,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         let mut song_at = None;
         if app.controlling.is_some() {
             app.draw_remote(&mut canvas).context("drawing")?;
+        } else if app.draw_licenses(&mut canvas).context("drawing")? {
+            // The page covers the screen under it.
         } else if app.browsing || app.loaded.is_none() {
             app.draw_browser(&mut canvas).context("drawing")?;
         } else {
@@ -11698,6 +11778,7 @@ mod tests {
             ("sound", PanelId::Settings),
             ("language", PanelId::Settings),
             ("updates", PanelId::Settings),
+            ("about", PanelId::Settings),
         ] {
             let sheet = sheet_named(name).expect(name);
             assert_eq!(sheet_panel(sheet), panel, "{name}");

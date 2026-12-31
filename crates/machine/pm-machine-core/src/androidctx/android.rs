@@ -27,6 +27,15 @@ pub fn publish_shell() {
     }
 }
 
+/// Whether Google Play installed this copy (`MainActivity.installedFromPlay`), which then updates
+/// it. `false` when the shell cannot be asked, as for a copy from GitHub.
+pub fn installed_from_store() -> bool {
+    sm_android::context::call_activity_bool("installedFromPlay").unwrap_or_else(|error| {
+        tracing::warn!(%error, "could not ask who installed the app");
+        false
+    })
+}
+
 /// Moves the app behind the others (`MainActivity.sendToBack`, `moveTaskToBack`), which keeps it
 /// alive, so coming back finds it where it was.
 pub fn send_to_back() {

@@ -14,7 +14,8 @@ name: Release
 # | linux-arm64 | ubuntu on arm64, Docker | the same four for arm64                                   |
 # | macos       | macos                   | the notarized .pkg, or nothing without the secrets        |
 # | ios         | macos                   | the unsigned .ipa, for the iPhone and the iPad            |
-# | android     | ubuntu                  | the signed .apk, for phones, tablets and televisions      |
+# | android     | ubuntu                  | the signed .apk, for phones, tablets and televisions, and |
+# |             |                         | the .aab that Google Play takes                           |
 #
 # **The macOS package is published notarized or not at all.** Notarizing takes two Developer ID
 # certificates and an Apple account, which reach the `macos` job as secrets. Without them that job
@@ -351,8 +352,8 @@ jobs:
   # that installs over no release and that no later release installs over. See `The Android apps are
   # signed with the project's key` in docs/decisions/distribution.md. The secrets are decoded into
   # the PM_ANDROID_* variables app/build.gradle.kts reads, and the keystore into a file deleted with
-  # the runner. build.sh compiles the library, and apk.sh packages it and stages the APK under its
-  # release name in dist/apk/android/.
+  # the runner. build.sh compiles the library, and apk.sh packages it and stages the APK and the App
+  # Bundle under their release names in dist/apk/android/.
   android:
     needs: tag
     runs-on: ubuntu-latest
@@ -406,11 +407,15 @@ jobs:
       - run: bash tools/port/machine/android/build.sh --release
       - run: bash tools/port/machine/android/stage.sh --release
       - run: bash tools/port/machine/android/apk.sh --release
+      # The same app as an App Bundle, for a person to upload to Google Play: nothing here does.
+      - run: bash tools/port/machine/android/apk.sh --bundle
 
       - uses: actions/upload-artifact@v7
         with:
           name: android
-          path: dist/apk/android/*.apk
+          path: |
+            dist/apk/android/*.apk
+            dist/apk/android/*.aab
           if-no-files-found: error
 
       - if: always()

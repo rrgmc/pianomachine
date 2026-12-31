@@ -201,11 +201,13 @@ pub enum PanelSection {
     General,
     /// Looking for a newer release: on its own or now, and this build's version.
     Updates,
+    /// What the app carries that others made, and where its privacy policy is.
+    About,
 }
 
 impl PanelSection {
     /// Every section, in the order the panels show them.
-    pub const ALL: [PanelSection; 11] = [
+    pub const ALL: [PanelSection; 12] = [
         PanelSection::Lyrics,
         PanelSection::Notes,
         PanelSection::Chords,
@@ -217,6 +219,7 @@ impl PanelSection {
         PanelSection::Language,
         PanelSection::General,
         PanelSection::Updates,
+        PanelSection::About,
     ];
 
     /// The section's name in `settings.json`.
@@ -234,6 +237,7 @@ impl PanelSection {
             PanelSection::Language => "language",
             PanelSection::General => "general",
             PanelSection::Updates => "updates",
+            PanelSection::About => "about",
         }
     }
 
@@ -257,7 +261,8 @@ impl PanelSection {
             | PanelSection::MidiIn
             | PanelSection::Language
             | PanelSection::General
-            | PanelSection::Updates => PanelId::Settings,
+            | PanelSection::Updates
+            | PanelSection::About => PanelId::Settings,
         }
     }
 
@@ -275,6 +280,7 @@ impl PanelSection {
             PanelSection::Language => ("panel-section-language", "panel-section-language-hint"),
             PanelSection::General => ("panel-section-general", "panel-section-general-hint"),
             PanelSection::Updates => ("panel-section-updates", "panel-section-updates-hint"),
+            PanelSection::About => ("panel-section-about", "panel-section-about-hint"),
         }
     }
 }
@@ -382,6 +388,10 @@ pub enum SideHit {
     UpdatesAuto,
     /// Look for a newer release now.
     CheckUpdates,
+    /// Open the Licenses page.
+    Licenses,
+    /// Open the privacy policy in the browser.
+    PrivacyPolicy,
 }
 
 /// What the Settings panel offers to do with the sound bank.
@@ -512,6 +522,8 @@ pub struct PanelState {
     pub song_library: Option<String>,
     /// Looking for a newer release; `None` leaves its rows out.
     pub updates: Option<UpdateRows>,
+    /// Whether the privacy policy has a row: in a copy from an app store, which asks for one.
+    pub privacy: bool,
     /// The sections folded to their heading; every other is open.
     pub folded: Vec<PanelSection>,
     /// The lanes wait mode can wait on, by their letter's place, as their hourglasses show them:
@@ -542,11 +554,13 @@ pub enum Sheet {
     Language,
     /// Looking for a newer release: the Settings panel's Updates section.
     Updates,
+    /// The licenses and the privacy policy: the Settings panel's About section.
+    About,
 }
 
 impl Sheet {
     /// Every sheet, in the order the compact menu lists them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::SpeedLoop,
         Self::Transpose,
         Self::Metronome,
@@ -554,6 +568,7 @@ impl Sheet {
         Self::Sound,
         Self::Language,
         Self::Updates,
+        Self::About,
     ];
 
     /// The widest a sheet gets, in points: a phone's screen in portrait, and on a wider one room
@@ -561,13 +576,14 @@ impl Sheet {
     pub const MOST_PT: f32 = 440.0;
 
     /// The panel it is a piece of: Practice's speed and loop, transpose and metronome; the View
-    /// panel whole; Settings' sound and MIDI, language, and updates.
+    /// panel whole; Settings' sound and MIDI, language, updates and
+    /// about.
     #[must_use]
     pub fn panel(self) -> PanelId {
         match self {
             Self::SpeedLoop | Self::Transpose | Self::Metronome => PanelId::Practice,
             Self::View => PanelId::View,
-            Self::Sound | Self::Language | Self::Updates => PanelId::Settings,
+            Self::Sound | Self::Language | Self::Updates | Self::About => PanelId::Settings,
         }
     }
 
@@ -600,6 +616,7 @@ impl Sheet {
             }
             Self::Language => language_section(rows, state),
             Self::Updates => updates_section(rows, state),
+            Self::About => about_section(rows, state),
         }
     }
 }
@@ -2045,12 +2062,35 @@ fn updates_section(rows: &mut Rows, state: &PanelState) {
     });
 }
 
+/// The About section: the button that opens the Licenses page, in every copy, and, where an app
+/// store asks for it ([`PanelState::privacy`]), the one that opens the privacy policy in the
+/// browser.
+fn about_section(rows: &mut Rows, state: &PanelState) {
+    let words = rows.words;
+    let w = |id: &str| words.msg(id).into_owned();
+    rows.section(PanelSection::About, |rows| {
+        rows.row(
+            &w("panel-licenses"),
+            Some(&w("panel-licenses-hint")),
+            Control::Button(w("panel-licenses-open"), SideHit::Licenses),
+        );
+        if state.privacy {
+            rows.row(
+                &w("panel-privacy-policy"),
+                Some(&w("panel-privacy-policy-hint")),
+                Control::Button(w("panel-privacy-policy-open"), SideHit::PrivacyPolicy),
+            );
+        }
+    });
+}
+
 fn settings(rows: &mut Rows, state: &PanelState) {
     sound_section(rows, state);
     midi_sections(rows, state);
     language_section(rows, state);
     general_section(rows, state);
     updates_section(rows, state);
+    about_section(rows, state);
 }
 
 /// What is left: it depends on the device, the screen on a tablet, files and the control API on a
@@ -2162,6 +2202,7 @@ mod tests {
                 auto: true,
                 status: "This is version 1.0.0".into(),
             }),
+            privacy: true,
             ..PanelState::default()
         }
     }
@@ -2259,6 +2300,7 @@ mod tests {
                     SideHit::InstrumentNames(false),
                 ],
                 Sheet::Updates => vec![SideHit::UpdatesAuto, SideHit::CheckUpdates],
+                Sheet::About => vec![SideHit::Licenses, SideHit::PrivacyPolicy],
             }
         };
         for sheet in Sheet::ALL {
@@ -2642,6 +2684,11 @@ mod tests {
                 PanelId::Settings,
                 PanelSection::Updates,
                 SideHit::CheckUpdates,
+            ),
+            (
+                PanelId::Settings,
+                PanelSection::About,
+                SideHit::PrivacyPolicy,
             ),
         ] {
             let open = lay_out(id, false, 4000.0, 0.0);

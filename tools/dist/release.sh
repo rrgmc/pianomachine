@@ -38,8 +38,9 @@
 #   ios           pianomachine-<v>-ios-unsigned.ipa (the iPhone and the iPad),
 #                 unsigned on purpose: no signature this repository can make installs on a
 #                 stranger's device, so the person installing signs it with their own Apple ID
-#   android       pianomachine-<v>-android.apk (phones and tablets), signed with the project's
-#                 release key; a debug-signed one is refused (see the end of the file)
+#   android       pianomachine-<v>-android.apk (phones and tablets) and pianomachine-<v>-android.aab
+#                 (the same app as an App Bundle, which only Google Play takes), both signed with the
+#                 project's release key; a debug-signed one is refused (see check_apks)
 
 set -euo pipefail
 
@@ -105,7 +106,8 @@ carriers() { # <platform>
       patterns=("dist/ipa/ios/pianomachine-$VERSION-ios-unsigned.ipa")
       ;;
     android)
-      patterns=("dist/apk/android/pianomachine-$VERSION-android.apk")
+      patterns=("dist/apk/android/pianomachine-$VERSION-android.apk"
+        "dist/apk/android/pianomachine-$VERSION-android.aab")
       ;;
     *)
       echo "release: unknown platform $1" >&2
@@ -154,15 +156,17 @@ collect() {
 # **A debug-signed APK is refused here and nowhere else**, as in KaraokeMachine's release.sh. The
 # build only reports which key it used, since anyone may build one; a release is a page people are
 # sent, and the debug key is per machine, so an APK signed with it installs over nothing and a later
-# release cannot install over it. **A machine with no apksigner says so rather than passing**: it
-# is in the Android SDK's build-tools, and silence would read as a check that ran.
+# release cannot install over it. The App Bundle is checked too: Google Play refuses one the debug
+# key signed. **A machine with no apksigner says so rather than passing**: it is in the Android SDK's
+# build-tools, and silence would read as a check that ran. A bundle is read with the JDK's keytool.
 check_apks() { # <file...>
   local file cn refused=0
   for file in "$@"; do
-    case "$file" in *.apk) ;; *) continue ;; esac
+    case "$file" in *.apk | *.aab) ;; *) continue ;; esac
     if ! cn="$(bash tools/port/apk-signer.sh --cn "$file")"; then
-      echo "release: no apksigner, or none that named a certificate, so $(basename "$file")" >&2
-      echo "         cannot be checked for the debug key. Install the Android SDK's build-tools." >&2
+      echo "release: no apksigner (keytool for an .aab), or none that named a certificate, so" >&2
+      echo "         $(basename "$file") cannot be checked for the debug key. Install the Android" >&2
+      echo "         SDK's build-tools and a JDK." >&2
       refused=1
     elif [ "$cn" = "Android Debug" ]; then
       echo "release: $(basename "$file") is signed with the debug key. Build it with the release key" >&2
@@ -235,6 +239,7 @@ NOTES
 | \`pianomachine-portable-$VERSION-linux-aarch64.tar.gz\` | Any 64-bit Linux on ARM: **a portable copy**, the same as the one above. |
 | \`pianomachine-$VERSION-ios-unsigned.ipa\` | The app on an iPhone or an iPad. Sign it before installing it; see **Before you install** below. |
 | \`pianomachine-$VERSION-android.apk\` | The app on an Android phone or tablet, Android 10 or later, 64-bit ARM. Open it on the device to install it; see **Before you install** below. |
+| \`pianomachine-$VERSION-android.aab\` | The same Android app as an App Bundle, the form Google Play takes. No device can install it: use the \`.apk\`. |
 
 \`SHA256SUMS.txt\` holds the checksum of each file. The portable copies and the tarballs register no
 file types: run \`pianomachine --register\` and \`pm-package-builder --register\` for that.

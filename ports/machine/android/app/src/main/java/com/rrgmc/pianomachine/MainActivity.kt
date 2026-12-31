@@ -98,6 +98,12 @@ class MainActivity : SDLActivity() {
     }
 
     /**
+     * Whether Google Play installed this copy, which then does not look for updates itself
+     * ([InstallSource]). Called from Rust once, at the start, from its own thread.
+     */
+    fun installedFromPlay(): Boolean = InstallSource.fromPlay(this)
+
+    /**
      * Whether this device can connect a Bluetooth MIDI keyboard, so the Sound panel shows its
      * Bluetooth MIDI row. Called from Rust once, at the start, from its own thread.
      */

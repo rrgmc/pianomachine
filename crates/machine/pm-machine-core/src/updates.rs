@@ -16,6 +16,9 @@
 //! Later) that waits for the song list to be on screen, so a song playing is never interrupted.
 //! A failed automatic look is only logged. See `The app says when a newer release is out` in
 //! `docs/decisions/distribution.md`.
+//!
+//! **A copy that Google Play installed never looks**: Play updates it, and its rules allow no other
+//! way. [`Checker::for_this_install`] makes the checker, or none there.
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -84,6 +87,16 @@ impl std::fmt::Debug for Checker {
 }
 
 impl Checker {
+    /// [`Checker::new`], or `None` for a copy that an app store installed and updates
+    /// ([`crate::androidctx::installed_from_store`]): nothing looks then, by itself or asked.
+    pub fn for_this_install(product: &str, now: Instant, from_store: bool) -> Option<Self> {
+        if from_store {
+            tracing::info!("a store installed this copy and updates it: no update check");
+            return None;
+        }
+        Some(Self::new(product, now))
+    }
+
     /// The checker of the program called `product` (`pianomachine`), as the
     /// request's User-Agent names it, started at `now`: its first automatic look waits
     /// [`FIRST_DELAY`]. [`URL_ENV`] names another file to read.
@@ -437,6 +450,14 @@ mod tests {
             }
             std::thread::sleep(Duration::from_millis(5));
         }
+    }
+
+    #[test]
+    fn a_copy_from_a_store_has_no_checker() {
+        let now = Instant::now();
+        assert!(Checker::for_this_install("t", now, true).is_none());
+        let checker = Checker::for_this_install("t", now, false).expect("a copy from GitHub looks");
+        assert_eq!(checker.next_auto, Some(now + FIRST_DELAY));
     }
 
     #[test]

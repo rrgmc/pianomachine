@@ -485,6 +485,13 @@ bank-bundled-advice = Playing the bundled { $bank }; Colombo sounds better
 bank-next-start = { $bank } will be downloaded the next time the app starts
 bank-offer-line = { $bank }, { $size } MB
 bank-loading = Loading { $bank }…
+# The question at the first start, over the song list, and its two answers. The question wraps on a
+# phone; an answer has one line.
+bank-question = Download the { $bank } sound bank ({ $size } MB)? It sounds better than the one that comes with the app.
+bank-question-download = Download
+bank-question-not-now = Not now
+# Said after Not now.
+bank-question-later = Download it later under Sound
 fetch-downloading = Downloading { $bank }, the recommended bank: { $percent }% of { $total } MB
 fetch-loading = Loading { $bank }
 fetch-failed = Could not download { $bank }: { $reason }

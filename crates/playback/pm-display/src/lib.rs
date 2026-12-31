@@ -46,6 +46,7 @@ pub mod keyboard;
 pub mod lane;
 pub mod lanes;
 pub mod layout;
+pub mod licenses;
 pub mod list_popup;
 pub mod lyrics;
 pub mod menu;
@@ -93,6 +94,7 @@ pub use crate::lanes::{
     lane_menu, lane_summary, part_lane_items,
 };
 pub use crate::layout::{Divider, Edge, Layout, LayoutError, Split};
+pub use crate::licenses::{LicensesHit, LicensesPage};
 pub use crate::list_popup::{Lead, ListItem, ListPopup, badge};
 pub use crate::lyrics::{LyricChords, LyricsView};
 pub use crate::panels::{

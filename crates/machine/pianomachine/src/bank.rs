@@ -4,8 +4,9 @@
 //! bank once it is read is here.
 
 use pm_display::BankChoices;
+use pm_machine_core::bank::colombo_path;
 
-use crate::words::say_with;
+use crate::words::{say, say_with};
 use crate::{App, ON_SCREEN_KEYBOARD, fetch};
 
 impl App {
@@ -16,13 +17,32 @@ impl App {
             .choices(self.settings.soundfont.as_deref(), !ON_SCREEN_KEYBOARD)
     }
 
-    /// Starts downloading the recommended bank, which plays once it is in.
+    /// Starts downloading the recommended bank, which plays once it is in: asked for in Settings, by
+    /// the API or in answer to the song list's question. Remembered, so a download cut short starts
+    /// again with the app.
     pub(crate) fn start_download(&mut self) {
+        self.songs.drop_bank_question();
+        if self.settings.bank_download != Some(true) {
+            self.remember(|s| s.bank_download = Some(true));
+        }
         if let Err(why) = self
             .banks
             .start_download(self.settings.soundfont.as_deref())
         {
             self.notify(why);
+        }
+    }
+
+    /// Takes the answer to the song list's question about the recommended bank, once there is one.
+    /// Not now is remembered, and says where the download is offered from then on.
+    pub(crate) fn poll_bank_answer(&mut self) {
+        match self.songs.take_bank_answer() {
+            None => {}
+            Some(true) => self.start_download(),
+            Some(false) => {
+                self.remember(|s| s.bank_download = Some(false));
+                self.notify(say("bank-question-later"));
+            }
         }
     }
 
@@ -67,13 +87,25 @@ impl App {
         self.soundfont = Some(read.soundfont);
         self.banks.playing(&read.name);
         let kept = read.remember.into_setting();
+        if kept.is_some() {
+            self.songs.drop_bank_question();
+        }
         self.remember(|s| s.soundfont = kept);
         self.notify(say_with("bank-now-playing", &[("bank", read.name.into())]));
     }
 
     /// Shows how Colombo's download is going, and changes to it once it has loaded.
     pub(crate) fn poll_fetch(&mut self) {
-        let Some(soundfont) = self.banks.poll_fetch(self.settings.soundfont.as_deref()) else {
+        let downloading = self.banks.fetch.is_some();
+        let fetched = self.banks.poll_fetch(self.settings.soundfont.as_deref());
+        if downloading
+            && self.banks.fetch.is_none()
+            && self.settings.bank_download.is_some()
+            && colombo_path().is_some_and(|path| path.is_file())
+        {
+            self.remember(|s| s.bank_download = None);
+        }
+        let Some(soundfont) = fetched else {
             return;
         };
         if let Some(audio) = &mut self.audio

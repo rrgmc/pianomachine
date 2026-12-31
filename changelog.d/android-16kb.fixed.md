@@ -1,0 +1,1 @@
+- The Android app runs on devices with 16 KB memory pages without a compatibility mode.

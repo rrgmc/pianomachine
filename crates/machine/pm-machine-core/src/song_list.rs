@@ -30,8 +30,8 @@ use crate::song_folder::short_path;
 use crate::song_lists::{Edit, SongLists};
 use crate::words::{self, say, say_with};
 use crate::{
-    backup, favorites_menu, ioscfg, opened, pick, share, song_filter, song_folder, song_language,
-    updates,
+    backup, bank, favorites_menu, ioscfg, opened, pick, share, song_filter, song_folder,
+    song_language, updates,
 };
 
 /// Whether text input brings up an on-screen keyboard, as it does on a tablet or a phone, so an app
@@ -186,6 +186,10 @@ pub struct SongList {
     /// A newer release offered, until the person answers: shown over the song list once nothing
     /// else is open there.
     pub update_offer: Option<updates::Offer>,
+    /// The question whether to download the recommended bank, while it is open: over an offer.
+    bank_question: Option<bank::Question>,
+    /// Its answer, until the app takes it ([`SongList::take_bank_answer`]).
+    bank_answer: Option<bool>,
     /// Which build this is, such as `v1.20.0`, at the right end of the footer: the app's to set,
     /// and `None` (nothing drawn) until it does, as in a screenshot.
     pub version: Option<&'static str>,
@@ -308,6 +312,8 @@ impl SongList {
             search_typing: false,
             scroll_grab: None,
             update_offer: None,
+            bank_question: None,
+            bank_answer: None,
             version: None,
             told: Vec::new(),
         };
@@ -543,6 +549,7 @@ impl SongList {
             || self.filter_list.is_some()
             || self.folder_list.is_some()
             || self.preview.is_some()
+            || self.bank_question.is_some()
             || self.update_offer.is_some()
     }
 
@@ -562,6 +569,9 @@ impl SongList {
         }
         if let Some(preview) = &self.preview {
             return Some(preview.view());
+        }
+        if let Some(question) = &self.bank_question {
+            return Some(question.view());
         }
         if let Some(offer) = &self.update_offer {
             return Some(offer.view());
@@ -594,6 +604,10 @@ impl SongList {
         }
         if let Some(preview) = &mut self.preview {
             preview.move_by(by);
+            return true;
+        }
+        if let Some(question) = &mut self.bank_question {
+            question.move_by(by);
             return true;
         }
         if let Some(offer) = &mut self.update_offer {
@@ -650,6 +664,16 @@ impl SongList {
             match hit {
                 ChoiceHit::Item(line) => self.pick_folder(line, settings),
                 ChoiceHit::Outside => self.folder_list = None,
+                ChoiceHit::Inside => {}
+            }
+            return;
+        }
+        if let Some(question) = &self.bank_question {
+            let view = question.view();
+            let hit = pm_display::browser_choice_hit(text, (layout.size(), scale), &view, x, y);
+            match hit {
+                ChoiceHit::Item(line) => self.answer_bank(bank::Question::downloads(line)),
+                ChoiceHit::Outside => self.answer_bank(false),
                 ChoiceHit::Inside => {}
             }
             return;
@@ -787,6 +811,10 @@ impl SongList {
         }
         if self.preview.is_some() {
             self.preview_key(key);
+            return true;
+        }
+        if self.bank_question.is_some() {
+            self.bank_key(key);
             return true;
         }
         if self.update_offer.is_some() {
@@ -932,6 +960,45 @@ impl SongList {
                 self.pick_language(line, settings);
             }
             Keycode::Escape => self.language_list = None,
+            _ => {}
+        }
+    }
+
+    // -- The recommended bank -------------------------------------------------------------------
+
+    /// Asks whether to download the recommended bank, over the song list.
+    pub fn ask_bank(&mut self) {
+        self.bank_question = Some(bank::Question::default());
+    }
+
+    /// Closes the question unanswered: the bank was asked for or chosen elsewhere.
+    pub fn drop_bank_question(&mut self) {
+        self.bank_question = None;
+    }
+
+    /// The answer to the question, once: whether to download the bank.
+    pub fn take_bank_answer(&mut self) -> Option<bool> {
+        self.bank_answer.take()
+    }
+
+    fn answer_bank(&mut self, download: bool) {
+        self.bank_question = None;
+        self.bank_answer = Some(download);
+    }
+
+    /// A key while the question is open: the arrows choose, Enter answers, Esc is Not now.
+    fn bank_key(&mut self, key: Keycode) {
+        let Some(question) = &mut self.bank_question else {
+            return;
+        };
+        match key {
+            Keycode::Up | Keycode::PageUp | Keycode::Home => question.move_by(-1),
+            Keycode::Down | Keycode::PageDown | Keycode::End => question.move_by(1),
+            Keycode::Return | Keycode::KpEnter => {
+                let line = question.selected();
+                self.answer_bank(bank::Question::downloads(line));
+            }
+            Keycode::Escape => self.answer_bank(false),
             _ => {}
         }
     }

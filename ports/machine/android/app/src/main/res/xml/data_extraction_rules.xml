@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android 12 and later leaves out of the backup, and out of the copy to a new device: the
+     codes of the home network (pm-machine-core's codes.rs) and the song libraries' read tokens
+     (library.rs). A settings file that did not parse is kept as settings.json.bad, and one of an
+     older build has the codes in it. Everything else is copied. backup_rules.xml says the same to
+     older versions. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="codes" />
+        <exclude domain="file" path="library/tokens" />
+        <exclude domain="file" path="settings.json.bad" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="codes" />
+        <exclude domain="file" path="library/tokens" />
+        <exclude domain="file" path="settings.json.bad" />
+    </device-transfer>
+</data-extraction-rules>

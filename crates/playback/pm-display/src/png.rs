@@ -12,14 +12,34 @@ use std::io::Write;
 ///
 /// If `rgba` is not `width * height * 4` bytes long.
 pub fn encode(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
-    let row = width as usize * 4;
+    // Color type 6 is RGBA.
+    write(width, height, (6, 4), rgba)
+}
+
+/// Encodes `rgba` as [`encode`] does, but as a PNG with no alpha at all, for a picture that may
+/// not have any: the alpha bytes are left out, unread.
+///
+/// # Panics
+///
+/// If `rgba` is not `width * height * 4` bytes long.
+pub fn encode_opaque(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
+    let rgb: Vec<u8> = (rgba.as_chunks::<4>().0.iter())
+        .flat_map(|p| [p[0], p[1], p[2]])
+        .collect();
+    // Color type 2 is RGB.
+    write(width, height, (2, 3), &rgb)
+}
+
+/// Writes `pixels`, of `bytes` bytes each, as a PNG of the color type `color`.
+fn write(width: u32, height: u32, (color, bytes): (u8, usize), pixels: &[u8]) -> Vec<u8> {
+    let row = width as usize * bytes;
     assert_eq!(
-        rgba.len(),
+        pixels.len(),
         row * height as usize,
         "the pixels are not width by height"
     );
-    let mut raw = Vec::with_capacity(rgba.len() + height as usize);
-    for line in rgba.chunks_exact(row) {
+    let mut raw = Vec::with_capacity(pixels.len() + height as usize);
+    for line in pixels.chunks_exact(row) {
         raw.push(0); // no filter
         raw.extend_from_slice(line);
     }
@@ -31,7 +51,7 @@ pub fn encode(width: u32, height: u32, rgba: &[u8]) -> Vec<u8> {
     let mut header = Vec::with_capacity(13);
     header.extend_from_slice(&width.to_be_bytes());
     header.extend_from_slice(&height.to_be_bytes());
-    header.extend_from_slice(&[8, 6, 0, 0, 0]); // 8 bits, RGBA, deflate, no filter set, no interlace
+    header.extend_from_slice(&[8, color, 0, 0, 0]); // 8 bits, deflate, no filter set, no interlace
 
     let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
     for (kind, body) in [(b"IHDR", &header), (b"IDAT", &data), (b"IEND", &Vec::new())] {
@@ -74,5 +94,20 @@ mod tests {
     #[should_panic(expected = "not width by height")]
     fn pixels_of_the_wrong_size_are_refused() {
         encode(2, 2, &[0; 4]);
+    }
+
+    #[test]
+    fn an_opaque_picture_says_it_has_no_alpha() {
+        let png = encode_opaque(2, 1, &[1, 2, 3, 0, 4, 5, 6, 255]);
+        // Depth, then color type, after the width and the height.
+        assert_eq!(&png[24..26], &[8, 2]);
+        let length = u32::from_be_bytes(png[33..37].try_into().unwrap()) as usize;
+        let mut raw = Vec::new();
+        std::io::copy(
+            &mut flate2::read::ZlibDecoder::new(&png[41..41 + length]),
+            &mut raw,
+        )
+        .unwrap();
+        assert_eq!(raw, [0, 1, 2, 3, 4, 5, 6]);
     }
 }

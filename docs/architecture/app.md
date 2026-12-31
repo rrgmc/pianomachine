@@ -24,9 +24,10 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 | `pm-machine-core` | What |
 |---|---|
 | `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`) |
+| `codes.rs` | `codes/home-network.json` beside it: the codes of the home network, parted from `Settings` as it is written and joined as it is read, so Android's backup can leave them out |
 | `song_lists.rs` | `song-lists.json`, Recent and the favorites folders (`SongLists`, `Edit`) |
 | `folders.rs` | the data folder, `packages`, `soundfonts`, `package_dirs`, the song folder open |
-| `bank.rs`, `fetch.rs` | the bank to start with (`start`: `chosen_path`, given, set in Settings, or Colombo; the bundled bank's notice or problem; Colombo's download), reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
+| `bank.rs`, `fetch.rs` | the bank to start with (`start`: `chosen_path`, given, set in Settings, or Colombo; the bundled bank's notice or problem; whether to ask about Colombo or download it), the `Question`, reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
 | `audio.rs`, `practice.rs`, `clock.rs` | the device lost and opened again, the practice aids as `Command`s, the song's time for the screen (`Clock`) and `FrameMeter` |
 | `midi.rs` (`midi`) | `MidiState`, the port lists and their tags |
 | `opened.rs`, `pick.rs`, `song_folder.rs` | a package added or a song opened from outside, the queue Install and iOS fill, a file picked and scored, the folders of loose files |
@@ -94,8 +95,11 @@ audio and MIDI opened in `run` (`App::open_audio`, with MIDI's queues), the rest
    else the file chosen in Settings (`Settings::soundfont`), else Colombo when it is in the data
    folder's `soundfonts` folder, else `pm_bank`'s (`choose_soundfont`), all in the core's
    `bank::start`. With none set and no
-   Colombo (and no `--no-download` or `--screenshot`), `fetch::Downloader` downloads Colombo on a
-   thread of its own, at once on every platform (Settings' Download starts it again, `bank.rs`);
+   Colombo (and no `--no-download` or `--screenshot`), the song list asks on every platform whether to
+   download it (`bank::Question`, `SongList::ask_bank`), unless `Settings::bank_download` has the
+   answer or a `.part` file tells of a download cut short, which goes on. `App::poll_bank_answer`
+   takes the answer; `fetch::Downloader` downloads Colombo on a thread of its own (Settings' Download
+   starts it too, `bank.rs`);
    each frame `App::poll_fetch` puts its progress in `App::bank_notice`, and
    once the thread has checked and loaded it, sends it to the player (`set_soundfont`, which
    brings the new synthesizer to where the song is) and keeps it in `App::soundfont`. The bundled
@@ -642,6 +646,10 @@ for Check now's find while a song is open. The offer is one more `ChoiceList` th
 covers a list the person opened. Its first line opens the address with SDL's `open_url`, which works
 on the phones too.
 `PM_UPDATE_URL` names another manifest for a trial run.
+A copy that Google Play installed has no `Checker`: `Checker::for_this_install` gives none when
+`androidctx::installed_from_store` says so, which asks `MainActivity.installedFromPlay`
+(`InstallSource.kt`, Android's `getInstallSourceInfo`). The Settings panel then has no Updates
+section and the compact menu no Updates row.
 
 ## The compact layout
 

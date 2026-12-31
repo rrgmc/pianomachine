@@ -125,9 +125,18 @@ its own copy of bionic's internals, with no `libc.so` in `DT_NEEDED`, whose cons
 and cpal's AAudio needs 26. cargo-ndk's own default, 21, fails at the link (`-laaudio`). The level is
 `ANDROID_PLATFORM` in `ndk.sh`, and the Gradle project's `minSdk` must say the same.
 
-**`ndk.sh` finds the NDK** from `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT`, otherwise in the SDK
-(`ANDROID_HOME`, `ANDROID_SDK_ROOT`, or Android Studio's default folder), preferring the version the
-Gradle project will pin (`ndkVersion`) and otherwise the newest. Nothing committed names a path.
+**`ndk.sh` takes the NDK the Gradle project pins** (`ndkVersion`) from the SDK (`ANDROID_HOME`,
+`ANDROID_SDK_ROOT`, or Android Studio's default folder), before any `ANDROID_NDK_HOME` or
+`ANDROID_NDK_ROOT`. Only without it does it use those two, then the newest in the SDK, and it warns.
+Nothing committed names a path.
+
+**The pin wins because of the 16 KB pages** (2026-12-31). A device with 16 KB memory pages, and
+Google Play for every app, wants the `LOAD` segments of a 64-bit library aligned to 16 KB. NDK 28
+aligns them by default; NDK 27 only when asked, and SDL's CMake build does not ask. GitHub's runners
+export `ANDROID_NDK_HOME` for their own NDK 27, which won over the pinned 28 that the release
+workflow had installed. So the released SDL libraries, up to 1.31.0, were aligned to 4 KB, while a
+build at a desk was right. The app's own library was aligned either way, by cargo-ndk.
+KaraokeMachine's workflow sets `ANDROID_NDK_HOME` to the pinned NDK, so its libraries were aligned.
 
 ## The checks and the staging
 
@@ -135,6 +144,7 @@ Gradle project will pin (`ndkVersion`) and otherwise the newest. Nothing committ
 
 - `JNI_OnLoad` and `SDL_main` are in its `.dynsym`;
 - `libc.so` and `libSDL3.so` are in its `DT_NEEDED`;
+- every `LOAD` segment of every 64-bit library is aligned to 16 KB or more (above);
 - every library it needs is either staged beside it or one of the system's (it needs `libamidi`,
   `libaaudio`, `liblog`, `libdl`, `libm` and `libc` from the system, and SDL's two).
 
@@ -175,7 +185,8 @@ system properties (`pm-machine-core`'s `device_name/android.rs`).
 **`MainActivity`**, in Kotlin, is SDL's `SDLActivity` with `getLibraries()` naming `SDL3`,
 `SDL3_ttf` and `pm_machine_android`, and the methods
 Rust calls (see [Rust calling the activity](#rust-calling-the-activity)): `requestAudioFocus`,
-`abandonAudioFocus`, `sendToBack`, `choosePackage`, `canPairBluetooth` and `pairBluetooth`. It also
+`abandonAudioFocus`, `sendToBack`, `choosePackage`, `canPairBluetooth`, `pairBluetooth` and
+`installedFromPlay` ([no look for updates in a copy from Google Play](app.md#a-newer-release)). It also
 opens documents, which [Songs onto the phone](#songs-onto-the-phone) describes, and connects
 Bluetooth MIDI keyboards, which [MIDI](#midi) does.
 
@@ -196,10 +207,17 @@ and `android:banner`. A required touch screen alone would keep the app off every
 Nothing is required that would quietly filter devices off a listing, which
 `aapt2 dump badging` shows as `uses-implied-feature`; it shows none.
 
-**`minSdk` 29**, as `ndk.sh`'s `ANDROID_PLATFORM`. **`targetSdk` 35, `compileSdk` 36**: from
-`targetSdk` 36 Android ignores a fixed orientation on large screens, and on a tablet the app is
-landscape only. From 35 every app is drawn edge to edge, under the status and navigation bars; the shell does
-not fight it, and the Rust side lays out in SDL's safe area.
+**`minSdk` 29**, as `ndk.sh`'s `ANDROID_PLATFORM`. **`targetSdk` 36, `compileSdk` 36**:
+Google Play asks for 36 of a new app and of an update. What it changes on Android 16 and later:
+
+- **A fixed orientation is ignored on a large screen** (`sw600dp` and up), and on a tablet the app is
+  landscape only. The activity asks for the old behavior with the property
+  `android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY`. Android stops reading it at
+  `targetSdk` 37: before that step the app has to work on a tablet held upright.
+- **BACK is no longer sent as a key**, unless the application says
+  `android:enableOnBackInvokedCallback="false"`, which it does: SDL reads the key.
+- **Edge to edge has no opt-out.** The app never had one: from 35 every app is drawn under the
+  status and navigation bars, and the Rust side lays out in SDL's safe area.
 
 **The version is `Cargo.toml`'s**, passed as `-PappVersion` by `apk.sh` (as the iOS build hands
 `PM_VERSION` to xcodegen); `versionCode` is `major * 10000 + minor * 100 + patch`, so 1.8.0 is
@@ -486,8 +504,12 @@ asks of SDL, as KaraokeMachine's `Paths` does:
 
 | What | iOS | Android |
 |---|---|---|
-| `settings.json`, `song-lists.json`, the downloaded Colombo bank | Application Support | `SDL_GetAndroidInternalStoragePath`, the app's private `files` |
+| `settings.json`, `codes/home-network.json`, `song-lists.json`, `library`, the downloaded Colombo bank | Application Support | `SDL_GetAndroidInternalStoragePath`, the app's private `files` |
 | `packages`, `Views` | `Documents` | `SDL_GetAndroidExternalStoragePath`, `Android/data/<package>/files` |
+
+**Android's backup leaves out `codes` and `library/tokens`**, in the cloud and to a new device
+(`res/xml/data_extraction_rules.xml`, and `backup_rules.xml` for Android 11 and earlier): see
+[the decision](../decisions/interface.md#the-codes-of-the-home-network-stay-out-of-androids-backup).
 
 **The external files folder needs no permission** on any Android, is an ordinary path rather than a
 `content:` URI, and takes an `adb push` with no `run-as`; it goes with the app. When it cannot be

@@ -1,0 +1,35 @@
+O PianoMachine ajuda você a aprender músicas de arquivos MIDI e KAR, em qualquer instrumento. As notas caem em direção a um teclado na tela, no tempo da música. Você escolhe as partes que quer tocar, e o aplicativo toca o resto da música como acompanhamento.
+
+O aplicativo vem sem músicas. Abra um arquivo MIDI ou KAR seu a partir de Downloads ou de um gerenciador de arquivos, abra uma pasta inteira deles ou instale um pacote de músicas (.pmpkg).
+
+VEJA A MÚSICA DO SEU JEITO
+• Notas que caem, com seus nomes, coloridas por altura, por parte ou por oitava
+• Notas na pauta, em clave de sol, de fá ou pauta dupla
+• Acordes como pequenos teclados ou como desenhos para violão e ukulele
+• Uma trilha para cada peça da bateria
+• Letra que acompanha a música, quando o arquivo tem letra
+• Todas as partes da música de uma vez, cada uma com seu teclado
+
+PRATIQUE
+• Toque a música mais devagar ou mais rápido sem mudar o tom
+• Repita um trecho
+• Mude o tom da música
+• Use o metrônomo e a contagem
+• Silencie a parte que você toca ou ouça só ela
+• Cada música abre de novo como você a deixou
+
+LIGUE O SEU INSTRUMENTO
+• Conecte um teclado MIDI por USB ou Bluetooth e veja as teclas que você aperta
+• Faça a música esperar até você tocar a nota certa
+• Toque a música no seu próprio sintetizador ou teclado
+
+DE OUTRO APARELHO
+• Envie músicas ao aplicativo e controle-o de um navegador na rede de casa. Isso fica desligado até você ligar.
+• Controle o PianoMachine em outro aparelho seu
+
+SOM
+O aplicativo toca com o banco de sons General MIDI que vem com ele. Na primeira vez que abre, ele pergunta se deve baixar um banco maior, de cerca de 240 MB, e você também pode fazer isso depois. Com ou sem ele, o aplicativo toca sem internet. Você pode usar outro banco de sons no formato SF2.
+
+O aplicativo não tem anúncios, contas nem compras, e não coleta dados. É software livre, sob a licença MIT. O código-fonte está no GitHub: https://github.com/rrgmc/pianomachine
+
+O aplicativo está em inglês e em português do Brasil.
