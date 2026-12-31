@@ -5,8 +5,8 @@
      older build has the codes in it.
      The cloud backup also leaves out the downloaded sound bank, by its name: it is ten times
      Android's limit of 25 MB for an app, over which nothing is backed up, and the app offers it
-     again. A copy to a new device does not go through the cloud, and takes it. A half-finished download goes in
-     neither. A test in pm-machine-core's bank.rs compares the names with the bank's.
+     again. A copy to a new device does not go through the cloud, and takes it. A half-finished
+     download goes in neither. A test in pm-machine-core's bank.rs compares the names with the bank's.
      Everything else is copied. backup_rules.xml is for older versions. -->
 <data-extraction-rules>
     <cloud-backup>
