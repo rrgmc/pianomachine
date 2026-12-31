@@ -504,8 +504,12 @@ asks of SDL, as KaraokeMachine's `Paths` does:
 
 | What | iOS | Android |
 |---|---|---|
-| `settings.json`, `song-lists.json`, the downloaded Colombo bank | Application Support | `SDL_GetAndroidInternalStoragePath`, the app's private `files` |
+| `settings.json`, `codes/home-network.json`, `song-lists.json`, `library`, the downloaded Colombo bank | Application Support | `SDL_GetAndroidInternalStoragePath`, the app's private `files` |
 | `packages`, `Views` | `Documents` | `SDL_GetAndroidExternalStoragePath`, `Android/data/<package>/files` |
+
+**Android's backup leaves out `codes` and `library/tokens`**, in the cloud and to a new device
+(`res/xml/data_extraction_rules.xml`, and `backup_rules.xml` for Android 11 and earlier): see
+[the decision](../decisions/interface.md#the-codes-of-the-home-network-stay-out-of-androids-backup).
 
 **The external files folder needs no permission** on any Android, is an ordinary path rather than a
 `content:` URI, and takes an `adb push` with no `run-as`; it goes with the app. When it cannot be

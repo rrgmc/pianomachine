@@ -19,8 +19,8 @@ nenhum dado sobre você ou suas músicas.
   aparelhos informam para acessar este, e os códigos dos outros aparelhos que você controla.
 
 Desinstalar o aplicativo apaga tudo isso. Se o backup do próprio Android estiver ligado, o Android
-pode copiar os dados do aplicativo, inclusive os códigos, para a sua conta do Google. Você liga ou
-desliga esse backup nas configurações do Android, e a política de privacidade do Google vale para
+pode copiar os dados do aplicativo para a sua conta do Google, sem os códigos da sua rede de casa.
+Você liga ou desliga esse backup nas configurações do Android, e a política de privacidade do Google vale para
 ele.
 
 ## Uso da internet

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What Android 11 and earlier leaves out of the backup: data_extraction_rules.xml says why. -->
+<full-backup-content>
+    <exclude domain="file" path="codes" />
+    <exclude domain="file" path="library/tokens" />
+    <exclude domain="file" path="settings.json.bad" />
+</full-backup-content>

@@ -43,6 +43,7 @@ pub mod bank;
 pub mod browser;
 pub mod camera;
 pub mod clock;
+mod codes;
 pub mod compact;
 pub mod device_name;
 pub mod favorites_menu;

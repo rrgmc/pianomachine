@@ -9,6 +9,7 @@
 //! The file is written when the person changes a setting in the app, not at the start. A command
 //! line switch applies to its run only and is not written. `PM_SETTINGS` names another file for
 //! this run, and set but empty keeps none, so tests and trial runs leave a person's settings alone.
+//! The codes of the home network are parted from it into a file of their own (`crate::codes`).
 //! Recent and the favorites are not here, but in `song-lists.json` beside it (`crate::song_lists`).
 
 use std::path::{Path, PathBuf};
@@ -18,6 +19,8 @@ use pm_display::{
     WaitChord, WaitDoubles, WaitOctaves,
 };
 use serde::{Deserialize, Serialize};
+
+use crate::codes::Codes;
 
 /// The environment variable naming the file this run's settings live in.
 pub const ENV: &str = "PM_SETTINGS";
@@ -61,15 +64,15 @@ pub struct Settings {
     /// else the bundled one. `--soundfont` and `PM_SOUNDFONT` win over it for their run.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub soundfont: Option<String>,
-    /// The songs opened from the song list, most recent first, by their catalog key
-    /// (`pm_pkg::CatalogSong::key`), as kept before they had a file of their own: read only, to
-    /// move into that file (`crate::song_lists`), and never written again.
     /// What the person answered when asked about downloading the recommended bank: `true` until it
     /// is in, so a download cut short starts again, and `false` for Not now. Unset, with no bank
     /// here, they are asked (`crate::bank`). Forgotten once the bank is in, so a device that these
     /// settings are restored to, without the bank, asks too.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bank_download: Option<bool>,
+    /// The songs opened from the song list, most recent first, by their catalog key
+    /// (`pm_pkg::CatalogSong::key`), as kept before they had a file of their own: read only, to
+    /// move into that file (`crate::song_lists`), and never written again.
     #[serde(skip_serializing)]
     pub recent: Vec<String>,
     /// The songs starred before favorites had folders, by their catalog key: read only, to
@@ -104,6 +107,10 @@ pub struct Settings {
     /// home network whose code is here is connected to at once, at whatever address it has now.
     #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub remote_codes: std::collections::BTreeMap<String, String>,
+    /// Whether the settings file itself held codes of the home network, as an older build writes
+    /// it: the app then writes it at the start, which parts them (`crate::codes`).
+    #[serde(skip)]
+    pub held_codes: bool,
 }
 
 /// The API: who it listens to (*Playing from outside* in Settings), and the code the home network
@@ -392,6 +399,7 @@ impl Default for Settings {
             locale: None,
             views_folder: None,
             soundfont: None,
+            bank_download: None,
             recent: Vec::new(),
             favorites: Vec::new(),
             favorite_folders: Vec::new(),
@@ -399,9 +407,9 @@ impl Default for Settings {
             song_folder: None,
             song_folders: Vec::new(),
             library: None,
-            bank_download: None,
             remote: None,
             remote_codes: std::collections::BTreeMap::new(),
+            held_codes: false,
         }
     }
 }
@@ -920,8 +928,19 @@ impl Settings {
 
     /// The settings in `file`; the defaults when it is missing, and when it does not parse, which
     /// moves it aside as `settings.json.bad`. What older builds kept another way is read into
-    /// today's shape: a Notes earlier into the note timing.
+    /// today's shape: a Notes earlier into the note timing. The codes of the home network are read
+    /// from their own file beside it (`crate::codes`).
     pub fn read(file: &Path) -> Self {
+        let mut settings = Self::read_file(file);
+        let held = Codes::take(&mut settings);
+        settings.held_codes = held.any();
+        let kept = Codes::read(&crate::codes::file(file));
+        held.over(kept).put(&mut settings);
+        settings
+    }
+
+    /// The settings file alone, as it is.
+    fn read_file(file: &Path) -> Self {
         match std::fs::read_to_string(file) {
             Ok(text) => serde_json::from_str(&text).map_or_else(
                 |error| {
@@ -967,15 +986,17 @@ impl Settings {
     }
 
     /// Writes the settings to `file`, stamped with this build's version: a temporary file and then
-    /// a rename, so an interrupted write cannot leave half a file.
+    /// a rename, so an interrupted write cannot leave half a file. The codes of the home network go
+    /// to their own file first (`crate::codes`), so none is lost between the two.
     pub fn write(&self, file: &Path) -> std::io::Result<()> {
         if let Some(parent) = file.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let stamped = Self {
+        let mut stamped = Self {
             settings_version: CURRENT_SETTINGS_VERSION,
             ..self.clone()
         };
+        Codes::take(&mut stamped).write(&crate::codes::file(file))?;
         let mut text = serde_json::to_string_pretty(&stamped)
             .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
         text.push('\n');

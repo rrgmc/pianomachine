@@ -69,10 +69,14 @@ Each answer follows from what the app does. **Owner** marks what only the owner 
 
 **Data safety.** Play counts data as collected when it leaves the device for the developer or another
 company. The app has no server of its own and no analytics or crash library. It asks GitHub for the
-sound bank, which carries nothing about the person. Songs, favorites and codes go only between the
+sound bank, only after the person agrees, which carries nothing about the person. Songs, favorites and codes go only between the
 person's own devices, on their network, when they turn that on. That connection is not encrypted, so
 do not answer that data is encrypted in transit if the form asks. Google asks no deletion method of an
 app without accounts.
+
+**Android's backup.** Android may copy the app's data to the person's own Google account, which is not
+a collection by the app. The backup leaves out the codes of the home network
+(`res/xml/data_extraction_rules.xml`).
 
 **What the app does with the person's content.** It reads the MIDI, KAR and package files that the
 person chooses. It copies them into its own folder and sends them nowhere. It does not check who owns

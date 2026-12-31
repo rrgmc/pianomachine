@@ -10095,7 +10095,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let api_chosen = settings.api.chosen;
     // The id it announces itself by on the home network, made and kept as the code is.
     let (api_id, made_id) = settings.api.id_or_new();
-    if (made || made_id) && args.screenshot.is_none() {
+    // Codes that an older build left in the settings file are parted from it.
+    if (made || made_id || settings.held_codes) && args.screenshot.is_none() {
         settings.save();
     }
     let mut app = App {
@@ -10289,17 +10290,17 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     let start = pm_machine_core::bank::start(
         args.soundfont.clone(),
         app.settings.soundfont.as_deref(),
-        args.download,
         app.settings.bank_download,
+        args.download,
         args.screenshot.is_some(),
     );
     app.soundfont = start.soundfont;
     app.banks = start.banks;
     app.problems.extend(start.problems);
-
     if start.ask {
         app.songs.ask_bank();
     }
+
     if let Some(out) = &args.screenshot {
         return screenshot(&mut canvas, &mut app, &args, out);
     }
@@ -10890,8 +10891,8 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         app.poll_midi();
         app.songs.collect_checks();
         app.songs.collect_library(&mut app.settings);
-        app.poll_fetch();
         app.poll_bank_answer();
+        app.poll_fetch();
         app.poll_updates();
         if had_events {
             stage_cursor.show(app.pointer.at().and_then(|at| app.stage_cursor(at)));

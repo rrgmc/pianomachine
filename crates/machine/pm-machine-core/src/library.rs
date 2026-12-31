@@ -3,8 +3,8 @@
 //! **The copy is a package folder like any other** (`docs/decisions/library.md`): the library's
 //! packages are copied whole, with `sm-mirror`, into `library/<library id>/packages` in the data
 //! folder, and the song list reads that folder after the device's own ([`pm_pkg::Catalog::scan_beside`]).
-//! Nothing of the library is written anywhere else: the folder also holds the read token, and
-//! leaving the library deletes it.
+//! Its read token is in `library/tokens/<library id>`, which Android's backup leaves out. Nothing else
+//! of the library is written, and leaving it deletes both.
 //!
 //! **On a thread of its own** ([`Link`]): a copy at the start, when the library is chosen, and
 //! every [`SYNC_EVERY`]; the song list asks once a frame whether something arrived or went.
@@ -122,10 +122,27 @@ pub fn copy_dir(root: &Path, id: &str) -> PathBuf {
     dir(root, id).join("packages")
 }
 
+/// The folder of every library's read token, below `root`: apart from the copies, so that Android's
+/// backup leaves it out by its name (`res/xml` of the Android app). No library's id is this word.
+const TOKENS: &str = "tokens";
+
 /// Where library `id`'s read token is kept, below `root`.
 #[must_use]
 pub fn token_file(root: &Path, id: &str) -> PathBuf {
-    dir(root, id).join("token")
+    root.join(TOKENS).join(id)
+}
+
+/// Moves library `id`'s token out of the library's own folder, where older builds kept it.
+fn move_token(root: &Path, id: &str) {
+    let (old, new) = (dir(root, id).join("token"), token_file(root, id));
+    if !old.is_file() {
+        return;
+    }
+    let moved =
+        std::fs::create_dir_all(root.join(TOKENS)).and_then(|()| std::fs::rename(&old, new));
+    if let Err(e) = moved {
+        tracing::warn!(%id, "the song library's token was not moved: {e}");
+    }
 }
 
 /// The token kept for library `id`, if one is.
@@ -256,6 +273,11 @@ pub fn forget(root: &Path, id: &str) {
     if !pm_api::discover::is_id(id) {
         return;
     }
+    if let Err(e) = std::fs::remove_file(token_file(root, id))
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        tracing::warn!(%id, "a song library's token not deleted: {e}");
+    }
     match std::fs::remove_dir_all(dir(root, id)) {
         Ok(()) => tracing::info!(%id, "a song library's copy deleted"),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -342,6 +364,7 @@ impl Link {
     /// Follows `choice`, its copy and token below `root`: a copy now, and every [`SYNC_EVERY`].
     #[must_use]
     pub fn start(root: &Path, choice: LibraryChoice) -> Self {
+        move_token(root, &choice.id);
         let shared = Arc::new(Mutex::new(Shared {
             following: Following::Copying,
             news: News::default(),
@@ -514,12 +537,21 @@ mod tests {
     }
 
     #[test]
-    fn every_file_of_a_library_is_inside_its_own_folder() {
-        let root = Path::new("/data/library");
+    fn a_token_moves_to_the_tokens_folder_and_goes_with_its_library() {
+        let root = std::env::temp_dir().join(format!("pm-library-token-{}", std::process::id()));
         let id = "0123456789abcdef";
-        for path in [copy_dir(root, id), token_file(root, id)] {
-            assert!(path.starts_with(dir(root, id)), "{}", path.display());
-        }
+        std::fs::create_dir_all(copy_dir(&root, id)).unwrap();
+        let old = dir(&root, id).join("token");
+        std::fs::write(&old, "a token\n").unwrap();
+        move_token(&root, id);
+        assert!(!old.exists());
+        assert_eq!(token(&root, id).as_deref(), Some("a token"));
+        move_token(&root, id);
+        assert_eq!(token(&root, id).as_deref(), Some("a token"), "moved once");
+        forget(&root, id);
+        assert_eq!(token(&root, id), None);
+        assert!(!dir(&root, id).exists());
+        std::fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]

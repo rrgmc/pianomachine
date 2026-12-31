@@ -53,7 +53,7 @@ folders come from `main.m`:
 
 | What | Where |
 |---|---|
-| `settings.json`, `song-lists.json` (Recent and the favorites), the downloaded Colombo bank | `Library/Application Support/PianoMachine` |
+| `settings.json`, `codes/home-network.json`, `song-lists.json` (Recent and the favorites), the downloaded Colombo bank | `Library/Application Support/PianoMachine` |
 | packages | `Documents/packages`, shown in the Files app (`UIFileSharingEnabled`) |
 | song views | `Documents/Views` |
 | the font | `PianoMachine.app/assets/fonts/DejaVuSans.ttf`, in the bundle |

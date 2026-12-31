@@ -24,6 +24,7 @@ and draws no screen of its own; its `midi` feature is what `pianomachine/midi` t
 | `pm-machine-core` | What |
 |---|---|
 | `settings.rs` | `settings.json` (`Settings`, `Settings::load`, the sections, `WindowRect`, `FavoriteFolder`) |
+| `codes.rs` | `codes/home-network.json` beside it: the codes of the home network, parted from `Settings` as it is written and joined as it is read, so Android's backup can leave them out |
 | `song_lists.rs` | `song-lists.json`, Recent and the favorites folders (`SongLists`, `Edit`) |
 | `folders.rs` | the data folder, `packages`, `soundfonts`, `package_dirs`, the song folder open |
 | `bank.rs`, `fetch.rs` | the bank to start with (`start`: `chosen_path`, given, set in Settings, or Colombo; the bundled bank's notice or problem; whether to ask about Colombo or download it), the `Question`, reading it (`load_soundfont`, `choose_soundfont`, `Loading` on a thread, `Remember`), Colombo's place and download |
