@@ -221,8 +221,8 @@ phones, tablets and televisions (Google TV), to install over `adb`. On Windows, 
   `local.properties` is needed.
 - **An Android NDK**, the version `ndkVersion` in `ports/machine/android/app/build.gradle.kts`
   pins, from Android Studio's SDK Manager (SDK Tools, NDK (Side by side)) or
-  `sdkmanager "ndk;<version>"`. It is found through `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT`, else
-  in the SDK.
+  `sdkmanager "ndk;<version>"`. That version in the SDK is always used. Without it, the build uses
+  `ANDROID_NDK_HOME` or `ANDROID_NDK_ROOT`, else the newest NDK in the SDK, and warns.
 - **A JDK 21** (or 17) in `JAVA_HOME`, for Gradle. The one Android Studio bundles is newer, and
   Gradle refuses it; the build checks this before anything else.
 - **`cargo-ndk`** and the Android targets: 64-bit ARM for phones and tablets, 32-bit ARM for
@@ -238,6 +238,7 @@ phones, tablets and televisions (Google TV), to install over `adb`. On Windows, 
 | Task | Does |
 |---|---|
 | `task build:android` | the app's library, the font, and the APK, `ports/machine/android/app/build/outputs/apk/debug/app-debug.apk` (`RELEASE=1` for a release build; `ARM64=1` for phones and tablets only, `ARMV7=1` for televisions only, `EMULATOR=1` to add the emulator's `x86_64`) |
+| `task bundle:android` | the release as an App Bundle, `dist/apk/android/pianomachine-<version>-android.aab`, the form Google Play takes; see [Google Play](ports/machine/android/README.md#google-play) |
 | `task install:android DEVICE=<serial>` | builds the app, installs it over `adb` (`install -r`, which keeps its settings and songs) and starts it; the serial is in `adb devices` (an emulator's is `emulator-5554`, a television's on the network its address and port, after `adb connect`) |
 | `task build:android:native` | the app's library alone, with `libSDL3.so` and `libSDL3_ttf.so`, for `arm64-v8a` (phones and tablets) and `armeabi-v7a` (televisions), checked and staged into `ports/machine/android/app/src/main/jniLibs` |
 | `task build:android:native RELEASE=1 ARM64=1` | the same as a release build, `arm64-v8a` only (`ARMV7=1` for `armeabi-v7a` only) |
@@ -314,8 +315,10 @@ The release carriers are built from those folders, with the same scripts the rel
 - `task dist:macos`: the `.pkg`, unsigned, for the Mac that built it.
 - `task build:ios RELEASE=1 DEVICE=1 IPA=1`: the unsigned `.ipa`, for the iPhone and the iPad.
 - `task build:android RELEASE=1` with the release key named (above): the `.apk`, with
-  `arm64-v8a` and `armeabi-v7a` as a release has them, copied to `dist/apk/android` under its release name. `tools/dist/release.sh` refuses one the debug key
-  signed, and says so when no `apksigner` is found in the SDK's build-tools to check with.
+  `arm64-v8a` and `armeabi-v7a` as a release has them, copied to `dist/apk/android` under its release name.
+- `task bundle:android` with the same key: the `.aab`, with the same libraries, beside it.
+  `tools/dist/release.sh` needs both files and refuses either when the debug key signed it. It says so
+  when it finds no `apksigner` in the SDK's build-tools, or no `keytool`, to check with.
 
 The release workflow's `android` job reads the key from four repository secrets:
 `ANDROID_KEYSTORE_BASE64` (the keystore file in base64), `ANDROID_KEYSTORE_PASSWORD`,

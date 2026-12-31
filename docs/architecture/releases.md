@@ -29,6 +29,7 @@ packages what is staged.
 | `tools/platform/macos/installer.sh` | the `.pkg` (`--notarize` for a release) | `dist/setup/macos/pianomachine-setup-<v>-macos-<arch>.pkg` |
 | `tools/port/machine/ios/build.sh --release --device-only --ipa` | the iOS app, for the iPhone and the iPad, unsigned (`dist_ipa`) | `dist/ipa/ios/pianomachine-<v>-ios-unsigned.ipa` |
 | `tools/port/machine/android/{build,stage}.sh --release`, then `apk.sh --release` | the Android app, for phones, tablets and televisions (`arm64-v8a` and `armeabi-v7a`), signed with the release key (`PM_ANDROID_KEYSTORE`) | `dist/apk/android/pianomachine-<v>-android.apk` |
+| the same, then `apk.sh --bundle` | the same app as an App Bundle, which only Google Play takes | `dist/apk/android/pianomachine-<v>-android.aab` |
 | `tools/dist/release.sh` | fills the GitHub release from `dist/` | a draft release, with `SHA256SUMS.txt` and `update.json` |
 
 `tools/dist/common.sh` holds what they share: the version (read from `Cargo.toml`), the platform,
@@ -145,10 +146,10 @@ template does not replace it) runs on a pushed `v*` tag:
 2. `windows`, `linux` (ubuntu), `linux-arm64` (`ubuntu-24.04-arm`), `macos`, `ios` (macOS,
    no secrets: the one `.ipa`, for the iPhone and the iPad, is unsigned) and
    `android` (ubuntu: Temurin 21, the NDK `build.gradle.kts` pins, `cargo-ndk`, the native build
-   and the APK) build and check their carriers in parallel and upload them as artifacts.
+   the APK and the App Bundle) build and check their carriers in parallel and upload them as artifacts.
 3. `release` waits for `ci` and for every carrier, downloads the carriers back under `dist/` and runs `release.sh --upload`, which refuses a
-   missing carrier, refuses an APK signed with the debug key (or one it has no `apksigner` to
-   check), writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file, `SHA256SUMS.txt` and `update.json`.
+   missing carrier, refuses an APK or App Bundle signed with the debug key (or one it has no
+   `apksigner` or `keytool` to check), writes the notes, refuses a carrier they do not name, and creates the **draft** release with every file, `SHA256SUMS.txt` and `update.json`.
 
 **`update.json`** is what the app reads to learn of a newer release
 (`pm-machine-core`'s `updates`, with personal-ai-shared's `update-check`; the decision is
@@ -156,7 +157,7 @@ template does not replace it) runs on a pushed `v*` tag:
 `release.sh` writes it with `jq`, in personal-ai-rules' update-manifest schema: the version and
 tag, the changelog section as `notes`, the release page as `url`, and `assets` keyed as
 `update-check` looks them up, `windows-x86_64` for the setup program, `macos-<arch>` for the
-package, `ios` for the unsigned `.ipa` and `android` for the `.apk`. `--add` downloads the one
+package, `ios` for the unsigned `.ipa` and `android` for the `.apk`. The `.aab` is not in it, since no device installs one. `--add` downloads the one
 already on the release and adds to it, so the package a Mac adds later is offered too.
 `release.sh --manifest --platforms ...` prints it, and `PM_UPDATE_URL` (a `file://` URL) points a
 trial run at a copy with a higher version.

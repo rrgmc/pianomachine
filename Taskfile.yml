@@ -27,6 +27,7 @@
 #   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
 #   task lint:ios                          # clippy over the iOS static library, as CI (a Mac)
 #   task build:android                     # the Android APK: libraries, font, Gradle (RELEASE=1 ARM64=1 ARMV7=1 EMULATOR=1; JAVA_HOME)
+#   task bundle:android                    # the same app as a release App Bundle (.aab), for Google Play
 #   task install:android DEVICE=<serial>   # the app, built, installed and started over adb
 #   task build:android:native              # the app's Android library and SDL, staged for Gradle (RELEASE=1 ARM64=1 ARMV7=1 EMULATOR=1)
 #   task check:android                     # the Android shell's unit tests and lint (JAVA_HOME)
@@ -265,6 +266,14 @@ tasks:
       - task: _java-home
       - task: build:android:native
       - '"{{.SH}}" tools/port/machine/android/apk.sh {{if .RELEASE}}--release{{end}} {{.CLI_ARGS}}'
+
+  bundle:android:
+    desc: 'The Android app as a release App Bundle (.aab) for Google Play, for arm64-v8a and armeabi-v7a, in dist/apk/android; needs JAVA_HOME at a JDK 17 or 21'
+    cmds:
+      - task: _java-home
+      - task: build:android:native
+        vars: { RELEASE: '1' }
+      - '"{{.SH}}" tools/port/machine/android/apk.sh --bundle {{.CLI_ARGS}}'
 
   check:android:
     desc: 'The Android shell''s own checks: its unit tests and lint, warnings as errors (no native build); needs JAVA_HOME at a JDK 17 or 21'

@@ -66,7 +66,10 @@ that is an uninstall, which takes the app's settings, song lists and packages wi
   2026-12-13 by [Google TV](foundations.md#google-tv-is-a-device-the-same-app-played-with-its-remote):
   `armeabi-v7a` too, which every Google TV device loads alone, for an APK of 89 MB in place of 48;
   `x86_64` stays out.*
-- **Not on Google Play** for now: that is a decision of its own, with its review rules.
+- **Google Play is being prepared** (2026-12-31): every release also carries the app as an App
+  Bundle, the form Play takes, and a person uploads it. The app is to use this same key there
+  (Play App Signing with an existing key), so a copy from Play and one from GitHub update each other.
+  What Play asks for is in [the Android project's README](../../ports/machine/android/README.md#google-play).
 
 ## One carrier holds every program
 
@@ -157,8 +160,10 @@ share, rather than code of their own.
   phones and tablets had two apps each; each system now has one. Programs that install a release
   on a connected device, such as rrapps, find the file and its checksum there. The `.ipa` still has
   to be signed before it installs, as the release page says.
-- **App stores**: there are none yet. A store build would turn the look off, as the stores do
-  their own updates.
+- **App stores**: a copy that Google Play installed never looks, and has no Updates in its
+  settings or menu (2026-12-31). Play updates it, and its rules allow an app no other way. The same
+  build asks Android who installed it when it starts, rather than being a build of its own, so one
+  key and one version serve both ways in. A copy from GitHub keeps its look.
 
 ## Every carrier is built by CI, and a dry run builds them all
 

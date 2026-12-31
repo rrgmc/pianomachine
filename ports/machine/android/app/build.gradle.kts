@@ -160,10 +160,10 @@ tasks.configureEach {
 // **Every build says which key signed it**, so a debug-signed release APK is never mistaken for one
 // that installs over a release.
 gradle.taskGraph.whenReady {
-    if (allTasks.any { it.name.startsWith("assemble") && it.name.endsWith("Release") }) {
+    if (allTasks.any { it.name.endsWith("Release") && (it.name.startsWith("assemble") || it.name.startsWith("bundle")) }) {
         logger.lifecycle(
-            if (releaseKey != null) "release APKs: signed with the release key in ${releaseKey.store}"
-            else "release APKs: signed with the DEBUG key (no PM_ANDROID_KEYSTORE or keystore.local.properties)",
+            if (releaseKey != null) "release builds: signed with the release key in ${releaseKey.store}"
+            else "release builds: signed with the DEBUG key (no PM_ANDROID_KEYSTORE or keystore.local.properties)",
         )
     }
 }
