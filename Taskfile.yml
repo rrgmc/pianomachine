@@ -22,7 +22,7 @@
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
 #   task library -- --port 7572 --data-dir local/library  # pm-library, the song library, headless
 #   task library:desktop -- --port 7572 --data-dir local/library  # ...with its icon in the bar and its window (Windows, macOS)
-#   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's icons and banner) again
+#   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's icons, banner and store pictures) again
 #   task build:ios                         # the iOS app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
 #   task lint:ios                          # clippy over the iOS static library, as CI (a Mac)
@@ -218,10 +218,11 @@ tasks:
       - cargo run -q -p pm-package-builder --example builder-icon -- tools/cmd/pm-package-builder/icon
 
   icon:
-    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; and the Android app''s launcher icons and its television banner (examples/banner.rs, in the DejaVu Sans the apps carry)'
+    desc: 'Draw the app''s and pm-pack''s temporary icons (pm-display''s src/icon.rs) into icon/: the .ico build.rs puts in each executable, and a 256 px PNG; the Android app''s launcher icons and its television banner (examples/banner.rs, in the DejaVu Sans the apps carry); and the icon and feature graphic of its Google Play listing (examples/play.rs)'
     cmds:
       - cargo run -q -p pm-display --example icons -- icon ports/machine/android/app/src
       - '"{{.SH}}" -c ". tools/port/font.sh && font_fetch && cargo run -q -p pm-display --example banner -- ports/machine/android/app/src \"\$FONT_FILE\""'
+      - '"{{.SH}}" -c ". tools/port/font.sh && font_fetch && cargo run -q -p pm-display --example play -- ports/machine/android/play \"\$FONT_FILE\""'
 
   # -- the iPad and the iPhone ----------------------------------------------------------------------
   #
