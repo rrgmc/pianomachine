@@ -261,7 +261,7 @@ impl PanelDescription {
             ]),
             Sheet::Language => in_sections(&[PanelSection::Language]),
             Sheet::Updates => in_sections(&[PanelSection::Updates]),
-            Sheet::Privacy => in_sections(&[PanelSection::Privacy]),
+            Sheet::About => in_sections(&[PanelSection::About]),
             Sheet::SpeedLoop => (self.groups.iter())
                 .filter(|g| holds(g, "speed") || holds(g, "loop"))
                 .map(|g| DescribedGroup {
@@ -418,7 +418,7 @@ impl SideHit {
     /// Whether what it does is only on the app's own screen, so a client of the API, which
     /// does not see that screen, is never offered it: it opens a list, a sheet or a dialog there
     /// (the language list, the MIDI port lists, the address card, the song libraries, which the
-    /// admin page has a card of its own for, the color guide, the system's Bluetooth pairing), or
+    /// admin page has a card of its own for, the color guide, the Licenses page, the system's Bluetooth pairing), or
     /// answers only there (Check now, whose answer is a notice and the song list's offer), or opens
     /// the device's browser (the privacy policy). A list a client may choose from is described as a choice of its lines
     /// instead ([`PanelDescription::offer_choice`]).
@@ -434,6 +434,7 @@ impl SideHit {
                 | Self::ColorGuide
                 | Self::Bluetooth
                 | Self::CheckUpdates
+                | Self::Licenses
                 | Self::PrivacyPolicy
         )
     }
@@ -489,6 +490,7 @@ impl SideHit {
             Self::DefaultBank => "default-bank",
             Self::UpdatesAuto => "updates-auto",
             Self::CheckUpdates => "check-updates",
+            Self::Licenses => "licenses",
             Self::PrivacyPolicy => "privacy-policy",
         }
     }
@@ -593,6 +595,7 @@ impl SideHit {
             Self::DefaultBank,
             Self::UpdatesAuto,
             Self::CheckUpdates,
+            Self::Licenses,
             Self::PrivacyPolicy,
         ]);
         for up in [false, true] {

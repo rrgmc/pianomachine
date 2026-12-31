@@ -201,8 +201,8 @@ pub enum PanelSection {
     General,
     /// Looking for a newer release: on its own or now, and this build's version.
     Updates,
-    /// What the app does with the person's data: where its privacy policy is.
-    Privacy,
+    /// What the app carries that others made, and where its privacy policy is.
+    About,
 }
 
 impl PanelSection {
@@ -219,7 +219,7 @@ impl PanelSection {
         PanelSection::Language,
         PanelSection::General,
         PanelSection::Updates,
-        PanelSection::Privacy,
+        PanelSection::About,
     ];
 
     /// The section's name in `settings.json`.
@@ -237,7 +237,7 @@ impl PanelSection {
             PanelSection::Language => "language",
             PanelSection::General => "general",
             PanelSection::Updates => "updates",
-            PanelSection::Privacy => "privacy",
+            PanelSection::About => "about",
         }
     }
 
@@ -262,7 +262,7 @@ impl PanelSection {
             | PanelSection::Language
             | PanelSection::General
             | PanelSection::Updates
-            | PanelSection::Privacy => PanelId::Settings,
+            | PanelSection::About => PanelId::Settings,
         }
     }
 
@@ -280,7 +280,7 @@ impl PanelSection {
             PanelSection::Language => ("panel-section-language", "panel-section-language-hint"),
             PanelSection::General => ("panel-section-general", "panel-section-general-hint"),
             PanelSection::Updates => ("panel-section-updates", "panel-section-updates-hint"),
-            PanelSection::Privacy => ("panel-section-privacy", "panel-section-privacy-hint"),
+            PanelSection::About => ("panel-section-about", "panel-section-about-hint"),
         }
     }
 }
@@ -388,6 +388,8 @@ pub enum SideHit {
     UpdatesAuto,
     /// Look for a newer release now.
     CheckUpdates,
+    /// Open the Licenses page.
+    Licenses,
     /// Open the privacy policy in the browser.
     PrivacyPolicy,
 }
@@ -552,8 +554,8 @@ pub enum Sheet {
     Language,
     /// Looking for a newer release: the Settings panel's Updates section.
     Updates,
-    /// Where the privacy policy is: the Settings panel's Privacy section.
-    Privacy,
+    /// The licenses and the privacy policy: the Settings panel's About section.
+    About,
 }
 
 impl Sheet {
@@ -566,7 +568,7 @@ impl Sheet {
         Self::Sound,
         Self::Language,
         Self::Updates,
-        Self::Privacy,
+        Self::About,
     ];
 
     /// The widest a sheet gets, in points: a phone's screen in portrait, and on a wider one room
@@ -575,13 +577,13 @@ impl Sheet {
 
     /// The panel it is a piece of: Practice's speed and loop, transpose and metronome; the View
     /// panel whole; Settings' sound and MIDI, language, updates and
-    /// privacy.
+    /// about.
     #[must_use]
     pub fn panel(self) -> PanelId {
         match self {
             Self::SpeedLoop | Self::Transpose | Self::Metronome => PanelId::Practice,
             Self::View => PanelId::View,
-            Self::Sound | Self::Language | Self::Updates | Self::Privacy => PanelId::Settings,
+            Self::Sound | Self::Language | Self::Updates | Self::About => PanelId::Settings,
         }
     }
 
@@ -614,7 +616,7 @@ impl Sheet {
             }
             Self::Language => language_section(rows, state),
             Self::Updates => updates_section(rows, state),
-            Self::Privacy => privacy_section(rows, state),
+            Self::About => about_section(rows, state),
         }
     }
 }
@@ -2060,20 +2062,25 @@ fn updates_section(rows: &mut Rows, state: &PanelState) {
     });
 }
 
-/// The Privacy section: the button that opens the policy in the browser. Nothing where no app store
-/// asks for it ([`PanelState::privacy`]).
-fn privacy_section(rows: &mut Rows, state: &PanelState) {
-    if !state.privacy {
-        return;
-    }
+/// The About section: the button that opens the Licenses page, in every copy, and, where an app
+/// store asks for it ([`PanelState::privacy`]), the one that opens the privacy policy in the
+/// browser.
+fn about_section(rows: &mut Rows, state: &PanelState) {
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
-    rows.section(PanelSection::Privacy, |rows| {
+    rows.section(PanelSection::About, |rows| {
         rows.row(
-            &w("panel-privacy-policy"),
-            Some(&w("panel-privacy-policy-hint")),
-            Control::Button(w("panel-privacy-policy-open"), SideHit::PrivacyPolicy),
+            &w("panel-licenses"),
+            Some(&w("panel-licenses-hint")),
+            Control::Button(w("panel-licenses-open"), SideHit::Licenses),
         );
+        if state.privacy {
+            rows.row(
+                &w("panel-privacy-policy"),
+                Some(&w("panel-privacy-policy-hint")),
+                Control::Button(w("panel-privacy-policy-open"), SideHit::PrivacyPolicy),
+            );
+        }
     });
 }
 
@@ -2083,7 +2090,7 @@ fn settings(rows: &mut Rows, state: &PanelState) {
     language_section(rows, state);
     general_section(rows, state);
     updates_section(rows, state);
-    privacy_section(rows, state);
+    about_section(rows, state);
 }
 
 /// What is left: it depends on the device, the screen on a tablet, files and the control API on a
@@ -2293,7 +2300,7 @@ mod tests {
                     SideHit::InstrumentNames(false),
                 ],
                 Sheet::Updates => vec![SideHit::UpdatesAuto, SideHit::CheckUpdates],
-                Sheet::Privacy => vec![SideHit::PrivacyPolicy],
+                Sheet::About => vec![SideHit::Licenses, SideHit::PrivacyPolicy],
             }
         };
         for sheet in Sheet::ALL {
@@ -2680,7 +2687,7 @@ mod tests {
             ),
             (
                 PanelId::Settings,
-                PanelSection::Privacy,
+                PanelSection::About,
                 SideHit::PrivacyPolicy,
             ),
         ] {

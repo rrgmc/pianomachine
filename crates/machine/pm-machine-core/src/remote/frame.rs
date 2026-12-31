@@ -326,6 +326,7 @@ impl Remote {
             page: false,
             // The controlled app's: its own description of the panel says whether it looks.
             updates: true,
+            about: false,
         };
         Some(menu::lay_out(look.text, &view))
     }

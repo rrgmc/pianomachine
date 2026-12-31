@@ -7,7 +7,7 @@
 //!
 //! Its items are [`Item::ALL`], in order: the three screens (Songs, All parts, Stage), then the
 //! Lanes dialog and the panels that open over the notes, one at a time (View, Speed and loop,
-//! Transpose, Metronome and count-in, MIDI and sound, Language, Updates or Privacy). Where its rows do not fit under the title, as on a
+//! Transpose, Metronome and count-in, MIDI and sound, Language, Updates, About). Where its rows do not fit under the title, as on a
 //! phone in landscape, they stand in two columns, so nothing needs scrolling.
 
 use sdl3::pixels::Color;
@@ -48,7 +48,7 @@ impl Item {
         Self::Sheet(Sheet::Sound),
         Self::Sheet(Sheet::Language),
         Self::Sheet(Sheet::Updates),
-        Self::Sheet(Sheet::Privacy),
+        Self::Sheet(Sheet::About),
     ];
 
     /// Its words, in `locale`.
@@ -67,7 +67,7 @@ impl Item {
                 Self::Sheet(Sheet::Sound) => "menu-sound",
                 Self::Sheet(Sheet::Language) => "menu-language",
                 Self::Sheet(Sheet::Updates) => "menu-updates",
-                Self::Sheet(Sheet::Privacy) => "menu-privacy",
+                Self::Sheet(Sheet::About) => "menu-about",
                 Self::Page => "browser-page",
             })
             .into_owned()
@@ -84,7 +84,7 @@ impl Item {
             Self::Sheet(Sheet::SpeedLoop) => Glyph::Loop,
             Self::Sheet(Sheet::Transpose) => Glyph::Expand,
             Self::Sheet(Sheet::Metronome) => Glyph::Practice,
-            Self::Sheet(Sheet::Sound | Sheet::Language | Sheet::Updates | Sheet::Privacy) => {
+            Self::Sheet(Sheet::Sound | Sheet::Language | Sheet::Updates | Sheet::About) => {
                 Glyph::Settings
             }
             Self::Page => Glyph::Qr,
@@ -129,9 +129,11 @@ pub struct MenuView<'a> {
     /// Whether the admin page's QR card is offered in the menu: whenever the home network is
     /// listened to.
     pub page: bool,
-    /// Whether Updates is in the menu. In a copy that an app store updates it is not, and Privacy,
-    /// which the store asks for, is there instead.
+    /// Whether Updates is in the menu: not in a copy that an app store updates.
     pub updates: bool,
+    /// Whether About is in the menu: not while another app is controlled, whose licenses are read
+    /// on its own screen.
+    pub about: bool,
 }
 
 /// The widest the unfolded menu gets, in points, a column of it.
@@ -168,12 +170,11 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     let head = pad + large + view.artist.map_or(0.0, |_| small) + 2.0 * pad + s.pt(1.0);
     let step = t + s.pt(4.0);
     let mut items: Vec<Item> = Item::ALL.to_vec();
-    let other = if view.updates {
-        Sheet::Privacy
-    } else {
-        Sheet::Updates
-    };
-    items.retain(|&item| item != Item::Sheet(other));
+    items.retain(|&item| match item {
+        Item::Sheet(Sheet::Updates) => view.updates,
+        Item::Sheet(Sheet::About) => view.about,
+        _ => true,
+    });
     if view.page {
         items.push(Item::Page);
     }
@@ -308,7 +309,7 @@ pub fn hit(layer: &Layer<MenuHit>, x: f32, y: f32) -> Option<MenuHit> {
 mod tests {
     use super::*;
 
-    fn items(updates: bool) -> Vec<Item> {
+    fn items(updates: bool, about: bool) -> Vec<Item> {
         let layer = lay_out(
             &Text::debug(),
             &MenuView {
@@ -323,6 +324,7 @@ mod tests {
                 locale: sm_locale::Locale::English,
                 page: false,
                 updates,
+                about,
             },
         );
         (layer.widgets.iter())
@@ -334,12 +336,13 @@ mod tests {
     }
 
     #[test]
-    fn a_copy_from_a_store_has_privacy_in_the_menu_where_others_have_updates() {
-        let [updates, privacy] = [Sheet::Updates, Sheet::Privacy].map(Item::Sheet);
-        for (looks, there, gone) in [(true, updates, privacy), (false, privacy, updates)] {
-            let shown = items(looks);
+    fn updates_and_about_are_in_the_menu_only_where_they_answer() {
+        let [updates, about] = [Sheet::Updates, Sheet::About].map(Item::Sheet);
+        assert_eq!(items(true, true), Item::ALL);
+        for (looks, own, gone) in [(false, true, updates), (true, false, about)] {
+            let shown = items(looks, own);
             assert_eq!(shown.len(), Item::ALL.len() - 1);
-            assert!(shown.contains(&there) && !shown.contains(&gone));
+            assert!(!shown.contains(&gone));
         }
     }
 }

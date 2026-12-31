@@ -34,8 +34,18 @@ mod tests {
 
     /// The prefixes every key of this crate starts with.
     const PREFIXES: &[&str] = &[
-        "screen-", "frame-", "panel-", "parts-", "lanes-", "scheme-", "drum-", "help-", "browser-",
-        "font-", "menu-",
+        "screen-",
+        "frame-",
+        "panel-",
+        "parts-",
+        "lanes-",
+        "scheme-",
+        "drum-",
+        "help-",
+        "browser-",
+        "font-",
+        "menu-",
+        "licenses-",
     ];
 
     /// The keys the source asks for: every quoted piece that starts with one of [`PREFIXES`].
@@ -47,6 +57,7 @@ mod tests {
             include_str!("controls.rs"),
             include_str!("lanes.rs"),
             include_str!("layout.rs"),
+            include_str!("licenses.rs"),
             include_str!("frame.rs"),
             include_str!("help.rs"),
             include_str!("menu.rs"),

@@ -247,7 +247,7 @@ was picked. `SideHit::screen_only` names what only acts there: `Language`, `Midi
 song list's offer). `for_clients` turns a button of them into `info`, keeping the row's words (the
 address, the version), and `pm-api`'s `dto::SCREEN_ONLY_CONTROLS` (`api-card`, `color-guide`,
 `bluetooth`, `check-updates`,
-`privacy-policy`) are refused with `local_only` and shown as `info` likewise.
+`licenses`, `privacy-policy`) are refused with `local_only` and shown as `info` likewise.
 
 The three lists a client may choose from are offered as choices instead, by
 `App::offer_lists` before `for_clients`, through `PanelDescription::offer_choice`:

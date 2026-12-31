@@ -1189,6 +1189,19 @@ its scheme's label and marked in the accent where it is the scheme in use, then 
 opens it (Shift+H, the View panel's button), closes it on Esc, H or a click, and swallows other keys
 while it is open; `--color-guide` opens it over the song given, at the start and in a screenshot.
 
+## The Licenses page
+
+`LicensesPage` (the `licenses` module) covers the whole window of either screen, and the app hands it
+every key, click, wheel and finger while it is open (`licenses.rs` of the app). Its texts are
+`assets/licenses.txt`, which `tools/licenses/licenses.py` writes
+([the decision](../decisions/distribution.md#the-app-shows-the-licenses-of-what-it-carries)); the
+credit of the recommended sound bank is in the Fluent catalogs.
+
+One row is open at a time. The texts are some 300 KB, so only the open one is broken into lines, once
+for a width, and a frame lays out only the rows and lines in sight. The line breaks that only fit a
+text to a page are taken out first (`unwrapped`), so it fits a phone. The open row stays at the top
+while its text scrolls. `--licenses` opens the page at the start and in a screenshot.
+
 ## Text
 
 `Text`, in `pm-ui`, draws in a real font with SDL3_ttf, found by `Text::system`: the font the app
