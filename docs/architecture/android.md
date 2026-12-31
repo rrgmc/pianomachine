@@ -185,7 +185,8 @@ system properties (`pm-machine-core`'s `device_name/android.rs`).
 **`MainActivity`**, in Kotlin, is SDL's `SDLActivity` with `getLibraries()` naming `SDL3`,
 `SDL3_ttf` and `pm_machine_android`, and the methods
 Rust calls (see [Rust calling the activity](#rust-calling-the-activity)): `requestAudioFocus`,
-`abandonAudioFocus`, `sendToBack`, `choosePackage`, `canPairBluetooth` and `pairBluetooth`. It also
+`abandonAudioFocus`, `sendToBack`, `choosePackage`, `canPairBluetooth`, `pairBluetooth` and
+`installedFromPlay` ([no look for updates in a copy from Google Play](app.md#a-newer-release)). It also
 opens documents, which [Songs onto the phone](#songs-onto-the-phone) describes, and connects
 Bluetooth MIDI keyboards, which [MIDI](#midi) does.
 

@@ -1201,7 +1201,8 @@ page** on Linux, where you pick your file; **Skip this version**, which says no 
 it; or **Later**. It opens in your browser, and you install it as you installed this one:
 PianoMachine downloads and installs nothing itself. While a song is open the offer waits for the
 song list. **Check now** looks at once, even with looking switched off or the version skipped, and
-says what it found.
+says what it found. A copy installed from Google Play is updated by Google Play: it does not look,
+and has no Updates.
 
 **Ctrl+,** opens and closes the Settings panel, and **Esc** closes any panel, and does nothing
 more: **Shift+Esc** is the key back to the song list. The keys for each

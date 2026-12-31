@@ -125,6 +125,8 @@ pub struct MenuView<'a> {
     /// Whether the admin page's QR card is offered in the menu: whenever the home network is
     /// listened to.
     pub page: bool,
+    /// Whether Updates is in the menu: not in a copy that an app store updates.
+    pub updates: bool,
 }
 
 /// The widest the unfolded menu gets, in points, a column of it.
@@ -161,6 +163,9 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     let head = pad + large + view.artist.map_or(0.0, |_| small) + 2.0 * pad + s.pt(1.0);
     let step = t + s.pt(4.0);
     let mut items: Vec<Item> = Item::ALL.to_vec();
+    if !view.updates {
+        items.retain(|&item| item != Item::Sheet(Sheet::Updates));
+    }
     if view.page {
         items.push(Item::Page);
     }
@@ -289,4 +294,42 @@ pub fn draw(
 #[must_use]
 pub fn hit(layer: &Layer<MenuHit>, x: f32, y: f32) -> Option<MenuHit> {
     layer.hit(x, y)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn items(updates: bool) -> Vec<Item> {
+        let layer = lay_out(
+            &Text::debug(),
+            &MenuView {
+                open: true,
+                current: [None, None],
+                title: "Song",
+                artist: None,
+                button: FRect::new(0.0, 760.0, 40.0, 40.0),
+                window: (400.0, 800.0),
+                safe: (0.0, 0.0, 0.0),
+                scale: Scale::touch(1.0),
+                locale: sm_locale::Locale::English,
+                page: false,
+                updates,
+            },
+        );
+        (layer.widgets.iter())
+            .filter_map(|widget| match widget.hit {
+                Some(MenuHit::Item(item)) => Some(item),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn updates_is_in_the_menu_only_where_the_app_looks_for_them() {
+        assert_eq!(items(true), Item::ALL);
+        let without = items(false);
+        assert_eq!(without.len(), Item::ALL.len() - 1);
+        assert!(!without.contains(&Item::Sheet(Sheet::Updates)));
+    }
 }

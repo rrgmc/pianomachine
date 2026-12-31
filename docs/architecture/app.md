@@ -642,6 +642,10 @@ for Check now's find while a song is open. The offer is one more `ChoiceList` th
 covers a list the person opened. Its first line opens the address with SDL's `open_url`, which works
 on the phones too.
 `PM_UPDATE_URL` names another manifest for a trial run.
+A copy that Google Play installed has no `Checker`: `Checker::for_this_install` gives none when
+`androidctx::installed_from_store` says so, which asks `MainActivity.installedFromPlay`
+(`InstallSource.kt`, Android's `getInstallSourceInfo`). The Settings panel then has no Updates
+section and the compact menu no Updates row.
 
 ## The compact layout
 

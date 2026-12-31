@@ -2904,8 +2904,9 @@ struct App {
     /// The song list: the catalog, the search and filters, and the lists and dialogs opened
     /// from it.
     songs: SongList,
-    /// Looks for a newer release, which the song list then offers.
-    updates: pm_machine_core::updates::Checker,
+    /// Looks for a newer release, which the song list then offers; `None` in a copy that an app
+    /// store installed and updates.
+    updates: Option<pm_machine_core::updates::Checker>,
 }
 
 impl App {
@@ -5072,7 +5073,9 @@ impl App {
     /// Takes what a look for a newer release found: the song list offers it, and Check now's
     /// answer is a notice.
     fn poll_updates(&mut self) {
-        let Some(found) = self.updates.poll(Instant::now(), &mut self.settings) else {
+        let Some(found) = (self.updates.as_mut())
+            .and_then(|updates| updates.poll(Instant::now(), &mut self.settings))
+        else {
             return;
         };
         if let Some(text) = pm_machine_core::updates::take(found, &mut self.songs, self.browsing) {
@@ -5308,6 +5311,7 @@ impl App {
             scale: self.scale,
             locale: words::locale(),
             page: self.api_address.is_some(),
+            updates: self.updates.is_some(),
         };
         Some(menu::lay_out(&self.text, &view))
     }
@@ -5650,9 +5654,9 @@ impl App {
                 address: self.api_address.clone(),
             }),
             song_library: (self.settings.library.as_ref()).map(|library| library.name.clone()),
-            updates: Some(pm_display::UpdateRows {
+            updates: (self.updates.as_ref()).map(|updates| pm_display::UpdateRows {
                 auto: self.settings.updates.auto,
-                status: pm_machine_core::updates::status(&self.updates),
+                status: pm_machine_core::updates::status(updates),
             }),
             folded: self.settings.display.folded_sections(),
             wait_lanes: self.lane_waits(),
@@ -6450,7 +6454,11 @@ impl App {
             SideHit::ApiCard => self.open_api_card(),
             SideHit::SongLibrary => self.open_library_list(),
             SideHit::UpdatesAuto => self.remember(|s| s.updates.auto = !s.updates.auto),
-            SideHit::CheckUpdates => self.updates.check_now(&self.settings),
+            SideHit::CheckUpdates => {
+                if let Some(updates) = &mut self.updates {
+                    updates.check_now(&self.settings);
+                }
+            }
             SideHit::Bluetooth => {
                 #[cfg(feature = "midi")]
                 if let Some(midi) = &mut self.midi {
@@ -10221,7 +10229,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         song_key: None,
         folder_wanted: None,
         folder_pick: None,
-        updates: pm_machine_core::updates::Checker::new("pianomachine", Instant::now()),
+        updates: pm_machine_core::updates::Checker::for_this_install(
+            "pianomachine",
+            Instant::now(),
+            pm_machine_core::androidctx::installed_from_store(),
+        ),
     };
 
     // The bank, chosen as a device chooses it (Colombo downloading when none is set). Chosen before
