@@ -1,0 +1,35 @@
+PianoMachine helps you learn songs from MIDI and KAR files, on any instrument. Notes fall toward an on-screen keyboard in time with the music. You pick the parts you want to play yourself, and the app plays the rest of the song as your accompaniment.
+
+The app comes without songs. Open a MIDI or KAR file of your own from Downloads or a file manager, open a whole folder of them, or install a song package (.pmpkg).
+
+SEE THE MUSIC YOUR WAY
+• Falling notes with their names, colored by pitch, by part or by octave
+• Notes on a staff, in treble, bass or grand clef
+• Chords as small keyboards, or as shapes for guitar and ukulele
+• A track for each drum
+• Lyrics that follow the song, when the file has them
+• All parts of the song at once, each with its own keyboard
+
+PRACTICE
+• Slow the song down or speed it up without changing its key
+• Repeat a passage
+• Transpose the song to another key
+• Use the metronome and the count-in
+• Mute the part you play, or listen to it alone
+• Each song opens again as you left it
+
+CONNECT YOUR INSTRUMENT
+• Connect a MIDI keyboard by USB or Bluetooth and see the keys you press
+• Let the song wait until you play the right note
+• Play the song through your own synthesizer or keyboard
+
+FROM ANOTHER DEVICE
+• Send songs to the app and control it from a browser on your home network. This is off until you turn it on.
+• Control PianoMachine on another device of yours
+
+SOUND
+The app plays with the General MIDI sound bank that comes with it. When it first starts, it also downloads a larger bank of about 240 MB, so connect to Wi-Fi first. After that, it works offline. You can use another sound bank in the SF2 format.
+
+The app has no ads, no accounts and no purchases, and it collects no data. It is free software under the MIT license. The source code is on GitHub: https://github.com/rrgmc/pianomachine
+
+The app is in English and Brazilian Portuguese.

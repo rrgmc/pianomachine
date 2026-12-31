@@ -1,0 +1,1 @@
+Learn songs from MIDI and KAR files: play your part, the app plays the rest.
