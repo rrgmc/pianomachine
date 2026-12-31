@@ -95,19 +95,25 @@ row in Settings.
 ### Updates
 
 Play does not allow an app that it installed to update itself in another way. A copy that Google Play
-installed does not look for a newer release and has no Updates in its settings. In that place it has
-Privacy, which opens the privacy policy: Play asks for that link inside the app too
+installed does not look for a newer release and has no Updates in its settings. Its About section
+opens the privacy policy: Play asks for that link inside the app too
 ([the decision](../../../docs/decisions/distribution.md)).
 
 ### Licenses of what the app carries
 
+The app shows the full texts: **Settings > About > Licenses**, or **About** in a phone's menu.
+`task licenses` collects them, and CI checks that they are up to date.
+
 | Work | License | On Google Play |
 |---|---|---|
 | [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) 2.0.3, the bundled sound bank | [GeneralUser GS License 2.0](../../../crates/playback/pm-bank/assets/LICENSE-GeneralUser-GS.txt) | Allowed: the license lets software carry the bank |
-| [DejaVu Sans](https://dejavu-fonts.github.io/) 2.37 | Bitstream Vera and Arev licenses, in the app beside the font | Allowed with software |
-| [SDL](https://libsdl.org) 3 and SDL_ttf | zlib | Allowed. FreeType and HarfBuzz inside SDL_ttf have licenses of their own |
-| The Rust libraries (`Cargo.lock`) | Mostly MIT, Apache 2.0 or both | Allowed |
-| Colombo GM GS2 (Vanilla) 17.11 by W.D. Tharinda Perera, a separate sound bank | Its file states CC BY-SA 4.0 | Not in the bundle: the app downloads it at the first start |
+| [DejaVu Sans](https://dejavu-fonts.github.io/) 2.37 | Bitstream Vera and Arev licenses | Allowed with software |
+| [SDL](https://libsdl.org) 3 and SDL_ttf | zlib | Allowed |
+| [FreeType](https://freetype.org), inside SDL_ttf | FreeType License | Allowed: it asks for the credit that the page gives. SDL_ttf is built without HarfBuzz |
+| Other code inside SDL and FreeType, such as HIDAPI and zlib | BSD, zlib, MIT or public domain | Allowed |
+| The Kotlin and C++ standard libraries | Apache 2.0, the second with the LLVM exception | Allowed |
+| The Rust libraries (`Cargo.lock`) | Mostly MIT, Apache 2.0 or both. `option-ext` and `audio_thread_priority` are MPL 2.0 | Allowed: the page says where their source is |
+| Colombo GM GS2 (Vanilla) 17.11 by W.D. Tharinda Perera, a separate sound bank | Its file states CC BY-SA 4.0 | Not in the bundle: the app downloads it at the first start, and the page credits it |
 
 The app carries no songs. The songs in the screenshots are in the public domain.
 

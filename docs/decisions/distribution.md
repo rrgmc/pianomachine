@@ -163,9 +163,28 @@ share, rather than code of their own.
 - **App stores**: a copy that Google Play installed never looks, and has no Updates in its
   settings or menu (2026-12-31). Play updates it, and its rules allow an app no other way. The same
   build asks Android who installed it when it starts, rather than being a build of its own, so one
-  key and one version serve both ways in. A copy from GitHub keeps its look. In the place of Updates,
-  a copy from Play has a Privacy row that opens [the privacy policy](../PRIVACY.md), since Play asks
-  every app for that link inside the app.
+  key and one version serve both ways in. A copy from GitHub keeps its look. In the About section
+  of a copy from Play, a row opens [the privacy policy](../PRIVACY.md), since Play asks every app
+  for that link inside the app.
+
+## The app shows the licenses of what it carries
+
+**Settings has an About section, in every copy, and its Licenses row opens a page with the license
+text of each work in the app** (2026-12-31). Most of those licenses ask that their text goes with
+every copy, and a phone's app has no folder of files to read.
+
+- **The texts are collected, not written**: `tools/licenses/licenses.py` (`task licenses`) asks
+  cargo which libraries the app links on each platform and takes the license files from their
+  packages, into `crates/playback/pm-display/assets/licenses.txt`. What is no cargo package is named
+  in the script: GeneralUser GS, DejaVu Sans, the code of others inside SDL and SDL_ttf, and the
+  runtime libraries of the compilers. CI compares the file, so a new library cannot be left out. The
+  file names no versions, so most updates leave it as it is.
+- **One list for every platform**: it also names the libraries that only another platform links.
+- **A library with a choice of licenses** is used under the first of the script's list, MIT first.
+  The script fails on a text of the GPL.
+- **The recommended sound bank** is not in the app, which downloads it. The page credits it with its
+  author and the license its file states.
+- **Only the app is covered**, not the Package Builder, `pm-pack` or the song library.
 
 ## Every carrier is built by CI, and a dry run builds them all
 
