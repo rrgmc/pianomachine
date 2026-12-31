@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- What Android 11 and earlier leaves out of the backup: data_extraction_rules.xml says why. -->
+<!-- What Android 11 and earlier leaves out of the backup: data_extraction_rules.xml says why. One list is
+     for the cloud and for a copy to a new device here, so the sound bank is in neither. -->
 <full-backup-content>
     <exclude domain="file" path="codes" />
     <exclude domain="file" path="library/tokens" />
     <exclude domain="file" path="settings.json.bad" />
+    <exclude domain="file" path="soundfonts/ColomboGMGS2_Vanilla.sf2" />
+    <exclude domain="file" path="soundfonts/.ColomboGMGS2_VANILLA.zip.part" />
+    <exclude domain="file" path="soundfonts/.ColomboGMGS2_Vanilla.sf2.part" />
 </full-backup-content>

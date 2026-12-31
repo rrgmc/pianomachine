@@ -67,7 +67,8 @@ pub struct Settings {
     /// What the person answered when asked about downloading the recommended bank: `true` until it
     /// is in, so a download cut short starts again, and `false` for Not now. Unset, with no bank
     /// here, they are asked (`crate::bank`). Forgotten once the bank is in, so a device that these
-    /// settings are restored to, without the bank, asks too.
+    /// settings are restored to, without the bank, asks too; one asked for and not in yet is
+    /// forgotten there ([`Settings::on_a_new_device`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bank_download: Option<bool>,
     /// The songs opened from the song list, most recent first, by their catalog key
@@ -973,6 +974,13 @@ impl Settings {
             self.display.chord_note_colors = true;
         }
         self
+    }
+
+    /// Forgets a download that was asked for on another device, which these settings were restored
+    /// from: the person is asked here, as the bank is large. Not now stays. The app calls it when it
+    /// makes its id, which no backup carries.
+    pub fn on_a_new_device(&mut self) {
+        self.bank_download = self.bank_download.filter(|asked| !asked);
     }
 
     /// Writes the settings to this run's file, if it keeps one. A failure is logged, not fatal:

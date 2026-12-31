@@ -644,6 +644,29 @@ mod tests {
     }
 
     #[test]
+    fn androids_backup_leaves_the_downloaded_bank_out_by_its_names() {
+        const NEW: &str = include_str!(
+            "../../../../ports/machine/android/app/src/main/res/xml/data_extraction_rules.xml"
+        );
+        const OLD: &str =
+            include_str!("../../../../ports/machine/android/app/src/main/res/xml/backup_rules.xml");
+        let excluded = |rules: &str, name: &str| {
+            rules.contains(&format!("domain=\"file\" path=\"soundfonts/{name}\""))
+        };
+        let colombo = sm_bank::colombo();
+        let (cloud, transfer) = NEW.split_once("</cloud-backup>").expect("two parts");
+        for rules in [cloud, OLD] {
+            assert!(excluded(rules, colombo.name), "over the backup's limit");
+        }
+        assert!(!excluded(transfer, colombo.name), "a new device gets it");
+        for name in [Some(colombo.name), colombo.archive].into_iter().flatten() {
+            for rules in [cloud, transfer, OLD] {
+                assert!(excluded(rules, &format!(".{name}.part")), "{name}");
+            }
+        }
+    }
+
+    #[test]
     fn the_question_says_the_size_and_its_first_line_downloads() {
         let mut question = Question::default();
         let view = question.view();

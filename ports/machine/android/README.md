@@ -76,7 +76,8 @@ app without accounts.
 
 **Android's backup.** Android may copy the app's data to the person's own Google account, which is not
 a collection by the app. The backup leaves out the codes of the home network
-(`res/xml/data_extraction_rules.xml`).
+and the downloaded sound bank (`res/xml/data_extraction_rules.xml`). Android backs up 25 MB of an app
+at most, and nothing of one that has more, such as large song packages.
 
 **What the app does with the person's content.** It reads the MIDI, KAR and package files that the
 person chooses. It copies them into its own folder and sends them nowhere. It does not check who owns

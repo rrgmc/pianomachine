@@ -25,8 +25,9 @@ the box.
   from source plays the same as a release.
 
 **With no bank set, the app asks once whether to download Colombo** (2026-12-31). The song list shows
-the question, with the size, at the first start on every device alike: **Download** or **Not now**. The bundled bank plays meanwhile. It replaces the download without a question below, of
-2026-12-01 and 2026-12-06: some 240 MB is too much to fetch unasked on a connection that may be
+the question, with the size, at the first start on every device alike: **Download** or **Not now**. The
+bundled bank plays meanwhile. It replaces the download without a question below, of 2026-12-01 and
+2026-12-06: some 240 MB is too much to fetch unasked on a connection that may be
 metered.
 
 - **The answer is remembered** (`bank_download` in `settings.json`). After Not now, which Esc and a
@@ -39,6 +40,22 @@ metered.
   The size is in the question.
 - **A device controlled from another** asks on its own screen; the API's *Download* control in
   Settings starts it too, and closes the question.
+
+**Android's cloud backup leaves out the downloaded bank** (2026-12-31). Android backs up 25 MB of an app
+at most, and nothing at all of one that has more, so with the bank no settings or favorites were backed
+up either.
+
+- **By its file names**, not the whole `soundfonts` folder: a bank of the person's own would stay in the
+  backup. A test compares the names in the backup rules with the bank's.
+- **A copy to a new device takes the bank**, which saves the download: it does not go through the cloud,
+  and [Android's documentation](https://developer.android.com/identity/data/autobackup) names files too
+  large for the cloud as the reason to have two lists. On Android 11 and earlier one list serves both,
+  so there the bank is left out.
+- **A half-finished download is in neither.** A download begins from the start again, so its file is of
+  no use, and it would start one on the new device unasked.
+- **A restored device asks**, once: a bank that was in has left no answer behind, and an answer to
+  download that was not finished is forgotten when the app makes its new id
+  (`Settings::on_a_new_device`). Not now stays.
 
 **With no bank set, the app downloads Colombo, for now** (2026-12-01). Colombo GM GS2 (Vanilla,
 17.11) is fetched into the data folder's `soundfonts` folder from this repository's

@@ -19,8 +19,9 @@ or your songs to the developer.
   devices give to reach this one, and the codes of the other devices that you control.
 
 Uninstalling the app deletes all of this. If Android's own backup is on, Android may copy the app's
-data to your Google account, without the codes of your home network. You turn that backup on or off
-in Android's settings, and Google's privacy policy applies to it.
+data to your Google account, without the codes of your home network and without the sound bank that
+the app downloaded. You turn that backup on or off in Android's settings, and Google's privacy policy
+applies to it.
 
 ## Internet use
 
