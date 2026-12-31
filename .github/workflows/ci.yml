@@ -99,6 +99,9 @@ jobs:
       # The toolchain, components included, comes from rust-toolchain.toml and is named nowhere else.
       - run: rustup toolchain install --no-self-update
       - run: cargo fmt --all --check
+      # The app's crates, on every platform, against the texts its Licenses page shows.
+      - name: The Licenses page names every library
+        run: python3 tools/licenses/licenses.py --check
 
   # SDL3 and SDL3_ttf are compiled from source, so the runner needs SDL's build packages: the list
   # release.yml bakes into its build image, read from the same script.

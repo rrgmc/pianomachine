@@ -22,6 +22,7 @@
 #   task builder-icon                      # draw the Package Builder's icon files again after changing it
 #   task library -- --port 7572 --data-dir local/library  # pm-library, the song library, headless
 #   task library:desktop -- --port 7572 --data-dir local/library  # ...with its icon in the bar and its window (Windows, macOS)
+#   task licenses                          # collect the license texts that the app's Licenses page shows again
 #   task icon                              # draw the app's and pm-pack's icons (icon/, and Android's icons, banner and store pictures) again
 #   task build:ios                         # the iOS app, for the device and the simulator (SIM=1 RELEASE=1 NOAPP=1)
 #   task install:ios DEVICE=<id>           # the iOS app, signed, installed and started on an iPhone or an iPad
@@ -223,6 +224,11 @@ tasks:
       - cargo run -q -p pm-display --example icons -- icon ports/machine/android/app/src
       - '"{{.SH}}" -c ". tools/port/font.sh && font_fetch && cargo run -q -p pm-display --example banner -- ports/machine/android/app/src \"\$FONT_FILE\""'
       - '"{{.SH}}" -c ". tools/port/font.sh && font_fetch && cargo run -q -p pm-display --example play -- ports/machine/android/play \"\$FONT_FILE\""'
+
+  licenses:
+    desc: 'Collect the license texts that the app''s Licenses page shows (tools/licenses/licenses.py), as CI asks when a library is added or changes its license (-- --check only compares)'
+    cmds:
+      - '{{if eq OS "windows"}}python{{else}}python3{{end}} tools/licenses/licenses.py {{.CLI_ARGS}}'
 
   # -- the iPad and the iPhone ----------------------------------------------------------------------
   #
