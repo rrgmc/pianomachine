@@ -511,27 +511,42 @@ fn parts() -> impl Iterator<Item = (&'static str, &'static str)> {
         .filter_map(|part| part.split_once("\n\n"))
 }
 
-/// The text without the line breaks that only fit it to a page, so that it fits a phone too.
+/// The text without the line breaks that only fit it to a page, so that it fits a phone too: its
+/// paragraphs, an empty line between them.
 fn unwrapped(text: &str) -> String {
-    let mut result = String::with_capacity(text.len());
-    let lines: Vec<&str> = text.lines().map(str::trim).collect();
-    for (i, paragraph) in lines.split(|line| line.is_empty()).enumerate() {
-        if i > 0 {
-            result.push('\n');
+    let lines: Vec<&str> = text.lines().map(unboxed).collect();
+    let paragraphs = lines.split(|line| line.is_empty());
+    let paragraphs: Vec<String> = (paragraphs.filter(|lines| !lines.is_empty()))
+        .map(joined)
+        .collect();
+    paragraphs.join("\n\n")
+}
+
+/// A paragraph's `lines`, those joined that were broken only to fit a page.
+fn joined(lines: &[&str]) -> String {
+    let widest = lines.iter().map(|line| length(line)).max().unwrap_or(0);
+    let mut result = String::new();
+    for (i, line) in lines.iter().enumerate() {
+        result.push_str(line);
+        if let Some(next) = lines.get(i + 1) {
+            result.push(if page_break(line, next, widest) {
+                ' '
+            } else {
+                '\n'
+            });
         }
-        let widest = paragraph.iter().map(|line| length(line)).max().unwrap_or(0);
-        let mut goes_on = false;
-        for (at, line) in paragraph.iter().enumerate() {
-            if at > 0 {
-                result.push(if goes_on { ' ' } else { '\n' });
-            }
-            result.push_str(line);
-            goes_on = (paragraph.get(at + 1)).is_some_and(|next| page_break(line, next, widest));
-        }
-        result.push('\n');
     }
-    result.pop();
     result
+}
+
+/// The line without the frame of asterisks that a text draws around a notice.
+fn unboxed(line: &str) -> &str {
+    let line = line.trim();
+    if line.starts_with('*') && line.ends_with('*') {
+        line.trim_matches('*').trim()
+    } else {
+        line
+    }
 }
 
 /// Whether `line` was broken only to fit a page, so `next` goes on with it: it is long, or the
@@ -624,6 +639,14 @@ mod tests {
             "Permission is granted, to any\n\
              person obtaining a copy of this software and its files.",
             "a narrow page: a word that had no room goes on, one that had room starts a line"
+        );
+    }
+
+    #[test]
+    fn a_frame_of_asterisks_goes_and_a_list_marked_with_them_stays() {
+        assert_eq!(
+            unwrapped("*****\n*   *\n*  6. Notice   *\n*****\n* one\n* two"),
+            "6. Notice\n\n* one\n* two"
         );
     }
 
