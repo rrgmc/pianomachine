@@ -304,12 +304,12 @@ const WAIT_PULSE_HZ: f32 = 0.8;
 const COMPACT_LANES: usize = 3;
 
 /// The whole panel a menu's panel is a part of: the Practice panel's speed and loop, transpose
-/// and metronome, the View panel, and the Settings panel's sound, language and updates.
+/// and metronome, the View panel, and the Settings panel's sound, language, updates and privacy.
 fn sheet_panel(sheet: Sheet) -> PanelId {
     match sheet {
         Sheet::SpeedLoop | Sheet::Transpose | Sheet::Metronome => PanelId::Practice,
         Sheet::View => PanelId::View,
-        Sheet::Sound | Sheet::Language | Sheet::Updates => PanelId::Settings,
+        Sheet::Sound | Sheet::Language | Sheet::Updates | Sheet::Privacy => PanelId::Settings,
     }
 }
 
@@ -363,6 +363,7 @@ fn sheet_named(name: &str) -> Option<Sheet> {
         "sound" => Sheet::Sound,
         "language" => Sheet::Language,
         "updates" => Sheet::Updates,
+        "privacy" => Sheet::Privacy,
         _ => return None,
     })
 }
@@ -4601,6 +4602,25 @@ impl App {
         }
     }
 
+    /// The Privacy row's Open: opens the policy in the device's browser, in the app's language.
+    fn open_privacy_policy(&mut self) {
+        let page = match words::locale() {
+            sm_locale::Locale::BrazilianPortuguese => "PRIVACY.pt-BR.md",
+            _ => "PRIVACY.md",
+        };
+        let address = format!("https://github.com/rrgmc/pianomachine/blob/master/docs/{page}");
+        if let Err(error) = sdl3::url::open_url(&address) {
+            tracing::warn!(address, %error, "cannot open the privacy policy");
+            self.say_failure(say_with(
+                "api-page-cannot-open",
+                &[
+                    ("address", address.into()),
+                    ("error", error.to_string().into()),
+                ],
+            ));
+        }
+    }
+
     /// Says `why` something asked for failed: on the song list's line, or as the song screen's
     /// notice.
     fn say_failure(&mut self, why: String) {
@@ -5658,6 +5678,7 @@ impl App {
                 auto: self.settings.updates.auto,
                 status: pm_machine_core::updates::status(updates),
             }),
+            privacy: self.updates.is_none(),
             folded: self.settings.display.folded_sections(),
             wait_lanes: self.lane_waits(),
             both_hands: (self.loaded.as_ref()).is_some_and(|l| l.lanes.both_hands()),
@@ -6459,6 +6480,7 @@ impl App {
                     updates.check_now(&self.settings);
                 }
             }
+            SideHit::PrivacyPolicy => self.open_privacy_policy(),
             SideHit::Bluetooth => {
                 #[cfg(feature = "midi")]
                 if let Some(midi) = &mut self.midi {
@@ -11710,6 +11732,7 @@ mod tests {
             ("sound", PanelId::Settings),
             ("language", PanelId::Settings),
             ("updates", PanelId::Settings),
+            ("privacy", PanelId::Settings),
         ] {
             let sheet = sheet_named(name).expect(name);
             assert_eq!(sheet_panel(sheet), panel, "{name}");

@@ -213,12 +213,17 @@ pub const LOCAL_ONLY_CONTROLS: [&str; 3] = ["views-folder", "choose-bank", "list
 
 /// The controls that act only on the app's own screen, which a client does not see: **a command
 /// never opens a menu, a sheet or a dialog there**. `api-card` (the address card), `color-guide`
-/// (the color guide's sheet), `bluetooth` (the system's pairing dialog) and `check-updates`
-/// (answered only by a notice there). Refused as [`LOCAL_ONLY_CONTROLS`] are, 403 `local_only`;
+/// (the color guide's sheet), `bluetooth` (the system's pairing dialog), `check-updates`
+/// (answered only by a notice there) and `privacy-policy` (opens the device's browser). Refused as [`LOCAL_ONLY_CONTROLS`] are, 403 `local_only`;
 /// a panel shows their rows' words, with nothing to press. A list a client may choose from (the
 /// language, MIDI out and in) is described as a `choice` of its lines and set directly instead.
-pub const SCREEN_ONLY_CONTROLS: [&str; 4] =
-    ["api-card", "color-guide", "bluetooth", "check-updates"];
+pub const SCREEN_ONLY_CONTROLS: [&str; 5] = [
+    "api-card",
+    "color-guide",
+    "bluetooth",
+    "check-updates",
+    "privacy-policy",
+];
 
 /// Whether control `id` is one a client may never press: [`LOCAL_ONLY_CONTROLS`] or
 /// [`SCREEN_ONLY_CONTROLS`].

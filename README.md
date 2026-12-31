@@ -155,6 +155,7 @@ MIDI, packages and the Package Builder, phones and small windows, and every key.
 - [`docs/GUIDE.md`](docs/GUIDE.md): the user guide.
 - [`BUILDING.md`](BUILDING.md): building, running from source, and packaging.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
+- [`docs/PRIVACY.md`](docs/PRIVACY.md): the privacy policy of the Android app.
 - [`docs/decisions/`](docs/decisions/README.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
   [`docs/plans/`](docs/plans/README.md): why it is the way it is, how it is built, and what comes
   next.

@@ -163,7 +163,9 @@ share, rather than code of their own.
 - **App stores**: a copy that Google Play installed never looks, and has no Updates in its
   settings or menu (2026-12-31). Play updates it, and its rules allow an app no other way. The same
   build asks Android who installed it when it starts, rather than being a build of its own, so one
-  key and one version serve both ways in. A copy from GitHub keeps its look.
+  key and one version serve both ways in. A copy from GitHub keeps its look. In the place of Updates,
+  a copy from Play has a Privacy row that opens [the privacy policy](../PRIVACY.md), since Play asks
+  every app for that link inside the app.
 
 ## Every carrier is built by CI, and a dry run builds them all
 

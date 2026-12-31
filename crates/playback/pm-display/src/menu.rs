@@ -7,7 +7,7 @@
 //!
 //! Its items are [`Item::ALL`], in order: the three screens (Songs, All parts, Stage), then the
 //! Lanes dialog and the panels that open over the notes, one at a time (View, Speed and loop,
-//! Transpose, Metronome and count-in, MIDI and sound, Language, Updates). Where its rows do not fit under the title, as on a
+//! Transpose, Metronome and count-in, MIDI and sound, Language, Updates or Privacy). Where its rows do not fit under the title, as on a
 //! phone in landscape, they stand in two columns, so nothing needs scrolling.
 
 use sdl3::pixels::Color;
@@ -36,7 +36,7 @@ pub enum Item {
 
 impl Item {
     /// Every item, in the menu's order.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Songs,
         Self::All,
         Self::Stage,
@@ -48,6 +48,7 @@ impl Item {
         Self::Sheet(Sheet::Sound),
         Self::Sheet(Sheet::Language),
         Self::Sheet(Sheet::Updates),
+        Self::Sheet(Sheet::Privacy),
     ];
 
     /// Its words, in `locale`.
@@ -66,6 +67,7 @@ impl Item {
                 Self::Sheet(Sheet::Sound) => "menu-sound",
                 Self::Sheet(Sheet::Language) => "menu-language",
                 Self::Sheet(Sheet::Updates) => "menu-updates",
+                Self::Sheet(Sheet::Privacy) => "menu-privacy",
                 Self::Page => "browser-page",
             })
             .into_owned()
@@ -82,7 +84,9 @@ impl Item {
             Self::Sheet(Sheet::SpeedLoop) => Glyph::Loop,
             Self::Sheet(Sheet::Transpose) => Glyph::Expand,
             Self::Sheet(Sheet::Metronome) => Glyph::Practice,
-            Self::Sheet(Sheet::Sound | Sheet::Language | Sheet::Updates) => Glyph::Settings,
+            Self::Sheet(Sheet::Sound | Sheet::Language | Sheet::Updates | Sheet::Privacy) => {
+                Glyph::Settings
+            }
             Self::Page => Glyph::Qr,
         }
     }
@@ -125,7 +129,8 @@ pub struct MenuView<'a> {
     /// Whether the admin page's QR card is offered in the menu: whenever the home network is
     /// listened to.
     pub page: bool,
-    /// Whether Updates is in the menu: not in a copy that an app store updates.
+    /// Whether Updates is in the menu. In a copy that an app store updates it is not, and Privacy,
+    /// which the store asks for, is there instead.
     pub updates: bool,
 }
 
@@ -163,9 +168,12 @@ pub fn lay_out(font: &Text, view: &MenuView) -> Layer<MenuHit> {
     let head = pad + large + view.artist.map_or(0.0, |_| small) + 2.0 * pad + s.pt(1.0);
     let step = t + s.pt(4.0);
     let mut items: Vec<Item> = Item::ALL.to_vec();
-    if !view.updates {
-        items.retain(|&item| item != Item::Sheet(Sheet::Updates));
-    }
+    let other = if view.updates {
+        Sheet::Privacy
+    } else {
+        Sheet::Updates
+    };
+    items.retain(|&item| item != Item::Sheet(other));
     if view.page {
         items.push(Item::Page);
     }
@@ -326,10 +334,12 @@ mod tests {
     }
 
     #[test]
-    fn updates_is_in_the_menu_only_where_the_app_looks_for_them() {
-        assert_eq!(items(true), Item::ALL);
-        let without = items(false);
-        assert_eq!(without.len(), Item::ALL.len() - 1);
-        assert!(!without.contains(&Item::Sheet(Sheet::Updates)));
+    fn a_copy_from_a_store_has_privacy_in_the_menu_where_others_have_updates() {
+        let [updates, privacy] = [Sheet::Updates, Sheet::Privacy].map(Item::Sheet);
+        for (looks, there, gone) in [(true, updates, privacy), (false, privacy, updates)] {
+            let shown = items(looks);
+            assert_eq!(shown.len(), Item::ALL.len() - 1);
+            assert!(shown.contains(&there) && !shown.contains(&gone));
+        }
     }
 }
