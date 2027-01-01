@@ -22,7 +22,7 @@ use pm_song::{ChordMark, LyricLine, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
-use crate::sheet::SheetLook;
+use crate::sheet::SheetView;
 use crate::text::Text;
 
 /// Which chords are drawn over the lyrics: none, the song's own chart, or the chords found in its
@@ -71,7 +71,7 @@ pub struct LyricsView<'a> {
     pub two_lines: bool,
     /// The lyrics' lane drawn as [a chord sheet](crate::sheet), and how; `None` draws the two
     /// rows there.
-    pub sheet: Option<SheetLook>,
+    pub sheet: Option<SheetView<'a>>,
 }
 
 /// Room above and below the line in the lyrics row, in pixels.

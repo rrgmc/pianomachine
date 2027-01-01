@@ -3,9 +3,9 @@
 //! where it stands.
 //!
 //! Unlike the lyrics' other forms ([`crate::lyrics`]), which bring each line to the reader, a
-//! sheet holds still: the whole song is laid out once, in as many columns as the lane takes, at
-//! full size or smaller, so that it fits without scrolling if it can. When it cannot, several
-//! columns turn a column at a time, the next one always in sight, and a single column scrolls.
+//! sheet is one long page: the whole song in one column, laid out once, in letters as large as
+//! the lane takes, a blank line between one line and the next. The page rolls up steadily as the
+//! song plays, so the eye follows it as it follows paper.
 //!
 //! **Chords between the words have places too**: those played after a line's last word follow it
 //! on the line, as chord sheets write a turnaround, and an intro, a solo or an ending is rows of
@@ -36,6 +36,16 @@ pub struct SheetLook {
     pub from: ChordsFrom,
     /// Whether they are written in short, as triads ([`Chord::plain`]).
     pub plain: bool,
+}
+
+/// A sheet to draw: its look, and the font of its words.
+#[derive(Debug, Clone, Copy)]
+pub struct SheetView<'a> {
+    /// What it writes over the words.
+    pub look: SheetLook,
+    /// The font of the words, loaded at the largest size a sheet is drawn at: it is drawn smaller
+    /// to fit.
+    pub font: &'a Text,
 }
 
 /// The chords a sheet writes, named, and what its head says of them.
@@ -177,9 +187,7 @@ pub(crate) struct Row {
     pub start_us: u64,
     /// How wide it is, at full size.
     pub width: f32,
-    /// The column it is in.
-    pub column: usize,
-    /// Its top, from the column's, scaled.
+    /// Its top, scaled.
     pub y: f32,
     /// Its height, scaled.
     pub h: f32,
@@ -192,29 +200,27 @@ pub(crate) struct Sheet {
     pub rows: Vec<Row>,
     /// How much smaller than full size it is drawn.
     pub scale: f32,
-    /// How many columns there are in all.
-    pub columns: usize,
-    /// How many are in sight at once.
-    pub shown: usize,
-    /// How wide a column is.
-    pub column_w: f32,
-    /// How tall its one column is, which scrolls; 0 when columns turn instead.
+    /// Room under each row, scaled.
+    pub gap: f32,
+    /// How tall it is.
     pub tall: f32,
 }
 
 /// Room at the sides of the sheet, in pixels at full size.
 const MARGIN: f32 = 16.0;
-/// Room between two columns, in the words' line heights.
-const COLUMN_GAP: f32 = 1.2;
-/// Room above a verse, in the words' line heights.
-const VERSE_GAP: f32 = 0.7;
-/// The most columns side by side: past that the eye loses its line.
-const COLUMNS_MOST: usize = 4;
-/// The sizes tried, largest first, for one the whole song fits at.
-const SCALES: [f32; 7] = [1.0, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
-/// The size of a song that fits at none of them.
-const LONG_SCALE: f32 = 0.85;
-/// The rows in a hundred that must fit their column whole; the longest few are shrunk instead.
+/// The blank line between two rows of words, in the words' line heights.
+const LINE_GAP: f32 = 1.0;
+/// Room under a row of chords alone, in the words' line heights.
+const CHORDS_GAP: f32 = 0.5;
+/// Room above a verse, over the blank line, in the words' line heights.
+const VERSE_GAP: f32 = 1.0;
+/// How many rows of words a sheet keeps in sight: a taller one has larger letters, up to the
+/// font's own size.
+const ROWS_IN_SIGHT: f32 = 5.5;
+/// The smallest the letters are for the song's lines to fit across; a line still too long is
+/// shrunk alone.
+const SCALE_LEAST: f32 = 0.35;
+/// The rows in a hundred that must fit across whole; the longest few are shrunk instead.
 const ROWS_WHOLE: usize = 95;
 /// The most chords written after a line's last word; more are rows of their own.
 const TAIL_MOST: usize = 4;
@@ -228,10 +234,15 @@ const VERSE_REST_US: u64 = 5_000_000;
 /// Lines a page of the file's own must hold on average to be a verse: some files turn the page at
 /// every line.
 const PAGE_LINES_LEAST: usize = 3;
-/// The share of the sheet over the line being sung, in a column that scrolls.
+/// The share of the sheet over the line being sung.
 const SUNG_AT: f32 = 0.3;
-/// How long a scroll to the next line takes.
-const GLIDE_US: u64 = 500_000;
+/// The page moves at the mean pace of this long either side of now, so that a short line after a
+/// long one does not jerk it.
+const EVEN_US: u64 = 2_000_000;
+/// How many places that mean takes on each side.
+const EVEN_STEPS: u64 = 8;
+/// How long the page takes to come back to the song from where a hand put it.
+const RETURN_US: u64 = 1_000_000;
 /// How long after a hand scrolled it the sheet follows the song again, by the song's own time: a
 /// song paused stays where it was put.
 const HAND_US: u64 = 6_000_000;
@@ -276,34 +287,15 @@ pub(crate) fn arrange(
         .unwrap_or(0.0)
         .max(measure.word_h * 8.0);
     let inside = (w - 2.0 * MARGIN).max(1.0);
-    let gap = measure.word_h * COLUMN_GAP;
-    let fits = |scale: f32| -> usize {
-        let columns = ((inside + gap * scale) / ((widest + gap) * scale)).floor() as usize;
-        columns.clamp(1, COLUMNS_MOST)
-    };
-    let lay = |shown: usize, scale: f32, height: f32| -> Sheet {
-        let column_w = (inside - gap * scale * (shown as f32 - 1.0)) / shown as f32;
-        let loose = weave(&words, &interludes, measure, column_w / scale);
-        flow(loose, measure, (shown, column_w, scale), height)
-    };
-    // The largest size the whole song fits at, in the fewest columns.
-    for scale in SCALES {
-        for shown in 1..=fits(scale) {
-            let sheet = lay(shown, scale, h);
-            if sheet.columns <= shown {
-                return sheet;
-            }
-        }
-    }
-    match fits(LONG_SCALE) {
-        1 => {
-            let scale = (inside / widest).clamp(SCALES[SCALES.len() - 1], 1.0);
-            let mut sheet = lay(1, scale, f32::INFINITY);
-            sheet.tall = sheet.rows.last().map_or(0.0, |r| r.y + r.h);
-            sheet
-        }
-        shown => lay(shown, LONG_SCALE, h),
-    }
+    let row_h = measure.chord_h + measure.word_h * (1.0 + LINE_GAP);
+    let scale = (h / (ROWS_IN_SIGHT * row_h))
+        .min(inside / widest)
+        .clamp(SCALE_LEAST, 1.0);
+    flow(
+        weave(&words, &interludes, measure, inside / scale),
+        measure,
+        scale,
+    )
 }
 
 /// The rows of words of `song`, and the stretches of chords alone between them, each with the
@@ -382,7 +374,6 @@ fn rows(song: &Song, marks: &[ChordMark], measure: &Measure) -> (Vec<Loose>, Vec
                 chords,
                 start_us: line.start_us,
                 width,
-                column: 0,
                 y: 0.0,
                 h: 0.0,
             },
@@ -435,7 +426,6 @@ fn chord_rows(interlude: &Interlude, measure: &Measure, room: f32) -> Vec<(Row, 
                         chords: vec![Placed { x: 0.0, mark }],
                         start_us: at_us,
                         width,
-                        column: 0,
                         y: 0.0,
                         h: 0.0,
                     },
@@ -447,66 +437,39 @@ fn chord_rows(interlude: &Interlude, measure: &Measure, room: f32) -> Vec<(Row, 
     rows
 }
 
-/// Lays `loose` out in columns `height` tall: a verse stays whole when a column holds it.
-fn flow(
-    loose: Vec<(Row, bool)>,
-    measure: &Measure,
-    (shown, column_w, scale): (usize, f32, f32),
-    height: f32,
-) -> Sheet {
+/// Lays `loose` out one under the other.
+fn flow(loose: Vec<(Row, bool)>, measure: &Measure, scale: f32) -> Sheet {
     // A song with no chord keeps no room for them.
     let over = if loose.iter().any(|(row, _)| !row.chords.is_empty()) {
         measure.chord_h
     } else {
         0.0
     };
-    let words_h = (over + measure.word_h) * scale;
-    let chords_h = measure.chord_h * 1.3 * scale;
-    let verse_h = measure.word_h * VERSE_GAP * scale;
-    let tall = |row: &Row| {
-        if row.line.is_some() {
-            words_h
-        } else {
-            chords_h
-        }
-    };
-    let (mut column, mut y) = (0usize, 0.0f32);
-    let mut rows: Vec<Row> = Vec::with_capacity(loose.len());
-    for i in 0..loose.len() {
-        let (row, verse) = &loose[i];
-        if *verse || i == 0 {
-            let whole: f32 = tall(row)
-                + loose[i + 1..]
-                    .iter()
-                    .take_while(|(_, verse)| !verse)
-                    .map(|(r, _)| tall(r))
-                    .sum::<f32>();
-            if y > 0.0 {
-                y += verse_h;
-                if y + whole > height && whole <= height {
-                    (column, y) = (column + 1, 0.0);
-                }
+    let gap = measure.word_h * LINE_GAP * scale;
+    let mut y = 0.0f32;
+    let mut tall = 0.0f32;
+    let rows = loose
+        .into_iter()
+        .map(|(row, verse)| {
+            if verse && y > 0.0 {
+                y += measure.word_h * VERSE_GAP * scale;
             }
-        }
-        let h = tall(row);
-        if y > 0.0 && y + h > height {
-            (column, y) = (column + 1, 0.0);
-        }
-        rows.push(Row {
-            column,
-            y,
-            h,
-            ..row.clone()
-        });
-        y += h;
-    }
+            let (h, under) = if row.line.is_some() {
+                ((over + measure.word_h) * scale, gap)
+            } else {
+                (measure.chord_h * scale, measure.word_h * CHORDS_GAP * scale)
+            };
+            let placed = Row { y, h, ..row };
+            tall = y + h;
+            y = tall + under;
+            placed
+        })
+        .collect();
     Sheet {
-        columns: if rows.is_empty() { 0 } else { column + 1 },
         rows,
         scale,
-        shown,
-        column_w,
-        tall: 0.0,
+        gap,
+        tall,
     }
 }
 
@@ -519,41 +482,40 @@ impl Sheet {
             .saturating_sub(1)
     }
 
-    /// The furthest the sheet, `height` tall, scrolls: in columns, or in pixels when its one
-    /// column scrolls.
+    /// The furthest the sheet, `height` tall, scrolls.
     pub fn furthest(&self, height: f32) -> f32 {
-        if self.tall > 0.0 {
-            (self.tall - height).max(0.0)
-        } else {
-            self.columns.saturating_sub(self.shown) as f32
-        }
+        (self.tall - height).max(0.0)
     }
 
-    /// Where the sheet, `height` tall, stands to keep `row` in sight.
-    fn standing(&self, row: usize, height: f32) -> f32 {
-        let Some(row) = self.rows.get(row) else {
+    /// The place on the page the song is at, at `now_us`: each row's top as it starts, and on to
+    /// the next one's evenly.
+    fn place(&self, now_us: u64) -> f32 {
+        let row = self.row_at(now_us);
+        let Some(here) = self.rows.get(row) else {
             return 0.0;
         };
-        let at = if self.tall > 0.0 {
-            row.y - height * SUNG_AT
-        } else {
-            row.column as f32
+        let Some(next) = self.rows.get(row + 1) else {
+            return here.y;
         };
-        at.clamp(0.0, self.furthest(height))
+        let long = next.start_us.saturating_sub(here.start_us).max(1);
+        let gone = now_us.saturating_sub(here.start_us).min(long);
+        here.y + (next.y - here.y) * (gone as f64 / long as f64) as f32
     }
 
-    /// Where the sheet, `height` tall, stands at `now_us`, following the song: it moves as a row
-    /// starts, gliding there.
+    /// Where the sheet, `height` tall, stands at `now_us`, following the song. It depends on the
+    /// song's time alone, so a seek needs nothing kept.
     pub fn offset(&self, now_us: u64, height: f32) -> f32 {
-        let row = self.row_at(now_us);
-        let to = self.standing(row, height);
-        let Some(before) = row.checked_sub(1) else {
-            return to;
-        };
-        let from = self.standing(before, height);
-        let gone = now_us.saturating_sub(self.rows[row].start_us).min(GLIDE_US);
-        let t = gone as f32 / GLIDE_US as f32;
-        from + (to - from) * t * t * (3.0 - 2.0 * t)
+        let top = |t: u64| (self.place(t) - height * SUNG_AT).clamp(0.0, self.furthest(height));
+        let step = EVEN_US / EVEN_STEPS;
+        let (mut sum, mut weights) = (0.0, 0.0);
+        for i in 0..EVEN_STEPS {
+            // The nearer to now, the more it counts.
+            let weight = (EVEN_STEPS - i) as f32;
+            let away = i * step;
+            sum += weight * (top(now_us + away) + top(now_us.saturating_sub(away)));
+            weights += 2.0 * weight;
+        }
+        sum / weights
     }
 }
 
@@ -566,10 +528,15 @@ struct Hand {
 }
 
 impl Hand {
-    /// Whether the sheet still stands where the hand put it at `now_us`: until the song has gone
-    /// on a while, or been sent back.
-    fn holds(&self, now_us: u64) -> bool {
-        (self.at_us..self.at_us + HAND_US).contains(&now_us)
+    /// How much of the hand's place the sheet keeps at `now_us`, from 1 to 0 as it goes back to
+    /// the song; `None` once it is back, the song having gone on a while, or been sent back.
+    fn holds(&self, now_us: u64) -> Option<f32> {
+        let gone = now_us.checked_sub(self.at_us)?;
+        let back = gone.saturating_sub(HAND_US);
+        (back < RETURN_US).then(|| {
+            let t = back as f32 / RETURN_US as f32;
+            1.0 - t * t * (3.0 - 2.0 * t)
+        })
     }
 }
 
@@ -610,17 +577,12 @@ impl SheetState {
         self.drawn.is_some_and(|(rect, ..)| inside(&rect, x, y))
     }
 
-    /// Scrolls the sheet by `pixels`, down when positive; columns turn by as much of a column.
+    /// Scrolls the sheet by `pixels`, down when positive.
     pub fn scroll_by(&mut self, pixels: f32) {
         let Some((rect, now_us, offset)) = self.drawn else {
             return;
         };
-        let by = if self.sheet.tall > 0.0 {
-            pixels
-        } else {
-            pixels / rect.h.max(1.0)
-        };
-        let offset = (offset + by).clamp(0.0, self.sheet.furthest(rect.h));
+        let offset = (offset + pixels).clamp(0.0, self.sheet.furthest(rect.h));
         self.hand = Some(Hand {
             offset,
             at_us: now_us,
@@ -631,10 +593,10 @@ impl SheetState {
 }
 
 /// Draws `song` at `now_us` as a sheet in `rect`, in `font`, with `chords` over the words and
-/// `head` above them, keeping in `state` what the next frame and a click need.
+/// `head` above them in `head_font`, keeping in `state` what the next frame and a click need.
 pub(crate) fn draw(
     canvas: &mut WindowCanvas,
-    font: &Text,
+    (font, head_font): (&Text, &Text),
     (song, chords, head): (&Song, &SheetChords, &str),
     now_us: u64,
     rect: FRect,
@@ -644,9 +606,9 @@ pub(crate) fn draw(
     canvas.set_draw_color(ROW_BACKGROUND);
     canvas.fill_rect(rect)?;
     let small = font.small();
-    let head_h = small.line_height() * 1.4;
-    let head_scale = ((rect.w - 2.0 * MARGIN) / small.width(head).max(1.0)).clamp(0.3, 1.0);
-    small.draw_scaled(canvas, head, rect.x + MARGIN, rect.y, WAITING, head_scale)?;
+    let head_h = head_font.line_height() * 1.6;
+    let head_scale = ((rect.w - 2.0 * MARGIN) / head_font.width(head).max(1.0)).clamp(0.3, 1.0);
+    head_font.draw_scaled(canvas, head, rect.x + MARGIN, rect.y, WAITING, head_scale)?;
     let body = FRect::new(rect.x, rect.y + head_h, rect.w, (rect.h - head_h).max(1.0));
 
     let marks = &chords.marks;
@@ -675,15 +637,17 @@ pub(crate) fn draw(
         state.laid_for = laid_for;
         state.hand = None;
     }
-    state.hand = state.hand.filter(|h| h.holds(now_us));
-    let offset = state
-        .hand
-        .map_or_else(|| state.sheet.offset(now_us, body.h), |h| h.offset);
+    let follows = state.sheet.offset(now_us, body.h);
+    let held = state.hand.and_then(|h| Some((h.offset, h.holds(now_us)?)));
+    if held.is_none() {
+        state.hand = None;
+    }
+    let offset = held.map_or(follows, |(at, share)| follows + (at - follows) * share);
     state.drawn = Some((body, now_us, offset));
     state.spots.clear();
 
     let SheetState { sheet, spots, .. } = state;
-    let step = sheet.column_w + font.line_height() * COLUMN_GAP * sheet.scale;
+    let inside_w = (body.w - 2.0 * MARGIN).max(1.0);
     let sung = sheet.row_at(now_us);
     let sounding = marks
         .partition_point(|m| m.time_us <= now_us)
@@ -696,18 +660,10 @@ pub(crate) fn draw(
         body.h as u32,
     ));
     let mut draw_row = |canvas: &mut WindowCanvas, i: usize, row: &Row| {
-        let (x, y) = if sheet.tall > 0.0 {
-            (body.x + MARGIN, body.y + row.y - offset)
-        } else {
-            let column = row.column as f32 - offset;
-            (body.x + MARGIN + column * step, body.y + row.y)
-        };
-        let spot = FRect::new(x, y, sheet.column_w, row.h);
-        if x + spot.w <= body.x
-            || x >= body.x + body.w
-            || y + spot.h <= body.y
-            || y >= body.y + body.h
-        {
+        let (x, y) = (body.x + MARGIN, body.y + row.y - offset);
+        // The blank line under a row is the row's too, for a click.
+        let spot = FRect::new(x, y, inside_w, row.h + sheet.gap);
+        if y + row.h <= body.y || y >= body.y + body.h {
             return Ok(());
         }
         spots.push((spot, row.start_us));
@@ -719,8 +675,8 @@ pub(crate) fn draw(
             canvas.fill_rect(FRect::new(x - pad, y, spot.w + 2.0 * pad, row.h))?;
         }
         let gone = started && !current;
-        // A row longer than its column is shrunk to it.
-        let scale = sheet.scale * (sheet.column_w / (row.width * sheet.scale).max(1.0)).min(1.0);
+        // A row longer than the sheet is wide is shrunk to it.
+        let scale = sheet.scale * (inside_w / (row.width * sheet.scale).max(1.0)).min(1.0);
         for placed in &row.chords {
             let Some(mark) = marks.get(placed.mark) else {
                 continue;
@@ -938,42 +894,52 @@ mod tests {
     }
 
     #[test]
-    fn a_short_song_is_whole_at_full_size() {
-        let sheet = arrange(&long(8), &[], &MEASURE, (800.0, 600.0));
-        assert_eq!((sheet.columns, sheet.shown, sheet.scale), (1, 1, 1.0));
-        assert_eq!(sheet.furthest(600.0), 0.0);
+    fn a_blank_line_stands_between_lines() {
+        let sheet = arrange(&long(3), &[mark(0, "C")], &MEASURE, (2000.0, 2000.0));
+        assert_eq!(sheet.scale, 1.0);
+        let tops: Vec<f32> = sheet.rows.iter().map(|r| r.y).collect();
+        // Chords 10, words 20, and 20 more between.
+        assert_eq!(tops, [0.0, 50.0, 100.0]);
+        assert_eq!(sheet.tall, 130.0);
+        assert_eq!(sheet.offset(600 * SECOND, 2000.0), 0.0, "nothing to scroll");
     }
 
     #[test]
-    fn a_longer_song_takes_more_columns() {
-        let sheet = arrange(&long(50), &[], &MEASURE, (800.0, 600.0));
-        assert_eq!((sheet.columns, sheet.shown), (2, 2));
-        assert_eq!(sheet.offset(600 * SECOND, 600.0), 0.0, "nothing to scroll");
+    fn a_larger_sheet_has_larger_letters_and_a_narrow_one_fits_its_lines() {
+        let scale = |w, h| arrange(&long(30), &[], &MEASURE, (w, h)).scale;
+        assert!(scale(800.0, 150.0) < scale(800.0, 250.0));
+        // Lines of 130 pixels (at least eight line heights) in 118.
+        let narrow = scale(112.0 + 2.0 * MARGIN, 2000.0);
+        assert!((narrow - 112.0 / 160.0).abs() < 1e-3, "{narrow}");
+        assert_eq!(scale(20.0, 2000.0), SCALE_LEAST);
     }
 
     #[test]
-    fn columns_turn_keeping_the_next_in_sight() {
-        let sheet = arrange(&long(300), &[], &MEASURE, (800.0, 600.0));
-        assert!(sheet.columns > sheet.shown && sheet.shown > 1, "{sheet:?}");
-        for (i, row) in sheet.rows.iter().enumerate() {
-            let offset = sheet.standing(i, 600.0);
-            let column = row.column as f32;
-            assert!(offset <= column && column < offset + sheet.shown as f32);
-            let last = row.column + 1 == sheet.columns;
-            assert!(last || column + 1.0 < offset + sheet.shown as f32);
+    fn the_page_rolls_steadily_with_the_line_in_sight() {
+        // Lines of uneven lengths, one every two to six seconds.
+        let starts = (0..60u64).scan(0, |at, i| {
+            *at += 2 + (i * 7) % 5;
+            Some(*at)
+        });
+        let song = song(starts.map(|at| line(at, 0, "one two")).collect());
+        let height = 300.0;
+        let sheet = arrange(&song, &[], &MEASURE, (400.0, height));
+        assert!(sheet.furthest(height) > 0.0);
+        let row_h = sheet.rows[1].y - sheet.rows[0].y;
+        let frame = SECOND / 60;
+        let mut before = sheet.offset(0, height);
+        assert_eq!(before, 0.0);
+        for n in 1..(260 * 60) {
+            let now = n * frame;
+            let offset = sheet.offset(now, height);
+            // Never up, and never by more than a fraction of a line at once.
+            assert!(offset >= before - 1e-2, "{before} to {offset}");
+            assert!(offset - before < row_h / 60.0, "{before} to {offset}");
+            before = offset;
+            let row = &sheet.rows[sheet.row_at(now)];
+            assert!(row.y >= offset - 1e-2 && row.y + row.h <= offset + height);
         }
-    }
-
-    #[test]
-    fn a_narrow_sheet_scrolls_with_the_line_in_sight() {
-        let sheet = arrange(&long(60), &[], &MEASURE, (180.0, 300.0));
-        assert!(sheet.tall > 300.0);
-        for (i, row) in sheet.rows.iter().enumerate() {
-            let offset = sheet.standing(i, 300.0);
-            assert!(row.y >= offset && row.y + row.h <= offset + 300.0);
-        }
-        let end = sheet.offset(600 * SECOND, 300.0);
-        assert_eq!(end, sheet.furthest(300.0));
+        assert!((before - sheet.furthest(height)).abs() < 1.0, "to the end");
     }
 
     #[test]
@@ -983,7 +949,7 @@ mod tests {
             sheet
                 .rows
                 .windows(2)
-                .map(|r| r[1].y > r[0].y + r[0].h + 1.0)
+                .map(|r| r[1].y > r[0].y + r[0].h + sheet.gap + 1.0)
                 .collect()
         };
         let paged = (0..6u64)
@@ -1005,9 +971,12 @@ mod tests {
             offset: 1.0,
             at_us: 10 * SECOND,
         };
-        assert!(hand.holds(10 * SECOND), "paused, it stays");
-        assert!(!hand.holds(10 * SECOND + HAND_US));
-        assert!(!hand.holds(9 * SECOND), "sent back");
+        assert_eq!(hand.holds(10 * SECOND), Some(1.0), "paused, it stays");
+        assert_eq!(hand.holds(10 * SECOND + HAND_US), Some(1.0));
+        let back = hand.holds(10 * SECOND + HAND_US + RETURN_US / 2);
+        assert_eq!(back, Some(0.5), "on its way back");
+        assert_eq!(hand.holds(10 * SECOND + HAND_US + RETURN_US), None);
+        assert_eq!(hand.holds(9 * SECOND), None, "sent back");
     }
 
     #[test]

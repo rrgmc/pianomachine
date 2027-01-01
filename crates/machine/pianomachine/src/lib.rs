@@ -289,6 +289,10 @@ const SEEK_STEP_US: u64 = 5_000_000;
 /// How much larger lyrics are than the rest of the text.
 const LYRICS_SCALE: f32 = 1.6;
 
+/// The largest the words of the lyrics' sheet are drawn, beside the text: a sheet is read from a
+/// music stand's distance, and a smaller lane draws it smaller.
+const SHEET_SCALE: f32 = 2.8;
+
 /// The most characters a lane's name takes.
 const LANE_NAME_MAX: usize = 40;
 
@@ -2636,6 +2640,8 @@ struct App {
     practice: Practice,
     /// The lyrics' font, larger than [`App::text`].
     lyric_text: Text,
+    /// The font of the lyrics' sheet, loaded the first time one is drawn.
+    sheet_text: std::cell::OnceCell<Text>,
     /// Whether lyrics are drawn.
     lyrics_shown: bool,
     /// Whether the lyrics above the notes take two lines, one above the other (the View panel).
@@ -4504,12 +4510,17 @@ impl App {
     }
 
     /// How the lyrics' lane is drawn as a sheet, when it is set to be one.
-    fn lyrics_sheet(&self) -> Option<pm_display::SheetLook> {
+    fn lyrics_sheet(&self) -> Option<pm_display::SheetView<'_>> {
         let lanes = &self.loaded.as_ref()?.lanes;
         let lane = lanes.lane(lanes.lyrics_lane()?)?;
-        (lane.drawn == pm_display::LaneInstrument::Sheet).then_some(pm_display::SheetLook {
-            from: lane.from,
-            plain: lane.simplify == pm_display::LaneSimplify::On,
+        (lane.drawn == pm_display::LaneInstrument::Sheet).then(|| pm_display::SheetView {
+            look: pm_display::SheetLook {
+                from: lane.from,
+                plain: lane.simplify == pm_display::LaneSimplify::On,
+            },
+            font: self
+                .sheet_text
+                .get_or_init(|| pm_display::text::even(TEXT_PT * SHEET_SCALE * self.scale.px)),
         })
     }
 
@@ -10211,6 +10222,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         pointer: touch::Hover::default(),
         faked_safe_area: args.form.safe_area,
         lyric_text,
+        sheet_text: std::cell::OnceCell::new(),
         lyrics_shown: args.lyrics,
         lyrics_two_lines: args.lyrics_two_lines,
         lyric_chords: args.chords,

@@ -2686,16 +2686,23 @@ screen gives way to a lane of drums on the Stage** (2026-12-13, asked the same d
 
 ## The lyrics can be a chord sheet
 
-**A lane of lyrics can be drawn as a chord sheet**: the whole song's words in place, the chords
+**A lane of lyrics can be drawn as a chord sheet**: the whole song's words on one page, the chords
 over them, the line being sung highlighted where it stands (2027-01-01). It is a choice of the
 lane's *Drawn as*, **Sheet** beside **Karaoke**, the two rows a lane of lyrics had.
 
 - **Why**: in amateur band rehearsals everyone plays from such a sheet. The person asked for one
   that follows the song.
-- **It holds still**: a reader finds a place on a page by where it is, so nothing moves while the
-  song fits. It is drawn smaller, down to 0.7, and in up to four columns to make it fit. A song that
-  still does not fit turns a column at a time, the next always in sight; one column alone scrolls,
-  the line being sung three tenths down.
+- **One page, rolling up**: one column, in letters all as wide, a blank line between lines, moving
+  at a steady pace with the song; the line being sung stands three tenths down. The first cut, the
+  same day, stood still, fitting the whole song in up to four columns of smaller letters, and
+  turned a column at a time. On trying it the person asked for a single column, larger letters,
+  more room between lines, a smooth scroll and a monospace font, as the sheets their band uses
+  have.
+- **The letters follow the lane**: five or six lines are in sight, so a larger window has larger
+  letters, up to 2.8 times the app's text. Where the song's lines would not fit across, they are
+  smaller instead; the longest few are shrunk alone, so one long line does not shrink the rest.
+- **The system's own monospace font**, as the app's other text is the system's; the other font
+  where there is none.
 - **Chords without words are written**: up to four after the line's last word, as paper sheets
   write a turnaround, and more as rows of their own. The chords over the karaoke rows leave them
   out, as there is no place for them there.

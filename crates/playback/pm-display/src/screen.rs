@@ -3291,15 +3291,16 @@ impl Screen {
                 if *kind == LaneKind::Lyrics {
                     let (left, right) = board.edges();
                     let rect = FRect::new(left, top, right - left, height - top);
-                    if let Some(look) = view.sheet {
+                    if let Some(page) = view.sheet {
                         // Under the lane's label, at its top left.
                         let label = text.small().line_height() * 1.8;
                         let rect = FRect::new(left, top + label, rect.w, (rect.h - label).max(1.0));
-                        let chords = self.sheet_chords(&s, look);
+                        let chords = self.sheet_chords(&s, page.look);
                         let head = sheet::head(crate::words::messages(overlay.locale), &chords);
                         let mut state = self.sheet.borrow_mut();
                         let song = (s.song, &*chords, head.as_str());
-                        sheet::draw(canvas, view.font, song, now_us, rect, &mut state)?;
+                        let fonts = (page.font, text.small());
+                        sheet::draw(canvas, fonts, song, now_us, rect, &mut state)?;
                         continue;
                     }
                     lyrics::draw_lyrics_lane(canvas, view, s.song, now_us, rect)?;

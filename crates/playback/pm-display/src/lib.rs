@@ -112,7 +112,7 @@ pub use crate::screen::{
     Arrange, ArrangeHit, Awaited, LaneBox, LaneBoxSpots, Overlay, PartKind, PartLine, PlayedChords,
     Screen, Shown, arrange_bar, draw_arrange_boxes, draw_arrange_ghost, draw_lane_box,
 };
-pub use crate::sheet::SheetLook;
+pub use crate::sheet::{SheetLook, SheetView};
 pub use crate::staff_lane::LaneClef;
 pub use crate::staff_roll::StaffLine;
 pub use crate::text::{FontProblem, Text};
