@@ -81,7 +81,7 @@ impl Db {
                     coalesce(default_transpose, 0), notes, lyrics, first_seen, updated_at,
                     suitability_lyrics, suitability_sync, lyrics_warnings, melody_channel,
                     melody_confidence, melody_abstained, melody_signals, chord_marks,
-                    chord_coverage, chord_agreement
+                    chord_coverage, chord_agreement, chord_confidence
                FROM songs WHERE id = ?1",
             [id],
             |r| {
@@ -114,6 +114,7 @@ impl Db {
                         .and_then(|v| u32::try_from(v).ok()),
                     chord_coverage: component(25)?,
                     chord_agreement: component(26)?,
+                    chord_confidence: component(27)?,
                     ..SongDetail::default()
                 })
             },

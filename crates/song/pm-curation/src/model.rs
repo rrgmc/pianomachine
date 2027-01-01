@@ -129,6 +129,9 @@ pub struct SongDetail {
     pub chord_coverage: Option<u8>,
     /// How far that part's chords agree with the file's chart, in percent; `None` without one.
     pub chord_agreement: Option<u8>,
+    /// How far the chords detected over all its parts can be believed, in percent; `None` when
+    /// none are, or when scanned before the scan said so.
+    pub chord_confidence: Option<u8>,
     /// The default transpose.
     pub default_transpose: i8,
     /// A person's notes about it.

@@ -453,6 +453,7 @@ impl Browser {
                     },
                     play: song.play,
                     sing: song.sing,
+                    chords: song.chords,
                 }
             })
             .collect();

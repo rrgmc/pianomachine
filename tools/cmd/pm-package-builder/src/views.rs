@@ -1040,6 +1040,8 @@ pub fn chips(filter: &Filter, favorites: &[FavoriteNode]) -> Vec<(String, String
         "chart" => say("songs-chords-chart"),
         "agrees" => say("songs-chords-agrees"),
         "few" => say("songs-chords-few"),
+        "good" => say("songs-chords-good"),
+        "poor" => say("songs-chords-poor"),
         other => other.to_owned(),
     };
     let curated = match f.curated.as_str() {

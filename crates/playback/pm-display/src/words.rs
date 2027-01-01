@@ -46,6 +46,7 @@ mod tests {
         "font-",
         "menu-",
         "licenses-",
+        "sheet-",
     ];
 
     /// The keys the source asks for: every quoted piece that starts with one of [`PREFIXES`].
@@ -64,6 +65,7 @@ mod tests {
             include_str!("panels.rs"),
             include_str!("parts.rs"),
             include_str!("screen.rs"),
+            include_str!("sheet.rs"),
             include_str!("staff_roll.rs"),
             include_str!("text.rs"),
             include_str!("view.rs"),

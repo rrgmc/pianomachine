@@ -4,6 +4,7 @@
 //! the page draws the bar back from the same struct it filtered with, and [`Filter::to_sql`] turns
 //! it into a `WHERE` and an `ORDER BY`. A value it does not know narrows nothing.
 
+use pm_song::ChordRating;
 use rusqlite::types::Value;
 
 use super::sql;
@@ -68,7 +69,8 @@ pub struct Filter {
     /// `shown` for songs whose piano rolls would name chords over at least [`CHORDS_SHOWN`]% of
     /// the song, `chart` for songs whose file carries chord marks, `agrees` for those whose
     /// detected chords agree with the chart [`CHORDS_AGREE`]% or more, `few` for songs the rolls
-    /// would name chords over under [`CHORDS_FEW`]% of.
+    /// would name chords over under [`CHORDS_FEW`]% of, `good` and `poor` for songs whose chords,
+    /// detected over all their parts, are mostly right or often wrong ([`pm_song::ChordRating`]).
     pub chords: String,
     /// Show each row's file name.
     pub filename: bool,
@@ -350,6 +352,8 @@ impl Filter {
             "chart" => clauses.push("s.chord_marks > 0".to_owned()),
             "agrees" => clauses.push(format!("s.chord_agreement >= {CHORDS_AGREE}")),
             "few" => clauses.push(format!("s.chord_coverage < {CHORDS_FEW}")),
+            "good" => clauses.push(format!("s.chord_confidence >= {}", ChordRating::GOOD)),
+            "poor" => clauses.push(format!("s.chord_confidence < {}", ChordRating::FAIR)),
             _ => {}
         }
         (clauses.join(" AND "), values)

@@ -29,10 +29,12 @@ pub enum LaneInstrument {
     /// Names alone: each chord's name falling down the middle of the lane, a bar up from it as
     /// long as it lasts, onto the chord sounding named large at the foot.
     Names,
+    /// The lyrics as a page with the chords over them ([`crate::sheet`]): a lane of lyrics only.
+    Sheet,
 }
 
 impl LaneInstrument {
-    /// Every instrument, in the order the Lanes panel offers them.
+    /// Every instrument of a lane of chords, in the order the Lanes panel offers them.
     pub const ALL: [LaneInstrument; 5] = [
         LaneInstrument::Keys,
         LaneInstrument::Guitar,
@@ -55,6 +57,20 @@ impl LaneInstrument {
         }
     }
 
+    /// What a lane of lyrics can be drawn as: a karaoke screen's two rows, kept as
+    /// [`LaneInstrument::Keys`], every lane's default, or a sheet.
+    pub const LYRICS: [LaneInstrument; 2] = [LaneInstrument::Keys, LaneInstrument::Sheet];
+
+    /// What a lane of chords set to `self` is drawn as: keys for a sheet, which only lyrics have.
+    #[must_use]
+    pub fn for_chords(self) -> Self {
+        if Self::ALL.contains(&self) {
+            self
+        } else {
+            LaneInstrument::Keys
+        }
+    }
+
     /// The instrument's name in the song's views and for `--lane-instrument`.
     pub fn name(self) -> &'static str {
         match self {
@@ -63,19 +79,23 @@ impl LaneInstrument {
             LaneInstrument::Ukulele => "ukulele",
             LaneInstrument::Staff => "staff",
             LaneInstrument::Names => "names",
+            LaneInstrument::Sheet => "sheet",
         }
     }
 
     /// The instrument named `name`, as [`LaneInstrument::name`] gives it.
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|i| i.name() == name)
+        (Self::ALL.into_iter().chain(Self::LYRICS)).find(|i| i.name() == name)
     }
 
     /// Its strings' open notes, as the chart reads them left to right (the guitar's low E
     /// first); `None` for keys and staff.
     pub fn tuning(self) -> Option<&'static Tuning> {
         match self {
-            LaneInstrument::Keys | LaneInstrument::Staff | LaneInstrument::Names => None,
+            LaneInstrument::Keys
+            | LaneInstrument::Staff
+            | LaneInstrument::Names
+            | LaneInstrument::Sheet => None,
             LaneInstrument::Guitar => Some(&GUITAR),
             LaneInstrument::Ukulele => Some(&UKULELE),
         }

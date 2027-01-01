@@ -19,6 +19,46 @@ pub fn system(px: f32) -> (Text, Option<FontProblem>) {
     (text.stand_in(SYLLABLE_DIVIDER, ' '), problem)
 }
 
+/// Fonts whose letters are all as wide, in the order tried. A path without a leading `/` is in
+/// `%WINDIR%\Fonts`. One file is on one system alone, so the list needs no telling them apart.
+const EVEN_FONTS: [&str; 12] = [
+    // Windows.
+    "consola.ttf",
+    "cour.ttf",
+    // macOS, and iOS, which keeps them in folders of its own.
+    "/System/Library/Fonts/Menlo.ttc",
+    "/System/Library/Fonts/Supplemental/Courier New.ttf",
+    "/System/Library/Fonts/Core/Menlo.ttc",
+    "/System/Library/Fonts/CoreUI/Menlo.ttc",
+    // Linux: Debian, Arch, Fedora.
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+    "/usr/share/fonts/dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+    // Android.
+    "/system/fonts/DroidSansMono.ttf",
+    "/system/fonts/CutiveMono.ttf",
+];
+
+/// A font whose letters are all as wide, `px` pixels high, for a page set as a typed one; where
+/// the system has none, or `PM_FONT` names a font, what [`system`] loads.
+#[must_use]
+pub fn even(px: f32) -> Text {
+    let chosen = std::env::var_os("PM_FONT").is_some_and(|f| !f.is_empty());
+    let windows = std::env::var_os("WINDIR").map_or_else(|| "C:/Windows".into(), PathBuf::from);
+    let even = EVEN_FONTS
+        .iter()
+        // Joined to an absolute path, the folder gives way to it.
+        .map(|path| windows.join("Fonts").join(path))
+        .find(|path| path.is_file());
+    match even {
+        Some(path) if !chosen => Text::system(px, Some(path))
+            .0
+            .stand_in(SYLLABLE_DIVIDER, ' '),
+        _ => system(px).0,
+    }
+}
+
 /// SDL's debug font, as [`system`] falls back to it: ASCII only, the divider a space.
 #[must_use]
 pub fn debug() -> Text {

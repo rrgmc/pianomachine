@@ -26,6 +26,10 @@ use std::fmt;
 
 use crate::{Note, Parts, Song};
 
+mod confidence;
+
+pub use confidence::{ChordRating, RatedChord, RatedChords, chord_score, rate_chords};
+
 /// A chord's quality.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ChordKind {
@@ -186,6 +190,55 @@ impl Chord {
     /// The chord's tones, one bit per pitch class.
     pub fn mask(self) -> u16 {
         mask(self.root, self.kind)
+    }
+
+    /// The chord in short: its triad, with no seventh or sixth and no bass of its own, so `G7/B`
+    /// is `G` and `Am7` is `Am`.
+    #[must_use]
+    pub fn plain(self) -> Self {
+        Self {
+            root: self.root,
+            kind: self.kind.triad(),
+            bass: self.root,
+        }
+    }
+
+    /// The chord's name in English, its root spelled as a song in `key` writes it: `Ab` in F
+    /// major, `G#dim` in A minor. Its bass is spelled as the chord's own tone (`E/G#`, `Ab/C`).
+    /// [`Chord`]'s `Display` is for a chord with no key known.
+    #[must_use]
+    pub fn spelled(self, key: crate::KeySignature) -> String {
+        // Names stand on the line of fifths: F is -1, C 0, G 1, and seven on is a sharp more. A
+        // key's chords are the twelve from a flat second to a raised fourth about its tonic; a
+        // minor key reaches two more to the sharp side, for its leading note.
+        let lowest = (i32::from(key.fifths) - 5 + 2 * i32::from(key.minor)).clamp(-6, -1);
+        let root = lowest + (i32::from(self.root) * 7 - lowest).rem_euclid(12);
+        let mut name = format!("{}{}", fifths_name(root), self.kind.suffix());
+        if self.bass % 12 != self.root % 12 {
+            let above = (self.bass % 12 + 12 - self.root % 12) % 12;
+            let tone = self.kind.tones().contains(&above);
+            // How far along the line each note above a root stands: a flat third is three back.
+            let fifths = match above {
+                6 if tone => -6,
+                8 if tone => 8,
+                _ => [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5][usize::from(above)],
+            };
+            name.push('/');
+            name.push_str(&fifths_name(root + fifths));
+        }
+        name
+    }
+}
+
+/// The name of the note `fifths` up the line of fifths from C: `F` at -1, `F#` at 6, `Bb` at -2. A
+/// note past one sharp or flat is named plainly, as [`NAMES`] has it.
+fn fifths_name(fifths: i32) -> String {
+    let letter = ["F", "C", "G", "D", "A", "E", "B"][(fifths + 1).rem_euclid(7) as usize];
+    match (fifths + 1).div_euclid(7) {
+        0 => letter.to_owned(),
+        1 => format!("{letter}#"),
+        -1 => format!("{letter}b"),
+        _ => NAMES[(fifths * 7).rem_euclid(12) as usize].to_owned(),
     }
 }
 
@@ -364,37 +417,21 @@ impl Detector {
         group_of: impl Fn(usize, &Note) -> Option<usize>,
     ) -> Vec<Vec<ChordSpan>> {
         let wins = windows(song, self.windows);
-        // Each group's notes in each window, clipped to it: (start, end, key).
-        let mut heard: Vec<Vec<Vec<(u64, u64, u8)>>> = vec![vec![Vec::new(); wins.len()]; groups];
-        for (i, note) in song.notes.iter().enumerate() {
-            if note.drums || note.end_us <= note.start_us {
-                continue;
-            }
-            let Some(group) = group_of(i, note).filter(|&g| g < groups) else {
-                continue;
-            };
-            let first = wins.partition_point(|w| w.1 <= note.start_us);
-            for (w, &(from, to)) in wins.iter().enumerate().skip(first) {
-                if from >= note.end_us {
-                    break;
-                }
-                heard[group][w].push((note.start_us.max(from), note.end_us.min(to), note.key));
-            }
-        }
+        let heard = hear(song, &wins, groups, group_of);
         let vocab = vocabulary(self.major_minor_only);
         heard
             .iter()
-            .map(|group| self.detect_one(&wins, group, &vocab))
+            .map(|group| spans(&wins, &self.read(group, &wins, &vocab).labels))
             .collect()
     }
 
-    /// One group's chords, from its notes in each of `wins`.
-    fn detect_one(
+    /// One group read window by window, from its `notes` in each of `wins`.
+    fn read(
         &self,
-        wins: &[(u64, u64)],
         notes: &[Vec<(u64, u64, u8)>],
+        wins: &[(u64, u64)],
         vocab: &[(u8, ChordKind, u16)],
-    ) -> Vec<ChordSpan> {
+    ) -> Reading {
         let heard: Vec<Option<Heard>> = wins
             .iter()
             .zip(notes)
@@ -470,7 +507,11 @@ impl Detector {
             };
             labels.push(label);
         }
-        spans(wins, &labels)
+        Reading {
+            scores,
+            path,
+            labels,
+        }
     }
 
     /// Where each of `spans` (as [`Detector::detect`] gave them for the same `include`) is struck:
@@ -571,6 +612,41 @@ pub fn struck_parts(song: &Song, parts: &Parts, detected: &[Vec<ChordSpan>]) -> 
             )
         })
         .collect()
+}
+
+/// One group's notes read: for each window, every chord's score (`None` for a window not named),
+/// the vocabulary's chord on the best path, and the chord it is named.
+struct Reading {
+    scores: Vec<Option<Vec<f32>>>,
+    path: Vec<Option<usize>>,
+    labels: Vec<Option<Chord>>,
+}
+
+/// The notes of each of `groups` groups in each of `wins`, clipped to it: `(start, end, key)`.
+/// `group_of` puts each note of `song` in a group, or in none; drum notes are never heard.
+fn hear(
+    song: &Song,
+    wins: &[(u64, u64)],
+    groups: usize,
+    group_of: impl Fn(usize, &Note) -> Option<usize>,
+) -> Vec<Vec<Vec<(u64, u64, u8)>>> {
+    let mut heard: Vec<Vec<Vec<(u64, u64, u8)>>> = vec![vec![Vec::new(); wins.len()]; groups];
+    for (i, note) in song.notes.iter().enumerate() {
+        if note.drums || note.end_us <= note.start_us {
+            continue;
+        }
+        let Some(group) = group_of(i, note).filter(|&g| g < groups) else {
+            continue;
+        };
+        let first = wins.partition_point(|w| w.1 <= note.start_us);
+        for (w, &(from, to)) in wins.iter().enumerate().skip(first) {
+            if from >= note.end_us {
+                break;
+            }
+            heard[group][w].push((note.start_us.max(from), note.end_us.min(to), note.key));
+        }
+    }
+    heard
 }
 
 /// A window as heard.
@@ -1180,6 +1256,46 @@ mod tests {
             .iter()
             .map(|s| (s.start_us / 500_000, s.chord.to_string()))
             .collect()
+    }
+
+    #[test]
+    fn chords_are_spelled_as_their_key_writes_them() {
+        let key = |fifths, minor| crate::KeySignature {
+            time_us: 0,
+            fifths,
+            minor,
+        };
+        let c = |root, kind, bass| Chord { root, kind, bass };
+        let maj = |root| c(root, ChordKind::Maj, root);
+        let (c_major, a_minor) = (key(0, false), key(0, true));
+        assert_eq!(maj(8).spelled(key(-1, false)), "Ab", "in F");
+        assert_eq!(maj(8).spelled(key(4, false)), "G#", "in E");
+        assert_eq!(maj(10).spelled(key(2, false)), "Bb", "in D");
+        assert_eq!(c(8, ChordKind::Dim, 8).spelled(a_minor), "G#dim");
+        assert_eq!(maj(10).spelled(a_minor), "Bb");
+        assert_eq!(c(4, ChordKind::Maj, 8).spelled(a_minor), "E/G#");
+        assert_eq!(c(8, ChordKind::Maj, 0).spelled(key(-3, false)), "Ab/C");
+        assert_eq!(c(0, ChordKind::Dom7, 10).spelled(c_major), "C7/Bb");
+        assert_eq!(c(2, ChordKind::Maj, 6).spelled(key(1, false)), "D/F#");
+        assert_eq!(c(9, ChordKind::Min7, 7).spelled(c_major), "Am7/G");
+        // Every chord has one name in every key, and it names its own root.
+        for fifths in -7..=7 {
+            for root in 0..12 {
+                let name = maj(root).spelled(key(fifths, false));
+                let Some(ChordSymbol::Chord(read)) = read_symbol(&name, false) else {
+                    panic!("{name} does not read");
+                };
+                assert_eq!(read.root, root, "{name} in {fifths}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_plain_chord_is_its_triad() {
+        let c = |root, kind, bass| Chord { root, kind, bass };
+        assert_eq!(c(7, ChordKind::Dom7, 11).plain().to_string(), "G");
+        assert_eq!(c(9, ChordKind::Min7, 9).plain().to_string(), "Am");
+        assert_eq!(c(11, ChordKind::HalfDim7, 11).plain().to_string(), "Bdim");
     }
 
     #[test]

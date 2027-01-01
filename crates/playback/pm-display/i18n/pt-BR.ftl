@@ -111,12 +111,15 @@ browser-column-title = Título
 browser-column-artist = Artista
 browser-column-play = Tocar
 browser-column-sing = Cantar
+browser-column-chords = Acordes
 browser-column-length = Duração
 browser-column-parts = Partes
 # Quão bem a música serve para tocar junto, e a letra para cantar junto, cada uma de 10.
 browser-score-play = Tocar { $play }
 browser-score-sing = Cantar { $sing }
 browser-score-both = Tocar { $play } · Cantar { $sing }
+# How good a chord sheet of the song would be, out of 10.
+browser-score-chords = Acordes { $chords }
 browser-parts = { $count ->
     [0] { $count } partes
     [one] { $count } parte
@@ -186,6 +189,11 @@ panel-lyrics-top = Topo
 panel-lyrics-bottom = Rodapé
 panel-lyrics-two-lines = Duas linhas acima das notas
 panel-lyrics-two-lines-hint = Uma sobre a outra, não lado a lado
+panel-sheet-size = Letras da folha de cifras
+panel-sheet-size-hint = As grandes encolhem quando as linhas da música não cabem
+panel-sheet-size-small = Pequenas
+panel-sheet-size-medium = Médias
+panel-sheet-size-large = Grandes
 panel-chords = Acordes sobre a letra
 panel-chords-hint = Da cifra da música, ou da sua parte dos acordes
 panel-chords-off = Nenhum
@@ -413,16 +421,41 @@ lanes-drums-sounds = Cada som
 lanes-drums-drums = Por peça
 lanes-simplify-off = Como escrito
 lanes-simplify-on = Repetições e oitavas juntas
+# How a sheet of the lyrics writes its chords: as found, or as triads (G7/B as G).
+lanes-simplify-sheet-off = Acordes completos
+lanes-simplify-sheet-on = Sem sétimas nem baixos
 # O selo de uma pista de acordes: de onde vêm, e como são desenhados.
 lanes-badge-chords = { $from } · { $drawn }
 # O selo de uma pista de notas desenhada sem ser no teclado.
 lanes-badge-notes = Notas · { $drawn }
+# A lane of lyrics drawn as a sheet: "Lyrics · Sheet".
+lanes-badge-lyrics = Letra · { $drawn }
 # Como uma pista de acordes é desenhada.
 lanes-instrument-keys = Teclado
 lanes-instrument-guitar = Violão
 lanes-instrument-ukulele = Ukulele
 lanes-instrument-staff = Pauta
 lanes-instrument-names = Nomes
+# The lyrics as a page, the chords over the words.
+lanes-instrument-sheet = Folha
+# The lyrics as a karaoke screen shows them, two lines at a time.
+lanes-lyrics-karaoke = Karaokê
+
+## The sheet of the lyrics
+
+# The song's key, such as "Key: Am".
+sheet-key = Tom: { $key }
+# The same, worked out from the notes, as the file writes none.
+sheet-key-estimated = Tom: { $key } (estimado)
+sheet-from-chart = Acordes: da cifra da música
+sheet-from-chord-part = Acordes: da parte dos acordes
+# Detected from the notes, and how far they can be believed.
+sheet-detected-good = Acordes: detectados, quase todos certos
+sheet-detected-fair = Acordes: detectados, confira de ouvido
+sheet-detected-poor = Acordes: detectados, muitos errados nesta música
+# What a chord in a dimmer color is.
+sheet-guesses = mais apagado = palpite
+sheet-no-chords = Nenhum acorde encontrado
 
 # The folding menu of a compact screen.
 menu-songs = Músicas

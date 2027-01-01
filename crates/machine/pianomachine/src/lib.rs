@@ -263,7 +263,7 @@ use pm_display::{BandView, PartsBand};
 use pm_display::{
     BrowserHit, BrowserLayout, ColorGuide, ControlHit, Controls, DrumTrack, DrumTracks,
     HelpSection, HelpSheet, LyricChords, LyricsPosition, LyricsView, Overlay, PartLine,
-    PlayedChords, QrMatrix, Scheme, Screen, Shown, StaffLine, Text,
+    PlayedChords, QrMatrix, Scheme, Screen, SheetSize, Shown, StaffLine, Text,
 };
 use pm_machine_core::compact::Fit;
 use pm_machine_core::lanes::{ByLetter, Lane, Lanes, NewLaneRefused};
@@ -288,6 +288,10 @@ const SEEK_STEP_US: u64 = 5_000_000;
 
 /// How much larger lyrics are than the rest of the text.
 const LYRICS_SCALE: f32 = 1.6;
+
+/// The largest the words of the lyrics' sheet of medium letters are drawn, beside the text: a sheet is read from a
+/// music stand's distance, and a smaller lane draws it smaller.
+const SHEET_SCALE: f32 = 2.8;
 
 /// The most characters a lane's name takes.
 const LANE_NAME_MAX: usize = 40;
@@ -565,10 +569,10 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane L:N,N]... \
-                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
+                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names|sheet]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--licenses] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--parts-band on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--sheet-size small|medium|large] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--parts-band on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--staff-durations on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
@@ -636,6 +640,8 @@ struct Args {
     hit_line: bool,
     /// Where the play line stands on a staff lane at the start (`--staff-line`).
     staff_line: StaffLine,
+    /// How large the letters of a chord sheet are at the start (`--sheet-size`).
+    sheet_size: SheetSize,
     /// Whether All parts is a grid of a box per kind of instrument at the start
     /// (`--every-grid`).
     every_grid: bool,
@@ -925,6 +931,7 @@ fn parse_args(
         beat_lines: settings.display.beat_lines,
         hit_line: settings.display.hit_line,
         staff_line: settings.display.staff_line(),
+        sheet_size: settings.display.sheet_size(),
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
         grid_drums: settings.display.grid_drums,
@@ -1257,6 +1264,14 @@ fn parse_args(
                     .and_then(|s| s.to_str())
                     .and_then(StaffLine::from_name)
                     .context("--staff-line needs 25, 33 or 50")?;
+            }
+            Some("--sheet-size") => {
+                args.sheet_size = it
+                    .next()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(SheetSize::from_name)
+                    .context("--sheet-size needs small, medium or large")?;
             }
             Some("--every-grid") => {
                 args.every_grid = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -2636,6 +2651,10 @@ struct App {
     practice: Practice,
     /// The lyrics' font, larger than [`App::text`].
     lyric_text: Text,
+    /// The font of the lyrics' sheet, loaded the first time one is drawn.
+    sheet_text: std::cell::OnceCell<Text>,
+    /// How large the letters of a chord sheet are (the View panel).
+    sheet_size: SheetSize,
     /// Whether lyrics are drawn.
     lyrics_shown: bool,
     /// Whether the lyrics above the notes take two lines, one above the other (the View panel).
@@ -4497,6 +4516,24 @@ impl App {
             font: &self.lyric_text,
             chords: self.lyric_chord_marks(),
             two_lines: self.lyrics_two_lines,
+            sheet: self.lyrics_sheet(),
+        })
+    }
+
+    /// How the lyrics' lane is drawn as a sheet, when it is set to be one.
+    fn lyrics_sheet(&self) -> Option<pm_display::SheetView<'_>> {
+        let lanes = &self.loaded.as_ref()?.lanes;
+        let lane = lanes.lane(lanes.lyrics_lane()?)?;
+        (lane.drawn == pm_display::LaneInstrument::Sheet).then(|| pm_display::SheetView {
+            look: pm_display::SheetLook {
+                from: lane.from,
+                plain: lane.simplify == pm_display::LaneSimplify::On,
+            },
+            size: self.sheet_size,
+            font: self.sheet_text.get_or_init(|| {
+                let pt = TEXT_PT * SHEET_SCALE * self.sheet_size.share();
+                pm_display::text::even(pt * self.scale.px)
+            }),
         })
     }
 
@@ -5661,6 +5698,7 @@ impl App {
                 .map(|g| g == Grouping::ByChannel),
             click_volume: self.practice.click_volume,
             lyrics_two_lines: self.lyrics_two_lines,
+            sheet_size: self.sheet_size,
             lyrics_position: self
                 .compact()
                 .then(|| self.settings.display.lyrics_position()),
@@ -5804,7 +5842,12 @@ impl App {
                     default_name: loaded.lane_default_name(letter),
                     naming: naming.is_some(),
                     shows: lane.shows,
-                    from: lane.from,
+                    // A sheet of a song with no chart has its chords detected instead.
+                    from: if lane.shows == LaneShows::Lyrics && lane.from == ChordsFrom::Chart {
+                        loaded.chords_from()
+                    } else {
+                        lane.from
+                    },
                     drawn: lane.drawn,
                     bass: lane.bass,
                     clef: lane.clef,
@@ -6119,7 +6162,8 @@ impl App {
         };
         let made = self.edit_lanes(|lanes| {
             let letter = lanes.add(shows)?;
-            if shows == LaneShows::Chords {
+            // The song's chords, and those a sheet of the lyrics would write.
+            if shows != LaneShows::Notes {
                 lanes.edit(letter, |lane| lane.from = from);
             }
             Some(letter)
@@ -6421,6 +6465,7 @@ impl App {
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::HitLine => self.toggle_hit_line(),
             SideHit::StaffLine(line) => self.set_staff_line(line),
+            SideHit::SheetSize(size) => self.set_sheet_size(size),
             SideHit::EveryGrid => self.toggle_every_grid(),
             SideHit::GridSpeed => self.toggle_grid_speed(),
             SideHit::GridDrums => self.toggle_grid_drums(),
@@ -8256,6 +8301,19 @@ impl App {
             "notice-hit-line-on"
         } else {
             "notice-hit-line-off"
+        }));
+    }
+
+    /// How large the letters of a chord sheet are (the View panel), remembered. The sheet's font is
+    /// loaded at the new size when it is next drawn.
+    fn set_sheet_size(&mut self, size: SheetSize) {
+        self.sheet_size = size;
+        self.sheet_text = std::cell::OnceCell::new();
+        self.remember(|s| s.display.set_sheet_size(size));
+        self.notify(say(match size {
+            SheetSize::Small => "notice-sheet-size-small",
+            SheetSize::Medium => "notice-sheet-size-medium",
+            SheetSize::Large => "notice-sheet-size-large",
         }));
     }
 
@@ -10169,6 +10227,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         pointer: touch::Hover::default(),
         faked_safe_area: args.form.safe_area,
         lyric_text,
+        sheet_text: std::cell::OnceCell::new(),
         lyrics_shown: args.lyrics,
         lyrics_two_lines: args.lyrics_two_lines,
         lyric_chords: args.chords,
@@ -10178,6 +10237,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         beat_lines: args.beat_lines,
         hit_line: args.hit_line,
         staff_line: args.staff_line,
+        sheet_size: args.sheet_size,
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
         grid_drums: args.grid_drums,

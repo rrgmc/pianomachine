@@ -119,12 +119,15 @@ browser-column-title = Title
 browser-column-artist = Artist
 browser-column-play = Play
 browser-column-sing = Sing
+browser-column-chords = Chords
 browser-column-length = Length
 browser-column-parts = Parts
 # How well a song suits playing along, and its words singing along, each out of 10.
 browser-score-play = Play { $play }
 browser-score-sing = Sing { $sing }
 browser-score-both = Play { $play } · Sing { $sing }
+# How good a chord sheet of the song would be, out of 10.
+browser-score-chords = Chords { $chords }
 browser-parts = { $count ->
     [one] { $count } part
    *[other] { $count } parts
@@ -193,6 +196,11 @@ panel-lyrics-top = Top
 panel-lyrics-bottom = Bottom
 panel-lyrics-two-lines = Two lines above the notes
 panel-lyrics-two-lines-hint = One above the other, not side by side
+panel-sheet-size = Chord sheet letters
+panel-sheet-size-hint = Large ones shrink where a song's lines would not fit
+panel-sheet-size-small = Small
+panel-sheet-size-medium = Medium
+panel-sheet-size-large = Large
 panel-chords = Chords over the lyrics
 panel-chords-hint = From the song's chart, or its chord part
 panel-chords-off = Off
@@ -420,16 +428,41 @@ lanes-drums-sounds = Every sound
 lanes-drums-drums = By drum
 lanes-simplify-off = As written
 lanes-simplify-on = Repeats and octaves merged
+# How a sheet of the lyrics writes its chords: as found, or as triads (G7/B as G).
+lanes-simplify-sheet-off = Whole chords
+lanes-simplify-sheet-on = No sevenths or basses
 # The badge of a lane of chords: where they come from, and what they are drawn as.
 lanes-badge-chords = { $from } · { $drawn }
 # The badge of a lane of notes drawn other than on keys.
 lanes-badge-notes = Notes · { $drawn }
+# A lane of lyrics drawn as a sheet: "Lyrics · Sheet".
+lanes-badge-lyrics = Lyrics · { $drawn }
 # What a lane of chords is drawn as.
 lanes-instrument-keys = Keys
 lanes-instrument-guitar = Guitar
 lanes-instrument-ukulele = Ukulele
 lanes-instrument-staff = Staff
 lanes-instrument-names = Names
+# The lyrics as a page, the chords over the words.
+lanes-instrument-sheet = Sheet
+# The lyrics as a karaoke screen shows them, two lines at a time.
+lanes-lyrics-karaoke = Karaoke
+
+## The sheet of the lyrics
+
+# The song's key, such as "Key: Am".
+sheet-key = Key: { $key }
+# The same, worked out from the notes, as the file writes none.
+sheet-key-estimated = Key: { $key } (estimated)
+sheet-from-chart = Chords: the song's chart
+sheet-from-chord-part = Chords: the chord part's
+# Detected from the notes, and how far they can be believed.
+sheet-detected-good = Chords: detected, mostly right
+sheet-detected-fair = Chords: detected, check them by ear
+sheet-detected-poor = Chords: detected, often wrong in this song
+# What a chord in a dimmer color is.
+sheet-guesses = dimmer = a guess
+sheet-no-chords = No chords found
 
 # The folding menu of a compact screen.
 menu-songs = Songs

@@ -97,7 +97,8 @@ read, and the rest load. A package whose id was already found is skipped and rep
 table, not a Unicode normalization crate.
 
 Each song also carries its two scores, `play` and `sing` (0 to 10): a package's from its manifest's
-`suitability` and `lyrics_suitability`, a loose file's from the check below.
+`suitability` and `lyrics_suitability`, a loose file's from the check below. A third, `chords`
+(`pm_song::chord_score`), is always the check's: no package says it, so it follows the detector.
 
 **Whether each song plays is checked after the scan.** `Catalog::checker` copies the packages and
 each song's package, number and whether it still wants a score into a `Checker`, which can be sent
@@ -105,7 +106,7 @@ to a thread; `Checker::run` reads and prepares every song as `Package::load` wou
 catalog's order, and reports a `Checked`: `Playable::Yes` or `Playable::No(reason)`, the reason
 being the error opening it gives, and, for a song whose package did not say, its two scores
 (`spec::score` and `spec::score_lyrics`, a loose file with the parts `spec::suggested_entry`
-suggests, which is also its part count), its length and how many parts it has. The catalog records
+suggests, which is also its part count), its length and how many parts it has; and for every song that plays, its chord score. The catalog records
 them with `set_checked`, which only fills in what was missing (a song not yet reported is
 `Playable::Unchecked`); `unplayable()` counts the songs that do not play. Nothing is cached on
 disk.

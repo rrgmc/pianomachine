@@ -224,9 +224,10 @@ pub fn lane_bass(value: Option<&str>) -> Result<(Letter, LaneBass)> {
 }
 
 /// A lane and what it is drawn as from `--lane-instrument`, such as `C:guitar`, or `A:staff` for
-/// a lane of notes on a staff (a lane of notes drawn as anything but keys or a staff draws keys).
+/// a lane of notes on a staff (a lane of notes drawn as anything but keys or a staff draws keys),
+/// or `D:sheet` for a lane of lyrics as a chord sheet.
 pub fn lane_instrument(value: Option<&str>) -> Result<(Letter, LaneInstrument)> {
-    let needs = "a lane and keys, guitar, ukulele, staff or names";
+    let needs = "a lane and keys, guitar, ukulele, staff, names or sheet";
     let (lane, drawn) = lane_and("--lane-instrument", value, needs)?;
     let drawn = LaneInstrument::from_name(drawn)
         .with_context(|| format!("--lane-instrument needs {needs}, such as C:guitar"))?;

@@ -311,6 +311,30 @@ when the detector changes, so the stored numbers follow (`ANALYSIS_REVISION`).
 - **Measured on the suggested parts**: a curator's own parts may name more or less; the next scan
   does not see them.
 
+## The Builder says how far a song's detected chords can be believed
+
+**The scan keeps a confidence, 0 to 100, for the chords detected over all of a song's parts
+together**, those of its [chord sheet](display.md#the-lyrics-can-be-a-chord-sheet) (2027-01-01).
+The song page says it, as *mostly right* (85 and over), *needs checking by ear* (75 and over) or
+*often wrong*, and the Songs page's *Chords* filters by the first and the last. The player says the
+same over the sheet.
+
+- **Why**: a band picking a song for a rehearsal wants to know whether its sheet will be right, and
+  nothing said so. The person asked whether a score could, and for it to come first.
+- **It rates the detection, not the song**: it is the detector's own doubt, so it needs no chart,
+  and it costs one detection. In songs that do carry a chart it follows how right the chords are
+  better than any other measure tried
+  ([the research](../research/chord-detection.md#how-sure-the-detector-is)).
+- **The app's song list shows it too**, as **Chords** beside *Play* and *Sing*, 0 to 10 as they are
+  (2027-01-01), asked for on trying the sheet. The percent's tenth is rounded so that 9 is *mostly
+  right*, 8 *check by ear* and 7 *often wrong*; a song with its own chart gets 10. **The app works
+  it out** as it checks that each song plays, and a package does not say it: songs packaged before
+  get it, and it follows every improvement of the detector.
+- **Apart from *Chords shown***, which says how much of a song the lanes name chords over in one
+  part. A song can show chords all through and have many of them wrong.
+- **Shown, never scored**, as the other chord stats: it moves no suitability and changes no
+  package.
+
 ## The curator's rating is the Builder's "Your score"
 
 **KaraokeMachine's *your score*, 0–10, is the curator's rating that the suitability takes as its

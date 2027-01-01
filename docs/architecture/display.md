@@ -273,6 +273,30 @@ the middle of the lane; each line centered and, when wider than the lane less it
 drawn smaller with `Text::draw_scaled` (`lyrics::fit`, with no SDL), its wipe and chords scaled
 with it.
 
+Drawn as a sheet (`LaneInstrument::Sheet`, which only a lane of lyrics offers;
+`LyricsView::sheet`), the lane is `sheet.rs`'s. `sheet::arrange` lays the whole song out, with no
+SDL: rows of words with their chords (`chords_over`, then up to `TAIL_MOST` chords after the last
+word) and rows of chords alone, put one under the other by `flow`. A verse is a page of the file's
+own when its pages hold three lines or more on average, else what follows a five-second rest. A
+last syllable counts as sung for 1.5 s at most (`HELD_US`): files hold one through a turnaround,
+whose chords would be crammed over it. The scale keeps `ROWS_IN_SIGHT` rows in the height, fewer or
+more by `SheetSize::share` (`Chord sheet letters`, `DisplaySettings::sheet_size`), and 95
+lines in 100 whole in the width; the rest are shrunk alone.
+
+`Sheet::offset(now, height)` is a function of the song's time alone, so a seek needs no state:
+`place` runs evenly from halfway between a row and the one before, as it starts, to halfway to the
+next, so a row is at its middle halfway through its time, and `offset` puts that in the middle of
+the lane, taking its mean over two seconds either side, weighted to now, so that the pace does not
+jump from line to line.
+
+The font is `text::even`'s, a monospace one of the system's, loaded at 2.8 times the text, times
+the size's share, when a sheet is first drawn at that size (`App::sheet_text`), and drawn smaller to
+fit.
+
+`Screen::sheet_chords` makes the chords once for a look (`SheetLook`: source and triads only) and a
+chord part, and the layout is kept until its size, font or chords change. The screen is made for
+one song and one transposition, so neither is in the key.
+
 ## Chords on the lanes
 
 **The chord part** is one part whose detected chords stand for the song's where a lane's own do

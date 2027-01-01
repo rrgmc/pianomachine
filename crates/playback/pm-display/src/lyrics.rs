@@ -22,6 +22,7 @@ use pm_song::{ChordMark, LyricLine, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
+use crate::sheet::SheetView;
 use crate::text::Text;
 
 /// Which chords are drawn over the lyrics: none, the song's own chart, or the chords found in its
@@ -68,6 +69,9 @@ pub struct LyricsView<'a> {
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one
     /// line side by side.
     pub two_lines: bool,
+    /// The lyrics' lane drawn as [a chord sheet](crate::sheet), and how; `None` draws the two
+    /// rows there.
+    pub sheet: Option<SheetView<'a>>,
 }
 
 /// Room above and below the line in the lyrics row, in pixels.
@@ -77,17 +81,17 @@ const ROW_PAD: f32 = 6.0;
 const MARGIN: f32 = 16.0;
 
 /// The row's background, a shade darker than the falling area's.
-const ROW_BACKGROUND: Color = Color::RGB(10, 10, 14);
+pub(crate) const ROW_BACKGROUND: Color = Color::RGB(10, 10, 14);
 
 /// A line further ahead than this is not shown yet: an instrumental shows no words.
 const LEAD_US: u64 = 6_000_000;
 
 /// Text not yet sung.
-const PENDING: Color = Color::RGB(240, 240, 245);
+pub(crate) const PENDING: Color = Color::RGB(240, 240, 245);
 /// Text sung: the wipe's color, KaraokeMachine's amber.
-const SUNG: Color = Color::RGB(255, 193, 7);
+pub(crate) const SUNG: Color = Color::RGB(255, 193, 7);
 /// The line waiting on the other side, dimmer so the eye knows which is being sung.
-const WAITING: Color = Color::RGB(150, 150, 160);
+pub(crate) const WAITING: Color = Color::RGB(150, 150, 160);
 /// Chord symbols over the line being sung: apart from the words' white and amber.
 pub(crate) const CHORD: Color = Color::RGB(110, 200, 255);
 /// Chord symbols over the line waiting.
@@ -160,7 +164,7 @@ pub fn visible(song: &Song, now_us: u64) -> Vec<VisibleLine> {
 }
 
 /// How far the wipe has crossed `line` at `now_us`: syllables done, and the fraction of the next.
-fn wipe(line: &LyricLine, now_us: u64) -> (usize, f32) {
+pub(crate) fn wipe(line: &LyricLine, now_us: u64) -> (usize, f32) {
     let sung = line
         .syllables
         .iter()
