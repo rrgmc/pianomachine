@@ -717,7 +717,7 @@ fn chords_said(song: &pm_curation::model::SongDetail) -> String {
             ChordRating::Poor => "song-chords-poor",
         };
         let rated = sentence(&Said::new(rated).with("confidence", confidence));
-        named = format!("{named} {rated}");
+        named = format!("{named}; {rated}");
     }
     let marks = song.chord_marks.unwrap_or(0);
     if marks == 0 {
@@ -729,7 +729,7 @@ fn chords_said(song: &pm_curation::model::SongDetail) -> String {
             .with("agreement", agreement),
         None => Said::new("song-chords-chart").with("marks", marks),
     };
-    format!("{named} {}", sentence(&chart))
+    format!("{named}; {}", sentence(&chart))
 }
 
 /// Which channel plays the sung line, and how it was found, or why none was claimed.
