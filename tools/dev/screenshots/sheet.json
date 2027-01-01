@@ -1,0 +1,54 @@
+{
+  "package": {
+    "id": "sample-sheet",
+    "name": "Sample sheet",
+    "version": "1"
+  },
+  "songs": [
+    {
+      "midi": "songs/jingle.mid",
+      "number": 1,
+      "title": "Jingle Bells",
+      "file": "",
+      "duration_ms": 0,
+      "parts": [
+        {
+          "name": "Vibraphone",
+          "program": 11,
+          "selectors": [
+            {
+              "channel": 0
+            }
+          ]
+        },
+        {
+          "name": "String Ensemble 1",
+          "program": 48,
+          "selectors": [
+            {
+              "channel": 1
+            }
+          ]
+        },
+        {
+          "name": "Electric Bass (finger)",
+          "program": 33,
+          "selectors": [
+            {
+              "channel": 2
+            }
+          ]
+        },
+        {
+          "name": "Drums",
+          "selectors": [
+            {
+              "channel": 9
+            }
+          ]
+        }
+      ],
+      "artist": "James Lord Pierpont"
+    }
+  ]
+}

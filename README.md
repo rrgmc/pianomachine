@@ -84,8 +84,14 @@ One screen can serve the whole band, and the song fills in for whoever is missin
 
 *A lane for each player. The drummer is away, so PianoMachine plays the drums.*
 
+![A chord sheet of Jingle Bells: the words on one page with the chords over them, the line being sung highlighted in the middle](docs/images/sheet.png)
+
+*Or one chord sheet for everyone: it rolls up with the song, and marks the line and the chord.*
+
 - **A lane for each player**, up to six at once: chord shapes for the guitar, a staff or falling
   notes for the bass, the keys and the winds, a track for each drum, and the lyrics for the singer.
+- **A chord sheet**, like the paper one: the words with the chords over them, from the song's chart
+  or found in its parts. It says how far to trust the chords it found.
 - **The missing parts keep playing**: turn on **I play** for the parts the band plays, and
   PianoMachine plays the others. When the bass player is away, turn theirs off and the bass sounds.
 - **Work on the hard passage together**: loop it, slow it down, and start together on a count-in.
