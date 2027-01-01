@@ -15,8 +15,8 @@
 use std::path::{Path, PathBuf};
 
 use pm_display::{
-    Listening, LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn, StaffLine,
-    WaitChord, WaitDoubles, WaitOctaves,
+    Listening, LyricChords, LyricsPosition, PanelSection, RollChords, Scheme, ScreenOn, SheetSize,
+    StaffLine, WaitChord, WaitDoubles, WaitOctaves,
 };
 use serde::{Deserialize, Serialize};
 
@@ -545,6 +545,9 @@ pub struct DisplaySettings {
     /// Whether the lyrics above the notes take two lines, one above the other, instead of one
     /// line side by side (the View panel).
     pub lyrics_two_lines: bool,
+    /// How large the letters of a chord sheet are (the View panel), as `--sheet-size` names it:
+    /// `small`, `medium` (default) or `large`.
+    pub sheet_size: String,
     /// Whether falling notes carry their names (K).
     pub note_names: bool,
     /// Whether every note of a run of one key is named, not only the first (Shift+K).
@@ -719,6 +722,7 @@ impl Default for DisplaySettings {
             lyrics: true,
             lyrics_position: LyricsPosition::default().name().to_owned(),
             lyrics_two_lines: false,
+            sheet_size: SheetSize::default().name().to_owned(),
             note_names: true,
             repeated_names: true,
             auto_fit: true,
@@ -850,6 +854,16 @@ impl DisplaySettings {
     /// Sets where the lyrics' strip sits.
     pub fn set_lyrics_position(&mut self, position: LyricsPosition) {
         position.name().clone_into(&mut self.lyrics_position);
+    }
+
+    /// How large the letters of a chord sheet are; an unknown name is the default (`medium`).
+    pub fn sheet_size(&self) -> SheetSize {
+        SheetSize::from_name(&self.sheet_size).unwrap_or_default()
+    }
+
+    /// Sets how large the letters of a chord sheet are.
+    pub fn set_sheet_size(&mut self, size: SheetSize) {
+        size.name().clone_into(&mut self.sheet_size);
     }
 
     /// Where the play line stands on a staff lane; an unknown name is the default (`25`).
@@ -1401,6 +1415,16 @@ mod tests {
         display.set_window_rect(rect);
         assert_eq!((display.x, display.y), (Some(-1600), Some(120)));
         assert_eq!(display.window_rect(), rect);
+    }
+
+    #[test]
+    fn the_chord_sheet_s_size_is_kept_by_its_name() {
+        let mut display = DisplaySettings::default();
+        assert_eq!(display.sheet_size(), SheetSize::Medium);
+        display.set_sheet_size(SheetSize::Large);
+        assert_eq!(display.sheet_size, "large");
+        let unknown: DisplaySettings = serde_json::from_str(r#"{"sheet_size": "huge"}"#).unwrap();
+        assert_eq!(unknown.sheet_size(), SheetSize::Medium);
     }
 
     #[test]

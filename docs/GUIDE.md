@@ -594,7 +594,7 @@ its values in the list's place, the current one checked:
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (on a staff) | **Auto**, **Treble** or **Bass**, and on a lane of notes **Grand** |
 | **Simplify** (notes) | **As written** (the default), or **Repeats and octaves merged**: a key struck again and again in the same chord falls as one long note, a dark cut across it at each strike, and of a chord's keys of one letter only the lowest is drawn. For an accompaniment that strums or picks a chord over and over, or doubles it in octaves: the same chords, with far fewer notes to read. The sound is untouched; a lane with the tune is best left as written, as its repeated notes would merge too |
-| **Simplify** (a chord sheet) | **Whole chords**, or **No sevenths or basses**: `G7/B` is written `G`. A new lane of lyrics starts with the second when the song has no chart, since a detected seventh or bass is wrong more often |
+| **Simplify** (a chord sheet) | **Whole chords** (the default), or **No sevenths or basses**: `G7/B` is written `G`. A detected seventh or bass is wrong more often than the rest of the chord |
 | **Drums** (notes, with a drum part on the lane) | **By drum** (the default), six tracks: every hi-hat on one, every tom on one, and so on; or **Every sound**, a track for each of the thirteen drum sounds |
 | **Rename** | Type the name, then **Enter** |
 | **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard. A lane with parts on it, or of chords or lyrics, asks first: the row reads **Sure? Remove lane**, and a second click removes it |
@@ -1180,7 +1180,7 @@ The **View** panel has what the screen shows:
 
 | Section | Holds |
 |---|---|
-| **Lyrics** | Show the lyrics, two lines above the notes, chords over the lyrics (off, the chart or the chord part) |
+| **Lyrics** | Show the lyrics, two lines above the notes, chords over the lyrics (off, the chart or the chord part), the size of a chord sheet's letters |
 | **Falling notes** | Note names, name repeated notes, color by pitch, part or octave, the color guide, softer colors, note strength, darken struck notes |
 | **Chords** | Chords on the lanes, the last chord in the corner, chord keys in note colors, chord names in root colors, note names on a guitar's neck, the slash chord bass, and the chord you play and its split (with MIDI only) |
 | **Keyboard** | Fit to what is playing, and your own keyboard and its size (with MIDI only) |
@@ -1290,12 +1290,13 @@ stands, its words turning amber as they are sung, and the chord sounding is lit.
 
 - **It is one long page**, in a typed page's letters, which are all as wide, with a blank line
   between lines. It rolls up steadily as the song plays, keeping the line being sung in the
-  middle, from the first to the last. The letters are larger in a larger lane, and smaller where the song's lines would not fit across.
+  middle, from the first to the last. It always follows the song: a click, the wheel or a finger
+  does not move it.
+- **Chord sheet letters** in the View panel (`--sheet-size small|medium|large`; medium at first)
+  sets how large the letters are. They also grow with the lane, and shrink where the song's lines
+  would not fit across: in a song of long lines, *large* may be little larger than *medium*.
 - **Chords with no words** are there too: a turnaround after its line's last word, and an intro, a
   solo or an ending as rows of chords.
-- **Click a line** to go there. **Scroll the sheet** with the wheel or a finger to look elsewhere;
-  it goes back to the song after six seconds of playing, and stays where you put it while the
-  song is paused.
 - **The line at the top** says the song's key, where its chords come from and, for detected
   ones, how far to trust them: **mostly right**, **check them by ear**, or **often wrong in this
   song**. A chord in a **dimmer color** is a guess: check it first. A key marked *estimated* is

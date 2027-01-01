@@ -1718,7 +1718,6 @@ impl Screen {
         self.lane_wait.borrow_mut().clear();
         self.box_spots.borrow_mut().clear();
         self.lane_spots.borrow_mut().clear();
-        self.sheet.borrow_mut().forget();
         self.row_spots.borrow_mut().clear();
         self.layout_spot.set(None);
         self.lane_boxes_drawn.borrow_mut().clear();
@@ -3299,7 +3298,7 @@ impl Screen {
                         let head = sheet::head(crate::words::messages(overlay.locale), &chords);
                         let mut state = self.sheet.borrow_mut();
                         let song = (s.song, &*chords, head.as_str());
-                        let fonts = (page.font, text.small());
+                        let fonts = (page.font, page.size, text.small());
                         sheet::draw(canvas, fonts, song, now_us, rect, &mut state)?;
                         continue;
                     }
@@ -4327,23 +4326,6 @@ impl Screen {
                 ..span
             })
             .collect()
-    }
-
-    /// When the row of the lyrics' sheet the last frame drew at `(x, y)`, in the stage's pixels,
-    /// starts: a click there goes to it.
-    pub fn sheet_row_hit(&self, x: f32, y: f32) -> Option<u64> {
-        self.sheet.borrow().row_hit(x, y)
-    }
-
-    /// Whether the last frame drew the lyrics' sheet at `(x, y)`, in the stage's pixels.
-    pub fn on_sheet(&self, x: f32, y: f32) -> bool {
-        self.sheet.borrow().covers(x, y)
-    }
-
-    /// Scrolls the lyrics' sheet by `pixels`, down when positive; it follows the song again once
-    /// the song has gone on a while.
-    pub fn scroll_sheet(&self, pixels: f32) {
-        self.sheet.borrow_mut().scroll_by(pixels);
     }
 
     /// Draws the chords of each lane of chords of `frames` (of `kinds`) as cards falling onto its

@@ -2693,17 +2693,21 @@ lane's *Drawn as*, **Sheet** beside **Karaoke**, the two rows a lane of lyrics h
 - **Why**: in amateur band rehearsals everyone plays from such a sheet. The person asked for one
   that follows the song.
 - **One page, rolling up**: one column, in letters all as wide, a blank line between lines, moving
-  at a steady pace with the song. The first cut, the
-  same day, stood still, fitting the whole song in up to four columns of smaller letters, and
+  at a steady pace with the song. The first cut, the same day, stood still, fitting the whole song in up to four columns of smaller letters, and
   turned a column at a time. On trying it the person asked for a single column, larger letters,
   more room between lines, a smooth scroll and a monospace font, as the sheets their band uses
   have.
 - **The line being sung stays in the middle**, give or take half a line, the first and the last
   too, with blank over the one and under the other. The person asked for it on the second trial,
   where it stood three tenths down; and for margins at the sides, now 7% of the width each.
-- **The letters follow the lane**: five or six lines are in sight, so a larger window has larger
-  letters, up to 2.8 times the app's text. Where the song's lines would not fit across, they are
-  smaller instead; the longest few are shrunk alone, so one long line does not shrink the rest.
+- **The letters follow the lane, and a setting**: five or six lines are in sight, so a larger
+  window has larger letters. Where the song's lines would not fit across, they are smaller
+  instead; the longest few are shrunk alone, so one long line does not shrink the rest. *Chord
+  sheet letters* in the View panel, asked for on a trial, makes them *small* (0.7 times), *medium*
+  (the default, up to 2.8 times the app's text) or *large* (1.4 times). It is the app's, as it suits
+  the reader and the screen rather than a song. **No fourth size**: in about 1,400 songs, in a
+  window 1,728 wide, *large* is held back by the lines' width in half of them, and 1.8 times would
+  be in eight of ten.
 - **The system's own monospace font**, as the app's other text is the system's; the other font
   where there is none.
 - **Chords without words are written**: up to four after the line's last word, as paper sheets
@@ -2718,9 +2722,11 @@ lane's *Drawn as*, **Sheet** beside **Karaoke**, the two rows a lane of lyrics h
   chords in words, and a chord more likely wrong than most is drawn dimmer. A band that trusts a
   wrong chord learns it wrong. The first cut put a **?** after the name, which was read as part of
   it.
-- **Detected chords start as triads**: against charts, triads were right 85% of the time, sevenths
-  80% and a slash chord's bass 60%. *Whole chords* is one choice away, and a chart's chords start
-  whole.
+- **Whole chords at first**, detected or not, as the person asked on trying it. The first cut
+  started detected ones as triads, which against charts were right 85% of the time, sevenths 80%
+  and a slash chord's bass 60%. *No sevenths or basses* is one choice away.
+- **It only follows the song**: a click on a line does not go there, and neither wheel nor finger
+  scrolls it. The first cut did both; the person asked for neither, as no other view does it.
 - **Spelled by the key**, the file's or an estimate: `Ab` in F, `G#` in E. As on
   [a staff](#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways), a file that writes C major alone is taken to
   write none. An estimate is one key for the whole song, so a song that changes key and does not

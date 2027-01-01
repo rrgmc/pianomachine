@@ -408,14 +408,7 @@ pub fn apply(
 
     for &(letter, kind) in &args.kinds {
         let (shows, from) = shows(letter, kind, has_chart, has_lyrics)?;
-        let lane = built[letter.index()].get_or_insert_with(|| {
-            let mut lane = Lane::new(shows);
-            // As the Lanes panel makes one: a sheet of detected chords starts with simple ones.
-            if shows == LaneShows::Lyrics && !has_chart {
-                lane.simplify = LaneSimplify::On;
-            }
-            lane
-        });
+        let lane = built[letter.index()].get_or_insert_with(|| Lane::new(shows));
         lane.shows = shows;
         if shows == LaneShows::Chords {
             lane.from = from;

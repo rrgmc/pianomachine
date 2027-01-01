@@ -25,6 +25,7 @@ use crate::frame::{PanelId, clock};
 use crate::lane::Letter;
 use crate::lyrics::LyricChords;
 use crate::roll_chords::RollChords;
+use crate::sheet::SheetSize;
 use crate::staff_roll::StaffLine;
 use crate::text::Text;
 use crate::ui::{self, Align, Glyph, Kind, Layer, Scale, SidePanel, Size, Style, theme};
@@ -314,6 +315,8 @@ pub enum SideHit {
     LyricsTwoLines,
     /// Where the lyrics' strip sits: at the top or at the bottom.
     LyricsPosition(LyricsPosition),
+    /// How large the letters of a chord sheet are.
+    SheetSize(SheetSize),
     /// The chord that last reached the keys named or not.
     LastChord,
     /// The hit line above the keys on or off.
@@ -465,6 +468,8 @@ pub struct PanelState {
     pub lyrics_two_lines: bool,
     /// Where the lyrics' strip sits; `None` where the screen always puts them in one place.
     pub lyrics_position: Option<LyricsPosition>,
+    /// How large the letters of a chord sheet are.
+    pub sheet_size: SheetSize,
     /// Whether the chord that last reached the keys is named.
     pub last_chord: bool,
     /// Whether the song has a chord part, so the lyrics can show its chords. The chord part itself
@@ -1638,6 +1643,18 @@ fn view(rows: &mut Rows, state: &PanelState) {
                 offered.iter().map(|&l| w(lyric_chords_key(l))).collect(),
                 offered.iter().position(|&l| l == c.chords),
                 offered.iter().map(|&l| SideHit::LyricChords(l)).collect(),
+            ),
+        );
+        rows.row(
+            &w("panel-sheet-size"),
+            Some(&w("panel-sheet-size-hint")),
+            Control::Choice(
+                SheetSize::ALL.iter().map(|&s| w(s.key())).collect(),
+                SheetSize::ALL.iter().position(|&s| s == state.sheet_size),
+                SheetSize::ALL
+                    .iter()
+                    .map(|&s| SideHit::SheetSize(s))
+                    .collect(),
             ),
         );
     });

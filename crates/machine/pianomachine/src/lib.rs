@@ -263,7 +263,7 @@ use pm_display::{BandView, PartsBand};
 use pm_display::{
     BrowserHit, BrowserLayout, ColorGuide, ControlHit, Controls, DrumTrack, DrumTracks,
     HelpSection, HelpSheet, LyricChords, LyricsPosition, LyricsView, Overlay, PartLine,
-    PlayedChords, QrMatrix, Scheme, Screen, Shown, StaffLine, Text,
+    PlayedChords, QrMatrix, Scheme, Screen, SheetSize, Shown, StaffLine, Text,
 };
 use pm_machine_core::compact::Fit;
 use pm_machine_core::lanes::{ByLetter, Lane, Lanes, NewLaneRefused};
@@ -289,7 +289,7 @@ const SEEK_STEP_US: u64 = 5_000_000;
 /// How much larger lyrics are than the rest of the text.
 const LYRICS_SCALE: f32 = 1.6;
 
-/// The largest the words of the lyrics' sheet are drawn, beside the text: a sheet is read from a
+/// The largest the words of the lyrics' sheet of medium letters are drawn, beside the text: a sheet is read from a
 /// music stand's distance, and a smaller lane draws it smaller.
 const SHEET_SCALE: f32 = 2.8;
 
@@ -572,7 +572,7 @@ const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] 
                      [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names|sheet]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--licenses] [--metronome] [--no-count-in] [--click-volume PERCENT] \
-                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--parts-band on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
+                     [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--sheet-size small|medium|large] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--parts-band on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--staff-durations on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
@@ -640,6 +640,8 @@ struct Args {
     hit_line: bool,
     /// Where the play line stands on a staff lane at the start (`--staff-line`).
     staff_line: StaffLine,
+    /// How large the letters of a chord sheet are at the start (`--sheet-size`).
+    sheet_size: SheetSize,
     /// Whether All parts is a grid of a box per kind of instrument at the start
     /// (`--every-grid`).
     every_grid: bool,
@@ -929,6 +931,7 @@ fn parse_args(
         beat_lines: settings.display.beat_lines,
         hit_line: settings.display.hit_line,
         staff_line: settings.display.staff_line(),
+        sheet_size: settings.display.sheet_size(),
         every_grid: settings.display.every_grid,
         grid_speed: settings.display.grid_speed,
         grid_drums: settings.display.grid_drums,
@@ -1261,6 +1264,14 @@ fn parse_args(
                     .and_then(|s| s.to_str())
                     .and_then(StaffLine::from_name)
                     .context("--staff-line needs 25, 33 or 50")?;
+            }
+            Some("--sheet-size") => {
+                args.sheet_size = it
+                    .next()
+                    .as_ref()
+                    .and_then(|s| s.to_str())
+                    .and_then(SheetSize::from_name)
+                    .context("--sheet-size needs small, medium or large")?;
             }
             Some("--every-grid") => {
                 args.every_grid = match it.next().as_ref().and_then(|s| s.to_str()) {
@@ -2642,6 +2653,8 @@ struct App {
     lyric_text: Text,
     /// The font of the lyrics' sheet, loaded the first time one is drawn.
     sheet_text: std::cell::OnceCell<Text>,
+    /// How large the letters of a chord sheet are (the View panel).
+    sheet_size: SheetSize,
     /// Whether lyrics are drawn.
     lyrics_shown: bool,
     /// Whether the lyrics above the notes take two lines, one above the other (the View panel).
@@ -2915,8 +2928,6 @@ struct App {
     panel_scroll: f32,
     /// Whether the finger on the screen pressed on the side panel, so a drag scrolls it.
     drag_on_panel: bool,
-    /// Whether the finger came down on the lyrics' sheet, which a drag then scrolls.
-    drag_on_sheet: bool,
     /// A folder to ask for, which the main loop does with the system's dialog.
     folder_wanted: Option<FolderFor>,
     /// The folder dialog open, and what its answer is for.
@@ -4518,9 +4529,11 @@ impl App {
                 from: lane.from,
                 plain: lane.simplify == pm_display::LaneSimplify::On,
             },
-            font: self
-                .sheet_text
-                .get_or_init(|| pm_display::text::even(TEXT_PT * SHEET_SCALE * self.scale.px)),
+            size: self.sheet_size,
+            font: self.sheet_text.get_or_init(|| {
+                let pt = TEXT_PT * SHEET_SCALE * self.sheet_size.share();
+                pm_display::text::even(pt * self.scale.px)
+            }),
         })
     }
 
@@ -5685,6 +5698,7 @@ impl App {
                 .map(|g| g == Grouping::ByChannel),
             click_volume: self.practice.click_volume,
             lyrics_two_lines: self.lyrics_two_lines,
+            sheet_size: self.sheet_size,
             lyrics_position: self
                 .compact()
                 .then(|| self.settings.display.lyrics_position()),
@@ -6152,11 +6166,6 @@ impl App {
             if shows != LaneShows::Notes {
                 lanes.edit(letter, |lane| lane.from = from);
             }
-            // Detected sevenths and basses are wrong more often than triads are, so a sheet of
-            // them starts without.
-            if shows == LaneShows::Lyrics && from == ChordsFrom::Detected {
-                lanes.edit(letter, |lane| lane.simplify = pm_display::LaneSimplify::On);
-            }
             Some(letter)
         });
         match made {
@@ -6456,6 +6465,7 @@ impl App {
             SideHit::LastChord => self.toggle_last_chord(),
             SideHit::HitLine => self.toggle_hit_line(),
             SideHit::StaffLine(line) => self.set_staff_line(line),
+            SideHit::SheetSize(size) => self.set_sheet_size(size),
             SideHit::EveryGrid => self.toggle_every_grid(),
             SideHit::GridSpeed => self.toggle_grid_speed(),
             SideHit::GridDrums => self.toggle_grid_drums(),
@@ -7741,13 +7751,6 @@ impl App {
             self.start_lane_naming(letter);
             return;
         }
-        // A line of the lyrics' sheet: the song goes there.
-        if self.screen.on_sheet(x, y) {
-            if let Some(at) = self.screen.sheet_row_hit(x, y) {
-                self.send(Command::Seek(at));
-            }
-            return;
-        }
         if let Some(track) = self.pad_hit(size, x, y) {
             self.toggle_drum_muted(track);
             return;
@@ -7813,11 +7816,6 @@ impl App {
             && pm_display::ui::inside(band, x, y)
         {
             loaded.band.scroll_by(-steps, shape);
-            return;
-        }
-        if self.screen.on_sheet(x - frame.stage.x, y - frame.stage.y) {
-            let line = self.lyric_text.line_height() * 2.0;
-            self.screen.scroll_sheet(-(steps as f32) * line);
         }
     }
 
@@ -7857,9 +7855,6 @@ impl App {
             .lane_menu_popup(&frame)
             .is_some_and(|menu| menu.covers(x, y));
         self.drag_on_panel = self.on_panel(&frame, x, y) || on_shapes || on_menu;
-        self.drag_on_sheet = !self.drag_on_panel
-            && !frame.covers(x, y)
-            && self.screen.on_sheet(x - frame.stage.x, y - frame.stage.y);
         let on_color_drag = self
             .parts_panel(&frame)
             .and_then(|parts| parts.hit(x, y))
@@ -7910,8 +7905,7 @@ impl App {
     /// The song list's line and a panel's are a pixel, so they follow the finger rather than
     /// jumping a line at a time.
     fn drag_line(&self) -> f32 {
-        let by_pixel = self.browsing || self.drag_on_panel || self.drag_on_sheet;
-        if self.licenses.is_some() || (by_pixel && !self.list_open()) {
+        if self.licenses.is_some() || ((self.browsing || self.drag_on_panel) && !self.list_open()) {
             1.0
         } else {
             self.text.line_height() + 8.0
@@ -7941,8 +7935,6 @@ impl App {
             self.scroll_lane_menu(-(lines as f32));
         } else if self.drag_on_panel {
             self.scroll_panel(-(lines as f32));
-        } else if self.drag_on_sheet {
-            self.screen.scroll_sheet(-(lines as f32));
         }
     }
 
@@ -8309,6 +8301,19 @@ impl App {
             "notice-hit-line-on"
         } else {
             "notice-hit-line-off"
+        }));
+    }
+
+    /// How large the letters of a chord sheet are (the View panel), remembered. The sheet's font is
+    /// loaded at the new size when it is next drawn.
+    fn set_sheet_size(&mut self, size: SheetSize) {
+        self.sheet_size = size;
+        self.sheet_text = std::cell::OnceCell::new();
+        self.remember(|s| s.display.set_sheet_size(size));
+        self.notify(say(match size {
+            SheetSize::Small => "notice-sheet-size-small",
+            SheetSize::Medium => "notice-sheet-size-medium",
+            SheetSize::Large => "notice-sheet-size-large",
         }));
     }
 
@@ -10232,6 +10237,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         beat_lines: args.beat_lines,
         hit_line: args.hit_line,
         staff_line: args.staff_line,
+        sheet_size: args.sheet_size,
         every_grid: args.every_grid,
         grid_speed: args.grid_speed,
         grid_drums: args.grid_drums,
@@ -10339,7 +10345,6 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         lane_naming: None,
         panel_scroll: 0.0,
         drag_on_panel: false,
-        drag_on_sheet: false,
         fling: None,
         pressed_note: None,
         song_key: None,

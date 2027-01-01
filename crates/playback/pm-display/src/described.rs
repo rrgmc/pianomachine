@@ -29,6 +29,7 @@ use crate::panels::{
     SidePanelLayout, pad_to_target,
 };
 use crate::roll_chords::RollChords;
+use crate::sheet::SheetSize;
 use crate::staff_roll::StaffLine;
 use crate::text::Text;
 use crate::ui::{Scale, SidePanel};
@@ -459,6 +460,7 @@ impl SideHit {
             Self::SecondWaitLane(_) => "second-wait-lane",
             Self::LyricsTwoLines => "lyrics-two-lines",
             Self::LyricsPosition(_) => "lyrics-position",
+            Self::SheetSize(_) => "sheet-size",
             Self::LastChord => "last-chord",
             Self::HitLine => "hit-line",
             Self::StaffLine(_) => "staff-line",
@@ -613,6 +615,7 @@ impl SideHit {
             ]);
         }
         hits.extend(LyricsPosition::ALL.map(Self::LyricsPosition));
+        hits.extend(SheetSize::ALL.map(Self::SheetSize));
         hits.extend(StaffLine::ALL.map(Self::StaffLine));
         hits.extend(WaitOctaves::ALL.map(Self::WaitOctaves));
         hits.extend(WaitChord::ALL.map(Self::WaitChord));
@@ -651,6 +654,7 @@ impl SideHit {
             | Self::NoteTiming(up)
             | Self::MidiLevel(up) => step(up),
             Self::LyricsPosition(position) => Some(position.name()),
+            Self::SheetSize(size) => Some(size.name()),
             Self::StaffLine(line) => Some(line.name()),
             Self::WaitOctaves(octaves) => Some(octaves.name()),
             Self::WaitChord(chord) => Some(chord.name()),
