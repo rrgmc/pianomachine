@@ -671,8 +671,9 @@ impl Drop for Client {
     }
 }
 
-/// The command thread: each request in turn, failed at once while the app is away (and the live
-/// channel woken to look for it).
+/// The command thread: each request in turn, failed at once while the app is away, and the live
+/// channel then woken to look for it. The answer goes first, so that it is heard before whatever
+/// the new attempt finds.
 fn send_requests(
     api: &Api,
     asked: &Receiver<Request>,
@@ -684,14 +685,17 @@ fn send_requests(
         if shared.stopped.load(Ordering::Relaxed) {
             return;
         }
-        let result = if shared.online.load(Ordering::Relaxed) {
+        let online = shared.online.load(Ordering::Relaxed);
+        let result = if online {
             api.send(&request)
         } else {
-            let _ = wake.send(());
             Err(Failure::Away)
         };
         if tell.send(Heard::Answer { request, result }).is_err() {
             return;
+        }
+        if !online {
+            let _ = wake.send(());
         }
     }
 }
