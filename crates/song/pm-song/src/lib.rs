@@ -26,8 +26,8 @@ use std::path::Path;
 pub use bend::{Bend, BendPoint, BentKey};
 pub use chords::{
     Agreement, Chord, ChordKind, ChordRating, ChordSpan, ChordSymbol, Detector, Gate, RatedChord,
-    RatedChords, Windows, agreement, chord_at, detect_parts, name_held, rate_chords, read_chart,
-    read_symbol, struck_parts,
+    RatedChords, Windows, agreement, chord_at, chord_score, detect_parts, name_held, rate_chords,
+    read_chart, read_symbol, struck_parts,
 };
 pub use fixes::{
     BEND_CENTER, CC_BANK_SELECT_LSB, CC_BANK_SELECT_MSB, CC_VOLUME, CHANNELS, FIRST_KIT_BANK, Fix,

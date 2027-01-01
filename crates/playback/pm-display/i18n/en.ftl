@@ -119,12 +119,15 @@ browser-column-title = Title
 browser-column-artist = Artist
 browser-column-play = Play
 browser-column-sing = Sing
+browser-column-chords = Chords
 browser-column-length = Length
 browser-column-parts = Parts
 # How well a song suits playing along, and its words singing along, each out of 10.
 browser-score-play = Play { $play }
 browser-score-sing = Sing { $sing }
 browser-score-both = Play { $play } · Sing { $sing }
+# How good a chord sheet of the song would be, out of 10.
+browser-score-chords = Chords { $chords }
 browser-parts = { $count ->
     [one] { $count } part
    *[other] { $count } parts

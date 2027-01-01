@@ -586,6 +586,9 @@ pub struct SongRowDto {
     /// How well its words serve singing along, 0 to 10, once known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sing: Option<u8>,
+    /// How good a chord sheet of it would be, 0 to 10, once known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chords: Option<u8>,
 }
 
 /// A page of the song list: `GET /songs`.

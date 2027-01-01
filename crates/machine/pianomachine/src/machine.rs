@@ -639,6 +639,7 @@ impl App {
                     },
                     play: song.play,
                     sing: song.sing,
+                    chords: song.chords,
                 }
             })
             .collect();

@@ -351,6 +351,7 @@ fn browser_row(row: &SongRowDto) -> BrowserRow {
         problem: row.problem.clone(),
         play: row.play,
         sing: row.sing,
+        chords: row.chords,
     }
 }
 

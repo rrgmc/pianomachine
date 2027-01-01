@@ -1288,13 +1288,13 @@ to **Sheet** (`--lane-type D:lyrics --lane-instrument D:sheet`). The whole song 
 the chords over the letters they are played on. The line being sung is highlighted where it
 stands, its words turning amber as they are sung, and the chord sounding is lit.
 
-- **The size and the columns** follow the lane, so that the whole song shows at once if it can. In
-  a longer song the columns turn one at a time, the next one always in sight; in a narrow lane the
-  one column scrolls.
+- **It is one long page**, in a typed page's letters, which are all as wide, with a blank line
+  between lines. It rolls up steadily as the song plays, the line being sung near the top. The
+  letters are larger in a larger lane, and smaller where the song's lines would not fit across.
 - **Chords with no words** are there too: a turnaround after its line's last word, and an intro, a
   solo or an ending as rows of chords.
 - **Click a line** to go there. **Scroll the sheet** with the wheel or a finger to look elsewhere;
-  it follows the song again after six seconds of playing, and stays where you put it while the
+  it goes back to the song after six seconds of playing, and stays where you put it while the
   song is paused.
 - **The line at the top** says the song's key, where its chords come from and, for detected
   ones, how far to trust them: **mostly right**, **check them by ear**, or **often wrong in this
@@ -1508,11 +1508,15 @@ and the parts; in landscape the search field moves up into the title row, so mor
   packages share one **Packages** chip, and if that is still too many, the favorites folders one
   **Favorites** chip. Tap or click it to pick the package or folder from a list; the chip then
   shows its name, lit. **Ctrl+Left** and **Ctrl+Right** still step through every one.
-- Each song shows its two **scores**, 0 to 10: **Play**, how well it suits playing along, and
+- Each song shows its **scores**, 0 to 10: **Play**, how well it suits playing along, and
   **Sing**, how well its words serve singing along. They are the same scores
   [Open a file](#opening-a-midi-or-kar-file) shows. A packaged song shows what its curator scored
   it; a loose file from a folder is scored in the background soon after the app starts, so its
   scores appear a moment later. A song with no words shows no Sing score.
+- **Chords**, 0 to 10, is how good the song's [chord sheet](#the-chord-sheet) would be: **9** and
+  **10** mostly right, **8** to be checked by ear, **7** and under often wrong. A song with a
+  chord chart of its own gets **10**. The app works it out for every song, packaged or not, soon
+  after it starts.
 - The **Language** button after the packages lists the languages the songs are sung in, each
   with how many songs, and shows only the songs in the one you pick, under whichever filter is on;
   **Every language** shows them all again. **Ctrl+Up** and **Ctrl+Down** step through the

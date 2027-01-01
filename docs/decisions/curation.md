@@ -325,6 +325,11 @@ same over the sheet.
   and it costs one detection. In songs that do carry a chart it follows how right the chords are
   better than any other measure tried
   ([the research](../research/chord-detection.md#how-sure-the-detector-is)).
+- **The app's song list shows it too**, as **Chords** beside *Play* and *Sing*, 0 to 10 as they are
+  (2027-01-01), asked for on trying the sheet. The percent's tenth is rounded so that 9 is *mostly
+  right*, 8 *check by ear* and 7 *often wrong*; a song with its own chart gets 10. **The app works
+  it out** as it checks that each song plays, and a package does not say it: songs packaged before
+  get it, and it follows every improvement of the detector.
 - **Apart from *Chords shown***, which says how much of a song the lanes name chords over in one
   part. A song can show chords all through and have many of them wrong.
 - **Shown, never scored**, as the other chord stats: it moves no suitability and changes no

@@ -28,7 +28,7 @@ use crate::{Note, Parts, Song};
 
 mod confidence;
 
-pub use confidence::{ChordRating, RatedChord, RatedChords, rate_chords};
+pub use confidence::{ChordRating, RatedChord, RatedChords, chord_score, rate_chords};
 
 /// A chord's quality.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

@@ -43,6 +43,10 @@ pub struct CatalogSong {
     /// How well its words serve singing along, 0 to 10, the same way. `None` when it has no words,
     /// or until it is known.
     pub sing: Option<u8>,
+    /// How good a chord sheet of it would be, 0 to 10 ([`pm_song::chord_score`]): always what the
+    /// [`Checker`] worked out, as no package says. `None` when it has no chords, or until it is
+    /// known.
+    pub chords: Option<u8>,
     /// Title and artist, [`fold`]ed, for searching.
     folded: String,
 }
@@ -68,6 +72,7 @@ impl CatalogSong {
             key: format!("{package}#{number}"),
             play: None,
             sing: None,
+            chords: None,
             folded,
         }
     }
@@ -108,6 +113,8 @@ pub struct Checked {
     /// How well its words serve singing along, 0 to 10; `None` when it has no words, or when the
     /// catalog already knew.
     pub sing: Option<u8>,
+    /// How good a chord sheet of it would be, 0 to 10; `None` when it has no chords.
+    pub chords: Option<u8>,
     /// How long it plays, in milliseconds, when its package did not say.
     pub duration_ms: Option<u32>,
     /// How many parts it has, when its package did not say.
@@ -136,6 +143,7 @@ impl Checker {
                     checked.playable = match crate::prepare_as(&midi, &entry, package.grouping()) {
                         Ok(loaded) => {
                             words = !loaded.song.lyrics.is_empty();
+                            checked.chords = pm_song::chord_score(&loaded.song);
                             if package.folder {
                                 checked.duration_ms = Some(
                                     u32::try_from(loaded.song.duration_us / 1000)
@@ -406,6 +414,9 @@ impl Catalog {
         if checked.play.is_some() {
             song.play = checked.play;
             song.sing = checked.sing;
+        }
+        if checked.chords.is_some() {
+            song.chords = checked.chords;
         }
         if let Some(duration_ms) = checked.duration_ms {
             song.duration_ms = duration_ms;

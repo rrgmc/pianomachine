@@ -5,6 +5,8 @@
 //! favorites is the app's. [`BrowserLayout`] lays everything out with no drawing, so a click is
 //! mapped to what it hits without drawing.
 
+use std::borrow::Cow;
+
 use sdl3::render::{FRect, WindowCanvas};
 
 use crate::battery::{self, Battery};
@@ -51,6 +53,9 @@ pub struct BrowserRow {
     /// How well its words serve singing along, 0 to 10; `None` when it has no words, or until it
     /// is known.
     pub sing: Option<u8>,
+    /// How good a chord sheet of it would be, 0 to 10; `None` when it has no chords, or until it
+    /// is known.
+    pub chords: Option<u8>,
 }
 
 /// What a click on the song list hits.
@@ -849,11 +854,12 @@ impl BrowserLayout {
     }
 
     /// A table line's columns in `cell`: the title, the artist, how well it suits playing along,
-    /// how well its words suit singing along, the length and the parts.
+    /// how well its words suit singing along, how good a chord sheet of it is, the length and the
+    /// parts.
     ///
     /// A line too narrow for them all, as a phone's in portrait, leaves out the scores and then
     /// the artist (a column left out is zero wide), so the title keeps room to be read.
-    fn columns(&self, cell: FRect) -> [FRect; 6] {
+    fn columns(&self, cell: FRect) -> [FRect; 7] {
         let s = self.scale;
         let star = self.star_rect(cell);
         let gap = s.pt(16.0);
@@ -865,10 +871,14 @@ impl BrowserLayout {
         let room = |right: f32| (right - gap - left - gap).max(2.0);
         let enough = s.pt(240.0);
         let mut score_w = s.pt(40.0);
-        let mut sing_x = length_x - gap - score_w;
+        // The column's name is longer than the other scores'.
+        let mut chords_w = s.pt(56.0);
+        let mut chords_x = length_x - gap - chords_w;
+        let mut sing_x = chords_x - gap - score_w;
         let mut play_x = sing_x - gap - score_w;
         if room(play_x) < enough {
-            score_w = 0.0;
+            (score_w, chords_w) = (0.0, 0.0);
+            chords_x = length_x;
             sing_x = length_x;
             play_x = length_x;
         }
@@ -884,6 +894,7 @@ impl BrowserLayout {
             FRect::new(artist_x, cell.y, (words_w - title_w).max(0.0), cell.h),
             FRect::new(play_x, cell.y, score_w, cell.h),
             FRect::new(sing_x, cell.y, score_w, cell.h),
+            FRect::new(chords_x, cell.y, chords_w, cell.h),
             FRect::new(length_x, cell.y, length_w, cell.h),
             FRect::new(parts_x, cell.y, parts_w, cell.h),
         ]
@@ -1053,18 +1064,17 @@ impl BrowserLayout {
                 );
             }
             // The scores, the length and the parts, right of the words and left of the star.
-            let length = if row.duration_ms > 0 {
-                clock(u64::from(row.duration_ms) * 1000)
-            } else {
-                String::new()
-            };
-            let parts = words
-                .msg_with("browser-parts", &[("count", row.parts.into())])
-                .into_owned();
+            let length = (row.duration_ms > 0).then(|| clock(u64::from(row.duration_ms) * 1000));
+            let parts = words.msg_with("browser-parts", &[("count", row.parts.into())]);
+            let chords = (row.chords)
+                .map(|c| words.msg_with("browser-score-chords", &[("chords", c.into())]));
             let mut details = Vec::with_capacity(3);
             details.extend(scores(words, row));
-            details.push(length);
-            details.push(parts);
+            details.extend(chords.map(Cow::into_owned));
+            details.push(match length {
+                Some(length) => format!("{length} · {parts}"),
+                None => parts.into_owned(),
+            });
             let detail_w = details
                 .iter()
                 .fold(0.0_f32, |widest, line| widest.max(small.width(line)));
@@ -1238,6 +1248,7 @@ impl BrowserLayout {
             "browser-column-artist",
             "browser-column-play",
             "browser-column-sing",
+            "browser-column-chords",
             "browser-column-length",
             "browser-column-parts",
         ];
@@ -1377,14 +1388,14 @@ impl BrowserLayout {
                 }
                 continue;
             }
-            let [title, artist, play, sing, length, parts] = self.columns(cell);
+            let [title, artist, play, sing, chords, length, parts] = self.columns(cell);
             let shown = ui::fit(text, &row.title, title.w);
             songs.label(title, &shown, Size::Large, title_color, Align::Left);
             if artist.w > 0.0 {
                 let second = ui::fit(text.small(), &second, artist.w);
                 songs.label(artist, &second, Size::Small, color, Align::Left);
             }
-            for (column, score) in [(play, row.play), (sing, row.sing)] {
+            for (column, score) in [(play, row.play), (sing, row.sing), (chords, row.chords)] {
                 if let Some(score) = score.filter(|_| column.w > 0.0) {
                     songs.label(
                         column,
@@ -1685,9 +1696,10 @@ mod tests {
         let grid = layout((1280.0, 800.0), false, &[]);
         assert_eq!(table.cols, 1);
         assert!(table.rows > grid.rows, "shorter lines, more of them");
-        let [title, artist, play, sing, length, parts] = table.columns(table.cell_rect(0));
+        let [title, artist, play, sing, chords, length, parts] = table.columns(table.cell_rect(0));
         assert!(title.x < artist.x && artist.x < play.x);
-        assert!(play.x < sing.x && sing.x < length.x && length.x < parts.x);
+        assert!(play.x < sing.x && sing.x < chords.x && chords.x < length.x);
+        assert!(length.x < parts.x);
         let star = table.star_rect(table.cell_rect(0));
         assert!(parts.x + parts.w <= star.x);
         let modes: Vec<BrowserHit> = table
@@ -2306,6 +2318,7 @@ mod tests {
             problem: None,
             play: Some(9),
             sing: Some(0),
+            chords: Some(8),
         }
     }
 

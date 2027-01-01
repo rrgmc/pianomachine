@@ -194,6 +194,19 @@ fn likelihoods(scores: &[Option<Vec<f32>>], states: usize, cost: f32) -> Vec<Opt
     out
 }
 
+/// How good a chord sheet of `song` would be, 0 to 10, for a list of songs: 10 with a chart of its
+/// own, else how far its detected chords can be believed, a tenth of the percent: 9 and over is
+/// [`ChordRating::Good`] and 8 [`ChordRating::Fair`]. `None` when it has no chords.
+#[must_use]
+pub fn chord_score(song: &Song) -> Option<u8> {
+    if crate::read_chart(&song.chord_marks).is_some() {
+        return Some(10);
+    }
+    rate_chords(song)
+        .confidence
+        .map(|percent| (percent + 5) / 10)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -298,5 +311,19 @@ mod tests {
                 ChordRating::Good,
             ]
         );
+    }
+
+    #[test]
+    fn the_score_keeps_the_ratings_apart() {
+        let score = |percent: u8| (percent + 5) / 10;
+        for percent in 0..=100 {
+            let rated = match score(percent) {
+                9.. => ChordRating::Good,
+                8 => ChordRating::Fair,
+                _ => ChordRating::Poor,
+            };
+            assert_eq!(rated, ChordRating::of(percent), "{percent}");
+        }
+        assert_eq!(chord_score(&Song::default()), None);
     }
 }
