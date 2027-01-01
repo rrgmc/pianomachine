@@ -30,12 +30,13 @@ Each later milestone owns one file; `mod.rs` calls the functions each stub alrea
 `Client::start` spawns two threads. **`pm-remote-commands`** takes `Request`s off a channel and
 sends each with `reqwest`'s blocking client (3 s to connect, 3 s for the answer). While the live
 channel is down it answers each at once with `Failure::Away`, so a press on an app switched off
-says so at once instead of waiting for a timeout. **`pm-remote-events`** holds `GET /events` open
-and reads its server-sent events line by line (`SseLines`), with a 45 s idle timeout (the API's
-keep-alive comes every 15 s) and a backoff from 1 s to 30 s between attempts, starting over after
-a connection that held, as KaraokeMachine's client does; *Try again* wakes it at once. Both send
-what they hear (`Heard`: linked, lost, an event, a request's answer) back over a channel the frame
-drains once (`Remote::poll`).
+says so at once instead of waiting for a timeout. Only then does it wake the live channel to try
+again, so the answer is heard before the new attempt's result. **`pm-remote-events`** holds
+`GET /events` open and reads its server-sent events line by line (`SseLines`), with a 45 s idle
+timeout (the API's keep-alive comes every 15 s) and a backoff from 1 s to 30 s between attempts,
+starting over after a connection that held, as KaraokeMachine's client does; *Try again* wakes it
+at once. Both send what they hear (`Heard`: linked, lost, an event, a request's answer) back over a
+channel the frame drains once (`Remote::poll`).
 
 `Channel` is the seam: requests out, answers and events in. `Remote` holds a `Box<dyn Channel>`,
 so another transport (a WebSocket) could replace the two threads without touching the copy, and
