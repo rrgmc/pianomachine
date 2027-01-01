@@ -32,6 +32,19 @@ anyhow = { workspace = true }
 # `sdl3` declares it, is beside the same split in `pm-ui`'s Cargo.toml.
 [target.'cfg(not(target_os = "android"))'.dependencies]
 sdl3 = { workspace = true }
+# **SDL without its HIDAPI part everywhere but Android.** It drives game controllers, which nothing
+# here uses, and on iOS it is only the Steam Controller over Bluetooth. **Never leave it out on
+# Android**: SDL's Java (`HIDDeviceManager`) calls its native methods when the activity starts, and
+# the app would crash. No code names `sdl3-sys`; it is here and below only for its features, which
+# cargo adds to the one SDL that every crate shares.
+sdl3-sys = { workspace = true, features = ["no-sdl-hidapi"] }
+
+# **SDL without its camera part on iOS and Android.** App Store Connect refuses an app whose code can
+# reach the camera without an `NSCameraUsageDescription`, even when nothing calls that code;
+# `tools/port/machine/ios/build.sh` checks the result. **Keep it on a computer**, where
+# `pm-machine-core`'s `camera` reads QR codes through it (`scan::AVAILABLE`).
+[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
+sdl3-sys = { workspace = true, features = ["no-sdl-camera"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 sdl3 = { version = "0.23.0", default-features = false, features = [

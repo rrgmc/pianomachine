@@ -97,7 +97,15 @@ always); on iOS that is `idleTimerDisabled`.
 - **The xcframework holds the two archives as two `-library` arguments**, never one fat archive,
   since both are arm64.
 - **The frameworks are asked of rustc** (`--print native-static-libs`) and listed in
-  `OTHER_LDFLAGS`: SDL's, `AVFAudio` (cpal), `CoreMIDI` (midir) and `-liconv`.
+  `OTHER_LDFLAGS`: SDL's, `AVFAudio` (cpal), `CoreMIDI` (midir) and `-liconv`. `CoreBluetooth` is no
+  longer in rustc's answer (next point); it stays listed for the Bluetooth MIDI pairing.
+- **SDL is built without its camera and HIDAPI parts** (2027-01-01), in `pm-display`'s `Cargo.toml`.
+  App Store Connect refuses an app whose code can reach the camera without an
+  `NSCameraUsageDescription` (error 90683), even when nothing calls that code, and Apple's validation
+  before the upload does not find it. The app on iOS never opens the camera: the system's Camera app
+  reads the QR codes. HIDAPI on iOS is only the Steam Controller over Bluetooth. `build.sh` fails
+  when the compiled app names `AVCaptureDevice` and `Info.plist` has no such text. On a computer SDL
+  keeps its camera part, which **Scan a QR code** uses.
 - **`build.sh` compiles the app, unsigned**, because generating a project is not compiling it.
   `install.sh` builds again, signed with the development team in `project.yml`
   (`-allowProvisioningUpdates` makes the profile the first time), and installs with `devicectl`.

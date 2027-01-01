@@ -82,6 +82,11 @@ the split itself under `cfg(target_os = "android")`: Cargo features add up, and 
 static SDL would undo it. `stage.sh` checks it held: `libSDL3.so` must be in the library's
 `DT_NEEDED`.
 
+**SDL is built without its camera part, and with its HIDAPI part** (2027-01-01), in `pm-display`'s
+`Cargo.toml`. Nothing uses either, but SDL's Java needs the second: `SDLActivity` acquires
+`HIDDeviceManager` when it starts, which calls native methods that live in HIDAPI, and the app would
+crash without them.
+
 ## The build
 
 `cargo-ndk` builds the library in one run per ABI. KaraokeMachine's four build fixes are each a comment in `build.sh`:

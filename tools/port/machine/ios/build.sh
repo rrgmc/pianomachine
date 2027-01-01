@@ -221,6 +221,24 @@ if [ "$APP" = "1" ]; then
     echo "$DIST_SCRIPT: the app says version '$bundled' where Cargo.toml says $version." >&2
     exit 1
   fi
+  # **Code that can reach the camera, which nothing here uses on iOS.** App Store Connect refuses such
+  # an app unless `Info.plist` says what the camera is for, and only after the upload. A library can
+  # bring the code in: SDL did, until `pm-display`'s Cargo.toml left its camera part out. A debug
+  # build keeps the app's code in a library beside the executable.
+  if ! /usr/libexec/PlistBuddy -c 'Print :NSCameraUsageDescription' "$APP_BUNDLE/Info.plist" >/dev/null 2>&1; then
+    for binary in "$APP_BUNDLE/$TARGET" "$APP_BUNDLE"/*.dylib "$APP_BUNDLE"/Frameworks/*.dylib \
+      "$APP_BUNDLE"/Frameworks/*.framework/*; do
+      # A pattern that matches nothing stays as it is, and a framework holds more than its library.
+      [ -f "$binary" ] && file -b "$binary" | grep -q 'Mach-O' || continue
+      # Into a variable first: a failing `nm` stops the script instead of passing for a clean app.
+      undefined="$(xcrun nm -u "$binary")"
+      if grep -qF '_OBJC_CLASS_$_AVCaptureDevice' <<<"$undefined"; then
+        echo "$DIST_SCRIPT: $binary can reach the camera (AVCaptureDevice), and Info.plist has no" >&2
+        echo "       NSCameraUsageDescription: App Store Connect would refuse the app." >&2
+        exit 1
+      fi
+    done
+  fi
 fi
 
 # -- The carrier ---------------------------------------------------------------------------------
