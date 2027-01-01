@@ -43,7 +43,7 @@ pub struct SheetLook {
 pub(crate) struct SheetChords {
     /// The chords by time, as written.
     pub marks: Vec<ChordMark>,
-    /// The key they are spelled in, transposed.
+    /// The song's key as it starts, transposed.
     pub key: Option<KeySignature>,
     /// Where they came from, when there are any.
     pub from: ChordsFrom,
@@ -64,11 +64,11 @@ pub(crate) struct KeptChords {
 /// What follows the name of a chord that is as likely wrong as right.
 const GUESS: &str = "?";
 
-/// The marks for `chords`, each with whether it is a guess: spelled in `key`, in short when
-/// `plain`, and one after another of the same name written once.
+/// The marks for `chords`, each with whether it is a guess: spelled in the `key` at its time, in
+/// short when `plain`, and one after another of the same name written once.
 pub(crate) fn marks(
     chords: impl IntoIterator<Item = (ChordSpan, bool)>,
-    key: KeySignature,
+    key: impl Fn(u64) -> KeySignature,
     plain: bool,
 ) -> Vec<ChordMark> {
     let mut out: Vec<ChordMark> = Vec::new();
@@ -84,7 +84,7 @@ pub(crate) fn marks(
         if held {
             continue;
         }
-        let mut symbol = chord.spelled(key);
+        let mut symbol = chord.spelled(key(span.start_us));
         if guess {
             symbol.push_str(GUESS);
         }
@@ -1063,7 +1063,7 @@ mod tests {
                 fifths: 1,
                 minor: false,
             };
-            marks(chords, key, plain)
+            marks(chords, |_| key, plain)
                 .into_iter()
                 .map(|m| m.symbol)
                 .collect()

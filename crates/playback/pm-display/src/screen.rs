@@ -4257,11 +4257,16 @@ impl Screen {
         {
             return kept.chords.clone();
         }
-        let key = song.key_at(0).or_else(|| {
-            let melodic = song.notes.iter().filter(|n| !n.drums);
-            pm_song::estimate_key(melodic.map(|n| (n.key, n.end_us.saturating_sub(n.start_us))))
-        });
-        let key = key.map(|k| k.transposed(self.transpose));
+        // A file that says C major alone most often says nothing, as on a staff lane.
+        let written = staff_roll::key_written(&song.tempo_map.key_signatures);
+        let melodic = song.notes.iter().filter(|n| !n.drums);
+        let guessed =
+            pm_song::estimate_key(melodic.map(|n| (n.key, n.end_us.saturating_sub(n.start_us))));
+        let key_at = |time_us: u64| {
+            (song.key_at(time_us).filter(|_| written))
+                .or(guessed)
+                .map(|key| key.transposed(self.transpose))
+        };
         let sure = |spans: Vec<pm_song::ChordSpan>| -> Vec<(pm_song::ChordSpan, bool)> {
             spans.into_iter().map(|span| (span, false)).collect()
         };
@@ -4288,15 +4293,17 @@ impl Screen {
             let chords = spans.into_iter().zip(guesses).collect();
             (ChordsFrom::Detected, chords, rated.rating())
         };
-        let spelled = key.unwrap_or(pm_song::KeySignature {
-            time_us: 0,
-            fifths: 0,
-            minor: false,
-        });
+        let spelled = |time_us| {
+            key_at(time_us).unwrap_or(pm_song::KeySignature {
+                time_us: 0,
+                fifths: 0,
+                minor: false,
+            })
+        };
         let chords = Rc::new(SheetChords {
             guesses: chords.iter().any(|(_, guess)| *guess),
             marks: sheet::marks(chords, spelled, look.plain),
-            key,
+            key: key_at(0),
             from,
             rating,
         });
@@ -9850,6 +9857,45 @@ mod tests {
         assert_eq!(every(Some(1), true), [Keys], "All parts alone");
         assert_eq!(every(None, true), [Keys], "no lane of their own: it alone");
         assert_eq!(every(Some(1), false), [Keys], "hidden: it alone");
+    }
+
+    #[test]
+    fn a_sheets_key_is_the_notes_where_the_file_says_c_alone() {
+        // D, G, A and D, each held, in a file of the key signature most files carry unasked.
+        let triads = [[62, 66, 69], [67, 71, 74], [69, 73, 76], [62, 66, 69]];
+        let notes = (triads.iter().zip(0u64..))
+            .flat_map(|(keys, i)| {
+                keys.map(|key| pm_song::Note {
+                    start_us: i * 1_000_000,
+                    end_us: (i + 1) * 1_000_000,
+                    ..note(key, 0)
+                })
+            })
+            .collect();
+        let mut song = Song {
+            notes,
+            duration_us: 4_000_000,
+            ..Song::default()
+        };
+        let signature = |fifths| pm_song::KeySignature {
+            time_us: 0,
+            fifths,
+            minor: false,
+        };
+        song.tempo_map.key_signatures = vec![signature(0)];
+        let fifths = |song: &Song, transpose: i8| {
+            let parts = Parts::automatic(song);
+            let screen = Screen::for_song(song, &parts, transpose);
+            let shown = kept_shown(song, &parts, &[true], &[0], 1, false);
+            let chords = screen.sheet_chords(&shown, SheetLook::default());
+            assert_eq!(chords.from, ChordsFrom::Detected, "the song has no chart");
+            (chords.key.unwrap().fifths, chords.marks[0].symbol.clone())
+        };
+        assert_eq!(fifths(&song, 0), (2, "D".to_owned()));
+        assert_eq!(fifths(&song, 1), (-3, "Eb".to_owned()));
+        // A signature that says something is the song's.
+        song.tempo_map.key_signatures = vec![signature(1)];
+        assert_eq!(fifths(&song, 0).0, 1);
     }
 
     #[test]

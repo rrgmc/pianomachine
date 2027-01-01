@@ -2710,7 +2710,9 @@ lane's *Drawn as*, **Sheet** beside **Karaoke**, the two rows a lane of lyrics h
 - **Detected chords start as triads**: against charts, triads were right 85% of the time, sevenths
   80% and a slash chord's bass 60%. *Whole chords* is one choice away, and a chart's chords start
   whole.
-- **Spelled by the key**, the file's or an estimate: `Ab` in F, `G#` in E. One key serves the whole
-  sheet, so a song that changes key keeps the first key's spelling.
+- **Spelled by the key**, the file's or an estimate: `Ab` in F, `G#` in E. As on
+  [a staff](#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways), a file that writes C major alone is taken to
+  write none. An estimate is one key for the whole song, so a song that changes key and does not
+  write so keeps one key's spelling.
 - **Left out**: names of sections, such as *Chorus*, which files seldom carry; songs with no words,
   which would need a grid of bars; and correcting a chord by hand.
