@@ -413,16 +413,39 @@ lanes-drums-sounds = Cada som
 lanes-drums-drums = Por peça
 lanes-simplify-off = Como escrito
 lanes-simplify-on = Repetições e oitavas juntas
+# How a sheet of the lyrics writes its chords: as found, or as triads (G7/B as G).
+lanes-simplify-sheet-off = Acordes completos
+lanes-simplify-sheet-on = Sem sétimas nem baixos
 # O selo de uma pista de acordes: de onde vêm, e como são desenhados.
 lanes-badge-chords = { $from } · { $drawn }
 # O selo de uma pista de notas desenhada sem ser no teclado.
 lanes-badge-notes = Notas · { $drawn }
+# A lane of lyrics drawn as a sheet: "Lyrics · Sheet".
+lanes-badge-lyrics = Letra · { $drawn }
 # Como uma pista de acordes é desenhada.
 lanes-instrument-keys = Teclado
 lanes-instrument-guitar = Violão
 lanes-instrument-ukulele = Ukulele
 lanes-instrument-staff = Pauta
 lanes-instrument-names = Nomes
+# The lyrics as a page, the chords over the words.
+lanes-instrument-sheet = Folha
+# The lyrics as a karaoke screen shows them, two lines at a time.
+lanes-lyrics-karaoke = Karaokê
+
+## The sheet of the lyrics
+
+# The song's key, such as "Key: Am".
+sheet-key = Tom: { $key }
+sheet-from-chart = Acordes: da cifra da música
+sheet-from-chord-part = Acordes: da parte dos acordes
+# Detected from the notes, and how far they can be believed.
+sheet-detected-good = Acordes: detectados, quase todos certos
+sheet-detected-fair = Acordes: detectados, confira de ouvido
+sheet-detected-poor = Acordes: detectados, muitos errados nesta música
+# What a question mark after a chord's name means.
+sheet-guesses = ? = palpite
+sheet-no-chords = Nenhum acorde encontrado
 
 # The folding menu of a compact screen.
 menu-songs = Músicas

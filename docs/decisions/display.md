@@ -2683,3 +2683,34 @@ screen gives way to a lane of drums on the Stage** (2026-12-13, asked the same d
   under a lane of drums, which has pads of its own, as [the grid's drums
   box](#every-part-can-be-a-grid-a-box-per-kind-of-instrument)
   already makes it do.
+
+## The lyrics can be a chord sheet
+
+**A lane of lyrics can be drawn as a chord sheet**: the whole song's words in place, the chords
+over them, the line being sung highlighted where it stands (2027-01-01). It is a choice of the
+lane's *Drawn as*, **Sheet** beside **Karaoke**, the two rows a lane of lyrics had.
+
+- **Why**: in amateur band rehearsals everyone plays from such a sheet. The person asked for one
+  that follows the song.
+- **It holds still**: a reader finds a place on a page by where it is, so nothing moves while the
+  song fits. It is drawn smaller, down to 0.7, and in up to four columns to make it fit. A song that
+  still does not fit turns a column at a time, the next always in sight; one column alone scrolls,
+  the line being sung three tenths down.
+- **Chords without words are written**: up to four after the line's last word, as paper sheets
+  write a turnaround, and more as rows of their own. The chords over the karaoke rows leave them
+  out, as there is no place for them there.
+- **A lane's settings, no new format**: a lane already kept what it is drawn as, where its chords
+  come from and whether it simplifies. A sheet uses the three, so views, the API and the phone
+  remote carry it as they are.
+- **The chart first, then detection over every part together**, which the
+  [research](../research/chord-detection.md) found best, rather than the chord part alone.
+- **It says when it may be wrong**: the head of the sheet names the source and rates detected
+  chords in words, and a chord more likely wrong than most has a **?**. A band that trusts a wrong
+  chord learns it wrong.
+- **Detected chords start as triads**: against charts, triads were right 85% of the time, sevenths
+  80% and a slash chord's bass 60%. *Whole chords* is one choice away, and a chart's chords start
+  whole.
+- **Spelled by the key**, the file's or an estimate: `Ab` in F, `G#` in E. One key serves the whole
+  sheet, so a song that changes key keeps the first key's spelling.
+- **Left out**: names of sections, such as *Chorus*, which files seldom carry; songs with no words,
+  which would need a grid of bars; and correcting a chord by hand.

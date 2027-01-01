@@ -224,9 +224,10 @@ pub fn lane_bass(value: Option<&str>) -> Result<(Letter, LaneBass)> {
 }
 
 /// A lane and what it is drawn as from `--lane-instrument`, such as `C:guitar`, or `A:staff` for
-/// a lane of notes on a staff (a lane of notes drawn as anything but keys or a staff draws keys).
+/// a lane of notes on a staff (a lane of notes drawn as anything but keys or a staff draws keys),
+/// or `D:sheet` for a lane of lyrics as a chord sheet.
 pub fn lane_instrument(value: Option<&str>) -> Result<(Letter, LaneInstrument)> {
-    let needs = "a lane and keys, guitar, ukulele, staff or names";
+    let needs = "a lane and keys, guitar, ukulele, staff, names or sheet";
     let (lane, drawn) = lane_and("--lane-instrument", value, needs)?;
     let drawn = LaneInstrument::from_name(drawn)
         .with_context(|| format!("--lane-instrument needs {needs}, such as C:guitar"))?;
@@ -407,7 +408,14 @@ pub fn apply(
 
     for &(letter, kind) in &args.kinds {
         let (shows, from) = shows(letter, kind, has_chart, has_lyrics)?;
-        let lane = built[letter.index()].get_or_insert_with(|| Lane::new(shows));
+        let lane = built[letter.index()].get_or_insert_with(|| {
+            let mut lane = Lane::new(shows);
+            // As the Lanes panel makes one: a sheet of detected chords starts with simple ones.
+            if shows == LaneShows::Lyrics && !has_chart {
+                lane.simplify = LaneSimplify::On;
+            }
+            lane
+        });
         lane.shows = shows;
         if shows == LaneShows::Chords {
             lane.from = from;

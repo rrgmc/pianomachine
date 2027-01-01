@@ -1698,8 +1698,28 @@ fn drawn_word(words: &Catalog, drawn: LaneInstrument) -> String {
             LaneInstrument::Ukulele => "lanes-instrument-ukulele",
             LaneInstrument::Staff => "lanes-instrument-staff",
             LaneInstrument::Names => "lanes-instrument-names",
+            LaneInstrument::Sheet => "lanes-instrument-sheet",
         })
         .into_owned()
+}
+
+/// What a lane showing `shows` and `drawn` so says: a lane of lyrics that is no sheet is a karaoke
+/// screen's two rows, whatever it keeps.
+fn drawn_as_word(words: &Catalog, shows: LaneShows, drawn: LaneInstrument) -> String {
+    if shows == LaneShows::Lyrics && drawn != LaneInstrument::Sheet {
+        words.msg("lanes-lyrics-karaoke").into_owned()
+    } else {
+        drawn_word(words, drawn)
+    }
+}
+
+/// What a lane showing `shows` can be drawn as.
+fn drawn_choices(shows: LaneShows) -> &'static [LaneInstrument] {
+    match shows {
+        LaneShows::Notes => &LaneInstrument::NOTES,
+        LaneShows::Chords => &LaneInstrument::ALL,
+        LaneShows::Lyrics => &LaneInstrument::LYRICS,
+    }
 }
 
 /// What a lane of chords' bass setting `bass` says.
@@ -1723,12 +1743,15 @@ fn drums_word(words: &Catalog, drums: LaneDrums) -> String {
         .into_owned()
 }
 
-/// What a lane's simplify setting `simplify` says.
-fn simplify_word(words: &Catalog, simplify: LaneSimplify) -> String {
+/// What the simplify setting `simplify` of a lane showing `shows` says: of a sheet of the lyrics,
+/// how its chords are written.
+fn simplify_word(words: &Catalog, shows: LaneShows, simplify: LaneSimplify) -> String {
     words
-        .msg(match simplify {
-            LaneSimplify::Off => "lanes-simplify-off",
-            LaneSimplify::On => "lanes-simplify-on",
+        .msg(match (shows, simplify) {
+            (LaneShows::Lyrics, LaneSimplify::Off) => "lanes-simplify-sheet-off",
+            (LaneShows::Lyrics, LaneSimplify::On) => "lanes-simplify-sheet-on",
+            (_, LaneSimplify::Off) => "lanes-simplify-off",
+            (_, LaneSimplify::On) => "lanes-simplify-on",
         })
         .into_owned()
 }
@@ -1749,7 +1772,9 @@ fn clef_word(words: &Catalog, clef: LaneClef) -> String {
 fn drawn_of(lane: &LaneLine) -> LaneInstrument {
     match lane.shows {
         LaneShows::Notes => lane.drawn.for_notes(),
-        _ => lane.drawn,
+        LaneShows::Chords => lane.drawn.for_chords(),
+        LaneShows::Lyrics if lane.drawn == LaneInstrument::Sheet => LaneInstrument::Sheet,
+        LaneShows::Lyrics => LaneInstrument::Keys,
     }
 }
 
@@ -1796,7 +1821,7 @@ fn badge_words(words: &Catalog, lane: &LaneLine) -> String {
                         }
                         .into(),
                     ),
-                    ("drawn", drawn_word(words, lane.drawn).into()),
+                    ("drawn", drawn_word(words, drawn_of(lane)).into()),
                 ],
             )
             .into_owned(),
@@ -1804,6 +1829,12 @@ fn badge_words(words: &Catalog, lane: &LaneLine) -> String {
             .msg_with(
                 "lanes-badge-notes",
                 &[("drawn", drawn_word(words, LaneInstrument::Staff).into())],
+            )
+            .into_owned(),
+        LaneShows::Lyrics if drawn_of(lane) == LaneInstrument::Sheet => words
+            .msg_with(
+                "lanes-badge-lyrics",
+                &[("drawn", drawn_word(words, LaneInstrument::Sheet).into())],
             )
             .into_owned(),
         shows => shows_word(words, shows),
@@ -1825,7 +1856,8 @@ fn lane_label(words: &Catalog, lane: &LaneLine) -> String {
 /// theirs), what it is drawn as, its bass (on keys or a staff, as a shape held on strings has its
 /// bass in it) and its clef (on a staff); for a lane of notes, what it is drawn as (keys or a
 /// staff), its clef on a staff, whether it simplifies its notes, and with a drum part of `parts`
-/// on it, how its drums are split.
+/// on it, how its drums are split; for the lyrics, what they are drawn as, and on a sheet where
+/// its chords come from and how they are written.
 fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
     let mut settings = Vec::new();
     if !lane.dedicated() {
@@ -1857,6 +1889,12 @@ fn settings_of(lane: &LaneLine, parts: &[PartLine]) -> Vec<LaneSetting> {
             settings.push(LaneSetting::Clef);
         }
     }
+    if lane.shows == LaneShows::Lyrics {
+        settings.push(LaneSetting::Drawn);
+        if drawn_of(lane) == LaneInstrument::Sheet {
+            settings.extend([LaneSetting::From, LaneSetting::Simplify]);
+        }
+    }
     settings
 }
 
@@ -1865,11 +1903,11 @@ fn setting_value(words: &Catalog, lane: &LaneLine, setting: LaneSetting) -> Stri
     match setting {
         LaneSetting::Shows => shows_word(words, lane.shows),
         LaneSetting::From => from_word(words, lane.from),
-        LaneSetting::Drawn => drawn_word(words, drawn_of(lane)),
+        LaneSetting::Drawn => drawn_as_word(words, lane.shows, drawn_of(lane)),
         LaneSetting::Bass => bass_word(words, lane.bass),
         LaneSetting::Clef => clef_word(words, clef_of(lane)),
         LaneSetting::Drums => drums_word(words, lane.drums),
-        LaneSetting::Simplify => simplify_word(words, lane.simplify),
+        LaneSetting::Simplify => simplify_word(words, lane.shows, lane.simplify),
     }
 }
 
@@ -2071,19 +2109,15 @@ fn list_items(
                         .checked(lane.from == from)
                         .enabled(enabled)
                 })),
-                // A lane of notes is drawn on keys or a staff; a lane of chords on any.
-                LaneSetting::Drawn => items.extend(
-                    if lane.shows == LaneShows::Notes {
-                        &LaneInstrument::NOTES[..]
-                    } else {
-                        &LaneInstrument::ALL[..]
-                    }
-                    .iter()
-                    .map(|&drawn| {
-                        ListItem::item(drawn_word(words, drawn), LanesHit::Drawn(letter, drawn))
-                            .checked(drawn_of(lane) == drawn)
-                    }),
-                ),
+                LaneSetting::Drawn => {
+                    items.extend(drawn_choices(lane.shows).iter().map(|&drawn| {
+                        ListItem::item(
+                            drawn_as_word(words, lane.shows, drawn),
+                            LanesHit::Drawn(letter, drawn),
+                        )
+                        .checked(drawn_of(lane) == drawn)
+                    }));
+                }
                 LaneSetting::Bass => items.extend(LaneBass::ALL.map(|bass| {
                     ListItem::item(bass_word(words, bass), LanesHit::Bass(letter, bass))
                         .checked(lane.bass == bass)
@@ -2107,7 +2141,7 @@ fn list_items(
                 })),
                 LaneSetting::Simplify => items.extend(LaneSimplify::ALL.map(|simplify| {
                     ListItem::item(
-                        simplify_word(words, simplify),
+                        simplify_word(words, lane.shows, simplify),
                         LanesHit::Simplify(letter, simplify),
                     )
                     .checked(lane.simplify == simplify)

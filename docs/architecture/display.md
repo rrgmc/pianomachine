@@ -273,6 +273,22 @@ the middle of the lane; each line centered and, when wider than the lane less it
 drawn smaller with `Text::draw_scaled` (`lyrics::fit`, with no SDL), its wipe and chords scaled
 with it.
 
+Drawn as a sheet (`LaneInstrument::Sheet`, which only a lane of lyrics offers;
+`LyricsView::sheet`), the lane is `sheet.rs`'s. `sheet::arrange` lays the whole song out, with no
+SDL: rows of words with their chords (`chords_over`, then up to `TAIL_MOST` chords after the last
+word) and rows of chords alone, put in columns by `flow`, which keeps a verse whole where a column
+holds it. A verse is a page of the file's own when its pages hold three lines or more on average,
+else what follows a five-second rest. A last syllable counts as sung for 1.5 s at most
+(`HELD_US`): files hold one through a turnaround, whose chords would be crammed over it. The
+largest size in `SCALES` at which the song fits is taken, in the fewest columns.
+`Sheet::offset(now, height)` says what is in sight as a function of the song's time alone, so a
+seek needs no state; a hand's scroll (`SheetState`) overrides it for `HAND_US` of song time.
+
+`Screen::sheet_chords` makes the chords once for a look (`SheetLook`: source and triads only) and a
+chord part, and the layout is kept until its size, font or chords change. The screen is made for
+one song and one transposition, so neither is in the key. `Screen::sheet_row_hit` and
+`scroll_sheet` answer the app's clicks, wheel and finger from where the last frame drew.
+
 ## Chords on the lanes
 
 **The chord part** is one part whose detected chords stand for the song's where a lane's own do

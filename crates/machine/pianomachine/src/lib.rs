@@ -565,7 +565,7 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane L:N,N]... \
-                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
+                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names|sheet]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--licenses] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--parts-band on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
@@ -2909,6 +2909,8 @@ struct App {
     panel_scroll: f32,
     /// Whether the finger on the screen pressed on the side panel, so a drag scrolls it.
     drag_on_panel: bool,
+    /// Whether the finger came down on the lyrics' sheet, which a drag then scrolls.
+    drag_on_sheet: bool,
     /// A folder to ask for, which the main loop does with the system's dialog.
     folder_wanted: Option<FolderFor>,
     /// The folder dialog open, and what its answer is for.
@@ -4497,6 +4499,17 @@ impl App {
             font: &self.lyric_text,
             chords: self.lyric_chord_marks(),
             two_lines: self.lyrics_two_lines,
+            sheet: self.lyrics_sheet(),
+        })
+    }
+
+    /// How the lyrics' lane is drawn as a sheet, when it is set to be one.
+    fn lyrics_sheet(&self) -> Option<pm_display::SheetLook> {
+        let lanes = &self.loaded.as_ref()?.lanes;
+        let lane = lanes.lane(lanes.lyrics_lane()?)?;
+        (lane.drawn == pm_display::LaneInstrument::Sheet).then_some(pm_display::SheetLook {
+            from: lane.from,
+            plain: lane.simplify == pm_display::LaneSimplify::On,
         })
     }
 
@@ -5804,7 +5817,12 @@ impl App {
                     default_name: loaded.lane_default_name(letter),
                     naming: naming.is_some(),
                     shows: lane.shows,
-                    from: lane.from,
+                    // A sheet of a song with no chart has its chords detected instead.
+                    from: if lane.shows == LaneShows::Lyrics && lane.from == ChordsFrom::Chart {
+                        loaded.chords_from()
+                    } else {
+                        lane.from
+                    },
                     drawn: lane.drawn,
                     bass: lane.bass,
                     clef: lane.clef,
@@ -6119,8 +6137,14 @@ impl App {
         };
         let made = self.edit_lanes(|lanes| {
             let letter = lanes.add(shows)?;
-            if shows == LaneShows::Chords {
+            // The song's chords, and those a sheet of the lyrics would write.
+            if shows != LaneShows::Notes {
                 lanes.edit(letter, |lane| lane.from = from);
+            }
+            // Detected sevenths and basses are wrong more often than triads are, so a sheet of
+            // them starts without.
+            if shows == LaneShows::Lyrics && from == ChordsFrom::Detected {
+                lanes.edit(letter, |lane| lane.simplify = pm_display::LaneSimplify::On);
             }
             Some(letter)
         });
@@ -7706,6 +7730,13 @@ impl App {
             self.start_lane_naming(letter);
             return;
         }
+        // A line of the lyrics' sheet: the song goes there.
+        if self.screen.on_sheet(x, y) {
+            if let Some(at) = self.screen.sheet_row_hit(x, y) {
+                self.send(Command::Seek(at));
+            }
+            return;
+        }
         if let Some(track) = self.pad_hit(size, x, y) {
             self.toggle_drum_muted(track);
             return;
@@ -7771,6 +7802,11 @@ impl App {
             && pm_display::ui::inside(band, x, y)
         {
             loaded.band.scroll_by(-steps, shape);
+            return;
+        }
+        if self.screen.on_sheet(x - frame.stage.x, y - frame.stage.y) {
+            let line = self.lyric_text.line_height() * 2.0;
+            self.screen.scroll_sheet(-(steps as f32) * line);
         }
     }
 
@@ -7810,6 +7846,9 @@ impl App {
             .lane_menu_popup(&frame)
             .is_some_and(|menu| menu.covers(x, y));
         self.drag_on_panel = self.on_panel(&frame, x, y) || on_shapes || on_menu;
+        self.drag_on_sheet = !self.drag_on_panel
+            && !frame.covers(x, y)
+            && self.screen.on_sheet(x - frame.stage.x, y - frame.stage.y);
         let on_color_drag = self
             .parts_panel(&frame)
             .and_then(|parts| parts.hit(x, y))
@@ -7860,7 +7899,8 @@ impl App {
     /// The song list's line and a panel's are a pixel, so they follow the finger rather than
     /// jumping a line at a time.
     fn drag_line(&self) -> f32 {
-        if self.licenses.is_some() || ((self.browsing || self.drag_on_panel) && !self.list_open()) {
+        let by_pixel = self.browsing || self.drag_on_panel || self.drag_on_sheet;
+        if self.licenses.is_some() || (by_pixel && !self.list_open()) {
             1.0
         } else {
             self.text.line_height() + 8.0
@@ -7890,6 +7930,8 @@ impl App {
             self.scroll_lane_menu(-(lines as f32));
         } else if self.drag_on_panel {
             self.scroll_panel(-(lines as f32));
+        } else if self.drag_on_sheet {
+            self.screen.scroll_sheet(-(lines as f32));
         }
     }
 
@@ -10285,6 +10327,7 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
         lane_naming: None,
         panel_scroll: 0.0,
         drag_on_panel: false,
+        drag_on_sheet: false,
         fling: None,
         pressed_note: None,
         song_key: None,

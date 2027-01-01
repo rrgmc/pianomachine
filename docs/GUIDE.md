@@ -589,11 +589,12 @@ its values in the list's place, the current one checked:
 | Row | Values |
 |---|---|
 | **Shows** (a lane with parts) | **Notes** or **Chords**, keeping the lane's parts. A dedicated lane, of the song's chords or of the lyrics, has no Shows row: what it shows is fixed, and a lane of lyrics is made from **New lane** alone. |
-| **From** (the song's chords) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
-| **Drawn as** | Chords: **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names**. Notes: **Keys** or **Staff** ([a staff lane](#a-staff-lane-of-notes)) |
+| **From** (the song's chords, and a [chord sheet](#the-chord-sheet)) | **Chart** (dimmed unless the song has a chord chart), **Detected** or **Chord part**. A new lane of chords, or a lane turned to chords, takes the chart when the song has one, else **Detected** |
+| **Drawn as** | Chords: **Keys**, **Guitar**, **Ukulele**, **Staff** or **Names**. Notes: **Keys** or **Staff** ([a staff lane](#a-staff-lane-of-notes)). Lyrics: **Karaoke** or **Sheet** ([the chord sheet](#the-chord-sheet)) |
 | **Bass** (chords on keys or a staff) | **Auto**, **On** or **Off** |
 | **Clef** (on a staff) | **Auto**, **Treble** or **Bass**, and on a lane of notes **Grand** |
 | **Simplify** (notes) | **As written** (the default), or **Repeats and octaves merged**: a key struck again and again in the same chord falls as one long note, a dark cut across it at each strike, and of a chord's keys of one letter only the lowest is drawn. For an accompaniment that strums or picks a chord over and over, or doubles it in octaves: the same chords, with far fewer notes to read. The sound is untouched; a lane with the tune is best left as written, as its repeated notes would merge too |
+| **Simplify** (a chord sheet) | **Whole chords**, or **No sevenths or basses**: `G7/B` is written `G`. A new lane of lyrics starts with the second when the song has no chart, since a detected seventh or bass is wrong more often |
 | **Drums** (notes, with a drum part on the lane) | **By drum** (the default), six tracks: every hi-hat on one, every tom on one, and so on; or **Every sound**, a track for each of the thirteen drum sounds |
 | **Rename** | Type the name, then **Enter** |
 | **Remove lane** | Takes the lane away; the parts on a lane of notes go on no lane, where they are heard. A lane with parts on it, or of chords or lyrics, asks first: the row reads **Sure? Remove lane**, and a second click removes it |
@@ -879,10 +880,10 @@ Lanes are named by their letter on the command line too:
 | `--lane B:3,4` | Puts parts 3 and 4 on lane B |
 | `--lane-name "A:Right hand"` | Names lane A |
 | `--lane-type C:chart` | What lane C shows: `notes`, `chords` (the chart when the song has one, else detected), `chart`, `detected`, `chord-part`, or `lyrics` |
-| `--lane-instrument C:guitar` | What a lane is drawn as: of chords, `keys`, `guitar`, `ukulele`, `staff` or `names`; of notes, `keys` or `staff` |
+| `--lane-instrument C:guitar` | What a lane is drawn as: of chords, `keys`, `guitar`, `ukulele`, `staff` or `names`; of notes, `keys` or `staff`; of lyrics, `keys` (karaoke) or `sheet` |
 | `--lane-bass C:off` | A lane of chords' slash chord bass: `auto`, `on` or `off` |
 | `--lane-clef C:bass` | A lane's clef on a staff: `auto`, `treble` or `bass`, and on a lane of notes `grand` |
-| `--lane-simplify A:on` | Whether a lane of notes draws them simplified, repeats and octaves merged: `off` (the default) or `on` |
+| `--lane-simplify A:on` | Whether a lane of notes draws them simplified, repeats and octaves merged: `off` (the default) or `on`. On a chord sheet, whether its chords are written without sevenths and basses |
 | `--lane-drums D:sounds` | How a lane of drums splits its hits: `drums` (one for each drum, the default) or `sounds` (a track for each sound) |
 | `--i-play A,B` | Turns I play on for lanes A and B |
 | `--lane-solo A` | Solos lane A |
@@ -1279,6 +1280,34 @@ words are on the line above the notes if **L** is on, and nowhere if it is off.
 
 A lane chip is struck with a red cross while what it names is not drawn on that lane: a part of
 drums alone on a lane where a melody is, whose hits show on the drum pads instead.
+
+### The chord sheet
+
+**The lane of lyrics can be a chord sheet**, the page a band rehearses from: set its **Drawn as**
+to **Sheet** (`--lane-type D:lyrics --lane-instrument D:sheet`). The whole song stands in place,
+the chords over the letters they are played on. The line being sung is highlighted where it
+stands, its words turning amber as they are sung, and the chord sounding is lit.
+
+- **The size and the columns** follow the lane, so that the whole song shows at once if it can. In
+  a longer song the columns turn one at a time, the next one always in sight; in a narrow lane the
+  one column scrolls.
+- **Chords with no words** are there too: a turnaround after its line's last word, and an intro, a
+  solo or an ending as rows of chords.
+- **Click a line** to go there. **Scroll the sheet** with the wheel or a finger to look elsewhere;
+  it follows the song again after six seconds of playing, and stays where you put it while the
+  song is paused.
+- **The line at the top** says the song's key, where its chords come from and, for detected
+  ones, how far to trust them: **mostly right**, **check them by ear**, or **often wrong in this
+  song**. A **?** after a chord marks a guess.
+- **Chords come from** the song's own chart when it has one, and are detected from the notes of
+  all its parts otherwise. **From** in the lane's settings picks another source. They follow a
+  transposition, and are spelled as the key writes them (`Ab` in F, `G#` in E).
+
+Detected chords are a start, not a chart. Against the chord charts in about 5,000 files, they had
+the right root and major or minor 86% of the time. In songs the sheet calls **mostly right** it
+was about nine times in ten; in those it calls **often wrong**, about two in three.
+
+### Chords over the lyrics
 
 **Chords over the lyrics** (the View panel; off at first) writes the song's chords above the
 words, each over the letter being sung when it starts, and the chord already sounding at the
@@ -1966,7 +1995,10 @@ how much of the song its chords are named over, and, when the file carries a cho
 the detected chords agree with it. Filter the Songs list by **Chords** (shown over 90% of the
 song, the file has a chart, detection agrees with the chart, shown under half of it) or sort by
 **Chords shown** to
-find songs to play chords along with. It is only shown, and changes no score.
+find songs to play chords along with. The scan also says how far to trust the chords of a song's
+[chord sheet](#the-chord-sheet), as a confidence up to 100%: filter by **chord sheet: mostly
+right** (85% or more) to find songs for a rehearsal, or **chord sheet: often wrong** (under 75%).
+It is only shown, and changes no score.
 
 **Editing a song's parts.** The parts are what a package plays of the song, and what a player picks
 from. A song's page shows its parts, fixes and transpose as they stand, and any fix the Builder suggests

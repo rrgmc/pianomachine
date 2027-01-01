@@ -51,7 +51,7 @@ use crate::fretted::{self, Fingering, LaneInstrument, Tuning};
 use crate::grid::Grid;
 use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, KeySpan, Keyboard, note_name};
-use crate::lane::Letter;
+use crate::lane::{ChordsFrom, Letter};
 use crate::layout::Layout;
 use crate::lyrics::{self, LyricsView, draw_lyrics};
 use crate::names_lane;
@@ -59,6 +59,7 @@ use crate::pictures;
 use crate::played;
 use crate::roll_chords::{self, Layer, RollChords};
 use crate::sections::{Change, Glide, Sections};
+use crate::sheet::{self, KeptChords, SheetChords, SheetLook, SheetState};
 use crate::staff_lane::{self, LaneClef};
 use crate::staff_roll::{self, Reach, StaffLine};
 use crate::text::Text;
@@ -820,6 +821,10 @@ pub struct Screen {
     /// parts played on it, for [`Screen::lane_box_hit`]: a click anywhere in a lane picks its
     /// next part, as a click in a box of the grid does.
     lane_spots: RefCell<Vec<(FRect, Vec<usize>)>>,
+    /// The sheet the lyrics' lane draws, laid out, and where the last frame drew it.
+    sheet: RefCell<SheetState>,
+    /// The chords of that sheet, for the look and the chord part they were made for.
+    sheet_chords: RefCell<Option<KeptChords>>,
     /// Where the last frame drew each [row of lanes](Shown::grid), from the top, in the stage's
     /// own pixels, for [`Screen::row_divider_hit`]: empty while the lanes stand on one row.
     row_spots: RefCell<Vec<FRect>>,
@@ -1172,6 +1177,8 @@ impl Screen {
             icon_spots: RefCell::new(Vec::new()),
             box_spots: RefCell::new(Vec::new()),
             lane_spots: RefCell::new(Vec::new()),
+            sheet: RefCell::default(),
+            sheet_chords: RefCell::new(None),
             row_spots: RefCell::new(Vec::new()),
             layout_spot: Cell::new(None),
             lane_boxes_drawn: RefCell::new(Vec::new()),
@@ -1711,6 +1718,7 @@ impl Screen {
         self.lane_wait.borrow_mut().clear();
         self.box_spots.borrow_mut().clear();
         self.lane_spots.borrow_mut().clear();
+        self.sheet.borrow_mut().forget();
         self.row_spots.borrow_mut().clear();
         self.layout_spot.set(None);
         self.lane_boxes_drawn.borrow_mut().clear();
@@ -3283,6 +3291,17 @@ impl Screen {
                 if *kind == LaneKind::Lyrics {
                     let (left, right) = board.edges();
                     let rect = FRect::new(left, top, right - left, height - top);
+                    if let Some(look) = view.sheet {
+                        // Under the lane's label, at its top left.
+                        let label = text.small().line_height() * 1.8;
+                        let rect = FRect::new(left, top + label, rect.w, (rect.h - label).max(1.0));
+                        let chords = self.sheet_chords(&s, look);
+                        let head = sheet::head(crate::words::messages(overlay.locale), &chords);
+                        let mut state = self.sheet.borrow_mut();
+                        let song = (s.song, &*chords, head.as_str());
+                        sheet::draw(canvas, view.font, song, now_us, rect, &mut state)?;
+                        continue;
+                    }
                     lyrics::draw_lyrics_lane(canvas, view, s.song, now_us, rect)?;
                 }
             }
@@ -4222,6 +4241,99 @@ impl Screen {
         }
         kept.push((parts, voicing.clone()));
         voicing
+    }
+
+    /// The chords a sheet of the lyrics writes, as `look` says, made once for each look: the
+    /// song's chart, its chord part's, or those detected over the whole song, which stand in for
+    /// a chart the song does not have. Spelled in the song's key, its own or estimated.
+    fn sheet_chords(&self, shown: &Shown, look: SheetLook) -> Rc<SheetChords> {
+        let song = shown.song;
+        let part = (look.from == ChordsFrom::ChordPart)
+            .then(|| self.chord_part(shown.chord_part))
+            .flatten();
+        let mut kept = self.sheet_chords.borrow_mut();
+        if let Some(kept) = &*kept
+            && (kept.look, kept.part) == (look, part)
+        {
+            return kept.chords.clone();
+        }
+        let key = song.key_at(0).or_else(|| {
+            let melodic = song.notes.iter().filter(|n| !n.drums);
+            pm_song::estimate_key(melodic.map(|n| (n.key, n.end_us.saturating_sub(n.start_us))))
+        });
+        let key = key.map(|k| k.transposed(self.transpose));
+        let sure = |spans: Vec<pm_song::ChordSpan>| -> Vec<(pm_song::ChordSpan, bool)> {
+            spans.into_iter().map(|span| (span, false)).collect()
+        };
+        let chart = if look.from == ChordsFrom::Chart {
+            chord_lane::chart_spans(song, self.transpose)
+        } else {
+            Vec::new()
+        };
+        let (from, chords, rating) = if !chart.is_empty() {
+            (ChordsFrom::Chart, sure(chart), None)
+        } else if look.from == ChordsFrom::ChordPart {
+            let spans = part.map_or_else(Vec::new, |part| {
+                pm_song::Detector::PART.detect(song, |i, _| {
+                    self.note_part
+                        .get(i)
+                        .is_some_and(|&p| usize::from(p) == part)
+                })
+            });
+            (ChordsFrom::ChordPart, sure(self.transposed(spans)), None)
+        } else {
+            let rated = pm_song::rate_chords(song);
+            let guesses: Vec<bool> = rated.chords.iter().map(|c| c.doubtful()).collect();
+            let spans = self.transposed(rated.chords.iter().map(|c| c.span).collect());
+            let chords = spans.into_iter().zip(guesses).collect();
+            (ChordsFrom::Detected, chords, rated.rating())
+        };
+        let spelled = key.unwrap_or(pm_song::KeySignature {
+            time_us: 0,
+            fifths: 0,
+            minor: false,
+        });
+        let chords = Rc::new(SheetChords {
+            guesses: chords.iter().any(|(_, guess)| *guess),
+            marks: sheet::marks(chords, spelled, look.plain),
+            key,
+            from,
+            rating,
+        });
+        *kept = Some(KeptChords {
+            look,
+            part,
+            chords: chords.clone(),
+        });
+        chords
+    }
+
+    /// `spans` transposed with the song.
+    fn transposed(&self, spans: Vec<pm_song::ChordSpan>) -> Vec<pm_song::ChordSpan> {
+        spans
+            .into_iter()
+            .map(|span| pm_song::ChordSpan {
+                chord: span.chord.transposed(self.transpose),
+                ..span
+            })
+            .collect()
+    }
+
+    /// When the row of the lyrics' sheet the last frame drew at `(x, y)`, in the stage's pixels,
+    /// starts: a click there goes to it.
+    pub fn sheet_row_hit(&self, x: f32, y: f32) -> Option<u64> {
+        self.sheet.borrow().row_hit(x, y)
+    }
+
+    /// Whether the last frame drew the lyrics' sheet at `(x, y)`, in the stage's pixels.
+    pub fn on_sheet(&self, x: f32, y: f32) -> bool {
+        self.sheet.borrow().covers(x, y)
+    }
+
+    /// Scrolls the lyrics' sheet by `pixels`, down when positive; it follows the song again once
+    /// the song has gone on a while.
+    pub fn scroll_sheet(&self, pixels: f32) {
+        self.sheet.borrow_mut().scroll_by(pixels);
     }
 
     /// Draws the chords of each lane of chords of `frames` (of `kinds`) as cards falling onto its
@@ -9708,6 +9820,7 @@ mod tests {
             font: &font,
             chords: None,
             two_lines: false,
+            sheet: None,
         };
         let played = [true, false];
         let lay_out = |lanes: u8, lyrics: Option<u8>, shown: bool| {
@@ -11020,6 +11133,7 @@ mod tests {
             font: &font,
             chords: None,
             two_lines: false,
+            sheet: None,
         };
         // A: the bass. B: chords detected, no part on it. C: the tune, hidden. D: the lyrics.
         // E: the chart's chords, though the song has none. F: no lane.
