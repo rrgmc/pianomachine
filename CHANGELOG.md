@@ -5,6 +5,25 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.33.0] - 2027-01-01
+
+### Added
+
+- **Add sample songs** on iPhone, iPad and Android: while the app has no songs, one tap adds 18 short,
+  well-known tunes to try it with. **Remove** in Settings, under About, takes them away again.
+
+### Changed
+
+- The iPhone and iPad app is ready for the App Store: a copy from there is updated by the store, and its
+  Settings link to the privacy policy.
+- On iPhone and iPad, the icon fills its whole square, and the downloaded sound bank no longer takes
+  space in the device's backup.
+
+### Fixed
+
+- **The iPhone and iPad app no longer contains code for the camera.** It never used the camera, and
+  the App Store refuses an app that has such code without a reason.
+
 ## [1.32.0] - 2026-12-31
 
 ### Added
