@@ -16,6 +16,7 @@ use pm_curation::model::FavoriteNode;
 use pm_curation::settings::Settings;
 use pm_curation::words::Said;
 use pm_curation::{build, recent, scan, workspace};
+use pm_song::ChordRating;
 
 use crate::server::{Refusal, State};
 use crate::views::{
@@ -702,13 +703,22 @@ pub async fn song_parts_page(AxumState(state): Shared, UrlPath(id): UrlPath<Stri
     page(&state, "songs", drawn)
 }
 
-/// How much of the song its piano rolls would name chords over, and, with a chart in the file, how
-/// far those chords agree with it.
+/// How much of the song its piano rolls would name chords over, how far the chords of its chord
+/// sheet can be believed, and, with a chart in the file, how far the rolls' agree with it.
 fn chords_said(song: &pm_curation::model::SongDetail) -> String {
     let Some(coverage) = song.chord_coverage else {
         return say("song-chords-not-looked");
     };
-    let named = sentence(&Said::new("song-chords-named").with("coverage", coverage));
+    let mut named = sentence(&Said::new("song-chords-named").with("coverage", coverage));
+    if let Some(confidence) = song.chord_confidence {
+        let rated = match ChordRating::of(confidence) {
+            ChordRating::Good => "song-chords-good",
+            ChordRating::Fair => "song-chords-fair",
+            ChordRating::Poor => "song-chords-poor",
+        };
+        let rated = sentence(&Said::new(rated).with("confidence", confidence));
+        named = format!("{named} {rated}");
+    }
     let marks = song.chord_marks.unwrap_or(0);
     if marks == 0 {
         return named;

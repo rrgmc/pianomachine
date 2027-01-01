@@ -74,8 +74,8 @@ them (NULL for the suggestion; see [Editing a song's parts](#editing-a-songs-par
 the lyrics suitability (`lyrics_suitability`, its components `suitability_lyrics` and
 `suitability_sync`, and `lyrics_warnings`, KaraokeMachine's column names), the melody channel
 (`melody_channel`, `melody_confidence` and `melody_abstained`, KaraokeMachine's, and
-`melody_signals`, which it does not keep), the chord stats (`chord_marks`, `chord_coverage` and
-`chord_agreement`; see [the scan](#the-scan)) and `fingerprint`;
+`melody_signals`, which it does not keep), the chord stats (`chord_marks`, `chord_coverage`,
+`chord_agreement` and `chord_confidence`; see [the scan](#the-scan)) and `fingerprint`;
 `favorites.imported_from`, `imported_id` and `imported_at` mark a favorite imported from
 KaraokeMachine: the file's absolute path and KaraokeMachine's id for the list. KaraokeMachine's volumes, held numbers, lyric and video columns are left out.
 
@@ -114,12 +114,13 @@ detect chords, and keeps the share of the song the part naming chords longest na
 against that part's chords every 50 ms; the percent is kept as `chord_agreement` when at least
 `MIN_CHORD_COMPARED_US` (20 s) were compared. The Songs filter's `chords` (`shown`, `chart`,
 `agrees`, `few`; thresholds `CHORDS_SHOWN`, `CHORDS_AGREE`, `CHORDS_FEW` in `db/filter.rs`) and
-the `chords` sort read them.
+the `chords` sort read them. `chord_confidence` is `pm_song::rate_chords`'s percent over every part,
+which the filter's `good` and `poor` compare with `ChordRating`'s bounds.
 
 `SCHEMA_VERSION` is in `PRAGMA user_version`; `db::MIGRATIONS` brings an older database up a version
 at a time (version 2 added the lyrics suitability's columns, version 3 the mark of an imported
 favorite, version 4 the melody channel, version 5 the curator's parts and fixes, the scan's
-renamed to `det_parts` and `det_fixes`, version 6 the chord stats), and a newer one is refused. A song's name comes from the best-looking file name among its copies
+renamed to `det_parts` and `det_fixes`, version 6 the chord stats, version 7 the chord confidence), and a newer one is refused. A song's name comes from the best-looking file name among its copies
 (`Artist - Title` beats a bare name), whatever order they are read in. Then it forgets files that
 are gone, regroups near-identical songs (`Db::cluster`: same fingerprint, the first 128 notes'
 channels and keys) and rebuilds the folder counts. `Progress` (atomics) is what the Scan page polls

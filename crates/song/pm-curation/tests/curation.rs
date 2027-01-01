@@ -110,6 +110,12 @@ fn a_scan_counts_a_songs_chords_and_scores_them_against_its_chart() {
     assert_eq!(right.chord_marks, 32);
     assert!(right.chord_coverage >= 90, "{}", right.chord_coverage);
     assert_eq!(right.chord_agreement, Some(100));
+    // Nothing but the chords plays, so they are believed.
+    assert!(
+        right.chord_confidence >= Some(85),
+        "{:?}",
+        right.chord_confidence
+    );
     // A chart in solfège reads as well; a wrong one agrees half the time.
     let solfege = scan::analyze(&chordal(["%DO", "%LA-"]), "Chords.kar").unwrap();
     assert_eq!(solfege.chord_agreement, Some(100));
@@ -220,6 +226,8 @@ fn a_corpus_is_scanned_browsed_filed_and_packaged() {
         (Some(0), Some(0), None)
     );
     assert_eq!(only(&[("chords", "few")]), 2);
+    let (good, poor) = (only(&[("chords", "good")]), only(&[("chords", "poor")]));
+    assert!(good + poor <= 2, "{good} and {poor}");
     assert_eq!(only(&[("chords", "shown")]), 0);
     assert_eq!(only(&[("chords", "chart")]), 0);
     assert_eq!(
@@ -322,6 +330,7 @@ fn a_database_from_before_the_lyrics_suitability_gains_it_and_is_read_again() {
              ALTER TABLE songs DROP COLUMN chord_marks;
              ALTER TABLE songs DROP COLUMN chord_coverage;
              ALTER TABLE songs DROP COLUMN chord_agreement;
+             ALTER TABLE songs DROP COLUMN chord_confidence;
              ALTER TABLE songs DROP COLUMN parts;
              ALTER TABLE songs DROP COLUMN fixes;
              ALTER TABLE songs RENAME COLUMN det_parts TO parts;

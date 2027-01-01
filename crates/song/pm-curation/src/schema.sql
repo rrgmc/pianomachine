@@ -85,6 +85,8 @@ CREATE TABLE IF NOT EXISTS songs (
     chord_marks         INTEGER,
     chord_coverage      INTEGER,
     chord_agreement     INTEGER,
+    -- How far the chords detected over all the parts can be believed, in percent.
+    chord_confidence    INTEGER,
     analysis_revision   INTEGER,
     -- The curator's rating, 0-10: the suitability's fifth component.
     user_score          INTEGER,

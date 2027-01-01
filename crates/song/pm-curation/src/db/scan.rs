@@ -81,10 +81,10 @@ impl Db {
                     first_seen, last_scanned, lyrics_suitability, suitability_lyrics,
                     suitability_sync, lyrics_warnings, melody_channel, melody_confidence,
                     melody_abstained, melody_signals, chord_marks, chord_coverage,
-                    chord_agreement)
+                    chord_agreement, chord_confidence)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
                      ?18, ?19, ?20, ?21, ?21, ?22, ?23, ?24, ?25, ?26, ?27, ?28, ?29, ?30, ?31,
-                     ?32)
+                     ?32, ?33)
              ON CONFLICT(id) DO UPDATE SET
                 det_title = CASE WHEN {NEW_NAME} THEN excluded.det_title ELSE det_title END,
                 det_artist = CASE WHEN {NEW_NAME} THEN excluded.det_artist ELSE det_artist END,
@@ -108,7 +108,8 @@ impl Db {
                 melody_abstained = excluded.melody_abstained,
                 melody_signals = excluded.melody_signals,
                 chord_marks = excluded.chord_marks, chord_coverage = excluded.chord_coverage,
-                chord_agreement = excluded.chord_agreement"),
+                chord_agreement = excluded.chord_agreement,
+                chord_confidence = excluded.chord_confidence"),
             params![
                 analysis.id,
                 analysis.det_title,
@@ -142,6 +143,7 @@ impl Db {
                 analysis.chord_marks,
                 analysis.chord_coverage,
                 analysis.chord_agreement,
+                analysis.chord_confidence,
             ],
         )?;
         tx.execute(
