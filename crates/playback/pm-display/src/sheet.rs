@@ -45,6 +45,8 @@ pub(crate) struct SheetChords {
     pub marks: Vec<ChordMark>,
     /// The song's key as it starts, transposed.
     pub key: Option<KeySignature>,
+    /// Whether that key is estimated from the notes, the file writing none.
+    pub key_guessed: bool,
     /// Where they came from, when there are any.
     pub from: ChordsFrom,
     /// How far they can be believed, when they were detected over the whole song.
@@ -111,24 +113,24 @@ pub(crate) fn head(words: &Catalog, chords: &SheetChords) -> String {
             },
             bass: 0,
         };
-        let name = Chord {
+        let mut name = Chord {
             bass: tonic.root,
             ..tonic
         }
         .spelled(key);
+        if chords.key_guessed {
+            name.push_str(GUESS);
+        }
         said.push(
             words
                 .msg_with("sheet-key", &[("key", name.into())])
                 .into_owned(),
         );
     }
-    if chords.marks.is_empty() {
-        said.push(words.msg("sheet-no-chords").into_owned());
-        return said.join("   ");
-    }
     said.push(
         words
             .msg(match (chords.from, chords.rating) {
+                _ if chords.marks.is_empty() => "sheet-no-chords",
                 (ChordsFrom::Chart, _) => "sheet-from-chart",
                 (ChordsFrom::ChordPart, _) => "sheet-from-chord-part",
                 (ChordsFrom::Detected, Some(ChordRating::Good)) => "sheet-detected-good",
@@ -137,7 +139,7 @@ pub(crate) fn head(words: &Catalog, chords: &SheetChords) -> String {
             })
             .into_owned(),
     );
-    if chords.guesses {
+    if chords.guesses || (chords.key_guessed && chords.key.is_some()) {
         said.push(words.msg("sheet-guesses").into_owned());
     }
     said.join("   ")
@@ -1006,6 +1008,28 @@ mod tests {
         assert!(hand.holds(10 * SECOND), "paused, it stays");
         assert!(!hand.holds(10 * SECOND + HAND_US));
         assert!(!hand.holds(9 * SECOND), "sent back");
+    }
+
+    #[test]
+    fn the_head_marks_an_estimated_key_as_a_guess() {
+        let words = crate::words::messages(sm_locale::Locale::English);
+        let mut chords = SheetChords {
+            marks: vec![mark(0, "D")],
+            key: Some(KeySignature {
+                time_us: 0,
+                fifths: 2,
+                minor: false,
+            }),
+            ..SheetChords::default()
+        };
+        assert_eq!(head(words, &chords), "Key: D   Chords: the song's chart");
+        chords.key_guessed = true;
+        assert_eq!(
+            head(words, &chords),
+            "Key: D?   Chords: the song's chart   ? = a guess"
+        );
+        chords.marks.clear();
+        assert!(head(words, &chords).contains("No chords found"));
     }
 
     #[test]

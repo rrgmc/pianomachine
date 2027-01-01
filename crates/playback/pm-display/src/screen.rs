@@ -4304,6 +4304,7 @@ impl Screen {
             guesses: chords.iter().any(|(_, guess)| *guess),
             marks: sheet::marks(chords, spelled, look.plain),
             key: key_at(0),
+            key_guessed: !written || song.key_at(0).is_none(),
             from,
             rating,
         });
