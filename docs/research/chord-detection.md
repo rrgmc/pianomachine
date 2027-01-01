@@ -108,6 +108,66 @@ kind. *Slash bass*: the written bass, where the chart writes one.
 - **Measured**: a vocabulary of major and minor alone scores best on the maj-min measure (74.8%,
   82% for the median file), and loses the sevenths.
 
+## Against charts from a keyboard maker
+
+**Measured** (2027-01-01), over 5,249 files of a collection of Yamaha style song files that carry a
+chart as XF chord events (a maker's own meta event, `FF 7F`, with root, kind and bass), about 256
+hours. The main variant:
+
+| Root | Maj-min | Triad | Sevenths | Slash bass | Median file, maj-min |
+|---|---|---|---|---|---|
+| 86.1% | 86.0% | 85.4% | 80.3% | 60.5% | 90.3% |
+
+- **Measured**: 0.25 is still the best cost of a change (0.4 does as well), bar windows are still
+  worse (75.7%), and major and minor alone score 84.9%.
+- **Measured**: of the maj-min mistakes, 6% have the wrong quality, 36% name the relative or a
+  mediant, 29% a chord a fifth away, 29% anything else. 84 charts fit best transposed, so are
+  likely wrong themselves.
+- **Inferred**: these are better charts than the karaoke corpus's, which explains most of the
+  gain; the detector is the same. Some hold kinds a keyboard's own chord recognizer writes (a root
+  and its fifth or octave), so part of them may be made by a machine from the same notes, and the
+  true figure for a person's chart may be lower.
+
+## How sure the detector is
+
+Whether a song's detected chords are right can be told, roughly, with no chart.
+
+**Measured** (2027-01-01), over 5,235 of those files: how well each signal orders songs by how
+right their chords are (Spearman's rank correlation with the maj-min score).
+
+| Signal | Correlation |
+|---|---|
+| Mean probability of the chosen root and triad (sharpness 12) | **0.71** |
+| Margin between the best chord and the next | 0.57 |
+| How well the notes fit the chosen chord | 0.42 |
+| Chord changes a minute | -0.34 |
+| Share of chords in the song's key | 0.25 |
+| Bass on the root | 0.25 |
+| Distinct notes sounding | 0.18 |
+
+- **Measured**: all of them together do no better than the first alone (0.69), so it is the score.
+- **Measured**: a sharpness of 16 orders songs as well (0.72) and 8 worse (0.65). At 12 the mean
+  score is 88%, near the 86% that are right, so the number can be read as a percentage.
+
+**Measured**, by the song's score:
+
+| Score | Songs | Median right | Under 70% right |
+|---|---|---|---|
+| under 75 | 445 | 67% | 58% |
+| 75 to 79 | 350 | 78% | 22% |
+| 80 to 84 | 582 | 84% | 9% |
+| 85 to 89 | 985 | 88% | 3% |
+| 90 to 94 | 1,675 | 92% | 1% |
+| 95 and over | 1,198 | 95% | 4% |
+
+The bands *poor* (under 75), *fair* and *good* (85 and over) come from this table.
+
+- **Measured**, chord by chord: those given 50 to 59% are right 54% of the time, 60s 62%, 70s 73%,
+  80s 83%, 90 and over 93%. Under 60% a chord is marked as a guess.
+- **Measured** on four karaoke files outside the collection: 50% right at a score of 76, 72% at 81,
+  83% at 75, 100% at 93. The score was made on one collection, and four files say little about
+  others.
+
 ## Per part
 
 The app shows detected chords over a part's roll (decided:
@@ -236,6 +296,7 @@ than a chart (only two of those files carry one), at the moments each part sound
 ## Not tried
 
 - A melody channel found the way `pm-suitability` finds it, rather than the prototype's guess.
+- Reading XF chord events as the song's own chart, as the app reads text charts.
 - Key-aware smoothing: transitions weighted by the key (a V to I more likely than a change to a
   chord outside the key), which should cut the mistakes a fifth away.
 - Detecting over the parts on one roll together, rather than the part that names chords longest.

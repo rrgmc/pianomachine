@@ -167,6 +167,18 @@ its group (a part, for `detect_parts`), then runs one detection per group; drums
 The result is `ChordSpan`s, a run of windows with one root and kind as one chord whose bass is the
 one heard longest through it; `chord_at` finds the chord at a time. A `Chord` names itself in
 English (`Am7`, `F#`, `C/E`, sharps and flats as most often written) and `transposed` moves it.
+`spelled(key)` names a chord as a song in `key` writes it, on the line of fifths: a root between a
+flat second and a raised fourth about the tonic, and a bass as the chord's own tone. `plain` is its
+triad.
+
+`rate_chords(song)` (`chords/confidence.rs`) is `Detector::ARRANGEMENT` with how far each chord can
+be believed. The scores and the cost of a change that Viterbi smooths with are read as a hidden
+Markov model, and forward-backward gives each window the probability of its chord's root and triad.
+A chord's confidence is its windows' mean, *doubtful* under 0.6; the song's is the mean by time,
+in percent, rated by `ChordRating` (good from 85, fair from 75, else poor). `SHARPNESS` (12) turns
+a score into a likelihood: it was chosen so the percent is close to the share of chords that are
+right ([the research](../research/chord-detection.md#how-sure-the-detector-is)).
+
 The `chords` example scores it against the charts some files carry, per part with
 `CHORDS_PARTS`.
 
