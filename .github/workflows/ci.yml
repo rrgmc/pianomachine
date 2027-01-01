@@ -4,6 +4,7 @@ name: CI
 run-name: >-
   ${{ github.event_name == 'pull_request'
   && format('PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
+  || (github.event_name == 'schedule' || inputs.refresh) && 'Cache refresh'
   || '' }}
 
 # **One workflow, and one required check: `CI ok`**, as in KaraokeMachine's ci.yml. Branch
@@ -21,31 +22,46 @@ run-name: >-
 # | ios       | macos            | clippy over the iOS static library, for the device                 |
 # | changelog | ubuntu           | a fragment in changelog.d/, on pull requests                       |
 #
-# Pull requests build on Linux only. Windows, macOS, Android and iOS run in the merge queue, on every
-# push to master, on a release tag (release.yml calls this workflow before it fills the draft), with
+# Pull requests build on Linux only. Windows, macOS, Android and iOS run in the merge queue, on a
+# release tag (release.yml calls this workflow before it fills the draft), with
 # the label `ci:full`, and on changes that can break one platform and not another (workflows, the
 # toolchain pin, the lockfile). A pull request that changes code only one of them compiles runs
 # that one too: see `platforms` and `components` below. The iOS and Android apps themselves are
 # built by release.yml, from a tag.
+#
+# A push to master brings a commit that the queue has built everywhere, so it leaves out macOS and
+# iOS, and builds the rest again to keep their caches fresh. A daily run on
+# master (`refresh`) does the same for macOS and iOS, when code reached master that day.
 
 on:
   push:
     branches: [master]
   # labeled/unlabeled: the label ci:full runs every platform; adding or removing it re-runs CI.
+  # Do not add it by default: it builds macOS, which the merge queue builds anyway.
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   # The merge queue's runs, while the queue is on; they build every platform.
   merge_group:
   # release.yml runs every job here on the tag before it fills the draft.
   workflow_call:
+  # Once a day: macOS and iOS, which pushes to master leave out. It builds nothing when no code
+  # reached master since the day before.
+  schedule:
+    - cron: '23 5 * * *'
   workflow_dispatch:
+    inputs:
+      refresh:
+        description: Only refresh the caches of the platforms that pushes to master leave out
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# A new push to a pull request cancels its older run; runs on master all finish.
+# A new push to a pull request cancels its older run. Every other run has a group of its own: a
+# shared group keeps one waiting run and cancels the rest, and the runs on master must all finish.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -74,9 +90,15 @@ jobs:
   # desktops' and nobody else's. The patterns are
   # globs, which the shell would expand against the checkout: keep no `windows.rs` (or the others)
   # directly in a top-level folder.
+  #
+  # The Actions variable CI_PAUSED, `on`, pauses CI (/personal-rules:ci-pause): this job is skipped,
+  # and with it every other, so no runner starts and `CI ok`, skipped too, lets the merge through.
+  # A release's tag and a run by hand test as always.
   changes:
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.12.0
+    if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.19.0
     with:
+      refresh: ${{ github.event_name == 'schedule' || inputs.refresh == true }}
       version-files: Cargo.toml
       ignore: tools/dev/ tools/dist/ tools/platform/ Taskfile.yml site/ ports/machine/android/play/ ports/machine/ios/app-store/ crates/machine/pm-library/debian/ crates/machine/pm-library/linux/
       code-paths: tools/platform/linux/apt-deps.sh
@@ -172,12 +194,14 @@ jobs:
 
   # Clippy over the Android native library, both ABIs (tools/port/machine/android/lint.sh): code
   # only Android compiles, which no other job sees, failed the 1.24.0 release. A full run has it;
-  # a pull request when the android component's own files changed. No APK: release.yml builds that.
+  # a pull request when the android component's own files changed; and a push to master, which is not
+  # a full run, when shared code changed, to keep the cache fresh. No APK: release.yml builds that.
   android:
     needs: changes
     if: >-
       needs.changes.outputs.code == 'true' && (needs.changes.outputs.full == 'true'
-      || contains(fromJSON(needs.changes.outputs.components), 'android'))
+      || contains(fromJSON(needs.changes.outputs.components), 'android')
+      || (github.event_name == 'push' && needs.changes.outputs.shared == 'true'))
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -201,12 +225,14 @@ jobs:
       - run: bash tools/port/machine/android/lint.sh
 
   # The same for iOS (tools/port/machine/ios/lint.sh), on a Mac: the iOS SDK is Xcode's. The
-  # device's target alone; release.yml builds the app.
+  # device's target alone; release.yml builds the app. The daily refresh, whose only platform is
+  # macOS, runs it too.
   ios:
     needs: changes
     if: >-
       needs.changes.outputs.code == 'true' && (needs.changes.outputs.full == 'true'
-      || contains(fromJSON(needs.changes.outputs.components), 'ios'))
+      || contains(fromJSON(needs.changes.outputs.components), 'ios')
+      || github.event_name == 'schedule' || inputs.refresh == true)
     runs-on: macos-latest
     timeout-minutes: 60
     steps:
@@ -226,13 +252,14 @@ jobs:
   changelog:
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.12.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.19.0
 
   # The one check branch protection requires. It fails when any job failed or was cancelled, and
-  # passes when the rest passed or skipped. List every other job in needs.
+  # passes when the rest passed or skipped. Skipped itself only when CI is paused. List every other
+  # job in needs.
   ci-ok:
     name: CI ok
-    if: always()
+    if: always() && needs.changes.result != 'skipped'
     needs: [changes, guards, linux, desktop, android, ios, changelog]
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -45,7 +45,8 @@ jobs:
   build:
     name: build the page
     runs-on: ubuntu-latest
-    if: github.repository == 'rrgmc/pianomachine'
+    # CI_PAUSED: see ci.yml. `deploy` needs this job, so it is skipped too.
+    if: github.repository == 'rrgmc/pianomachine' && (vars.CI_PAUSED != 'on' || github.event_name == 'workflow_dispatch')
 
     steps:
       - uses: actions/checkout@v7

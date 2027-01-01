@@ -7,8 +7,11 @@
 //! icon, `main/res/mipmap-<density>/ic_launcher.png`, at every density's own size rather than
 //! scaled from the iOS picture.
 //!
+//! Given a third folder, the repository's `docs/`, it also draws the app's icon as `icon.png`, 512 px:
+//! the place where tools that show a repository look for its icon.
+//!
 //! ```text
-//! cargo run -p pm-display --example icons -- icon ports/machine/android/app/src
+//! cargo run -p pm-display --example icons -- icon ports/machine/android/app/src docs
 //! ```
 //!
 //! (`task icon`). As KaraokeMachine's `km-display` example: one place renders the icons, and the
@@ -26,9 +29,10 @@ fn main() -> Result<()> {
     let dir = PathBuf::from(
         std::env::args()
             .nth(1)
-            .context("usage: icon OUTPUT_FOLDER [ANDROID_SRC_FOLDER]")?,
+            .context("usage: icon OUTPUT_FOLDER [ANDROID_SRC_FOLDER [DOCS_FOLDER]]")?,
     );
     let android = std::env::args().nth(2).map(PathBuf::from);
+    let docs = std::env::args().nth(3).map(PathBuf::from);
     std::fs::create_dir_all(&dir).with_context(|| dir.display().to_string())?;
 
     for program in Program::ALL {
@@ -60,6 +64,11 @@ fn main() -> Result<()> {
         if let Some(src) = &android {
             write_android(src, program)?;
         }
+    }
+    if let Some(docs) = &docs {
+        let png = png::encode(512, 512, &icon::rgba(Program::App, 512));
+        std::fs::write(docs.join("icon.png"), png)?;
+        println!("wrote icon.png in {}", docs.display());
     }
     Ok(())
 }

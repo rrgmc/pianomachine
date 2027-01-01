@@ -1,7 +1,7 @@
 # `icon/`
 
 **Generated; do not edit these files.** `task icon` (`cargo run -p pm-display --example icons -- icon
-ports/machine/android/app/src`) draws them from `crates/playback/pm-display/src/icon.rs`, as KaraokeMachine's `icon/` comes from
+ports/machine/android/app/src docs`) draws them from `crates/playback/pm-display/src/icon.rs`, as KaraokeMachine's `icon/` comes from
 `km-display`.
 
 - `pianomachine.ico`, `pianomachine-256.png`: the app. `build.rs` puts the `.ico` in the Windows
@@ -14,7 +14,8 @@ ports/machine/android/app/src`) draws them from `crates/playback/pm-display/src/
   icon and its bundle's.
 
 The same run draws the Android app's launcher icon, the iOS app's picture at each density's size,
-into `ports/machine/android/app/src/main/res/mipmap-*/ic_launcher.png`.
+into `ports/machine/android/app/src/main/res/mipmap-*/ic_launcher.png`, and the app's icon at 512
+pixels into `docs/icon.png`, where tools that show a repository, such as rrapps, look for it.
 
 **Temporary drawings**, until the programs have designed icons. The Package Builder and the Spec
 Editor keep their own drawings and `.ico` files in their crates.
