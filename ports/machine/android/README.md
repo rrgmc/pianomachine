@@ -52,20 +52,30 @@ screenshots are of the app on an emulator, with the public-domain songs of `tool
 
 ### The forms
 
-Each answer follows from what the app does. **Owner** marks what only the owner can decide.
+These are the answers saved in Play Console. Each follows from what the app does.
 
 | Form | Answer | Why |
 |---|---|---|
 | Privacy policy | <https://github.com/rrgmc/pianomachine/blob/master/docs/PRIVACY.md> | English and Brazilian Portuguese |
-| App access | All functions are available without an account | There is no sign-in. The app comes without songs, so give the reviewer a link to a MIDI file or a package in the notes |
+| Sign in details (app access) | Yes, some functions are restricted, with the instructions below | There is no account. But the app comes without songs, and a phone needs a code to control it, so the reviewer needs instructions. Sharing them with Google's partner devices is off |
 | Ads | No ads | No advertising library in the app |
-| Content rating | Category: utility, productivity, communication or other. Every question about violence, sex, language, drugs, gambling: no. Users do not interact or share content with other people through the app; it does not share the location; it sells nothing | A player for files that the person brings. The questionnaire is a declaration of the **owner** |
-| Target audience | Proposal: 13 and over, not directed at children | An app for younger age groups must also meet Play's Families policy. **Owner** |
+| Content rating | Category "All other app types". Yes to online content. No to violence, sex, language, drugs, age-restricted products and cash rewards. No to users interacting or exchanging content, to sharing the location and to selling anything | The app can download the optional sound bank, which counts as online content. Otherwise it plays files that the person brings. The result is the lowest rating, such as PEGI 3 |
+| Target audience | 13 and over (13-15, 16-17, 18 and over), not directed at children | An app for younger age groups must also meet Play's Families policy |
 | Data safety | No data collected and no data shared | See below |
 | Government, financial and health apps | None of these | |
 | Foreground service types | None: the form does not appear | The app declares no service. It pauses when you leave it |
 | Advertising ID | Not used | No permission `AD_ID` in the manifest |
-| Category | Music & Audio | **Owner** may prefer Education |
+| Category | Music & Audio | |
+| Contact email | Set in Play Console | Google Play shows it to everybody |
+| Pictures made with AI | The icon and the feature graphic have Google's label | The screenshots show the real app, so they have none |
+
+**The instructions for the reviewer.** The form takes 500 characters at most:
+
+```
+No account or payment. The app has no songs of its own. Public-domain sample: https://github.com/rrgmc/pianomachine/raw/master/tools/dev/screenshots/songs/ode.mid Download it, then open it from Downloads with PianoMachine. Optional, off by default: Settings > General > Playing from outside > Home network. From a phone then shows an address and a 6-digit code. Open the address in a browser on the same Wi-Fi and type the code. Each device makes its own code, so there is no fixed one.
+```
+
+Keep the sample song at that address, or change the form too.
 
 **Data safety.** Play counts data as collected when it leaves the device for the developer or another
 company. The app has no server of its own and no analytics or crash library. It asks GitHub for the
