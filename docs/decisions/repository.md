@@ -275,3 +275,10 @@ run CI again whenever another one merged first. The queue tests one group at a t
 pull requests, and merges the group when its newest commit passes `CI ok`, so branches no longer
 need to be up to date. `merge-queue` in `.github/personal-rules.yml` records whether it is on;
 `/personal-rules:merge-queue off` turns it off once the pace settles.
+
+**A push to `master` no longer builds macOS and iOS; a daily run does** (2027-01-01). This replaces
+the macOS part of the rule above. The queue has already built that commit on every platform, so
+another macOS run finds nothing new. Linux, Windows and Android still build on the push, which keeps
+their caches fresh. The daily run keeps those of macOS and iOS fresh, and builds nothing on a day
+when no code reached `master`. `queue-cleanup.yml` cancels the runs that
+the queue abandons after a failure, and the Actions variable `CI_PAUSED` can pause CI.
