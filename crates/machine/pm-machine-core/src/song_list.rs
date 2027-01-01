@@ -1372,13 +1372,13 @@ impl SongList {
         self.reread(settings);
         match removed {
             Ok(()) => {
-                let said = say("samples-removed");
+                let said = say("songs-samples-removed");
                 self.tell(Told::Notice(said.clone()));
                 Ok(said)
             }
             Err(error) => {
                 let why = say_with(
-                    "samples-not-removed",
+                    "songs-samples-not-removed",
                     &[("error", error.to_string().into())],
                 );
                 self.fail(why.clone());
