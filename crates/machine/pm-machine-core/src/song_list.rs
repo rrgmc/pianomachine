@@ -163,6 +163,9 @@ pub struct SongList {
     /// Whether the title row offers to control another app as its remote: the app says
     /// [`Told::Remote`]. Everywhere but on a television, which is the app controlled.
     pub remote_offered: bool,
+    /// The package of sample songs this copy of the app carries ([`crate::samples::package`]), to
+    /// offer while there are no songs: the app's to set, and `None` where there is none to offer.
+    pub samples: Option<PathBuf>,
     /// A favorites file to ask for, which [`SongList::ask`] does with the system's dialog.
     favorites_file_wanted: Option<FileJob>,
     /// The favorites file dialog open, and what the file is for.
@@ -302,6 +305,7 @@ impl SongList {
             favorites_menu: None,
             scan_offered: false,
             remote_offered: false,
+            samples: None,
             favorites_file_wanted: None,
             favorites_file_pick: None,
             song_file_wanted: false,
@@ -367,6 +371,7 @@ impl SongList {
             .any(|s| s.language.is_some())
             .then(|| song_language::chip_label(self.browser.language.as_deref()));
         let footer = self.footer(scale.is_touch(), back);
+        let empty = self.samples_offered().then(|| self.empty());
         BrowserLayout::new(
             text,
             &BrowserFrame {
@@ -388,6 +393,7 @@ impl SongList {
                 scrolled: self.browser.part,
                 footer: &footer,
                 version: self.version,
+                samples_under: empty.as_deref(),
             },
             back,
         )
@@ -439,6 +445,12 @@ impl SongList {
             format!("    {}{back}", say("songs-keys"))
         };
         format!("{count}{unplayable}{keys}")
+    }
+
+    /// Whether the song list offers the sample songs: this copy carries them, there are no songs,
+    /// and none are on their way from a song library.
+    fn samples_offered(&self) -> bool {
+        self.samples.is_some() && self.catalog.songs.is_empty() && self.library_copy.is_none()
     }
 
     /// What the song list says when it shows no song.
@@ -719,6 +731,11 @@ impl SongList {
             Some(BrowserHit::OpenFile) => self.want_song_file(),
             Some(BrowserHit::Folders) => self.open_folder_list(settings),
             Some(BrowserHit::Install) => self.want_package_file(),
+            Some(BrowserHit::Samples) => {
+                if let Some(package) = self.samples.clone() {
+                    let _said = self.add_package(&package, settings);
+                }
+            }
             Some(BrowserHit::Page) => self.tell(Told::Page),
             Some(BrowserHit::Remote) => self.tell(Told::Remote),
             // Only the remote's own song list offers it.
@@ -1330,6 +1347,40 @@ impl SongList {
             }
             Err(why) => {
                 tracing::warn!(package = %path.display(), "{why}");
+                self.fail(why.clone());
+                Err(why)
+            }
+        }
+    }
+
+    /// Whether the sample songs this copy carries are installed.
+    #[must_use]
+    pub fn samples_installed(&self) -> bool {
+        self.samples.is_some()
+            && self.packages_dir.is_some()
+            && (self.catalog.packages.iter())
+                .any(|held| held.manifest.package.id == crate::samples::ID)
+    }
+
+    /// Takes the sample songs out of the packages folder and reads the catalog again. Returns what
+    /// it said.
+    pub fn remove_samples(&mut self, settings: &Settings) -> Result<String, String> {
+        let Some(dir) = self.packages_dir.clone() else {
+            return Err(String::new());
+        };
+        let removed = opened::remove_package(&dir, crate::samples::ID);
+        self.reread(settings);
+        match removed {
+            Ok(()) => {
+                let said = say("samples-removed");
+                self.tell(Told::Notice(said.clone()));
+                Ok(said)
+            }
+            Err(error) => {
+                let why = say_with(
+                    "samples-not-removed",
+                    &[("error", error.to_string().into())],
+                );
                 self.fail(why.clone());
                 Err(why)
             }

@@ -201,7 +201,7 @@ pub enum PanelSection {
     General,
     /// Looking for a newer release: on its own or now, and this build's version.
     Updates,
-    /// What the app carries that others made, and where its privacy policy is.
+    /// What the app carries: the sample songs, what others made, and where its privacy policy is.
     About,
 }
 
@@ -392,6 +392,8 @@ pub enum SideHit {
     Licenses,
     /// Open the privacy policy in the browser.
     PrivacyPolicy,
+    /// Take the sample songs away.
+    RemoveSamples,
 }
 
 /// What the Settings panel offers to do with the sound bank.
@@ -524,6 +526,8 @@ pub struct PanelState {
     pub updates: Option<UpdateRows>,
     /// Whether the privacy policy has a row: in a copy from an app store, which asks for one.
     pub privacy: bool,
+    /// Whether the sample songs the app carries are installed, and have a row that takes them away.
+    pub samples: bool,
     /// The sections folded to their heading; every other is open.
     pub folded: Vec<PanelSection>,
     /// The lanes wait mode can wait on, by their letter's place, as their hourglasses show them:
@@ -554,7 +558,7 @@ pub enum Sheet {
     Language,
     /// Looking for a newer release: the Settings panel's Updates section.
     Updates,
-    /// The licenses and the privacy policy: the Settings panel's About section.
+    /// The sample songs, the licenses and the privacy policy: the Settings panel's About section.
     About,
 }
 
@@ -2062,13 +2066,21 @@ fn updates_section(rows: &mut Rows, state: &PanelState) {
     });
 }
 
-/// The About section: the button that opens the Licenses page, in every copy, and, where an app
+/// The About section: the button that takes the sample songs away, while they are installed
+/// ([`PanelState::samples`]); the one that opens the Licenses page, in every copy; and, where an app
 /// store asks for it ([`PanelState::privacy`]), the one that opens the privacy policy in the
 /// browser.
 fn about_section(rows: &mut Rows, state: &PanelState) {
     let words = rows.words;
     let w = |id: &str| words.msg(id).into_owned();
     rows.section(PanelSection::About, |rows| {
+        if state.samples {
+            rows.row(
+                &w("panel-samples"),
+                Some(&w("panel-samples-hint")),
+                Control::Button(w("panel-samples-remove"), SideHit::RemoveSamples),
+            );
+        }
         rows.row(
             &w("panel-licenses"),
             Some(&w("panel-licenses-hint")),
@@ -2203,6 +2215,7 @@ mod tests {
                 status: "This is version 1.0.0".into(),
             }),
             privacy: true,
+            samples: true,
             ..PanelState::default()
         }
     }

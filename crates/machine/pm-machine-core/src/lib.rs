@@ -64,6 +64,7 @@ pub mod pick;
 pub mod practice;
 pub mod prepared;
 pub mod remote;
+pub mod samples;
 pub mod scan;
 pub mod settings;
 pub mod share;

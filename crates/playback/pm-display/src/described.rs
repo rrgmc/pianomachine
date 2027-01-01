@@ -420,7 +420,8 @@ impl SideHit {
     /// (the language list, the MIDI port lists, the address card, the song libraries, which the
     /// admin page has a card of its own for, the color guide, the Licenses page, the system's Bluetooth pairing), or
     /// answers only there (Check now, whose answer is a notice and the song list's offer), or opens
-    /// the device's browser (the privacy policy). A list a client may choose from is described as a choice of its lines
+    /// the device's browser (the privacy policy), or deletes what only that screen offers again (the
+    /// sample songs). A list a client may choose from is described as a choice of its lines
     /// instead ([`PanelDescription::offer_choice`]).
     #[must_use]
     pub fn screen_only(self) -> bool {
@@ -436,6 +437,7 @@ impl SideHit {
                 | Self::CheckUpdates
                 | Self::Licenses
                 | Self::PrivacyPolicy
+                | Self::RemoveSamples
         )
     }
 
@@ -492,6 +494,7 @@ impl SideHit {
             Self::CheckUpdates => "check-updates",
             Self::Licenses => "licenses",
             Self::PrivacyPolicy => "privacy-policy",
+            Self::RemoveSamples => "remove-samples",
         }
     }
 
@@ -597,6 +600,7 @@ impl SideHit {
             Self::CheckUpdates,
             Self::Licenses,
             Self::PrivacyPolicy,
+            Self::RemoveSamples,
         ]);
         for up in [false, true] {
             hits.extend([

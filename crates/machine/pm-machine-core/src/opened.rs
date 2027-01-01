@@ -269,6 +269,22 @@ fn sweep_superseded(dir: &Path, keep: &Path, id: &str) {
     }
 }
 
+/// Deletes every file in `dir`, the app's own packages folder, that holds the package `id`. A file
+/// that will not open is left alone.
+pub fn remove_package(dir: &Path, id: &str) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_file()
+            && is_package(&path)
+            && Package::open(&path).is_ok_and(|held| held.manifest.package.id == id)
+        {
+            std::fs::remove_file(&path)?;
+            tracing::info!(package = %id, file = %path.display(), "package removed");
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -456,6 +472,23 @@ mod tests {
                 ),
             ]
         );
+    }
+
+    #[test]
+    fn a_package_is_removed_by_its_id_and_no_other_file_is() {
+        let scratch = Scratch::new("remove");
+        write_package(&scratch.0.join("one.pmpkg"), "songs");
+        write_package(&scratch.0.join("again.pmpkg"), "songs");
+        write_package(&scratch.0.join("other.pmpkg"), "other");
+        std::fs::write(scratch.0.join("broken.pmpkg"), b"broken").unwrap();
+        std::fs::write(scratch.0.join("notes.txt"), b"notes").unwrap();
+        remove_package(&scratch.0, "songs").unwrap();
+        let mut left: Vec<_> = std::fs::read_dir(&scratch.0)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["broken.pmpkg", "notes.txt", "other.pmpkg"]);
     }
 
     #[test]

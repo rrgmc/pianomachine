@@ -37,6 +37,7 @@ rm -rf "$DEST"
 mkdir -p "$DEST/fonts"
 cp "$FONT_FILE" "$DEST/fonts/DejaVuSans.ttf"
 cp "$FONT_LICENSE_FILE" "$DEST/fonts/DejaVuSans-LICENSE.txt"
+tools/dist/samples.sh "$DEST/samples/sample-songs.pmpkg"
 
 # -- the manifest, last ---------------------------------------------------------------------------
 #

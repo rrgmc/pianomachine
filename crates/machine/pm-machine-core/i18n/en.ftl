@@ -159,6 +159,8 @@ songs-added = { $package }: { $count ->
     [one] { $count } song
    *[other] { $count } songs
  } in the list
+samples-removed = The sample songs were removed
+samples-not-removed = The sample songs could not be removed: { $error }
 folder-cannot-create = Cannot create { $folder }: { $error }
 folder-none = No data folder for packages on this system
 
