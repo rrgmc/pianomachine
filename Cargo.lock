@@ -3029,6 +3029,7 @@ dependencies = [
  "pm-song",
  "pm-staff",
  "sdl3",
+ "sdl3-sys",
  "sdl3-ttf-sys",
  "sm-locale",
  "sm-qr",

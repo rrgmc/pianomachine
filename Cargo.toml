@@ -109,6 +109,9 @@ sdl3 = { version = "0.23.0", features = ["build-from-source-static", "ttf", "uns
 # vendored HarfBuzz and plutosvg compile against the debug CRT on MSVC and break the link. Complex
 # script shaping and SVG glyphs are not needed.
 sdl3-ttf-sys = { version = "0.7.2", features = ["no-sdlttf-harfbuzz", "no-sdlttf-plutosvg"] }
+# Named only to leave out parts of SDL that the app never uses; `pm-display`'s Cargo.toml says which,
+# where and why. The version is the one `sdl3` asks for.
+sdl3-sys = { version = "0.7.4", default-features = false }
 # The per-user data folder that holds the packages folder.
 directories = "6.0.0"
 thiserror = "2.0.20"
