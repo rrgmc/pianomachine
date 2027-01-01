@@ -447,14 +447,16 @@ lanes-lyrics-karaoke = Karaoke
 
 # The song's key, such as "Key: Am".
 sheet-key = Key: { $key }
+# The same, worked out from the notes, as the file writes none.
+sheet-key-estimated = Key: { $key } (estimated)
 sheet-from-chart = Chords: the song's chart
 sheet-from-chord-part = Chords: the chord part's
 # Detected from the notes, and how far they can be believed.
 sheet-detected-good = Chords: detected, mostly right
 sheet-detected-fair = Chords: detected, check them by ear
 sheet-detected-poor = Chords: detected, often wrong in this song
-# What a question mark after a chord's name means.
-sheet-guesses = ? = a guess
+# What a chord in a dimmer color is.
+sheet-guesses = dimmer = a guess
 sheet-no-chords = No chords found
 
 # The folding menu of a compact screen.

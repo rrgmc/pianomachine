@@ -1298,8 +1298,8 @@ stands, its words turning amber as they are sung, and the chord sounding is lit.
   song is paused.
 - **The line at the top** says the song's key, where its chords come from and, for detected
   ones, how far to trust them: **mostly right**, **check them by ear**, or **often wrong in this
-  song**. A **?** after a chord marks a guess, and after the key one worked out from the notes,
-  as most files write none.
+  song**. A chord in a **dimmer color** is a guess: check it first. A key marked *estimated* is
+  worked out from the notes, as most files write none.
 - **Chords come from** the song's own chart when it has one, and are detected from the notes of
   all its parts otherwise. **From** in the lane's settings picks another source. They follow a
   transposition, and are spelled as the key writes them (`Ab` in F, `G#` in E).

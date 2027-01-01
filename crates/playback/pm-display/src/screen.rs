@@ -4301,9 +4301,10 @@ impl Screen {
                 minor: false,
             })
         };
+        let (marks, guesses) = sheet::marks(chords, spelled, look.plain);
         let chords = Rc::new(SheetChords {
-            guesses: chords.iter().any(|(_, guess)| *guess),
-            marks: sheet::marks(chords, spelled, look.plain),
+            guesses,
+            marks,
             key: key_at(0),
             key_guessed: !written || song.key_at(0).is_none(),
             from,

@@ -440,14 +440,16 @@ lanes-lyrics-karaoke = Karaokê
 
 # The song's key, such as "Key: Am".
 sheet-key = Tom: { $key }
+# The same, worked out from the notes, as the file writes none.
+sheet-key-estimated = Tom: { $key } (estimado)
 sheet-from-chart = Acordes: da cifra da música
 sheet-from-chord-part = Acordes: da parte dos acordes
 # Detected from the notes, and how far they can be believed.
 sheet-detected-good = Acordes: detectados, quase todos certos
 sheet-detected-fair = Acordes: detectados, confira de ouvido
 sheet-detected-poor = Acordes: detectados, muitos errados nesta música
-# What a question mark after a chord's name means.
-sheet-guesses = ? = palpite
+# What a chord in a dimmer color is.
+sheet-guesses = mais apagado = palpite
 sheet-no-chords = Nenhum acorde encontrado
 
 # The folding menu of a compact screen.

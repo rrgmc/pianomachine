@@ -2715,8 +2715,9 @@ lane's *Drawn as*, **Sheet** beside **Karaoke**, the two rows a lane of lyrics h
 - **The chart first, then detection over every part together**, which the
   [research](../research/chord-detection.md) found best, rather than the chord part alone.
 - **It says when it may be wrong**: the head of the sheet names the source and rates detected
-  chords in words, and a chord more likely wrong than most has a **?**. A band that trusts a wrong
-  chord learns it wrong.
+  chords in words, and a chord more likely wrong than most is drawn dimmer. A band that trusts a
+  wrong chord learns it wrong. The first cut put a **?** after the name, which was read as part of
+  it.
 - **Detected chords start as triads**: against charts, triads were right 85% of the time, sevenths
   80% and a slash chord's bass 60%. *Whole chords* is one choice away, and a chart's chords start
   whole.

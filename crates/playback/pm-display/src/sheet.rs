@@ -53,6 +53,8 @@ pub struct SheetView<'a> {
 pub(crate) struct SheetChords {
     /// The chords by time, as written.
     pub marks: Vec<ChordMark>,
+    /// Whether each of them is a guess, drawn dimmer.
+    pub guesses: Vec<bool>,
     /// The song's key as it starts, transposed.
     pub key: Option<KeySignature>,
     /// Whether that key is estimated from the notes, the file writing none.
@@ -61,8 +63,6 @@ pub(crate) struct SheetChords {
     pub from: ChordsFrom,
     /// How far they can be believed, when they were detected over the whole song.
     pub rating: Option<ChordRating>,
-    /// Whether any is written as a guess.
-    pub guesses: bool,
 }
 
 /// A song's chords as made for one look and one chord part, kept until either changes.
@@ -73,17 +73,15 @@ pub(crate) struct KeptChords {
     pub chords: Rc<SheetChords>,
 }
 
-/// What follows the name of a chord that is as likely wrong as right.
-const GUESS: &str = "?";
-
-/// The marks for `chords`, each with whether it is a guess: spelled in the `key` at its time, in
-/// short when `plain`, and one after another of the same name written once.
+/// The marks for `chords`, each of them given with whether it is a guess, and whether each mark is
+/// one: spelled in the `key` at its time, in short when `plain`. One after another of the same
+/// name are written once, a guess only when all of them are.
 pub(crate) fn marks(
     chords: impl IntoIterator<Item = (ChordSpan, bool)>,
     key: impl Fn(u64) -> KeySignature,
     plain: bool,
-) -> Vec<ChordMark> {
-    let mut out: Vec<ChordMark> = Vec::new();
+) -> (Vec<ChordMark>, Vec<bool>) {
+    let (mut out, mut guesses) = (Vec::new(), Vec::<bool>::new());
     let mut before: Option<(Chord, u64)> = None;
     for (span, guess) in chords {
         let chord = if plain {
@@ -94,18 +92,18 @@ pub(crate) fn marks(
         let held = before == Some((chord, span.start_us));
         before = Some((chord, span.end_us));
         if held {
+            if let Some(all) = guesses.last_mut() {
+                *all &= guess;
+            }
             continue;
         }
-        let mut symbol = chord.spelled(key(span.start_us));
-        if guess {
-            symbol.push_str(GUESS);
-        }
+        guesses.push(guess);
         out.push(ChordMark {
             time_us: span.start_us,
-            symbol,
+            symbol: chord.spelled(key(span.start_us)),
         });
     }
-    out
+    (out, guesses)
 }
 
 /// The line over the sheet: its key, where its chords come from, and how far detected ones can be
@@ -123,17 +121,19 @@ pub(crate) fn head(words: &Catalog, chords: &SheetChords) -> String {
             },
             bass: 0,
         };
-        let mut name = Chord {
+        let name = Chord {
             bass: tonic.root,
             ..tonic
         }
         .spelled(key);
-        if chords.key_guessed {
-            name.push_str(GUESS);
-        }
+        let said_as = if chords.key_guessed {
+            "sheet-key-estimated"
+        } else {
+            "sheet-key"
+        };
         said.push(
             words
-                .msg_with("sheet-key", &[("key", name.into())])
+                .msg_with(said_as, &[("key", name.into())])
                 .into_owned(),
         );
     }
@@ -149,7 +149,7 @@ pub(crate) fn head(words: &Catalog, chords: &SheetChords) -> String {
             })
             .into_owned(),
     );
-    if chords.guesses || (chords.key_guessed && chords.key.is_some()) {
+    if chords.guesses.contains(&true) {
         said.push(words.msg("sheet-guesses").into_owned());
     }
     said.join("   ")
@@ -699,14 +699,17 @@ pub(crate) fn draw(
                 continue;
             };
             let at = x + placed.x * scale;
+            let guess = chords.guesses.get(placed.mark) == Some(&true);
             let ink = if current && sounding == Some(placed.mark) {
-                canvas.set_draw_color(CHORD);
+                canvas.set_draw_color(if guess { GUESS } else { CHORD });
                 let w = small.width(&mark.symbol) * scale;
                 let h = small.line_height() * scale;
                 canvas.fill_rect(FRect::new(at - 3.0, y, w + 6.0, h))?;
                 ROW_BACKGROUND
             } else if gone {
-                CHORD_WAITING
+                if guess { GUESS_GONE } else { CHORD_WAITING }
+            } else if guess {
+                GUESS
             } else {
                 CHORD
             };
@@ -757,6 +760,10 @@ pub(crate) fn draw(
     drawn
 }
 
+/// A chord that is as likely wrong as right.
+const GUESS: Color = Color::RGB(78, 128, 158);
+/// That chord on a row already sung.
+const GUESS_GONE: Color = Color::RGB(50, 82, 102);
 /// Behind the row being sung.
 const SUNG_ROW: Color = Color::RGB(34, 34, 46);
 
@@ -997,7 +1004,7 @@ mod tests {
     }
 
     #[test]
-    fn the_head_marks_an_estimated_key_as_a_guess() {
+    fn the_head_says_what_is_estimated_and_what_is_dimmer() {
         let words = crate::words::messages(sm_locale::Locale::English);
         let mut chords = SheetChords {
             marks: vec![mark(0, "D")],
@@ -1012,8 +1019,10 @@ mod tests {
         chords.key_guessed = true;
         assert_eq!(
             head(words, &chords),
-            "Key: D?   Chords: the song's chart   ? = a guess"
+            "Key: D (estimated)   Chords: the song's chart"
         );
+        chords.guesses = vec![true];
+        assert!(head(words, &chords).ends_with("dimmer = a guess"));
         chords.marks.clear();
         assert!(head(words, &chords).contains("No chords found"));
     }
@@ -1065,19 +1074,22 @@ mod tests {
             (span(2, 4, ChordKind::Dom7, 11), true),
             (span(6, 8, ChordKind::Dom7, 7), true),
         ];
-        let names = |plain| -> Vec<String> {
-            let key = KeySignature {
-                time_us: 0,
-                fifths: 1,
-                minor: false,
-            };
-            marks(chords, |_| key, plain)
-                .into_iter()
-                .map(|m| m.symbol)
-                .collect()
+        let key = KeySignature {
+            time_us: 0,
+            fifths: 1,
+            minor: false,
         };
-        assert_eq!(names(false), ["G", "G7/B?", "G7?"]);
-        assert_eq!(names(true), ["G", "G?"]);
+        let names = |plain| -> (Vec<String>, Vec<bool>) {
+            let (marks, guesses) = marks(chords, |_| key, plain);
+            (marks.into_iter().map(|m| m.symbol).collect(), guesses)
+        };
+        let (whole, guesses) = names(false);
+        assert_eq!(whole, ["G", "G7/B", "G7"]);
+        assert_eq!(guesses, [false, true, true]);
+        // The first two are one chord, sure of its start.
+        let (plain, guesses) = names(true);
+        assert_eq!(plain, ["G", "G"]);
+        assert_eq!(guesses, [false, true]);
     }
 
     #[test]
