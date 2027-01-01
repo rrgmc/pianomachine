@@ -1,0 +1,20 @@
+PianoMachine helps people learn songs from MIDI and KAR files that they add themselves. It starts without songs, so please install the included sample songs first. No account and no other device is needed.
+
+HOW TO TRY IT
+1. When the app first starts, it asks whether to download a recommended sound bank of about 240 MB. You can tap "Not now": the app works without it.
+2. In the empty song list, tap "Add sample songs". It installs 18 short tunes that come with the app.
+3. Tap a song, for example "Ode to Joy". It is the longest one, with about a minute. Most of the others last 6 to 40 seconds.
+4. The screen is empty at first, on purpose: the app shows only the parts that the player chooses to learn. To see all of them, turn on "All parts": on an iPad at the top, on an iPhone in the menu at the bottom left.
+5. Tap the yellow play button. The notes fall toward the keyboard as the song plays.
+6. To practice one part, turn "All parts" off and choose the part in the Parts panel. Speed, loop and metronome are in the Practice panel.
+
+ADDING SONGS
+Open a MIDI or KAR file with PianoMachine from the Files app, or tap Install in the song list to choose a .pmpkg package. People make packages on a computer from songs that they have the right to use. The app does not sell, stream or offer songs for download.
+
+THE SAMPLE SONGS
+They are public domain tunes, arranged for this project. Settings > About > Remove takes them away.
+
+PERMISSIONS
+Bluetooth: to connect a MIDI keyboard. Local network: to control PianoMachine on another device, or to receive songs from a browser, which is off until the user turns it on. The app works fully without both.
+
+There are no accounts, purchases, ads or tracking. On an iPad, the app is always in landscape.
