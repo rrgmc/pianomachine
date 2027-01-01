@@ -108,6 +108,8 @@ always); on iOS that is `idleTimerDisabled`.
   has: App Store Connect refuses it too, but only after the upload.
 - **`PrivacyInfo.xcprivacy`** says that the app collects nothing, and why it calls the functions that
   Apple asks a reason for. `nm -u` on the built app lists them.
+- **The App Store page** (texts, pictures and suggested answers) is in
+  [`ports/machine/ios/app-store/`](../../ports/machine/ios/app-store/README.md).
 - **The release is built on GitHub's `xcode-27` image** (2027-01-01), since from April 2027 the App
   Store takes only apps built with Xcode 27.
 - **The xcframework holds the two archives as two `-library` arguments**, never one fat archive,
