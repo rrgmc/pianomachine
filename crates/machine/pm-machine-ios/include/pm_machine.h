@@ -57,6 +57,14 @@ void pm_machine_set_bluetooth_pairing(void (*show)(void));
 void pm_machine_set_package_picker(void (*show)(void));
 
 /*
+ * Says that the App Store or TestFlight installed this copy. The store updates it, so the app looks
+ * for no newer release, and its Settings panel links to the privacy policy instead.
+ *
+ * Call it before SDL_main, and only for such a copy.
+ */
+void pm_machine_installed_by_store(void);
+
+/*
  * Installs a package chosen in the shell's document picker.
  *
  *   path  the file's path. The app copies the package into its packages folder, as it does a

@@ -972,6 +972,7 @@ async fn no_control_that_picks_a_path_who_listens_or_opens_on_the_apps_screen_is
             ("check-updates", ""),
             ("licenses", ""),
             ("privacy-policy", ""),
+            ("remove-samples", ""),
         ] {
             let path = format!("/api/v1/panels/settings/controls/{id}");
             let response = send(&machine, json_body("POST", &path, from, body)).await;

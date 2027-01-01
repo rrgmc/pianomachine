@@ -31,6 +31,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [Two executables on Windows](foundations.md#two-executables-on-windows)
 - [Every program has its own icon](foundations.md#every-program-has-its-own-icon)
 - [Under its icon the app is "Piano Machine"](foundations.md#under-its-icon-the-app-is-piano-machine)
+- [The phone apps carry sample songs](foundations.md#the-phone-apps-carry-sample-songs)
 - [Code from KaraokeMachine is copied, not shared](foundations.md#code-from-karaokemachine-is-copied-not-shared)
 - [No grading of the player](foundations.md#no-grading-of-the-player)
 
@@ -224,6 +225,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 ## [Distribution](distribution.md)
 
 - [A release carries KaraokeMachine's kinds of carriers](distribution.md#a-release-carries-karaokemachines-kinds-of-carriers)
+- [The iPhone and iPad app is prepared for the App Store](distribution.md#the-iphone-and-ipad-app-is-prepared-for-the-app-store)
 - [The Android apps are signed with the project's key](distribution.md#the-android-apps-are-signed-with-the-projects-key)
 - [One carrier holds every program](distribution.md#one-carrier-holds-every-program)
 - [The Windows setup program installs per user](distribution.md#the-windows-setup-program-installs-per-user)

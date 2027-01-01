@@ -112,7 +112,7 @@ a step on the way, and the iPad opens on the same screen as the desktop.
 - **The API is off on the iPad**: it serves a Package Builder on the same computer, and an iPad has
   none. Packages arrive through the Files app instead (`Documents/packages`), or by Open in.
 - **It is built and signed on the Mac, with the person's own development team, and installed with
-  `devicectl`**, as KaraokeMachine's iPad app is; the App Store is a decision for later.
+  `devicectl`**, as KaraokeMachine's iPad app is; the App Store came [later](distribution.md#the-iphone-and-ipad-app-is-prepared-for-the-app-store).
 - **What every mobile platform shares lives in the app's own crate**, laid out as KaraokeMachine's
   (`run_on_phone`, the panic log, the on-screen keyboard, the landscape lock); the iOS crate and
   shell hold only what is iOS's own. Since Pocket (2026-12-06) the part both apps use, the run on a
@@ -382,6 +382,21 @@ runs out, and `PianoMac` over `hine` reads as neither word; a space gives it the
   and the macOS package the old `PianoMachine.app`, only when its identifier is the app's. A Windows
   upgrade keeps the Start menu folder the first install chose.
 - The PM Package Builder is already two words and keeps its name.
+
+## The phone apps carry sample songs
+
+**With no songs, the song list on an iPhone, an iPad and an Android phone or tablet offers Add sample
+songs, and one press installs a small package of 18 public-domain tunes** (2027-01-01). Somebody who
+gets the app from a store has no song at hand, and an empty list shows nothing of what the app does;
+Apple's and Google's reviewers see the same.
+
+- **Nothing is installed unasked**: the list starts empty, as on every other system.
+- **They are the tunes of the README's pictures**, written for this repository, so there is one set to
+  keep and no license to follow.
+- **Settings' About section takes them away**, because a phone has no other way to delete a package
+  (on Android the folder is out of a file manager's reach). The empty list then offers them again.
+- **Not on a television**, whose empty list shows how to send it songs, **nor on a computer**, where
+  files are at hand.
 
 ## Code from KaraokeMachine is copied, not shared
 

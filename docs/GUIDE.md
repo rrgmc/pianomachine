@@ -1594,6 +1594,10 @@ an iPhone it shows the system's file browser instead, where you can choose packa
 Drive, or any cloud drive whose app you have installed, such as Google Drive, Dropbox or OneDrive;
 on Android, the same from the device's Downloads.
 
+On an iPhone, an iPad or an Android phone or tablet with no songs yet, **Add sample songs** in the
+middle of the empty list installs 18 short, well-known tunes to try the app with. **Remove** in
+Settings' **About** section takes them away again.
+
 A package you install, double-click, drop on the window or open from the Files app (or, on
 Android, open with the app) is copied into the `packages` folder, named after the package. Adding a
 newer version of a package you already have replaces the older one. A file that is neither a

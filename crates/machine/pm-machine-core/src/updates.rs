@@ -17,8 +17,8 @@
 //! A failed automatic look is only logged. See `The app says when a newer release is out` in
 //! `docs/decisions/distribution.md`.
 //!
-//! **A copy that Google Play installed never looks**: Play updates it, and its rules allow no other
-//! way. [`Checker::for_this_install`] makes the checker, or none there.
+//! **A copy that Google Play or the App Store installed never looks**: the store updates it, and its
+//! rules allow no other way. [`Checker::for_this_install`] makes the checker, or none there.
 
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};

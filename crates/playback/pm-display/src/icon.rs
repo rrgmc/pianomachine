@@ -232,6 +232,20 @@ pub fn rgba(program: Program, size: u32) -> Vec<u8> {
     out
 }
 
+/// [`rgba`] over the plate's color, edge to edge, with no transparent pixel: for a system that
+/// rounds the corners itself, as iOS does. The App Store refuses an icon with transparency.
+pub fn square_rgba(program: Program, size: u32) -> Vec<u8> {
+    let mut out = rgba(program, size);
+    for pixel in out.as_chunks_mut::<4>().0 {
+        let alpha = f32::from(pixel[3]) / 255.0;
+        for (c, &plate) in pixel.iter_mut().zip(&PLATE.rgb) {
+            *c = (f32::from(*c) * alpha + f32::from(plate) * (1.0 - alpha)).round() as u8;
+        }
+        pixel[3] = 255;
+    }
+    out
+}
+
 /// The size the window's icon is drawn at; the window system scales it for the title bar and the
 /// taskbar.
 const WINDOW_ICON_SIZE: u32 = 64;
@@ -295,6 +309,19 @@ mod tests {
         // A white key.
         let white_x = ((key_x(0) + KEY_WIDTH / 2.0) * size as f32) as u32;
         assert_eq!(at(&image, size, white_x, 53), [0xf4, 0xf4, 0xf0, 255]);
+    }
+
+    #[test]
+    fn the_square_icon_is_the_same_picture_with_no_transparent_pixel() {
+        let (round, square) = (rgba(Program::App, 64), square_rgba(Program::App, 64));
+        assert!(square.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+        let [r, g, b] = PLATE.rgb;
+        assert_eq!(
+            at(&square, 64, 0, 0),
+            [r, g, b, 255],
+            "the corner is the plate"
+        );
+        assert_eq!(at(&square, 64, 32, 45), at(&round, 64, 32, 45));
     }
 
     #[test]

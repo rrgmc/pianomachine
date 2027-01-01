@@ -2,7 +2,8 @@
 
 **English** | [Português (Brasil)](PRIVACY.pt-BR.md)
 
-This policy covers the PianoMachine app for Android phones, tablets and televisions.
+This policy covers the PianoMachine app for iPhone and iPad, and for Android phones, tablets and
+televisions.
 
 ## What the app collects
 
@@ -23,14 +24,18 @@ data to your Google account, without the codes of your home network and without 
 the app downloaded. You turn that backup on or off in Android's settings, and Google's privacy policy
 applies to it.
 
+On an iPhone or iPad, a backup to iCloud or to your computer holds the app's data, as any other app's,
+with the codes of your home network and without the sound bank that the app downloaded. You turn
+iCloud's backup on or off in the device's settings, and Apple's privacy policy applies to it.
+
 ## Internet use
 
 - **Sound bank.** When the app first starts, it asks whether to download a free sound bank of about
   240 MB from GitHub. It downloads the bank only if you agree. You can also start the download later
   in Settings.
 - **New versions.** If you installed the app from GitHub, it asks GitHub at most once a day whether
-  there is a newer version. You can turn this off in Settings. A copy that Google Play installed
-  never asks.
+  there is a newer version. You can turn this off in Settings. A copy that Google Play, the
+  App Store or TestFlight installed never asks.
 
 The request for a new version carries the app's name and version. As with any page you open, GitHub
 sees the internet address (IP address) that each request comes from, and
@@ -53,11 +58,18 @@ connection inside your network is not encrypted.
 
 ## Permissions
 
+On Android:
+
 - **Internet and network** (granted by Android without asking): for the uses above.
 - **Nearby devices** (Android 12 and later): to find and connect a Bluetooth MIDI keyboard. The app
   asks only when you tap Bluetooth MIDI in Settings.
 - **Location** (only Android 11 and earlier): those versions of Android ask for it before any app may
   look for Bluetooth devices. The app never reads your location.
+
+On an iPhone or iPad, the system asks you before the app first uses each of these:
+
+- **Local network**: for the home network functions above.
+- **Bluetooth**: to find and connect a Bluetooth MIDI keyboard.
 
 The app has no permission for your photos, files, contacts, camera or microphone. It reads only the
 files and folders that you choose or open with it. When you share favorites or a song's setup as a QR

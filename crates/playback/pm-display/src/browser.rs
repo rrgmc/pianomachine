@@ -84,6 +84,8 @@ pub enum BrowserHit {
     Folders,
     /// Installs packages: the system's file dialog, or on a device its document picker.
     Install,
+    /// Adds the sample songs the app carries ([`BrowserFrame::samples_under`]).
+    Samples,
     /// Shows how to reach the app from a phone or a computer: the page's address, its QR code
     /// and the code ([`BrowserFrame::page`]).
     Page,
@@ -104,6 +106,9 @@ const NARROW_PT: f32 = 600.0;
 /// A window shorter than this many points is laid out as a phone's in landscape: the search field
 /// takes the title row, in place of the product's name and the subtitle, so more songs fit.
 const SHORT_PT: f32 = 480.0;
+
+/// How far under the top of the songs' room, in points, an empty list says so.
+const EMPTY_TOP_PT: f32 = 8.0;
 
 /// The most lines the filter chips take: past it the packages, and then the favorites folders,
 /// are one chip each that opens a list of them, so the songs keep the screen.
@@ -161,6 +166,9 @@ pub struct BrowserFrame<'a> {
     /// tablet have no title bar. `None` draws nothing, as the README's screenshots pass, so a
     /// release does not change their pictures.
     pub version: Option<&'a str>,
+    /// What the list says with no songs ([`BrowserView::empty`]), when a button that adds the sample
+    /// songs stands under it. `None` leaves the button out.
+    pub samples_under: Option<&'a str>,
 }
 
 /// What the song list shows this frame.
@@ -655,6 +663,22 @@ impl BrowserLayout {
             inner,
             (footer.y - s.pt(8.0) - list_y).max(1.0),
         );
+        // Under the words of an empty list, which [`BrowserLayout::content`] wraps the same way.
+        if let Some(said) = frame.samples_under {
+            let label = words.msg("browser-samples");
+            let under = list.y
+                + s.pt(EMPTY_TOP_PT)
+                + ui::wrap(text, said, list.w).len() as f32 * text.line_height()
+                + s.pt(12.0);
+            let w = ui::button_width(text, s, &label, Some(Glyph::Plus)).min(list.w);
+            chrome.button(
+                FRect::new(list.x, under, w, t),
+                (&label, Some(Glyph::Plus)),
+                Style::Chip,
+                true,
+                BrowserHit::Samples,
+            );
+        }
         let cell_gap = s.pt(if frame.table { 4.0 } else { 10.0 });
         let min_w = s.pt(340.0);
         let cols = if frame.table {
@@ -1117,7 +1141,7 @@ impl BrowserLayout {
                 layer.label(
                     FRect::new(
                         self.list.x,
-                        self.list.y + s.pt(8.0) + i as f32 * line,
+                        self.list.y + s.pt(EMPTY_TOP_PT) + i as f32 * line,
                         self.list.w,
                         line,
                     ),
@@ -1552,6 +1576,7 @@ mod tests {
             scrolled: 0.0,
             footer: "",
             version: None,
+            samples_under: None,
         };
         BrowserLayout::new(&text, &frame, false)
     }
@@ -1578,8 +1603,51 @@ mod tests {
             scrolled: 0.0,
             footer,
             version: None,
+            samples_under: None,
         };
         BrowserLayout::new(&text, &frame, false)
+    }
+
+    #[test]
+    fn the_sample_songs_button_stands_under_the_words_of_an_empty_list() {
+        let text = Text::debug();
+        let said = "No songs yet. ".repeat(20);
+        let frame = |samples_under| BrowserFrame {
+            size: (390.0, 844.0),
+            scale: Scale::touch(1.0),
+            folders: &[],
+            packages: &[],
+            filter: SongFilter::All,
+            language: None,
+            locale: sm_locale::Locale::BrazilianPortuguese,
+            table: false,
+            open_file: false,
+            open_folder: false,
+            install: true,
+            page: false,
+            remote: false,
+            leave: false,
+            folder: None,
+            scrolled: 0.0,
+            footer: "",
+            version: None,
+            samples_under,
+        };
+        let button = |list: &BrowserLayout| {
+            (list.chrome.widgets.iter())
+                .find(|w| w.hit == Some(BrowserHit::Samples))
+                .map(|w| w.rect)
+        };
+        let with = BrowserLayout::new(&text, &frame(Some(&said)), false);
+        let rect = button(&with).expect("the button");
+        let lines = ui::wrap(&text, &said, with.list.w).len();
+        assert!(lines > 1, "the words wrap in this test");
+        assert!(rect.y >= with.list.y + lines as f32 * text.line_height());
+        assert!(rect.x >= with.list.x && rect.x + rect.w <= with.list.x + with.list.w);
+        assert!(rect.y + rect.h <= with.footer.y, "above the footer");
+        assert!(rect.h >= Scale::touch(1.0).target(), "a finger finds it");
+        let without = BrowserLayout::new(&text, &frame(None), false);
+        assert!(button(&without).is_none());
     }
 
     #[test]
@@ -1604,6 +1672,7 @@ mod tests {
             scrolled: 0.0,
             footer: "",
             version: None,
+            samples_under: None,
         };
         let table = BrowserLayout::new(&text, &frame, false);
         assert!(
@@ -1759,6 +1828,7 @@ mod tests {
                 scrolled: 0.0,
                 footer,
                 version: Some("v1.20.0"),
+                samples_under: None,
             };
             let l = BrowserLayout::new(&text, &frame, false);
             let content = merged(l.content(&text, &view_of(&[]), sm_locale::Locale::English));
@@ -2032,6 +2102,7 @@ mod tests {
             scrolled: 0.0,
             footer: "",
             version: None,
+            samples_under: None,
         };
         BrowserLayout::new(&text, &frame, false)
     }

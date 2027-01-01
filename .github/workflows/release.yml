@@ -327,9 +327,11 @@ jobs:
   # **Unsigned on purpose**, as KaraokeMachine's: the person installing signs it with their own Apple
   # ID. See `The iPad app is released as an unsigned .ipa` in docs/decisions/distribution.md. So this
   # job, unlike the macos one, needs no secret.
+  # On GitHub's image with Xcode 27, named after Xcode instead of macOS: from April 2027 the App Store
+  # takes only apps built with it, and macos-latest still has Xcode 26.
   ios:
     needs: tag
-    runs-on: macos-latest
+    runs-on: xcode-27
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7

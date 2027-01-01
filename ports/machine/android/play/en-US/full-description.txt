@@ -1,6 +1,6 @@
 PianoMachine helps you learn songs from MIDI and KAR files, on any instrument. Notes fall toward an on-screen keyboard in time with the music. You pick the parts you want to play yourself, and the app plays the rest of the song as your accompaniment.
 
-The app comes without songs. Open a MIDI or KAR file of your own from Downloads or a file manager, open a whole folder of them, or install a song package (.pmpkg).
+When the list is empty, one tap adds 18 short tunes to try the app with. Open a MIDI or KAR file of your own from Downloads or a file manager, open a whole folder of them, or install a song package (.pmpkg).
 
 SEE THE MUSIC YOUR WAY
 • Falling notes with their names, colored by pitch, by part or by octave

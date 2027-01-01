@@ -163,7 +163,7 @@ your documents (the views and the songs' last setups go in `Views` and `Last` in
 
 `task screenshots` draws the pictures in `docs/images` again, on any machine:
 [`tools/dev/screenshots.sh`](tools/dev/screenshots.sh) builds the app and `pm-pack`, makes the
-"Demo: Classics" package from [`tools/dev/screenshots/`](tools/dev/screenshots/) (public-domain
+"Sample songs" package from [`tools/dev/screenshots/`](tools/dev/screenshots/) (public-domain
 tunes written for the pictures, and the spec that packs them), and draws each picture with
 `--screenshot` into a trial data folder under `target/`, with no packages, settings or views of
 yours, the bundled bank and `--locale en`. Each picture's options (the time, the parts, the

@@ -5693,6 +5693,7 @@ impl App {
                 status: pm_machine_core::updates::status(updates),
             }),
             privacy: self.updates.is_none(),
+            samples: self.songs.samples_installed(),
             folded: self.settings.display.folded_sections(),
             wait_lanes: self.lane_waits(),
             both_hands: (self.loaded.as_ref()).is_some_and(|l| l.lanes.both_hands()),
@@ -6496,6 +6497,9 @@ impl App {
             }
             SideHit::Licenses => self.open_licenses(),
             SideHit::PrivacyPolicy => self.open_privacy_policy(),
+            SideHit::RemoveSamples => {
+                let _said = self.songs.remove_samples(&self.settings);
+            }
             SideHit::Bluetooth => {
                 #[cfg(feature = "midi")]
                 if let Some(midi) = &mut self.midi {
@@ -10082,6 +10086,11 @@ fn run(mut settings: Settings, args: Args) -> Result<()> {
     songs.scan_offered = scan::AVAILABLE;
     // Every app but a television's can be another's remote; a television is the one controlled.
     songs.remote_offered = !pm_machine_core::tv::is_tv();
+    // Songs to try the app with, in the copies that carry them. Not on a television, whose list shows
+    // how to send it songs, nor in a screenshot.
+    songs.samples = (args.screenshot.is_none() && !pm_machine_core::tv::is_tv())
+        .then(pm_machine_core::samples::package)
+        .flatten();
     // The build, at the song list's footer, but not in a screenshot: the README's pictures would
     // change at every release.
     songs.version = args.screenshot.is_none().then_some(SONG_LIST_VERSION);

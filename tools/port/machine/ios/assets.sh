@@ -6,8 +6,8 @@
 #
 #   tools/port/machine/ios/assets.sh
 #
-# **Only a font**, DejaVu Sans, pinned and fetched by tools/port/font.sh, which says why; the
-# Android build stages the same one.
+# **A font**, DejaVu Sans, pinned and fetched by tools/port/font.sh, which says why, and **the sample
+# songs** (tools/dist/samples.sh). The Android build stages the same two.
 
 set -euo pipefail
 
@@ -26,4 +26,5 @@ mkdir -p "$DEST/fonts"
 # The name `pm-display`'s iOS candidate looks for (crates/playback/pm-display/src/text.rs).
 cp "$FONT_FILE" "$DEST/fonts/DejaVuSans.ttf"
 cp "$FONT_LICENSE_FILE" "$DEST/fonts/DejaVuSans-LICENSE.txt"
-dist_step "staged the font into $DEST"
+tools/dist/samples.sh "$DEST/samples/sample-songs.pmpkg"
+dist_step "staged the font and the sample songs into $DEST"

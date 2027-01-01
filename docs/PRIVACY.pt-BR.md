@@ -2,7 +2,8 @@
 
 [English](PRIVACY.md) | **Português (Brasil)**
 
-Esta política vale para o aplicativo PianoMachine para celulares, tablets e televisores Android.
+Esta política vale para o aplicativo PianoMachine para iPhone e iPad, e para celulares, tablets e
+televisores Android.
 
 ## O que o aplicativo coleta
 
@@ -23,6 +24,10 @@ pode copiar os dados do aplicativo para a sua conta do Google, sem os códigos d
 e sem o banco de sons que o aplicativo baixou. Você liga ou desliga esse backup nas configurações do
 Android, e a política de privacidade do Google vale para ele.
 
+No iPhone ou iPad, um backup no iCloud ou no seu computador guarda os dados do aplicativo, como os de
+qualquer outro, com os códigos da sua rede de casa e sem o banco de sons que o aplicativo baixou. Você liga ou desliga o backup do iCloud
+nos ajustes do aparelho, e a política de privacidade da Apple vale para ele.
+
 ## Uso da internet
 
 - **Banco de sons.** Na primeira vez que o aplicativo abre, ele pergunta se deve baixar do GitHub um
@@ -30,7 +35,7 @@ Android, e a política de privacidade do Google vale para ele.
   baixar o banco depois, nas Configurações.
 - **Novas versões.** Se você instalou o aplicativo pelo GitHub, ele pergunta ao GitHub, no máximo uma
   vez por dia, se há uma versão mais nova. Você pode desligar isso nas Configurações. Uma cópia
-  instalada pelo Google Play nunca pergunta.
+  instalada pelo Google Play, pela App Store ou pelo TestFlight nunca pergunta.
 
 O pedido de versão nova leva o nome e a versão do aplicativo. Como em qualquer página que você abre, o
 GitHub vê o endereço de internet (endereço IP) de onde vem cada pedido, e vale a
@@ -53,11 +58,18 @@ da sua rede não é criptografada.
 
 ## Permissões
 
+No Android:
+
 - **Internet e rede** (o Android concede sem perguntar): para os usos acima.
 - **Dispositivos por perto** (Android 12 e mais novos): para encontrar e conectar um teclado MIDI
   Bluetooth. O aplicativo só pede quando você toca em MIDI Bluetooth nas Configurações.
 - **Localização** (só no Android 11 e mais antigos): essas versões do Android a pedem antes que
   qualquer aplicativo procure aparelhos Bluetooth. O aplicativo nunca lê a sua localização.
+
+No iPhone ou iPad, o sistema pergunta a você antes do primeiro uso de cada uma destas:
+
+- **Rede local**: para as funções da rede de casa acima.
+- **Bluetooth**: para encontrar e conectar um teclado MIDI Bluetooth.
 
 O aplicativo não tem permissão para acessar suas fotos, arquivos, contatos, câmera ou microfone. Ele
 lê só os arquivos e as pastas que você escolhe ou abre com ele. Quando você compartilha favoritos ou a

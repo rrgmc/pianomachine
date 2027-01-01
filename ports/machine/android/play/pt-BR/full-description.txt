@@ -1,6 +1,6 @@
 O PianoMachine ajuda você a aprender músicas de arquivos MIDI e KAR, em qualquer instrumento. As notas caem em direção a um teclado na tela, no tempo da música. Você escolhe as partes que quer tocar, e o aplicativo toca o resto da música como acompanhamento.
 
-O aplicativo vem sem músicas. Abra um arquivo MIDI ou KAR seu a partir de Downloads ou de um gerenciador de arquivos, abra uma pasta inteira deles ou instale um pacote de músicas (.pmpkg).
+Com a lista vazia, um toque adiciona 18 melodias curtas para você experimentar. Abra um arquivo MIDI ou KAR seu a partir de Downloads ou de um gerenciador de arquivos, abra uma pasta inteira deles ou instale um pacote de músicas (.pmpkg).
 
 VEJA A MÚSICA DO SEU JEITO
 • Notas que caem, com seus nomes, coloridas por altura, por parte ou por oitava

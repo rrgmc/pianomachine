@@ -15,7 +15,8 @@
 #   pocket.png           the compact layout's two lanes, the tune and the bass, on an iPhone in portrait
 #
 # The songs are tools/dev/screenshots/: public-domain tunes written for these pictures as small
-# MIDI files, and the pm-pack spec that makes them the "Demo: Classics" package. Nothing of anyone's
+# MIDI files, and the pm-pack spec that makes them the "Sample songs" package, which the iOS and
+# Android apps carry too (tools/dist/samples.sh). Nothing of anyone's
 # own shows: the app runs with a data folder of its own under the target folder, no package folders,
 # settings or views, the repository's own bank and the English words.
 #

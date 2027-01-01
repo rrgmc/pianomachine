@@ -22,6 +22,7 @@ const SURFACE: &[(&str, &str, &str)] = &[
         "void",
         "void (*show)(void)",
     ),
+    ("pm_machine_installed_by_store", "void", "void"),
     ("pm_machine_open_package", "void", "const char *path"),
     ("SDL_main", "int", "int argc, char *argv[]"),
 ];

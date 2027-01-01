@@ -554,6 +554,7 @@ impl Remote {
                 scrolled: 0.0,
                 footer: &footer,
                 version: None,
+                samples_under: None,
             },
             self.copy.song().is_some(),
         )
@@ -743,7 +744,8 @@ impl Remote {
                 | BrowserHit::Remote
                 | BrowserHit::OpenFile
                 | BrowserHit::Folders
-                | BrowserHit::Install,
+                | BrowserHit::Install
+                | BrowserHit::Samples,
             ) => {}
         }
         Outcome::Stay
