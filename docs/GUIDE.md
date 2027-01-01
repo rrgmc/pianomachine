@@ -1289,8 +1289,8 @@ the chords over the letters they are played on. The line being sung is highlight
 stands, its words turning amber as they are sung, and the chord sounding is lit.
 
 - **It is one long page**, in a typed page's letters, which are all as wide, with a blank line
-  between lines. It rolls up steadily as the song plays, the line being sung near the top. The
-  letters are larger in a larger lane, and smaller where the song's lines would not fit across.
+  between lines. It rolls up steadily as the song plays, keeping the line being sung in the
+  middle, from the first to the last. The letters are larger in a larger lane, and smaller where the song's lines would not fit across.
 - **Chords with no words** are there too: a turnaround after its line's last word, and an intro, a
   solo or an ending as rows of chords.
 - **Click a line** to go there. **Scroll the sheet** with the wheel or a finger to look elsewhere;

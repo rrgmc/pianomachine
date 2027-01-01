@@ -2693,11 +2693,14 @@ lane's *Drawn as*, **Sheet** beside **Karaoke**, the two rows a lane of lyrics h
 - **Why**: in amateur band rehearsals everyone plays from such a sheet. The person asked for one
   that follows the song.
 - **One page, rolling up**: one column, in letters all as wide, a blank line between lines, moving
-  at a steady pace with the song; the line being sung stands three tenths down. The first cut, the
+  at a steady pace with the song. The first cut, the
   same day, stood still, fitting the whole song in up to four columns of smaller letters, and
   turned a column at a time. On trying it the person asked for a single column, larger letters,
   more room between lines, a smooth scroll and a monospace font, as the sheets their band uses
   have.
+- **The line being sung stays in the middle**, give or take half a line, the first and the last
+  too, with blank over the one and under the other. The person asked for it on the second trial,
+  where it stood three tenths down; and for margins at the sides, now 7% of the width each.
 - **The letters follow the lane**: five or six lines are in sight, so a larger window has larger
   letters, up to 2.8 times the app's text. Where the song's lines would not fit across, they are
   smaller instead; the longest few are shrunk alone, so one long line does not shrink the rest.

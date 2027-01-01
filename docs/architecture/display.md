@@ -283,8 +283,9 @@ whose chords would be crammed over it. The scale keeps `ROWS_IN_SIGHT` rows in t
 lines in 100 whole in the width; the rest are shrunk alone.
 
 `Sheet::offset(now, height)` is a function of the song's time alone, so a seek needs no state:
-`place` runs evenly from each row's top to the next one's between their starts, and `offset` is its
-mean over two seconds either side, weighted to now, so that the pace does not jump from line to
+`place` runs evenly from halfway between a row and the one before, as it starts, to halfway to the
+next, so a row is at its middle halfway through its time, and `offset` puts that in the middle of
+the lane, taking its mean over two seconds either side, weighted to now, so that the pace does not jump from line to
 line. A hand's scroll (`SheetState`) overrides it for `HAND_US` of song time, then glides back.
 
 The font is `text::even`'s, a monospace one of the system's, loaded at 2.8 times the text the first
