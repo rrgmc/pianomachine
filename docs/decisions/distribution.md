@@ -30,10 +30,13 @@ carriers were added later, below.
 **Every release carries the iPad app as `pianomachine-<version>-ios-unsigned.ipa`, unsigned, and
 the person installing it signs it with their own Apple ID** (2026-12-02), as KaraokeMachine's iOS
 carrier. No signature this repository can make installs on a stranger's iPad: every export Apple
-defines signs for the devices a provisioning profile names, and the App Store is not a goal. An
+defines signs for the devices a provisioning profile names. An
 unsigned `.ipa` is what sideloading tools take, and they sign it for the person's own iPad. The
 release workflow's `ios` job builds it on a macOS runner with no secret; *unsigned* is in the name
 so nobody mistakes it for an app that installs as it is.
+
+*The App Store is a second way in since 2027-01-01
+([below](#the-iphone-and-ipad-app-is-prepared-for-the-app-store)); this file goes on being released.*
 
 *The next paragraph is replaced 2026-12-12 by [one app on every device](foundations.md#one-app-on-every-device-the-screen-chooses-the-orientations-and-pocket-is-retired): one `.ipa`, for the iPhone and the iPad.*
 
@@ -41,6 +44,24 @@ so nobody mistakes it for an app that installs as it is.
 `pianomachine-pocket-<version>-ios-unsigned.ipa` (2026-12-06): [an app of its
 own](foundations.md#pocket-on-the-iphone-is-an-app-of-its-own-pm-pocket), so a carrier of its own,
 built by the same `ios` job and signed the same way by the person installing it.
+
+## The iPhone and iPad app is prepared for the App Store
+
+**The app meets what the App Store asks, so the same code serves it and the unsigned `.ipa`**
+(2027-01-01). It was no goal while the only way in was the person's own signature; few people can do
+that, and the app is ready for everybody.
+
+- **Nothing is taken out for it.** What Apple refuses was never needed: the camera's code, which the
+  app did not use, and an icon with transparent corners, which iOS rounds itself.
+- **A copy from the store knows it is one**: it carries no provisioning profile, and every sideloaded
+  copy does. The shell looks when the app starts, and then the app looks for no release of its own and
+  Settings links to [the privacy policy](../PRIVACY.md), as in a copy from Google Play.
+- **The build number comes from the version**, as Android's does, since the store refuses one it has
+  had before.
+- **The downloaded sound bank is left out of the device's backup**, which Apple asks of anything an app
+  can download again.
+- **Left out of France and mainland China**: France asks for a declaration of the encryption that the
+  app carries for its downloads, and China for a license. France can be added once it is filed.
 
 ## The Android apps are signed with the project's key
 
@@ -161,7 +182,8 @@ share, rather than code of their own.
   on a connected device, such as rrapps, find the file and its checksum there. The `.ipa` still has
   to be signed before it installs, as the release page says.
 - **App stores**: a copy that Google Play installed never looks, and has no Updates in its
-  settings or menu (2026-12-31). Play updates it, and its rules allow an app no other way. The same
+  settings or menu (2026-12-31), nor does one from the App Store or TestFlight (2027-01-01). The
+  store updates it, and its rules allow an app no other way. The same
   build asks Android who installed it when it starts, rather than being a build of its own, so one
   key and one version serve both ways in. A copy from GitHub keeps its look. In the About section
   of a copy from Play, a row opens [the privacy policy](../PRIVACY.md), since Play asks every app

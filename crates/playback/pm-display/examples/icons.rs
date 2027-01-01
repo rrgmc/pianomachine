@@ -35,9 +35,10 @@ fn main() -> Result<()> {
         let name = program.name();
         let big = png::encode(256, 256, &icon::rgba(program, 256));
         std::fs::write(dir.join(format!("{name}-256.png")), &big)?;
-        // The iOS app's home screen icon: one 1024 px picture, which iOS scales down itself.
+        // The iOS app's home screen icon: one 1024 px picture, which iOS scales down and rounds
+        // itself, so it fills the square. With no alpha, which the App Store refuses.
         if program == Program::App {
-            let ios = png::encode(1024, 1024, &icon::rgba(program, 1024));
+            let ios = png::encode_opaque(1024, 1024, &icon::square_rgba(program, 1024));
             std::fs::write(dir.join(format!("{name}-1024.png")), &ios)?;
         }
 

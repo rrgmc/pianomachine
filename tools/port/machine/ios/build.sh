@@ -68,6 +68,12 @@ CARRIER=pianomachine
 ARCHIVE="lib${CRATE//-/_}.a"
 BUILD=$PORT/build/lib/$CRATE
 
+# App Store Connect refuses an app whose icon has an alpha channel, and only once it is uploaded.
+if ! sips -g hasAlpha "$ICON" | grep -q 'hasAlpha: no'; then
+  echo "$DIST_SCRIPT: $ICON has an alpha channel, which the App Store refuses. Run: task icon" >&2
+  exit 1
+fi
+
 triple_of() {
   case "$1" in
     device) echo "aarch64-apple-ios" ;;
@@ -112,6 +118,10 @@ fi
 # expands from this export, so there is no copy to bump by hand and fall behind.
 version="$(dist_version)"
 export PM_VERSION="$version"
+# **The build number comes from the version too**, as Android's versionCode does (1.33.0 is 13300): the
+# App Store refuses one it has had for the same version, and a number raised by hand is forgotten.
+PM_BUILD="$(awk -F'[.-]' '{ print $1 * 10000 + $2 * 100 + $3 }' <<<"$version")"
+export PM_BUILD
 
 # -- Build ---------------------------------------------------------------------------------------
 

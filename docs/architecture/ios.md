@@ -15,9 +15,9 @@ the screen.
 | Where | What |
 |---|---|
 | `crates/machine/pianomachine` | the app, with what every mobile platform shares: `run_on_phone`, `install_logging`, the panic log, `ioscfg` (the container's folders), the on-screen keyboard rule, `opened::dropped_path` |
-| `crates/machine/pm-machine-ios` | a `staticlib`: `pm_machine_configure`, `pm_machine_set_bluetooth_pairing`, `pm_machine_set_package_picker`, `pm_machine_open_package` and `SDL_main`, in C, and nothing that thinks |
-| `ports/machine/ios` | `project.yml` (XcodeGen; one target, `PianoMachine`), `PianoMachine/main.m`, the asset catalog |
-| `tools/port/machine/ios` | `build.sh` (the library, the xcframework, the project, the app), `assets.sh` (the font), `install.sh` (signed, onto an iPhone or an iPad) |
+| `crates/machine/pm-machine-ios` | a `staticlib`: `pm_machine_configure`, `pm_machine_set_bluetooth_pairing`, `pm_machine_set_package_picker`, `pm_machine_installed_by_store`, `pm_machine_open_package` and `SDL_main`, in C, and nothing that thinks |
+| `ports/machine/ios` | `project.yml` (XcodeGen; one target, `PianoMachine`), `PianoMachine/main.m`, the asset catalog, the privacy manifest |
+| `tools/port/machine/ios` | `build.sh` (the library, the xcframework, the project, the app), `assets.sh` (the font and the sample songs), `install.sh` (signed, onto an iPhone or an iPad) |
 
 `task build:ios` and `task install:ios DEVICE=<id>` run the scripts; [`BUILDING.md`](../../BUILDING.md)
 says how.
@@ -35,6 +35,10 @@ says how.
    port, which midir lists as any other. Pair… also starts `MidiState::begin_pairing`, which
    reads midir's device ports once a second for three minutes and chooses the first new one as the
    output and, by the same name, the input: the shell tells Rust nothing of what was paired.
+   **`pm_machine_installed_by_store`** is called only for a copy with no `embedded.mobileprovision`
+   in its bundle, which is what the App Store and TestFlight install; the simulator never counts as
+   one. `androidctx::installed_from_store` answers from it, so no update checker is made and the
+   About section has the privacy policy's row.
 3. **`SDL_RunApp`** starts UIKit with SDL's own delegate and calls `SDL_main` on its thread.
 4. **`SDL_main`**, defined in `pm-machine-ios`, calls `pianomachine::run_on_phone`, which runs
    inside `pm_machine_core::phone::run_on_phone` (the log, the panic logger, the settings loaded),
@@ -57,6 +61,10 @@ folders come from `main.m`:
 | packages | `Documents/packages`, shown in the Files app (`UIFileSharingEnabled`) |
 | song views | `Documents/Views` |
 | the font | `PianoMachine.app/assets/fonts/DejaVuSans.ttf`, in the bundle |
+| the sample songs | `PianoMachine.app/assets/samples/sample-songs.pmpkg`, in the bundle; copied to `packages` when asked for |
+
+**`soundfonts` is left out of the device's backup** (`NSURLIsExcludedFromBackupKey`, set by `main.m`
+at each start, before the bank is there): the bank is some 240 MB, and it can be downloaded again.
 
 **The font is bundled**: `pm-ui` finds the desktop's by path, and iOS keeps its own at paths it
 does not document. `assets.sh` fetches DejaVu Sans 2.37, the face KaraokeMachine's iPad app carries,
@@ -94,6 +102,14 @@ always); on iOS that is `idleTimerDisabled`.
   `PM_VERSION` and xcodegen expands `${PM_VERSION}` into `CFBundleShortVersionString`, then the
   built app is checked to say the same. A copy written by hand fell behind at two releases, 0.9.0 and
   0.10.0, each found only when the release's iOS job failed (2026-12-03).
+- **The build number is made from the version too** (`PM_BUILD`, `major * 10000 + minor * 100 +
+  patch`, as Android's `versionCode`): App Store Connect refuses a number it has had for a version.
+- **The icon has no alpha channel** (`pm_display::icon::square_rgba`), and `build.sh` refuses one that
+  has: App Store Connect refuses it too, but only after the upload.
+- **`PrivacyInfo.xcprivacy`** says that the app collects nothing, and why it calls the functions that
+  Apple asks a reason for. `nm -u` on the built app lists them.
+- **The release is built on GitHub's `xcode-27` image** (2027-01-01), since from April 2027 the App
+  Store takes only apps built with Xcode 27.
 - **The xcframework holds the two archives as two `-library` arguments**, never one fat archive,
   since both are arm64.
 - **The frameworks are asked of rustc** (`--print native-static-libs`) and listed in

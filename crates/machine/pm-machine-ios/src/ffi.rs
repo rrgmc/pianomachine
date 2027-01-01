@@ -1,10 +1,11 @@
-//! The C surface: five functions, and nothing that thinks.
+//! The C surface: six functions, and nothing that thinks.
 //!
 //! | C | What it does |
 //! |---|---|
 //! | `pm_machine_configure(support, documents)` | records the container's two folders |
 //! | `pm_machine_set_bluetooth_pairing(show)` | records how to show the system's Bluetooth MIDI pairing |
 //! | `pm_machine_set_package_picker(show)` | records how to show the system's document picker on packages |
+//! | `pm_machine_installed_by_store()` | says that the App Store or TestFlight installed this copy |
 //! | `pm_machine_open_package(path)` | queues a package chosen in that picker |
 //! | `SDL_main(argc, argv)` | runs the app, and does not return until it stops |
 //!
@@ -78,6 +79,23 @@ pub extern "C" fn pm_machine_set_package_picker(show: Option<extern "C" fn()>) {
             pm_machine_core::ioscfg::publish_package_picker(show);
         }
     });
+}
+
+/// Says that the App Store or TestFlight installed this copy.
+///
+/// Call it before `SDL_main`, and only for such a copy: the store updates it, so the app looks for no
+/// newer release.
+#[expect(
+    unsafe_code,
+    reason = "exporting the C symbol the shell calls; the body touches no raw pointer"
+)]
+#[unsafe(no_mangle)]
+pub extern "C" fn pm_machine_installed_by_store() {
+    guard(
+        "installed_by_store",
+        (),
+        pm_machine_core::ioscfg::installed_by_store,
+    );
 }
 
 /// Installs a package the person chose in the shell's document picker.

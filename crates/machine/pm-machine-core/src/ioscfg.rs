@@ -2,6 +2,7 @@
 //! for Bluetooth MIDI pairing and the document picker.
 
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 pub use sm_ios::{Dirs, dirs, publish_dirs as publish};
 
@@ -63,3 +64,20 @@ pub fn show_package_picker() {
 }
 
 pub use crate::opened::open_package;
+
+/// Whether the App Store or TestFlight installed this copy, as the shell said.
+static FROM_STORE: AtomicBool = AtomicBool::new(false);
+
+/// Says that the App Store or TestFlight installed this copy, which then updates it.
+///
+/// Called by `pm_machine_installed_by_store` before SDL starts. iOS names no installer, so the shell
+/// asks whether the app carries a provisioning profile: every sideloaded copy does, and a store's has
+/// none.
+pub fn installed_by_store() {
+    FROM_STORE.store(true, Ordering::Relaxed);
+}
+
+/// Whether [`installed_by_store`] was called: false off iOS.
+pub fn is_from_store() -> bool {
+    FROM_STORE.load(Ordering::Relaxed)
+}

@@ -6,9 +6,9 @@ pub fn publish() {}
 /// No shell screens to hand over off Android: iOS's shell hands its own down.
 pub fn publish_shell() {}
 
-/// No store carries the app off Android.
+/// Off Android, only iOS has a store that carries the app, and its shell says so.
 pub fn installed_from_store() -> bool {
-    false
+    crate::ioscfg::is_from_store()
 }
 
 /// Nothing to move behind off Android: iOS has no BACK, and a desktop quits.

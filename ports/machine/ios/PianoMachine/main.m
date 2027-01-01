@@ -7,8 +7,8 @@
  *
  *   1. Names the two folders the container gives the app, and creates them.
  *   2. Sets the audio session, which cpal's CoreAudio backend does not do.
- *   3. Calls pm_machine_configure and hands down how to show Bluetooth MIDI pairing and the
- *      package picker, then SDL_RunApp, which does not return.
+ *   3. Calls pm_machine_configure, hands down how to show Bluetooth MIDI pairing and the package
+ *      picker, and says whether a store installed this copy, then SDL_RunApp, which does not return.
  *
  * SDL's headers are not reachable from this target (SDL is compiled into libpm_machine_ios.a), so
  * the one function needed from it is declared here. It is public SDL 3 API.
@@ -41,15 +41,31 @@ static NSString *pm_ensure(NSString *path) {
     return path;
 }
 
-/* Application Support/PianoMachine: settings and the downloaded bank, backed up and not shown to
- * the person. The system does not make the app's own subfolder. */
+/* Keeps a folder out of iCloud's and the computer's backups. Apple asks it of what an app can download
+ * again, and the sound bank is some 240 MB of the person's iCloud storage. */
+static void pm_leave_out_of_backup(NSString *path) {
+    if (path == nil) {
+        return;
+    }
+    NSError *error = nil;
+    NSURL *folder = [NSURL fileURLWithPath:path isDirectory:YES];
+    if (![folder setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:&error]) {
+        NSLog(@"pianomachine: could not leave %@ out of the backup: %@", path, error);
+    }
+}
+
+/* Application Support/PianoMachine: settings and the downloaded bank, backed up (without the bank, in
+ * `soundfonts`) and not shown to the person. The system does not make the app's own subfolder. */
 static NSString *pm_support_dir(void) {
     NSArray<NSString *> *roots = NSSearchPathForDirectoriesInDomains(
         NSApplicationSupportDirectory, NSUserDomainMask, YES);
     if (roots.count == 0) {
         return nil;
     }
-    return pm_ensure([roots.firstObject stringByAppendingPathComponent:@"PianoMachine"]);
+    NSString *support =
+        pm_ensure([roots.firstObject stringByAppendingPathComponent:@"PianoMachine"]);
+    pm_leave_out_of_backup(pm_ensure([support stringByAppendingPathComponent:@"soundfonts"]));
+    return support;
 }
 
 /* Documents, which UIFileSharingEnabled shows in the Files app. The Rust side appends `packages`
@@ -204,6 +220,21 @@ static void pm_show_package_picker(void) {
     });
 }
 
+/*
+ * Whether the App Store or TestFlight installed this copy, as KaraokeMachine's km_from_store.
+ *
+ * iOS has no question for it, and the bundle has the answer: a copy somebody signed and sideloaded
+ * carries the provisioning profile it was signed with, and a store's copy carries none. The simulator
+ * installs without one too, so it is never a store.
+ */
+static BOOL pm_from_store(void) {
+#if TARGET_OS_SIMULATOR
+    return NO;
+#else
+    return [[NSBundle mainBundle] pathForResource:@"embedded" ofType:@"mobileprovision"] == nil;
+#endif
+}
+
 int main(int argc, char *argv[]) {
     @autoreleasepool {
         NSString *support = pm_support_dir();
@@ -214,6 +245,9 @@ int main(int argc, char *argv[]) {
                              documents.fileSystemRepresentation);
         pm_machine_set_bluetooth_pairing(pm_show_bluetooth_pairing);
         pm_machine_set_package_picker(pm_show_package_picker);
+        if (pm_from_store()) {
+            pm_machine_installed_by_store();
+        }
     }
     /* Outside the pool: this does not return, so nothing held by it would be drained. */
     return SDL_RunApp(argc, argv, SDL_main, NULL);

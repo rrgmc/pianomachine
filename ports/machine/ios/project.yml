@@ -29,7 +29,8 @@ targets:
     type: application
     platform: iOS
     sources:
-      # The shell, without the staged tree below, which is git-ignored.
+      # The shell and the privacy manifest (PrivacyInfo.xcprivacy), without the staged tree below,
+      # which is git-ignored.
       - path: PianoMachine
         excludes:
           - assets
@@ -99,9 +100,9 @@ targets:
         # **Cargo.toml's version, never a copy**: build.sh exports `PM_VERSION` from
         # `[workspace.package]` and xcodegen expands it, so a release bumps one file. Generate the
         # project through build.sh, never with a bare `xcodegen`. CFBundleVersion is the build
-        # within it, which must rise between uploads of the same version.
+        # within it, which the App Store wants higher at each upload: `PM_BUILD`, made from the version.
         CFBundleShortVersionString: "${PM_VERSION}"
-        CFBundleVersion: "1"
+        CFBundleVersion: "${PM_BUILD}"
         # **A launch screen, or an iPhone runs the app letterboxed** at an old phone's size: iOS
         # takes an app with none for one made before the current screens. Empty: the system's
         # background, until SDL's first frame.
