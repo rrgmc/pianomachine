@@ -26,6 +26,10 @@ use std::fmt;
 
 use crate::{Note, Parts, Song};
 
+mod confidence;
+
+pub use confidence::{ChordRating, RatedChord, RatedChords, rate_chords};
+
 /// A chord's quality.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ChordKind {
@@ -364,37 +368,21 @@ impl Detector {
         group_of: impl Fn(usize, &Note) -> Option<usize>,
     ) -> Vec<Vec<ChordSpan>> {
         let wins = windows(song, self.windows);
-        // Each group's notes in each window, clipped to it: (start, end, key).
-        let mut heard: Vec<Vec<Vec<(u64, u64, u8)>>> = vec![vec![Vec::new(); wins.len()]; groups];
-        for (i, note) in song.notes.iter().enumerate() {
-            if note.drums || note.end_us <= note.start_us {
-                continue;
-            }
-            let Some(group) = group_of(i, note).filter(|&g| g < groups) else {
-                continue;
-            };
-            let first = wins.partition_point(|w| w.1 <= note.start_us);
-            for (w, &(from, to)) in wins.iter().enumerate().skip(first) {
-                if from >= note.end_us {
-                    break;
-                }
-                heard[group][w].push((note.start_us.max(from), note.end_us.min(to), note.key));
-            }
-        }
+        let heard = hear(song, &wins, groups, group_of);
         let vocab = vocabulary(self.major_minor_only);
         heard
             .iter()
-            .map(|group| self.detect_one(&wins, group, &vocab))
+            .map(|group| spans(&wins, &self.read(group, &wins, &vocab).labels))
             .collect()
     }
 
-    /// One group's chords, from its notes in each of `wins`.
-    fn detect_one(
+    /// One group read window by window, from its `notes` in each of `wins`.
+    fn read(
         &self,
-        wins: &[(u64, u64)],
         notes: &[Vec<(u64, u64, u8)>],
+        wins: &[(u64, u64)],
         vocab: &[(u8, ChordKind, u16)],
-    ) -> Vec<ChordSpan> {
+    ) -> Reading {
         let heard: Vec<Option<Heard>> = wins
             .iter()
             .zip(notes)
@@ -470,7 +458,11 @@ impl Detector {
             };
             labels.push(label);
         }
-        spans(wins, &labels)
+        Reading {
+            scores,
+            path,
+            labels,
+        }
     }
 
     /// Where each of `spans` (as [`Detector::detect`] gave them for the same `include`) is struck:
@@ -571,6 +563,41 @@ pub fn struck_parts(song: &Song, parts: &Parts, detected: &[Vec<ChordSpan>]) -> 
             )
         })
         .collect()
+}
+
+/// One group's notes read: for each window, every chord's score (`None` for a window not named),
+/// the vocabulary's chord on the best path, and the chord it is named.
+struct Reading {
+    scores: Vec<Option<Vec<f32>>>,
+    path: Vec<Option<usize>>,
+    labels: Vec<Option<Chord>>,
+}
+
+/// The notes of each of `groups` groups in each of `wins`, clipped to it: `(start, end, key)`.
+/// `group_of` puts each note of `song` in a group, or in none; drum notes are never heard.
+fn hear(
+    song: &Song,
+    wins: &[(u64, u64)],
+    groups: usize,
+    group_of: impl Fn(usize, &Note) -> Option<usize>,
+) -> Vec<Vec<Vec<(u64, u64, u8)>>> {
+    let mut heard: Vec<Vec<Vec<(u64, u64, u8)>>> = vec![vec![Vec::new(); wins.len()]; groups];
+    for (i, note) in song.notes.iter().enumerate() {
+        if note.drums || note.end_us <= note.start_us {
+            continue;
+        }
+        let Some(group) = group_of(i, note).filter(|&g| g < groups) else {
+            continue;
+        };
+        let first = wins.partition_point(|w| w.1 <= note.start_us);
+        for (w, &(from, to)) in wins.iter().enumerate().skip(first) {
+            if from >= note.end_us {
+                break;
+            }
+            heard[group][w].push((note.start_us.max(from), note.end_us.min(to), note.key));
+        }
+    }
+    heard
 }
 
 /// A window as heard.

@@ -37,6 +37,7 @@ use midly::{MetaMessage, Smf, Timing, TrackEventKind};
 use pm_song::chords::{ChordSymbol as Symbol, read_symbol as parse_symbol};
 use pm_song::{
     Beat, Chord, ChordKind as Kind, ChordSpan, Detector, Gate, Parts, Song, Windows, chord_at,
+    rate_chords,
 };
 
 /// How often the chart and the detection are compared, in microseconds.
@@ -47,6 +48,8 @@ const MIN_SYMBOLS: usize = 8;
 const UNMARKED_SHARE: f64 = 0.8;
 /// The share of `%`-marked events that must read as chord symbols for them to be a chart.
 const MARKED_SHARE: f64 = 0.5;
+/// The least a chart and a detection must be compared over for the song to count in [`Ratings`].
+const MIN_RATED_US: u64 = 30_000_000;
 /// The offsets tried between the chart and the music, in beats (positive: the chart is written
 /// that many beats ahead of the music it names).
 const OFFSETS_BEATS: [i32; 9] = [-8, -4, -2, -1, 0, 1, 2, 4, 8];
@@ -114,6 +117,8 @@ impl Clock {
 /// Where a chart was found.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Source {
+    /// Yamaha XF chord events.
+    Xf,
     /// `%`-marked events among the lyrics.
     Marked,
     /// A stream of lyric events that are chord symbols and nothing else.
@@ -138,6 +143,9 @@ struct Chart {
 /// one track.
 fn find_chart(smf: &Smf) -> Option<Chart> {
     let clock = Clock::new(smf);
+    if let Some(chart) = xf_chart(smf, &clock) {
+        return Some(chart);
+    }
     let mut best: Option<Chart> = None;
     for track in &smf.tracks {
         // Per kind of event: (time, text, marked).
@@ -224,6 +232,67 @@ fn find_chart(smf: &Smf) -> Option<Chart> {
         }
     }
     best
+}
+
+/// The chart of a file's Yamaha XF chord events, if it has one: sequencer-specific events
+/// `43 7B 01 root type bass-root bass-type`, each a chord until the next.
+fn xf_chart(smf: &Smf, clock: &Clock) -> Option<Chart> {
+    let mut symbols = Vec::new();
+    for track in &smf.tracks {
+        let mut tick = 0u64;
+        for event in track {
+            tick += u64::from(event.delta.as_int());
+            if let TrackEventKind::Meta(MetaMessage::SequencerSpecific(
+                &[0x43, 0x7B, 0x01, root, kind, bass, _],
+            )) = event.kind
+                && let Some(symbol) = xf_symbol(root, kind, bass)
+            {
+                symbols.push((clock.micros(tick), symbol));
+            }
+        }
+    }
+    symbols.sort_by_key(|s| s.0);
+    (symbols.len() >= MIN_SYMBOLS).then(|| Chart {
+        source: Source::Xf,
+        symbols,
+        written: Vec::new(),
+        unread: Vec::new(),
+    })
+}
+
+/// An XF chord event's chord: the root's letter in the low half of its byte (1 is C) and its
+/// accidental in the high half (3 is natural); a bass of 127 is none.
+fn xf_symbol(root: u8, kind: u8, bass: u8) -> Option<Symbol> {
+    let note = |b: u8| {
+        let letter = [0i32, 2, 4, 5, 7, 9, 11].get(usize::from(b & 0x0F).checked_sub(1)?)?;
+        Some((letter + i32::from(b >> 4) - 3).rem_euclid(12) as u8)
+    };
+    let kind = match kind {
+        0 | 4 => Kind::Maj,
+        1 | 6 => Kind::Maj6,
+        2 | 3 | 5 => Kind::Maj7,
+        7 | 28 | 29 => Kind::Aug,
+        8 | 12 => Kind::Min,
+        9 => Kind::Min6,
+        10 | 13 | 14 => Kind::Min7,
+        11 => Kind::HalfDim7,
+        15 | 16 => Kind::MinMaj7,
+        17 => Kind::Dim,
+        18 => Kind::Dim7,
+        19 | 21..=27 => Kind::Dom7,
+        20 | 32 => Kind::Sus4,
+        // A root alone, or with its fifth: neither major nor minor.
+        30 | 31 => Kind::Power,
+        33 => Kind::Sus2,
+        34 => return Some(Symbol::NoChord),
+        _ => return None,
+    };
+    let root = note(root)?;
+    Some(Symbol::Chord(Chord {
+        root,
+        kind,
+        bass: note(bass).filter(|_| bass != 127).unwrap_or(root),
+    }))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -819,6 +888,82 @@ fn tally_one(tally: &mut Tally, truth: Chord, d: Chord) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The confidence, against the charts
+
+/// How far the library's confidence ([`rate_chords`]) says what the charts say.
+#[derive(Default)]
+struct Ratings {
+    /// Each song's confidence in percent, and its maj-min accuracy.
+    songs: Vec<(u8, f64)>,
+    /// Samples and samples right, by their chord's confidence in tenths.
+    chords: [(u64, u64); 10],
+}
+
+impl Ratings {
+    fn add(&mut self, song: &Song, chart: &Chart, end_us: u64, majmin: f64) {
+        let rated = rate_chords(song);
+        if let Some(confidence) = rated.confidence {
+            self.songs.push((confidence, majmin));
+        }
+        for c in &rated.chords {
+            let tenth = ((c.confidence * 10.0) as usize).min(9);
+            let mut t = c.span.start_us.next_multiple_of(SAMPLE_US);
+            while t < c.span.end_us.min(end_us) {
+                if let Some(Symbol::Chord(truth)) = symbol_at(&chart.symbols, t)
+                    && let Some(major) = truth.kind.major()
+                {
+                    let found = c.span.chord;
+                    let right = found.root == truth.root && found.kind.major() == Some(major);
+                    count(&mut self.chords[tenth], right);
+                }
+                t += SAMPLE_US;
+            }
+        }
+    }
+
+    fn print(&self) {
+        println!("\nThe confidence, song by song: songs, median maj-min, songs under 70%:");
+        for (from, to) in [
+            (0, 65),
+            (65, 75),
+            (75, 80),
+            (80, 85),
+            (85, 90),
+            (90, 95),
+            (95, 101),
+        ] {
+            let mut right: Vec<f64> = self
+                .songs
+                .iter()
+                .filter(|s| (from..to).contains(&s.0))
+                .map(|s| s.1)
+                .collect();
+            if right.is_empty() {
+                continue;
+            }
+            let under = right.iter().filter(|r| **r < 70.0).count();
+            println!(
+                "  {from:3}-{:3}% {:5} {:5.1}% {:5.1}%",
+                to - 1,
+                right.len(),
+                median(&mut right),
+                under as f64 * 100.0 / right.len() as f64
+            );
+        }
+        let all: u64 = self.chords.iter().map(|c| c.0).sum();
+        println!("The confidence, chord by chord: share of the time, and right:");
+        for (tenth, &(n, right)) in self.chords.iter().enumerate() {
+            println!(
+                "  {:3}%+ {:5.1}% {:5.1}%",
+                tenth * 10,
+                n as f64 * 100.0 / all.max(1) as f64,
+                pct((n, right))
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>, limit: usize) {
     let Ok(entries) = std::fs::read_dir(dir) else {
@@ -881,6 +1026,7 @@ fn main() {
     let mut aligned = Tally::default();
     let mut sweep = [Tally::default(); COSTS.len()];
     let mut mistakes = [0u64; CONFUSIONS.len()];
+    let mut ratings = Ratings::default();
     let mut transposed = 0usize;
     let mut corrected = Tally::default();
     let mut detect_time = Duration::ZERO;
@@ -943,6 +1089,9 @@ fn main() {
             }
         }
         let (detection, tally) = main.expect("the main variant ran");
+        if tally.majmin.0 * SAMPLE_US >= MIN_RATED_US {
+            ratings.add(&song, &chart, end_us, pct(tally.majmin));
+        }
         if let Some(scores) = by_part.as_mut() {
             scores.add(&song, &chart, &detection, end_us);
         }
@@ -1085,6 +1234,7 @@ fn main() {
             pct(sweep[c].full)
         );
     }
+    ratings.print();
     let wrong: u64 = mistakes.iter().sum();
     println!("\nThe maj-min mistakes of {}:", VARIANTS[MAIN_VARIANT].name);
     for (name, n) in CONFUSIONS.iter().zip(mistakes) {
