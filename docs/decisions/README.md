@@ -117,6 +117,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The built-in synthesizer, with a bank that always plays](playback.md#the-built-in-synthesizer-with-a-bank-that-always-plays)
 - [A GS drum part is drums](playback.md#a-gs-drum-part-is-drums)
 - [Practice aids](playback.md#practice-aids)
+- [A loop's ends land on the beat](playback.md#a-loops-ends-land-on-the-beat)
 - [The song can wait for the player's notes on one lane](playback.md#the-song-can-wait-for-the-players-notes-on-one-lane) (a bent note passes with the key it bends to as well)
 - [Wait mode can wait for both hands, on two lanes](playback.md#wait-mode-can-wait-for-both-hands-on-two-lanes) (each hand's doublings its own; a key both play struck once)
 - [Wait mode darkens the notes already played](playback.md#wait-mode-darkens-the-notes-already-played)

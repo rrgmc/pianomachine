@@ -239,6 +239,7 @@ mod tests {
             speed: 75,
             loop_a: Some(10_000_000),
             loop_b: Some(20_000_000),
+            loop_beat: None,
             transpose: -2,
             metronome: true,
             count_in: false,

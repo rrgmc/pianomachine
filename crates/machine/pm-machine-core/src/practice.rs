@@ -3,6 +3,7 @@
 
 use pm_audio::Command;
 use pm_display::{WaitChord, WaitDoubles, WaitOctaves};
+use pm_song::Song;
 
 /// A song's own tempo, in percent: the speed a song opens at until the player sets another for it.
 pub const SPEED_FULL: u16 = 100;
@@ -24,6 +25,10 @@ pub const CLICK_VOLUME_STEP: u16 = 10;
 /// The shortest loop B can close, in microseconds.
 pub const MIN_LOOP_US: u64 = 250_000;
 
+/// How late a player marks a loop's end in a song playing, in microseconds of real time: they
+/// press once they have heard the beat.
+const PRESS_LATE_US: u64 = 150_000;
+
 /// The practice aids' settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Practice {
@@ -33,6 +38,9 @@ pub struct Practice {
     pub loop_a: Option<u64>,
     /// The loop's end, in microseconds, always after A.
     pub loop_b: Option<u64>,
+    /// Where [`Practice::press_a`] put A, which closing the loop can move ahead for a note played
+    /// early: closing it again starts from here. `None` with A set at an exact moment.
+    pub loop_beat: Option<u64>,
     /// Semitones the player transposes by, on top of a package's own transpose.
     pub transpose: i8,
     /// Whether a click sounds on every beat.
@@ -70,6 +78,7 @@ impl Default for Practice {
             speed: SPEED_FULL,
             loop_a: None,
             loop_b: None,
+            loop_beat: None,
             transpose: 0,
             metronome: false,
             count_in: true,
@@ -99,6 +108,7 @@ impl Practice {
         self.wait = wait;
         self.loop_a = None;
         self.loop_b = None;
+        self.loop_beat = None;
         self.transpose = 0;
     }
 
@@ -115,14 +125,49 @@ impl Practice {
         })
     }
 
-    /// Sets A at `now_us`, dropping B: the loop waits for a new B.
+    /// What the player marked by pressing at `now_us`: a little before it in a song `playing`, by
+    /// how far the song moves, at its speed, in the time they are late ([`PRESS_LATE_US`]).
+    fn marked(&self, now_us: u64, playing: bool) -> u64 {
+        let late = if playing {
+            PRESS_LATE_US * u64::from(self.speed) / 100
+        } else {
+            0
+        };
+        now_us.saturating_sub(late)
+    }
+
+    /// Sets A where a press at `now_us` marks it in `song`: on the beat
+    /// ([`Song::loop_start`]).
+    pub fn press_a(&mut self, song: &Song, now_us: u64, playing: bool) -> Command {
+        let a = song.loop_start(self.marked(now_us, playing));
+        let command = self.set_a(a);
+        self.loop_beat = Some(a);
+        command
+    }
+
+    /// Sets B where a press at `now_us` marks it in `song`, making whole bars or beats with A
+    /// ([`Song::loop_end`]), which can move A a little ahead; refused as [`Practice::set_b`] is.
+    pub fn press_b(&mut self, song: &Song, now_us: u64, playing: bool) -> LoopSet {
+        let Some(a) = self.loop_beat.or(self.loop_a) else {
+            return LoopSet::Refused("notice-loop-a-first");
+        };
+        if now_us <= a {
+            return LoopSet::Refused("notice-loop-b-after-a");
+        }
+        let (a, b) = song.loop_end(a, self.marked(now_us, playing), MIN_LOOP_US);
+        self.close_loop(a, b)
+    }
+
+    /// Sets A at `now_us` exactly, dropping B: the loop waits for a new B.
     pub fn set_a(&mut self, now_us: u64) -> Command {
         self.loop_a = Some(now_us);
+        self.loop_beat = None;
         self.loop_b = None;
         Command::Loop(None)
     }
 
-    /// Sets B at `now_us`, closing the loop and going back to A; refused without an A before it.
+    /// Sets B at `now_us` exactly, closing the loop and going back to A; refused without an A
+    /// before it.
     pub fn set_b(&mut self, now_us: u64) -> LoopSet {
         let Some(a) = self.loop_a else {
             return LoopSet::Refused("notice-loop-a-first");
@@ -130,14 +175,21 @@ impl Practice {
         if now_us < a + MIN_LOOP_US {
             return LoopSet::Refused("notice-loop-b-after-a");
         }
-        self.loop_b = Some(now_us);
-        LoopSet::Set(vec![Command::Loop(Some((a, now_us))), Command::Seek(a)])
+        self.close_loop(a, now_us)
+    }
+
+    /// Loops from `a` to `b`, going back to A.
+    fn close_loop(&mut self, a: u64, b: u64) -> LoopSet {
+        self.loop_a = Some(a);
+        self.loop_b = Some(b);
+        LoopSet::Set(vec![Command::Loop(Some((a, b))), Command::Seek(a)])
     }
 
     /// Clears the loop.
     pub fn clear_loop(&mut self) -> Command {
         self.loop_a = None;
         self.loop_b = None;
+        self.loop_beat = None;
         Command::Loop(None)
     }
 
@@ -413,6 +465,88 @@ mod tests {
         );
         practice.clear_loop();
         assert_eq!(practice.home(), 0);
+    }
+
+    /// 16 bars of 4/4 at 120 beats a minute, a note on each beat; the one on beat 8 is 20 ms early.
+    fn song() -> Song {
+        let beat = |i: u64| i * 500_000;
+        Song {
+            notes: (0..64)
+                .map(|i| pm_song::Note {
+                    start_us: beat(i) - if i == 8 { 20_000 } else { 0 },
+                    end_us: beat(i) + 100_000,
+                    key: 60,
+                    velocity: 80,
+                    channel: 0,
+                    track: 0,
+                    drums: false,
+                    bend: pm_song::Bend::NONE,
+                })
+                .collect(),
+            duration_us: beat(64),
+            tempo_map: pm_song::TempoMap {
+                beats: (0..64)
+                    .map(|i| pm_song::Beat {
+                        time_us: beat(i),
+                        bar: (i / 4) as u32,
+                        beat: (i % 4) as u8,
+                        beats_in_bar: 4,
+                    })
+                    .collect(),
+                ..pm_song::TempoMap::default()
+            },
+            ..Song::default()
+        }
+    }
+
+    #[test]
+    fn a_press_marks_the_beat_just_heard() {
+        let song = song();
+        let mut practice = Practice::default();
+        // 350 ms after beat 4: nearer beat 5, but a player is late while the song plays.
+        practice.press_a(&song, 2_350_000, true);
+        assert_eq!(practice.loop_a, Some(2_000_000));
+        practice.press_a(&song, 2_350_000, false);
+        assert_eq!(practice.loop_a, Some(2_500_000), "stopped, where it stands");
+        // At half speed the song moves half as far in that time.
+        practice.speed = 50;
+        practice.press_a(&song, 2_350_000, true);
+        assert_eq!(practice.loop_a, Some(2_500_000));
+    }
+
+    #[test]
+    fn a_pressed_loop_is_whole_bars_and_closing_it_again_starts_from_its_beat() {
+        let song = song();
+        let mut practice = Practice::default();
+        assert!(matches!(
+            practice.press_b(&song, 5_000_000, true),
+            LoopSet::Refused("notice-loop-a-first")
+        ));
+        practice.press_a(&song, 2_100_000, true);
+        assert!(matches!(
+            practice.press_b(&song, 1_900_000, true),
+            LoopSet::Refused("notice-loop-b-after-a")
+        ));
+        // To beat 8, whose note is 20 ms early: both ends go ahead with it.
+        let LoopSet::Set(commands) = practice.press_b(&song, 4_200_000, true) else {
+            panic!("B refused");
+        };
+        assert!(matches!(
+            commands[..],
+            [
+                Command::Loop(Some((1_980_000, 3_980_000))),
+                Command::Seek(1_980_000)
+            ]
+        ));
+        // To beat 12 instead: no note is early there, and A is back on its beat.
+        practice.press_b(&song, 6_200_000, true);
+        assert_eq!(
+            (practice.loop_a, practice.loop_b),
+            (Some(2_000_000), Some(6_000_000))
+        );
+        // An exact B stays where it is pressed.
+        practice.set_b(5_123_456);
+        assert_eq!(practice.loop_b, Some(5_123_456));
     }
 
     #[test]

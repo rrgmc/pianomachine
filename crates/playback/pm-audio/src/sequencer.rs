@@ -39,6 +39,9 @@ struct CountIn {
     beats: u8,
     /// Song microseconds between clicks.
     beat_us: u64,
+    /// Song microseconds from the first click to where the song goes on: a bar, less what is left
+    /// to the next beat in a loop that starts just ahead of it.
+    bar_us: u64,
     /// Song microseconds counted so far.
     elapsed_us: u64,
     /// Clicks given so far.
@@ -201,10 +204,19 @@ impl Sequencer {
     /// Starts a count-in: the next [`Sequencer::advance`]s click one bar, as the bar at the
     /// position goes at the speed, and only then move the song.
     pub fn start_count_in(&mut self) {
-        let (beats, beat_us) = self.song.tempo_map.count_in_at(self.position_us);
+        // A loop can start up to this far ahead of its beat, for a note played early: the count is
+        // then into the beat, and the song comes in ahead of it.
+        let map = &self.song.tempo_map;
+        let at = (map.beats.get(map.next_beat(self.position_us)))
+            .map(|b| b.time_us)
+            .filter(|us| us - self.position_us <= pm_song::LOOP_LEAD_US)
+            .unwrap_or(self.position_us);
+        let (beats, beat_us) = map.count_in_at(at);
+        let beat_us = beat_us.max(1);
         self.count_in = Some(CountIn {
             beats,
-            beat_us: beat_us.max(1),
+            beat_us,
+            bar_us: (beat_us * u64::from(beats)).saturating_sub(at - self.position_us),
             elapsed_us: 0,
             clicked: 0,
         });
@@ -230,7 +242,7 @@ impl Sequencer {
             sink.click(count.clicked == 0);
             count.clicked += 1;
         }
-        let bar = count.beat_us * u64::from(count.beats);
+        let bar = count.bar_us;
         if to < bar {
             count.elapsed_us = to;
             return None;
@@ -973,6 +985,45 @@ mod tests {
             "the time past the bar plays the song"
         );
         assert_eq!(sink.sent.len(), 2);
+    }
+
+    #[test]
+    fn a_count_in_to_a_loop_just_ahead_of_its_beat_is_into_the_beat() {
+        // A bar of three, then bars of two, a beat every half second.
+        let beat = |i: u64, bar, beat, beats_in_bar| pm_song::Beat {
+            time_us: i * 500_000,
+            bar,
+            beat,
+            beats_in_bar,
+        };
+        let song = Arc::new(Song {
+            duration_us: 3_500_000,
+            tempo_map: pm_song::TempoMap {
+                beats: vec![
+                    beat(0, 0, 0, 3),
+                    beat(1, 0, 1, 3),
+                    beat(2, 0, 2, 3),
+                    beat(3, 1, 0, 2),
+                    beat(4, 1, 1, 2),
+                    beat(5, 2, 0, 2),
+                ],
+                ..pm_song::TempoMap::default()
+            },
+            ..Song::default()
+        });
+        let parts = Arc::new(Parts::automatic(&song));
+        let mut seq = Sequencer::new(song, parts);
+        let mut sink = Recorder::default();
+        let mutes = Mutes::default();
+        seq.seek(1_470_000, &mut sink);
+        seq.start_count_in();
+        assert_eq!(seq.counting_in(), 2, "the bar it goes into, of two");
+        seq.advance(969_999, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 1_470_000);
+        // The song goes on 30 ms before the next click is due, so its beat falls on it.
+        seq.advance(1, &mutes, &mut sink);
+        seq.advance(30_000, &mutes, &mut sink);
+        assert_eq!(seq.position_us(), 1_500_000);
     }
 
     #[test]

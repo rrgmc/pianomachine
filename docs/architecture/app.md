@@ -542,6 +542,11 @@ A and B, which it draws as lines across the falling notes as they come.
 `ControlHit` its row in a panel gives, so a click and a key cannot differ; Space is
 `ControlHit::PlayPause`. The bottom bar's Restart is `ControlHit::Stop`, which pauses and seeks to
 `Practice::home`, as Home does; its Loop button sets A, then B, then clears (`App::loop_button`).
+`App::mark_loop` sets either end: `Practice::press_a` and `press_b` take the press back by how late it is
+(`PRESS_LATE_US`, at the speed) and ask the song where it goes (`Song::loop_start`, `loop_end`, in
+[`song.md`](song.md)); `set_a` and `set_b`, for Alt and `--loop`, take the time as it is.
+`Practice::loop_beat` keeps the beat A was put on, since closing the loop can move A ahead of it and B
+can be pressed again.
 A click on the song's screen tries a list open over it (Arrange's list of shapes included), then
 the frame (`SongFrame::hit`, handled by `App::frame_click`), then the side panel
 (`SidePanelLayout::hit`, handled by `App::side_click`), and only then the stage, in the stage's

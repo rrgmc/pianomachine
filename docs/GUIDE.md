@@ -1106,6 +1106,7 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and s
 |---|---|---|
 | **-** / **=** | Slow down or speed up, in 5% steps from 25% to 150% | `--speed 75` |
 | **A** / **B** | Mark the start and end of a loop | `--loop 30,45.5` (0:30 to 0:45.5) |
+| **Alt+A** / **Alt+B** | The same, at the exact moment you press | |
 | **Backspace** | Clear the loop | |
 | **Up** / **Down** | Transpose a semitone up or down, up to an octave either way | `--transpose -2` |
 | **M** | Turn the metronome on or off | |
@@ -1114,7 +1115,12 @@ Roland GS's "Use for Rhythm Part" message), those drums play as a drum kit and s
 
 - **Speed**: the notes fall at the same pace as the sound. The speed is shown at the top right.
   Each song keeps its own: it opens at the speed it was left at.
-- **Loop**: the song goes back to A each time it reaches B, and **Home** goes to A.
+- **Loop**: the song goes back to A each time it reaches B, and **Home** goes to A. Press close to the
+  beat you mean, a little late is fine: A goes to the nearest beat, and B makes the loop a whole number
+  of bars, or of beats where you press far from that. You can start on a pickup, such as beat 4. Where a
+  note is played just ahead of the beat, the loop starts just ahead too, so you hear it. In a song whose
+  beats do not match its music, as when it was played in without a click, each end goes to the nearest
+  note instead. **Alt+A** and **Alt+B** mark the exact moment, and `--loop` takes exact times.
 - **Transpose**: the notes fall onto the keys they now sound on. Drums stay as they are.
 - **Count-in**: playing from the start, or from A, counts in one bar of clicks first.
 - **Metronome**: clicks every beat, the first of each bar higher. The metronome and count-in follow
@@ -2148,6 +2154,7 @@ program, recenter a stray pitch bend) and its `default_transpose` are applied wh
 | **Shift+D** | The drums in the all-parts grid as a box with their hits falling, or as a row of pads |
 | **-** / **=** | Slower, faster |
 | **A** / **B** / **Backspace** | Loop start, loop end, clear the loop |
+| **Alt+A** / **Alt+B** | Loop start, loop end, at the exact moment |
 | **Up** / **Down** | Transpose |
 | **M** / **Shift+M** | Metronome, count-in |
 | **[** / **]** | Click quieter, louder |

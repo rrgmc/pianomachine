@@ -132,6 +132,8 @@ together, and are tested with no device.
   the bar at the position (`TempoMap::count_in_at`: its beats, and the length of the beat there),
   at the speed. The first click is accented; the time past the bar plays the song. The player
   starts one on `Play` when the count-in is on and the position is the start or the loop's A;
+  for a loop that starts up to `LOOP_LEAD_US` ahead of its beat, the count is into the beat, and the song
+  comes in that much before the bar is over (`CountIn::bar_us`);
   `Pause` and a seek cancel it. `Shared::playing` is true during it, and the UI's clock does not
   carry the position forward while `counting_in` is above 0.
 - **Clicks are not MIDI**: `MidiSink::click` reaches the player's `Click`, mixed over whatever the

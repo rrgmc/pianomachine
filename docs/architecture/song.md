@@ -39,6 +39,15 @@ flats held to −7..=7, minor), one per time, the last in track order winning; a
 an empty list, so `Song::key_at` (the last at or before a time, else the first) says `None` and a
 caller can tell a written key from a guessed one.
 
+**A loop's ends** (module `looping`): `Song::loop_start` and `loop_end` put a mark on the counted beats
+(`TempoMap::is_counted`), by [the
+rules](../decisions/playback.md#a-loops-ends-land-on-the-beat), and work from the notes at each press,
+with nothing kept. `Song::beats_match` takes each note's place in its beat as an angle, with the beat
+parted in 1, 2, 3, 4 and 6, and asks whether one of the five mean vectors is at least 0.3 long; it takes
+0.6 ms on the longest song measured. The songs measured have nearly all under 0.15 or over 0.45. A count
+of notes near a sixteenth, tried first, took swung songs for mismatched. Past the last beat B is the
+song's end, as the player stops there and would never reach a later one.
+
 **A key can be estimated from notes** (`estimate_key`, module `key_estimate`), for a song that
 writes none: Krumhansl–Schmuckler, each note's pitch class weighted by how long it sounds,
 correlated (Pearson) with the Krumhansl–Kessler profiles of the 24 major and minor keys. It gives
