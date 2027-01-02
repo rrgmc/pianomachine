@@ -126,6 +126,28 @@ impl Staves {
     }
 }
 
+/// The clef the notes of parts that play `programs` are written in an octave above where they
+/// sound, as their printed music is: the treble for guitars alone, the bass for basses alone.
+/// `None` for any other parts, guitars and basses together as well: they share a staff, which is
+/// written as it sounds.
+#[must_use]
+pub fn octave_clef(programs: impl IntoIterator<Item = Option<u8>>) -> Option<Clef> {
+    let of = |program: Option<u8>| match program {
+        Some(24..=31) => Some(Clef::Treble),
+        Some(32..=39) => Some(Clef::Bass),
+        _ => None,
+    };
+    let mut programs = programs.into_iter();
+    let clef = of(programs.next()?)?;
+    programs.all(|p| of(p) == Some(clef)).then_some(clef)
+}
+
+/// `key` written an octave above where it sounds.
+#[must_use]
+pub fn octave_up(key: u8) -> u8 {
+    key.saturating_add(12).min(127)
+}
+
 /// A lane's notes over the whole song, worked out once: what Auto picks, how far they reach,
 /// and the key to write them in where the song sets none.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -140,6 +162,8 @@ pub struct Reach {
     pub bass: Option<(u8, u8)>,
     /// The key the notes are written in where the song sets none ([`unwritten_key`]).
     pub unwritten: KeySignature,
+    /// Whether the notes are written an octave above where they sound ([`Reach::octave_up`]).
+    pub octave: bool,
 }
 
 impl Reach {
@@ -159,6 +183,21 @@ impl Reach {
             treble: span(&mut keys().filter(|&k| k >= middle_c)),
             bass: span(&mut keys().filter(|&k| k < middle_c)),
             unwritten: unwritten_key(notes),
+            octave: false,
+        }
+    }
+
+    /// The reach of `notes` written an octave above where they sound, on `clef`'s staff
+    /// ([`octave_clef`]).
+    #[must_use]
+    pub fn octave_up(mut notes: Vec<(u64, u64, u8)>, clef: Clef) -> Self {
+        for (_, _, key) in &mut notes {
+            *key = octave_up(*key);
+        }
+        Self {
+            auto: Staves::One(clef),
+            octave: true,
+            ..Self::of(&notes)
         }
     }
 
@@ -254,7 +293,13 @@ impl Geometry {
         match staves {
             Staves::One(clef) => {
                 let steps = Reach::steps(reach.all, clef);
-                let metrics = StaffMetrics::fit(rect, *steps.start(), *steps.end(), gaps);
+                // With room under the clef for its 8.
+                let lowest = if reach.octave {
+                    pm_staff::octave_down_step(clef).min(*steps.start())
+                } else {
+                    *steps.start()
+                };
+                let metrics = StaffMetrics::fit(rect, lowest, *steps.end(), gaps);
                 Geometry::One(clef, metrics)
             }
             Staves::Grand => Geometry::Grand(GrandStaffMetrics::fit(
@@ -348,7 +393,7 @@ pub struct RollNote {
     pub start_us: u64,
     /// When it ends.
     pub end_us: u64,
-    /// Its key, transposed.
+    /// Its key as written: transposed, and an octave up with [`Roll::octave`].
     pub key: u8,
     /// Its head's color, before it darkens.
     pub color: Rgb,
@@ -374,6 +419,9 @@ pub struct Roll<'a> {
     pub px_per_us: f64,
     /// The staves.
     pub geometry: &'a Geometry,
+    /// Whether the notes, and the keys held, are written an octave above where they sound, which a
+    /// small 8 under the clef says.
+    pub octave: bool,
     /// The key at a moment ([`key_at`]).
     pub key: &'a dyn Fn(u64) -> KeySignature,
     /// The song's beats and key changes.
@@ -388,7 +436,8 @@ pub struct Roll<'a> {
     /// off, a tail along its line or space as long as it lasts.
     pub durations: bool,
     /// The keys held on the player's MIDI instrument, one bit per key: what the player plays,
-    /// beside the notes as transposed. Hollow heads at the play line.
+    /// beside the notes as transposed, an octave up with [`Roll::octave`]. Hollow heads at the play
+    /// line.
     pub held: u128,
     /// The held heads' color.
     pub held_color: Rgb,
@@ -1594,6 +1643,9 @@ fn draw_clipped(
         pm_staff::draw_staff_lines(&mut start, metrics, x, left + width, style.lines);
         let clef_w = metrics.clef_width();
         pm_staff::draw_clef(&mut start, metrics, clef, x + clef_w * 0.52, style.ink);
+        if roll.octave {
+            pm_staff::draw_octave_down(&mut start, metrics, clef, x + clef_w * 0.52, style.ink);
+        }
         pm_staff::draw_key_signature(&mut start, metrics, clef, key, x + clef_w, style.ink);
         if let Some(meter) = meter {
             let x0 = x + clef_w + metrics.key_signature_width(key) + gap * 0.2;
@@ -1678,6 +1730,7 @@ mod tests {
             meter_scale: 1.0,
             px_per_us: 0.001,
             geometry,
+            octave: false,
             key,
             tempo_map: map,
             beat_lines: true,
@@ -1830,6 +1883,33 @@ mod tests {
             ..roll(1200, &g, &key, &map)
         };
         assert_eq!(mark(&dim, &notes), (None, None));
+    }
+
+    #[test]
+    fn guitars_or_basses_alone_are_written_an_octave_up() {
+        let clef = |programs: &[Option<u8>]| octave_clef(programs.iter().copied());
+        assert_eq!(clef(&[Some(25), Some(30)]), Some(Clef::Treble));
+        assert_eq!(clef(&[Some(33)]), Some(Clef::Bass));
+        assert_eq!(clef(&[Some(25), Some(33)]), None, "one staff for both");
+        assert_eq!(clef(&[Some(25), Some(0)]), None, "with a piano");
+        assert_eq!(clef(&[Some(40)]), None);
+        assert_eq!(clef(&[]), None);
+        // A guitar's open strings, E2 to E4, stand on the treble staff as its music has them: E3
+        // three ledger lines under it to E5 in its top space.
+        let open = [40, 45, 50, 55, 59, 64].map(|k| (0, 1, k)).to_vec();
+        let reach = Reach::octave_up(open.clone(), Clef::Treble);
+        assert_eq!(reach.auto, Staves::One(Clef::Treble));
+        assert_eq!(reach.all, Some((52, 76)));
+        assert!(reach.octave);
+        assert_eq!(Reach::of(&open).all, Some((40, 64)));
+        // The staff leaves room under its clef for the 8.
+        let high = Reach::octave_up(vec![(0, 1, 64)], Clef::Treble);
+        let rect = FRect::new(0.0, 0.0, 400.0, 200.0);
+        let (clef, gaps) = (Clef::Treble, 4.0..=40.0);
+        let fitted = Geometry::fit(rect, high.auto, &high, gaps);
+        let (_, metrics) = fitted.staff_for_key(76);
+        let foot = metrics.y_for_step(pm_staff::octave_down_step(clef));
+        assert!(foot <= rect.h, "{foot}");
     }
 
     #[test]

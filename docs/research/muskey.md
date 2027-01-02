@@ -107,8 +107,8 @@ group it moves four tenths of the way to the new frets.
 ## Smaller ideas
 
 - **Guitar and bass written an octave above where they sound** (verified), as their music is printed.
-  This is already an open question of [`staff-view.md`](staff-view.md#open-questions), and a small
-  change.
+  Built on 2027-01-02: [the
+  decision](../decisions/display.md#guitars-and-basses-are-written-an-octave-up-on-the-staff).
 - **A run of empty bars as one rest with a count** (verified), on a page. On the scrolling staff it
   would break distance as time (inferred).
 - **A struck note that fades** (verified): it flashes as the line touches it, then fades over about a

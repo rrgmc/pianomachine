@@ -830,6 +830,11 @@ lane can stand beside lanes of keys, each player reading their own.
   treble over bass joined by a brace and split at middle C, when neither does. It is chosen for
   the whole song, so the staff never changes while it plays. **Treble**, **Bass** and **Grand** fix
   it.
+- **Guitars and basses are written an octave above where they sound**, as their printed music is, with
+  a small **8** under the clef: a lane of guitars alone on the treble clef, a lane of basses alone on
+  the bass. The sound does not change, and the keys you hold are written the same way. With other
+  instruments on the lane, or a guitar and a bass together, every note is written where it sounds. To
+  have that on a guitar's or a bass's lane too, pick a clef instead of **Auto**.
 - **The key**: the clef and the key signature stay at the left, the notes sliding under them. The
   key is the file's key signature, moved with the song's transposition. Most files played in by
   hand write none, or write C major whatever the key; for a song with none, or with C major alone,

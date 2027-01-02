@@ -849,6 +849,27 @@ all, so the eye had to leave the lane to find its place.
   with [Darken sounding notes](#a-note-can-go-dark-once-it-sounds-so-the-next-one-stands-out) on,
   which darkens what has started so it does not draw the eye.
 
+## Guitars and basses are written an octave up on the staff
+
+**A staff lane of guitars alone, or of basses alone, writes its notes an octave above where they
+sound, with a small 8 under the clef** (2027-01-02, asked for by the person). Their printed music is
+written so. Written where it sounds, a guitar part falls between the two clefs and a bass line hangs
+under the bass clef, and neither stands where its player knows it. The idea came from
+[Muskey](../research/muskey.md#smaller-ideas).
+
+- **The clef is the instrument's**: the treble for guitars, the bass for basses, whatever the notes
+  would pick.
+- **The 8 is drawn**, though guitar music often leaves it out: other lanes show the same notes where
+  they sound, so the staff has to say that it does not.
+- **Only when the whole lane is one of the two.** The parts of a lane share its staff, and one staff
+  cannot be written in two octaves.
+- **It belongs to Auto, and has no switch.** A clef picked by hand is a plain one, which every note is
+  written on where it sounds.
+- **The keys held are moved with the notes**, so a right key still stands beside its note.
+- **By General MIDI's guitars and basses**, programs 25 to 40. A banjo or a sitar is not included:
+  their music follows other rules.
+- **Lanes of chords are left alone**: a chord card's octave is chosen for reading, not a part's.
+
 ## A piano roll for every melodic part, behind a view per part
 
 **Every melodic part is drawn as a piano roll in v1: notes falling over a keyboard**, whatever the

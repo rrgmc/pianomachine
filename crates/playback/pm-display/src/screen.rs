@@ -4045,11 +4045,16 @@ impl Screen {
     /// The notes of `parts` over the whole song, for [a staff lane](LaneKind::Staff) they are on:
     /// what its Auto clef picks, how far its staff reaches, and the key it is written in where
     /// the song sets none; worked out once for each set of parts.
-    fn staff_reach(&self, parts: &[usize]) -> Rc<Reach> {
+    /// Those of guitars or basses alone are written an octave up on `octave`'s staff
+    /// ([`staff_roll::octave_clef`]).
+    fn staff_reach(&self, parts: &[usize], octave: Option<Clef>) -> Rc<Reach> {
         /// How many sets of parts are kept: a few staff lanes, and a part or two moved.
         const KEPT: usize = 8;
         let mut kept = self.staff_reaches.borrow_mut();
-        if let Some((_, reach)) = kept.iter().find(|(set, _)| set == parts) {
+        let same = |(set, reach): &&(Vec<usize>, Rc<Reach>)| {
+            set == parts && reach.octave == octave.is_some()
+        };
+        if let Some((_, reach)) = kept.iter().find(same) {
             return Rc::clone(reach);
         }
         let notes: Vec<(u64, u64, u8)> = parts
@@ -4058,7 +4063,10 @@ impl Screen {
             .flatten()
             .copied()
             .collect();
-        let reach = Rc::new(Reach::of(&notes));
+        let reach = Rc::new(match octave {
+            Some(clef) => Reach::octave_up(notes, clef),
+            None => Reach::of(&notes),
+        });
         if kept.len() >= KEPT {
             kept.remove(0);
         }
@@ -4100,8 +4108,21 @@ impl Screen {
                 continue;
             };
             let on = parts.get(lane).map_or(&[][..], Vec::as_slice);
-            let reach = self.staff_reach(on);
-            let staves = staff_roll::Staves::of(Self::lane_clef(&shown, own), reach.auto);
+            // Auto writes guitars and basses as their music is printed; a clef picked is a plain
+            // one, which every note is written on as it sounds.
+            let clef = Self::lane_clef(&shown, own);
+            let octave = (clef == LaneClef::Auto)
+                .then(|| {
+                    let part = |&p: &usize| shown.parts.parts.get(p);
+                    staff_roll::octave_clef(
+                        (on.iter().filter_map(part))
+                            .filter(|p| p.program.is_some())
+                            .map(|p| p.program),
+                    )
+                })
+                .flatten();
+            let reach = self.staff_reach(on, octave);
+            let staves = staff_roll::Staves::of(clef, reach.auto);
             let (left, right) = board.edges();
             let rect = FRect::new(left, top, right - left, (height - top).max(1.0));
             // Under the lane's label, at its top left.
@@ -4142,13 +4163,18 @@ impl Screen {
                 meter_scale,
                 px_per_us,
                 geometry: &geometry,
+                octave: reach.octave,
                 key: &key,
                 tempo_map: &shown.song.tempo_map,
                 beat_lines: shown.beat_lines,
                 darken: shown.darken(),
                 names: shown.staff_names,
                 durations: shown.staff_durations,
-                held: shown.held,
+                held: if reach.octave {
+                    shown.held << 12
+                } else {
+                    shown.held
+                },
                 held_color: held_mark(style.back),
                 loop_marks: shown.loop_marks,
             };
@@ -4197,7 +4223,11 @@ impl Screen {
                     Some(staff_roll::RollNote {
                         start_us: note.start_us,
                         end_us: note.end_us,
-                        key,
+                        key: if reach.octave {
+                            staff_roll::octave_up(key)
+                        } else {
+                            key
+                        },
                         color: color(part, key),
                         part,
                         sounds: !silent(Some(part), shown),
@@ -11676,9 +11706,13 @@ mod tests {
         };
         assert_eq!(screen.lane_kinds(&shown), [LaneKind::Keys]);
         // The staff's reach is the tune's, worked out once.
-        let reach = screen.staff_reach(&[tune]);
+        let reach = screen.staff_reach(&[tune], None);
         assert_eq!(reach.all, Some((72, 72)));
-        assert!(Rc::ptr_eq(&reach, &screen.staff_reach(&[tune])));
+        assert!(Rc::ptr_eq(&reach, &screen.staff_reach(&[tune], None)));
+        // Written an octave up, it is another.
+        let up = screen.staff_reach(&[tune], Some(Clef::Treble));
+        assert_eq!(up.all, Some((84, 84)));
+        assert!(Rc::ptr_eq(&reach, &screen.staff_reach(&[tune], None)));
     }
 
     /// The stage a lane's box of the layout draws, `rect` big, as [`Screen::draw_boxes`] lays
