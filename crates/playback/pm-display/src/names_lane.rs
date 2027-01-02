@@ -195,6 +195,8 @@ pub(crate) fn draw_foot(
     canvas.set_draw_color(rgb(FOOT));
     canvas.fill_rect(FRect::new(left, y, right - left, h))?;
     let small = text.small();
+    // The room the large name has: under the capo's line, where there is one.
+    let (mut name_y, mut name_h) = (y, h);
     if foot.capo.is_on() {
         let mut said = capo_at(words, foot.capo);
         if let Some(sounds) = &foot.sounds {
@@ -204,6 +206,8 @@ pub(crate) fn draw_foot(
             }
         }
         small.draw(canvas, &said, left + GAP, y + 2.0, CAPO_INK)?;
+        name_y += small.line_height();
+        name_h -= small.line_height();
     }
     let mut room_right = right - GAP;
     if let Some((name, color)) = &foot.next {
@@ -224,12 +228,19 @@ pub(crate) fn draw_foot(
             mix(FOOT, *color, 0.45)
         };
         let w = text.width(name).max(1.0);
-        let by_h = (h * 0.7) / text.line_height().max(1.0);
+        let by_h = (name_h * 0.7) / text.line_height().max(1.0);
         let by_w = ((room_right - left) - 2.0 * GAP) / w;
         let scale = by_h.min(by_w).clamp(0.5, 3.0);
         let (tw, th) = (w * scale, text.line_height() * scale);
         let x = (left + (room_right - left - tw) / 2.0).max(left + GAP);
-        text.draw_scaled(canvas, name, x, y + (h - th) / 2.0, rgb(ink), scale)?;
+        text.draw_scaled(
+            canvas,
+            name,
+            x,
+            name_y + (name_h - th) / 2.0,
+            rgb(ink),
+            scale,
+        )?;
     }
     Ok(())
 }
