@@ -1,6 +1,6 @@
 //! An in-memory app, so the HTTP surface can be driven with no window, no audio and no catalog.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
@@ -15,6 +15,48 @@ use crate::dto::{
 };
 use crate::live::{Live, Snapshot};
 use crate::machine::{ControlError, Controller, FileOut};
+
+/// A port of this device that refuses every connection for as long as this is held, for a test of
+/// what is not there. A port bound and let go is not that: another test's server can be given it
+/// before this one's connection comes.
+///
+/// It is held by a connection accepted on it, whose listener is then closed. A socket bound and
+/// never listening would be simpler, but macOS leaves a connection to one unanswered instead of
+/// refusing it.
+#[derive(Debug)]
+pub struct ClosedPort {
+    /// The port's end of the connection, which keeps it from anyone else.
+    held: TcpStream,
+    /// The other end, which keeps the connection open.
+    _other: TcpStream,
+}
+
+impl ClosedPort {
+    /// A port of the system's choosing.
+    ///
+    /// # Errors
+    ///
+    /// When no port can be had.
+    pub fn new() -> std::io::Result<Self> {
+        let listener = TcpListener::bind(("127.0.0.1", 0))?;
+        let other = TcpStream::connect(listener.local_addr()?)?;
+        let (held, _) = listener.accept()?;
+        Ok(Self {
+            held,
+            _other: other,
+        })
+    }
+
+    /// Its number.
+    ///
+    /// # Panics
+    ///
+    /// Never: a connected socket has an address.
+    #[must_use]
+    pub fn port(&self) -> u16 {
+        self.held.local_addr().expect("connected").port()
+    }
+}
 
 /// What the in-memory app holds.
 #[derive(Debug, Default)]
@@ -1033,5 +1075,19 @@ impl axum::serve::Listener for SeenFrom {
 
     fn local_addr(&self) -> std::io::Result<Self::Addr> {
         self.listener.local_addr()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_closed_port_refuses() {
+        let closed = ClosedPort::new().expect("a port");
+        for _ in 0..3 {
+            let refused = TcpStream::connect(("127.0.0.1", closed.port())).expect_err("refused");
+            assert_eq!(refused.kind(), std::io::ErrorKind::ConnectionRefused);
+        }
     }
 }

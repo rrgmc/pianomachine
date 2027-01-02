@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use pm_api::testing::Peer;
+use pm_api::testing::{ClosedPort, Peer};
 use pm_library::{Dirs, Library};
 use pm_machine_core::library::{self, Following, Link, Refusal};
 use pm_pkg::{Catalog, PackageBuilder, PackageMeta, SongEntry};
@@ -154,12 +154,11 @@ fn what_is_not_a_library_is_refused() {
         library::choose(&root.0, "not an address at all", None, None),
         Err(Refusal::NotAnAddress(_))
     ));
-    // A port nothing listens on.
-    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = closed.local_addr().unwrap().port();
-    drop(closed);
-    assert!(matches!(
-        library::choose(&root.0, &format!("127.0.0.1:{port}"), None, None),
-        Err(Refusal::Unreachable(_))
-    ));
+    let closed = ClosedPort::new().expect("a port");
+    let address = format!("127.0.0.1:{}", closed.port());
+    let chosen = library::choose(&root.0, &address, None, None);
+    assert!(
+        matches!(chosen, Err(Refusal::Unreachable(_))),
+        "{address} gave {chosen:?}"
+    );
 }
