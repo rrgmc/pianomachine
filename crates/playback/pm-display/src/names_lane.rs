@@ -13,8 +13,11 @@
 
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
+use sm_locale::Catalog;
 
 use crate::color::{Rgb, mix};
+use crate::fretted::LaneCapo;
+use crate::screen::{CAPO_INK, capo_at, capo_sounds};
 use crate::text::Text;
 use crate::view::{Darken, Frame, rgb};
 
@@ -170,15 +173,20 @@ pub(crate) struct NameFoot {
     pub now: Option<(String, Rgb)>,
     /// The next chord's name and color, if one comes.
     pub next: Option<(String, Rgb)>,
+    /// The lane's capo, behind which the names are of the shapes held.
+    pub capo: LaneCapo,
+    /// Behind a capo, the name of what the shape held sounds as.
+    pub sounds: Option<String>,
     /// Whether the chord sounds: on a lane whose parts are all silent, its name is dimmed.
     pub sounding: bool,
 }
 
 /// Draws `foot` from `y`, `h` tall, between `left` and `right`: the chord sounding named as
-/// large as the room allows, centered, and the next one small at the right, after an arrow.
+/// large as the room allows, centered, and the next one small at the right, after an arrow. Behind
+/// a capo, its fret and what the shape sounds as are small at the top left.
 pub(crate) fn draw_foot(
     canvas: &mut WindowCanvas,
-    text: &Text,
+    (text, words): (&Text, &Catalog),
     (left, right): (f32, f32),
     (y, h): (f32, f32),
     foot: &NameFoot,
@@ -187,6 +195,20 @@ pub(crate) fn draw_foot(
     canvas.set_draw_color(rgb(FOOT));
     canvas.fill_rect(FRect::new(left, y, right - left, h))?;
     let small = text.small();
+    // The room the large name has: under the capo's line, where there is one.
+    let (mut name_y, mut name_h) = (y, h);
+    if foot.capo.is_on() {
+        let mut said = capo_at(words, foot.capo);
+        if let Some(sounds) = &foot.sounds {
+            let whole = format!("{said} · {}", capo_sounds(words, sounds));
+            if small.width(&whole) <= right - left - 2.0 * GAP {
+                said = whole;
+            }
+        }
+        small.draw(canvas, &said, left + GAP, y + 2.0, CAPO_INK)?;
+        name_y += small.line_height();
+        name_h -= small.line_height();
+    }
     let mut room_right = right - GAP;
     if let Some((name, color)) = &foot.next {
         let label = format!("→ {name}");
@@ -206,12 +228,19 @@ pub(crate) fn draw_foot(
             mix(FOOT, *color, 0.45)
         };
         let w = text.width(name).max(1.0);
-        let by_h = (h * 0.7) / text.line_height().max(1.0);
+        let by_h = (name_h * 0.7) / text.line_height().max(1.0);
         let by_w = ((room_right - left) - 2.0 * GAP) / w;
         let scale = by_h.min(by_w).clamp(0.5, 3.0);
         let (tw, th) = (w * scale, text.line_height() * scale);
         let x = (left + (room_right - left - tw) / 2.0).max(left + GAP);
-        text.draw_scaled(canvas, name, x, y + (h - th) / 2.0, rgb(ink), scale)?;
+        text.draw_scaled(
+            canvas,
+            name,
+            x,
+            name_y + (name_h - th) / 2.0,
+            rgb(ink),
+            scale,
+        )?;
     }
     Ok(())
 }

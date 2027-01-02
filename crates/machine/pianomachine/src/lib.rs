@@ -569,14 +569,14 @@ const MIDI_USAGE: &str = "";
 
 const USAGE: &str = "usage: pianomachine [--soundfont BANK.sf2 | --no-download] [--packages DIR]...                      [--play] \
                      [--part N,N] [--mute N,N] [--solo N,N] [--lane L:N,N]... \
-                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names|sheet]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
+                     [--lane-name L:NAME]... [--lane-type L:notes|chords|chart|detected|chord-part|lyrics]... [--lane-bass L:auto|on|off]... [--lane-instrument L:keys|guitar|ukulele|staff|names|sheet]... [--lane-clef L:auto|treble|bass|grand]... [--lane-capo L:none|1|2|3|4|5|6|7]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] [--speed PERCENT] \
                      [--transpose N] \
                      [--loop A,B] [--keys PAGE] [--color-guide] [--licenses] [--metronome] [--no-count-in] [--click-volume PERCENT] \
                      [--lyrics on|off] [--chords off|chart|part] [--roll-chords off|chart|part|detected|struck] [--chord-name-colors on|off] [--beat-lines on|off] [--hit-line on|off] [--staff-line 25|33|50] [--sheet-size small|medium|large] [--every-grid on|off] [--grid-speed on|off] [--grid-drums on|off] [--seek-timeline on|off] [--parts-band on|off] [--last-chord on|off] [--played-chord on|off] [--chord-split KEY] [--input-keyboard on|off] [--input-keys LOW:HIGH] [--note-timing MS] [--instrument-names translated|original] [--note-names on|off] [--repeated-names on|off] [--auto-fit on|off] \n                     [--timelines] [--no-timelines] [--drums] \
                      [--colors pitch|part|octave] [--soft-colors on|off] [--note-strength on|off] [--dim-sounding on|off] [--chord-note-colors on|off] [--staff-note-colors on|off] [--neck-names on|off] [--staff-names on|off] [--staff-durations on|off] [--chord-bass on|off] [--api | --api-network | --no-api] [--api-port N] [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg]\n       \
                      pianomachine --screenshot OUT.png|OUT.bmp [--packages DIR]... [--search TEXT] [--song-language TAG] [--song-language-list] \
                      [--at SECONDS] [--part N,N] [--mute N,N] [--solo N,N] [--every on|off] \
-                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
+                     [--lane L:N,N]... [--lane-name L:NAME]... [--lane-type L:TYPE]... [--lane-bass L:auto|on|off]... [--lane-instrument L:INSTRUMENT]... [--lane-clef L:auto|treble|bass|grand]... [--lane-capo L:none|1|2|3|4|5|6|7]... [--lane-drums L:sounds|drums]... [--lane-simplify L:on|off]... [--i-play L,L] [--lane-solo L,L] [--lane-hide L,L] [--layout TEXT] \
                      [--speed PERCENT] \
                      [--transpose N] [--loop A,B] [--keys PAGE] [--color-guide] [--chord-part N] [--language-list] [--api-card] [--remote-form] [--library-list] [--panel lanes|slim-lanes|parts|slim|practice|view|settings|speed|transpose|metronome|sound|language|updates|about|none] [--menu] \
                      [--remote ADDRESS [--remote-code CODE]] [SONG.mid | PACKAGE.pmpkg [--by-channel]]\n       \
@@ -2027,6 +2027,7 @@ impl Loaded {
             lane_bass: &lanes.bass,
             lane_instruments: &lanes.instruments,
             lane_clefs: &lanes.clefs,
+            lane_capos: &lanes.capos,
             lane_drums: &lanes.drums,
             lane_simplify: &lanes.simplify,
             lane_own: &[],
@@ -2068,6 +2069,7 @@ impl Loaded {
                 lane_bass: &[pm_display::LaneBass::Auto],
                 lane_instruments: &[pm_display::LaneInstrument::Keys],
                 lane_clefs: &[pm_display::LaneClef::Auto],
+                lane_capos: &[],
                 lane_drums: &[pm_display::LaneDrums::Drums],
                 lane_simplify: &[],
                 lanes_on: None,
@@ -4517,7 +4519,17 @@ impl App {
             chords: self.lyric_chord_marks(),
             two_lines: self.lyrics_two_lines,
             sheet: self.lyrics_sheet(),
+            capo: self.lyrics_capo(),
+            written: self.lyric_chords == LyricChords::Chart,
         })
+    }
+
+    /// The capo of the lyrics' lane; none with no such lane.
+    fn lyrics_capo(&self) -> pm_display::LaneCapo {
+        (self.loaded.as_ref())
+            .and_then(|l| l.lanes.lane(l.lanes.lyrics_lane()?))
+            .map(|lane| lane.capo)
+            .unwrap_or_default()
     }
 
     /// How the lyrics' lane is drawn as a sheet, when it is set to be one.
@@ -4527,6 +4539,7 @@ impl App {
         (lane.drawn == pm_display::LaneInstrument::Sheet).then(|| pm_display::SheetView {
             look: pm_display::SheetLook {
                 from: lane.from,
+                capo: lane.capo,
                 plain: lane.simplify == pm_display::LaneSimplify::On,
             },
             size: self.sheet_size,
@@ -5851,6 +5864,7 @@ impl App {
                     drawn: lane.drawn,
                     bass: lane.bass,
                     clef: lane.clef,
+                    capo: lane.capo,
                     drums: lane.drums,
                     simplify: lane.simplify,
                     wait: (self.practice.wait && loaded.lanes.can_wait(letter))
@@ -6103,6 +6117,7 @@ impl App {
                 (self.screen.timelines(), self.screen.progress(now))
             }),
             editing: self.lanes_editing,
+            key: self.screen.key(&loaded.song),
             chord_part: chord_part.as_ref(),
         };
         Some(f(&view))
@@ -6260,6 +6275,9 @@ impl App {
             }
             LanesHit::Clef(letter, clef) => {
                 self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.clef = clef));
+            }
+            LanesHit::Capo(letter, capo) => {
+                self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.capo = capo));
             }
             LanesHit::Drums(letter, drums) => {
                 self.edit_lanes(|lanes| lanes.edit(letter, |lane| lane.drums = drums));
@@ -8577,6 +8595,7 @@ impl App {
             remove_armed: None,
             timelines: None,
             editing: false,
+            key: None,
             chord_part: None,
         };
         let items = pm_display::part_lane_items(words::locale(), &view, part);

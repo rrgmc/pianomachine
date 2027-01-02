@@ -720,6 +720,10 @@ pub struct StageDto {
     /// Whether the song has lyrics, for a lane to show them.
     #[serde(default)]
     pub has_lyrics: bool,
+    /// The key the song starts in, as it sounds, such as `Bb` or `F#m`; none where it is not
+    /// known. A lane's `capo` setting names the key it is played in from it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 /// A lane: its words, its switches, its settings and its box on the Stage.
@@ -766,7 +770,8 @@ pub struct LaneDto {
     pub rect: Option<RectDto>,
 }
 
-/// One of a lane's settings: `shows`, `from`, `drawn`, `bass`, `clef` or `drums`.
+/// One of a lane's settings: `shows`, `from`, `drawn`, `bass`, `clef`, `capo`, `drums`
+/// or `simplify`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LaneSettingDto {
     /// Its name.

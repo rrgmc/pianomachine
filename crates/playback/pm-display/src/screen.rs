@@ -32,6 +32,7 @@
 //! **With no part played the screen is empty**: the lanes keep their keyboards and nothing
 //! falls on them. Every part played falls, so playing them all shows the whole song.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -47,7 +48,7 @@ use crate::choices::{ChoiceHit, ChoiceLayout, ChoiceList};
 use crate::chord_lane::{self, LaneBass, LaneType, Voicing};
 use crate::color::{Coloring, Rgb, Scheme, pitch_class, shade, soften, text_on, tint};
 use crate::color_guide::{ColorGuide, GuideLayout};
-use crate::fretted::{self, Fingering, LaneInstrument, Tuning};
+use crate::fretted::{self, Fingering, LaneCapo, LaneInstrument, Tuning};
 use crate::grid::Grid;
 use crate::help::{HelpLayout, HelpSheet};
 use crate::keyboard::{KeyRange, KeySpan, Keyboard, note_name};
@@ -531,6 +532,10 @@ pub struct Shown<'a> {
     /// Which clef each staff chord lane uses, by lane number from 0, read as
     /// [`Shown::lane_types`] is; a lane past the list uses [`LaneClef::Auto`].
     pub lane_clefs: &'a [LaneClef],
+    /// Each lane's [capo](LaneCapo), by lane number from 0, read as [`Shown::lane_types`] is: a
+    /// lane of chords drawn on strings or as names shows the shapes held behind it. A lane past
+    /// the list has none.
+    pub lane_capos: &'a [LaneCapo],
     /// How each lane of drums splits its hits, by lane number from 0, read as
     /// [`Shown::lane_types`] is; a lane past the list has a track per sound.
     pub lane_drums: &'a [LaneDrums],
@@ -825,6 +830,8 @@ pub struct Screen {
     sheet: RefCell<SheetState>,
     /// The chords of that sheet, for the look and the chord part they were made for.
     sheet_chords: RefCell<Option<KeptChords>>,
+    /// The chords [`Screen::lyrics_held`] made, for these chords and this capo.
+    lyrics_held: RefCell<Option<HeldMarks>>,
     /// Where the last frame drew each [row of lanes](Shown::grid), from the top, in the stage's
     /// own pixels, for [`Screen::row_divider_hit`]: empty while the lanes stand on one row.
     row_spots: RefCell<Vec<FRect>>,
@@ -852,6 +859,9 @@ pub struct Screen {
     unassigned: DrumTracks,
     /// Whether the song has lyrics, so the screen keeps a row for them.
     has_lyrics: bool,
+    /// The key the song's notes are most likely in, untransposed, for a song whose file writes
+    /// none; `None` with no melodic note.
+    guessed_key: Option<pm_song::KeySignature>,
     /// Height of the lyrics row over the falling notes; 0 with no row.
     lyrics_h: f32,
     /// Whether the frame being drawn has the lyrics on a lane of their own, so the row above the
@@ -1179,6 +1189,7 @@ impl Screen {
             lane_spots: RefCell::new(Vec::new()),
             sheet: RefCell::default(),
             sheet_chords: RefCell::new(None),
+            lyrics_held: RefCell::new(None),
             row_spots: RefCell::new(Vec::new()),
             layout_spot: Cell::new(None),
             lane_boxes_drawn: RefCell::new(Vec::new()),
@@ -1190,6 +1201,7 @@ impl Screen {
             run_starts: Vec::new(),
             simple: Vec::new(),
             has_lyrics: false,
+            guessed_key: None,
             lyrics_h: 0.0,
             lyrics_apart: Cell::new(false),
             keys_h_set: Cell::new(None),
@@ -1239,6 +1251,9 @@ impl Screen {
             None => Self::default(),
         };
         screen.has_lyrics = !song.lyrics.is_empty();
+        let melodic = song.notes.iter().filter(|n| !n.drums);
+        screen.guessed_key =
+            pm_song::estimate_key(melodic.map(|n| (n.key, n.end_us.saturating_sub(n.start_us))));
         screen.drum_parts = vec![false; parts.parts.len()];
         screen.part_kinds = parts
             .parts
@@ -2786,6 +2801,7 @@ impl Screen {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_capos: &[],
             lane_drums: &[],
             lane_simplify: &[],
             lane_own: &[],
@@ -3260,13 +3276,16 @@ impl Screen {
         for (lane, ((board, lit), kind)) in boards.iter().zip(&lits).zip(kinds).enumerate() {
             match feet.get(lane).and_then(Option::as_ref) {
                 Some(ChordFoot::Neck(neck)) => {
-                    draw_neck(canvas, text, board, (hit_y, keys_h), neck)?;
+                    let words = crate::words::messages(overlay.locale);
+                    draw_neck(canvas, (text, words), board, (hit_y, keys_h), neck)?;
                 }
                 Some(ChordFoot::Staff(staff)) => {
                     draw_staff_foot(canvas, text, board, (hit_y, keys_h), staff)?;
                 }
                 Some(ChordFoot::Names(names)) => {
-                    names_lane::draw_foot(canvas, text, board.edges(), (hit_y, keys_h), names)?;
+                    let words = crate::words::messages(overlay.locale);
+                    let room = (hit_y, keys_h);
+                    names_lane::draw_foot(canvas, (text, words), board.edges(), room, names)?;
                 }
                 None if kind.keyed() => {
                     self.draw_keyboard(canvas, board, hit_y, keys_h, lit, held)?;
@@ -3302,7 +3321,20 @@ impl Screen {
                         sheet::draw(canvas, fonts, song, now_us, rect, &mut state)?;
                         continue;
                     }
+                    let held = self.lyrics_held(s.song, &view);
+                    let view = LyricsView {
+                        chords: held.as_ref().map(|held| held.as_slice()).or(view.chords),
+                        ..view
+                    };
                     lyrics::draw_lyrics_lane(canvas, view, s.song, now_us, rect)?;
+                    if held.is_some() {
+                        // What the names over the words are played with, at the lane's foot.
+                        let small = text.small();
+                        let at = capo_at(crate::words::messages(overlay.locale), view.capo);
+                        let x = left + (right - left - small.width(&at)) / 2.0;
+                        let y = height - small.line_height() - 6.0;
+                        small.draw(canvas, &at, x, y, CAPO_INK)?;
+                    }
                 }
             }
         }
@@ -3914,6 +3946,17 @@ impl Screen {
             .unwrap_or_default()
     }
 
+    /// The capo of the lane of chords `lane` of `shown`, read as [`Screen::lane_type`] reads it.
+    fn lane_capo(shown: &Shown, lane: usize) -> LaneCapo {
+        let own = if shown.lane_own.is_empty() {
+            Some(lane)
+        } else {
+            shown.lane_own.get(lane).map(|&n| usize::from(n))
+        };
+        own.and_then(|own| shown.lane_capos.get(own).copied())
+            .unwrap_or_default()
+    }
+
     /// How `chord` is held on `instrument`, found once and kept; `None` on keys, or with no
     /// shape found.
     fn fingering(
@@ -4243,9 +4286,69 @@ impl Screen {
         voicing
     }
 
+    /// The key `song`, this screen's, starts in, as it sounds: its own, or the one its notes are
+    /// most likely in; `None` with neither.
+    #[must_use]
+    pub fn key(&self, song: &Song) -> Option<pm_song::KeySignature> {
+        self.key_at(song, 0)
+    }
+
+    /// The key `song` is in at `time_us`, as [`Screen::key`] gives it.
+    fn key_at(&self, song: &Song, time_us: u64) -> Option<pm_song::KeySignature> {
+        // A file that says C major alone most often says nothing, as on a staff lane.
+        let written = staff_roll::key_written(&song.tempo_map.key_signatures);
+        (song.key_at(time_us).filter(|_| written))
+            .or(self.guessed_key)
+            .map(|key| key.transposed(self.transpose))
+    }
+
+    /// The chords over the words on the lyrics' lane of `song`, drawn as `view` says behind its
+    /// capo: each of its chords read and named as the shape held, in the key of the shapes. One
+    /// that cannot be read is left out, and `N.C.` stays. Made once for the same chords and capo.
+    fn lyrics_held(&self, song: &Song, view: &LyricsView) -> Option<Rc<Vec<ChordMark>>> {
+        let marks = view.chords.filter(|_| view.capo.is_on())?;
+        let mut kept = self.lyrics_held.borrow_mut();
+        if let Some(kept) = &*kept
+            && (kept.capo, kept.written) == (view.capo, view.written)
+            && kept.of == marks
+        {
+            return Some(Rc::clone(&kept.held));
+        }
+        // The chart names the chords as the file writes them, whatever the transpose.
+        let moved = if view.written { self.transpose } else { 0 };
+        let held: Vec<ChordMark> = marks
+            .iter()
+            .filter_map(|mark| {
+                let symbol = match pm_song::read_symbol(&mark.symbol, true)? {
+                    pm_song::ChordSymbol::NoChord => "N.C.".to_owned(),
+                    pm_song::ChordSymbol::Chord(chord) => {
+                        let shape = view.capo.shape(chord.transposed(moved));
+                        match self.key_at(song, mark.time_us) {
+                            Some(key) => shape.spelled(key.transposed(view.capo.down())),
+                            None => shape.to_string(),
+                        }
+                    }
+                };
+                Some(ChordMark {
+                    time_us: mark.time_us,
+                    symbol,
+                })
+            })
+            .collect();
+        let held = Rc::new(held);
+        *kept = Some(HeldMarks {
+            of: marks.to_vec(),
+            capo: view.capo,
+            written: view.written,
+            held: Rc::clone(&held),
+        });
+        Some(held)
+    }
+
     /// The chords a sheet of the lyrics writes, as `look` says, made once for each look: the
     /// song's chart, its chord part's, or those detected over the whole song, which stand in for
-    /// a chart the song does not have. Spelled in the song's key, its own or estimated.
+    /// a chart the song does not have. Spelled in the song's key, its own or estimated, and behind
+    /// a capo as the shapes held, in theirs.
     fn sheet_chords(&self, shown: &Shown, look: SheetLook) -> Rc<SheetChords> {
         let song = shown.song;
         let part = (look.from == ChordsFrom::ChordPart)
@@ -4257,16 +4360,6 @@ impl Screen {
         {
             return kept.chords.clone();
         }
-        // A file that says C major alone most often says nothing, as on a staff lane.
-        let written = staff_roll::key_written(&song.tempo_map.key_signatures);
-        let melodic = song.notes.iter().filter(|n| !n.drums);
-        let guessed =
-            pm_song::estimate_key(melodic.map(|n| (n.key, n.end_us.saturating_sub(n.start_us))));
-        let key_at = |time_us: u64| {
-            (song.key_at(time_us).filter(|_| written))
-                .or(guessed)
-                .map(|key| key.transposed(self.transpose))
-        };
         let sure = |spans: Vec<pm_song::ChordSpan>| -> Vec<(pm_song::ChordSpan, bool)> {
             spans.into_iter().map(|span| (span, false)).collect()
         };
@@ -4294,17 +4387,25 @@ impl Screen {
             (ChordsFrom::Detected, chords, rated.rating())
         };
         let spelled = |time_us| {
-            key_at(time_us).unwrap_or(pm_song::KeySignature {
+            let key = self.key_at(song, time_us);
+            key.unwrap_or(pm_song::KeySignature {
                 time_us: 0,
                 fifths: 0,
                 minor: false,
             })
+            .transposed(look.capo.down())
         };
+        let chords = chords.into_iter().map(|(span, guess)| {
+            let chord = look.capo.shape(span.chord);
+            (pm_song::ChordSpan { chord, ..span }, guess)
+        });
+        let written = staff_roll::key_written(&song.tempo_map.key_signatures);
         let (marks, guesses) = sheet::marks(chords, spelled, look.plain);
         let chords = Rc::new(SheetChords {
             guesses,
             marks,
-            key: key_at(0),
+            key: self.key(song),
+            capo: look.capo,
             key_guessed: !written || song.key_at(0).is_none(),
             from,
             rating,
@@ -4373,6 +4474,13 @@ impl Screen {
             // A lane's own settings are by its own number, the every lane left out.
             let own = lane - usize::from(shown.every);
             let instrument = Self::lane_instrument(&shown, own);
+            // Shapes are held on strings, and named by a lane of names, for whoever holds them.
+            let capo = if instrument.tuning().is_some() || instrument == LaneInstrument::Names {
+                Self::lane_capo(&shown, own)
+            } else {
+                LaneCapo::NONE
+            };
+            let corner = corner.map(|c| c.held_name(capo));
             let note_colors = if instrument == LaneInstrument::Staff {
                 shown.staff_note_colors
             } else {
@@ -4391,13 +4499,15 @@ impl Screen {
                     .between(frame.now_us, frame.now_us)
                     .next()
                     .filter(|c| c.start_us <= frame.now_us);
-                let fingering = now.and_then(|c| self.fingering(c.chord, instrument));
+                let fingering = now.and_then(|c| self.fingering(capo.shape(c.chord), instrument));
                 let colors = fingering.as_ref().map_or_else(Vec::new, |f| {
-                    f.notes(tuning).map(|n| n.map(key_color)).collect()
+                    f.sounding(tuning, capo).map(|n| n.map(key_color)).collect()
                 });
                 feet[lane] = Some(ChordFoot::Neck(Neck {
                     tuning,
-                    name: now.map(|c| c.name.clone()),
+                    name: now.map(|c| c.held_name(capo).into_owned()),
+                    capo,
+                    sounds: now.filter(|_| capo.is_on()).map(|c| c.name.clone()),
                     fingering,
                     colors,
                     sounding: now.is_some() && !silent,
@@ -4407,11 +4517,11 @@ impl Screen {
                     canvas,
                     text,
                     frame,
-                    (&voicing, instrument, tuning),
+                    (&voicing, instrument, tuning, capo),
                     &key_color,
                     (shown.darken(), silent),
                 )?;
-                if let Some(name) = corner {
+                if let Some(name) = &corner {
                     roll_chords::draw_last(canvas, text, frame, name)?;
                 }
                 continue;
@@ -4429,12 +4539,16 @@ impl Screen {
                     }
                 };
                 let until = frame.now_us + frame.lookahead_us;
-                let cards: Vec<names_lane::Card> = voicing
+                let falling: Vec<(&chord_lane::Voiced, Cow<str>)> = voicing
                     .between(frame.now_us, until)
-                    .map(|c| names_lane::Card {
+                    .map(|c| (c, c.held_name(capo)))
+                    .collect();
+                let cards: Vec<names_lane::Card> = falling
+                    .iter()
+                    .map(|(c, name)| names_lane::Card {
                         start_us: c.start_us,
                         end_us: c.end_us,
-                        name: &c.name,
+                        name,
                         color: name_color(c),
                     })
                     .collect();
@@ -4446,11 +4560,13 @@ impl Screen {
                     other => (None, other),
                 };
                 feet[lane] = Some(ChordFoot::Names(names_lane::NameFoot {
-                    now: now.map(|c| (c.name.clone(), name_color(c))),
-                    next: next.map(|c| (c.name.clone(), name_color(c))),
+                    now: now.map(|c| (c.held_name(capo).into_owned(), name_color(c))),
+                    next: next.map(|c| (c.held_name(capo).into_owned(), name_color(c))),
+                    capo,
+                    sounds: now.filter(|_| capo.is_on()).map(|c| c.name.clone()),
                     sounding: now.is_some() && !silent,
                 }));
-                if let Some(name) = corner {
+                if let Some(name) = &corner {
                     roll_chords::draw_last(canvas, text, frame, name)?;
                 }
                 continue;
@@ -4509,7 +4625,7 @@ impl Screen {
                         shown.staff_note_colors,
                     ),
                 )?;
-                if let Some(name) = corner {
+                if let Some(name) = &corner {
                     roll_chords::draw_last(canvas, text, frame, name)?;
                 }
                 continue;
@@ -4573,7 +4689,7 @@ impl Screen {
                 }
             }
             draw_card_names(canvas, text, &names, right)?;
-            if let Some(name) = corner {
+            if let Some(name) = &corner {
                 roll_chords::draw_last(canvas, text, frame, name)?;
             }
         }
@@ -4759,7 +4875,7 @@ impl Screen {
         canvas: &mut WindowCanvas,
         text: &Text,
         frame: &Frame,
-        (voicing, instrument, tuning): (&Voicing, LaneInstrument, &Tuning),
+        (voicing, instrument, tuning, capo): (&Voicing, LaneInstrument, &Tuning, LaneCapo),
         key_color: &dyn Fn(u8) -> Rgb,
         (darken, silent): (Darken, bool),
     ) -> Result<(), sdl3::Error> {
@@ -4792,10 +4908,11 @@ impl Screen {
             let tone = |color: Rgb| if dim { shade(color, 0.5) } else { color };
             let span = (chord.start_us, chord.end_us);
             let lit = view::is_lit(span, frame.now_us, silent, darken);
-            let fingering = self.fingering(chord.chord, instrument);
-            let notes: Vec<Option<u8>> = fingering
-                .as_ref()
-                .map_or_else(|| vec![None; xs.len()], |f| f.notes(tuning).collect());
+            let fingering = self.fingering(capo.shape(chord.chord), instrument);
+            let notes: Vec<Option<u8>> = fingering.as_ref().map_or_else(
+                || vec![None; xs.len()],
+                |f| f.sounding(tuning, capo).collect(),
+            );
             // How long it lasts: a bar up each string it sounds, to just under the next chord.
             let (y0, y1) = (
                 (frame.y_unclamped(chord.end_us) + CHORD_GAP).max(frame.top),
@@ -4863,13 +4980,14 @@ impl Screen {
                 }
             }
             if top - name_h >= frame.top && top <= frame.hit_y {
-                names.push((row_left, top - name_h, chord.name.as_str()));
+                names.push((row_left, top - name_h, chord.held_name(capo)));
             }
         }
         pen.draw(canvas)?;
         for (label, x, y, color) in &frets {
             small.draw(canvas, label, *x, *y, rgb(*color))?;
         }
+        let names: Vec<(f32, f32, &str)> = names.iter().map(|(x, y, n)| (*x, *y, &**n)).collect();
         draw_card_names(canvas, text, &names, right)
     }
 
@@ -7087,13 +7205,47 @@ struct StaffFoot {
     note_colors: bool,
 }
 
+/// The chords over the lyrics named as the shapes held behind a capo, kept until they change.
+#[derive(Debug)]
+struct HeldMarks {
+    /// The chords they were made from.
+    of: Vec<ChordMark>,
+    capo: LaneCapo,
+    /// Whether those are the chart's ([`LyricsView::written`]).
+    written: bool,
+    held: Rc<Vec<ChordMark>>,
+}
+
+/// A capo across a neck.
+const CAPO: Rgb = (215, 160, 90);
+/// What is said of a capo beside the names of the shapes held.
+pub(crate) const CAPO_INK: Color = Color::RGB(215, 175, 120);
+
+/// Where a lane's `capo` is, in words: "Capo 3".
+pub(crate) fn capo_at(words: &Catalog, capo: LaneCapo) -> String {
+    words
+        .msg_with("lanes-capo-at", &[("fret", capo.name().into())])
+        .into_owned()
+}
+
+/// What a shape held behind a capo sounds as, in words: "sounds F".
+pub(crate) fn capo_sounds(words: &Catalog, chord: &str) -> String {
+    words
+        .msg_with("lanes-capo-sounds", &[("chord", chord.to_owned().into())])
+        .into_owned()
+}
+
 /// What the neck of a lane drawn as a fretted instrument shows: the chord sounding's shape.
 #[derive(Debug, Clone)]
 struct Neck {
     /// The instrument's strings.
     tuning: &'static Tuning,
-    /// The chord sounding's name; `None` before the first chord.
+    /// The chord sounding's name, behind a capo its shape's; `None` before the first chord.
     name: Option<String>,
+    /// The lane's capo, drawn in the nut's place.
+    capo: LaneCapo,
+    /// Behind a capo, the name of what the shape sounds as.
+    sounds: Option<String>,
     /// How the chord sounding is held; `None` before the first chord, or with no shape found.
     fingering: Option<Rc<Fingering>>,
     /// The color each string is lit in, by the note it sounds; `None` for a string left out.
@@ -7110,10 +7262,12 @@ struct Neck {
 /// sounding's frets dotted in their strings' colors, a string left out marked `x` over the nut
 /// and an open one with a ring; with [`Neck::names`], each dot and ring carries its note's letter
 /// where it has room, the rings grown to a dot's size for it; the chord's name left of the
-/// frets, where there is room.
+/// frets, where there is room. Behind a [capo](Neck::capo) the frets are counted from it: it is
+/// drawn in the nut's place, its fret said beside it, and what the shape sounds as right of the
+/// frets.
 fn draw_neck(
     canvas: &mut WindowCanvas,
-    text: &Text,
+    (text, words): (&Text, &Catalog),
     keyboard: &Keyboard,
     (y, h): (f32, f32),
     neck: &Neck,
@@ -7141,6 +7295,10 @@ fn draw_neck(
     for fret in 0..=NECK_FRETS {
         let fy = nut_y + fret_h * f32::from(fret);
         let (thick, color) = if fret == 0 && first == 1 {
+            if neck.capo.is_on() {
+                // Drawn last, over the strings it holds down.
+                continue;
+            }
             (4.0, (230, 225, 210))
         } else {
             (2.0, (150, 150, 160))
@@ -7152,6 +7310,10 @@ fn draw_neck(
     }
     for &x in &xs {
         pen.rect(FRect::new(x - 0.75, nut_y, 1.5, board_h), (205, 200, 190));
+    }
+    if neck.capo.is_on() && first == 1 {
+        let bar = FRect::new(board_left - 3.0, nut_y - 4.0, board_w + 6.0, 8.0);
+        pen.rounded(bar, 4.0, CAPO);
     }
     let mut crosses: Vec<f32> = Vec::new();
     let mut letters = DebugTexts::default();
@@ -7222,10 +7384,35 @@ fn draw_neck(
         let ly = nut_y + (fret_h - small.line_height()) / 2.0;
         small.draw(canvas, &label, x, ly, Color::RGB(200, 200, 210))?;
     }
+    // The capo's fret beside it, in words where there is room, else its number alone.
+    if neck.capo.is_on() {
+        let said = [capo_at(words, neck.capo), neck.capo.name().to_owned()];
+        let room = board_left - 7.0 - (left + 2.0);
+        if let Some(said) = said.iter().find(|s| small.width(s) <= room) {
+            let x = board_left - 7.0 - small.width(said);
+            let cy = (nut_y - small.line_height() + 2.0).max(y);
+            small.draw(canvas, said, x, cy, CAPO_INK)?;
+        }
+    }
     // The chord's name, under the first fret's number, at the lane's left.
     if let Some(name) = &neck.name {
         let w = small.width(name);
         let ny = nut_y + fret_h * 2.0;
+        if let Some(sounds) = &neck.sounds {
+            // What it sounds as, level with the name in the room right of the frets: in words, or
+            // in short on a narrow lane.
+            let said = [
+                capo_sounds(words, sounds),
+                format!("= {sounds}"),
+                sounds.clone(),
+            ];
+            let x = board_left + board_w + 7.0;
+            if let Some(said) = said.iter().find(|s| x + small.width(s) <= right - 2.0)
+                && ny + small.line_height() <= y + h
+            {
+                small.draw(canvas, said, x, ny, CAPO_INK)?;
+            }
+        }
         if left + 6.0 + w <= board_left - 4.0 && ny + small.line_height() <= y + h {
             small.draw(canvas, name, left + 6.0, ny, Color::RGB(150, 205, 245))?;
         }
@@ -8776,6 +8963,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_capos: &[],
             lane_drums: &[],
             lane_simplify: &[],
             lane_own: &[],
@@ -8862,6 +9050,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_capos: &[],
             lane_drums: &[],
             lane_simplify: &[],
             lane_own: &[],
@@ -9044,6 +9233,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_capos: &[],
             lane_drums: &[],
             lane_simplify: &[],
             lane_own: &[],
@@ -9241,6 +9431,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_capos: &[],
             lane_drums: &[],
             lane_simplify: &[],
             lane_own: &[],
@@ -9407,6 +9598,7 @@ mod tests {
             lane_bass: &[],
             lane_instruments: &[],
             lane_clefs: &[],
+            lane_capos: &[],
             lane_drums: &[],
             lane_simplify: &[],
             lane_own: &[],
@@ -9730,6 +9922,7 @@ mod tests {
         let shown = Shown {
             lane_instruments: &instruments,
             lane_clefs: &clefs,
+            lane_capos: &[],
             lane_drums: &[],
             lane_simplify: &[],
             ..kept_shown(&song, &parts, &[true], &[0], 2, false)
@@ -9813,6 +10006,8 @@ mod tests {
             chords: None,
             two_lines: false,
             sheet: None,
+            capo: LaneCapo::NONE,
+            written: true,
         };
         let played = [true, false];
         let lay_out = |lanes: u8, lyrics: Option<u8>, shown: bool| {
@@ -9881,6 +10076,67 @@ mod tests {
         // A signature that says something is the song's.
         song.tempo_map.key_signatures = vec![signature(1)];
         assert_eq!(fifths(&song, 0).0, 1);
+    }
+
+    #[test]
+    fn a_capo_names_the_lyrics_chords_as_the_shapes_held() {
+        let mark = |time_us, symbol: &str| ChordMark {
+            time_us,
+            symbol: symbol.to_owned(),
+        };
+        let mut song = Song {
+            notes: vec![note(58, 0)],
+            duration_us: 4_000_000,
+            chord_marks: ["SIb", "MIb/SIb", "N.C.", "x?", "SOL-"]
+                .into_iter()
+                .zip(0..)
+                .map(|(symbol, i)| mark(i * 500_000, symbol))
+                .collect(),
+            ..Song::default()
+        };
+        song.tempo_map.key_signatures =
+            pm_song::KeySignature::from_name("Bb").into_iter().collect();
+        let parts = Parts::automatic(&song);
+        let font = Text::debug();
+        let third = LaneCapo::ALL[3];
+        let names = |transpose: i8, capo: LaneCapo, written: bool| {
+            let screen = Screen::for_song(&song, &parts, transpose);
+            let view = LyricsView {
+                font: &font,
+                chords: Some(&song.chord_marks),
+                two_lines: false,
+                sheet: None,
+                capo,
+                written,
+            };
+            let held = screen.lyrics_held(&song, &view)?;
+            Some(held.iter().map(|m| m.symbol.clone()).collect::<Vec<_>>())
+        };
+        assert_eq!(names(0, LaneCapo::NONE, true), None, "as written");
+        let held = |symbols: [&str; 4]| Some(symbols.map(str::to_owned).to_vec());
+        assert_eq!(names(0, third, true), held(["G", "C/G", "N.C.", "Em"]));
+        // The chart names the written key, which the transpose moves; the chord part's names
+        // have moved already.
+        assert_eq!(names(2, third, true), held(["A", "D/A", "N.C.", "F#m"]));
+        assert_eq!(names(2, third, false), held(["G", "C/G", "N.C.", "Em"]));
+
+        // The sheet writes the same shapes, and keeps the key that sounds.
+        let screen = Screen::for_song(&song, &parts, 0);
+        let shown = kept_shown(&song, &parts, &[true], &[0], 1, false);
+        let look = SheetLook {
+            from: ChordsFrom::Chart,
+            ..SheetLook::default()
+        };
+        let first = |look| {
+            let chords = screen.sheet_chords(&shown, look);
+            (chords.marks[0].symbol.clone(), chords.key.map(|k| k.name()))
+        };
+        assert_eq!(first(look), ("Bb".to_owned(), Some("Bb".to_owned())));
+        let behind = SheetLook {
+            capo: third,
+            ..look
+        };
+        assert_eq!(first(behind), ("G".to_owned(), Some("Bb".to_owned())));
     }
 
     #[test]
@@ -11165,6 +11421,8 @@ mod tests {
             chords: None,
             two_lines: false,
             sheet: None,
+            capo: LaneCapo::NONE,
+            written: true,
         };
         // A: the bass. B: chords detected, no part on it. C: the tune, hidden. D: the lyrics.
         // E: the chart's chords, though the song has none. F: no lane.

@@ -22,6 +22,7 @@ use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 use sm_locale::Catalog;
 
+use crate::fretted::LaneCapo;
 use crate::lane::ChordsFrom;
 use crate::lyrics::{
     CHORD, CHORD_WAITING, PENDING, ROW_BACKGROUND, SUNG, WAITING, chords_over, wipe,
@@ -34,6 +35,8 @@ pub struct SheetLook {
     /// Where its chords come from. A song with no chart has them detected in place of
     /// [`ChordsFrom::Chart`].
     pub from: ChordsFrom,
+    /// The capo they are played with: they are named as the shapes held.
+    pub capo: LaneCapo,
     /// Whether they are written in short, as triads ([`Chord::plain`]).
     pub plain: bool,
 }
@@ -108,7 +111,9 @@ pub(crate) struct SheetChords {
     pub marks: Vec<ChordMark>,
     /// Whether each of them is a guess, drawn dimmer.
     pub guesses: Vec<bool>,
-    /// The song's key as it starts, transposed.
+    /// The capo they are named behind.
+    pub capo: LaneCapo,
+    /// The song's key as it starts and sounds, transposed.
     pub key: Option<KeySignature>,
     /// Whether that key is estimated from the notes, the file writing none.
     pub key_guessed: bool,
@@ -159,36 +164,31 @@ pub(crate) fn marks(
     (out, guesses)
 }
 
-/// The line over the sheet: its key, where its chords come from, and how far detected ones can be
-/// believed.
+/// The line over the sheet: its key (behind a capo, the key of the shapes and the one that sounds),
+/// where its chords come from, and how far detected ones can be believed.
 pub(crate) fn head(words: &Catalog, chords: &SheetChords) -> String {
     let mut said: Vec<String> = Vec::new();
     if let Some(key) = chords.key {
-        let tonic = Chord {
-            root: ((i32::from(key.fifths) * 7 + if key.minor { 9 } else { 0 }).rem_euclid(12))
-                as u8,
-            kind: if key.minor {
-                pm_song::ChordKind::Min
-            } else {
-                pm_song::ChordKind::Maj
-            },
-            bass: 0,
-        };
-        let name = Chord {
-            bass: tonic.root,
-            ..tonic
-        }
-        .spelled(key);
-        let said_as = if chords.key_guessed {
-            "sheet-key-estimated"
-        } else {
-            "sheet-key"
+        let said_as = match (chords.capo.is_on(), chords.key_guessed) {
+            (true, true) => "sheet-capo-key-estimated",
+            (true, false) => "sheet-capo-key",
+            (false, true) => "sheet-key-estimated",
+            (false, false) => "sheet-key",
         };
         said.push(
             words
-                .msg_with(said_as, &[("key", name.into())])
+                .msg_with(
+                    said_as,
+                    &[
+                        ("fret", chords.capo.name().into()),
+                        ("key", key.transposed(chords.capo.down()).name().into()),
+                        ("sounds", key.name().into()),
+                    ],
+                )
                 .into_owned(),
         );
+    } else if chords.capo.is_on() {
+        said.push(crate::screen::capo_at(words, chords.capo));
     }
     said.push(
         words
@@ -793,6 +793,29 @@ mod tests {
                     .collect()
             })
             .collect()
+    }
+
+    #[test]
+    fn the_head_says_the_key_of_the_shapes_and_the_one_that_sounds() {
+        let words = crate::words::messages(sm_locale::Locale::English);
+        let mut chords = SheetChords {
+            marks: vec![mark(0, "G")],
+            key: KeySignature::from_name("Bb"),
+            capo: LaneCapo::from_name("3").unwrap(),
+            ..SheetChords::default()
+        };
+        let key = |chords: &SheetChords| {
+            let head = head(words, chords);
+            head.split("   ").next().unwrap_or_default().to_owned()
+        };
+        assert_eq!(key(&chords), "Capo 3, key of G, sounds in Bb");
+        chords.key_guessed = true;
+        assert_eq!(key(&chords), "Capo 3, key of G, sounds in Bb (estimated)");
+        chords.key = None;
+        assert_eq!(key(&chords), "Capo 3");
+        chords.capo = LaneCapo::NONE;
+        chords.key = KeySignature::from_name("F#m");
+        assert_eq!(key(&chords), "Key: F#m (estimated)");
     }
 
     #[test]

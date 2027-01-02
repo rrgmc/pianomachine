@@ -111,6 +111,7 @@ impl App {
             remove_armed: None,
             timelines: None,
             editing: true,
+            key: loaded.and_then(|l| self.screen.key(&l.song)),
             chord_part: chord_part.as_ref(),
         };
         view.describe(words::locale())
@@ -289,6 +290,7 @@ impl App {
             free: loaded.lanes.free().map(|l| l.to_string()),
             has_chart: loaded.has_chart(),
             has_lyrics: loaded.has_lyrics(),
+            key: self.screen.key(&loaded.song).map(|key| key.name()),
         })
     }
 

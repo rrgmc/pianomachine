@@ -84,7 +84,7 @@ pub use crate::described::{
     DescribedRow, DescribedSection, LanesDescription, PanelDescription,
 };
 pub use crate::frame::{Bar, BarView, FrameHit, FrameView, Notice, PanelId, SongFrame, Transport};
-pub use crate::fretted::LaneInstrument;
+pub use crate::fretted::{LaneCapo, LaneInstrument};
 pub use crate::grid::{GRID_SIDE, Grid, SHARE_STEP};
 pub use crate::help::{HelpSection, HelpSheet};
 pub use crate::icon::{set_program_window_icon, set_window_icon};

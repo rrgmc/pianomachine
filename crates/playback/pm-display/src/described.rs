@@ -776,18 +776,19 @@ pub struct DescribedOption<H> {
 
 impl LaneSetting {
     /// Every setting, in the order a lane's settings list has them.
-    pub const ALL: [LaneSetting; 7] = [
+    pub const ALL: [LaneSetting; 8] = [
         LaneSetting::Shows,
         LaneSetting::From,
         LaneSetting::Drawn,
         LaneSetting::Bass,
         LaneSetting::Clef,
+        LaneSetting::Capo,
         LaneSetting::Drums,
         LaneSetting::Simplify,
     ];
 
     /// The setting's name in the API, as a view keeps it: `shows`, `from`, `drawn`, `bass`,
-    /// `clef`, `drums` or `simplify`.
+    /// `clef`, `capo`, `drums` or `simplify`.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -796,6 +797,7 @@ impl LaneSetting {
             LaneSetting::Drawn => "drawn",
             LaneSetting::Bass => "bass",
             LaneSetting::Clef => "clef",
+            LaneSetting::Capo => "capo",
             LaneSetting::Drums => "drums",
             LaneSetting::Simplify => "simplify",
         }
@@ -820,6 +822,7 @@ impl LanesHit {
             Self::Drawn(_, drawn) => drawn.name(),
             Self::Bass(_, bass) => bass.name(),
             Self::Clef(_, clef) => clef.name(),
+            Self::Capo(_, capo) => capo.name(),
             Self::Drums(_, drums) => drums.name(),
             Self::Simplify(_, simplify) => simplify.name(),
             Self::PutPart { on, .. } => match on {
@@ -1363,7 +1366,7 @@ mod tests {
         assert_eq!(
             names,
             [
-                "shows", "from", "drawn", "bass", "clef", "drums", "simplify"
+                "shows", "from", "drawn", "bass", "clef", "capo", "drums", "simplify"
             ]
         );
         assert_eq!(LaneSetting::from_name("clef"), Some(LaneSetting::Clef));

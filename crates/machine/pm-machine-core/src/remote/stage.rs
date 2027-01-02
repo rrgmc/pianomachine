@@ -33,12 +33,13 @@ use pm_display::layout::Drop as LaneDrop;
 use pm_display::ui::{self, theme};
 use pm_display::{
     Arrange, ArrangeHit, ChordPartChoice, ChordsFrom, ColorOpen, Edge, LaneBass, LaneBox,
-    LaneBoxSpots, LaneClef, LaneDrums, LaneInstrument, LaneLine, LaneSetting, LaneShows,
+    LaneBoxSpots, LaneCapo, LaneClef, LaneDrums, LaneInstrument, LaneLine, LaneSetting, LaneShows,
     LaneSimplify, LanesHit, LanesLayout, LanesList, LanesSheet, LanesView, Layout, Lead, Letter,
     ListItem, ListPopup, NewLaneOf, PanelId, PartKind, PartLine, PartsHit, PartsLayout, PartsList,
     PartsView, PutOn, Screen, SongFrame, Split, arrange_bar, draw_arrange_boxes,
     draw_arrange_ghost, draw_lane_box,
 };
+use pm_song::KeySignature;
 use sdl3::keyboard::Keycode;
 use sdl3::render::{FRect, WindowCanvas};
 use serde_json::json;
@@ -157,6 +158,8 @@ struct Model {
     free: Option<Letter>,
     has_chart: bool,
     has_lyrics: bool,
+    /// The key the song starts in, as it sounds.
+    key: Option<KeySignature>,
     scheme: Scheme,
     layout: Layout,
     /// Whether each lane, by letter, stands on the Stage: there, and not hidden.
@@ -225,6 +228,7 @@ impl Model {
             free: stage.free.as_deref().and_then(Letter::parse),
             has_chart: stage.has_chart,
             has_lyrics: stage.has_lyrics,
+            key: stage.key.as_deref().and_then(KeySignature::from_name),
             scheme,
             layout: Layout::parse(&stage.layout).unwrap_or_default(),
             shown,
@@ -288,6 +292,9 @@ fn lane_line(
         clef: value("clef")
             .and_then(LaneClef::from_name)
             .unwrap_or(LaneClef::Auto),
+        capo: value("capo")
+            .and_then(LaneCapo::from_name)
+            .unwrap_or_default(),
         drums: value("drums")
             .and_then(LaneDrums::from_name)
             .unwrap_or(LaneDrums::Drums),
@@ -867,6 +874,7 @@ impl Remote {
             free: model.free,
             has_chart: model.has_chart,
             has_lyrics: model.has_lyrics,
+            key: model.key,
             lyrics_taken: (model.lanes.iter())
                 .find(|l| l.shows == LaneShows::Lyrics)
                 .map(|l| l.letter),
@@ -1407,6 +1415,7 @@ impl Remote {
             | LanesHit::Drawn(letter, _)
             | LanesHit::Bass(letter, _)
             | LanesHit::Clef(letter, _)
+            | LanesHit::Capo(letter, _)
             | LanesHit::Drums(letter, _)
             | LanesHit::Simplify(letter, _) => {
                 let setting = match hit {
@@ -1415,6 +1424,7 @@ impl Remote {
                     LanesHit::Drawn(..) => LaneSetting::Drawn,
                     LanesHit::Bass(..) => LaneSetting::Bass,
                     LanesHit::Clef(..) => LaneSetting::Clef,
+                    LanesHit::Capo(..) => LaneSetting::Capo,
                     LanesHit::Drums(..) => LaneSetting::Drums,
                     _ => LaneSetting::Simplify,
                 };

@@ -403,6 +403,7 @@ lanes-setting-from = Fonte
 lanes-setting-drawn = Desenhada como
 lanes-setting-bass = Baixo
 lanes-setting-clef = Clave
+lanes-setting-capo = Capotraste
 lanes-setting-drums = Bateria
 lanes-setting-simplify = Simplificar
 lanes-shows-notes = Notas
@@ -417,6 +418,13 @@ lanes-value-off = Não
 lanes-value-treble = Sol
 lanes-value-bass = Fá
 lanes-value-grand = Pauta dupla
+# O capotraste de uma pista: em nenhuma casa, ou numa casa de 1 a 7. Com o tom da música
+# conhecido, a casa diz também o tom das posições ali, como "3, toca em G".
+lanes-capo-none = Nenhum
+lanes-capo-plays-in = { $fret }, toca em { $key }
+# At the foot of a lane with a capo: its fret, and what the chord held sounds as.
+lanes-capo-at = Capo { $fret }
+lanes-capo-sounds = soa { $chord }
 lanes-drums-sounds = Cada som
 lanes-drums-drums = Por peça
 lanes-simplify-off = Como escrito
@@ -447,6 +455,9 @@ lanes-lyrics-karaoke = Karaokê
 sheet-key = Tom: { $key }
 # The same, worked out from the notes, as the file writes none.
 sheet-key-estimated = Tom: { $key } (estimado)
+# The same with a capo: $key is the key of the shapes held, $sounds the song's.
+sheet-capo-key = Capo { $fret }, tom de { $key }, soa em { $sounds }
+sheet-capo-key-estimated = Capo { $fret }, tom de { $key }, soa em { $sounds } (estimado)
 sheet-from-chart = Acordes: da cifra da música
 sheet-from-chord-part = Acordes: da parte dos acordes
 # Detected from the notes, and how far they can be believed.

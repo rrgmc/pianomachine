@@ -90,6 +90,7 @@ built is [`ARCHITECTURE.md`](../ARCHITECTURE.md).
 - [The moment to play can be a line above the keys](display.md#the-moment-to-play-can-be-a-line-above-the-keys)
 - [A lane can show chords in place of its notes](display.md#a-lane-can-show-chords-in-place-of-its-notes) (its type replaced 2026-12-12)
 - [A lane of chords can be drawn as a guitar's or a ukulele's](display.md#a-lane-of-chords-can-be-drawn-as-a-guitars-or-a-ukuleles)
+- [A lane can have a capo](display.md#a-lane-can-have-a-capo)
 - [A lane of chords can be drawn on a musical staff](display.md#a-lane-of-chords-can-be-drawn-on-a-musical-staff)
 - [A lane of chords can be drawn as the chords' names alone](display.md#a-lane-of-chords-can-be-drawn-as-the-chords-names-alone)
 - [A lane of notes can be drawn on a staff that scrolls sideways](display.md#a-lane-of-notes-can-be-drawn-on-a-staff-that-scrolls-sideways)

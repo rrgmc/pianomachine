@@ -1132,6 +1132,29 @@ mod tests {
     }
 
     #[test]
+    fn a_key_is_named_and_found_by_its_name() {
+        let k = |fifths, minor| KeySignature {
+            time_us: 0,
+            fifths,
+            minor,
+        };
+        for (fifths, minor, name) in [
+            (0, false, "C"),
+            (0, true, "Am"),
+            (-2, false, "Bb"),
+            (3, true, "F#m"),
+            (6, false, "F#"),
+            (-5, false, "Db"),
+            (-3, true, "Cm"),
+            (5, false, "B"),
+        ] {
+            assert_eq!(k(fifths, minor).name(), name);
+            assert_eq!(KeySignature::from_name(name), Some(k(fifths, minor)));
+        }
+        assert_eq!(KeySignature::from_name("H"), None);
+    }
+
+    #[test]
     fn only_six_nine_and_twelve_eighths_are_compound() {
         let sig = |numerator, denominator| TimeSignature {
             time_us: 0,

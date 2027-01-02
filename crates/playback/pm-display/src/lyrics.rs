@@ -22,6 +22,7 @@ use pm_song::{ChordMark, LyricLine, Song};
 use sdl3::pixels::Color;
 use sdl3::render::{BlendMode, FRect, WindowCanvas};
 
+use crate::fretted::LaneCapo;
 use crate::sheet::SheetView;
 use crate::text::Text;
 
@@ -72,6 +73,12 @@ pub struct LyricsView<'a> {
     /// The lyrics' lane drawn as [a chord sheet](crate::sheet), and how; `None` draws the two
     /// rows there.
     pub sheet: Option<SheetView<'a>>,
+    /// The capo of the lyrics' lane, whose two rows name the chords as the shapes held behind it.
+    /// The lyrics above the notes are for everyone and keep the chords as they are.
+    pub capo: LaneCapo,
+    /// Whether `chords` are the song's chart, which names them as the file writes them whatever
+    /// the transpose.
+    pub written: bool,
 }
 
 /// Room above and below the line in the lyrics row, in pixels.

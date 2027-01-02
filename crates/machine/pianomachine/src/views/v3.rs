@@ -18,8 +18,8 @@
 
 use pm_display::color::Rgb;
 use pm_display::{
-    ChordsFrom, LaneBass, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify, LaneType,
-    Layout, Letter,
+    ChordsFrom, LaneBass, LaneCapo, LaneClef, LaneDrums, LaneInstrument, LaneShows, LaneSimplify,
+    LaneType, Layout, Letter,
 };
 use pm_machine_core::lanes::{Lane, Lanes, OldRole};
 use pm_song::Part;
@@ -53,6 +53,7 @@ named!(
     LaneInstrument,
     LaneBass,
     LaneClef,
+    LaneCapo,
     LaneDrums,
     LaneSimplify
 );
@@ -138,6 +139,9 @@ pub struct ViewLane {
     /// `grand`.
     #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
     pub clef: LaneClef,
+    /// Its capo: `none`, or the fret it is on, `1` to `7`.
+    #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
+    pub capo: LaneCapo,
     /// How a lane of drums splits its hits: `sounds` (a track per sound) or `drums` (per drum).
     #[serde(default, with = "by_name", skip_serializing_if = "is_default")]
     pub drums: LaneDrums,
@@ -167,6 +171,7 @@ impl ViewLane {
             drawn: lane.drawn,
             bass: lane.bass,
             clef: lane.clef,
+            capo: lane.capo,
             drums: lane.drums,
             simplify: lane.simplify,
             i_play: lane.i_play,
@@ -185,6 +190,7 @@ impl ViewLane {
             drawn: self.drawn,
             bass: self.bass,
             clef: self.clef,
+            capo: self.capo,
             drums: self.drums,
             simplify: self.simplify,
             i_play: self.i_play,
@@ -499,6 +505,7 @@ fn old_lane(old: &super::OldView, c: usize) -> Option<Lane> {
         drawn: named(&old.lane_instruments, c),
         bass: named(&old.lane_bass, c),
         clef: named(&old.lane_clefs, c),
+        capo: LaneCapo::NONE,
         drums: LaneDrums::default(),
         simplify: LaneSimplify::default(),
         i_play: false,
@@ -560,6 +567,7 @@ mod tests {
                         shows: LaneShows::Chords,
                         from: ChordsFrom::Detected,
                         drawn: LaneInstrument::Guitar,
+                        capo: LaneCapo::ALL[3],
                         hidden: true,
                         ..Lane::default()
                     },
@@ -607,7 +615,7 @@ mod tests {
             json["lanes"][2],
             serde_json::json!({
                 "letter": "C", "shows": "chords", "from": "detected", "drawn": "guitar",
-                "hidden": true
+                "capo": "3", "hidden": true
             })
         );
         assert_eq!(
