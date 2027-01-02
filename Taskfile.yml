@@ -480,6 +480,13 @@ tasks:
     cmds:
       - cargo run --release -q -p pm-song --example chords -- "{{.DIR}}" {{.LIMIT}}
 
+  fingering:
+    desc: 'Compare ways of choosing a string and a fret for each guitar and bass note, over SONGS: a package, or a folder of MIDI/KAR files'
+    requires:
+      vars: [SONGS]
+    cmds:
+      - cargo run --release -q -p pm-pkg --example fingering -- "{{.SONGS}}" {{.CLI_ARGS}}
+
   keys:
     desc: 'Score the key estimate against the key signatures written in a sample of LIMIT (default 3000) MIDI/KAR files spread over DIR'
     requires:

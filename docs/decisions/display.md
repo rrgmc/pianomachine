@@ -909,7 +909,8 @@ from what other apps draw ([the research note](../research/view-modes.md)).
   - **Each note needs a string and a fret**, as one pitch has up to five places on a guitar. Where
     a file gives each string a channel of its own (as tab software writes them), that settles it;
     otherwise they are chosen to keep the hand in one place as long as the notes allow. How is
-    open, and is measured on the corpus before it is settled.
+    open, and is measured on the corpus before it is settled
+    ([first measurements](../research/fingering.md)).
 - **A pitch track is a lane's view for the sung line: its notes fall as bars at their pitch, with
   no keyboard, each with its syllable written on it.** As UltraStar and SingStar draw a song for
   singers, turned to fall with everything else, so the singer reads one time axis; a thin scale of
